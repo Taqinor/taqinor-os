@@ -58,7 +58,7 @@ PDF et page client : rien. À l'écran de l'équipe, un devis envoyé à une opt
 
 **Tests, L1 à L5 :** chaque correctif a son test, rouge sans lui et vert avec (L93F-20 excepté, couvert par celui de L1). 
 
-- **Serveur :** `test_conception_lead` 219 sur 219 sur le code final ; écart du devis, langues, rapport d'étude et multi-pans : 225 sur 225 ; empreinte et sorties : vertes. `pv78`, resynchronisation, garde de portée et chiffrage tournent encore à l'heure de la poussée : le résultat suivra ici.
+- **Serveur :** environ 1 400 tests joués autour de l'aperçu, de la conception et du rapport : tous verts, après deux faux objets de test complétés. Le premier (`test_pvuni_verite_unique_calepinage.py`) venait de L2, sur `377938ca5e` ; il vérifie maintenant aussi le cas à deux options. Le second (`test_classification_parite.py`, un ratio DC/AC) venait de mon commit `f6f08dee5f` (L93F-15). Aucun code de produit touché pour les deux.
 - **Écran :** `src/pages/ventes`, `src/features/ventes` et `src/api` : 2 117 verts et les 4 rouges de L5, verts depuis. Tout `calepinage` : 4 604 sur 4 604. Lint et 180 tests d'API verts.
 - **Non joué :** Playwright, et la suite serveur entière. La relance de 85 modules autour de J1-a a été coupée sans résultat : n'en tirer aucune conclusion.
 - Trois fichiers de test étaient au mur des 2 000 lignes : quelques tests ont changé de fichier, sans changer de contenu (la garde des commandes `lister_*` est dans `test_acal_multi_pans.py`).

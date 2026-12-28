@@ -1052,7 +1052,8 @@ class LecteursAvalSuite3Test(SimpleTestCase):
         from unittest import mock
 
         from apps.ventes.conception import valeurs
-        resultat = SimpleNamespace(marche='industriel', lignes=[], conception_electrique={}, etude_params={})
+        resultat = SimpleNamespace(marche='industriel', lignes=[], conception_electrique={}, etude_params={},
+                                   productible_pose=None)
         with mock.patch.multiple(
                 valeurs, _materiel=mock.DEFAULT, _electrique=mock.DEFAULT, _bilan=mock.DEFAULT, _payback=mock.DEFAULT,
                 _source_de_la_production=mock.DEFAULT, _produits=mock.DEFAULT, _verdicts=mock.DEFAULT) as m:

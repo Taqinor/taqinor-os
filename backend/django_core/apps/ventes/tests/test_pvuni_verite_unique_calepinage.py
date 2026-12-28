@@ -825,13 +825,17 @@ class BilanSansBatterieUniqueTest(SimpleTestCase):
         # Le moteur pose les deux bilans de la pose sur son devis en mémoire, chacun au sien.
         from apps.ventes.conception import moteur as M
         from apps.ventes.horaire import bilan_sans_batterie as S
-        resultat = SimpleNamespace(pose_a_produire=(5, {}), absents={}, productible_pose=None)
-        en_memoire = SimpleNamespace(pk=None)
+        resultat = SimpleNamespace(pose_a_produire=(5, {}), absents={}, productible_pose=None,
+                                   deux_options=False)
+        en_memoire, a_deux = SimpleNamespace(pk=None), SimpleNamespace(pk=None)
         with mock.patch.object(M, '_materiel_des_lignes', return_value={}), \
                 mock.patch('apps.ventes.conception.porte_calepinage.productible_de_la_pose', return_value={}), \
                 mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
                            side_effect=lambda pk, company, *, batterie: 'avec' if batterie else 'sans'):
             M._base_de_la_pose(resultat, en_memoire, None)
+            resultat.deux_options = True  # L93K-4 : à deux options, « sans » garde les journées types
+            M._base_de_la_pose(resultat, a_deux, None)
+        self.assertEqual((getattr(a_deux, BS.ATTRIBUT_BILAN), hasattr(a_deux, S.ATTRIBUT_BILAN)), ('avec', False))
         self.assertEqual((getattr(en_memoire, BS.ATTRIBUT_BILAN), getattr(en_memoire, S.ATTRIBUT_BILAN)),
                          ('avec', 'sans'))
         # Une simulation avec batterie rangée après la conception la fait relire une fois, jamais deux.
