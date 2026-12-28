@@ -1,6 +1,20 @@
-À JUGER : tête de la branche. Suites entières ventes et calepinage finies sur 10591a2fdb : 22 550 tests, 6 rouges, tous propres à mon installation. Les tâches faites depuis (N1, E1, E2) ne sont couvertes que par leurs modules (voir « Contrôle »)
+À JUGER : tête de la branche. **Deux tests de votre assemblage (`e3f864c21b`) sont rouges par ma faute, corrigés par `6919a8fe4d` et `a1f40f1f2d`.** Suites entières ventes et calepinage finies sur `369fa48f20` : 22 558 tests, 9 rouges, dont ces deux ; les sept autres sont propres à mon installation ou déjà rouges sur `main` (voir « Contrôle »)
 
-**Nouveau depuis votre dernier assemblage (`e3f864c21b`), à prendre** : `e5aca9ed46` (essai en double retiré), `f2f4ca5eb1` (G1), `fdc8acfd76` (G2), `e940cd4f39` (ACAL890) et les commits de ce rapport. **À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom. Rejoués sans eux sur `e3f864c21b`, les quatre premiers s'appliquent sans conflit.
+**Nouveau depuis votre dernier assemblage, à prendre dans cet ordre** :
+
+| Commit | Quoi |
+|---|---|
+| `e5aca9ed46` | essai en double d'ACAL1219 retiré |
+| `f2f4ca5eb1` | G1, ACAL2173 |
+| `fdc8acfd76` | G2, ACAL1612 |
+| `e940cd4f39` | ACAL890, essai complété |
+| **`6919a8fe4d`** | **empreinte du code de rendu refigée** : corrige `test_le_code_de_rendu_ne_change_pas_sans_la_version`, rouge depuis `a752ba67c8` (palette morte retirée). Le document imprimé ne change pas, la version reste 15 |
+| `440b40edd2` | **indispensable avec G1** : la fonction citée par ACAL2173 garde son nom, sinon la garde des ancres est rouge |
+| `f89d507728` | G6, ACAL2024 |
+| `36c85e1923`, `4d7d25d7c3` | G4 et G5, essai puis texte du plan |
+| **`a1f40f1f2d`** | **imports croisés** : corrige `test_aucune_hausse` (47 fichiers pour un plafond de 46), rouge depuis la commande `compter_pans_meme_nom` (`1a9c7827a2`) |
+
+**À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom. Rejoués sans eux sur `e3f864c21b` : aucun conflit, 141 tests verts pour les neuf premières lignes, 18 pour la dernière appliquée seule.
 
 **À jouer en production dès la fusion, avant de décider** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
 
@@ -60,6 +74,27 @@ Mention d'état, à la place de la mention BLOCKED actuelle :
 - **Reste non joué** (fiche `L93C-ACAL1720.md`) : le pan sans chaîne à l'écran, et le PDF.
 - **À dire à Reda avec la question** : la numérotation est propre à chaque pan. Sur le dossier 1137, les numéros 9, 10 et 11 existent sur les deux pans.
 - **S'il préfère 1 à N partout** : il faudra, dans le même changement, vider ou signaler les chaînes posées à la main sur le pan repavé. Sans cela, elles s'appliquent en silence à d'autres panneaux ; c'est pourquoi ce correctif a été retiré du lot 7.
+
+## G4 à G6 (contrôle clause par clause)
+
+**G4, ACAL2025 : fait (36c85e1923, 4d7d25d7c3).** La recherche confirme vos deux noms et en trouve un troisième : `devis_retenu.py::_devis_envoye_lie`, qui nomme le devis envoyé dans le bloc `conception`. Les trois sont dans le texte de la tâche, au titre et au « Then ».
+
+- `bloc_production_devis`, `bloc_couverture_devis` et `_devis_envoye_lie` lisent par `_devis_recu_du_calepinage`, qui choisit le devis reçu. Aucun ne choisit la cible ni le matériel.
+- Test : `test_acal_design_context_devis.py::…test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache`, étendu. Il lit tout le backend Django (avant : le calepinage seul) et fige 13 lecteurs. Vérifié : un lecteur ajouté sous un nom d'import différent le fait rougir.
+- Limite : un appel dont le nom serait construit à l'exécution lui échapperait.
+
+**G5, ACAL2025 : fait (4d7d25d7c3).** Le numéro de dossier est remplacé par « un calepinage de la copie anonymisée lié à un devis envoyé », avec ce qu'il faut noter avant, le geste, et ce qui doit rester identique après. J'ai prévu le cas où le devis envoyé refuse la modification : le geste se fait alors sur un brouillon lié à une copie. Même remplacement dans la preuve d'ACAL2024.
+
+Vous m'aviez interdit `docs/plans/` ; j'y ai touché pour ces deux lignes seulement, à votre demande. Aucune case cochée, mentions BLOCKED laissées telles quelles.
+
+**G6, ACAL2024 : oui, un test suffit pour la dernière clause, il est écrit (f89d507728).** `test_conso_couv_auto.py::…test_acal2024_le_plus_petit_nombre_se_lit_dans_la_simulation_rangee` :
+
+- une vraie simulation est faite et rangée, avec 48 heures de météo fixées dans l'essai (PVGIS n'est pas appelé) ;
+- l'objectif de couverture est demandé à 5, 15 et 25 % ; le nombre rendu est comparé à un calcul refait dans l'essai, heure par heure, sur la série rangée ;
+- aucune lecture météo ni simulation de plus pendant la recherche ;
+- il rougit si la recherche rend un panneau de trop, ou si elle lit une production différente de la série rangée.
+
+Il était vert dès l'écriture : le code était bon, il manquait la preuve. Il appelle le service, pas le bouton : le parcours « Optimiser » à l'écran reste non joué. Avec les quatre clauses tenues dans votre fiche, ACAL2024 me paraît cochable, à vous de juger.
 
 ## ACAL890 et ACAL1219, clause par clause
 
@@ -513,3 +548,293 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
 - **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
 - **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb, finies** : 5 777 (1 échec, 2 erreurs), 5 805 (2 échecs), 5 423 (OK), 5 545 (1 échec). Les six rouges sont déjà dans le tableau ci-dessus comme propres à mon installation. Trois rejoués seuls sur `origin/main` (cccf3be69b) y échouent aussi : `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques`, `test_tri_titre_suit_le_nom_affiche…`.
+- **Suites entières `apps.ventes` et `apps.calepinage` sur `369fa48f20`, finies** : 5 777 (2 échecs, 2 erreurs), 5 812 (3 échecs), 5 424 (1 échec), 5 545 (1 échec). Les neuf rouges :
+
+| Rouge | Cause |
+|---|---|
+| `test_le_code_de_rendu_ne_change_pas_sans_la_version` | de moi (a752ba67c8), corrigé par 6919a8fe4d |
+| `test_aucune_hausse` (imports croisés) | de moi (1a9c7827a2), corrigé par a1f40f1f2d |
+| `test_full_format_three_pages` | rouge sur `main` aussi (voir « Image du PDF ») |
+| `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques`, `test_tri_titre_suit_le_nom_affiche…` | rouges sur `main` aussi dans mon installation |
+| `MigrationRecalculTest` (2 erreurs) | migrations désactivées dans mon installation |
+| `test_supprime_l_objet_depose` | mon faux stockage de fichiers répond « supprimé » sans supprimer |
+
+- **Après `369fa48f20`**, les suites entières ne sont pas rejouées, seulement les modules touchés : liste et verdicts (223 tests), empreinte, couverture, lecteurs, imports croisés, pans de même nom : verts. Rien n'a été regardé à l'écran.
+
+## Gardes de `ci_guards.py`
+
+Jouées sur `a1f40f1f2d`, la dernière tête de code (après elle, seul ce rapport change) : 259 gardes, 2 rouges, aucune de moi.
+
+- **QAH11, un test sur sa série** : `pwsh introuvable`, PowerShell n'est pas installé ici.
+- **ADEP12/21, un test sur sa série** : `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` répond « non jugé » au lieu de « rouge », car `node --test` finit sans rapport lisible ici. Cause non trouvée. Le test et le script qu'il juge sont identiques à `main`. À lire dans votre CI.
+
+Le premier passage, sur `6919a8fe4d`, avait trouvé un vrai rouge de moi (ancres d'ACAL2173), corrigé par `440b40edd2`.
+
+**`backend-lint-fast`, 59 gardes**
+
+| Garde | État | Dernière ligne |
+|---|---|---|
+| Byte-compile on prod Python (catches 3.11-only SyntaxErrors, incl. in flake8-noqa files) | OK | (aucune sortie) |
+| Lint imports (import-linter contracts — M3) | OK | Contracts: 22 kept, 0 broken. |
+| Test the CRM no-foreign-views import contract (ALEA41) | OK | Ran 2 tests : OK |
+| Check on_delete completeness/justification (YDATA1/3) | OK | check_on_delete: OK — no violation found. |
+| Check financial-target on_delete sweep (YDATA2) | OK | check_on_delete: OK — no violation found. |
+| Check multi-tenant company-FK completeness (YDATA4) | OK | check_company_fk: OK — every business model is company-scoped (directly, transitively, or exempted). |
+| Test the company-FK checker itself (ATST41) | OK | Ran 3 tests : OK |
+| Check money fields are DecimalField (YDATA6) | OK | check_money_fields: OK. |
+| Check money DecimalField max_digits/decimal_places (YDATA7) | OK | check_money_fields: OK. |
+| Check money rounding convention — no new round() on money (YDATA8/QJR4) | OK | check_money_rounding: OK (bloquant -- tous les sites sont dans la base). |
+| Test the money-rounding checker itself (QJR4) | OK | Ran 21 tests : OK |
+| Check statut read_only on state-machine models (AUD515) | OK | check_machine_etats_statut_readonly: OK — aucun « statut » writable sur un modele gouverne. |
+| Check binaires de sous-processus <-> paquets de l'image de prod (ADEP1) | OK | check_binaires_image : OK (chaque binaire de sous-processus a son paquet) |
+| Test the state-machine statut checker on Meta.exclude (ASEC46) | OK | Ran 2 tests : OK |
+| Tests de la garde binaires/image (ADEP1) | OK | Ran 4 tests : OK |
+| Test the state-machine statut checker itself (AUD515) | OK | Ran 11 tests : OK |
+| Check override-registry write sites — no unregistered override write (QJR6) | OK | check_override_registry: OK (bloquant -- tous les sites sont dans la base). |
+| Test allowlists sans ligne morte (fichier absent, ADEP26) | OK | Ran 4 tests : OK |
+| Check lecture de devis sans version en vigueur (is_active, ACRM51) | OK | check_version_en_vigueur : OK — toute lecture « devis accepté / envoyé » du périmètre passe par la version en vigueur. |
+| Test the version-en-vigueur checker itself (ACRM51) | OK | Ran 8 tests : OK |
+| Check for naive datetime / DateField timestamps (YDATA10/11) | OK | check_naive_datetime: OK. |
+| Test the override-registry checker itself (QJR6) | OK | Ran 54 tests : OK |
+| Check actions crm multi-ecritures atomiques (ACRM54) | OK | check_actions_atomiques : OK — chaque @action crm à écritures multiples est atomique (ou listée avec sa raison). |
+| Test the actions-atomiques checker itself (ACRM54) | OK | Ran 9 tests : OK |
+| Check exports non bornes (should_async_export, APRF28) | OK | check_exports_bornes : OK — 35 export(s) listé(s) en exception datée, aucun nouveau non borné. |
+| Check lecture d IP hors primitive (ip_de_requete, ADOC79) | OK | check_ip_primitive : OK — aucune lecture d'IP hors de la primitive (1 lecteur(s) historique(s) gelé(s)). |
+| Check Celery task signatures — no new unsafe task signature (YDATA14) | OK | check_celery_tasks: OK. |
+| Check scheduled management commands (AUD231) | OK | check_commandes_planifiees: OK. |
+| Test the scheduled-commands checker itself (AUD231) | OK | Ran 11 tests : OK |
+| Test the exports-bornes checker itself (APRF28) | OK | Ran 12 tests : OK |
+| Mono-devise MAD — montant+devise ensemble, registre a jour, 0 constat (YDATA22/ENF13) | OK | check_money_monodevise --check: document a jour. |
+| Invariants DB — 0 ecart CheckConstraint, registre a jour (YDATA19/ENF13) | OK | check_db_invariants: docs/db-invariants-gap.md OK (à jour, 0 écart). |
+| Check get_or_create/update_or_create — no new unguarded call (YDATA15) | OK | check_get_or_create: OK. |
+| Test the read-modify-write checker itself (YDATA16) | OK | Ran 18 tests : OK |
+| Lint backend (flake8) | OK | (aucune sortie) |
+| Test the IP-primitive checker itself (ADOC79) | OK | Ran 10 tests : OK |
+| Check fan-outs beat scopés aux sociétés actives (AUD415) | OK | check_beat_active_companies : OK — tout fan-out beat passe par active_companies() (allowlist respectée). |
+| Test the beat-active-companies checker itself (AUD415) | OK | Ran 44 tests : OK |
+| Check unique constraints are tenant-scoped (YDATA18) | OK | check_unique_scoping: OK — every business unique is company-scoped or allowlisted. |
+| Test the unique-scoping checker itself (YDATA18) | OK | Ran 13 tests : OK |
+| Check migration safety — 3-step constraints + name drift (YDATA20) | OK | check_migration_safety: OK — no unsafe migration outside the allowlist. |
+| Test the migration-safety checker itself (YDATA20) | OK | Ran 8 tests : OK |
+| Check read-modify-write locking on shared counters (YDATA16) | OK | check_read_modify_write: OK — no unlocked read-modify-write outside the allowlist. |
+| Test the tenant-isolation checker itself (YDATA21) | OK | Ran 22 tests : OK |
+| Check viewset tenant base vs model scope (AUD834) | OK | check_viewset_model_scope : OK — 306 vue(s) a base tenant, chacune sur un modele porteur de company ou scopee autrement (0 bypass documente(s)). |
+| Check multi-tenant view isolation (YDATA21) | OK | check_tenant_isolation: OK — every business view is company-scoped or allowlisted. |
+| Check MouvementStock passe par son service unique (AUD223) | OK | check_mouvement_stock_service : OK — aucune création directe de MouvementStock hors du service (allowlist respectée). |
+| Test the viewset-model-scope checker itself (AUD834) | OK | Ran 15 tests : OK |
+| Test the MouvementStock-service checker itself (AUD223) | OK | Ran 17 tests : OK |
+| Test the tier-only write-route checker itself (ADRG79) | OK | Ran 5 tests : OK |
+| Check cross-app FK serializer scoping (AUD601) | OK | check_fk_scoping: OK — 471 FK cross-app écrivables, toutes validées même-société ou allowlistées. |
+| Check write routes are never guarded by the tier alone (ADRG79) | OK | check_palier_seul : OK (550 routes en dette gelée). |
+| Check reglages lus declares (ADEP20) | OK | check_settings_declares: OK — 0 clé(s) non déclarée(s) gelée(s), aucune nouvelle. |
+| Test the FK-scoping checker itself (AUD601) | OK | Ran 25 tests : OK |
+| Check @action permissions are never silently overridden (AUD421) | OK | check_action_permission_override : OK — aucun get_permissions() à branchement brut n'affaiblit une @action déclarée (allowlist respectée). |
+| Test the liens client absolus (AFAC94) checker itself | OK | Ran 7 tests : OK |
+| Check liens client absolus (AFAC94) | OK | check_liens_client_absolus: OK — 1 lien(s) relatif(s) gelé(s), aucun nouveau. |
+| Test the action-permission checker itself (AUD421) | OK | Ran 18 tests : OK |
+| Test the reglages lus declares (ADEP20) checker itself | OK | Ran 6 tests : OK |
+
+**`stage-names`, 200 gardes**
+
+| Garde | État | Dernière ligne |
+|---|---|---|
+| Tests de la garde des ancres d aide (PEM8) | OK | Ran 5 tests : OK |
+| Check ancres d aide de la prise en main : ancres et chemins reels (PEM8) | OK | check_ancres_aide : 24 geste(s), 0 défaut(s). |
+| Garde mojibake du guide utilisateur : aucune ligne Ã/â€/Â, UTF-8 valide (ACAL334) | OK | Ran 7 tests : OK |
+| Tests des crochets api-fuzz : le fuzzeur ne se verrouille jamais dehors (ENF1b) | OK | ENF11 ids de chemin : 0 opérations avec id réel, 3 sans inventaire, 0 avec id aléatoire conservé |
+| Tests nginx : X-Forwarded-Proto amont relaye seulement depuis un pair de confiance (ASEC52) | OK | Ran 3 tests : OK |
+| Tests nginx : login de l admin Django en login_limit (ASEC47) | OK | Ran 4 tests : OK |
+| Tests nginx : no-store sur l API seulement, en-tetes de securite herites (ADEP5) | OK | Ran 17 tests : OK |
+| Tests Caddy : IP Cloudflare crue seulement avec le secret de relais du Worker (ADEP103) | OK | Ran 14 tests : OK |
+| Tests de l installation du serveur (unites systemd versionnees, ADCG96) | OK | Ran 4 tests : OK |
+| Check date du jour en UTC : plus de nouveau toISOString().slice(0, 10) (ADEV73) | OK | check_date_jour_utc : OK |
+| Tests de la garde date du jour UTC (ADEV73) | OK | Ran 7 tests : OK |
+| Check fetchAllPages sans taille de page (page_size, APRF29) | OK | check_fetchallpages_taille_page : OK (56 appel(s) en exception datée) |
+| Test the fetchallpages-taille-page checker itself (APRF29) | OK | Ran 9 tests : OK |
+| Check echeances reglementaires du moteur (AMOT74 : rouge 30 j avant chaque fin de validite) | OK | check_echeances_reglementaires : OK (3 echeance(s) surveillee(s), fenetre 30 j, au 2026-12-28) |
+| Tests de la garde echeances reglementaires (AMOT74) | OK | Ran 12 tests : OK |
+| Check garde de contact : touche / wa.me / e-mail passent par peut_contacter (ACRM50) | OK | check_garde_contact : OK |
+| Tests symboles du moteur sans lecteur (AMOT75) | OK | Ran 7 tests : OK |
+| Check repli TVA : plus de taux_tva or <non nul> dans ventes (AMOT73) | OK | check_taux_tva_repli : OK |
+| Tests de la garde repli TVA (AMOT73) | OK | Ran 7 tests : OK |
+| Tests check_money_fields : cles d exception par contenu (ADEP25) | OK | Ran 4 tests : OK |
+| Tests de la garde determinisme des tests (ADEP24) | OK | Ran 9 tests : OK |
+| Tests celery tasks (ADEP21) | OK | Ran 9 tests : OK |
+| Tests garde CVE HIGH/CRITICAL (ENF12) | OK | Ran 6 tests : OK |
+| Tests gardes CVE de dependency-audit.yml bloquantes (pipefail, ADCG62) | OK | Ran 2 tests : OK |
+| Tests garde score de mutation (ENF12) | OK | Ran 5 tests : OK |
+| Tests budgets Lighthouse (ENF12) | OK | Ran 5 tests : OK |
+| Tests exceptions permanentes signees (ENF14) | OK | Ran 5 tests : OK |
+| Tests de la sequence de deploy unique (auto-deploy.sh au banc, ADCG1) | OK | Ran 29 tests : OK |
+| Tests fk scoping m2m (ADEP21) | OK | Ran 5 tests : OK |
+| Tests db invariants (ADEP21) | OK | Ran 13 tests : OK |
+| Tests on_delete (ADEP21) | OK | Ran 7 tests : OK |
+| Tests stage names (ADEP21) | OK | Ran 12 tests : OK |
+| Tests money monodevise (ADEP21) | OK | Ran 13 tests : OK |
+| Tests check_naive_datetime : cles d exception par contenu (ADEP25) | OK | Ran 6 tests : OK |
+| Tests extraction i18n (ADEP21) | OK | Ran 16 tests : OK |
+| Tests plan_lanes append-only (ADEP21) | OK | Ran 15 tests : OK (skipped=3) |
+| Tests litteraux de stages (ADEP21) | OK | Ran 14 tests : OK |
+| Tests plan_progress (ADEP21) | OK | Ran 18 tests : OK |
+| Check filtre de chemins ci.yml : lectures croisees frontend (ADEP13) | OK | check_filtre_chemins_ci : OK |
+| Tests plan_lanes (ADEP21) | OK | Ran 112 tests : OK |
+| Tests de la garde filtre de chemins (ADEP13) | OK | Ran 6 tests : OK |
+| Tests des bases gelees de check_platform (ADCG77) | OK | Ran 2 tests : OK |
+| Test the market-mode parity checker itself (QJR231) | OK | Ran 18 tests : OK |
+| Check market-mode enumeration parity (QJR231) | OK | [check_modes_marche] OK : les six sites sont en parité avec ['agricole', 'commercial', 'industriel', 'residentiel'] (backend/django_core/apps/ventes/contracts/modes_march |
+| Platform-kernel guards (check_platform — ARC8/26/11/6) | OK | check_platform: OK |
+| Check for new source-regex tests (QJR239) | OK | [check_tests_source_regex] ATST53 - stock gele : 130 test(s) front, 145 test(s) back, 12 code(s) de permission hors registre. |
+| Check .dockerignore : aucun motif racine-seul non justifie (ADEP4) | OK | check_dockerignore : OK |
+| Tests de la garde .dockerignore (ADEP4) | OK | Ran 4 tests : OK |
+| Test the source-regex checker itself (QJR239) | OK | Ran 19 tests : OK |
+| Check parite image de prod <-> environnements CI (ADEP2) | OK | check_parite_image_ci : OK |
+| Tests de la garde parite image/CI (ADEP2) | OK | Ran 12 tests : OK |
+| Check module registry <-> frontend consistency (ODX21) | OK | [check_modules] OK - 87 backend manifests, 21 frontend module.config, all correlated. |
+| Tests de la garde de contact (ACRM50) | OK | Ran 11 tests : OK |
+| Tests de la garde apps parquées (SOLMVP53) | OK | Ran 14 tests : OK |
+| Check apps parquées (SOLMVP53 — aucun import/FK/url/beat vers une app sortie) | OK | check_parked_apps : OK — aucune référence vers les 47 apps parquées (imports, FK, urls, beat, frontend, contrat de coquille). |
+| Test the API-contract checker itself | OK | Ran 49 tests : OK |
+| Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) | ECHEC | Ran 47 tests : FAILED (failures=1) |
+| Check pipeline stage names against STAGES.py | OK | Stage names consistent with STAGES.py. |
+| Check front<->back API contract (aucun appel vers une route inexistante) | OK | OK : 2465 appel(s) frontend verifies, tous resolus vers une route backend reelle (0 dette(s) historique(s) en base de reference, dont 0 desormais corrigee(s)). |
+| Check routes crm appelees (ACRM49 - aucune route servie sans appelant) | OK | check_routes_appelees : OK - 198 routes crm, 18 dette(s) A_CORRIGER motivee(s). |
+| Test the routes-appelees checker itself (ACRM49) | OK | Ran 14 tests : OK |
+| Check paramètres de requête frontend ⊆ schéma OpenAPI (ENF D1 : aucun ?x= non déclaré) | OK | OK : aucun paramètre de requête frontend hors contrat (1057 vérifiés). |
+| Docs calepinage cohérentes avec le code (ACAL333) | OK | Ran 3 tests : OK |
+| Check parité tunnel <-> webhook CRM (aucune clé perdue à l'arrivée) | OK | OK : 75 cle(s) du registre du tunnel en parite avec backend/django_core/apps/crm/webhooks.py. |
+| Test the lead-webhook parity checker itself (QJR230) | OK | Ran 22 tests : OK |
+| Tests de la garde paramètres de requête frontend (ENF D1) | OK | Ran 14 tests : OK |
+| Check OpenAPI response shapes (aucun agrégat ne se déclare « un objet ») | OK | OK : 0 forme vide, 0/0 « unable to guess serializer », 0 endpoint(s) agrege(s) en dette (dont 0 desormais corrige(s)). |
+| Check listes de choix à source déclarée (PACT159) | OK | OK : 90 liste(s) de choix frontend a source declaree, toutes alignees sur le vocabulaire du serveur. |
+| Test the declared-choices checker itself (PACT159) | OK | Ran 35 tests : OK |
+| Check miroirs du vocabulaire de rôles (STKCAT2) | OK | OK : 18 roles de composition (source core/product_roles.py ROLES_DEVIS), identiques dans les quatre miroirs (backend models / libelles / familles / solar.js). |
+| Check écrans atteignables (aucun écran livré hors du menu) | OK | OK : 1137 ecran(s) sous features/+pages/, aucun NOUVEL ecran inatteignable ni placeholder devant un ecran reel (0 dette(s) historique(s) gelee(s), dont 0 desormais branch |
+| Check API response shapes (aucun mock ne contredit le serveur) | OK | OK : 418 endpoint(s) agrege(s) + 440 ressource(s) a serialiseur sous contrat, aucun mock de test ne contredit le serveur (0 dette(s) historique(s)). |
+| Test the OpenAPI-shapes checker itself (PACT7) | OK | Ran 22 tests : OK |
+| Test the reachable-screens checker itself | OK | Ran 49 tests : OK |
+| Check listes paginées lues en entier (aucune lecture de la page 1, ADOC38) | OK | check_liste_page1: OK — 82 site(s) historique(s) gelé(s) (dont 65 endpoint(s) non paginé(s) du registre), aucune nouvelle liste lue sur la page 1. |
+| Test the page-1-list checker itself (ADOC38) | OK | Ran 29 tests : OK |
+| Check except larges journalisants (aucun handler silencieux, ENF22) | OK | check_except_larges: OK (0 site(s) silencieux gelé(s)). |
+| Tests de la garde des tests sautés (ADCG82) | OK | Ran 6 tests : OK |
+| Check écrans publicité (page 1 / échec de chargement avalé, AACQ77) | OK | check_adsengine_ecrans: OK — 0 site(s) historique(s) gelé(s), aucun nouveau. |
+| Tests du generateur de clauses audit_tache (AMET80-82) | OK | Ran 25 tests : OK (skipped=2) |
+| Test the adsengine-screens checker itself (AACQ77) | OK | Ran 6 tests : OK |
+| Test the broad-except checker itself (ENF22) | OK | Ran 10 tests : OK |
+| Check point unique d ecriture des notifications (APAR63) | OK | check_notify_point_unique: OK — 0 site(s) historique(s) gelé(s), aucune nouvelle écriture hors notify(). |
+| Test the notify-single-point checker itself (APAR63) | OK | Ran 7 tests : OK |
+| Check surfaces portail sans écran (route mes-*/mon-*/ma-*/client/* sans appelant, ADOC147) | OK | check_portail_surfaces : OK — 0 surface(s) GATED listée(s), aucune route self-service sans écran. |
+| Test the portal-surfaces checker itself (ADOC147) | OK | Ran 11 tests : OK |
+| Test the SQL-agent Postgres role provisioning (AANA30) | OK | Ran 6 tests : OK |
+| Test the API-shapes checker itself | OK | Ran 103 tests : OK |
+| Test the parameterized-path reachability rule (CALX56) | OK | Ran 16 tests : OK |
+| Tests de la garde d acceptation (AMET88) | OK | Ran 30 tests : OK |
+| Check acceptation : taches cochees a preuve executable couvertes ou en dette (AMET88) | OK | OK — toute tâche cochée à preuve est couverte ou en dette gelée. |
+| Check tests sautés = environnement signé (ENF23) | OK | check_tests_sautes_environnement: OK — 135 saut(s), tous signés (environnement). |
+| Check parcours : tables PA* valides (declencheur, entree, checkpoint, regle aval, symboles, portes) (AMET98) | OK | Tables de parcours : 7 table(s), 85 étape(s), 0 échec(s) ; dette gelée sans portes : PA5, PA7. |
+| Check seuils électriques (aucun seuil sans source, CALX250) | OK | OK : 66 littéral(aux) numérique(s) analysé(s) dans 26 fichier(s), aucun NOUVEAU sans source (0 dette(s) historique(s) gelée(s), dont 0 désormais sourcée(s) ou disparue(s) |
+| Test the electrical-threshold-source checker itself (CALX250) | OK | Ran 29 tests : OK |
+| Tests de la garde des parcours et du rejeu (AMET98) | OK | Ran 29 tests : OK |
+| Check tâches mixtes (une moitié livrée ne peut pas être cochée) | OK | OK : 668 tache(s) mixte(s) lue(s), aucune moitie manquante nouvelle (0 dette(s) historique(s), dont 0 desormais corrigee(s)). |
+| Test the mixed-task checker itself (PACT12) | OK | Ran 17 tests : OK |
+| Check tâches de plan (aucune ne commande du travail mort) | OK | FORME 5 : 12 tache(s) v2 gelee(s), 132 tache(s) v3. |
+| Check duplicata littéral >= 6 lignes (ACAL345, base décroissante) | OK | Ces dettes resorbees peuvent quitter la base : python scripts/check_duplicats_litteraux.py --write-baseline |
+| Test the plan-task wiring checker itself | OK | Ran 58 tests : OK |
+| Test the literal-duplicate checker itself (ACAL345) | OK | Ran 10 tests : OK |
+| Check propriété des fichiers (OWN — un propriétaire par fichier, tâches routées) | OK | OK — 21372 fichiers, chacun à UN propriétaire parmi 22 ; 30 plans vérifiés ; 67 surfaces append-only |
+| Check registre des audits (unites.yml <-> dossiers, AMET91) | OK | Registre des audits : unites.yml cohérent avec dossiers et plans. |
+| Tests du registre des audits (AMET91) | OK | Ran 21 tests : OK |
+| Test the file-ownership checker itself (OWN) | OK | Ran 44 tests : OK |
+| Check one engine (ADEP108 — no new call of the five design kernels) | OK | check_moteur_unique : OK — 20 appelant(s) restant(s) hors de apps/ventes/conception/, aucun nouveau. |
+| Test the one-engine checker itself (ADEP108) | OK | Ran 6 tests : OK |
+| Test the anti-jargon checker itself (EZ16) | OK | Ran 16 tests : OK |
+| Check no raw JSON / bare error object is shown to the user (EZ16) | OK | [check_frontend_errors] OK - 1768 fichiers, aucun JSON brut ni toast d'erreur nu. |
+| Check test determinism (no sleeps / unfrozen live-clock assertions) | OK | Test-determinism guard: no sleeps / unfrozen live-clock assertions found. |
+| Test the orphan-service checker itself (CALX57) | OK | Ran 27 tests : OK |
+| Check heavy tests carry a @tag (WOW5 — keep the fast tier fast) | OK | check_test_tags: OK — tous les tests lourds sont étiquetés. |
+| Check no app has both tests.py and tests/ (ERR-QAH-CRM-TESTS-MASQUES — package silently shadows the module) | OK | OK: aucune app ne porte a la fois tests.py et tests/. |
+| Test the test-package-shadow checker itself | OK | Ran 4 tests : OK |
+| Check invariant registry (docs/invariants.md still points at real tests) | OK | Invariant registry OK — 19 reference(s) resolve to a real test. |
+| Tests registre des invariants : fichier absent = rouge (ADCG81) | OK | Ran 7 tests : OK |
+| Check services appelés (aucun service livré sans appelant) | OK | OK : 1382 fonction(s) publique(s) de service lue(s) dans 307 module(s), aucune NOUVELLE sans appelant (0 dette(s) historique(s) gelee(s), dont 0 desormais branchee(s)). |
+| Check CODEMAP structural fingerprint | OK | docs/CODEMAP.md plan fingerprint OK (7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a). |
+| Check carte de l ERP de l assistant a jour (menus, ecrans, actions, droits) | OK | OK : carte de l'ERP à jour (31169 caractères). |
+| Tests des baux plan_claims (ADCG85, ADCG86), du crochet garde_agents et du registre des verdicts | OK | Ran 34 tests : OK |
+| Tests empreinte CODEMAP : montee de version seule (ADCG65) | OK | Ran 3 tests : OK |
+| Tests de la carte de l ERP de l assistant (couverture, fraicheur) | OK | Ran 5 tests : OK |
+| Check plafonds METHODE (450) et SKILL d audit (80) (ADCG78) | OK | METHODE et SKILL sous leurs plafonds. |
+| Tests du lint de dossier (AMET92) | OK | Ran 17 tests : OK |
+| Check for unsafe migration DDL patterns (YOPSB4) | OK | check_safe_migrations: OK — no unsafe pattern outside the allowlist. |
+| Test the safe-migrations checker itself (YOPSB4) | OK | Ran 10 tests : OK |
+| Validate docs/BUILD_ORDER.yml (SCA5 — acyclic DAG, parseable thresholds, no orphaned plan prefix) | OK | BUILD_ORDER.yml valide : DAG acyclique, seuils parseables, aucun préfixe orphelin. |
+| Test the BUILD_ORDER.yml checker itself (SCA5) | OK | Ran 17 tests : OK |
+| Check écritures Odoo (règle | OK | check_odoo_writes : OK — tout appel Odoo est une lecture, sauf les ecritures declarees (crm.lead.write, account.move.create, account.payment.create). |
+| Test the Odoo-writes checker itself (CRX11) | OK | Ran 24 tests : OK |
+| Test the testdb-cache safety guard itself (WOW8 — a wrong DELTA verdict false-greens a stale schema) | OK | Ran 26 tests : OK |
+| Test the backend-test shard split itself (WOW-CI2 — completude du decoupage) | OK | Ran 20 tests : OK |
+| Test the frontend-test lane split itself (WOW-CI4 — completude du decoupage) | OK | Ran 15 tests : OK |
+| Check frontend test-runner coverage (ERR-QAH-CI-TESTS-JS-JAMAIS-EXECUTES — aucun *.test.* sous frontend/src ramasse par ZERO lanceur) | OK | check_frontend_test_runner_coverage : OK — tous les fichiers *.test.* sous frontend/src sont ramasses par au moins un lanceur (suffixes couverts : ['js', 'jsx', 'mjs']). |
+| Test the frontend test-runner coverage checker itself (ERR-QAH-CI-TESTS-JS-JAMAIS-EXECUTES) | OK | Ran 10 tests : OK |
+| Tests du lanceur de sondes (AMET93) | OK | Ran 17 tests : OK |
+| Test the ci.yml changes filter itself (AUD826 — scripts/ est une surface backend) | OK | Ran 49 tests : OK |
+| Check query-budget test coverage (endpoints "enforced" doivent avoir un test de budget) | OK | check_query_budgets: OK — 27 endpoint(s) gardé(s) ont un test de budget. |
+| Test the query-budgets checker itself (AUD831) | OK | Ran 20 tests : OK |
+| Check documents calepinage (un document déclaré a un rendu, CALX329) | OK | check_documents_calepinage : OK — chaque document déclaré a un rendu (ou un motif « produit ailleurs » vérifié), aucun rendu orphelin. |
+| Test the declared-document-renders checker itself (CALX329) | OK | Ran 20 tests : OK |
+| Check tenant distinctness (a "second tenant" in a test must be a real second row) | OK | Tenant-distinctness guard: every test that builds a second tenant really builds one. |
+| Test the calepinage-actions-consumed checker itself (CALX381) | OK | Ran 22 tests : OK |
+| Check onglets calepinage testés (un onglet du rail arrive avec son test, CALX383) | OK | OK : 43 onglet(s) lu(s), aucune cle dupliquee, aucun contournement du registre, aucun NOUVEL onglet sans test (0 dette(s) historique(s) gelee(s), dont 0 desormais testee( |
+| Check decisions : aucune tache conditionnelle sur une decision repondue (AMET94) | OK | OK : decisions coherentes avec les taches (0 signalement(s)). |
+| Tests de la garde decisions (AMET94) | OK | Ran 16 tests : OK |
+| Test the tenant-distinctness checker itself | OK | Ran 15 tests : OK |
+| Test the onglets-tested checker itself (CALX383) | OK | Ran 12 tests : OK |
+| Test the constants-provenance checker itself (CALX384) | OK | Ran 11 tests : OK |
+| Check provenance constantes calepinage (aucune constante numérique nue, CALX384) | OK | OK : 283 fichier(s) de apps/calepinage/services/ lu(s), aucune constante numérique sans provenance. |
+| Test the two-halves-contract checker itself (CALX385) | OK | Ran 9 tests : OK |
+| Check frontière calepinage (aucun import neuf ao/ged/visites.models, CALX372) | OK | OK : 439 fichier(s) de apps/calepinage/ lu(s) (hors tests), aucun import interdit hors base (2 dette(s) historique(s) gelée(s) ; apps.visites.selectors admis). |
+| Check contrats calepinage deux moitiés (aucun contrat à une seule moitié, CALX385) | OK | OK : 104 échantillon(s) lu(s), tous cités côté serveur, aucun échantillon sans moitié cliente hors base à jour (0 dette(s) historique(s) gelée(s)). |
+| Tests de la garde des ancres (AMET83) | OK | Ran 11 tests : OK |
+| Check format des lignes ERR-PROD : Signature, test rouge dans le module existant (BPQ13) | OK | check_err_prod : OK |
+| Tests de la garde ERR-PROD (BPQ13) | OK | Ran 7 tests : OK |
+| Test the calepinage-frontier checker itself (CALX372) | OK | Ran 19 tests : OK |
+| Test des garde-fous des scripts de QA de nuit (QAH11) | ECHEC | Ran 46 tests : FAILED (failures=1, skipped=7) |
+| Check aucun instantané anonymisé suivi par git (var/anon, *.anon.json.gz) | OK | OK : aucun instantane anonymise suivi (37714 fichiers vus). |
+| Tests de la garde des instantanés anonymisés (ATST52) | OK | Ran 4 tests : OK |
+| Check aucun nom de commande de gestion partagé entre deux apps | OK | OK : aucun nom de commande de gestion partagé entre deux apps. |
+| Test the nightly alert-gate decision (CAD177) | OK | Ran 17 tests : OK |
+| Tests ordre des etapes du nocturne release-verify (build avant vitest, ADCG68) | OK | Ran 3 tests : OK |
+| Tests scenarios Locust : page dans les bornes, client avec e-mail (ADCG73) | OK | Ran 7 tests : OK |
+| Check écrivains du layout calepinage (aucun écran hors atelier, ACAL317) | OK | check_calepinage_ecrivains_layout: OK — seul l'atelier réécrit le document entier (0 passif(s) gelé(s)). |
+| Check ancres des taches v3 : fichier::symbole resolu, jamais fichier:ligne nu (AMET83) | OK | Ancres de taches : 65 tache(s) v3 verifiee(s), 160 ancre(s) fichier::symbole ; 4 tache(s) v2, 0 ancre(s) derivee(s) (rapport seul) ; 0 echec(s) bloquant(s), 0 en rapport. |
+| Check forme du code sur le diff (C20, AMET85) | OK | check_forme_code : OK — forme du code conforme (C20). |
+| Test the écrivains du layout calepinage (aucun écran hors atelier, ACAL317) checker itself | OK | Ran 5 tests : OK |
+| Check écrivain unique de Calepinage.resultat (ACAL321) | OK | check_resultat_ecrivain_unique: OK — 0 écriture(s) directe(s) historique(s) gelée(s), aucune nouvelle. |
+| Test the écrivain unique de Calepinage.resultat (ACAL321) checker itself | OK | Ran 5 tests : OK |
+| Test the forme du code (C20, AMET85) checker itself | OK | Ran 15 tests : OK |
+| Check dossier d audit v3 : 6 regles du gabarit (AMET92) | OK | Dossiers d'audit v3 conformes au gabarit. |
+| Check tests squelettes (skip inconditionnel, ACAL341) | OK | check_tests_skips_inconditionnels: OK — 0 test(s) squelette(s) gelé(s), aucun nouveau. |
+| Test the tests squelettes (skip inconditionnel, ACAL341) checker itself | OK | Ran 6 tests : OK |
+| Check saisies électriques branchées (lecteur backend + écrivain d écran, ACAL322) | OK | check_saisies_electriques_branchees: OK — 0 dette(s) gelée(s). |
+| Test the saisies électriques branchées (lecteur backend + écrivain d écran, ACAL322) checker itself | OK | Ran 10 tests : OK |
+| Check routes GET calepinage sous contrat (ACAL348) | OK | check_calepinage_routes_sous_contrat: OK — 94 route(s) GET, 0 dette(s) gelée(s). |
+| Test the routes GET calepinage sous contrat (ACAL348) checker itself | OK | Ran 5 tests : OK |
+| Test the gardes à dépôt déplacé (ADEP27) checker itself | OK | Ran 2 tests : OK |
+| Test the verificateur de sortie unittest (ADEP14) checker itself | OK | Ran 6 tests : OK |
+| Test the dockerfiles construits (ADEP6) checker itself | OK | Ran 9 tests : OK |
+| Check clés du document roof_layout_v2 (exemple + écrivain, ACAL343) | OK | check_calepinage_cles_document: OK — 919 source(s) lue(s), 0 dette(s) gelée(s) ; clés non rattachées : aucune. |
+| Check proxys relayant le contrat (ADEV72) | OK | check_proxy_relaie_contrat: OK — 1 proxy(s), 0 dette(s) connue(s). |
+| Test the proxys relayant le contrat (ADEV72) checker itself | OK | Ran 5 tests : OK |
+| Check champs ecran sans consommateur (AGNR41) | OK | check_champs_ecran_sans_consommateur: OK — 4 champ(s) gelé(s), aucun nouveau. |
+| Test the champs ecran sans consommateur (AGNR41) checker itself | OK | Ran 6 tests : OK |
+| Test the clés du document roof_layout_v2 (exemple + écrivain, ACAL343) checker itself | OK | Ran 11 tests : OK |
+| Check page_size front sous le plafond serveur (APAR65) | OK | check_page_size_front: OK — plafond serveur 200, 0 dette(s) gelée(s), aucune nouvelle. |
+| Check placement des tests : aucun fichier de test neuf nomme par id de tache (AMET84) | OK | check_test_placement : OK — placement des tests conforme (AMET84). |
+| Check polices PDF : aucun @font-face au nom d une police systeme de l image (APDF51) | OK | Aucun @font-face homonyme d'une police systeme (APDF51). |
+| Check actions calepinage consommées (aucune @action sans appelant, CALX381) | OK | OK : 315 @action lue(s), aucune NOUVELLE sans consommateur (0 dette(s) historique(s) gelee(s), dont 0 desormais branchee(s)). |
+| Test the page_size front sous le plafond serveur (APAR65) checker itself | OK | Ran 7 tests : OK |
+| Tests de la garde polices PDF (APDF51) | OK | Ran 4 tests : OK |
+| Check retard de touche defini en un seul endroit (ALEA43) | OK | check_retard_unique : OK — « en retard » n'est défini qu'en un seul endroit (controle_suivi.py). |
+| Test the retard-unique checker itself (ALEA43) | OK | Ran 10 tests : OK |
+| Test the refus du calepinage en clair (ACAL2062) checker itself | OK | Ran 10 tests : OK |
+| Tests de la garde de placement des tests (AMET84) | OK | Ran 10 tests : OK |
+| Check refus du calepinage en clair (ni numéro ni nom technique, ACAL2062) | OK | check_calepinage_refus_clairs: OK — 391 source(s) lue(s), messages lus : modele 31, serialiseur 15, service 960, vue 65 ; 0 dette(s) gelée(s). |
+| Test the get_or_create en lecture seule (ADEP29) checker itself | OK | Ran 36 tests : OK |
