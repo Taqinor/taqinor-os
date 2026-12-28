@@ -36,8 +36,8 @@ from .serializers import (
     LigneReceptionFournisseurSerializer, ReceptionFournisseurSerializer,
 )
 from .series_reception import (
-    numeros_hors_commande, refuser_deja_en_stock, refuser_repetitions, saisies_gardees,
-    series_en_trop,
+    note_en_trop, numeros_hors_commande, refuser_deja_en_stock, refuser_repetitions,
+    refuser_trop_de_numeros, saisies_gardees, series_en_trop,
 )
 from .services_verrous import verrouiller_commande
 
@@ -141,7 +141,10 @@ class LigneReceptionAbimeeSerializer(LigneAbimeeMixin, LigneReceptionFournisseur
         partiel = self.root.partial
         if partiel and 'quantite' not in attrs:
             return attrs
-        return super().validate(attrs)
+        # Trop de numéros : refusé plus haut, en disant l'article et le numéro.
+        numeros = attrs.pop('numeros_serie', None)
+        attrs = super().validate(attrs)
+        return attrs if numeros is None else {**attrs, 'numeros_serie': numeros}
 
 
 def _lot_de_page(receptions):
@@ -209,6 +212,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         validated_data.pop('modifiee_le_lu', None)
         autres = validated_data.pop('autres', [])
         lignes = validated_data['lignes']
+        refuser_trop_de_numeros(lignes)
         with transaction.atomic():
             commande = verrouiller_commande(validated_data['bon_commande'].pk)
             if commande.statut == commande.Statut.ANNULE:  # entre-temps
@@ -229,6 +233,7 @@ class ReceptionAvecTropRecuSerializer(ReceptionFournisseurSerializer):
         bon = validated_data.get('bon_commande')
         if bon is not None and bon.pk != reception.bon_commande_id:
             raise ConflitEtat('Le bon de commande d’une réception ne change pas.')
+        refuser_trop_de_numeros(lignes)
         with transaction.atomic():
             verrouiller_commande(reception.bon_commande_id)
             verrouiller_brouillon(reception, lu_le)
@@ -293,7 +298,7 @@ def note_reception(bon_commande, saisie):
     lignes = [f'Réception par le BCF {bon_commande.reference}', (saisie.get('note') or '').strip()]
     series_en_trop = [n for rec in saisie['receptions'] for n in rec.get('series_en_trop') or []]
     if series_en_trop:
-        lignes.append('Numéros de série en trop, non enregistrés : ' + ', '.join(series_en_trop))
+        lignes.append(note_en_trop(series_en_trop))
     return '\n'.join(ligne for ligne in lignes if ligne)
 
 

@@ -510,8 +510,9 @@ def intervention_photos(intervention):
     le stockage objet générique. Renvoie le queryset trié (récentes d'abord)."""
     from django.contrib.contenttypes.models import ContentType
     from apps.records.models import Attachment
+    from .pieces_retirees import sans_pieces_retirees
     ct = ContentType.objects.get_for_model(Intervention)
-    return (Attachment.objects
+    return (sans_pieces_retirees(Attachment.objects)
             .filter(content_type=ct, object_id=intervention.id,
                     company=intervention.company)
             .select_related('uploaded_by')
@@ -566,11 +567,12 @@ def precharger_photos(interventions, shotlists=None):
         return
     from django.contrib.contenttypes.models import ContentType
     from apps.records.models import Attachment
+    from .pieces_retirees import sans_pieces_retirees
     par_id = {i.id: i for i in interventions}
     for interv in interventions:
         setattr(interv, PHOTOS_PRECHARGEES_ATTR, [])
     ct = ContentType.objects.get_for_model(Intervention)
-    pieces = (Attachment.objects
+    pieces = (sans_pieces_retirees(Attachment.objects)
               .filter(content_type=ct, object_id__in=list(par_id))
               .select_related('uploaded_by')
               .order_by('-created_at', 'id'))
@@ -653,9 +655,12 @@ def display_filename(att):
     """Nom de fichier sans le préfixe technique de créneau, ni le montant qu'un
     lecteur sans le droit des prix ne lit pas (``records.selectors.nom_lu``)."""
     from apps.records.selectors import nom_lu
+    from core.texte_libre import TexteLu
     name = nom_lu(att)
     if name.startswith(_SLOT_PREFIX) and _SLOT_SEP in name:
-        return name.split(_SLOT_SEP, 1)[1]
+        # ``split`` rend un texte ordinaire : sans ce type, la vue rejugerait
+        # le nom avec la détection large du texte libre.
+        return TexteLu(name.split(_SLOT_SEP, 1)[1])
     return name
 
 

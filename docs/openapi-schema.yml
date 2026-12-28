@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5549, operations: 8435, components: 4344}
+counts: {paths: 5553, operations: 8439, components: 4345}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1789,6 +1789,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/argent/ -> django_installations_chantiers_argent_retrieve
 - post /api/django/installations/chantiers/{id}/avancer-etape/ -> django_installations_chantiers_avancer_etape_create
 - get /api/django/installations/chantiers/{id}/besoin-materiel/ -> django_installations_chantiers_besoin_materiel_retrieve
+- get /api/django/installations/chantiers/{id}/changement-client/ -> django_installations_chantiers_changement_client_retrieve
 - post /api/django/installations/chantiers/{id}/checklist-photo/ -> django_installations_chantiers_checklist_photo_create
 - get /api/django/installations/chantiers/{id}/checklist/ -> django_installations_chantiers_checklist_retrieve
 - post /api/django/installations/chantiers/{id}/cocher-checklist/ -> django_installations_chantiers_cocher_checklist_create
@@ -3217,6 +3218,7 @@ operations:
 - patch /api/django/stock/blocages-qualite/{id}/ -> django_stock_blocages_qualite_partial_update
 - put /api/django/stock/blocages-qualite/{id}/ -> django_stock_blocages_qualite_update
 - post /api/django/stock/blocages-qualite/{id}/lever/ -> django_stock_blocages_qualite_lever_create
+- get /api/django/stock/bon-de-pose/ -> django_stock_bon_de_pose_retrieve
 - get /api/django/stock/bons-commande-fournisseur/ -> django_stock_bons_commande_fournisseur_list
 - post /api/django/stock/bons-commande-fournisseur/ -> django_stock_bons_commande_fournisseur_create
 - get /api/django/stock/bons-commande-fournisseur/achats-hors-contrat/ -> django_stock_bons_commande_fournisseur_achats_hors_contrat_retrieve
@@ -6053,6 +6055,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/argent/ -> v1_installations_chantiers_argent_retrieve
 - post /api/v1/installations/chantiers/{id}/avancer-etape/ -> v1_installations_chantiers_avancer_etape_create
 - get /api/v1/installations/chantiers/{id}/besoin-materiel/ -> v1_installations_chantiers_besoin_materiel_retrieve
+- get /api/v1/installations/chantiers/{id}/changement-client/ -> v1_installations_chantiers_changement_client_retrieve
 - post /api/v1/installations/chantiers/{id}/checklist-photo/ -> v1_installations_chantiers_checklist_photo_create
 - get /api/v1/installations/chantiers/{id}/checklist/ -> v1_installations_chantiers_checklist_retrieve
 - post /api/v1/installations/chantiers/{id}/cocher-checklist/ -> v1_installations_chantiers_cocher_checklist_create
@@ -7436,6 +7439,7 @@ operations:
 - patch /api/v1/stock/blocages-qualite/{id}/ -> v1_stock_blocages_qualite_partial_update
 - put /api/v1/stock/blocages-qualite/{id}/ -> v1_stock_blocages_qualite_update
 - post /api/v1/stock/blocages-qualite/{id}/lever/ -> v1_stock_blocages_qualite_lever_create
+- get /api/v1/stock/bon-de-pose/ -> v1_stock_bon_de_pose_retrieve
 - get /api/v1/stock/bons-commande-fournisseur/ -> v1_stock_bons_commande_fournisseur_list
 - post /api/v1/stock/bons-commande-fournisseur/ -> v1_stock_bons_commande_fournisseur_create
 - get /api/v1/stock/bons-commande-fournisseur/achats-hors-contrat/ -> v1_stock_bons_commande_fournisseur_achats_hors_contrat_retrieve
@@ -8811,6 +8815,7 @@ query_params:
   get /api/django/installations/chantiers/gantt/: ordering search
   get /api/django/installations/chantiers/planning-semaine/: debut
   get /api/django/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
+  get /api/django/installations/chantiers/{id}/changement-client/: client
   get /api/django/installations/chantiers/{id}/cout/: tarif_jour
   get /api/django/installations/chantiers/{id}/fil/: page
   get /api/django/installations/chantiers/{id}/historique/: ordering search
@@ -9101,6 +9106,7 @@ query_params:
   get /api/django/stock/assistant/niveaux/: categorie limite q sous_seuil
   get /api/django/stock/avoirs-fournisseur/: fournisseur ordering page page_size search
   get /api/django/stock/blocages-qualite/: bin ordering page page_size produit search statut
+  get /api/django/stock/bon-de-pose/: date installation
   get /api/django/stock/bons-commande-fournisseur/: fournisseur ordering page page_size search statut
   get /api/django/stock/bons-commande-fournisseur/achats-hors-contrat/: date_debut date_fin fournisseur
   get /api/django/stock/bons-commande-fournisseur/bcf-similaires/: fournisseur produits
@@ -9685,6 +9691,7 @@ query_params:
   get /api/v1/installations/chantiers/gantt/: ordering search
   get /api/v1/installations/chantiers/planning-semaine/: debut
   get /api/v1/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
+  get /api/v1/installations/chantiers/{id}/changement-client/: client
   get /api/v1/installations/chantiers/{id}/cout/: tarif_jour
   get /api/v1/installations/chantiers/{id}/fil/: page
   get /api/v1/installations/chantiers/{id}/historique/: ordering search
@@ -9973,6 +9980,7 @@ query_params:
   get /api/v1/stock/assistant/niveaux/: categorie limite q sous_seuil
   get /api/v1/stock/avoirs-fournisseur/: fournisseur ordering page page_size search
   get /api/v1/stock/blocages-qualite/: bin ordering page page_size produit search statut
+  get /api/v1/stock/bon-de-pose/: date installation
   get /api/v1/stock/bons-commande-fournisseur/: fournisseur ordering page page_size search statut
   get /api/v1/stock/bons-commande-fournisseur/achats-hors-contrat/: date_debut date_fin fournisseur
   get /api/v1/stock/bons-commande-fournisseur/bcf-similaires/: fournisseur produits
@@ -11702,6 +11710,7 @@ components:
 - FriseChantier
 - FriseEtape
 - FriseEtapeChantier
+- FriseEtapeEchange
 - FriseEtapeEtapeEnum
 - FriseEtapeLieu
 - FriseEtapeReception

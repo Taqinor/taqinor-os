@@ -148,3 +148,45 @@ class RoutesTests(TestCase):
         r = self._api(self.admin).patch(
             f'/api/django/users/{autre.pk}/', {'role': self.r_adm.pk}, format='json')
         self.assertEqual(r.status_code, 200, r.content)
+
+    def test_is_superuser_ignore_dans_tout_corps(self):
+        """D-CHL5-95 — personne ne se fait super-administrateur par l'API."""
+        api = self._api(self.admin)
+        pouvoirs = {'is_superuser': True, 'is_staff': True, 'is_protected': True}
+        api.patch(f'/api/django/users/{self.admin.pk}/', pouvoirs, format='json')
+        for route in ('users', 'register'):
+            api.post(f'/api/django/{route}/', {
+                'username': f'attr_su_{route}', 'password': MDP, 'email': f'su_{route}@example.com',
+                'role': self.r_com.pk, **pouvoirs}, format='json')
+        for compte in User.objects.filter(company=self.societe):
+            with self.subTest(compte=compte.username):
+                self.assertFalse(compte.is_superuser or compte.is_staff or compte.is_protected)
+
+    def _droits(self, acteur, role, codes):
+        return self._api(acteur).patch(
+            f'/api/django/roles/{role.pk}/', {'permissions': codes}, format='json')
+
+    def test_un_administrateur_ne_s_octroie_pas_le_droit_par_son_role(self):
+        perso = Role.objects.create(
+            company=self.societe, nom='Gérance', permissions=list(ADMIN_PERMISSIONS))
+        User.objects.filter(pk=self.admin.pk).update(role=perso)
+        self.admin.refresh_from_db()
+        r = self._droits(self.admin, perso, [*ADMIN_PERMISSIONS, passe_outre.CODE_DROIT])
+        self.assertEqual(r.status_code, 400, r.content)
+        perso.refresh_from_db()
+        self.assertNotIn(passe_outre.CODE_DROIT, perso.permissions)
+
+    def test_le_role_des_derniers_directeurs_garde_le_droit(self):
+        """D-CHL5-95 — vider le rôle des Directeurs les rétrograderait tous."""
+        perso = Role.objects.create(
+            company=self.societe, nom='Gérance', permissions=list(DIRECTEUR_PERMISSIONS))
+        User.objects.filter(pk=self.directeur.pk).update(role=perso)
+        self.directeur.refresh_from_db()
+        r = self._droits(self.directeur, perso, list(ADMIN_PERMISSIONS))
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'dernier_directeur')
+        perso.refresh_from_db()
+        self.assertIn(passe_outre.CODE_DROIT, perso.permissions)
+        self._compte('attr_dir2', self.r_dir, 'admin')
+        r = self._droits(self.directeur, perso, list(ADMIN_PERMISSIONS))
+        self.assertEqual(r.status_code, 200, r.content)

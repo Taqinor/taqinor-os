@@ -92,7 +92,10 @@ describe('QJR533 — reviserEtOuvrir', () => {
         { designation: 'Pose', avant: '1', apres: '1', prix_avant: '1.00', prix_apres: '3.00', variante: 'avec' },
         { designation: 'Transport', avant: '1', apres: '1', prix_avant: '1.00', prix_apres: '1.00', variante: '' }, // B65 : rien de visible
         { designation: 'Câble', avant: null, apres: '60', prix_avant: null, prix_apres: '1.00', variante: '' },
-        { designation: 'Smart Meter', avant: '1.5', apres: null, prix_avant: '10.00 / 12.00', prix_apres: null, variante: '' }],
+        { designation: 'Smart Meter', avant: '1.5', apres: null, prix_avant: '10.00 / 12.00', prix_apres: null, variante: '', motif: '' },
+        // M1 : `test_d_acal_387_l_ancienne_ligne_qui_fait_double_part_et_c_est_dit` (désignation, prix et motif servis).
+        { designation: 'Coffret de protection AC/DC', avant: '1', apres: null, prix_avant: '700.00', prix_apres: null, variante: '',
+          motif: 'retirée : faisait double avec « Tableau De Protection AC/DC »' }],
       total_ttc_avant: '43800.00', total_ttc_apres: '53400.00', non_appliquees: [], simulation_a_relancer: false, message_simulation: '' } } })
     const confirmer = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
     const debrancher = brancherConfirmation(confirmer)
@@ -106,10 +109,16 @@ describe('QJR533 — reviserEtOuvrir', () => {
         'Changée : Socles (option avec batterie)Quantité : 4 → 6Prix unitaire HT : 1,00 MAD',
         'Changée : Pose (option avec batterie)Quantité : 1Prix unitaire HT : 1,00 MAD → 3,00 MAD',
         'Ajoutée : CâbleQuantité : 60Prix unitaire HT : 1,00 MAD',
-        'Retirée : Smart MeterQuantité : 1,5Prix unitaire HT : 10,00 MAD / 12,00 MAD'])
+        'Retirée : Smart MeterQuantité : 1,5Prix unitaire HT : 10,00 MAD / 12,00 MAD',
+        'Retirée : Coffret de protection AC/DCFaisait double avec « Tableau De Protection AC/DC »Quantité : 1Prix unitaire HT : 700,00 MAD'])
       expect(document.body).toHaveTextContent('Total TTC : 43 800,00 MAD → 53 400,00 MAD')
       await reviserEtOuvrir({ devis: DEVIS, navigate })
       expect(navigate).toHaveBeenCalledWith('/ventes/devis/nouveau?edit=13')
+      // B79 : l'avis « La version… est créée » passe APRÈS la fenêtre (il couvrait son total et ses boutons), même si on reste ici.
+      const ordre = (f) => f.mock.invocationCallOrder
+      expect(ordre(toast.success)).toHaveLength(2)
+      expect(ordre(toast.success)[0]).toBeGreaterThan(ordre(confirmer)[0])
+      expect(ordre(toast.success)[1]).toBeGreaterThan(ordre(confirmer)[1])
     } finally { debrancher() }
   })
 

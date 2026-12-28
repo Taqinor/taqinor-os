@@ -422,3 +422,28 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : la barre du t�
     }
   })
 })
+
+describe('Barre du pouce — chaque bouton émet le geste attendu', () => {
+  it.each([
+    [/Appeler/, 'lw:open-appel'],
+    [/WhatsApp/, 'lw:open-whatsapp'],
+    [/Note/, 'lw:open-note-composer'],
+  ])('%s → %s', async (nom, evenement) => {
+    mockMatchMedia(true)
+    const lead = { ...LEAD_A, telephone: '0612345678' }
+    crmApi.getLead.mockResolvedValueOnce({ data: lead })
+    renderEdit({ lead })
+    await settled()
+    const recus = []
+    const ecoute = (e) => recus.push(e.detail ?? null)
+    window.addEventListener(evenement, ecoute)
+    try {
+      const barre = within(screen.getByRole('toolbar', { name: 'Actions rapides' }))
+      fireEvent.click(barre.getByRole('button', { name: nom }))
+      expect(recus.length).toBeGreaterThan(0)
+      if (evenement === 'lw:open-appel') expect(recus[0]).toMatchObject({ leadId: LEAD_A.id })
+    } finally {
+      window.removeEventListener(evenement, ecoute)
+    }
+  })
+})

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import ClientList from './ClientList'
+import { resolveCss } from '../../test/readCss.mjs'
 
 /* VX144(c) — cellule Client de ClientList (colonne « nom », 200px) : nom +
    pastille (ClientTypeToggle) + badge ICE devaient s'empiler dans un ORDRE
@@ -114,5 +115,35 @@ describe('ClientList — AERR111 relecture en échec', () => {
     renderList({ clients: [], error: 'boom' })
     expect(screen.getByText(/Impossible de charger les clients/)).toBeInTheDocument()
     expect(screen.queryByTestId('clients-pas-a-jour')).toBeNull()
+  })
+})
+
+describe('ClientList — identité CRM : ligne de contrôle, pastille d’accent, compteur', () => {
+  it('le titre, le compteur et les actions tiennent dans la ligne de contrôle CRM', () => {
+    const { container } = renderList({ clients: [entrepriseSansIce] })
+    const titre = screen.getByRole('heading', { level: 2 })
+    const barre = titre.closest('.lp-controlbar')
+    expect(barre).toHaveClass('page-header', 'crm-controlbar')
+    expect(titre).toHaveClass('lp-cb-title')
+    expect(titre.querySelector('.count-badge')).toHaveTextContent('1')
+    // La pastille est décorative : jamais un nom accessible parasite.
+    expect(titre.querySelector('.crm-accent-dot')).toHaveAttribute('aria-hidden', 'true')
+    expect(barre.querySelector('.page-header-actions')).toHaveClass('lp-header-actions')
+    expect(container.querySelectorAll('.page-header:not(.lp-controlbar)')).toHaveLength(0)
+    expect(container.querySelector('[data-dt-table]')).not.toBeNull()
+  })
+
+  it('la feuille de style livrée donne à la pastille l’accent azur et met la ligne en flex', () => {
+    const style = document.createElement('style')
+    style.textContent = resolveCss(`${globalThis.process.cwd()}/src/index.css`)
+    document.head.appendChild(style)
+    try {
+      renderList({ clients: [entrepriseSansIce] })
+      const pastille = document.querySelector('.crm-controlbar .crm-accent-dot')
+      expect(getComputedStyle(pastille).background).toContain('var(--module-accent-azur)')
+      expect(getComputedStyle(pastille.closest('.lp-controlbar')).display).toBe('flex')
+    } finally {
+      style.remove()
+    }
   })
 })

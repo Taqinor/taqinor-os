@@ -317,12 +317,13 @@ class AttachmentSerializer(serializers.ModelSerializer):
     uploaded_by_nom = serializers.CharField(
         source='uploaded_by.username', read_only=True, default=None, allow_null=True)
     url = serializers.SerializerMethodField()
+    photo_figee = serializers.SerializerMethodField()
 
     class Meta:
         model = Attachment
         fields = [
             'id', 'filename', 'size', 'mime', 'phase', 'uploaded_by',
-            'uploaded_by_nom', 'created_at', 'url',
+            'uploaded_by_nom', 'created_at', 'url', 'photo_figee',
         ]
         # ENF17 — liste LITTÉRALE (même contenu que ``fields``) : la garde
         # check_fk_scoping lit un littéral ; ``read_only_fields = fields``
@@ -330,7 +331,7 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # écrit par ce sérialiseur (pièce posée par l'action d'upload).
         read_only_fields = [
             'id', 'filename', 'size', 'mime', 'phase', 'uploaded_by',
-            'uploaded_by_nom', 'created_at', 'url',
+            'uploaded_by_nom', 'created_at', 'url', 'photo_figee',
         ]
 
     @extend_schema_field(OpenApiTypes.STR)
@@ -340,6 +341,27 @@ class AttachmentSerializer(serializers.ModelSerializer):
         # automatiquement. On ne renvoie plus l'URL présignée MinIO, dont
         # l'hôte interne n'est pas joignable depuis le navigateur.
         return f'/api/django/records/attachments/{obj.id}/download/'
+
+    @extend_schema_field({'type': 'string', 'nullable': True})
+    def get_photo_figee(self, obj):
+        # D-CHL5-96 — pourquoi cette photo ne se retire plus par l'équipe (un
+        # document signé la porte), ``None`` si elle est libre. La règle est
+        # celle du serveur (``installations.photos_pv``), lue une seule fois
+        # pour toute la liste.
+        if not hasattr(self, '_figees'):
+            liste = getattr(self.parent, 'instance', None)
+            self._figees = self._raisons([obj] if liste is None else liste)
+        return self._figees.get(obj.pk)
+
+    @staticmethod
+    def _raisons(pieces):
+        chantiers = [
+            piece for piece in pieces if piece.content_type_id
+            and ContentType.objects.get_for_id(piece.content_type_id).app_label == 'installations']
+        if not chantiers:
+            return {}
+        from apps.installations.photos_pv import photos_figees
+        return {pk: figee.raison for pk, figee in photos_figees(chantiers).items()}
 
     def to_representation(self, instance):
         # Un montant écrit dans le nom du fichier : masqué pour un compte

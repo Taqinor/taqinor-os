@@ -8353,7 +8353,7 @@ decisions:
         texte: "Les taux et le calcul de la conception (douze journées moyennes) restent servis"
     reponse: simulation_fait_foi
     date: "2026-12-23"
-    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup, libellé à confirmer par le fondateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
+    source: "reconstituée depuis les commits et leur code, qui l'attribuent au fondateur (23/12/2026) ; inscrite au registre après coup ; confirmée par le fondateur le 27/12/2026, réponse transmise par la session de l'orchestrateur ; code : apps/ventes/horaire/bilan_sans_batterie.py, apps/calepinage/services/etapes/autoconsommation.py ; commits 57a14eefce, 4ab9c414e2, c546fddeb7, a18c94c9c1, 4c5209df34. Un devis sorti du brouillon garde le bilan rangé à l'envoi ; un marché professionnel n'est pas concerné"
     taches: []
   - id: D-ACAL-325
     question: "Devis sans simulation servie : sur quel plan estimer la production quand le calepinage a des pans dessinés ?"
@@ -8771,7 +8771,7 @@ decisions:
         texte: "Non : sans onduleur désigné dans la conception, l'étude reste sans onduleur et le dit ; le repli R92-12 est retiré"
     reponse: exception_onduleur_inscrite
     date: "2026-12-24"
-    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026, session cloud 7, branche lot69/cloud7-taches), réversible ; ce n'est pas une décision de Reda ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
+    source: "prise par l'orchestrateur le 24/12/2026 (session cloud 7, branche lot69/cloud7-taches), confirmée par le fondateur le 27/12/2026, réponse transmise par la session de l'orchestrateur ; option recommandée par le vérificateur du 24/12 : le repli est voulu et testé, aucun code changé ; D-ACAL-235 ne vise que les lectures de la conception retenue du devis"
     taches: [ACAL2025]
   - id: D-ACAL-363
     question: "« Prêt à envoyer ? » : quand le calcul propose un onduleur que personne n'a désigné, la ligne est-elle « à régler » (texte d'ACAL858) ou une information ?"
@@ -10408,6 +10408,98 @@ decisions:
     date: "2026-12-26"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 26/12/2026 (« Confirm removal (Recommended) »)"
     taches: []
+  - id: D-CHL5-92
+    question: "Note de chantier : un nombre sans marque de monnaie (« Karim 12K », « onduleur à 18 500 », « marge de 20 % ») est-il masqué au Technicien ?"
+    options:
+      - cle: lisible
+        texte: "Le laisser lisible : seuls les montants portant une monnaie sont masqués"
+      - cle: k_et_grands
+        texte: "Masquer aussi « 12K » et les nombres de 4 chiffres ou plus sans mot de matériel à côté"
+      - cle: avec_pourcentages
+        texte: "Comme le précédent, plus les pourcentages (« marge de 20 % »)"
+    reponse: avec_pourcentages
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Hide percentages too »)"
+    taches: []
+  - id: D-CHL5-93
+    question: "« DH 63 » écrit seul (calibre de disjoncteur, sans mot d'appareillage à côté) : lisible par le Technicien ?"
+    options:
+      - cle: masque
+        texte: "Rester comme aujourd'hui : masqué sauf mot d'appareillage voisin"
+      - cle: lisible
+        texte: "Lisible dès que « DH » précède le nombre"
+    reponse: masque
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep hidden »)"
+    taches: []
+  - id: D-CHL5-94
+    question: "Le client d'un chantier se corrige-t-il à l'écran avant la clôture ?"
+    options:
+      - cle: oui
+        texte: "Oui, à tout statut ; après clôture, par le passe-outre du Directeur ; les documents suivent (D-CHL5-87)"
+      - cle: non
+        texte: "Non : figé de la création à la clôture"
+    reponse: oui
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Yes, any time (Recommended) »)"
+    taches: []
+  - id: D-CHL5-95
+    question: "Le super-administrateur compte-t-il pour un Directeur ?"
+    options:
+      - cle: directeur
+        texte: "Oui, toujours : tous les pouvoirs du Directeur partout, et protégé comme lui (un Administrateur ne le désactive ni ne le rétrograde ; le dernier Directeur actif n'est jamais désactivé)"
+      - cle: protection
+        texte: "Seulement protégé comme un Directeur"
+      - cle: rien
+        texte: "Rien ne change dans le produit"
+    reponse: directeur
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Super admin = Directeur »)"
+    taches: []
+  - id: D-CHL5-96
+    question: "Une photo de réserve ou de livraison portée par un PV signé peut-elle être retirée ?"
+    options:
+      - cle: directeur
+        texte: "Interdit à l'équipe ; le Directeur seul, par passe-outre, avec une ligne au journal"
+      - cle: libre
+        texte: "Permis à qui en a le droit (corbeille 30 jours)"
+    reponse: directeur
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Forbid, Directeur only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-97
+    question: "À la Réception, un dossier 82-21 « En constitution » qui porte une référence compte-t-il comme pièce remise ?"
+    options:
+      - cle: depose
+        texte: "Non : la pièce ne compte qu'à partir du statut « Déposé »"
+      - cle: reference
+        texte: "Oui : une référence suffit"
+    reponse: depose
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Only once filed (Recommended) »)"
+    taches: []
+  - id: D-CHL5-98
+    question: "Pose faite, PV de réception non signé : quel statut lit le client au portail ?"
+    options:
+      - cle: installe
+        texte: "« Installé », puis « Réceptionné » une fois le PV signé"
+      - cle: en_cours
+        texte: "« Réception en cours »"
+    reponse: installe
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep \"Installé\" (Recommended) »)"
+    taches: []
+  - id: D-CHL5-99
+    question: "Fiche chantier, « Prêt à poser ? » : le point du dossier 82-21 se coche-t-il dès « Déposé » ou seulement à « Approuvé » ?"
+    options:
+      - cle: depose
+        texte: "Dès « Déposé » ; la valeur du point dit encore « pas encore approuvé »"
+      - cle: approuve
+        texte: "Seulement à « Approuvé »"
+    reponse: depose
+    date: "2026-12-27"
+    source: "fondateur, message du 27/12/2026 (« Tick at Déposé »)"
+    taches: []
   - id: D-ACAL-384
     question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
     options:
@@ -10474,3 +10566,36 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Garder le 6 décembre ») ; à condition qu'aucune signature ne tombe entre cette date et la mise en ligne : l'orchestrateur recompte en lecture seule sur la vraie base"
     taches: [ACAL2060]
+  - id: D-ACAL-390
+    question: "Pompage : la fiche du lead et les pans dessinés au calepinage n'ont pas la même pente ; laquelle sert au m³/jour ? (précision de D-ACAL-386)"
+    options:
+      - cle: pente_des_pans
+        texte: "L'inclinaison et l'orientation de chaque pan dessiné ; la pente de la fiche ne sert que sans pan dessiné, ou pour un pan sans pente saisie"
+      - cle: pente_de_la_fiche
+        texte: "La pente de la fiche remplace celle de tous les pans"
+    reponse: pente_des_pans
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur ; précise D-ACAL-386. Pompage seul : D-ACAL-325 ne change pas pour le résidentiel, le commercial et l'industriel ; un devis déjà envoyé garde son m³/jour"
+    taches: [ACAL1201]
+  - id: D-ACAL-391
+    question: "ACAL700, résultat de production incomplet : quelle phrase dit les pertes qui manquent ?"
+    options:
+      - cle: phrase_de_la_maquette
+        texte: "Celle de la maquette : « <n> pertes ne sont pas encore comptées » ; l'écran y est remis"
+      - cle: phrase_de_l_ecran
+        texte: "Celle de l'écran d'aujourd'hui : « <n> pertes manquantes »"
+    reponse: phrase_de_la_maquette
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026, transmise par la session de l'orchestrateur"
+    taches: [ACAL700]
+  - id: D-ACAL-392
+    question: "Dans une variante plus grande ou plus petite d'un devis, le kit de fixation et toutes les lignes de structure suivent-ils le nombre de panneaux ?"
+    options:
+      - cle: tout_suit
+        texte: "Oui : chaque ligne de structure, de socle et de kit suit les panneaux de son option"
+      - cle: garder
+        texte: "Non : seule la plus grosse ligne de structure et de socle suit"
+    reponse: tout_suit
+    date: "2026-12-27"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Tout suit les panneaux ») ; code : apps/ventes/domain/variantes_taille.py. Nouvelles variantes seulement, aucun devis existant ne change"
+    taches: []

@@ -17,9 +17,15 @@ règle par la synchro hors ligne. Un champ sans montant s'écrit normalement.
 DOCUMENT DU CLIENT : jamais la mention interne ; on y retire le seul groupe
 du montant, jamais le défaut (``pour_document``, ``reserve_pour_document``).
 
-La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique).
+La DÉTECTION n'est pas ici : ``core.montants_ecrits`` (module unique). Ce que
+CE lecteur lit, garde à l'écriture ou cherche suit la détection large
+(``…_pour_lecteur_sans_droit``, D-CHL5-92 : « Karim 12K » masqué) ; un
+document garde la stricte (``portees``), sauf le PDF que ce lecteur ouvre
+lui-même (``document_pour``).
 CONTRE-ORDRE-PRET"""
 import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.db.models import Q
 from rest_framework.filters import SearchFilter
@@ -115,7 +121,7 @@ def reserve(objet, champ, user=None):
     montant et ne peut pas l'écrire."""
     from . import montants_ecrits as M
     valeur = getattr(objet, champ, None)
-    return (isinstance(valeur, str) and masque(user) and bool(M.portees(valeur))
+    return (isinstance(valeur, str) and masque(user) and bool(M.portees_pour_lecteur_sans_droit(valeur))
             and not est_auteur(objet, champ, user))
 
 
@@ -127,11 +133,11 @@ def sans_montant(texte, user=None, objet=None, champ=None):
     if not texte or not isinstance(texte, str) or isinstance(texte, TexteLu) or not masque(user):
         return texte
     from . import montants_ecrits as M
-    if not M.portees(texte):
+    if not M.portees_pour_lecteur_sans_droit(texte):
         return texte
     if objet is not None and champ and est_auteur(objet, champ, user):
         return TexteLu(texte)
-    return TexteLu(M.sans_montant(texte, MENTION, expression=True))
+    return TexteLu(M.sans_montant_pour_lecteur_sans_droit(texte, MENTION))
 
 
 def extrait(texte, taille):
@@ -143,19 +149,54 @@ def extrait(texte, taille):
     return TexteLu((texte or '')[:taille])
 
 
+#: Le document en cours est-il rendu pour un compte qui ne voit pas les prix ?
+_DOCUMENT_LARGE = ContextVar('texte_libre_document_large', default=False)
+
+
+@contextmanager
+def document_pour(demandeur):
+    """PUBLIC — le temps de rendre un PDF que ``demandeur`` OUVRE lui-même.
+
+    S'il ne lit pas les montants à l'écran (``masque``), les textes du PDF
+    (``pour_document``, ``reserve_pour_document``) suivent la détection LARGE :
+    ce que l'écran lui masque ne s'imprime pas. Pour tout autre demandeur, et
+    sans demandeur (page publique, envoi au client), rien ne change : la
+    stricte. Le demandeur se dit ici, jamais par le ``user`` des fonctions."""
+    jeton = _DOCUMENT_LARGE.set(demandeur is not None and masque(demandeur))
+    try:
+        yield
+    finally:
+        _DOCUMENT_LARGE.reset(jeton)
+
+
+def _retirer_montants(texte, retirer):
+    """``retirer(texte)`` ; pour un demandeur sans le droit, chaque montant de
+    la détection large est d'abord écrit « 1 DH », que ``retirer`` enlève
+    (répété : il s'arrête à vingt montants)."""
+    if not _DOCUMENT_LARGE.get():
+        return retirer(texte)
+    from . import montants_ecrits as M
+    texte = retirer(M.sans_montant_pour_lecteur_sans_droit(texte, '1 DH'))
+    for _ in range(50):
+        if not M.portees(texte):
+            break
+        texte = retirer(texte)
+    return texte
+
+
 def pour_document(texte, user=None, langue='fr'):
     """``texte`` libre tel qu'il s'imprime sur un DOCUMENT REMIS AU CLIENT
     (PDF, page publique, portail) — QUEL QUE SOIT le profil qui l'imprime
     (``user`` n'y change rien) : jamais la mention interne, jamais un montant
     écrit par le bureau ; le défaut reste. Seul le groupe du montant part
     (``montants_ecrits.sans_proposition``). Un mot d'argent sans nombre ne
-    retire rien."""
+    retire rien. Ce qu'un compte sans le droit ouvre : ``document_pour``."""
     if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
     # Une mention déjà posée (texte relu d'un écran) part comme un montant.
     texte = texte.replace(MENTION, '1 DH')
-    return M.sans_proposition(texte) if M.portees(texte) else texte
+    return _retirer_montants(texte, lambda t: M.sans_proposition(t) if M.portees(t) else t)
 
 
 def designation_pour_document(texte, nom_produit='', du_devis=False):
@@ -182,7 +223,7 @@ def reserve_pour_document(texte, numero, user=None, langue='fr'):
     if not texte or not isinstance(texte, str):
         return texte
     from . import montants_ecrits as M
-    return M.reserve_sans_montant(texte, numero, langue)
+    return _retirer_montants(texte, lambda t: M.reserve_sans_montant(t, numero, langue))
 
 
 # ── Réponses bâties à la main (hors sérialiseur) ────────────────────────────
@@ -308,11 +349,11 @@ def completer(ancien, saisi):
     suivent. La mention n'est jamais enregistrée. « Perdue » : il voulait
     effacer, rien n'a été écrit ; renvoyer le texte lu n'est pas une perte."""
     from . import montants_ecrits as M
-    lu = M.sans_montant(ancien, MENTION, expression=True)
+    lu = M.sans_montant_pour_lecteur_sans_droit(ancien, MENTION)
     if saisi.strip() in (ancien.strip(), lu.strip()):
         return ancien, False
     sortie, curseur = [], 0
-    for masque_lu, original in _blocs_a_montant(ancien, M.portees(ancien)):
+    for masque_lu, original in _blocs_a_montant(ancien, M.portees_pour_lecteur_sans_droit(ancien)):
         ici = saisi.find(masque_lu, curseur)
         if ici < 0:
             break
@@ -503,7 +544,7 @@ def _trouve(textes, terme):
 def _affiche(valeur):
     """La valeur telle qu'elle est lue, la place du montant laissée vide."""
     from . import montants_ecrits as M
-    return M.sans_montant(valeur, ' ', expression=True) if M.portees(valeur) else valeur
+    return M.sans_montant_pour_lecteur_sans_droit(valeur, ' ')
 
 
 def lu_seulement_dans_un_montant(valeurs, terme):

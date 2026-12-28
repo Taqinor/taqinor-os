@@ -8,7 +8,12 @@ qu'il n'a pas pu effacer est dit dans ``champs_ignores``. Auteur : seul le comme
 (écrit une fois, avec la pièce jointe) ; ailleurs il est inconnu, donc masqué."""
 import copy
 
-from core.montants_ecrits import portees, sans_montant as texte_masque
+# La détection de la LECTURE (``core.texte_libre.sans_montant``), jamais celle
+# des documents : un texte masqué à l'écran que la garde ne reconnaîtrait pas
+# reviendrait écraser l'original.
+from core.montants_ecrits import (
+    portees_pour_lecteur_sans_droit as portees, sans_montant_pour_lecteur_sans_droit as texte_masque,
+)
 from core.texte_libre import (
     MENTION, MOTIF_RESERVE, completer, declarer_auteur, ecrire, lecteur, lecture, masque, noter_ignore, reserve,
 )
@@ -74,7 +79,7 @@ def _porte_mention(valeur):
 
 def _masquee(valeur):
     if isinstance(valeur, str):
-        return texte_masque(valeur, MENTION, expression=True) if portees(valeur) else valeur
+        return texte_masque(valeur, MENTION)
     if isinstance(valeur, dict):
         return {cle: _masquee(v) for cle, v in valeur.items()}
     return [_masquee(v) for v in valeur] if isinstance(valeur, list) else valeur

@@ -382,6 +382,32 @@ class ActionRaccordementTest(BaseApiCalepinage):
         self.calepinage.refresh_from_db()
         self.assertNotIn(CLE_SAISIE, self.calepinage.resultat or {})
 
+    def test_acal1675_une_plage_refusee_repond_409_et_nomme_son_rang(self):
+        """ACAL1675 (D-ACAL-360) — le POST : la deuxième plage chevauche la première, ou finit avant de commencer :
+        409 sous son rang, en français, rien d'écrit ; deux plages qui se touchent sont acceptées."""
+        url = url_raccordement(self.calepinage.pk)
+
+        def envoyer(*bornes):
+            return self.api.post(url, {
+                'plafond_injection_justification': 'Demande du distributeur',
+                'plages_plafond_injection': [{'debut_h': d, 'fin_h': f, 'plafond_kw': 2.0} for d, f in bornes],
+            }, format='json')
+        for bornes, champ, mots in (
+                (((16, 18), (17, 19)), 'plages_plafond_injection[1]', 'chevauch'),
+                (((18, 16),), 'plages_plafond_injection[0]', 'heure')):
+            with self.subTest(bornes=bornes):
+                reponse = envoyer(*bornes)
+                self.assertEqual((reponse.status_code, list(reponse.data)), (409, [champ]), reponse.data)
+                self.assertIn(mots, str(reponse.data[champ]))
+                self.assertNotRegex(str(reponse.data[champ]), r'[a-z]+_[a-z_]+')
+                self.calepinage.refresh_from_db()
+                self.assertNotIn(CLE_SAISIE, self.calepinage.resultat or {})
+        accepte = envoyer((16, 18), (18, 19))
+        self.assertEqual(accepte.status_code, 200, accepte.data)
+        self.calepinage.refresh_from_db()
+        self.assertEqual([(p['debut_h'], p['fin_h']) for p in
+                          self.calepinage.resultat[CLE_SAISIE]['plages_plafond_injection']], [(16, 18), (18, 19)])
+
     # ── Droits et société ────────────────────────────────────────────────
     def test_un_jeton_perime_repond_409_et_n_ecrit_rien(self):
         """Lot 69 — deux onglets sur « Point de raccordement » : le MÊME jeton et le MÊME 409 que les autres
