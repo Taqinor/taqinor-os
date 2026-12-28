@@ -404,7 +404,7 @@ export function ApercuResync({ apercu, avis, enCours, onConfirmer, onAnnuler, ca
     <div ref={carte} className="border border-warning/40 bg-warning/10 p-3" data-testid="cal-devis-resync-apercu">
       {avis && <p className="mb-2 text-sm text-foreground" role="status" data-testid="cal-devis-resync-avis">{avis}</p>}
       <p className="text-sm font-semibold text-foreground" role="alert" data-testid="cal-devis-resync-statut">
-        {apercu?.reference ? `Devis ${apercu.reference} — ` : ''}{refusAnnonce ? MESSAGE_RIEN_NE_SERA_ECRIT : phraseStatutApercu(apercu)}
+        {apercu?.reference ? `Devis ${apercu.reference} — ` : ''}{refusAnnonce && apercu?.refus_confirmation?.code !== 'quantite_a_corriger' ? MESSAGE_RIEN_NE_SERA_ECRIT : phraseStatutApercu(apercu)}
       </p>
       <ul className="mt-2 space-y-1 text-sm text-foreground">
         {lignes.length > 0 ? lignes.map((l) => <li key={l}>{l}</li>)

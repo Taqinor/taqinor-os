@@ -202,6 +202,10 @@ const metresSaisis = (v) => {
 /** Deux cotes au dixième près : la même. */
 const memeCote = (a, b) => a !== null && b !== null && b !== undefined && Math.abs(a - b) < 0.1 - 1e-9
 
+/** ACAL1836 (M2) — à 5 % près, le toit DESSINÉ est encore celui du relevé (12,4 corrigé en 12,5) : son plan reste, avec ses panneaux. */
+const TOLERANCE_DESSIN = 0.05
+const memeToit = (a, b) => a !== null && b != null && Math.abs(a - b) <= TOLERANCE_DESSIN * b
+
 /**
  * P89-2 — le dessin et ses cotes disent LE MÊME toit. Le plan de l'atelier (10 × 6) portait les cotes du relevé
  * (12,6 × 8,1) : quand le toit dessiné est un rectangle et que le relevé en donne d'autres cotes, le dessin est le
@@ -213,7 +217,10 @@ export function dessinDuReleve({ plan, cotesToit, longueur, largeur }) {
   const [l, w] = [metresSaisis(longueur), metresSaisis(largeur)]
   if (!plan) return { plan: null, source: null, debout: false, montrerLongueur: true, montrerLargeur: true }
   const [memeL, memeW] = [memeCote(l, cotesToit?.[LONGUEUR]), memeCote(w, cotesToit?.[LARGEUR])]
-  if (l !== null && w !== null && !(memeL && memeW) && cotesToit?.[LONGUEUR] != null) {
+  if (memeToit(l, cotesToit?.[LONGUEUR]) && memeToit(w, cotesToit?.[LARGEUR])) {
+    return { plan, source: 'atelier', debout: plan.maxY - plan.minY > plan.maxX - plan.minX, montrerLongueur: true, montrerLargeur: true }
+  }
+  if (l !== null && w !== null && cotesToit?.[LONGUEUR] != null) {
     return {
       plan: {
         pans: [[{ x: 0, y: 0 }, { x: l, y: 0 }, { x: l, y: w }, { x: 0, y: w }]],
@@ -385,7 +392,8 @@ export function tuilesDuCiel(plan, cle) {
   return tuiles
 }
 
-/** Les tuiles à poser, ou `null` : hors ligne, sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste). */
+/** Les tuiles à poser, ou `null` : sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste).
+ *  ACAL1836 (M2) — hors ligne, la vue déjà obtenue reste à l'écran ; ouverte sans réseau, la page n'a pas de clé : le schéma. */
 export function useVueDuCiel(plan, enLigne) {
   const [cle, setCle] = useState(null)
   const voulue = Boolean(plan?.origine) && enLigne
@@ -398,5 +406,5 @@ export function useVueDuCiel(plan, enLigne) {
     }).catch(() => {}) // sans clé : le schéma reste
     return () => { vivant = false }
   }, [voulue])
-  return { tuiles: voulue ? tuilesDuCiel(plan, cle) : null, perdre: () => setCle(null) }
+  return { tuiles: tuilesDuCiel(plan, cle), perdre: () => setCle(null) }
 }
