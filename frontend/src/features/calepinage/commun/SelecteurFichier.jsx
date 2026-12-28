@@ -2,7 +2,7 @@
  *  son `data-testid`), suivi du nom choisi ou de « Aucun fichier choisi » — jamais le « Choose File » natif. */
 export default function SelecteurFichier({ id, testId, accept, ariaLabel, invalide, fichier, onChange }) {
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-2">
+    <div className="relative mt-1 flex flex-wrap items-center gap-2">
       <input
         type="file"
         id={id}

@@ -539,3 +539,15 @@ export function oublierIssuesDevis(calepinageId) {
   abonnesIssuesDevis.forEach((f) => f())
 }
 
+/** « à HH:MM » (aujourd'hui) ou « le JJ/MM à HH:MM » ; rien si l'horodatage est illisible. Lu aussi par l'étape Documents (L93). */
+export function quandEnregistre(iso) {
+  const heure = iso ? formaterHeureBrouillon(iso) : ''
+  if (!heure) return null
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant)) // P94-08
+  const jour = jourMaroc(new Date(Date.parse(iso)))
+  if (jour === jourMaroc(new Date())) return `à ${heure}`
+  return `le ${jour.slice(8)}/${jour.slice(5, 7)} à ${heure}`
+}
+
+/** Le signe double et le guillemet ne passent jamais seuls à la ligne (« protections / : chaque chiffre », « avec batterie / » »). */
+export const insecable = (texte) => (typeof texte === 'string' ? texte.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : texte)

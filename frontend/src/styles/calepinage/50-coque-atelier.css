@@ -302,6 +302,10 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
   font-size: 0.75rem;
 }
 .cal-coque .cal-rail-avance { min-height: 56px; }
+/* L93 (ACAL1834) — pictogrammes de 22 px (20 pour « Avancé ») et tuile « N à régler » de 76 px, comme Documents.dc.html. */
+.cal-coque .cal-rail-etape svg { width: 22px; height: 22px; }
+.cal-coque .cal-rail-avance svg { width: 20px; height: 20px; }
+.cal-coque .cal-rail-etape:has(.cal-rail-a-regler) { padding-block: 6px; }
 /* ACAL1802 — l'étape active : tuile bleu nuit, texte clair, pictogramme or (sombre : tuile or, texte bleu nuit). */
 .cal-coque .cal-rail-etape[aria-current='step'] {
   background: var(--cal-actif);

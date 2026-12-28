@@ -520,6 +520,25 @@ class CalepinageDeLeadTest(unittest.TestCase):
                                 'marche': 'residentiel'})
         lu.assert_called_once()
 
+    def test_lot94_le_bilan_propre_n_a_que_deux_appelants(self):
+        """R1 (ACAL2024) — dans tout le backend Django, ``bilan_autoconsommation`` n'est appelé que par l'étape de la
+        simulation et par la cible de couverture : ni le verdict de batterie, ni un second lecteur."""
+        import ast
+        from pathlib import Path
+
+        racine, appelants = Path(__file__).resolve().parents[3], set()
+        for fichier in racine.rglob('*.py'):
+            if 'tests' in fichier.relative_to(racine).parts:
+                continue
+            texte = fichier.read_text(encoding='utf-8')
+            if 'bilan_autoconsommation' in texte and any(
+                    isinstance(n, ast.Call) and 'bilan_autoconsommation' in (getattr(n.func, 'id', ''),
+                                                                             getattr(n.func, 'attr', ''))
+                    for n in ast.walk(ast.parse(texte))):
+                appelants.add(fichier.relative_to(racine).as_posix())
+        self.assertEqual(appelants, {'apps/calepinage/services/cible_couverture.py',
+                                     'apps/calepinage/services/etapes/autoconsommation.py'})
+
     def test_sans_lead_ou_sans_conception_complete_rien_n_est_lu(self):
         import types
 

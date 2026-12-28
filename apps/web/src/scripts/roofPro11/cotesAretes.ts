@@ -253,14 +253,14 @@ export function monterCotesAretes(map: CarteCotes, contours: () => Array<{ somme
   const visibilite = () => {
     // Suites v2 — cotes et contour or sont ceux de la maquette Toit (`Main`) : à l'étape Toit seulement quand l'hôte en déclare une.
     const vis = map.getPitch() <= PENTE_PLAN_MAX && !enPresentation(map) && montreALEtape(map, 'toit') ? 'visible' : 'none';
-    for (const id of [CALQUE_COTES, CONTOUR]) if (map.getLayoutProperty(id, 'visibility') !== vis) map.setLayoutProperty(id, 'visibility', vis);
+    for (const id of [CALQUE_COTES, CONTOUR].filter((c) => map.getLayer?.(c))) if (map.getLayoutProperty(id, 'visibility') !== vis) map.setLayoutProperty(id, 'visibility', vis);
   };
   map.on('sourcedata', (e) => {
     if (e?.sourceId !== 'rp9-pts') return;
     map.getSource(CALQUE_COTES)?.setData(donnees() as never);
     map.getSource(CONTOUR)?.setData(contour() as never);
   });
-  map.on('pitch', visibilite);
+  for (const t of ['pitch', 'idle'] as const) map.on(t, visibilite); // `idle` : le style remplacé (calques absents un instant) est revenu
   surPresentation(map, visibilite);
   surEtape(map, visibilite);
   visibilite();
