@@ -65,7 +65,7 @@ function colonneDeLaPile(racine, carte) {
    bouton compte dans la marge du bord qu'il touche. En Guidé la pile est tout entière à droite, à la place de la maquette. */
 const BOUTONS_DES_BORDS = '.cal-carte-plein-ecran, #rp9-compass, .maplibregl-ctrl-top-right'
 function boutonsDesBords(racine, carte, marges) {
-  if (!racine.querySelector('.cal-coque[data-expert="1"]') || carte.width < 768) return
+  if (!racine.querySelector('.cal-coque[data-expert="1"]') || carte.width < 600) return // carte de 756 px dans une fenêtre de 1280 : ses coins passaient encore sous les boutons
   margesDesBoutons(racine, carte, marges, carte)
 }
 /* `bande` {top, bottom} : seuls comptent les boutons qui la croisent. */
