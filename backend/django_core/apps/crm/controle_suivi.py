@@ -367,6 +367,13 @@ def etapes_echues_des_leads(lead_ids, company, today):
                 .select_related('lead'))
 
 
+def etape_datee_avant(etape, instant):
+    """L5S-045 — l'étape était-elle datée AVANT ``instant`` ? Sert au recalage
+    d'un plan après un report, pour garder l'ordre des étapes entre elles ;
+    l'échéance d'une étape ne se compare qu'ICI (ALEA43)."""
+    return etape.due_at < instant
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors

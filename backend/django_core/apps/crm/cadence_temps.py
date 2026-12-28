@@ -574,6 +574,8 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
     datée AVANT la touche reportée saute d'une semaine pour ne pas la
     précéder ; celles qui venaient APRÈS la touche reportée ne l'attendent pas.
     """
+    from .controle_suivi import etape_datee_avant
+
     etapes = sorted(suivantes, key=lambda e: (e.due_at, e.ordre))
     if not etapes:
         return []
@@ -584,7 +586,7 @@ def recaler_suivantes(suivantes, *, delta, nouveau, company):
     resultat = []
     with horaires.cache_local():
         for etape in etapes:
-            devancait = etape.due_at < ancien
+            devancait = etape_datee_avant(etape, ancien)
             echeance, week_end = _echeance_recalee(
                 etape, delta, company, avant if devancait else apres,
                 droits.get(_repere_du_barreau(etape), (False, False)))
