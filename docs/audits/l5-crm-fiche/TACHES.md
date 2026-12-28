@@ -369,7 +369,7 @@ Aucun fichier produit modifié.
   Fichiers : `workspace/useLeadDraft.enregistrement.test.jsx` (neuf). Fini quand : test vert ; retirer l'envoi au démontage le rend rouge.
 - [x] **L5F-082** Figer la question avant de quitter quand l'enregistrement a échoué, et l'avertissement si la fiche a changé ailleurs. (S-39, geste protégé)
   Fichiers : `workspace/useLeadDraft.enregistrement.test.jsx` (neuf). Fini quand : test vert sur `leaveGuard` et `checkStale`.
-- [ ] **L5F-083** Figer la charge de création pour tous les champs suivis, et noter en clair les trois champs qui manquent aujourd'hui. (S-39, EX-F-22)
+- [x] **L5F-083** Figer la charge de création pour tous les champs suivis, et noter en clair les trois champs qui manquent aujourd'hui. (S-39, EX-F-22)
   Fichiers : `workspace/draftCore.test.mjs`. Fini quand : test vert sur le code actuel ; le lot E19 changera cette attente, et elle seule.
 - [x] **L5F-084** Figer le changement d'étape : enregistrer d'abord le brouillon, puis l'étape, puis « Annuler ». (S-39, EX-U-08)
   Fichiers : `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : les cas manquants sont ajoutés et verts ; la touche 1 à 4 a son cas, tel quel.
@@ -391,11 +391,11 @@ Chaque fichier neuf dit « Nouveau fichier car : » avec les fichiers cités ici
 
 ### E04. Remplacer les tests qui lisent la source de `LeadsPage` (GEL)
 13 fichiers. Lot à part, comme le demande S-41.
-- [ ] **L5F-091** Barre d'actions de masse, élagage de la sélection, marquer perdu, relance planifiée depuis une carte. (S-41, CRXB7)
+- [x] **L5F-091** Barre d'actions de masse, élagage de la sélection, marquer perdu, relance planifiée depuis une carte. (S-41, CRXB7)
   Fichiers : `leads/LeadsPageBulkFloat.test.mjs`, `leads/LeadsPageBulkFloatScrollbar.test.mjs`, `leads/LeadsPageSelectionPruning.test.mjs`, `leads/LeadsPageMarkPerdu.test.mjs`, `leads/LeadsPagePlanifierRelance.test.mjs`, `leads/LeadsPage.parcours.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-092** États vides et squelette. (S-41, CRXB7)
+- [x] **L5F-092** États vides et squelette. (S-41, CRXB7)
   Fichiers : `leads/LeadsPageKanbanEmptyStateWire.test.mjs`, `leads/LeadsPageVX147EmptyState.test.mjs`, `leads/LeadsPageSkeletonShell.test.mjs`, `leads/LeadsPage.etats.test.jsx` (neuf), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-093** Cartes stables pendant la frappe, aucune lecture en trop. (S-41, CRXB7)
+- [x] **L5F-093** Cartes stables pendant la frappe, aucune lecture en trop. (S-41, CRXB7)
   Fichiers : `leads/LeadsPageMemoStability.test.mjs`, `leads/LeadsPageNoOverfetch.test.mjs`, `leads/LeadsPage.etats.test.jsx` (neuf), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
 - [ ] **L5F-094** Filtres dans l'adresse, saisie express au téléphone, textes sans emoji. (S-41, CRXB7)
   Fichiers : `leads/LeadsPageUrlFilters.test.mjs`, `leads/LeadsPageExpressMobile.test.mjs`, `leads/LeadsPageVX45Emojis.test.mjs`, `leads/LeadsPage.parcours.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
@@ -404,45 +404,45 @@ Chaque fichier neuf dit « Nouveau fichier car : » avec les fichiers cités ici
 13 fichiers, dont un hors de `CRM_ALLOWLIST` (`LeadDevisPanelEdition.test.jsx`). `LeadDevisPanel.jsx` est touché par la PR 1752 : garder la 4e tâche pour la fin.
 - [ ] **L5F-095** Habillage du board, colonnes, WhatsApp en masse, archivage annulable. (S-41, CRXB7)
   Fichiers : `leads/LeadsBoardChrome.apx3.test.mjs`, `leads/LeadsBoardColumns.apx4.test.mjs`, `leads/WIR229_bulk_whatsapp.test.mjs`, `leads/VX95ForgivenessKanbanArchive.test.mjs`, `leads/LeadsPage.parcours.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-096** Barre de filtres et sélecteur de vue. (S-41, CRXB7)
+- [x] **L5F-096** Barre de filtres et sélecteur de vue. (S-41, CRXB7)
   Fichiers : `leads/FilterBar.test.mjs`, `leads/ViewSwitcherSegmented.test.mjs`, `leads/FilterBar.rendu.test.jsx` (neuf), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-097** Rendez-vous, motif de perte, conversion en client, plan d'activité. (S-41, CRXB7)
+- [x] **L5F-097** Rendez-vous, motif de perte, conversion en client, plan d'activité. (S-41, CRXB7)
   Fichiers : `leads/AppointmentBooker.test.mjs`, `leads/PerduPopover.test.mjs`, `leads/ConvertirClientDialog.test.mjs`, `leads/PlanActiviteDialog.test.mjs`, `leads/AppointmentBooker.test.jsx`, `leads/PerduPopover.test.jsx`, `leads/DialoguesLead.rendu.test.jsx` (neuf), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-098** Fenêtre « Signé », panneau de devis, et la lecture de source restée dans son test d'édition. (S-41, CRXB7)
+- [x] **L5F-098** Fenêtre « Signé », panneau de devis, et la lecture de source restée dans son test d'édition. (S-41, CRXB7)
   Fichiers : `leads/SigneDialog.test.mjs`, `leads/LeadDevisPanel.wiring.test.mjs`, `leads/LeadDevisPanelEdition.test.jsx`, `leads/SigneDialogEntreprise.test.jsx`, `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
 
 ### E06. Remplacer les tests qui lisent la source du kanban, des cartes et de la prévision (GEL)
 13 fichiers. Les ordres de Reda gardés par ces tests (carte sans sélecteur d'étape, pas de barre d'activité, tout affiché au doigt) restent gardés par les remplaçants.
-- [ ] **L5F-099** Kanban : colonnes, repli, absence de barre d'activité, repère qui revient sur la carte après un déplacement. (S-41, CRXB7)
+- [x] **L5F-099** Kanban : colonnes, repli, absence de barre d'activité, repère qui revient sur la carte après un déplacement. (S-41, CRXB7)
   Fichiers : `views/KanbanActivityBar.apx6.test.mjs`, `views/KanbanViewCollapse.test.mjs`, `views/KanbanViewColumns.test.mjs`, `views/KanbanViewFocusRestore.test.mjs`, `views/KanbanView.test.jsx`, `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-100** Prévision : colonnes de mois et choix du mois au clavier. (S-41, CRXB7)
+- [x] **L5F-100** Prévision : colonnes de mois et choix du mois au clavier. (S-41, CRXB7)
   Fichiers : `views/ForecastView.test.mjs`, `views/ForecastView.test.jsx`, `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-101** Carte à la souris : densité, contenu, puces, menu, sélection, touche. (S-41, CRXB7)
+- [x] **L5F-101** Carte à la souris : densité, contenu, puces, menu, sélection, touche. (S-41, CRXB7)
   Fichiers : `views/LeadCardDensity.apx2.test.mjs`, `views/LeadCardReadinessChips.test.mjs`, `views/LeadCardVX24.test.mjs`, `views/LeadCardMenu.test.mjs`, `views/LeadCardSelectionActive.test.mjs`, `views/LeadCard.mry16.test.mjs`, `views/LeadCard.rendu.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-102** Carte au doigt : glisser latéral et tailles. (S-41, CRXB7)
+- [x] **L5F-102** Carte au doigt : glisser latéral et tailles. (S-41, CRXB7)
   Fichiers : `views/LeadCardSwipeAction.test.mjs`, `views/LeadCardTouchAnatomy.apx7.test.mjs`, `views/LeadCard.rendu.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
 
 ### E07. Remplacer les tests qui lisent la source du tableau (GEL)
 8 fichiers. Les 4 derniers de la liste (3 dans `workspace/`, 1 dans `pages/crm/`) partent avec E35.
-- [ ] **L5F-103** Choix des colonnes, groupes par étape, densité, en-tête figé, plafond d'affichage. (S-41, CRXB7)
+- [x] **L5F-103** Choix des colonnes, groupes par étape, densité, en-tête figé, plafond d'affichage. (S-41, CRXB7)
   Fichiers : `views/ListViewColumnChooser.test.mjs`, `views/ListViewGroupByStage.test.mjs`, `views/ListViewDensity.apx5.test.mjs`, `views/ListViewSticky.test.mjs`, `views/RenderCap.apx9.test.mjs`, `views/ListView.rendu.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
-- [ ] **L5F-104** Ligne au clavier, garde d'étape, aide après un appel. (S-41, CRXB7)
+- [x] **L5F-104** Ligne au clavier, garde d'étape, aide après un appel. (S-41, CRXB7)
   Fichiers : `views/ListViewKeyboardRow.test.mjs`, `views/ListViewStageGuard.test.mjs`, `views/ListViewCallReady.test.mjs`, `views/ListView.rendu.test.jsx` (créé par E03), `scripts/check_tests_source_regex.py`. Fini quand : remplaçant vu rouge sous sabotage du composant, puis vert ; ces fichiers quittent `CRM_ALLOWLIST` dans le même commit ; `check_tests_source_regex.py` vert.
 
 ### E08. La liste ne se réduit plus à la première page (DÉFAUT)
-- [ ] **L5F-105** Pendant une relecture, fusionner la première page dans la liste au lieu de la remplacer ; ne retirer un lead qu'à la fin d'une lecture complète. (EX-F-19, liste C2)
+- [x] **L5F-105** Pendant une relecture, fusionner la première page dans la liste au lieu de la remplacer ; ne retirer un lead qu'à la fin d'une lecture complète. (EX-F-19, liste C2)
   Fichiers : `src/features/crm/store/crmSlice.js`, `src/features/crm/store/crmSliceEditionPendantFetch.test.js`. Fini quand : test rouge avant (120 leads deviennent 50 à l'arrivée de la page 1), vert après (120 puis 120).
-- [ ] **L5F-106** Garder toute la liste quand une page échoue en route. (EX-F-19, EX-U-14)
+- [x] **L5F-106** Garder toute la liste quand une page échoue en route. (EX-F-19, EX-U-14)
   Fichiers : `src/features/crm/store/crmSlice.js`, `src/features/crm/store/crmSliceEditionPendantFetch.test.js`. Fini quand : test : page 3 en erreur 502, la liste garde ses 120 leads et l'erreur est notée ; un changement du filtre « archivés » repart bien d'une liste neuve.
 
 ### E09. Une panne de la liste se dit en clair et ne vide rien (DÉFAUT)
-- [ ] **L5F-107** Ne plus afficher le code HTML du serveur : garder le code d'erreur dans l'état et écrire une phrase. (EX-U-14, écrans 1.1)
+- [x] **L5F-107** Ne plus afficher le code HTML du serveur : garder le code d'erreur dans l'état et écrire une phrase. (EX-U-14, écrans 1.1)
   Fichiers : `src/features/crm/store/crmSlice.js`, `leads/LeadsPage.jsx`, `leads/LeadsPage.etats.test.jsx` (créé par E04). Fini quand : test rouge avant avec un corps `<html>…502…`, vert après : aucun « < » à l'écran, « Réessayer » présent.
-- [ ] **L5F-108** Garder la recherche, le sélecteur de vue et « Nouveau lead » quand la première lecture échoue. (EX-U-14, écrans 1.8)
+- [x] **L5F-108** Garder la recherche, le sélecteur de vue et « Nouveau lead » quand la première lecture échoue. (EX-U-14, écrans 1.8)
   Fichiers : `leads/LeadsPage.jsx`, `leads/LeadsPage.etats.test.jsx` (créé par E04). Fini quand : test : erreur sans aucun lead, la barre du haut est là ; un refus de droit (403) garde son message propre.
-- [ ] **L5F-109** Dire qu'un lien `?lead=` ne mène à rien (supprimé, sans droit, panne) au lieu de se taire. (EX-U-14, liste lien muet)
+- [x] **L5F-109** Dire qu'un lien `?lead=` ne mène à rien (supprimé, sans droit, panne) au lieu de se taire. (EX-U-14, liste lien muet)
   Fichiers : `leads/useDeepLinkedLead.js`, `leads/LeadsPage.jsx`. Fini quand : test : 404, 403 et 502 donnent trois phrases différentes ; la liste reste.
-- [ ] **L5F-110** Dire quand une vue enregistrée n'a pas pu être lue ou écrite. (EX-U-14, EX-F-15)
+- [x] **L5F-110** Dire quand une vue enregistrée n'a pas pu être lue ou écrite. (EX-U-14, EX-F-15)
   Fichiers : `leads/LeadsPage.jsx`, `leads/LeadViewPicker.jsx`. Fini quand : test : l'écriture en échec affiche un message et la vue n'apparaît pas comme enregistrée. Le hook `useAccountViews.js` (propriétaire deploy) n'est pas modifié : il rend déjà `false`.
 
 ### E10. Un geste ne relit plus toute la liste (DÉFAUT)
@@ -452,20 +452,20 @@ Chaque fichier neuf dit « Nouveau fichier car : » avec les fichiers cités ici
   Fichiers : `leads/LeadsPage.jsx`, `leads/LeadsPage.parcours.test.jsx` (créé par E03). Fini quand : même test sur les quatre gestes ; une fusion retire la fiche absorbée sans relecture.
 
 ### E11. Les chiffres des vues graphique et prévision sont justes (DÉFAUT)
-- [ ] **L5F-113** Compter la conversion sur les leads réellement passés par chaque étape ; Froid n'est pas la suite de Signé. (EX-F-21, liste C3, règle 2)
+- [x] **L5F-113** Compter la conversion sur les leads réellement passés par chaque étape ; Froid n'est pas la suite de Signé. (EX-F-21, liste C3, règle 2)
   Fichiers : `views/ChartsView.jsx`, `views/ChartsView.test.jsx`. Fini quand : test rouge avant (50 %), vert après : 5 NEW, 3 SIGNED, 2 COLD donnent 30 %.
-- [ ] **L5F-114** Garder le jour quand on glisse un lead vers un autre mois de la prévision. (liste prévision)
+- [x] **L5F-114** Garder le jour quand on glisse un lead vers un autre mois de la prévision. (liste prévision)
   Fichiers : `views/ForecastView.jsx`, `views/ForecastView.test.jsx`. Fini quand : test rouge avant (le 17 devient le 1er), vert après : le 17 mars déplacé en avril devient le 17 avril ; le 31 devient le 30.
 - [ ] **L5F-115** Lire le même montant de devis partout : le total montré au client, jamais celui d'un devis refusé ou remplacé. (EX-F-05, liste montant)
   Fichiers : `src/features/crm/stages.js`, `src/features/crm/stages.test.mjs`. Fini quand : vérifier d'abord sur un devis à deux options de l'ERP d'essai ; si l'écart existe, test rouge puis vert ; sinon, le cas est écrit dans le test et la tâche se ferme sans code.
 
 ### E12. La recherche de la liste trouve toutes les écritures (DÉFAUT)
 Partie écran seulement. La recherche pendant le chargement attend S19 et se branche dans E50.
-- [ ] **L5F-116** Ignorer accents et majuscules, et trouver « Prénom Nom » comme « Nom Prénom ». (EX-F-13, liste C5)
+- [x] **L5F-116** Ignorer accents et majuscules, et trouver « Prénom Nom » comme « Nom Prénom ». (EX-F-13, liste C5)
   Fichiers : `src/features/crm/stages.js`, `src/features/crm/stages.test.mjs`. Fini quand : test rouge avant, vert après sur « kenitra », les deux ordres du nom et un nom composé.
-- [ ] **L5F-117** Trouver un numéro tapé en partie, avec espaces, 0, +212 ou 00212, dans le téléphone et le WhatsApp. (EX-F-13, liste C5)
+- [x] **L5F-117** Trouver un numéro tapé en partie, avec espaces, 0, +212 ou 00212, dans le téléphone et le WhatsApp. (EX-F-13, liste C5)
   Fichiers : `src/features/crm/stages.js`, `src/features/crm/stages.test.mjs`. Fini quand : test rouge avant, vert après sur « 06000 », 9 chiffres, « +212 6… » et un numéro WhatsApp seul.
-- [ ] **L5F-118** Préparer une fois par lead le texte cherché au lieu de le refaire à chaque frappe. (EX-U-18)
+- [x] **L5F-118** Préparer une fois par lead le texte cherché au lieu de le refaire à chaque frappe. (EX-U-18)
   Fichiers : `src/features/crm/stages.js`, `leads/LeadsPage.jsx`. Fini quand : filtrer 1 530 leads d'essai prend 50 ms au plus dans le test de mesure (notre choix) ; les cas de E03 restent verts.
 
 ### E13. Le clavier marche dans le kanban, la prévision et le plein écran (DÉFAUT)
@@ -516,7 +516,7 @@ Reda a fait supprimer le sélecteur d'étape posé sur chaque carte (ordre du 02
 Correction du moteur, pas un déplacement. `draftCore.js` et `useLeadDraft.js` ne sont pas dans la PR 1752.
 - [ ] **L5F-134** Envoyer « Ne plus contacter », le lien Maps et la ville de rattachement avec la création. (EX-F-22, fiche C1)
   Fichiers : `workspace/draftCore.js`, `workspace/useLeadDraft.js`, `workspace/draftCore.test.mjs`. Fini quand : test rouge avant (les trois manquent), vert après ; sur l'ERP d'essai : créer, recharger, relire les trois à l'identique.
-- [ ] **L5F-135** Ajouter un test qui compare les champs saisis par les sections à la charge de création. (EX-F-22)
+- [x] **L5F-135** Ajouter un test qui compare les champs saisis par les sections à la charge de création. (EX-F-22)
   Fichiers : `workspace/LeadWorkspaceCreate.test.jsx`. Fini quand : ajouter un champ à une section sans l'envoyer rend le test rouge et le nomme.
 
 ### E20. Un champ faux n'empêche plus d'enregistrer les autres (DÉFAUT)
@@ -596,7 +596,7 @@ La PR 1752 ne touche aucun de ces fichiers.
 
 ### E58. Le fichier de jetons du CRM, seul (RANGEMENT, sans effet visible ; à lancer tout de suite, demandé par le suivi le 27/12)
 Sorti de L5F-162 pour que la coque du suivi (SE30) ne l'attende pas. Fusionne dans `main` : aucune règle ne s'applique tant qu'aucun écran ne porte la classe.
-- [ ] **L5F-271** Créer `src/styles/lead/NN-jetons-crm.css` à partir de `docs/audits/l5-crm-commun/jetons-maquette.css` : toutes les variables posées sur la classe `.crm-jetons`, rien sur `:root`, aucune autre règle ; l'importer dans `src/index.css` à sa place (NN libre, avant `20-leadspage.css`, ordre strictement croissant). (EX-B-01, accord suivi)
+- [x] **L5F-271** Créer `src/styles/lead/NN-jetons-crm.css` à partir de `docs/audits/l5-crm-commun/jetons-maquette.css` : toutes les variables posées sur la classe `.crm-jetons`, rien sur `:root`, aucune autre règle ; l'importer dans `src/index.css` à sa place (NN libre, avant `20-leadspage.css`, ordre strictement croissant). (EX-B-01, accord suivi)
   Fichiers : `src/styles/lead/NN-jetons-crm.css` (neuf), `src/index.css`, `src/styles/lead/jetons-crm.test.mjs` (neuf). Nouveau fichier car : aucun test ne compare des jetons de code à un fichier de docs. Fini quand : le test lit les deux fichiers et compare chaque variable, nom et valeur (rouge si une valeur diverge : sortie collée) ; `node --test src/styles/structure.test.mjs` vert ; `grep -c ':root' ` du fichier neuf : 0 ; `npm run build` vert ; aucune capture d'écran ne change (aucun élément ne porte encore `.crm-jetons`) ; la session « suivi » reçoit le nom de la classe et le numéro de PR.
 
 ### E29. Barre de vues et bandeau des fiches masquées (ÉCRAN, écran visible)
@@ -692,18 +692,18 @@ La maquette ne dessine pas la création : seulement le bouton « Nouveau lead »
   Fichiers : `views/LigneLead.jsx` (créé par E25), `views/carteLead.js` (créé par E26). Fini quand : `formatPhoneMA` de `lib/format.js` utilisé partout ; nom complet au survol ; un numéro dans un texte arabe n'est pas inversé.
 
 ### E35. Figer la fiche après la PR 1752 (GEL)
-- [ ] **L5F-190** Rejouer et compléter les tests de rendu de la coque, du rail de gauche et du rail de droite. (S-08, S-39)
+- [x] **L5F-190** Rejouer et compléter les tests de rendu de la coque, du rail de gauche et du rail de droite. (S-08, S-39)
   Fichiers : `workspace/LeadWorkspace.test.jsx`, `workspace/IdentityRail.test.jsx`, `workspace/ContextRail.test.jsx`. Fini quand : chaque geste protégé a son test ; `npx vitest run src/features/crm/workspace` vert, sortie dans la PR.
 - [ ] **L5F-191** Remplacer les trois tests de `workspace/` et celui de `pages/crm/` qui lisent la source. (S-41)
   Fichiers : `workspace/DevisTabKwcPalier.test.mjs`, `workspace/NoteComposerSize.test.mjs`, `workspace/devisAutoKwc.ez5.test.mjs`, `src/pages/crm/CrmIdentity.apx10.test.mjs`, `workspace/DevisTab.test.jsx`, `workspace/TimelineTab.test.jsx`, `scripts/check_tests_source_regex.py`. Fini quand : remplaçants vus rouges sous sabotage ; `CRM_ALLOWLIST` est vide.
-- [ ] **L5F-192** Remplacer les lectures de source des tests de libellés et de collage par des tests de rendu. (S-41)
+- [x] **L5F-192** Remplacer les lectures de source des tests de libellés et de collage par des tests de rendu. (S-41)
   Fichiers : `workspace/fieldLabels.test.jsx`, `workspace/useCardPaste.test.jsx`. Fini quand : un champ sans libellé rend le test rouge et le nomme.
-- [ ] **L5F-193** Figer la liste des groupes et des champs montrés selon le type d'installation. (S-39, EX-F-04)
+- [x] **L5F-193** Figer la liste des groupes et des champs montrés selon le type d'installation. (S-39, EX-F-04)
   Fichiers : `workspace/sections/SectionsRender.test.jsx`. Fini quand : la liste « champ, groupe » des trois types est écrite dans le test : elle servira à prouver qu'aucun champ ne disparaît.
 
 ### E55. Les touches 1 à 4 ne changent plus l'étape (DÉFAUT)
 Décidé par Reda le 27/12/2026 ; remplace D-AERR-2. Changement de comportement, donc lot à part, jamais dans un rangement ; il fusionne dans `main`. L5F-084 fige ces touches « telles quelles » et ne change pas : c'est CE lot, et lui seul, qui changera cette attente, et elle seule.
-- [ ] **L5F-257** Retirer le changement d'étape par les touches 1 à 4 de la fiche ; l'étape se change par « Changer l'étape ». (EX-U-09)
+- [x] **L5F-257** Retirer le changement d'étape par les touches 1 à 4 de la fiche ; l'étape se change par « Changer l'étape ». (EX-U-09)
   Fichiers : `src/providers/focusedRecordShortcuts.jsx`, `workspace/StageControl.jsx`, `src/providers/focusedRecordShortcuts.test.jsx`, `workspace/LeadWorkspace.shortcuts.test.jsx`, `workspace/useLeadDraft.changeStage.test.jsx`. Fini quand : test rouge avant, vert après : touches 1 à 4 hors d'un champ, 0 requête et étape inchangée ; `d` et `n` marchent comme avant ; l'aide des touches ne les annonce plus ; les seules attentes changées sont celles des touches 1 à 4, nommées dans la PR ; la PR porte une ligne pour la commerciale.
 
 ### E36. La zone de note ne bouge plus (DÉFAUT)
@@ -712,9 +712,9 @@ Décidé par Reda le 27/12/2026 ; remplace D-AERR-2. Changement de comportement,
 
 ### E37. Un échec ne ressemble plus à du vide, un repère dit vrai (DÉFAUT)
 Le quatrième point touche une ligne du serveur (`activity.py`, même propriétaire) : prévenir la file serveur.
-- [ ] **L5F-195** Écrire « Non chargé » avec « Réessayer » quand le journal ou les échanges n'ont pas pu être lus. (EX-U-14, EX-B-06, écrans 2.7)
+- [x] **L5F-195** Écrire « Non chargé » avec « Réessayer » quand le journal ou les échanges n'ont pas pu être lus. (EX-U-14, EX-B-06, écrans 2.7)
   Fichiers : `workspace/TimelineTab.jsx`, `workspace/useHistoriqueLead.js`, `workspace/sections/ArbreHistorique.jsx`. Fini quand : test rouge avant (« Aucun échange enregistré » sur une erreur), vert après ; un vrai vide garde son texte.
-- [ ] **L5F-196** Faire de même pour les compteurs d'onglets, tags, motifs et responsables. (EX-U-14, fiche d, écrans 2.4)
+- [x] **L5F-196** Faire de même pour les compteurs d'onglets, tags, motifs et responsables. (EX-U-14, fiche d, écrans 2.4)
   Fichiers : `workspace/ContextRail.jsx`, `workspace/LeadWorkspace.jsx`. Fini quand : test : une erreur de lecture ne montre ni « 0 » ni liste vide sans le dire ; un délai dépassé dit ce qui n'a pas été lu.
 - [ ] **L5F-197** Surligner la section réellement affichée, y compris la dernière et les sections courtes. (EX-B-11, écrans 2.3)
   Fichiers : `workspace/SectionsPane.jsx`, `workspace/SectionsPane.leadChange.test.jsx`. Fini quand : ERP d'essai : un clic sur chaque repère le surligne lui, pas son voisin, sur les trois leads.
