@@ -1,5 +1,19 @@
 À JUGER : tête de la branche. **Le commercial est retiré ; Z1 à Z4 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
 
+## Le test de l'annexe, rejoué seul (ACAL2060) : vert
+
+Joué sur `19c23eb43e`, avec les seules modifications de L93F-16 non encore enregistrées (fiche du devis, sans lien avec l'annexe). Sortie brute, sans les avertissements de réglages au démarrage :
+
+```
+$ python manage.py test apps.ventes.tests.test_regles_calcul_rendu_origine -k test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne --keepdb --noinput
+  Generating charts...   (six fois)
+.
+----------------------------------------------------------------------
+Ran 1 test in 20.364s
+
+OK
+```
+
 ## CHIFFRES CLIENT QUI CHANGENT
 
 | Constat | Qui | Avant | Après |
@@ -30,6 +44,8 @@ python manage.py lister_devis_deux_options_bloc_perime
 | `8a55ce4706`, `bab1ceaa18` | L93F-14 : la carte du lead ne donne ni prix ni retour à une option que le devis ne vend pas, et dit pourquoi. À prendre ensemble (test au mur) | **ANTÉRIEUR** |
 | « L93F-13 : la carte du lead et le calepinage… » | L93F-13 : plus de faux « Le devis ne suit plus la conception » | **ANTÉRIEUR** |
 | « L93F-17 : la fiche du chantier… » | L93F-17 (Z4) : un lien que le compte ne peut pas ouvrir n'est plus servi ; sans le PDF, un bouton « Voir le plan de pose » ouvre sur place le plan du chantier, sans prix. Droits inchangés, un chantier non affecté reste introuvable. Aucun chiffre client | **ANTÉRIEUR** |
+| `19c23eb43e` | ACAL2148 (Z5) : la fiche du devis et l'éditeur disent « Option avec batterie : l'économie vient du calcul du devis, pas d'une simulation de batterie au calepinage », avec le motif quand une simulation existe mais n'a pas pu être lue. Jamais au PDF ni à la page du client | **ANTÉRIEUR** |
+| « L93F-16 : la fiche du devis… » | L93F-16 : la fiche du devis lié à un calepinage montre la production du PDF, une par option. L'écran Résultats n'est pas touché | **ANTÉRIEUR** |
 | `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
 | `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
 
@@ -38,6 +54,12 @@ python manage.py lister_devis_deux_options_bloc_perime
 **La cause de Z1, établie en rejouant :** l'enregistrement écrit les lignes, puis refait les études hors transaction. Entre les deux, l'étude décrit encore l'installation d'avant, et le moteur servait un forfait à sa place. Un devis envoyé à ce moment gardait l'étude périmée. Le rendu d'un brouillon refait maintenant le calcul en mémoire, et l'envoi le range.
 
 **Preuve :** `test_acal_ecart_devis.py::test_l93f18_une_seule_economie_par_option_stable_et_identique_partout` lit la tuile, le tableau, les données servies, le PDF et la page du client. Les tests `l93f18`, `l93f19` et `l93f14` sont rouges sans leur correctif et verts avec.
+
+## Tes points 2 et 3 : déjà faits dans `36d6954a51`
+
+- **La commande** tourne dans une transaction que la base elle-même met en lecture seule, annulée à la fin. Son test vérifie la ligne sortie, le total et que l'étude du devis n'a pas bougé. Elle lit les devis **résidentiels** envoyés et acceptés, option par option.
+- **L'envoi** (`geler_document_engage`) refait les études quand les lignes ont changé depuis. Le test part d'une étude périmée, envoie, et relit la même économie (7 632) partout. Si le recalcul échoue, l'étude reste périmée et aucune économie n'est servie pour cette option.
+- **Un devis déjà envoyé** : voir le tableau des chiffres client plus haut.
 
 ## L93F-13 : d'où vient l'écart 5 814 / 5 550
 
@@ -62,7 +84,7 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 - **D1 :** le plan de pose d'un dossier déjà envoyé ou signé, réimprimé, montre des rectangles au lieu de points. Le dessin seul change. Non vérifié sur 772, 752 et 981, absents ici.
 - **D4 :** la maquette dessine la deuxième chaîne en violet. J'ai gardé la palette du plan imprimé (bleu, orange) ; passer au violet serait une décision à part.
-- **Reste à faire, dans l'ordre :** Z5, Z6, puis D2, D3, D5.
+- **Reste à faire, dans l'ordre :** L93F-15, L93F-20, puis D2, D3, D5.
 
 ---
 
