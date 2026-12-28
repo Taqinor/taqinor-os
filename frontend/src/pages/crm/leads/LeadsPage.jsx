@@ -95,7 +95,7 @@ export default function LeadsPage() {
   const {
     view, setView, filters, setFilters, isFiltersStale, facets, filtered, kpiPool,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
-    activeViewName, applySavedView, buildShareUrl, dialogueSaisie,
+    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
 
   /* APX4 — « ⛶ Plein écran board ».
@@ -228,6 +228,7 @@ export default function LeadsPage() {
   // Le Retour du téléphone ferme d'abord ce qui est ouvert, du dessus au dessous.
   const [menuPlus, setMenuPlus] = useState(false)
   const voletFiltres = useState(false)
+  const menuListes = useState(false)
   // Emplacement du pied où la liste pose ses réglages de tableau.
   const [piedHote, setPiedHote] = useState(null)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
@@ -248,6 +249,7 @@ export default function LeadsPage() {
     [showExpressModal, () => setShowExpressModal(false)],
     [showDoublons, fermerDoublons],
     [menuPlus, () => setMenuPlus(false)],
+    [menuListes[0], () => menuListes[1](false)],
     [voletFiltres[0], () => voletFiltres[1](false)],
   ])
 
@@ -376,7 +378,9 @@ export default function LeadsPage() {
       data-view={view}
     >
       <BarreLeads
-        activeViewName={activeViewName} error={error} filtered={filtered} savedViews={savedViews}
+        activeViewName={activeViewName} error={error} savedViews={savedViews}
+        choisirFiltres={choisirFiltres} menuListes={menuListes}
+        listeComplete={leadsParams != null && !fetchLeadsInFlight}
         applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
         deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
         erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}

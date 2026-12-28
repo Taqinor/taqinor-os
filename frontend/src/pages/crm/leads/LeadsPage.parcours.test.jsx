@@ -56,6 +56,12 @@ const vue = (nom) => within(screen.getByRole('radiogroup', { name: 'Changer de v
   .getByRole('radio', { name: nom })
 const recherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const chip = (nom) => screen.getByRole('button', { name: nom })
+// L5F-163 — « Chauds » et « ☎ Rappels » sont rangés dans le panneau « Filtres ».
+const ouvrirRapides = async () => {
+  if (document.querySelector('.fb-panel')) return
+  await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+  await waitFor(() => expect(document.querySelector('.fb-panel')).not.toBeNull())
+}
 
 describe('LeadsPage — adresse et session', () => {
   it('une recherche, un filtre rapide et la vue se lisent dans l\'adresse et reviennent après démontage', async () => {
@@ -64,6 +70,7 @@ describe('LeadsPage — adresse et session', () => {
     expect(screen.getByTestId('adresse').textContent).toBe('')
 
     await userEvent.type(recherche(), 'Brav')
+    await ouvrirRapides()
     await userEvent.click(chip(/^Chauds/))
     await userEvent.click(vue('Liste'))
     await waitFor(() => {
@@ -79,12 +86,13 @@ describe('LeadsPage — adresse et session', () => {
     monter()
     await attendreLead('Bravo')
     expect(recherche()).toHaveValue('Brav')
-    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
     await waitFor(() => {
       expect(params().get('q')).toBe('Brav')
       expect(params().get('view')).toBe('liste')
     })
+    await ouvrirRapides()
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('une adresse collée, sans session, rend le même écran et l\'emporte sur la session', async () => {
@@ -99,7 +107,7 @@ describe('LeadsPage — adresse et session', () => {
   it('rôle Commercial (palier « normal ») : « Mes leads » actif d\'office et écrit dans l\'adresse', async () => {
     monter({ role: 'normal' })
     await attendreCarte('Alpha')
-    expect(chip('Mes leads')).toHaveAttribute('aria-pressed', 'true')
+    expect(chip(/^Mes leads/)).toHaveAttribute('aria-pressed', 'true')
     expect(screen.queryByText('Bravo')).toBeNull()
     await waitFor(() => expect(params().get('mesLeads')).toBe('true'))
   })
@@ -107,7 +115,7 @@ describe('LeadsPage — adresse et session', () => {
   it('autre rôle : « Mes leads » inactif, tous les leads visibles', async () => {
     monter({ role: 'responsable' })
     await attendreCarte('Alpha')
-    expect(chip('Mes leads')).toHaveAttribute('aria-pressed', 'false')
+    expect(chip(/^Mes leads/)).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByText('Bravo')).toBeInTheDocument()
     expect(params().has('mesLeads')).toBe(false)
   })
@@ -115,13 +123,13 @@ describe('LeadsPage — adresse et session', () => {
   it('« Mes leads » désactivé par le Commercial le reste au retour sur la page', async () => {
     monter({ role: 'normal' })
     await attendreCarte('Alpha')
-    await userEvent.click(chip('Mes leads'))
+    await userEvent.click(chip(/^Mes leads/))
     await attendreCarte('Bravo')
 
     cleanup()
     monter({ role: 'normal' })
     await attendreCarte('Bravo')
-    expect(chip('Mes leads')).toHaveAttribute('aria-pressed', 'false')
+    expect(chip(/^Mes leads/)).toHaveAttribute('aria-pressed', 'false')
   })
 
   // Comportement ACTUEL, figé tel quel : une puce cochée puis décochée avant les
@@ -130,6 +138,7 @@ describe('LeadsPage — adresse et session', () => {
   it('une puce cochée puis décochée pendant la saisie efface le texte tapé', async () => {
     monter()
     await attendreCarte('Alpha')
+    await ouvrirRapides()
     fireEvent.change(recherche(), { target: { value: 'Brav' } })
     fireEvent.click(chip('☎ Rappels'))
     fireEvent.click(chip('☎ Rappels'))
@@ -222,10 +231,12 @@ describe('LeadsPage — gestes', () => {
     sessionStorage.setItem('taqinor.leads.view', 'liste')
     await monterListe()
     expect(crmApi.listSavedViews).toHaveBeenCalledWith('crm.leads')
-    await userEvent.click(screen.getByRole('button', { name: 'Vues — vue active : Pipeline 2' }))
+    expect(chip(/^À traiter/)).toHaveAccessibleName('À traiter 2')
+    await userEvent.click(chip('Autres listes'))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Chauds du jour/ }))
 
-    expect(await screen.findByRole('button', { name: 'Vues — vue active : Chauds du jour 1' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Autres listes : Chauds du jour' })).toBeInTheDocument()
+    await waitFor(() => expect(chip(/^À traiter/)).toHaveAccessibleName('À traiter 1'))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
     await waitFor(() => expect(params().get('score')).toBe('chaud'))
   })
@@ -235,10 +246,10 @@ describe('LeadsPage — gestes', () => {
       data: [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: { score: 'chaud' }, view: 'liste' } }],
     })
     monter()
-    expect(await screen.findByRole('button', { name: 'Vues — vue active : Chauds du jour 1' },
+    expect(await screen.findByRole('button', { name: 'Autres listes : Chauds du jour' },
       { timeout: 10000 })).toBeInTheDocument()
     expect(await attendreLead('Bravo')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
   })
 
   it('vue enregistrée : « Enregistrer la vue actuelle… » envoie les filtres et la vue, puis la liste', async () => {
@@ -249,7 +260,7 @@ describe('LeadsPage — gestes', () => {
       return Promise.resolve({ data: vues[0] })
     })
     await monterListe()
-    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
     await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue')
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
@@ -257,7 +268,7 @@ describe('LeadsPage — gestes', () => {
     await waitFor(() => expect(crmApi.createSavedView.mock.calls).toEqual([[{
       page: 'crm.leads', name: 'Ma vue', payload: { filters: EMPTY_FILTERS, view: 'liste' },
     }]]))
-    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
     expect(await screen.findByRole('menuitem', { name: /Ma vue/ })).toBeInTheDocument()
   })
 
@@ -721,6 +732,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     await attendreCarte('Alpha')
     expect(document.querySelector('[data-lead-id="2"]')).toBeNull()
     expect(document.querySelector('[data-lead-id="3"]')).toBeNull()
+    await ouvrirRapides()
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(screen.getByRole('button', { name: /Score.*Froid/ }))
@@ -752,15 +764,16 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
       { timeout: 10000 })
     await attendreLead('Bravo')
 
+    await ouvrirRapides()
     await userEvent.click(chip(/^Chauds/))
     expect(await attendreLead('Alpha')).toBeInTheDocument()
     // Enregistrer une vue relit la liste des vues : la vue de rang 1 reste à l'écart.
-    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
     await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue')
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
     // La liste relue est à l'écran (la nouvelle vue est au menu).
-    await userEvent.click(await screen.findByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(await screen.findByRole('button', { name: /^Autres listes/ }))
     expect(await screen.findByRole('menuitem', { name: /Ma vue/ })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
@@ -769,6 +782,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
   it('l\'adresse est écrite 300 ms après le dernier changement, en remplacement d\'historique', async () => {
     monter()
     await attendreCarte('Alpha')
+    await ouvrirRapides()
     vi.useFakeTimers()
     try {
       fireEvent.click(chip(/^Chauds/))
@@ -824,7 +838,8 @@ describe('LeadsPage — au téléphone', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: /^Liste/ }))
     expect(await attendreLead('Alpha')).toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await ouvrirRapides()
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
     expect(await screen.findByRole('menuitem', { name: /Chauds du jour/ })).toBeInTheDocument()
   })
 
@@ -1905,8 +1920,8 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
   it('le bouton rapide « Chauds » et le panneau montrent le même état ; la pastille l\'enlève', async () => {
     monter()
     await attendreCarte('Alpha')
-    await userEvent.click(chip(/^Chauds/))
     await ouvrirFiltres()
+    await userEvent.click(chip(/^Chauds/))
     expect(choix('Score chaud')).toBeChecked()
     await userEvent.click(choix('Score froid'))
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
@@ -1914,6 +1929,7 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'true')
 
     await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Score : Chaud' }))
+    await ouvrirRapides()
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
     await waitFor(() => expect(params().has('score')).toBe(false))
     await attendreCarte('Alpha')
@@ -1948,7 +1964,7 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     await attendreCarte('Alpha')
     await ouvrirFiltres()
     await userEvent.click(choix('Score froid'))
-    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres listes/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
     await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue froide')
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
@@ -1958,7 +1974,7 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     cleanup()
     sessionStorage.clear()
     monter()
-    expect(await screen.findByRole('button', { name: /vue active : Ma vue froide/ },
+    expect(await screen.findByRole('button', { name: 'Autres listes : Ma vue froide' },
       { timeout: 10000 })).toBeInTheDocument()
     await waitFor(() => expect(params().get('score')).toBe('froid'))
     await waitFor(() => expect(carte(2)).toBeNull())

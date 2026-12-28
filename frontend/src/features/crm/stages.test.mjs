@@ -281,7 +281,9 @@ test('filterLeads : relances en retard et cette semaine', () => {
     { id: 3, stage: 'NEW', nom: 'Loin', relance_date: local(future) },
     { id: 4, stage: 'NEW', nom: 'Sans' },
   ]
-  assert.deepEqual(filterLeads(leads, { relance: 'retard' }).map((l) => l.id), [1])
+  // Le retard n'est plus calculé ici : la règle est passée par la page (L5F-163).
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   // « cette semaine » inclut aujourd'hui, exclut le passé et le lointain.
   const week = filterLeads(leads, { relance: 'semaine' }).map((l) => l.id)
   assert.ok(week.includes(2))
@@ -442,7 +444,7 @@ const dansNJours = (n) => {
 
 test('L5F-085 : valeurs de départ de EMPTY_FILTERS figées (clés et valeurs)', () => {
   assert.deepEqual(EMPTY_FILTERS, {
-    q: '',
+    vue: '', q: '',
     canal: '',
     owner: '',
     priorite: '',
@@ -534,7 +536,8 @@ test('L5F-085 : clé « relance » — aujourdhui, retard, semaine (bornes diman
   // Un dimanche, la borne de fin de semaine EST aujourd'hui.
   const duJour = joursAvantDimanche === 0 ? [2, 3] : [2]
   assert.deepEqual(idsFiltres(leads, { relance: 'aujourdhui' }), duJour)
-  assert.deepEqual(idsFiltres(leads, { relance: 'retard' }), [1])
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   assert.deepEqual(idsFiltres(leads, { relance: 'semaine' }), [2, 3])
 })
 

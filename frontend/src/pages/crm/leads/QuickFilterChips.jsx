@@ -1,28 +1,41 @@
 import { useCallback, useMemo } from 'react'
 import { Button } from '../../../ui'
-import { filterLeads } from '../../../features/crm/stages'
+import { filtrerLeads, VUES_URGENCE } from './vuesLeads'
 
-// LB51 — UN jeu homogène de chips-filtres comptées (blueprint cockpit,
-// patron « quick-filter pills » Pipedrive/HubSpot compacté dans la rangée
-// de contrôle) : fusion des 3 tuiles KPI-toggles (Dû aujourd'hui/En retard/
-// Chauds — ex-LeadsKpiStrip, mêmes calculs facettés sur le pool équipe) et
-// des 2 chips fréquentes (Mes leads — VX224, ☎ Rappels — VX223, ex-
-// FilterBar). Chaque chip lit/écrit le MÊME état `filters` (invariant D6-I7,
-// un seul état de filtres) ; le badge numérique ne rend que s'il est > 0
-// (règle de repli du blueprint : bruit zéro le matin calme).
+// L5F-163 — LA rangée des vues : les vues d'urgence puis « Mes leads ». Une
+// vue ne porte un nombre que s'il est exact (`comptes`, voir vuesLeads.js).
+export function RangeeVues({ filters, comptes, onVue, onMesLeads, cles, mesLeads = true }) {
+  const puce = (cle, libelle, pressee, onClick) => (
+    <Button
+      key={cle}
+      type="button"
+      variant={pressee ? 'default' : 'outline'}
+      size="sm"
+      className={`lp-puce lp-puce-${cle}`}
+      aria-pressed={pressee}
+      onClick={onClick}
+    >
+      {libelle}
+      {comptes[cle] != null && ' '}
+      {comptes[cle] != null && <span className="lp-puce-n">{comptes[cle]}</span>}
+    </Button>
+  )
+  return (
+    <div className="lp-quick-chips lp-rangee-vues" role="group" aria-label="Vues de la liste">
+      {VUES_URGENCE.filter((v) => !cles || cles.includes(v.cle))
+        .map((v) => puce(v.cle, v.libelle, filters.vue === v.cle, () => onVue(v.cle)))}
+      {mesLeads && puce('mesLeads', 'Mes leads', !!filters.mesLeads, onMesLeads)}
+    </div>
+  )
+}
+
+// Les filtres rapides qui ne sont pas des vues : rangés en tête du panneau
+// « Filtres ». Chacun lit et écrit le même état `filters` que le reste.
 export default function QuickFilterChips({ leads, filters, setFilters, myUsername }) {
-  const countWith = useCallback((overrides) => filterLeads(
+  const countWith = useCallback((overrides) => filtrerLeads(
     leads, { ...filters, ...overrides }, { myUsername },
   ).length, [leads, filters, myUsername])
 
-  const dueTodayCount = useMemo(
-    () => countWith({ relance: 'aujourdhui' }),
-    [countWith],
-  )
-  const retardCount = useMemo(
-    () => countWith({ relance: 'retard' }),
-    [countWith],
-  )
   const chaudsCount = useMemo(
     () => countWith({ score: 'chaud' }),
     [countWith],
@@ -39,14 +52,9 @@ export default function QuickFilterChips({ leads, filters, setFilters, myUsernam
     [countWith],
   )
 
-  const toggleRelance = (val) => setFilters((f) => ({
-    ...f, relance: f.relance === val ? '' : val,
-  }))
   const toggleChauds = () => setFilters((f) => ({
     ...f, score: f.score === 'chaud' ? '' : 'chaud',
   }))
-  const mesLeadsActif = !!filters.mesLeads
-  const toggleMesLeads = () => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))
   const rappelsActifs = filters.contact_preference === 'phone_ok'
   const toggleRappels = () => setFilters((f) => ({
     ...f, contact_preference: rappelsActifs ? '' : 'phone_ok',
@@ -59,10 +67,7 @@ export default function QuickFilterChips({ leads, filters, setFilters, myUsernam
   }))
 
   const chips = [
-    { key: 'mes-leads', label: 'Mes leads', pressed: mesLeadsActif, onClick: toggleMesLeads, className: 'fb-chip-mes-leads' },
     { key: 'rappels', label: '☎ Rappels', pressed: rappelsActifs, onClick: toggleRappels, className: 'fb-chip-rappels' },
-    { key: 'due-today', label: 'Dû aujourd’hui', pressed: filters.relance === 'aujourdhui', onClick: () => toggleRelance('aujourdhui'), count: dueTodayCount },
-    { key: 'retard', label: 'En retard', pressed: filters.relance === 'retard', onClick: () => toggleRelance('retard'), count: retardCount },
     { key: 'chauds', label: 'Chauds', pressed: filters.score === 'chaud', onClick: toggleChauds, count: chaudsCount },
     { key: 'touche-due', label: 'Touche due', pressed: filters.touche === 'due', onClick: toggleToucheDue, count: toucheDueCount },
     { key: 'tentatives-7plus', label: '≥ 7 tentatives', pressed: filters.tentatives === '7plus', onClick: toggleTentatives7Plus, count: tentatives7PlusCount },

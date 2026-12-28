@@ -30,7 +30,9 @@ const fromSel = (v) => (v === ALL ? '' : v)
 // LB36 — « aucun filtre actif du tout » : source UNIQUE, partagée par la
 // détection d'un « Effacer les filtres » (resync/annulation du débounce) et
 // par `isDirty` (affichage du bouton) — jamais deux règles de comparaison.
-const isAllCleared = (f) => Object.keys(EMPTY_FILTERS).every((k) => f[k] === EMPTY_FILTERS[k])
+// La vue d'urgence (`vue`) se choisit dans la rangée : ce n'est pas un filtre.
+const isAllCleared = (f) => Object.keys(EMPTY_FILTERS)
+  .every((k) => k === 'vue' || f[k] === EMPTY_FILTERS[k])
 
 /** Tri de l'écran (kanban et liste), rangé au pied de la liste au bureau. */
 export function TriLeads({ filters, setFilters }) {
@@ -132,7 +134,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   // pourrait alors rien annuler. Un seul chemin d'effacement dans la barre.
   const clearAll = () => {
     setSearchLocal(EMPTY_FILTERS.q)
-    setFilters(EMPTY_FILTERS)
+    setFilters({ ...EMPTY_FILTERS, vue: filters.vue })
   }
 
   // La page pilote l'ouverture du panneau (Retour du téléphone) ; seul, le composant la garde.
@@ -144,7 +146,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   // Nombre de filtres actifs (hors recherche libre ET hors `tri` — un ordre
   // d'affichage n'est pas un filtre, il ne cache aucun lead) — pastille.
   const activeCount = Object.keys(EMPTY_FILTERS)
-    .filter((k) => k !== 'q' && k !== 'tri' && filters[k] !== EMPTY_FILTERS[k]).length
+    .filter((k) => k !== 'q' && k !== 'tri' && k !== 'vue' && filters[k] !== EMPTY_FILTERS[k]).length
 
   const facets = buildLeadFacets(filters, canalOptions)
 

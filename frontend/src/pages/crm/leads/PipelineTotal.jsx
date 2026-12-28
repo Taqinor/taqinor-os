@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { filterLeads, isPerdu, latestDevisTotal, formatMAD } from '../../../features/crm/stages'
+import { isPerdu, latestDevisTotal, formatMAD } from '../../../features/crm/stages'
+import { filtrerLeads } from './vuesLeads'
 import { useProbabilitesEtape, ponderer } from './useProbabilitesEtape'
 
 // LB51 — le total Pipeline devient un TEXTE discret (blueprint cockpit,
@@ -12,7 +13,7 @@ import { useProbabilitesEtape, ponderer } from './useProbabilitesEtape'
 export default function PipelineTotal({ leads, filters, myUsername }) {
   const probas = useProbabilitesEtape()
   const { brut, pondere } = useMemo(() => {
-    const pool = filterLeads(leads, filters, { myUsername }).filter((l) => !isPerdu(l))
+    const pool = filtrerLeads(leads, filters, { myUsername }).filter((l) => !isPerdu(l))
     return {
       brut: pool.reduce((s, l) => s + latestDevisTotal(l), 0),
       pondere: probas && pool.reduce(

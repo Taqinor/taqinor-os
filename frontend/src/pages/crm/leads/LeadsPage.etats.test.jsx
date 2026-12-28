@@ -230,7 +230,7 @@ describe('LeadsPage — premier chargement et erreur', () => {
     const serveur = enAttente('')
     expect(champRecherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Vues —/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Autres listes/ })).toBeInTheDocument()
     await avance(299)
     expect(spinner()).toBeNull()
     expect(squeletteVisible()).toBe(false)

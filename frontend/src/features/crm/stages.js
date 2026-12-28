@@ -246,7 +246,12 @@ export function groupLeadsByStage(leads, tri = 'recent') {
   })
 }
 
+// L5F-163 — valeur de `owner` pour « Sans responsable » (aucun nom ne la porte).
+export const SANS_RESPONSABLE = '__sans__'
+
 export const EMPTY_FILTERS = {
+  // L5F-163 — vue d'urgence : '' (aucune) | 'a_traiter' | 'retard' | 'jour' | 'rien' | 'plus'.
+  vue: '',
   q: '',
   canal: '',
   owner: '',
@@ -390,7 +395,10 @@ function texteCherche(l) {
   return t
 }
 
-export function filterLeads(leads, filters, { myUsername } = {}) {
+// `groupeUrgence` : LA règle du retard et des vues d'urgence
+// (pages/crm/leads/views/groupesUrgence.js), passée par la page. Ce fichier ne
+// calcule aucun retard de son côté.
+export function filterLeads(leads, filters, { myUsername, groupeUrgence } = {}) {
   const f = { ...EMPTY_FILTERS, ...(filters ?? {}) }
   const saisie = f.q.trim()
   const q = texteNormalise(saisie)
@@ -400,7 +408,9 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
   const weekEnd = endOfWeekLocalISO()
   return (leads ?? []).filter((l) => {
     if (f.canal && l.canal !== f.canal) return false
-    if (f.owner && (l.owner_nom ?? '') !== f.owner) return false
+    if (f.owner === SANS_RESPONSABLE) {
+      if (l.owner_nom || l.owner) return false
+    } else if (f.owner && (l.owner_nom ?? '') !== f.owner) return false
     if (f.mesLeads && myUsername && (l.owner_nom ?? '') !== myUsername) return false
     if (f.priorite && (l.priorite ?? 'normale') !== f.priorite) return false
     if (f.tag && !tagList(l).includes(f.tag)) return false
@@ -414,8 +424,10 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
     if (f.relance === 'aujourdhui') {
       if (!l.relance_date || l.relance_date !== today) return false
     }
-    if (f.relance === 'retard') {
-      if (!l.relance_date || l.relance_date >= today) return false
+    if (f.relance === 'retard' && groupeUrgence(l) !== 'retard') return false
+    if (f.vue) {
+      const groupe = groupeUrgence(l)
+      if (f.vue === 'a_traiter' ? !groupe : groupe !== f.vue) return false
     }
     if (f.relance === 'semaine') {
       if (!l.relance_date || l.relance_date < today || l.relance_date > weekEnd) {
