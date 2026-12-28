@@ -4,6 +4,8 @@ import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
 import RondPersonne, { Responsable, TEINTES } from './RondPersonne'
+import TraitsEtape from './TraitsEtape'
+import { PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE } from '../stages'
 
 describe('PastilleRetard', () => {
   it.each([0, null, undefined])('ne montre rien à %s', (jours) => {
@@ -107,5 +109,30 @@ describe('Responsable', () => {
   it.each([null, '', undefined])('sans responsable (%s), le dit en toutes lettres', (nom) => {
     render(<Responsable nom={nom} moi="compte.un" />)
     expect(screen.getByText('Sans responsable')).not.toHaveClass('sg-resp-nom')
+  })
+})
+
+describe('TraitsEtape', () => {
+  const parcours = PIPELINE_STAGES.filter((etape) => etape !== COLD_STAGE)
+
+  it.each(parcours.map((etape, i) => [etape, i + 1]))('%s : %s traits remplis sur cinq, puis le nom', (etape, rang) => {
+    const { container } = render(<TraitsEtape etape={etape} />)
+    const traits = container.querySelector('[aria-hidden="true"]')
+    expect(traits.querySelectorAll('u')).toHaveLength(5)
+    expect(traits.querySelectorAll('u.sg-et-plein')).toHaveLength(rang)
+    expect(traits).toHaveTextContent('')
+    expect(screen.getByText(STAGE_LABELS[etape])).toBeInTheDocument()
+  })
+
+  it('Froid : un trait en pointillé à part, et son nom', () => {
+    const { container } = render(<TraitsEtape etape={COLD_STAGE} />)
+    expect(container.querySelector('[aria-hidden="true"]')).toHaveClass('sg-et-froid')
+    expect(container.querySelectorAll('u')).toHaveLength(0)
+    expect(screen.getByText(STAGE_LABELS[COLD_STAGE])).toBeInTheDocument()
+  })
+
+  it('une étape inconnue ne montre rien', () => {
+    const { container } = render(<TraitsEtape etape="INCONNUE" />)
+    expect(container).toBeEmptyDOMElement()
   })
 })

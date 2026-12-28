@@ -280,3 +280,8 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
     clip-path: inset(50%);
   }
 }
+.sg-et { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.sg-et-traits { display: inline-flex; gap: 2px; }
+.sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
+.sg-et-traits u.sg-et-plein { background: var(--nuit); }
+.sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
