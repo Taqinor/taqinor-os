@@ -252,4 +252,12 @@ describe('crm — module.config (L5S-211 : le suivi dans sa coque)', () => {
     )
     expect(screen.getByRole('navigation', { name: 'Navigation CRM' })).toBeInTheDocument()
   })
+
+  // Le refus d'une route gardée mène à `/403` (« Accès refusé ») : `router/index.vx131Forbidden`.
+  it.each(['/crm/cockpit', '/crm/relances'])('%s refuse un rôle sans droit CRM', async (chemin) => {
+    const { default: config } = await import('./module.config.jsx')
+    const route = config.routes.find((r) => r.path === chemin)
+    expect(estAutoriseEntree(route, 'normal', ['stock_voir'])).toBe(false)
+    expect(estAutoriseEntree(route, 'normal', ['crm_voir'])).toBe(true)
+  })
 })
