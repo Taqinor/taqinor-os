@@ -241,6 +241,6 @@ class RecalageJamaisAuPdfTests(TestCase):
         detail = {'methode': 'inversion_bareme_tranches'}
         avec = self._documents(dict(detail, montants_dans_un_saut=[saut]))
         self.assertEqual(avec, self._documents(detail))
-        self.assertIn('c1-bill', avec[0])  # le document montre bien la facture : l'égalité n'est pas celle de deux vides
+        self.assertIn('c1-bill', avec[0])  # le document montre bien la facture : pas l'égalité de deux vides
         for html in avec:
             self.assertNotRegex(html, r'831[,.]61')
