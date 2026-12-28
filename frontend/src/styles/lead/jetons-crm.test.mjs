@@ -83,20 +83,25 @@ function environnement() {
 }
 
 // Rend [r, g, b] en 0-255 pour les formes présentes : hex, var(), oklch(), color-mix(in srgb).
+// Ces motifs LISENT une valeur CSS pour la calculer ; aucun n'affirme rien sur le texte d'une feuille.
+const VAR = /^var\((--[\w-]+)\)$/
+const MELANGE = /^color-mix\(in srgb, (.+) (\d+)%, (.+)\)$/
+const OKLCH = /^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/
+
 function couleur(env, expression) {
   const e = expression.trim()
-  let m = e.match(/^var\((--[\w-]+)\)$/)
+  let m = VAR.exec(e)
   if (m) {
     assert.ok(env.has(m[1]), `jeton ${m[1]} sans valeur`)
     return couleur(env, env.get(m[1]))
   }
   if (e.startsWith('#')) return [1, 3, 5].map((i) => parseInt(e.slice(i, i + 2), 16))
-  m = e.match(/^color-mix\(in srgb, (.+) (\d+)%, (.+)\)$/)
+  m = MELANGE.exec(e)
   if (m) {
     const [a, b] = [couleur(env, m[1]), couleur(env, m[3])]
     return a.map((v, i) => v * (m[2] / 100) + b[i] * (1 - m[2] / 100))
   }
-  m = e.match(/^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/)
+  m = OKLCH.exec(e)
   assert.ok(m, `couleur non lue : ${e}`)
   const [L, C, h] = [m[1] / 100, Number(m[2]), (m[3] * Math.PI) / 180]
   const [a, b] = [C * Math.cos(h), C * Math.sin(h)]
