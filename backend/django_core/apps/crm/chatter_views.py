@@ -9,7 +9,6 @@ import logging
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
@@ -20,6 +19,7 @@ from . import schema_docs as sd
 from .cadence_views import (
     DateRappelPubliee, MOTIF_HEURE_RAPPEL, _geste_atomique, rappel_saisi)
 from .exemple_prise_en_main import refuser_piece_exemple
+from .fiche_ecritures import ReportToucheEchoue
 from .models import LeadActivity
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, NOTER_REPERE, texte_verifie)
@@ -28,16 +28,6 @@ from .serializers_journal import LeadActivitySerializer
 # Rangement S13 : ancien nom du journal conservé (ces lignes sortent de
 # ``views.py`` ; rien d'observable ne change, journaux compris).
 logger = logging.getLogger('apps.crm.views')
-
-
-class ReportToucheEchoue(APIException):
-    """ALEA30 — le report de la prochaine touche a échoué : la transaction
-    (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
-    réponse le dit explicitement (jamais un 200 sur un état divergent)."""
-    status_code = 500
-    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
-                      'été enregistré. Réessayez.')
-    default_code = 'report_touche_echoue'
 
 
 class LeadChatterMixin:
