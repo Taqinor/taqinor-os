@@ -597,6 +597,23 @@ describe('Lot 49 — margesCouvertes lit la zone libre publiée par le placement
     expect(m.haut).toBe(100 + 122 - 144)
     expect(m.bas).toBe(586 - (100 + 318))
   })
+  it('L93G-24 — étape Toit : les coins se cadrent à gauche de « + / − » et à droite de « Plein écran » ; hors de la bande libre ou à une autre étape, rien', () => {
+    // Boîtes relevées à 390 × 844 en Expert : carte 480-780, zoom 328-374, « Plein écran » 12-56.
+    const marges = (etape, hautZoom = 496, xPlein = 12) => {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-pl-libre="52,581" data-etape="${etape}"><div id="rp9-studio-scene"><div id="rp9-map"></div>
+        <button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div></div>`
+      boite(document.getElementById('rp9-studio-scene'), [0, 100, 390, 780])
+      boite(document.getElementById('rp9-map'), [0, 480, 390, 780])
+      boite(document.querySelector('.cal-carte-plein-ecran'), [xPlein, 552, xPlein + 44, 596])
+      boite(document.querySelector('.maplibregl-ctrl-top-right'), [328, hautZoom, 374, hautZoom + 196])
+      const { gauche, droite } = margesCouvertes(document)
+      return { gauche, droite }
+    }
+    expect(marges('panneaux')).toEqual({ gauche: 0, droite: 0 })
+    expect(marges('toit')).toEqual({ gauche: 56 + 8, droite: 390 - 328 + 8 })
+    expect(marges('toit', 690)).toEqual({ gauche: 64, droite: 0 })
+    expect(marges('toit', 496, 334), 'Guidé : tous les boutons à droite, la cote du bord gauche reste entière').toEqual({ gauche: 28, droite: 70 })
+  })
 })
 
 /* ACAL2035 (rejeu 24) — « Réviser le devis » (étape Résultats) ouvre l'atelier du brouillon avec `state.versionCreee` :
@@ -1642,6 +1659,9 @@ describe('ACAL2181 (L94) — la barre du haut à 1280 px', () => {
     render(<MemoryRouter><div className="cal-coque"><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
       refusDevis={phrase} enregistrement={<BarreEnregistrement enregistreLe="2026-12-28T07:40:00Z" libelle="Enregistrer le calepinage" onEnregistrer={() => {}} />} /></div></MemoryRouter>)
     expect(getComputedStyle(screen.getByTestId('cal-enregistrer-calepinage')).minWidth).toBe('11.75rem')
+    // L94 (N5) — un calcul d'un autre jour est plus long que la case : il passe à la ligne, il n'élargit pas la case.
+    const etat = screen.getByTestId('cal-etat-enregistrement')
+    expect([getComputedStyle(etat.parentElement).maxWidth, getComputedStyle(etat).whiteSpace]).toEqual(['11.75rem', 'normal'])
     const motif = screen.getByTestId('cal-devis-refus-connu-haut')
     expect(motif).toHaveTextContent(phrase)
     expect(motif.firstChild.textContent).toBe('Aucun panneau posé')
@@ -1854,6 +1874,37 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
       expect([bouge(275), bouge(222), bouge(308), bouge(320), bouge(308)]).toEqual(['33px', '86px', '', '', '12px'])
       fireEvent.pointerDown(container.querySelector('nav'))
       expect(corps.style.marginTop).toBe('')
+    } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L94 (ACAL2166 c4) — au bureau, la carte garde sa place pendant le tracé quand une alerte s’en va', () => {
+  it('68 px rendus en marge entre deux coins ; l’appui sur le rail ne la rend pas, le clic si ; le contour fermé la rend aussi', async () => {
+    const [avantRO, avantMQ] = [globalThis.ResizeObserver, window.matchMedia]
+    const rappels = []
+    globalThis.ResizeObserver = class { constructor(f) { rappels.push(f) } observe() {} unobserve() {} disconnect() {} }
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+    try {
+      const { container } = render(
+        <div className="cal-coque" data-expert="1"><BandeauAlertes><p>Calcul de la conception du lead en cours.</p></BandeauAlertes>
+          <div className="cal-coque-corps"><nav /><div id="rp9-studio-scene"><canvas /><p id="rp9-etat-vide" /></div></div></div>)
+      const corps = container.querySelector('.cal-coque-corps')
+      let haut = 156
+      corps.getBoundingClientRect = () => ({ top: haut + (parseFloat(corps.style.marginTop) || 0) })
+      const bouge = (px) => { haut = px; rappels.forEach((f) => f([])); return corps.style.marginTop }
+      expect(bouge(88), 'personne ne trace : rien n’est tenu').toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      fireEvent.pointerDown(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('68px')
+      fireEvent.click(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      container.querySelector('#rp9-etat-vide').hidden = true
+      await waitFor(() => expect(corps.style.marginTop).toBe(''))
     } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
   })
 })

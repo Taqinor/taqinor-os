@@ -9,8 +9,8 @@ export const LECTURE_LENTE = { silencieuxExpiration: true, timeout: 60000 }
 // ACAL2075 — les lectures de simulation.js que l'ouverture d'Expert déclenche (`raccordement`, `troncons`,
 // `productionMesuree`, `meteoFichier`) portent LECTURE_LENTE : sans elle, 20 s puis le toast « La connexion a expiré »
 // sans route nommée. Chaque écran qui les lit garde SON message d'échec (« Raccordement indisponible. », « Métré des tronçons
-// indisponible. », « La production mesurée … n'a pas pu être lue. », source météo inconnue) : aucun silence. Les autres
-// lectures (`explications`, `couverture`, `cibleFactures`) sont légères et restent au délai par défaut.
+// indisponible. », « La production mesurée … n'a pas pu être lue. », source météo inconnue) : aucun silence. `explications`
+// est légère et reste au délai par défaut ; `couverture` et `cibleFactures` non (6,3 s seules, plus de 20 s à l'ouverture, L93J-2).
 
 export const simulation = {
     // CALX6 — le TÉLÉCHARGEMENT d'une série de la simulation. La porte
@@ -83,10 +83,10 @@ export const simulation = {
       { ...LECTURE_LENTE, ...(etape ? { params: { etape } } : {}) }),
     // H3 — la taille tirée des factures du lead (contrat `calepinage_cible_factures.json`), lue à part du
     // design-context : le dimensionnement qu'elle appelle n'est plus sur le chemin de démarrage de l'atelier.
-    cibleFactures: (id) => api.get(`${pivot(id)}cible-factures/`),
+    cibleFactures: (id) => api.get(`${pivot(id)}cible-factures/`, LECTURE_LENTE),
     // ACAL1917 — la part de la consommation couverte à une taille DONNÉE (carte « Le plus de panneaux ») : `{ kwc,
     // couverture_pct: { valeur, unite, etat }, motif }` (contrat `calepinage_cible_factures.json`, `acal1917_couverture`).
-    couverture: (id, kwc) => api.get(`${pivot(id)}couverture/`, { params: { kwc } }),
+    couverture: (id, kwc) => api.get(`${pivot(id)}couverture/`, { ...LECTURE_LENTE, params: { kwc } }),
     // Lane E9 (T4-X5-010) — AVANT « Générer le devis » : le matériel que chaque option du devis portera (lecture seule).
     apercuDevis: (id, config) => api.get(`${pivot(id)}apercu-devis/`, config), // E9b : `config.params.surfaces`
     // ACAL1320 (D-ACAL-73) — AVANT « Resynchroniser le devis » : ce que la resynchronisation changera au devis lié,

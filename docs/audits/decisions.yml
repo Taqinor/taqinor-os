@@ -10852,3 +10852,27 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, bouton grisé »)"
     taches: [ACAL1314]
+  - id: D-ACAL-412
+    question: "Chaque tâche d'écran porte une ligne du type « Code net : lignes nettes attendues ≤ 120 ». C'était une estimation écrite avant le travail. Le vrai travail a souvent demandé plus (ACAL1726 : 149 à 389 lignes selon ce qu'on compte ; ACAL1837 : 415 pour 60 prévues). Comment traiter cette ligne ?"
+    options:
+      - cle: estimation
+        texte: "C'est une estimation : pour toute la campagne calepinage, pour toute tâche ACAL portant cette clause, « lignes nettes attendues ≤ N » ne bloque plus une coche ; le dépassement est écrit en réserve de la coche avec le chiffre mesuré ; le reste de « Code net » (réutiliser tel fichier, une seule définition) reste exigé"
+      - cle: bloquant
+        texte: "Bloquant, réduire le code"
+      - cle: cas_par_cas
+        texte: "Au cas par cas"
+    reponse: estimation
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« C'est une estimation », outil de question)"
+    taches: [ACAL1726, ACAL1837]
+  - id: D-ACAL-413
+    question: "ACAL1837 demande que chaque écart avec la maquette soit « mesuré des deux côtés » (tailles de texte, rayons, couleurs, nombre de commandes). Le relecteur a jugé l'écran FIDÈLE à l'œil, sans tout mesurer. Que fait-on pour les tâches de ce type ?"
+    options:
+      - cle: mesurer
+        texte: "Mesurer, comme écrit : un verdict FIDÈLE à l'œil ne remplace pas le relevé chiffré quand la tâche le demande"
+      - cle: verdict_suffit
+        texte: "Le verdict FIDÈLE suffit"
+    reponse: mesurer
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Mesurer, comme écrit », outil de question)"
+    taches: [ACAL1837]

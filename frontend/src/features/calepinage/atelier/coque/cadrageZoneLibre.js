@@ -66,9 +66,13 @@ function colonneDeLaPile(racine, carte) {
 const BOUTONS_DES_BORDS = '.cal-carte-plein-ecran, #rp9-compass, .maplibregl-ctrl-top-right'
 function boutonsDesBords(racine, carte, marges) {
   if (!racine.querySelector('.cal-coque[data-expert="1"]') || carte.width < 768) return
+  margesDesBoutons(racine, carte, marges, carte)
+}
+/* `bande` {top, bottom} : seuls comptent les boutons qui la croisent. */
+function margesDesBoutons(racine, carte, marges, bande) {
   for (const el of racine.querySelectorAll(BOUTONS_DES_BORDS)) {
     const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
-    if (!r || !(r.width > 0 && r.height > 0) || r.bottom <= carte.top || r.top >= carte.bottom) continue
+    if (!r || !(r.width > 0 && r.height > 0) || r.bottom <= bande.top || r.top >= bande.bottom) continue
     if ((r.left + r.right) / 2 < (carte.left + carte.right) / 2) marges.gauche = Math.max(marges.gauche, pixels(r.right - carte.left + ECART_PX))
     else marges.droite = Math.max(marges.droite, pixels(carte.right - r.left + ECART_PX))
   }
@@ -418,6 +422,7 @@ export function placementPile({ haut = 0, bas = Infinity, obstacles = [], colonn
 
 /* La zone libre publiée par le placement (BandeauxCoque.jsx, `data-pl-libre="haut,bas"` en px depuis le haut de la scène),
    rapportée à la carte : le toit se cadre ENTRE les deux bandes. Rien sans placement (bureau, tablette, plein écran). */
+const DEMI_COTE_PX = 28 // la moitié de l'étiquette « 12,4 m », centrée sur le bord du toit
 function margesDuPlacement(racine, carte) {
   const coque = racine.querySelector?.('.cal-coque[data-pl="1"][data-pl-libre]')
   const scene = coque?.querySelector?.('#rp9-studio-scene')?.getBoundingClientRect?.()
@@ -425,6 +430,12 @@ function margesDuPlacement(racine, carte) {
   const [haut, bas] = coque.getAttribute('data-pl-libre').split(',').map(Number)
   if (!Number.isFinite(haut) || !Number.isFinite(bas)) return null
   const marges = { haut: pixels(scene.top + haut - carte.top), bas: pixels(carte.bottom - (scene.top + bas)), gauche: 0, droite: 0 }
+  // L93G-24 (au téléphone) — à l'étape Toit on prend les coins au doigt : le contour fermé laissait ceux de droite sous « + / − ».
+  if (coque.getAttribute('data-etape') === 'toit') {
+    margesDesBoutons(racine, carte, marges, { top: scene.top + haut, bottom: scene.top + bas })
+    if (marges.droite) marges.gauche = Math.max(marges.gauche, DEMI_COTE_PX) // repoussé à gauche, le toit garde sa cote de bord entière
+    garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
+  }
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height, ZONE_LIBRE_MIN_PLACEMENT_PX)
   return marges
 }

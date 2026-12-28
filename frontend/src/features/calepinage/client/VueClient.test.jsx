@@ -235,6 +235,24 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(ouvrir).toHaveBeenCalledTimes(1)
   })
 
+  it('L93J (ACAL1314) — pendant que le serveur prépare le lien, le bouton le dit ; le lien rendu, il redevient muet et actif', async () => {
+    let rendreLien = null
+    ventesApi.whatsappPreviewDevis.mockReturnValue(new Promise((ok) => { rendreLien = ok }))
+    const onglet = ongletFactice()
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    onTestFinished(() => ouvrir.mockRestore())
+    rendre()
+    const bouton = await screen.findByTestId('client-envoyer-lien')
+    await waitFor(() => expect(bouton).toBeEnabled())
+    fireEvent.click(bouton)
+    expect(bouton).toBeDisabled()
+    expect(screen.getByTestId('client-lien-raison-courte')).toHaveTextContent('Préparation du lien…')
+    await act(async () => { rendreLien({ data: { wa_url: WA_SERVI } }) })
+    expect(onglet.location.href).toBe(WA_SERVI)
+    expect(bouton).toBeEnabled()
+    expect(screen.queryByTestId('client-lien-raison-courte')).toBeNull()
+  })
+
   it('D-ACAL-191 — le lien ne vient pas : l’onglet ouvert est refermé et la raison est dite sous le bouton', async () => {
     ventesApi.whatsappPreviewDevis.mockRejectedValue(Object.assign(new Error('réseau'), { response: { status: 400 } }))
     const onglet = ongletFactice()
@@ -434,10 +452,16 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.82, largeurMax: 0.84 }),
+      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMax: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
+    // L94 — la largeur tenue au téléphone DEBOUT cède quand il est tourné (relu à chaque cadrage) : couché, le pied de la maison se voit.
+    vi.stubGlobal('innerWidth', 390); vi.stubGlobal('innerHeight', 844)
+    expect(cadrage.largeurMin).toBe(0.82)
+    vi.stubGlobal('innerWidth', 844); vi.stubGlobal('innerHeight', 390)
+    expect(cadrage.largeurMin).toBe(0)
+    vi.unstubAllGlobals()
     const boite = (top, left, width, height) => ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top })
     const carteEl = document.getElementById('rp9-map')
     const corps = screen.getByTestId('cal-vue-client')

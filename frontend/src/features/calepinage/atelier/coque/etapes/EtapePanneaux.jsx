@@ -512,7 +512,13 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
     : figuresMax?.panneaux && figures.watt ? (figuresMax.panneaux * figures.watt) / 1000 : null
   const simuleeMax = simuleeA(kwcMax, { panneaux: kwcMax == null ? null : figuresMax?.panneaux })
   const lueMax = useCouvertureALaTaille(calepinageId, simuleeMax ? null : kwcMax)
-  const partMax = partSelonLaSimulation(simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  // L93J (ACAL1917) — choisir l'autre carte fait relire la part à cette MÊME taille : la dernière dite pour elle, sur la même
+  // simulation, reste affichée pendant la lecture (elle s'effaçait plusieurs secondes).
+  const cleMax = kwcMax > 0 ? `${kwcMax.toFixed(2)}|${servi.resultat?.calcule_le ?? ''}` : null
+  const diteMax = simuleeMax ?? partServie(lueMax.donnees?.couverture_pct, lueMax.donnees?.motif)
+  const [derniereMax, setDerniereMax] = useState({ cle: null, part: null })
+  if (cleMax && diteMax?.texte && (derniereMax.cle !== cleMax || derniereMax.part.texte !== diteMax.texte)) setDerniereMax({ cle: cleMax, part: diteMax })
+  const partMax = partSelonLaSimulation(diteMax ?? (lueMax.etat === 'chargement' && cleMax && derniereMax.cle === cleMax ? derniereMax.part : null)
     ?? partNonLue(lueMax, kwcMax), servi.resultat)
   // ACAL1298 — maquette v2 : la mention de la consommation se lit à droite du titre de la carte, les chiffres seuls dessous.
   // ACAL1917 — « dépasse la consommation » (maquette) ne prend pas la place du pourcentage : il se lit alors avec les chiffres.
@@ -533,7 +539,8 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           // besoin posé ; la carte ne l'invente pas, elle dit où elle s'affichera.
           : !max && !(besoin.valeur > 0) ? `${rienNeTient(etat.pan)}. La cause s’affiche dès que vous choisissez cette carte.`
             : `${rienNeTient(etat.pan)} avec les réglages actuels.`, etat.pan)
-        : 'Ce chiffre se connaît dès que cette carte est choisie.'
+        : max || servi.servis.length > 0 ? 'Le toit enregistré se charge encore : ce chiffre suit.' // L93J-3 — la carte est peut-être déjà la choisie
+          : 'Ce chiffre se connaît dès que cette carte est choisie.'
   // T4-X9-013 (reste) — sans lead, la phrase de repli ne nomme pas « ce lead ».
   // R6-N4 — un lead qui PORTE une facture ne se voit jamais dire « aucune taille ne se tire des factures » (le serveur nomme
   // d'ordinaire la cause dans `refus` : taille souhaitée, C&I…) : à défaut de cause servie, la phrase dit ce qui est vrai.
