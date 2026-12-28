@@ -1,8 +1,41 @@
 # Lot 93 — cloud B (écran) — rapport
 
-**Faits à cette poussée : X1, X2, Q2, Q3, M1, M5, T4 et T5. Ne prends pas `8bbe5e813c` seul** : je l'ai poussé avec 3 tests rouges (`usePlanALEntreeDEtape.test.jsx`, ordre des règles de la feuille 56), corrigés par le commit suivant. Suite `apps/web` entière sur `8bbe5e813c` : 366 fichiers, 11 778 verts.
+**Faits à cette poussée : Y1 (ACAL1286), Y2 (ACAL1287) et la première part de Q6.** Déjà poussés : X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
+
+## Y1, ACAL1286 : « Devis bloqué » dans le bandeau
+
+- **Produit.** En Guidé, au bureau, le motif est un texte : le rail dit déjà quelle étape est à régler, et y mène. Le lien était la 36e commande. En Expert et à la tablette, il reste.
+- **Motif jamais coupé.** Le bandeau dit le premier point et combien d'autres (« … et 2 autres »), la liste entière est en info-bulle. Mesuré à 1280 et 1440 px avec le plus long motif : il tient (3 lignes à 1280, 2 à 1440), bandeau toujours à 56 px.
+- Test : `BarreProjet.test.jsx`, 117 verts. **PAS rejoué** : le cas de la ligne 1972 de `mesures-ecran` avec un point bloquant sur ta pile ; ici je n'ai mesuré que le bandeau.
+- **Phrase corrigée proposée pour la tâche** : « la base de mesures de l'étape Toit compte au plus 34 contrôles (limite ratifiée, D-ACAL-291 ; plafond de la maquette v2 : 35) et 7 tailles de texte (D-ACAL-306) » ; « six specs » devient « cinq specs » ; la phrase du lot 41 (« pas ratifiées ») est à retirer.
+
+## Y2, ACAL1287 : les deux specs passent, 28 verts sur 28 (6,7 min)
+
+Commande : `E2E_ACCEPTATION=1 E2E_PROXY=1 E2E_DJANGO_EXEC="…" npx playwright test e2e/acceptation/acal.spec.js e2e/acceptation/acal10.spec.js --project=setup --project=acceptation --workers=1 --trace off`. État de départ ici : 14 verts, 14 rouges. Après ce passage, une seule ligne a encore changé (garde d'ACAL431, page quittée avant la réponse), rejouée 12 fois de suite : 12 verts.
+
+| Point | Ce qui a changé |
+|---|---|
+| (a) P6.3 | `demo_resp` conçoit le dossier, `demo_admin` décide |
+| (b) rapport d'étude en 409 | la spec désigne le matériel et lance la simulation du serveur avant le PDF |
+| (c) « Affiner ma consommation » | étape Panneaux, mode Expert. Elle rechargeait aussi avant la fin de l'enregistrement : le produit demandait à raison « quitter la page ? » ; elle attend « Enregistré à … » |
+| (d) sorties de l'ERP | toute requête du navigateur vers un autre hôte reçoit une réponse simulée (imagerie, tuiles) ; la recherche du bâtiment est servie par son contrat ; la simulation lancée par la spec rejoue la météo 2020 conservée au dépôt. **Limite** : le serveur, lui, tente encore PVGIS de lui-même après un enregistrement (calcul automatique) ; je ne peux pas l'intercepter depuis la spec |
+| (e) étapes qui exigent le shell | voir dessous |
+| (f) ACAL402 | **défaut du test, établi** : « Déplacer les panneaux » est une commande du mode Expert, absente en Guidé. La spec la cherchait en Guidé et ne passait que si le panneau ne débordait pas. Elle passe en Expert et déroule à la molette jusqu'à la commande |
+| Instables trouvés en rejouant | ACAL421 effaçait son dossier pendant une lecture ; ACAL431 lisait « immobile » à un instant : les deux attendent la vraie condition |
+
+ACAL401 : « panneaux et kWc changent en moins de 2 s » a échoué une fois au départ, puis mesuré à 1,96 s ici. Seuil non touché ; il reste juste sur une machine chargée.
+
+**Étapes qui exigent le shell, et comment les prouver sans.** `acal10` : toutes. `acal`, huit :
+- P1.1, P1.2, P1.1-atelier, P1.1-devis-design, P2.5 : le point et le contour du toit d'un lead n'ont pas de route. Une commande jouée une fois par l'orchestrateur prépare UN lead d'essai, son numéro donné à la spec.
+- P2.5+P6.4+P7.6 : le lien vers le devis. « Générer le devis » par l'API crée ce lien ; à essayer à la place de `lier_devis`.
+- P5.5 : la redevance du compteur n'a pas de route. Réglage posé une fois par l'orchestrateur sur la société d'essai.
+- P5.1+P6.2+P8.1 : la simulation. `simuler/` par l'API suffit dès que PVGIS répond ; sinon, la commande de la spec.
+
+## Q6, première part
+
+Le pavage d'un grand pan est plus rapide, mêmes poses : 200 × 200 m, 7,4 s puis 3,9 s ; 100 × 100, 2,3 puis 1,7 s. Six toits comparés, empreintes identiques ; une garde fige les poses relevées sur l'ancien calcul. **L'écran se fige encore** : la suite (ne plus refaire deux fois le même calcul, rendre la main entre deux poses) est en cours.
 
 ## X1 et X2, maison absente sous WebKit (L93G-26) : corrigé selon la cause du relecteur, à rejouer sous WebKit
 
@@ -59,7 +92,10 @@ Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajust
 | **Q3** (N2) avis « Le serveur met plus de temps… » | fait : à Résultats il tient dans la bande du pied, à gauche du bouton or (1280, 1440, 1920) ; à Documents au bas de la feuille d’aperçu (1440, 1920). À 1280 à Documents il peut encore toucher « Aperçu » tant que la feuille n’est pas chargée |
 | **M5** double espace | fait |
 | **X1, X2** maison absente sous WebKit | fait, à rejouer sous WebKit : voir en tête |
-| Q6, M2, M3, M6 | à faire (T6 : autre session) |
+| **Y1** (ACAL1286) | fait, voir en tête |
+| **Y2** (ACAL1287) | fait, 28 verts sur 28, voir en tête |
+| **Q6** | première part faite, suite en cours |
+| M2, M3, M6 | à faire (T6 : autre session) |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
