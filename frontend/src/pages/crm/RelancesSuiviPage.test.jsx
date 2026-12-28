@@ -303,7 +303,12 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     )
   }
   const lignesVisibles = () => lignesDeLaFile(screen.queryAllByTestId('relance-etape-row'))
-  const caseStatut = (name) => screen.getByRole('checkbox', { name })
+  // SE13 — les cases sont rangées sous le bouton « Afficher » : on l'ouvre avant d'y lire.
+  const boutonAfficher = () => screen.getByRole('button', { name: /^Afficher :/ })
+  const caseStatut = (name) => {
+    if (boutonAfficher().getAttribute('aria-expanded') === 'false') fireEvent.click(boutonAfficher())
+    return screen.getByRole('checkbox', { name })
+  }
 
   it('cocher « Faites » ne garde que les touches faites et écrit ?statut=fait ; les compteurs restent ceux du serveur', async () => {
     monterAvecUrl()
@@ -330,6 +335,38 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(screen.getByTestId('sonde-url').textContent).toBe(''))
     expect(lignesVisibles()).toHaveLength(2)
     expect(screen.queryByRole('button', { name: 'Tout afficher' })).not.toBeInTheDocument()
+  })
+
+  it('« Afficher » dit combien de statuts sont cochés, et Échap referme le panneau', async () => {
+    monterAvecUrl('/crm/relances?statut=a_faire&statut=fait')
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(lignesVisibles()).toHaveLength(2))
+    expect(boutonAfficher()).toHaveTextContent('Afficher : 2 statuts')
+    expect(screen.queryByRole('checkbox', { name: 'Faites' })).not.toBeInTheDocument()
+    fireEvent.click(caseStatut('Faites'))
+    expect(boutonAfficher()).toHaveTextContent('Afficher : 1 statut')
+    fireEvent.keyDown(caseStatut('À faire'), { key: 'Escape' })
+    expect(boutonAfficher()).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('checkbox', { name: 'Faites' })).not.toBeInTheDocument()
+    // Un appui hors du panneau le referme aussi.
+    fireEvent.click(boutonAfficher())
+    fireEvent.pointerDown(document.body)
+    expect(boutonAfficher()).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('la tête de file : le compte servi avec les pastilles, puis les périodes avec « Afficher »', async () => {
+    monterAvecUrl()
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^1 relance à faire$/))
+    const tete = document.querySelector('.cs-suivi-tete')
+    const barre = document.querySelector('.cs-suivi-barre')
+    expect(tete).toContainElement(await screen.findByRole('group', { name: 'Filtrer par type' }))
+    expect(tete).not.toContainElement(screen.getAllByRole('tab')[0])
+    expect(barre).toContainElement(screen.getAllByRole('tab')[0])
+    expect(barre).toContainElement(boutonAfficher())
+    // Tête puis périodes, et la file juste après : aucune rangée de cases entre les deux.
+    expect(tete.nextElementSibling).toBe(barre)
+    expect(barre.nextElementSibling).toBe(document.getElementById('suivi-liste'))
   })
 
   it('?statut=en_retard dans l\'URL s\'applique au chargement : seule la touche ouverte déjà échue reste', async () => {

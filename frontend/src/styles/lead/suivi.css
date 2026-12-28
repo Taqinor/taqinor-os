@@ -573,23 +573,49 @@ span.cs-action__forme::before { content: none; }
   .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
   .cs-geste--un { margin-right: 0; }
 }
+/* SE13 — la tête de file : le compte et les pastilles, puis les périodes et les réglages. */
+.cs-suivi-pile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cs-suivi-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-width: 0; }
+.cs-suivi-tete .cs-filtres { margin-bottom: 0; }
+.cs-suivi-titre { min-width: 0; }
+.cs-suivi-compte { margin: 0; font-size: var(--t-16); font-weight: 700; color: var(--texte-1); white-space: nowrap; }
+.cs-suivi-barre { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.cs-suivi-onglets { min-width: 0; max-width: 100%; }
+.cs-suivi-onglets [role='tablist'] { max-width: 100%; justify-content: flex-start; overflow-x: auto; }
+.cs-suivi-onglets [role='tab'] { flex: none; padding-inline: 8px; font-size: var(--t-12); }
+.cs-suivi-outils { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cs-suivi-outils button { font-size: var(--t-12); }
+.cs-suivi-outils .cs-suivi-responsable { width: 140px; }
+.cs-afficher { position: relative; }
+.cs-afficher__panneau:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.cs-afficher__panneau { position: absolute; left: 0; top: 100%; z-index: 30; min-width: 220px; margin-top: 4px; padding: 10px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); }
+/* La liste se pose sur la pièce blanche, sans second cadre. */
+.cs-file .cs-suivi-pile > #suivi-liste { border-color: transparent; box-shadow: none; }
+@media (min-width: 768px) {
+  .cs-suivi-tete .cs-filtre { height: 36px; min-height: 0; }
+  .cs-suivi-barre [role='tablist'] { height: auto; padding: 2px; }
+  .cs-suivi-barre button { height: 32px; min-height: 0; }
+  .cs-suivi-barre button[role='checkbox'] { height: 1rem; }
+  .cs-file [data-testid='suivi-pas-a-jour'] button { height: 24px; min-height: 0; }
+}
+/* File étroite à côté de la colonne : la délégation se réduit à son signe, son nom reste lu. */
+@container zone (min-width: 640px) and (max-width: 860px) {
+  .cs-suivi-outils [data-testid='bouton-deleguer-dossiers'] { gap: 0; padding-inline: 8px; font-size: 0; }
+}
+/* La liste « non rafraîchie » se dit sans repousser la première ligne. */
+.cs-file [data-testid='suivi-pas-a-jour'] { margin-bottom: 4px; gap: 4px 8px; }
+.cs-file [data-testid='suivi-pas-a-jour'] span { font-size: var(--t-12); line-height: 15px; }
 @media (max-width: 767px) {
-  .cs-suivi-tete { flex-wrap: nowrap; gap: 8px; margin-bottom: 8px; }
-  .cs-suivi-tete .lp-cb-title { min-width: 0; font-size: var(--t-14); }
-  .cs-suivi-statuts { flex-wrap: nowrap; margin-top: 8px; overflow-x: auto; }
-  .cs-suivi-statuts > * { flex: none; min-height: var(--cible); }
+  .cs-suivi-tete:has(> .cs-suivi-onglets) { flex-wrap: nowrap; gap: 8px; }
+  .cs-suivi-tete > .cs-suivi-titre { flex: none; }
+  .cs-suivi-tete > .cs-suivi-onglets { flex: 1 1 0; }
+  .cs-suivi-titre .lp-cb-title, .cs-suivi-compte__mot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cs-suivi-compte { font-size: var(--t-14); }
+  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 4px; }
+  .cs-suivi-outils > *, .cs-suivi-outils .cs-afficher > button { min-height: var(--cible); }
+  .cs-afficher__panneau { position: static; }
   .cs-coque [role='tablist']:has([aria-controls='suivi-liste']) { height: var(--cible); }
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
-  .cs-suivi-tete ~ .cs-suivi-statuts { margin-top: 4px; }
-  .cs-coque .cs-suivi-tete { margin-bottom: 4px; }
-}
-/* La première ligne du suivi reste haute : en-tête serré, et sur ordinateur les périodes à côté du sélecteur. */
-.cs-suivi-pile { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.cs-suivi-pile > * { flex: 1 1 100%; min-width: 0; }
-.cs-suivi-pile > .cs-suivi-statuts { margin-top: 4px; }
-@media (min-width: 1280px) {
-  .cs-suivi-pile > :is(.cs-suivi-tete, .cs-suivi-onglets) { flex: 0 1 auto; margin: 0; }
-  .cs-suivi-tete [aria-label='Responsable'] { width: 160px; }
 }
 .cs-coque #suivi-liste { margin-top: 4px; }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }

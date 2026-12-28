@@ -34,6 +34,7 @@ import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
+import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
 /* ============================================================================
    MRY31 — Écran « Suivi des relances » (`/crm/relances`) : la commerciale et sa
@@ -549,13 +550,87 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   }
 
   /* 17/11/2026 — confier ces dossiers à un collègue (droit crm_reassign, testé par le bouton) ; avec un
-     responsable précis choisi, il agit sur SES dossiers (`de`), sinon sur les miens. Au téléphone, sous
-     la liste : rien au-dessus d'elle que le titre et les filtres. */
+     responsable précis choisi, il agit sur SES dossiers (`de`), sinon sur les miens. */
   const delegation = (
     <BoutonDeleguerDossiers
       de={deDelegation} deNom={deNomDelegation}
       onDone={() => charger({ enPlace: true })}
     />
+  )
+
+  // SE13 — la tête de file, comme au cockpit : le compte servi et les pastilles sur une rangée, les périodes
+  // et les réglages sur la suivante. Au téléphone : titre et périodes, puis les pastilles ; les réglages
+  // passent sous la file.
+  const aFaireServi = !loading && !erreur && Number.isInteger(donnees?.resume?.a_faire) ? donnees.resume.a_faire : null
+  const titre = (
+    <div className="cs-suivi-titre">
+      {!auBandeau && (
+        <h1 className="lp-cb-title flex items-center gap-2">
+          <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          Suivi des relances
+        </h1>
+      )}
+      <h2 className="cs-suivi-compte">
+        {aFaireServi === null ? 'Relances' : (
+          <>{aFaireServi} <span className="cs-suivi-compte__mot">{aFaireServi > 1 ? 'relances' : 'relance'} </span>à faire</>
+        )}
+        {telephone && statutsCoches.size > 0 && ' · filtré'}
+      </h2>
+      {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}
+    </div>
+  )
+  const pastilles = !loading && !erreur && groupes.length > 0 && (
+    <div className="cs-file__filtres"><FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} /></div>
+  )
+  const periodes = (
+    <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
+      <TabsList>
+        {ONGLETS.map((o) => (
+          <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
+  )
+  const reglages = (
+    <div className="cs-suivi-outils">
+      {/* SUIVI-FILTRE — les compteurs du serveur (`resume`, jamais recomptés) sont aussi les cases du
+          filtre d'écran. */}
+      <MenuAfficher
+        nombre={statutsCoches.size} role="group" aria-label="Filtrer par statut"
+        data-testid="relances-suivi-resume"
+      >
+        {STATUTS_FILTRE.map((f) => {
+          const id = `statut-filtre-${f.cle}`
+          return (
+            <label key={f.cle} htmlFor={id} className="inline-flex cursor-pointer select-none items-center gap-1.5">
+              <Checkbox
+                id={id} aria-label={f.label} checked={statutsCoches.has(f.cle)}
+                onCheckedChange={(v) => basculerStatut(f.cle, v === true)}
+              />
+              <Badge tone={f.tone}>{f.label} : {resume[f.cle] ?? 0}</Badge>
+            </label>
+          )
+        })}
+        {statutsCoches.size > 0 && (
+          <Button type="button" size="sm" variant="ghost" onClick={effacerStatuts}>
+            Tout afficher
+          </Button>
+        )}
+      </MenuAfficher>
+      {isResponsableOuAdmin && (
+        <Select value={ownerFiltre} onValueChange={setOwnerFiltre}>
+          <SelectTrigger className="cs-suivi-responsable" aria-label="Responsable"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="moi">Moi</SelectItem>
+            <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
+            {users.map((u) => (
+              <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {delegation}
+    </div>
   )
 
   const contenu = (
@@ -586,63 +661,17 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
         file={(
           <div className="cs-suivi-pile">
-      <div className="lp-controlbar crm-controlbar cs-suivi-tete mb-3">
-        {!auBandeau && (
-          <h1 className="lp-cb-title flex items-center gap-2">
-            <CalendarClock className="h-5 w-5" aria-hidden="true" />
-            Suivi des relances
-          </h1>
-        )}
-        {isResponsableOuAdmin && (
-          <Select value={ownerFiltre} onValueChange={setOwnerFiltre}>
-            <SelectTrigger className="w-48" aria-label="Responsable"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="moi">Moi</SelectItem>
-              <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
-              {users.map((u) => (
-                <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        {!telephone && delegation}
-      </div>
-
-      {enTete && <p className="mb-3 text-sm text-muted-foreground">{enTete}</p>}
-
-      <Tabs value={onglet} onValueChange={setOnglet} className="cs-suivi-onglets">
-        <TabsList>
-          {ONGLETS.map((o) => (
-            <TabsTrigger key={o.value} value={o.value} aria-controls="suivi-liste">{o.label}</TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {/* SUIVI-FILTRE — les compteurs du serveur (`resume`, jamais recomptés)
-          sont aussi les cases du filtre d'écran. */}
-      <div
-        className="cs-suivi-statuts mt-3 flex flex-wrap items-center gap-2" role="group"
-        aria-label="Filtrer par statut" data-testid="relances-suivi-resume"
-      >
-        <span className="text-xs text-muted-foreground">Afficher :</span>
-        {STATUTS_FILTRE.map((f) => {
-          const id = `statut-filtre-${f.cle}`
-          return (
-            <label key={f.cle} htmlFor={id} className="inline-flex cursor-pointer select-none items-center gap-1.5">
-              <Checkbox
-                id={id} aria-label={f.label} checked={statutsCoches.has(f.cle)}
-                onCheckedChange={(v) => basculerStatut(f.cle, v === true)}
-              />
-              <Badge tone={f.tone}>{f.label} : {resume[f.cle] ?? 0}</Badge>
-            </label>
-          )
-        })}
-        {statutsCoches.size > 0 && (
-          <Button type="button" size="sm" variant="ghost" onClick={effacerStatuts}>
-            Tout afficher
-          </Button>
-        )}
-      </div>
+      {telephone ? (
+        <>
+          <div className="cs-suivi-tete">{titre}{periodes}</div>
+          {pastilles}
+        </>
+      ) : (
+        <>
+          <div className="cs-suivi-tete">{titre}{pastilles}</div>
+          <div className="cs-suivi-barre">{periodes}{reglages}</div>
+        </>
+      )}
 
       {exempleRetire && (
         <p role="status" className="mt-3 text-sm font-medium">Votre fiche d’exemple est retirée</p>
@@ -676,7 +705,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <p className="text-sm text-muted-foreground">Aucune étape sur cette période.</p>
           ) : (
             <div className="flex flex-col gap-4" data-aide-tete>
-              <FiltresFile lignes={chargees} actif={filtre} onChoisir={setFiltre} />
               {retenues.length === 0 && <p className="text-sm text-muted-foreground">{libelleVide}</p>}
               {groupesMontres.map(([jour, etapesJour]) => (
                 <div key={jour}>
@@ -732,7 +760,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
           )}
         </CardContent>
       </Card>
-      {telephone && <div className="mt-3">{delegation}</div>}
+      {telephone && enTete && <p className="mt-3 text-xs text-muted-foreground">{enTete}</p>}
+      {telephone && <div className="mt-3">{reglages}</div>}
 
           </div>
         )}
