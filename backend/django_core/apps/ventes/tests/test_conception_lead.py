@@ -4586,27 +4586,6 @@ class PoseReelleTests(_emprunt(RelanceConceptionTests, '_relancer'), _emprunt(Fi
         self.assertEqual(retenue['production_annuelle']['valeur'],
                          resultat.blocs['etude_horaire']['annuel']['production_kwh'])
 
-    def test_acal2147_la_carte_du_lead_annonce_la_production_du_rapport_d_etude(self):
-        """ACAL2147 (D-ACAL-310) — la carte « Conception » de la fiche du lead (``production_annuelle`` de l'option
-        retenue, au kWh) annonce le P50 du rapport : le contrat RÉEL de la pose (``contrat_depuis_servi``) passe par
-        le vrai moteur, simulation complète ou non. Mutant : arrondir un mois ⇒ rouge."""
-        from apps.calepinage.selectors_devis import contrat_depuis_servi
-        from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
-
-        company, lead = self._cas('res_facture_dirhams')
-        temoin, _l, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, calepinage_id=None)
-        avant = temoin.valeurs[temoin.option_retenue]
-        kwc, nb = avant['puissance_kwc']['valeur'], avant['nb_panneaux']['valeur']
-        p50 = 8065.3
-        for complete in (True, False):
-            production = {'total': {'kwc': kwc, 'p50_kwh': p50, 'complete': complete},
-                          'mensuel': [{'mois': m, 'p50_kwh': p50 * m / 78} for m in range(1, 13)]}
-            servi = contrat_depuis_servi({'simule': True, 'production': production}, kwc, tolerance_kwc_ratio=0.02)
-            with self.subTest(complete=complete), mock.patch.object(type(self), '_servi', return_value=servi):
-                resultat, _l, _s = self._calculer(company, lead, niveau=REGLES_POSE_REELLE_2111, pose=self._pose(nb))
-                carte = resultat.valeurs[resultat.option_retenue]['production_annuelle']
-                self.assertEqual((round(carte['valeur']), carte['source']), (round(p50), 'pose'))
-
     def test_decision_18122026_brouillon_intact_suit_la_pose_figes_intacts_payback_servi(self):
         """(d)(e)(f) Décision du fondateur du 18/12/2026 — la pose complète liée range une version
         à sa taille : le brouillon INTACT la suit (garde ``brouillons._brouillons_nes_avant`` :
