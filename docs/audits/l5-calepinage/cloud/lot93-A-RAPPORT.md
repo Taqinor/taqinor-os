@@ -2,12 +2,54 @@
 
 **Aucun chiffre servi à un client ne change** (PDF, page client, devis envoyés ou signés) : K1 et K3 ne touchent que des écrans de l'équipe, K2 fait le même calcul une fois au lieu de trois.
 
+## ACAL1726 : les trois points à lever
+
+| Point | Résultat |
+|---|---|
+| 1. Mutant de la pastille | **Levé.** 8 échecs sans la pastille, 113 verts une fois remise |
+| 2. Libellés figés de Documents | **28 sur 29, état de la maquette atteint. Pas levé ici :** il manque « Enregistré à », faute de clé de carte sur cette machine. À rejouer chez toi |
+| 3. « La première page n'a pas pu être lue » | **Cause trouvée et corrigée** (`ce40a67799`) : lecture coupée à 20 s. ANTÉRIEUR au lot 93 |
+
+**1. Sorties brutes** (`PanneauDocuments.test.jsx`, pastille de la carte retirée de `ColonneDocuments.jsx`) :
+```
+× ACAL942 : un enregistrement relit `documents/` — la liste reste affichée pendant la relecture, puis la carte se met à jour
+× Rejeu 16 : le devis généré (annoncerDevisGenere) relit `documents/` — « Il manque … » devient « Prêt · PDF » sans remontage
+× ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)
+× N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif
+× une simulation PÉRIMÉE se dit « à relancer », jamais « sans objet » ; un autre motif sans manque : « Pas encore prête »
+× ACAL2154 — carte DXF sans chaîne : pastille d’avertissement (pas « Prêt » vert) et bouton « Affecter les chaînes » vers l’affectation
+× ACAL1834 — mode Expert : les MÊMES cartes que l’écran guidé, au même état, et la première page suit la langue choisie en Expert
+× schéma que l’export refuserait : pas « Prêt », la raison servie, aucun téléchargement
+TestingLibraryElementError: Unable to find an element by: [data-testid="cal-docs-pastille-plan_pose"]
+Tests  8 failed | 105 passed (113)
+--- code remis ---
+Test Files  1 passed (1)
+     Tests  113 passed (113)
+```
+
+**2. Sortie brute du banc**, simulation terminée, 1440 × 900 :
+```
+✘ ACAL1806: Documents : planche maquette v2 | réel écrite, libellés fixes (1.5m)
+  Écran « Documents » : libellé(s) fixe(s) de la maquette v2 absent(s) de l'écran réel
+  + Array [ "Enregistré à" ]
+etat_atteint: True ; libelles_attendus: 29 ; trouvés: 28
+```
+- Sans carte, l'atelier ne lit jamais la scène ; `BarreEnregistrement.jsx` garde alors un bouton éteint et n'écrit jamais « Enregistré ». Ce n'est pas l'étape Documents : l'aperçu du DXF et les cartes en Expert n'ont fait perdre aucun libellé.
+- **Attention à ce banc :** quand la simulation du banc n'aboutit pas, il sort vert sans avoir jugé les libellés. Mes trois premiers passages étaient de ce genre. Un vert ne vaut que si la légende dit « État atteint ».
+- Pour l'atteindre, j'ai dû choisir le mode météo et la fenêtre d'années de la société d'essai, que la base neuve n'a pas.
+
+**3. La première page du rapport**
+- L'aperçu du rapport est fabriqué pendant la requête. C'était la seule pièce soumise à la coupure générale de 20 s ; les PDF ont 2 minutes. Coupée, la lecture est dite « n'a pas pu être lue », comme un refus.
+- **Ce n'est pas le rendu simultané :** 1, 4 puis 8 rendus à la fois du même rapport répondent tous correctement, de plus en plus lentement (0,6 s, 2 s, 4 s ici ; 4,6 s au tout premier).
+- Correction : la première page et « Aperçu » ont maintenant les 2 minutes des autres pièces. Pendant l'attente, l'écran dit que la page se prépare. Test rouge avant, vert après.
+- **Pas prouvé :** que tes deux échecs venaient bien de là, faute de la trace réseau. C'est la cause compatible avec un serveur lent et six relectures réussies ensuite. À rejouer sur 752 et 853, serveur chargé.
+
 ## K1 à K5 (relecture sur `67c1e7b0d`)
 
 | Point | Cause | Origine | Commit | Preuve |
 |---|---|---|---|---|
-| K1, L93J-1 : « Aucune batterie disponible » | l'option SANS batterie réclamait une batterie | ANTÉRIEUR (`fe129081cf`, lot 61) | `1e207035c0` | rouge avant avec ta phrase exacte ; les 76 tests du fichier verts après ; `test_conception_lead` encore en cours à cette poussée |
-| K2, L93J-2 : tailles non chargées | la même simulation publiée trois fois par requête | ANTÉRIEUR | `e1b3d6b829` | 3 calculs avant, 1 après ; 38 tests du fichier verts |
+| K1, L93J-1 : « Aucune batterie disponible » | l'option SANS batterie réclamait une batterie | ANTÉRIEUR (`fe129081cf`, lot 61) | `1e207035c0` | rouge avant avec ta phrase exacte ; les 76 tests du fichier verts après ; `test_conception_lead` : 219 tests verts |
+| K2, L93J-2 : tailles non chargées | la même simulation publiée trois fois par requête | ANTÉRIEUR | `e1b3d6b829` | 3 calculs avant, 1 après ; 38 tests du fichier verts, et 168 de `test_offres_tailles` |
 | K3, L93F-13 : bouton « Resynchroniser » pour rien | le bouton gardait le verdict lu à l'ouverture, la liste était relue | ANTÉRIEUR | `3987c22dfc` | test rouge avant, vert après ; en-tête et bas de page |
 | K4, L93F-20 : « Calcul en cours… » | attente bornée, voir plus bas | sans objet | aucun | lu dans le code, et un test existant sur le délai dépassé |
 | K5, D-ACAL-403 dans l'éditeur | la clause dit « sur le devis » : la fiche suffit | sans objet | aucun | clause relue |
@@ -69,7 +111,12 @@ C'est le même mécanisme que le dossier 977 ; je n'ai pas reproduit ses 67,8 % 
 | Dossier technique, KML, planche, lestage, tableurs, images, export et import, carte de chaleur | rien | tout |
 
 - Le plan de pose ou la note indisponible n'a plus de ligne : la carte le dit.
-- Le cas e2e Expert n'est pas encore joué : la base d'essai se prépare, sortie à suivre.
+- Le cas e2e Expert est joué, dans un vrai ERP d'essai local (base neuve, Chromium), carte DXF comprise :
+```
+✓ 1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.5s)
+✓ 2 [chromium] › e2e/calepinage-parcours.spec.js:586:1 › CALX386: atelier → simulation → électrique → documents → devis → retour CRM (14.5s)
+2 passed (20.1s)
+```
 - **À jouer :** Expert, Documents : une seule fois « Télécharger » pour ces quatre pièces ; puis la langue, « Remettre » et une version.
 
 ## J3 : « sans batterie », 5 538 sur journées types ou 5 814 heure par heure
@@ -115,7 +162,7 @@ Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à 
 | Mêmes cartes | Même composant (`ColonneDocuments`). Le test compare le balisage des cinq cartes en Guidé et en Expert : identique. Rouge avant. |
 | Rien ne disparaît | Tableau ci-dessous ; les tests de l'ancien panneau restent ; six tests sont réalignés sur les cartes (ligne DXF, deux « mode Expert », plan de lestage, délai dépassé, gestes permis sur un dossier archivé). |
 | Tient à l'écran | L'Expert est un volet de 384 px : l'aperçu passe au-dessus des cartes. Vu à 1440, 820 et 390 px, rien ne déborde. Guidé à 1440 : cartes de 146 et 142 px, comme avant. |
-| Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. Exécution : voir J2 en tête. |
+| Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. Joué depuis, vert : sortie dans J2, en tête. |
 
 | L'ancien panneau offrait | Où c'est maintenant |
 |---|---|
