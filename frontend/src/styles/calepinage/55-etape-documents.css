@@ -120,7 +120,7 @@
 .cdoc-aide > span {
   width: 26px; height: 26px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: 13px;
   display: flex; align-items: center; justify-content: center;
-  font: 600 13px var(--font-brand); color: var(--cal-texte-2); background: transparent;
+  font: 600 13px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-2); background: transparent;
 }
 .cdoc-ligne[data-etat='a_regler'] .cdoc-aide > span, .cdoc-ligne[data-etat='bloquant'] .cdoc-aide > span {
   border-color: var(--cal-surveiller-filet); color: var(--cal-surveiller-texte); background: var(--cal-surface);
@@ -227,7 +227,7 @@
 .cdoc-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cdoc-carte-titre {
   padding: 0; border: 0; background: transparent; color: var(--cal-texte-1); text-align: left; cursor: pointer;
-  font: 600 15px/20px var(--font-brand); /* interligne fixé : « Noto Sans Arabic », en tête de cette pile, le portait à 32 px et la 5e carte sous l'écran */
+  font: 600 15px/20px var(--cal-police-texte, var(--font-brand)); /* interligne fixé : « Noto Sans Arabic », en tête de cette pile, le portait à 32 px et la 5e carte sous l'écran */
 }
 .cdoc-carte-titre:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .cdoc-carte-description { margin: 0; font-size: 12px; line-height: 1.4; color: var(--cal-texte-2); }
@@ -257,9 +257,12 @@
   background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok);
 }
 .cdoc-pastille[data-ton='manque'] { height: auto; min-height: 22px; background: var(--cal-surveiller-fond); color: var(--cal-surveiller-texte); }
+/* L93 (ACAL1834) — « À régler : <point> » sur UNE ligne de 22 px ; un nom long finit par « … », entier en info-bulle. */
+.cdoc-pastille[data-point='oui'] { position: relative; height: 22px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.cdoc-pastille[data-point='oui'] > .cdoc-pastille-geste { position: static; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Lot 91 (P2) — la pastille « À régler avant l'envoi : … » mène au réglage ; cible de 44 px sans l'épaissir. */
 .cdoc-pastille-geste {
-  position: relative; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left;
+  padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left;
   text-decoration: underline; text-underline-offset: 2px;
 }
 .cdoc-pastille-geste::after { content: ''; position: absolute; inset: -11px -9px; }

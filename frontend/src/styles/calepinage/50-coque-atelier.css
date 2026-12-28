@@ -511,13 +511,13 @@ body[data-cal-atelier] [data-sonner-toaster][data-y-position='bottom'][data-x-po
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > * > div { flex: none; margin: 0 0 0 auto; flex-wrap: nowrap; }
 .cal-coque .cal-alerte-courte { display: none; } /* ACAL1807 : au téléphone seulement (56) */
 .cal-coque .cal-coque-alertes-contenu button { min-height: 36px; padding-top: 4px; padding-bottom: 4px; }
-/* L93 (ACAL1833) — étape Résultats : l'alerte tient sur UNE ligne de 40 px (elle descendait tout l'écran de 112 px) ; son texte
+/* L93 (ACAL1833) — étapes Résultats et Documents : l'alerte tient sur UNE ligne de 40 px (elle descendait tout l'écran de 112 px) ; son texte
    entier est derrière « En savoir plus ». Un conflit d'enregistrement reste lu en entier. */
 .cal-coque .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > [data-doublon]:not(.sr-only) { display: none; }
-.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] { padding-block: 0; }
-.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only),
-.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-plus { min-height: 40px; }
-.cal-coque[data-etape='resultats'] .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :is([data-testid='cal-a-regler-module'], [data-testid='cal-ecart-module']):not(.sr-only) > p:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] { padding-block: 0; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :not(.sr-only),
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-plus { min-height: 40px; }
+.cal-coque:is([data-etape='resultats'], [data-etape='documents']) .cal-coque-alertes[data-deplie='0'] .cal-coque-alertes-contenu > :is([data-testid='cal-a-regler-module'], [data-testid='cal-ecart-module']):not(.sr-only) > p:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cal-coque .cal-coque-alertes-plus {
   flex: none;
   min-height: 44px;

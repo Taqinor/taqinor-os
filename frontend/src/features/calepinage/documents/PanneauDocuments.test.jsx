@@ -1239,7 +1239,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     cleanup(); premierePagePdf.mockResolvedValueOnce({ image: 'data:image/png;base64,BBBB', pages: 2 }); monter(); expect(await screen.findByText('Aperçu des deux premières pages')).toBeTruthy(); expect(screen.getByRole('img', { name: /^Deux premières pages/ })).toHaveAttribute('src', 'data:image/png;base64,BBBB'); cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500')); calepinageApi.calepinages.telechargerSortie.mockClear()
     monter()
     const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
-    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(1))
+    expect(await within(colonne2).findByText('La première page n’a pas pu être lue. « Aperçu » relance sa préparation.')).toBeInTheDocument() // L93 : le modèle ne passe plus pour l'aperçu
     expect(within(colonne2).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
     expect(within(colonne2).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
   })

@@ -18,7 +18,7 @@
 .cal-res-alerte-titre { margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--cal-texte-1); }
 .cal-res-alerte-texte { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--cal-surveiller-texte); }
 .cal-res-lien { background: transparent; border: 0; padding: 0; min-height: 44px; color: var(--cal-lien);
-  font: 600 13px var(--font-brand); text-decoration: underline; cursor: pointer; }
+  font: 600 13px var(--cal-police-texte, var(--font-brand)); text-decoration: underline; cursor: pointer; }
 .cal-res-sourdine { color: var(--cal-texte-2); }
 /* Lot 90 (B29) — un bouton dans une phrase garde ses 44 px de cible sans écarter les lignes de la phrase. */
 p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
@@ -28,7 +28,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-gros-n { font-family: var(--cal-police-chiffres); font-weight: 700; letter-spacing: -0.02em; }
 /* L'espace des milliers (U+202F) : le glyphe n'est pas dessiné par la police ; une largeur propre le rend lisible. */
 .cal-gros-sep { display: inline-block; width: 0.24em; overflow: hidden; text-indent: 1em; white-space: nowrap; }
-.cal-gros-u { font: 500 16px var(--font-brand); letter-spacing: 0; color: var(--cal-texte-2); }
+.cal-gros-u { font: 500 16px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-texte-2); }
 
 /* ── Quatre tuiles : le héros (500 px) puis trois lectures de même hauteur (212 px) ─────────────────────── */
 .cal-res-tuiles { display: grid; grid-template-columns: 500px repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 212px; }
@@ -271,7 +271,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* L'action suivante : l'UNIQUE aplat doré de l'écran (52 px, rayon 14, 15 px graisse 700, ombre dorée). */
 .cal-res-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
   padding: 0 22px; border: 0; border-radius: var(--cal-rayon-pile); background: var(--cal-action);
-  color: var(--cal-action-texte); font: 700 15px var(--font-brand); text-decoration: none; cursor: pointer;
+  color: var(--cal-action-texte); font: 700 15px var(--cal-police-texte, var(--font-brand)); text-decoration: none; cursor: pointer;
   box-shadow: var(--cal-action-ombre); }
 /* ── Résultat incomplet (ResultatsIncomplet.dc.html) : deux colonnes, 540 px à gauche ────────────────────── */
 .cal-resinc-haut { display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 16px; align-items: stretch; }
@@ -287,7 +287,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-phrase { font-size: 14px; line-height: 1.5; margin: 14px 0 0; max-width: 430px; color: var(--color-lune); }
 .cal-resinc-progres { margin-top: auto; padding-top: 16px; }
 .cal-resinc-progres-tete { display: flex; align-items: baseline; justify-content: space-between; }
-.cal-resinc-progres-compte { font: 600 14px var(--font-brand); color: var(--color-azur-100); }
+.cal-resinc-progres-compte { font: 600 14px var(--cal-police-texte, var(--font-brand)); color: var(--color-azur-100); }
 .cal-resinc-segments { display: flex; gap: 3px; margin-top: 10px; }
 .cal-resinc-segments > span { flex: 1; height: 12px; box-sizing: border-box; border-radius: 3px; background: var(--cal-action); }
 .cal-resinc-segments > span[data-fait='non'] { background: transparent;
@@ -315,7 +315,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   letter-spacing: -0.02em; }
 .cal-resinc-tuile[data-ton='ok'] .cal-resinc-tuile-valeur { color: var(--cal-ok); }
 .cal-resinc-conforme { margin-block: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 28px; }
-.cal-resinc-a-renseigner { margin-block: auto; font: 600 15px var(--font-brand); letter-spacing: 0; color: var(--cal-or-texte); }
+.cal-resinc-a-renseigner { margin-block: auto; font: 600 15px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-or-texte); }
 
 /* Ce qui ne s'affiche pas encore : rien d'inventé (pointillés, hachures, « À renseigner ») */
 .cal-resinc-absent { flex: 1; min-height: 0; display: flex; align-items: center; gap: 22px; box-sizing: border-box;
@@ -327,7 +327,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-absent-phrase { font-size: 13px; line-height: 1.45; color: var(--cal-texte-2); }
 .cal-resinc-pastille-vide { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px;
   background: var(--cal-surface-2); font-size: 12px; font-weight: 600; color: var(--cal-texte-2); }
-.cal-resinc-remplir { align-self: flex-start; font: 600 13px var(--font-brand); color: var(--cal-lien); text-decoration: underline; text-underline-offset: 2px; }
+.cal-resinc-remplir { align-self: flex-start; font: 600 13px var(--cal-police-texte, var(--font-brand)); color: var(--cal-lien); text-decoration: underline; text-underline-offset: 2px; }
 .cal-resinc-jauge { flex: none; }
 .cal-resinc-jauge-piste { stroke: var(--cal-surface-2); }
 .cal-resinc-jauge-trait { stroke: var(--cal-filet-fort); }
@@ -356,7 +356,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* Le texte garde au moins 240 px (flex-basis) : le bouton voisin, large d'environ 440 px, passe sous lui au lieu de l'écraser. */
 .cal-resinc-rang:empty { visibility: hidden; }
 .cal-resinc-texte { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cal-resinc-nom { font: 600 15px/18px var(--font-brand); }
+.cal-resinc-nom { font: 600 15px/18px var(--cal-police-texte, var(--font-brand)); }
 .cal-resinc-facultatives { min-height: 56px; }
 .cal-resinc-raison { font-size: 13px; line-height: 17px; color: var(--cal-texte-2); }
 /* ACAL1942 — « Recalculer » (Expert > Pertes, résultat frais : plus d'action suivante) prend le même gabarit contour : l'or reste
@@ -364,7 +364,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-bouton,
 .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais'] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex: none; max-width: 100%;
   padding: 0 18px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-bouton);
-  background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--font-brand); text-decoration: none; }
+  background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--cal-police-texte, var(--font-brand)); text-decoration: none; }
 .cal-resinc-demarrage { display: flex; align-items: center; gap: 18px; padding: 18px 18px 18px 20px;
   border-radius: var(--cal-rayon-piece); background: var(--cal-surveiller-fond);
   border: 1px solid var(--cal-surveiller-filet); color: var(--cal-surveiller-texte); }
@@ -401,12 +401,12 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-plafond [data-testid="calx48-lancer"] { margin-top: 12px; }
 .cal-resinc-aide { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
   margin-left: 6px; border: 1px solid var(--cal-filet-fort); border-radius: 10px; background: var(--cal-surface);
-  color: var(--cal-texte-2); font: 600 12px var(--font-brand); cursor: pointer; vertical-align: middle; }
+  color: var(--cal-texte-2); font: 600 12px var(--cal-police-texte, var(--font-brand)); cursor: pointer; vertical-align: middle; }
 /* J6 — « Rien à remplir » : un lien discret (pas le bouton or) ; le détail des pertes, discret au pied de l'écran. */
 .cal-resinc-discret { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
-  font: 600 14px var(--font-brand); color: var(--cal-texte-1); text-decoration: underline; text-underline-offset: 3px; }
+  font: 600 14px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-1); text-decoration: underline; text-underline-offset: 3px; }
 .cal-res > details[data-zone="avance"] { background: transparent; border: 0; padding: 0 4px; box-shadow: none; }
-.cal-res > details[data-zone="avance"] > summary { font: 500 14px var(--font-brand); color: var(--cal-texte-2); min-height: 44px;
+.cal-res > details[data-zone="avance"] > summary { font: 500 14px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-2); min-height: 44px;
   display: flex; align-items: center; }
 
 /* ── Squelette de chargement de l'étape (ACAL1822) : les boîtes de l'écran incomplet — carte héros de 540 px, puis

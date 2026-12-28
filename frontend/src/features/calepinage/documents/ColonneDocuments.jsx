@@ -180,9 +180,9 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
           {insecable(carte.description)}
         </p>
         <div className="cdoc-carte-etat">
-          <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
+          <span className="cdoc-pastille" data-ton={etat.ton} data-point={etat.point ? 'oui' : undefined} data-testid={`cal-docs-pastille-${carte.cle}`}>
             <span className="cdoc-pastille-point" aria-hidden="true" />
-            {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>{etat.texte}</GesteLever> : etat.texte}
+            {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>À régler<span className="sr-only"> avant l’envoi</span>{` : ${etat.point.libelle}`}</GesteLever> : etat.texte}
           </span>
         </div>
         <AvisDeCarte carte={carte} court />
