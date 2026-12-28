@@ -1,5 +1,6 @@
 // Le rond aux initiales : fond pâle, couleur stable par personne, qui ne veut rien dire.
 import { initials } from '../../../ui/Avatar'
+import { initiale } from './initiale'
 
 // Fond puis texte. Ni le rouge du retard, ni le vert de « gagné ».
 const TEINTES = [
@@ -30,7 +31,7 @@ export default function RondPersonne({ nom, taille = 28, muet = false }) {
       title={texte || undefined}
       {...acces}
     >
-      {initials(texte) || '?'}
+      {initiale(texte, 2) || '?'}
     </span>
   )
 }

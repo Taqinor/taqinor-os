@@ -76,8 +76,17 @@ describe('RondPersonne', () => {
   it('écrit les initiales des lettres, le nom au survol et au lecteur d’écran', () => {
     render(<RondPersonne nom="Omar (Démonstration)" />)
     const rond = screen.getByRole('img', { name: 'Omar (Démonstration)' })
-    expect(rond).toHaveTextContent('OD')
+    expect(rond.textContent).toBe('O')
     expect(rond).toHaveAttribute('title', 'Omar (Démonstration)')
+  })
+
+  it.each([
+    ['de la Tour Fatima', 'TF'],
+    ['عميل تجريبي', 'ع'],
+  ])('« %s » : initiales selon la règle commune, « %s »', (nom, attendu) => {
+    const { container } = render(<RondPersonne nom={nom} />)
+    expect(container.firstChild).toHaveTextContent(attendu, { normalizeWhitespace: true })
+    expect(container.firstChild.textContent).toBe(attendu)
   })
 
   it('se tait quand le nom est déjà écrit à côté', () => {
