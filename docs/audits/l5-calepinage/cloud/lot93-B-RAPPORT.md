@@ -62,7 +62,7 @@ personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtr
 | ACAL1834, 1726, 1307 | non, 6 restes | aperçu à deux pages ; anneau à environ 100 px à gauche ; textes en plus ; contrôles bons repliés ; titre 8 px plus haut ; bandeau de 68 px |
 | ACAL1835 | non, 2 restes | « Pose actuelle » en plus ; « ≈ 53 % de la consommation » au lieu de « dépasse la consommation » |
 | ACAL1836 | non, 2 restes | toit en schéma au lieu d'une vue du ciel ; « Obstacles » et « Notes » en plus |
-| ACAL1837 | oui, sauf un point à voir | « · 2 pans » dans la puce, non rejoué |
+| ACAL1837 | oui | rien de mesuré |
 | ACAL1838 | oui sur le 1222 | rien de mesuré au-delà de 15 px |
 
 Aucun des restes n'est un oubli de mise en page : ils viennent d'une décision, d'une donnée du dossier ou d'un texte ajouté par un autre lot. Les écarts en px sont dans les tableaux.
@@ -78,7 +78,7 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 | « Retour » 54 → 56 px | fermé (`067fe6a511`) : 16,770, 56 de haut |
 | Valeurs du bas +3 px | fermé : y 633, libellés 667, mention 710, comme la maquette |
 | Deux arbres | fermé : un seul |
-| « Casablanca » seul à deux pans | non rejoué sur un dossier à deux pans |
+| « Casablanca » seul à deux pans | fermé : « Casablanca · 2 pans », vu sur le 1710 au téléphone. **Changement voulu :** le test J1 interdisait toute mention ; il interdit toujours une direction incertaine |
 | Maison (murs, fenêtres, débord, cheminée) | fermé pour la maison sans hauteur saisie ; une hauteur SAISIE est gardée, ses murs restent donc hauts |
 
 ### ACAL1838, vue client au bureau (1440 × 900) — `cb2bd29dc1`, `c1a353bd1c`

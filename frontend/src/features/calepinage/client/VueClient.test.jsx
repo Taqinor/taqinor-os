@@ -596,7 +596,7 @@ describe('J1 — tuiles tenues hors de l’atelier, orientation certaine', () =>
     rendre()
     await waitFor(() => expect(screen.getByTestId('client-projet')).toHaveTextContent('Casablanca'))
     await waitFor(() => expect(screen.getByTestId('client-plan')).toBeInTheDocument())
-    expect(screen.getByTestId('client-projet').textContent).not.toMatch(/pan|orienté/)
+    expect(screen.getByTestId('client-projet').textContent).toMatch(/Casablanca · 2 pans$/) // L93 (ACAL1837) : leur nombre, jamais une direction
     cleanup()
     oublierLecturesServies()
     api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE, { ...ZONE, id: 'z3' }] }, empreinte_document: 'e' } })
