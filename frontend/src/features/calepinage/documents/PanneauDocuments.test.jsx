@@ -109,9 +109,9 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
 
     rendre()
 
-    const bouton = await screen.findByTestId('cal-doc-bouton-rapport_etude')
+    const bouton = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
     expect(bouton).toBeEnabled()
-    expect(screen.queryByTestId('cal-doc-motif-rapport_etude')).toBeNull()
+    expect(screen.queryByTestId('cal-docs-motif-rapport_etude')).toBeNull()
     expect(screen.queryByTestId('cal-doc-manque-rapport_etude')).toBeNull()
     expect(screen.getByTestId('cal-doc-sortie-rapport_etude')).toHaveTextContent('Pour le client') // DOC-PUBLIC
     await act(async () => {}) // DOC-DEVIS-ENVOYE-2 — le devis LIÉ est déjà dit par la coque : pas de doublon ici
@@ -123,19 +123,19 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
 
     rendre(2) // exemple_vide::calepinage = 2
 
-    const bouton = await screen.findByTestId('cal-doc-bouton-rapport_etude')
+    const bouton = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
     expect(bouton).toBeDisabled()
 
     const attendu = documentDe('exemple_vide', 'rapport_etude')
-    expect(screen.getByTestId('cal-doc-motif-rapport_etude'))
+    expect(screen.getByTestId('cal-docs-motif-rapport_etude'))
       .toHaveTextContent(attendu.motif_indisponible)
     expect(screen.getByTestId('cal-doc-manque-item-rapport_etude-roof_layout'))
       .toHaveTextContent(attendu.manque[0].libelle)
     expect(screen.getByTestId('cal-doc-manque-item-rapport_etude-roof_layout'))
       .toHaveTextContent(attendu.manque[0].ou_saisir)
 
-    // Les DIX sont indisponibles ici.
-    for (const code of exempleContrat(APP, NOM, 'exemple_vide').documents.map((d) => d.code)) {
+    // Les DIX sont indisponibles ici ; celui de `rapport_etude` est sur sa carte.
+    for (const code of exempleContrat(APP, NOM, 'exemple_vide').documents.map((d) => d.code).filter((c) => c !== 'rapport_etude')) {
       expect(screen.getByTestId(`cal-doc-bouton-${code}`)).toBeDisabled()
     }
   })
@@ -145,10 +145,10 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
 
     rendre(2)
 
-    const bouton = await screen.findByTestId('cal-doc-bouton-rapport_etude')
+    const bouton = await screen.findByTestId('cal-docs-telecharger-rapport_etude')
     expect(bouton).toBeDisabled()
     const attendu = documentDe('exemple_sans_calcul', 'rapport_etude')
-    expect(screen.getByTestId('cal-doc-motif-rapport_etude'))
+    expect(screen.getByTestId('cal-docs-motif-rapport_etude'))
       .toHaveTextContent('Conception enregistrée — il manque le calcul')
     expect(screen.getByTestId('cal-doc-manque-item-rapport_etude-resultat'))
       .toHaveTextContent(attendu.manque[0].ou_saisir)
@@ -222,7 +222,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
 
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
     // ACAL223 : une carte à deux langues transmet `{langue}` (défaut = data.langue).
@@ -243,13 +243,13 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
       .mockImplementationOnce(() => new Promise((resoudre) => { finRapport = resoudre }))
       .mockImplementationOnce(() => new Promise((resoudre) => { finManuel = resoudre }))
     rendre()
-    fireEvent.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    fireEvent.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
     fireEvent.click(screen.getByTestId('cal-doc-bouton-manuel_proprietaire'))
     expect(calepinageApi.calepinages.telechargerDocument).toHaveBeenCalledTimes(2)
     await act(async () => { finRapport(reponse('rapport.pdf')) })
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'rapport.pdf')
     // la roue du manuel tourne encore : celle du rapport seule s'est arrêtée
-    expect(screen.getByTestId('cal-doc-bouton-rapport_etude')).not.toBeDisabled()
+    expect(screen.getByTestId('cal-docs-telecharger-rapport_etude')).not.toBeDisabled()
     expect(screen.getByTestId('cal-doc-bouton-manuel_proprietaire')).toBeDisabled()
     await act(async () => { finManuel(reponse('manuel.pdf')) })
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'manuel.pdf')
@@ -260,19 +260,16 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     servirInventaire('exemple')
     const corpsErreur = { resultat: 'Aucun résultat de moteur enregistré.' }
     calepinageApi.calepinages.telechargerDocument.mockRejectedValue({
-      response: {
-        status: 400,
-        data: new Blob([JSON.stringify(corpsErreur)], { type: 'application/json' }),
-      },
+      response: { status: 400, data: new Blob([JSON.stringify(corpsErreur)], { type: 'application/json' }) },
     })
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
 
-    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const carte = screen.getByTestId('cal-docs-telecharger-rapport_etude').closest('article')
     await waitFor(() => {
-      expect(carte.querySelector('[data-testid="cal-doc-erreurs"]'))
+      expect(carte.querySelector('[data-testid="cal-docs-erreurs"]'))
         .toHaveTextContent('Aucun résultat de moteur enregistré.')
     })
     expect(screen.queryByTestId('cal-doc-erreur')).toBeNull() // pas de bandeau de tête
@@ -287,21 +284,18 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
       error: { code: 'conflict', message: motif, fields: {}, request_id: 'r-1' },
     }
     calepinageApi.calepinages.telechargerDocument.mockRejectedValue({
-      response: {
-        status: 409,
-        data: new Blob([JSON.stringify(corpsErreur)], { type: 'application/json' }),
-      },
+      response: { status: 409, data: new Blob([JSON.stringify(corpsErreur)], { type: 'application/json' }) },
     })
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
 
-    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const carte = screen.getByTestId('cal-docs-telecharger-rapport_etude').closest('article')
     await waitFor(() => {
-      expect(carte.querySelector('[data-testid="cal-doc-erreurs"]')).toHaveTextContent(motif)
+      expect(carte.querySelector('[data-testid="cal-docs-erreurs"]')).toHaveTextContent(motif)
     })
-    const erreurs = carte.querySelector('[data-testid="cal-doc-erreurs"]')
+    const erreurs = carte.querySelector('[data-testid="cal-docs-erreurs"]')
     expect(erreurs).not.toHaveTextContent('[object Object]')
     expect(erreurs.querySelectorAll('li')).toHaveLength(1)
   })
@@ -310,19 +304,16 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     servirInventaire('exemple')
     const motif = 'Dessinez d’abord le toit.'
     calepinageApi.calepinages.telechargerDocument.mockRejectedValue({
-      response: {
-        status: 400,
-        data: new Blob([JSON.stringify({ roof_layout: [motif] })], { type: 'application/json' }),
-      },
+      response: { status: 400, data: new Blob([JSON.stringify({ roof_layout: [motif] })], { type: 'application/json' }) },
     })
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
 
-    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const carte = screen.getByTestId('cal-docs-telecharger-rapport_etude').closest('article')
     const erreurs = await waitFor(() => {
-      const bloc = carte.querySelector('[data-testid="cal-doc-erreurs"]')
+      const bloc = carte.querySelector('[data-testid="cal-docs-erreurs"]')
       expect(bloc).toHaveTextContent(motif)
       return bloc
     })
@@ -502,7 +493,7 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
 
     rendre()
     await utilisateur.selectOptions(await screen.findByTestId('cal-doc-langue-rapport_etude'), 'en')
-    await utilisateur.click(screen.getByTestId('cal-doc-bouton-rapport_etude'))
+    await utilisateur.click(screen.getByTestId('cal-docs-telecharger-rapport_etude'))
     await waitFor(() => expect(calepinageApi.calepinages.telechargerDocument)
       .toHaveBeenCalledWith(documentDe('exemple', 'rapport_etude').endpoint, { langue: 'en' },
         expect.objectContaining({ timeout: 120000 })))
@@ -660,7 +651,8 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-apercu-rapport_etude'))
+    await utilisateur.click(within(await screen.findByTestId('cal-docs-liste')).getByRole('button', { name: 'Rapport d’étude' }))
+    await utilisateur.click(await screen.findByTestId('cal-docs-apercu-rapport_etude'))
 
     await waitFor(() => expect(ouvrir).toHaveBeenCalled())
     expect(calepinageApi.calepinages.apercuDocument)
@@ -697,18 +689,18 @@ describe('PanneauDocuments — contrat documents v2 (ACAL223)', () => {
     const utilisateur = userEvent.setup()
 
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-rapport_etude'))
-    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé : 0 s") // DOC-ATTENTE
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-rapport_etude'))
+    expect(await screen.findByTestId('cal-docs-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé : 0 s") // DOC-ATTENTE
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][2])
       .toEqual({ timeout: 120000, suppressErrorToast: true })
     rejeter({ code: 'ECONNABORTED' })
 
-    const carte = await screen.findByTestId('cal-doc-sortie-rapport_etude')
+    const carte = screen.getByTestId('cal-docs-telecharger-rapport_etude').closest('article')
     await waitFor(() => {
-      expect(within(carte).getByTestId('cal-doc-erreurs'))
+      expect(within(carte).getByTestId('cal-docs-erreurs'))
         .toHaveTextContent("Le serveur n'a pas fini de préparer ce document en 2 minutes")
     })
-    expect(within(carte).getByTestId('cal-doc-erreurs')).not.toHaveTextContent('injoignable')
+    expect(within(carte).getByTestId('cal-docs-erreurs')).not.toHaveTextContent('injoignable')
   })
 
   it.each([
@@ -817,7 +809,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
   it('affiche une carte par code de sorties/ avec son bouton', async () => {
     servirSorties()
     rendre()
-    for (const code of ['planche_pdf', 'plan_pose_pdf', 'note_calcul_pdf', 'dxf', 'tableur_csv', 'pack_technique']) {
+    for (const code of ['planche_pdf', 'tableur_csv', 'pack_technique']) {
       expect(await screen.findByTestId(`cal-doc-bouton-${code}`)).toBeInTheDocument()
     }
     expect(screen.getByTestId('cal-doc-sorties-carte-plan_pose_pdf')).toHaveTextContent('Pour l’équipe de pose') // DOC-PUBLIC
@@ -839,8 +831,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     const { dxf_porte_les_chaines: _retire, ...sansCle } = sorties.data
     calepinageApi.calepinages.sorties.mockResolvedValue({ ...sorties, data: cle === undefined ? sansCle : { ...sansCle, dxf_porte_les_chaines: cle } })
     rendre()
-    expect(within(await screen.findByTestId('cal-doc-sorties-carte-dxf')).getByTestId('cal-doc-public-dxf')).toHaveTextContent('Usage interne') // D107-9
-    expect(screen.getByTestId('cal-docs-telecharger-dxf').closest('article')).toHaveTextContent(phrase)
+    expect((await screen.findByTestId('cal-docs-telecharger-dxf')).closest('article')).toHaveTextContent(phrase)
     const texteAvis = screen.queryByTestId('cal-docs-avis-dxf')
     if (avis) expect(texteAvis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
     else expect(texteAvis).toBeNull()
@@ -851,7 +842,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
     const utilisateur = userEvent.setup()
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-note_calcul_pdf'))
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-note_calcul'))
     await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie)
       .toHaveBeenCalledWith(sortieDe('note_calcul_pdf').endpoint, undefined,
         { timeout: 120000, suppressErrorToast: true }))
@@ -948,9 +939,9 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
       Object.assign(new Error('timeout of 20000ms exceeded'), { code: 'ECONNABORTED' })), 300)))
     const utilisateur = userEvent.setup()
     rendre()
-    await utilisateur.click(await screen.findByTestId('cal-doc-bouton-note_calcul_pdf'))
-    expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé :") // DOC-ATTENTE
-    expect(await within(screen.getByTestId('cal-doc-sorties-carte-note_calcul_pdf')).findByText(/n'a pas fini de préparer ce document en 2 minutes/)).toBeInTheDocument()
+    await utilisateur.click(await screen.findByTestId('cal-docs-telecharger-note_calcul'))
+    expect(await screen.findByTestId('cal-docs-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé :") // DOC-ATTENTE
+    expect(await within(screen.getByTestId('cal-docs-telecharger-note_calcul').closest('article')).findByText(/n'a pas fini de préparer ce document en 2 minutes/)).toBeInTheDocument()
     expect(screen.queryByText(/timeout of/)).toBeNull()
   })
 })
@@ -1672,6 +1663,13 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>fr</p>'))
     await userEvent.selectOptions(screen.getByTestId('cal-doc-langue-rapport_etude'), 'en')
     await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>en</p>'))
+    // J2 : la liste sous les cartes ne répète ni « Télécharger », ni « Aperçu », ni la ligne du DXF ; elle garde la remise, dont l'erreur s'écrit là.
+    for (const c of ['bouton-rapport_etude', 'apercu-rapport_etude', 'bouton-plan_pose_pdf', 'sorties-apercu-plan_pose_pdf', 'bouton-note_calcul_pdf', 'sorties-carte-dxf']) expect(screen.queryByTestId(`cal-doc-${c}`)).toBeNull()
+    for (const c of ['remettre-rapport_etude', 'remettre-plan_pose_pdf', 'bouton-plan_cablage']) expect(screen.getByTestId(`cal-doc-${c}`)).toBeInTheDocument()
+    calepinageApi.calepinages.remettreDocument.mockRejectedValue({ response: { status: 400, data: { code: ['Remise refusée.'] } } })
+    await userEvent.click(screen.getByTestId('cal-doc-remettre-plan_pose_pdf'))
+    expect(await within(screen.getByTestId('cal-doc-sorties-carte-plan_pose_pdf')).findByText('Remise refusée.')).toBeInTheDocument()
+    expect(expert.liste).not.toHaveTextContent('Remise refusée.')
   })
   it('mode Expert : enveloppe `cal-documents-expert` = « Prêt à envoyer ? » (compte `cal-documents-synthese`, groupes) puis le panneau, sans « Générer le devis »', async () => {
     servir()
@@ -1891,7 +1889,7 @@ it('D107-9 — l’Expert range chaque pièce sous le public servi', async () =>
   const groupe = (cle) => within(screen.getByTestId(`cal-doc-groupe-${cle}`))
   expect(groupe('client').getByTestId('cal-doc-sortie-rapport_etude').parentElement).toHaveTextContent('Pour le client')
   expect(groupe('distributeur').getByTestId('cal-doc-sorties-carte-note_calcul_pdf')).toBeInTheDocument()
-  expect(groupe('interne').getByTestId('cal-doc-sorties-carte-dxf')).toBeInTheDocument()
+  expect(groupe('interne').getByTestId('cal-doc-bouton-kml')).toBeInTheDocument()
   localStorage.clear()
 })
 
