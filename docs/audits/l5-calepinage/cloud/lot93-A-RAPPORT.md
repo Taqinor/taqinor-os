@@ -1,4 +1,4 @@
-PRÊT À JUGER 2946a8a068 (suites entières de la tête en cours, voir « Contrôle »)
+PRÊT À JUGER 10591a2fdb (suites entières ventes et calepinage en cours, voir « Contrôle »)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -200,4 +200,5 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 | `test_supprime_l_objet_depose`, `MigrationRecalculTest` (2 erreurs), `test_tri_titre_suit_le_nom_affiche…` | propres à mon installation : faux stockage de fichiers, migrations désactivées, ordre alphabétique de la base |
 | `test_rapport_bloc_schema_natif` | la suite a passé minuit entre deux rendus (27/12 et 28/12) ; vert rejoué |
 
-- **Sur la tête actuelle** : modules de chaque tâche verts, `test_conception_lead` 219 OK. **En cours, pas encore verts** : la suite `apps.crm`, une classe de `test_pv78_conception_lead` (27 erreurs au premier passage, 26 dues à ma modification des fichiers pendant l'exécution, la dernière à relire) et les suites entières de `apps.ventes` et `apps.calepinage`.
+- **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
+- **En cours, pas encore de résultat** : les suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb.
