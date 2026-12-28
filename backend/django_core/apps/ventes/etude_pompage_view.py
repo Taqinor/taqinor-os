@@ -109,7 +109,7 @@ def _client_de_la_societe(company, client_id):
 @permission_classes([IsAnyRole])
 def etude_pompage_preview(request):
     """POST /ventes/etude-pompage/preview/ — calcule, n'écrit rien."""
-    from .domain.pompage import etudier_pompage
+    from .domain.pompage import etudier_pompage, facture_de_l_apercu
 
     # CI #997 — corps non objet (``[null, null]``) : 400, plus un calcul
     # « omis » rendu 200 sur un corps hors schéma.
@@ -135,7 +135,7 @@ def etude_pompage_preview(request):
     from .domain.inclinaison_etudes import plan_de_l_etude_pompage
     with plan_de_l_etude_pompage(devis):  # 03/12/2026 : l'angle de l'étude de pompage rangée
         etude = etudier_pompage(company, entrees, devis=devis, lead=lead,
-                                client=client)
+                                client=client, facture=facture_de_l_apercu(devis))
     return Response({
         'entrees_resolues': etude['entrees_resolues'],
         'hmt': etude['hmt'],

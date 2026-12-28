@@ -1,11 +1,20 @@
 {
-  "date": "2026-12-19",
-  "commit": "24e150a5c6",
+  "date": "2026-12-27",
+  "commit": "bd0221b063",
   "seuil_ms": 500,
   "seuil_source": "vitals.js INP[1] (CI = seuil mauvais)",
   "marge_pct": 100,
-  "run": "https://github.com/Taqinor/taqinor-os/actions/runs/50555612181",
-  "note": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : pas de mesure sur ce runner, taille non tracee ici ; voir mesures_locales_sans_gpu. Marge portee de 25 a 100 pct par l'orchestrateur le 20/12 : dans le run 50560562083 la meme serie a donne une mediane de 312 ms (312, 144, 344), au-dessus de 270 ; le runner partage varie de 144 a 344 ms, une marge de 25 pct echouerait par bruit. 432 ms reste sous le plafond CI de 500 ms.",
+  "banc": {
+    "lieu": "conteneur cloud sans carte graphique (rendu WebGL logiciel), Chromium headless",
+    "coeurs": 4,
+    "avant": "banc : charge 1.12 sur 4 cœurs",
+    "apres": "banc : charge 1.90 sur 4 cœurs",
+    "tailles": [
+      2000,
+      5000,
+      10000
+    ]
+  },
   "mesures": [
     {
       "modules": 500,
@@ -16,10 +25,41 @@
       ],
       "inp_ms": 216,
       "limite_ms": 432
+    },
+    {
+      "modules": 2000,
+      "passes_ms": [
+        280,
+        296,
+        280
+      ],
+      "inp_ms": 280,
+      "limite_ms": 560
+    },
+    {
+      "modules": 5000,
+      "passes_ms": [
+        456,
+        440,
+        544
+      ],
+      "inp_ms": 456,
+      "limite_ms": 912
+    },
+    {
+      "modules": 10000,
+      "passes_ms": [
+        520,
+        576,
+        704
+      ],
+      "inp_ms": 576,
+      "limite_ms": 1152
     }
   ],
-  "limite_modules": 2000,
-  "limite_source": "mesures_locales_sans_gpu : 2 000 modules a 400 ms, sous le seuil de 500 ms (5 000 a 496 ms : au ras du seuil, non retenu). Mesure locale faute de mesure sur runner ; remplacee par la plus grande taille sous le seuil des que calepinage-perf-limite.yml est lance et son fichier committe.",
+  "limite_modules": 5000,
+  "limite_source": "mesures : la plus grande taille sous 500 ms",
+  "note_500": "Mesure sur runner GitHub (4 coeurs, image ci-e2e, charge 1.4 a 1.7), 3 passes SEPAREES du cas ACAL440 : medianes de passe 216 / 248 / 192 ms (pires interactions 296/200/216, 248/216/280, 288/144/192) ; limite = mediane 216 + 25 pct, arrondie au ms superieur. 2 000 modules et plus : pas de mesure sur ce runner, taille non tracee ici ; voir mesures_locales_sans_gpu. Marge portee de 25 a 100 pct par l'orchestrateur le 20/12 : dans le run 50560562083 la meme serie a donne une mediane de 312 ms (312, 144, 344), au-dessus de 270 ; le runner partage varie de 144 a 344 ms, une marge de 25 pct echouerait par bruit. 432 ms reste sous le plafond CI de 500 ms.",
   "mesures_locales_sans_gpu": {
     "date": "2026-12-20",
     "commit": "9d3b5c23d9",

@@ -204,11 +204,10 @@ export default function BarreProjet({
   const repliables = calepinageId ? ['mode', 'visite'] : ['mode']
   // P89-9 — sur tablette, l'entrée de visite est toujours dans « Plus ».
   const tablette = useTablette()
-  // Lot 90 (B22) — le segmenté Guidé / Expert aussi : avec « Retirer / Garder » de l'avis d'ombre, l'étape Panneaux tient à 22 commandes.
-  const mesures = tablette ? [] : repliables
+  // Lot 91 (P1, D-ACAL-233) — Guidé | Expert reste dans le bandeau, comme sur Tablette.dc.html ; il ne passe dans « Plus » que faute de place.
+  const mesures = tablette ? ['mode'] : repliables
   const nbReplies = useRepli(refBandeau, mesures, !cache)
   const replie = new Set(mesures.slice(0, nbReplies))
-  if (tablette) replie.add('mode')
   if (tablette && calepinageId) replie.add('visite')
   const entree = () => calepinageId && <EntreeVisite id={calepinageId} />
   const segmente = () => (
@@ -220,12 +219,12 @@ export default function BarreProjet({
       {/* « ‹ Calepinages » referme l'atelier comme le geste qui l'a ouvert (`retour.onClick`, qui
           confirme d'abord une conception non enregistrée) ; à défaut, un lien vers la liste. */}
       {retour.onClick ? (
-        <button type="button" onClick={retour.onClick} className="cal-retour" data-testid="cal-retour-liste">
+        <button type="button" onClick={retour.onClick} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </button>
       ) : (
-        <Link to={retour.to} className="cal-retour" data-testid="cal-retour-liste">
+        <Link to={retour.to} className="cal-retour" title={`Retour aux ${retour.libelle.toLowerCase()}`} data-testid="cal-retour-liste">
           <Icone nom="retour" taille={18} epaisseur={2} />
           <span className="cal-retour-texte">{retour.libelle}</span>
         </Link>

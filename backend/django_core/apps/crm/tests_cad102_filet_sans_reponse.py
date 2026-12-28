@@ -30,16 +30,19 @@ from django.test import TestCase
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.models import Lead, RelanceEtape
 from apps.crm.cadence_touche import marquer_etape_relance
-from apps.crm.cadence_reperes import (
-    FILET_APPEL_LIBELLE,
-    FILET_DERNIER_APPEL_LIBELLE,
-    FILET_JOINT_LIBELLE,
-    FILET_MESSAGE_CRENEAU_LIBELLE,
-)
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.parametres.models import CompanyProfile
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
+(LIB_MESSAGE_CRENEAU,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_MESSAGE_CRENEAU)
+(LIB_DERNIER_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DERNIER_APPEL)
 
 User = get_user_model()
 
@@ -90,16 +93,16 @@ class EscalierSansReponseTests(_Base):
     slug = 'cad102-escalier'
 
     def test_l_appel_sans_reponse_pose_un_message_pas_un_devis(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint', note='Répondeur')
         suite = self._seule_ouverte()
-        self.assertEqual(suite.libelle, FILET_MESSAGE_CRENEAU_LIBELLE)
+        self.assertEqual(suite.libelle, LIB_MESSAGE_CRENEAU)
         self.assertNotEqual(suite.libelle, FILET_JOINT_LIBELLE)
 
     def test_le_message_part_sur_le_canal_des_messages(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint')
@@ -110,7 +113,7 @@ class EscalierSansReponseTests(_Base):
         self.assertEqual(suite.due_date, MARDI.date())
 
     def test_le_message_traite_donne_un_dernier_appel(self):
-        premier = self._filet(FILET_APPEL_LIBELLE)
+        premier = self._filet(LIB_APPEL)
         marquer_etape_relance(
             premier, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint')
@@ -119,11 +122,11 @@ class EscalierSansReponseTests(_Base):
         marquer_etape_relance(
             message, self.acteur, RelanceEtape.Statut.FAIT, outcome='')
         dernier = self._seule_ouverte()
-        self.assertEqual(dernier.libelle, FILET_DERNIER_APPEL_LIBELLE)
+        self.assertEqual(dernier.libelle, LIB_DERNIER_APPEL)
         self.assertEqual(dernier.canal, RelanceEtape.Canal.APPEL)
 
     def test_l_escalier_se_termine_sur_le_devis(self):
-        etape = self._filet(FILET_DERNIER_APPEL_LIBELLE)
+        etape = self._filet(LIB_DERNIER_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint')
@@ -137,20 +140,20 @@ class EscalierSansReponseTests(_Base):
         décroché, se termine sur le devis (« dernier essai avant de chiffrer »),
         jamais sur « Décider la suite »."""
         self.assertFalse(self.lead.activites.filter(outcome='joint').exists())
-        appel = self._filet(FILET_APPEL_LIBELLE)
+        appel = self._filet(LIB_APPEL)
         marquer_etape_relance(
             appel, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
         message = self._seule_ouverte()
         marquer_etape_relance(
             message, self.acteur, RelanceEtape.Statut.FAIT, outcome='')
         dernier = self._seule_ouverte()
-        self.assertEqual(dernier.libelle, FILET_DERNIER_APPEL_LIBELLE)
+        self.assertEqual(dernier.libelle, LIB_DERNIER_APPEL)
         marquer_etape_relance(
             dernier, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
         self.assertEqual(self._seule_ouverte().libelle, FILET_JOINT_LIBELLE)
 
     def test_aucun_barreau_n_est_ajoute_a_une_cadence(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint')
@@ -159,7 +162,7 @@ class EscalierSansReponseTests(_Base):
             self.lead.relance_etapes.exclude(cadence='generique').count(), 0)
 
     def test_une_seule_touche_ouverte_a_chaque_palier(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT,
             outcome='non_joint')
@@ -179,7 +182,7 @@ class AppelAboutiInchangeTests(_Base):
     slug = 'cad102-abouti'
 
     def test_fait_sans_issue_mene_toujours_au_devis(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         # « Fait — passer à la suite » sur un filet part SANS issue : l'appel
         # a bien eu lieu, le devis est la bonne suite.
         marquer_etape_relance(
@@ -187,7 +190,7 @@ class AppelAboutiInchangeTests(_Base):
         self.assertEqual(self._seule_ouverte().libelle, FILET_JOINT_LIBELLE)
 
     def test_joint_mene_toujours_au_devis(self):
-        etape = self._filet(FILET_APPEL_LIBELLE)
+        etape = self._filet(LIB_APPEL)
         marquer_etape_relance(
             etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='joint')
         self.assertEqual(self._seule_ouverte().libelle, FILET_JOINT_LIBELLE)

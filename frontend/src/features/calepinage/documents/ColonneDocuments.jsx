@@ -87,17 +87,21 @@ export function LienDAvis({ lien, testId }) {
   return <Link to={lien.vers} className="underline" data-testid={testId}>{lien.texte}</Link>
 }
 
-/** Lot 69 — le geste du contrôle bloquant : la même cible que « Régler » de « Prêt à envoyer ? ». */
-function GesteLever({ calepinageId, point }) {
+/** Le signe double ne passe jamais seul à la ligne (« protections / : chaque chiffre »). */
+const insecable = (texte) => (typeof texte === 'string' ? texte.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : texte)
+
+/** Lot 69 — le geste du contrôle bloquant : la même cible que « Régler » de « Prêt à envoyer ? ». Lot 91 (P2) — la pastille EST le
+    geste : « Régler : … » en plus dessous redisait la même phrase et ôtait une rangée à la vignette de la maquette. */
+function GesteLever({ calepinageId, point, children }) {
   const routee = useInRouterContext()
-  return routee ? <BoutonLever calepinageId={calepinageId} point={point} /> : null
+  return routee ? <BoutonLever calepinageId={calepinageId} point={point}>{children}</BoutonLever> : children
 }
 
-function BoutonLever({ calepinageId, point }) {
+function BoutonLever({ calepinageId, point, children }) {
   const [, setParams] = useSearchParams()
   const naviguer = useNavigate()
   const cible = cibleDuReglage(point)
-  if (!cible?.onglet) return null
+  if (!cible?.onglet) return children
   const lever = () => {
     if (cible.onglet === 'reglages') return naviguer(lienManque(calepinageId, cible))
     return setParams((p) => {
@@ -109,8 +113,8 @@ function BoutonLever({ calepinageId, point }) {
     }, cible.etapeSeule ? { state: { etapeChoisie: true } } : undefined)
   }
   return (
-    <button type="button" className="cdoc-carte-lien" data-testid="cal-docs-lever" onClick={lever}>
-      Régler : {point.libelle}
+    <button type="button" className="cdoc-pastille-geste" data-testid="cal-docs-lever" title={`Régler : ${point.libelle}`} onClick={lever}>
+      {children}
     </button>
   )
 }
@@ -165,12 +169,15 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
         <button type="button" className="cdoc-carte-titre" aria-pressed={choisie} onClick={() => onChoisir(carte.cle)}>
           {carte.titre}
         </button>
-        <p className="cdoc-carte-description">{carte.description}</p>
+        <p className="cdoc-carte-description">
+          {insecable(carte.description)}
+          {destinataire ? <> <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{insecable(destinataire)}.</span></> : null}
+        </p>
         <div className="cdoc-carte-etat">
           <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
-            <span className="cdoc-pastille-point" aria-hidden="true" />{etat.texte}
+            <span className="cdoc-pastille-point" aria-hidden="true" />
+            {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>{etat.texte}</GesteLever> : etat.texte}
           </span>
-          {destinataire ? <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
           {carte.livre ? (
             // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
             <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
@@ -180,7 +187,6 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
           ) : null}
         </div>
         <AvisDeCarte carte={carte} />
-        {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point} /> : null}
         {etat.echec ? (
           <>
             <p className="cdoc-carte-motif" role="alert">{etat.echec.message}</p>
@@ -241,7 +247,7 @@ export default function ColonneDocuments({
       <Info size={18} aria-hidden="true" />
       <span>
         {peutDevis
-          ? 'Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.'
+          ? 'Le devis remis au client ne se fait pas ici\u00a0: il est créé à partir du devis, avec ses prix. «\u00a0Générer le devis\u00a0» prépare ce devis avec ce calepinage.'
           : 'Ces documents ne sont pas le devis remis au client.'}
       </span>
     </div>

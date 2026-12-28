@@ -26,13 +26,19 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires, stages, cadence_reperes
+from apps.crm import cadence_config
+from apps.crm import horaires, stages
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CLE_APPEL_APRES_REPONSE, CLE_MESSAGE_CRENEAU, CLE_RAPPEL_CONVENU, q_etape)
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_APPEL,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_APPEL_APRES_REPONSE)
+(LIB_MESSAGE_CRENEAU,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_MESSAGE_CRENEAU)
 
 User = get_user_model()
 
@@ -53,7 +59,7 @@ class PromesseTests(SimpleTestCase):
         etape = RelanceEtape(cadence='generique', ordre=1,
                              canal=RelanceEtape.Canal.WHATSAPP,
                              cle=CLE_MESSAGE_CRENEAU,
-                             libelle=cadence_reperes.FILET_MESSAGE_CRENEAU_LIBELLE,
+                             libelle=LIB_MESSAGE_CRENEAU,
                              statut=A_FAIRE)
         etape.lead = Lead(nom='témoin', stage=stages.CONTACTED)
         promesses = st.promesses_touche(etape, ordres=frozenset(),
@@ -65,7 +71,7 @@ class PromesseTests(SimpleTestCase):
         etape = RelanceEtape(cadence='generique', ordre=1,
                              canal=RelanceEtape.Canal.APPEL,
                              cle=CLE_APPEL_APRES_REPONSE,
-                             libelle=cadence_reperes.FILET_APPEL_LIBELLE,
+                             libelle=LIB_APPEL,
                              statut=A_FAIRE)
         etape.lead = Lead(nom='témoin', stage=stages.CONTACTED)
         promesses = st.promesses_touche(etape, ordres=frozenset(),
@@ -104,7 +110,7 @@ class _Base(TestCase):
 
     def _message_creneau(self):
         return self._filet(CLE_MESSAGE_CRENEAU,
-                           cadence_reperes.FILET_MESSAGE_CRENEAU_LIBELLE,
+                           LIB_MESSAGE_CRENEAU,
                            RelanceEtape.Canal.WHATSAPP)
 
     def _rappel(self, etape, heure):
@@ -151,7 +157,7 @@ class TemoinFiletTests(_Base):
 
     def test_appel_apres_reponse_est_deplace(self):
         appel = self._filet(CLE_APPEL_APRES_REPONSE,
-                            cadence_reperes.FILET_APPEL_LIBELLE,
+                            LIB_APPEL,
                             RelanceEtape.Canal.APPEL)
         resp = self._rappel(appel, '11:00')
         self.assertEqual(resp.status_code, 200, resp.data)

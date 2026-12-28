@@ -357,3 +357,19 @@ describe('Prise en main — le repère du geste ne vit que sur la fiche d’exem
       .toHaveAttribute('data-aide', 'geste-planifier-visite')
   })
 })
+
+describe('PlanifierVisiteModal — le jour lu autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15'],
+  ])('%s : « Date prévue » est bornée à ce jour', async (_, instant, jour) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    monter()
+    expect(await screen.findByLabelText(/Date prévue/)).toHaveAttribute('min', jour)
+  })
+})

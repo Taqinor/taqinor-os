@@ -37,12 +37,20 @@ const nomsDesEtapes = (etapes) => {
 const sansOnduleurDesigne = (parcours) => (parcours?.manque || []).some(estOnduleurNonDesigne)
 
 /* ACAL2144 — une valeur de la fiche du panneau se saisit sur la fiche produit du catalogue : le produit est celui que
-   sert la ligne, sinon celui que le parcours nomme (`fiche_panneau`), sinon le catalogue. Aucun onglet de l'atelier ne
-   porte ce champ. */
-function ficheDuPanneau(ligne, parcours) {
-  const produit = ligne.cible?.produit_id
+   sert la ligne, sinon celui que le parcours nomme (`fiche_panneau`). Aucun onglet de l'atelier ne porte ce champ.
+   L92K-5 — le lien nomme aussi le CHAMP (`&champ=<clé>`) : la fiche s'ouvre curseur dedans. Aucun article connu :
+   il n'y a pas de fiche à ouvrir, le geste est de choisir le panneau (étape Panneaux), jamais le catalogue nu. */
+function produitDuPanneau(ligne, parcours) {
+  return ligne.cible?.produit_id
     ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
-  return produit != null ? `/stock?produit=${produit}` : '/stock'
+}
+function gesteDeLaLigne(calepinageId, ligne, parcours, designer) {
+  if (designer) return { to: lienEtape(calepinageId, 'electrique'), libelle: 'Désigner' }
+  if (ligne.nature !== 'fiche_panneau') return { to: lienManque(calepinageId, ligne.cible), libelle: 'Renseigner' }
+  const produit = produitDuPanneau(ligne, parcours)
+  if (produit == null) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
+  const champ = ligne.cle ? `&champ=${encodeURIComponent(ligne.cle)}` : ''
+  return { to: `/stock?produit=${encodeURIComponent(produit)}${champ}`, libelle: 'Renseigner' }
 }
 const raisonDe = (ligne) => (ligne.motif || (ligne.nature === 'fiche_panneau' && ligne.cle
   ? `${RAISON.fiche_panneau} : ${libelleChamp(ligne.cle, 'panneau')}` : RAISON[ligne.nature]))
@@ -309,6 +317,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const sansOnduleur = sansOnduleurDesigne(parcours)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
+    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer)
     return (
       <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
         <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -320,10 +329,8 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : raisonDe(ligne)}</span>
           )}
         </span>
-        <Link to={designer ? lienEtape(calepinageId, 'electrique')
-          : ligne.nature === 'fiche_panneau' ? ficheDuPanneau(ligne, parcours) : lienManque(calepinageId, ligne.cible)}
-          className="cal-resinc-bouton" data-testid="acal700-renseigner">
-          {designer ? 'Désigner' : 'Renseigner'}
+        <Link to={geste.to} state={geste.state} className="cal-resinc-bouton" data-testid="acal700-renseigner">
+          {geste.libelle}
         </Link>
       </li>
     )

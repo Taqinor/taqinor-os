@@ -327,3 +327,32 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
       .toHaveAttribute('aria-describedby', 'liste-froide-motif')
   })
 })
+
+// ── L'heure de la prochaine touche autour de minuit (Casablanca) ────────────
+describe('PlacementAnciensLeadsCard — l’heure affichée autour de minuit', () => {
+  async function apercuAvec(prochaineLe) {
+    crmApi.placerAnciensLeads.mockResolvedValue({
+      data: { ...DONNEES, apercu: [{ ...DONNEES.apercu[0], prochaine_le: prochaineLe }] },
+    })
+    render(<PlacementAnciensLeadsCard />)
+    fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
+    return (await screen.findByText(DONNEES.apercu[0].nom)).closest('li')
+  }
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '(14/01 23:30)'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '(15/01 00:30)'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '(14/07 23:30)'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '(15/07 00:30)'],
+  ])('%s : le jour et l’heure de Casablanca', async (_, instant, texte) => {
+    expect(await apercuAvec(instant)).toHaveTextContent(texte)
+  })
+
+  it('sans prochaine date, aucune parenthèse', async () => {
+    expect((await apercuAvec(null)).textContent).not.toContain('(')
+  })
+
+  it('constat : une date illisible s’affiche « (null) »', async () => {
+    expect(await apercuAvec('pas une date')).toHaveTextContent('(null)')
+  })
+})

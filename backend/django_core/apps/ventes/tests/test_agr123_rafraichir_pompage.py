@@ -573,6 +573,16 @@ class PoseReellePompageTests(_Base):
                          [25.0, 45.0])
         self.assertEqual(self._dessine(devis)['production']['plan_irradiation']['source'], 'site_reference')
 
+    def test_d_acal_394_sans_pan_dessine_la_fiche_ne_change_pas_l_eau(self):
+        """D-ACAL-394 (fondateur, 27/12) — aucun pan dessiné : plein sud à 20°, quelle que soit la pente de la fiche."""
+        lus = [self._dessine(self._avec_fiche('DEV-AGR123-92%d' % rang, pente))
+               for rang, pente in enumerate((None, 20, 45))]
+        for lu in lus:
+            plan = lu['production']['plan_irradiation']
+            self.assertEqual((plan['pans'], plan['plan_reference']), ([], {'inclinaison_deg': 20, 'aspect_deg': 0}))
+            self.assertEqual(lu['m3_jour'], lus[0]['m3_jour'])
+        self.assertTrue(lus[0]['m3_jour'])
+
     def test_d_acal_390_la_fiche_garde_la_priorite_hors_du_pompage(self):
         """D-ACAL-325 ne bouge pas : résidentiel, commercial et industriel prennent la pente de la fiche ; un champ
         au sol garde la sienne sur tous les marchés."""
@@ -631,6 +641,34 @@ class PoseReellePompageTests(_Base):
                      for mode in ('full', 'onepage')]
         for html in pages:
             self.assertRegex(html, r'\b%s (m³|m&#179;)' % moteur.fnum(m3))
+
+    def test_lot91_n2_l_ecran_d_un_devis_ouvert_decrit_ses_lignes(self):
+        """Lot 91, N2 (L90I-2) — devis passé à 12 panneaux : l'écran d'édition étudiait encore le champ dessiné (20) et
+        montrait 74,9 m³/jour quand les deux PDF disaient 36,5. Les tailles et le kit restent la proposition."""
+        from apps.ventes.quote_engine import generate_devis_premium as moteur
+        from apps.ventes.quote_engine.builder import build_quote_data
+        devis = self._avec_fiche('DEV-AGR123-9102', 20)
+        devis.lignes.filter(produit=self.panneau).update(quantite=12)
+        api = APIClient()
+        api.force_authenticate(self.user)
+        corps = {'champ': {'nb_panneaux_pose': 20}, 'taille': 'recommandee'}
+        with self._pvgis():
+            pompage.rafraichir_etude_pompage_devis(devis, force=True)
+            devis.refresh_from_db()
+            lu = api.post('/api/django/ventes/etude-pompage/preview/', {**corps, 'devis': devis.pk}, format='json').data
+            nu = api.post('/api/django/ventes/etude-pompage/preview/', {'devis': devis.pk}, format='json').data
+            pages = [moteur.render_html_for(build_quote_data(devis, {'pdf_mode': mode}))
+                     for mode in ('full', 'onepage')]
+        m3 = devis.etude_params['m3_jour']
+        # Lot 92 : ouvert par « ?edit= », l'écran n'envoie aucun nombre de panneaux ; il lit les mêmes lignes.
+        self.assertEqual((nu['champ'], nu['production']), (lu['champ'], lu['production']))
+        self.assertEqual(lu['champ']['nb_panneaux'], 12)
+        self.assertEqual(lu['production']['m3_jour_mois'][lu['conception']['mois_critique'] - 1], m3)
+        self.assertEqual(lu['couverture_pct_mois'], devis.etude_params['couverture_pct_mois'])
+        for html in pages:
+            self.assertRegex(html, r'\b%s (m³|m&#179;)' % moteur.fnum(m3))
+        panneaux = [li['quantite'] for li in lu['kit']['inclus'] if li['cle'] == 'panneaux']
+        self.assertEqual(panneaux, [20])
 
     def test_d_acal_386_ni_envoye_ni_sans_courbe(self):
         """Un devis envoyé (ou renvoyé au brouillon) garde son eau ; sans courbe ni débit déclaré, aucun m³/jour."""

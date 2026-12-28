@@ -258,6 +258,7 @@
       "devis_envoyes": 4,
       "devis_acceptes": 1
     },
+    "raison": null,
     "cohorte_hebdo": [
       {
         "semaine": "2026-10-12",
@@ -333,6 +334,7 @@
       "devis_envoyes": 0,
       "devis_acceptes": 0
     },
+    "raison": null,
     "cohorte_hebdo": []
   },
   "exemple_alerte": {
@@ -609,6 +611,7 @@
       "devis_envoyes": 4,
       "devis_acceptes": 1
     },
+    "raison": null,
     "cohorte_hebdo": [
       {
         "semaine": "2026-10-12",
@@ -620,7 +623,75 @@
       }
     ]
   },
+  "exemple_hors_role": {
+    "periode_jours": 14,
+    "owner": null,
+    "segment": null,
+    "commerciaux": [],
+    "seuils": {
+      "retard_alerte_jours": 2,
+      "tache_attente_jours": 2,
+      "reports_min": 2,
+      "premier_contact_heures": null
+    },
+    "verdict": {
+      "niveau": "vide",
+      "du": 0,
+      "a_temps": 0,
+      "en_retard": 0,
+      "sautees": 0,
+      "ouvert": 0,
+      "reportees": 0,
+      "a_temps_pct": null,
+      "precedent_a_temps_pct": null
+    },
+    "jours": [],
+    "par_commercial": [],
+    "exceptions": {
+      "en_retard": {
+        "total": 0,
+        "lignes": []
+      },
+      "taches_en_attente": {
+        "total": 0,
+        "lignes": []
+      },
+      "reports": {
+        "total": 0,
+        "plusieurs_fois": 0,
+        "lignes": []
+      },
+      "sans_prochaine_etape": {
+        "total": 0,
+        "lignes": []
+      },
+      "standby_echus": {
+        "total": 0,
+        "lignes": []
+      },
+      "premier_contact_hors_delai": {
+        "total": 0,
+        "lignes": []
+      }
+    },
+    "par_type": [],
+    "premier_contact": {
+      "nouveaux": 0,
+      "dans_le_delai": 0,
+      "mediane_minutes": null,
+      "delai_heures": null,
+      "plus_longue_attente_heures": null
+    },
+    "resultats": {
+      "visites_planifiees": 0,
+      "devis_envoyes": 0,
+      "devis_acceptes": 0
+    },
+    "cohorte_hebdo": [],
+    "raison": "hors_role"
+  },
   "notes": {
+    "hors_role": "L5S-043 : qui n'a ni le droit `crm_voir` ni fiche à suivre (aucun lead actif dont il est responsable) reçoit, en 200 et jamais en 403, `exemple_hors_role` : la forme d'`exemple_vide`, aucune ligne, aucun nom, `premier_contact_heures` et `delai_heures` nuls, et `raison: \"hors_role\"`. Les paramètres ne sont pas lus. Toute autre réponse porte `raison: null`.",
     "retard": "LA règle, écrite une fois : un JOUR COMPTÉ est un jour ouvré de la société (`ouvre`) que n'excuse aucune absence déclarée du responsable du lead. Le retard d'une étape OUVERTE = le nombre de jours comptés STRICTEMENT après son échéance courante, aujourd'hui compris (échéance vendredi, lue lundi, samedi et dimanche non ouvrés → 1). À 0 l'étape n'est pas encore en retard : elle n'est ni dans `exceptions.en_retard`, ni dans `verdict`/`par_type` (non jugée, comme une étape d'aujourd'hui), et la case de son jour est `en_cours`. Une étape CLOSE reste jugée sur son jour : « à temps » = close au plus tard le jour de son échéance (ou excusée : née en retard, ou échue un jour d'absence déclarée), « en retard » = close après. L'ancienneté d'une TÂCHE (`ouverte_depuis_jours`) se compte de la même façon depuis le jour où elle a été posée.",
     "verdict": "`du` = `a_temps` + `en_retard` + `sautees` + `ouvert` : les étapes JUGÉES dont l'échéance tombe sur la période. `en_retard` = closes après leur jour ; `ouvert` = encore à faire ET en retard (au moins un jour compté). `reportees` = parmi ces étapes jugées (`du`), celles dont l'échéance a été repoussée au moins une fois par un geste humain (`nb_reports` ≥ 1) — un fait montré à côté du pourcentage, jamais retranché de lui. `a_temps_pct` = `a_temps` / `du` ; `precedent_a_temps_pct` = la même mesure sur la période de même longueur juste avant ; `null` dès qu'un dénominateur est nul.",
     "verdict.niveau": "`alerte` : au moins une étape ouverte en retard de `seuils.retard_alerte_jours` jours OUVRÉS ou plus, OU un dossier actif sorti du suivi (`sans_prochaine_etape`), OU un premier contact hors délai en attente. `attention` : au moins une étape en retard, OU une tâche en attente depuis `seuils.tache_attente_jours` jours OUVRÉS ou plus, OU une étape ouverte reportée `seuils.reports_min` fois ou plus (`exceptions.reports.plusieurs_fois` > 0 — un report unique est LISTÉ, il ne change pas le niveau). `ok` : rien de tout cela. `vide` : rien de dû sur la période et aucune liste d'exceptions non vide (« pas encore de données »). Le niveau se lit sur l'état ACTUEL (les exceptions), jamais sur le seul pourcentage.",

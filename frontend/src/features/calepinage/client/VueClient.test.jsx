@@ -109,7 +109,7 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(tuiles[0].querySelector('.cal-client-marine-gros')).toHaveTextContent(/^11.480$/)
     expect(tuiles[1]).toHaveTextContent('2panneaux')
     expect(tuiles[2]).toHaveTextContent('82 %')
-    expect(screen.getByText('Production la première année, simulée sur votre toit. Les montants figurent dans le devis.')).toBeInTheDocument()
+    expect(screen.getByText('Simulée sur votre toit. Les montants figurent dans le devis.')).toBeInTheDocument()
     // T4-X8-007 — adresse ouverte directement : le retour mène à l'atelier (jamais au relevé d'office).
     expect(screen.getByTestId('client-retour-atelier')).toHaveTextContent('Retour à l’atelier')
     expect(screen.getByTestId('client-retour-atelier').getAttribute('href')).toBe('/calepinage/7')
@@ -344,7 +344,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(document.getElementById('rp9-map')).not.toBeNull()
     expect(document.getElementById('rp9-sun-hour')).not.toBeNull()
     // La 3D de trois-quarts est demandée au constructeur ; la puce du projet est posée sur la scène.
-    await waitFor(() => expect(appliquerVue).toHaveBeenCalledWith('trois-quarts'))
+    await waitFor(() => expect(appliquerVue).toHaveBeenCalledWith('client'))
     const scene = document.getElementById('rp9-studio-scene')
     expect(await within(scene).findByTestId('client-projet')).toHaveTextContent('Villa Bennani')
     // Les tuiles et le pied de la maquette.
@@ -411,7 +411,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'trois-quarts', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84 }),
+      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
@@ -887,7 +887,7 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
       expect(chiffreDe(tuile.querySelector('.cal-client-marine-gros').textContent)).toBe(P50)
       expect(tuile.querySelector('.cal-client-pilule')).toHaveTextContent(/^Simulation à jour$/)
       expect(tuile.querySelector('.cal-client-marine-unite')).toHaveTextContent(/^kWh la première année$/)
-      expect(screen.getByText('Production la première année, simulée sur votre toit pour une année moyenne à Casablanca. '
+      expect(screen.getByText('Simulée sur votre toit pour une année moyenne à Casablanca. '
         + 'Les montants figurent dans le devis.')).toBeInTheDocument()
       expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/estimation/i)
     }
@@ -1119,7 +1119,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
     expect(carte.querySelector('.cal-client-marine-unite')).toHaveTextContent(/^kWh la première année$/)
     expect(carte.querySelectorAll('.cal-client-marine-grille [data-testid^="client-tuile-"]')).toHaveLength(2)
     expect(carte.querySelector('.cal-client-marine-sur')).toBeNull() // le sur-titre est celui du bureau
-    const mention = screen.getByText('Production la première année, simulée sur votre toit. Les montants figurent dans le devis.')
+    const mention = screen.getByText('Simulée sur votre toit. Les montants figurent dans le devis.')
     expect(carte.contains(mention)).toBe(false)
   })
 
@@ -1251,7 +1251,7 @@ describe('ACAL1838 — le grand écran sur sa maquette v2', () => {
     const carte = screen.getByTestId('client-tuiles')
     expect(carte.querySelector('.cal-client-marine-sur')).toHaveTextContent('Votre toit produirait')
     expect(carte.querySelector('.cal-client-marine-gros')).toHaveTextContent(/^11.480$/)
-    expect(carte).toHaveTextContent('Production la première année, simulée sur votre toit. Les montants figurent dans le devis.')
+    expect(carte).toHaveTextContent('Simulée sur votre toit. Les montants figurent dans le devis.')
     expect(carte.textContent).not.toMatch(/MAD|DH\b|€|prix|marge|achat/i)
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/MAD|DH\b|€|prix|marge|achat/i)
   })

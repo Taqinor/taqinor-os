@@ -1354,3 +1354,47 @@ describe('GEL RelanceEtapeRow — réglages de l’assistant', () => {
     expect(onOuvrirMessage).toHaveBeenCalledWith(ETAPE_CARTE)
   })
 })
+
+// ── Le « aujourd'hui » de la ligne autour de minuit (Casablanca) ────────────
+describe('RelanceEtapeRow — le jour lu autour de minuit à Casablanca', () => {
+  afterEach(() => { vi.useRealTimers() })
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', '2026-01-14', '2026-01-13'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', '2026-01-15', '2026-01-14'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', '2026-07-14', '2026-07-13'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', '2026-07-15', '2026-07-14'],
+  ])('%s : « Reporter au » est borné à ce jour et refuse la veille', (_, instant, jour, veille) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(instant))
+    render(
+      <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={noop}
+        onOuvrirMessage={noop} />,
+    )
+    fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
+    const champ = screen.getByLabelText('Reporter au')
+    expect(champ).toHaveAttribute('min', jour)
+    fireEvent.change(champ, { target: { value: jour } })
+    expect(screen.queryByText(/cette date est déjà passée/)).not.toBeInTheDocument()
+    fireEvent.change(champ, { target: { value: veille } })
+    expect(screen.getByText(/cette date est déjà passée/)).toBeInTheDocument()
+  })
+})
+
+// ── Le libellé du canal affiché sur la ligne ────────────────────────────────
+describe('RelanceEtapeRow — le libellé du canal', () => {
+  it.each([
+    ['appel', 'Appel'],
+    ['whatsapp', 'WhatsApp'],
+    ['email', 'E-mail'],
+    ['visite', 'Visite'],
+    ['pigeon', 'pigeon'],
+  ])('canal « %s » : la pastille dit « %s »', (canal, libelle) => {
+    render(
+      <RelanceEtapeRow etape={{ ...ETAPE_APPEL, canal }} onFait={noop} onSauter={noop}
+        onReporter={noop} onOuvrirMessage={noop} />,
+    )
+    const ligne = screen.getByTestId('relance-etape-row')
+    expect(within(ligne).getAllByText(libelle, { selector: 'span' }).length).toBeGreaterThan(0)
+  })
+})
