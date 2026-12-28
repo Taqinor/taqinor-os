@@ -6,12 +6,13 @@
 via ``TenantMixin`` ; produit/emplacement/casier/chantier validés tenant.
 Cross-app : ``stock`` en string-FK.
 """
-from django.db.models import Exists, OuterRef
+from django.db.models import OuterRef, Q
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
+from apps.stock.droits_gestes import chantier_tu
 from apps.stock.droits_magasin import gere_le_magasin
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.parametres_requete import choix_ou_400
@@ -19,7 +20,6 @@ from core.viewsets import CompanyScopedModelViewSet
 
 from .. import series_du_depot
 from ..models import SerieEntrepot, Installation
-from ..selectors_portee import chantiers_du_compte
 from ..serializers_series import SerieNommeeSerializer
 from . import _openapi as oa
 
@@ -48,9 +48,8 @@ class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         qs = super().get_queryset()
         params = self.request.query_params
         if not gere_le_magasin(self.request.user):
-            siens = chantiers_du_compte(
-                Installation.objects.filter(company_id=self.request.user.company_id), self.request.user)
-            qs = qs.annotate(chantier_lu=Exists(siens.filter(pk=OuterRef('installation_id'))))
+            qs = qs.annotate(chantier_tu=chantier_tu(
+                self.request.user.company, self.request.user, Q(pk=OuterRef('installation_id'))))
         if self.action == 'list':
             choix_ou_400(self.request, 'statut', STATUTS)
         for field in ('produit', 'statut', 'bin', 'emplacement'):

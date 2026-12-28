@@ -1,3 +1,4 @@
+from django.db.models import Q
 from django.http import HttpResponse
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.parsers import JSONParser
@@ -7,7 +8,8 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework import serializers
 from core.champs_stricts import ChaineStricte
-from ..droits_magasin import PeutSortirDuStock
+from ..droits_gestes import chantier_tu
+from ..droits_magasin import PeutSortirDuStock, gere_le_magasin
 from ..erreurs_achats import EtatIncompatible, statut_refus_metier
 from ..openapi_helpers import P, STR, corps
 from ..utils.params import ID_MAX, corps_objet, types_corps_ou_400
@@ -86,6 +88,9 @@ class TransfertStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         statut = self.request.query_params.get('statut')
         if statut:
             qs = qs.filter(statut=statut)
+        user = self.request.user
+        if not gere_le_magasin(user) and user.company_id:
+            qs = qs.annotate(chantier_tu=chantier_tu(user.company, user, Q(), 'note'))  # ASTK352
         return qs
 
     def create(self, request, *args, **kwargs):

@@ -17,10 +17,16 @@ Couvre :
 Run :
     python manage.py test apps.installations.tests_yproc3_gr_ir_auto -v2
 """
+from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import DatabaseError
 from django.test import TestCase
+from django.utils import timezone
 
 from authentication.models import Company
 
@@ -202,3 +208,50 @@ class IsolationSocieteTests(TestCase):
         self.assertEqual(
             ReceptionNonFacturee.objects.filter(
                 company=co1, reception=reception).count(), 1)
+
+
+class ReceptionsSansProvisionTests(TestCase):
+    """ASTK353 — la commande compte les provisions perdues, sans rien écrire."""
+
+    COMMANDE = 'lister_receptions_sans_provision'
+
+    def setUp(self):
+        self.company = make_company('co-astk353', 'Co ASTK353')
+        self.user = make_user(self.company, 'resp-astk353')
+        self.receptions = [
+            make_reception_confirmee(self.company, make_produit(self.company, f'Rail {n}'), self.user)[0]
+            for n in range(3)]
+
+    def _dire(self):
+        sortie = StringIO()
+        call_command(self.COMMANDE, stdout=sortie)
+        return sortie.getvalue()
+
+    def test_liste_la_provision_perdue_et_ne_repare_rien(self):
+        self.assertIn('Total : 0 réception(s) sans provision', self._dire())
+        perdue = self.receptions[1]
+        ReceptionNonFacturee.objects.filter(reception=perdue).delete()
+        for _ in range(2):  # relancée : la même liste, rien n'a été écrit
+            dit = self._dire()
+            self.assertIn(f'{perdue.reference} ; ', dit)
+            self.assertIn(f'{perdue.bon_commande.reference} ; 50.00 ; non facturée ; à regarder', dit)
+            self.assertIn('Total : 1 réception(s) sans provision', dit)
+            self.assertNotIn(self.receptions[0].reference, dit)
+            self.assertNotIn('Fourn-', dit)
+        self.assertEqual(ReceptionNonFacturee.objects.count(), 2)
+
+    def test_une_reception_d_avant_les_provisions_est_dite_a_part(self):
+        ancienne = self.receptions[0]
+        ReceptionNonFacturee.objects.filter(reception=ancienne).delete()
+        type(ancienne).objects.filter(pk=ancienne.pk).update(date_creation=timezone.now() - timedelta(days=400))
+        self.assertIn('avant les provisions', self._dire())
+
+    def test_la_base_refuse_toute_ecriture_pendant_la_commande(self):
+        from apps.installations.management.commands import lister_receptions_sans_provision as module
+
+        def ecrire(_commande):
+            Fournisseur.objects.create(company=self.company, nom='Écrit')
+
+        with patch.object(module.Command, '_lister', ecrire), self.assertRaisesMessage(DatabaseError, 'read-only'):
+            self._dire()
+        self.assertFalse(Fournisseur.objects.filter(nom='Écrit').exists())

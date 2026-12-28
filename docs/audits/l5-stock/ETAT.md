@@ -19,16 +19,18 @@ d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un
 - Les imports d'articles faits avant cette version ne s'annulent pas : leur journal ne dit pas quels articles ils ont créés (D26).
 - RIB des partenaires du CRM (hors du périmètre demandé).
 
-## Les cinq points vus au passage : traités (27/12/2026, ASTK347 à 351, contrat D31 à D35)
+## Les cinq points vus au passage : traités (27 et 28/12/2026, ASTK347 à 353, contrat D31 à D37)
 Confirmations simultanées d'une réception (plus d'interblocage), chantier d'un autre masqué dans les numéros de série, téléphone importé
-en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Preuve :
+en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Le 28/12 : la même
+fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, scan, mouvements, transferts, rappels, commandes), une seule règle. Preuve :
 `docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
-- Des provisions de réception ont pu se perdre en silence en production avant cette correction (confirmations simultanées) : ni lues, ni réparées.
-- « Promis à » de la fiche article et la traçabilité d'un numéro semblent nommer les chantiers à tout compte qui lit le stock : lu dans le code, non essayé.
+- **Production non lue** (28/12, session cloud sans accès au serveur) : des provisions de réception ont pu se perdre en silence avant ASTK347. Après le
+  déploiement, sur le serveur, dans `/opt/taqinor-os` : `docker compose exec -T django_core python manage.py lister_receptions_sans_provision`
+  (lecture seule, tenue par la base). Rien n'est réparé : la réparation se décide sur cette liste (D37).
 - Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
   carte, donc un bouton, par article (le même PDF).
 
-## Décisions prises sans question à Reda (D11 à D35)
+## Décisions prises sans question à Reda (D11 à D37)
 La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
 D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
 chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.

@@ -1,6 +1,6 @@
 from django.core.validators import RegexValidator
 from django.db import transaction
-from django.db.models import Prefetch
+from django.db.models import OuterRef, Prefetch, Q
 from django.http import HttpResponse
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework.parsers import JSONParser
@@ -8,6 +8,8 @@ from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
+from ..droits_gestes import chantier_tu
+from ..droits_magasin import gere_le_magasin
 from ..erreurs_achats import (
     controler_capacite_bcf, corps_du_refus, EtatIncompatible, IntrouvableMetier)
 from ..utils.params import corps_objet, id_requete_ou_400
@@ -18,6 +20,7 @@ from ..openapi_helpers import (
 )
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.idempotency import IdempotentCreateMixin  # ACNC23
+from core.permissions import _user_has_or_legacy
 from core.viewsets import CompanyScopedModelViewSet
 from apps.ventes.utils.references import create_with_reference
 from ..models import Fournisseur, BonCommandeFournisseur, ReceptionFournisseur
@@ -93,6 +96,11 @@ class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelVie
             valeurs = BonCommandeFournisseur.Statut.values
             qs = qs.filter(statut__in=[
                 choix_ou_400(v, 'statut', valeurs) for v in brut.split(',')])
+        user = self.request.user
+        if not gere_le_magasin(user) and not _user_has_or_legacy(user, 'achats_commander'):
+            # ASTK352 — qui ne commande ni ne gère le magasin ne lit pas le chantier d'un autre.
+            qs = qs.annotate(**{nom: chantier_tu(user.company, user, Q(pk=OuterRef(champ))) for nom, champ in (
+                ('origine_tue', 'chantier_origine_id'), ('livraison_tue', 'chantier_livraison_id'))})
         return qs
 
     def get_permissions(self):

@@ -2,7 +2,8 @@
 
 Le magasin fait tout ; le technicien charge et rend SON chantier seulement.
 """
-from django.db.models import Q
+from django.db.models import F, OuterRef, Q, Subquery, TextField, Value
+from django.db.models.functions import Concat, StrIndex
 from rest_framework.exceptions import PermissionDenied
 
 from authentication.permissions import IsAnyRole
@@ -27,6 +28,44 @@ def chantiers_lus(company, lecteur, ids):
     if lecteur is None:
         return set(ids)
     return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+
+
+def lit_le_chantier(company, lecteur, chantier):
+    """``lecteur`` peut-il lire le nom de ``chantier`` ? Sans chantier ou sans lecteur : oui."""
+    return chantier is None or bool(chantiers_lus(company, lecteur, [chantier.pk]))
+
+
+def autres_chantiers(n):
+    """Ce qu'on dit des ``n`` chantiers que le lecteur ne lit pas."""
+    return 'un autre chantier' if n == 1 else 'd’autres chantiers'
+
+
+def promis_lisibles(company, lecteur, lignes):
+    """Les lignes « Promis à » : d'un chantier que ``lecteur`` ne lit pas, il
+    reste la quantité, la date et les numéros ; ni nom, ni référence, ni lien."""
+    lus = chantiers_lus(company, lecteur, [ligne['installation_id'] for ligne in lignes])
+    tu = {'installation_id': None, 'reference': None, 'nom': autres_chantiers(1), 'ville': None, 'equipe': None}
+    return [ligne if ligne['installation_id'] in lus else {**ligne, **{c: tu[c] for c in tu if c in ligne}}
+            for ligne in lignes]
+
+
+def chantier_tu(company, lecteur, cles, note=None):
+    """Sous-requête : la référence du chantier que cite la ligne quand ``lecteur``
+    ne le lit pas, nulle sinon. ``cles`` : conditions (``Q``) sur ce chantier ;
+    ``note`` : le champ de texte de la ligne qui peut aussi le citer, entre espaces."""
+    chantiers = chantiers_lisibles(company, lecteur).model.objects.filter(company=company)
+    caches = chantiers.exclude(pk__in=chantiers_lisibles(company, lecteur).order_by().values('pk'))
+    if note:
+        mot = Concat(Value(' '), F('reference'), Value(' '), output_field=TextField())
+        texte = Concat(Value(' '), OuterRef(note), Value(' '), output_field=TextField())
+        caches = caches.annotate(cite=StrIndex(texte, mot))
+        cles |= Q(cite__gt=0)
+    return Subquery(caches.filter(cles).order_by('pk').values('reference')[:1])
+
+
+def sans_le_nommer(texte, reference):
+    """``texte`` où la référence d'un chantier non lu ne se lit plus."""
+    return texte.replace(reference, autres_chantiers(1)) if texte else texte
 
 
 def exiger_le_droit(company, user, installation):

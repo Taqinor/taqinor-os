@@ -162,6 +162,14 @@ describe('Chercher au téléphone', () => {
     expect(screen.queryByText('Chantier 2')).toBeNull()
   })
 
+  it('dit « Un autre chantier » pour ceux que le compte ne lit pas, chacun sur sa ligne', async () => {
+    const tu = { ...promis.lignes[0], installation_id: null, reference: null, nom: 'un autre chantier', ville: null, equipe: null, votre_chantier: false }
+    servir({ lignes: [tu, { ...tu, quantite: 2 }] })
+    monter()
+    expect(await screen.findAllByText('Un autre chantier')).toHaveLength(2)
+    expect(screen.queryByRole('link', { name: /un autre chantier/ })).toBeNull()
+  })
+
   it('compte les numéros avec `count`, toutes pages lues', async () => {
     const n = (id, statut) => ({ id, numero_serie: `HW-${id}`, statut })
     servir({ series: [n(1, 'en_stock'), n(2, 'en_stock'), n(3, 'en_stock'), n(4, 'reserve'), n(5, 'sorti')] })

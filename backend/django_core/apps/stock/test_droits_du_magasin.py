@@ -3,10 +3,13 @@
 Le Magasinier sort, déplace et transfère. Le Technicien ne sort plus librement :
 il charge et rend SON chantier. Ses pièces de dépannage, elles, sortent comme avant.
 """
+import json
+import re
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
@@ -505,3 +508,113 @@ class CoordonneesBancairesTests(FournisseurConnuBase):
             f'{STOCK}/fournisseurs/{self.fournisseur.pk}/', {'rib': None}, format='json')
         self.fournisseur.refresh_from_db()
         self.assertFalse(self.fournisseur.rib)
+
+
+class ChantierDUnAutreTests(DroitsDuMagasinBase):
+    """ASTK352 — aucune lecture du Stock ne nomme à un technicien le chantier
+    d'un collègue. La sonde lit TOUTES les routes GET du module : une route
+    neuve qui le nommerait tombe ici."""
+
+    NOM, REF, VILLE = 'Zqxnom', 'CHT-ZQX-0001', 'Zqxville'
+
+    def setUp(self):
+        from apps.installations.models import SerieEntrepot, StockReservation
+        from apps.sav.models import Equipement
+        from apps.stock.models import AlerteRappel, BonCommandeFournisseur, GesteStock, LigneGeste
+        from apps.stock.models import LignePicking, PointAVerifier, VaguePicking
+        super().setUp()
+        soc, produit = {'company': self.company}, {'produit': self.produit}
+        self.depot = EmplacementStock.objects.filter(is_principal=True, **soc).first()
+        client = Client.objects.create(nom=self.NOM, prenom='Ali', **soc)
+        self.chantier = Installation.objects.create(
+            reference=self.REF, client=client, site_ville=self.VILLE, technicien_responsable=self.karim, **soc)
+        ici = {'installation': self.chantier}
+        StockReservation.objects.create(quantite=2, **soc, **produit, **ici)
+        SerieEntrepot.objects.create(numero_serie='SN-1', statut='reserve', **soc, **produit, **ici)
+        self.pose = Equipement.objects.create(numero_serie='SN-2', created_by=self.omar, **soc, **produit, **ici)
+        lot = LotEntrepot.objects.create(numero_lot='LOT-1', quantite_restante=3, **soc, **produit)
+        LignePicking.objects.create(
+            vague=VaguePicking.objects.create(reference='V-1', **soc), lot=lot, quantite_demandee=1,
+            **soc, **produit, **ici)
+        AlerteRappel.objects.create(lot=lot, **soc, **produit)
+        commande = BonCommandeFournisseur.objects.create(
+            reference='BCF-1', fournisseur=Fournisseur.objects.create(nom='Atlas', **soc), statut='envoye',
+            note=f'Besoin matériel — chantier {self.REF}', chantier_origine=self.chantier,
+            chantier_livraison=self.chantier, **soc)
+        commande.lignes.create(quantite=3, prix_achat_unitaire=Decimal('1'), **produit)
+        for reference in (self.REF, f'RETOUR-{self.REF}', 'REC-1'):
+            MouvementStock.objects.create(
+                type_mouvement='sortie', quantite=1, quantite_avant=9, quantite_apres=8, reference=reference,
+                note=f'Livraison directe chantier {self.REF} (BCF 1)', created_by=self.omar, **soc, **produit)
+        TransfertStock.objects.create(
+            source=self.depot, destination=self.camionnette, quantite=1,
+            note=f'Posé au chantier {self.REF} : déjà sorti du stock', created_by=self.omar, **soc, **produit)
+        geste = GesteStock.objects.create(
+            type='chargement', reference='G-1', source=self.depot, destination=self.camionnette,
+            created_by=self.omar, **soc, **ici)
+        LigneGeste.objects.create(geste=geste, quantite=1, numeros_serie=['SN-1'], **produit)
+        PointAVerifier.objects.create(
+            type=PointAVerifier.Type.TROP_RECU, message=f'Pour {self.NOM} {self.REF}', quantite=1,
+            created_by=self.omar, **soc, **produit, **ici)
+
+    def _routes(self):
+        from apps.stock import urls
+
+        def aller(motifs, avant=''):
+            for motif in motifs:
+                chemin = avant + str(motif.pattern)
+                if hasattr(motif, 'url_patterns'):
+                    yield from aller(motif.url_patterns, chemin)
+                elif 'format' not in chemin:
+                    yield re.sub(r'\(\?P<\w+>[^)]*\)|<[^>]+>', '{}', chemin).translate({ord(c): None for c in '^$\\'})
+        return sorted({route.removesuffix('Z') for route in aller(urls.urlpatterns)})
+
+    def _lire(self, compte):
+        """``{route: texte}`` de ce que ``compte`` lit, avec les requêtes qui visent ce chantier."""
+        api = APIClient()
+        api.force_authenticate(compte)
+        jour = timezone.localdate().isoformat()
+        requetes = ('', f'?installation={self.chantier.pk}&numero=SN-1&serie=SN-2&date={jour}',
+                    '?serie=SN-1', '?lot=LOT-1', f'?code=SYSTEME:{self.chantier.pk}', f'?code=EQUIP:{self.pose.pk}')
+        lues, ids = {}, {}
+        for route in self._routes():
+            if route.count('{}') > 1:
+                continue
+            famille = route.split('/')[0]
+            essais = ([route.replace('{}', str(pk)) for pk in ids.get(famille, [self.produit.pk])] if '{}' in route
+                      else [route + q for q in requetes])
+            for essai in essais:
+                reponse = api.get(f'{STOCK}/{essai}')
+                self.assertLess(reponse.status_code, 500, essai)
+                if reponse.status_code != 200 or reponse.streaming:
+                    continue
+                lues[essai] = reponse.content.decode('utf-8', 'ignore')
+                donnees = getattr(reponse, 'data', None)
+                if essai == f'{famille}/' and isinstance(donnees, dict) and 'results' in donnees:
+                    ids[famille] = [ligne['id'] for ligne in donnees['results'] if 'id' in ligne]
+        return lues
+
+    def _nomment(self, lues):
+        return {re.sub(r'\d+|\?.*', '', essai) for essai, texte in lues.items()
+                if any(mot in texte for mot in (self.NOM, self.REF, self.VILLE))}
+
+    def test_aucune_route_ne_le_nomme_au_technicien_d_a_cote(self):
+        lues = self._lire(self.youssef)
+        self.assertEqual(self._nomment(lues), set())
+        promis = json.loads(lues[f'produits/{self.produit.pk}/promis/'])['lignes']
+        self.assertEqual(
+            [(li['installation_id'], li['reference'], li['nom'], li['ville'], li['quantite'], li['numeros_serie'])
+             for li in promis], [(None, None, 'un autre chantier', None, 2, ['SN-1'])])
+        [bcf] = json.loads(lues['bons-commande-fournisseur/'])['results']
+        self.assertEqual((bcf['chantier_origine'], bcf['chantier_livraison'], bcf['note']),
+                         (None, None, 'Besoin matériel — chantier un autre chantier'))
+        [picking] = [a for a in json.loads(lues['produits/tracabilite/?lot=LOT-1'])['aval'] if a['type'] == 'picking']
+        self.assertEqual((picking['chantier_id'], picking['chantier_reference']), (None, None))
+
+    def test_le_sien_et_le_magasin_le_lisent_encore(self):
+        for compte in (self.karim, self.omar):
+            nommees = self._nomment(self._lire(compte))
+            self.assertLessEqual({
+                'produits//promis/', 'produits/tracabilite/', 'produits/tracer/', 'produits/resolve/', 'mouvements/',
+                'transferts/', 'bons-commande-fournisseur/', 'alertes-rappel//impact/', 'series/frise/', 'journal/',
+            }, nommees, compte.username)

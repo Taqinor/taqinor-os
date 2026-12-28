@@ -1,3 +1,5 @@
+from django.db.models import Case, CharField, OuterRef, Q, Value, When
+from django.db.models.functions import Replace
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework.parsers import JSONParser
 from rest_framework import filters, status
@@ -8,7 +10,8 @@ from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, LISTE, P, STR, X
 from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
 from core.champs_stricts import QUANTITE_MAX
-from ..droits_magasin import PeutSortirDuStock
+from ..droits_gestes import chantier_tu
+from ..droits_magasin import PeutSortirDuStock, gere_le_magasin
 from ..erreurs_achats import ConflitEtat, debordement_compteur_en_409
 from ..models import Produit, MouvementStock
 from ..utils.params import choix_ou_400, date_ou_400, id_requete_ou_400
@@ -91,6 +94,14 @@ class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  
         date_max = date_ou_400(params.get('date_max'), 'date_max')
         if date_max:
             qs = qs.filter(date__date__lte=date_max)
+        if not gere_le_magasin(user) and user.company_id:
+            # ASTK352 — le chantier d'un autre n'est pas nommé ; ses propres gestes restent entiers.
+            citee = Replace(OuterRef('reference'), Value('RETOUR-'), Value(''))
+            qs = qs.annotate(chantier_tu=Case(
+                When(created_by=user, then=Value(None)),
+                default=chantier_tu(
+                    user.company, user, Q(reference=citee) | Q(pk=OuterRef('contexte__installation_id')), 'note'),
+                output_field=CharField()))
         return qs
 
     @extend_schema(request=None, parameters=[P('type_mouvement', STR, False, 'Type de mouvement'),
