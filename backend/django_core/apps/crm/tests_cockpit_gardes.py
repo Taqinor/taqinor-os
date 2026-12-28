@@ -581,6 +581,41 @@ def _routes_a_liste_ou_compteur():
             if methode == 'get' or action in ECRITURES_A_COMPTEUR]
 
 
+class DepartageDesEgalitesTests(_Base):
+    """L5S-240 — deux étapes à égalité TOTALE de tri (même jour, même heure,
+    même rang, même fiche jumelle) sortent toujours dans le même ordre : par
+    identifiant. Sans départage, la base rend l'ordre qu'elle veut."""
+
+    def _deux_etapes_a_egalite(self):
+        etapes = [self._etape(self._lead(nom='Prospect égalité'))
+                  for _ in range(2)]
+        # Réécrire la PREMIÈRE la place après la seconde dans la table : sans
+        # départage, c'est l'ordre que la base rend.
+        RelanceEtape.objects.filter(pk=etapes[0].pk).update(libelle='Appel')
+        return [e.pk for e in etapes]
+
+    def _ids_servis(self, url):
+        reponse = self.api.get(url)
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        lignes = reponse.data
+        if not isinstance(lignes, list):
+            lignes = lignes['results']
+        return [ligne['id'] for ligne in lignes]
+
+    def test_la_file_departage_par_identifiant(self):
+        attendus = self._deux_etapes_a_egalite()
+        for _ in range(3):
+            self.assertEqual(self._ids_servis(URL + '?scope=all'), attendus)
+
+    def test_le_suivi_departage_par_identifiant(self):
+        attendus = self._deux_etapes_a_egalite()
+        jour = GEL.astimezone(horaires.CASABLANCA).date()
+        url = (f'{URL}suivi/?date_debut={jour - datetime.timedelta(days=1)}'
+               f'&date_fin={jour + datetime.timedelta(days=1)}')
+        for _ in range(3):
+            self.assertEqual(self._ids_servis(url), attendus)
+
+
 class DeuxSocietesTests(_Base):
     """L5S-044 — chaque liste et chaque compteur du suivi, lus dans une société
     qui a une JUMELLE : mêmes noms, mêmes dates, mêmes gestes."""
