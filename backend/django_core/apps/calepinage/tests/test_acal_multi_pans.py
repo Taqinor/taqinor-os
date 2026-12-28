@@ -277,6 +277,17 @@ class DeuxPansTest(SimpleTestCase):
             self.assertIsNotNone(ligne['p90_kwh'], ligne['pan'])
             self.assertLess(ligne['p90_kwh'], ligne['p50_kwh'])
 
+    def test_deux_pans_de_meme_nom_gardent_chacun_leur_production(self):
+        """Lot 93, F1 — la série d'un pan est rangée sous son nom : à nom égal, le second écrasait le premier."""
+        zones = [_zone(1, 10), _zone(2, 4, 90.0)]
+        attendu = _simuler(_layout(*zones))['production']
+        document = _layout(zones[0], dict(zones[1], label=zones[0]['label']))
+        avant = copy.deepcopy(document)
+        rendu = _simuler(document)['production']
+        self.assertEqual(rendu['total'], attendu['total'])
+        self.assertEqual([p['p50_kwh'] for p in rendu['par_pan']], [p['p50_kwh'] for p in attendu['par_pan']])
+        self.assertEqual(document, avant)  # le document du dossier n'est pas renommé
+
     def test_un_pan_reste_strictement_inchange(self):
         # Mono-pan : une seule passe, toute la chaîne d'affilée.
         appels = []
