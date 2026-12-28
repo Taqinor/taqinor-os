@@ -1057,7 +1057,7 @@ class AnnexeParOptionTests(SimpleTestCase):
                 with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
                         mock.patch.object(artefacts_rendu, '_schema_electrique',
                                           return_value={'sld_svg': '<svg>neuf</svg>'}), \
-                        mock.patch('apps.ventes.electrical_service.annexes_par_option', return_value=retour):
+                        mock.patch('apps.ventes.annexe_schema.annexes_par_option', return_value=retour):
                     artefacts_rendu.ajouter_artefacts_rendu(data, devis, opts, {}, False, [])
                 self.assertEqual('annexes_options' in data, servi and bool(retour), (statut, retour))
 
