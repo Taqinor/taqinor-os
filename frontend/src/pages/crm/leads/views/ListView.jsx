@@ -379,7 +379,13 @@ export default function ListView({
         value={listGroup}
         onChange={setListGroup}
       />
-      <ColumnManager columns={LIST_COLUMNS} columnState={columnState} dispatch={dispatchColumns} />
+      {/* Au téléphone, la ligne ne dépend que de « Actions » : les autres
+          choix n'y changeraient rien, ils ne sont pas proposés. */}
+      <ColumnManager
+        columns={isMobile ? LIST_COLUMNS.filter((c) => c.hideable === false || c.id === 'actions') : LIST_COLUMNS}
+        columnState={columnState}
+        dispatch={dispatchColumns}
+      />
     </div>
   )
 

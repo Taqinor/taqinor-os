@@ -24,7 +24,7 @@ const parDefaut = (colonnes) => ({
 
 // « Réinitialiser les colonnes » revient aux neuf colonnes, pas à toutes.
 const reducteur = (etat, action) => (
-  action.type === 'reset' ? parDefaut(action.columns) : columnStateReducer(etat, action)
+  action.type === 'reset' ? parDefaut(LIST_COLUMNS) : columnStateReducer(etat, action)
 )
 
 export default function useColonnesTableau() {

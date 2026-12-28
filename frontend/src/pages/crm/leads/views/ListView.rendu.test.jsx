@@ -27,6 +27,7 @@ import ListView from './ListView'
 import { comparerProchaineAction, prochaineActionListe } from './prochaineActionListe'
 import { toggleAll, toggleId } from '../../../../features/crm/bulk'
 import { polyfillResizeObserver } from '../../../../test/selectNatif'
+import { mockMatchMedia } from '../../../../test/matchMedia'
 
 beforeAll(polyfillResizeObserver)
 beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
@@ -1079,5 +1080,30 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
       lead({ id: 'jour', relance_date: '2026-12-28' }), lead({ id: 'retard', touche_en_retard: true }),
     ]
     expect([...tous].sort(comparerProchaineAction).map((l) => l.id)).toEqual(['retard', 'jour', 'rien', 'plus'])
+  })
+})
+
+describe('ListView — « Colonnes » au téléphone', () => {
+  let avant
+  beforeEach(() => { avant = window.matchMedia; mockMatchMedia(true) })
+  afterEach(() => { window.matchMedia = avant })
+
+  it('ne propose que les choix qui changent la ligne du téléphone', async () => {
+    const user = userEvent.setup()
+    rendre()
+    await user.click(screen.getByRole('button', { name: /Colonnes/ }))
+    const proposees = screen.getAllByRole('menuitemcheckbox').map((i) => i.textContent.trim())
+    expect(proposees).toEqual(['Actions'])
+  })
+
+  it('réinitialiser au téléphone rend les neuf colonnes au bureau', async () => {
+    const user = userEvent.setup()
+    rendre()
+    await user.click(screen.getByRole('button', { name: /Colonnes/ }))
+    await user.click(screen.getByRole('menuitem', { name: 'Réinitialiser les colonnes' }))
+    cleanup()
+    mockMatchMedia(false)
+    rendre()
+    expect(entetes()).toEqual(PAR_DEFAUT)
   })
 })
