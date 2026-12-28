@@ -18,7 +18,7 @@ from html import escape
 
 from . import (energie_kwh_fr, nombre_tel_que_servi, phrase_batterie_du_devis, pourcentage_fr, puissance_kwc_fr,
                valeur_au_chemin)
-from ..documents.libelles_document import LIBELLES, libelle, non_calcule
+from ..documents.libelles_document import LIBELLES, libelle, non_calcule, texte_servi
 from .champs_lisibles import motif_lisible
 from .pompage import cause_sans_volumes
 from .production import mention_borne_haute, texte_non_publie
@@ -52,12 +52,12 @@ def _valeur(valeur, motif=None, *, unite='', langue='fr', code=None):
 
     Le séparateur décimal et le « non calculé » suivent ``langue`` ; ce dernier
     s'accorde avec le libellé ``code`` de la ligne ; le motif
-    servi par le moteur reste dans sa langue d'origine (voir
-    ``libelles_document``)."""
+    servi par le moteur se traduit s'il est une phrase FIXE connue (``texte_servi``), sinon il reste dans sa langue
+    d'origine (voir ``libelles_document``)."""
     if valeur is None:
         texte = non_calcule(code, langue)
         if motif:
-            texte += ' — %s' % escape(motif_lisible(str(motif)))  # ACAL1928
+            texte += ' — %s' % escape(texte_servi(motif_lisible(str(motif)), langue))  # ACAL1928
         return texte
     # D5 — un seul format par grandeur dans tout le document : kWh entier, % à une décimale, kWc à deux au plus.
     formateurs = {'kWh': energie_kwh_fr, '%': pourcentage_fr, 'kWc': puissance_kwc_fr}
@@ -139,7 +139,7 @@ def _controles(resultat, langue='fr', bloquants=()):
                        langue=langue, code='syn_controles')
     if not faux:
         return libelle('syn_aucun_controle', langue)
-    return '<br>'.join(escape(libelle_) for libelle_ in faux)
+    return '<br>'.join(escape(texte_servi(libelle_, langue)) for libelle_ in faux)
 
 
 #: Les contrôles de l'écran qu'aucun verdict moteur ne porte.

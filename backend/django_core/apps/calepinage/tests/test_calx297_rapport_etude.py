@@ -1412,6 +1412,33 @@ class SyntheseTest(unittest.TestCase):
         self.assertIn('dans la tolerance', synthese._ecart(verdict))
         self.assertIn('within tolerance', synthese._ecart(verdict, 'en'))
 
+    def test_l93k_la_synthese_anglaise_traduit_les_phrases_fixes_du_moteur(self):
+        """L93K-1834-4 — page 3 du rapport anglais : « Courant par entrée MPPT… », « écart non mesuré : l'installation
+        compte plusieurs orientations » restaient en français. Une phrase reformulée à sa source casse ce test."""
+        from apps.calepinage.services import autoconsommation, electrique, pret_a_envoyer, validation
+        from apps.calepinage.services.documents.libelles_document import TEXTES_SERVIS, texte_servi
+        from apps.calepinage.services.rapport import synthese
+
+        servies = [libelle for _code, libelle in electrique.VERDICTS_DE_CHAINE]
+        servies += list(pret_a_envoyer.LIGNE_DU_VERDICT.values())
+        servies += ['Une seule orientation par entrée', 'Chutes de tension des câbles', 'Terre et protections']
+        servies += [validation.MOTIF_SANS_ECART, validation.MOTIF_SERIE_DEPOSEE,
+                    validation.MOTIF_PLUSIEURS_ORIENTATIONS,
+                    validation.MOTIF_DELAI_ATTEINT, validation.MOTIF_PVGIS_SANS_REPONSE,
+                    autoconsommation.MOTIF_SANS_COURBE]
+        self.assertEqual(set(servies), set(TEXTES_SERVIS))
+        res = dict(resultat(), validation={'motif': validation.MOTIF_PLUSIEURS_ORIENTATIONS},
+                   autoconsommation={'motif_absence': autoconsommation.MOTIF_SANS_COURBE},
+                   electrique={'verdicts': [{'code': 'courant_par_entree_mppt', 'conforme': False,
+                                             'libelle': servies[3]}]})
+        fr, en = (synthese.html_de_section({'resultat': res, 'langue': langue}) for langue in ('fr', 'en'))
+        for texte in ('Current per MPPT input below', 'several orientations', 'Self-consumption is not calculated'):
+            self.assertIn(texte, en)
+        for texte in ('Courant par entrée', 'plusieurs orientations'):
+            self.assertIn(texte, fr)
+            self.assertNotIn(texte, en)
+        self.assertEqual(texte_servi('Phrase inconnue', 'en'), 'Phrase inconnue')
+
     def test_la_synthese_suit_la_garde_dans_le_rapport(self):
         page = html_du_rapport(NU, resultat=resultat(), site=SITE,
                                identite=IDENTITE, styles=STYLES)

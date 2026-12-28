@@ -1659,7 +1659,13 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     const expert = await lire(<DocumentsExpert calepinageId={1} />)
     expect(expert.html).toEqual(guide.html)
     calepinageApi.calepinages.apercuDocument.mockImplementation((id, code, { langue }) => Promise.resolve({ data: `<p>${langue}</p>` }))
+    // L93K-1834-2 — l'aperçu, empilé au-dessus des cartes, vient dans la vue avec la carte choisie.
+    const amenes = []
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function amener() { amenes.push(this.dataset.document) }
+    onTestFinished(() => { Element.prototype.scrollIntoView = avant })
     await userEvent.click(within(expert.liste).getByRole('button', { name: 'Rapport d’étude' }))
+    await waitFor(() => expect(amenes).toContain('rapport_etude'))
     await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>fr</p>'))
     await userEvent.selectOptions(screen.getByTestId('cal-doc-langue-rapport_etude'), 'en')
     await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>en</p>'))
@@ -1768,6 +1774,21 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
     // … et mène au réglage qui lève l’omission.
     expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2'); fireEvent.click(screen.getByRole('button', { name: 'Rapport d’étude' })); expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent(motif) // L93 : entier dans l'aperçu
+  })
+
+  it('L93K (ACAL1834) — Expert : la phrase CO₂ une seule fois, sur la carte ; « Rendu 3D » se télécharge', async () => {
+    const { motif } = documentContrat(APP, NOM).co2_omis.facteur_incomplet
+    servirPieceCablagePrete()
+    const inventaire = (await calepinageApi.calepinages.documents()).data
+    calepinageApi.calepinages.documents.mockResolvedValue({ data: { ...inventaire, co2_omis: { motif } } })
+    calepinageApi.calepinages.sorties.mockResolvedValue({ data: exempleContrat(APP, 'calepinage_sorties') })
+    calepinageApi.calepinages.telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    render(<MemoryRouter><DocumentsExpert calepinageId={1} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
+    expect(screen.queryByTestId('cal-doc-co2-omis')).toBeNull()
+    await userEvent.click(await screen.findByTestId('cal-doc-bouton-image_3d'))
+    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie.mock.calls.map(([url]) => url))
+      .toContain('/api/django/calepinage/calepinages/41/roof-image/fichier/'))
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {

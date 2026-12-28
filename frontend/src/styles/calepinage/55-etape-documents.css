@@ -170,6 +170,9 @@
 /* ACAL1834 — les mêmes cartes en Expert, dans un volet de 384 px : la colonne s'empile (l'aperçu, puis les cartes), sur la largeur
    du VOLET et non de la fenêtre. Mêmes règles que sous 1 300 px à l'écran guidé (56-coque-responsive.css, T4-X7-009). */
 .cdoc-docs-expert { container-type: inline-size; }
+/* L93K-1834-1 — Expert, étape Documents : le bloc de l'étape passe devant les outils du toit et de la pose (il était
+   14 000 px plus bas), comme à l'étape Résultats (54-etape-resultats.css, ACAL2076). */
+.cal-coque[data-expert='1'][data-etape='documents'] .cal-coque-avance { order: -1; }
 @container (max-width: 719px) {
   .cdoc-docs-expert .cdoc-docs-corps { flex-direction: column; flex: none; }
   .cdoc-docs-expert .cdoc-apercu-col { width: auto; }
