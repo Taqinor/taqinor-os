@@ -209,7 +209,10 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
       `les ${NB_ETAPES} étapes tiennent dans la largeur en plein écran (aucun scroll horizontal)`,
     ).toBeLessThanOrEqual(largeur.clientWidth + PX)
 
-    // Hygiène : on ressort du mode (Échap, comme un utilisateur).
+    // Hygiène : on ressort du mode (Échap, comme un utilisateur). Tant que le
+    // menu « Autres vues » est encore monté, Échap est pour lui : on attend
+    // qu'il ait disparu.
+    await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.locator('.lp-page--fullscreen')).toHaveCount(0)
   })
