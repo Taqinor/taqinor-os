@@ -298,9 +298,10 @@ button.cs-jauge:hover { background: var(--surface-3); }
   font-weight: 600;
   line-height: 28px;
   letter-spacing: -0.012em;
+  word-spacing: 0.07em;
   text-wrap: balance;
 }
-.cs-action__raison { margin: 0; color: var(--nuit-detail); font-size: var(--t-13); }
+.cs-action__raison { margin: 0; color: var(--nuit-detail); font-size: var(--t-14); }
 .cs-action__retard { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
 /* Sur bleu nuit, le rouge de la liste ne se lit pas : l'orangé pâle des jetons. */
 .cs-action .cs-signe--regler { color: var(--retard-fort-fond); }
@@ -322,13 +323,15 @@ button.cs-jauge:hover { background: var(--surface-3); }
   font-size: var(--t-24);
   font-weight: 600;
   line-height: 28px;
+  letter-spacing: 0.005em;
+  word-spacing: 0.07em;
   font-variant-numeric: tabular-nums;
   text-decoration: none;
   unicode-bidi: isolate;
 }
 .cs-action__chiffres--barre { text-decoration: line-through; }
 .cs-action__a-corriger { color: var(--retard-fort-fond); font-size: var(--t-13); font-weight: 600; }
-.cs-action__interdit { margin: 8px 0 0; color: var(--retard-fort-fond); font-weight: 600; }
+.cs-action__interdit { margin: 8px 0; color: var(--retard-fort-fond); font-weight: 600; }
 .cs-action__bas { margin-top: 18px; }
 .cs-action__bas:empty { display: none; }
 .cs-action__refus { margin: 0 0 8px; color: var(--retard-fort-fond); font-weight: 600; }

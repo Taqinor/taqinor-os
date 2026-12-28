@@ -17,12 +17,15 @@ import SigneEtat from '../signes/SigneEtat'
 
    L5S-209 — états : sans titre, « Rien de prévu » ; `nePlusContacter` retire tout
    geste d'appel ou de message (reconnu à son `code` ou à son `href`) et le lien du
-   numéro ; `chargement` garde la hauteur du bloc plein. */
+   numéro ; `chargement` garde la hauteur du bloc plein. `numero.aCorriger` retire
+   les gestes d'APPEL (les messages restent) sans promouvoir aucun autre geste. */
 const MAX_SECONDAIRES = 6
 const CODES_CONTACT = new Set(['appeler', 'rappeler', 'whatsapp', 'sms', 'email', 'message', 'ecrire'])
+const CODES_APPEL = new Set(['appeler', 'rappeler'])
 const ADRESSE_CONTACT = /^\s*(?:(?:tel|sms|mailto|whatsapp):|(?:https?:)?(?:\/\/)?(?:wa\.me|(?:api|web|chat)\.whatsapp\.com)(?:[/?]|$))/i
 
 const estContact = (g) => CODES_CONTACT.has(g?.code) || ADRESSE_CONTACT.test(g?.href ?? '')
+const estAppel = (g) => CODES_APPEL.has(g?.code) || /^\s*tel:/i.test(g?.href ?? '')
 
 const aUneSuite = (g) => Boolean(g?.libelle) && Boolean(typeof g.onClick === 'function' || g.href)
 
@@ -112,7 +115,7 @@ export default function ProchaineAction({
 }) {
   if (chargement) return <Attente surtitre={surtitre} />
   const Titre = `h${niveauTitre}`
-  const permis = (g) => !(nePlusContacter && estContact(g))
+  const permis = (g) => !(nePlusContacter && estContact(g)) && !(numero?.aCorriger && estAppel(g))
   const principal = aUneSuite(gestePrincipal) && permis(gestePrincipal) ? gestePrincipal : null
   const secondaires = (gestesSecondaires ?? [])
     .filter((g) => (aUneSuite(g) || (g?.inactif && g.libelle)) && permis(g))

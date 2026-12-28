@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
-import { Ellipsis, Gauge, List, SquareMenu, Users } from 'lucide-react'
+import { Ellipsis, Gauge, List, SquareEqual, Users } from 'lucide-react'
 import { estAutoriseEntree } from '../../../../router/moduleGating'
 import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 
@@ -16,7 +16,7 @@ const TUILES = [
   // Le contrôle du suivi vit aujourd'hui sur le cockpit ; SE19 lui donnera sa propre adresse.
   { cle: 'controle', libelle: 'Contrôle', to: '/crm/cockpit', picto: Gauge },
   { cle: 'equipe', libelle: 'Équipe', to: '/crm/cockpit-equipe', picto: Users },
-  { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareMenu },
+  { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareEqual },
 ]
 
 const couvre = (to, chemin) => chemin === to || chemin.startsWith(`${to}/`)
@@ -49,7 +49,7 @@ export default function RailCrm({ config, compteControle = null }) {
         const Picto = picto
         return (
           <Link key={cle} to={to} className="cs-rail__tuile" aria-current={courante === to ? 'page' : undefined}>
-            <Picto size={22} strokeWidth={1.8} aria-hidden="true" focusable="false" />
+            <Picto size={20} strokeWidth={2.2} aria-hidden="true" focusable="false" />
             <span>{libelle}</span>
             {cle === 'controle' && compte > 0 && (
               <span className="cs-rail__compte">
@@ -66,7 +66,7 @@ export default function RailCrm({ config, compteControle = null }) {
           className="cs-rail__tuile cs-rail__plus"
           data-courant={plus.some((it) => it.to === courante) ? 'oui' : undefined}
         >
-          <Ellipsis size={22} strokeWidth={1.8} aria-hidden="true" focusable="false" />
+          <Ellipsis size={20} strokeWidth={2.2} aria-hidden="true" focusable="false" />
           <span>Plus</span>
         </PopoverTrigger>
         <PopoverContent side="right" align="end" sideOffset={12} className="crm-jetons cs-rail__liste">

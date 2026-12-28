@@ -209,6 +209,32 @@ describe('Prochaine action : les états', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it.each([
+    geste('appeler', 'Appeler'),
+    geste('rappeler', 'Rappeler'),
+    { code: 'autre', libelle: 'Composer', href: 'tel:+212600000001' },
+  ])('numéro à corriger : « $libelle » disparaît, les messages restent, rien n’est promu doré', (appel) => {
+    const whatsapp = { code: 'whatsapp', libelle: 'WhatsApp', href: 'https://wa.me/212600000001' }
+    const { container } = rendre({
+      numero: { ...NUMERO, aCorriger: true },
+      gestePrincipal: appel,
+      gestesSecondaires: [whatsapp, geste('email', 'E-mail'), { ...appel, libelle: 'Encore' }],
+    })
+    for (const nom of [appel.libelle, 'Encore']) {
+      expect(screen.queryByRole('button', { name: nom })).toBeNull()
+      expect(screen.queryByRole('link', { name: nom })).toBeNull()
+    }
+    expect(container.querySelector('a[href^="tel:"]')).toBeNull()
+    expect(container.querySelector('.cs-action__principal')).toBeNull()
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'E-mail' })).toBeInTheDocument()
+  })
+
+  it('numéro à corriger : un geste principal de message reste en place', () => {
+    rendre({ numero: { ...NUMERO, aCorriger: true }, gestePrincipal: geste('whatsapp', 'WhatsApp') })
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toHaveClass('cs-action__principal--dore')
+  })
+
   it('chargement : les rangées du bloc plein, annoncé, rien d’écrit ni de cliquable', () => {
     const { container } = rendre({ chargement: true, raison: 'Phrase', numero: NUMERO, gestePrincipal: geste('appeler', 'Appeler') })
     expect(bloc(container)).toHaveAttribute('aria-busy', 'true')

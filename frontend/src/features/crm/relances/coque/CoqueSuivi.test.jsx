@@ -55,7 +55,17 @@ describe('Rail du CRM', () => {
     rendre()
     const icone = (nom) => within(rail()).getByRole('link', { name: nom }).querySelector('svg')
     expect(icone('Relances')).toHaveClass('lucide-list')
-    expect(icone('Leads')).toHaveClass('lucide-square-menu')
+    expect(icone('Leads')).toHaveClass('lucide-square-equal')
+  })
+
+  it('les icônes du rail, « Plus » compris : 20 px, trait 2,2', () => {
+    rendre()
+    const icones = [...rail().querySelectorAll('svg')]
+    expect(icones).toHaveLength(5)
+    for (const svg of icones) {
+      expect(svg).toHaveAttribute('width', '20')
+      expect(svg).toHaveAttribute('stroke-width', '2.2')
+    }
   })
 
   it('les tuiles, dans l’ordre', () => {
@@ -117,6 +127,16 @@ describe('Coque du suivi', () => {
     expect(bandeau).toHaveTextContent('lundi 28 décembre')
     expect(bandeau).toHaveTextContent('4 faites sur 21')
     expect(bandeau).toHaveTextContent('À jour, 10 h 42')
+  })
+
+  it.each([
+    ['2026-12-28T09:42:00Z', 'À jour, 9 h 42'],
+    ['2026-12-28T00:05:00Z', 'À jour, 0 h 05'],
+  ])('l’heure de lecture %s s’écrit sans zéro initial', (lueA, ecrit) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T11:00:00Z'))
+    rendre({ lueA })
+    expect(screen.getByRole('banner')).toHaveTextContent(ecrit)
   })
 
   it('sans nombres servis ni lecture, le bandeau n’invente rien', () => {

@@ -15,7 +15,7 @@ export default function BandeauSuivi({
   titre = 'Relances', titreEnH1 = false, faites = null, total = null, onVoirFait, lueA = null, actions = null,
 }) {
   const Titre = titreEnH1 ? 'h1' : 'p'
-  const heure = lueA ? heureMaroc(lueA).replace(':', ' h ') : ''
+  const heure = lueA ? heureMaroc(lueA).replace(/^0(?=\d)/, '').replace(':', ' h ') : ''
   const avancement = Number.isInteger(faites) && Number.isInteger(total) && total > 0
   const Jauge = onVoirFait ? 'button' : 'div'
   return (
