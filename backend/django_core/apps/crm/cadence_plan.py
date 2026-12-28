@@ -144,6 +144,10 @@ MESSAGE_RELANCE_PLUSIEURS_DEVIS = (
     'Plusieurs devis envoyés sur ce lead : lequel ce suivi doit-il citer ?')
 
 
+# L5S-234 — reste ICI, pas dans `cadence_initialisation` (L5S-023) : son seul
+# appelant de production y est (`devis_pour_relance`), et
+# `check_services_appeles.py` refuse une fonction publique lue par son seul
+# module. Aucun cycle d'imports n'est en cause.
 def devis_envoyes_pour_relance(lead):
     """CAD55 — les devis ENVOYÉS du lead, toujours en attente de réponse, le
     PLUS RÉCENT d'abord : ceux qu'un suivi « après devis » peut citer.
