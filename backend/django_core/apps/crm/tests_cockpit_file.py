@@ -885,3 +885,105 @@ class FaitesEtRestantesTests(_Base):
         self.assertEqual(
             (file['faites_aujourdhui'], file['restantes'],
              file['suite_demain']), (7, 5, 1))
+
+
+class PhraseDeLaLigneTests(_Base):
+    """L5S-070 — une phrase par ligne, la première qui existe dans l'ordre :
+    rappel promis, réponse notée, remarque, devis, note, raison ordinaire."""
+
+    def _phrases(self):
+        resp = self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne['phrase'] for ligne in resp.data['results']}
+
+    def _rang(self, *, note='Rappeler après la paie', **qui):
+        etape = self._etape(_a(0, 11), note=note)
+        etape.nb_reports = 1
+        return fs._phrase_de(etape, GEL, **qui), etape
+
+    def _tout(self):
+        return {'reponse': (_a(-1), 'Note : ignorée Note : je réfléchis'),
+                'remarque': 'Soyez précise sur le délai',
+                'devis': 'A rouvert son devis.'}
+
+    def test_rang_1_le_rappel_promis_passe_devant_tout(self):
+        etape = self._etape(_a(0, 11), note='Après la paie',
+                            rappel_convenu_le=GEL.date())
+        self.assertEqual(fs._phrase_de(etape, GEL, **self._tout()), {
+            'code': 'rappel',
+            'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+
+    def test_rang_2_la_reponse_notee(self):
+        phrase, _etape = self._rang(**self._tout())
+        self.assertEqual(phrase, {
+            'code': 'reponse', 'texte': 'A répondu hier : « je réfléchis »'})
+
+    def test_rang_3_la_remarque_du_responsable(self):
+        qui = {**self._tout(), 'reponse': None}
+        self.assertEqual(self._rang(**qui)[0], {
+            'code': 'remarque',
+            'texte': 'Remarque du responsable : « Soyez précise sur le délai »'})
+
+    def test_rang_4_le_devis(self):
+        self.assertEqual(self._rang(devis='A rouvert son devis.')[0], {
+            'code': 'devis', 'texte': 'A rouvert son devis.'})
+
+    def test_rang_5_la_note_du_report(self):
+        self.assertEqual(self._rang()[0], {
+            'code': 'note',
+            'texte': 'Note du report : « Rappeler après la paie »'})
+
+    def test_rang_6_la_raison_ordinaire(self):
+        for note in ('', 'Posée automatiquement : aucune autre relance.'):
+            self.assertEqual(self._rang(note=note)[0], {
+                'code': 'ordinaire',
+                'texte': 'Premier contact à établir : appelez le client.'})
+
+    def test_la_note_du_report_est_relue_a_la_date_dite(self):
+        etape = self._etape(_a(0, 11))
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/reporter/',
+            {'due_at': _a(2, 11).isoformat(), 'note': 'Après la paie'},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        with frozen(_a(2, 9)):
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=(
+                f'Bearer {AccessToken.for_user(self.acteur)}'))
+            self.api = api
+            self.assertEqual(self._phrases()[etape.pk], {
+                'code': 'rappel',
+                'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+
+    def test_la_reponse_notee_est_servie(self):
+        etape = self._etape(_a(0, 16), cadence='apres_devis')
+        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-3))
+        activite = LeadActivity.objects.create(
+            company=self.company, lead=etape.lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome='joint',
+            body='Je réfléchis avec ma famille')
+        LeadActivity.objects.filter(pk=activite.pk).update(created_at=_a(-1))
+        self.assertEqual(self._phrases()[etape.pk], {
+            'code': 'reponse',
+            'texte': 'A répondu hier : « Je réfléchis avec ma famille »'})
+
+    def test_quarante_etapes_de_tous_types_ont_une_phrase_courte(self):
+        longue = 'Le client préfère être rappelé après la paie du mois ' * 4
+        toutes = []
+        for etape_table in TABLE['etapes']:
+            for cadence, canal, libelle, cle in _formes(etape_table):
+                toutes.append((cadence, canal, libelle, cle))
+        self.assertGreaterEqual(len(toutes), 40)
+        for rang, (cadence, canal, libelle, cle) in enumerate(toutes):
+            champs = {}
+            if rang % 3 == 1:
+                champs = {'note': longue}
+            elif rang % 3 == 2:
+                champs = {'note': longue, 'rappel_convenu_le': GEL.date()}
+            self._etape(_a(0, 11), lead=self._lead(), cadence=cadence,
+                        canal=canal, libelle=libelle, cle=cle, **champs)
+        phrases = self._phrases()
+        self.assertEqual(len(phrases), len(toutes))
+        for phrase in phrases.values():
+            self.assertTrue(0 < len(phrase['texte']) <= 90, phrase)
+            self.assertNotRegex(phrase['texte'].lower(), r'touche|cadence')

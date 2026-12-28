@@ -8,7 +8,7 @@ from functools import partial
 from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
-from . import lecture_touches
+from . import file_suivi, lecture_touches
 from .champs_api import MAPPING_TEXTE_STRICT, CorpsGabarit
 from .models import MessageTemplate, RelanceEtape
 from .serializers import nom_affichable_lead, nom_affichable_responsable
@@ -127,6 +127,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # L5S-058 (contrat `relance_etape_v2`, additif) — « Annuler » marchera-t-il
     # sur cette touche, sinon la phrase exacte du refus.
     annulation = serializers.SerializerMethodField()
+    # L5S-070 (contrat `relance_etape_v2`, additif) — pourquoi cette ligne.
+    phrase = serializers.SerializerMethodField()
 
     class Meta:
         model = RelanceEtape
@@ -173,6 +175,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'exemple',
             # L5S-058 — additif (contrat `relance_etape_v2.json`).
             'annulation',
+            # L5S-070 — additif (contrat `relance_etape_v2.json`).
+            'phrase',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -192,6 +196,17 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         if jusqu_a is not None:
             jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
         return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}
+
+    @extend_schema_field(inline_serializer('RelanceEtapePhrase', {
+        'code': serializers.ChoiceField(choices=(
+            'rappel', 'reponse', 'remarque', 'devis', 'note', 'ordinaire')),
+        'texte': serializers.CharField(),
+    }))
+    def get_phrase(self, obj):
+        """L5S-070 — ``file_suivi.phrases_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s070_phrases', obj,
+            partial(file_suivi.phrases_par_etape, self.context))
 
     def get_lead_nom(self, obj) -> str:
         return nom_affichable_lead(obj.lead)

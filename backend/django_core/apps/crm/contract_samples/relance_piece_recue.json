@@ -63,6 +63,10 @@
       "possible": true,
       "motif": "",
       "jusqu_a": "2026-10-01T10:00:00+01:00"
+    },
+    "phrase": {
+      "code": "note",
+      "texte": "Note : « Pièce reçue — facture »"
     }
   },
   "notes": {

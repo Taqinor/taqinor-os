@@ -89,6 +89,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : appelez le client."
         }
       },
       {
@@ -191,6 +195,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Message de suivi du devis."
         }
       }
     ],
@@ -289,6 +297,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Appel prévu."
         }
       },
       {
@@ -355,6 +367,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Suite du dossier à décider."
         }
       }
     ]
@@ -455,6 +471,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Dossier à reprendre : envoyez un message au client."
         }
       }
     ]
@@ -547,6 +567,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : appelez le client."
         }
       }
     ]
@@ -643,6 +667,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : envoyez le message."
         }
       }
     ]
@@ -742,6 +770,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Visite faite : recueillez le retour du client."
         }
       }
     ]
@@ -879,6 +911,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : envoyez le message."
         }
       }
     ]
@@ -983,6 +1019,10 @@
           "possible": false,
           "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Appel de suivi du devis."
         }
       }
     ]

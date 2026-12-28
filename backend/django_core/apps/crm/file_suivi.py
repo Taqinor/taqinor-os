@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime
+import re
 from dataclasses import dataclass
 
 from django.db.models import (
@@ -19,12 +20,13 @@ from rest_framework import serializers
 from core.dates import aujourd_hui_local
 
 from . import cadence_absence, horaires, stages
+from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
     anciennete, etape_echue, etapes_en_retard, heure_passee,
 )
 from .models import LeadActivity, RelanceEtape
-from .suite_touche import est_tache
+from .suite_touche import est_tache, type_etape
 
 CLIENT_ATTEND = 'client_attend'
 ARRIVEES = 'arrivees_week_end'
@@ -139,7 +141,7 @@ def annoter_reponses(qs):
         company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
         user__isnull=False, outcome__in=ISSUES_CLIENT_JOINT,
         created_at__gt=OuterRef('created_at'),
-    ).order_by('-created_at').values('created_at')[:1]
+    ).order_by('-created_at')
     suite = RelanceEtape.objects.filter(
         company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
     ).alias(
@@ -149,17 +151,26 @@ def annoter_reponses(qs):
     ).filter(
         Q(created_at__gte=OuterRef('reponse_le'))
         | Q(traite_marge__gte=OuterRef('reponse_le')))
-    return qs.annotate(reponse_le=Subquery(reponse)).annotate(
-        reponse_suivie=Exists(suite))
+    return qs.annotate(
+        reponse_le=Subquery(reponse.values('created_at')[:1]),
+        reponse_texte=Subquery(reponse.values('body')[:1]),
+    ).annotate(reponse_suivie=Exists(suite))
 
 
-def _devis_rouverts(etapes):
-    """Les étapes dont le devis a été RELU depuis leur naissance (au moins
-    deux lectures) — une requête, et aucune sans devis dans la file."""
+def _lectures_des_devis(etapes):
+    """Les lectures client des devis de ``etapes`` — une requête, et aucune
+    sans devis."""
     from apps.ventes.selectors import share_link_lecture_map
 
-    lectures = share_link_lecture_map(
+    return share_link_lecture_map(
         {e.devis_id for e in etapes if e.devis_id})
+
+
+def _devis_rouverts(etapes, lectures=None):
+    """Les étapes dont le devis a été RELU depuis leur naissance (au moins
+    deux lectures) ; ``lectures`` : celles déjà lues par l'appelant."""
+    if lectures is None:
+        lectures = _lectures_des_devis(etapes)
     rouverts = set()
     for etape in etapes:
         lu = lectures.get(etape.devis_id) or {}
@@ -172,7 +183,7 @@ def _devis_rouverts(etapes):
 
 
 def lire_faits(etapes, company, maintenant, *, en_retard=None,
-               calendrier=None):
+               calendrier=None, lectures=None):
     """Les faits de ``etapes`` (lues par ``annoter_reponses``), en lot.
     ``en_retard`` : les identifiants déjà jugés par l'appelant."""
     jour = aujourd_hui_local(maintenant)
@@ -182,7 +193,7 @@ def lire_faits(etapes, company, maintenant, *, en_retard=None,
         aujourd_hui=jour,
         reponses=frozenset(
             e.pk for e in etapes if e.reponse_le and not e.reponse_suivie),
-        devis_rouverts=_devis_rouverts(etapes),
+        devis_rouverts=_devis_rouverts(etapes, lectures),
         arrivees=_arrivees(
             etapes, calendrier or _Calendrier(company, maintenant)),
         en_retard=frozenset(en_retard))
@@ -363,15 +374,160 @@ def completer(file, rangee, request, owner):
     file.update(bloc_des_groupes(*rangee))
 
 
+# ── L5S-070 — la phrase de la ligne ─────────────────────────────────────────
+
+#: Longueur maximale d'une phrase servie.
+PHRASE_MAX = 90
+#: Les lectures de devis déjà faites pour la réponse, dans le contexte.
+_LECTURES = '_l5s070_lectures'
+#: Le début des notes que le MOTEUR écrit : ce n'est la note de personne.
+_NOTES_MOTEUR = (
+    'Posée', 'Annulée', 'Rappel convenu —', 'Rappel demandé le ',
+    'Réveils terminés', 'Mise en veille ', 'passée avant le moteur',
+    NOTE_RELEVE_POINT_EAU)
+#: Mots de métier interne qu'aucune phrase servie ne reprend.
+_MOTS_INTERNES = re.compile(r'\b(touches?|cadences?)\b', re.IGNORECASE)
+_JOURS = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi',
+          'dimanche')
+
+#: La raison ordinaire, par type d'étape (``suite_touche.type_etape``).
+_RAISONS = {
+    'contact_appel': 'Premier contact à établir : appelez le client.',
+    'contact_message': 'Premier contact à établir : envoyez le message.',
+    'devis': 'Devis à préparer pour ce client.',
+    'appel_apres_reponse': 'Appel à passer après la réponse du client.',
+    'message_creneau': "Message à envoyer pour convenir d'un créneau d'appel.",
+    'dernier_appel': 'Dernier appel prévu.',
+    'rappel_convenu': 'Rappel convenu à passer.',
+    'pieces_recues': 'Pièce reçue du client : à traiter.',
+    'infos_devis': 'Informations à demander au client avant de chiffrer.',
+    'decider_suite': 'Suite du dossier à décider.',
+    'suivi_appel': 'Appel de suivi du devis.',
+    'suivi_message': 'Message de suivi du devis.',
+    'question_prix': 'Question de prix à traiter.',
+    'planifier': 'Visite technique à planifier.',
+    'confirmation': 'Visite à confirmer avec le client.',
+    'debrief': 'Visite faite : recueillez le retour du client.',
+    'devis_modifie': 'Devis à modifier.',
+    'reveil_appel': 'Dossier à reprendre : appelez le client.',
+    'reveil_message': 'Dossier à reprendre : envoyez un message au client.',
+}
+_RAISONS_PAR_CANAL = {
+    'appel': 'Appel prévu.', 'message': 'Message à envoyer.',
+    'email': 'E-mail à envoyer.', 'tache': 'Tâche à faire.',
+}
+
+
+def _jour_dit(jour, aujourd_hui):
+    ecart = (jour - aujourd_hui).days
+    if ecart in (-1, 0, 1):
+        return {-1: 'hier', 0: "aujourd'hui", 1: 'demain'}[ecart]
+    if 1 < abs(ecart) < 7:
+        return _JOURS[jour.weekday()]
+    return f'le {jour:%d/%m}'
+
+
+def _heure_dite(instant):
+    minutes = f' {instant.minute:02d}' if instant.minute else ''
+    return f'{instant.hour} h{minutes}'
+
+
+def _citer(debut, texte):
+    """``debut : « texte »`` en ``PHRASE_MAX`` signes au plus ; ``debut.``
+    sans texte, ou si le texte parle le métier interne."""
+    propre = ' '.join((texte or '').split())
+    if not propre or _MOTS_INTERNES.search(propre):
+        return f'{debut}.'
+    place = PHRASE_MAX - len(debut) - len(' : «  »')
+    if len(propre) > place:
+        propre = propre[:place - 1].rstrip() + '…'
+    return f'{debut} : « {propre} »'
+
+
+def _note_de_la_personne(etape):
+    note = (etape.note or '').strip()
+    return '' if note.startswith(_NOTES_MOTEUR) else note
+
+
+def _texte_de_la_reponse(corps):
+    """Ce que la personne a écrit dans la ligne du journal ; ``''`` quand la
+    ligne n'est que la trace du moteur."""
+    corps = (corps or '').strip()
+    if ' Note : ' in corps:
+        return corps.rsplit(' Note : ', 1)[1]
+    return '' if ' marquée ' in corps else corps
+
+
+def _raison_ordinaire(etape):
+    return _RAISONS.get(type_etape(etape)) or _RAISONS_PAR_CANAL[_canal(etape)]
+
+
+def _phrase_de(etape, maintenant, *, reponse=None, remarque='', devis=''):
+    """``{code, texte}`` : la PREMIÈRE phrase qui existe — rappel promis,
+    réponse notée, remarque du responsable, devis, note du report, raison
+    ordinaire. ``reponse`` : ``(instant, corps)``. Pure."""
+    ouverte = etape.statut == RelanceEtape.Statut.A_FAIRE
+    aujourd_hui = aujourd_hui_local(maintenant)
+    note = _note_de_la_personne(etape)
+    if ouverte and est_un_rappel_promis(etape):
+        quand = etape.due_at.astimezone(horaires.CASABLANCA)
+        jour = ('' if quand.date() == aujourd_hui
+                else f' {_jour_dit(quand.date(), aujourd_hui)}')
+        return {'code': 'rappel', 'texte': _citer(
+            f'Rappel promis au client{jour} à {_heure_dite(quand)}', note)}
+    if ouverte and reponse:
+        jour = _jour_dit(
+            reponse[0].astimezone(horaires.CASABLANCA).date(), aujourd_hui)
+        return {'code': 'reponse', 'texte': _citer(
+            f'A répondu {jour}', _texte_de_la_reponse(reponse[1]))}
+    if ouverte and remarque:
+        return {'code': 'remarque',
+                'texte': _citer('Remarque du responsable', remarque)}
+    if ouverte and devis:
+        return {'code': 'devis', 'texte': devis}
+    if note and not _MOTS_INTERNES.search(note):
+        debut = 'Note du report' if etape.nb_reports else 'Note'
+        return {'code': 'note', 'texte': _citer(debut, note)}
+    return {'code': 'ordinaire', 'texte': _raison_ordinaire(etape)}
+
+
+def _reponses_notees(etapes):
+    """``{pk: (instant, corps)}`` des réponses restées sans suite — lues sur
+    les étapes annotées par ``annoter_reponses``, sinon en une requête."""
+    if not all(hasattr(e, 'reponse_le') for e in etapes):
+        etapes = annoter_reponses(RelanceEtape.objects.filter(
+            pk__in=[e.pk for e in etapes],
+            company_id__in={e.company_id for e in etapes}))
+    return {e.pk: (e.reponse_le, e.reponse_texte) for e in etapes
+            if e.reponse_le and not e.reponse_suivie
+            and _peut_attendre(e.lead)}
+
+
+def phrases_par_etape(contexte, etapes):
+    """``{pk: {code, texte}}`` — la phrase de chaque étape, lue en lot."""
+    maintenant = timezone.now()
+    lectures = contexte[_LECTURES] = _lectures_des_devis(etapes)
+    rouverts = _devis_rouverts(etapes, lectures)
+    reponses = _reponses_notees(
+        [e for e in etapes if e.pk is not None])
+    return {
+        e.pk: _phrase_de(
+            e, maintenant, reponse=reponses.get(e.pk),
+            devis=('A rouvert son devis.'
+                   if e.pk in rouverts and _peut_attendre(e.lead) else ''))
+        for e in etapes}
+
+
 def lire_la_file(qs, serialiser, company, maintenant):
     """``(lignes servies, (rangées, calendrier))`` de la file ``qs``. Le
     retard est celui déjà jugé par le sérialiseur (``overdue``)."""
     etapes = list(annoter_reponses(qs))
-    lignes = {ligne['id']: ligne
-              for ligne in serialiser(etapes, many=True).data}
+    serie = serialiser(etapes, many=True)
+    lignes = {ligne['id']: ligne for ligne in serie.data}
     calendrier = _Calendrier(company, maintenant)
     faits = lire_faits(
         etapes, company, maintenant, calendrier=calendrier,
+        lectures=serie.context.get(_LECTURES),
         en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
     rangees = ranger(etapes, faits, maintenant)
     return ([{**lignes[e.pk], 'groupe': g, 'promis_le': _promis_le(e)}
