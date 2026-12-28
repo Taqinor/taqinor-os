@@ -36,10 +36,10 @@ COLONNES = ('societe', 'calepinage', 'variante', 'devis', 'reference', 'statut_d
 
 def _simuler(calepinage, layout, client):
     """La simulation du document ``layout``, jamais rangée : ``(P50, empreinte)``."""
-    from apps.calepinage.services.simulation import simuler_calepinage
+    from apps.calepinage.services.balayage import simuler_a_blanc
 
-    rendu = simuler_calepinage(calepinage, variante=SimpleNamespace(roof_layout=layout, resultat=None), forcer=True,
-                               enregistrer=False, comparer=False, client=client)
+    rendu = simuler_a_blanc(calepinage, variante=SimpleNamespace(roof_layout=layout, resultat=None), client=client,
+                            comparer=False)
     return _kwh((rendu['blocs']['production'].get('total') or {}).get('p50_kwh')), rendu['hash_entree']
 
 
