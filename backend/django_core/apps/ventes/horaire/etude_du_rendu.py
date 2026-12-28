@@ -47,11 +47,16 @@ def lignes_changees_depuis_l_etude(devis):
 def composition_changee(devis, etude=None):
     """``(kwc, kwc_sans)`` quand l'étude rangée d'un brouillon résidentiel décrit d'autres panneaux ou
     une autre batterie que ses lignes ; ``None`` sinon (ou sans étude rangée : rien à corriger)."""
+    from apps.ventes.conception.etudes_lignes import puissances_des_lignes
     from apps.ventes.domain.etudes import puissances_etude_horaire
+    du_rendu = etude is not None
     etude = getattr(devis, 'etude_params', None) if etude is None else etude
     if _hors_champ(devis, etude):
         return None
-    kwc, kwc_sans = puissances_etude_horaire(devis)
+    # Au rendu, les lignes que le document vient de charger servent : pas une requête de plus par devis de la liste.
+    chargees = getattr(devis, '_prefetched_objects_cache', {}).get('lignes') if du_rendu else None
+    kwc, kwc_sans = (puissances_etude_horaire(devis) if chargees is None
+                     else puissances_des_lignes(devis, list(chargees)))
     if not kwc:
         return None
     a_jour = (bloc_de_cette_composition(devis, etude[CLE], kwc)
