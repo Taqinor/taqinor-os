@@ -648,7 +648,9 @@ def lead_chatter_envelope(lead, user=None):
     """
     from .serializers_journal import masquer_valeurs_chatter
 
-    rows = lead.activites.select_related('user').all()
+    # L5F-283 — même instant : l'identifiant départage (la plus récente
+    # d'abord), ``Meta.ordering`` seul laisserait l'ordre à la base.
+    rows = lead.activites.select_related('user').order_by('-created_at', '-id')
     sortie = []
     for a in rows:
         old_value, new_value = masquer_valeurs_chatter(

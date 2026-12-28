@@ -322,6 +322,32 @@ class TestLeadExportColumns(TestCase):
         row = lead_row(lead)
         self.assertEqual(len(row), len(LEAD_EXPORT_HEADERS))
 
+    def test_l5f284_export_le_devis_retenu_pas_le_dernier_cree(self):
+        """L5F-284 — montant ET statut du devis accepté, avec et sans
+        préchargement ``devis_ordonnes``."""
+        from apps.crm.exports import LEAD_EXPORT_HEADERS, lead_row
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, LigneDevis
+        lead = Lead.objects.create(company=self.company, nom='Exp retenu')
+        client = Client.objects.create(company=self.company, nom='Exp retenu')
+        for reference, statut, ht in (('DEV-EXP-A', 'accepte', 5000),
+                                      ('DEV-EXP-B', 'brouillon', 9000)):
+            devis = Devis.objects.create(
+                company=self.company, lead=lead, client=client,
+                reference=reference, statut=statut, taux_tva=20,
+                remise_globale=0)
+            LigneDevis.objects.create(
+                devis=devis, designation='Kit', quantite=1, prix_unitaire=ht)
+        precharge = Lead.objects.get(pk=lead.pk)
+        precharge.devis_ordonnes = list(
+            Devis.objects.filter(lead=lead).order_by('-date_creation'))
+        montant = LEAD_EXPORT_HEADERS.index('Dernier devis (TTC)')
+        statut = LEAD_EXPORT_HEADERS.index('Statut devis')
+        for source in (Lead.objects.get(pk=lead.pk), precharge):
+            row = lead_row(source)
+            self.assertEqual(row[montant], '6000.00')
+            self.assertEqual(row[statut], 'Accepté')
+
 
 class TestClientExportColumns(TestCase):
     """L'export clients sort Type/ICE/IF/RC/CIN — plus « RIB » depuis CRX35.

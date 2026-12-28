@@ -1,0 +1,14 @@
+{
+  "endpoint": "PATCH /api/django/crm/leads/<id>/",
+  "forme_serveur": "partielle",
+  "pourquoi": "L5F-279 (PACT10) — 409 d'un PATCH de fiche portant une `lock_version` dépassée : rien n'est écrit. `detail`, `code`, `lock_version` et `actuel` (la fiche entière, ici réduite à trois clés ; coordonnées à null sans `client_pii_voir`) existaient déjà (NTPLT17). `champs_changes` est neuf : les champs ENVOYÉS dont la valeur diffère de la fiche actuelle, avec la valeur actuelle ; un champ masqué pour le compte est toujours listé, valeur null. La liste ne dit pas qui a changé le champ, et ne contient pas un champ changé ailleurs mais non envoyé.",
+  "exemple": {
+    "detail": "Cet enregistrement a été modifié par quelqu'un d'autre depuis son ouverture. Rechargez-le avant d'enregistrer.",
+    "code": "conflit_version",
+    "lock_version": 3,
+    "champs_changes": [
+      {"champ": "ville", "libelle": "Ville", "valeur_actuelle": "Rabat"}
+    ],
+    "actuel": {"id": 41, "lock_version": 3, "ville": "Rabat"}
+  }
+}
