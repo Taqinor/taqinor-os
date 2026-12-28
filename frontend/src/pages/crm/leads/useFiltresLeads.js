@@ -132,11 +132,18 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const parProprietaire = useCallback(
     (liste) => (ownerId ? liste.filter((l) => String(l.owner) === ownerId) : liste),
     [ownerId])
-  const filtered = useMemo(() => {
-    const base = parProprietaire(filtrerLeads(leads, deferredFilters, { myUsername: currentUser?.username }))
+  const retenus = useCallback((filtres) => {
+    const base = parProprietaire(filtrerLeads(leads, filtres, { myUsername: currentUser?.username }))
     if (!equipeId || !equipeMembreIds) return base
     return base.filter((l) => equipeMembreIds.has(l.owner))
-  }, [leads, deferredFilters, currentUser?.username, equipeId, equipeMembreIds, parProprietaire])
+  }, [leads, currentUser?.username, equipeId, equipeMembreIds, parProprietaire])
+  const filtered = useMemo(() => retenus(deferredFilters), [retenus, deferredFilters])
+  // Les vues d'analyse (Graphiques, Calendrier, Carte, Prévision) comptent tout
+  // le pipeline : les filtres de la personne s'y appliquent, pas la vue d'urgence.
+  const pourAnalyse = useMemo(
+    () => (deferredFilters.vue ? retenus({ ...deferredFilters, vue: '' }) : filtered),
+    [retenus, deferredFilters, filtered],
+  )
   // Pool KPI : les leads APRÈS le filtre additif équipe (mais AVANT les
   // filtres utilisateur — la tuile force sa dimension par-dessus `filters`).
   const kpiPool = useMemo(() => {
@@ -228,7 +235,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   }
 
   return {
-    view, setView, filters, setFilters, isFiltersStale, facets, filtered, kpiPool,
+    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   }

@@ -14,6 +14,19 @@ import {
 import { lead, monter, installerCadreLeadsPage, params, LISTE } from '../../../test/leadsPageHarness'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 
+// Chaque vue d'analyse est remplacée par la liste des noms qu'elle reçoit.
+const { temoin } = vi.hoisted(() => ({
+  temoin: (vue) => ({
+    default: ({ leads }) => (
+      <p data-testid={vue}>{leads.map((l) => l.nom).sort().join(' ')}</p>
+    ),
+  }),
+}))
+vi.mock('./views/ChartsView', () => temoin('recu'))
+vi.mock('./views/CalendarView', () => temoin('recu'))
+vi.mock('./views/CarteView', () => temoin('recu'))
+vi.mock('./views/ForecastView', () => temoin('recu'))
+
 installerCadreLeadsPage()
 
 const JEU = [
@@ -173,5 +186,33 @@ describe('une liste pas entièrement lue n’affiche aucun nombre', () => {
     await ouvrir()
     expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent('À traiter 1')
     expect(document.querySelectorAll('.kb-col-count').length).toBeGreaterThan(0)
+  })
+})
+
+describe('les vues d’analyse ne sont pas réduites à « À traiter »', () => {
+  const ouvrirAutre = async (nom) => {
+    await userEvent.click(screen.getByRole('button', { name: /^Autres vues/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: nom }))
+    return screen.findByTestId('recu')
+  }
+
+  it.each(['Graphiques', 'Calendrier', 'Carte', 'Prévision'])(
+    '« %s » reçoit les signés et les froids, pas les perdus', async (nom) => {
+      await ouvrir()
+      expect(await ouvrirAutre(nom)).toHaveTextContent(/^Alpha Frigo Signor$/)
+    },
+  )
+
+  it('la recherche de la personne s’y applique toujours', async () => {
+    await ouvrir()
+    await ouvrirAutre('Graphiques')
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), 'Frigo')
+    await waitFor(() => expect(screen.getByTestId('recu')).toHaveTextContent(/^Frigo$/))
+  })
+
+  it('« Prévision » n’annonce comme masquées que les fiches qu’elle n’a pas', async () => {
+    await ouvrir()
+    await ouvrirAutre('Prévision')
+    expect(screen.getByText('Fiches masquées : Perdues')).toBeInTheDocument()
   })
 })

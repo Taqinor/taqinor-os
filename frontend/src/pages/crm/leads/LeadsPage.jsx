@@ -95,7 +95,7 @@ export default function LeadsPage() {
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
-    view, setView, filters, setFilters, isFiltersStale, facets, filtered, kpiPool,
+    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
@@ -319,6 +319,8 @@ export default function LeadsPage() {
     onToggleAll, onInlineSave, onMarkPerdu, canWrite, canReassign,
   ])
 
+  const propsAnalyse = useMemo(() => ({ ...viewProps, leads: pourAnalyse }), [viewProps, pourAnalyse])
+
   // Ce que les vues lisent : sous une recherche, sans la vue d'urgence.
   const filtresVus = useMemo(() => filtresAffiches(filters), [filters])
 
@@ -496,10 +498,10 @@ export default function LeadsPage() {
               listeComplete={complet}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
           )}
-          {view === 'calendrier' && <CalendarView {...viewProps} />}
+          {view === 'calendrier' && <CalendarView {...propsAnalyse} />}
           {view === 'graphique' && (
             <ChartsView
-              {...viewProps}
+              {...propsAnalyse}
               totalLeads={leads.length}
               onClearFilters={() => setFilters(EMPTY_FILTERS)}
             />
@@ -507,13 +509,13 @@ export default function LeadsPage() {
           {/* FG37 — Vue carte : leads par GPS, colorés par étape */}
           {view === 'carte' && (
             <CarteView
-              leads={filtered}
+              leads={pourAnalyse}
               onOpenLead={onOpenLead}
             />
           )}
           {/* XSAL15 — Vue prévision : leads ouverts groupés par mois de clôture
               prévue, glisser une carte replanifie le mois. */}
-          {view === 'prevision' && <ForecastView {...viewProps} />}
+          {view === 'prevision' && <ForecastView {...propsAnalyse} />}
         </Suspense>
         </FadeSwap>
         ) : (

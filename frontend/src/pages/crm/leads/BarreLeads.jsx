@@ -43,8 +43,9 @@ function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet,
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
   const { tout, raisons, nombre } = useMemo(
-    () => fichesMasquees(leads, filters, { myUsername, complet }),
-    [leads, filters, myUsername, complet],
+    // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
+    () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
+    [leads, filters, view, myUsername, complet],
   )
   if (!VUES_TRIEES.includes(view)) return null
   const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
