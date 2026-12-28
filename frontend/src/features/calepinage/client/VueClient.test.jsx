@@ -17,7 +17,7 @@ vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => fals
 await import('../../../test/toitureDesignHarnessCalepinage')
 const { reinitialiserBoot, apiBuilder } = await import('../../../test/toitureDesignHarness')
 const { default: calepinageApi } = await import('../../../api/calepinageApi')
-const { toastWarning } = await import('../../../lib/toast') // simulé par le harnais
+const { toast, toastWarning } = await import('../../../lib/toast') // simulé par le harnais
 const { default: ventesApi } = await import('../../../api/ventesApi')
 const { default: axios } = await import('../../../api/axios')
 const { default: crmApi } = await import('../../../api/crmApi')
@@ -304,6 +304,15 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     expect(bouton).toBeDisabled()
     expect(bouton.getAttribute('aria-describedby')).toBe('client-lien-raison')
     expect(ventesApi.whatsappPreviewDevis).not.toHaveBeenCalled()
+  })
+
+  it('L93 — le toit pas lu : l’attente, jamais « Aucun toit enregistré » ; l’avis levé dans l’atelier ne suit pas chez le client', async () => {
+    api.layout.mockRejectedValue(Object.assign(new Error('x'), { code: 'ECONNABORTED' }))
+    rendre()
+    await waitFor(() => expect(api.layout).toHaveBeenCalled())
+    await act(() => new Promise((r) => { setTimeout(r, 50) }))
+    expect(screen.getByTestId('client-sans-toit')).toHaveTextContent('Lecture du toit enregistré…')
+    expect(toast.dismiss).toHaveBeenCalled()
   })
 
   it('une simulation périmée retire les tuiles servies par elle ; sans toit, rien n’est dessiné', async () => {

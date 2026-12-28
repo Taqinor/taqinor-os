@@ -1,5 +1,6 @@
-import { Component, Suspense, lazy, useCallback, useMemo, useState } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { toast } from '../../../lib/toast'
 import { ContextePresentation } from '../atelier/coque/contexteCoque'
 import DecorClient from './DecorClient'
 import HabillageClient from './HabillageClient'
@@ -38,7 +39,7 @@ function VueClient2D({ id, donnees: d, etat, onReessayer = null }) {
         {/* ACAL1837 — l'attente de la 3D : un ciel et une silhouette, jamais le plan technique brut. */}
         {etat === 'attente' ? <AttenteScene /> : d.plan ? <PlanDessus plan={d.plan} /> : (
           <p className="cal-client-vide" data-testid="client-sans-toit">
-            {d.doc.etat === 'chargement' ? 'Lecture du toit enregistré…' : 'Aucun toit enregistré pour ce calepinage.'}
+            {d.doc.etat !== 'ok' ? 'Lecture du toit enregistré…' : 'Aucun toit enregistré pour ce calepinage.'}
           </p>
         )}
         <PuceProjet titre={d.titre} sousTitre={d.sousTitre} />
@@ -66,6 +67,8 @@ class GardeAtelier extends Component {
 }
 
 export default function VueClient({ webgl, chargerMoteur = undefined }) {
+  // L93 — un avis levé par l'atelier juste avant « Montrer au client » ne suit pas sur l'écran du client.
+  useEffect(() => { toast.dismiss() }, [])
   const { id } = useParams()
   const peut3d = useMemo(() => (webgl === undefined ? webglDisponible() : webgl), [webgl])
   const [contexteAtelier, setContexteAtelier] = useState(null)
