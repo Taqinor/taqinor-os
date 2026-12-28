@@ -27,7 +27,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
-import { insecable } from '../atelier/contexteAtelier'
+import { cleVerrouDevis, insecable, poserIssueDevis } from '../atelier/contexteAtelier'
 import PretAEnvoyer from './PretAEnvoyer'
 import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -893,6 +893,14 @@ describe('PretAEnvoyer — « Régler » mène à un écran qui existe (ACAL1703
     expect(bouton).not.toHaveTextContent(/Régler dans/)
     await userEvent.click(bouton)
     expect(screen.getByTestId('ou')).toHaveTextContent('/calepinage/205?onglet=documents')
+    // L94 (L93F-6) — le bouton du devis est verrouillé : la ligne dit la même raison ; verrou levé, elle se tait.
+    const ligne = screen.getByTestId('cal-pret-ligne-un_seul_chiffre')
+    const MOTIF = 'Choisissez d’abord une variante retenue.'
+    expect(ligne).not.toHaveTextContent(MOTIF)
+    act(() => poserIssueDevis(cleVerrouDevis(205), { motif: MOTIF }))
+    expect(ligne).toHaveTextContent(MOTIF)
+    act(() => poserIssueDevis(cleVerrouDevis(205), null))
+    expect(ligne).not.toHaveTextContent(MOTIF)
   })
 
   it('ACAL864 (20/12) — « Poser les panneaux » servi avec l’étape seule : le bouton est là et ouvre l’étape Panneaux', async () => {

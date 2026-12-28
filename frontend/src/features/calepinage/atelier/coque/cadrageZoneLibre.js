@@ -37,6 +37,7 @@ export function margesCouvertes(racine = typeof document !== 'undefined' ? docum
   const pastilleSurBarre = Boolean(rail && rail.width > rail.height && barreOutils?.height > 0)
   if (rail) piecesSurCarte(racine, carte, marges, pastilleSurBarre, rail.height > rail.width)
   marges.droite = Math.max(marges.droite, colonneDeLaPile(racine, carte))
+  boutonsDesBords(racine, carte, marges)
   garderUneZoneLibre(marges, 'haut', 'bas', carte.height)
   garderUneZoneLibre(marges, 'gauche', 'droite', carte.width)
   return marges
@@ -57,6 +58,20 @@ function colonneDeLaPile(racine, carte) {
     if (r && r.width > 0 && r.height > 0 && r.left < carte.right && r.right > carte.left) gauche = Math.min(gauche, r.left)
   }
   return Number.isFinite(gauche) ? pixels(carte.right - gauche + ECART_PX) : 0
+}
+
+/* L94 (W4, L93G-24) — en Expert, au bureau et à la tablette, la boussole et « Plein écran » sont au bord GAUCHE de la carte, le zoom au
+   bord droit : un toit large se cadrait jusque sous eux, et le coin couvert ne se prenait plus (le glissé partait du bouton). Chaque
+   bouton compte dans la marge du bord qu'il touche. En Guidé la pile est tout entière à droite, à la place de la maquette. */
+const BOUTONS_DES_BORDS = '.cal-carte-plein-ecran, #rp9-compass, .maplibregl-ctrl-top-right'
+function boutonsDesBords(racine, carte, marges) {
+  if (!racine.querySelector('.cal-coque[data-expert="1"]') || carte.width < 768) return
+  for (const el of racine.querySelectorAll(BOUTONS_DES_BORDS)) {
+    const r = el.closest('[hidden]') ? null : el.getBoundingClientRect()
+    if (!r || !(r.width > 0 && r.height > 0) || r.bottom <= carte.top || r.top >= carte.bottom) continue
+    if ((r.left + r.right) / 2 < (carte.left + carte.right) / 2) marges.gauche = Math.max(marges.gauche, pixels(r.right - carte.left + ECART_PX))
+    else marges.droite = Math.max(marges.droite, pixels(carte.right - r.left + ECART_PX))
+  }
 }
 
 /* Lot 48 (ACAL1982) — SCÈNE COURTE : au téléphone (390 × 664) un bandeau (alerte, « Brouillon d'un autre poste », site non

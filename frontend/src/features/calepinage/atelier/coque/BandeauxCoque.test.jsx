@@ -22,7 +22,7 @@ import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 import BarreProjet from './BarreProjet'
-import BoutonDevis from '../../BoutonDevis'
+import BoutonDevis, { ApercuResync } from '../../BoutonDevis'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -1792,5 +1792,41 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
       fireEvent.pointerDown(container.querySelector('nav'))
       expect(corps.style.marginTop).toBe('')
     } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L94 (V3, ACAL935) — une quantité tapée à la main se corrige dans le devis', () => {
+  const refus = (detail) => ({ statut: 'brouillon', changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } })
+  const rendre = (apercu) => render(<MemoryRouter><ApercuResync apercu={apercu} calepinageId={7} devisId={42} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
+  it('le lien ouvre le devis en modification sur la ligne nommée par le refus, jamais l’étape Électrique', () => {
+    rendre(refus("Ce devis chiffre 10 panneaux, le calepinage en pose 23. La quantité de « Panneau d'essai 710 W » a été saisie à la main."))
+    const lien = screen.getByTestId('cal-devis-resync-regler')
+    expect(lien).toHaveTextContent('Corriger la quantité dans le devis')
+    expect(lien).toHaveAttribute('href', `/ventes/devis/nouveau?edit=42&ligne=${encodeURIComponent("Panneau d'essai 710 W")}`)
+  })
+  it('aucune ligne nommée : le devis seul', () => {
+    rendre(refus('Ce devis chiffre 10 panneaux.'))
+    expect(screen.getByTestId('cal-devis-resync-regler')).toHaveAttribute('href', '/ventes/devis/nouveau?edit=42')
+  })
+})
+
+describe('L94 (W4, L93G-24) — en Expert, le toit se cadre entre les boutons des deux bords de la carte', () => {
+  // Boîtes relevées à 1440 × 900 : carte 108-1024, boussole 120-168, « Plein écran » 120-164, zoom 962-1008.
+  const monter = (expert, largeur = 916) => {
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><div id="rp9-map"></div><div id="rp9-compass"></div>`
+      + '<button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div>'
+    const poser = (sel, left, top, width, height) => { document.querySelector(sel).getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height }) }
+    poser('#rp9-map', 108, 316, largeur, 516)
+    poser('#rp9-compass', 120, 329, 48, 48)
+    poser('.cal-carte-plein-ecran', 120, 389, 44, 44)
+    poser('.maplibregl-ctrl-top-right', 962, 333, 46, 196)
+    const { gauche, droite } = margesCouvertes(document)
+    return { gauche, droite }
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+  it('marge gauche au-delà de la boussole, marge droite avant le zoom ; en Guidé et au téléphone, rien ne change', () => {
+    expect(monter('1')).toEqual({ gauche: 168 - 108 + 8, droite: 1024 - 962 + 8 })
+    expect(monter('0')).toEqual({ gauche: 0, droite: 0 })
+    expect(monter('1', 390)).toEqual({ gauche: 0, droite: 0 })
   })
 })

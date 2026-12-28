@@ -1080,11 +1080,19 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     // défile la ramène sous les yeux (au plus près, sans sauter en haut), au lieu de la laisser hors de l'écran.
     box.scrollIntoView?.({ block: 'nearest' });
   }
+  const premiereMajuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+  function nomDuModule(id: string): string {
+    const connu = [...(ctx.modulesDuDocument ?? []), ...catalogueAtelier.grises.map((g) => g.module)]
+      .find((m) => (m as ModuleDocument | null)?.id === id) as ModuleDocument | undefined;
+    return connu?.libelle ? `le module « ${connu.libelle} »` : 'le module de ce pan';
+  }
   function refusModulePan(source: AreaRecord): string | null {
     if (!source.moduleId) return null;
     const m = resoudreModuleDuPan(catalogueAtelier.choisissables, source.moduleId); // même règle que CALX109
     const c = estRefus(m) ? m : cotesDeModule(m);
-    return estRefus(c) ? `${source.label || source.id} : ${c.message}` : null;
+    // L94 (Q5) — un module sorti du catalogue est dit par son NOM (document, sinon catalogue), jamais par « produit-1041 ».
+    const brut = estRefus(c) ? c.message.replace(`Le module « ${source.moduleId} »`, premiereMajuscule(nomDuModule(source.moduleId))) : null;
+    return brut === null ? null : `${source.label || source.id} : ${brut}`;
   }
   ctx.dom.areasListEl?.addEventListener('click', (e) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>('[data-area-report]')?.dataset.areaReport;
@@ -1272,9 +1280,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       // que ce pan est revenu au module par défaut de son plein gré.
       if (a.moduleId && moduleSelectEl.value !== a.moduleId) {
         // T4-U4-007 — le module est NOMMÉ par son libellé (document, sinon catalogue), jamais par l'identifiant interne.
-        const connu = [...(ctx.modulesDuDocument ?? []), ...catalogueAtelier.grises.map((g) => g.module)]
-          .find((m) => (m as ModuleDocument | null)?.id === a.moduleId) as ModuleDocument | undefined;
-        const nom = connu?.libelle ? `le module « ${connu.libelle} »` : 'le module de ce pan';
+        const nom = nomDuModule(a.moduleId);
         // T4-U4-026 — `modulesDisponibles: null` = la LECTURE du catalogue a échoué (useAtelierBoot) : le module n'est
         // pas sorti du catalogue, il n'a pas pu être vérifié. Le geste est « Réessayer » de la barre d'enregistrement.
         direRefusModule(ctx.opts?.modulesDisponibles === null

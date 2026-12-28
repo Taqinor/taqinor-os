@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useEffect, useRef } from 'react'
 import { Trash2, ChevronUp, ChevronDown } from 'lucide-react'
 import {
   Button, IconButton, Input,
@@ -32,6 +32,30 @@ import ChampDecimal from './generator/ChampDecimal'
 // rendu (mêmes champs `step="any"`, formulaire noValidate côté parent
 // inchangé). R1-09/R1-10 : ces champs sont des `ChampDecimal` (texte à clavier
 // décimal) — un Chrome en anglais ou en arabe ne filtre plus la virgule.
+/* L94 (V3) — `?ligne=<désignation>` : le calepinage renvoie ici pour corriger LA quantité que sa mise à jour ne remplace
+   pas. La ligne nommée vient à l'écran, curseur dans « Qté », tant que la personne n'a pas mis le sien ailleurs. */
+const GESTES = ['pointerdown', 'keydown', 'wheel', 'touchstart']
+function useQuantiteVisee(designation) {
+  const cellule = useRef(null)
+  useEffect(() => {
+    const visee = new URLSearchParams(window.location.search).get('ligne')
+    if (!visee || visee.trim() !== (designation ?? '').trim()) return undefined
+    if (document.activeElement && document.activeElement !== document.body) return undefined
+    const champ = cellule.current?.querySelector('input')
+    const amener = () => { if (document.activeElement === champ) champ.scrollIntoView?.({ block: 'center' }) }
+    champ?.focus()
+    amener()
+    // Les blocs du dessus finissent de se remplir : la case est ramenée à chaque changement de hauteur, jusqu'au premier geste.
+    const guet = typeof ResizeObserver === 'function' ? new ResizeObserver(amener) : null
+    guet?.observe(champ?.closest('form') ?? document.body)
+    const cesser = () => { guet?.disconnect(); GESTES.forEach((g) => document.removeEventListener(g, cesser, true)) }
+    GESTES.forEach((g) => document.addEventListener(g, cesser, true))
+    return cesser
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'apparition de la ligne seulement, jamais pendant la frappe
+  }, [])
+  return cellule
+}
+
 function DevisLineRowImpl({
   line: l,
   produits,
@@ -69,6 +93,7 @@ function DevisLineRowImpl({
   onMoveUp,
   onMoveDown,
 }) {
+  const celluleQuantite = useQuantiteVisee(l.designation)
   const lineTtc = (parseFloat(l.quantite) || 0) * (parseFloat(l.prix_unit_ttc) || 0)
   // QJRREM — condition d'affichage = remise > 0 ET cette ligne compte dans les
   // totaux (`totalTtcRemise` non nul, posé par `ligneCompteDansTotaux` côté
@@ -278,7 +303,7 @@ function DevisLineRowImpl({
           </Select>
         </td>
       )}
-      <td data-label="Qté">
+      <td data-label="Qté" ref={celluleQuantite}>
         <ChampDecimal data-role="line-qty"
                className="h-[var(--control-h-sm)] ta-right" value={l.quantite}
                onValeur={v => onQuantiteChange(l._key, v)} />
