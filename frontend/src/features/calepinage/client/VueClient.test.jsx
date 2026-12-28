@@ -1504,7 +1504,8 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       + '<div class="cal-client-soleil-curseur"><span class="cal-client-soleil-quand"></span></div>'
       + '<div class="cal-client-soleil-piste"><input class="cal-pan-heure"></div><div class="cal-segmente"></div></div>'
       + '<div class="cal-client-nuit"><hr class="cal-client-marine-filet"><div class="cal-client-marine-grille"></div>'
-      + '<div class="cal-client-marine-mentions"></div></div></div>'
+      + '<span class="cal-client-marine-unite"></span><span class="cal-client-marine-valeur"><small></small></span>'
+      + '<div class="cal-client-marine-mentions"></div></div><span class="cal-client-mention"></span></div>'
     document.body.appendChild(hote)
     const bureau = [...source.sheet.cssRules].filter((r) => r.media && /min-width:\s*1024px/.test(r.media.mediaText))
       .flatMap((r) => [...r.cssRules])
