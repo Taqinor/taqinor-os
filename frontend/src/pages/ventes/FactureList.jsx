@@ -424,7 +424,7 @@ export default function FactureList() {
     canManage, peutEncaisser, wir183Busy,
     handleRemettreBrouillon, handleFacturerPenalites,
     openAbandonSolde, openRetourClient,
-    demanderAnnulation,
+    demanderAnnulation, relire,
     // ADRG18 - gestes de la ligne au code de leur route.
     peutModifier, peutPdf, peutExporter,
     // Passe-outre du directeur (03/12/2026) : supprimer / remettre en brouillon à tout statut.

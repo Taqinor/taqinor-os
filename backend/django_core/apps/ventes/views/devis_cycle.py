@@ -246,7 +246,7 @@ class DevisCycleActionsMixin:
         câble inhabituelle → 409 ``apercu_a_confirmer`` avec les deux totaux,
         puis le même appel avec ``total_confirme``."""
         from ..domain.cable_dc import ApercuAConfirmer
-        from ..domain.modifiabilite import DevisNonModifiable
+        from ..domain.modifiabilite import DevisNonModifiable, trace_si_change
         from ..domain.pipeline import reappliquer_lead
         from ..utils.corps import valider_corps
         devis = self.get_object()  # borné société
@@ -255,9 +255,10 @@ class DevisCycleActionsMixin:
             return refus
         corps = valider_corps(request, D.TotalConfirmeRequest)
         try:
-            resultat = reappliquer_lead(devis, user=request.user,
-                                        company=request.user.company,
-                                        total_confirme=corps.get('total_confirme'))
+            with trace_si_change(devis, request):
+                resultat = reappliquer_lead(
+                    devis, user=request.user, company=request.user.company,
+                    total_confirme=corps.get('total_confirme'))
         except ApercuAConfirmer as attente:
             return Response(attente.corps, status=status.HTTP_409_CONFLICT)
         except DevisNonModifiable as erreur:
@@ -274,12 +275,14 @@ class DevisCycleActionsMixin:
         """QJR588 — « Garder les valeurs du devis » : l'estampille est
         reposée sur les valeurs COURANTES du lead, rien d'autre (lignes et
         études octet-identiques). Figé → 409 ``devis_fige``."""
+        from ..domain.modifiabilite import trace_si_change
         from ..domain.pipeline import restamper_provenance
         devis = self.get_object()
         refus = self._refus_derive_fige(devis, request)
         if refus is not None:
             return refus
-        restamper_provenance(devis)
+        with trace_si_change(devis, request):
+            restamper_provenance(devis)
         return self._reponse_derive(request, devis, {
             'champs_repris': [], 'corrige_apres_envoi': False,
             'avertissements': []})

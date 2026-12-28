@@ -539,6 +539,9 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
                        IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                        serializers.ModelSerializer):
     champs_montants_achat = ('cout',)  # ALEC17 — coût interne : ``prix_achat_voir``
+    # Le Technicien complète un texte du bureau dont un montant lui est masqué :
+    # ses ajouts sont gardés, le montant reste à sa place.
+    champs_ajoutables = ('description', 'instructions')
     description = DescriptionTicket()
     # api-fuzz-full 24/10 — textes de modèle STRICTS (chaîne JSON seulement) :
     # leur motif publié exclut le caractère nul que DRF refuse (400).

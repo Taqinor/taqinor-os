@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5551, operations: 8437, components: 4345}
+counts: {paths: 5553, operations: 8439, components: 4345}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1789,6 +1789,7 @@ operations:
 - get /api/django/installations/chantiers/{id}/argent/ -> django_installations_chantiers_argent_retrieve
 - post /api/django/installations/chantiers/{id}/avancer-etape/ -> django_installations_chantiers_avancer_etape_create
 - get /api/django/installations/chantiers/{id}/besoin-materiel/ -> django_installations_chantiers_besoin_materiel_retrieve
+- get /api/django/installations/chantiers/{id}/changement-client/ -> django_installations_chantiers_changement_client_retrieve
 - post /api/django/installations/chantiers/{id}/checklist-photo/ -> django_installations_chantiers_checklist_photo_create
 - get /api/django/installations/chantiers/{id}/checklist/ -> django_installations_chantiers_checklist_retrieve
 - post /api/django/installations/chantiers/{id}/cocher-checklist/ -> django_installations_chantiers_cocher_checklist_create
@@ -6054,6 +6055,7 @@ operations:
 - get /api/v1/installations/chantiers/{id}/argent/ -> v1_installations_chantiers_argent_retrieve
 - post /api/v1/installations/chantiers/{id}/avancer-etape/ -> v1_installations_chantiers_avancer_etape_create
 - get /api/v1/installations/chantiers/{id}/besoin-materiel/ -> v1_installations_chantiers_besoin_materiel_retrieve
+- get /api/v1/installations/chantiers/{id}/changement-client/ -> v1_installations_chantiers_changement_client_retrieve
 - post /api/v1/installations/chantiers/{id}/checklist-photo/ -> v1_installations_chantiers_checklist_photo_create
 - get /api/v1/installations/chantiers/{id}/checklist/ -> v1_installations_chantiers_checklist_retrieve
 - post /api/v1/installations/chantiers/{id}/cocher-checklist/ -> v1_installations_chantiers_cocher_checklist_create
@@ -8813,6 +8815,7 @@ query_params:
   get /api/django/installations/chantiers/gantt/: ordering search
   get /api/django/installations/chantiers/planning-semaine/: debut
   get /api/django/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
+  get /api/django/installations/chantiers/{id}/changement-client/: client
   get /api/django/installations/chantiers/{id}/cout/: tarif_jour
   get /api/django/installations/chantiers/{id}/fil/: page
   get /api/django/installations/chantiers/{id}/historique/: ordering search
@@ -9688,6 +9691,7 @@ query_params:
   get /api/v1/installations/chantiers/gantt/: ordering search
   get /api/v1/installations/chantiers/planning-semaine/: debut
   get /api/v1/installations/chantiers/regime-suggestion/: hors_reseau kw_ac kwc niveau type_installation
+  get /api/v1/installations/chantiers/{id}/changement-client/: client
   get /api/v1/installations/chantiers/{id}/cout/: tarif_jour
   get /api/v1/installations/chantiers/{id}/fil/: page
   get /api/v1/installations/chantiers/{id}/historique/: ordering search

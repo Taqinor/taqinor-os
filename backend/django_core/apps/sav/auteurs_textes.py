@@ -26,21 +26,62 @@ def _modification(champ):
     return Q(kind=TicketActivity.Kind.MODIFICATION, field=champ[:100])
 
 
+#: Textes qu'un compte sans le droit COMPLÈTE (``TicketSerializer.champs_ajoutables``).
+COMPLETES = ('description', 'instructions')
+
+
+def rejouer(createur_id, lignes):
+    """Qui est l'auteur d'un texte COMPLÉTÉ, avant et après chaque ligne de son
+    journal (``(id, compte, avant, après)``, de la plus ancienne à la plus
+    récente) : ``[(id, auteur avant, auteur après)]``.
+
+    Compléter un texte ne fait pas de lui l'auteur du montant écrit par un
+    autre : tant qu'un montant de l'ancien texte y est encore, l'auteur est
+    inconnu (``None``) et le montant reste masqué, même au dernier compte."""
+    from core.montants_ecrits import portees_pour_lecteur_sans_droit
+    auteur, sortie = createur_id, []
+    for pk, compte, ancien, nouveau in lignes:
+        avant, ancien, nouveau = auteur, ancien or '', nouveau or ''
+        if compte != auteur:
+            garde = any(ancien[debut:fin] in nouveau
+                        for debut, fin in portees_pour_lecteur_sans_droit(ancien))
+            auteur = None if garde else compte
+        sortie.append((pk, avant, auteur))
+    return sortie
+
+
+def _journal(ticket_id, champ):
+    from .models import TicketActivity
+    return list(TicketActivity.objects.filter(_modification(champ), ticket_id=ticket_id)
+                .order_by('created_at', 'id')
+                .values_list('id', 'user_id', 'old_value', 'new_value'))
+
+
 def auteur_ticket(ticket, champ):
-    """Dernière ligne du journal sur le champ. Sans ligne : le créateur pour la
-    description et les instructions (saisies à la création, journalisées à
-    toute retouche), sinon inconnu. Le motif d'annulation se lit aussi dans
-    la note que pose l'annulation."""
+    """Dernière ligne du journal sur le champ. La description et les
+    instructions (saisies à la création, journalisées à toute retouche,
+    complétées par le Technicien) se rejouent depuis le créateur
+    (``rejouer``). Le motif d'annulation se lit aussi dans la note que pose
+    l'annulation."""
+    if champ in COMPLETES:
+        rejeu = rejouer(ticket.created_by_id, _journal(ticket.pk, champ))
+        return rejeu[-1][2] if rejeu else ticket.created_by_id
     condition = _modification(champ)
     if champ == 'motif_annulation':
         condition |= Q(body=f'Ticket annulé : {ticket.motif_annulation}')
-    trouve, user_id = _dernier_auteur(ticket.pk, condition)
-    if trouve or champ not in ('description', 'instructions'):
-        return user_id
-    return ticket.created_by_id
+    return _dernier_auteur(ticket.pk, condition)[1]
 
 
 def auteur_activite(activite, champ):
+    """L'auteur d'une ligne d'historique est celui qui l'a produite ; ses
+    valeurs avant / après d'un texte complété ont l'auteur que ce texte avait
+    alors (``rejouer``)."""
+    if activite.field in COMPLETES and champ in ('old_value', 'new_value'):
+        for pk, avant, apres in rejouer(activite.ticket.created_by_id,
+                                        _journal(activite.ticket_id, activite.field)):
+            if pk == activite.pk:
+                return avant if champ == 'old_value' else apres
+        return None
     return activite.user_id
 
 

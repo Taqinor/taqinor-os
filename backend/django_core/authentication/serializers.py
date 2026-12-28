@@ -9,6 +9,7 @@ from core.champs_stricts import (
 from core.unicite import UniciteEn409Mixin
 from .equipes_structure import recalculer_hierarchie
 from .models import CustomUser, Company, UserSession
+from .permissions import codes_du_directeur
 from .role_tiers import exiger_retrait_directeur
 from .telephone import TelephoneChamp
 
@@ -503,6 +504,17 @@ class UserSerializer(IdInconnu404Mixin, UniciteEn409Mixin, ChampsStrictsMixin,
             exiger_courriel(getattr(request, 'user', None), self.instance, value)
         return value
 
+    def validate_is_active(self, value):
+        """D-CHL5-95 — la garde de désactivation, sur la valeur que DRF a LUE :
+        une case absente d'un formulaire envoyé en PUT vaut aussi « non »."""
+        request = self.context.get('request')
+        if self.instance is not None and request is not None \
+                and self.instance.is_active and not value:
+            from .services import exiger_compte_conserve
+            exiger_compte_conserve(
+                getattr(request, 'user', None), self.instance, desactive=True)
+        return value
+
     def validate_fonction(self, value):
         """Organigramme — la fonction est une fonction ACTIVE de la société
         de l'acteur. Un id d'ailleurs ou archivé reçoit la réponse d'un id
@@ -713,7 +725,11 @@ class MeSerializer(UserSerializer):
     prise en main en cours : le frontend ne demande la liste de suivi que dans
     ce cas (elle répond 403 aux autres). Ni l'une ni l'autre ne figure dans
     ``UserSerializer`` : la liste d'équipe (UserViewSet) n'expose rien de plus
-    qu'avant."""
+    qu'avant.
+
+    ``permissions`` (D-CHL5-95) : un super-utilisateur compte toujours pour un
+    Directeur, quel que soit son rôle ou sans rôle. Le serveur accepte déjà ses
+    gestes ; l'écran, qui ne lit que cette liste, les lui offre donc aussi."""
     mobile_home_route_suggeree = serializers.SerializerMethodField()
     accompagne = serializers.SerializerMethodField()
 
@@ -721,6 +737,10 @@ class MeSerializer(UserSerializer):
         _calculees = ('mobile_home_route_suggeree', 'accompagne')
         fields = UserSerializer.Meta.fields + _calculees
         read_only_fields = UserSerializer.Meta.read_only_fields + _calculees
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_permissions(self, obj):
+        return codes_du_directeur() if obj.is_superuser else super().get_permissions(obj)
 
     @extend_schema_field(serializers.CharField())
     def get_mobile_home_route_suggeree(self, obj):

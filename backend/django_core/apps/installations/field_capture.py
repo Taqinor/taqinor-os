@@ -64,6 +64,7 @@ def raison_serie_en_double(company, numero, *, exclude_id=None):
 
 #: Revue chantier 26/10/2026 — bornes des caractéristiques de plaque.
 CARACTERISTIQUES_MAX_CLES = 10
+CARACTERISTIQUES_MAX_VALEUR = 255
 MESSAGE_SERIE_SANS_COMPOSANT = (
     "Choisissez le composant (produit) ou saisissez sa désignation.")
 CAPTURE_SOURCES = ('scan', 'saisie', 'photo')
@@ -71,6 +72,11 @@ CAPTURE_SOURCES = ('scan', 'saisie', 'photo')
 
 def _refuse_constante(nom):
     raise ValueError(f'constante JSON refusée : {nom}')
+
+
+def cle_de_caracteristique(cle):
+    """La clé telle qu'elle s'enregistre : sans NUL, rognée à 40."""
+    return cle.replace('\x00', '').strip()[:40]
 
 
 def valider_caracteristiques(valeur):
@@ -109,9 +115,9 @@ def valider_caracteristiques(valeur):
         # api-fuzz-full 27/10 (ENF11) : la forme des CLÉS est inexprimable au
         # schéma OpenAPI 3.0 (pas de ``propertyNames``) — nettoyée comme les
         # valeurs (sans NUL, rognée à 40, vide ignorée), jamais refusée.
-        cle = cle.replace('\x00', '').strip()[:40]
+        cle = cle_de_caracteristique(cle)
         if isinstance(val, str):
-            val = val.strip()[:255]
+            val = val.strip()[:CARACTERISTIQUES_MAX_VALEUR]
             if not val:
                 continue
         if not cle:

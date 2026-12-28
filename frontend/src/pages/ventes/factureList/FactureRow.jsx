@@ -105,8 +105,9 @@ export default function FactureRow({ f, ctx }) {
     estDirecteur,
   } = ctx
   // VNT46 - gestes de la facture (annuler / supprimer / reçu) : état local de la
-  // ligne, erreur rendue SOUS la facture, aucun toast.
-  const actions = useActionsVente()
+  // ligne, erreur rendue SOUS la facture, aucun toast. Après un geste : liste ET
+  // tuiles d'argent (`relire` de l'écran), jamais la liste seule.
+  const actions = useActionsVente({ onSucces: ctx.relire })
   const [annulOuvert, setAnnulOuvert] = useState(false)
   const [annulMsg, setAnnulMsg] = useState(null)
   const [directiveRequise, setDirectiveRequise] = useState(false)
