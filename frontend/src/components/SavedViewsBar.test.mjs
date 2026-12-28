@@ -49,7 +49,7 @@ test('ClientList : consomme SavedViewsBar + SaveViewButton (plus de balisage inl
 })
 
 test('LeadsPage : en-tête démote Doublons/Importer/Exporter dans un menu « ⋯ » (DropdownMenu)', () => {
-  assert.match(LEADS_SRC, /<DropdownMenu>/)
+  assert.match(LEADS_SRC, /<DropdownMenu[ >]/)
   assert.match(LEADS_SRC, /onSelect=\{\(\) => setShowDoublons\(true\)\}/)
   assert.match(LEADS_SRC, /onSelect=\{\(\) => setShowImport\(true\)\}/)
   assert.match(LEADS_SRC, /onSelect=\{exportFiltered\}/)

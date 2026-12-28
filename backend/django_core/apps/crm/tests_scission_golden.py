@@ -845,6 +845,7 @@ class ScissionGoldenHttpTests(TestCase):
              'leads/kpi-premier-contact/', 'lead'),
             ('GET leads visites', f'leads/{l1}/visites/', 'lead'),
             ('GET leads doublons', 'leads/doublons/', 'lead'),
+            ('GET leads sla-breach', 'leads/sla-breach/', 'lead'),
             ('GET relance-etapes', 'relance-etapes/', 'etape'),
             ('GET relance-etapes suivi',
              f'relance-etapes/suivi/?{periode}', 'etape'),

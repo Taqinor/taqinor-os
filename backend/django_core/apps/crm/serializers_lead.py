@@ -104,6 +104,13 @@ _MSG_PUISSANCE_SOUSCRITE = (
     "Laissez le champ vide si elle n'est pas connue.")
 
 
+def _comparable(valeur):
+    """Vide = ``None`` ; une liste (M2M) se compare sans ordre."""
+    if isinstance(valeur, list):
+        return sorted(valeur, key=repr)
+    return None if valeur == '' else valeur
+
+
 class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                      _CompanyScopedRelationsMixin,
                      VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
@@ -724,6 +731,11 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                     if refus:
                         raise ConflitEtat({'parc_raison': [refus]})
                     self._parc_raison = raison
+                # L5F-274 — annuler un passage au Froid rend aussi le parcage
+                # d'avant (voir ``update``) ; une sortie ordinaire le garde.
+                self._froid_annule = (
+                    undo and current == stage_mod.COLD
+                    and self._undo_of_last_stage_change(current, target))
         # ORDRE FONDATEUR (24/08/2026) — le GPS ne doit JAMAIS être écrasé ni
         # supplanté par l'adresse. Le Lead Workspace (LW9, draftCore.js) ne
         # PATCH déjà que les clés réellement modifiées (dirty keys) — éditer
@@ -1249,9 +1261,52 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             parquer_lead(
                 lead, self._parc_raison, None,
                 getattr(self.context.get('request'), 'user', None), journal=False)
+        if getattr(self, '_froid_annule', False):  # L5F-274
+            from .fiche_ecritures import defaire_parcage_du_froid
+            defaire_parcage_du_froid(
+                lead, getattr(self.context.get('request'), 'user', None))
         reprendre_cadence_si_numero_ajoute(
             lead, numero_avant, getattr(self.context.get('request'), 'user', None))
         return lead
+
+    def _conflit(self, actuelle):
+        """L5F-279 — le 409 de version dépassée (NTPLT17) NOMME en plus les
+        champs ENVOYÉS dont la valeur diffère de la fiche actuelle. Le serveur
+        ne connaît pas l'état lu par le client : il ne dit pas QUI a changé."""
+        conflit = super()._conflit(actuelle)
+        conflit.detail['champs_changes'] = self._champs_changes(
+            conflit.detail['actuel'])
+        return conflit
+
+    def _champs_changes(self, actuel):
+        """Valeurs prises dans ``actuel`` (masqué pour ce compte). Un champ
+        masqué est listé SANS comparaison : sinon la liste permettrait de
+        deviner la coordonnée cachée."""
+        from .selectors import libelle_champ_lead
+        masques = self.PII_FIELDS if self._pii_masked() else ()
+        changes = []
+        for champ in self.initial_data:
+            # Un client peut renvoyer la fiche ENTIÈRE : ``actuel`` porte aussi
+            # des clés calculées (``avertissements``) ou en lecture seule.
+            if (champ == 'lock_version' or champ not in actuel
+                    or champ not in self.fields):
+                continue
+            # Un champ masqué est en lecture seule pour ce compte : listé quand
+            # même (ci-dessus), jamais comparé.
+            if champ not in masques:
+                field = self.fields[champ]
+                if field.read_only or field.source not in self.validated_data:
+                    continue
+                voulu = self.validated_data[field.source]
+                if voulu is not None:
+                    voulu = field.to_representation(voulu)
+                if _comparable(voulu) == _comparable(actuel[champ]):
+                    continue
+            changes.append({
+                'champ': champ,
+                'libelle': libelle_champ_lead(champ) or champ,
+                'valeur_actuelle': actuel[champ]})
+        return changes
 
     # FG20 — coordonnées personnelles masquées sans ``client_pii_voir``.
     # CRX19 — SOURCE UNIQUE (module) partagée avec le masquage du chatter :
@@ -1475,7 +1530,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         rows = (
             obj.activites
             .select_related('user', 'attachment')
-            .order_by('-pinned', '-created_at')[:50]
+            .order_by('-pinned', '-created_at', '-id')[:50]
         )
         return LeadActivitySerializer(
             rows, many=True, context=self.context).data

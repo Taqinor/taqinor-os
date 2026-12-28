@@ -1,15 +1,20 @@
 """Tests for the CRM Lead/Opportunity model and API."""
 import datetime
+
 from django.conf import settings
+from django.db import connection
 from django.utils import timezone
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.tasks import reancrer_relances_demo
-from apps.crm.models import Client, Lead
+from apps.crm.models import Client, Lead, LeadActivity
+from apps.crm.selectors import libelle_champ_lead
+from apps.crm.serializers import LeadSerializer
 from apps.crm import stages
 
 User = get_user_model()
@@ -1339,6 +1344,34 @@ class ReancrerRelancesDemoTest(TestCase):
         reancrer_relances_demo(today=self.today)
         self.assertEqual(reancrer_relances_demo(today=self.today), 0)
 
+    def test_relance_reancree_depasse_la_version_lue(self):
+        """L5F-282 — la fiche lue avant la tâche ne remet pas en silence
+        l'ancienne date de relance."""
+        lead = self.leads_demo[0]
+        user = User.objects.create_user(
+            username='l5f282-demo', password='x', role_legacy='responsable',
+            company=self.demo)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        url = f'/api/django/crm/leads/{lead.pk}/'
+        vue = api.get(url).data['lock_version']
+        reancrer_relances_demo(today=self.today)
+        lead.refresh_from_db()
+        ancree = lead.relance_date
+        voulue = self.today + datetime.timedelta(days=9)
+        corps = {'relance_date': voulue.isoformat(), 'lock_version': vue}
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, ancree)
+        corps['lock_version'] = api.get(url).data['lock_version']
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, voulue)
+
     def test_beat_et_route_declares(self):
         from erp_agentique.celery import app
         taches = {v['task'] for v in app.conf.beat_schedule.values()}
@@ -1427,3 +1460,178 @@ class HistoriqueNomCompletTests(__import__("django.test", fromlist=["x"]).Simple
         from apps.crm.serializers import nom_affichable_responsable
         self.assertEqual(nom_affichable_responsable(self._user()), 'Meryem Alaoui')
         self.assertIsNone(nom_affichable_responsable(None))
+
+
+class TestLeadVersionDepassee(TestCase):
+    """L5F-279 — le 409 d'un PATCH sur une version dépassée (refus NTPLT17,
+    déjà en place) NOMME les champs envoyés qui diffèrent de la fiche."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, SCOPE_SELF)
+        self.company = make_company('l5f279-co', 'L5F279 Solaire')
+        self.autre = make_company('l5f279-autre', 'L5F279 Voisine')
+        self.resp = User.objects.create_user(
+            username='l5f279-resp', password='x', role_legacy='responsable',
+            company=self.company)
+        sans_pii = Role.objects.create(
+            company=self.company, nom='Sans PII', permissions=[
+                p for p in COMMERCIAL_PERMISSIONS if p != 'client_pii_voir'])
+        self.masque = User.objects.create_user(
+            username='l5f279-masque', password='x', company=self.company,
+            role=sans_pii)
+        borne = Role.objects.create(
+            company=self.company, nom='Portée propre',
+            permissions=list(COMMERCIAL_PERMISSIONS) + [SCOPE_SELF])
+        self.borne = User.objects.create_user(
+            username='l5f279-borne', password='x', company=self.company,
+            role=borne)
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Verrou', ville='Oujda',
+            telephone='+212662000111', owner=self.masque)
+        self.url = f'/api/django/crm/leads/{self.lead.pk}/'
+
+    def _api(self, user=None):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(user or self.resp)}'))
+        return api
+
+    def test_second_onglet_refuse_et_champs_nommes(self):
+        premier, second = self._api(), self._api()
+        v1 = premier.get(self.url).data['lock_version']
+        v2 = second.get(self.url).data['lock_version']
+        self.assertEqual(v1, v2)
+        r = premier.patch(
+            self.url, {'ville': 'Rabat', 'lock_version': v1}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = LeadActivity.objects.filter(lead=self.lead).count()
+        r = second.patch(
+            self.url, {'ville': 'Fès', 'nom': 'Verrou', 'lock_version': v2},
+            format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertEqual(
+            LeadActivity.objects.filter(lead=self.lead).count(), lignes)
+        # ``nom`` est envoyé à sa valeur actuelle : il n'est pas listé.
+        self.assertEqual(r.json()['champs_changes'], [{
+            'champ': 'ville', 'libelle': libelle_champ_lead('ville'),
+            'valeur_actuelle': 'Rabat'}])
+
+    def test_fiche_entiere_renvoyee_sur_version_depassee_409(self):
+        """Un client renvoie TOUTE la fiche lue (clés en lecture seule et
+        calculées comprises, dont ``avertissements``) avec une version
+        dépassée : 409, et seuls des champs écrivables sont nommés."""
+        Lead.objects.filter(pk=self.lead.pk).update(
+            type_installation='residentiel', conso_mensuelle_kwh=100000,
+            facture_hiver=500)
+        api = self._api()
+        corps = api.get(self.url).json()
+        self.assertIn('avertissements', corps)
+        autre = self._api().patch(self.url, {'ville': 'Rabat'}, format='json')
+        self.assertEqual(autre.status_code, 200, autre.data)
+        corps['ville'] = 'Fès'
+        r = api.patch(self.url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        champs = [c['champ'] for c in r.json()['champs_changes']]
+        self.assertIn('ville', champs)
+        fields = LeadSerializer(Lead.objects.get(pk=self.lead.pk)).fields
+        self.assertEqual(
+            [c for c in champs if c not in fields or fields[c].read_only], [])
+
+    def test_sans_version_accepte_et_la_version_monte(self):
+        api = self._api()
+        v0 = api.get(self.url).data['lock_version']
+        r = api.patch(self.url, {'ville': 'Rabat'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertGreater(self.lead.lock_version, v0)
+        # La version rendue est celle de la base (l'écran la renvoie telle
+        # quelle), y compris après un changement d'étape et ses effets.
+        r = api.patch(self.url, {'stage': stages.CONTACTED}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(r.data['lock_version'], self.lead.lock_version)
+
+    def test_budget_de_requetes_accepte_et_refuse(self):
+        """L5F-279 — surcoût fixe du verrou sur un PATCH accepté, et plafond
+        du refus 409."""
+        jumeaux = [Lead.objects.create(
+            company=self.company, nom='Jumeau', ville='Oujda',
+            telephone=f'+21266200099{i}', owner=self.masque) for i in range(2)]
+        api = self._api()
+        # Amorçage : les caches de la première requête ne comptent pas.
+        self.assertEqual(api.patch(
+            self.url, {'ville': 'Taza'}, format='json').status_code, 200)
+
+        def mesurer(lead, corps, attendu):
+            with CaptureQueriesContext(connection) as ctx:
+                r = api.patch(f'/api/django/crm/leads/{lead.pk}/', corps,
+                              format='json')
+            self.assertEqual(r.status_code, attendu, r.data)
+            return len(ctx.captured_queries)
+
+        sans = mesurer(jumeaux[0], {'ville': 'Rabat'}, 200)
+        avec = mesurer(jumeaux[1], {
+            'ville': 'Rabat',
+            'lock_version': Lead.objects.get(pk=jumeaux[1].pk).lock_version,
+        }, 200)
+        refus = mesurer(jumeaux[1], {'ville': 'Fès', 'lock_version': 0}, 409)
+        # La version coûte 4 requêtes, jamais davantage : sa lecture après
+        # validation, puis point de sauvegarde, relecture verrouillée et
+        # libération à l'écriture (``core.mixins``, commun à tout le dépôt).
+        self.assertEqual(avec, sans + 4)
+        self.assertLessEqual(refus, 20)  # 17 mesurées
+
+    def test_compte_sans_pii_valeur_masquee(self):
+        v0 = self.lead.lock_version
+        self.lead.telephone = '+212662000222'
+        self.lead.save()
+        api = self._api(self.masque)
+        rendus = []
+        # Une supposition juste et une fausse donnent la même réponse.
+        for essai in ('+212662000222', '+212662000333'):
+            r = api.patch(
+                self.url, {'telephone': essai, 'lock_version': v0},
+                format='json')
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('662000222', r.content.decode())
+            rendus.append(r.json()['champs_changes'])
+        self.assertEqual(rendus[0], rendus[1])
+        self.assertEqual(rendus[0], [{
+            'champ': 'telephone', 'libelle': libelle_champ_lead('telephone'),
+            'valeur_actuelle': None}])
+
+    def test_hors_societe_ou_hors_portee_404_jamais_409(self):
+        etranger = Lead.objects.create(company=self.autre, nom='Ailleurs')
+        etranger.save()
+        corps = {'ville': 'Fès', 'lock_version': 0}
+        r = self._api().patch(
+            f'/api/django/crm/leads/{etranger.pk}/', corps, format='json')
+        self.assertEqual(r.status_code, 404, r.data)
+        self.lead.save()
+        r = self._api(self.borne).patch(self.url, corps, format='json')
+        self.assertEqual(r.status_code, 404, r.data)
+
+    def test_deux_copies_perimees_ecrivent_la_meme_version(self):
+        """L5F-282 — DÉFAUT CONNU, figé tel qu'il est, à ne pas prendre pour
+        la règle : ``core.champs_plateforme.VerrouOptimisteMixin.save`` calcule
+        la version depuis la copie EN MÉMOIRE. Deux copies lues à v écrivent
+        toutes deux v+1. Inscrit au plan transverse ; quand ``core`` sera
+        corrigé, attendre ``v + 2`` à la dernière assertion."""
+        v = Lead.objects.get(pk=self.lead.pk).lock_version
+        premiere = Lead.objects.get(pk=self.lead.pk)
+        seconde = Lead.objects.get(pk=self.lead.pk)
+        premiere.nom = 'Verrou bis'
+        premiere.save(update_fields=['nom'])
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.lock_version, v + 1)
+        seconde.ville = 'Rabat'
+        seconde.save(update_fields=['ville'])
+        self.lead.refresh_from_db()
+        self.assertEqual((self.lead.nom, self.lead.ville), ('Verrou bis', 'Rabat'))
+        self.assertEqual(self.lead.lock_version, v + 1)  # DÉFAUT : v + 2

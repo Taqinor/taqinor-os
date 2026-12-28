@@ -39,6 +39,7 @@ from .cadence_plan import (
 from .fiche_funnel import avancer_stage_lead_vers
 from .cadence_reperes import (
     LIBELLE_FAIRE_SIGNER_AVENANT,
+    MOTIF_PASSE_EN_FROID,
     OUTCOME_VISITE_ACCEPTEE,
     annuler_etapes_moteur_ouvertes,
     est_cloture_d_etape_visite,
@@ -399,7 +400,7 @@ def _arreter_cadence_on_stage_change(sender, lead, old_stage, new_stage, user,
             arreter_cadence(lead, user=user, motif='lead signé')
         elif new_stage == stages.COLD:
             # ACVI38 — tout sauf les réveils, le filet ``generique`` compris.
-            arreter_cadence(lead, user=user, motif='lead passé en froid',
+            arreter_cadence(lead, user=user, motif=MOTIF_PASSE_EN_FROID,
                             garder=Q(cadence='reveil'))
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(

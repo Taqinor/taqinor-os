@@ -49,6 +49,7 @@ from .cadence_reperes import (
     _CLOTURE_TAGS,
     _LIBELLES_FILET_HORS_GABARIT,
     _canal_effectif,
+    _lead_premier_argument,
     est_etape_de_visite,
     ordre_prochaine_touche,
     q_visite,
@@ -64,10 +65,15 @@ from .fiche_funnel import (
 )
 from .leads_doublons import find_duplicates_by_contact
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .tasks import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
 from .activity import creer_activite, journal_systeme
 
 logger = logging.getLogger(__name__)
+
+#: L5S-229 — l'arrêt et la ligne de journal qui date le geste lisent deux
+#: fois l'horloge : ``traite_le`` peut précéder ``depuis`` d'un rien.
+TOLERANCE_REOUVERTURE = datetime.timedelta(seconds=5)
 
 
 def sync_relance_activity(lead, user):
@@ -968,6 +974,46 @@ def arreter_cadence(lead, *, user, motif, cadences=None, exclure=None, garder=No
     # ACRM37 — LE recalage unique de la file (``_recaler_file``).
     _recaler_file(lead, user)
     return len(pks)
+
+
+@_sous_verrou_du_lead(_lead_premier_argument)
+def rouvrir_touches_arretees(lead, user, *, motif, depuis):
+    """L5S-229 — défait ``arreter_cadence(motif=…)`` : repasse À FAIRE, dates
+    inchangées, les touches ANNULÉES sous ``motif`` depuis ``depuis`` et sans
+    auteur (traitée à la main = laissée). Un barreau déjà ouvert n'est pas
+    doublé. La note écrasée par l'arrêt n'est pas rendue. Rien pour un lead
+    opposé, d'exemple, archivé, supprimé, perdu ou signé. Renvoie les touches."""
+    lead.refresh_from_db(fields=[
+        'stage', 'perdu', 'is_archived', 'is_deleted', 'ne_plus_contacter',
+        'relance_date', 'saisies_humaines'])
+    if (not peut_contacter(lead) or lead.is_archived or lead.is_deleted
+            or lead.perdu or lead.stage == stages.SIGNED):
+        return []
+    touches = RelanceEtape.objects.filter(company=lead.company_id, lead=lead)
+
+    def _barreau(etape):
+        return (etape.cadence, etape.ordre, etape.devis_id, etape.cle)
+
+    pris = {_barreau(e) for e in touches.filter(statut=RelanceEtape.Statut.A_FAIRE)}
+    rouvertes = []
+    for etape in touches.filter(
+            statut=RelanceEtape.Statut.ANNULEE, traite_par__isnull=True,
+            note=(motif or '')[:500],
+            traite_le__gte=depuis - TOLERANCE_REOUVERTURE).order_by('pk'):
+        if _barreau(etape) not in pris:
+            pris.add(_barreau(etape))
+            etape.statut = RelanceEtape.Statut.A_FAIRE
+            etape.note, etape.traite_le = '', None
+            rouvertes.append(etape)
+    if not rouvertes:
+        return []
+    touches.filter(pk__in=[e.pk for e in rouvertes]).update(
+        statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+    journal_systeme(
+        company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
+        body=f'Arrêt annulé ({motif}) : {len(rouvertes)} touche(s) remise(s) à faire.')
+    _recaler_file(lead, user)
+    return rouvertes
 
 
 def arreter_cadence_du_lead_id(lead_id, *, company=None, user=None, motif='',
