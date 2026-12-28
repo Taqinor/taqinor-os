@@ -13,17 +13,23 @@ réponse 409 historique conservée).
 API réelle ; aucun mock.
 """
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 
-from apps.crm.models import Lead, LeadActivity, LeadTag, MotifPerte
+from apps.crm.models import (
+    Canal, Lead, LeadActivity, LeadTag, MotifPerte, MotifPerteStandardPropose,
+)
+from apps.crm.referentiels_views import _DEFAULT_MOTIFS_PERTE
 
 User = get_user_model()
 TAGS = '/api/django/crm/tags/'
 MOTIFS = '/api/django/crm/motifs-perte/'
+CANAUX = '/api/django/crm/canaux/'
 
 
 def _lignes(resp):
@@ -139,3 +145,175 @@ class ReferentielsTests(TestCase):
         self._renommer_puis_enregistrer(
             MOTIFS, motif, 'Concurrent moins cher', lead, 'motif_perte',
             'Prix')
+
+
+class _UsageBase(TestCase):
+    """L5F-288 — société où rien ne s'amorce : les listes ne contiennent que
+    les lignes créées par le test."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='L5F288 Solaire', slug='l5f288-referentiels')
+        self.autre = Company.objects.create(
+            nom='L5F288 Voisine', slug='l5f288-voisine')
+        self.admin = User.objects.create_user(
+            username='l5f288-admin', password='x', company=self.company,
+            role_legacy='admin')
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.admin)}'))
+        for nom, _junk in _DEFAULT_MOTIFS_PERTE:
+            MotifPerteStandardPropose.objects.create(
+                company=self.company, nom=nom)
+
+    def _lead(self, company=None, **champs):
+        """Un lead dont les valeurs sont écrites TELLES QUELLES en base."""
+        lead = Lead.objects.create(company=company or self.company,
+                                   nom='Fictif')
+        Lead.all_objects.filter(pk=lead.pk).update(**champs)
+        return lead
+
+
+class UsageValeurTests(_UsageBase):
+    """L5F-288 — gel : la valeur de ``en_usage`` de chaque liste."""
+
+    def _reponse(self, url, lignes):
+        resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertEqual(resp.json(), {
+            'count': len(lignes), 'next': None, 'previous': None,
+            'results': lignes})
+
+    def _pieges(self, **champs):
+        """Les leads qui ne comptent JAMAIS, avec la valeur exacte."""
+        self._lead(is_deleted=True, **champs)
+        self._lead(exemple=True, **champs)
+        self._lead(company=self.autre, **champs)
+
+    def test_motifs(self):
+        refs = [MotifPerte.objects.create(company=self.company, nom=nom)
+                for nom in ('  Bordé  ', 'Inutilisé', 'Zinc', '   ')]
+        self._lead(motif_perte='Zinc')
+        self._lead(motif_perte='ZINC')
+        self._lead(motif_perte='zinc', is_archived=True)
+        self._lead(motif_perte=' Zinc ')
+        self._lead(motif_perte='Zinc plus')
+        self._lead(motif_perte='BORDÉ')
+        self._lead(motif_perte='')
+        self._pieges(motif_perte='Zinc')
+        attendu = {'   ': 0, '  Bordé  ': 1, 'Inutilisé': 0, 'Zinc': 3}
+        noms = list(MotifPerte.objects.filter(company=self.company)
+                    .values_list('nom', flat=True))
+        par_nom = {r.nom: r for r in refs}
+        self._reponse(MOTIFS, [
+            {'id': par_nom[n].pk, 'nom': n, 'archived': False,
+             'est_junk': False, 'en_usage': attendu[n]} for n in noms])
+
+    def test_etiquettes(self):
+        attendu = {
+            ' Toiture ': 3, 'Grande Straße': 0, 'Inutile': 0,
+            'Kelvin k': 0, 'Vue, mer': 0, 'Étage': 2, 'Ferme': 1,
+            'Straße': 1,
+        }
+        refs = {nom: LeadTag.objects.create(company=self.company, nom=nom)
+                for nom in attendu}
+        self._lead(tags='Ferme,  toiture ,VIP')
+        self._lead(tags='TOITURE, Toiture')
+        self._lead(tags='Toiture', is_archived=True)
+        self._lead(tags='Toiture plate, Étagère, Vue, mer')
+        self._lead(tags='étage')
+        self._lead(tags='VIP, ÉTAGE')
+        self._lead(tags='GRANDE STRASSE')
+        self._lead(tags='straße')
+        self._lead(tags='Kelvin \u212a')
+        self._lead(tags='')
+        self._lead(tags=None)
+        self._pieges(tags='Toiture, Inutile')
+        noms = list(LeadTag.objects.filter(company=self.company)
+                    .values_list('nom', flat=True))
+        self._reponse(TAGS, [
+            {'id': refs[n].pk, 'nom': n, 'couleur': '', 'archived': False,
+             'en_usage': attendu[n]} for n in noms])
+
+    def test_canaux(self):
+        attendu = [('site_web', 2), ('inutile', 0), ('Autre', 1),
+                   ('bordé ', 0)]
+        refs = [Canal.objects.create(company=self.company, cle=cle,
+                                     libelle=cle, ordre=i)
+                for i, (cle, _n) in enumerate(attendu)]
+        self._lead(canal='site_web')
+        self._lead(canal='site_web', is_archived=True)
+        self._lead(canal='SITE_WEB')
+        self._lead(canal=' site_web')
+        self._lead(canal='Autre')
+        self._lead(canal='bordé')
+        self._lead(canal=None)
+        self._pieges(canal='site_web')
+        self._reponse(CANAUX, [
+            {'id': ref.pk, 'cle': ref.cle, 'libelle': ref.libelle,
+             'ordre': ref.ordre, 'protege': False, 'archived': False,
+             'en_usage': n} for ref, (_cle, n) in zip(refs, attendu)])
+
+    def test_superutilisateur_sans_societe(self):
+        """Il voit toutes les sociétés : chaque ligne compte la SIENNE."""
+        refs = [Canal.objects.create(company=c, cle='grange', libelle='G')
+                for c in (self.company, self.autre)]
+        self._lead(canal='grange')
+        self._lead(company=self.autre, canal='grange')
+        self._lead(company=self.autre, canal='grange')
+        plateforme = User.objects.create_superuser(
+            username='l5f288-plateforme', password='x', email='p@example.com')
+        self.api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(plateforme)}'))
+        vus = {r['id']: r['en_usage'] for r in _lignes(self.api.get(CANAUX))}
+        self.assertEqual((vus[refs[0].pk], vus[refs[1].pk]), (1, 2))
+
+    def test_detail_et_ecritures(self):
+        self._lead(tags='Grange, VIP', motif_perte='GRANGE', canal='grange')
+        for url, corps in (
+                (TAGS, {'nom': 'Grange'}), (MOTIFS, {'nom': 'Grange'}),
+                (CANAUX, {'cle': 'grange', 'libelle': 'Grange'})):
+            with self.subTest(url=url):
+                cree = self.api.post(url, corps, format='json')
+                self.assertEqual(cree.status_code, 201, cree.content)
+                self.assertEqual(cree.json()['en_usage'], 1)
+                fiche = f"{url}{cree.json()['id']}/"
+                self.assertEqual(self.api.get(fiche).json()['en_usage'], 1)
+                modifie = self.api.patch(fiche, {'archived': True},
+                                         format='json')
+                self.assertEqual(modifie.json()['en_usage'], 1)
+
+
+class UsageBudgetTests(_UsageBase):
+    """L5F-288 — le nombre de requêtes d'une liste ne dépend pas du nombre
+    de lignes."""
+
+    def _budget(self, url, creer, plafond):
+        self._lead(tags='Ligne 1, Ligne 7', motif_perte='ligne 1',
+                   canal='Ligne 1')
+        comptes = {}
+        for debut, fin in ((0, 5), (5, 50)):
+            for i in range(debut, fin):
+                creer(i)
+            self.api.get(url)  # échauffement
+            with CaptureQueriesContext(connection) as requetes:
+                resp = self.api.get(url)
+            self.assertEqual(len(resp.json()['results']), fin, resp.content)
+            self.assertEqual(
+                sum(r['en_usage'] for r in resp.json()['results']),
+                1 if fin == 5 or url != TAGS else 2)
+            comptes[fin] = len(requetes)
+        self.assertEqual(comptes[5], comptes[50], comptes)
+        self.assertLessEqual(comptes[50], plafond, comptes)
+
+    def test_motifs(self):
+        self._budget(MOTIFS, lambda i: MotifPerte.objects.create(
+            company=self.company, nom=f'Ligne {i}'), 9)
+
+    def test_etiquettes(self):
+        self._budget(TAGS, lambda i: LeadTag.objects.create(
+            company=self.company, nom=f'Ligne {i}'), 8)
+
+    def test_canaux(self):
+        self._budget(CANAUX, lambda i: Canal.objects.create(
+            company=self.company, cle=f'Ligne {i}', libelle=f'Ligne {i}'), 8)
