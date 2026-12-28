@@ -5,7 +5,7 @@ jamais l'inverse.
 """
 from functools import partial
 
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
 from . import lecture_touches
@@ -125,6 +125,10 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # PEM21 — additif : la ligne de la fiche d'exemple de l'employé.
     exemple = serializers.BooleanField(source='lead.exemple', read_only=True)
 
+    # L5S-058 (contrat `relance_etape_v2`, additif) — « Annuler » marchera-t-il
+    # sur cette touche, sinon la phrase exacte du refus.
+    annulation = serializers.SerializerMethodField()
+
     class Meta:
         model = RelanceEtape
         # MRY5 — forme `relance_etape_v2` (contrat MRY25).
@@ -168,12 +172,27 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'lead_visite_prevue_ou_faite',
             # PEM21 — additif (contrat `relance_etape_v2.json`).
             'exemple',
+            # L5S-058 — additif (contrat `relance_etape_v2.json`).
+            'annulation',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
             'libelle', 'template_cle', 'devis', 'traite_le', 'cle',
             'nb_reports', 'due_initial_at', 'rappel_convenu_le',
         ]
+
+    @extend_schema_field(inline_serializer('RelanceEtapeAnnulation', {
+        'possible': serializers.BooleanField(),
+        'motif': serializers.CharField(allow_blank=True),
+        'jusqu_a': serializers.DateTimeField(allow_null=True),
+    }))
+    def get_annulation(self, obj):
+        """L5S-058 — ``lecture_touches.annulations_par_etape``."""
+        possible, motif, jusqu_a = self._lu_par_etape(
+            '_l5s058_annulations', obj, lecture_touches.annulations_par_etape)
+        if jusqu_a is not None:
+            jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
+        return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}
 
     def get_lead_nom(self, obj) -> str:
         return nom_affichable_lead(obj.lead)

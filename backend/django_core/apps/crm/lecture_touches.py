@@ -6,8 +6,11 @@ sur une étape seule) et rend un dictionnaire par lead ; le champ du
 sérialiseur le garde en contexte (``lu_par_lot``) et y lit sa valeur. Une
 lecture par lot, jamais une par touche.
 """
+import datetime
 import logging
 import os.path
+
+from django.utils import timezone
 
 from . import cadence_temps
 from .models import Lead, LeadActivity, RelanceEtape
@@ -274,4 +277,70 @@ def conditions_par_etape(contexte, etapes, message_ouvert):
         lues[etape.pk] = conditions_de_parcage(
             etape, ordres=ordres.get((etape.company_id, etape.cadence)),
             lecteur=contexte['_cadv22_lecteur'])
+    return lues
+
+
+def _lire_effets(etapes):
+    """L5S-058 — les étapes NÉES et les mouvements d'étape des fiches, sur la
+    plage de toutes les clôtures de la liste : DEUX requêtes en tout."""
+    fiches = {t.etape.lead_id for t in etapes}
+    plage = {'lead_id__in': fiches,
+             'created_at__gte': min(t.debut for t in etapes),
+             'created_at__lte': max(t.fin for t in etapes)}
+    nees = list(RelanceEtape.objects.filter(**plage).values_list(
+        'pk', 'lead_id', 'created_at', 'cadence', 'statut'))
+    mouvements = list(LeadActivity.objects.filter(
+        kind=LeadActivity.Kind.MODIFICATION, field='stage', **plage,
+    ).order_by('created_at', 'pk'))
+    return nees, mouvements
+
+
+def annulations_par_etape(etapes):
+    """L5S-058 — ``{pk: (possible, phrase, jusqu_a)}`` : la réponse que ferait
+    « Annuler », par LA fonction du geste (``motif_non_annulable``). Aucune
+    requête tant qu'aucune touche traitée depuis moins de 24 h n'a passé les
+    refus lisibles sans elle ; sinon DEUX pour toute la réponse."""
+    from .cadence_touche import (
+        ANNULATION_TOUCHE_HEURES, _EffetsCloture, motif_non_annulable)
+
+    seuil = timezone.now() - datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)
+    recentes = [_EffetsCloture(t) for t in etapes
+                if t.traite_le is not None and t.traite_le >= seuil]
+    lot = {}
+
+    class _EffetsDuLot(_EffetsCloture):
+        def lead(self):
+            return self.etape.lead
+
+        def _lu(self):
+            if not lot:
+                lot['nees'], lot['mouvements'] = _lire_effets(recentes)
+            return lot
+
+        @property
+        def mouvements(self):
+            return [m for m in self._lu()['mouvements']
+                    if m.lead_id == self.etape.lead_id
+                    and self.debut <= m.created_at <= self.fin]
+
+        def _nees_lues(self):
+            return [(cadence, statut)
+                    for pk, lead_id, cree, cadence, statut in self._lu()['nees']
+                    if lead_id == self.etape.lead_id and pk != self.etape.pk
+                    and self.debut <= cree <= self.fin]
+
+        def reveil_ne(self):
+            return any(c == 'reveil' for c, _ in self._nees_lues())
+
+        def nee_traitee(self):
+            return any(s != RelanceEtape.Statut.A_FAIRE
+                       for _, s in self._nees_lues())
+
+    lues = {}
+    for etape in etapes:
+        motif = motif_non_annulable(etape, _EffetsDuLot(etape))
+        lues[etape.pk] = (
+            (False, motif[1], None) if motif else
+            (True, '', etape.traite_le
+             + datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)))
     return lues

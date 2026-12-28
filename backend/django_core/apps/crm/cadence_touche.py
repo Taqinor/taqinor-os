@@ -7,6 +7,7 @@ import datetime
 import logging
 
 from django.utils import timezone
+from django.utils.functional import cached_property
 
 from core.user_display import nom_affiche
 
@@ -536,12 +537,147 @@ def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
     return ancien, cible
 
 
+_PHRASE_RIEN_A_ANNULER = (
+    "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien "
+    'à annuler.')
+
+
+class _EffetsCloture:
+    """Ce que la clôture d'une touche a produit, relu en base À LA DEMANDE :
+    aucune requête tant qu'un refus plus tôt dans la liste suffit à répondre.
+    La lecture EN LOT (``lecture_touches``) rend le même objet, préchargé."""
+
+    def __init__(self, etape):
+        self.etape = etape
+
+    def lead(self):
+        """La fiche de la touche, ses drapeaux relus."""
+        lead = self.etape.lead
+        if lead.pk:
+            lead.refresh_from_db(fields=['stage', 'perdu', 'ne_plus_contacter',
+                                         'is_archived'])
+        return lead
+
+    @property
+    def debut(self):
+        return self.etape.traite_le
+
+    @property
+    def fin(self):
+        return self.debut + _ANNULATION_FENETRE_EFFETS
+
+    @cached_property
+    def nees(self):
+        """Ce que CETTE clôture a fait naître (preuve : l'horodatage de
+        création)."""
+        return self.etape.lead.relance_etapes.filter(
+            created_at__gte=self.debut,
+            created_at__lte=self.fin).exclude(pk=self.etape.pk)
+
+    @cached_property
+    def mouvements(self):
+        return list(self.etape.lead.activites.filter(
+            kind=LeadActivity.Kind.MODIFICATION, field='stage',
+            created_at__gte=self.debut, created_at__lte=self.fin,
+        ).order_by('created_at', 'pk'))
+
+    def reveil_ne(self):
+        return self.nees.filter(cadence='reveil').exists()
+
+    def nee_traitee(self):
+        return self.nees.exclude(statut=RelanceEtape.Statut.A_FAIRE).exists()
+
+
+def _motif_de_la_touche(etape):
+    """Les refus qui se lisent sur la touche seule (aucune requête)."""
+    if etape.statut not in (RelanceEtape.Statut.FAIT,
+                            RelanceEtape.Statut.SAUTEE):
+        return 'statut', _PHRASE_RIEN_A_ANNULER
+    if etape.traite_le is None:
+        return 'traite_le', (
+            "Cette touche ne porte pas d'horodatage de traitement : son "
+            "annulation ne peut pas être bornée aux "
+            f'{ANNULATION_TOUCHE_HEURES} h.')
+    if (timezone.now() - etape.traite_le
+            > datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)):
+        return 'traite_le', (
+            f'Passé {ANNULATION_TOUCHE_HEURES} h, une touche traitée ne '
+            "s'annule plus. Relancez la cadence depuis la fiche.")
+    return None
+
+
+def _motif_du_lead(lead):
+    """Les refus qui tiennent à l'état de la fiche."""
+    if lead.is_archived:
+        return 'lead', (
+            'Ce lead est archivé : restaurez-le avant d\'annuler une touche '
+            'de son plan.')
+    if lead.perdu:
+        return 'lead', (
+            'Ce lead est marqué perdu : rouvrez-le avant d\'annuler une '
+            'touche de son plan.')
+    if lead.ne_plus_contacter:
+        # CAD5 — rouvrir des touches sur un client qui a demandé qu'on ne le
+        # contacte plus violerait la garde dure (loi 09-08 art. 9 al. 2).
+        # L'opposition se lève sur la FICHE, par un humain, jamais par un
+        # retour arrière de touche.
+        return 'lead', (
+            'Ce lead est marqué « Ne plus contacter » : décochez la case sur '
+            'la fiche avant d\'annuler une touche de son plan.')
+    if lead.stage == stages.SIGNED:
+        return 'lead', (
+            'Ce lead est signé : les touches de son plan ne se rouvrent plus.')
+    return None
+
+
+def _motif_des_effets(lead, effets):
+    """Les refus qui tiennent à ce que la clôture a produit."""
+    mouvements = effets.mouvements
+    # CADV25 — le Froid se lit aussi sur le mouvement d'étape : un lead jamais
+    # joint ni chiffré y part sans aucun réveil.
+    if (effets.reveil_ne()
+            or any(_stage_depuis_libelle(m.new_value) == stages.COLD for m in mouvements)):
+        return 'statut', (
+            'Cette touche a clôturé la cadence : le dossier est parti au '
+            'froid. Utilisez « Relancer la cadence » sur la '
+            'fiche plutôt que cette annulation.')
+    if effets.nee_traitee():
+        return 'statut', (
+            "L'étape programmée par cette touche a déjà été traitée : "
+            "annuler celle-ci n'est plus possible.")
+    if any(_stage_depuis_libelle(m.new_value) == stages.QUOTE_SENT
+           for m in mouvements):
+        return 'statut', (
+            "Cette touche a acté l'envoi du devis (le lead est passé « "
+            f'{stages.STAGE_LABELS[stages.QUOTE_SENT]} ») : cet effet ne se '
+            'défait pas ici.')
+    if mouvements:
+        arrivee = _stage_depuis_libelle(mouvements[-1].new_value)
+        if arrivee is not None and lead.stage != arrivee:
+            return 'lead', (
+                "L'étape du lead a changé depuis : l'avance produite par "
+                'cette touche ne peut plus être défaite.')
+    return None
+
+
+def motif_non_annulable(etape, effets=None):
+    """RLC1 — ``(champ, phrase)`` qui interdit d'annuler cette touche, ``None``
+    si elle s'annule. LA liste des refus : le geste la lève, la ligne servie
+    l'annonce. ``effets`` : ``_EffetsCloture`` (relu en base par défaut)."""
+    motif = _motif_de_la_touche(etape)
+    if motif:
+        return motif
+    effets = effets or _EffetsCloture(etape)
+    lead = effets.lead()
+    return _motif_du_lead(lead) or _motif_des_effets(lead, effets)
+
+
 def annuler_touche_relance(etape, user):
     """RLC1 — Annule une touche « Fait »/« Sautée » traitée par erreur.
 
     La touche redevient ``a_faire`` à SON échéance d'origine (``due_at``/
     ``due_date`` n'ont jamais bougé — seuls statut, note et traçabilité de
-    clôture sont retirés), et les effets automatiques de son issue sont défaits
+    clôture et l'issue saisie sont retirés), et les effets automatiques de son issue sont défaits
     dans la mesure où le code les prouve défaisables :
 
       * les touches ANNULÉES par l'arrêt de cadence que cette issue a
@@ -562,91 +698,15 @@ def annuler_touche_relance(etape, user):
     qui a annulé et ce qui a été défait. Renvoie la touche remise à faire."""
     from django.db import transaction
 
-    if etape.statut not in (RelanceEtape.Statut.FAIT,
-                            RelanceEtape.Statut.SAUTEE):
-        raise AnnulationToucheRefusee(
-            'statut',
-            "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien "
-            'à annuler.')
-    if etape.traite_le is None:
-        raise AnnulationToucheRefusee(
-            'traite_le',
-            "Cette touche ne porte pas d'horodatage de traitement : son "
-            "annulation ne peut pas être bornée aux "
-            f'{ANNULATION_TOUCHE_HEURES} h.')
-    if (timezone.now() - etape.traite_le
-            > datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)):
-        raise AnnulationToucheRefusee(
-            'traite_le',
-            f'Passé {ANNULATION_TOUCHE_HEURES} h, une touche traitée ne '
-            "s'annule plus. Relancez la cadence depuis la fiche.")
+    from .cadence_filet import q_chaine_retiree
 
+    effets = _EffetsCloture(etape)
+    motif = motif_non_annulable(etape, effets)
+    if motif:
+        raise AnnulationToucheRefusee(*motif)
     lead = etape.lead
-    if lead.pk:
-        lead.refresh_from_db(fields=['stage', 'perdu', 'ne_plus_contacter',
-                                     'is_archived'])
-    if lead.is_archived:
-        raise AnnulationToucheRefusee(
-            'lead',
-            'Ce lead est archivé : restaurez-le avant d\'annuler une touche '
-            'de son plan.')
-    if lead.perdu:
-        raise AnnulationToucheRefusee(
-            'lead',
-            'Ce lead est marqué perdu : rouvrez-le avant d\'annuler une '
-            'touche de son plan.')
-    if lead.ne_plus_contacter:
-        # CAD5 — rouvrir des touches sur un client qui a demandé qu'on ne le
-        # contacte plus violerait la garde dure (loi 09-08 art. 9 al. 2).
-        # L'opposition se lève sur la FICHE, par un humain, jamais par un
-        # retour arrière de touche.
-        raise AnnulationToucheRefusee(
-            'lead',
-            'Ce lead est marqué « Ne plus contacter » : décochez la case sur '
-            'la fiche avant d\'annuler une touche de son plan.')
-    if lead.stage == stages.SIGNED:
-        raise AnnulationToucheRefusee(
-            'lead',
-            'Ce lead est signé : les touches de son plan ne se rouvrent plus.')
-
-    debut = etape.traite_le
-    fin = debut + _ANNULATION_FENETRE_EFFETS
-    # Ce que CETTE clôture a fait naître (preuve : l'horodatage de création).
-    nees = lead.relance_etapes.filter(
-        created_at__gte=debut, created_at__lte=fin).exclude(pk=etape.pk)
-    mouvements = list(lead.activites.filter(
-        kind=LeadActivity.Kind.MODIFICATION, field='stage',
-        created_at__gte=debut, created_at__lte=fin,
-    ).order_by('created_at', 'pk'))
-    # CADV25 — le Froid se lit aussi sur le mouvement d'étape : un lead jamais
-    # joint ni chiffré y part sans aucun réveil.
-    if (nees.filter(cadence='reveil').exists()
-            or any(_stage_depuis_libelle(m.new_value) == stages.COLD for m in mouvements)):
-        raise AnnulationToucheRefusee(
-            'statut',
-            'Cette touche a clôturé la cadence : le dossier est parti au '
-            'froid. Utilisez « Relancer la cadence » sur la '
-            'fiche plutôt que cette annulation.')
-    if nees.exclude(statut=RelanceEtape.Statut.A_FAIRE).exists():
-        raise AnnulationToucheRefusee(
-            'statut',
-            "L'étape programmée par cette touche a déjà été traitée : "
-            "annuler celle-ci n'est plus possible.")
-
-    if any(_stage_depuis_libelle(m.new_value) == stages.QUOTE_SENT
-           for m in mouvements):
-        raise AnnulationToucheRefusee(
-            'statut',
-            "Cette touche a acté l'envoi du devis (le lead est passé « "
-            f'{stages.STAGE_LABELS[stages.QUOTE_SENT]} ») : cet effet ne se '
-            'défait pas ici.')
-    if mouvements:
-        arrivee = _stage_depuis_libelle(mouvements[-1].new_value)
-        if arrivee is not None and lead.stage != arrivee:
-            raise AnnulationToucheRefusee(
-                'lead',
-                "L'étape du lead a changé depuis : l'avance produite par "
-                'cette touche ne peut plus être défaite.')
+    debut, fin = effets.debut, effets.fin
+    nees, mouvements = effets.nees, effets.mouvements
 
     with transaction.atomic():
         # ENF15 — verrou + relecture du statut : deux annulations simultanées
@@ -656,10 +716,7 @@ def annuler_touche_relance(etape, user):
             .values_list('statut', flat=True).first())
         if statut_verrouille not in (RelanceEtape.Statut.FAIT,
                                      RelanceEtape.Statut.SAUTEE):
-            raise AnnulationToucheRefusee(
-                'statut',
-                "Cette touche n'a pas été traitée par quelqu'un : il n'y a "
-                'rien à annuler.')
+            raise AnnulationToucheRefusee('statut', _PHRASE_RIEN_A_ANNULER)
         # L'ÉTAPE DU LEAD D'ABORD, les touches ensuite — l'ordre compte : un
         # retour vers COLD réveille le récepteur d'arrêt de cadence (MRY9 (b)),
         # qui n'annule que les touches encore À FAIRE. Défaire l'avance AVANT
@@ -678,13 +735,16 @@ def annuler_touche_relance(etape, user):
         restaurees = lead.relance_etapes.filter(
             statut=RelanceEtape.Statut.ANNULEE,
             traite_le__gte=debut, traite_le__lte=fin,
-        ).update(statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+        ).exclude(q_chaine_retiree()).update(
+            statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
         libelle = (etape.libelle or '').strip() or etape.get_canal_display()
         etape.statut = RelanceEtape.Statut.A_FAIRE
         etape.note = ''
+        etape.outcome = ''
         etape.traite_par = None
         etape.traite_le = None
-        etape.save(update_fields=['statut', 'note', 'traite_par', 'traite_le'])
+        etape.save(update_fields=['statut', 'note', 'outcome', 'traite_par',
+                                  'traite_le'])
         # ACRM37 — LE recalage unique de la file.
         _recaler_file(lead, user)
         # JAMAIS un prénom en dur : l'auteur vient de la variable `user`.
