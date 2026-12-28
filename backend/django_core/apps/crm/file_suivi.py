@@ -24,7 +24,7 @@ from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
     anciennete, etape_echue, etapes_en_retard, heure_passee,
-    jours_de_retard_par_etape,
+    jours_de_retard_par_etape, retard_ouvre_des_fiches,
 )
 from .models import LeadActivity, RelanceEtape
 from .suite_touche import est_tache, type_etape
@@ -608,6 +608,15 @@ def jours_retard_par_etape(contexte, etapes):
         ouvertes, ouvertes[0].company_id, aujourd_hui_local(),
         memo=contexte.setdefault('_alea32_retard', {})) if ouvertes else {}
     return {e.pk: retards.get(e.pk, 0) for e in etapes}
+
+
+def jours_ouvres_retard_par_etape(contexte, etapes):
+    """L5S-262 — ``{id de fiche: retard de la FICHE}`` pour les lignes
+    ``etapes`` (d'une seule société) : ``retard_ouvre_des_fiches``."""
+    return retard_ouvre_des_fiches(
+        list({e.lead_id: e.lead for e in etapes}.values()),
+        etapes[0].company_id, aujourd_hui_local(),
+        memo=contexte.setdefault('_alea32_retard', {}))
 
 
 # ── L5S-072 — le montant du devis, à qui peut le voir ───────────────────────

@@ -419,6 +419,40 @@ def jours_de_retard_par_etape(etapes, company, today, *, memo=None):
     }
 
 
+def retard_ouvre_des_fiches(leads, company, today, *, memo=None):
+    """L5S-262 — ``{id de fiche: jours ouvrés de retard}`` : depuis la plus
+    ancienne échéance dépassée de la fiche (étape ouverte OU date de relance
+    posée à la main), LA règle ``_jours_comptes``. 0 si rien n'est dépassé,
+    pour une fiche perdue, signée, froide, opposée ou d'une autre société.
+    Les mesures du contrôle restent sur les seules étapes."""
+    from . import stages
+
+    company_id = getattr(company, 'pk', company)
+    retards = {lead.pk: 0 for lead in leads}
+    suivies = {
+        lead.pk: lead for lead in leads
+        if lead.company_id == company_id
+        and not (lead.perdu or lead.ne_plus_contacter)
+        and lead.stage not in (stages.SIGNED, stages.COLD)
+    }
+    if not suivies:
+        return retards
+    origines = {pk: lead.relance_date for pk, lead in suivies.items()
+                if lead.relance_date and lead.relance_date < today}
+    for etape in etapes_echues_des_leads(suivies, company_id, today):
+        origines[etape.lead_id] = min(
+            etape.due_date, origines.get(etape.lead_id, etape.due_date))
+    if not origines:
+        return retards
+    ouvres, absences = _calendrier_compte(
+        company_id, min(origines.values()) + datetime.timedelta(days=1),
+        today, {} if memo is None else memo)
+    for pk, origine in origines.items():
+        retards[pk] = _jours_comptes(
+            origine, today, suivies[pk].owner_id, ouvres, absences)
+    return retards
+
+
 def _compteurs():
     return {'du': 0, A_TEMPS: 0, EN_RETARD: 0, SAUTEES: 0, OUVERT: 0}
 

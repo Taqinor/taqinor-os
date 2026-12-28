@@ -1,7 +1,7 @@
 {
   "endpoint": "POST /api/django/crm/relance-etapes/<id>/piece-recue/",
   "forme_serveur": "partielle",
-  "pourquoi": "CAD101 (PACT10) — le client envoie sa FACTURE, son ADRESSE ou sa LOCALISATION (sur WhatsApp, le plus souvent) : l'événement commercial le plus important du parcours, et le seul qui ne s'enregistrait pas en un clic. Le geste « Pièce reçue » de la ligne de relance : la touche est CLOSE (issue « joint » — le client a répondu), le document est ATTACHÉ à la fiche (magasin `records.Attachment` existant, sur la ligne de chatter de la touche) et l'étape « Préparer et envoyer le devis (ou fixer un rappel) » est POSÉE — d'ordinaire la `prochaine_touche` (SUIVI I7 : toujours la plus proche touche OUVERTE du lead). Sur une touche qui EST déjà « préparer le devis », la pièce est tracée et l'étape reste ouverte (la réponse la renvoie telle quelle). JAMAIS déclenché par un message ENTRANT (une note système n'arrête rien : un « merci » ne tue pas une cadence) — c'est un geste humain. La réponse a la forme d'un « Fait » : la touche (`relance_etape_v2`) + `prochaine_touche` ; `forme_serveur: partielle` parce que la vue assemble la réponse depuis le sérialiseur (forme non lisible statiquement). L5S-202 — `jours_retard` : les jours ouvrés comptés de la pastille « N j » (congés du responsable déduits) ; 0 quand `overdue` est faux.",
+  "pourquoi": "CAD101 (PACT10) — le client envoie sa FACTURE, son ADRESSE ou sa LOCALISATION (sur WhatsApp, le plus souvent) : l'événement commercial le plus important du parcours, et le seul qui ne s'enregistrait pas en un clic. Le geste « Pièce reçue » de la ligne de relance : la touche est CLOSE (issue « joint » — le client a répondu), le document est ATTACHÉ à la fiche (magasin `records.Attachment` existant, sur la ligne de chatter de la touche) et l'étape « Préparer et envoyer le devis (ou fixer un rappel) » est POSÉE — d'ordinaire la `prochaine_touche` (SUIVI I7 : toujours la plus proche touche OUVERTE du lead). Sur une touche qui EST déjà « préparer le devis », la pièce est tracée et l'étape reste ouverte (la réponse la renvoie telle quelle). JAMAIS déclenché par un message ENTRANT (une note système n'arrête rien : un « merci » ne tue pas une cadence) — c'est un geste humain. La réponse a la forme d'un « Fait » : la touche (`relance_etape_v2`) + `prochaine_touche` ; `forme_serveur: partielle` parce que la vue assemble la réponse depuis le sérialiseur (forme non lisible statiquement). L5S-202 — `jours_retard` : les jours ouvrés comptés de la pastille « N j » (congés du responsable déduits) ; 0 quand `overdue` est faux. L5S-262 — `jours_ouvres_retard` : le retard de la FICHE (le même sur toutes ses étapes), jours ouvrés depuis sa plus ancienne échéance dépassée, étape ouverte ou date de relance posée à la main ; 0 si rien n'est dépassé ou si la fiche est perdue, signée, froide ou opposée.",
   "exemple": {
     "id": 418,
     "lead": 1490,
@@ -24,6 +24,7 @@
     "note": "Pièce reçue — facture",
     "overdue": true,
     "jours_retard": 1,
+    "jours_ouvres_retard": 1,
     "devis": 903,
     "devis_reference": "DEV-2609-0042",
     "traite_le": "2026-09-05T13:20:00Z",
