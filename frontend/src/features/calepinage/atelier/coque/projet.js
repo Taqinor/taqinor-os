@@ -168,9 +168,9 @@ export function libellePasseOutreDevisFige(contexte) {
 
 /** R41-8 — le devis lié À JOUR, tel que le serveur le dit (`calepinage.devis_lie.a_jour`, LE prédicat des deux empreintes,
  * jamais recomparé ici) : `{id, reference}` pour un brouillon dont `a_jour` vaut `true`, sinon `null` (faux, inconnu, absent
- * d'un ancien serveur, devis envoyé ou figé : les règles d'avant). */
-export function devisAJourDuContexte(contexte) {
+ * d'un ancien serveur, devis envoyé ou figé : les règles d'avant). L93J-3 — `rienAResynchroniser` : la liste relue depuis suffit. */
+export function devisAJourDuContexte(contexte, rienAResynchroniser = false) {
   const lie = contexte?.calepinage?.devis_lie ?? null
-  if (!lie || lie.a_jour !== true || lie.statut !== 'brouillon' || lie.id == null) return null
+  if (!lie || (lie.a_jour !== true && !rienAResynchroniser) || lie.statut !== 'brouillon' || lie.id == null) return null
   return { id: lie.id, reference: typeof lie.reference === 'string' ? lie.reference : '' }
 }
