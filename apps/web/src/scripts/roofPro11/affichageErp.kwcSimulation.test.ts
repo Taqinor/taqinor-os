@@ -306,6 +306,21 @@ describe('ACAL853 — la production du rapport : un mot de source, jamais l’é
     expect(bande(DU_RAPPORT)).toContain(`Année 1 ~${fr(5131)} kWh/an (simulation).`);
     expect(bande(DU_RAPPORT)).not.toContain('MAD');
   });
+  it('G2 (ACAL1612) — plusieurs pans : l’Année 1 de CE pan et la raison SERVIE sur la durée, comme avec un pan', () => {
+    const site = (duree: object) => ({ kwc: { valeur: 7.2, etat: 'servi' }, production_annuelle_kwh: { valeur: 12288, etat: 'servi' },
+      simulation: { p50_kwh: 12288, a_jour: true, kwc: 7.2, duree, pans: [{ cle: 'a', kwc: 3.6, p50_kwh: 5109 }, { cle: 'b', kwc: 3.6, p50_kwh: 7179 }] } }) as never;
+    const duPan = (chiffrage: never, pan: string) => {
+      const el = new JSDOM('<!doctype html><p></p>').window.document.querySelector('p') as HTMLElement;
+      peindreBande(el, carte, 4000, true, chiffrage, false, 3.6, null, pan);
+      return el.textContent ?? '';
+    };
+    const sans = site({ projection: [{ annee: 1, p50_kwh: 12288 }], motif_omission: 'La fiche du module ne porte pas sa dégradation : tableau omis.' });
+    expect(duPan(sans, 'a')).toBe(`Année 1 ~${fr(5109)} kWh/an (simulation). Production sur la durée : la fiche du module ne porte pas sa dégradation.`);
+    expect(duPan(sans, 'inconnu')).toBe('Année 1 : —. Production sur la durée : la fiche du module ne porte pas sa dégradation.');
+    // Une projection servie est celle du site : elle le dit, à côté de l'année 1 du pan.
+    const avec = site({ motif_omission: '', projection: [{ annee: 1, p50_kwh: 12288 }, { annee: 25, p50_kwh: 10300 }] });
+    expect(duPan(avec, 'b')).toContain(`Année 1 ~${fr(7179)} kWh/an (simulation). Dans la durée, tous les pans : Année 25 ~${fr(10300)} kWh/an`);
+  });
   it('production de la conception : « estimation », avec SON économie (la même base)', () => {
     expect(texteTotalProduction(4362, 3.6, true, CONCEPTION)).toBe(`${fr(5000)} kWh/an · estimation`);
     expect(texteEconomie(CONCEPTION, 3.6, '1 MAD/an')).toBe(`${fmtMad(8123)}/an`);
