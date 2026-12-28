@@ -154,6 +154,14 @@ function CommandesCarte() {
   )
 }
 
+/* L94 (W2, L93G-21) — « Générer le devis » devenait « Resynchroniser le devis » en cours de chargement et poussait Guidé | Expert de
+   45 px. Le bouton garde la largeur du plus court : la suite (« le devis ») reste lue (nom accessible), elle ne se dessine plus. */
+const SUITE_DU_LIBELLE = /^(Resynchroniser|Resynchronisation|Génération)( (?:le|du) devis)(.*)$/
+function libelleCourt(libelle) {
+  const m = SUITE_DU_LIBELLE.exec(libelle)
+  return m ? <span>{m[1]}<span className="cal-libelle-suite">{m[2]}</span>{m[3]}</span> : libelle
+}
+
 export default function BarreProjet({
   retour, titre, sousTitre = '', onEcart = null, enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
@@ -249,12 +257,8 @@ export default function BarreProjet({
         )}
       </h1>
       <span className="cal-barre-espace" aria-hidden="true" />
-      {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
-          elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
-      {!replie.has('visite') && entree()}
-      {enregistrement}
-      {/* ACAL2181 — le motif au repos se pose à GAUCHE de Guidé | Expert : il prend l'espace libre, la bascule et le bouton ne bougent pas
-          quand il arrive (au téléphone, sa ligne reste sous le bouton : `order`, feuille 56). */}
+      {/* ACAL2181 puis L94 (W3) — le motif au repos se pose dans l'espace libre, à GAUCHE de tous les boutons : ni « Montrer au client »,
+          ni « Enregistrer », ni Guidé | Expert ne bougent quand il arrive (au téléphone, sa ligne reste sous le bouton : `order`, feuille 56). */}
       {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
       {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
@@ -270,6 +274,10 @@ export default function BarreProjet({
       {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
         <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || verrou.motif}</p>
       )}
+      {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
+          elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
+      {!replie.has('visite') && entree()}
+      {enregistrement}
       {/* Miroir du segmenté (contrat `cal-mode-expert` des tests) : hors du parcours clavier et sans boîte (le
           segmenté est LE contrôle ; un seul arrêt de tabulation, un seul contrôle compté à l'écran). */}
       <label className="sr-only cal-case-expert" aria-hidden="true">
@@ -305,9 +313,9 @@ export default function BarreProjet({
       ) : onDevis && peutDevis && (
         <BoutonMarine onClick={cliquer} className="cal-bouton-devis"
           data-testid="cal-generer-devis-haut" disabled={occupe || refusDevis != null || motifBloque != null || verrou != null}
-          title={(!occupe && (refusDevis || motifBloque)) || undefined}
+          title={occupe ? undefined : refusDevis || motifBloque || (SUITE_DU_LIBELLE.test(libelleDevis) ? libelleDevis : undefined)}
           aria-busy={occupe || undefined}>
-          {occupe ? libelleOccupe : libelleDevis}
+          {libelleCourt(occupe ? libelleOccupe : libelleDevis)}
         </BoutonMarine>
       )}
       {/* Lot 69 — lead agricole : à la place du bouton, le renvoi vers le devis agricole (décidé par `LienDevisAgricole`). */}

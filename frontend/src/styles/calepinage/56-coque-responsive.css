@@ -2332,6 +2332,15 @@
 @media (min-width: 1024px) {
   .cal-coque .cal-barre-motif { min-width: 7rem; }
   .cal-coque .cal-barre-projet:has(> .cal-barre-motif) .cal-projet { flex-basis: auto; }
+  .cal-coque .cal-barre-projet > .cal-barre-enregistrement { flex: none; white-space: nowrap; } /* L94 (W3) — le motif cède seul, « Enregistrer… » ne passe pas à deux lignes */
+}
+
+/* L94 (W2) — le bouton du devis garde UNE largeur, celle de « Générer le devis » (gabarit sans hauteur) : ni le devis lié lu en cours de
+   chargement, ni le geste en vol ne poussent Guidé | Expert. Le nom entier reste lu ; au téléphone, il reste dessiné. */
+@media (min-width: 768px) {
+  .cal-coque .cal-barre-projet .cal-bouton-devis { flex: none; padding: 0 12px; }
+  .cal-coque .cal-barre-projet .cal-bouton-devis::after { content: 'Générer le devis'; display: block; height: 0; padding: 0 6px; overflow: hidden; visibility: hidden; }
+  .cal-coque .cal-barre-projet .cal-libelle-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* L93 (ACAL1835, ACAL1312) — tablette à 1024 px et plus : la ligne de la pose se lit ENTIÈRE et l'heure d'enregistrement tient sur

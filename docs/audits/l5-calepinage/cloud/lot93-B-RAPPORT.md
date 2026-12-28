@@ -16,10 +16,16 @@
 | **V2** « Renseigner » le rendement selon l’éclairement | fait : la fiche s’ouvre sur le bloc de la courbe, curseur sur « Ajouter un point » (y 434 sur 900 ici, 2 659 avant). Test « L94 (V2) » rouge puis vert ; 836 tests verts |
 | **V3** « Régler » sous le refus « Quantité » | fait : le lien dit « Corriger la quantité dans le devis » et ouvre le devis en modification sur la ligne que le refus nomme, curseur dans « Qté » (vu sur un devis d’essai : y 456 sur 900). Trois tests rouges puis verts |
 | **V4** réponse à « Resynchroniser le devis » hors écran | fait : la carte vient à l’écran dès qu’elle paraît. Mesuré avec un refus « Quantité » servi par banc : Guidé 392 à 870, Expert 123 à 849, sur 900. Test rouge puis vert |
+| **V5** module remis dans sa propre chaîne | fait : l’écran n’envoyait que le module touché, le serveur comptait donc une chaîne de 1. Les chaînes touchées (quittée et rejointe) partent maintenant entières. Test « L94 (V5, ACAL853) » rouge puis vert. Effet voulu : les autres modules de ces chaînes sont rangés comme « affectation manuelle » |
+| **V6** 27,89 et 27,88 kWc | fait, la cause était à l’écran : 39 × 0,715 additionnés valent 27,884999…, arrondis à 27,88 ; l’en-tête lit 27,885. Le résidu est retiré avant l’arrondi, et un demi-centième pile n’est plus un écart. Test rouge puis vert ; un vrai centième d’écart reste dit |
+| **Q5** « produit-1041 » dans un refus | fait : le module est dit par son nom du document ; sans nom connu, « le module de ce pan ». Test rouge puis vert |
+| **L93F-5, L93F-6** | faits : sous un refus, la carte dit « rien ne sera écrit tant que le point ci-dessous n’est pas réglé » ; la ligne qui propose « Resynchroniser le devis » dit pourquoi le bouton est désactivé (« Choisissez d’abord une variante retenue. »). Tests rouges puis verts |
+| **W2** bascule Guidé, Expert | fait : cas « ACAL2181 : le motif ne déplace pas Guidé \| Expert » écrit dans `calepinage-onglets.spec.js`, position relevée à chaque image, clic compris, dossier vide et dossier posé, 1440 et 1280. Rouge sur l’écran d’avant (Expert 1189 puis 1144), vert ensuite. Le bouton du bandeau garde la largeur de « Générer le devis » : il dessine « Resynchroniser », le nom entier reste lu et dans l’info-bulle |
+| **W3** « Montrer au client », « Enregistrer le calepinage » | fait : le motif se pose dans l’espace libre, à gauche de tous les boutons ; position inchangée à son arrivée (742 et 923 à 1440, 582 et 763 à 1280). Reste 9 px quand « Enregistrer le calepinage » devient « Enregistré le … », texte plus court, sans lien avec le motif |
 | **T3** plan de pose sans panneaux | **cause trouvée, au serveur (cloud A)** : le PDF lui-même est vide de panneaux, l’écran le montre fidèlement. `services/planche.py::coins_du_module` ne dessine un rectangle que si `geometry.panelOrientation` est enregistré ; un calepinage plus ancien ne l’a pas, chaque panneau n’est alors qu’un point. Prouvé ici sur 1222, même symptôme : 0 rectangle sur 12 tel quel, 12 sur 12 avec la clé ajoutée en mémoire (la clé est à contrôler sur 772, 752 et 981, absents ici). La vue 3D, elle, déduit la pose des écarts entre panneaux (`viewerFullModel.ts::inferPanelPose`). À faire par cloud A : la même déduction dans la planche et le DXF, et, quand elle est impossible, le publier sur la pièce `plan_pose` de `documents/` pour que la carte ne dise plus « Prêt · PDF » ; ne plus demander d’« ouvrir et enregistrer » un dossier en lecture seule. L’écran suivra dès que ce champ existe |
 | **T1** carte des contrôles sans défilement | fait : quand elle déborde, la carte se resserre par paliers (groupes repliés sur une rangée, « Le devis portera » sur une ligne, puis détails sur une ligne, entiers en info-bulle). Mesuré ici sur 1222, contrôles servis par le banc : 6 à 9 points dont 2 bloquants, cadre 740 et 796 → 0 px (746 / 740 avant à 6 points) ; 7 points, devis lié, cadre 680 → 0 px. 752, 853 et 981 n'existent pas ici. Limite : 9 points + devis lié + cadre 680 déborde encore de 53 px. Test : « Rejeu 20 » |
 | T4, boutons « Régler » collés | fait : 36 px peints, 9 px entre deux, cible de 44 px gardée. Le bandeau de 981 / 984 reste à faire |
-| Q2, Q3 (N2), Q5, W2 à W6, V5, V6, T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
+| Q2, Q3 (N2), W4 à W6, T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
@@ -379,3 +385,11 @@ Défaut trouvé au passage et corrigé : 126 panneaux dessinés, jamais enregist
 ## Changements voulus à connaître
 
 Groupes de Documents dans l'ordre des étapes ; progression dorée jusqu'à l'étape affichée ; sept teintes d'ensoleillement ; silhouette de la maison du client, aussi sur le lien public ; reprise du contexte graphique aussi dans l'atelier ; Résultats incomplet sans barre collée ; raison du blocage dite aussi à l'approbateur.
+
+### Phrase corrigée proposée pour ACAL2181
+
+Remplacer « il reste juste avant le bouton qu’il explique (R41-12) » par « il est rendu dans l’espace libre, à gauche de tous les boutons du bandeau ; la bascule garde sa place contre le bouton du devis ».
+
+### Pour cloud A (L93F-7)
+
+Sur un devis ENVOYÉ dont une quantité a été saisie à la main, `sync-devis` crée une version 2 qui garde l’écart. L’écran ne peut pas le savoir avant : l’aperçu d’un devis envoyé devrait servir le même `refus_confirmation` `quantite_a_corriger` que celui d’un brouillon. L’écran l’affichera sans changement.

@@ -26,7 +26,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant } from './helpers'
 import { passerEnExpert } from './calepinage-bandeau'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -241,4 +241,52 @@ test('ACAL80: ouvrir l’atelier ne demande jamais /api/roof-yield et ne logue a
     erreursConsole.filter((t) => /roof-yield|\b405\b/.test(t)),
     'erreur(s) console liées au point de rendement',
   ).toEqual([])
+})
+
+// ACAL2181 (L93G-20, L93G-21) — le motif du devis arrive une à huit secondes après le bandeau, et le bouton change de libellé quand le
+// devis lié est lu : un clic commencé avant tombait à côté. Chaque position est relevée à CHAQUE image, du premier affichage au clic compris.
+test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => {
+  test.setTimeout(180_000)
+  const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
+  const dossier = async (nom) => creer(`${API}/calepinages/`,
+    { lead: await creer('/api/django/crm/leads/', { nom: uniq(nom), ville: 'Casablanca' }), nom: uniq(nom) })
+  const vide = await dossier('ACAL2181 vide')
+  const pose = await dossier('ACAL2181 posé')
+  await poserToitParApi(page.request, pose, { simple: true })
+  await page.addInitScript(() => {
+    window.__places = {}
+    const noter = (nom, el) => {
+      if (!el) return
+      const { left, width } = el.getBoundingClientRect()
+      const place = `${Math.round(left)}+${Math.round(width)}`
+      const vues = (window.__places[nom] ??= [])
+      if (width > 0 && !vues.includes(place)) vues.push(place)
+    }
+    const relever = () => {
+      const barre = document.querySelector('[data-testid="cal-barre-projet"]')
+      for (const b of barre?.querySelectorAll('.cal-segmente > button') ?? []) noter(b.textContent, b)
+      noter('devis', barre?.querySelector('.cal-bouton-devis'))
+      requestAnimationFrame(relever)
+    }
+    requestAnimationFrame(relever)
+  })
+  // Le dossier posé porte un devis brouillon : « Générer le devis » devient « Resynchroniser le devis » en cours de chargement.
+  await page.route(`**${API}/calepinages/${pose}/design-context/`, (route) => repondreEnModifiant(route, (corps) => ({
+    ...corps, calepinage: { ...corps.calepinage, devis_lie: { id: 1, reference: 'DEV-ACAL2181', statut: 'brouillon', version: 1 } },
+  })))
+  for (const largeur of [1440, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 })
+    for (const [id, signe] of [[vide, 'cal-devis-refus-connu-haut'], [pose, 'Resynchroniser le devis']]) {
+      await page.goto(`/calepinage/${id}`)
+      const barre = page.getByTestId('cal-barre-projet')
+      await expect(signe === 'cal-devis-refus-connu-haut' ? barre.getByTestId(signe)
+        : barre.locator('.cal-bouton-devis', { hasText: signe })).toBeVisible({ timeout: 60_000 })
+      await barre.getByRole('button', { name: 'Expert' }).click()
+      await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible()
+      const places = await page.evaluate(() => window.__places)
+      expect(Object.fromEntries(Object.entries(places).map(([nom, vues]) => [nom, vues.length])),
+        `${largeur} px, dossier ${id === vide ? 'sans panneau' : 'posé'} : ${JSON.stringify(places)}`).toEqual({ Guidé: 1, Expert: 1, devis: 1 })
+      await barre.getByRole('button', { name: 'Guidé' }).click()
+    }
+  }
 })
