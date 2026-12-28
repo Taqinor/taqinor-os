@@ -352,6 +352,7 @@ export default function LeadsPage() {
   const error = leadsError && leads.length === 0 ? leadsError : null
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
+  const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
   // quand la liste n'a pas pu être lue.
   const fiche = (showForm || deepLead) && (
@@ -369,6 +370,7 @@ export default function LeadsPage() {
       // navigation ◀▶/J-K demande (basculer `editLead` SANS fermer la
       // fiche), réutilisé tel quel plutôt que dupliqué.
       leadsQueue={showForm ? filtered : null}
+      leadsQueueComplete={complet}
       onNavigateLead={showForm ? onOpenLead : null}
     />
   )
@@ -387,7 +389,6 @@ export default function LeadsPage() {
   )
   // L5F-108 — toute AUTRE panne à la première lecture garde la page : recherche, sélecteur de vue et « + Nouveau
   // lead » restent. Seuls les comptes et la zone de vue laissent la place au message : aucun nombre n'est connu.
-  const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
   // L5F-165 — ce que la vue masque, dit au pied (au téléphone, en tête).
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}

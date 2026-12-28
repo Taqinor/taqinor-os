@@ -247,6 +247,13 @@ test('L5F-165 : ce que « À traiter » masque — raisons réellement présente
   assert.deepEqual(fichesMasquees([L(1, {})], vue, { complet: true }).raisons, [])
 })
 
+test('« Perdus seuls » : les fiches masquées sont des leads en cours, jamais dits « Perdues »', () => {
+  const L = (id, champs) => ({ id, stage: NEW_STAGE, ...champs })
+  const leads = [L(1, { perdu: true }), L(2, {}), L(3, {})]
+  const masque = fichesMasquees(leads, { ...EMPTY_FILTERS, perdus: 'seuls' }, { complet: true })
+  assert.deepEqual(masque.raisons, ['En cours'])
+})
+
 test('rangée de vues : quand la place manque, les dernières sortent, jamais la vue active', () => {
   const rangee = [
     { cle: 'a_traiter', largeur: 100, fixe: true },

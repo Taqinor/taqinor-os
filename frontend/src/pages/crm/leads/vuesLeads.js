@@ -176,12 +176,14 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   return comptes
 }
 
-const RAISONS = ['Froid', 'Archivées', 'Signé', 'Perdues', 'Ne plus contacter']
+const RAISONS = ['En cours', 'Froid', 'Archivées', 'Signé', 'Perdues', 'Ne plus contacter']
 const raison = (lead) => {
   if (lead.is_archived) return 'Archivées'
   if (lead.stage === COLD_STAGE) return 'Froid'
   if (lead.stage === SIGNED_STAGE) return 'Signé'
-  return estOppose(lead) && !isPerdu(lead) ? 'Ne plus contacter' : 'Perdues'
+  if (isPerdu(lead)) return 'Perdues'
+  // Sous « Perdus seuls », ce sont les leads en cours qui sont masqués.
+  return estOppose(lead) ? 'Ne plus contacter' : 'En cours'
 }
 
 /**
