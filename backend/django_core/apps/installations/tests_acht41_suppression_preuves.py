@@ -2,8 +2,9 @@
 intervention (photo, série, mémo, ligne de consommation) est tracée au
 chatter et refusée (409) sans `motif` sur une intervention terminée/validée.
 
-Rejoue CINT-15 : `supprimer-photo` sur une validée -> 204, objet stocké
-supprimé, 0 ligne d'historique.
+Rejoue CINT-15 : `supprimer-photo` sur une validée -> 204, 0 ligne
+d'historique. D-CHL5-101 : la photo et le mémo partent à la corbeille
+commune, rien n'est détruit ; la série et la ligne sont supprimées.
 
 D-CHL5-96 (``PhotosPvTest``) — une photo de réserve ou de livraison portée par
 un PV signé ne se retire plus par l'équipe ; le Directeur la retire par
@@ -44,7 +45,7 @@ from apps.installations.models import (
 )
 from apps.installations.photos_pv import (
     EFFET_RETRAIT, MESSAGE_LIVRAISON, MESSAGE_RESERVE, photos_figees)
-from apps.installations.pieces_retirees import retirer
+from apps.installations.pieces_retirees import retirer, sans_pieces_retirees
 from apps.installations.selectors import chantier_photos
 from apps.installations.services import create_installation_from_devis
 from apps.records.models import Attachment
@@ -111,10 +112,13 @@ class SuppressionPreuvesTests(TestCase):
                           {'photo': photo.id, 'motif': 'photo floue'},
                           format='json')
         self.assertEqual(r.status_code, 204)
-        self.assertFalse(Attachment.objects.filter(pk=photo.pk).exists())
+        # D-CHL5-101 — à la corbeille : la pièce et son fichier restent.
+        self.assertTrue(Attachment.objects.filter(pk=photo.pk).exists())
+        self.assertTrue(PieceChantierRetiree.objects.filter(attachment=photo).exists())
+        self.assertFalse(self.delete_mock.called)
         lignes = self._historique(self.validee)
         self.assertTrue(any(
-            'Photo supprimée — facade' in b
+            'Photo mise à la corbeille — facade' in b
             and 'motif : photo floue' in b and 'resp-acht41' in b
             for b in lignes), lignes)
         # En cours : pas de motif exigé, mais tracé.
@@ -122,7 +126,7 @@ class SuppressionPreuvesTests(TestCase):
         r = self.api.post(f'{BASE}/{self.en_cours.id}/supprimer-photo/',
                           {'photo': photo2.id}, format='json')
         self.assertEqual(r.status_code, 204)
-        self.assertTrue(any('Photo supprimée' in b
+        self.assertTrue(any('Photo mise à la corbeille' in b
                             for b in self._historique(self.en_cours)))
 
     def test_serial_memo_ligne_tracees(self):
@@ -159,16 +163,16 @@ class SuppressionPreuvesTests(TestCase):
                               format='json')
             self.assertEqual(r.status_code, 204, (url, r.data))
         lignes = ' | '.join(self._historique(self.validee))
-        for attendu in ('N° de série SN-41 supprimé', 'Mémo vocal supprimé',
+        for attendu in ('N° de série SN-41 supprimé', 'Mémo vocal mis à la corbeille',
                         'Ligne de consommation Vis supprimée'):
             self.assertIn(attendu, lignes)
 
 
 class CleLibereeParLaLigneTests(TestCase):
-    """ADOC200 (C-ADOC-VER4-010) — la photo supprimée libère sa clé
-    (``liberee_par``) : son binaire part ; une photo importée en créatif
-    garde le sien. Seul le client MinIO est simulé (frontière externe) :
-    ``delete_attachment`` est RÉEL ici."""
+    """D-CHL5-101 — la photo retirée d'une intervention garde son binaire,
+    importée en créatif ou non (ADOC200, C-ADOC-VER4-010, effaçait l'autre).
+    Seul le client MinIO est simulé (frontière externe) : rien ne lui demande
+    d'effacer."""
 
     _iv = SuppressionPreuvesTests._iv
     _photo = SuppressionPreuvesTests._photo
@@ -186,7 +190,7 @@ class CleLibereeParLaLigneTests(TestCase):
         self.validee = self._iv(inst, Intervention.Statut.VALIDEE)
         self.en_cours = self._iv(inst, Intervention.Statut.SUR_SITE)
 
-    def test_photo_importee_en_creatif_conservee(self):
+    def test_photo_retiree_garde_son_binaire_importee_ou_non(self):
         from apps.adsengine.models import CreativeAsset
         p, q = self._photo(self.en_cours), self._photo(self.validee)
         Attachment.objects.filter(pk=q.pk).update(file_key='k/creatif')
@@ -200,11 +204,8 @@ class CleLibereeParLaLigneTests(TestCase):
                     f'{BASE}/{iv.id}/supprimer-photo/',
                     {'photo': photo.id, 'motif': 'doublon'}, format='json')
                 self.assertEqual(r.status_code, 204, r.data)
-        self.assertFalse(Attachment.objects.filter(
-            pk__in=(p.pk, q.pk)).exists())
-        self.assertEqual(
-            [c.kwargs['Key'] for c in client.delete_object.call_args_list],
-            [p.file_key])
+        self.assertEqual(Attachment.objects.filter(pk__in=(p.pk, q.pk)).count(), 2)
+        client.delete_object.assert_not_called()
         self.assertTrue(CreativeAsset.objects.filter(
             file_key='k/creatif').exists())
 
@@ -650,9 +651,13 @@ class PhotosPvTest(TestCase):
                          self.chantier.pk)
         self.assertIsNone(self._servie(self.directeur, photo))
         self.assertEqual(self._journal().count(), 1)
-        # Une photo libre s'efface comme hier.
+        # D-CHL5-101 — une photo libre suit le même chemin, sans passe-outre.
         self.assertEqual(self._supprimer(self.tech, libre).status_code, 204)
-        self.efface_storage.assert_called_once()
+        self.efface_storage.assert_not_called()
+        self.assertTrue(Attachment.objects.filter(pk=libre.pk).exists())
+        self.assertTrue(PieceChantierRetiree.objects.filter(attachment=libre).exists())
+        self.assertIsNone(self._servie(self.tech, libre))
+        self.assertEqual(self._journal().count(), 1)
 
     def test_intervention_figee_la_route_des_pieces_suit_la_meme_regle(self):
         """``DELETE attachments/<id>/`` : la photo d'une intervention n'y est ni
@@ -686,13 +691,111 @@ class PhotosPvTest(TestCase):
         reserve.refresh_from_db()
         self.assertEqual(reserve.photo_id, photo.pk)
 
-    def _restaurer_la_seule_piece(self):
+    def _restaurer_la_seule_piece(self, modele='installations.piecechantierretiree'):
         api = self._api(self.directeur)
         r = api.get(CORBEILLE)
         lignes = r.data['results'] if isinstance(r.data, dict) else r.data
-        entree, = [e for e in lignes if e['modele'] == 'installations.piecechantierretiree']
+        entree, = [e for e in lignes if e['modele'] == modele]
         r = api.post(f"{CORBEILLE}{entree['id']}/restaurer/", {}, format='json')
         self.assertEqual(r.status_code, 200, getattr(r, 'data', r))
+        return entree
+
+    def _lignes_de_l_intervention(self):
+        return list(InterventionActivity.objects.filter(
+            intervention=self.iv).values_list('body', flat=True))
+
+    def test_photo_d_intervention_a_la_corbeille_puis_rendue(self):
+        """D-CHL5-101. ROUGE AVANT : la photo libre et son fichier étaient détruits."""
+        photo = self._photo(self.iv)
+        reserve = self._reserve(photo, installation=None, intervention=self.iv)
+        self.assertEqual(self._supprimer(self.tech, photo).status_code, 204)
+        self.assertTrue(Attachment.objects.filter(pk=photo.pk, file_key=photo.file_key).exists())
+        self.efface_storage.assert_not_called()
+        self.assertIsNone(self._servie(self.directeur, photo))
+        reserve.refresh_from_db()
+        self.assertIsNone(reserve.photo_id)
+        # À la corbeille, elle est inconnue de l'intervention (409, ``statut_inconnu``).
+        inconnue = (409, {'detail': 'Photo inconnue.'})
+        self.assertEqual(self._refus(self._supprimer(self.tech, photo)), inconnue)
+        r = self._api(self.directeur).post(
+            f'{BASE}/{self.iv.pk}/annoter-photo/',
+            {'photo': photo.pk, 'caption': 'x'}, format='json')
+        self.assertEqual(self._refus(r), inconnue)
+        entree = self._restaurer_la_seule_piece()
+        self.assertEqual(entree['libelle_snapshot'], 'toit.jpg · CHT-CHL596')
+        self.assertIsNotNone(self._servie(self.directeur, photo))
+        reserve.refresh_from_db()
+        self.assertEqual(reserve.photo_id, photo.pk)
+        dite = 'Photo restaurée depuis la corbeille : toit.jpg'
+        self.assertTrue(self.chantier.activites.filter(body=dite).exists())
+        self.assertIn(dite, self._lignes_de_l_intervention())
+
+    def _memos(self, user):
+        r = self._api(user).get(f'{BASE}/{self.iv.pk}/memos/')
+        self.assertEqual(r.status_code, 200, r.data)
+        return [(m['id'], m['transcript'], m['created_by_nom']) for m in r.data]
+
+    def test_memo_a_la_corbeille_puis_rendu_avec_son_et_transcription(self):
+        """D-CHL5-101. ROUGE AVANT : la ligne, le son et le texte étaient détruits."""
+        texte = 'Rail coupé, 4 200 DH de reprise.'
+        son = self._photo(self.iv, 'memo.webm')
+        Attachment.objects.filter(pk=son.pk).update(mime='audio/webm')
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, audio=son, transcript=texte,
+            created_by=self.tech)
+        reserve, autre = (Reserve.objects.create(
+            company=self.company, intervention=self.iv, description=d, memo=memo) for d in 'ab')
+        avant = self._memos(self.directeur)
+        self.assertEqual(len(avant), 1)
+        r = self._api(self.directeur).post(
+            f'{BASE}/{self.iv.pk}/supprimer-memo/', {'memo': memo.pk}, format='json')
+        self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+        # Tout est gardé, plus rien ne le lit.
+        garde = VoiceMemo.all_objects.get(pk=memo.pk)
+        self.assertEqual((garde.audio_id, garde.transcript, garde.deleted_by_id),
+                         (son.pk, texte, self.directeur.pk))
+        self.assertTrue(Attachment.objects.filter(pk=son.pk, file_key=son.file_key).exists())
+        self.efface_storage.assert_not_called()
+        self.assertEqual(self._memos(self.directeur), [])
+        self.assertFalse(self.iv.voice_memos.exists())
+        self.assertFalse(sans_pieces_retirees(Attachment.objects).filter(pk=son.pk).exists())
+        for ligne in (reserve, autre):
+            ligne.refresh_from_db()
+            self.assertIsNone(ligne.memo_id)
+        # La place prise entre-temps reste prise.
+        nouveau = VoiceMemo.objects.create(company=self.company, intervention=self.iv)
+        Reserve.objects.filter(pk=autre.pk).update(memo=nouveau)
+        # Ce qu'il dit n'entre ni à la corbeille, ni au fil du chantier.
+        entree = self._restaurer_la_seule_piece('installations.voicememo')
+        self.assertEqual(entree['type_libelle'], 'Mémo vocal')
+        self.assertTrue(entree['libelle_snapshot'].endswith(' · CHT-CHL596'))
+        fil = list(self.chantier.activites.values_list('body', flat=True))
+        self.assertNotIn('4 200', f'{entree} {fil}')
+        nouveau.delete()
+        self.assertEqual(self._memos(self.directeur), avant)   # même auteur, pas qui l'a retiré
+        self.assertTrue(sans_pieces_retirees(Attachment.objects).filter(pk=son.pk).exists())
+        reserve.refresh_from_db()
+        autre.refresh_from_db()
+        self.assertEqual((reserve.memo_id, autre.memo_id), (memo.pk, None))
+        for debut in ('Mémo vocal mis à la corbeille : ', 'Mémo vocal restauré depuis la corbeille : '):
+            self.assertEqual(sum((b or '').startswith(debut) for b in fil), 1, fil)
+        self.assertTrue(any((b or '').startswith('Mémo vocal restauré depuis la corbeille')
+                            for b in self._lignes_de_l_intervention()))
+
+    def test_memo_restaure_garde_son_auteur_et_ses_droits(self):
+        """Le retirer n'est pas le retoucher : rendu, il reste au Technicien."""
+        from apps.installations.auteurs_textes import noter_retouche
+        memo = VoiceMemo.objects.create(
+            company=self.company, intervention=self.iv, transcript='4 200 DH', created_by=self.tech)
+        noter_retouche(memo, 'transcript', self.tech)
+        avant = self._memos(self.tech)
+        self.assertIn('4 200', avant[0][1])
+        for user in (self.directeur, self.tech):
+            r = self._api(user).post(
+                f'{BASE}/{self.iv.pk}/supprimer-memo/', {'memo': memo.pk}, format='json')
+            self.assertEqual(r.status_code, 204, getattr(r, 'data', r))
+            self._restaurer_la_seule_piece('installations.voicememo')
+            self.assertEqual(self._memos(self.tech), avant)
 
     def test_intervention_photo_libre_par_la_route_des_pieces_va_a_la_corbeille(self):
         # Un chantier qui porte le NUMÉRO de l'intervention : jamais le sien.

@@ -1047,18 +1047,18 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
                 status=status.HTTP_409_CONFLICT)
         return motif, None
 
-    def _tracer_suppression(self, interv, libelle, motif, efface=('', None)):
-        """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``efface`` (``texte_efface``)."""
+    def _tracer_suppression(self, interv, libelle, motif, texte=('', None)):
+        """ACHT41 — « <libellé> — motif : … — par <nom> », puis ``texte`` (``texte_retire``)."""
         user = self.request.user
         nom = nom_client.nom_personne_trace(user) or '?'
         corps = libelle + (f" — motif : {motif}" if motif else '')
-        intervention_activity.log_note(interv, user, f"{corps} — par {nom}{efface[0]}", field=efface[1])
+        intervention_activity.log_note(interv, user, f"{corps} — par {nom}{texte[0]}", field=texte[1])
 
     @oa.extend_schema(request=oa.body('SupprimerPhotoRequete', photo=oa.i(True)), responses={204: None})
     @action(detail=True, methods=['post'], url_path='supprimer-photo',
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_photo(self, request, pk=None):
-        """F7 — supprime une photo de l'intervention (``retirer_photo``).
+        """F7 — met une photo de l'intervention à la corbeille (``pieces_retirees.retirer``).
         Corps : {"photo": <attachment_id>}. 403 : pièce au texte réservé."""
         interv = self.get_object()
         att = intervention_liens.photo_a_supprimer(interv, request)
@@ -1068,10 +1068,11 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
+        from ..pieces_retirees import retirer
         slot = field_services.libelle_creneau(field_services._slot_of_attachment(att), interv.company)
-        intervention_liens.retirer_photo(interv, att, request.user)
+        retirer(att, request.user, chantier=interv.installation)
         self._tracer_suppression(
-            interv, f"Photo supprimée{(' — ' + slot) if slot else ''}", motif)
+            interv, f"Photo mise à la corbeille{(' — ' + slot) if slot else ''}", motif)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F9 — n° de série par composant (+ OCR swappable no-op) ───────────────
@@ -1312,10 +1313,11 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Attachment
         from ..models import PhotoAnnotation
+        from ..pieces_retirees import sans_pieces_retirees
         from ..serializers import PhotoAnnotationSerializer
         interv = self.get_object()
         ct = ContentType.objects.get_for_model(Intervention)
-        att = Attachment.objects.filter(
+        att = sans_pieces_retirees(Attachment.objects).filter(
             id=oa.id_ou_none(request.data.get('photo')), content_type=ct,
             object_id=interv.id, company=interv.company).first()
         if att is None:
@@ -1639,9 +1641,10 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
     @action(detail=True, methods=['post'], url_path='supprimer-memo',
             permission_classes=[IsResponsableOrAdmin])
     def supprimer_memo(self, request, pk=None):
-        """F13 — supprime un mémo vocal (objet audio + enregistrement). Corps :
+        """F13 — met un mémo vocal à la corbeille ; son enregistrement et sa
+        transcription restent (``pieces_retirees.retirer_memo``). Corps :
         {"memo": <id>}. P48-01 : 403 pour qui ne pourrait pas le modifier."""
-        from apps.records.storage import delete_attachment
+        from ..pieces_retirees import retirer_memo
         interv = self.get_object()
         memo = intervention_liens.memo_a_supprimer(interv, request)
         if memo is None:
@@ -1650,12 +1653,9 @@ class InterventionViewSet(intervention_liens.CouperLienRapportMixin, PhotosPrech
         motif, refus = self._motif_suppression(interv)  # ACHT41
         if refus is not None:
             return refus
-        if memo.audio_id:
-            delete_attachment(memo.audio.file_key, liberee_par=(memo.audio,))  # ADOC200
-            memo.audio.delete()
-        efface = auteurs_textes.texte_efface(memo, 'transcript')
-        memo.delete()
-        self._tracer_suppression(interv, 'Mémo vocal supprimé', motif, efface)
+        retirer_memo(memo, request.user)
+        self._tracer_suppression(interv, 'Mémo vocal mis à la corbeille', motif,
+                                 auteurs_textes.texte_retire(memo, 'transcript'))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ── F15 — temps d'équipe ─────────────────────────────────────────────────

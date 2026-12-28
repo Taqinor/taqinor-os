@@ -274,10 +274,12 @@ def _preuve_checklist_retiree(sender, instance, **kwargs):
 
 @receiver(record_restored, dispatch_uid='installations_piece_restauree')
 def _noter_piece_restauree(sender, element=None, obj=None, user=None, **kwargs):
-    """Une photo ou un fichier revenu de la corbeille : le fil dit par qui."""
-    from .pieces_retirees import CLE, noter_restauration
-    if obj is not None and element is not None and element.cle_modele == CLE:
-        noter_restauration(obj, user)
+    """Une photo, un fichier ou un mémo revenu de la corbeille : le fil dit par qui."""
+    from .pieces_retirees import CLE, CLE_MEMO, noter_restauration, noter_restauration_memo
+    noter = {CLE: noter_restauration, CLE_MEMO: noter_restauration_memo}.get(
+        element.cle_modele if element is not None else None)
+    if obj is not None and noter is not None:
+        noter(obj, user)
 
 
 # ── Critique du lot 3 (ACHT1902) — réponses à la date de pose ─────────────
