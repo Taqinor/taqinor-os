@@ -16,7 +16,6 @@ Horloge FIXE : mercredi 23/09/2026, 10 h à Casablanca.
 """
 import datetime
 import itertools
-import unittest
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -197,7 +196,6 @@ class ParquerAuFroidTests(TestCase):
     # DÉFAUT CONNU, prouvé rouge : aucune porte publique de la cadence ne rouvre
     # les touches fermées par le passage au Froid. Retirer le marqueur dès que
     # la cadence l'offre (le test passera alors, et Django l'exigera).
-    @unittest.expectedFailure
     def test_annuler_le_froid_remet_les_touches_prevues(self):
         filet = self._filet_ouvert()
         Lead.objects.filter(pk=self.lead.pk).update(relance_date=filet.due_date)

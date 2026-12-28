@@ -248,7 +248,7 @@ def _valeur_de_parcage(champ, affichee):
     raise ValueError(f'{champ} illisible au chatter : {affichee!r}')
 
 
-def defaire_parcage_du_froid(lead):
+def defaire_parcage_du_froid(lead, user=None):
     """L5F-274 — « Annuler » un passage au Froid : ``parc_etat``,
     ``parc_raison`` et ``parc_jusqu_au`` reprennent leur valeur d'AVANT.
 
@@ -256,8 +256,9 @@ def defaire_parcage_du_froid(lead):
     d'étape soit journalisé. L'état d'avant vit au chatter : le PATCH du Froid
     écrit la ligne d'étape puis une ligne par colonne de parcage changée
     (``activity.log_changes``). Une colonne sans ligne n'avait pas changé ; une
-    colonne bougée depuis, ou une valeur illisible : rien n'est touché.
-    ``perform_update`` journalise le retour."""
+    colonne bougée depuis, ou une valeur illisible : le parcage n'est pas
+    touché. Les relances arrêtées par le Froid sont rouvertes dans tous les
+    cas. ``perform_update`` journalise le retour."""
     traces = LeadActivity.objects.filter(
         lead=lead, kind=LeadActivity.Kind.MODIFICATION)
     mouvement = (traces.filter(field='stage')
@@ -276,11 +277,17 @@ def defaire_parcage_du_froid(lead):
     except ValueError as exc:
         logger.warning('L5F-274 : parcage non restauré (lead #%s) : %s',
                        lead.pk, exc)
-        return
+        avant = {}
     if avant:
         for champ, valeur in avant.items():
             setattr(lead, champ, valeur)
         lead.save(update_fields=list(avant))
+    # Les relances annulées par le passage au Froid (et la date de relance)
+    # reviennent par la cadence elle-même (L5S-229), depuis l'instant du Froid.
+    from .cadence_plan import rouvrir_touches_arretees
+    from .cadence_reperes import MOTIF_PASSE_EN_FROID
+    rouvrir_touches_arretees(
+        lead, user, motif=MOTIF_PASSE_EN_FROID, depuis=mouvement.created_at)
 
 
 def appliquer_bascules_fiche(old, new_lead, user):

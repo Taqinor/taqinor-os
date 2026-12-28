@@ -1256,7 +1256,8 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                 getattr(self.context.get('request'), 'user', None), journal=False)
         if getattr(self, '_froid_annule', False):  # L5F-274
             from .fiche_ecritures import defaire_parcage_du_froid
-            defaire_parcage_du_froid(lead)
+            defaire_parcage_du_froid(
+                lead, getattr(self.context.get('request'), 'user', None))
         reprendre_cadence_si_numero_ajoute(
             lead, numero_avant, getattr(self.context.get('request'), 'user', None))
         return lead
