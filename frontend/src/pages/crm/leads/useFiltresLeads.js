@@ -20,11 +20,7 @@ import {
   VALID_VIEWS, hasUrlFilterState, readFiltersFromParams, readViewFromParams,
   writeFiltersToParams,
 } from './urlFilters'
-import { echapDejaPris } from './useActionsMasse'
-
-// APX4 — « plein écran board » : préférence PROPRE à l'écran leads (jamais la
-// préférence globale de sidebar, qui appartient au shell).
-const BOARD_FULLSCREEN_KEY = 'taqinor.leads.boardFullscreen'
+import useDeepLinkedLead from './useDeepLinkedLead'
 
 const VIEW_KEY = 'taqinor.leads.view'
 const FILTERS_KEY = 'taqinor.leads.filters'
@@ -243,43 +239,42 @@ export function useAdresseLeads(filters, view, setSearchParams, adresseLibre) {
   }, [filters, view, setSearchParams, adresseLibre])
 }
 
-export function usePleinEcranBoard() {
-  /* APX4 — « ⛶ Plein écran board ».
-     -------------------------------------------------------------------------
-     Objectif : rendre les 6 étapes du funnel (STAGES.py) visibles d'un regard
-     en donnant TOUTE la largeur utile au board. L'intention du plan était de
-     replier la sidebar via `COLLAPSE_KEY` ; ce n'est PAS atteignable depuis
-     cet écran : `collapsed` est un `useState` LOCAL de `Layout.jsx` (lu une
-     seule fois au montage) et `Layout.jsx` appartient à une autre lane — y
-     écrire la clé en douce ne rafraîchirait rien ET écraserait la préférence
-     GLOBALE de sidebar de l'utilisateur pour tout l'ERP. On obtient donc le
-     même résultat, en mieux et sans couplage : la page passe en calque plein
-     écran (`.lp-page--fullscreen`), ce qui libère la largeur de la sidebar ET
-     celle du header. Préférence propre à l'écran leads, réversible, jamais
-     globale. */
-  const [boardFullscreen, setBoardFullscreen] = useState(() => {
-    try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === '1' } catch { return false }
-  })
-  const toggleBoardFullscreen = useCallback(() => {
-    setBoardFullscreen((v) => {
-      const next = !v
-      try { localStorage.setItem(BOARD_FULLSCREEN_KEY, next ? '1' : '0') } catch { console.warn('LeadsPage (LeadsPage) : échec ignoré (dégradé)') }
-      return next
-    })
-  }, [])
-  // Échap sort du plein écran (attente universelle d'un mode plein écran) —
-  // écouteur monté UNIQUEMENT quand le mode est actif.
-  useEffect(() => {
-    if (!boardFullscreen) return undefined
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !echapDejaPris(e)) {
-        setBoardFullscreen(false)
-        try { localStorage.setItem(BOARD_FULLSCREEN_KEY, '0') } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [boardFullscreen])
+export function useLienLead({ searchParams, setSearchParams, leads, leadsLoading }) {
+  // Lien profond depuis les ventes : /crm/leads?lead=<id> ouvre la fiche du
+  // lead (liste chargée, sinon la fiche elle-même) ; fermer retire le paramètre de l'URL
+  // pour que la fiche ne se ré-ouvre pas.
+  const wantedLeadId = searchParams.get('lead')
+  // Incident 02/10/2026 — repli sur la fiche elle-même quand le lead n'est
+  // pas dans la liste chargée (lead ARCHIVÉ) : voir useDeepLinkedLead.
+  const [echecLien, setEchecLien] = useState(null)
+  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading, setEchecLien)
 
-  return { boardFullscreen, toggleBoardFullscreen }
+  // Retire le lien profond ?lead=<id> : fiche fermée ou remplacée par une autre,
+  // il la rouvrirait.
+  const oublierLienProfond = () => {
+    if (!searchParams.has('lead')) return
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      next.delete('lead')
+      return next
+    }, { replace: true })
+  }
+
+  return { wantedLeadId, echecLien, setEchecLien, deepLead, oublierLienProfond }
+}
+
+export function useModeDeplacement(view) {
+  /* (B1) — « MODE DÉPLACEMENT » du board au doigt. Le TouchSensor de dnd-kit
+     pose un `touchmove` NON PASSIF permanent sur `window` dès qu'il est monté,
+     ce qui alourdit TOUT le défilement au doigt de la page, drag ou pas. On ne
+     le monte donc, en pointeur grossier, que lorsque ce mode est actif —
+     allumé par l'entrée « Réorganiser par glisser » du menu ⋯ ci-dessous,
+     éteint par la chip du board. Volontairement NON persisté : il retombe OFF
+     à la navigation (ce n'est pas une préférence, c'est un geste). */
+  const [dragMode, setDragMode] = useState(false)
+  const exitDragMode = useCallback(() => setDragMode(false), [])
+  // L'entrée n'a de sens que sur le board : les autres vues n'ont pas de drag.
+  const dragModeOffert = view === 'kanban'
+
+  return { dragMode, setDragMode, exitDragMode, dragModeOffert }
 }

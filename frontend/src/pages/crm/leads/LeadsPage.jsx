@@ -18,7 +18,6 @@ import {
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
-import useDeepLinkedLead from './useDeepLinkedLead'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
@@ -28,12 +27,11 @@ import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import CallLogPopover from '../../../features/crm/CallLogPopover'
 import ExcelImport from '../../../components/ExcelImport'
 import useRetourCouche from './useRetourCouche'
-import BulkActionBar from './BulkActionBar'
 import DoublonsPanel from './DoublonsPanel'
 import SigneDialog from './SigneDialog'
 import LeadExpressModal from './LeadExpressModal'
-import useFiltresLeads, { useAdresseLeads, usePleinEcranBoard } from './useFiltresLeads'
-import BarreLeads from './BarreLeads'
+import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
+import BarreLeads, { BarreMasse } from './BarreLeads'
 import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
@@ -49,6 +47,10 @@ const CalendarView = lazy(() => import('./views/CalendarView'))
 const ChartsView = lazy(() => import('./views/ChartsView'))
 const CarteView = lazy(() => import('./views/CarteView'))  // FG37
 const ForecastView = lazy(() => import('./views/ForecastView'))  // XSAL15
+
+// APX4 — « plein écran board » : préférence PROPRE à l'écran leads (jamais la
+// préférence globale de sidebar, qui appartient au shell).
+const BOARD_FULLSCREEN_KEY = 'taqinor.leads.boardFullscreen'
 
 export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
@@ -96,20 +98,45 @@ export default function LeadsPage() {
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
 
-  // APX4 — « ⛶ Plein écran board ».
-  const { boardFullscreen, toggleBoardFullscreen } = usePleinEcranBoard()
+  /* APX4 — « ⛶ Plein écran board ».
+     -------------------------------------------------------------------------
+     Objectif : rendre les 6 étapes du funnel (STAGES.py) visibles d'un regard
+     en donnant TOUTE la largeur utile au board. L'intention du plan était de
+     replier la sidebar via `COLLAPSE_KEY` ; ce n'est PAS atteignable depuis
+     cet écran : `collapsed` est un `useState` LOCAL de `Layout.jsx` (lu une
+     seule fois au montage) et `Layout.jsx` appartient à une autre lane — y
+     écrire la clé en douce ne rafraîchirait rien ET écraserait la préférence
+     GLOBALE de sidebar de l'utilisateur pour tout l'ERP. On obtient donc le
+     même résultat, en mieux et sans couplage : la page passe en calque plein
+     écran (`.lp-page--fullscreen`), ce qui libère la largeur de la sidebar ET
+     celle du header. Préférence propre à l'écran leads, réversible, jamais
+     globale. */
+  const [boardFullscreen, setBoardFullscreen] = useState(() => {
+    try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === '1' } catch { return false }
+  })
+  const toggleBoardFullscreen = useCallback(() => {
+    setBoardFullscreen((v) => {
+      const next = !v
+      try { localStorage.setItem(BOARD_FULLSCREEN_KEY, next ? '1' : '0') } catch { console.warn('LeadsPage (LeadsPage) : échec ignoré (dégradé)') }
+      return next
+    })
+  }, [])
+  // Échap sort du plein écran (attente universelle d'un mode plein écran) —
+  // écouteur monté UNIQUEMENT quand le mode est actif.
+  useEffect(() => {
+    if (!boardFullscreen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !echapDejaPris(e)) {
+        setBoardFullscreen(false)
+        try { localStorage.setItem(BOARD_FULLSCREEN_KEY, '0') } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [boardFullscreen])
 
-  /* (B1) — « MODE DÉPLACEMENT » du board au doigt. Le TouchSensor de dnd-kit
-     pose un `touchmove` NON PASSIF permanent sur `window` dès qu'il est monté,
-     ce qui alourdit TOUT le défilement au doigt de la page, drag ou pas. On ne
-     le monte donc, en pointeur grossier, que lorsque ce mode est actif —
-     allumé par l'entrée « Réorganiser par glisser » du menu ⋯ ci-dessous,
-     éteint par la chip du board. Volontairement NON persisté : il retombe OFF
-     à la navigation (ce n'est pas une préférence, c'est un geste). */
-  const [dragMode, setDragMode] = useState(false)
-  const exitDragMode = useCallback(() => setDragMode(false), [])
-  // L'entrée n'a de sens que sur le board : les autres vues n'ont pas de drag.
-  const dragModeOffert = view === 'kanban'
+  // (B1) — « MODE DÉPLACEMENT » du board au doigt.
+  const { dragMode, setDragMode, exitDragMode, dragModeOffert } = useModeDeplacement(view)
 
   // Formulaire lead (création / édition).
   const [showForm, setShowForm] = useState(false)
@@ -151,14 +178,9 @@ export default function LeadsPage() {
     return () => thunk?.abort?.()
   }, [dispatch, filters.archived])
 
-  // Lien profond depuis les ventes : /crm/leads?lead=<id> ouvre la fiche du
-  // lead (liste chargée, sinon la fiche elle-même) ; fermer retire le paramètre de l'URL
-  // pour que la fiche ne se ré-ouvre pas.
-  const wantedLeadId = searchParams.get('lead')
-  // Incident 02/10/2026 — repli sur la fiche elle-même quand le lead n'est
-  // pas dans la liste chargée (lead ARCHIVÉ) : voir useDeepLinkedLead.
-  const [echecLien, setEchecLien] = useState(null)
-  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading, setEchecLien)
+  // Lien profond `?lead=<id>` : la fiche demandée par l'adresse.
+  const { wantedLeadId, echecLien, setEchecLien, deepLead, oublierLienProfond } =
+    useLienLead({ searchParams, setSearchParams, leads, leadsLoading })
 
   // L5F-111/112 — après un geste, seuls les leads touchés sont relus.
   const relire = useCallback((id) => dispatch(relireLeads([id])), [dispatch])
@@ -187,16 +209,6 @@ export default function LeadsPage() {
   const onOpenLead = useCallback((lead) => {
     setEditLead(lead); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true)
   }, [])
-  // Retire le lien profond ?lead=<id> : fiche fermée ou remplacée par une autre,
-  // il la rouvrirait.
-  const oublierLienProfond = () => {
-    if (!searchParams.has('lead')) return
-    setSearchParams(prev => {
-      const next = new URLSearchParams(prev)
-      next.delete('lead')
-      return next
-    }, { replace: true })
-  }
   const closeForm = () => {
     setShowForm(false)
     setEditLead(null)
@@ -373,27 +385,12 @@ export default function LeadsPage() {
         dragMode={dragMode} setDragMode={setDragMode} openNew={openNew} facets={facets}
       />
 
-      {/* LB25 — barre bulk FLOTTANTE (blueprint D5) : l'ancienne barre inline
-          poussait le layout à chaque sélection (le board sautait de
-          hauteur) ; MÊME composant BulkActionBar (toutes les actions +
-          BulkDestructiveConfirm conservées), seul le conteneur change. */}
-      {visibleSelected.size > 0 && (
-        <div className="lp-bulk-float">
-          <BulkActionBar
-            count={visibleSelected.size}
-            ids={['kanban', 'liste', 'prevision'].includes(view) ? visibleSelected : undefined}
-            users={users}
-            canDelete={canDelete}
-            hasArchivedSelected={hasArchivedSelected}
-            busy={bulkBusy}
-            onAction={runBulk}
-            onExport={exportSelection}
-            onClear={clearSelection}
-            messageTemplates={messageTemplates}
-            canReassign={canReassign} canWrite={canWrite} canExport={canExport}
-          />
-        </div>
-      )}
+      <BarreMasse
+        visibleSelected={visibleSelected} view={view} users={users} canDelete={canDelete}
+        hasArchivedSelected={hasArchivedSelected} bulkBusy={bulkBusy} runBulk={runBulk}
+        exportSelection={exportSelection} clearSelection={clearSelection} messageTemplates={messageTemplates}
+        canReassign={canReassign} canWrite={canWrite} canExport={canExport}
+      />
 
       <BandeauxEtatLeads
         waQueue={waQueue} waSkipped={waSkipped} setWaQueue={setWaQueue} setWaSkipped={setWaSkipped}

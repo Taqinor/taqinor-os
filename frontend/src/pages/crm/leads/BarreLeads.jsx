@@ -1,4 +1,4 @@
-/* La barre du haut de la page des leads et sa rangée de facettes. */
+/* La barre du haut de la page des leads, sa rangée de facettes et la barre de masse flottante. */
 // VX45 — ⚡/🔀 (emoji fonctionnels, rendu variable selon l'OS) remplacés par
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
@@ -17,6 +17,7 @@ import QuickFilterChips from './QuickFilterChips'
 import PipelineTotal from './PipelineTotal'
 import FilterBar from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
+import BulkActionBar from './BulkActionBar'
 
 export default function BarreLeads({
   activeViewName, error, filtered, savedViews, applySavedView, saveCurrentView, moveSavedView,
@@ -180,6 +181,37 @@ export default function BarreLeads({
           >
             Effacer les filtres
           </Button>
+        </div>
+      )}
+    </>
+  )
+}
+
+export function BarreMasse({
+  visibleSelected, view, users, canDelete, hasArchivedSelected, bulkBusy, runBulk, exportSelection,
+  clearSelection, messageTemplates, canReassign, canWrite, canExport,
+}) {
+  return (
+    <>
+      {/* LB25 — barre bulk FLOTTANTE (blueprint D5) : l'ancienne barre inline
+          poussait le layout à chaque sélection (le board sautait de
+          hauteur) ; MÊME composant BulkActionBar (toutes les actions +
+          BulkDestructiveConfirm conservées), seul le conteneur change. */}
+      {visibleSelected.size > 0 && (
+        <div className="lp-bulk-float">
+          <BulkActionBar
+            count={visibleSelected.size}
+            ids={['kanban', 'liste', 'prevision'].includes(view) ? visibleSelected : undefined}
+            users={users}
+            canDelete={canDelete}
+            hasArchivedSelected={hasArchivedSelected}
+            busy={bulkBusy}
+            onAction={runBulk}
+            onExport={exportSelection}
+            onClear={clearSelection}
+            messageTemplates={messageTemplates}
+            canReassign={canReassign} canWrite={canWrite} canExport={canExport}
+          />
         </div>
       )}
     </>
