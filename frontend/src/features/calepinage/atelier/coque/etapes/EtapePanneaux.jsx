@@ -1233,7 +1233,10 @@ export default function EtapePanneaux({
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
       {/* D-ACAL-169 — pourquoi un pan neuf ne part pas du panneau « Par défaut » : dit SOUS les cartes de taille (ACAL1835). */}
-      {servi.departExplication && <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>}
+      {/* L93 (ACAL1835, ACAL1312) — tablette : quatre lignes de cause poussaient « Sens de pose » sous le pied ; une ligne, la cause au toucher. */}
+      {servi.departExplication && (tablette ? (
+        <details className="cal-pan-part-omise" data-zone="depart-hors-defaut"><summary>Panneau par défaut non retenu : pourquoi ?</summary><p>{servi.departExplication}</p></details>
+      ) : <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>)}
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">
