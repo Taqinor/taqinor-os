@@ -372,6 +372,14 @@ export function productionSansServie(chiffrage: ChiffrageAtelier | null | undefi
   return p50 != null ? `${fmt(Math.round(p50))} kWh/an · simulation` : raisonSansValeur(chiffrage, kwc, 'production');
 }
 
+/** Lot 93 (ACAL853) — le P50 SERVI du pan `id` (`simulation.pans`, à jour), à la puissance que ce pan porte à l'écran ; sinon
+ *  `null` : avec plusieurs pans, la carte du pan ouvert et sa ligne disent leur part du Total au lieu de « — ». */
+export function p50DuPan(chiffrage: ChiffrageAtelier | null | undefined, id: string | null | undefined, kwc: number | null): number | null {
+  const sim = (chiffrage as { simulation?: { a_jour?: boolean; pans?: { cle: string; kwc: number; p50_kwh: number }[] } | null } | null | undefined)?.simulation;
+  const pan = sim?.a_jour === true ? sim.pans?.find((p) => p.cle === id) : undefined;
+  return pan && memeTaille(pan.kwc, kwc) ? pan.p50_kwh : null;
+}
+
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. Lot 25 — le P50 est celui
  *  d'une pose d'une puissance : quand la simulation dit la sienne (`simulation.kwc`) ET que l'appelant dit celle qu'il affiche
  *  (`kwc`), les deux sont la même puissance (`memeTaille`), sinon `null` (jamais 17 971 kWh à côté de 19,17 kWc pour une pose

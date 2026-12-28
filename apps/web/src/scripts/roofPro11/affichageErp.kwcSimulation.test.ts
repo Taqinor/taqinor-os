@@ -84,6 +84,11 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: echec(SANS_FACTURE), rendementPvgis: null }, 8);
       createOptimizer(ctx, deps as never).liveResolveFlat();
       expect(tiretEtNote(doc.getElementById('rp9-reco-prod'))).toEqual(attendu); // la carte (capture ACAL547-sansfacture-1)
+      // Lot 93 (ACAL853) — deux pans : la carte du pan ouvert dit SA part servie par la simulation, jamais « — » quand elle existe.
+      const kwcCarte = Number(doc.getElementById('rp9-reco-kwc')?.textContent?.replace(',', '.').replace(/[^\d.]/g, ''));
+      const deuxPans = montagePlat(rectRing(10, 7), { chiffrage: { ...echec(SANS_FACTURE), simulation: { a_jour: true, p50_kwh: 12100, kwc: kwcCarte + 3, pans: [{ cle: ctx.activeAreaId, kwc: kwcCarte, p50_kwh: 8300 }] } }, rendementPvgis: null }, 8);
+      createOptimizer(deuxPans.ctx, deuxPans.deps as never).liveResolveFlat();
+      expect(doc.getElementById('rp9-reco-prod')?.textContent).toBe(`${fr(8300)} kWh/an · simulation`);
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
       expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
