@@ -304,7 +304,7 @@
   .lv-table col[data-col='owner'] { width: 80px !important; }
 }
 .lv-wrap .lv-table .actions-cell { gap: 2px; }
-/* Avec « Actions », les neuf colonnes tiennent encore à 1366 sans défiler : les
+/* Avec « Actions », les colonnes tiennent encore à 1366 sans défiler : les
    cellules se resserrent et « Suivi par » ne garde que le rond. */
 @media (min-width: 769px) and (max-width: 1600px) {
   .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
@@ -340,7 +340,8 @@
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 132px !important; }
   .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
   /* Sous cette largeur le nom garde ses 180 px et le tableau défile. */
-  .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 1054px; }
+  .lv-table.lv-avec-actions.lv-nom-elastique { min-width: 956px; }
+  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) { min-width: 1054px; }
 }
 
 /* ── Priorité (2 étoiles) ── */

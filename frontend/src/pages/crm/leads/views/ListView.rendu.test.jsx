@@ -38,10 +38,10 @@ afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear() })
 // « Actions » (décision du fondateur, écart voulu à la maquette).
 const DE_LA_MAQUETTE = [
   'Nom', 'Ville', 'Étape', 'Prochaine action', 'Téléphone', 'Suivi par',
-  'Hiver, MAD', 'Dernier contact',
+  'Hiver, MAD',
 ]
 const PAR_DEFAUT = [...DE_LA_MAQUETTE, 'Actions']
-const ENTETES = [...DE_LA_MAQUETTE, 'Score', 'Canal', 'Priorité', 'Relance', 'Tags', 'Actions']
+const ENTETES = [...DE_LA_MAQUETTE, 'Dernier contact', 'Score', 'Canal', 'Priorité', 'Relance', 'Tags', 'Actions']
 const CLE = 'taqinor.leads.columns.v2.columnPrefs'
 const toutMontrer = () => localStorage.setItem(CLE, JSON.stringify({
   order: [], pinned: {}, widths: {}, hidden: {},
@@ -213,7 +213,7 @@ describe('ListView — colonnes cachées', () => {
     expect(localStorage.getItem('taqinor.leads.columns.columnPrefs')).toBe(ancien)
   })
 
-  it('un ancien « rien de masqué », écrit d’office, donne les neuf colonnes', () => {
+  it('un ancien « rien de masqué », écrit d’office, donne les colonnes par défaut', () => {
     localStorage.setItem('taqinor.leads.columns.columnPrefs', JSON.stringify({
       order: [], pinned: {}, widths: {}, hidden: {},
     }))
@@ -221,7 +221,21 @@ describe('ListView — colonnes cachées', () => {
     expect(entetes()).toEqual(PAR_DEFAUT)
   })
 
+  it('« Dernier contact » n’est plus affichée d’emblée, mais un choix enregistré qui la montre reste', () => {
+    rendre()
+    expect(entetes()).not.toContain('Dernier contact')
+    cleanup()
+    localStorage.setItem(CLE, JSON.stringify({
+      order: [], pinned: {}, widths: {},
+      hidden: { score: true, canal: true, priorite: true, relance: true, tags: true },
+    }))
+    rendre()
+    expect(entetes()).toContain('Dernier contact')
+    expect(screen.getByRole('table')).toHaveClass('lv-nom-elastique')
+  })
+
   it('« Jamais » pour un lead sans tentative, un tiret sinon', () => {
+    toutMontrer()
     rendre([lead(1, { nb_tentatives: 0 }), lead(2, { nb_tentatives: 3 })])
     const [un, deux] = [1, 2].map((id) => document.querySelector(`tr[data-lead-id="${id}"]`))
     expect(cellule(un, 'Dernier contact')).toHaveTextContent('Jamais')
@@ -1241,7 +1255,7 @@ describe('ListView — « Colonnes » au téléphone', () => {
     expect(screen.queryByRole('button', { name: 'Marquer perdu' })).toBeNull()
   })
 
-  it('réinitialiser au téléphone rend les neuf colonnes au bureau', async () => {
+  it('réinitialiser au téléphone rend les colonnes par défaut au bureau', async () => {
     const user = userEvent.setup()
     rendre()
     await user.click(screen.getByRole('button', { name: /Colonnes/ }))
