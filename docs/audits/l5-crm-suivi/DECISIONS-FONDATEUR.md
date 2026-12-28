@@ -15,9 +15,12 @@ Réponses données avec l'outil de question, après la maquette redessinée (« 
 | D-SUIVI-8 | Vieux retard | 5 jours ouvrés, congés du responsable déduits (même seuil pour la pastille de la liste des leads). |
 | D-SUIVI-9 | Permanence du week-end | Le compte A. |
 | D-SUIVI-10 | Dessin | Le style maison (chantiers, calepinage), jetons communs aux deux sessions CRM ; la maquette `maquette/maquette-suivi.html` fait foi. |
+| D-SUIVI-12 | (28/12) La session fiche est arrêtée : qui met à jour ses fichiers de référence pour la PR serveur 2 ? | Exception pour cette PR seulement : la session suivi les régénère elle-même (8 comparaisons de `tests_scission_golden`), la session fiche relit le diff à son réveil. La frontière reste la règle pour tout le reste. |
+| D-SUIVI-13 | (28/12) Accès aux autres rôles sur l'ERP d'essai | La session suivi peut lire `C:/dev/taqinor-pile-revue/comptes.txt` et se connecter avec les comptes anon_* sur l'ERP d'essai seulement ; rien n'est recopié ailleurs. |
+| D-SUIVI-14 | (28/12) Fiches des comptes B, C, D vers le compte A | Liste à blanc maintenant, en lecture seule sur la production ; rien n'est modifié avant qu'il l'ait vue. |
+| D-SUIVI-15 | (28/12) Qui compte comme recrue (script d'appel entier) ? | Tout compte commercial créé depuis moins de quatre semaines ; il passe ensuite tout seul à la forme courte. Les raisons de « Froid » et les motifs de « Perdue » restent ceux de la maquette, sans objection de sa part. |
 
-Restent des choix pris à sa place, non confirmés : les raisons de « Froid », les motifs de « Perdue », qui compte
-comme recrue (`maquette/CHOIX-PRIS.md`).
+Les choix de `maquette/CHOIX-PRIS.md` sur les raisons de « Froid », les motifs de « Perdue » et la recrue sont tranchés par D-SUIVI-15 (28/12).
 
 D-SUIVI-2 et D-SUIVI-9 sont des gestes sur les données réelles : la campagne construit l'outil ; le transfert en
 production se fait par le fondateur, ou sur sa demande expresse, après une liste à blanc.
