@@ -25,12 +25,12 @@ const CARTES = [
     description: 'Production mois par mois, pertes, ombres, et ce que le calcul ne prend pas en compte. PDF.' },
   { cle: 'dxf', vignette: 'dxf', source: 'sortie', code: 'dxf', titre: 'Plan au format DXF',
     description: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan et sa chaîne.',
-    precision: 'Au sol, les tables sont numérotées.', // L93 : la carte garde la phrase de la maquette ; ceci se lit dans la colonne d'aperçu
+    // L93 : la carte garde la phrase de la maquette ; ceci se lit dans la colonne d'aperçu. Les numéros sont des ATTRIBUTS des panneaux du
+    // fichier (`export_dxf`, calque NUMEROS) : l'image, fidèle au fichier, ne les écrit donc pas.
+    precision: 'Numéro, pan et chaîne se lisent dans les attributs de chaque panneau, avec le logiciel de dessin. Au sol, les tables sont numérotées.',
     // ACAL1721 — le DXF porte N, PAN et CHAINE par module ; la chaîne n'y est écrite que si l'affectation publiée
     // (`resultat/` › `electrique.affectation`, lue par `export_dxf.affectation_pour_dxf`) en donne une au module.
     descriptionSansChaine: 'Pour AutoCAD ou un autre logiciel de dessin : chaque panneau numéroté, avec son pan.',
-    // ACAL1307 — aucun rendu DXF neuf : la colonne d'aperçu dit pourquoi il n'y a pas d'« Aperçu » et quoi ouvrir.
-    sansApercu: 'Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin, pas dans le navigateur. Pour voir la pose, ouvrez « Plan de pose pour l’équipe ».',
     // Lot 69 — dit en clair pourquoi le plan ne porte pas les chaînes (`export_dxf.dxf_porte_les_chaines` : faux sans
     // affectation publiée, ou tant que la conception est en recalcul) et ce qu'il y a à faire.
     avisSansChaine: 'Enregistrez le calepinage pour que le plan porte les chaînes.',
@@ -81,7 +81,7 @@ function avisDeLaCarte(carte, enRecalcul, cause, motif) {
 
 /** Les cartes à montrer : `{cle, vignette, titre, description, source, code, entree, disponible, motif,
     apercu}` — `apercu` : 'html' (aperçu serveur de `documents/`), 'pdf' (la pièce PDF ouverte dans un
-    onglet) ou `null` (le DXF ne s'affiche pas : pas de bouton). `sortiesIllisibles` : l'inventaire
+    onglet), 'dxf' (l'image servie du fichier) ou `null` (pas de bouton). `sortiesIllisibles` : l'inventaire
     `sorties/` a refusé de se lire — ses cartes restent, grisées avec MOTIF_SORTIES_ILLISIBLES. `chainesDansLeDxf` :
     `chainesDansLeDxf(resultat servi)` (ou la clé `dxf_porte_les_chaines` de `sorties/`, quand le serveur la sert) — la carte DXF ne promet la chaîne que si le fichier la porte. */
 /** La pièce n'attend QUE le calcul (simulation jamais lancée ou périmée). */
@@ -140,6 +140,7 @@ export function cartesGuide(documents, sorties, {
     if (carte.livre === 'schema_unifilaire') apercu = 'pdf'
     else if (carte.source === 'document' && entree.apercu) apercu = 'html'
     else if (entree.format === 'pdf') apercu = 'pdf'
+    else if (entree.apercu) apercu = 'dxf' // ACAL1307 — l'image du fichier, servie
     // P94-06 — la carte qui livre le schéma lit la condition servie de SON export (`documents/` › `schema_unifilaire`) :
     // jamais « Prêt » au-dessus d'un clic que le serveur refuse. Sans la clé, l'état de la pièce suffit.
     if (carte.livre === 'schema_unifilaire' && entree.disponible && schemaUnifilaire?.disponible === false) {

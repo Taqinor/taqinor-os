@@ -162,6 +162,10 @@ class FormeDuContratTest(SimpleTestCase):
         self.assertEqual([s['endpoint'] for s in self.reponse['sorties']],
                          attendues)
 
+    def test_acal1307_seul_le_dxf_sert_une_image_d_apercu_celle_du_contrat(self):
+        self.assertEqual([s['apercu'] for s in self.reponse['sorties']],
+                         [s['apercu'] for s in CONTRAT['exemple']['sorties']])
+
     def test_le_png_est_produit_par_le_navigateur(self):
         png = [s for s in self.reponse['sorties']
                if s['code'] == 'planche_png'][0]

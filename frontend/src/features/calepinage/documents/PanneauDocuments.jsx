@@ -20,6 +20,7 @@ import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from 
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { AvisDeCarte, LienDAvis } from './ColonneDocuments'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
+import { sourceDeLApercu } from './apercuDxf'
 import Attente from './Attente'
 import DevisEnvoye from './DevisEnvoye'
 import PretAEnvoyer from '../commun/PretAEnvoyer'
@@ -82,7 +83,6 @@ import ZoneEcriture, { ZoneSelon } from '../commun/ZoneEcriture'
    aucune des deux n'était gouvernée par `sorties()`, ni par `documents()`.
    ========================================================================== */
 
-/** La liste des motifs/signalements d'une carte — jamais en tête de panneau. */
 /** Le retour VISIBLE d'une remise : version créée (201) ou « déjà remise »
     (200 `deja_remise`, même contenu). Jamais de silence après le clic. */
 function retourDeRemise(donnees) {
@@ -1024,9 +1024,9 @@ function PanneauDocumentsDuCalepinage({
     const code = sortie.code
     setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
     try {
-      const reponse = await calepinageApi.calepinages.telechargerSortie(
-        sortie.endpoint, undefined, OPTIONS_TELECHARGEMENT)
-      window.open(URL.createObjectURL(new Blob([reponse.data], { type: 'application/pdf' })), '_blank', 'noopener')
+      const { endpoint, type } = sourceDeLApercu(sortie) // ACAL1307 — le DXF : l'image servie du fichier
+      const reponse = await calepinageApi.calepinages.telechargerSortie(endpoint, undefined, OPTIONS_TELECHARGEMENT)
+      window.open(URL.createObjectURL(new Blob([reponse.data], { type })), '_blank', 'noopener')
     } catch (erreur) {
       const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
@@ -1288,11 +1288,11 @@ function PanneauDocumentsDuCalepinage({
           .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
         // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
         // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
-        // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil). Le DXF garde le modèle de page.
+        // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil).
         chargerPdf={async (c) => {
           if (c.livre === 'schema_unifilaire') return (await calepinageApi.calepinages.sldPdf(id, OPTIONS_TELECHARGEMENT))?.data ?? null
-          if (estDocument(c) || c.livre || c.entree?.format !== 'pdf' || !c.entree?.endpoint) return null
-          const reponse = await calepinageApi.calepinages.telechargerSortie(c.entree.endpoint, undefined, OPTIONS_TELECHARGEMENT)
+          if (estDocument(c) || c.livre || !c.entree?.endpoint) return null
+          const reponse = await calepinageApi.calepinages.telechargerSortie(sourceDeLApercu(c.entree).endpoint, undefined, OPTIONS_TELECHARGEMENT)
           return reponse?.data ?? null
         }}
       />
