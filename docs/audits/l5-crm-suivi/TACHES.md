@@ -2025,3 +2025,10 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
 - [ ] **L5S-268** (figer un choix) Un collègue de la même société, avec la portée et le rôle, peut annuler le geste
   d'un autre : c'est tracé mais aucun test ne le fige. **Fini quand** : un test dit le comportement voulu (autorisé et
   tracé au nom de celui qui annule), ou le fondateur tranche autrement.
+
+- [ ] **L5S-269** (COMPORTEMENT de texte, PR serveur 3b ; constat du relecteur de la 3a) Le mot « touche » reste dans
+  des phrases SERVIES par le suivi hors des constantes déjà corrigées : refus de « Fait » et d'« Annuler »
+  (`cadence_touche.py`, `cadence_reponses.py`), dont quatre vus dans de vraies réponses 409. **Fini quand** : une garde
+  parcourt les réponses réelles des routes du suivi (refus 400/409 de « Fait », « Annuler », « Reporter », causes,
+  motifs) et n'y trouve ni « touche » ni « cadence » ; les phrases sont réécrites (« étape », « relance », « suivi ») ;
+  aucun nom interne (fichier, fonction, clé d'API) ne change.
