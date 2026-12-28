@@ -10,6 +10,23 @@ import { useColumnPrefs } from '../../../../ui/datatable/useColumnPrefs'
 import { columnStateReducer, initColumnState } from '../../../../ui/datatable'
 import { LIST_COLUMNS } from './colonnesLeads'
 
+// Nouvelle clé : les neuf colonnes de la maquette. L'ancienne n'est que lue,
+// jamais réécrite.
+const CLE = 'leads.columns.v2'
+const ANCIENNE_CLE = 'leads.columns'
+
+const parDefaut = (colonnes) => ({
+  ...initColumnState(colonnes),
+  hidden: Object.fromEntries(
+    colonnes.filter((c) => c.masqueeParDefaut).map((c) => [c.id, true]),
+  ),
+})
+
+// « Réinitialiser les colonnes » revient aux neuf colonnes, pas à toutes.
+const reducteur = (etat, action) => (
+  action.type === 'reset' ? parDefaut(action.columns) : columnStateReducer(etat, action)
+)
+
 export default function useColonnesTableau() {
   // LB19 — état des colonnes : préférences localStorage lues UNE FOIS au
   // montage (`useColumnPrefs`, clé `taqinor.leads.columns…`) puis pilotées
@@ -18,12 +35,14 @@ export default function useColonnesTableau() {
   // persistance (même contrat que `useDataTable`, NTUX16). Colonnes
   // core (hideable:false) ne peuvent jamais entrer dans `.hidden`
   // (ColumnManager les exclut déjà du menu de choix).
-  const { initialColumnState, onColumnStateChange } = useColumnPrefs('leads.columns')
-  const [columnState, dispatchColumns] = useReducer(
-    columnStateReducer,
-    LIST_COLUMNS,
-    (cols) => initialColumnState || initColumnState(cols),
-  )
+  const { initialColumnState, onColumnStateChange } = useColumnPrefs(CLE)
+  // Un ancien choix qui masque quelque chose est repris tel quel ; « rien de
+  // masqué » était écrit d'office à chaque visite : ce n'est pas un choix.
+  const { initialColumnState: ancien } = useColumnPrefs(ANCIENNE_CLE)
+  const [columnState, dispatchColumns] = useReducer(reducteur, LIST_COLUMNS, (cols) => (
+    initialColumnState
+    || (Object.keys(ancien?.hidden ?? {}).length ? ancien : parDefaut(cols))
+  ))
   useEffect(() => {
     onColumnStateChange(columnState)
   }, [columnState, onColumnStateChange])

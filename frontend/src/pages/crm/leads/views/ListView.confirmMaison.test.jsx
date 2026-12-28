@@ -69,10 +69,14 @@ let confirmNatif
 let alertNatif
 beforeEach(() => {
   vi.clearAllMocks()
+  // L5F-169 — « Actions » est une colonne au choix : montrée ici, tout est coché.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   confirmNatif = vi.spyOn(window, 'confirm').mockReturnValue(true)
   alertNatif = vi.spyOn(window, 'alert').mockImplementation(() => {})
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear() })
 
 describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   it('Archiver depuis la liste : confirmation qui nomme le lead', async () => {

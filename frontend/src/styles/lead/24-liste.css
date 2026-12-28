@@ -121,6 +121,39 @@
   white-space: nowrap;
 }
 
+/* ── Cellules de la maquette : rond devant le nom, téléphone, colonnes de droite ── */
+.lv-nom { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.lv-nom > .lv-lead-cell { flex: 1 1 auto; }
+.lv-tel { display: inline-flex; align-items: center; gap: 8px; }
+.lv-tel > a:first-child { color: inherit; font-variant-numeric: tabular-nums; }
+.lv-tel-bouton {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  color: var(--texte-3);
+}
+@media (hover: hover) {
+  .lv-table tbody tr:hover .lv-tel-bouton { background: var(--surface-3); color: var(--texte-1); }
+  .lv-table tbody tr .lv-tel-bouton:hover { background: var(--surface-2); }
+}
+.lv-table th.lv-dte, .lv-table td.lv-dte {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* Au bureau, l'appel est dans la colonne Téléphone ; WhatsApp ne se montre
+   qu'au survol ou au clavier, la cellule Nom reste celle de la maquette. */
+@media (min-width: 769px) {
+  .lv-lead-contact a[href^="tel:"] { display: none; }
+}
+@media (min-width: 769px) and (hover: hover) {
+  .lv-lead-contact a { opacity: 0; }
+  .lv-row:hover .lv-lead-contact a, .lv-lead-contact a:focus-visible { opacity: 1; }
+}
+
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
   font-size: var(--t-14, 0.95rem);

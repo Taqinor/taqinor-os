@@ -28,10 +28,16 @@ beforeAll(polyfillResizeObserver)
 beforeEach(() => { localStorage.clear(); sessionStorage.clear() })
 afterEach(() => { cleanup(); localStorage.clear(); sessionStorage.clear() })
 
-const ENTETES = [
-  'Lead', 'Stade', 'Score', 'Téléphone', 'Ville', 'Facture', 'Canal',
-  'Responsable', 'Priorité', 'Relance', 'Prochaine activité', 'Tags', 'Actions',
+// L5F-169 — les neuf colonnes du premier affichage (la case à part), puis celles au choix.
+const PAR_DEFAUT = [
+  'Nom', 'Ville', 'Étape', 'Prochaine action', 'Téléphone', 'Suivi par',
+  'Hiver, MAD', 'Dernier contact',
 ]
+const ENTETES = [...PAR_DEFAUT, 'Score', 'Canal', 'Priorité', 'Relance', 'Tags', 'Actions']
+const CLE = 'taqinor.leads.columns.v2.columnPrefs'
+const toutMontrer = () => localStorage.setItem(CLE, JSON.stringify({
+  order: [], pinned: {}, widths: {}, hidden: {},
+}))
 const CANAL = Object.keys(CANAL_LABELS)[0]
 
 const lead = (id, over = {}) => ({
@@ -85,14 +91,19 @@ const cellule = (ligne, label) => within(ligne).getAllByRole('cell')[entetes().i
 describe('ListView — colonnes', () => {
   it('les en-têtes sont dans cet ordre', () => {
     rendre()
+    expect(entetes()).toEqual(PAR_DEFAUT)
+    cleanup()
+    toutMontrer()
+    rendre()
     expect(entetes()).toEqual(ENTETES)
   })
 
   it('chaque cellule tombe sous son en-tête', () => {
+    toutMontrer()
     rendre([TROIS()[0]])
     const [ligne] = lignes()
-    expect(cellule(ligne, 'Lead')).toHaveTextContent('Bravo')
-    expect(cellule(ligne, 'Stade')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
+    expect(cellule(ligne, 'Nom')).toHaveTextContent('Bravo')
+    expect(cellule(ligne, 'Étape')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
     expect(cellule(ligne, 'Téléphone')).toHaveTextContent('0600000002')
     expect(cellule(ligne, 'Ville')).toHaveTextContent('Cèdreville')
     expect(cellule(ligne, 'Canal')).toHaveTextContent(CANAL_LABELS[CANAL])
@@ -107,15 +118,15 @@ describe('ListView — tri par clic sur l’en-tête', () => {
   })
 
   it.each([
-    ['Lead', ['Alpha', 'Bravo', 'Charlie']],
-    ['Stade', ['Charlie', 'Alpha', 'Bravo']],
-    ['Score', ['Charlie', 'Bravo', 'Alpha']],
+    ['Nom', ['Alpha', 'Bravo', 'Charlie']],
+    ['Étape', ['Charlie', 'Alpha', 'Bravo']],
     ['Téléphone', ['Charlie', 'Bravo', 'Alpha']],
     ['Ville', ['Charlie', 'Alpha', 'Bravo']],
-    ['Responsable', ['Alpha', 'Charlie', 'Bravo']],
+    ['Suivi par', ['Alpha', 'Charlie', 'Bravo']],
     ['Priorité', ['Alpha', 'Charlie', 'Bravo']],
   ])('%s : un clic trie en croissant, un second inverse', async (label, croissant) => {
     const user = userEvent.setup()
+    toutMontrer()
     rendre()
     const bouton = () => entete(label).querySelector('button.lv-th-btn')
     await user.click(bouton())
@@ -126,8 +137,21 @@ describe('ListView — tri par clic sur l’en-tête', () => {
     expect(noms()).toEqual([...croissant].reverse())
   })
 
+  it('Score : le premier clic met les meilleurs d’abord', async () => {
+    const user = userEvent.setup()
+    toutMontrer()
+    rendre()
+    const bouton = () => entete('Score').querySelector('button.lv-th-btn')
+    await user.click(bouton())
+    expect(entete('Score')).toHaveAttribute('aria-sort', 'descending')
+    expect(noms()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+    await user.click(bouton())
+    expect(noms()).toEqual(['Charlie', 'Bravo', 'Alpha'])
+  })
+
   it('Relance : la fiche sans date reste dernière dans les deux sens', async () => {
     const user = userEvent.setup()
+    toutMontrer()
     rendre()
     const bouton = () => within(entete('Relance')).getByRole('button', { name: 'Relance' })
     await user.click(bouton())
@@ -136,21 +160,45 @@ describe('ListView — tri par clic sur l’en-tête', () => {
     expect(noms()).toEqual(['Bravo', 'Charlie', 'Alpha'])
   })
 
-  it('Facture, Prochaine activité, Tags et Actions ne se trient pas', () => {
+  it('Prochaine action, Hiver, Dernier contact, Tags et Actions ne se trient pas', () => {
+    toutMontrer()
     rendre()
-    for (const label of ['Facture', 'Prochaine activité', 'Tags', 'Actions']) {
+    for (const label of ['Prochaine action', 'Hiver, MAD', 'Dernier contact', 'Tags', 'Actions']) {
       expect(within(entete(label)).queryByRole('button')).toBeNull()
     }
   })
 })
 
 describe('ListView — colonnes cachées', () => {
-  it('le menu ne propose pas Lead, Stade, Relance ni Actions', async () => {
+  it('le menu ne propose pas Nom ni Étape', async () => {
     const user = userEvent.setup()
     rendre()
     await user.click(screen.getByRole('button', { name: /Colonnes/ }))
     const proposees = screen.getAllByRole('menuitemcheckbox').map((i) => i.textContent.trim())
-    expect(proposees).toEqual(ENTETES.filter((e) => !['Lead', 'Stade', 'Relance', 'Actions'].includes(e)))
+    expect(proposees).toEqual(ENTETES.filter((e) => !['Nom', 'Étape'].includes(e)))
+  })
+
+  it('un ancien choix de colonnes est repris, sans réécrire l’ancienne clé', () => {
+    const ancien = JSON.stringify({ order: [], pinned: {}, widths: {}, hidden: { ville: true } })
+    localStorage.setItem('taqinor.leads.columns.columnPrefs', ancien)
+    rendre()
+    expect(entetes()).toEqual(ENTETES.filter((e) => e !== 'Ville'))
+    expect(localStorage.getItem('taqinor.leads.columns.columnPrefs')).toBe(ancien)
+  })
+
+  it('un ancien « rien de masqué », écrit d’office, donne les neuf colonnes', () => {
+    localStorage.setItem('taqinor.leads.columns.columnPrefs', JSON.stringify({
+      order: [], pinned: {}, widths: {}, hidden: {},
+    }))
+    rendre()
+    expect(entetes()).toEqual(PAR_DEFAUT)
+  })
+
+  it('« Jamais » pour un lead sans tentative, un tiret sinon', () => {
+    rendre([lead(1, { nb_tentatives: 0 }), lead(2, { nb_tentatives: 3 })])
+    const [un, deux] = [1, 2].map((id) => document.querySelector(`tr[data-lead-id="${id}"]`))
+    expect(cellule(un, 'Dernier contact')).toHaveTextContent('Jamais')
+    expect(cellule(deux, 'Dernier contact')).toHaveTextContent('—')
   })
 
   it('décocher « Ville » retire l’en-tête et la cellule, et le choix survit au remontage', async () => {
@@ -159,7 +207,7 @@ describe('ListView — colonnes cachées', () => {
     await user.click(screen.getByRole('button', { name: /Colonnes/ }))
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Ville' }))
     await user.keyboard('{Escape}')
-    const sansVille = ENTETES.filter((e) => e !== 'Ville')
+    const sansVille = PAR_DEFAUT.filter((e) => e !== 'Ville')
     expect(entetes()).toEqual(sansVille)
     expect(within(lignes()[0]).getAllByRole('cell')).toHaveLength(sansVille.length)
     expect(screen.queryByText('Azurville')).toBeNull()
@@ -170,7 +218,7 @@ describe('ListView — colonnes cachées', () => {
 
     await user.click(screen.getByRole('button', { name: /Colonnes/ }))
     await user.click(screen.getByRole('menuitem', { name: 'Réinitialiser les colonnes' }))
-    expect(entetes()).toEqual(ENTETES)
+    expect(entetes()).toEqual(PAR_DEFAUT)
   })
 })
 
@@ -271,22 +319,23 @@ describe('ListView — structure du tableau', () => {
   it('une largeur fixe par colonne rendue, déclarée avant l’en-tête', () => {
     rendre(TROIS(), { onToggleSelect: vi.fn() })
     expect(table()).toHaveClass('data-table', 'lv-table', 'calm-list')
-    expect(largeurs()).toHaveLength(ENTETES.length + 1)
+    expect(largeurs()).toHaveLength(PAR_DEFAUT.length + 1)
     for (const l of largeurs()) expect(l).toMatch(/^\d+px$/)
     expect([...table().children].map((n) => n.tagName)).toEqual(['COLGROUP', 'THEAD', 'TBODY'])
   })
 
-  it('les neuf colonnes masquables disparaissent : en-têtes, cellules, largeurs et étendues suivent', async () => {
+  it('les colonnes masquables disparaissent : en-têtes, cellules, largeurs et étendues suivent', async () => {
     const user = userEvent.setup()
+    toutMontrer()
     rendre()
-    const gardees = ['Lead', 'Stade', 'Relance', 'Actions']
+    const gardees = ['Nom', 'Étape']
     for (const label of ENTETES.filter((e) => !gardees.includes(e))) await cacher(user, label)
     expect(entetes()).toEqual(gardees)
     for (const ligne of lignes()) {
       expect(within(ligne).getAllByRole('cell')).toHaveLength(gardees.length)
     }
     expect(largeurs()).toHaveLength(gardees.length)
-    expect(localStorage.getItem('taqinor.leads.columns.columnPrefs')).not.toBeNull()
+    expect(localStorage.getItem(CLE)).not.toBeNull()
     await user.click(screen.getByText('Par étape'))
     expect(table().querySelector('tr.lv-group td').colSpan).toBe(gardees.length)
 
@@ -302,10 +351,10 @@ describe('ListView — structure du tableau', () => {
     expect(wrap()).not.toContainElement(screen.getByText('Par étape'))
   })
 
-  it('la colonne Lead est épinglée, en-tête et cellules', () => {
+  it('la colonne Nom est épinglée, en-tête et cellules', () => {
     rendre()
-    expect(entete('Lead')).toHaveClass('lv-sticky-name')
-    for (const ligne of lignes()) expect(cellule(ligne, 'Lead')).toHaveClass('lv-sticky-name')
+    expect(entete('Nom')).toHaveClass('lv-sticky-name')
+    for (const ligne of lignes()) expect(cellule(ligne, 'Nom')).toHaveClass('lv-sticky-name')
   })
 
   it('le défilement horizontal pose l’ombre de bord, par un écouteur passif', () => {
@@ -386,7 +435,7 @@ describe('ListView — groupes : tri, montant et stockage', () => {
     expect(groupe.querySelector('.lv-group-total').textContent).toBe(formatMAD(3500))
     await user.click(within(entete('Ville')).getByRole('button'))
     expect(noms()).toEqual(['Bravo', 'Alpha'])
-    await user.click(within(entete('Lead')).getByRole('button'))
+    await user.click(within(entete('Nom')).getByRole('button'))
     expect(noms()).toEqual(['Alpha', 'Bravo'])
   })
 
@@ -434,7 +483,7 @@ describe('ListView — plafond d’affichage', () => {
     expect(onRefetch).not.toHaveBeenCalled()
     expect(reseau).not.toHaveBeenCalled()
     reseau.mockRestore()
-    await user.click(entete('Lead').querySelector('button.lv-th-btn'))
+    await user.click(entete('Nom').querySelector('button.lv-th-btn'))
     expect(montees()).toHaveLength(200)
   }, 120000)
 
@@ -552,14 +601,14 @@ describe('ListView — retour à la ligne de départ', () => {
     vi.useFakeTimers()
     colonnesReduites()
     rendre(FICHES(), { onOpenLead: vi.fn() })
-    fireEvent.click(entete('Lead').querySelector('button.lv-th-btn'))
+    fireEvent.click(entete('Nom').querySelector('button.lv-th-btn'))
     fireEvent.click(screen.getByText('Charger plus (50 restants)'))
     fireEvent.click(ligne(240))
     expect(reperees()).toEqual([])
 
     cleanup()
     rendre(FICHES(), { onOpenLead: vi.fn() })
-    expect(entete('Lead')).toHaveAttribute('aria-sort', 'ascending')
+    expect(entete('Nom')).toHaveAttribute('aria-sort', 'ascending')
     expect(reperees()).toEqual(['240'])
     expect(defile.mock.calls).toEqual([['240']])
     act(() => { vi.advanceTimersByTime(1900) })
@@ -617,7 +666,7 @@ describe('ListView — retour à la ligne de départ', () => {
   it.each([
     ['le filtre', () => ({ filtres: { q: 'a' } })],
     ['l’ordre', () => ({ tri: 'ancien' })],
-    ['le tri de colonne', () => { fireEvent.click(entete('Lead').querySelector('button.lv-th-btn')); return {} }],
+    ['le tri de colonne', () => { fireEvent.click(entete('Nom').querySelector('button.lv-th-btn')); return {} }],
     ['le groupe', () => { fireEvent.click(screen.getByText('Par étape')); return {} }],
   ])('%s change pendant le chargement : le retour est abandonné', (_quoi, changer) => {
     const montrer = partirDe(2)
@@ -696,6 +745,7 @@ describe('ListView — ligne au clavier', () => {
   })
 
   it('une touche partie d’un contrôle de la ligne n’ouvre pas la fiche', () => {
+    toutMontrer()
     const { onOpenLead } = monterUne({ onToggleSelect: vi.fn() })
     for (const controle of [
       screen.getByRole('checkbox', { name: 'Sélectionner Delta' }),
@@ -708,6 +758,7 @@ describe('ListView — ligne au clavier', () => {
   })
 
   it('« Marquer perdu » reste sur la ligne, sauf fiche déjà perdue', () => {
+    toutMontrer()
     monterUne({ onMarkPerdu: vi.fn() })
     expect(screen.getByRole('button', { name: 'Marquer perdu' })).toBeInTheDocument()
     cleanup()
@@ -718,8 +769,8 @@ describe('ListView — ligne au clavier', () => {
 
 describe('ListView — garde d’étape sur la cellule Stade', () => {
   async function ouvrirStade(user, ligne) {
-    await user.click(within(cellule(ligne, 'Stade')).getByRole('button'))
-    return within(cellule(ligne, 'Stade')).getByRole('combobox')
+    await user.click(within(cellule(ligne, 'Étape')).getByRole('button'))
+    return within(cellule(ligne, 'Étape')).getByRole('combobox')
   }
   const monterEtape = () => {
     const onInlineSave = vi.fn(() => Promise.resolve())
@@ -788,7 +839,7 @@ describe('ListView — appeler depuis la cellule Lead', () => {
     const user = userEvent.setup()
     const onOpenLead = vi.fn()
     rendre([lead(1, { nom: 'Delta', telephone: NUMERO, whatsapp: NUMERO })], { onOpenLead })
-    const dans = within(cellule(lignes()[0], 'Lead'))
+    const dans = within(cellule(lignes()[0], 'Nom'))
     const appel = dans.getByRole('link', { name: 'Appeler Delta' })
     const message = dans.getByRole('link', { name: 'WhatsApp Delta' })
     expect(appel).toHaveAttribute('href', telHref(NUMERO))
@@ -818,9 +869,10 @@ describe('ListView — canal ajouté dans les Paramètres', () => {
 
   it('la cellule dit son nom et le tri « Canal » le classe à ce nom', async () => {
     servirCanaux()
+    toutMontrer()
     rendre([lead(1, { nom: 'Ajoute', canal: 'zone_pilote' }), lead(2, { nom: 'Ancien', canal: CANAL })])
     await waitFor(() => expect(
-      cellule(lignes().find((r) => r.textContent.includes('Ajoute')), 'Canal'),
+      cellule(lignes().find((r) => within(r).queryByRole('button', { name: 'Ajoute' })), 'Canal'),
     ).toHaveTextContent('Zone pilote'))
 
     fireEvent.click(within(entete('Canal')).getByRole('button'))

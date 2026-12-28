@@ -35,6 +35,12 @@ export default function RondPersonne({ nom, taille = 28, muet = false }) {
   )
 }
 
+// Un compte numéroté (« Commercial 1 ») garde son numéro : « C1 ».
+function initialesResponsable(nom) {
+  const net = String(nom).trim()
+  return /\d$/.test(net) ? `${net[0].toUpperCase()}${net.slice(-1)}` : initials(net)
+}
+
 /**
  * Le responsable d'un lead : « moi » en bleu nuit et lettres or, les autres en pâle.
  * @param {string} [nom] responsable du lead (`owner_nom`)
@@ -49,7 +55,7 @@ export function Responsable({ nom, moi, taille = 24 }) {
         className={`sg-rond ${moi && nom === moi ? 'sg-rond-moi' : 'sg-rond-autre'}`}
         style={{ width: taille, height: taille, fontSize: 12 }}
       >
-        {initials(nom) || '?'}
+        {initialesResponsable(nom) || '?'}
       </span>
       <span className="sg-resp-nom">{nom}</span>
     </span>

@@ -57,6 +57,13 @@ const vue = (nom) => within(screen.getByRole('radiogroup', { name: 'Changer de v
 const recherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const chip = (nom) => screen.getByRole('button', { name: nom })
 
+// L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+beforeEach(() => {
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
+})
+
 describe('LeadsPage — adresse et session', () => {
   it('une recherche, un filtre rapide et la vue se lisent dans l\'adresse et reviennent après démontage', async () => {
     monter()

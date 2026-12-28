@@ -1,8 +1,7 @@
 // Ligne du tableau des leads et ses cellules (colonnes : colonnesLeads.js).
 import { Fragment, memo } from 'react'
-import { MoreHorizontal, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
+import { MoreHorizontal, Phone, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
 import {
-  STAGE_LABELS,
   PRIORITE_LABELS,
   PRIORITE_STARS,
   estOppose,
@@ -14,8 +13,10 @@ import {
   tagColor,
   COLD_STAGE,
 } from '../../../../features/crm/stages'
-import { formatDate, formatMAD } from '../../../../lib/format'
+import { formatDate, formatNumber } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
+import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
+import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import InlineEdit from '../../../../components/InlineEdit'
 import ExternalLink from '../../../../ui/ExternalLink'
@@ -28,7 +29,7 @@ import { releveEauRequis } from '../../../../features/crm/workspace/missingField
 import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
 import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 import {
-  Button, Checkbox, HelpTip, IconButton, StatusPill,
+  Button, Checkbox, HelpTip, IconButton,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '../../../../ui'
@@ -46,7 +47,9 @@ import { fullName, stageOptionsFor, PRIORITE_OPTIONS } from './outilsLigneLead'
 // cellule « Lead » (jamais masquée) pour que le mobile reste appelable.
 export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
   return (
-    <td data-label="Lead" className="lv-sticky-name">
+    <td data-label="Nom" className="lv-sticky-name">
+      <div className="lv-nom">
+      <RondPersonne nom={fullName(lead)} taille={26} muet />
       <div className="lv-lead-cell">
         {/* LB21 — le nom devient un vrai élément interactif sémantique
             (blueprint D4) : un <button> dédié, découvrable au clavier/AT
@@ -106,27 +109,19 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
           </span>
         )}
       </div>
+      </div>
     </td>
   )
 }
 
 export function CelluleStade({ lead, onInlineSave, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid }) {
   return (
-    <td data-label="Stade" onClick={(e) => e.stopPropagation()}>
+    <td data-label="Étape" onClick={(e) => e.stopPropagation()}>
       <InlineEdit
         value={lead.stage}
         options={stageOptionsFor(lead.stage)}
         disabled={!onInlineSave}
-        display={(
-          // Pastille d'étape via StatusPill (tons tokenisés depuis
-          // statusTone) — plus aucune palette #hex en dur ici. Le
-          // libellé FR vient de stages.js (miroir STAGES.py).
-          <StatusPill
-            status={lead.stage}
-            label={STAGE_LABELS[lead.stage] ?? lead.stage}
-            className="lv-stage-badge"
-          />
-        )}
+        display={<TraitsEtape etape={lead.stage} />}
         // Critique Fable LB #2 : « Signé » ouvre SigneDialog via la
         // sentinelle rejetée (LB3) — l'avaler ICI, sinon InlineEdit peint
         // un faux « Échec de l'enregistrement » rouge PERSISTANT sur un
@@ -182,10 +177,16 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
   return (
     <td className="m-hide" onClick={(e) => e.stopPropagation()}>
       {lead.telephone ? (
-        <a className="link-blue" href={`tel:${lead.telephone}`}
-           onClick={() => armCallNudgeFor(lead)}>
-          {lead.telephone}
-        </a>
+        <span className="lv-tel">
+          <a href={`tel:${lead.telephone}`} onClick={() => armCallNudgeFor(lead)}>
+            {lead.telephone}
+          </a>
+          <a className="lv-tel-bouton" href={`tel:${lead.telephone}`}
+             aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
+             onClick={() => armCallNudgeFor(lead)}>
+            <Phone size={14} aria-hidden="true" />
+          </a>
+        </span>
       ) : '—'}
     </td>
   )
@@ -198,16 +199,14 @@ export function CelluleTexte({ texte, ...ligne }) {
 
 export function CelluleFacture({ lead, onInlineSave }) {
   return (
-    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+    <td className="m-hide lv-dte" onClick={(e) => e.stopPropagation()}>
       <InlineEdit
         value={lead.facture_hiver ?? ''}
         type="number"
         disabled={!onInlineSave}
-        placeholder="+ facture"
+        placeholder="Ajouter"
         display={lead.facture_hiver != null && lead.facture_hiver !== '' ? (
-          <span>
-            {formatMAD(lead.facture_hiver, { decimals: 0 })}
-          </span>
+          <span>{formatNumber(lead.facture_hiver, { decimals: 0 })}</span>
         ) : null}
         onSave={(v) => onInlineSave(lead, 'facture_hiver', v === '' ? null : v)}
       />
@@ -215,16 +214,28 @@ export function CelluleFacture({ lead, onInlineSave }) {
   )
 }
 
-export function CelluleResponsable({ lead, users, onReassign }) {
+export function CelluleResponsable({ lead, users, moi, onReassign }) {
   return (
-    <td className="m-hide" onClick={(e) => e.stopPropagation()}>
+    <td className="m-hide" data-label="Suivi par" onClick={(e) => e.stopPropagation()}>
       <AssigneePicker
         users={users}
         value={lead.owner ?? ''}
         onChange={(id) => onReassign?.(lead, id)}
-        size={22}
+        nomServi={lead.owner_nom}
         disabled={!onReassign}
+        declencheur={<Responsable nom={lead.owner_nom} moi={moi} />}
       />
+    </td>
+  )
+}
+
+// Aucune date de dernier contact n'est servie avec la liste : seul « Jamais »
+// se sait (aucune tentative comptée) ; sinon un tiret, jamais une date devinée.
+export function CelluleDernierContact({ lead }) {
+  const jamais = lead.nb_tentatives === 0 && !lead.first_contacted_at
+  return (
+    <td className="m-hide lv-dte" data-label="Dernier contact">
+      {jamais ? 'Jamais' : <span className="lv-muted" title="Date non fournie">—</span>}
     </td>
   )
 }
@@ -460,7 +471,7 @@ export function CelluleActions({
 // re-rend donc plus une seule ligne de la table (blueprint I4, bug #4).
 export const LigneLead = memo(function LigneLead({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
-  users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
+  users, moi, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
   onDelete, isMobile, onOpenInsights, today, colonnes,
   onMarkPerdu, repere, canalLibelle,
 }) {
@@ -470,7 +481,7 @@ export const LigneLead = memo(function LigneLead({
   const confirmerRecul = useConfirmerRecul()
   const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
   const ligne = {
-    lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, onReassign, onAutoQuote,
+    lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, moi, onReassign, onAutoQuote,
     canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights, today,
     onMarkPerdu, canalLibelle, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid,
   }

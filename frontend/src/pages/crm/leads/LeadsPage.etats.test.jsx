@@ -94,6 +94,10 @@ const lectures = () => crmApi.getLeads.mock.calls.length
 const ECRITS = () => crmApi.updateLead.mock.calls
 
 beforeEach(() => {
+  // L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   mockMatchMedia(false)
   servir(DEUX)
   crmApi.getLeads.mockImplementation(async () => page(leadsServis))
@@ -368,7 +372,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(question).getAllByRole('button').at(-1))
     await waitFor(() => expect(ECRITS()).toEqual([[1, { stage: ETAPE_1, confirme_recul: true }]]))
 
-    await annuler(/Étape/)
+    await annuler(/^Étape modifiée/)
     await waitFor(() => expect(ECRITS()[1]).toEqual([1, { stage: ETAPE_2, undo: true }]))
     expect(lectures()).toBe(avant)
   })

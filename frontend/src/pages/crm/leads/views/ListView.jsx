@@ -4,6 +4,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { List } from 'lucide-react'
+import { useSelector } from 'react-redux'
 import { EmptyState } from '../../../../ui'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
 import {
@@ -68,6 +69,7 @@ export default function ListView({
   listeComplete = true, piedHote,
 }) {
   const canDelete = useIsAdmin() // règle existante : destroy = admin
+  const moi = useSelector((s) => s.auth?.user?.username)
   const isMobile = useIsMobile(MOBILE_QUERY)
   // LB18 — `.lv-wrap` est LE scrolleur deux axes (D1) : un listener de
   // scroll PASSIF (jamais de re-rendu React — classList directe sur le DOM)
@@ -170,9 +172,9 @@ export default function ListView({
   const { busyId, inlineSaveAvecUndo, onArchive, onRestore, onDelete } =
     useGestesTableau({ onInlineSave, onRefetch })
 
-  const onSort = (key) =>
+  const onSort = (key, premierSens = 'asc') =>
     setSort((s) =>
-      s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' },
+      s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: premierSens },
     )
 
   const sorted = useMemo(() => {
@@ -311,6 +313,7 @@ export default function ListView({
         armCallNudgeFor={armCallNudgeFor}
         onInlineSave={onInlineSave ? inlineSaveAvecUndo : undefined}
         users={users}
+        moi={moi}
         onReassign={onReassign}
         onAutoQuote={devisDepuisLaListe}
         canDelete={canDelete}

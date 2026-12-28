@@ -1,6 +1,6 @@
 // Nouveau fichier car : LeadsPage.parcours.test.jsx dépassait 2 000 lignes (garde FICHIER_MUR) ; le bloc
 // « un geste suit son lead » en sort tel quel.
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE } from '../../../features/crm/stages'
@@ -22,6 +22,13 @@ const [PREMIERE] = PIPELINE_STAGES
 
 /* Le geste vise SON lead et la liste DEMANDÉE, même si le serveur traîne :
    chaque réponse est figée au départ de la requête, puis retenue par sa porte. */
+// L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+beforeEach(() => {
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
+})
+
 describe('LeadsPage — un geste suit son lead et la liste demandée quand le serveur traîne', () => {
   const [, SECONDE, TROISIEME] = PIPELINE_STAGES
   const porte = () => {
