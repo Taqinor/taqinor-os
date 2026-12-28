@@ -38,6 +38,29 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 
 **G3, ACAL1720** : texte proposé plus bas, dans un commit à part. Le plan n'est pas touché.
 
+### G3 : réécriture proposée d'ACAL1720 (rien d'appliqué au plan, attend la réponse de Reda)
+
+Titre et « fini quand » :
+
+> ACAL1720 — **Numéroter à nouveau un pan entièrement repavé sans jamais déplacer un numéro engagé (D-ACAL-361) ; fini quand, à l'écran et sur le plan de pose, un pan qu'aucune chaîne ne référence est numéroté de 1 à N après « Le plus de panneaux », qu'un pan câblé garde ses numéros engagés et donne aux panneaux nouveaux les numéros suivants, et que chaque pan porte autant de numéros que de panneaux**
+
+« Then », à la place de « les modules sont numérotés 1…78 sur la feuille et dans le document (`panels[].n`) » :
+
+> sans chaîne sur ce pan, les modules sont numérotés de 1 à N sur la feuille et dans le document (`panels[].n`) ; avec une chaîne, les numéros engagés restent à leur place et la numérotation peut commencer après 1, sans trou ni doublon dans la pose neuve ; retirer un module à la main laisse son numéro vacant
+
+« Choix tranché », à la place de « un repavage COMPLET remet l'historique à zéro » :
+
+> un repavage complet ne remet la numérotation à 1 que sur un pan qu'aucune chaîne ne référence (D-ACAL-361)
+
+Mention d'état, à la place de la mention BLOCKED actuelle :
+
+> [BLOCKED: code livré ; preuve en direct due sur un pan non câblé (1…N) et sur le PDF ; D-ACAL-361 à confirmer par Reda]
+
+- **Code et tests en place** : `numerotation.ts::repartirSiReposeSansChaine` ; `numerotation.test.ts`, « Lot 69 — re-pose entière », rejoué vert. Rien à construire si Reda confirme.
+- **Reste non joué** (fiche `L93C-ACAL1720.md`) : le pan sans chaîne à l'écran, et le PDF.
+- **À dire à Reda avec la question** : la numérotation est propre à chaque pan. Sur le dossier 1137, les numéros 9, 10 et 11 existent sur les deux pans.
+- **S'il préfère 1 à N partout** : il faudra, dans le même changement, vider ou signaler les chaînes posées à la main sur le pan repavé. Sans cela, elles s'appliquent en silence à d'autres panneaux ; c'est pourquoi ce correctif a été retiré du lot 7.
+
 ## ACAL890 et ACAL1219, clause par clause
 
 **ACAL890 : cochable sur les tests**, sauf la « preuve en direct » de la mention BLOCKED (due à ACAL1031), qui est à vous de lever.
