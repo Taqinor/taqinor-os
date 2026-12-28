@@ -1,7 +1,7 @@
 // Vue kanban des leads CRM, façon Odoo : 6 colonnes canoniques (stages.js,
 // miroir de STAGES.py — jamais de liste d'étapes en dur ici), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { ChevronDown, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -11,7 +11,9 @@ import {
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  leadKeyboardOptions,
+  leadScreenReaderInstructions,
+  toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { readCollapsedStages, writeCollapsedStages } from '../../../../features/kanban/collapsedColumns'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
@@ -55,7 +57,7 @@ const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 // re-rendu mais pas le travail de DraggableCard lui-même en amont.
 const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign,
-  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu,
+  selected, onToggleSelect, onPlanifierRelance, onMarkPerdu, onDeplacer,
   // LB38 — booléen « une sélection est en cours quelque part sur le board »
   // (jamais le `Set` entier) : révèle la case de TOUTES les cartes pendant
   // qu'on constitue une sélection (blueprint D3). Primitive → memo intact.
@@ -63,7 +65,7 @@ const DraggableCard = memo(function DraggableCard({
   // ACVI73 — primitives issues de `sla-breach` → memo intact.
   slaHours, slaEnRetard,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -83,13 +85,15 @@ const DraggableCard = memo(function DraggableCard({
       {/* LB12 — `data-lead-id` sur ce MÊME nœud (celui qui porte réellement
           `tabIndex`/`role` via `attributes` dnd-kit) : c'est lui que
           `handleDragEnd` refocalise après un déplacement réussi. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   selected={selected} onToggleSelect={onToggleSelect}
                   selectionActive={selectionActive}
                   slaHours={slaHours} slaEnRetard={slaEnRetard}
-                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
+                  onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu}
+                  onDeplacer={onDeplacer} />
       </div>
     </div>
   )
@@ -286,7 +290,7 @@ export default function KanbanView({
     activationConstraint: { delay: 300, tolerance: 5 },
   })
   // VX192 — sensor clavier natif (@dnd-kit/core), 0 dépendance.
-  const keyboardSensor = useSensor(KeyboardSensor)
+  const keyboardSensor = useSensor(KeyboardSensor, leadKeyboardOptions)
   // `useSensors` filtre les entrées nulles : l'arité de l'appel (donc ses
   // dépendances) reste constante, seul le tableau produit rétrécit.
   const sensors = useSensors(
@@ -380,10 +384,10 @@ export default function KanbanView({
     setActiveLead(active.data.current?.lead ?? null)
   }
 
-  const handleDragEnd = async ({ active, over }) => {
-    setActiveLead(null)
-    const lead = active.data.current?.lead
-    if (!lead || !over || over.id === lead.stage || !onChangeStage) return
+  // UN SEUL chemin de changement d'étape : le glisser ET « Déplacer vers… » du
+  // menu de la carte. « Annuler » vient du parent (`onChangeStage`).
+  const deplacer = async (lead, cible) => {
+    if (!lead || cible === lead.stage || !onChangeStage) return
     // LB4 — garde-fou UI : MÊME règle que le serveur (isStageMoveAllowed,
     // miroir _bulk_stage_allowed, stages.js). Bug #7 (recon2-03) : l'ancien
     // `stageRank` local classait COLD au rang le plus HAUT → tout drag
@@ -396,21 +400,21 @@ export default function KanbanView({
     // carte n'a jamais quitté sa colonne (aucun optimiste n'a été dispatché).
     // Les deux prédicats sont exclusifs et couvrent tout couple distinct : ce
     // `return` défensif ne se déclenche donc jamais en pratique.
-    const enAvant = isStageMoveAllowed(lead.stage, over.id)
-    const enArriere = isStageMoveBackward(lead.stage, over.id)
+    const enAvant = isStageMoveAllowed(lead.stage, cible)
+    const enArriere = isStageMoveBackward(lead.stage, cible)
     if (!enAvant && !enArriere) return
-    if (enArriere && !(await confirmerRecul(lead, over.id))) return
+    if (enArriere && !(await confirmerRecul(lead, cible))) return
     // Décision fondateur 08/10/2026 — quitter « Signé » vers Froid (pas un
     // recul) dés-accepte AUSSI le devis côté serveur : même question.
-    if (!enArriere && isSortieSigne(lead.stage, over.id)
-        && !(await confirmerRecul(lead, over.id))) return
+    if (!enArriere && isSortieSigne(lead.stage, cible)
+        && !(await confirmerRecul(lead, cible))) return
     // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
     let parcRaison
-    if (over.id === COLD_STAGE) {
+    if (cible === COLD_STAGE) {
       parcRaison = await demanderRaisonFroid(lead)
       if (!parcRaison) return
     }
-    onChangeStage(lead, over.id, { confirmeRecul: enArriere, parcRaison })
+    onChangeStage(lead, cible, { confirmeRecul: enArriere, parcRaison })
     // LB12 — la carte déposée se RE-PARENTE dans sa nouvelle colonne (React
     // démonte/remonte l'instance — un `key={lead.id}` qui change de tableau
     // parent n'est jamais un simple déplacement DOM) : sans ça, le focus
@@ -423,6 +427,15 @@ export default function KanbanView({
     requestAnimationFrame(() => {
       document.querySelector(`[data-lead-id="${lead.id}"]`)?.focus()
     })
+  }
+  // Identité FIXE pour les cartes mémoïsées (LB6) : elle relit le dernier `deplacer`.
+  const deplacerRef = useRef(deplacer)
+  useEffect(() => { deplacerRef.current = deplacer })
+  const deplacerDepuisMenu = useCallback((lead, cible) => deplacerRef.current(lead, cible), [])
+
+  const handleDragEnd = async ({ active, over }) => {
+    setActiveLead(null)
+    if (over) await deplacer(active.data.current?.lead, over.id)
   }
 
   const handleDragCancel = () => setActiveLead(null)
@@ -461,7 +474,7 @@ export default function KanbanView({
       sensors={sensors}
       accessibility={{
         announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
+        screenReaderInstructions: leadScreenReaderInstructions,
       }}
       // LB11 — autoScroll intégré à DndContext (blueprint D2) : était inerte
       // tant qu'aucun conteneur ne scrollait réellement (LB2 l'a réveillé).
@@ -532,6 +545,7 @@ export default function KanbanView({
                       onToggleSelect={onToggleSelect}
                       onPlanifierRelance={onPlanifierRelance}
                       onMarkPerdu={onMarkPerdu}
+                      onDeplacer={onChangeStage ? deplacerDepuisMenu : undefined}
                     />
                   ))}
                   <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />

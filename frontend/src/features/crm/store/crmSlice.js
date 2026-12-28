@@ -17,30 +17,81 @@ function isStaleResourceUpdate(seqMap, id, requestId) {
   return seqMap[id] != null && seqMap[id] !== requestId
 }
 
-// ALEA21 — un lead MODIFIÉ localement (updateLead réussi) PENDANT un fetchLeads
-// en vol ne doit pas être écrasé par la page du fetch partie avant la
-// modification (étape déplacée pendant le chargement = revenue en arrière).
-// `leadsEditedDuringFetch[id]` retient la dernière version locale (écrite par
-// updateLead.fulfilled non périmé, donc cohérente avec `leadUpdateSeq`) ;
-// `leadsCreatedDuringFetch` les ids créés pendant le chargement.
-function surLesLocaux(state, results) {
-  const edites = state.leadsEditedDuringFetch
-  return results.map((l) => edites[l.id] ?? l)
+// ALEA21, L5F-111/112 — LA RÈGLE des lignes de la liste des leads.
+// La vérité d'une ligne vient d'une LECTURE du lead partie APRÈS la fin de
+// l'écriture ; la réponse de l'écriture n'est qu'un affichage immédiat. Tout
+// chemin d'écriture, réussi ou refusé, finit par `relireLeads` ci-dessous (les
+// thunks le font seuls, les autres passent par `ecrireLeads` ou l'appellent).
+// `leadsHorloge` numérote les départs, `leadsDeparts[id]` garde le dernier de
+// chaque lead (lecture, début ou fin d'écriture) et `fetchLeadsDepart` celui de
+// la liste : une lecture ne s'applique que si rien n'est parti depuis elle.
+// `leadsARelire[id]` : écrit depuis sa dernière lecture partie.
+function noterEcriture(state, ids, pas = 0) {
+  state.leadsHorloge += 1
+  state.leadsGestes = state.leadsHorloge
+  for (const id of ids) {
+    state.leadsDeparts[id] = state.leadsHorloge
+    state.leadsARelire[id] = true
+    if (pas) state.leadsEcritures[id] = Math.max(0, (state.leadsEcritures[id] ?? 0) + pas)
+  }
 }
 
-// AERR100 — corps de updateLead.fulfilled, extrait (une seule implémentation).
+// Même filtre « archivés » que la lecture serveur de ces paramètres.
+function dansLaVue(params, lead) {
+  const vue = JSON.parse(params ?? '{}').archived
+  return vue === 'all' || (vue === 'only') === Boolean(lead.is_archived)
+}
+
+// À sa place dans la liste : les plus récents d'abord, sans date en tête.
+function inserer(liste, lead) {
+  const i = liste.findIndex((l) => (l.date_creation ?? '') <= (lead.date_creation ?? ''))
+  liste.splice(i === -1 ? liste.length : i, 0, lead)
+}
+
+// La liste AFFICHÉE et la liste EN CHARGEMENT peuvent différer (« Actifs »
+// puis « Archivés »). `leadsEditedDuringFetch[id]` retient la version connue
+// depuis le départ du chargement, `null` = hors de la liste demandée : ses
+// pages peuvent dater d'avant.
+function noterPourLeVol(state, id, lead) {
+  if (!state.fetchLeadsInFlight) return
+  state.leadsEditedDuringFetch[id] = lead && dansLaVue(state.fetchLeadsParams, lead) ? lead : null
+}
+
+// Ligne servie par une page : la version connue l'emporte ; à défaut, tant
+// qu'une écriture ou une lecture du lead est en route, la ligne affichée reste.
+function surLesLocaux(state, results) {
+  const lignes = results.map((servi) => {
+    const { id } = servi
+    if (id in state.leadsEditedDuringFetch) return state.leadsEditedDuringFetch[id]
+    if (!state.leadsEcritures[id] && !(state.leadsDeparts[id] > state.fetchLeadsDepart)) return servi
+    const affiche = state.leads.find((l) => l.id === id)
+    return affiche && dansLaVue(state.fetchLeadsParams, affiche) ? affiche : servi
+  })
+  return lignes.filter(Boolean)
+}
+
+function avecLesLocaux(state, results) {
+  const complete = surLesLocaux(state, results)
+  const presents = new Set(complete.map((l) => l.id))
+  for (const lead of Object.values(state.leadsEditedDuringFetch)) {
+    if (lead && !presents.has(lead.id)) inserer(complete, lead)
+  }
+  return complete
+}
+
+// AERR100 — une réponse d'écriture remplace SA ligne, sur place.
 function fusionnerLead(state, lead) {
   const idx = state.leads.findIndex(l => l.id === lead.id)
   if (idx !== -1) state.leads[idx] = lead
-  if (state.fetchLeadsInFlight) state.leadsEditedDuringFetch[lead.id] = lead
+  noterPourLeVol(state, lead.id, lead)
 }
 
-function avecLesCreesLocaux(state, liste) {
-  const presents = new Set(liste.map((l) => l.id))
-  const crees = state.leads.filter(
-    (l) => state.leadsCreatedDuringFetch.includes(l.id) && !presents.has(l.id),
-  )
-  return crees.length ? [...crees, ...liste] : liste
+function retirerLeads(state, ids) {
+  state.leads = state.leads.filter((l) => !ids.includes(l.id))
+  for (const id of ids) {
+    noterPourLeVol(state, id, null)
+    delete state.leadsNonRelus[id]
+  }
 }
 
 // L5F-105 — relecture de la MÊME liste : la page fusionne dans ce qui est
@@ -120,7 +171,8 @@ export const LEADS_PAGE_SIZE = 50
 export const leadsChunkReceived = createAction('crm/leadsChunkReceived')
 
 export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thunkAPI) =>
-  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}`, () =>
+  // Une lecture partie avant le dernier geste ne se partage pas : elle peut l'ignorer.
+  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}`, () =>
     // Le kanban doit voir TOUS les leads : on suit la pagination DRF
     // jusqu'au bout au lieu de s'arrêter à la première page (VX54).
     // VX55 — `signal` transmis à chaque page : `thunk.abort()` annule les
@@ -142,7 +194,8 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
     // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
-    return thunkAPI.rejectWithValue(err.response?.data ?? err.message, { status: err.response?.status ?? null })
+    // Corps vide : le message technique tient lieu d'erreur, une panne n'est jamais « aucune erreur ».
+    return thunkAPI.rejectWithValue(err.response?.data || err.message, { status: err.response?.status ?? null })
   }),
 )
 
@@ -155,34 +208,46 @@ export const createLead = createAsyncThunk('crm/createLead', async (data, { reje
   }
 })
 
-export const updateLead = createAsyncThunk('crm/updateLead', async ({ id, data }, { rejectWithValue }) => {
+// Le thunk d'écriture d'un lead, suivi de la relecture : réussi ou refusé.
+// `deplace` : le geste change l'appartenance à la liste (voir `relireApres`).
+const suiviDeLecture = (thunk, idDe, deplace = false) => Object.assign((arg) => (dispatch, getState) => {
+  const croise = deplace && guetterLaListe(getState)
+  const envoi = dispatch(thunk(arg))
+  envoi.then((fin) => {
+    const supprime = fin.type === 'crm/deleteLead/fulfilled'
+    dispatch(relireApres(supprime ? [] : [idDe(arg)], croise))
+  })
+  return envoi
+}, thunk)
+
+export const updateLead = suiviDeLecture(createAsyncThunk('crm/updateLead', async ({ id, data }, { rejectWithValue }) => {
   try {
     const res = await crmApi.updateLead(id, data)
     return res.data
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }
-})
+}), ({ id }) => id)
 
-export const archiveLead = createAsyncThunk('crm/archiveLead', async (id, { rejectWithValue }) => {
+export const archiveLead = suiviDeLecture(createAsyncThunk('crm/archiveLead', async (id, { rejectWithValue }) => {
   try {
     const res = await crmApi.archiverLead(id)
     return res.data
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }
-})
+}), (id) => id, true)
 
-export const restoreLead = createAsyncThunk('crm/restoreLead', async (id, { rejectWithValue }) => {
+export const restoreLead = suiviDeLecture(createAsyncThunk('crm/restoreLead', async (id, { rejectWithValue }) => {
   try {
     const res = await crmApi.restaurerLead(id)
     return res.data
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }
-})
+}), (id) => id, true)
 
-export const deleteLead = createAsyncThunk('crm/deleteLead', async (id, { rejectWithValue }) => {
+export const deleteLead = suiviDeLecture(createAsyncThunk('crm/deleteLead', async (id, { rejectWithValue }) => {
   try {
     // VX96 — la suppression est désormais un SOFT-DELETE réversible : la
     // réponse porte `corbeille_id`, l'entrée de corbeille à restaurer si
@@ -192,7 +257,7 @@ export const deleteLead = createAsyncThunk('crm/deleteLead', async (id, { reject
   } catch (err) {
     return rejectWithValue(err.response?.data ?? err.message)
   }
-})
+}), (id) => id, true)
 
 const crmSlice = createSlice({
   name: 'crm',
@@ -231,21 +296,53 @@ const crmSlice = createSlice({
     // pendant ce vol (réinitialisées à chaque `fetchLeads.pending`).
     fetchLeadsInFlight: false,
     leadsEditedDuringFetch: {},
-    leadsCreatedDuringFetch: [],
+    // La règle des lignes (voir `noterEcriture`) ; `leadsEcritures` : en vol, par lead.
+    leadsHorloge: 0,
+    leadsGestes: 0,
+    leadsDeparts: {},
+    leadsEcritures: {},
+    leadsARelire: {},
+    fetchLeadsDepart: 0,
+    // Leads dont la dernière relecture a échoué (id → code HTTP) : liste « pas à jour ».
+    leadsNonRelus: {},
   },
   reducers: {
     setSelectedClient(state, action) { state.selectedClient = action.payload },
     clearError(state) { state.error = null },
     // AERR100 — une autosauvegarde réussie change SA seule ligne (aucun
     // GET /leads) : même fusion que updateLead.fulfilled.
-    leadPatchedFromServer(state, action) { fusionnerLead(state, action.payload) },
+    leadPatchedFromServer(state, action) {
+      noterEcriture(state, [action.payload.id])
+      if (!state.leadsEcritures[action.payload.id]) fusionnerLead(state, action.payload)
+    },
+    leadsEcrits(state, action) { noterEcriture(state, action.payload.ids, action.payload.pas) },
+    listeARelire(state) { noterEcriture(state, []) },
+    lectureDuLead(state, action) {
+      state.leadsHorloge += 1
+      state.leadsGestes = state.leadsHorloge  // elle peut suivre une écriture non déclarée (fiche)
+      state.leadsDeparts[action.payload] = state.leadsHorloge
+      delete state.leadsARelire[action.payload]
+    },
+    // Un lead relu seul entre dans la liste affichée, y change ou en sort.
+    leadRelu(state, action) {
+      const lead = action.payload
+      delete state.leadsNonRelus[lead.id]
+      if (!dansLaVue(state.leadsParams ?? state.fetchLeadsParams, lead)) {
+        state.leads = state.leads.filter((l) => l.id !== lead.id)
+      } else if (!state.leads.some((l) => l.id === lead.id)) inserer(state.leads, lead)
+      fusionnerLead(state, lead)
+    },
+    leadNonRelu(state, action) { state.leadsNonRelus[action.payload.id] = action.payload.status },
+    leadsRetires(state, action) { retirerLeads(state, action.payload) },
     // Changement d'étape optimiste (drag-and-drop kanban) : l'UI bouge tout de
     // suite, le conteneur redéclenche cette action avec l'ancienne étape si le
     // PATCH échoue (retour-arrière).
     leadStagePatched(state, action) {
       const { id, stage } = action.payload
-      const lead = state.leads.find(l => l.id === id)
-      if (lead) lead.stage = stage
+      noterEcriture(state, [id])
+      for (const lead of [state.leads.find(l => l.id === id), state.leadsEditedDuringFetch[id]]) {
+        if (lead) lead.stage = stage
+      }
     },
   },
   extraReducers: (builder) => {
@@ -278,7 +375,9 @@ const crmSlice = createSlice({
         state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
-        state.leadsCreatedDuringFetch = []
+        state.leadsHorloge += 1
+        state.fetchLeadsDepart = state.leadsHorloge
+        state.leadsNonRelus = {}
       })
       // PERF-CRM — une page arrive (flux progressif) et la 1re lève le
       // squelette. 1re page d'une liste NEUVE (autres paramètres serveur) : elle
@@ -293,7 +392,7 @@ const crmSlice = createSlice({
           state.leadsLoading = false
           if (state.leadsParams !== state.fetchLeadsParams) {
             state.leadsParams = state.fetchLeadsParams
-            state.leads = avecLesCreesLocaux(state, surLesLocaux(state, results))
+            state.leads = avecLesLocaux(state, results)
             return
           }
         }
@@ -306,11 +405,10 @@ const crmSlice = createSlice({
         // ci-dessus, appliqué au fetch de liste plutôt qu'à une update).
         if (action.meta.requestId !== state.fetchLeadsRequestId) return
         const liste = action.payload.results ?? action.payload
-        state.leads = avecLesCreesLocaux(state, surLesLocaux(state, liste))
+        state.leads = avecLesLocaux(state, liste)
         state.leadsParams = state.fetchLeadsParams
         state.fetchLeadsInFlight = false
         state.leadsEditedDuringFetch = {}
-        state.leadsCreatedDuringFetch = []
       })
       .addCase(fetchLeads.rejected, (state, action) => {
         // ALEA62 — le rejected d'un fetch annulé suit le pending du suivant : même garde que fulfilled
@@ -322,30 +420,132 @@ const crmSlice = createSlice({
       })
       .addCase(createLead.fulfilled, (state, action) => {
         state.leads.unshift(action.payload)
-        if (state.fetchLeadsInFlight) state.leadsCreatedDuringFetch.push(action.payload.id)
+        noterPourLeVol(state, action.payload.id, action.payload)
       })
       .addCase(updateLead.pending, (state, action) => {
         state.leadUpdateSeq[action.meta.arg.id] = action.meta.requestId
+        noterEcriture(state, [action.meta.arg.id], 1)
       })
+      .addCase(updateLead.rejected, (state, action) => { noterEcriture(state, [action.meta.arg.id], -1) })
       .addCase(updateLead.fulfilled, (state, action) => {
+        noterEcriture(state, [action.meta.arg.id], -1)
         if (isStaleResourceUpdate(state.leadUpdateSeq, action.payload.id, action.meta.requestId)) return
         fusionnerLead(state, action.payload)
       })
-      .addCase(archiveLead.fulfilled, (state, action) => {
-        const idx = state.leads.findIndex(l => l.id === action.payload.id)
-        if (idx !== -1) state.leads[idx] = action.payload
-      })
-      .addCase(restoreLead.fulfilled, (state, action) => {
-        const idx = state.leads.findIndex(l => l.id === action.payload.id)
-        if (idx !== -1) state.leads[idx] = action.payload
-      })
       .addCase(deleteLead.fulfilled, (state, action) => {
         // VX96 — payload = { id, corbeille_id } (soft-delete réversible).
-        const deletedId = action.payload?.id ?? action.payload
-        state.leads = state.leads.filter(l => l.id !== deletedId)
+        const id = action.payload?.id ?? action.payload
+        noterEcriture(state, [id], -1)
+        retirerLeads(state, [id])
       })
+    for (const thunk of [archiveLead, restoreLead]) {
+      builder.addCase(thunk.fulfilled, (state, action) => {
+        noterEcriture(state, [action.payload.id], -1)
+        fusionnerLead(state, action.payload)
+      })
+    }
+    for (const thunk of [archiveLead, restoreLead, deleteLead]) {
+      builder.addCase(thunk.pending, (state, action) => { noterEcriture(state, [action.meta.arg], 1) })
+      builder.addCase(thunk.rejected, (state, action) => { noterEcriture(state, [action.meta.arg], -1) })
+    }
   },
 })
 
-export const { setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer } = crmSlice.actions
+export const {
+  setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
+  leadRelu, leadsRetires,
+} = crmSlice.actions
+const { leadsEcrits, listeARelire, lectureDuLead, leadNonRelu } = crmSlice.actions
+
+// Au-delà, une lecture par lead dépasserait la limite de requêtes du serveur.
+export const LEADS_RELUS_UN_A_UN = 25
+
+const relireLead = (id) => async (dispatch, getState) => {
+  // La fin de l'écriture en vol le relira.
+  if (getState().crm.leadsEcritures[id]) return
+  dispatch(lectureDuLead(id))
+  const depart = getState().crm.leadsDeparts[id]
+  let suite
+  try {
+    const { data } = await crmApi.getLead(id, { suppressErrorToast: true })
+    if (data?.id != null) suite = leadRelu(data)
+  } catch (err) {
+    const status = err?.response?.status ?? null
+    suite = status === 404 ? leadsRetires([id]) : leadNonRelu({ id, status })
+  }
+  const { leadsDeparts, fetchLeadsDepart, leadsARelire, leadsEcritures } = getState().crm
+  if (leadsDeparts[id] === depart && depart > fetchLeadsDepart) {
+    if (suite) dispatch(suite)
+  } else if (leadsARelire[id] && !leadsEcritures[id]) await dispatch(relireLead(id))
+}
+
+// LE point d'entrée à la fin d'une écriture : les leads touchés sont relus, 3 à
+// la fois. Introuvable (404) = il sort ; autre échec = la ligne reste et la
+// liste est dite « pas à jour ». Sans liste demandée (fiche seule), rien à relire.
+export const relireLeads = (ids) => async (dispatch, getState) => {
+  if (getState().crm?.fetchLeadsParams == null) return
+  if (ids.length > LEADS_RELUS_UN_A_UN) {
+    await dispatch(relireListe())
+    return
+  }
+  const file = [...ids]
+  const suivant = async () => {
+    while (file.length) await dispatch(relireLead(file.shift()))
+  }
+  await Promise.all(Array.from({ length: Math.min(3, file.length) }, suivant))
+}
+
+// Un geste qui change aussi d'autres leads ou leurs devis (fusion, import,
+// création, corbeille) relit la liste DEMANDÉE en dernier, pas celle du geste.
+export const relireListe = () => async (dispatch, getState) => {
+  const params = getState().crm?.fetchLeadsParams
+  if (params == null) return
+  dispatch(listeARelire())
+  // Les paramètres relus sont ceux du dernier appel de la page (`archivedParam`).
+  // parametres-requete: archived
+  await dispatch(fetchLeads(JSON.parse(params)))
+}
+
+// Un lead sorti PENDANT le chargement décale les pages suivantes : un autre
+// lead, que personne n'a touché, y manquerait. La liste est alors relue.
+function guetterLaListe(getState) {
+  const avant = getState().crm
+  return () => {
+    const { fetchLeadsInFlight, fetchLeadsDepart } = getState().crm ?? {}
+    return avant?.fetchLeadsInFlight || fetchLeadsInFlight || fetchLeadsDepart !== avant?.fetchLeadsDepart
+  }
+}
+const relireApres = (ids, croise) => (croise && croise() ? relireListe() : relireLeads(ids))
+
+// Une écriture hors thunk (action de masse) : déclarée, puis relue, réussie ou
+// refusée. `aRelire(reponse)` : les leads encore à lire (tous par défaut).
+export const ecrireLeads = (ids, appel, { deplace = false, aRelire = () => ids } = {}) => async (dispatch, getState) => {
+  const croise = deplace && guetterLaListe(getState)
+  let suite = ids
+  dispatch(leadsEcrits({ ids, pas: 1 }))
+  try {
+    const reponse = await appel()
+    suite = aRelire(reponse)
+    return reponse
+  } finally {
+    dispatch(leadsEcrits({ ids, pas: -1 }))
+    dispatch(relireApres(suite, croise))
+  }
+}
+
+// Une création hors thunk (saisie express) : le lead créé est lu seul. Il décale
+// les pages d'une liste EN CHARGEMENT, qui est alors relue ; sans réponse aussi,
+// car il a pu naître quand même. Un refus du serveur n'a rien créé.
+export const creerLeadPuisRelire = (donnees) => async (dispatch, getState) => {
+  const croise = guetterLaListe(getState)
+  try {
+    const reponse = await crmApi.createLead(donnees)
+    dispatch(relireApres([reponse.data.id], croise))
+    return reponse
+  } catch (err) {
+    if (!err?.response) dispatch(relireListe())
+    throw err
+  }
+}
+
 export default crmSlice.reducer
