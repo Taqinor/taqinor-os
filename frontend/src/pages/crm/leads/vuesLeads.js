@@ -1,0 +1,110 @@
+// L5F-163 — les vues de la liste des leads et LEURS NOMBRES. Module pur.
+// La règle d'urgence vient de views/groupesUrgence.js, jamais réécrite ici.
+import {
+  COLD_STAGE, EMPTY_FILTERS, SANS_RESPONSABLE, SIGNED_STAGE, filterLeads,
+} from '../../../features/crm/stages'
+import { GROUPES_URGENCE, groupeUrgence, grouperParUrgence } from './views/groupesUrgence'
+
+export const VUES_URGENCE = [{ cle: 'a_traiter', libelle: 'À traiter' }, ...GROUPES_URGENCE]
+
+// Les listes de « Autres listes » : chacune remplace les filtres en cours.
+export const LISTES = [
+  { cle: 'sans_responsable', libelle: 'Sans responsable', filtres: { owner: SANS_RESPONSABLE } },
+  { cle: 'tous', libelle: 'Tous les leads', filtres: { archived: 'tous', perdus: 'avec' } },
+  { cle: 'signes', libelle: 'Signés', filtres: { stage: SIGNED_STAGE } },
+  { cle: 'froid', libelle: 'Froid', filtres: { stage: COLD_STAGE } },
+  { cle: 'archives', libelle: 'Archivés', filtres: { archived: 'seuls' } },
+]
+
+const retenir = (leads, filters, options) => (
+  filterLeads(leads, filters, { ...options, groupeUrgence })
+)
+
+/** Les leads des filtres, dans l'ordre d'urgence quand c'est le tri choisi
+    (les autres tris sont appliqués par les vues). */
+export function filtrerLeads(leads, filters, options) {
+  const retenus = retenir(leads, filters, options)
+  if (filters.tri !== 'urgence') return retenus
+  const { groupes, horsATraiter } = grouperParUrgence(retenus)
+  return [...groupes.flatMap((g) => g.leads), ...horsATraiter]
+}
+
+/** La liste de « Autres listes » que montrent ces filtres, ou undefined. */
+export const listeActive = (filters) => (filters.vue ? undefined : LISTES.find(
+  (l) => Object.entries(l.filtres).every(([cle, valeur]) => filters[cle] === valeur),
+))
+
+/** Les filtres d'une liste : la recherche et le tri restent. */
+export const filtresDeListe = (filters, cle) => ({
+  ...EMPTY_FILTERS,
+  q: filters.q,
+  tri: filters.tri,
+  ...LISTES.find((l) => l.cle === cle).filtres,
+})
+
+/** Les filtres d'une vue d'urgence : on quitte la liste affichée, les autres
+    filtres restent. */
+export function filtresDeVue(filters, cle) {
+  const suivant = { ...filters, vue: cle }
+  for (const k of Object.keys(listeActive(filters)?.filtres ?? {})) suivant[k] = EMPTY_FILTERS[k]
+  // « Archivés seuls » n'a aucun lead à traiter.
+  if (suivant.archived === 'seuls') suivant.archived = EMPTY_FILTERS.archived
+  return suivant
+}
+
+// Ce que les leads chargés (selon `archived`) permettent de compter.
+const couvre = (charges, voulu) => {
+  if (voulu === 'tous') return charges === 'tous'
+  if (voulu === 'seuls') return charges !== 'actifs'
+  return charges !== 'seuls'
+}
+
+/**
+ * LES NOMBRES DE LA PAGE, tous lus ici : `{ a_traiter, retard, jour, rien,
+ * plus, mesLeads, sans_responsable, tous, signes, froid, archives }`. Chaque
+ * nombre est celui que le clic afficherait. Une clé ABSENTE veut dire « total
+ * inconnu » : on n'affiche alors aucun nombre. `complet` = la liste est
+ * entièrement chargée. Les totaux du serveur (`leads/compteurs/`) se
+ * brancheront ici.
+ */
+export function compterVues(leads, filters, { myUsername, complet } = {}) {
+  const comptes = {}
+  if (!complet) return comptes
+  const charges = filters.archived ?? 'actifs'
+  const compter = (f) => retenir(leads, f, { myUsername }).length
+  if (couvre(charges, 'actifs')) {
+    for (const { cle } of VUES_URGENCE) comptes[cle] = compter(filtresDeVue(filters, cle))
+    comptes.mesLeads = compter({ ...filtresDeVue(filters, 'a_traiter'), mesLeads: true })
+  }
+  for (const { cle } of LISTES) {
+    const f = filtresDeListe(filters, cle)
+    if (couvre(charges, f.archived)) comptes[cle] = compter(f)
+  }
+  return comptes
+}
+
+const RAISONS = ['Froid', 'Archivées', 'Signé', 'Perdues']
+const raison = (lead) => {
+  if (lead.is_archived) return 'Archivées'
+  if (lead.stage === COLD_STAGE) return 'Froid'
+  return lead.stage === SIGNED_STAGE ? 'Signé' : 'Perdues'
+}
+
+/**
+ * L5F-165 — ce que « À traiter » (ou la liste sans vue) masque : `tout` = les
+ * filtres de « Tout montrer » (recherche et autres filtres gardés), `raisons` =
+ * les seules raisons réellement présentes, `nombre` = le total exact, ou null
+ * tant que les archivés et toutes les pages ne sont pas chargés.
+ */
+export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
+  const base = filters.vue ? filtresDeVue(filters, 'a_traiter') : filters
+  const tout = { ...base, vue: '', archived: 'tous', perdus: 'avec' }
+  const vus = new Set(retenir(leads, base, { myUsername }))
+  const masques = retenir(leads, tout, { myUsername }).filter((l) => !vus.has(l))
+  const presentes = new Set(masques.map(raison))
+  return {
+    tout,
+    raisons: RAISONS.filter((r) => presentes.has(r)),
+    nombre: complet && filters.archived === 'tous' ? masques.length : null,
+  }
+}

@@ -1,7 +1,7 @@
 /* Filtres, adresse, session et vues enregistrées de la page des leads. */
 import { useEffect, useMemo, useRef, useState, useCallback, useDeferredValue } from 'react'
 import crmApi from '../../../api/crmApi'
-import { filterLeads, EMPTY_FILTERS } from '../../../features/crm/stages'
+import { EMPTY_FILTERS } from '../../../features/crm/stages'
 import { useSaisieCourte } from '../../../features/crm/useSaisieCourte'
 import useCanaux from '../../../features/crm/useCanaux'
 import { toastError } from '../../../lib/toast'
@@ -13,6 +13,7 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
+import { filtrerLeads } from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
@@ -89,14 +90,20 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     // déjà fait par l'utilisateur (y compris désactivé) n'est JAMAIS écrasé.
     let hasPersisted = false
     try { hasPersisted = sessionStorage.getItem(FILTERS_KEY) != null } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
-    return (!hasPersisted && roleTier === 'normal') ? { ...loaded, mesLeads: true } : loaded
+    const initiaux = (!hasPersisted && roleTier === 'normal') ? { ...loaded, mesLeads: true } : loaded
+    // L5F-164 — première ouverture seulement : « À traiter », la plus urgente
+    // d'abord. Une adresse, une session ou (plus bas) la vue rang 1 gardent le
+    // leur ; les liens d'équipe ouvrent la liste entière d'une personne.
+    const neuf = !initSource.url && !initSource.session
+      && !searchParams.has('owner') && !searchParams.has('equipe')
+    return neuf ? { ...initiaux, vue: 'a_traiter', tri: 'urgence' } : initiaux
   })
   useEffect(() => {
     try {
       sessionStorage.setItem(FILTERS_KEY, JSON.stringify(filters))
     } catch { console.warn('LeadsPage (onKey) : stockage indisponible') }
   }, [filters])
-  // VX187 — `filterLeads` recalculait en SYNCHRONE dans le commit de CHAQUE
+  // VX187 — `filtrerLeads` recalculait en SYNCHRONE dans le commit de CHAQUE
   // frappe de la recherche (le filtre est mis à jour à chaque `onChange`) :
   // `useDeferredValue` dérive `filtered` d'une valeur qui suit `filters` avec
   // un léger retard (React garde l'input dans la lane URGENTE, le recalcul
@@ -106,7 +113,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const deferredFilters = useDeferredValue(filters)
   const isFiltersStale = deferredFilters !== filters
   // VX236 — `?equipe=<id>` : filtre additif sur les membres de l'équipe
-  // (posé APRÈS filterLeads, jamais une 2e logique de filtre dupliquée).
+  // (posé APRÈS filtrerLeads, jamais une 2e logique de filtre dupliquée).
   // LB52 — facettes desktop (rangée sœur conditionnelle) : même helper pur
   // que le panneau mobile de FilterBar.
   const { options: canalOptions } = useCanaux()
@@ -120,7 +127,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     (liste) => (ownerId ? liste.filter((l) => String(l.owner) === ownerId) : liste),
     [ownerId])
   const filtered = useMemo(() => {
-    const base = parProprietaire(filterLeads(leads, deferredFilters, { myUsername: currentUser?.username }))
+    const base = parProprietaire(filtrerLeads(leads, deferredFilters, { myUsername: currentUser?.username }))
     if (!equipeId || !equipeMembreIds) return base
     return base.filter((l) => equipeMembreIds.has(l.owner))
   }, [leads, deferredFilters, currentUser?.username, equipeId, equipeMembreIds, parProprietaire])
@@ -185,6 +192,12 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     const savedView = v.state?.view ?? v.view
     if (VALID_VIEWS.includes(savedView)) setView(savedView)
   }, [])
+  // L5F-163 — une vue ou une liste choisie dans la rangée remplace la vue
+  // enregistrée : son nom ne reste pas affiché.
+  const choisirFiltres = (suivant) => {
+    setActiveViewName('Pipeline')
+    setFilters(suivant)
+  }
   // LB49 — défaut de connexion : la vue RANG 1 s'applique une seule fois,
   // uniquement quand ni l'URL ni la session n'ont déjà décidé (nouvelle
   // connexion nue) — jamais un écrasement d'un état choisi.
@@ -211,7 +224,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   return {
     view, setView, filters, setFilters, isFiltersStale, facets, filtered, kpiPool,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
-    activeViewName, applySavedView, buildShareUrl, dialogueSaisie,
+    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   }
 }
 

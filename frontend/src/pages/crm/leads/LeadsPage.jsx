@@ -31,7 +31,7 @@ import DoublonsPanel from './DoublonsPanel'
 import SigneDialog from './SigneDialog'
 import LeadExpressModal from './LeadExpressModal'
 import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
-import BarreLeads, { BarreMasse, PiedLeads } from './BarreLeads'
+import BarreLeads, { BarreMasse, FichesMasquees, PiedLeads } from './BarreLeads'
 import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
@@ -95,7 +95,7 @@ export default function LeadsPage() {
   const {
     view, setView, filters, setFilters, isFiltersStale, facets, filtered, kpiPool,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
-    activeViewName, applySavedView, buildShareUrl, dialogueSaisie,
+    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
 
   /* APX4 — « ⛶ Plein écran board ».
@@ -228,6 +228,7 @@ export default function LeadsPage() {
   // Le Retour du téléphone ferme d'abord ce qui est ouvert, du dessus au dessous.
   const [menuPlus, setMenuPlus] = useState(false)
   const voletFiltres = useState(false)
+  const menuListes = useState(false)
   // Emplacement du pied où la liste pose ses réglages de tableau.
   const [piedHote, setPiedHote] = useState(null)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
@@ -248,6 +249,7 @@ export default function LeadsPage() {
     [showExpressModal, () => setShowExpressModal(false)],
     [showDoublons, fermerDoublons],
     [menuPlus, () => setMenuPlus(false)],
+    [menuListes[0], () => menuListes[1](false)],
     [voletFiltres[0], () => voletFiltres[1](false)],
   ])
 
@@ -367,6 +369,12 @@ export default function LeadsPage() {
   )
   // L5F-108 — toute AUTRE panne à la première lecture garde la page : recherche, sélecteur de vue et « + Nouveau
   // lead » restent. Seuls les comptes et la zone de vue laissent la place au message : aucun nombre n'est connu.
+  // L5F-165 — ce que la vue masque, dit au pied (au téléphone, en tête).
+  const masquees = (
+    <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
+      myUsername={currentUser?.username} complet={leadsParams != null && !fetchLeadsInFlight} />
+  )
+
   return (
     // LB2 — `data-view` pilote le contrat CSS de hauteur (index.css) : le
     // scrolleur change de propriétaire selon la vue active (board/liste vs
@@ -376,7 +384,9 @@ export default function LeadsPage() {
       data-view={view}
     >
       <BarreLeads
-        activeViewName={activeViewName} error={error} filtered={filtered} savedViews={savedViews}
+        activeViewName={activeViewName} error={error} savedViews={savedViews}
+        choisirFiltres={choisirFiltres} menuListes={menuListes}
+        listeComplete={leadsParams != null && !fetchLeadsInFlight}
         applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
         deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
         erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}
@@ -404,6 +414,8 @@ export default function LeadsPage() {
 
       {/* VX187 — atténuation discrète pendant que React rattrape le filtre
           différé (jamais sur l'input lui-même, seulement la liste rendue). */}
+      {/* L5F-165 — au téléphone, la mention se lit au-dessus de la liste. */}
+      {isMobile && !error && masquees}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
         {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
             I9) : 0-300ms rien (le contenu réel, encore vide, ne flashe pas
@@ -488,7 +500,8 @@ export default function LeadsPage() {
       </div>
 
       {!isMobile && (
-        <PiedLeads view={view} filters={filters} setFilters={setFilters} hoteRef={setPiedHote} />
+        <PiedLeads view={view} filters={filters} setFilters={setFilters} hoteRef={setPiedHote}
+          masquees={!error && masquees} />
       )}
 
       {fiche}

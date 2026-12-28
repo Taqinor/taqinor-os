@@ -2,19 +2,23 @@
 // VX45 — ⚡/🔀 (emoji fonctionnels, rendu variable selon l'OS) remplacés par
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
+import { formatNumber } from '../../../lib/format'
 import {
   Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from '../../../ui'
 // LB47 — le menu ⋯ porte le changement de vue sur mobile (une seule ligne
 // de chrome) : même liste VIEWS que le sélecteur desktop, jamais une 2e.
 import ViewSwitcher, { VIEWS } from './ViewSwitcher'
-// LB50 — le titre EST le sélecteur de vues (blueprint cockpit) ; la barre
-// SavedViewsBar reste le composant des AUTRES écrans (ClientList).
+// « Autres listes » porte les vues enregistrées ; la barre SavedViewsBar reste
+// le composant des AUTRES écrans (ClientList).
 import LeadViewPicker from './LeadViewPicker'
-import QuickFilterChips from './QuickFilterChips'
+import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
+import {
+  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
+} from './vuesLeads'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
@@ -29,21 +33,59 @@ function dateDuJour() {
 // Vues dont l'ordre suit le tri choisi : seules à porter un pied.
 const VUES_TRIEES = ['liste', 'kanban', 'prevision']
 
-/** Pied de la liste (bureau) : le tri, puis les réglages du tableau (`hoteRef`). */
-export function PiedLeads({ view, filters, setFilters, hoteRef }) {
+/** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
+function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet }) {
+  // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
+  // tant que rien d'autre n'a bougé.
+  const [retour, setRetour] = useState(null)
+  const { tout, raisons, nombre } = useMemo(
+    () => fichesMasquees(leads, filters, { myUsername, complet }),
+    [leads, filters, myUsername, complet],
+  )
+  if (!VUES_TRIEES.includes(view)) return null
+  const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
+  if (!montre && raisons.length === 0) return null
+  const total = nombre == null
+    ? 'Fiches masquées'
+    : `${formatNumber(nombre)} ${nombre > 1 ? 'fiches masquées' : 'fiche masquée'}`
+  return (
+    <div className="lp-masquees">
+      <span>{montre ? 'Fiches masquées affichées' : `${total} : ${raisons.join(', ')}`}</span>
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        onClick={() => {
+          if (montre) { setFilters(retour.avant); setRetour(null); return }
+          setRetour({ avant: filters, tout })
+          setFilters(tout)
+        }}
+      >
+        {montre ? 'Revenir à ma vue' : 'Tout montrer'}
+      </Button>
+    </div>
+  )
+}
+
+export { FichesMasquees }
+
+/** Pied de la liste (bureau) : le tri, les fiches masquées, puis les réglages du
+    tableau (`hoteRef`). */
+export function PiedLeads({ view, filters, setFilters, hoteRef, masquees }) {
   if (!VUES_TRIEES.includes(view)) return null
   return (
     <div className="lp-pied">
       <span className="lp-pied-tri">
         Tri : <TriLeads filters={filters} setFilters={setFilters} />
       </span>
+      {masquees}
       <div className="lp-pied-liste" ref={hoteRef} />
     </div>
   )
 }
 
 export default function BarreLeads({
-  activeViewName, error, filtered, savedViews, applySavedView, saveCurrentView, moveSavedView,
+  activeViewName, error, choisirFiltres, menuListes, listeComplete, savedViews, applySavedView, saveCurrentView, moveSavedView,
   deleteSavedView, buildShareUrl, verifierVues, erreurVues, filters, setFilters, leads, isMobile,
   voletFiltres, kpiPool, currentUser, menuPlus, setMenuPlus, doublonsCount, setShowExpressModal,
   setShowDoublons, setShowImport, canExport, exportFiltered, boardFullscreen, toggleBoardFullscreen,
@@ -53,17 +95,37 @@ export default function BarreLeads({
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
   const [rechercheHote, setRechercheHote] = useState(null)
 
-  const selecteurDeVues = (
+  const comptes = useMemo(
+    () => compterVues(kpiPool, filters, {
+      myUsername: currentUser?.username, complet: !error && listeComplete,
+    }),
+    [kpiPool, filters, currentUser?.username, error, listeComplete],
+  )
+  const rangee = (props) => (
+    <RangeeVues
+      filters={filters}
+      comptes={comptes}
+      onVue={(cle) => choisirFiltres((f) => filtresDeVue(f, cle))}
+      onMesLeads={() => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))}
+      {...props}
+    />
+  )
+
+  const liste = listeActive(filters)
+  const [menuOuvert, setMenuOuvert] = menuListes
+  const autresListes = (
     <LeadViewPicker
-      activeName={activeViewName}
-      count={error ? null : filtered.length}
+      activeName={liste?.libelle ?? (activeViewName === 'Pipeline' ? null : activeViewName)}
       savedViews={savedViews}
+      listes={LISTES.map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
+      onListe={(cle) => choisirFiltres((f) => filtresDeListe(f, cle))}
+      open={menuOuvert}
+      onOpenChange={(ouvert) => { setMenuOuvert(ouvert); verifierVues(ouvert) }}
       onApply={applySavedView}
       onSave={saveCurrentView}
       onMove={moveSavedView}
       onDelete={deleteSavedView}
       buildShareUrl={buildShareUrl}
-      onOpenChange={verifierVues}
       erreurLecture={erreurVues}
     />
   )
@@ -77,17 +139,24 @@ export default function BarreLeads({
       volet={voletFiltres}
       sansTri={!isMobile}
       rechercheHote={isMobile ? undefined : rechercheHote}
-      panelTop={isMobile && !error ? (
+      panelPlus={error ? null : (
+        <QuickFilterChips
+          leads={kpiPool}
+          filters={filters}
+          setFilters={setFilters}
+          myUsername={currentUser?.username}
+        />
+      )}
+      panelTop={(
         <>
-          <QuickFilterChips
-            leads={kpiPool}
-            filters={filters}
-            setFilters={setFilters}
-            myUsername={currentUser?.username}
-          />
-          <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
+          {/* Au téléphone, le même bouton porte les autres vues et listes. */}
+          {isMobile && rangee({ cles: ['rien', 'plus'] })}
+          {isMobile && autresListes}
+          {isMobile && !error && (
+            <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
+          )}
         </>
-      ) : null}
+      )}
     />
   )
 
@@ -159,14 +228,18 @@ export default function BarreLeads({
   return (
     <>
       {isMobile ? (
-        /* LB47 — au téléphone, une ligne [vues enregistrées|loupe|Filtres|⋯] :
-           chips et total dans le panneau Filtres, les vues dans ⋯, la
-           création dans le FAB. */
-        <div className="page-header lp-header lp-controlbar">
-          {selecteurDeVues}
-          {barreFiltres}
-          <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
-        </div>
+        /* Au téléphone : [Leads|loupe|Filtres|⋯], puis les trois vues les plus
+           urgentes ; la création est dans le FAB. */
+        <>
+          <div className="page-header lp-header lp-controlbar">
+            <h1 className="lp-bandeau-titre">Leads</h1>
+            {barreFiltres}
+            <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
+          </div>
+          <div className="lp-vues-tel">
+            {rangee({ cles: ['a_traiter', 'retard', 'jour'], mesLeads: false })}
+          </div>
+        </>
       ) : (
         <>
           {/* Au bureau, deux rangées : le bandeau (titre, date, recherche,
@@ -181,17 +254,9 @@ export default function BarreLeads({
             </div>
           </div>
           <div className="lp-controlbar lp-vues">
-            {selecteurDeVues}
-            {/* LB51 — chips-filtres comptées (pool kpiPool, jamais leads brut)
-                et total Pipeline discret (masqué < 1600px). */}
-            {!error && (
-              <QuickFilterChips
-                leads={kpiPool}
-                filters={filters}
-                setFilters={setFilters}
-                myUsername={currentUser?.username}
-              />
-            )}
+            {rangee()}
+            {autresListes}
+            {/* Total du pipeline, discret (masqué sous 1600px). */}
             {!error && (
               <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
             )}
@@ -215,7 +280,7 @@ export default function BarreLeads({
             variant="link"
             size="sm"
             className="fb-clear"
-            onClick={() => setFilters(EMPTY_FILTERS)}
+            onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, vue: f.vue }))}
           >
             Effacer les filtres
           </Button>

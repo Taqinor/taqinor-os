@@ -196,7 +196,7 @@ test('LB34: la page leads redessinée (KPI + kanban + barre flottante + menu •
   // LB51 (blueprint cockpit) : les tuiles KPI sont devenues des chips-filtres
   // comptées dans la ligne de contrôle ; le picker de vues porte le titre.
   await expect(page.locator('.lp-quick-chips')).toBeVisible()
-  await expect(page.getByRole('button', { name: /Vues — vue active/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Autres listes/ })).toBeVisible()
   await expect(page.locator('.kb-board')).toBeVisible()
   // Cockpit + board redessinés (KPI, ViewSwitcher, colonnes/chevrons/zones de scroll).
   await assertNoSeriousA11yViolations(page, { include: '.lp-page' })

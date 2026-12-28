@@ -90,6 +90,7 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
     const magasin = monter()
     await screen.findAllByText('Alpha')
     fireEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Plus de filtres' }))
     fireEvent.click(await screen.findByRole('radio', { name: 'Score chaud' }))
     crmApi.getLeads.mockRejectedValue(refus(502, ''))
     await act(async () => { await magasin.dispatch(fetchLeads()) })
@@ -127,7 +128,7 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
 
 describe('LeadsPage — première lecture en échec : la barre du haut reste', () => {
   const recherche = () => screen.queryByPlaceholderText(/^Nom, téléphone/)
-  const vues = () => screen.queryByRole('button', { name: /^Vues —/ })
+  const vues = () => screen.queryByRole('button', { name: /^Autres listes/ })
 
   it('recherche, sélecteur de vue et « Nouveau lead » restent ; aucun chiffre inventé', async () => {
     crmApi.getLeads.mockRejectedValue(refus(502, HTML_502))
@@ -135,9 +136,9 @@ describe('LeadsPage — première lecture en échec : la barre du haut reste', (
     await screen.findByRole('button', { name: /Réessayer/ })
     expect(recherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Nouveau lead' })).toBeInTheDocument()
-    // Le nombre de leads n'est pas connu : ni « 0 » au sélecteur, ni message « aucun lead ».
-    expect(vues()).toHaveAccessibleName('Vues — vue active : Pipeline')
-    expect(vues()).toHaveTextContent(/^Pipeline$/)
+    // Le nombre de leads n'est pas connu : ni « 0 » dans la rangée, ni message « aucun lead ».
+    expect(vues()).toHaveAccessibleName('Autres listes')
+    expect(screen.getByRole('button', { name: 'À traiter' })).toHaveTextContent(/^À traiter$/)
     expect(texteEcran()).not.toMatch(/Aucun lead/i)
   })
 
@@ -183,7 +184,7 @@ describe('LeadsPage — un lien `?lead=` qui ne mène à rien le dit', () => {
 describe('LeadsPage — une vue enregistrée qui ne se lit ou ne s’écrit pas le dit', () => {
   const VUE = { id: 7, name: 'Mes chauds', filters: {}, view: 'liste' }
   const ouvrirMenu = async () => {
-    const declencheur = await screen.findByRole('button', { name: /^Vues —/ })
+    const declencheur = await screen.findByRole('button', { name: /^Autres listes/ })
     declencheur.focus()
     fireEvent.keyDown(declencheur, { key: 'Enter' })
     return screen.findByRole('menu')

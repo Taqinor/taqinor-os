@@ -1005,7 +1005,7 @@ Client.objects.filter(pk=${cl}).delete()`))
 l = Lead.objects.get(pk=${lead}); sortie([l.stage, bool(getattr(l, 'perdu', False))])`), 'refus : rien d\'écrit').toEqual(['CONTACTED', false])
   await p.keyboard.press('Escape')
   // Vue enregistrée de la liste des leads : boîte maison.
-  await p.getByRole('button', { name: /^Vues — vue active/ }).click()
+  await p.getByRole('button', { name: /^Autres listes/ }).click()
   await p.getByRole('menuitem', { name: /Enregistrer la vue actuelle/ }).click()
   const vue = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: 'Enregistrer la vue' }) })
   await expect(vue, 'leads : boîte maison « Enregistrer la vue »').toBeVisible({ timeout: 30_000 })

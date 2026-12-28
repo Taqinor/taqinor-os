@@ -191,12 +191,13 @@
 
   /* La rangée des vues : des puces, puis « Liste | Par étape | Autres vues ». */
   .lp-page .lp-controlbar.lp-vues {
-    flex-wrap: nowrap;
+    /* Faute de place, les outils passent à la ligne : aucune vue n'est cachée. */
+    flex-wrap: wrap;
     gap: 6px;
     min-height: 44px;
     margin: 0 0 var(--entre-pieces);
   }
-  .lp-page .lp-vues .lp-quick-chips { gap: 6px; padding: 2px; }
+  .lp-page .lp-vues .lp-quick-chips { gap: 6px; padding: 2px; flex: 0 1 auto; }
   .lp-page .lp-vues .lvp-trigger,
   .lp-page .lp-vues .lp-quick-chips > button,
   .lp-page .lp-vues .fb-bar > button {
@@ -231,6 +232,12 @@
     background: none;
   }
 
+  .lp-masquees {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
   .lp-pied {
     display: flex;
     align-items: center;
@@ -272,6 +279,56 @@
 
 @media (min-width: 769px) and (max-height: 800px) {
   .lp-page.crm-jetons { --entre-pieces: 12px; }
+}
+
+/* Les vues d'urgence : un signe devant, le nombre derrière. */
+.lp-rangee-vues > button::before { content: ''; flex: none; }
+.lp-rangee-vues > .lp-puce-a_traiter::before,
+.lp-rangee-vues > .lp-puce-mesLeads::before { display: none; }
+.lp-rangee-vues > .lp-puce-retard::before {
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-bottom: 9px solid var(--regler);
+}
+.lp-rangee-vues > .lp-puce-jour::before,
+.lp-rangee-vues > .lp-puce-rien::before,
+.lp-rangee-vues > .lp-puce-plus::before {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 2px solid var(--or-trait);
+}
+.lp-rangee-vues > .lp-puce-jour::before { border-color: var(--lien); background: var(--lien); }
+.lp-rangee-vues > .lp-puce-plus::before { border-color: var(--texte-3); }
+.lp-page .lp-rangee-vues > .lp-puce-retard[aria-pressed='false'] { color: var(--regler); }
+.lp-page .lp-rangee-vues > .lp-puce-jour[aria-pressed='false'] { color: var(--lien); }
+.lp-page .lp-rangee-vues > .lp-puce-rien[aria-pressed='false'] { color: var(--or-texte); }
+.lp-puce-n,
+.lvp-compte { color: var(--texte-3); }
+.lp-rangee-vues > .lp-puce-retard[aria-pressed='false'] .lp-puce-n { color: var(--regler); }
+.lp-rangee-vues > [aria-pressed='true'] .lp-puce-n { color: var(--or-haut); }
+.lvp-compte { margin-left: auto; padding-left: 16px; }
+
+@media (max-width: 768px) {
+  .lp-vues-tel { padding: 12px 0 0; }
+  .lp-vues-tel .lp-rangee-vues {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 2px;
+    overflow-x: auto;
+  }
+  .lp-vues-tel .lp-rangee-vues > button {
+    flex: 1 0 auto;
+    min-height: var(--cible);
+    border: 0;
+    border-radius: 22px;
+    box-shadow: var(--ombre-carte);
+  }
+  .lp-vues-tel .lp-rangee-vues > [aria-pressed='true'] {
+    background: var(--nuit);
+    color: var(--nuit-texte);
+  }
 }
 
 /* « Liste | Par étape | Autres vues » : une seule piste, l'actif en bleu nuit. */

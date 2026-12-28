@@ -77,8 +77,10 @@ test('groupLeadsByStage : défaut « recent » DANS chaque colonne ; « priorite
 })
 
 test('« tri » est un ORDRE, pas un filtre : défaut « recent », ignoré par filterLeads, options complètes', () => {
+  // Le neutre reste « recent » (vues et adresses d'avant) ; l'ouverture pose « urgence ».
   assert.equal(EMPTY_FILTERS.tri, 'recent')
-  assert.deepEqual(TRI_OPTIONS.map((o) => o.value), ['recent', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS.map((o) => o.value),
+    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   for (const { value } of TRI_OPTIONS) {
     assert.ok(LEAD_SORTERS[value], `comparateur manquant pour ${value}`)
   }
@@ -281,7 +283,9 @@ test('filterLeads : relances en retard et cette semaine', () => {
     { id: 3, stage: 'NEW', nom: 'Loin', relance_date: local(future) },
     { id: 4, stage: 'NEW', nom: 'Sans' },
   ]
-  assert.deepEqual(filterLeads(leads, { relance: 'retard' }).map((l) => l.id), [1])
+  // Le retard n'est plus calculé ici : la règle est passée par la page (L5F-163).
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   // « cette semaine » inclut aujourd'hui, exclut le passé et le lointain.
   const week = filterLeads(leads, { relance: 'semaine' }).map((l) => l.id)
   assert.ok(week.includes(2))
@@ -442,7 +446,7 @@ const dansNJours = (n) => {
 
 test('L5F-085 : valeurs de départ de EMPTY_FILTERS figées (clés et valeurs)', () => {
   assert.deepEqual(EMPTY_FILTERS, {
-    q: '',
+    vue: '', ville: '', q: '',
     canal: '',
     owner: '',
     priorite: '',
@@ -534,7 +538,8 @@ test('L5F-085 : clé « relance » — aujourdhui, retard, semaine (bornes diman
   // Un dimanche, la borne de fin de semaine EST aujourd'hui.
   const duJour = joursAvantDimanche === 0 ? [2, 3] : [2]
   assert.deepEqual(idsFiltres(leads, { relance: 'aujourdhui' }), duJour)
-  assert.deepEqual(idsFiltres(leads, { relance: 'retard' }), [1])
+  const groupeUrgence = (l) => (l.id === 1 ? 'retard' : 'plus')
+  assert.deepEqual(filterLeads(leads, { relance: 'retard' }, { groupeUrgence }).map((l) => l.id), [1])
   assert.deepEqual(idsFiltres(leads, { relance: 'semaine' }), [2, 3])
 })
 
@@ -588,17 +593,28 @@ test('L5F-085 : clé « tentatives » — 7plus', () => {
 })
 
 test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
-  assert.deepEqual(Object.keys(LEAD_SORTERS), ['recent', 'ancien', 'priorite', 'score'])
-  assert.deepEqual(TRI_OPTIONS, [
-    { value: 'recent', label: 'Plus récent d’abord' },
-    { value: 'ancien', label: 'Plus ancien d’abord' },
-    { value: 'priorite', label: 'Priorité haute d’abord' },
-    { value: 'score', label: 'Score (chauds d’abord)' },
+  assert.deepEqual(Object.keys(LEAD_SORTERS),
+    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS.map((o) => `${o.value} : ${o.label}`), [
+    'urgence : La plus urgente d’abord', 'recent : Le plus récent d’abord',
+    'facture : Facture d’hiver', 'nom : Nom', 'ancien : Plus ancien d’abord',
+    'priorite : Priorité haute d’abord', 'score : Score (chauds d’abord)',
   ])
   const entree = [F(1, { date_creation: '2026-01-01' }), F(2, { date_creation: '2026-08-01' })]
   const sortie = sortLeads(entree)
   assert.deepEqual(sortie.map((l) => l.id), [2, 1])
   assert.deepEqual(entree.map((l) => l.id), [1, 2])
+})
+
+test('L5F-164 : tris « Facture d’hiver » (sans facture à la fin), « Nom », et « urgence » qui garde l’ordre reçu', () => {
+  const leads = [
+    F(1, { nom: 'Zed', facture_hiver: null }),
+    F(2, { nom: 'Émile', facture_hiver: '900.00' }),
+    F(3, { nom: 'Ali', facture_hiver: '1500' }),
+  ]
+  assert.deepEqual(sortLeads(leads, 'facture').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'nom').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'urgence').map((l) => l.id), [1, 2, 3])
 })
 
 // ── Le montant de devis lu d'un lead ────────────────────────────────────────
