@@ -973,6 +973,26 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
     expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
+  // L94 (T1, T4) — sept points dont deux bloquants, devis lié, bandeau et fenêtre courte (cadre de 680 px) : la carte se resserre, aucun point ni bouton ne sort de vue.
+  const sept = new Map([...CONTROLES_R20.filter((x) => x.etat === 'a_regler').map((x) => x.code), 'ecart_pvgis']
+    .map((code) => [code, ['ombrage_chiffre', 'materiel_designe'].includes(code) ? 'bloquant' : 'a_regler']))
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: Number(id), etape: null, pret: false, nombre_bloquants: 2, nombre_a_regler: 7, controles: CONTROLES_R20.map((x) => ({ ...x, etat: sept.get(x.code) ?? 'ok' })) },
+  }))
+  await ouvrir(page, { fondDeRepli: true })
+  await page.setViewportSize({ width: 1440, height: 844 })
+  let serree
+  await expect.poll(async () => {
+    serree = await page.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+      const colonne = el.querySelector('.cdoc-colonne')
+      const pied = el.querySelector('.cdoc-pret > .cdoc-pied').getBoundingClientRect().top
+      const boites = [...el.querySelectorAll('.cdoc-ligne:not([data-etat="ok"])')].map((l) => l.getBoundingClientRect())
+      const boutons = [...el.querySelectorAll('.cdoc-ligne .cdoc-regler')].map((l) => l.getBoundingClientRect())
+      return { points: boites.length, defilement: Math.max(0, colonne.scrollHeight - colonne.clientHeight), caches: boites.filter((b) => b.bottom > pied + 1).length,
+        colles: boutons.slice(1).filter((b, i) => b.top - boutons[i].bottom < 6).length }
+    })
+    return serree
+  }, { message: 'sept points, cadre de 680 px' }).toEqual({ points: 7, defilement: 0, caches: 0, colles: 0 })
   // Une lecture relayée (`route.fetch`) encore en vol à la fermeture ne doit pas rougir le test.
   for (const p of context.pages()) await p.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
