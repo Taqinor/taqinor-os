@@ -12,7 +12,7 @@ import { RefusReplie } from './commun/GroupesPretAEnvoyer'
 import { BoutonMarine, Icone } from './atelier/coque/primitives'
 import { PORTEE_ELECTRIQUE, PORTEE_TOUTES_ETAPES, avecPortee, libelleEtat } from './electrique/etatVerdict'
 import {
-  useAReglerPret, useEtatLecturePret, useLecturePartielle, useLecturePretInitiale, usePhraseUnSeulChiffre, usePointARegler,
+  useAReglerPret, useEtatLecturePret, useLecturePretInitiale, usePhraseUnSeulChiffre, useRienAResynchroniser,
   usePointsBloquantLeDevis,
 } from './commun/lecturePretAEnvoyer'
 import { ETAPES, etapeDeOnglet, totalARegler } from './atelier/parcoursGuide'
@@ -678,18 +678,14 @@ function BoutonDevisCalepinageRendu({
   // R41-8 — le BROUILLON lié porte déjà la pose enregistrée (serveur) et la scène n'a pas bougé : l'état se dit, la
   // resynchronisation reste en lien discret. Faux, inconnu, envoyé ou figé : le bouton d'avant, inchangé.
   const sceneRetoucheeVue = usePoseModifiee(calepinageId)
-  const devisAJour = devisLie?.id != null && devisLie.id === devisAJourId && devisLie.statut === 'brouillon'
+  const rienAResynchroniser = useRienAResynchroniser(calepinageId) && !devisFige // P95-09 — gelé : la liste ne demande rien, le serveur juge
+  const devisAJour = devisLie?.id != null && (devisLie.id === devisAJourId || rienAResynchroniser) && devisLie.statut === 'brouillon'
     && !sceneRetoucheeVue && !enCours && !phaseDevis && !apercuResync && devisEnEcart !== devisLie.id
   // Lot 50 (rejeu 18) — « Resynchroniser le devis » sur un devis À JOUR rejouait côté serveur toute la resynchronisation
   // (`apercu-resync` : le pipeline de la génération, joué puis annulé) pour finir, plus d'une minute après, par « Rien à
   // changer ». Quand la liste « Prêt à envoyer ? » lue EN ENTIER, à jour, ne demande de resynchroniser ni la conception ni
   // le chiffre de production (ACAL1709 : brouillon resté aux règles d'avant), la réponse est connue : dite TOUT DE SUITE,
   // sans requête. Liste pas lue, partielle, à relire, ou qui demande le geste : l'aperçu du serveur, comme avant.
-  const conceptionARegler = usePointARegler(calepinageId, 'conception_perimee')
-  const chiffreARegler = usePointARegler(calepinageId, 'un_seul_chiffre')
-  const lecturePartielle = useLecturePartielle(calepinageId)
-  const rienAResynchroniser = lectureRail != null && !lecturePartielle && !lectureRailPerimee
-    && !conceptionARegler && !chiffreARegler && !devisFige // P95-09 — gelé : la liste ne demande rien, le serveur juge
   const resynchroniserAJour = () => (rienAResynchroniser
     ? setRetour({ messages: [], manquantes: [], etatTitre: null, lignes: null, inchange: true,
       texteInchange: MESSAGE_RIEN_A_CHANGER, devisId: null, suite: null })

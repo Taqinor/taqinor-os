@@ -935,3 +935,37 @@ class CommandesDeListeNeMettentRienEnFileTest(BaseDevisLive):
             file_.assert_called_once()
         self.assertIn(devis.reference, sortie.getvalue())
         self.assertIn(sans_pose.reference, sortie.getvalue())
+
+    def test_l93j2_les_tailles_ne_publient_la_simulation_qu_une_fois(self):
+        """L93J-2 — l'écran des tailles relisait trois fois le résultat du même calepinage (l'ombrage de l'étude,
+        la batterie simulée, l'ombrage des tailles) : jusqu'à 41 s sur un serveur chargé."""
+        from django.apps import apps as registre
+        from rest_framework.test import APIClient
+
+        from apps.calepinage.selectors import resultat_servi
+        from apps.calepinage.services import electrique
+        from apps.calepinage.tests.test_acal_ecart_devis import LAYOUT, _simulation
+        from apps.ventes.quote_engine import builder
+
+        devis = self.devis_live(etude={'puissance_kwc': KWC_DES_LIGNES})
+        Devis.objects.filter(pk=devis.pk).update(mode_installation='residentiel')
+        pose = registre.get_model('calepinage', 'Calepinage').objects.create(
+            company=self.company, client=self.client_obj, devis=devis, titre='L93J-2', roof_layout=LAYOUT)
+        pose.resultat = _simulation(resultat_servi(pose)['hash_entree'])
+        pose.save()
+        api, lectures = APIClient(), []
+        api.force_authenticate(self.user)
+
+        def relire(devis, *args, **kwargs):
+            """Les lectures du rendu et des tailles, chacune sur sa propre ligne de la base."""
+            lectures.extend(resultat_servi(type(pose).objects.get(pk=pose.pk)) for _ in range(3))
+
+        with patch.object(builder, 'build_quote_data', side_effect=relire), \
+                patch('apps.ventes.offres_tailles.deriver', return_value=None), \
+                patch.object(electrique, 'conception_du_calepinage',
+                             wraps=electrique.conception_du_calepinage) as publie:
+            reponse = api.get(f'/api/django/ventes/devis/{devis.pk}/offres-tailles/')
+        self.assertEqual(reponse.status_code, 200, reponse.content[:300])
+        self.assertEqual([lu['simule'] for lu in lectures], [True] * 3)
+        self.assertEqual(lectures[1:], lectures[:1] * 2)
+        self.assertEqual(publie.call_count, 1)

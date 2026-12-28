@@ -80,7 +80,7 @@ import { creerAnnulerAtelier } from '@roofpro/annulerAtelier' // ACAL1442 (lot 5
 import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
-import { publierLecturePret } from './commun/lecturePretAEnvoyer'
+import { perimerLecturePret, publierLecturePret, rangDeLecture } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { INTERVALLE_RELECTURE_VERSION_MS } from './useVersion2AConfirmer'
@@ -1101,6 +1101,30 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
     act(() => { publierLecturePret(brouillon.id, null, [{ code: 'un_seul_chiffre', etat: 'a_regler', valeur_texte: '' }]) })
     fireEvent.click(within(screen.getByTestId('cal-devis-a-jour')).getByTestId('cal-resynchroniser-devis'))
     await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+  })
+})
+
+/* L93J-3 — le verdict lu à l'ouverture (`a_jour: false`) restait au bouton quand la liste, relue après le calcul, ne demandait plus
+   rien : le grand bouton invitait à resynchroniser et répondait « Rien à changer ». */
+describe('L93J-3 — rien à resynchroniser : le bouton n’y invite plus', () => {
+  it('la liste relue suffit ; un point à régler, une liste périmée ou un devis envoyé gardent le bouton', () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const lie = (statut) => ({ ...DETAIL, id: 1256, devis: { ...DETAIL.devis, statut, signe: false } })
+    const lire = (etat) => act(() => { publierLecturePret(1256, null, [{ code: 'conception_perimee', etat, valeur_texte: '' }]) })
+    const ecran = (statut) => <MemoryRouter><BoutonDevis calepinageId={1256} detail={lie(statut)} devisAJourId={null} /></MemoryRouter>
+    const { rerender } = render(ecran('brouillon'))
+    const invite = () => screen.queryByTestId('cal-devis-a-jour') === null && screen.queryByTestId('cal-resynchroniser-devis') !== null
+    expect(invite()).toBe(true) // liste jamais lue
+    lire('a_regler')
+    expect(invite()).toBe(true)
+    lire('ok')
+    expect(screen.getByTestId('cal-devis-a-jour')).toHaveTextContent('Devis à jour')
+    rerender(ecran('envoye'))
+    expect(invite()).toBe(true)
+    rerender(ecran('brouillon'))
+    act(() => { perimerLecturePret(1256, rangDeLecture()) })
+    expect(invite()).toBe(true)
   })
 })
 
