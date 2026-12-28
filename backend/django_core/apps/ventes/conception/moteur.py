@@ -667,13 +667,14 @@ def _residentiel(resultat, lead, company, entrees, *, toit, imposes, completer=F
                                                arrondis=resultat.arrondis)
             resultat.option_designee = demande
             compte_non_tape = imposes['nb_panneaux']  # P100-03 : CALCULÉ (la facture), jamais une saisie
-        elif completer and imposes.get('onduleur_produit_id'):
+        elif imposes.get('onduleur_produit_id'):
             # ACAL2095 — la pose complète donne déjà le compte : l'onduleur désigné garde SON option
-            # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109).
+            # (hybride ⇒ avec batterie, réseau ⇒ sans — règle de ``_compte_designe``, D-ACAL-109). L93J-1 : de même
+            # l'onduleur de la ligne d'un devis, sinon « sans batterie » était refusée faute de batterie pour lui.
             from apps.ventes.domain import resolution_catalogue as rc
             famille = getattr(rc.entree_du_produit(company, imposes['onduleur_produit_id']), 'famille', None)
             demande = demande_option or {rc.FAMILLE_HYBRIDE: 'avec', rc.FAMILLE_RESEAU: 'sans'}.get(famille)
-            resultat.option_designee = demande
+            resultat.option_designee = demande if completer else resultat.option_designee
         elif module_du_moteur and not imposes.get('panneau_produit_id'):
             module = _compte_designe(lead, company, toit, imposes, dimensionner)[0].get('panneau_produit_id')
             imposes = dict(imposes, **({'panneau_produit_id': module} if module else {}))
