@@ -1,5 +1,29 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## Arrêt du 28/12/2026, 21:45 UTC : reprise
+
+1. **Dans la branche et vert** : Q1 à Q6 (`a24243a5db`, déjà dans le lot 95). Gardes et vitest `src/features/calepinage` verts avant la poussée ; `apps/web` rejoué seulement si la poussée le touchait. Les specs e2e **n'ont pas été rejouées toutes** sur cette tête, ni les 14 planches : aucun « PRÊT À JUGER ». Depuis, ce rapport seul a changé.
+2. **Rouge chez moi, rien de corrigé** : N1 (ACAL1346), `calepinage_tactile.spec.js` « la matrice des gestes au doigt », geste « deux doigts : la page ne défile pas », intermittent, écart de 8 px. `calepinage-parcours` « Lot 90 Documents » (attente périmée, session Documents). ACAL440 au-dessus de 200 ms (sans carte graphique). WebKit absent.
+3. **Reprendre par** : N1, puis P6 (maison à toit plat, 925 « Marge gardée »), N4 (images d'ACAL1426 sur la tête finale), les 14 planches, les suites entières. Rien n'est parqué sur une autre branche : je n'ai le droit de pousser que sur celle-ci.
+
+**« Conforme » et « Voir les valeurs » d'ACAL1833** : gestes exacts en Q6, plus bas. « Voir les valeurs » a été obtenu à l'écran, « Conforme » non.
+
+### N1 : ce qui est mesuré, ce qui a échoué
+
+- La page oscille entre deux défilements, 89 et 97 (maximum 497) ; hauteurs du contenu et de la zone inchangées.
+- Trois échecs tracés : 89 avant et après le geste, puis 97 pendant les captures d'attente, 300 à 400 ms après. Dans ces cas, les doigts n'ont rien bougé.
+- Un passage tracé montre l'inverse : 97 avant le geste, 89 juste après, avant toute capture. **Cause complète non établie.**
+- Essai retiré : lire le défilement deux images après le geste, avant `attendreCarteImmobile`. Résultat sur 5 : 2 verts, 2 rouges « Received: 89 », 1 rouge `page.waitForResponse: Timeout 60000ms` (la commande arrivait à sa limite de temps).
+- Piste, non essayée : fixer le défilement (centrer la carte) une seule fois avant la capture d'avant geste, puis comparer sans que rien d'autre ne fasse défiler.
+- Deux autres rouges, vus une fois puis verts, venaient de la saturation du serveur, ci-dessous (`/auth/me/` au-delà de 15 s).
+
+### Pour cloud A : les badges du menu recalculent tous les calepinages
+
+- `GET /api/django/reporting/reports/kpi-federes/?vue=badges` (badges des applications, `useAppBadges.js`) appelle `kpi_calepinage` → `indicateurs_calepinage` → `puissance_et_modules` pour **chaque** calepinage non archivé, donc l'étude électrique complète de chacun, pour un simple compteur.
+- Mesuré ici : 108 ms par dossier, machine chargée. Avec 2 272 dossiers d'essai, la requête dépassait 120 s : 680 requêtes tuées dans le journal, toutes sur cette route, et le serveur saturé.
+- En production, le coût croît avec le nombre de dossiers ; **non mesuré là-bas**. Origine : `560b58fc92` (ACAL275).
+- Chez moi, 2 175 dossiers d'essai ont été archivés pour lever la saturation.
+
 ## Liste Q (rejeu de `c787dd2fd`) : Q1 à Q6
 
 | Point | État | Commit | Test nommé et sortie |
