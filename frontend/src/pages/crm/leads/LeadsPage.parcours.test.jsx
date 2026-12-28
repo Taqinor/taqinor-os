@@ -1778,9 +1778,11 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     await pause(500)
     fireEvent.click(within(panneau()).getByRole('button', { name: /Chauds/, hidden: true }))
     await pause(ms)
+    const etapeReprise = guetterReprise(router)
     fireEvent.click(screen.getByRole('button', { name: /Filtres/, hidden: true }))
-    await pause(1500)
-    expect(router.state.location.search).toBe('?view=liste&score=chaud')
+    // Le panneau rend son étape, puis la page réécrit l'adresse : on attend l'un puis l'autre, sans délai fixe.
+    await etapeReprise()
+    await waitFor(() => expect(router.state.location.search).toBe('?view=liste&score=chaud'), { timeout: 8000 })
     await userEvent.click(screen.getByRole('button', { name: 'Bravo' }))
     await screen.findByRole('dialog')
     // L'étape de la fiche se pose après le rendu : on l'attend, sans délai fixe.
