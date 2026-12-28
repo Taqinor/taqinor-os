@@ -1071,7 +1071,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
       if (ctx.activeAreaId !== sourceId) aller(sourceId);
       snapshotActiveAreaGeometry();
       appliquerReglagesAuxPans(source, cibles);
-      for (const id of [...cibles.map((c) => c.id), sourceId]) aller(id);
+      for (const id of [...cibles.map((c) => c.id), sourceId]) { aller(id); if (id !== sourceId) garderPoseProposee(ctx, id); } // N1 — re-pavé par ce geste : posé, jamais une simple proposition
       deps.setStatus?.(`Réglages de ${nom(source)} appliqués à ${compte(cibles.length, 'pan, re-pavé', 'pans, re-pavés')}.`);
       box.remove();
     });
