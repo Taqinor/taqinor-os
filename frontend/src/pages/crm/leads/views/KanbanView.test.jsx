@@ -5,6 +5,7 @@ import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
+import { NombresExacts } from '../nombresExacts'
 import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, SIGNED_STAGE, formatMAD,
   EMPTY_FILTERS } from '../../../../features/crm/stages'
 import { compterVues, filtrerLeads } from '../vuesLeads'
@@ -932,5 +933,16 @@ describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste �
     expect(screen.queryByRole('button', { name: /hors de cette liste/ })).toBeNull()
     expect(within(region(COLD_STAGE)).getByText('Foxtrot')).toBeInTheDocument()
     expect(region(SIGNED_STAGE).querySelector('.kb-col-retard')).toBeNull()
+  })
+})
+
+const PARTIE = /La liste n’est pas entièrement lue/
+const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExacts.Provider>
+
+describe('KanbanView — liste lue en partie', () => {
+  it('sans aucun résultat : jamais « Aucun lead »', () => {
+    render(partielle(<KanbanView leads={[]} totalLeads={0} />))
+    expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
 })

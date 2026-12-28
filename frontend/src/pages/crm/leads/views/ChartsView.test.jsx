@@ -3,6 +3,7 @@ import { render, screen, cleanup } from '@testing-library/react'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import ChartsView from './ChartsView'
+import { NombresExacts } from '../nombresExacts'
 import {
   PIPELINE_STAGES, NEW_STAGE, SIGNED_STAGE, COLD_STAGE,
 } from '../../../../features/crm/stages'
@@ -30,13 +31,20 @@ function renderWithStore(ui) {
 vi.mock('recharts', async (importOriginal) => ({
   ...(await importOriginal()),
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
-  BarChart: ({ data }) => (
+  BarChart: ({ data, children }) => (
     <ul>
       {data.filter((d) => d.rate !== undefined).map((d) => (
         <li key={d.key} data-testid={`taux-${d.key}`}>{d.rate}</li>
       ))}
+      {children}
     </ul>
   ),
+  // Seuls l'échelle et l'infobulle écrivent des nombres : on les marque.
+  CartesianGrid: () => null,
+  XAxis: () => null,
+  Bar: () => null,
+  YAxis: ({ hide }) => (hide ? null : <li data-testid="echelle" />),
+  Tooltip: () => <li data-testid="bulle" />,
 }))
 
 vi.mock('../../../../api/crmApi', async (importOriginal) =>
@@ -108,5 +116,32 @@ describe('ChartsView — taux de conversion par étape', () => {
     ]} />)
     // Ordre de l'entonnoir : tous sont entrés ; Froid = sa propre part.
     expect(taux()).toEqual([100, 30, 30, 30, 30, 20])
+  })
+})
+
+const PARTIE = /La liste n’est pas entièrement lue/
+const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExacts.Provider>
+
+describe('ChartsView — liste lue en partie', () => {
+  it('la phrase à la place du total', () => {
+    renderWithStore(partielle(<ChartsView leads={[{ ...leads[0], devis: [{ total_ttc: '1000' }] }, leads[1]]} />))
+    expect(screen.getByText(PARTIE)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/\d+ leads?\b|Devis récents/)
+  })
+
+  it('ni échelle chiffrée ni infobulle, gardées sur la liste entière', () => {
+    renderWithStore(partielle(<ChartsView leads={leads} />))
+    expect(screen.queryAllByTestId('echelle')).toHaveLength(0)
+    expect(screen.queryAllByTestId('bulle')).toHaveLength(0)
+    cleanup()
+    renderWithStore(<ChartsView leads={leads} />)
+    expect(screen.getAllByTestId('echelle')).toHaveLength(4)
+    expect(screen.getAllByTestId('bulle')).toHaveLength(4)
+  })
+
+  it('sans aucun résultat : jamais « Aucun lead »', () => {
+    renderWithStore(partielle(<ChartsView leads={[]} totalLeads={0} />))
+    expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
 })

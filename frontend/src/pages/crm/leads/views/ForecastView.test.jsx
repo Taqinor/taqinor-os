@@ -2,7 +2,8 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
-import ForecastView from './ForecastView'
+import ForecastView, { RENDER_CAP } from './ForecastView'
+import { NombresExacts } from '../nombresExacts'
 import {
   filterLeads, formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
 } from '../../../../features/crm/stages'
@@ -465,5 +466,28 @@ describe('ForecastView — le glisser clavier ne part que de la carte elle-même
     await userEvent.type(champ, 'Trop cher')
     expect(champ).toHaveValue('Trop cher')
     expect(document.body.textContent).not.toContain('Carte Delta saisie.')
+  })
+})
+
+const lot = (n) => Array.from({ length: n }, (_, i) => ({
+  id: 100 + i, nom: `Lead ${i + 1}`, stage: 'NEW', devis: [], tags: [], perdu: false,
+}))
+
+const PARTIE = /La liste n’est pas entièrement lue/
+const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExacts.Provider>
+
+describe('ForecastView — liste lue en partie', () => {
+  it('ni compte ni total de colonne, « Charger plus » sans nombre', () => {
+    render(partielle(<ForecastView leads={lot(RENDER_CAP + 3).map((l) => ({ ...l, devis: [{ total_ttc: '1000' }] }))} />))
+    expect(screen.getByText(PARTIE)).toBeInTheDocument()
+    expect(document.querySelectorAll('.kb-col-count, .kb-col-money, .kb-col-forecast')).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Charger plus' })).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead/)
+  })
+
+  it('sans aucun résultat : jamais « Aucun lead »', () => {
+    render(partielle(<ForecastView leads={[]} />))
+    expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
 })
