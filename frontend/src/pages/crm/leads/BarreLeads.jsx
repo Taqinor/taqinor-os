@@ -5,6 +5,7 @@
 import { useMemo, useState } from 'react'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
+import { formatNumber } from '../../../lib/format'
 import {
   Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from '../../../ui'
@@ -46,7 +47,7 @@ function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet 
   if (!montre && raisons.length === 0) return null
   const total = nombre == null
     ? 'Fiches masquées'
-    : `${nombre.toLocaleString('fr-FR')} ${nombre > 1 ? 'fiches masquées' : 'fiche masquée'}`
+    : `${formatNumber(nombre)} ${nombre > 1 ? 'fiches masquées' : 'fiche masquée'}`
   return (
     <div className="lp-masquees">
       <span>{montre ? 'Fiches masquées affichées' : `${total} : ${raisons.join(', ')}`}</span>

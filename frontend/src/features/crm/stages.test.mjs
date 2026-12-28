@@ -595,14 +595,10 @@ test('L5F-085 : clé « tentatives » — 7plus', () => {
 test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
   assert.deepEqual(Object.keys(LEAD_SORTERS),
     ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
-  assert.deepEqual(TRI_OPTIONS, [
-    { value: 'urgence', label: 'La plus urgente d’abord' },
-    { value: 'recent', label: 'Le plus récent d’abord' },
-    { value: 'facture', label: 'Facture d’hiver' },
-    { value: 'nom', label: 'Nom' },
-    { value: 'ancien', label: 'Plus ancien d’abord' },
-    { value: 'priorite', label: 'Priorité haute d’abord' },
-    { value: 'score', label: 'Score (chauds d’abord)' },
+  assert.deepEqual(TRI_OPTIONS.map((o) => `${o.value} : ${o.label}`), [
+    'urgence : La plus urgente d’abord', 'recent : Le plus récent d’abord',
+    'facture : Facture d’hiver', 'nom : Nom', 'ancien : Plus ancien d’abord',
+    'priorite : Priorité haute d’abord', 'score : Score (chauds d’abord)',
   ])
   const entree = [F(1, { date_creation: '2026-01-01' }), F(2, { date_creation: '2026-08-01' })]
   const sortie = sortLeads(entree)
