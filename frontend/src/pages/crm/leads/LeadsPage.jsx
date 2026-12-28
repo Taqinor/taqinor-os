@@ -18,7 +18,7 @@ import {
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
-import { filtresAffiches, libelleVue, listeEstComplete } from './vuesLeads'
+import { filtresAffiches, listeEstComplete } from './vuesLeads'
 import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
@@ -95,7 +95,7 @@ export default function LeadsPage() {
 
   // Filtres, vue active, session et vues enregistrées du compte.
   const {
-    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool,
+    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
@@ -439,18 +439,18 @@ export default function LeadsPage() {
             squelette EN FORME de la vue active, avec un crossfade FadeSwap
             (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
             une fois les leads arrivés. */}
-        {!error && filters.q.trim() && filters.vue && (
-          <p className="mb-2 text-[13px] text-muted-foreground" role="status">
-            La recherche porte sur tous les leads, pas seulement «&nbsp;{libelleVue(filters.vue)}&nbsp;».
-          </p>
-        )}
         {!error && (
           <ArchivedSearchHint
             q={filters.q}
             archived={filters.archived}
             count={filtered.length}
+            recherche={recherche}
+            complet={complet}
             loading={showSpinner || leadsLoading}
             onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
+            onSansFiltres={() => setFilters((prev) => ({
+              ...EMPTY_FILTERS, q: prev.q, tri: prev.tri, vue: prev.vue, archived: prev.archived,
+            }))}
           />
         )}
         {showSpinner && (

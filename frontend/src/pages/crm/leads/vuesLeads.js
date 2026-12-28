@@ -35,13 +35,20 @@ export function vuesEnTrop(vues, disponible, ecart = 0) {
   return sorties
 }
 
-const cherche = (filters) => Boolean((filters.q ?? '').trim())
+export const cherche = (filters) => Boolean((filters.q ?? '').trim())
 
-/** Les filtres que l'écran applique : une recherche porte sur TOUS les leads
-    chargés, donc sans la vue d'urgence ni le masquage des perdus de départ. */
+// Un nom de personne choisi comme responsable ; « Sans responsable » est une
+// liste, pas une personne.
+const parPersonne = (filters) => Boolean(filters.owner) && filters.owner !== SANS_RESPONSABLE
+
+/** Les filtres que l'écran applique : une recherche porte sur tous les leads
+    chargés, donc sans la vue d'urgence, sans filtre de responsable et sans le
+    masquage des perdus de départ. */
 export const filtresAffiches = (filters) => (cherche(filters) ? {
   ...filters,
   vue: '',
+  mesLeads: false,
+  owner: parPersonne(filters) ? EMPTY_FILTERS.owner : filters.owner,
   perdus: filters.perdus === EMPTY_FILTERS.perdus ? 'avec' : filters.perdus,
 } : filters)
 
@@ -140,7 +147,10 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
     if (!cherche(filters)) {
       for (const { cle } of VUES_URGENCE) comptes[cle] = compter(filtresDeVue(filters, cle))
     }
-    comptes.mesLeads = compter({ ...filtresDeVue(filters, 'a_traiter'), mesLeads: true })
+    // Une recherche suspend aussi « Mes leads » : pas de nombre à dire.
+    if (!cherche(filters)) {
+      comptes.mesLeads = compter({ ...filtresDeVue(filters, 'a_traiter'), mesLeads: true })
+    }
   }
   for (const { cle } of LISTES) {
     const f = filtresDeListe(filters, cle)
@@ -173,5 +183,30 @@ export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
     tout,
     raisons: RAISONS.filter((r) => presentes.has(r)),
     nombre: complet && filters.archived === 'tous' ? masques.length : null,
+  }
+}
+
+/**
+ * Ce qu'une recherche doit DIRE, à partir des leads qu'elle affiche (`affiches`).
+ * `suspendus` : ce qu'elle laisse de côté ; `hors` : les trouvés que l'écran sans
+ * recherche ne montrerait pas (`restreindre` = liens de personne ou d'équipe) ;
+ * `ecartes` : ceux qui répondent mais que les filtres choisis retiennent encore.
+ */
+export function bilanRecherche(leads, filters, affiches, { myUsername, restreindre, lien } = {}) {
+  if (!cherche(filters)) return null
+  const tous = filterLeads(leads, {
+    ...EMPTY_FILTERS, q: filters.q, perdus: 'avec', archived: filters.archived,
+  })
+  const normal = new Set(restreindre(filterLeads(affiches, filters, { myUsername, groupeUrgence })))
+  const suspendus = [
+    filters.vue && `à « ${libelleVue(filters.vue)} »`,
+    filters.mesLeads && 'à « Mes leads »',
+    (parPersonne(filters) || lien === 'owner') && 'au responsable choisi',
+    lien === 'equipe' && 'à l’équipe choisie',
+  ].filter(Boolean)
+  return {
+    suspendus,
+    hors: affiches.filter((l) => !normal.has(l)),
+    ecartes: Math.max(0, tous.length - affiches.length),
   }
 }

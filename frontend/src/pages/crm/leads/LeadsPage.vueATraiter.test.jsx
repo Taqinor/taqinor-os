@@ -9,7 +9,7 @@ vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVi
 
 import crmApi from '../../../api/crmApi'
 import {
-  COLD_STAGE, SIGNED_STAGE, STAGE_LABELS,
+  COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE, STAGE_LABELS,
 } from '../../../features/crm/stages'
 import { lead, monter, installerCadreLeadsPage, params, LISTE } from '../../../test/leadsPageHarness'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
@@ -29,6 +29,7 @@ vi.mock('./views/ForecastView', () => temoin('recu'))
 
 installerCadreLeadsPage()
 
+const [PREMIERE] = PIPELINE_STAGES
 const JEU = [
   lead(1, 'Alpha'),
   lead(3, 'Signor', { stage: SIGNED_STAGE, telephone: '0661000003' }),
@@ -121,8 +122,8 @@ describe('une recherche sous « À traiter » porte sur tous les leads chargés'
     await chercher(saisie)
     await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull())
     await montre(nom)
-    expect(screen.getByText('La recherche porte sur tous les leads, pas seulement « À traiter ».'))
-      .toBeInTheDocument()
+    expect(screen.getByText('La recherche ne se limite pas à « À traiter ».')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('La recherche porte sur tous les leads')
     // Un nombre d'urgence ne dirait plus ce qui est à l'écran : il est retiré.
     expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent(/^À traiter$/)
   })
@@ -143,6 +144,67 @@ describe('une recherche sous « À traiter » porte sur tous les leads chargés'
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Chercher' }))
     await montre('Alpha')
     await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+  })
+})
+
+describe('une recherche ne tait rien de ce que la personne a le droit de voir', () => {
+  const chercher = (texte) => userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), texte)
+  const ARCHIVES = 'Chercher aussi dans les leads archivés'
+  const jeu = (leads, plus = {}) => crmApi.getLeads.mockImplementation(({ archived } = {}) => {
+    const results = leads.filter((l) => archived === 'all' || l.is_archived === (archived === 'only'))
+    return Promise.resolve({ data: { ...LISTE, count: results.length, results, next: null, ...plus } })
+  })
+
+  it('un lead actif ET un archivé répondent : les archivés sont proposés', async () => {
+    jeu([lead(1, 'Alpha'), lead(2, 'Rabat Un'), lead(3, 'Rabat Deux', { is_archived: true })])
+    await ouvrir()
+    await chercher('Rabat')
+    await montre('Rabat Un')
+    await userEvent.click(await screen.findByRole('button', { name: ARCHIVES }))
+    await montre('Rabat Deux')
+  })
+
+  it('depuis « Mes leads », le lead d’un collègue est trouvé et dit', async () => {
+    jeu([lead(1, 'Alpha', { owner_nom: 'moi' }), lead(2, 'Collegue', { owner_nom: 'sara' })])
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ role: 'normal' })
+    await montre('Alpha')
+    await chercher('Collegue')
+    await montre('Collegue')
+    expect(screen.queryByText(/Aucun lead/)).toBeNull()
+    expect(screen.getByText('La recherche ne se limite pas à « À traiter » ni à « Mes leads ».'))
+      .toBeInTheDocument()
+    expect(screen.getByText(/Trouvés hors de la vue/)).toHaveTextContent(
+      `Collegue (${STAGE_LABELS[PREMIERE]}, responsable : sara)`)
+  })
+
+  it('un résultat hors de la vue est dit avec son étape et son responsable', async () => {
+    await ouvrir()
+    await chercher('Signor')
+    await montre('Signor')
+    expect(await screen.findByText(/Trouvés hors de la vue/)).toHaveTextContent(
+      `Signor (${STAGE_LABELS[SIGNED_STAGE]}, sans responsable)`)
+  })
+
+  it('un filtre choisi qui écarte le lead cherché est dit, jamais « Aucun lead »', async () => {
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: `/crm/leads?stage=${PREMIERE}` })
+    await montre('Alpha')
+    await chercher('Signor')
+    expect(await screen.findByText(/1 lead correspond aussi, écarté par vos filtres/)).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun lead actif/)).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Chercher sans les filtres' }))
+    await montre('Signor')
+  })
+
+  it('liste lue en partie : jamais « Aucun lead »', async () => {
+    crmApi.getLeads.mockImplementation(({ page } = {}) => (page > 1
+      ? Promise.reject(Object.assign(new Error('panne'), { response: { status: 500 } }))
+      : Promise.resolve({ data: { ...LISTE, count: 4, next: 'page=2', results: [lead(1, 'Alpha')] } })))
+    await ouvrir()
+    await chercher('Zoulou')
+    expect(await screen.findByText(/parmi les leads déjà lus/)).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun lead actif/)).toBeNull()
   })
 })
 

@@ -13,7 +13,7 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
-import { ajusterVue, filtrerLeads } from './vuesLeads'
+import { ajusterVue, bilanRecherche, cherche, filtrerLeads } from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
@@ -132,11 +132,17 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const parProprietaire = useCallback(
     (liste) => (ownerId ? liste.filter((l) => String(l.owner) === ownerId) : liste),
     [ownerId])
-  const retenus = useCallback((filtres) => {
-    const base = parProprietaire(filtrerLeads(leads, filtres, { myUsername: currentUser?.username }))
+  // Les liens d'une personne ou d'une équipe restreignent la liste…
+  const restreindre = useCallback((liste) => {
+    const base = parProprietaire(liste)
     if (!equipeId || !equipeMembreIds) return base
     return base.filter((l) => equipeMembreIds.has(l.owner))
-  }, [leads, currentUser?.username, equipeId, equipeMembreIds, parProprietaire])
+  }, [equipeId, equipeMembreIds, parProprietaire])
+  // … sauf sous une recherche, qui porte sur tous les leads lus.
+  const retenus = useCallback((filtres) => {
+    const trouves = filtrerLeads(leads, filtres, { myUsername: currentUser?.username })
+    return cherche(filtres) ? trouves : restreindre(trouves)
+  }, [leads, currentUser?.username, restreindre])
   const filtered = useMemo(() => retenus(deferredFilters), [retenus, deferredFilters])
   // Les vues d'analyse (Graphiques, Calendrier, Carte, Prévision) comptent tout
   // le pipeline : les filtres de la personne s'y appliquent, pas la vue d'urgence.
@@ -146,11 +152,18 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   )
   // Pool KPI : les leads APRÈS le filtre additif équipe (mais AVANT les
   // filtres utilisateur — la tuile force sa dimension par-dessus `filters`).
-  const kpiPool = useMemo(() => {
-    const base = parProprietaire(leads)
-    if (!equipeId || !equipeMembreIds) return base
-    return base.filter((l) => equipeMembreIds.has(l.owner))
-  }, [leads, equipeId, equipeMembreIds, parProprietaire])
+  const enRecherche = cherche(filters)
+  const kpiPool = useMemo(
+    () => (enRecherche ? leads : restreindre(leads)),
+    [enRecherche, leads, restreindre],
+  )
+  const lien = (ownerId && 'owner') || (equipeId && equipeMembreIds && 'equipe') || null
+  const recherche = useMemo(
+    () => bilanRecherche(leads, deferredFilters, filtered, {
+      myUsername: currentUser?.username, restreindre, lien,
+    }),
+    [leads, deferredFilters, filtered, currentUser?.username, restreindre, lien],
+  )
 
   // LB49 — vues enregistrées DE COMPTE (crm.SavedView) : listées par rang,
   // la n°1 est le défaut appliqué à toute nouvelle connexion, réordonnables
@@ -235,7 +248,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   }
 
   return {
-    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool,
+    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   }
