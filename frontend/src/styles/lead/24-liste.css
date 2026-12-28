@@ -220,6 +220,7 @@
 }
 @media (min-width: 769px) and (pointer: coarse) {
   .lv-wrap .lv-table tbody td { height: 44px; }
+  .lv-wrap .lv-table tbody td > * { vertical-align: middle; }
 }
 @media (min-width: 769px) and (hover: hover) {
   .lv-table tbody tr.lv-row:where(:not(.lv-row-perdu, .lv-row-archived, .lv-row-selected)):hover,
@@ -265,10 +266,13 @@
   position: relative;
   width: 16px;
   height: 16px;
+  min-width: 16px;
+  min-height: 16px;
   border-color: var(--contour-champ);
   border-radius: 5px;
 }
 .lv-check-col button::after { content: ''; position: absolute; inset: -4px; }
+@media (pointer: coarse) { .lv-check-col button::after { inset: -14px; } }
 .lv-wrap .lv-table .lv-lead-name { min-height: 24px; color: var(--texte-1); font-weight: 600; }
 .lv-tel > a:first-child { display: inline-flex; align-items: center; min-height: 24px; }
 .lv-wrap .lv-table td.lv-dte .ie-cell { font-weight: 600; }

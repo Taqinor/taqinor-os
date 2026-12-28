@@ -287,7 +287,7 @@ export function CelluleRelance({ lead, onInlineSave }) {
 export function CelluleProchaineActivite({ lead }) {
   const { etat, date, action, jours } = prochaineActionListe(lead)
   return (
-    <td className="m-hide" data-label="Prochaine action">
+    <td data-label="Prochaine action">
       <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
         {jours
           ? <PastilleRetard jours={jours} />
