@@ -8,7 +8,6 @@ import datetime
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
-from rest_framework.response import Response
 
 from core.conflit_etat import ConflitEtat
 from core.dates import aujourd_hui_local
@@ -436,7 +435,7 @@ def restaurer_lead_corbeille(element):
 # chaque nom se lit dans son module au moment de l'appel, comme avant.
 
 # Ces étapes sortent de ``views.py`` : le journal garde son ancien nom.
-_journal_fiche = logging.getLogger('apps.crm.views')
+_fiches_logger = logging.getLogger('apps.crm.views')
 
 
 class ReportToucheEchoue(APIException):
@@ -555,7 +554,7 @@ def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
                 new_lead, user,
                 quand_rappel or new_lead.relance_date)
         except Exception as exc:
-            _journal_fiche.warning(
+            _fiches_logger.warning(
                 'ALEA30: report de touche échoué sur le lead #%s — '
                 'PATCH annulé', new_lead.pk, exc_info=True)
             raise ReportToucheEchoue() from exc
@@ -578,7 +577,7 @@ def _rappel_subvention_apres_patch(old, new_lead, user):
         try:
             poser_rappel_subvention(new_lead, user)
         except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-            _journal_fiche.warning('AGR522: rappel FDA non posé (lead #%s)',
+            _fiches_logger.warning('AGR522: rappel FDA non posé (lead #%s)',
                                    new_lead.pk, exc_info=True)
 
 
@@ -593,7 +592,7 @@ def _decision_a_plusieurs_apres_patch(old, new_lead, user):
             poser_decision_a_plusieurs_depuis_decideur(
                 new_lead, user)
         except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-            _journal_fiche.warning('CIQ513: étiquette non posée (lead #%s)',
+            _fiches_logger.warning('CIQ513: étiquette non posée (lead #%s)',
                                    new_lead.pk, exc_info=True)
 
 
@@ -606,7 +605,7 @@ def _playbooks_apres_patch(old, new_lead):
         try:
             rattraper_playbooks_pompe(new_lead)
         except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-            _journal_fiche.warning('AGR525: tâche FDA non générée (lead #%s)',
+            _fiches_logger.warning('AGR525: tâche FDA non générée (lead #%s)',
                                    new_lead.pk, exc_info=True)
     # CIQ517 — un commercial/industriel déjà contacté passe en MT, en
     # régularisation 82-21 ou veut revendre : la tâche « raccordement et
@@ -618,7 +617,7 @@ def _playbooks_apres_patch(old, new_lead):
         try:
             rattraper_playbooks_8221(new_lead)
         except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-            _journal_fiche.warning('CIQ517: tâche 82-21 non générée (lead #%s)',
+            _fiches_logger.warning('CIQ517: tâche 82-21 non générée (lead #%s)',
                                    new_lead.pk, exc_info=True)
 
 
@@ -633,7 +632,7 @@ def _identite_client_apres_patch(old, new_lead, ecrits, user):
         try:
             synchroniser_identite_client(new_lead, old, user)
         except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
-            _journal_fiche.warning(
+            _fiches_logger.warning(
                 'QJR590: synchronisation client échouée (lead #%s)',
                 new_lead.pk, exc_info=True)
 
@@ -674,36 +673,11 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
             try:
                 reporter_prochaine_touche(lead, user, quand)
             except Exception as exc:
-                _journal_fiche.warning(
+                _fiches_logger.warning(
                     'ALEA30: report de touche échoué sur le lead #%s — '
                     'interaction annulée', lead.pk, exc_info=True)
                 raise ReportToucheEchoue() from exc
     return act
-
-
-def transmettre_resume_associe(lead, request, devis, phone):
-    """AGR534 — tous les refus passés : une ligne d'historique, puis le lien
-    WhatsApp vers l'associé (L5F-050). Les refus restent dans la vue, où la
-    garde des formes d'API les lit."""
-    from apps.ventes.utils.whatsapp import build_wa_url
-
-    from . import activity
-    from .cadence_messages import message_resume_associe
-    from .params_requete import texte_verifie
-
-    langue = ((brut if isinstance(brut := request.data.get('langue'), str) else texte_verifie(request, 'langue'))
-              or lead.langue_preferee or 'fr').strip()  # fuzz #1176 : non texte → 400 nommé
-    if langue not in ('fr', 'darija'):
-        langue = 'fr'
-    message = message_resume_associe(lead, devis, langue, user=request.user)  # AMSG12
-    nom = (lead.contact_secondaire_nom or '').strip() or 'l’associé'
-    activity.creer_activite(
-        company=lead.company, lead=lead, user=request.user,
-        kind=LeadActivity.Kind.NOTE,
-        body=f'Résumé transmis à {nom} — accord du client noté '
-             f'(proposition {devis.reference}).')
-    return Response({'wa_url': build_wa_url(phone, message),
-                     'phone': phone, 'message': message})
 
 
 def lead_valider_perdu(serializer, attrs):
