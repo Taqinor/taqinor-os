@@ -57,7 +57,7 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, c
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { autresPansENU, ombreAuPied, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
@@ -70,7 +70,6 @@ import { couleursAretes, type EdgeDeductionZone } from './edges';
  *  dalle pour ne pas z-fighter avec elle. Aucune portée d'ingénierie. */
 const EDGE_LINE_LIFT_M = 0.06;
 /** ACAL2042 — de combien le volume qui porte l'ombre des murs s'arrête sous leur sommet (m) : plus que l'écart mur/dalle (0,02 m) et que quelques texels de la carte d'ombre. */
-const RETRAIT_OMBRE_MURS_M = 0.1;
 
 import {
   HAUTEUR_DESSIN_M,
@@ -1649,19 +1648,19 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
    *  (bias -0,0005, normalBias 0,03, texel de plusieurs cm), une bande sombre le long du bord du toit opposé au soleil, et
    *  un trait sur le dessus du bâtiment (auto-ombre à 0 cm). Ce n'est pas une ombre réelle : rien ne se tient à 2 cm
    *  au-dessus de la dalle. Le bâtiment ne projette donc plus lui-même ; un volume invisible (`colorWrite: false`, enfant du
-   *  bâtiment, mêmes murs) porte l'ombre, retiré de `RETRAIT_OMBRE_MURS_M` sous le sommet. Les murs ombrent toujours le sol
+   *  bâtiment, mêmes murs) porte l'ombre, retiré de `retraitOmbreMurs` sous le sommet. Les murs ombrent toujours le sol
    *  et les voisins ; seul le dernier décimètre du mur (qui ne dépasse pas la dalle) n'est plus pris pour un obstacle. Un
    *  obstacle, un acrotère, une lucarne ou un bâtiment plus haut gardent leur `castShadow` : leurs ombres sur la dalle restent. */
-  function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number) {
-    const retrait = depth > 2 * RETRAIT_OMBRE_MURS_M ? RETRAIT_OMBRE_MURS_M : depth / 2;
+  function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number, r = retraitOmbreMurs(jeuScene())) {
+    const retrait = depth > 2 * r ? r : depth / 2;
     porterOmbreSousDalle(building, new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }), 'ombre-murs');
   }
 
   /** ACAL2069 — la JUPE d'un pan en pente : même règle que les murs (ACAL2042). Elle ne projette plus ; un volume invisible, la même
-   *  jupe descendue de `RETRAIT_OMBRE_MURS_M`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
+   *  jupe descendue de `retraitOmbreMurs`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
    *  Bande OUVERTE, sens d'anneau non normalisé : ses DEUX faces entrent dans la carte d'ombre (`shadowSide`). */
-  function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
-    porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
+  function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number, r = retraitOmbreMurs(jeuScene())) {
+    if (jupePorteOmbre(opts, jeuScene())) porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > r ? hauteurDalle(x, y) : 0)).translate(0, 0, -r), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
 
   /** ACAL2042 / ACAL2069 — `visible` ne projette plus ; `porteur` (invisible : seule la carte d'ombre le voit) projette à sa place. */

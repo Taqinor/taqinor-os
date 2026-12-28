@@ -153,6 +153,27 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   return mesh;
 }
 
+/** ACAL2042, ACAL2069 — de combien le volume qui porte l'ombre des murs s'arrête sous la dalle (m). ACAL1839 : au client l'avant-toit
+ *  (14 cm, posé sur ce volume) reçoit l'ombre lui aussi ; à 10 cm, le volume perçait son épaisseur et dessinait des tirets sombres le
+ *  long des rives, à l'aplomb des murs. */
+export function retraitOmbreMurs(jeu: JeuPanneau): number {
+  return jeu === 'presentation' ? 0.35 : 0.1;
+}
+
+/** ACAL1839 — le porteur d'ombre des PIGNONS (`ombre-jupe`), dans le plan du mur, ombrait le pignon éclairé lui-même (triangle et bande
+ *  gris le matin). Dans la vue client de l'ERP aucun sol ne reçoit l'ombre : il n'y est pas posé. Atelier et lien de confiance : posé. */
+export function jupePorteOmbre(opts: OptsPresentation, jeu: JeuPanneau): boolean {
+  return jeu !== 'presentation' || presentationClient(opts);
+}
+
+/** ACAL1837 — la crête du SOL du décor (`DecorClient.jsx::SolDecor`), en pixels depuis le bas du dessin de la scène : au-dessus, c'est le
+ *  ciel, et l'ombre ne s'y peint pas. Le point le plus bas de la colline du fond est à 20/160 de son cadre. Sans décor : aucune borne. */
+export function creteDuSolPx(toile: { bottom: number; height: number }, sol: { top: number; height: number } | null | undefined, hauteurPx: number): number {
+  if (!sol || !(sol.height > 0) || !(toile.height > 0)) return SANS_CRETE_PX;
+  return ((toile.bottom - (sol.top + sol.height * (20 / 160))) * hauteurPx) / toile.height;
+}
+const SANS_CRETE_PX = 1e6;
+
 /** L92M (ACAL1838) — l'ombre douce au pied des murs (maquette Presentation) : sans elle la maison flotte sur l'herbe. Décor de la
  *  vue client : une bande fondue de 1,8 m, jamais l'ombre du soleil (elle ne dit ni heure ni saison, aucun chiffre n'en dépend). */
 export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[]): THREE.Mesh[] {
@@ -164,8 +185,18 @@ export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[]):
     // Couleur + opacité par sommet : pleine au mur, nulle au bord ; le fondu est celui du triangle, sans texture.
     geo.setAttribute('color', new THREE.Float32BufferAttribute([...pied, ...bord].flatMap((_, i) => [0.012, 0.024, 0.008, i < n ? 0.42 : 0]), 4));
     geo.setIndex(pied.flatMap((_, i) => [i, (i + 1) % n, n + i, (i + 1) % n, n + ((i + 1) % n), n + i]));
-    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    const crete = { value: SANS_CRETE_PX };
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s) => {
+      s.uniforms.uCrete = crete;
+      s.fragmentShader = `uniform float uCrete;\n${s.fragmentShader}`.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uCrete * 0.96, uCrete, gl_FragCoord.y);');
+    };
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'ombre-au-pied';
+    mesh.onBeforeRender = (rendu) => { // ACAL1837 — une ombre ne sort pas du sol : elle s'arrête à la crête dessinée derrière la maison
+      const toile = rendu.domElement;
+      crete.value = creteDuSolPx(toile.getBoundingClientRect(), toile.ownerDocument.querySelector('.cal-client-decor-sol')?.getBoundingClientRect(), toile.height);
+    };
     return mesh;
   });
 }

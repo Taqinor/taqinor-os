@@ -9,7 +9,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, hauteurMurClient, ombreAuPied } from './jeuPresentation';
+import { avantToit, creteDuSolPx, hauteurMurClient, jupePorteOmbre, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -929,6 +929,19 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     const teinte = ombre.geometry.getAttribute('color');
     expect([teinte.getW(0), teinte.getW(4)].map((v) => Math.round(v * 100) / 100)).toEqual([0.42, 0]); // pleine au mur, nulle au bord
     expect(ombre.castShadow || ombre.receiveShadow).toBe(false);
+    // ACAL1837 — l'ombre s'arrête à la crête du sol dessiné (20/160 de son cadre) ; sans décor, aucune borne.
+    const toile = { bottom: 430, height: 430 };
+    expect(creteDuSolPx(toile, { top: 285, height: 160 }, 860)).toBe(250);
+    expect(creteDuSolPx(toile, null, 860)).toBe(1e6);
+    const s = { uniforms: {} as Record<string, unknown>, fragmentShader: 'void main() {\n#include <dithering_fragment>\n}' };
+    (ombre.material as { onBeforeCompile(p: unknown, r: unknown): void }).onBeforeCompile(s, null);
+    expect([Object.keys(s.uniforms), s.fragmentShader.includes('smoothstep(uCrete * 0.96, uCrete, gl_FragCoord.y)')]).toEqual([['uCrete'], true]);
+  });
+  it('ACAL1839 — le volume qui porte l’ombre des murs passe sous l’avant-toit (14 cm) au client ; l’atelier garde ses 10 cm', () => {
+    const porte = (opts: { productionAtelier?: unknown; presentationClient?: boolean }, jeu: 'atelier' | 'presentation') => jupePorteOmbre(opts, jeu);
+    // le porteur des pignons s'ombrait lui-même : absent de la vue client de l'ERP, gardé dans l'atelier et sur le lien de confiance (sol)
+    expect([porte({ productionAtelier: true }, 'presentation'), porte({ productionAtelier: true }, 'atelier'), porte({ presentationClient: true }, 'presentation')]).toEqual([false, true, true]);
+    expect([retraitOmbreMurs('atelier'), retraitOmbreMurs('presentation') > 0.14 + 0.1]).toEqual([0.1, true]);
   });
   it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
     const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord

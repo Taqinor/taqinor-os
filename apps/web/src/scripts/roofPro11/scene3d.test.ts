@@ -1897,7 +1897,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     const ecarts = ecartsSousDalle(r);
     expect(ecarts.length).toBeGreaterThan(0); // la mesure voit bien des volumes projetants au contour des deux dalles
     const pire = ecarts.reduce((a, b) => (b.ecart < a.ecart ? b : a));
-    expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (RETRAIT_OMBRE_MURS_M)
+    expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (retraitOmbreMurs)
     // « la 3D garde ses ombres » : chaque jupe (double face) a son porteur d'ombre, invisible, qui monte jusqu'à 0,10 m sous la dalle
     const jupes = maillages(r).filter((m) => m.children.some((c: { name: string }) => c.name === 'ombre-jupe')); // reconnue à son porteur, pas à son `side`
     expect(jupes).toHaveLength(2);
