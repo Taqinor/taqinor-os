@@ -133,7 +133,7 @@ function ouvrir(recherche = '') {
 
 const LONG = { timeout: 10000 }
 const voir = (texte) => screen.findByText(texte, {}, LONG)
-const champRecherche = () => screen.getByPlaceholderText('Rechercher nom, téléphone, email…')
+const champRecherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const rechercheAppliquee = (q) => waitFor(() =>
   expect(JSON.parse(sessionStorage.getItem('taqinor.leads.filters')).q).toBe(q))
 const boutons = (nom) => screen.queryAllByRole('button', { name: nom })
@@ -272,7 +272,7 @@ describe('LeadsPage — premier chargement et erreur', () => {
     await act(async () => { serveur.echouer() })
     expect(screen.getByText(/^Erreur : /)).toBeInTheDocument()
     // L5F-108 : la panne ne retire plus la barre ; seule la zone de la vue porte l'erreur.
-    expect(screen.getByPlaceholderText(/^Rechercher nom/)).toBeInTheDocument()
+    expect(screen.getByPlaceholderText(/^Nom, téléphone/)).toBeInTheDocument()
     expect(document.querySelector('.page-error, .page-loading')).toBeNull()
 
     const avant = lectures()

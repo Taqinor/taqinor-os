@@ -85,7 +85,7 @@ etape('PF4.1-ADRG77-mouvements', ['ADRG77'], async ({ page, suivi, testInfo }) =
       await verifier(passe, TABLES[0])
       await p.getByRole('button', { name: /Vue groupée/ }).click()
       await verifier(passe, TABLES[1])
-      await p.getByRole('button', { name: /Vue liste/ }).click()
+      await p.getByRole('radiogroup', { name: 'Changer de vue' }).getByRole('radio', { name: /^Liste/ }).click()
       await p.getByRole('radio', { name: /Transferts/ }).click()
       await verifier(passe, TABLES[2])
     }

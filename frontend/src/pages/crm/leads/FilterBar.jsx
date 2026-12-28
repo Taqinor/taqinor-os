@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Archive, Search, SlidersHorizontal } from 'lucide-react'
 import {
   EMPTY_FILTERS,
@@ -31,6 +32,22 @@ const fromSel = (v) => (v === ALL ? '' : v)
 // par `isDirty` (affichage du bouton) — jamais deux règles de comparaison.
 const isAllCleared = (f) => Object.keys(EMPTY_FILTERS).every((k) => f[k] === EMPTY_FILTERS[k])
 
+/** Tri de l'écran (kanban et liste), rangé au pied de la liste au bureau. */
+export function TriLeads({ filters, setFilters }) {
+  return (
+    <Select value={filters.tri ?? 'recent'} onValueChange={(v) => setFilters({ ...filters, tri: v })}>
+      <SelectTrigger className="fb-select" aria-label="Trier les leads">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {TRI_OPTIONS.map(({ value, label }) => (
+          <SelectItem key={value} value={value}>{label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
 // Barre de recherche/filtres partagée par les quatre vues — LB43 (retour
 // fondateur) : anatomie Odoo 17 vérifiée à la source (SearchBar +
 // SearchBarMenu). UNE ligne : recherche → « facettes » des filtres actifs
@@ -43,7 +60,7 @@ const isAllCleared = (f) => Object.keys(EMPTY_FILTERS).every((k) => f[k] === EMP
 // chips Mes leads/Rappels ET `panelTop` (le bandeau KPI passé par LeadsPage)
 // déménagent EN TÊTE du panneau « Filtres ». VX223/224 (« chips toujours
 // visibles ») SUPPLANTÉS par cette instruction fondateur explicite.
-export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, volet = null }) {
+export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, volet = null, rechercheHote, sansTri }) {
   // LB23 — recherche débouncée (blueprint D5/I7) : l'input reste un état
   // LOCAL (frappe instantanée, jamais bloquée) qui ne pousse `setFilters`
   // qu'après 250ms de pause — combiné à LB6 (viewProps mémoïsé), une frappe
@@ -135,6 +152,19 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
     <FacetteFiltre key={f.key} facette={f} onRetirer={() => setKey(f.key)(EMPTY_FILTERS[f.key])} />
   ))
 
+  const champRecherche = (
+    <div className={mobile ? 'fb-search fb-search-expanded' : 'fb-search'}>
+      <Input
+        type="search"
+        leading={<Search />}
+        placeholder="Nom, téléphone, ville…"
+        aria-label="Chercher"
+        value={searchLocal}
+        onChange={(e) => setSearchLocal(e.target.value)}
+      />
+    </div>
+  )
+
   return (
     <div className="fb-bar">
       {mobile && (
@@ -147,17 +177,11 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
           onClick={() => setSearchOpen((v) => !v)}
         ><Search /></Button>
       )}
-      {(!mobile || searchOpen) && (
-        <div className={mobile ? 'fb-search fb-search-expanded' : 'fb-search'}>
-          <Input
-            type="search"
-            leading={<Search />}
-            placeholder="Rechercher nom, téléphone, email…"
-            value={searchLocal}
-            onChange={(e) => setSearchLocal(e.target.value)}
-          />
-        </div>
-      )}
+      {/* Au bureau, le champ se pose dans le bandeau de la page (`rechercheHote`,
+          `null` tant que le bandeau n'est pas monté) ; seule, la barre le garde. */}
+      {(!mobile || searchOpen) && (rechercheHote === undefined
+        ? champRecherche
+        : rechercheHote && createPortal(champRecherche, rechercheHote))}
 
       {/* LB43 — l'unique panneau de dimensions (Odoo SearchBarMenu) : le même
           Popover partout (desktop ET mobile) — plus de gabarit qui étale les
@@ -183,16 +207,8 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
       {/* Ordre fondateur 2026-09-01 — TRI de l'écran (kanban ET liste) :
           défaut « Plus récent d'abord » (le dernier lead arrivé en haut) ;
           priorité/score deviennent des choix, plus jamais un ordre imposé. */}
-      <Select value={filters.tri ?? 'recent'} onValueChange={(v) => setKey('tri')(v)}>
-        <SelectTrigger className="fb-select" aria-label="Trier les leads">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {TRI_OPTIONS.map(({ value, label }) => (
-            <SelectItem key={value} value={value}>{label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {/* Au bureau, le tri vit au pied de la liste (`sansTri`). */}
+      {!sansTri && <TriLeads filters={filters} setFilters={setFilters} />}
 
       <Select value={toSel(filters.stage)} onValueChange={(v) => setKey('stage')(fromSel(v))}>
         <SelectTrigger className="fb-select" aria-label="Filtrer par étape">

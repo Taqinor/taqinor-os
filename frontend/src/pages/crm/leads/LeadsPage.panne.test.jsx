@@ -126,7 +126,7 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
 })
 
 describe('LeadsPage — première lecture en échec : la barre du haut reste', () => {
-  const recherche = () => screen.queryByPlaceholderText(/^Rechercher nom/)
+  const recherche = () => screen.queryByPlaceholderText(/^Nom, téléphone/)
   const vues = () => screen.queryByRole('button', { name: /^Vues —/ })
 
   it('recherche, sélecteur de vue et « Nouveau lead » restent ; aucun chiffre inventé', async () => {

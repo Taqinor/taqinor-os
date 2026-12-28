@@ -10,21 +10,6 @@
   flex-wrap: wrap;
 }
 
-.lp-header-actions .vs-group {
-  margin-left: auto;
-}
-
-/* VX145(b) — sépare visuellement le cluster d'actions (Nouveau/Express/⋯) du
-   cluster de mode (ViewSwitcher, déjà poussé à droite par .vs-group ci-dessus :
-   comme .vs-group porte l'unique margin-left:auto, ce séparateur est collé
-   contre lui, ce qui isole visuellement les deux clusters). */
-.lp-header-sep {
-  width: 1px;
-  align-self: stretch;
-  margin: 0.2rem 0.5rem;
-  background: var(--filet-fort, var(--border));
-}
-
 /* Zone derrière les vues : surface sourde de tableau de bord.
    LB2 — `min-height:320px` retiré : remplacé par la chaîne flex `.lp-page >
    .lp-view-area` (bloc append-only en fin de fichier) qui borne réellement la
@@ -107,13 +92,6 @@
   white-space: nowrap;
 }
 
-/* ── Sélecteur de vue ─────────────────────────────────────────────────────
-   LB32 — ViewSwitcher rebâti sur `ui/Segmented` (son propre style Tailwind :
-   plus de `.vs-btn`/boutons joints main-roulés). `.vs-group` ne porte plus
-   QUE le hook de positionnement ci-dessus (`.lp-header-actions .vs-group`) —
-   conservé comme className sur le radiogroup pour ne pas retoucher
-   LeadsPage.jsx (hors périmètre de cette tâche). */
-
 /* ── Mobile ──────────────────────────────────────────────────────────────── */
 @media (max-width: 768px) {
   .fb-bar {
@@ -154,3 +132,184 @@
 .sd-radio { display: flex; align-items: center; gap: 0.5rem; min-height: 36px; cursor: pointer; }
 .sd-modal .form-label { display: block; margin: 0.75rem 0 0.25rem; font-weight: 600; }
 
+/* ═══ L5F-167 — la coque au bureau : bandeau (56 px), une rangée de vues et de
+   filtres, la zone de liste, puis le pied. Les dimensions sont celles de la
+   maquette ; au téléphone la barre garde sa forme d'une ligne. */
+@media (min-width: 769px) {
+  .lp-page.crm-jetons { --entre-pieces: var(--marge); }
+
+  .lp-page .lp-bandeau {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: var(--bandeau);
+    padding: 0 8px 0 18px;
+    margin-bottom: var(--entre-pieces);
+    background: var(--surface);
+    border-radius: var(--r-entete);
+    box-shadow: var(--ombre-posee);
+  }
+  .lp-page .lp-bandeau-titre {
+    margin: 0;
+    font-family: var(--police-titre);
+    font-size: var(--t-18);
+    font-weight: var(--graisse-forte);
+    letter-spacing: -0.02em;
+  }
+  .lp-page .lp-bandeau-date {
+    font-size: var(--t-13);
+    color: var(--texte-2);
+    white-space: nowrap;
+  }
+  .lp-page .lp-bandeau-recherche {
+    flex: 0 1 420px;
+    min-width: 200px;
+    margin-left: auto;
+  }
+  .lp-page .lp-bandeau-recherche input {
+    height: 40px;
+    border: 0;
+    border-radius: var(--r-bouton);
+    background: var(--surface-3);
+    font-size: var(--t-14);
+  }
+  .lp-page .lp-bandeau .lp-header-actions { flex-wrap: nowrap; }
+  .lp-page .lp-bandeau .lp-header-actions > button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--r-bouton);
+    background: var(--surface-3);
+    color: var(--texte-1);
+    font-weight: var(--graisse-forte);
+    box-shadow: none;
+  }
+  .lp-page .lp-bandeau .lp-header-actions > button:last-child {
+    background: var(--nuit);
+    color: var(--nuit-texte);
+  }
+
+  /* La rangée des vues : des puces, puis « Liste | Par étape | Autres vues ». */
+  .lp-page .lp-controlbar.lp-vues {
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-height: 44px;
+    margin: 0 0 var(--entre-pieces);
+  }
+  .lp-page .lp-vues .lp-quick-chips { gap: 6px; padding: 2px; }
+  .lp-page .lp-vues .lvp-trigger,
+  .lp-page .lp-vues .lp-quick-chips > button,
+  .lp-page .lp-vues .fb-bar > button {
+    min-height: 40px;
+    padding: 0 13px;
+    gap: 6px;
+    border: 0;
+    border-radius: 20px;
+    background: var(--surface);
+    box-shadow: var(--ombre-carte);
+    font-size: var(--t-13);
+    font-weight: var(--graisse-forte);
+    white-space: nowrap;
+  }
+  .lp-page .lp-vues .lp-quick-chips > button[aria-pressed='true'],
+  .lp-page .lp-vues .fb-bar > button[aria-pressed='true'] {
+    background: var(--nuit);
+    color: var(--nuit-texte);
+  }
+  .lp-page .lp-vues .vs-group { margin-left: auto; }
+
+  .lp-page .lp-view-area { margin-top: 0; }
+  /* La liste est une pièce blanche ; par étape, les colonnes se posent sur le fond. */
+  .lp-page[data-view="liste"] .lp-view-area {
+    padding: 6px 10px;
+    background: var(--surface);
+    border-radius: var(--r-carte);
+    box-shadow: var(--ombre-posee);
+  }
+  .lp-page[data-view="kanban"] .lp-view-area {
+    padding: 0;
+    background: none;
+  }
+
+  .lp-pied {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 28px;
+    margin: calc(var(--entre-pieces) / 2) 8px 0;
+    font-size: var(--t-13);
+    color: var(--texte-2);
+    white-space: nowrap;
+  }
+  .lp-pied-tri {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .lp-pied .lv-toolbar {
+    padding: 0;
+    justify-content: flex-start;
+  }
+  .lp-pied .fb-select,
+  .lp-pied .lv-toolbar > button {
+    width: auto;
+    height: 28px;
+    min-height: 28px;
+    padding: 0 8px;
+    gap: 6px;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--texte-2);
+    font-size: var(--t-13);
+    font-weight: var(--graisse-normale);
+  }
+  @media (hover: hover) {
+    .lp-pied .fb-select:hover,
+    .lp-pied .lv-toolbar > button:hover { background: var(--surface-2); }
+  }
+}
+
+@media (min-width: 769px) and (max-height: 800px) {
+  .lp-page.crm-jetons { --entre-pieces: 12px; }
+}
+
+/* « Liste | Par étape | Autres vues » : une seule piste, l'actif en bleu nuit. */
+.vs-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 13px;
+  background: var(--surface-2, var(--muted));
+}
+.vs-group .vs-seg {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.vs-group button {
+  min-height: 38px;
+  padding: 0 11px;
+  gap: 8px;
+  border-radius: var(--r-puce, 10px);
+  font-size: var(--t-14, 0.875rem);
+  font-weight: var(--graisse-forte, 600);
+  color: var(--texte-2, var(--muted-foreground));
+  white-space: nowrap;
+}
+.vs-group button[aria-checked='true'],
+.vs-group .vs-autres.is-on {
+  background: var(--nuit, var(--primary));
+  color: var(--nuit-texte, var(--primary-foreground));
+}
+.vs-group button[aria-checked='true'] svg,
+.vs-group .vs-autres.is-on svg { color: var(--or, currentColor); }
+
+@media (min-width: 769px) and (max-width: 1400px) {
+  .lp-page .lp-controlbar.lp-vues { gap: 5px; }
+  .lp-page .lp-vues .lp-quick-chips > button,
+  .lp-page .lp-vues .fb-bar > button { padding: 0 10px; }
+  .vs-group button { padding: 0 9px; gap: 6px; }
+}

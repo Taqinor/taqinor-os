@@ -401,7 +401,7 @@ etape('P5.6', ['ADEP46'], async ({ page }) => {
     }
     await page.goto('/crm/leads')
     await setLeadsView(page, 'kanban')
-    await page.getByPlaceholder('Rechercher nom, téléphone, email…').fill(prefixe)
+    await page.getByPlaceholder('Nom, téléphone, ville…').fill(prefixe)
     for (const cle of PIPELINE_STAGES) {
       await expect(colonne(page, cle).getByText(`${prefixe} ${STAGE_LABELS[cle]}`)).toBeVisible()
     }

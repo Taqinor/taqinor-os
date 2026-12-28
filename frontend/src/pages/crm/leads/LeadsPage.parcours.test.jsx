@@ -51,7 +51,10 @@ vi.mock('@dnd-kit/core', async (charger) => (await import('../../../test/dndCapt
 installerCadreLeadsPage()
 
 const [PREMIERE] = PIPELINE_STAGES
-const recherche = () => screen.getByPlaceholderText('Rechercher nom, téléphone, email…')
+// La liste a aussi un choix « Par étape » (regroupement) : on vise le sélecteur de vue.
+const vue = (nom) => within(screen.getByRole('radiogroup', { name: 'Changer de vue' }))
+  .getByRole('radio', { name: nom })
+const recherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const chip = (nom) => screen.getByRole('button', { name: nom })
 
 describe('LeadsPage — adresse et session', () => {
@@ -62,7 +65,7 @@ describe('LeadsPage — adresse et session', () => {
 
     await userEvent.type(recherche(), 'Brav')
     await userEvent.click(chip(/^Chauds/))
-    await userEvent.click(screen.getByRole('radio', { name: 'Vue liste' }))
+    await userEvent.click(vue('Liste'))
     await waitFor(() => {
       expect(params().get('q')).toBe('Brav')
       expect(params().get('score')).toBe('chaud')
@@ -450,14 +453,9 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     monter()
     await attendreCarte('Alpha')
     const radios = within(screen.getByRole('radiogroup', { name: 'Changer de vue' })).getAllByRole('radio')
-    expect(radios).toHaveLength(6)
-    for (const radio of radios) {
-      const nom = radio.textContent.trim()
-      expect(nom).not.toBe('')
-      expect(radio.getAttribute('title')?.split(' — ')[0]).toBe(nom)
-    }
-    expect(screen.getByRole('radio', { name: 'Vue liste' }))
-      .toHaveAttribute('title', 'Vue liste — la vue la plus dense')
+    expect(radios).toHaveLength(2)
+    expect(radios.map((r) => r.textContent.trim())).toEqual(['Liste', 'Par étape'])
+    expect(radios[0]).toHaveAttribute('title', 'Liste — la vue la plus dense')
   })
 })
 
@@ -695,11 +693,14 @@ describe('LeadsPage — planifier une relance depuis une carte', () => {
 
 describe('LeadsPage — filtres et vue dans l\'adresse', () => {
   const VUES = [
-    ['kanban', 'Vue kanban'], ['liste', 'Vue liste'], ['calendrier', 'Vue calendrier'],
-    ['graphique', 'Vue graphique'], ['carte', 'Vue carte'], ['prevision', 'Vue prévision'],
+    ['kanban', 'Par étape'], ['liste', 'Liste'], ['calendrier', 'Calendrier'],
+    ['graphique', 'Graphiques'], ['carte', 'Carte'], ['prevision', 'Prévision'],
   ]
   const RANG_UN = [{ id: 7, name: 'Chauds du jour', rank: 0, payload: { filters: { score: 'chaud' }, view: 'liste' } }]
-  const vueCochee = (nom) => expect(screen.getByRole('radio', { name: nom })).toBeChecked()
+  // « Liste » et « Par étape » sont des boutons radio ; les autres vues se lisent au bouton « Autres vues ».
+  const vueCochee = (nom) => (['Liste', 'Par étape'].includes(nom)
+    ? expect(vue(nom)).toBeChecked()
+    : expect(screen.getByRole('button', { name: `Autres vues — vue active : ${nom}` })).toBeInTheDocument())
 
   it.each(VUES)('`?view=%s` ouvre la vue correspondante', async (code, nom) => {
     monter({ url: `/crm/leads?view=${code}` })
@@ -710,7 +711,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     localStorage.setItem('taqinor.leads.view', 'liste')
     monter({ url: '/crm/leads?view=inconnue' })
     await attendreCarte('Alpha')
-    vueCochee('Vue kanban')
+    vueCochee('Par étape')
   })
 
   it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
@@ -736,7 +737,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     await waitFor(() => expect(document.querySelector('[data-lead-id="1"]')).toBeNull())
     expect(document.querySelector('[data-lead-id="2"]')).not.toBeNull()
     expect(recherche()).toHaveValue('')
-    vueCochee('Vue kanban')
+    vueCochee('Par étape')
   })
 
   it('la vue de rang 1 ne s\'impose qu\'une fois : « Chauds » décoché le reste', async () => {
@@ -820,7 +821,7 @@ describe('LeadsPage — au téléphone', () => {
     await plus()
     await express()
     expect(screen.queryByRole('menuitem', { name: /Chauds du jour/ })).toBeNull()
-    await userEvent.click(screen.getByRole('menuitem', { name: /Vue liste/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /^Liste/ }))
     expect(await attendreLead('Alpha')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
@@ -832,7 +833,7 @@ describe('LeadsPage — au téléphone', () => {
     await attendreCarte('Alpha')
     await plus()
     await express()
-    expect(screen.queryByRole('menuitem', { name: /Vue liste/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /^Liste/ })).toBeNull()
   })
 
   it.each([['au téléphone', true], ['sur grand écran', false]])(
@@ -1093,7 +1094,7 @@ describe('LeadsPage — habillage du board', () => {
     monter()
     await attendreCarte('Alpha')
     expect(racine()).toHaveAttribute('data-view', 'kanban')
-    await userEvent.click(screen.getByRole('radio', { name: 'Vue liste' }))
+    await userEvent.click(vue('Liste'))
     expect(racine()).toHaveAttribute('data-view', 'liste')
   })
 
@@ -1924,11 +1925,12 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     await waitFor(() => expect(carte(1)).toBeNull())
     expect(carte(2)).not.toBeNull()
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Vue liste' }))
+    await userEvent.click(vue('Liste'))
     await attendreLead('Bravo')
     expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Vue prévision' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres vues/ }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Prévision' }))
     await waitFor(() => expect(carte(2)).not.toBeNull(), { timeout: 10000 })
     expect(carte(1)).toBeNull()
   })

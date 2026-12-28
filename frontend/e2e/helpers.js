@@ -165,13 +165,14 @@ export async function gotoLeads(page) {
 }
 
 // view: 'kanban' | 'liste'
-// LB32 — ViewSwitcher rebâti sur ui/Segmented (role="radiogroup" > role="radio",
-// pas des <button> nus) : le sélecteur suit le nouveau rôle ARIA réel. Le nom
-// accessible pinné ('Vue kanban'/'Vue liste') est inchangé (blueprint §STRATÉGIE
-// E2E, mis à jour DANS la tâche qui a touché ce hook).
+// La rangée de vues est un radiogroup « Changer de vue » (« Liste », « Par
+// étape ») ; la requête s'y limite car le regroupement de la liste offre aussi
+// un choix « Par étape » au pied de l'écran.
 export async function setLeadsView(page, view) {
-  const label = view === 'liste' ? 'Vue liste' : 'Vue kanban'
-  await page.getByRole('radio', { name: label }).click()
+  const label = view === 'liste' ? 'Liste' : 'Par étape'
+  await page.getByRole('radiogroup', { name: 'Changer de vue' })
+    .getByRole('radio', { name: new RegExp(`^${label}`) })
+    .click()
 }
 
 const leadModal = (page) => page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })

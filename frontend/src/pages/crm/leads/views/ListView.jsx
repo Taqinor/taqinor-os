@@ -2,6 +2,7 @@
 // Les étapes viennent EXCLUSIVEMENT de features/crm/stages (miroir de
 // STAGES.py) : aucune liste d'étapes n'est déclarée ici.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { List } from 'lucide-react'
 import { EmptyState } from '../../../../ui'
 import { useIsAdmin } from '../../../../hooks/useHasPermission'
@@ -64,7 +65,7 @@ export default function ListView({
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
   ficheOuverte = false,
   // Toutes les pages sont arrivées : un lead absent n'est plus attendu.
-  listeComplete = true,
+  listeComplete = true, piedHote,
 }) {
   const canDelete = useIsAdmin() // règle existante : destroy = admin
   const isMobile = useIsMobile(MOBILE_QUERY)
@@ -327,23 +328,28 @@ export default function ListView({
     )
   }
 
+  // Regroupement et choix de colonnes : au pied de la page (`piedHote`) au
+  // bureau, sinon au-dessus du tableau, HORS du scrolleur .lv-wrap (LB19/LB20).
+  const outils = (
+    <div className="lv-toolbar">
+      {piedHote && <span>Grouper :</span>}
+      <Segmented
+        size="sm"
+        aria-label="Regrouper la liste"
+        options={[
+          { value: 'plat', label: 'Plat' },
+          { value: 'stage', label: 'Par étape' },
+        ]}
+        value={listGroup}
+        onChange={setListGroup}
+      />
+      <ColumnManager columns={LIST_COLUMNS} columnState={columnState} dispatch={dispatchColumns} />
+    </div>
+  )
+
   return (
     <div className="lv-view">
-      {/* LB19/LB20 — barre d'outils locale (Plat/Par étape + choix de
-          colonnes) : HORS du scrolleur .lv-wrap pour rester visible
-          pendant le défilement vertical de la table. */}
-      <div className="lv-toolbar">
-        <Segmented
-          size="sm"
-          options={[
-            { value: 'plat', label: 'Plat' },
-            { value: 'stage', label: 'Par étape' },
-          ]}
-          value={listGroup}
-          onChange={setListGroup}
-        />
-        <ColumnManager columns={LIST_COLUMNS} columnState={columnState} dispatch={dispatchColumns} />
-      </div>
+      {piedHote ? createPortal(outils, piedHote) : outils}
       <div className="lv-wrap" ref={wrapRef}>
         {/* VX7 — calm color : séparateurs adoucis + actions révélées au survol. */}
         <table className="data-table lv-table calm-list">

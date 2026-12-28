@@ -31,7 +31,7 @@ import DoublonsPanel from './DoublonsPanel'
 import SigneDialog from './SigneDialog'
 import LeadExpressModal from './LeadExpressModal'
 import useFiltresLeads, { useAdresseLeads, useLienLead, useModeDeplacement } from './useFiltresLeads'
-import BarreLeads, { BarreMasse } from './BarreLeads'
+import BarreLeads, { BarreMasse, PiedLeads } from './BarreLeads'
 import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
@@ -228,6 +228,8 @@ export default function LeadsPage() {
   // Le Retour du téléphone ferme d'abord ce qui est ouvert, du dessus au dessous.
   const [menuPlus, setMenuPlus] = useState(false)
   const voletFiltres = useState(false)
+  // Emplacement du pied où la liste pose ses réglages de tableau.
+  const [piedHote, setPiedHote] = useState(null)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
   // Le panneau « Doublons » n'est pas un dialogue Radix : Échap le ferme ici, sur `document`,
   // avant les écouteurs de `window` (plein écran, sélection), qui voient alors la touche prise.
@@ -474,7 +476,7 @@ export default function LeadsPage() {
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
           {view === 'liste' && (
-            <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)}
+            <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
               listeComplete={leadsParams != null && !fetchLeadsInFlight} />
           )}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
@@ -501,6 +503,10 @@ export default function LeadsPage() {
           <EchecLectureLeads erreur={error} statut={leadsErrorStatus} onRetry={refetch} />
         ))}
       </div>
+
+      {!isMobile && (
+        <PiedLeads view={view} filters={filters} setFilters={setFilters} hoteRef={setPiedHote} />
+      )}
 
       {fiche}
 

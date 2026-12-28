@@ -207,7 +207,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
   /* La ligne finit toujours sur ce que dit le serveur : relu après la fin de l'écriture. */
   const compte = (etape) => colonne(etape).querySelector('.kb-col-count').textContent
-  const versKanban = () => userEvent.click(screen.getByRole('radio', { name: 'Vue kanban' }))
+  const versKanban = () => userEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Changer de vue' })).getByRole('radio', { name: 'Par étape' }))
   const fermerLaFiche = async () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

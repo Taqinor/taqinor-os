@@ -608,7 +608,7 @@ etape('PF4.4-ADRG20', ['ADRG20'], async ({ page, suivi, testInfo }) => {
     await s.p.keyboard.press('Escape')
     // Liste : barre de masse sur deux leads.
     await s.p.goto('/crm/leads')
-    await s.p.getByRole('radio', { name: 'Vue liste' }).click()
+    await s.p.getByRole('radiogroup', { name: 'Changer de vue' }).getByRole('radio', { name: /^Liste/ }).click()
     for (const l of leads) {
       await s.p.getByRole('checkbox', { name: new RegExp(`Sélectionner .*${echapper(l.nom)}`) }).check({ timeout: 60_000 })
     }

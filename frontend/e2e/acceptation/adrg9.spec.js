@@ -265,7 +265,7 @@ sortie(1)`)
       await p.keyboard.press('Escape')
       // Liste : barre de masse sur deux leads ; « Responsable » (réaffecter en masse) jamais offert.
       await p.goto('/crm/leads')
-      await p.getByRole('radio', { name: 'Vue liste' }).click()
+      await p.getByRole('radiogroup', { name: 'Changer de vue' }).getByRole('radio', { name: /^Liste/ }).click()
       for (const l of leads) {
         await p.getByRole('checkbox', { name: new RegExp(`Sélectionner .*${echapper(l.nom)}`) }).check({ timeout: 60_000 })
       }

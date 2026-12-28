@@ -2,6 +2,7 @@
 // VX45 — ⚡/🔀 (emoji fonctionnels, rendu variable selon l'OS) remplacés par
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
+import { useState } from 'react'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 import {
@@ -15,9 +16,31 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips from './QuickFilterChips'
 import PipelineTotal from './PipelineTotal'
-import FilterBar from './FilterBar'
+import FilterBar, { TriLeads } from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
 import BulkActionBar from './BulkActionBar'
+
+// « Mercredi 30 décembre » : la date du jour, écrite dans le bandeau.
+function dateDuJour() {
+  const texte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return texte.charAt(0).toUpperCase() + texte.slice(1)
+}
+
+// Vues dont l'ordre suit le tri choisi : seules à porter un pied.
+const VUES_TRIEES = ['liste', 'kanban', 'prevision']
+
+/** Pied de la liste (bureau) : le tri, puis les réglages du tableau (`hoteRef`). */
+export function PiedLeads({ view, filters, setFilters, hoteRef }) {
+  if (!VUES_TRIEES.includes(view)) return null
+  return (
+    <div className="lp-pied">
+      <span className="lp-pied-tri">
+        Tri : <TriLeads filters={filters} setFilters={setFilters} />
+      </span>
+      <div className="lp-pied-liste" ref={hoteRef} />
+    </div>
+  )
+}
 
 export default function BarreLeads({
   activeViewName, error, filtered, savedViews, applySavedView, saveCurrentView, moveSavedView,
@@ -26,143 +49,161 @@ export default function BarreLeads({
   setShowDoublons, setShowImport, canExport, exportFiltered, view, setView, dragModeOffert,
   dragMode, setDragMode, openNew, facets,
 }) {
-  return (
-    <>
-      {/* LB43 (retour fondateur) — UNE ligne de contrôle façon Odoo (anatomie
-          vérifiée à la source : boutons d'action → titre → recherche+facettes
-          → navigation) : titre+compteur, la barre recherche/facettes/Filtres
-          (FilterBar) au centre, et à droite ⋯ (Express/Doublons/Importer/
-          Exporter/Enregistrer la vue — tout ce qui est basse fréquence),
-          + Nouveau, et le sélecteur de vues. Plus jamais 3 rangées de chrome. */}
-      {/* LB46 (fondateur) — TOUT le cockpit en UNE ligne large : titre →
-          recherche+facettes+Filtres → KPI en chips compactes → chips de vues
-          enregistrées → ⋯ / Nouveau / sélecteur. Sous ~1450px la ligne se
-          replie en 2 lignes MINCES ; au téléphone (LB47) il ne reste que
-          [titre|🔍|Filtres|⋯] — KPI et chips vivent dans le panneau Filtres,
-          les vues et le changement de vue dans ⋯, la création dans le FAB. */}
-      <div className="page-header lp-header lp-controlbar">
-        <LeadViewPicker
-          activeName={activeViewName}
-          count={error ? null : filtered.length}
-          savedViews={savedViews}
-          onApply={applySavedView}
-          onSave={saveCurrentView}
-          onMove={moveSavedView}
-          onDelete={deleteSavedView}
-          buildShareUrl={buildShareUrl}
-          onOpenChange={verifierVues}
-          erreurLecture={erreurVues}
-        />
-        <FilterBar
-          filters={filters}
-          setFilters={setFilters}
-          leads={leads}
-          mobile={isMobile}
-          volet={voletFiltres}
-          panelTop={isMobile && !error ? (
-            <>
-              <QuickFilterChips
-                leads={kpiPool}
-                filters={filters}
-                setFilters={setFilters}
-                myUsername={currentUser?.username}
-              />
-              <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-            </>
-          ) : null}
-        />
-        {/* LB51 — chips-filtres comptées (fusion tuiles KPI + chips
-            fréquentes ; critique Fable LB #3 : pool kpiPool, jamais leads
-            brut) + total Pipeline discret (masqué < 1600px). Sur mobile les
-            deux rendent DANS le panneau Filtres (panelTop). */}
-        {!isMobile && !error && (
+  // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
+  const [rechercheHote, setRechercheHote] = useState(null)
+
+  const selecteurDeVues = (
+    <LeadViewPicker
+      activeName={activeViewName}
+      count={error ? null : filtered.length}
+      savedViews={savedViews}
+      onApply={applySavedView}
+      onSave={saveCurrentView}
+      onMove={moveSavedView}
+      onDelete={deleteSavedView}
+      buildShareUrl={buildShareUrl}
+      onOpenChange={verifierVues}
+      erreurLecture={erreurVues}
+    />
+  )
+
+  const barreFiltres = (
+    <FilterBar
+      filters={filters}
+      setFilters={setFilters}
+      leads={leads}
+      mobile={isMobile}
+      volet={voletFiltres}
+      sansTri={!isMobile}
+      rechercheHote={isMobile ? undefined : rechercheHote}
+      panelTop={isMobile && !error ? (
+        <>
           <QuickFilterChips
             leads={kpiPool}
             filters={filters}
             setFilters={setFilters}
             myUsername={currentUser?.username}
           />
-        )}
-        {!isMobile && !error && (
           <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-        )}
-        <div className="page-header-actions lp-header-actions">
-          <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" title="Plus d'actions" aria-label="Plus d'actions">
-                <MoreHorizontal />
-                {doublonsCount > 0 && (
-                  <span className="count-badge" title="Groupes de doublons détectés">
-                    {doublonsCount}
-                  </span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setShowExpressModal(true)}>
-                <Zap aria-hidden="true" /> Express
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowDoublons(true)}>
-                <GitMerge aria-hidden="true" /> Doublons
-                {doublonsCount > 0 && (
-                  <span className="count-badge" title="Groupes de doublons détectés">
-                    {doublonsCount}
-                  </span>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowImport(true)}>
-                <Upload /> Importer
-              </DropdownMenuItem>
-              {canExport && <DropdownMenuItem onSelect={exportFiltered}>
-                <Download /> Exporter Excel
-              </DropdownMenuItem>}
-              {/* LB47 — au téléphone, ⋯ porte AUSSI le changement de vue
-                  (items depuis la MÊME liste VIEWS que le sélecteur desktop)
-                  et l'application des vues enregistrées du compte. */}
-              {isMobile && (
-                <>
-                  <DropdownMenuSeparator />
-                  {VIEWS.map((vw) => {
-                    // Classe lint maison #23b : le rename de déstructuration
-                    // (`icon: Icon`) n'est pas crédité par no-unused-vars.
-                    const Icon = vw.icon
-                    return (
-                      <DropdownMenuItem
-                        key={vw.value}
-                        onSelect={() => setView(vw.value)}
-                        aria-current={view === vw.value ? 'true' : undefined}
-                      >
-                        <Icon aria-hidden="true" /> {vw.label}{view === vw.value ? ' ✓' : ''}
-                      </DropdownMenuItem>
-                    )
-                  })}
-                  {/* (B1) — le drag tactile du board coûte un écouteur
-                      `touchmove` non passif permanent : il s'allume à la
-                      demande, et seulement là où il sert. */}
-                  {dragModeOffert && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onSelect={() => setDragMode((v) => !v)}
-                        aria-current={dragMode ? 'true' : undefined}
-                      >
-                        <Move aria-hidden="true" /> Réorganiser par glisser{dragMode ? ' ✓' : ''}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {/* LB47 — au téléphone la création vit dans le FAB (déjà à portée
-              de pouce) : le bouton d'en-tête ne rend qu'au desktop. */}
-          {!isMobile && <Button onClick={openNew}>+ Nouveau lead</Button>}
-          {!isMobile && (
-            <div className="lp-header-sep" role="separator" aria-orientation="vertical" />
+        </>
+      ) : null}
+    />
+  )
+
+  const menuSecondaire = (
+    <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" title="Plus d'actions" aria-label="Plus d'actions">
+          <MoreHorizontal />
+          {doublonsCount > 0 && (
+            <span className="count-badge" title="Groupes de doublons détectés">
+              {doublonsCount}
+            </span>
           )}
-          {!isMobile && <ViewSwitcher view={view} setView={setView} />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setShowExpressModal(true)}>
+          <Zap aria-hidden="true" /> Express
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setShowDoublons(true)}>
+          <GitMerge aria-hidden="true" /> Doublons
+          {doublonsCount > 0 && (
+            <span className="count-badge" title="Groupes de doublons détectés">
+              {doublonsCount}
+            </span>
+          )}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setShowImport(true)}>
+          <Upload /> Importer
+        </DropdownMenuItem>
+        {canExport && <DropdownMenuItem onSelect={exportFiltered}>
+          <Download /> Exporter Excel
+        </DropdownMenuItem>}
+        {/* LB47 — au téléphone, ⋯ porte AUSSI le changement de vue
+            (items depuis la MÊME liste VIEWS que le sélecteur desktop)
+            et l'application des vues enregistrées du compte. */}
+        {isMobile && (
+          <>
+            <DropdownMenuSeparator />
+            {VIEWS.map((vw) => {
+              // Classe lint maison #23b : le rename de déstructuration
+              // (`icon: Icon`) n'est pas crédité par no-unused-vars.
+              const Icon = vw.icon
+              return (
+                <DropdownMenuItem
+                  key={vw.value}
+                  onSelect={() => setView(vw.value)}
+                  aria-current={view === vw.value ? 'true' : undefined}
+                >
+                  <Icon aria-hidden="true" /> {vw.label}{view === vw.value ? ' ✓' : ''}
+                </DropdownMenuItem>
+              )
+            })}
+            {/* (B1) — le drag tactile du board coûte un écouteur
+                `touchmove` non passif permanent : il s'allume à la
+                demande, et seulement là où il sert. */}
+            {dragModeOffert && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => setDragMode((v) => !v)}
+                  aria-current={dragMode ? 'true' : undefined}
+                >
+                  <Move aria-hidden="true" /> Réorganiser par glisser{dragMode ? ' ✓' : ''}
+                </DropdownMenuItem>
+              </>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+
+  return (
+    <>
+      {isMobile ? (
+        /* LB47 — au téléphone, une ligne [vues enregistrées|loupe|Filtres|⋯] :
+           chips et total dans le panneau Filtres, les vues dans ⋯, la
+           création dans le FAB. */
+        <div className="page-header lp-header lp-controlbar">
+          {selecteurDeVues}
+          {barreFiltres}
+          <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Au bureau, deux rangées : le bandeau (titre, date, recherche,
+              ⋯, création), puis les vues et filtres de la liste. */}
+          <div className="lp-bandeau">
+            <h1 className="lp-bandeau-titre">Leads</h1>
+            <span className="lp-bandeau-date">{dateDuJour()}</span>
+            <div className="lp-bandeau-recherche" ref={setRechercheHote} />
+            <div className="page-header-actions lp-header-actions">
+              {menuSecondaire}
+              <Button onClick={openNew}>+ Nouveau lead</Button>
+            </div>
+          </div>
+          <div className="lp-controlbar lp-vues">
+            {selecteurDeVues}
+            {/* LB51 — chips-filtres comptées (pool kpiPool, jamais leads brut)
+                et total Pipeline discret (masqué < 1600px). */}
+            {!error && (
+              <QuickFilterChips
+                leads={kpiPool}
+                filters={filters}
+                setFilters={setFilters}
+                myUsername={currentUser?.username}
+              />
+            )}
+            {!error && (
+              <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
+            )}
+            {barreFiltres}
+            <ViewSwitcher view={view} setView={setView} />
+          </div>
+        </>
+      )}
 
       {/* LB52 — rangée facettes CONDITIONNELLE (Twenty ViewBarDetails /
           Linear) : hors DOM à 0 facette — le chrome au repos = UNE rangée. */}
