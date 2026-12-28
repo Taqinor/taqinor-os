@@ -227,7 +227,8 @@ def base_pose_dessinee(devis, *, rangee=None, en_liste=False):
         series.append(mensuel)
     pondere = [round(facteur * sum(p['part'] * float(s[m]) for p, s in zip(plans, series)), 2)
                for m in range(12)]
-    return {'kwh_kwc_annuel': round(sum(pondere), 1), 'kwh_kwc_mensuel': pondere,
+    # U5 : l'année est la somme de ses douze mois, jamais ré-arrondie (deux productions dans un même devis).
+    return {'kwh_kwc_annuel': sum(pondere), 'kwh_kwc_mensuel': pondere,
             'pertes_incluses': True, 'source': SOURCE_POSE_DESSINEE, 'plans': plans}
 
 
