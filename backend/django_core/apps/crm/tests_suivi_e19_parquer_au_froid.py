@@ -626,6 +626,12 @@ class LigneDuControleAuFroidTests(TestCase):
         self.lead.refresh_from_db()
         self.assertEqual(self.lead.stage, stages.COLD)
         self.assertEqual(self._lignes(), [raison])
+        # L'historique montre le LIBELLÉ de la raison, jamais son code.
+        libelle = Lead.ParcRaison(raison).label
+        self.assertEqual(
+            list(self.lead.activites.filter(field=CHAMP_MISE_AU_FROID)
+                 .values_list('body', flat=True)),
+            [f'Mise au Froid : {libelle}.'])
         lues = mises_au_froid(self.company, [self.lead.pk], GEL.date())
         self.assertEqual([(li['lead'], li['raison']) for _, li in lues],
                          [(self.lead.pk, raison)])
@@ -719,7 +725,10 @@ def _fichiers_appelant(nom):
         if ('migrations' in relatif.parts or 'tests' in relatif.parts
                 or relatif.name.startswith('test')):
             continue
-        noeuds = list(ast.walk(ast.parse(chemin.read_text(encoding='utf-8'))))
+        texte = chemin.read_text(encoding='utf-8')
+        if nom not in texte:
+            continue
+        noeuds = list(ast.walk(ast.parse(texte)))
         noms = {nom} | {
             alias.asname for n in noeuds if isinstance(n, ast.ImportFrom)
             for alias in n.names if alias.name == nom and alias.asname}

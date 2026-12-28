@@ -699,6 +699,17 @@ def refus_mise_au_froid(lead, raison):
     return _refus_parcage(lead, raison, True)
 
 
+def _ligne_de_mise_au_froid(lead, raison):
+    """L5F-296 — la ligne du geste : le code de la raison dans le champ lu par
+    le contrôle du suivi, son LIBELLÉ dans la phrase de l'historique (repli
+    sur le code pour une raison sans libellé)."""
+    from .selectors import libelle_raison_froid
+
+    libelle = libelle_raison_froid(raison) or raison
+    return journaliser_mise_au_froid(
+        lead, raison, body=f'Mise au Froid : {libelle}.')
+
+
 def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=True,
                  ligne_controle=False):
     """CADV21 — LE point d'écriture unique du parcage d'un lead : pose
@@ -731,7 +742,7 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
         # Le PATCH (``journal=False``) a déjà posé l'étape avant l'appel : le
         # parcage d'avant resté sur la fiche ne doit pas taire son geste.
         if ligne_controle and not journal and etat != 'standby':
-            journaliser_mise_au_froid(lead, raison)
+            _ligne_de_mise_au_froid(lead, raison)
         return lead
     refus = _refus_parcage(lead, raison, exiger_touche)
     if refus:
@@ -745,7 +756,7 @@ def parquer_lead(lead, raison, jusqu_au, user, *, exiger_touche=True, journal=Tr
     if etat != 'standby':
         avancer_stage_lead_vers(lead, user, stages.COLD)
         if ligne_controle:
-            journaliser_mise_au_froid(lead, raison)
+            _ligne_de_mise_au_froid(lead, raison)
     return lead
 
 
