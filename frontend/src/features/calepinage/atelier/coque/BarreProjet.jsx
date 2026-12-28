@@ -212,6 +212,9 @@ export default function BarreProjet({
     ? { noms: [...new Set(bloquants.map((p) => p.libelle).filter(Boolean))].join(', ') || 'un point à régler',
       lien: bloquants[0].cible?.onglet ? destinationManque(calepinageId, { cible: bloquants[0].cible }) : null } : null
   const phraseBloque = bloque && `Devis bloqué : ${bloque.noms}.`
+  // L94 (Y1, ACAL1286) — entier dans le bandeau : le premier point et combien d'autres ; la liste complète est dans l'info-bulle.
+  const autres = new Set(bloquants?.map((p) => p.libelle).filter(Boolean)).size - 1
+  const nomsCourts = autres > 0 ? `${bloquants.find((p) => p.libelle).libelle} et ${autres} autre${autres > 1 ? 's' : ''}` : bloque?.noms
   // L93 — le bouton de l'étape (Documents), monté et désactivé : celui-ci l'est aussi, avec la même raison.
   const verrou = useSyncExternalStore(abonnerIssuesDevis, () => lireIssueDevis(cleVerrouDevis(calepinageId)))
   const motifBloque = peutDeroger ? verrou?.motif ?? null : phraseBloque
@@ -268,7 +271,9 @@ export default function BarreProjet({
         <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
           {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
           {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
-            : <>Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.</>}
+            /* L94 (Y1, ACAL1286) — bureau guidé : un texte. L'étape à régler est déjà dans le rail (« N à régler ») ; un lien de plus portait
+               l'écran à 36 commandes pour 35. En Expert il reste. */
+            : <>Devis bloqué : {expert && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{nomsCourts}</Link> : <strong>{nomsCourts}</strong>}.</>}
         </p>
       )}
       {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
