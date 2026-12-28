@@ -16,7 +16,7 @@ import { documentContrat, exempleContrat } from '../../../test/fixtures/contract
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getAssignableUsers: vi.fn(() => Promise.resolve({
-      data: [{ id: 7, username: 'meryem', first_name: 'Youssef Technicien' }, { id: 9, username: 'karim' }],
+      data: [{ id: 7, username: 'commerciale', first_name: 'Youssef Technicien' }, { id: 9, username: 'karim' }],
     })),
     planifierVisiteLead: vi.fn(),
   },

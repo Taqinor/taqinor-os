@@ -11,13 +11,13 @@ import {
 import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { familleCanal } from '../../features/crm/relances/parcours'
-import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
-import ToucheMessageDialog from './ToucheMessageDialog'
+import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
+import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
-import { toastError } from '../../lib/toast'
 import { formatNumber } from '../../lib/format'
 import { pl } from './controleSuiviTexte'
-import { aujourdhuiCasa } from '../../features/crm/relances/datesSuivi'
+import { aujourdhuiCasa, heureCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    RELANCE FOUNDATION / MRY14 — panneau « Relances du jour » v2, aujourd'hui
@@ -258,107 +258,15 @@ function Progression({ file }) {
 
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) {
   const navigate = useNavigate()
-  // COCKPIT-CONTRÔLE — un geste réussi de la file change ce que dit le « Contrôle du
-  // suivi » voisin (un retard traité, un premier contact posé…) : la page le relit.
-  // `onChange` est facultatif (le widget vit aussi seul) et n'est appelé QUE sur un
-  // geste qui a réellement écrit côté serveur.
-  const signaler = () => { if (typeof onChange === 'function') onChange() }
-  const [scope, setScope] = useState('all')
+  const {
+    scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
+    signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
+  } = useFileSuivi({ onChange, rafraichir })
+  // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
+  // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
+  const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
   const [filtre, setFiltre] = useState('tout')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [etapes, setEtapes] = useState([])
-  // Le bloc `file` du contrat (compteurs Maintenant / Demain / 7 jours +
-  // traitées aujourd'hui). Gardé d'un chargement à l'autre : un serveur qui ne
-  // le sert pas (ou pas encore) laisse simplement les libellés sans compteur.
-  const [file, setFile] = useState(null)
-  const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
-  // CAD50 — étapes traitées (Fait/Sauter) DANS CETTE session, offertes au
-  // retour arrière (`annulerRelanceEtape`, fenêtre serveur 24h — voir la note
-  // d'en-tête). Purement local : le serveur ne renvoie plus ces étapes une
-  // fois traitées (`relance_etapes_dues` ne sert que du `a_faire`).
-  const [justeTraitees, setJusteTraitees] = useState([])
-
-  const charger = () => {
-    let active = true
-    crmApi.getRelanceEtapesDues({ scope })
-      .then((r) => {
-        if (!active) return
-        setError(false)  // AERR101 — une relecture réussie efface l'avis
-        setEtapes(r.data?.results ?? [])
-        if (r.data?.file) setFile(r.data.file)
-      })
-      .catch(() => { if (active) setError(true) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }
-
-  useEffect(() => {
-    queueMicrotask(() => setLoading(true))
-    return charger()
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` referme `scope`, déjà en dépendance ; l'ajouter provoquerait la même relecture à chaque rendu sans rien changer. (D-ENF22)
-  }, [scope, rafraichir])  // `rafraichir` : la page signale une écriture voisine (liste froide)
-
-  const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
-
-  // CKP4 / SUIVI-REFUS / F2 — voir `traiterGesteTouche` (`features/crm/relances/
-  // refusGeste.js`) : un refus NOMMÉ (400/409 `erreurs`/`detail`, 403 rôle) est
-  // relancé à la ligne qui l'affiche sous le geste (panneau ouvert, touche
-  // gardée) ; réseau, 5xx et réponse sans message restent signalés par le toast.
-  const traiter = (id, action, payload) => traiterGesteTouche({
-    action, id, payload, setBusyId,
-    surSucces: () => {
-      // CAD50 — Fait/Sauter : la touche quitte cette liste (retirer), mais
-      // reste offerte au retour arrière (`justeTraitees`) — Reporter, lui,
-      // ne clôt rien, rien à annuler.
-      if (action === 'fait' || action === 'sauter') {
-        const etape = etapes.find((e) => e.id === id)
-        // Le GESTE fait est gardé avec la touche : sa ligne « Annuler » dit « Faite » ou
-        // « Sautée » — le `statut_libelle` de la copie date d'AVANT le geste (« À faire »).
-        if (etape) {
-          setJusteTraitees((prev) => [
-            ...prev.filter((e) => e.id !== id), { ...etape, gesteFait: action }])
-        }
-      }
-      retirer(id)
-      signaler()
-      // MRY9/MRY11 — une action peut faire naître une NOUVELLE touche due
-      // (report, clôture de cadence…) : refetch silencieux, jamais bloquant.
-      setTimeout(() => { charger() }, 1000)
-    },
-  })
-
-  // CAD50 — retour arrière (24h, refus motivé du serveur au-delà — voir
-  // `apps/crm/services.py annuler_touche_relance`) : la touche redevient
-  // `a_faire`, donc un refetch la fait réapparaître dans la liste normale.
-  const annulerTouche = async (id) => {
-    try {
-      await crmApi.annulerRelanceEtape(id)
-      setJusteTraitees((prev) => prev.filter((e) => e.id !== id))
-      charger()
-      signaler()
-    } catch {
-      toastError('Annulation impossible pour le moment.')
-    }
-  }
-
-  // CAD50 — motif OBLIGATOIRE porté par `ArreterCadenceControl` (même contrat
-  // que `SectionPipeline.jsx`). Un refetch retire les touches désormais
-  // arrêtées de la liste. Renvoie `true`/`false` (jamais un throw non
-  // capturé) : le contrôle referme SEULEMENT sur succès, même patron que
-  // `RelanceCadenceControls.arreter` de `SectionPipeline.jsx`.
-  const arreterCadenceLead = async (leadId, motif) => {
-    try {
-      await crmApi.arreterCadence(leadId, { motif })
-      charger()
-      signaler()
-      return true
-    } catch {
-      toastError('Arrêt de la cadence impossible pour le moment.')
-      return false
-    }
-  }
 
   // Sélecteur : le compteur du segment vient du bloc `file`, jamais recompté.
   const optionsScope = SCOPES.map(({ value, label, cle }) => ({
@@ -431,20 +339,19 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
             ))}
           </ul>
         )}
-        {/* AERR101 — relecture échouée alors que des touches sont déjà à
-            l'écran : elles restent, avec un avis + Réessayer. */}
-        {error && etapes.length > 0 && (
-          <div className="mb-2 flex flex-wrap items-center gap-2" role="status" data-testid="file-pas-a-jour">
-            <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
-            <Button type="button" size="sm" variant="outline" onClick={() => { charger() }}>
-              Réessayer
-            </Button>
-          </div>
+        {/* AERR101 — relecture échouée après une réussite : ce qui est à l'écran
+            reste, avec son heure (Casablanca) + Réessayer. */}
+        {perimee && (
+          <BlocPanne role="status" className="mb-2" data-testid="file-pas-a-jour" onReessayer={charger}>
+            Pas à jour — le serveur n’a pas répondu.
+            {/* L'heure ne vaut que pour les lignes du segment affiché. */}
+            {reussite?.scope === scope && ` Liste à jour à ${heureCasa(reussite.instant)?.replace(':', ' h ')}.`}
+          </BlocPanne>
         )}
         {loading ? (
           <Spinner />
-        ) : error && etapes.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+        ) : error && !perimee ? (
+          <BlocPanne onReessayer={charger}>La file du jour n’a pas pu être chargée.</BlocPanne>
         ) : etapes.length === 0 ? (
           <div className="flex flex-col items-start gap-2" data-testid="file-vide">
             <p className="text-sm text-foreground">{VIDE_SCOPE[scope]}</p>
