@@ -7,18 +7,16 @@ serveur ni sur un vrai téléphone.
 
 | Écran | Taille | Verdict | Ce qui diffère encore |
 |---|---|---|---|
-| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). Pour loger « Actions » : noms longs et villes coupés, « Suivi par » réduit aux initiales. « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. |
+| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). Pour loger « Actions » : noms longs et villes coupés, « Suivi par » réduit aux initiales. À l'ordinateur, au repos, seul « × » se voit : « Devis auto », « Archiver » et « ⋯ » apparaissent au survol de la ligne ou au clavier (règle commune `.calm-list`, `styles/deploy/03-ui-base.css`, inchangée). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. |
 | Rangée de vues | 1440 × 900 | PROCHE | Les nombres ne s'affichent que si la liste est lue en entier. Une seule ligne, rien de coupé à 1440 et 1366, menu ouvert ou réduit (mesuré sur 8 états de filtres). Ce qui manque de place passe dans « Autres listes » : « Plus tard », « Mes leads » et « Archivés » menu ouvert, « Archivés » menu réduit ; la liste active reste dans la rangée. La maquette n'a pas de bouton « Archivés » dans la rangée. |
-| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP). Quand on fait défiler le tableau, les titres de colonne se superposent aux cartes (non traité ici). Le retard est un triangle sans nombre de jours. « Aujourd'hui » s'écrit sans point bleu et peut passer à la ligne. |
+| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP). Le retard est un triangle sans nombre de jours. « Aujourd'hui » s'écrit sans point bleu et peut passer à la ligne. |
 | Liste au téléphone | 390 × 844 | PROCHE | 4 leads entiers au lieu de 8 : en-tête de l'ERP, barre d'onglets, bouton flottant « Nouveau lead » et lignes de 93 px. |
 | Barre de sélection | 1440 × 900 | PROCHE | Elle remplace les filtres. À 390 elle tient sur deux lignes (104 px au lieu de 141) : compte et « Annuler », puis Responsable, Étape, Archiver et « ⋯ », qui contient Exporter Excel et les autres gestes. La maquette ne montre pas de sélection. |
-
-Captures côte à côte : `captures-liste/` (voir son `LISEZ-MOI.md`).
 
 ## Mesures dans la coque actuelle de l'ERP
 
 Le menu et le bandeau de l'ERP sont gardés : les limites de hauteur du cahier se lisent dans cette coque.
-Mesuré par script, données inventées, deux cartes portant « Devis expiré ».
+Mesuré par script, données inventées, deux cartes portant « Devis expiré », aucune « Rappel demandé » : une telle fiche ajoute une ligne à sa carte, porte sa ligne du tableau à 41 px et celle du téléphone à 93 ou 95 px.
 
 | Mesure | 1440 × 900 | 1366 × 768 | 390 × 844 |
 |---|---|---|---|
@@ -31,6 +29,23 @@ Mesuré par script, données inventées, deux cartes portant « Devis expiré »
 Au tableau, les neuf colonnes et « Actions » tiennent sans défilement latéral. Sous 1440 px, l'icône d'appel à
 côté du numéro est retirée tant que « Actions » est affichée ; le numéro reste le lien d'appel.
 
+## Où se retrouve ce qui a quitté la carte
+
+Rien n'a été remis : c'est à faire trancher. « Colonne masquée » = à ajouter par « Colonnes » ; au téléphone les
+colonnes ne s'affichent pas (`views/LigneLead.jsx:513`). Chemins sous `frontend/src/` ; `views/` =
+`pages/crm/leads/views/`, `workspace/` = `features/crm/workspace/`.
+
+| Retiré de la carte | À l'ordinateur | Au téléphone |
+|---|---|---|
+| Score | colonne masquée « Score » (`views/colonnesLeads.js:65`) ; filtre « Score chaud / froid » (`pages/crm/leads/FilterBar.jsx:347`) ; fiche, avec ses raisons (`workspace/IdentityRail.jsx:631`) | fiche, filtre |
+| Étiquettes | colonne masquée « Tags » (`views/colonnesLeads.js:87`) ; filtre (`pages/crm/leads/FilterBar.jsx:340`) ; fiche (`workspace/sections/SectionPipeline.jsx:613`) | fiche, filtre |
+| Ancienneté dans l'étape | fiche, « depuis N j » (`workspace/StageControl.jsx:66`) ; sur la carte, seulement le liseré rouge et son infobulle ; aucune colonne ; le niveau « commence à traîner » : nulle part sur la carte ni la liste | fiche |
+| Icône « toit épinglé / contour tracé » | fiche seulement (`workspace/IdentityRail.jsx:755`) | fiche seulement |
+| Icône « facture saisie » | colonne « Hiver, MAD » (`views/colonnesLeads.js:55`) ; fiche (`workspace/IdentityRail.jsx:764`) | fiche seulement |
+| Icône « prêt à deviser » | bouton « Devis auto » au survol de la carte (`views/LeadCardSouris.jsx`) ou de la ligne (`views/LigneLead.jsx:417`), grisé s'il manque quelque chose ; fiche (`workspace/IdentityRail.jsx:772`) | « Devis auto » du menu « ⋯ » ; fiche |
+| Montant (devis ou estimé) | fiche (`workspace/IdentityRail.jsx:835`) | fiche |
+| Canal | colonne masquée « Canal » (`views/colonnesLeads.js:70`) ; fiche (`workspace/sections/SectionPipeline.jsx:561`) | fiche |
+
 ## Ce qui change pour la commerciale
 
 - La liste s'ouvre sur « À traiter » : ni Froid, ni Signé, ni perdus, ni archivés. Les demander les montre ; la recherche les retrouve tous.
@@ -38,14 +53,18 @@ côté du numéro est retirée tant que « Actions » est affichée ; le numéro
 - Aucun nombre n'est écrit tant que la liste n'est pas lue en entier.
 - Le nom d'un lead est un lien (nouvel onglet possible). Cocher des lignes remplace les filtres par les actions de masse.
 - Un lead « Ne plus contacter » est marqué sur la ligne et la carte ; WhatsApp n'y est plus proposé, Appeler reste.
-- La colonne « Actions » est affichée d'emblée : « × » (Marquer perdu) et le menu « ⋯ » sont sur la ligne, au téléphone aussi ; « Colonnes » permet de la masquer.
+- La colonne « Actions » est affichée d'emblée : « × » (Marquer perdu) est sur la ligne ; à l'ordinateur le menu « ⋯ » apparaît au survol, au téléphone il est toujours là ; « Colonnes » permet de masquer le tout.
 - La carte « Par étape » redit « Devis expiré ».
+- Le liseré rouge d'une carte dit, au survol et au lecteur d'écran, depuis combien de jours la fiche stagne.
+- Kanban : en faisant défiler, les titres de colonne restent lisibles, les cartes passent dessous.
+- « Rappel demandé » reste écrit quand une action est prévue, sur la carte et sur la ligne.
+- Le bouton « ⋯ » du haut montre le nombre de groupes de doublons sans l'ouvrir.
 - Kanban : les montants par étape se lisent dans Prévision et Graphiques, plus en tête de colonne.
 - Téléphone : un lead en trois lignes, WhatsApp et Appeler sous le pouce, recherche toujours visible.
 
 ## À trancher par le fondateur
 
-- « Effacer les filtres » : après un filtre qui fait quitter « À traiter » (Signé, Froid, perdus, archivés), on arrive sur tous les leads actifs et non sur « À traiter » (image `captures-liste/08-effacer-les-filtres.png`).
+- « Effacer les filtres » : après un filtre qui fait quitter « À traiter » (Signé, Froid, perdus, archivés), on arrive sur tous les leads actifs et non sur « À traiter ».
 
 ## Relectures
 
