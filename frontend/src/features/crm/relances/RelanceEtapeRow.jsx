@@ -128,6 +128,8 @@ export default function RelanceEtapeRow({
   porteAncres = false,
   // K20 — ligne d'EXEMPLE déjà faite, geste WhatsApp encore à faire : elle garde ce bouton.
   whatsappExemple = false,
+  // Dépliée sous une ligne de la file : le nom, la phrase et le score y sont déjà dits.
+  dansLigne = false,
 }) {
   const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon laissé (page rechargée au retour d'appel, ligne
@@ -536,7 +538,7 @@ export default function RelanceEtapeRow({
     <li className="rounded-md border border-border p-2" data-testid="relance-etape-row">
       <EnteteEtape
         etape={etape} type={type} estTacheLibre={estTacheLibre}
-        compact={compact} showStatut={showStatut} navigate={navigate}
+        compact={compact} dansLigne={dansLigne} showStatut={showStatut} navigate={navigate}
       />
       {/* VISCAD — le panneau de coaching se gate lui-même sur cadence ===
           'apres_devis' ; ici on ne gate que sur `readOnly` (une ligne qui se

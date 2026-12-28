@@ -543,6 +543,21 @@ export const ECRANS_PLEIN_ECRAN = {
     raison: 'ACAL1826 — maquette v2 « Démarrage rapide » plein écran, sans coquille '
       + '(sortie par le fil d’Ariane « Réglages / Calepinage »)',
   },
+  '/crm/cockpit': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Relances) : sur ordinateur la page porte son rail et son bandeau, sans la coquille '
+      + '(au téléphone la coquille de l’app reste en place)',
+  },
+  '/crm/relances': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Suivi des relances) : sur ordinateur la page porte son rail et son bandeau, sans la '
+      + 'coquille (au téléphone la coquille de l’app reste en place)',
+  },
+  '/crm/cockpit-equipe': {
+    marqueur: '[data-testid="cs-bandeau"]',
+    raison: 'coque du suivi (Cockpit d’équipe) : sur ordinateur la page porte son rail et son bandeau, sans la '
+      + 'coquille (au téléphone la coquille de l’app reste en place)',
+  },
 }
 
 // ── Rail guidé du calepinage (ACAL395/ACAL396) ──────────────────────────────

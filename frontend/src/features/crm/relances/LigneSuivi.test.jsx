@@ -1,0 +1,319 @@
+// Nouveau fichier car : la ligne de la file est un composant neuf, sans essai existant.
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
+import { mockMatchMedia } from '../../../test/matchMedia'
+import DispositionSuivi from './ColonneSuivi'
+import LigneSuivi from './LigneSuivi'
+import { AnnulerArreterControl } from './AnnulerArreter'
+
+const ETAPE = {
+  id: 1, lead: 10, lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils', libelle: 'Appel de suivi', canal: 'appel',
+  cadence: 'contact', statut: 'a_faire', lead_telephone: '+212500000001', overdue: false,
+}
+const gestes = { onFait: vi.fn(), onSauter: vi.fn(), onReporter: vi.fn(), onOuvrirMessage: vi.fn() }
+const monter = (etape = {}, props = {}) => render(
+  <MemoryRouter><ul><LigneSuivi etape={{ ...ETAPE, ...etape }} {...gestes} {...props} /></ul></MemoryRouter>,
+)
+const ligne = () => document.querySelector('[data-ligne]')
+
+afterEach(() => { window.localStorage.clear(); window.sessionStorage.clear() })
+
+describe('LigneSuivi — la ligne au repos', () => {
+  it('le nom entier, la phrase du serveur, aucun panneau', () => {
+    monter()
+    expect(within(ligne()).getByText(ETAPE.lead_nom)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Appel de suivi' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+
+  it('une heure promise se dit « promis au client »', () => {
+    monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z' })
+    expect(ligne().querySelector('.cs-ligne__quand').textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+  })
+
+  it('en retard : la pastille quand le serveur sert le nombre de jours, sinon le signe seul', () => {
+    const vue = monter({ overdue: true, jours_ouvres_retard: 7, rappel_convenu_le: '2026-01-05' })
+    expect(screen.getByText('7 j')).toBeInTheDocument()
+    expect(screen.queryByText('En retard')).not.toBeInTheDocument()
+    expect(screen.queryByText(/promis/)).not.toBeInTheDocument()
+    vue.unmount()
+    monter({ overdue: true })
+    expect(screen.getByText('En retard')).toBeInTheDocument()
+    expect(screen.queryByText(/\d+ j$/)).not.toBeInTheDocument()
+  })
+
+  it('la phrase ouvre les panneaux de la ligne sous elle, puis les referme', () => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+})
+
+/* SE13 — la hauteur d'une ligne est bornée PAR CONSTRUCTION : phrase coupée à deux lignes tant que
+   la ligne est fermée, à toute largeur. jsdom ne mesure rien : la hauteur réelle se vérifie au navigateur. */
+describe('LigneSuivi — la phrase longue', () => {
+  const PHRASE = 'Rappeler le client au sujet de son devis et de la visite technique. '.repeat(3).trim()
+  const NOM = 'Abderrahmane Bennani-Lahlou Essaidi Filsx'
+
+  it('la phrase reste entière dans le nom lu ; la coupe ne vise que la ligne fermée ; le nom n’est jamais coupé', () => {
+    monter({ libelle: PHRASE, lead_nom: NOM })
+    const bouton = screen.getByRole('button', { name: PHRASE })
+    expect(bouton.querySelector('.cs-ligne__coupe')).toHaveTextContent(PHRASE)
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(NOM).className).toBe('cs-ligne__nom')
+    fireEvent.click(bouton)
+    expect(bouton).toHaveAttribute('aria-expanded', 'true')
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+    // En début de ligne : la règle n'est sous aucune requête de largeur.
+    expect(css).toMatch(/^\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/m)
+    expect(css).not.toMatch(/\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)/)
+  })
+})
+
+/* L5S-212 — la ligne marquée dans la disposition : un seul doré à l'écran. */
+const DEUX = [ETAPE, { ...ETAPE, id: 2, lead: 11, lead_nom: 'Client Deux' }]
+const matchMediaDorigine = window.matchMedia
+const monterDisposition = (large) => {
+  if (large) mockMatchMedia(true)
+  return render(
+    <MemoryRouter>
+      <DispositionSuivi
+        lignes={DEUX} onOuvrirMessage={vi.fn()}
+        file={<ul>{DEUX.map((e) => <LigneSuivi key={e.id} etape={e} {...gestes} />)}</ul>}
+      />
+    </MemoryRouter>,
+  )
+}
+const racine = () => document.querySelector('.cs-suivi')
+const marquees = () => [...document.querySelectorAll('[aria-current="true"]')]
+const phrase = (i) => document.querySelector(`[data-ligne="${i}"] .cs-ligne__phrase`)
+const dores = () => document.querySelectorAll('.cs-action__principal--dore')
+
+describe('LigneSuivi — la ligne marquée', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+
+  it('large : marquée à sa place, le doré est dans « Prochaine action » et « Appeler » ouvre la ligne', async () => {
+    monterDisposition(true)
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['1'])
+    expect(document.querySelector('[data-ligne]').dataset.ligne).toBe('1')
+    expect(dores()).toHaveLength(1)
+    fireEvent.click(dores()[0])
+    await waitFor(() => expect(phrase(1)).toHaveAttribute('aria-expanded', 'true'))
+    expect(document.querySelector('[data-ligne="1"] [data-dessous]')).not.toBeNull()
+    expect(dores()).toHaveLength(0)
+  })
+
+  it('large : une ligne ouverte éteint le doré, qui revient quand elle se referme', () => {
+    monterDisposition(true)
+    fireEvent.click(phrase(2))
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['2'])
+    expect(dores()).toHaveLength(0)
+    expect(racine()).not.toHaveAttribute('data-dore')
+    fireEvent.click(phrase(2))
+    expect(dores()).toHaveLength(1)
+    expect(racine()).toHaveAttribute('data-dore', 'oui')
+  })
+
+  it('étroite : la ligne marquée porte le doré à sa place, sans colonne', () => {
+    monterDisposition(false)
+    expect(racine()).toHaveAttribute('data-disposition', 'etroite')
+    expect(racine()).toHaveAttribute('data-dore', 'oui')
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['1'])
+    expect(dores()).toHaveLength(0)
+  })
+
+  it('étroite : un panneau ouvert éteint le doré de la carte', () => {
+    monterDisposition(false)
+    fireEvent.click(phrase(1))
+    expect(racine()).not.toHaveAttribute('data-dore')
+  })
+})
+
+describe('LigneSuivi — la ligne dépliée', () => {
+  const ouvrir = (etape, props) => {
+    monter(etape, props)
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    return screen.getByTestId('ligne-depliee')
+  }
+
+  it('le numéro groupé par deux, en lien tel:, et « Copier » met ce numéro', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const bloc = ouvrir()
+    expect(within(bloc).getByRole('link', { name: '05 00 00 00 01' })).toHaveAttribute('href', 'tel:+212500000001')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Copier le numéro' }))
+    expect(writeText).toHaveBeenCalledWith('05 00 00 00 01')
+    expect(await within(bloc).findByRole('button', { name: 'Numéro copié' })).toBeInTheDocument()
+    delete navigator.clipboard
+  })
+
+  it('les reports, le devis et la note servis ; ni montant ni étape de fiche quand rien n’est servi', () => {
+    const bloc = ouvrir({ nb_reports: 2, due_initial_at: '2026-01-12T09:00:00Z', devis_reference: 'DEV-TEST-0001', note: 'Rappeler après la facture' })
+    expect(bloc).toHaveTextContent(/Reporté 2 fois, prévu au départ le 12\/01/)
+    expect(bloc).toHaveTextContent('Devis DEV-TEST-0001')
+    expect(bloc).toHaveTextContent('Rappeler après la facture')
+    expect(bloc.textContent).not.toMatch(/TTC|DH|MAD/)
+  })
+
+  it('le nom et la phrase ne sont écrits qu’UNE fois ; le score porte son libellé ; la fiche reste ouvrable', () => {
+    ouvrir({ lead_score: 68, lead_owner_nom: 'Compte A' })
+    expect(within(ligne()).getAllByText(ETAPE.lead_nom)).toHaveLength(1)
+    expect(within(ligne()).getAllByText(/Appel de suivi/)).toHaveLength(1)
+    expect(within(ligne()).queryByText('68')).not.toBeInTheDocument()
+    expect(within(ligne()).getByText('Score de qualité 68/100')).toBeInTheDocument()
+    expect(ligne()).toHaveTextContent('Compte A')
+    expect(within(ligne()).getByRole('link', { name: 'Ouvrir la fiche' })).toHaveAttribute('href', '/crm/leads?lead=10')
+  })
+
+  it('numéro masqué ou « ne plus contacter » : aucun lien d’appel', () => {
+    const bloc = ouvrir({ lead_ne_plus_contacter: true })
+    expect(within(bloc).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(bloc).queryByRole('button', { name: /Copier/ })).not.toBeInTheDocument()
+    expect(bloc).toHaveTextContent('Ne plus contacter')
+  })
+})
+
+describe('LigneSuivi — la ligne ouverte au téléphone', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine; delete navigator.clipboard })
+
+  it('la ligne se dit ouverte (son fond couvre le tout) et « Copier » reste offert', () => {
+    mockMatchMedia(true)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(() => Promise.resolve()) } })
+    monter()
+    const li = ligne()
+    expect(li).not.toHaveAttribute('data-ouverte')
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(li).toHaveAttribute('data-ouverte', 'oui')
+    expect(within(screen.getByTestId('ligne-depliee')).getByRole('button', { name: 'Copier le numéro' })).toBeInTheDocument()
+  })
+})
+
+describe('LigneSuivi — l’arabe reste isolé', () => {
+  it('un nom en arabe, un numéro et une date gardent chacun leur sens de lecture', () => {
+    const nom = 'فاطمة الزهراء العلوي'
+    monter({ lead_nom: nom, rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', nb_reports: 1, due_initial_at: '2026-01-12T09:00:00Z' })
+    expect(within(ligne()).getByText(nom).tagName).toBe('BDI')
+    expect(ligne().querySelector('.cs-ligne__quand bdi')).toHaveAttribute('dir', 'ltr')
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(within(screen.getByTestId('ligne-depliee')).getByRole('link')).toHaveAttribute('dir', 'ltr')
+  })
+})
+
+const bouton = (nom) => screen.getByRole('button', { name: nom })
+const phraseDeLigne = () => bouton('Appel de suivi')
+
+describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
+  afterEach(() => { window.sessionStorage.clear() })
+
+  it('« Reporter » après une saisie laissée : le panneau de report, et la saisie reste gardée', async () => {
+    monter({ id: 41 })
+    fireEvent.click(bouton('Client joint'))
+    fireEvent.change(await screen.findByPlaceholderText('Note (optionnelle)'), { target: { value: 'Rappeler après la facture' } })
+    fireEvent.click(phraseDeLigne())
+    fireEvent.click(bouton('Reporter'))
+    expect(await screen.findByLabelText('Reporter au')).toBeInTheDocument()
+    // Refermer le report puis la ligne : la saisie du « Fait » revient telle quelle.
+    fireEvent.click(bouton('Annuler'))
+    fireEvent.click(phraseDeLigne())
+    fireEvent.click(phraseDeLigne())
+    expect(screen.getByPlaceholderText('Note (optionnelle)')).toHaveValue('Rappeler après la facture')
+  })
+
+  it('« Passer » depuis « ⋯ » remplace le panneau de report déjà ouvert', async () => {
+    monter({ id: 42 })
+    fireEvent.click(bouton('Reporter'))
+    expect(await screen.findByLabelText('Reporter au')).toBeInTheDocument()
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    fireEvent.click(bouton('Passer'))
+    await waitFor(() => expect(screen.queryByLabelText('Reporter au')).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
+    expect(gestes.onSauter).toHaveBeenCalledWith(42, '')
+  })
+})
+
+describe('LigneSuivi — le menu « ⋯ »', () => {
+  it('s’ouvre sans avertissement React, « Arrêter le suivi » en dernier', () => {
+    const erreurs = vi.spyOn(console, 'error')
+    monter({ id: 43 }, {
+      pied: <AnnulerArreterControl etape={{ ...ETAPE, id: 43 }} busyId={null} onAnnuler={vi.fn()} onArreter={vi.fn()} />,
+    })
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    const menu = screen.getByRole('group', { name: 'Plus de gestes' })
+    const entrees = within(menu).getAllByRole('button')
+    expect(entrees.at(-1)).toHaveTextContent('Arrêter le suivi')
+    expect(erreurs).not.toHaveBeenCalled()
+    erreurs.mockRestore()
+  })
+})
+
+describe('LigneSuivi — le focus', () => {
+  const plus = () => bouton(`Plus de gestes pour ${ETAPE.lead_nom}`)
+  const menu = () => screen.queryByRole('group', { name: 'Plus de gestes' })
+
+  it('Échap dans « ⋯ » le ferme et rend le focus à son bouton', () => {
+    monter()
+    fireEvent.click(plus())
+    const entree = within(menu()).getByRole('button', { name: 'Passer' })
+    entree.focus()
+    fireEvent.keyDown(entree, { key: 'Escape' })
+    expect(menu()).not.toBeInTheDocument()
+    expect(plus()).toHaveFocus()
+  })
+
+  it('un clic dehors ferme « ⋯ », un clic dedans non', () => {
+    monter()
+    fireEvent.click(plus())
+    fireEvent.pointerDown(menu())
+    expect(menu()).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(menu()).not.toBeInTheDocument()
+  })
+
+  it('un geste activé au clavier mène le focus dans le panneau ouvert', async () => {
+    monter()
+    bouton('Client joint').focus()
+    fireEvent.click(bouton('Client joint'))
+    await waitFor(() => expect(document.activeElement.closest('[data-dessous]')).not.toBeNull())
+    expect(document.activeElement.matches('input, textarea, select')).toBe(true)
+  })
+
+  it('Échap pendant la saisie du motif d’arrêt ne perd pas le motif tapé', () => {
+    monter({}, { pied: <AnnulerArreterControl etape={ETAPE} onAnnuler={vi.fn()} onArreter={vi.fn()} /> })
+    fireEvent.click(plus())
+    fireEvent.click(bouton('Arrêter le suivi'))
+    const motif = screen.getByTestId('cad50-arreter-motif')
+    fireEvent.change(motif, { target: { value: 'Client injoignable' } })
+    fireEvent.keyDown(motif, { key: 'Escape' })
+    expect(screen.getByTestId('cad50-arreter-motif')).toHaveValue('Client injoignable')
+  })
+})
+
+describe('LigneSuivi — une étape à venir n’offre aucun geste verrouillé', () => {
+  const offerts = () => within(ligne().querySelector('.cs-ligne__gestes')).getAllByRole('button')
+    .map((b) => b.textContent.trim()).filter(Boolean)
+
+  it('un appel : « Appeler » et « Reporter » seuls, la raison du verrou lue à l’ouverture', () => {
+    monter({}, { enAvance: true })
+    expect(offerts()).toEqual(['Appeler', 'Reporter'])
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    expect(within(screen.getByRole('group', { name: 'Plus de gestes' })).queryByRole('button', { name: /Classer|Passer/ })).not.toBeInTheDocument()
+    fireEvent.click(phraseDeLigne())
+    expect(screen.getByTestId('touche-en-avance')).toHaveTextContent('Étape à venir')
+  })
+
+  it('un message pas encore ouvert : « WhatsApp » et « Reporter » seuls', () => {
+    monter({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone }, { enAvance: true })
+    expect(offerts()).toEqual(['WhatsApp', 'Reporter'])
+  })
+
+  it('un message déjà ouvert depuis l’ERP : les réponses restent offertes', () => {
+    monter({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone, message_ouvert_le: '2026-01-05T09:00:00Z' }, { enAvance: true })
+    expect(offerts()).toContain('Le client a répondu')
+  })
+})
