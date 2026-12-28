@@ -313,6 +313,7 @@ DEVISE = "MAD"
 LANGUE_SORTIE = i18n_labels.LANGUE_DE_REPLI
 LIBELLES_DOC = i18n_labels.libelles(i18n_labels.LANGUE_DE_REPLI)
 PAGES_TOTAL = 3                # nombre réel de pages (+1 étude, +1 annexe PV46)
+ANNEXE_MESUREE = False         # K1 — l'annexe passe-t-elle sur une page de plus au lieu d'être coupée ?
 PAGE3_NUM = 3                  # numéro de la page de signature
 # PV46 — annexe technique : défauts INERTES (le chemin autonome et tout appel
 # sans les clés du builder rendent exactement le PDF d'aujourd'hui).
@@ -2894,7 +2895,7 @@ def _composition_avec():
     return _L("lg_compo_hybride") if _batterie_differee() else _L("lg_compo_stockage")
 
 
-def page_annexe_technique(design=None, svg=None, titre=""):
+def page_annexe_technique(design=None, svg=None, titre="", bom_max=None):
     """PV46 \u2014 annexe technique : sch\u00e9ma unifilaire + nomenclature \u00e9lectrique.
 
     Rendue depuis ``devis.electrical_design`` (PV41) et le SVG du sch\u00e9ma, tous
@@ -2923,8 +2924,9 @@ def page_annexe_technique(design=None, svg=None, titre=""):
     # coupée à 22 lignes sans mention ni marqueur : le lecteur croyait
     # tenir la liste complète des composants.
     _bom = [it for it in (design.get("bom") or []) if isinstance(it, dict)]
-    _bom_reste, lignes = max(0, len(_bom) - BOM_MAX_LIGNES), []
-    for item in _bom[:BOM_MAX_LIGNES]:
+    _max = BOM_MAX_LIGNES if bom_max is None else bom_max  # K1 — les pages mesurées portent toutes les lignes
+    _bom_reste, lignes = max(0, len(_bom) - _max), []
+    for item in _bom[:_max]:
         if not isinstance(item, dict):
             continue
         quantite = item.get("quantite")
@@ -3127,9 +3129,9 @@ def build_html():
     img_roi = ("" if (_sans_economies or not _courbes_roi_tracables())
                else make_chart_roi())
     img_mon = "" if (_sans_economies or not SHOW_MONTHLY) else make_chart_monthly()
-    etude_html = page_etude() if etude_rendue() else ""
     annexe_html = (pages_annexe_technique(sys.modules[__name__])
                    if (INCLUDE_ANNEXE and ELECTRICAL_DESIGN) else "")
+    etude_html = page_etude() if etude_rendue() else ""
     # CAL182 — la planche s'intercale APRÈS l'annexe, avant la signature :
     # l'ordre du document va du commercial au technique, puis à l'engagement.
     calepinage_html = (page_calepinage()
@@ -3856,7 +3858,7 @@ def apply_quote_data(data: dict) -> None:
     DATE_ACCEPTATION = (data.get("date_acceptation") or "")
 
     # Numérotation = nombre RÉEL de pages rendues (l'étude entre les pages 2 et 3 → 4).
-    global PAGES_TOTAL, PAGE3_NUM
+    global PAGES_TOTAL, PAGE3_NUM, ANNEXE_MESUREE
     from .legacy_etude import etude_rendue  # RPDF20 — étude sans contenu ⇒ ni rendue ni comptée
     _full = data.get("pdf_mode", "full") == "full"
     _with_etude = etude_rendue() and _full
@@ -3870,6 +3872,7 @@ def apply_quote_data(data: dict) -> None:
     PAGES_TOTAL = (3 + (1 if _with_etude else 0) + (nombre_pages_annexe(ANNEXES_OPTIONS) if _with_annexe else 0)
                    + (1 if _with_calepinage else 0))
     PAGE3_NUM = PAGES_TOTAL
+    ANNEXE_MESUREE = bool(data.get("schema_electrique_annexe"))  # K1 — l'annexe d'un devis signé avant : inchangée
     # ERR37 — escape user text in line items at the ingestion boundary so every
     # downstream renderer (full + one-page) emits safe HTML.
     # QJR408 — PLUS AUCUNE SECONDE PASSE DE CLASSIFICATION ICI : le tableau

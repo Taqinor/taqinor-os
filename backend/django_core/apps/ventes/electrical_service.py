@@ -1917,30 +1917,42 @@ def _rendre_schema_de_l_annexe(devis, document, langue, largeur_px, hauteur_max_
     return rendre_schema_electrique_svg(document, langue, largeur_px)
 
 
-def rendre_schema_electrique_du_devis(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None):
-    """SCHEL-B4 — le SVG du schéma électrique de l'option RANGÉE (celle que
-    l'annexe PV46 dessine aujourd'hui), ou ``""``. Comme la planche d'hier
+def rendre_schema_electrique_du_devis(devis, **dessin):
+    """Le SVG seul de :func:`annexe_du_devis`, ``""`` sans schéma dessinable."""
+    return annexe_du_devis(devis, **dessin)["sld_svg"]
+
+
+def annexe_du_devis(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None):
+    """``{electrical_design, sld_svg}`` de l'annexe d'une page.
+
+    SCHEL-B4 — le SVG du schéma électrique de l'option RANGÉE (celle que
+    l'annexe PV46 dessine aujourd'hui), ou ``""``, et la conception rangée avec un bordereau
+    aux organes de CE dessin (``bordereau_du_dessin``). Comme la planche d'hier
     (PVFCH-ANNEXE), une option sans étude dessinable n'imprime AUCUN schéma —
     jamais le champ sans découpage sur une pièce technique. Lecture pure.
     Dessin : :func:`_rendre_schema_de_l_annexe` (``hauteur_max_px`` : la
     hauteur au plus du dessin en blocs d'un devis ouvert)."""
     from core.electrique.schema_electrique import OPTIONS, SOURCE_LIGNES_DEVIS
 
+    from apps.ventes.quote_engine.annexe_options import bordereau_du_dessin
+
+    design = getattr(devis, "electrical_design", None)
     variante = next((v for v, imposee in _variantes_du_schema(devis) if not imposee), None)
     if variante is None:
-        return ""
+        return {"electrical_design": design, "sld_svg": ""}
     documents = {cle: None for cle in OPTIONS}
     documents[_cle_option(variante)] = _document_de_l_option(devis, variante, False, False)[0]
     doc = documents[_cle_option(variante)]
     if not doc or doc.get("source") == SOURCE_LIGNES_DEVIS:
-        return ""                    # testé AVANT toute fusion du calepinage
+        return {"electrical_design": design, "sld_svg": ""}  # testé AVANT toute fusion du calepinage
     try:
         _chaines_du_calepinage(devis, documents)
     except _LECTURE_CALEPINAGE_RATEE:
         logger.warning("SCHEL-B4 : chaînes du calepinage illisibles pour %s",
                        getattr(devis, "reference", "?"), exc_info=True)
-    return _rendre_schema_de_l_annexe(devis, documents[_cle_option(variante)], langue,
-                                      largeur_px, hauteur_max_px)
+    doc = documents[_cle_option(variante)]
+    return {"electrical_design": bordereau_du_dessin(design, doc),
+            "sld_svg": _rendre_schema_de_l_annexe(devis, doc, langue, largeur_px, hauteur_max_px)}
 
 
 def annexes_par_option(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None):
@@ -1954,6 +1966,8 @@ def annexes_par_option(devis, *, langue="fr", largeur_px=None, hauteur_max_px=No
     :func:`_rendre_schema_de_l_annexe`."""
     from core.electrique.schema_electrique import OPTIONS, SOURCE_LIGNES_DEVIS
 
+    from apps.ventes.quote_engine.annexe_options import bordereau_du_dessin
+
     from apps.ventes.conceptions_options import _conceptions_figees
     figees = _conceptions_figees(devis)
     if not figees:
@@ -1966,7 +1980,7 @@ def annexes_par_option(devis, *, langue="fr", largeur_px=None, hauteur_max_px=No
                and origines.get(cle) == _ORIGINE_RANGEE and designs.get(cle)]
     if len(rangees) < 2:
         return []
-    return [{"option": cle, "electrical_design": designs[cle],
+    return [{"option": cle, "electrical_design": bordereau_du_dessin(designs[cle], documents[cle]),
              "sld_svg": _rendre_schema_de_l_annexe(devis, documents[cle], langue, largeur_px,
                                                    hauteur_max_px)}
             for cle in rangees]
