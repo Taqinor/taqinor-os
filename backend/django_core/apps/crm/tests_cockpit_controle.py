@@ -1853,52 +1853,89 @@ class SchemaDuControleTests(_Base):
         operation = schema['paths'][URL]['get']
         return {p['name']: p['schema'] for p in operation['parameters']}
 
-    def test_les_bornes_publiees_sont_celles_de_la_vue(self):
-        from .controle_listes import LISTES
+    def _statut(self, **requete):
+        return self.api.get(URL, requete).status_code
 
-        publies = self._parametres()
-        entier = publies['page']['anyOf'][0]
-        self.assertEqual(
-            (entier['type'], entier['minimum'], entier['maximum']),
-            ('integer', 1, 10 ** 18 - 1))
-        self.assertEqual(sorted(publies['jours']['enum']), [7, 14, 30])
-        self.assertEqual(publies['owner']['minimum'], 1)
-        self.assertEqual(sorted(publies['liste']['enum']), sorted(LISTES))
-
-    def test_la_vue_refuse_ce_que_le_schema_exclut(self):
-        for page in ('0', '-1', str(10 ** 18)):
+    def test_les_bornes_de_page_publiees_sont_celles_de_la_route(self):
+        entier = self._parametres()['page']['anyOf'][0]
+        self.assertEqual(entier['type'], 'integer')
+        mini, maxi = entier['minimum'], entier['maximum']
+        for page, statut in ((mini - 1, 400), (mini, 200), (maxi, 200),
+                             (maxi + 1, 400), ('', 200)):
             resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
-            self.assertEqual(resp.status_code, 400, page)
-            self.assertIn('page', resp.data['erreurs'], page)
-        for page in ('1', str(10 ** 18 - 1), ''):
-            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
-            self.assertEqual(resp.status_code, 200, page)
+            self.assertEqual(resp.status_code, statut, page)
+            if statut == 400:
+                self.assertIn('page', resp.data['erreurs'], page)
+
+    def test_les_periodes_publiees_sont_celles_que_la_route_sert(self):
+        publies = self._parametres()['jours']['enum']
+        self.assertEqual(sorted(publies), sorted(cs.JOURS_AUTORISES))
+        servies = [n for n in range(-1, max(publies) + 5)
+                   if self._statut(jours=n) == 200]
+        self.assertEqual(servies, sorted(publies))
+
+    def test_le_responsable_publie_commence_ou_la_route_accepte(self):
+        mini = self._parametres()['owner']['minimum']
+        self.assertEqual(self._statut(owner=mini - 1), 404)
+        self.assertEqual(self._statut(owner=mini - 2), 400)
+        self.assertEqual(self._statut(owner=self.acteur.pk), 200)
+        self.assertGreaterEqual(self.acteur.pk, mini)
+
+    def test_les_listes_publiees_sont_celles_que_la_route_ouvre(self):
+        """Les candidates viennent des NOMBRES servis, pas du schéma seul."""
+        publies = self._parametres()['liste']['enum']
+        controle = self.api.get(URL).data
+        nombres = (set(controle['exceptions'])
+                   | set(controle['verdict']['comptes']))
+        candidates = nombres | set(publies) | {'inventee', ''}
+        ouvertes = {cle for cle in candidates
+                    if self._statut(liste=cle) == 200}
+        self.assertEqual(ouvertes, set(publies))
+        self.assertEqual(nombres - ouvertes, {'total'})
+
+    def test_les_segments_publies_sont_ceux_que_la_route_accepte(self):
+        publies = self._parametres()['segment']['enum']
+        self.assertEqual(sorted(publies), sorted(cs.SEGMENTS_ADMIS))
+        candidates = (set(publies) | set(Lead.TypeInstallation.values)
+                      | {'inventee', publies[0].upper()})
+        acceptes = set()
+        for segment in candidates:
+            resp = self.api.get(URL, {'segment': segment})
+            if resp.status_code == 200:
+                self.assertEqual(resp.data['segment'], segment)
+                acceptes.add(segment)
+            else:
+                self.assertIn('segment', resp.data['erreurs'], segment)
+        self.assertEqual(acceptes, set(publies))
 
 
-class ListeDerriereLeNombreTests(_Base):
-    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
+class _JeuDesListes(_Base):
+    """Le jeu qui peuple chaque liste de ``?liste=`` et sa lecture entière."""
+
+    def _dossiers(self, proprietaire):
+        """Au moins une ligne dans chacune des listes, chez ``proprietaire``."""
+        lead = self._lead(owner=proprietaire)
+        self._fait(lead, _jour(-9))
+        self._fait(lead, _jour(-5), outcome='non_joint')
+        self._etape(lead, _jour(-2))
+        self._etape(lead, _jour(-1), nb_reports=2)
+        self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
+        for statut in (RelanceEtape.Statut.SAUTEE,
+                       RelanceEtape.Statut.ANNULEE):
+            RelanceEtape.objects.filter(pk=self._etape(
+                lead, _jour(-3), statut=statut).pk).update(
+                    traite_le=_a(_jour(-3)))
+        self._lead(owner=proprietaire, stage=stages.NEW, cree_le=_a(_jour(-6)))
+        self._lead(owner=proprietaire, parc_etat='standby',
+                   parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
+        journaliser_mise_au_froid(
+            self._lead(owner=proprietaire, stage=stages.COLD),
+            RAISON_FROID_REVEILS)
 
     def _jeu(self):
         autre = self._utilisateur('collegue')
         for proprietaire in (self.acteur, autre):
-            lead = self._lead(owner=proprietaire)
-            self._fait(lead, _jour(-9))
-            self._fait(lead, _jour(-5), outcome='non_joint')
-            self._etape(lead, _jour(-2))
-            self._etape(lead, _jour(-1), nb_reports=2)
-            self._devis(lead, _jour(2), cree_le=_a(_jour(-4)))
-            for statut in (RelanceEtape.Statut.SAUTEE,
-                           RelanceEtape.Statut.ANNULEE):
-                RelanceEtape.objects.filter(pk=self._etape(
-                    lead, _jour(-3), statut=statut).pk).update(
-                        traite_le=_a(_jour(-3)))
-            self._lead(owner=proprietaire, stage=stages.NEW,
-                       cree_le=_a(_jour(-6)))
-            self._lead(owner=proprietaire, parc_etat='standby',
-                       parc_raison='plus_tard_date', parc_jusqu_au=_jour(-9))
-            journaliser_mise_au_froid(
-                self._lead(owner=proprietaire, stage=stages.COLD),
-                RAISON_FROID_REVEILS)
+            self._dossiers(proprietaire)
         lead = self._lead()
         for _ in range(cl.PAR_PAGE + 5):
             self._fait(lead, _jour(-4))
@@ -1910,10 +1947,11 @@ class ListeDerriereLeNombreTests(_Base):
                 **{nom: controle['verdict']['comptes'][nom]
                    for nom in cl.SORTS}}
 
-    def _toutes_les_lignes(self, filtre, cle):
+    def _toutes_les_lignes(self, filtre, cle, api=None):
         lignes, page = [], 1
         while True:
-            resp = self.api.get(URL, {**filtre, 'liste': cle, 'page': page})
+            resp = (api or self.api).get(
+                URL, {**filtre, 'liste': cle, 'page': page})
             self.assertEqual(resp.status_code, 200, resp.data)
             self.assertLessEqual(len(resp.data['liste']['lignes']), cl.PAR_PAGE)
             bloc = resp.data['liste']
@@ -1921,6 +1959,16 @@ class ListeDerriereLeNombreTests(_Base):
             if len(lignes) >= bloc['total'] or not bloc['lignes']:
                 return bloc['total'], lignes
             page += 1
+
+    def _api_de(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+
+class ListeDerriereLeNombreTests(_JeuDesListes):
+    """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
 
     def test_chaque_liste_a_autant_de_lignes_que_son_nombre(self):
         autre = self._jeu()
@@ -1969,12 +2017,6 @@ class ListeDerriereLeNombreTests(_Base):
         self.assertEqual(resp.status_code, 400, resp.data)
         self.assertEqual(resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})
 
-    def _api_de(self, user):
-        api = APIClient()
-        api.credentials(
-            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
-        return api
-
     def test_hors_role_recoit_le_meme_400_de_liste_et_de_page(self):
         """L5S-277 — une clé ou une page hors contrat est refusée du même
         corps quel que soit le rôle ; les autres paramètres restent non lus
@@ -1994,3 +2036,99 @@ class ListeDerriereLeNombreTests(_Base):
                     resp = client.get(URL, requete)
                     self.assertEqual(resp.status_code, 400, resp.data)
                     self.assertEqual(resp.data['erreurs'], erreurs)
+
+
+class IsolationDesListesTests(_JeuDesListes):
+    """L5S-278 — deux sociétés, deux portées : aucune liste, à aucune page, ne
+    montre une fiche de l'autre société ni hors de la portée du lecteur."""
+
+    def _restreint(self, nom):
+        role = Role.objects.create(
+            company=self.company, nom=f'Soi {nom} {self.n}',
+            permissions=['crm_voir', 'records_scope_soi'], est_systeme=False)
+        return self._utilisateur(nom, role=role, role_legacy='responsable')
+
+    def _peupler(self, proprietaire):
+        """Toutes les listes, plus une deuxième page de ``faites`` ; rend les
+        fiches de ``proprietaire``."""
+        self._dossiers(proprietaire)
+        lead = self._lead(owner=proprietaire)
+        for _ in range(cl.PAR_PAGE + 5):
+            self._fait(lead, _jour(-4))
+        return set(Lead.objects.filter(owner=proprietaire)
+                   .values_list('pk', flat=True))
+
+    def _autre_societe(self):
+        """Le même jeu dans une seconde société : ``(responsable, fiches)``."""
+        company, acteur = self.company, self.acteur
+        self.company = Company.objects.create(
+            nom=f'Cockpit controle voisine {self.n}',
+            slug=f'cockpit-controle-voisine-{self.n}')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        self.acteur = etranger = self._utilisateur(
+            'voisine', role_legacy='responsable')
+        fiches = self._peupler(etranger)
+        self.company, self.acteur = company, acteur
+        return etranger, fiches
+
+    def test_aucune_liste_ne_sort_de_la_societe_ni_de_la_portee(self):
+        moi, collegue = self._restreint('soi'), self._restreint('pair')
+        miennes, siennes = self._peupler(moi), self._peupler(collegue)
+        etranger, etrangeres = self._autre_societe()
+        lecteurs = (
+            ('soi', moi, miennes, 'mes_dossiers'),
+            ('collegue', collegue, siennes, 'mes_dossiers'),
+            ('voisine', etranger, etrangeres, 'toute_la_societe'),
+            ('societe', self.acteur, miennes | siennes, 'toute_la_societe'))
+        for nom, user, permises, portee in lecteurs:
+            api = self._api_de(user)
+            controle = api.get(URL).data
+            self.assertEqual(controle['portee'], portee, nom)
+            nombres = self._nombres(controle)
+            for cle in cl.LISTES:
+                with self.subTest(lecteur=nom, liste=cle):
+                    total, lignes = self._toutes_les_lignes({}, cle, api)
+                    vues = {ligne['lead'] for ligne in lignes}
+                    self.assertTrue(vues)
+                    self.assertEqual(vues - permises, set())
+                    self.assertEqual((total, len(lignes)),
+                                     (nombres[cle], nombres[cle]))
+        for cle in cl.LISTES:
+            with self.subTest(owner_hors_portee=cle):
+                resp = self._api_de(moi).get(
+                    URL, {'liste': cle, 'owner': collegue.pk})
+                self.assertEqual(resp.status_code, 404, resp.data)
+
+
+class BudgetDesListesTests(_JeuDesListes):
+    """L5S-278 — le nombre de requêtes d'une page ne suit pas la base."""
+
+    def _requetes(self):
+        comptes = {}
+        for cle in cl.LISTES:
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.api.get(URL, {'liste': cle})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            comptes[cle] = (len(ctx.captured_queries),
+                            len(resp.data['liste']['lignes']),
+                            resp.data['liste']['total'])
+        return comptes
+
+    def test_budget_d_une_page_de_chaque_liste(self):
+        for _ in range(cl.PAR_PAGE):
+            self._dossiers(self.acteur)
+        self._requetes()  # échauffement
+        pleine = self._requetes()
+        for _ in range(30):
+            self._dossiers(self.acteur)
+        grosse = self._requetes()
+        for cle in cl.LISTES:
+            with self.subTest(liste=cle):
+                self.assertEqual(pleine[cle][1], cl.PAR_PAGE)
+                self.assertEqual(grosse[cle][1], cl.PAR_PAGE)
+                self.assertGreater(grosse[cle][2], pleine[cle][2])
+                # Mesuré : une page d'étapes lit ses lignes en une requête de
+                # plus que les listes d'exceptions, déjà lues pour le nombre.
+                attendu = 29 if cle in cl.SORTS else 28
+                self.assertEqual((pleine[cle][0], grosse[cle][0]),
+                                 (attendu, attendu))
