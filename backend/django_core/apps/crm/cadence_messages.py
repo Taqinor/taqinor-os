@@ -1042,7 +1042,7 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
             wa_url = wa_url.split('?text=')[0]
     else:
         wa_url = build_wa_url(phone, message)
-    return {
+    return _avec_langue_manquante({
         'message': message,
         'wa_url': wa_url,
         'langue': langue,
@@ -1067,7 +1067,15 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
         'objet': objet if est_email else '',
         'mailto_url': (_mailto_url(lead, objet, message, user)
                        if est_email else None),
-    }
+    })
+
+
+def _avec_langue_manquante(rendu):
+    """L5S-073 — ``langue_manquante: 'darija'`` quand le texte demandé en
+    darija n'existe pas (le français part) ; la clé est ABSENTE sinon."""
+    if rendu['repli_langue'] and rendu['langue'] == 'darija':
+        rendu['langue_manquante'] = 'darija'
+    return rendu
 
 
 def _mailto_url(lead, objet, corps, user):
