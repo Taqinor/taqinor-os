@@ -387,6 +387,11 @@ _NOTES_MOTEUR = (
     NOTE_RELEVE_POINT_EAU)
 #: Mots de métier interne qu'aucune phrase servie ne reprend.
 _MOTS_INTERNES = re.compile(r'\b(touches?|cadences?)\b', re.IGNORECASE)
+#: La fin de validité d'un devis se dit à partir de ces jours avant (EX-15).
+_PREAVIS_VALIDITE = 3
+#: Les devis partis chez le client, seuls à avoir une validité à dire.
+_DEVIS_PARTIS = ('envoye', 'expire')
+_JAMAIS_OUVERT = 'Devis envoyé, jamais ouvert : renvoyez-lui le lien.'
 _JOURS = ('lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi',
           'dimanche')
 
@@ -462,10 +467,72 @@ def _raison_ordinaire(etape):
     return _RAISONS.get(type_etape(etape)) or _RAISONS_PAR_CANAL[_canal(etape)]
 
 
-def _phrase_de(etape, maintenant, *, reponse=None, remarque='', devis=''):
+def _validites(etapes):
+    """``{devis_id: date de fin de validité}`` des devis partis chez le client.
+    Sans date posée, le délai de la société se lit UNE fois."""
+    from apps.ventes.selectors import date_validite_effective
+
+    delais, validites = {}, {}
+    for etape in etapes:
+        devis = etape.devis if etape.devis_id else None
+        if devis is None or devis.statut not in _DEVIS_PARTIS:
+            continue
+        if devis.date_validite or not devis.date_creation:
+            validites[devis.pk] = devis.date_validite
+            continue
+        creation = devis.date_creation.date()
+        if devis.company_id not in delais:
+            fin = date_validite_effective(devis)
+            delais[devis.company_id] = fin and fin - creation
+        if delais[devis.company_id] is not None:
+            validites[devis.pk] = creation + delais[devis.company_id]
+    return validites
+
+
+def _dans(jours):
+    if jours < 2:
+        return "aujourd'hui" if jours == 0 else 'demain'
+    return f'dans {jours} jours'
+
+
+def _phrase_du_devis(lu, fin, rouvert, jour):
+    """Ce que le devis a de pressant : relu par le client, ou près de sa fin de
+    validité (``fin``) ; ``''`` sinon. ``lu`` : ses lectures. Pure."""
+    reste = (fin - jour).days if fin else None
+    bientot = reste is not None and 0 <= reste <= _PREAVIS_VALIDITE
+    if rouvert:
+        vues = f"{lu['nombre_vues']} ouvertures"
+        if bientot:
+            return (f'A rouvert son devis ({vues}) ; '
+                    f'il expire {_dans(reste)}.')
+        if reste is not None and reste < 0:
+            depuis = 'hier' if reste == -1 else f'{-reste} jours'
+            return (f'A rouvert son devis, périmé depuis {depuis} : '
+                    'proposez une mise à jour.')
+        premiere = datetime.datetime.fromisoformat(lu['premiere_consultation'])
+        depuis = _jour_dit(
+            premiere.astimezone(horaires.CASABLANCA).date(), jour)
+        return f'A rouvert son devis : {vues} depuis {depuis}.'
+    if not bientot:
+        return ''
+    if lu is not None and not lu['nombre_vues']:
+        return (f'Le devis expire {_dans(reste)}, jamais ouvert : '
+                'renvoyez le lien.')
+    return f'Le devis expire {_dans(reste)}.'
+
+
+def _jamais_ouvert(etape, lu):
+    """Un lien a été partagé pour ce devis envoyé, et personne ne l'a ouvert."""
+    return bool(lu is not None and not lu['nombre_vues']
+                and etape.devis.statut == 'envoye')
+
+
+def _phrase_de(etape, maintenant, *, reponse=None, remarque='', devis='',
+               jamais_ouvert=False):
     """``{code, texte}`` : la PREMIÈRE phrase qui existe — rappel promis,
-    réponse notée, remarque du responsable, devis, note du report, raison
-    ordinaire. ``reponse`` : ``(instant, corps)``. Pure."""
+    réponse notée, remarque du responsable, devis rouvert ou fin de validité,
+    note du report, raison ordinaire (« jamais ouvert » en est une).
+    ``reponse`` : ``(instant, corps)``. Pure."""
     ouverte = etape.statut == RelanceEtape.Statut.A_FAIRE
     aujourd_hui = aujourd_hui_local(maintenant)
     note = _note_de_la_personne(etape)
@@ -488,6 +555,8 @@ def _phrase_de(etape, maintenant, *, reponse=None, remarque='', devis=''):
     if note and not _MOTS_INTERNES.search(note):
         debut = 'Note du report' if etape.nb_reports else 'Note'
         return {'code': 'note', 'texte': _citer(debut, note)}
+    if ouverte and jamais_ouvert:
+        return {'code': 'devis', 'texte': _JAMAIS_OUVERT}
     return {'code': 'ordinaire', 'texte': _raison_ordinaire(etape)}
 
 
@@ -510,12 +579,20 @@ def phrases_par_etape(contexte, etapes):
     rouverts = _devis_rouverts(etapes, lectures)
     reponses = _reponses_notees(
         [e for e in etapes if e.pk is not None])
-    return {
-        e.pk: _phrase_de(
-            e, maintenant, reponse=reponses.get(e.pk),
-            devis=('A rouvert son devis.'
-                   if e.pk in rouverts and _peut_attendre(e.lead) else ''))
-        for e in etapes}
+    validites = _validites(etapes)
+    jour = aujourd_hui_local(maintenant)
+    phrases = {}
+    for e in etapes:
+        devis, jamais = '', False
+        if e.devis_id and _peut_attendre(e.lead):
+            lu = lectures.get(e.devis_id)
+            devis = _phrase_du_devis(
+                lu, validites.get(e.devis_id), e.pk in rouverts, jour)
+            jamais = _jamais_ouvert(e, lu)
+        phrases[e.pk] = _phrase_de(
+            e, maintenant, reponse=reponses.get(e.pk), devis=devis,
+            jamais_ouvert=jamais)
+    return phrases
 
 
 def lire_la_file(qs, serialiser, company, maintenant):

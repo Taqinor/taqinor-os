@@ -987,3 +987,94 @@ class PhraseDeLaLigneTests(_Base):
         for phrase in phrases.values():
             self.assertTrue(0 < len(phrase['texte']) <= 90, phrase)
             self.assertNotRegex(phrase['texte'].lower(), r'touche|cadence')
+
+
+class ActiviteDuDevisTests(_Base):
+    """L5S-071 — la phrase dit ce que le client fait de son devis."""
+
+    def _devis_envoye(self, *, fin=None, vues=None, statut='envoye'):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, ShareLink
+
+        self.n_devis = getattr(self, 'n_devis', 0) + 1
+        client = Client.objects.create(company=self.company, nom='Essai')
+        devis = Devis.objects.create(
+            company=self.company, client=client, lead=self.lead,
+            reference=f'DEV-L5S071-{self.lead.pk}-{self.n_devis}',
+            taux_tva=20, statut=statut, date_validite=fin)
+        if vues is not None:
+            ShareLink.objects.create(
+                company=self.company, devis=devis, view_count=vues,
+                first_viewed_at=_a(-1) if vues else None,
+                last_viewed_at=_a(0, 9) if vues else None)
+        etape = self._etape(
+            _a(0, 16), cadence='apres_devis', devis=devis)
+        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-3))
+        return etape
+
+    def _phrase(self, etape):
+        resp = self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne['phrase']
+                for ligne in resp.data['results']}[etape.pk]
+
+    def _fin(self, jours):
+        return GEL.date() + datetime.timedelta(days=jours)
+
+    def test_a_quatre_jours_de_la_fin_rien(self):
+        etape = self._devis_envoye(fin=self._fin(4))
+        self.assertEqual(self._phrase(etape)['code'], 'ordinaire')
+
+    def test_a_trois_jours_et_le_jour_meme_la_fin_est_dite(self):
+        for jours, texte in ((3, 'Le devis expire dans 3 jours.'),
+                             (0, "Le devis expire aujourd'hui.")):
+            etape = self._devis_envoye(fin=self._fin(jours))
+            self.assertEqual(
+                self._phrase(etape), {'code': 'devis', 'texte': texte})
+
+    def test_trois_ouvertures_donnent_une_ligne(self):
+        etape = self._devis_envoye(fin=self._fin(10), vues=3)
+        self.assertEqual(self._phrase(etape), {
+            'code': 'devis',
+            'texte': 'A rouvert son devis : 3 ouvertures depuis hier.'})
+        self.assertEqual(self.api.get(URL, {'scope': 'all'}).data['count'], 1)
+
+    def test_un_devis_perime_et_rouvert(self):
+        etape = self._devis_envoye(fin=self._fin(-4), vues=2)
+        self.assertEqual(
+            self._phrase(etape)['texte'],
+            'A rouvert son devis, périmé depuis 4 jours : proposez une mise '
+            'à jour.')
+
+    def test_jamais_ouvert_ne_cree_aucune_etape(self):
+        etape = self._devis_envoye(fin=self._fin(10), vues=0)
+        avant = RelanceEtape.objects.filter(company=self.company).count()
+        self.assertEqual(self._phrase(etape), {
+            'code': 'devis',
+            'texte': 'Devis envoyé, jamais ouvert : renvoyez-lui le lien.'})
+        self.assertEqual(
+            RelanceEtape.objects.filter(company=self.company).count(), avant)
+
+    def test_un_devis_jamais_partage_ne_se_dit_pas_jamais_ouvert(self):
+        etape = self._devis_envoye(fin=self._fin(10))
+        self.assertEqual(self._phrase(etape)['code'], 'ordinaire')
+
+    def test_le_delai_de_la_societe_est_lu_une_fois(self):
+        for _rang in range(2):
+            self._devis_envoye()
+        with CaptureQueriesContext(connection) as deux:
+            self.api.get(URL, {'scope': 'all'})
+        for _rang in range(4):
+            self._devis_envoye()
+        with CaptureQueriesContext(connection) as six:
+            self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(len(six.captured_queries), len(deux.captured_queries))
+
+    def test_les_phrases_du_devis_tiennent_en_90_signes(self):
+        lu = {'nombre_vues': 999, 'premiere_consultation': _a(-60).isoformat()}
+        for jours in (-400, -1, 0, 1, 3, 40, None):
+            for rouvert, lecture in (
+                    (True, lu), (False, {'nombre_vues': 0}), (False, None)):
+                fin = None if jours is None else self._fin(jours)
+                texte = fs._phrase_du_devis(lecture, fin, rouvert, GEL.date())
+                self.assertLessEqual(len(texte), 90, texte)
