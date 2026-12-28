@@ -8,6 +8,7 @@ module ; ``services`` n'en réexporte que ``dater_visite_exemple`` et
 import datetime
 import logging
 
+from django.db.models import F
 from django.utils import timezone
 
 from core.dates import aujourd_hui_local
@@ -544,7 +545,8 @@ def dater_visite_exemple(lead, jour):
     sans note et sans recalage du suivi."""
     type(lead).all_objects.filter(
         pk=lead.pk, company_id=lead.company_id, exemple=True,
-    ).update(visite_prevue_le=jour)
+    ).update(visite_prevue_le=jour, lock_version=F('lock_version') + 1)
+    lead.refresh_from_db(fields=['lock_version'])
     lead.visite_prevue_le = jour
 
 
@@ -553,7 +555,8 @@ def noter_visite_exemple_faite(lead):
     notée faite : écrite comme la date, sans signal, sans note ni suivi."""
     type(lead).all_objects.filter(
         pk=lead.pk, company_id=lead.company_id, exemple=True,
-    ).update(visite_effectuee=True)
+    ).update(visite_effectuee=True, lock_version=F('lock_version') + 1)
+    lead.refresh_from_db(fields=['lock_version'])
     lead.visite_effectuee = True
 
 
