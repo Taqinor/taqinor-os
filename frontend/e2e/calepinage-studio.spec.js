@@ -75,7 +75,7 @@ test('Coque : à 1 180 × 820 (tablette) le panneau d’étape flotte à droite,
   // À la souris, « Plein écran » et la boussole sont SOUS la pile de zoom, jamais dessus.
   const pile = await Promise.all(['.maplibregl-ctrl-top-right .maplibregl-ctrl-group >> nth=0', '.cal-carte-plein-ecran', '#rp9-compass']
     .map((s) => page.locator(s).boundingBox()))
-  for (const [i, b] of pile.slice(1).entries()) expect(b.y).toBeGreaterThanOrEqual(pile[i].y + pile[i].height - 1)
+  for (const [i, b] of pile.slice(1).entries()) expect(b.y).toBeGreaterThanOrEqual(Math.floor(pile[i].y + pile[i].height) - 2) // 2 px : la couture d'une seule pile
   const panneau = page.locator('#rp9-studio-inspecteur')
   await expect(panneau).not.toHaveAttribute('data-tiroir', '1')
   await expect(page.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })).toHaveCount(0)
