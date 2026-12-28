@@ -28,7 +28,7 @@ vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:imag
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
-import { RefusReplie } from './GroupesPretAEnvoyer'
+import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
@@ -1722,5 +1722,11 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
       const geste = screen.getByTestId('cal-docs-lever')
       expect([getComputedStyle(geste).whiteSpace, geste.title]).toEqual(['nowrap', 'Régler : Terre et protections'])
     } finally { style.remove() }
+  })
+  // Rejeux 19 et 20 (e2e) — six points à 69 px faisaient passer la dernière ligne 149 px sous le pied : l'air de la maquette vaut pour trois points au plus.
+  it.each([[3, 'oui'], [4, undefined]])('%i points à régler : lignes aérées = %s', (n, attendu) => {
+    const controles = Array.from({ length: n }, (_, i) => ({ code: `c${i}`, libelle: `Contrôle ${i}`, etat: 'a_regler', valeur_texte: '', cible: { etape: 'toit', onglet: 'pente', champ: '' } }))
+    render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'toit', libelle: 'Toit', controles }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-pret-a-envoyer').dataset.aere).toBe(attendu)
   })
 })

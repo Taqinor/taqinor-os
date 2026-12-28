@@ -31,7 +31,7 @@ import DecorClient from './DecorClient'
     après l'ouverture), pour que la maison entière tienne dans cette zone, avec de l'air, jamais sous une carte.
     Lot 64 (B62-G4-F1) — l'aide « Glissez un doigt » en est : le haut de la zone est son bas MESURÉ, plus un forfait. */
 const PIECES_CLIENT = '[data-testid="client-projet"], [data-testid="client-aide-geste"], [data-testid="client-soleil"], [data-testid="client-tuiles"], [data-testid="cal-vue-client"], [data-testid="client-envoyer-lien"]'
-function margesClient(doc = document) {
+function margesClient(bureau, doc = document) {
   const carte = doc.getElementById('rp9-map')?.getBoundingClientRect()
   const m = { haut: 0, gauche: 0, droite: 0, bas: 0 }
   if (!carte?.width || !carte.height) return m
@@ -42,6 +42,8 @@ function margesClient(doc = document) {
     else if (r.left > carte.left + 0.5 * carte.width && r.top < carte.top + 0.7 * carte.height) m.droite = Math.max(m.droite, carte.right - r.left)
     else if (r.bottom < carte.top + 0.35 * carte.height) m.haut = Math.max(m.haut, r.bottom - carte.top)
   }
+  // L93 (ACAL1838) — la maquette Presentation centre la maison à 612 sur 1440, pas au milieu des 1040 px libres : 184 px gardés à gauche.
+  if (bureau && m.droite) m.gauche = Math.max(m.gauche, 0.1278 * carte.width)
   return m
 }
 
@@ -51,10 +53,10 @@ function margesClient(doc = document) {
     un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas).
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier.
-    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,62 du libre, débord du toit en plus).
+    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,77 du libre, débord du toit en plus).
     ACAL1314 — au téléphone, entre 84 et 82 % de la largeur, une maison à murs hauts rétrécit pour montrer son pied au-dessus de la feuille. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.62 } : { largeurMin: 0.82, largeurMax: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.77 } : { largeurMin: 0.82, largeurMax: 0.84 }), get margesPx() { return margesClient(bureau) },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]
@@ -99,9 +101,17 @@ function useSaisonReelle(saison, date) {
   return saison ?? (date && vue.date === date ? vue.saison : null)
 }
 
+/** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
+const OUVERTURE_ETE = { heure: 12, date: '2027-06-21', saison: 'summer' }
+/** L'instant enregistré (`sunDay` : jour d'une année sans 29 février, 172 = 21 juin, 355 = 21 décembre), tel que la barre le montre. */
+const instantEnregistre = ({ sunDay, sunHour }) => ({
+  heure: Number(sunHour), date: new Date(Date.UTC(2027, 0, Number(sunDay))).toISOString().slice(0, 10),
+  saison: { 172: 'summer', 355: 'winter' }[Number(sunDay)] ?? null,
+})
+
 /** J1 — l'ouverture : été à midi, sauf instant choisi par le commercial (gardé), une fois, la 3D prête.
- *  L93 (ACAL1837) — vrai tant que cet été n'est pas encore posé : la barre le dit dès l'ouverture, au lieu de montrer
- *  l'instant par défaut du constructeur (« 21 décembre ») pendant tout le chargement. */
+ *  L93 (ACAL1837) — rend, tant que la 3D n'est pas prête, l'instant que la vue VA montrer (celui choisi et enregistré, sinon
+ *  l'été à midi) : la barre le dit dès l'ouverture, jamais l'instant par défaut du constructeur (« 21 décembre »). */
 function useEteAMidi(pret, doc) {
   const fait = useRef(false)
   const [pose, setPose] = useState(false)
@@ -113,21 +123,21 @@ function useEteAMidi(pret, doc) {
     gestes.saison('summer')
     gestes.heure(12)
   }, [pret, doc])
-  return !pose && !(doc.etat === 'ok' && instantSoleilChoisi(doc.document))
+  if (pose) return null
+  return doc.etat === 'ok' && instantSoleilChoisi(doc.document) ? instantEnregistre(doc.document.scene) : OUVERTURE_ETE
 }
 
 /** ACAL1838 — les repères de la barre du soleil du bureau : de la borne basse à la borne haute SERVIES par le curseur du constructeur. */
 const reperes = (min, max) => [0, 1, 2, 3, 4].map((i) => Math.round(min + ((max - min) * i) / 4))
 
-/** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
-const OUVERTURE_ETE = { heure: 12, date: '2028-06-21', saison: 'summer' }
 
-function LecteurSoleil({ bureau = false, enOuverture = false }) {
+function LecteurSoleil({ bureau = false, enOuverture = null }) {
   const [etat, rafraichir] = useConstructeur()
   const [touche, setTouche] = useState(false)
   useLayoutEffect(() => { if (!enOuverture) rafraichir() }, [enOuverture, rafraichir])
   const { lecture, min, max, ...vrai } = etat.soleil
-  const { heure, date, saison } = enOuverture && !touche && vrai.heure != null ? OUVERTURE_ETE : vrai
+  const enAttente = Boolean(enOuverture) && !touche && vrai.heure != null
+  const { heure, date, saison } = enAttente ? enOuverture : vrai
   const saisonReelle = useSaisonReelle(saison, date)
   if (heure == null) return null
   const g = (geste) => (...a) => { geste(...a); setTouche(true); rafraichir() }
@@ -148,7 +158,8 @@ function LecteurSoleil({ bureau = false, enOuverture = false }) {
           className="cal-pan-heure" style={{ '--cal-pan-rempli': `${rempli}%` }}
           onChange={(e) => g(gestes.heure)(e.target.value)} />
         {bureau && (
-          <div className="cal-client-soleil-reperes" aria-hidden="true">
+          /* L93 — les bornes du jour montré ne sont servies qu'une fois l'instant posé : muettes d'ici là (elles changeaient trois fois). */
+          <div className="cal-client-soleil-reperes" aria-hidden="true" style={enAttente ? { visibility: 'hidden' } : undefined}>
             {reperes(min, max).map((h) => <span key={h} data-courant={h === Number(heure) ? '' : undefined}>{`${h} h`}</span>)}
           </div>
         )}
@@ -160,8 +171,9 @@ function LecteurSoleil({ bureau = false, enOuverture = false }) {
 
 /** L92L-1 — le décor, son soleil posé pour l'heure et la saison que la scène montre. La formule est celle du constructeur
  *  (`sunDirection`), chargée à part comme le reste du moteur ; absente, le disque reste à sa place de la maquette. */
-function DecorDeLHeure({ latitude, cap, bureau }) {
-  const [{ soleil }] = useConstructeur()
+function DecorDeLHeure({ latitude, cap, bureau, enOuverture }) {
+  const [{ soleil: vrai }] = useConstructeur()
+  const soleil = enOuverture ?? vrai
   const [sunDirection, setSunDirection] = useState(null)
   useEffect(() => {
     let vivant = true
@@ -210,7 +222,7 @@ export default function HabillageClient({
     <>
       {/* Le décor (ciel dégradé, soleil et halo, collines, arbres — maquette TelephoneClient) DERRIÈRE la carte 3D, qui est
           transparente en présentation : posé dans la scène même (parent du nœud des pièces), à z-index -1. */}
-      {noeudScene && createPortal(<DecorDeLHeure latitude={latitudeDuToit(donnees.doc.document)} cap={cap} bureau={bureau} />, noeudScene.parentElement ?? noeudScene)}
+      {noeudScene && createPortal(<DecorDeLHeure latitude={latitudeDuToit(donnees.doc.document)} cap={cap} bureau={bureau} enOuverture={enOuverture} />, noeudScene.parentElement ?? noeudScene)}
       {noeudScene && createPortal(
         <>
           {!pret && (
