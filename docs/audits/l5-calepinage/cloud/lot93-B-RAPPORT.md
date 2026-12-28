@@ -1,5 +1,14 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
+
+Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajusté.
+
+- **Tracé public (3 tests).** Mon « coin double » jugeait à l'écran seulement (14 px). Sur une carte dézoomée, 14 px font des mètres (3,5 m au zoom 18, 7 m au zoom 17) : deux vrais coins voisins étaient avalés. Désormais il faut AUSSI être à moins de 1,5 m du coin déjà posé.
+- **Visionneuse publique (1 test).** Ma relecture du style prenait « la carte accepte la couche » pour la preuve que le style est revenu. Or MapLibre crée un style VIDE et accepte : la maison sur du vide, sans repli. Désormais le fond doit être là (`getStyle()` rend des calques) ; sinon le repli part au bout de 5 s, comme avant.
+- Deux gardes ajoutées, rouges sur l'ancien code (avec les 4 autres : 6 rouges), vertes ensuite.
+- `cd apps/web && npx vitest run` : `Test Files 366 passed (366)`, `Tests 11775 passed (11775)`.
+
 ## LOT 94 — points faits (tenu à chaque poussée)
 
 | Point | État |

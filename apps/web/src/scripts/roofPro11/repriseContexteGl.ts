@@ -16,6 +16,7 @@ interface CarteGl {
   getLayer(id: string): unknown;
   addLayer(couche: never): unknown;
   isStyleLoaded(): unknown;
+  getStyle?(): { layers?: unknown[] } | undefined;
   triggerRepaint(): void;
 }
 type Minuterie = ReturnType<typeof setTimeout>;
@@ -54,11 +55,16 @@ export function surveillerContexteGl(map: CarteGl, h: {
     }
   };
   // L94 (Q1) — `style.load` peut être passé avant qu'on l'attende (perte pendant l'ouverture) : le style est relu jusqu'à ce qu'il
-  // soit là. `isStyleLoaded()` reste faux tant que des tuiles chargent : `addLayer` seul dit si le style accepte la couche.
+  // soit là. `isStyleLoaded()` reste faux tant que des tuiles chargent ; `getStyle()` ne rend le fond qu'une fois le style relu.
+  // `addLayer` seul ne prouve rien : sans style, MapLibre en crée un VIDE et l'accepte (la maison sur du vide, sans repli).
   const insister = () => {
     if (fini || garde === null) return;
     if (map.isStyleLoaded()) { reprendre(); return; }
-    try { reposerCouche(map, h.couche, h.rejouer); lever(); } catch { setTimeout(insister, 250); }
+    try {
+      if (!map.getStyle?.()?.layers?.length) throw new Error('style pas encore revenu');
+      reposerCouche(map, h.couche, h.rejouer);
+      lever();
+    } catch { setTimeout(insister, 250); }
   };
   const surRetour = () => {
     lever();

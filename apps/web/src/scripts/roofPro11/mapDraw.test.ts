@@ -522,7 +522,7 @@ describe('T4-B4-005 — recliquer le premier coin ferme le tracé, jamais un som
   // Projection Web Mercator (tuiles de 512 px, comme `metresParPixel`) : le point ÉCRAN d'un clic, comme MapLibre le
   // donne (`e.point`). Seul un clic (il porte son point écran) peut fermer, sur la pastille du 1ᵉʳ coin
   // (VERTEX_GRAB_PX = 14 px au zoom courant).
-  const ZOOM = 20;
+  let ZOOM = 20;
   const projeter = (ll: [number, number] | { lng: number; lat: number }) => {
     const [lng, lat] = Array.isArray(ll) ? ll : [ll.lng, ll.lat];
     const monde = 512 * 2 ** ZOOM;
@@ -567,6 +567,18 @@ describe('T4-B4-005 — recliquer le premier coin ferme le tracé, jamais un som
     expect(ctx.vertices).toEqual([[-7.6, 33.5], [-7.5999, 33.5], [-7.5999, 33.50008]]);
     cliquer(draw, [-7.5999 - 0.0000135, 33.50008]); // ≈ 20 px : un vrai coin
     expect(ctx.vertices).toHaveLength(4);
+  });
+
+  it('L94 (W1) — carte dézoomée (simulateur public) : deux coins à 5 m, qui se touchent à l’écran, restent deux coins', () => {
+    ZOOM = 17;
+    try {
+      const { draw, ctx } = monter();
+      ctx.vertices.length = 0;
+      cliquer(draw, [-7.6, 33.5]);
+      cliquer(draw, [-7.6, 33.5 + 0.000045]); // 5 m : 10 px d'écran à ce zoom
+      cliquer(draw, [-7.6, 33.5 + 0.000045]); // le vrai double appui, lui, ne compte pas
+      expect(ctx.vertices).toHaveLength(2);
+    } finally { ZOOM = 20; }
   });
 
   it('hors de la pastille (≈ 20 px) ou sans point écran (clavier) : un coin est posé, jamais une fermeture', () => {
