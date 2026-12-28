@@ -2032,3 +2032,12 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
   parcourt les réponses réelles des routes du suivi (refus 400/409 de « Fait », « Annuler », « Reporter », causes,
   motifs) et n'y trouve ni « touche » ni « cadence » ; les phrases sont réécrites (« étape », « relance », « suivi ») ;
   aucun nom interne (fichier, fonction, clé d'API) ne change.
+
+- [ ] **L5S-270** (COMPORTEMENT, PR serveur après la fusion du lot L5F-296 de la session fiche ; suite de L5S-263)
+  La liste « Fiches passées au Froid » recevra les mises au Froid faites à la main, dont la raison est un CODE de
+  `Lead.ParcRaison` (injoignable, pas_maintenant_sans_date, budget, trop_cher, concurrent, achete_ailleurs,
+  non_proprietaire, pas_de_toit, technique, faux_numero, doublon, test, archive_odoo, liste_froide_sans_reponse).
+  **Fini quand** : `controle_listes.mises_au_froid` sert toujours une phrase française (libellé du code, phrase du
+  moteur inchangée, « autre raison » pour un code inconnu, jamais la clé brute) ; un test par code et un du repli.
+  Forme convenue avec la fiche : `parquer_lead(..., ligne_controle=False)` par défaut, `True` pour les gestes d'une
+  personne ; nos quatre appels du moteur ne changent pas ; fiche créée directement au Froid = aucune ligne.
