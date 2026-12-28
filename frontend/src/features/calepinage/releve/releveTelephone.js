@@ -338,7 +338,7 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
   // terminé : « Elles partiront » n'est dit qu'une fois ce relevé en file.
   if (n && m) {
     return `${n === 1 ? '1 photo' : `${n} photos`} et ${compte} gardées sur ce téléphone. ${releveEnFile ? 'Elles partiront dès le retour du réseau.'
-      : `« Terminer le relevé » enregistre ${m === 1 ? 'la mesure' : 'les mesures'}.`}`
+      : `«\u00a0Terminer le relevé\u00a0» enregistre ${m === 1 ? 'la mesure' : 'les mesures'}.`}`
   }
   let texte = ''
   if (releveEnFile) {

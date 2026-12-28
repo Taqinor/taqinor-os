@@ -1583,9 +1583,9 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
 
   it('L93 (ACAL1836) : photos et mesures en UNE phrase ; « Elles partiront » seulement une fois le relevé en file', () => {
     expect(noteHorsLigne(2, false, true, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
-    expect(noteHorsLigne(2, false, false, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. « Terminer le relevé » enregistre la mesure.')
+    expect(noteHorsLigne(2, false, false, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. «\u00a0Terminer le relevé\u00a0» enregistre la mesure.')
     expect(noteHorsLigne(2, false)).toBe('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
-    expect(noteHorsLigne(1, true, false, 3)).toBe('1 photo et 3 mesures gardées sur ce téléphone. « Terminer le relevé » enregistre les mesures.')
+    expect(noteHorsLigne(1, true, false, 3)).toBe('1 photo et 3 mesures gardées sur ce téléphone. «\u00a0Terminer le relevé\u00a0» enregistre les mesures.')
   })
 
   it('Lot 22 — une photo refusée avec un champ nommé : le texte du serveur, jamais le nom du champ', async () => {
