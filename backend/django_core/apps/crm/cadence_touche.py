@@ -722,9 +722,13 @@ def annuler_touche_relance(etape, user):
         # qui n'annule que les touches encore À FAIRE. Défaire l'avance AVANT
         # de rouvrir les touches les met donc hors de sa portée ; l'inverse les
         # aurait refermées dans la seconde.
+        cloture = _activite_de_cloture(etape, debut=debut, fin=fin)
         mouvement_defait = _defaire_avance_funnel(
-            lead, user, mouvements, debut=debut, fin=fin,
-            cloture=_activite_de_cloture(etape, debut=debut, fin=fin))
+            lead, user, mouvements, debut=debut, fin=fin, cloture=cloture)
+        # L5S-060 — la ligne d'historique du geste reste, sans son issue :
+        # aucune mesure ne compte plus une réponse qu'on vient d'annuler.
+        if cloture is not None and cloture.outcome:
+            LeadActivity.objects.filter(pk=cloture.pk).update(outcome='')
         supprimees = sorted(
             (e.libelle or e.get_canal_display())
             for e in nees.only('libelle', 'canal'))

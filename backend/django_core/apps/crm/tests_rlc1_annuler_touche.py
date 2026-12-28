@@ -596,6 +596,26 @@ class ResteApresAnnulationTests(_Base):
         etape.refresh_from_db()
         self.assertEqual(etape.outcome, '')
 
+    def test_le_controle_ne_compte_plus_le_client_joint(self):
+        """« Joint » puis « Annuler » : la cohorte du contrôle revient à 0."""
+        from apps.crm.controle_suivi import controle_suivi
+
+        def joints():
+            return sum(ligne['joints_14j'] for ligne in controle_suivi(
+                self.company, self.acteur)['cohorte_hebdo'])
+
+        etape = self.etapes[0]
+        avant = joints()
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='joint')
+        self.assertEqual(joints(), avant + 1)
+
+        annuler_touche_relance(etape, self.acteur)
+
+        self.assertEqual(joints(), avant)
+        # La ligne d'historique reste, sans son issue.
+        self.assertEqual(self.lead.activites.filter(outcome='joint').count(), 0)
+
     def test_les_etapes_retirees_sont_datees_et_restent_retirees(self):
         chaine = self._chaine()
         etape = self.etapes[0]
