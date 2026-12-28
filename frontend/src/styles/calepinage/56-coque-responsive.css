@@ -3334,26 +3334,6 @@
   .rp9-host.cal-coque[data-expert='1'] #rp9-etat-vide { left: 64px !important; right: 70px !important; transform: none !important; max-width: none !important; }
 }
 
-/* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Tout est sous 600 px. */
-@media all and (max-width: 600px) {
-  /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit
-     ne les répète pas. Elle ne reste que pour ce que la poignée ne dit pas (une phrase, le total du site). */
-  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
-  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
-
-  /* N4 — bandeau du brouillon : le titre, puis une seule rangée « Reprendre · Effacer · Voir le détail ». */
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 2 / 3; justify-self: end; max-width: 72px; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 3 / 1 / 4 / -1; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-row: 2; grid-column: 1 !important; }
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-row: 2; grid-column: 2 !important; }
-  /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
-  /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
-  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { padding-block: 2px !important; margin-top: 0; }
-}
-
 /* L94 (M1 ; ACAL1835, ACAL1312) — étapes à carte, dès 1 024 px : la bande d'alertes se pose au-dessus de la carte, entre le rail et le
    panneau. Rail et panneau gardent la place de la maquette (un avis les descendait de 68 à 104 px et coupait « Sens de pose »). */
 @media (min-width: 1024px) and (min-height: 521px) {
@@ -3418,4 +3398,24 @@
   .cal-coque.cal-coque[data-presentation='1'] .cal-coque-corps { grid-row: 1; align-self: start; height: var(--cal-client-carte); min-height: 0; }
   .cal-coque.cal-coque[data-presentation='1'] .cal-client-corps { grid-row: 2; max-height: calc(100svh - 180px); box-sizing: border-box; }
   .cal-coque.cal-coque[data-presentation='1'] .cal-tel-pied { grid-row: 3; }
+}
+
+/* Lot 69 (ACAL1807, N4) — au téléphone, le toit d'abord. Tout est sous 600 px. */
+@media all and (max-width: 600px) {
+  /* ACAL1807 — étape Panneaux guidée : la poignée du tiroir dit déjà « panneaux · kWc · kWh » ; la carte posée sur le toit
+     ne les répète pas. Elle ne reste que pour ce que la poignée ne dit pas (une phrase, le total du site). */
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce .cal-pan-puce-garde:not(.cal-pan-puce-ligne) { display: none; }
+  .cal-coque[data-etape='panneaux'][data-expert='0']:has(.cal-tiroir-resume) .cal-coque-sur-carte .cal-pan-puce:not(:has(.cal-pan-puce-phrase, .cal-pan-puce-ligne)) { display: none; }
+
+  /* N4 — bandeau du brouillon : le titre, puis une seule rangée « Reprendre · Effacer · Voir le détail ». */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, auto); }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-titre { grid-area: 1 / 1 / 2 / -1; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail-toggle'] { grid-area: 2 / 3; justify-self: end; max-width: 72px; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > [data-testid='cal-brouillon-detail'] { grid-area: 3 / 1 / 4 / -1; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:first-child { grid-row: 2; grid-column: 1 !important; }
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau > .cal-brouillon-actions > .cal-brouillon-bouton:last-child { grid-row: 2; grid-column: 2 !important; }
+  /* Brouillon présent : « En savoir plus » garde sa propre rangée (remonté de 48 px, il couvrait « Voir le détail »). */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes.cal-coque-alertes[data-deplie='0']:has(.cal-brouillon-bandeau) > .cal-coque-alertes-plus { margin: 0 0 0 auto; }
+  /* ACAL1807 — avec un brouillon, les marges du bandeau sont rendues au toit. */
+  .cal-coque.cal-coque.cal-coque[data-pl='1'] .cal-coque-alertes-contenu > .cal-brouillon-bandeau { padding-block: 2px !important; margin-top: 0; }
 }

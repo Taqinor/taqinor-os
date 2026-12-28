@@ -1,5 +1,9 @@
 # Lot 93 — cloud B (écran) — rapport
 
+**Faits à cette poussée : X1, X2, Q2, Q3, M1, M5, T4 et T5. Ne prends pas `8bbe5e813c` seul** : je l'ai poussé avec 3 tests rouges (`usePlanALEntreeDEtape.test.jsx`, ordre des règles de la feuille 56), corrigés par le commit suivant. Suite `apps/web` entière sur `8bbe5e813c` : 366 fichiers, 11 778 verts.
+
+**À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
+
 ## X1 et X2, maison absente sous WebKit (L93G-26) : corrigé selon la cause du relecteur, à rejouer sous WebKit
 
 Cause établie par le relecteur (`L93G-1839-cause.md`) : la taille interne de la toile change après son premier dessin, et le WebKit d'essai ne l'affiche plus.
@@ -55,7 +59,7 @@ Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajust
 | **Q3** (N2) avis « Le serveur met plus de temps… » | fait : à Résultats il tient dans la bande du pied, à gauche du bouton or (1280, 1440, 1920) ; à Documents au bas de la feuille d’aperçu (1440, 1920). À 1280 à Documents il peut encore toucher « Aperçu » tant que la feuille n’est pas chargée |
 | **M5** double espace | fait |
 | **X1, X2** maison absente sous WebKit | fait, à rejouer sous WebKit : voir en tête |
-| Q6, M2, M3, M6, reste de T6 | à faire |
+| Q6, M2, M3, M6 | à faire (T6 : autre session) |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
