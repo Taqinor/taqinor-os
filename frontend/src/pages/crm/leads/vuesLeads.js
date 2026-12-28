@@ -1,7 +1,7 @@
 // L5F-163 — les vues de la liste des leads et LEURS NOMBRES. Module pur.
 // La règle d'urgence vient de views/groupesUrgence.js, jamais réécrite ici.
 import {
-  COLD_STAGE, EMPTY_FILTERS, SANS_RESPONSABLE, SIGNED_STAGE, filterLeads,
+  COLD_STAGE, EMPTY_FILTERS, SANS_RESPONSABLE, SIGNED_STAGE, filterLeads, estOppose, isPerdu,
 } from '../../../features/crm/stages'
 import { GROUPES_URGENCE, groupeUrgence, grouperParUrgence } from './views/groupesUrgence'
 
@@ -149,11 +149,12 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   return comptes
 }
 
-const RAISONS = ['Froid', 'Archivées', 'Signé', 'Perdues']
+const RAISONS = ['Froid', 'Archivées', 'Signé', 'Perdues', 'Ne plus contacter']
 const raison = (lead) => {
   if (lead.is_archived) return 'Archivées'
   if (lead.stage === COLD_STAGE) return 'Froid'
-  return lead.stage === SIGNED_STAGE ? 'Signé' : 'Perdues'
+  if (lead.stage === SIGNED_STAGE) return 'Signé'
+  return estOppose(lead) && !isPerdu(lead) ? 'Ne plus contacter' : 'Perdues'
 }
 
 /**

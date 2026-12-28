@@ -216,3 +216,19 @@ describe('les vues d’analyse ne sont pas réduites à « À traiter »', () =>
     expect(screen.getByText('Fiches masquées : Perdues')).toBeInTheDocument()
   })
 })
+
+describe('la mention des fiches masquées ne cite que ce qui l’est, avec le bon mot', () => {
+  const oppose = lead(7, 'Opposant', { ne_plus_contacter: true })
+  const servir = (results) => crmApi.getLeads.mockImplementation(
+    () => Promise.resolve({ data: { ...LISTE, count: results.length, results, next: null } }),
+  )
+
+  it.each([
+    ['un opposé non perdu', [oppose], 'Fiches masquées : Ne plus contacter'],
+    ['un opposé et un perdu', [oppose, JEU[3]], 'Fiches masquées : Perdues, Ne plus contacter'],
+  ])('%s', async (_cas, masques, phrase) => {
+    servir([JEU[0], ...masques])
+    await ouvrir()
+    expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
+})
