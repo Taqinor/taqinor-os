@@ -9,7 +9,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Button, Input, Checkbox,
 } from '../../ui'
-import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
+import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import { AnnulerArreterControl } from '../../features/crm/relances/AnnulerArreter'
 import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
@@ -663,7 +663,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                   <ul className="space-y-2">
                     {etapesJour.map((etape) => (
                       <Fragment key={etape.id}>
-                        <RelanceEtapeRow
+                        <LigneSuivi
                           etape={etape} busyId={busyId} navigate={navigate}
                           showStatut porteAncres={etape.id === etapeAncree}
                           whatsappExemple={etape.id === ligneFaite?.id}

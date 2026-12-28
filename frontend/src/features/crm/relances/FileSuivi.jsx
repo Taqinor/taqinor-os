@@ -1,3 +1,4 @@
+import { LIGNE, lignesDuCadre } from './marqueSuivi'
 import { useState } from 'react'
 import { Button } from '../../../ui'
 import Piece from './coque/Piece'
@@ -7,7 +8,6 @@ import { familleCanal } from './parcours'
 /* L5S-134 — la file du suivi en UNE pièce blanche : ce qu'on lui confie défile dans son cadre, avec un
    pied et un fondu au bas. Elle ne lit et ne trie rien : les lignes restent dessinées par l'appelant, dans
    son ordre. Un clic ou le clavier dans une ligne la marque (`onMarquer` reçoit la touche). */
-const LIGNE = '[data-testid="relance-etape-row"]'
 
 // `libelleVide` : ce que dit la liste quand le filtre est choisi et que rien n'y correspond.
 const FILTRES = [
@@ -76,10 +76,12 @@ export function SuiteFile({ reste, onSuite }) {
 
 export default function FileSuivi({ lignes = [], onMarquer, cadre, children, ...reste }) {
   const marquer = (evenement) => {
-    const ligne = evenement.target.closest?.(LIGNE)
+    let ligne = evenement.target.closest?.(LIGNE)
+    const dessous = ligne?.closest('[data-dessous]')
+    if (dessous) ligne = dessous.closest(LIGNE)
     if (!ligne) return
     // Les lignes sont dessinées dans l'ordre de `lignes` : le rang suffit, sans toucher à la ligne.
-    const rang = [...evenement.currentTarget.querySelectorAll(LIGNE)].indexOf(ligne)
+    const rang = lignesDuCadre(evenement.currentTarget).indexOf(ligne)
     if (lignes[rang]) onMarquer?.(lignes[rang].id)
   }
   return (

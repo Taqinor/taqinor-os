@@ -8,7 +8,7 @@ import {
   Card, CardHeader, CardTitle, CardDescription, CardContent, Spinner, Segmented,
   Button, Input, Progress,
 } from '../../ui'
-import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
+import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
@@ -402,7 +402,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
               <ul className="space-y-2">
                 {visibles.map((etape) => (
                   <Fragment key={etape.id}>
-                    <RelanceEtapeRow
+                    <LigneSuivi
                       etape={etape} busyId={busyId} navigate={navigate}
                       enAvance={etape.due_date > aujourdhuiCasa()}
                       onFait={(id, payload) => traiter(id, 'fait', payload)}

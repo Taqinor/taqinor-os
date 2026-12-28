@@ -1,3 +1,4 @@
+import { lignesDuCadre } from './marqueSuivi'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
@@ -86,7 +87,7 @@ export default function DispositionSuivi({
 
   // La ligne suivie est signalée à l'écran (la ligne elle-même ne change pas, SE13 la refera).
   useEffect(() => {
-    cadre.current?.querySelectorAll('[data-testid="relance-etape-row"]').forEach((ligne, i) => {
+    if (cadre.current) lignesDuCadre(cadre.current).forEach((ligne, i) => {
       if (i === rang) ligne.setAttribute('data-marquee', 'oui')
       else ligne.removeAttribute('data-marquee')
     })
