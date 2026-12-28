@@ -157,16 +157,19 @@ export default function ChartsView({
                 {...xAxisProps}
               />
               <YAxis
+                hide={!exact}
                 allowDecimals={false}
                 width={32}
                 tick={{ fontSize: 12, fill: '#475569' }}
                 tickLine={false}
                 axisLine={false}
               />
-              <Tooltip
-                formatter={tooltipFormatter}
-                cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
-              />
+              {exact && (
+                <Tooltip
+                  formatter={tooltipFormatter}
+                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                />
+              )}
               <Bar dataKey="count" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {stageData.map((col) => (
                   <Cell key={col.key} fill={STAGE_COLORS[col.key]} />
@@ -192,16 +195,19 @@ export default function ChartsView({
                 {...xAxisProps}
               />
               <YAxis
+                hide={!exact}
                 allowDecimals={false}
                 width={32}
                 tick={{ fontSize: 12, fill: '#475569' }}
                 tickLine={false}
                 axisLine={false}
               />
-              <Tooltip
-                formatter={tooltipFormatter}
-                cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
-              />
+              {exact && (
+                <Tooltip
+                  formatter={tooltipFormatter}
+                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                />
+              )}
               <Bar dataKey="count" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {canalData.map((row, i) => (
                   <Cell key={row.label} fill={i === 0 ? GOLD : NAVY} />
@@ -227,16 +233,19 @@ export default function ChartsView({
                 {...xAxisProps}
               />
               <YAxis
+                hide={!exact}
                 allowDecimals={false}
                 width={32}
                 tick={{ fontSize: 12, fill: '#475569' }}
                 tickLine={false}
                 axisLine={false}
               />
-              <Tooltip
-                formatter={tooltipFormatter}
-                cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
-              />
+              {exact && (
+                <Tooltip
+                  formatter={tooltipFormatter}
+                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                />
+              )}
               <Bar dataKey="count" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {ownerData.map((row, i) => (
                   <Cell key={row.label} fill={i === 0 ? GOLD : NAVY} />
@@ -263,6 +272,7 @@ export default function ChartsView({
                 {...xAxisProps}
               />
               <YAxis
+                hide={!exact}
                 allowDecimals={false}
                 width={40}
                 domain={[0, 100]}
@@ -271,10 +281,12 @@ export default function ChartsView({
                 tickLine={false}
                 axisLine={false}
               />
-              <Tooltip
-                formatter={pctFormatter}
-                cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
-              />
+              {exact && (
+                <Tooltip
+                  formatter={pctFormatter}
+                  cursor={{ fill: 'rgba(15, 23, 42, 0.04)' }}
+                />
+              )}
               <Bar dataKey="rate" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {conversionData.map((col) => (
                   <Cell key={col.key} fill={STAGE_COLORS[col.key]} />

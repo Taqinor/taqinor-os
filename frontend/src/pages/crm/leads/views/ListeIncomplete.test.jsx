@@ -19,7 +19,13 @@ vi.mock('../../../../components/MapView', () => ({ default: () => <div />, escap
 vi.mock('recharts', async (importOriginal) => ({
   ...(await importOriginal()),
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
-  BarChart: () => null,
+  // Seuls l'échelle et l'infobulle écrivent des nombres : on les marque.
+  BarChart: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  XAxis: () => null,
+  Bar: () => null,
+  YAxis: ({ hide }) => (hide ? null : <i data-testid="echelle" />),
+  Tooltip: () => <i data-testid="bulle" />,
 }))
 vi.mock('../CrmInsightsPanel', () => ({ default: () => null }))
 vi.mock('../../../../api/crmApi', async () => (await import('../../../../test/crmApiVide')).crmApiVide())
@@ -44,6 +50,20 @@ describe('liste lue en partie : les vues d’analyse le disent et ne comptent ri
     incomplete(<ChartsView leads={leads(2, { devis: [{ total_ttc: '1000' }] })} />)
     expect(screen.getByText(PARTIE)).toBeInTheDocument()
     expect(texte()).not.toMatch(/\d+ leads?\b|Devis récents/)
+  })
+
+  it('Graphiques : ni échelle chiffrée ni infobulle, gardées sur la liste entière', () => {
+    incomplete(<ChartsView leads={leads(2)} />)
+    expect(screen.queryAllByTestId('echelle')).toHaveLength(0)
+    expect(screen.queryAllByTestId('bulle')).toHaveLength(0)
+    cleanup()
+    render(
+      <Provider store={configureStore({ reducer: { auth: (e = { user: { id: 1 } }) => e } })}>
+        <ChartsView leads={leads(2)} />
+      </Provider>,
+    )
+    expect(screen.getAllByTestId('echelle')).toHaveLength(4)
+    expect(screen.getAllByTestId('bulle')).toHaveLength(4)
   })
 
   it('Calendrier : ni nombre de leads sans date, ni « +N »', () => {
