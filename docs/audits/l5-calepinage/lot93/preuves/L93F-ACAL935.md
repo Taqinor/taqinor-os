@@ -61,6 +61,20 @@ Captures `L93F-935-temoin-p1-confirme`, `L93F-935-temoin-p2-avant`.
 | 3. Jamais « indéterminé » ni « conforme » | TENUE | Aucun des deux mots au cadre ni au résumé, quatre lectures. |
 | 4. Mot « Bloquant : N » | NON JOUÉE au cadre | Au résumé, « Bloquant » s'affiche sans nombre (L93F-8). Le « fini quand » ne porte que sur « À compléter ». |
 
-Joué sur mon dossier 1225 ; le calepinage 1 de REV-F1, nommé par la tâche, n'a pas été rejoué.
+## Second passage : la « Preuve en direct » (front `index-dxBHPzCq.js`, tête `ec0893716c`, 28/12/2026, de 09:30 à 10:20 UTC)
 
-COCHABLE : OUI
+REV-F1 n'existe pas dans la copie d'essai (« REV-F1 », « REV F1 », « REV-F », « REVF1 » : 0 résultat).
+Équivalent à moi, même description : 1253, 8 modules, sans matériel choisi, et ses copies 1255, 1256, 1257. PVGIS en panne : simulation faite sur un fichier météo synthétique déposé au calepinage.
+
+| Clause | Verdict | Mesure |
+|---|---|---|
+| 5. Après « Générer le devis », le cadre et le résumé de l'affectation disent la même phrase | NON TENUE à la lettre | Cadre : « À compléter : 3 points (toutes les étapes) » (1256, devis 1023 ; 1257, devis 1024). Résumé : « Verdict du serveur : À compléter : 2 points (électrique) » (1256, 1257). Mêmes mots, deux nombres, chacun avec ce qu'il compte : c'est ce que D-ACAL-378 a voulu. |
+| 6. Jamais « indéterminé » ni « conforme » | TENUE | Aucun des deux mots au cadre ni au résumé, 1256 et 1257. |
+| 4 (reprise). « Bloquant : N » | TENUE | 1253, mise à la terre non justifiée, « Générer le devis » refusé. Écran : « Bloquant : 1 point du dossier ». Résumé : « Verdict du serveur : Bloquant : 1 point du dossier (électrique) ». Deux passages. |
+
+Captures `L93F-935-copie1256-cadre`, `-resume`, `L93F-935-copie1257-cadre`, `-resume`, `L93F-935-revf1-bloque-p1-resume`, `-p2-resume`.
+À vérifier : au premier affichage, le résumé de 1256 et de 1257 a dit « Le compte des points à régler n'a pas pu être lu — Réessayer » ; un clic sur « Réessayer » a donné le compte. Serveur lent à ce moment-là.
+
+Texte de preuve proposé : « Preuve en direct : un calepinage de 8 modules sans matériel choisi : après « Générer le devis », le cadre dit « À compléter : N points (toutes les étapes) » et le résumé de l'affectation « À compléter : M points (électrique) » ; mêmes mots, chaque nombre nomme ce qu'il compte (D-ACAL-378). » Joué tel quel : tenu.
+
+COCHABLE : NON — BLOQUÉE HORS CODE : la preuve demande « la même phrase », D-ACAL-378 veut deux comptes nommés ; texte ci-dessus à faire trancher, aucun code à changer.
