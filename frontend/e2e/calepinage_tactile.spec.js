@@ -14,7 +14,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant, carteRefusee } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
 
@@ -160,24 +160,6 @@ async function parcoursCal107({ page }) {
 const CAL = `${API_DJANGO}/calepinage`
 const SCHEMA_LAYOUT = join(dirname(fileURLToPath(import.meta.url)), '../../backend/django_core/apps/calepinage/contract_samples/roof_layout_v2.schema.json')
 const T120 = { timeout: 120_000 }
-
-async function carteRefusee(context) {
-  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    try {
-      const reelle = await route.fetch()
-      const corps = await reelle.json()
-      corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal988', mapboxToken: null }
-      await route.fulfill({ response: reelle, json: corps })
-    } catch { /* page ou contexte fermés pendant la requête : rien à servir */ }
-  })
-  // ACAL1346 — l'atelier d'un LEAD (`/devis-design/:id`) lit sa clé sur `/ventes/roof-config/` : même clé factice.
-  await context.route(/\/ventes\/roof-config\/(\?|$)/, (route) => route.fulfill({
-    json: { available: true, maptilerKey: 'cle-factice-acal988', mapboxToken: null },
-  }))
-  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({
-    status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}',
-  }))
-}
 
 // Calepinage jetable, SANS toit (la carte est vide : on y trace), créé par l'API (plus fiable que le formulaire).
 // `layout` = le toit posé PAR L'API (document d'exemple du contrat roof_layout_v2, comme calepinage-mesures-ecran.spec.js) :

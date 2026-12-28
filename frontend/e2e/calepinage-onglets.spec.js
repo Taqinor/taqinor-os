@@ -26,7 +26,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant, carteRefusee } from './helpers'
 import { passerEnExpert } from './calepinage-bandeau'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -302,6 +302,13 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
   await page.route(`**${API}/calepinages/${pose}/design-context/`, (route) => repondreEnModifiant(route, (corps) => ({
     ...corps, calepinage: { ...corps.calepinage, devis_lie: { id: 1, reference: 'DEV-ACAL2181', statut: 'brouillon', version: 1 } },
   })))
+  // L93J-3 (3987c22dfc) — quand la liste lue ne demande rien, le bouton dit « Devis à jour ». Ce devis est simulé : la liste le demande donc
+  // aussi, sinon le libellé dépendait de laquelle des deux lectures arrivait la première.
+  await page.route(`**${API}/calepinages/${pose}/pret-a-envoyer/**`, (route) => repondreEnModifiant(route, (corps) => ({
+    ...corps, nombre_a_regler: (corps.nombre_a_regler ?? 0) + 1, controles: [...corps.controles.filter((c) => c.code !== 'conception_perimee'),
+      { code: 'conception_perimee', libelle: 'Conception du devis', etat: 'a_regler', valeur_texte: 'Le devis ne porte pas cette pose', cause: '', geste: 'Resynchroniser le devis',
+        cible: { etape: 'documents', onglet: 'documents', champ: '' }, seuil_source: null, points: [] }],
+  })))
   for (const largeur of [1440, 1280]) {
     await page.setViewportSize({ width: largeur, height: 900 })
     for (const [id, signe] of [[vide, 'cal-devis-refus-connu-haut'], [pose, 'Resynchroniser le devis']]) {
@@ -323,6 +330,7 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
 // à l'étape Résultats deux alertes tiennent en une ligne (84 px vus).
 test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place', async ({ page }) => {
   test.setTimeout(120_000)
+  await carteRefusee(page.context()) // sans clé, « Carte indisponible… » ajoute sa propre ligne : ce n'est pas l'état mesuré ici
   const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
   const id = await creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 M1'), ville: 'Casablanca' }), nom: uniq('L94 M1') })
@@ -332,12 +340,15 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
   for (const [largeur, hauteur, haut] of [[1180, 820, 92], [1440, 900, 88]]) {
     await page.setViewportSize({ width: largeur, height: hauteur })
     await page.goto(`/calepinage/${id}`)
+    await expect(bande).toBeVisible({ timeout: 30_000 }) // « Conception du lead pas encore calculée » : là AVANT le clic, le rail ne bouge plus sous lui
     await page.getByTestId('cal-etape-panneaux').click()
-    await expect(bande).toBeVisible({ timeout: 30_000 }) // « Conception du lead pas encore calculée »
-    const [avis, panneau, rail] = [await boite(bande), await boite(page.locator('.cal-panneau-etape')), await boite(page.getByTestId('cal-rail-etapes'))]
-    expect([panneau.y, rail.y, avis.y], `${largeur} px`).toEqual([haut, haut, haut])
-    expect(avis.x).toBeGreaterThanOrEqual(rail.d)
-    expect(avis.d).toBeLessThanOrEqual(panneau.x)
+    await expect(page.locator('.cal-coque')).toHaveAttribute('data-etape', 'panneaux')
+    // Les trois boîtes se lisent d'un coup : au second passage l'écran rouvre sur Résultats, des lectures séparées encadraient le changement d'étape.
+    const places = () => page.evaluate(() => {
+      const [avis, panneau, rail] = ['.cal-coque-alertes', '.cal-panneau-etape', '[data-testid="cal-rail-etapes"]'].map((q) => document.querySelector(q).getBoundingClientRect())
+      return { hauts: [panneau, rail, avis].map((b) => Math.round(b.y)), apresLeRail: Math.round(avis.x) >= Math.round(rail.right), avantLePanneau: Math.round(avis.right) <= Math.round(panneau.x) }
+    })
+    await expect.poll(places, `${largeur} px`).toEqual({ hauts: [haut, haut, haut], apresLeRail: true, avantLePanneau: true })
     await page.getByTestId('cal-etape-resultats').click()
     await page.locator('.cal-coque-alertes-contenu').evaluate((c) => {
       const avisModule = document.createElement('div')
@@ -368,6 +379,7 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
 // plus une toile WebGL ainsi redimensionnée. Ici la feuille grandit une fois la carte dessinée.
 test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres ne change pas la taille de la carte', async ({ page }) => {
   test.setTimeout(150_000)
+  await carteRefusee(page.context()) // sans clé, l'écran client ne monte aucune toile
   const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
   const id = await creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 X1'), ville: 'Casablanca' }), nom: uniq('L94 X1') })

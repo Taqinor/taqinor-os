@@ -1,5 +1,47 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## PR 1811, e2e-shard (1) : les quatre rouges, 28/12/2026, 22:15 UTC
+
+Aucun n'est une régression du produit, aucun ne vient d'un défaut du serveur : quatre specs n'ont pas suivi. Rejouées ensemble **4 fois de suite, 16 vertes sur 16** (`--repeat-each=4`, `17 passed (2.1m)` avec la connexion), sans clé de carte, comme la CI.
+
+| Cas | Cause | Correction | Rejoué |
+|---|---|---|---|
+| 1. `onglets:248`, ACAL2181 | changement voulu `3987c22dfc` (L93J-3) : quand la liste lue ne demande rien, « Devis à jour » remplace « Resynchroniser le devis ». La spec simulait le devis lié, pas la liste : l'issue dépendait de la lecture arrivée la première. Établi par le code ; non reproduit ici | `4a35136f7f` : la liste simulée demande aussi de resynchroniser | vert (voir réserve) |
+| 2. `onglets:324`, L94 M1 | la CI n'a pas de clé MapTiler : « Carte indisponible… » ajoute une ligne (80 px). Mon ancien serveur local avait une clé factice, d'où mon vert d'avant. **Reproduit** | `ec23b18801` : clé factice, comme la spec tactile (`carteRefusee`, déplacée dans `helpers.js`). Puis, dans un commit de plus, les trois boîtes lues d'un coup : au second passage, l'écran rouvre sur Résultats et les lectures séparées encadraient le changement d'étape | vert |
+| 3. `onglets:369`, L94 X1 | même absence de clé : l'écran client dit « La vue 3D n'a pas pu démarrer » et ne monte aucune toile. **Reproduit** | `b9efa42250` : même clé factice | vert |
+| 4. `parcours:1013`, Lot 90 Documents | changement voulu `5065835e53` (ACAL1834, D1) : un plan sans la pose des modules n'a que des points, la pièce n'est plus « Prête ». Le toit d'exemple du contrat ne porte pas cette pose. **Reproduit** | `6eb68f6050` : la spec pose le toit avec `panelOrientation: 'portrait'`, ce que l'atelier enregistre depuis ACAL608 ; l'attente « Prêt · PDF » est gardée | vert |
+
+Limites assouplies : aucune (44 px, 1 position par bouton, « Prêt · PDF » inchangés).
+
+**Réserves**
+- Cas 1 : un rouge sur 10 passages après la correction, à 1280 px, « Expert » lu à 1029 puis 1030 px (son bord droit ne bouge pas) ; vert les 9 suivants. Arrondi d'un demi-pixel probable, **non établi**. La spec compte les positions arrondies, sans tolérance ; je ne l'ai pas relâchée.
+- Sans clé de carte, à Résultats, deux avis dont « Carte indisponible » font 80 px et non une ligne. La spec ne mesure plus cet état.
+- À surveiller, produit non modifié : à l'arrivée d'un avis, le rail est calculé 68 px trop bas avant que `--cal-alertes-h` soit publié (`BandeauxCoque.jsx`, `usePublierHauteurAlertes`). Ma sonde force ce calcul : **je n'ai pas prouvé que cela se voie à l'écran**. Mais 2 fois sur 5, le clic du robot sur « Panneaux » a ouvert « Électrique ». Piste : publier la hauteur dès le changement du contenu, avec un `MutationObserver`.
+
+## Arrêt du 28/12/2026, 21:45 UTC : reprise
+
+1. **Dans la branche et vert** : Q1 à Q6 (`a24243a5db`, déjà dans le lot 95). Gardes et vitest `src/features/calepinage` verts avant la poussée ; `apps/web` rejoué seulement si la poussée le touchait. Les specs e2e **n'ont pas été rejouées toutes** sur cette tête, ni les 14 planches : aucun « PRÊT À JUGER ». Depuis, ce rapport seul a changé.
+2. **Rouge chez moi, rien de corrigé** : N1 (ACAL1346), `calepinage_tactile.spec.js` « la matrice des gestes au doigt », geste « deux doigts : la page ne défile pas », intermittent, écart de 8 px. `calepinage-parcours` « Lot 90 Documents » (attente périmée, session Documents). ACAL440 au-dessus de 200 ms (sans carte graphique). WebKit absent.
+3. **Reprendre par** : N1, puis P6 (maison à toit plat, 925 « Marge gardée »), N4 (images d'ACAL1426 sur la tête finale), les 14 planches, les suites entières. Rien n'est parqué sur une autre branche : je n'ai le droit de pousser que sur celle-ci.
+
+**« Conforme » et « Voir les valeurs » d'ACAL1833** : gestes exacts en Q6, plus bas. « Voir les valeurs » a été obtenu à l'écran, « Conforme » non.
+
+### N1 : ce qui est mesuré, ce qui a échoué
+
+- La page oscille entre deux défilements, 89 et 97 (maximum 497) ; hauteurs du contenu et de la zone inchangées.
+- Trois échecs tracés : 89 avant et après le geste, puis 97 pendant les captures d'attente, 300 à 400 ms après. Dans ces cas, les doigts n'ont rien bougé.
+- Un passage tracé montre l'inverse : 97 avant le geste, 89 juste après, avant toute capture. **Cause complète non établie.**
+- Essai retiré : lire le défilement deux images après le geste, avant `attendreCarteImmobile`. Résultat sur 5 : 2 verts, 2 rouges « Received: 89 », 1 rouge `page.waitForResponse: Timeout 60000ms` (la commande arrivait à sa limite de temps).
+- Piste, non essayée : fixer le défilement (centrer la carte) une seule fois avant la capture d'avant geste, puis comparer sans que rien d'autre ne fasse défiler.
+- Deux autres rouges, vus une fois puis verts, venaient de la saturation du serveur, ci-dessous (`/auth/me/` au-delà de 15 s).
+
+### Pour cloud A : les badges du menu recalculent tous les calepinages
+
+- `GET /api/django/reporting/reports/kpi-federes/?vue=badges` (badges des applications, `useAppBadges.js`) appelle `kpi_calepinage` → `indicateurs_calepinage` → `puissance_et_modules` pour **chaque** calepinage non archivé, donc l'étude électrique complète de chacun, pour un simple compteur.
+- Mesuré ici : 108 ms par dossier, machine chargée. Avec 2 272 dossiers d'essai, la requête dépassait 120 s : 680 requêtes tuées dans le journal, toutes sur cette route, et le serveur saturé.
+- En production, le coût croît avec le nombre de dossiers ; **non mesuré là-bas**. Origine : `560b58fc92` (ACAL275).
+- Chez moi, 2 175 dossiers d'essai ont été archivés pour lever la saturation.
+
 ## Liste Q (rejeu de `c787dd2fd`) : Q1 à Q6
 
 | Point | État | Commit | Test nommé et sortie |
