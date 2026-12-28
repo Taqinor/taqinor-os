@@ -1,5 +1,5 @@
-// Cellules d'une ligne du tableau des leads (colonnes : colonnesLeads.js).
-import { Fragment } from 'react'
+// Ligne du tableau des leads et ses cellules (colonnes : colonnesLeads.js).
+import { Fragment, memo } from 'react'
 import { MoreHorizontal, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
 import {
   STAGE_LABELS,
@@ -8,6 +8,7 @@ import {
   estOppose,
   RAISON_WHATSAPP_OPPOSE,
   isStageMoveBackward,
+  isPerdu,
   isSortieSigne,
   tagList,
   tagColor,
@@ -23,8 +24,11 @@ import PerduPopover from '../PerduPopover'
 import { isSigneIntercept } from '../signeIntercept'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
+// ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
+import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
+import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 import {
-  Button, HelpTip, IconButton, StatusPill,
+  Button, Checkbox, HelpTip, IconButton, StatusPill,
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '../../../../ui'
@@ -443,3 +447,69 @@ export function CelluleActions({
     </td>
   )
 }
+
+// VX187 — ligne extraite + memo() : `ListView` porte de l'état LOCAL sans
+// rapport avec le contenu des lignes (busyId, insightsLead, nudgeLead, sort…)
+// — chaque changement (ex. après un clic Archiver) re-rendait TOUTES les
+// lignes de la table, pas seulement celle concernée. `checked` est un
+// booléen dédié (pas le `Set` `selected` entier) pour que memo() compare une
+// primitive, pas une référence qui change de forme à chaque sélection.
+// LB6/LB21 — la ligne ne porte plus AUCUNE plomberie « ✗ Perdu » : tout l'état
+// (lead ciblé, motif saisi, envoi en cours) vit dans le `PerduPopover` partagé,
+// et la ligne ne reçoit que le callback stable `onMarkPerdu`. Taper un motif ne
+// re-rend donc plus une seule ligne de la table (blueprint I4, bug #4).
+export const LigneLead = memo(function LigneLead({
+  lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
+  users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
+  onDelete, isMobile, onOpenInsights, today, colonnes,
+  onMarkPerdu, repere, canalLibelle,
+}) {
+  const perdu = isPerdu(lead)
+  // Ordre fondateur 2026-08-01 — question partagée avec le board avant tout
+  // recul d'étape (cellule Stade).
+  const confirmerRecul = useConfirmerRecul()
+  const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
+  const ligne = {
+    lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, onReassign, onAutoQuote,
+    canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights, today,
+    onMarkPerdu, canalLibelle, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid,
+  }
+  // LB21 — ligne ouvrable au clavier (recon-05 a11y #5 : onClick sur <tr>,
+  // aucun tabIndex/role/onKeyDown). Enter/Espace ouvrent la fiche SEULEMENT
+  // quand la touche vient de la ligne elle-même — JAMAIS d'un contrôle
+  // interne (checkbox, select d'édition en place, lien tel:/wa, bouton
+  // d'action…) : ces contrôles gèrent DÉJÀ leur propre activation clavier
+  // native, un second déclenchement ouvrirait la fiche par-dessus.
+  const onRowKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return
+    e.preventDefault()
+    onOpenLead(lead)
+  }
+  return (
+    <tr
+      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}${repere ? ' lv-row-repere outline outline-2 -outline-offset-2 outline-primary' : ''}`}
+      onClick={() => onOpenLead(lead)}
+      tabIndex={0}
+      onKeyDown={onRowKeyDown}
+      data-lead-id={lead.id}
+    >
+      {onToggleSelect && (
+        <td
+          className="lv-check-col"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Checkbox
+            aria-label={`Sélectionner ${fullName(lead) || 'ce lead'}`}
+            checked={checked}
+            onCheckedChange={() => onToggleSelect(lead.id)}
+          />
+        </td>
+      )}
+      {colonnes.map((c) => {
+        const Cellule = c.Cellule ?? CelluleTexte
+        return <Cellule key={c.id} {...ligne} texte={c.texte} />
+      })}
+    </tr>
+  )
+})

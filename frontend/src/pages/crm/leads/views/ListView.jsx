@@ -1,7 +1,7 @@
 // Vue LISTE des leads CRM — table dense et triable, façon Odoo.
 // Les étapes viennent EXCLUSIVEMENT de features/crm/stages (miroir de
 // STAGES.py) : aucune liste d'étapes n'est déclarée ici.
-import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState, memo } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { List } from 'lucide-react'
 import { useDispatch } from 'react-redux'
 import { EmptyState } from '../../../../ui'
@@ -14,7 +14,6 @@ import { useConfirmDialog } from '../../../../ui/confirm'
 // jamais le commit différé qui perd l'écriture au démontage d'un board.
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import {
-  isPerdu,
   // LB20 — option « Par étape » : MÊME agrégation que le kanban (count +
   // totalDevis par étape) pour que les deux vues affichent toujours les
   // mêmes nombres.
@@ -24,9 +23,6 @@ import {
   CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
 import useCanaux from '../../../../features/crm/useCanaux'
-// ORDRE FONDATEUR 2026-08-01 — la MÊME question qu'au board avant un recul.
-import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
-import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 import LeadInsightsDialog from '../LeadInsightsDialog'
 // VX87 — nudge post-appel « Appel terminé — noter le résultat ? ».
 import CallLogPopover, { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
@@ -44,7 +40,7 @@ import { ColumnManager, columnStateReducer, initColumnState } from '../../../../
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
-import { CelluleTexte } from './LigneLead'
+import { LigneLead } from './LigneLead'
 import { fullName } from './outilsLigneLead'
 
 // LB32 — dédup : hook CANONIQUE `useIsMobile` (ui/ResponsiveDialog, déjà
@@ -140,72 +136,6 @@ function SortableTh({ col, label, sort, onSort, className, help }) {
     </th>
   )
 }
-
-// VX187 — ligne extraite + memo() : `ListView` porte de l'état LOCAL sans
-// rapport avec le contenu des lignes (busyId, insightsLead, nudgeLead, sort…)
-// — chaque changement (ex. après un clic Archiver) re-rendait TOUTES les
-// lignes de la table, pas seulement celle concernée. `checked` est un
-// booléen dédié (pas le `Set` `selected` entier) pour que memo() compare une
-// primitive, pas une référence qui change de forme à chaque sélection.
-// LB6/LB21 — la ligne ne porte plus AUCUNE plomberie « ✗ Perdu » : tout l'état
-// (lead ciblé, motif saisi, envoi en cours) vit dans le `PerduPopover` partagé,
-// et la ligne ne reçoit que le callback stable `onMarkPerdu`. Taper un motif ne
-// re-rend donc plus une seule ligne de la table (blueprint I4, bug #4).
-const ListRow = memo(function ListRow({
-  lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
-  users, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
-  onDelete, isMobile, onOpenInsights, today, colonnes,
-  onMarkPerdu, repere, canalLibelle,
-}) {
-  const perdu = isPerdu(lead)
-  // Ordre fondateur 2026-08-01 — question partagée avec le board avant tout
-  // recul d'étape (cellule Stade).
-  const confirmerRecul = useConfirmerRecul()
-  const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
-  const ligne = {
-    lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, onReassign, onAutoQuote,
-    canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights, today,
-    onMarkPerdu, canalLibelle, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid,
-  }
-  // LB21 — ligne ouvrable au clavier (recon-05 a11y #5 : onClick sur <tr>,
-  // aucun tabIndex/role/onKeyDown). Enter/Espace ouvrent la fiche SEULEMENT
-  // quand la touche vient de la ligne elle-même — JAMAIS d'un contrôle
-  // interne (checkbox, select d'édition en place, lien tel:/wa, bouton
-  // d'action…) : ces contrôles gèrent DÉJÀ leur propre activation clavier
-  // native, un second déclenchement ouvrirait la fiche par-dessus.
-  const onRowKeyDown = (e) => {
-    if (e.key !== 'Enter' && e.key !== ' ') return
-    if (e.target.closest('button, a, input, select, textarea, [role="button"]')) return
-    e.preventDefault()
-    onOpenLead(lead)
-  }
-  return (
-    <tr
-      className={`lv-row${perdu ? ' lv-row-perdu' : ''}${lead.is_archived ? ' lv-row-archived' : ''}${checked ? ' lv-row-selected' : ''}${repere ? ' lv-row-repere outline outline-2 -outline-offset-2 outline-primary' : ''}`}
-      onClick={() => onOpenLead(lead)}
-      tabIndex={0}
-      onKeyDown={onRowKeyDown}
-      data-lead-id={lead.id}
-    >
-      {onToggleSelect && (
-        <td
-          className="lv-check-col"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Checkbox
-            aria-label={`Sélectionner ${fullName(lead) || 'ce lead'}`}
-            checked={checked}
-            onCheckedChange={() => onToggleSelect(lead.id)}
-          />
-        </td>
-      )}
-      {colonnes.map((c) => {
-        const Cellule = c.Cellule ?? CelluleTexte
-        return <Cellule key={c.id} {...ligne} texte={c.texte} />
-      })}
-    </tr>
-  )
-})
 
 // AERR113 — « prénom nom » du lead, pour nommer les confirmations.
 const nomLead = (lead) => `${lead.prenom ?? ''} ${lead.nom ?? ''}`.trim() || 'ce lead'
@@ -347,7 +277,7 @@ export default function ListView({
 
   // LB6 — useCallback : passées à CHAQUE ligne, une référence fraîche à
   // chaque rendu de ListView (ex. après un simple changement de `busyId`)
-  // cassait memo(ListRow) pour TOUTES les lignes (bug #4).
+  // cassait memo(LigneLead) pour TOUTES les lignes (bug #4).
   // LB7 — bugs recon2-03 #5/#11 : archiveLead.fulfilled/restoreLead.fulfilled
   // (crmSlice.js) remplacent déjà le lead au complet dans le store (is_archived
   // inclus — la ligne se re-rend grisée/« Restaurer » SEULE, sans refetch) ;
@@ -598,10 +528,10 @@ export default function ListView({
   // de ligne, `tr.lv-row` reste le même sélecteur dans les deux modes.
   const renderRow = (lead) => {
     // LB6/LB21 — toutes les props de la ligne sont des primitives ou des
-    // callbacks stables : memo(ListRow) bail out pour les lignes que rien ne
+    // callbacks stables : memo(LigneLead) bail out pour les lignes que rien ne
     // concerne (aucun état « ✗ Perdu » ne transite plus par ici, bug #4).
     return (
-      <ListRow
+      <LigneLead
         key={lead.id}
         lead={lead}
         checked={selected.has(lead.id)}
