@@ -113,9 +113,10 @@ def nature_jugee(jugement, cle):
     return jugement.get('nature') if isinstance(jugement, dict) and jugement.get('cle') == cle else None
 
 
-def _nature_du_jour(calepinage):
-    """La nature que ``GET resultat/`` servirait maintenant, ``None`` sans simulation empreintée. Lecture seule :
-    aucune relance mise en file, aucun appel à la météo (une température de repli n'entre pas dans l'empreinte)."""
+def servi_du_jour(calepinage):
+    """Ce que ``GET resultat/`` servirait maintenant, ``production_nature`` comprise ; ``None`` sans simulation
+    empreintée. Lecture seule : aucune relance mise en file, aucun appel à la météo (une température de repli n'entre
+    pas dans l'empreinte)."""
     from ..selectors import resultat_servi
     from .devis_retenu import lecture_de_liste
     from .temperatures_tmy import temperatures_sans_reseau
@@ -123,7 +124,12 @@ def _nature_du_jour(calepinage):
     if _cle_du_calepinage(calepinage) is None:
         return None
     with lecture_de_liste(), temperatures_sans_reseau():
-        return avec_nature(resultat_servi(calepinage))['production_nature']
+        return avec_nature(resultat_servi(calepinage))
+
+
+def _nature_du_jour(calepinage):
+    """La nature que ``GET resultat/`` servirait maintenant (:func:`servi_du_jour`)."""
+    return (servi_du_jour(calepinage) or {}).get('production_nature')
 
 
 def simulees(company, *, lead_id=None, devis_id=None, calepinage_id=None):
