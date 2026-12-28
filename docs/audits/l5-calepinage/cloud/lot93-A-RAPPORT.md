@@ -1,4 +1,4 @@
-À JUGER de la tête de branche : code du produit identique à 10591a2fdb, sauf la fusion de `dev-lot92` (fd4bf41085) et l'image du PDF annulée. Suites entières ventes et calepinage en cours, pas encore vertes (voir « Contrôle »)
+À JUGER : tête de la branche. Suites entières ventes et calepinage en cours sur 10591a2fdb, pas encore vertes ; N1 et les tests ajoutés depuis ne sont couverts que par leurs modules (voir « Contrôle »)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -112,6 +112,54 @@ Mesuré sur la base d'essai par le vrai serveur gunicorn, `--preload`, 1 process
 - **U4** (d939a6b6a6) : le kit d'un toit incliné suit les panneaux à la révision. En pompage et C&I, la structure ne change pas, mais c'est dit : « la quantité reste à 12 alors que les panneaux passent de 12 à 16, à vérifier ».
 - **U3** : « Coffret DC 2 strings » part avec l'ancien matériel. L'article « asfsa » reste : dans le doute, la ligne reste.
 - **U1** : borne du cache des séries, ci-dessus.
+
+## N1, passe de nuit des verdicts (013c55cbf1)
+
+- **Avant** : coupée à 25 minutes, elle repartait du premier dossier ; les derniers n'étaient jamais rejugés.
+- **Maintenant** : elle reprend après le dernier dossier vu, et fait le tour. Les premiers traités sont donc ceux vus il y a le plus longtemps. Un dossier trop long ou illisible compte comme vu, sinon il reviendrait en tête chaque nuit.
+- **Plusieurs sociétés** : chaque nuit commence par la société d'après, pour qu'une grosse société ne prive pas les autres.
+- **« Jamais jugés d'abord »** : pas de passage en tête séparé. Un dossier qui échoue à chaque fois resterait « jamais jugé » et prendrait la place des autres toutes les nuits. Le tour les atteint tous.
+- **Aucune migration** : le repère est gardé en cache 30 jours. Cache vidé, la passe repart du premier, une fois.
+- **Limite** : si un tour demande plus de 50 minutes, il faut plus de deux nuits.
+- **Test** : `test_calx390_budgets_requetes.py::LignesLuesUneFoisTest::test_lot93_deux_nuits_coupees_couvrent_tous_les_dossiers`, rouge sans la reprise. Module entier : voir « Contrôle ».
+
+## R1, le cas à 30 calculs du vérificateur (47192fad37)
+
+`ecart_avec_onduleur` appelé directement, onduleur jugé à 3,5 % : **2 calculs, 12 sans la mémoire, même phrase**. Même compte par la page du devis. Les 30 venaient d'un banc à doubles : 30 lectures y donnent 2 calculs, l'un partiel, l'autre complet. Tests : `test_acal_ecart_devis.py::EcartDevisTest::test_lot93_la_page_du_devis_calcule_le_resultat_trois_fois_au_plus` et `…_la_memoire_de_l_appel_ne_sert_ni_partiel_ni_dossier_change`.
+
+## ACAL1253 et ACAL1606 : ce qui se prouve sans réseau, et le reste
+
+Rejoués le 28/12 avec `test_acal_ecart_devis` : Ran 187 tests, OK. Rien à écrire de plus hors réseau.
+
+| Tâche | Prouvé sur une réponse enregistrée | Clause qui exige un appel réel |
+|---|---|---|
+| ACAL1253 | Copie relue : même onduleur, marqué « repris de l'original » ; original et copie simulés sur la même météo : même P50 (`test_acal_regle_de_copie.py`, `…test_acal1253_relire_la_copie_…` et `…test_lot90_la_copie_reprend_…`) | « la copie du calepinage 9 simule avec son onduleur et ne gagne plus 1,9 % » : ce dossier-là, une vraie simulation |
+| ACAL1606 | La perte envoyée exclut les étapes que PVGIS modélise (`test_la_perte_envoyee_exclut_iam_et_thermique`) ; le poste principal est nommé (`test_au_dela_de_la_tolerance_…`, `test_acal1606_…`) | « la tuile du calepinage 1898 n'affiche plus + 17,3 % » : une vraie simulation et l'écran |
+
+La phrase « à pertes système égales » d'ACAL1606 est périmée : ACAL1933 l'a remplacée.
+
+## Tri des tâches ouvertes, côté serveur
+
+55 tâches ACAL ouvertes dans `docs/plans` (`dev-lot92`, 28/12), dont 12 avec des fichiers serveur. **Aucune n'attend de code ou de test que je puisse écrire maintenant** : je n'en marque donc aucune OUI.
+
+| Tâche | Ce qui manque encore | Faisable par moi maintenant |
+|---|---|---|
+| ACAL464 | rien ; vous la cochez | NON |
+| ACAL1219 | décision déjà prise (écran seulement) ; ligne à fermer | NON |
+| ACAL1253 | preuve à l'écran, météo réelle | NON |
+| ACAL1606 | preuve à l'écran, météo réelle ; phrase du plan à réécrire | NON |
+| ACAL1951 | remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) ; ligne à fermer | NON |
+| ACAL2024 | décision sur le texte, puis preuve à l'écran | NON |
+| ACAL2025 | décision sur le texte, puis preuve à l'écran | NON |
+| ACAL2060 | geste en production : `acal_dryrun_coupures_signature` ; PDF à regarder | NON |
+| ACAL2147 | geste en production (la liste d'ACAL2149), puis accord du fondateur ; preuve à l'écran. Le code est écrit (lot 69) : la mention « rien n'est construit » est périmée | NON |
+| ACAL2148 | même chose, avec `lister_devis_batterie_unique --company <id>` | NON |
+| ACAL2149 | geste en production, liste à montrer au fondateur | NON |
+| ACAL2173 | rien d'après moi : page de 50 lignes en 1,3 s au pire (`lot92/preuves/L92J-ACAL2173.md`), aucune mise en file (`test_une_page_de_50_lignes_tient_le_plafond_sans_composer_ni_mettre_en_file`, rejoué vert). À vous de cocher | NON |
+
+**ACAL2147 et ACAL2148, à savoir** : le plan demande la liste « avant la construction », mais le code est déjà dans le dépôt et ne concerne que les brouillons. C'est donc un contrôle après coup.
+
+Les 43 autres n'ont aucun fichier serveur : ACAL351, 384, 487, 490, 700, 853, 890, 935, 1031, 1254, 1286, 1287, 1302, 1307, 1312, 1314, 1327, 1346, 1347, 1426, 1449, 1554, 1612, 1673, 1720, 1726, 1757, 1806, 1809, 1833 à 1839, 1841, 1917, 1975, 2028, 2029, 2088, 2170.
 
 ## S3, S4 et tâches du plan
 
@@ -265,4 +313,5 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 | `test_rapport_bloc_schema_natif` | la suite a passé minuit entre deux rendus (27/12 et 28/12) ; vert rejoué |
 
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
+- **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
 - **En cours, pas encore de résultat** : les suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb.
