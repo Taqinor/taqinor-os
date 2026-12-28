@@ -402,7 +402,12 @@ def nature_rangee(porteur):
         return None
     if hasattr(porteur, 'calepinage_id'):
         return NATURE_SIMULATION_NON_VERIFIEE
-    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).first()
+    return nature_de_la_carte(porteur)
+
+
+def nature_de_la_carte(calepinage):
+    """La nature que la LISTE dit de ``calepinage``, relu comme une ligne de la page ; ``None`` s'il n'y est plus."""
+    ligne = type(calepinage).objects.filter(company_id=calepinage.company_id, pk=calepinage.pk).first()
     if ligne is None:
         return None
     _poser_les_extraits({ligne.pk: ligne}, ligne.company)
