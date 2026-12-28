@@ -85,8 +85,11 @@ test('les lignes 2 et 3 ne débordent pas de la carte', () => {
     assert.match(regle(`.kb-card--lead .kb-card-${rangee} {`), /min-width:\s*0/)
   }
   assert.match(regle('.kb-card--lead .kb-card-lieu {'), /text-overflow:\s*ellipsis/)
-  // La prochaine action ne finit jamais en points de suspension : elle passe à la ligne.
-  assert.doesNotMatch(regle('.kb-card--lead .kb-quoi-texte {'), /text-overflow|white-space:\s*nowrap/)
+  // L'action tient sur une ligne : à l'étroit elle passe sous la pastille, et ne
+  // finit en points de suspension que plus longue que la carte entière.
+  for (const decl of [/white-space:\s*nowrap/, /text-overflow:\s*ellipsis/, /max-width:\s*100%/]) {
+    assert.match(regle('.kb-card--lead .kb-quoi-texte {'), decl)
+  }
   assert.match(regle('.kb-card--lead .kb-card-foot > .kb-quoi {'), /flex-wrap:\s*wrap/)
 })
 

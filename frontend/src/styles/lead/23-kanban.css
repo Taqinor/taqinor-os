@@ -698,6 +698,8 @@
   outline-offset: -2px;
 }
 .lp-page.crm-jetons[data-view] .kb-col-bande .kb-col-title {
+  /* Sa hauteur de texte : le nombre suit en haut, sous lui. */
+  flex: 0 0 auto;
   font-family: var(--police);
   font-size: var(--t-13);
   color: var(--texte-2);
