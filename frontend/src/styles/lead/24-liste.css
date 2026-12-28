@@ -635,3 +635,29 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   .lv-wrap .lv-table.data-table tr.lv-suivantes td { display: flex; justify-content: center; padding: 0; }
   .lv-wrap .lv-suite { width: 100%; min-height: 44px; }
 }
+
+/* ── L5F-181 : sur tout écran tactile, tablette comprise, une cible fait
+      44 px. Borné à la vue Liste et à ses barres ; les cases à cocher gardent
+      leur dessin (leur zone est déjà agrandie par `::after`). ── */
+@media (pointer: coarse) {
+  .lp-page:has(.lv-view) :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-view-area, .lp-bulk-float)
+    button:not([role="checkbox"], .lv-lead-name) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .lp-page:has(.lv-view) .lp-masquees button { min-height: 44px; }
+  .lp-page:has(.lv-view) input[type="search"] { min-height: 44px; }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+  /* Les deux boutons de contact prennent 88 px : la colonne du nom les rend. */
+  .lv-wrap .lv-table col[data-col='lead'] { width: 260px !important; }
+  .lv-wrap .lv-table .lv-lead-name { min-height: 44px; }
+  .lv-wrap .lv-tel > a:first-child { min-height: 44px; }
+  .lv-wrap .lv-table :is(.lv-appel, .lv-message, .lv-tel-bouton) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
