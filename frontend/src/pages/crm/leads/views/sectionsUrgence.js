@@ -3,8 +3,9 @@
 // groupesUrgence.js ; ici on ne fait que la lire.
 import { grouperParUrgence } from './groupesUrgence'
 
-// Tris sous lesquels le tableau se range par urgence (sans colonne triée).
-export const TRIS_PAR_URGENCE = ['recent', 'urgence']
+// Tris sous lesquels le tableau se range par urgence (sans colonne triée) : le
+// pied annonce alors « la plus urgente d’abord ».
+export const TRIS_PAR_URGENCE = ['urgence']
 
 // « Voir les N autres … » : la fin de la phrase, au singulier puis au pluriel.
 const SUITES = {

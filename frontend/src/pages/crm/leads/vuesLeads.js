@@ -62,9 +62,11 @@ export const filtresDeListe = (filters, cle) => ({
 })
 
 /** Les filtres d'une vue d'urgence : on quitte la liste affichée, les autres
-    filtres restent. */
+    filtres restent. Le tri de départ (« récent ») cède à l'urgence ; un autre
+    tri choisi reste. */
 export function filtresDeVue(filters, cle) {
   const suivant = { ...filters, vue: cle }
+  if (!suivant.tri || suivant.tri === EMPTY_FILTERS.tri) suivant.tri = 'urgence'
   for (const k of Object.keys(listeActive(filters)?.filtres ?? {})) suivant[k] = EMPTY_FILTERS[k]
   // « Archivés seuls » n'a aucun lead à traiter.
   if (suivant.archived === 'seuls') suivant.archived = EMPTY_FILTERS.archived

@@ -264,6 +264,8 @@
     align-items: center;
     gap: 4px;
   }
+  .lp-pied-tri .fb-select > span { display: inline-block; }
+  .lp-pied-tri .fb-select > span::first-letter { text-transform: lowercase; }
   .lp-pied .lv-toolbar {
     padding: 0;
     justify-content: flex-start;

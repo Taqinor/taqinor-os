@@ -72,12 +72,12 @@ export { FichesMasquees }
 
 /** Pied de la liste (bureau) : le tri, les fiches masquées, puis les réglages du
     tableau (`hoteRef`). */
-export function PiedLeads({ view, filters, setFilters, hoteRef, masquees }) {
+export function PiedLeads({ view, filters, setFilters, hoteRef, masquees, colonne, onTri }) {
   if (!VUES_TRIEES.includes(view)) return null
   return (
     <div className="lp-pied">
       <span className="lp-pied-tri">
-        Tri : <TriLeads filters={filters} setFilters={setFilters} />
+        Tri : <TriLeads filters={filters} setFilters={setFilters} colonne={colonne} onChoisir={onTri} />
       </span>
       {masquees}
       <div className="lp-pied-liste" ref={hoteRef} />
@@ -294,7 +294,7 @@ export default function BarreLeads({
             variant="link"
             size="sm"
             className="fb-clear"
-            onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, vue: f.vue }))}
+            onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, vue: f.vue, tri: f.tri }))}
           >
             Effacer les filtres
           </Button>

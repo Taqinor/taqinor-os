@@ -44,11 +44,13 @@ const isAllCleared = (f) => Object.keys(EMPTY_FILTERS)
   .every((k) => k === 'vue' || k === 'tri' || f[k] === EMPTY_FILTERS[k])
 
 /** Tri de l'écran (kanban et liste), rangé au pied de la liste au bureau. */
-export function TriLeads({ filters, setFilters }) {
+export function TriLeads({ filters, setFilters, colonne, onChoisir }) {
+  const choisir = (v) => { setFilters({ ...filters, tri: v }); onChoisir?.() }
   return (
-    <Select value={filters.tri ?? 'recent'} onValueChange={(v) => setFilters({ ...filters, tri: v })}>
+    // Colonne triée dans le tableau : c'est elle qui est dite, aucun tri coché.
+    <Select value={colonne ? '' : filters.tri ?? 'recent'} onValueChange={choisir}>
       <SelectTrigger className="fb-select" aria-label="Trier les leads">
-        <SelectValue />
+        <SelectValue placeholder={colonne ? `Colonne « ${colonne} »` : undefined} />
       </SelectTrigger>
       <SelectContent>
         {TRI_OPTIONS.map(({ value, label }) => (

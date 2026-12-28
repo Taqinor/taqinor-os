@@ -231,6 +231,8 @@ export default function LeadsPage() {
   const menuListes = useState(false)
   // Emplacement du pied où la liste pose ses réglages de tableau.
   const [piedHote, setPiedHote] = useState(null)
+  const [colonneTriee, setColonneTriee] = useState(null)
+  const [razTri, setRazTri] = useState(0)
   const fermerDoublons = () => { setShowDoublons(false); refreshDoublonsCount() }
   // Le panneau « Doublons » n'est pas un dialogue Radix : Échap le ferme ici, sur `document`,
   // avant les écouteurs de `window` (plein écran, sélection), qui voient alors la touche prise.
@@ -472,7 +474,8 @@ export default function LeadsPage() {
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
           {view === 'liste' && (
             <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
-              listeComplete={leadsParams != null && !fetchLeadsInFlight} />
+              listeComplete={leadsParams != null && !fetchLeadsInFlight}
+              razTri={razTri} onTriColonne={setColonneTriee} />
           )}
           {view === 'calendrier' && <CalendarView {...viewProps} />}
           {view === 'graphique' && (
@@ -501,7 +504,8 @@ export default function LeadsPage() {
 
       {!isMobile && (
         <PiedLeads view={view} filters={filters} setFilters={setFilters} hoteRef={setPiedHote}
-          masquees={!error && masquees} />
+          masquees={!error && masquees} colonne={view === 'liste' ? colonneTriee : null}
+          onTri={() => setRazTri((n) => n + 1)} />
       )}
 
       {fiche}

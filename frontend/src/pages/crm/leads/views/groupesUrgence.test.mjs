@@ -203,7 +203,14 @@ test('total inconnu : aucun nombre', () => {
 
 test('quitter une liste pour une vue retire ce que la liste avait posé', () => {
   const f = filtresDeVue(filtresDeListe({ ...EMPTY_FILTERS, q: 'x' }, 'froid'), 'retard')
-  assert.deepEqual(f, { ...EMPTY_FILTERS, q: 'x', vue: 'retard' })
+  assert.deepEqual(f, { ...EMPTY_FILTERS, q: 'x', vue: 'retard', tri: 'urgence' })
+})
+
+test('une vue d’urgence range par urgence ; un autre tri choisi reste', () => {
+  const tri = (depart) => filtresDeVue({ ...EMPTY_FILTERS, tri: depart }, 'a_traiter').tri
+  assert.equal(tri(EMPTY_FILTERS.tri), 'urgence')
+  assert.equal(tri(undefined), 'urgence')
+  assert.equal(tri('nom'), 'nom')
 })
 
 test('L5F-164 : le tri « urgence » rend les retards, puis aujourd’hui, rien de prévu, plus tard, puis le reste', () => {

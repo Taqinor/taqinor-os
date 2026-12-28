@@ -932,9 +932,30 @@ describe('ListView — « À traiter » sous quatre titres', () => {
     rendre(QUATRE(), { tri: 'ancien' })
     expect(titres()).toEqual([])
     cleanup()
+    // « Le plus récent d’abord » : le tableau n'est plus rangé par urgence.
+    rendre(QUATRE(), { tri: 'recent' })
+    expect(titres()).toEqual([])
+    cleanup()
     rendre(QUATRE())
     fireEvent.click(screen.getByText('Par étape'))
     expect(titres()).toEqual([])
+  })
+
+  it('une colonne triée est dite à la page ; un tri choisi au pied ou une vue la retire', () => {
+    const onTriColonne = vi.fn()
+    const base = { onTriColonne, razTri: 0, filtres: { vue: '' } }
+    const { changer } = rendre(QUATRE(), base)
+    const trierParNom = () => fireEvent.click(entete('Nom').querySelector('button.lv-th-btn'))
+    trierParNom()
+    expect(onTriColonne).toHaveBeenLastCalledWith('Nom')
+    expect(titres()).toEqual([])
+    changer(QUATRE(), { ...base, razTri: 1 })
+    expect(onTriColonne).toHaveBeenLastCalledWith(null)
+    expect(titres()).toHaveLength(4)
+    trierParNom()
+    changer(QUATRE(), { ...base, razTri: 1, filtres: { vue: 'a_traiter' } })
+    expect(onTriColonne).toHaveBeenLastCalledWith(null)
+    expect(titres()).toHaveLength(4)
   })
 
   it('les fiches hors « À traiter » passent après, sous leur propre titre', () => {

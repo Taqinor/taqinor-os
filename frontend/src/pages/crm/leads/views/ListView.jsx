@@ -54,8 +54,11 @@ const LIST_RENDER_CAP = 200
 export default function ListView({
   leads, onOpenLead, onAutoQuote, onRefetch, users = [], onReassign,
   selected = new Set(), onToggleSelect, onToggleAll, onInlineSave, onMarkPerdu,
-  // Ordre fondateur 2026-09-01 — tri global (FilterBar) ; défaut : récent.
-  tri = 'recent',
+  // Ordre fondateur 2026-09-01 — tri global (pied de page) ; défaut : urgence.
+  tri = 'urgence',
+  // Compteur des tris choisis au pied : chacun retire la colonne triée ; la
+  // page apprend en retour quelle colonne range le tableau.
+  razTri = 0, onTriColonne,
   // Filtres de la page : avec le tri et le groupe, eux seuls remettent le plafond.
   filtres,
   // La fiche est ouverte par-dessus la liste : le repère attend sa fermeture.
@@ -116,6 +119,18 @@ export default function ListView({
   } = useColonnesTableau()
   // Par défaut : plus récents d'abord (date_creation desc), aucune colonne active.
   const [sort, setSort] = useState(lireTri)
+  // Un tri choisi au pied ou une vue d'urgence reprend la main sur la colonne.
+  const vueUrgence = filtres?.vue
+  const [repere, setRepere] = useState({ razTri, vue: vueUrgence })
+  if (repere.razTri !== razTri || repere.vue !== vueUrgence) {
+    setRepere({ razTri, vue: vueUrgence })
+    if (repere.razTri !== razTri || vueUrgence) setSort({ key: null, dir: 'asc' })
+  }
+  const enteteTriee = LIST_COLUMNS.find((c) => c.id === sort.key)?.header ?? null
+  useEffect(() => {
+    onTriColonne?.(enteteTriee)
+    return () => onTriColonne?.(null)
+  }, [enteteTriee, onTriColonne])
   // Noms des canaux réglés dans Paramètres (cellule et tri « Canal »).
   const { noms: canaux } = useCanaux()
   useEffect(() => { ecrireStockage('session', LIST_SORT_KEY, JSON.stringify(sort)) }, [sort])
@@ -192,7 +207,7 @@ export default function ListView({
     })
   }, [leads, sort, tri, canaux])
 
-  // L5F-255 — sous le tri de départ, le tableau se range par urgence ; une
+  // L5F-255 — sous le tri d'urgence, le tableau se range en groupes ; une
   // colonne triée, un autre tri ou « Par étape » retirent les titres.
   const parUrgence = !sort.key && listGroup !== 'stage' && TRIS_PAR_URGENCE.includes(tri)
   const sections = useMemo(
