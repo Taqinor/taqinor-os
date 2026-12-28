@@ -292,6 +292,24 @@ def seuil_retard(company, aujourd_hui):
     return datetime.date.min
 
 
+def _calendrier_compte(company_id, debut, today, memo):
+    """``(jours ouvrés, absences)`` de ``company_id`` couvrant au moins
+    [``debut``, ``today``], lus une fois et gardés dans ``memo``."""
+    from apps.notifications.calendar_utils import jours_ouvres_entre
+
+    from . import cadence_absence
+
+    cle = ('alea32', company_id, today)
+    lu = memo.get(cle)
+    if lu is None or lu[0] > debut:
+        borne = debut if lu is None else min(debut, lu[0])
+        lu = (borne,
+              jours_ouvres_entre(company_id, borne, today),
+              cadence_absence.couverture(company_id, borne, today))
+        memo[cle] = lu
+    return lu[1], lu[2]
+
+
 def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
     """ALEA32 — vrai ssi l'étape est OUVERTE (``a_faire``) et qu'au moins un
     jour COMPTÉ (``_jours_comptes`` : jour ouvré de la société, hors absence
@@ -304,9 +322,6 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
     étapes ne relit pas N fois les mêmes jours ouvrés."""
     from core.dates import aujourd_hui_local
 
-    from apps.notifications.calendar_utils import jours_ouvres_entre
-
-    from . import cadence_absence
     from .models import RelanceEtape
 
     if etape.statut != RelanceEtape.Statut.A_FAIRE or etape.due_date is None:
@@ -315,17 +330,9 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
              else aujourd_hui_local(maintenant))
     if etape.due_date >= today:
         return False
-    memo = {} if memo is None else memo
-    cle = ('alea32', etape.company_id, today)
-    lu = memo.get(cle)
-    debut = etape.due_date + datetime.timedelta(days=1)
-    if lu is None or lu[0] > debut:
-        borne = debut if lu is None else min(debut, lu[0])
-        lu = (borne,
-              jours_ouvres_entre(etape.company_id, borne, today),
-              cadence_absence.couverture(etape.company_id, borne, today))
-        memo[cle] = lu
-    _, ouvres, absences = lu
+    ouvres, absences = _calendrier_compte(
+        etape.company_id, etape.due_date + datetime.timedelta(days=1), today,
+        {} if memo is None else memo)
     return _jours_comptes(etape.due_date, today, etape.lead.owner_id,
                           ouvres, absences) >= 1
 
@@ -367,6 +374,21 @@ def etapes_echues_des_leads(lead_ids, company, today):
                 .select_related('lead'))
 
 
+def annoter_echeance_echue(qs, today):
+    """``qs`` (des étapes) avec ``echue_depuis`` : la plus ancienne échéance
+    d'une étape ouverte et ÉCHUE de leur fiche (``None`` sinon), la règle de
+    ``etapes_echues_des_leads`` lue DANS la requête de la liste."""
+    from django.db.models import OuterRef, Subquery
+
+    from .models import RelanceEtape
+
+    echues = RelanceEtape.objects.filter(
+        company_id=OuterRef('company_id'), lead_id=OuterRef('lead_id'),
+        statut=RelanceEtape.Statut.A_FAIRE, due_date__lt=today,
+    ).order_by('due_date')
+    return qs.annotate(echue_depuis=Subquery(echues.values('due_date')[:1]))
+
+
 def etape_datee_avant(etape, instant):
     """L5S-045 — l'étape était-elle datée AVANT ``instant`` ? Sert au recalage
     d'un plan après un report, pour garder l'ordre des étapes entre elles ;
@@ -392,26 +414,64 @@ def anciennete(etape):
             etape.due_at)
 
 
-def jours_de_retard_par_etape(etapes, company, today):
+def jours_de_retard_par_etape(etapes, company, today, *, memo=None):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
     absence déclarée du responsable), lue en lot. Servie à l'assistant (AIC30,
-    ``views_assistant``) : jamais une seconde définition du retard."""
-    from apps.notifications.calendar_utils import jours_ouvres_entre
-
-    from . import cadence_absence
-
+    ``views_assistant``) : jamais une seconde définition du retard.
+    ``memo`` : le calendrier déjà lu (celui d'``etape_en_retard``)."""
     en_retard = [e for e in etapes if e.due_date and e.due_date < today]
     if not en_retard:
         return {}
     debut = min(e.due_date for e in en_retard) + datetime.timedelta(days=1)
-    ouvres = jours_ouvres_entre(company, debut, today)
-    absences = cadence_absence.couverture(company, debut, today)
+    ouvres, absences = _calendrier_compte(
+        getattr(company, 'pk', company), debut, today,
+        {} if memo is None else memo)
     return {
         e.pk: _jours_comptes(e.due_date, today, e.lead.owner_id,
                              ouvres, absences)
         for e in en_retard
     }
+
+
+def retard_ouvre_des_fiches(leads, company, today, *, memo=None, echues=None):
+    """L5S-262 — ``{id de fiche: jours ouvrés de retard}`` : depuis la plus
+    ancienne échéance dépassée de la fiche (étape ouverte OU date de relance
+    posée à la main), LA règle ``_jours_comptes``. 0 si rien n'est dépassé,
+    pour une fiche perdue, signée, froide, opposée ou d'une autre société.
+    Les mesures du contrôle restent sur les seules étapes.
+    ``echues`` : ``{id de fiche: plus ancienne échéance dépassée}`` déjà lue
+    par ``annoter_echeance_echue`` ; sans lui, une requête la lit."""
+    from . import stages
+
+    company_id = getattr(company, 'pk', company)
+    retards = {lead.pk: 0 for lead in leads}
+    suivies = {
+        lead.pk: lead for lead in leads
+        if lead.company_id == company_id
+        and not (lead.perdu or lead.ne_plus_contacter)
+        and lead.stage not in (stages.SIGNED, stages.COLD)
+    }
+    if not suivies:
+        return retards
+    origines = {pk: lead.relance_date for pk, lead in suivies.items()
+                if lead.relance_date and lead.relance_date < today}
+    if echues is None:
+        echues = {}
+        for etape in etapes_echues_des_leads(suivies, company_id, today):
+            echues[etape.lead_id] = min(
+                etape.due_date, echues.get(etape.lead_id, etape.due_date))
+    for pk in suivies.keys() & echues.keys():
+        origines[pk] = min(echues[pk], origines.get(pk, echues[pk]))
+    if not origines:
+        return retards
+    ouvres, absences = _calendrier_compte(
+        company_id, min(origines.values()) + datetime.timedelta(days=1),
+        today, {} if memo is None else memo)
+    for pk, origine in origines.items():
+        retards[pk] = _jours_comptes(
+            origine, today, suivies[pk].owner_id, ouvres, absences)
+    return retards
 
 
 def _compteurs():

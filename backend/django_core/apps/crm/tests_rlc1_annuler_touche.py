@@ -506,12 +506,11 @@ class CinqAnnulationsTests(_Base):
         return lead
 
     def _photo(self, lead):
-        """Ce qu'une annulation doit rendre : la fiche et toutes ses étapes.
-        Constat : la note n'est pas comparée — le geste écrase la note de pose
-        d'une étape, et « Annuler » la laisse vide."""
+        """Ce qu'une annulation doit rendre : la fiche et toutes ses étapes,
+        notes comprises (L5S-266)."""
         lead.refresh_from_db()
         return (lead.stage, lead.relance_date, {
-            e.pk: (e.statut, e.due_at, e.due_date, e.traite_le)
+            e.pk: (e.statut, e.due_at, e.due_date, e.traite_le, e.note)
             for e in lead.relance_etapes.all()})
 
     def _geste(self, lead, statut, outcome):
@@ -634,6 +633,41 @@ class ResteApresAnnulationTests(_Base):
             self.assertGreaterEqual(retiree.traite_le, avant)
 
 
+class NoteDeReportGardeeTests(_Base):
+    """L5S-266 — « Annuler » un geste garde la note posée AVANT lui."""
+
+    slug = 'rlc1-note'
+    NOTE = 'Rappeler après les travaux'
+
+    def _geste_puis_annuler(self, outcome, note=''):
+        etape = RelanceEtape.objects.select_related('lead').get(
+            pk=self.etapes[0].pk)
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome=outcome,
+            note=note)
+        annuler_touche_relance(etape, self.acteur)
+
+    def _note(self, etape):
+        return RelanceEtape.objects.get(pk=etape.pk).note
+
+    def test_la_note_du_report_anterieur_est_gardee(self):
+        demain = timezone.now() + datetime.timedelta(days=1)
+        resp = self._api().post(
+            f'/api/django/crm/relance-etapes/{self.etapes[0].pk}/reporter/',
+            {'due_at': demain.isoformat(), 'note': self.NOTE}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        for note_du_geste in ('', 'Note du geste annulé'):
+            self._geste_puis_annuler('non_joint', note_du_geste)
+            self.assertEqual(self._note(self.etapes[0]), self.NOTE)
+
+    def test_la_note_dune_etape_retiree_par_larret_revient(self):
+        voisine = self.etapes[1]
+        RelanceEtape.objects.filter(pk=voisine.pk).update(note=self.NOTE)
+        self._geste_puis_annuler('joint')
+        self.assertEqual(self._note(voisine), self.NOTE)
+        self.assertEqual(self._note(self.etapes[0]), '')
+
+
 class ApiAnnulerTests(_Base):
     """La route POST /relance-etapes/<pk>/annuler/."""
 
@@ -660,6 +694,24 @@ class ApiAnnulerTests(_Base):
         self.assertEqual(resp.status_code, 409)
         self.assertIn('statut', resp.data['erreurs'])
         self.assertTrue(resp.data['erreurs']['statut'].strip())
+
+    def test_un_collegue_annule_le_geste_et_la_note_le_nomme(self):
+        """L5S-268 — choix figé : un collègue de la même société, avec la
+        portée et le rôle, annule le geste d'un autre ; la note le nomme."""
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        collegue = User.objects.create_user(
+            username=f'{self.slug}-collegue', password='x',
+            role_legacy='responsable', company=self.company)
+
+        resp = self._api(collegue).post(self._url(etape), {}, format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['statut'], RelanceEtape.Statut.A_FAIRE)
+        note = self.lead.activites.order_by('-created_at', '-pk').first()
+        self.assertIn(f'Annulation par {collegue.username} :', note.body)
+        self.assertNotIn(self.acteur.username, note.body)
 
     def test_isolation_societe(self):
         etape = self.etapes[0]

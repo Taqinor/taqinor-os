@@ -587,16 +587,26 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                           if '"etude_params"' in q['sql']])
         return len(ctx.captured_queries)
 
+    def _mise_au_froid(self):
+        """L5S-056 — une ligne de ``exceptions.mises_au_froid``."""
+        journaliser_mise_au_froid(
+            self._lead(stage=stages.COLD), RAISON_FROID_REVEILS)
+
+    def _froid_liste(self):
+        return self.api.get(URL).data['exceptions']['mises_au_froid']['total']
+
     def test_budget_deux_tailles_sans_etude_params(self):
         def peupler(nombre):
             for _ in range(nombre):
                 self._etape(self._lead(), _jour(0))
+                self._mise_au_froid()
 
         peupler(5)
         self._mesure_acvi95(self.api, URL)  # échauffement
         n = self._mesure_acvi95(self.api, URL)
         peupler(10)
         self.assertEqual(self._mesure_acvi95(self.api, URL), n)
+        self.assertEqual(self._froid_liste(), 15)
 
     def _etape_melee(self, rang, dernier):
         """L5S-004 — appel, message dernière étape, visite, message."""
@@ -617,10 +627,12 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
         for total in (2, 40):
             while posees < total:
                 self._etape_melee(posees, dernier)
+                self._mise_au_froid()
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
         self.assertEqual(comptes, [27, 27])
+        self.assertEqual(self._froid_liste(), 40)
 
 
 class FormeTests(_Base):

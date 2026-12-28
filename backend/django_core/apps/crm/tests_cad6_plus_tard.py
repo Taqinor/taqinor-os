@@ -162,7 +162,7 @@ class PlusTardTests(_Base):
             lead=self.lead, kind=LeadActivity.Kind.APPEL)
         self.assertEqual(ligne.outcome, 'rappel')
         self.assertIn('Plus tard — pas maintenant', ligne.body)
-        self.assertIn('reprise à cette même touche', ligne.body)
+        self.assertIn('reprise à cette même étape', ligne.body)
         self.assertIn('Après les travaux de la cuisine', ligne.body)
 
     def test_la_date_convenue_est_obligatoire_et_nommee(self):
@@ -199,7 +199,7 @@ class ContratPartageTests(_Base):
         resp = self._plus_tard()
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche'}, attendu)
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
         # La prochaine touche annoncée EST la même, à la date convenue.
         self.assertEqual(resp.data['prochaine_touche']['due_date'],
                          DATE_CONVENUE)

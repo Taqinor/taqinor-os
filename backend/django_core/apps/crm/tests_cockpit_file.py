@@ -885,3 +885,395 @@ class FaitesEtRestantesTests(_Base):
         self.assertEqual(
             (file['faites_aujourdhui'], file['restantes'],
              file['suite_demain']), (7, 5, 1))
+
+
+class PhraseDeLaLigneTests(_Base):
+    """L5S-070 — une phrase par ligne, la première qui existe dans l'ordre :
+    rappel promis, réponse notée, remarque, devis, note, raison ordinaire."""
+
+    def _phrases(self):
+        resp = self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne['phrase'] for ligne in resp.data['results']}
+
+    def _rang(self, *, note='Rappeler après la paie', **qui):
+        etape = self._etape(_a(0, 11), note=note)
+        etape.nb_reports = 1
+        return fs._phrase_de(etape, GEL, **qui), etape
+
+    def _tout(self):
+        return {'reponse': (_a(-1), 'Note : ignorée Note : je réfléchis'),
+                'remarque': 'Soyez précise sur le délai',
+                'devis': 'A rouvert son devis.'}
+
+    def test_rang_1_le_rappel_promis_passe_devant_tout(self):
+        etape = self._etape(_a(0, 11), note='Après la paie',
+                            rappel_convenu_le=GEL.date())
+        self.assertEqual(fs._phrase_de(etape, GEL, **self._tout()), {
+            'code': 'rappel',
+            'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+
+    def test_rang_2_la_reponse_notee(self):
+        phrase, _etape = self._rang(**self._tout())
+        self.assertEqual(phrase, {
+            'code': 'reponse', 'texte': 'A répondu hier : « je réfléchis »'})
+
+    def test_rang_3_la_remarque_du_responsable(self):
+        qui = {**self._tout(), 'reponse': None}
+        self.assertEqual(self._rang(**qui)[0], {
+            'code': 'remarque',
+            'texte': 'Remarque du responsable : « Soyez précise sur le délai »'})
+
+    def test_rang_4_le_devis(self):
+        self.assertEqual(self._rang(devis='A rouvert son devis.')[0], {
+            'code': 'devis', 'texte': 'A rouvert son devis.'})
+
+    def test_rang_5_la_note_du_report(self):
+        self.assertEqual(self._rang()[0], {
+            'code': 'note',
+            'texte': 'Note du report : « Rappeler après la paie »'})
+
+    def test_rang_6_la_raison_ordinaire(self):
+        for note in ('', 'Posée automatiquement : aucune autre relance.'):
+            self.assertEqual(self._rang(note=note)[0], {
+                'code': 'ordinaire',
+                'texte': 'Premier contact à établir : appelez le client.'})
+
+    def test_la_note_du_report_est_relue_a_la_date_dite(self):
+        etape = self._etape(_a(0, 11))
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/reporter/',
+            {'due_at': _a(2, 11).isoformat(), 'note': 'Après la paie'},
+            format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        with frozen(_a(2, 9)):
+            api = APIClient()
+            api.credentials(HTTP_AUTHORIZATION=(
+                f'Bearer {AccessToken.for_user(self.acteur)}'))
+            self.api = api
+            self.assertEqual(self._phrases()[etape.pk], {
+                'code': 'rappel',
+                'texte': 'Rappel promis au client à 11 h : « Après la paie »'})
+
+    def test_la_reponse_notee_est_servie(self):
+        etape = self._etape(_a(0, 16), cadence='apres_devis')
+        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-3))
+        activite = LeadActivity.objects.create(
+            company=self.company, lead=etape.lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, outcome='joint',
+            body='Je réfléchis avec ma famille')
+        LeadActivity.objects.filter(pk=activite.pk).update(created_at=_a(-1))
+        self.assertEqual(self._phrases()[etape.pk], {
+            'code': 'reponse',
+            'texte': 'A répondu hier : « Je réfléchis avec ma famille »'})
+
+    def test_quarante_etapes_de_tous_types_ont_une_phrase_courte(self):
+        longue = 'Le client préfère être rappelé après la paie du mois ' * 4
+        toutes = []
+        for etape_table in TABLE['etapes']:
+            for cadence, canal, libelle, cle in _formes(etape_table):
+                toutes.append((cadence, canal, libelle, cle))
+        self.assertGreaterEqual(len(toutes), 40)
+        for rang, (cadence, canal, libelle, cle) in enumerate(toutes):
+            champs = {}
+            if rang % 3 == 1:
+                champs = {'note': longue}
+            elif rang % 3 == 2:
+                champs = {'note': longue, 'rappel_convenu_le': GEL.date()}
+            self._etape(_a(0, 11), lead=self._lead(), cadence=cadence,
+                        canal=canal, libelle=libelle, cle=cle, **champs)
+        phrases = self._phrases()
+        self.assertEqual(len(phrases), len(toutes))
+        for phrase in phrases.values():
+            self.assertTrue(0 < len(phrase['texte']) <= 90, phrase)
+            self.assertNotRegex(phrase['texte'].lower(), r'touche|cadence')
+
+
+class ActiviteDuDevisTests(_Base):
+    """L5S-071 — la phrase dit ce que le client fait de son devis."""
+
+    def _devis_envoye(self, *, fin=None, vues=None, statut='envoye'):
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis, ShareLink
+
+        self.n_devis = getattr(self, 'n_devis', 0) + 1
+        client = Client.objects.create(company=self.company, nom='Essai')
+        devis = Devis.objects.create(
+            company=self.company, client=client, lead=self.lead,
+            reference=f'DEV-L5S071-{self.lead.pk}-{self.n_devis}',
+            taux_tva=20, statut=statut, date_validite=fin)
+        if vues is not None:
+            ShareLink.objects.create(
+                company=self.company, devis=devis, view_count=vues,
+                first_viewed_at=_a(-1) if vues else None,
+                last_viewed_at=_a(0, 9) if vues else None)
+        etape = self._etape(
+            _a(0, 16), cadence='apres_devis', devis=devis)
+        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-3))
+        return etape
+
+    def _phrase(self, etape):
+        resp = self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne['phrase']
+                for ligne in resp.data['results']}[etape.pk]
+
+    def _fin(self, jours):
+        return GEL.date() + datetime.timedelta(days=jours)
+
+    def test_a_quatre_jours_de_la_fin_rien(self):
+        etape = self._devis_envoye(fin=self._fin(4))
+        self.assertEqual(self._phrase(etape)['code'], 'ordinaire')
+
+    def test_a_trois_jours_et_le_jour_meme_la_fin_est_dite(self):
+        for jours, texte in ((3, 'Le devis expire dans 3 jours.'),
+                             (0, "Le devis expire aujourd'hui.")):
+            etape = self._devis_envoye(fin=self._fin(jours))
+            self.assertEqual(
+                self._phrase(etape), {'code': 'devis', 'texte': texte})
+
+    def test_trois_ouvertures_donnent_une_ligne(self):
+        etape = self._devis_envoye(fin=self._fin(10), vues=3)
+        self.assertEqual(self._phrase(etape), {
+            'code': 'devis',
+            'texte': 'A rouvert son devis : 3 ouvertures depuis hier.'})
+        self.assertEqual(self.api.get(URL, {'scope': 'all'}).data['count'], 1)
+
+    def test_un_devis_perime_et_rouvert(self):
+        etape = self._devis_envoye(fin=self._fin(-4), vues=2)
+        self.assertEqual(
+            self._phrase(etape)['texte'],
+            'A rouvert son devis, périmé depuis 4 jours : proposez une mise '
+            'à jour.')
+
+    def test_jamais_ouvert_ne_cree_aucune_etape(self):
+        etape = self._devis_envoye(fin=self._fin(10), vues=0)
+        avant = RelanceEtape.objects.filter(company=self.company).count()
+        self.assertEqual(self._phrase(etape), {
+            'code': 'devis',
+            'texte': 'Devis envoyé, jamais ouvert : renvoyez-lui le lien.'})
+        self.assertEqual(
+            RelanceEtape.objects.filter(company=self.company).count(), avant)
+
+    def test_un_devis_jamais_partage_ne_se_dit_pas_jamais_ouvert(self):
+        etape = self._devis_envoye(fin=self._fin(10))
+        self.assertEqual(self._phrase(etape)['code'], 'ordinaire')
+
+    def test_le_delai_de_la_societe_est_lu_une_fois(self):
+        for _rang in range(2):
+            self._devis_envoye()
+        with CaptureQueriesContext(connection) as deux:
+            self.api.get(URL, {'scope': 'all'})
+        for _rang in range(4):
+            self._devis_envoye()
+        with CaptureQueriesContext(connection) as six:
+            self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(len(six.captured_queries), len(deux.captured_queries))
+
+    def test_les_phrases_du_devis_tiennent_en_90_signes(self):
+        lu = {'nombre_vues': 999, 'premiere_consultation': _a(-60).isoformat()}
+        for jours in (-400, -1, 0, 1, 3, 40, None):
+            for rouvert, lecture in (
+                    (True, lu), (False, {'nombre_vues': 0}), (False, None)):
+                fin = None if jours is None else self._fin(jours)
+                texte = fs._phrase_du_devis(lecture, fin, rouvert, GEL.date())
+                self.assertLessEqual(len(texte), 90, texte)
+
+
+class PagesDeLaFileTests(_Base):
+    """L5S-074 — ``?limite=50&curseur=`` : la file par pages, à la demande."""
+
+    def _get(self, **params):
+        return self.api.get(URL, {'scope': 'all', **params})
+
+    def _semer(self, total, fiches=8):
+        """``total`` étapes sur ``fiches`` fiches, avec des égalités d'heure
+        (le curseur départage jusqu'à l'identifiant)."""
+        leads = [self.lead] + [self._lead() for _ in range(fiches - 1)]
+        for rang, lead in enumerate(leads[1:], 1):
+            Lead.objects.filter(pk=lead.pk).update(score=rang % 4 * 20)
+        canaux = ('appel', 'whatsapp', 'email')
+        for rang in range(total):
+            quand = _a(-(rang % 3), 9 + rang % 2)
+            self._etape(quand, lead=leads[rang % fiches],
+                        canal=canaux[rang % 3])
+
+    def _pages(self, entre_deux=None, **params):
+        curseur, pages = '', []
+        while curseur is not None:
+            resp = self._get(limite=50, curseur=curseur, **params)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            pages.append(resp.data)
+            curseur = resp.data['curseur_suivant']
+            if entre_deux and len(pages) == 1:
+                entre_deux(resp.data)
+        return pages
+
+    def test_393_etapes_huit_pages_sans_doublon_ni_oubli(self):
+        self._semer(393)
+        entiere = self._get().data
+        attendus = [ligne['id'] for ligne in entiere['results']]
+        self.assertEqual(len(attendus), 393)
+
+        def traiter(premiere):
+            # La DERNIÈRE ligne servie (celle que le curseur désigne) et une
+            # autre de la même page sont traitées avant la page suivante.
+            RelanceEtape.objects.filter(pk__in=[
+                premiere['results'][-1]['id'], premiere['results'][3]['id'],
+            ]).update(statut=RelanceEtape.Statut.FAIT)
+
+        pages = self._pages(traiter)
+        self.assertEqual([len(p['results']) for p in pages], [50] * 7 + [43])
+        servis = [ligne['id'] for p in pages for ligne in p['results']]
+        self.assertEqual(servis, attendus)
+        self.assertEqual(pages[0]['count'], 393)
+        self.assertEqual(pages[1]['count'], 391)
+        self.assertEqual(pages[0]['results'], entiere['results'][:50])
+        self.assertEqual(pages[0]['file'], entiere['file'])
+
+    def test_les_requetes_sont_les_memes_pour_50_et_393(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._get(limite=50)
+            return len(ctx.captured_queries)
+
+        self._semer(50)
+        pour_50 = mesurer()
+        self._semer(343)
+        self.assertEqual(mesurer(), pour_50)
+
+    def test_le_canal_se_choisit_avant_la_coupe_et_les_comptes_restent(self):
+        self._semer(160)
+        entiere = self._get().data
+        pages = self._pages(canal='message')
+        servis = [ligne['id'] for p in pages for ligne in p['results']]
+        self.assertEqual(servis, [
+            ligne['id'] for ligne in entiere['results']
+            if ligne['canal'] == 'whatsapp'])
+        self.assertEqual(len(pages[0]['results']), 50)
+        self.assertEqual(pages[0]['count'], 160)
+        self.assertEqual(pages[0]['file'], entiere['file'])
+
+    def test_sans_limite_la_reponse_est_celle_d_aujourd_hui(self):
+        self._semer(5)
+        nue = self._get()
+        self.assertNotIn('curseur_suivant', nue.data)
+        self.assertEqual(self._get(curseur='xx', canal='').content,
+                         nue.content)
+
+    def test_un_parametre_illisible_est_refuse_en_le_nommant(self):
+        for nom, valeur in (('limite', 'beaucoup'), ('curseur', 'pas-un'),
+                            ('canal', 'pigeon')):
+            resp = self._get(**{'limite': 50, nom: valeur})
+            self.assertEqual(resp.status_code, 400, nom)
+            self.assertIn(nom, resp.data)
+
+
+class DemandesDepuisLaDerniereLectureTests(_Base):
+    """L5S-076 — ``?scope=all&depuis=&compte=1`` : deux nombres, aucune ligne."""
+
+    def _get(self, **params):
+        return self.api.get(URL, {'scope': 'all', 'compte': 1, **params})
+
+    def _demande(self, creee, **champs):
+        lead = self._lead()
+        Lead.objects.filter(pk=lead.pk).update(date_creation=creee, **champs)
+        self._etape(_a(0, 16), lead=lead)
+        return lead
+
+    def test_deux_demandes_arrivees_apres_l_instant(self):
+        self._demande(_a(-3))
+        neuve = self._demande(_a(0, 9))
+        self._etape(_a(0, 17), lead=neuve)  # deux étapes, UNE demande
+        self._demande(_a(0, 9, 30))
+        # Un dossier repris d'un autre système date de sa naissance là-bas.
+        self._demande(_a(0, 9), date_creation_origine=_a(-90))
+        # Le refus ne lit rien : ses requêtes sont celles de l'enveloppe
+        # (authentification, modules, réseau), communes à toute route.
+        with CaptureQueriesContext(connection) as enveloppe:
+            self._get(depuis='hier')
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self._get(depuis=_a(0, 8).isoformat())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {'nouvelles': 2, 'promis_dus': 0})
+        self.assertLessEqual(
+            len(ctx.captured_queries) - len(enveloppe.captured_queries), 3,
+            [q['sql'][:90] for q in ctx.captured_queries])
+
+    def test_les_rappels_promis_dont_l_heure_est_passee(self):
+        jour = GEL.date()
+        self._etape(_a(0, 9), rappel_convenu_le=jour)
+        self._etape(_a(0, 16), rappel_convenu_le=jour)  # pas encore l'heure
+        self._etape(_a(0, 9))                           # rien de promis
+        signee = self._lead()
+        Lead.objects.filter(pk=signee.pk).update(stage=stages.SIGNED)
+        self._etape(_a(0, 9), lead=signee, rappel_convenu_le=jour)
+        resp = self._get(depuis=_a(1).isoformat())
+        self.assertEqual(resp.data, {'nouvelles': 0, 'promis_dus': 1})
+
+    def test_un_instant_illisible_est_refuse_en_le_nommant(self):
+        for params in ({'depuis': 'hier'}, {'depuis': '2026-13-40T10:00'}, {}):
+            resp = self._get(**params)
+            self.assertEqual(resp.status_code, 400, params)
+            self.assertIn('depuis', resp.data)
+
+    def test_sans_compte_la_reponse_est_celle_d_aujourd_hui(self):
+        self._demande(_a(0, 9))
+        nue = self.api.get(URL, {'scope': 'all'})
+        avec = self.api.get(URL, {'scope': 'all', 'depuis': 'hier'})
+        self.assertEqual(avec.content, nue.content)
+
+
+class OrdreDeLaFileTests(_Base):
+    """L5S-203 — ``?scope=all&ordre=1`` : la file entière, fiche et étape."""
+
+    def _get(self, **params):
+        resp = self.api.get(URL, {'scope': 'all', **params})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp
+
+    def _attendu(self, **params):
+        data = self._get(**params).data
+        return {'count': data['count'], 'ordre': [
+            {'lead': li['lead'], 'etape': li['id']} for li in data['results']]}
+
+    def test_l_ordre_et_le_nombre_sont_ceux_de_la_file(self):
+        collegue = User.objects.create_user(
+            username=f'cockpit-file-col-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+        for rang, quand in enumerate((_a(0, 16), _a(-2), _a(0, 9), _a(-1))):
+            self._etape(quand, lead=self._lead(
+                owner=collegue if rang % 2 else None))
+        self._devis(_a(4))
+        ailleurs = Company.objects.create(
+            nom=f'Ailleurs {self.n}', slug=f'ailleurs-{self.n}')
+        RelanceEtape.objects.create(
+            company=ailleurs, cadence='contact', ordre=1, canal='appel',
+            due_date=GEL.date(), lead=Lead.objects.create(
+                company=ailleurs, nom='Prospect ailleurs'))
+        for params in ({}, {'owner': collegue.pk}):
+            ordre = self._get(ordre=1, **params).data
+            self.assertEqual(ordre, self._attendu(**params), params)
+        self.assertEqual(ordre['count'], 2)
+        # La page et le canal ne coupent jamais l'ordre : la file entière.
+        self.assertEqual(
+            self._get(ordre=1, limite=1, canal='email').data,
+            self._attendu())
+
+    def test_meme_nombre_de_requetes_pour_2_et_393_etapes(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._get(ordre=1)
+            return len(ctx.captured_queries)
+
+        for _rang in range(2):
+            self._etape(_a(-1))
+        pour_2 = mesurer()
+        for rang in range(391):
+            self._etape(_a(-(rang % 3), 9))
+        self.assertEqual(self._get(ordre=1).data['count'], 393)
+        self.assertEqual(mesurer(), pour_2)
+
+    def test_sans_ordre_la_reponse_est_celle_d_aujourd_hui(self):
+        self._etape(_a(-1))
+        self.assertEqual(self._get(ordre=0).content, self._get().content)

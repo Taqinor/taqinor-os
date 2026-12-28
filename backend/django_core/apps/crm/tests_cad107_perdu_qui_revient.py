@@ -160,7 +160,7 @@ class LaRepriseEstVISIBLETests(_Base):
         self.assertTrue(etapes)
         notes = [n.body for n in LeadActivity.objects.filter(lead=lead)]
         self.assertTrue(
-            any('cadence de reprise posée' in (b or '') for b in notes),
+            any('suivi de reprise posé' in (b or '') for b in notes),
             notes)
 
     def test_la_prochaine_touche_remonte_dans_la_file(self):

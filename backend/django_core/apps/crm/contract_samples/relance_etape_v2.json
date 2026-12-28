@@ -1,6 +1,6 @@
 {
   "endpoint": "GET /api/django/crm/relance-etapes/?scope=all",
-  "pourquoi": "MRY25 (PACT10) — la file « Relances du jour » de Meryem a deux moitiés qui ne partagent AUCUN fichier : `RelanceEtapeViewSet`/`RelanceEtapeSerializer` côté serveur, `RelancesDuJourWidget.jsx` + la frise de la fiche lead côté écran. Les 12 premiers champs existent déjà (`serializers.py` `RelanceEtapeSerializer`) ; MRY5 en AJOUTE six (`cadence`, `due_at`, `template_cle`, `devis`, `devis_reference`, et l'ordre de tri qui s'appuie sur `due_at`) parce que la cadence passe à la granularité MINUTE (touche 2 = J0 + 3 min) et qu'une touche peut désormais porter un devis. `due_date` reste la date locale Casablanca de `due_at` et continue de porter les filtres `scope=today|overdue|all` (grain JOUR) : `due_at` ne sert qu'au TRI et à l'affichage « à HH:MM ». `lead_telephone`/`lead_whatsapp`/`lead_email` (CAD176) sont MASQUÉS (chaîne vide) quand l'utilisateur n'a pas `client_pii_voir` — même règle que `LeadSerializer.PII_FIELDS`. `?lead=<id>` renvoie TOUTES les étapes du lead (tous statuts, tri cadence puis ordre) en ignorant `scope` : c'est la frise de la fiche lead. CAD32 (21/09/2026) : `canal_adapte` — phrase FR, vide par défaut. Sur un lead « WhatsApp uniquement » (`Lead.contact_preference`), les barreaux d'APPEL du protocole naissent en canal WhatsApp : même nombre de touches, mêmes libellés, mêmes délais, mêmes jours, seul le canal change. Sans cette phrase, l'écran afficherait « Appel 3 » sur une touche WhatsApp sans dire pourquoi — un comportement caché.",
+  "pourquoi": "MRY25 (PACT10) — la file « Relances du jour » de Meryem a deux moitiés qui ne partagent AUCUN fichier : `RelanceEtapeViewSet`/`RelanceEtapeSerializer` côté serveur, `RelancesDuJourWidget.jsx` + la frise de la fiche lead côté écran. Les 12 premiers champs existent déjà (`serializers.py` `RelanceEtapeSerializer`) ; MRY5 en AJOUTE six (`cadence`, `due_at`, `template_cle`, `devis`, `devis_reference`, et l'ordre de tri qui s'appuie sur `due_at`) parce que la cadence passe à la granularité MINUTE (touche 2 = J0 + 3 min) et qu'une touche peut désormais porter un devis. `due_date` reste la date locale Casablanca de `due_at` et continue de porter les filtres `scope=today|overdue|all` (grain JOUR) : `due_at` ne sert qu'au TRI et à l'affichage « à HH:MM ». `lead_telephone`/`lead_whatsapp`/`lead_email` (CAD176) sont MASQUÉS (chaîne vide) quand l'utilisateur n'a pas `client_pii_voir` — même règle que `LeadSerializer.PII_FIELDS`. `?lead=<id>` renvoie TOUTES les étapes du lead (tous statuts, tri cadence puis ordre) en ignorant `scope` : c'est la frise de la fiche lead. CAD32 (21/09/2026) : `canal_adapte` — phrase FR, vide par défaut. Sur un lead « WhatsApp uniquement » (`Lead.contact_preference`), les barreaux d'APPEL du protocole naissent en canal WhatsApp : même nombre de touches, mêmes libellés, mêmes délais, mêmes jours, seul le canal change. Sans cette phrase, l'écran afficherait « Appel 3 » sur une touche WhatsApp sans dire pourquoi — un comportement caché. L5S-202 — `jours_retard` : les jours ouvrés comptés de la pastille « N j » (congés du responsable déduits) ; 0 quand `overdue` est faux. L5S-262 — `jours_ouvres_retard` : le retard de la FICHE (le même sur toutes ses étapes), jours ouvrés depuis sa plus ancienne échéance dépassée, étape ouverte ou date de relance posée à la main ; 0 si rien n'est dépassé ou si la fiche est perdue, signée, froide ou opposée.",
   "exemple": {
     "count": 2,
     "results": [
@@ -25,6 +25,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -87,9 +89,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : appelez le client."
+        },
+        "devis_montant": null
       },
       {
         "id": 418,
@@ -112,6 +119,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": true,
+        "jours_retard": 1,
+        "jours_ouvres_retard": 1,
         "devis": 903,
         "devis_reference": "DEV-2609-0042",
         "traite_le": null,
@@ -189,8 +198,16 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Message de suivi du devis."
+        },
+        "devis_montant": {
+          "ttc": "78500.00",
+          "options": null
         }
       }
     ],
@@ -232,6 +249,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -287,9 +306,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Appel prévu."
+        },
+        "devis_montant": null
       },
       {
         "id": 441,
@@ -312,6 +336,8 @@
         "statut": "a_faire",
         "note": "Posée automatiquement : aucune autre relance ouverte.",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -353,9 +379,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Suite du dossier à décider."
+        },
+        "devis_montant": null
       }
     ]
   },
@@ -383,6 +414,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -453,9 +486,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Dossier à reprendre : envoyez un message au client."
+        },
+        "devis_montant": null
       }
     ]
   },
@@ -483,6 +521,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -545,9 +585,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : appelez le client."
+        },
+        "devis_montant": null
       }
     ]
   },
@@ -575,6 +620,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -641,9 +688,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : envoyez le message."
+        },
+        "devis_montant": null
       }
     ]
   },
@@ -671,6 +723,8 @@
         "statut": "a_faire",
         "note": "Posée automatiquement : visite technique planifiée.",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": 903,
         "devis_reference": "DEV-2609-0042",
         "traite_le": null,
@@ -740,8 +794,16 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Visite faite : recueillez le retour du client."
+        },
+        "devis_montant": {
+          "ttc": "78500.00",
+          "options": null
         }
       }
     ]
@@ -811,6 +873,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": null,
         "devis_reference": "",
         "traite_le": null,
@@ -877,9 +941,14 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
-        }
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Premier contact à établir : envoyez le message."
+        },
+        "devis_montant": null
       }
     ]
   },
@@ -907,6 +976,8 @@
         "statut": "a_faire",
         "note": "",
         "overdue": false,
+        "jours_retard": 0,
+        "jours_ouvres_retard": 0,
         "devis": 903,
         "devis_reference": "DEV-2609-0042",
         "traite_le": null,
@@ -981,8 +1052,16 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
+        },
+        "phrase": {
+          "code": "ordinaire",
+          "texte": "Appel de suivi du devis."
+        },
+        "devis_montant": {
+          "ttc": "78500.00",
+          "options": null
         }
       }
     ]
@@ -1087,6 +1166,69 @@
             "message": {"debut": "08:30", "fin": "20:00", "pause": null}
           }
         ]
+      }
+    }
+  },
+  "ajout_l5s074_pages": {
+    "pourquoi": "Servir la file par pages, à la demande : sans `limite`, la réponse reste celle d'avant.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&limite=50&curseur=<curseur_suivant>&canal=<appel|message|tache|email>",
+    "regle": "`count` et le bloc `file` sont ceux de la file entière ; `canal` choisit les lignes avant la coupe ; `limite` (1 à 200) coupe ; `curseur_suivant` vaut null à la dernière page. `curseur` et `limite` ne valent qu'avec `scope=all` sans `lead`. Un paramètre illisible est refusé (400) en le nommant.",
+    "exemple": {
+      "count": 393,
+      "results": [],
+      "curseur_suivant": "WzIsIDczOTgzNCwgMCwgMTc5ODYxNzYwMC4wLCAxMl0="
+    }
+  },
+  "ajout_l5s076_depuis_la_derniere_lecture": {
+    "pourquoi": "Dire ce qui est arrivé depuis la dernière lecture sans recharger la file.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&depuis=<instant ISO 8601, encodé>&compte=1",
+    "regle": "Aucune ligne. `nouvelles` : fiches de la file de l'appelant arrivées après `depuis`. `promis_dus` : rappels promis de la file dont l'heure est passée. `owner` s'applique ; `depuis` absent ou illisible est refusé (400). Sans `compte=1`, la réponse reste celle d'avant.",
+    "exemple": {
+      "nouvelles": 2,
+      "promis_dus": 1
+    }
+  },
+  "ajout_l5s203_ordre_de_la_file": {
+    "pourquoi": "Les flèches précédent et suivant de la fiche suivent l'ordre de la file.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&ordre=1",
+    "regle": "La file ENTIÈRE de l'appelant (même société, même portée, `owner` appliqué), dans l'ordre servi par `?scope=all` ; `limite` et `canal` sont sans effet ; la fiche d'exemple n'y est pas. Ni nom ni numéro. Sans `ordre=1`, la réponse reste celle d'avant.",
+    "exemple": {
+      "count": 2,
+      "ordre": [
+        {
+          "lead": 41,
+          "etape": 903
+        },
+        {
+          "lead": 17,
+          "etape": 881
+        }
+      ]
+    }
+  },
+  "ajout_l5s075_fiche_rendue": {
+    "pourquoi": "Après un geste, l'écran met la file à jour sans la relire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|annuler|piece-recue>/?owner=<id facultatif>",
+    "regle": "La réponse d'un geste réussi porte `file` pour la SEULE fiche touchée : retirer `lignes_retirees` (identifiants d'étape), puis insérer chaque `lignes_ajoutees[].ligne`, dans l'ordre reçu, juste après la ligne `apres` (null : en tête) : on obtient la liste de `?scope=all`. `comptes` = `count` plus le bloc `file` de cette liste. `file` est absent d'un refus, et si sa lecture échoue (le geste reste acquis : relire la file).",
+    "exemple": {
+      "file": {
+        "lignes_retirees": [
+          418
+        ],
+        "lignes_ajoutees": [
+          {
+            "apres": 402,
+            "ligne": {
+              "id": 431,
+              "lead": 1490,
+              "groupe": "des_maintenant",
+              "promis_le": null
+            }
+          }
+        ],
+        "comptes": {
+          "count": 12
+        }
       }
     }
   }

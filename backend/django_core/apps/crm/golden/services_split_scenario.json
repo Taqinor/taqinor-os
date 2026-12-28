@@ -3,7 +3,7 @@
   "annuler_touche": {
    "activites": [
     {
-     "body": "Annulation par Meryem : touche « Message d'identité » (WhatsApp, cadence contact) remise à faire au 21/09/2026. Étape(s) programmée(s) par cette touche retirée(s) : « Appel d'ouverture ».",
+     "body": "Annulation par Meryem : étape « Message d'identité » (WhatsApp, suivi contact) remise à faire au 21/09/2026. Étape(s) programmée(s) par ce geste retirée(s) : « Appel d'ouverture ».",
      "kind": "note",
      "lead": "<crm.Lead#1>",
      "outcome": "",
@@ -10066,7 +10066,7 @@
   "marquer_interesse": {
    "activites": [
     {
-     "body": "Touche « Message d'identité » (WhatsApp, cadence contact) marquée faite. Note : Issue interesse",
+     "body": "Touche « Message d'identité » (WhatsApp, suivi contact) marquée faite. Note : Issue interesse",
      "kind": "whatsapp",
      "lead": "<crm.Lead#4>",
      "outcome": "interesse",
@@ -11156,7 +11156,7 @@
   "marquer_joint": {
    "activites": [
     {
-     "body": "Touche « Message d'identité » (WhatsApp, cadence contact) marquée faite. Note : Issue joint",
+     "body": "Touche « Message d'identité » (WhatsApp, suivi contact) marquée faite. Note : Issue joint",
      "kind": "whatsapp",
      "lead": "<crm.Lead#3>",
      "outcome": "joint",
@@ -11970,7 +11970,7 @@
   "marquer_non_joint": {
    "activites": [
     {
-     "body": "Touche « Message d'identité » (WhatsApp, cadence contact) marquée faite. Note : Pas de réponse",
+     "body": "Touche « Message d'identité » (WhatsApp, suivi contact) marquée faite. Note : Pas de réponse",
      "kind": "whatsapp",
      "lead": "<crm.Lead#1>",
      "outcome": "non_joint",
@@ -19332,7 +19332,7 @@
      "user": "spl2-resp"
     },
     {
-     "body": "Touche « Message d'identité » (WhatsApp, cadence contact) marquée faite. Note : Ne plus me contacter — opposition du client — golden",
+     "body": "Touche « Message d'identité » (WhatsApp, suivi contact) marquée faite. Note : Ne plus me contacter — opposition du client — golden",
      "kind": "whatsapp",
      "lead": "<crm.Lead#7>",
      "outcome": "refuse",
@@ -31844,7 +31844,7 @@
   "plus_tard": {
    "activites": [
     {
-     "body": "Réponse du client sur la touche « Message d'identité » : « Plus tard — pas maintenant » — dossier en veille jusqu’au 12/10/2026, reprise à cette même touche — aucun barreau consommé. Note : golden",
+     "body": "Réponse du client sur l’étape « Message d'identité » : « Plus tard — pas maintenant » — dossier en veille jusqu’au 12/10/2026, reprise à cette même étape — aucun barreau consommé. Note : golden",
      "kind": "whatsapp",
      "lead": "<crm.Lead#5>",
      "outcome": "rappel",
@@ -33179,7 +33179,7 @@
   "question_prix": {
    "activites": [
     {
-     "body": "Touche « Message d'identité » (WhatsApp, cadence contact) marquée faite. Note : Question de prix — veut négocier — golden",
+     "body": "Touche « Message d'identité » (WhatsApp, suivi contact) marquée faite. Note : Question de prix — veut négocier — golden",
      "kind": "whatsapp",
      "lead": "<crm.Lead#6>",
      "outcome": "rappel",

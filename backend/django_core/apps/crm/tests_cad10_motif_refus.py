@@ -248,7 +248,7 @@ class RefusNommeTests(_Base):
                          forme)
         resp = self._fait(touche, **bloc['corps_fait'])
         self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(set(resp.data) - {'prochaine_touche'}, forme)
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, forme)
         self.assertIs(resp.data['appel_decision'], True)
 
 
@@ -260,5 +260,5 @@ class ContratPartageTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         contrat = json.loads((CONTRATS / 'relance_etape_v2.json')
                              .read_text(encoding='utf-8'))
-        self.assertEqual(set(resp.data) - {'prochaine_touche'},
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'},
                          set(contrat['exemple']['results'][0]))

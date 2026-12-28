@@ -9,7 +9,6 @@ l'inverse).
 """
 import logging
 
-from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
@@ -33,7 +32,7 @@ from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
-    _parse_rappel, appliquer_report, controler_echeance, controler_fait,
+    FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
     controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
     refus_mode_report,
@@ -233,9 +232,9 @@ def _prochaine_touche_publique(etape):
 # ── RELANCE FOUNDATION — file « Relances du jour » + actions Fait/Sauter ────
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
-                                                   sd.P_SCOPE], responses=sd.OBJ))
-class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
-                          viewsets.GenericViewSet):
+                                                   sd.P_SCOPE, *file_suivi.PARAMETRES], responses=sd.OBJ))
+class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin,
+                          mixins.ListModelMixin, viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
     édition brute exposée : les étapes sont matérialisées UNIQUEMENT par
     ``LeadViewSet.initialiser_relance`` (jamais un POST/PUT client direct) —
@@ -302,6 +301,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             self.request.user, self.request.user.company)
         return qs.filter(lead_id__in=visibles.values('id'))
 
+    @file_suivi.servir_les_reponses_courtes
     def list(self, request, *args, **kwargs):
         """File « Relances du jour ». ``?scope=overdue|today|all`` (défaut
         today) + ``?owner=<id>``.
@@ -323,26 +323,25 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         L5S-222 — ``?lead=<id>&scope=all`` porte le MÊME bloc ``file`` : celui
         de toute la file de l'appelant, pas de la seule fiche (``count`` et
         ``results`` restent ceux de la fiche)."""
-        # CI #997 (fuzz) — ``lead`` / ``owner`` sont des entiers publiés : un
-        # « null » levait ValueError dans le filtre (500) ou était ignoré.
+        # CI #997 (fuzz) — ``lead`` / ``owner`` entiers : « null » faisait 500.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
         complete, rangee = request.query_params.get('scope') == 'all', None
         if complete and lead_id is None:
-            lignes, rangee = file_suivi.lire_la_file(
-                qs, self.get_serializer, request.user.company, timezone.now())
+            payload, rangee = file_suivi.lire_la_file(
+                qs, self.get_serializer, request, exemples)
         else:
-            lignes = self.get_serializer(qs, many=True).data
-        payload = {'count': len(lignes), 'results': exemples + lignes}
+            lignes = self.get_serializer(
+                file_suivi.annoter_lignes(qs), many=True).data
+            payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
-            # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
-            # compte jamais dans la file.
+            # PEM21 — refermée : l'exemple ne se compte jamais dans la file.
             with fermee():
                 payload['file'] = file_du_cockpit(
                     request.user.company, request.user, owner=owner,
-                    maintenant=len(lignes) if rangee else None)
+                    maintenant=payload['count'] if rangee else None)
                 if complete:
                     file_suivi.completer(
                         payload['file'], rangee, request, owner)
@@ -434,7 +433,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                    'owner': owner, 'statut': statut or None}
         etapes, resume = relance_etapes_periode(
             request.user.company, request.user, **filtres)
-        lignes = self.get_serializer(etapes, many=True).data
+        lignes = self.get_serializer(
+            file_suivi.annoter_lignes(etapes), many=True).data
         return Response({
             'count': len(lignes),
             'date_debut': date_debut.isoformat(),
