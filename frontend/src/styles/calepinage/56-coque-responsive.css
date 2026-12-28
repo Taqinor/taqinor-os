@@ -2366,10 +2366,10 @@
 /* Le plan servi du toit (celui de « Montrer au client »), ici entre l'en-tête et la feuille : contour doré. */
 .cal-tel-carte-toit .cal-client-plan { position: absolute; inset: 76px auto auto 20px; width: calc(100% - 40px); height: calc(100% - 124px); }
 .cal-client-plan[data-fond='ciel'] { overflow: visible; }
-.cal-tel-carte-toit .cal-client-plan[data-fond='ciel'] { top: 62px; height: calc(100% - 95px); }
+.cal-tel-carte-toit .cal-client-plan[data-fond='ciel'] { top: 56px; height: calc(100% - 95px); }
 .cal-client-plan[data-fond='ciel'] .cal-client-pan { fill: color-mix(in srgb, var(--cal-or-trait) 8%, transparent); stroke-width: 2px; }
 .cal-client-poignee { fill: white; stroke: var(--cal-or-trait); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-.cal-tel-credit { position: absolute; right: 8px; bottom: 46px; padding: 1px 6px; border-radius: 6px; background: color-mix(in srgb, var(--cal-surface) 80%, transparent); font: 500 10px var(--font-brand); color: var(--cal-texte-1); }
+.cal-tel-credit { position: absolute; right: 8px; bottom: 43px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--cal-surface) 80%, transparent); font: 500 10px/14px var(--font-brand); color: var(--cal-texte-1); }
 .cal-tel-carte-vide { position: absolute; inset: 96px 24px auto 24px; margin: 0; text-align: center; font: 500 0.875rem/1.4 var(--font-brand); color: var(--cal-texte-2); }
 .cal-tel-cote {
   position: absolute;
