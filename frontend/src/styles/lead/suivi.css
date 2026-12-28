@@ -523,11 +523,12 @@ span.cs-action__forme::before { content: none; }
 .cs-file__cadre ul > li.cs-ligne::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 1px solid var(--filet-fort); }
 .cs-ligne__rond { display: none; }
 .cs-ligne__texte { min-width: 0; }
-.cs-ligne__tete { display: flow-root; }
+/* L'heure qui ne tient pas à côté du nom descend d'un rang et la phrase se range à sa gauche : pas de rang perdu. */
+.cs-ligne__tete { display: block; }
 .cs-ligne__nom { font-size: var(--t-14); line-height: 18px; font-weight: 700; color: var(--texte-1); overflow-wrap: anywhere; }
 .crm-jetons .cs-ligne__exemple { flex: none; border: 1px dashed currentColor; border-radius: 999px; padding: 0 6px; font-size: 12px; }
 .cs-ligne__quand { float: right; margin-left: 12px; font-size: var(--t-13); line-height: 18px; color: var(--texte-2); white-space: nowrap; }
-.cs-ligne__phrase { display: block; width: 100%; text-align: left; font-size: var(--t-13); line-height: 17px; color: var(--texte-2); overflow-wrap: anywhere; }
+.cs-ligne__phrase { display: block; width: 100%; width: -moz-available; width: -webkit-fill-available; text-align: left; font-size: var(--t-13); line-height: 17px; color: var(--texte-2); overflow-wrap: anywhere; }
 /* La phrase tient sur DEUX lignes au plus, à toute largeur : entière une fois la ligne ouverte, et
    toujours dans le nom lu du bouton. */
 .cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
