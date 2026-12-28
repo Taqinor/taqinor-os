@@ -285,3 +285,48 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
 .sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
 .sg-et-traits u.sg-et-plein { background: var(--nuit); }
 .sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
+/* Message « Annuler » (annulerEtape.js). La liste basse-centre ne sert qu'à lui. */
+[data-sonner-toaster] [data-sonner-toast].sg-annule {
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-family: var(--police);
+  font-size: var(--t-13);
+  box-shadow: 0 12px 32px rgba(12, 19, 53, 0.24);
+}
+.sg-annule [data-icon] { display: none; }
+.sg-annule [data-title] { font-weight: 400; }
+[data-sonner-toaster] .sg-annule [data-button] {
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nuit-texte);
+  font: 600 var(--t-13) var(--police);
+  cursor: pointer;
+}
+[data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 24px; }
+@media (max-height: 800px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
+}
+/* Au téléphone, au-dessus de la barre du pouce. */
+@media (max-width: 640px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
+  [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
+}

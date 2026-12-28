@@ -1,11 +1,15 @@
 // Nouveau fichier car : les signes communs de la maquette sont des composants neufs
 // (features/crm/signes/), sans test existant à étendre.
-import { describe, it, expect } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
 import RondPersonne, { Responsable, TEINTES } from './RondPersonne'
 import TraitsEtape from './TraitsEtape'
-import { PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE } from '../stages'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, CONTACTED_STAGE, COLD_STAGE } from '../stages'
+import annulerEtape, { DUREE_ANNULER_MS } from './annulerEtape'
+import { toastWithUndo } from '../../../lib/toast'
+import { Toaster, toast } from '../../../ui/Toaster'
+import { ThemeProvider } from '../../../design/ThemeProvider'
 
 describe('PastilleRetard', () => {
   it.each([0, null, undefined])('ne montre rien à %s', (jours) => {
@@ -134,5 +138,30 @@ describe('TraitsEtape', () => {
   it('une étape inconnue ne montre rien', () => {
     const { container } = render(<TraitsEtape etape="INCONNUE" />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('annulerEtape', () => {
+  it('dit le changement, reste 10 s, et « Annuler » est un bouton au clavier', async () => {
+    const succes = vi.spyOn(toast, 'success')
+    const onUndo = vi.fn()
+    render(<ThemeProvider><Toaster /></ThemeProvider>)
+    act(() => { annulerEtape({ de: NEW_STAGE, vers: CONTACTED_STAGE, onUndo }) })
+    const message = await screen.findByText('Passée de Nouveau à Contacté')
+    expect(message.closest('[aria-live="polite"]')).not.toBeNull()
+    expect(message.closest('[data-sonner-toast]')).toHaveClass('sg-annule', 'crm-jetons')
+    expect(succes.mock.lastCall[1]).toMatchObject({ duration: DUREE_ANNULER_MS, position: 'bottom-center' })
+    expect(DUREE_ANNULER_MS).toBeGreaterThanOrEqual(10000)
+    const bouton = screen.getByRole('button', { name: 'Annuler' })
+    fireEvent.click(bouton)
+    expect(onUndo).toHaveBeenCalledTimes(1)
+    succes.mockRestore()
+  })
+
+  it('les autres écrans gardent leur message', () => {
+    const succes = vi.spyOn(toast, 'success')
+    toastWithUndo({ message: 'Ligne supprimée.' })
+    expect(Object.keys(succes.mock.lastCall[1]).sort()).toEqual(['action', 'description', 'duration'])
+    succes.mockRestore()
   })
 })
