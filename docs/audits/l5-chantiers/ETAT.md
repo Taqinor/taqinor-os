@@ -1,11 +1,33 @@
 # Chantiers L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 27/12/2026, fin du lot 7 (branche `dev-l5-chantiers-lot7`, PR #1787, une seule fusion par la file ;
+Dernière écriture : 28/12/2026, corbeille de la photo et du mémo (section ci-dessous), après le lot 7
+(branche `dev-l5-chantiers-lot7`, PR #1787, une seule fusion par la file ;
 NON déployé : le déploiement est le geste de Reda — le lot 6 non plus). Les lots 1 à 6 sont sur `main`. La page publique
 du devis (`apps/web`), elle, part en ligne à la fusion.
 
 **Prochaine action unique** : les réponses de Reda (section « Lot 7 : ce qui attend Reda »). La campagne est finie :
 320 tâches, 316 cochées à preuve, 4 ouvertes, non jouables sur la pile de revue (raisons au lot 6). Rien d'autre n'est dû.
+
+## Après le lot 7 : corbeille de la photo et du mémo (28/12/2026, branche `dev-l5-chantiers-corbeille`)
+- Le lot 7 est fusionné (PR #1787, 27/12/2026), NON déployé, comme le lot 6.
+- Réponses de Reda du 27/12 au soir : D-CHL5-100 (retrait d'une photo de chantier : Directeur et Administrateur
+  seulement, inchangé), D-CHL5-101 (photo d'intervention et mémo vocal : à la corbeille, rien n'est détruit),
+  D-CHL5-102 (Admin Ventes reste en lecture seule sur la fiche), D-CHL5-103 (les quatre tâches ouvertes se vérifient
+  en lecture seule sur l'ERP réel, après le deploy de Reda).
+- Construit (D-CHL5-101) : la photo d'intervention passe toujours par `pieces_retirees.retirer` ; le mémo vocal est
+  retiré sans rien détruire (migration `installations/0154`, quatre champs) et revient entier par la corbeille
+  commune. Les mots disent « mise à la corbeille ». Aucun droit ne change.
+- Preuve : rejeu en direct par un relecteur neuf sur la pile (tête eea6e72835), deux points PASS, aucun FAIL
+  (`lot8/verdicts/rejeu-H-corbeille.md`) ; critique adverse du diff serveur (`lot8/verdicts/critique-serveur-corbeille.md`) :
+  2 constats de justesse, 2 à vérifier, 4 optionnels. C1 corrigé (une photo dont l'intervention a été supprimée
+  n'est plus dite restaurée).
+- Limites dites : si l'intervention ou le chantier entier est supprimé pendant qu'une pièce est à la corbeille, le
+  Directeur et l'Administrateur la revoient dans l'écran général des pièces jointes (C2) ; la purge à 30 jours ne
+  retire que l'entrée de corbeille, la pièce reste stockée sans retour possible par l'écran ; une photo à la
+  corbeille valide encore le geste « Prendre les photos » de la prise en main ; le champ du motif dit encore
+  « Confirmer la suppression » (il sert aussi aux numéros de série) ; deux mémos d'une même pose portent le même
+  nom à la corbeille ; la corbeille a affiché une heure de plus que le journal dans le navigateur du relecteur.
+- Une seule PR finale (demande de Reda du 28/12 : la PR #1795 a été fermée, sa branche gardée).
 
 ## Lot 7 : état final (27/12/2026, PR #1787, branche `dev-l5-chantiers-lot7`, tête de code 3d429e6ef2)
 - Décisions du fondateur du 27/12 construites : D-CHL5-92 à 99 (`docs/audits/decisions.yml`).
