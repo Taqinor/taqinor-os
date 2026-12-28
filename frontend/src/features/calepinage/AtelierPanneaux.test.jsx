@@ -71,6 +71,7 @@ import { publierMateriel } from '../../api/calepinageMateriel'
 import crmApi from '../../api/crmApi'
 import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
+import DocumentsExpert from './documents/PanneauDocuments'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
@@ -1157,6 +1158,30 @@ describe('L93J-3 — rien à resynchroniser : le bouton n’y invite plus', () =
     premier.unmount() // l'étape Panneaux : 8 → 5 panneaux, enregistré
     render(ecran('scene-3'))
     await waitFor(() => expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull())
+  })
+})
+
+/* L93K (ACAL1834) — Documents en Expert. (Hébergé ici : PanneauDocuments.test.jsx au plafond.) */
+describe('L93K — étape Documents en Expert : une phrase CO₂, un rendu 3D téléchargeable, l’aperçu dans la vue', () => {
+  it('la phrase CO₂ n’est que sur la carte du rapport ; « Rendu 3D » appelle la route de l’image', async () => {
+    const motif = 'CO₂ évité non écrit : facteur d’émission sans source.'
+    const { documents, sorties, telechargerSortie } = calepinageApi.calepinages
+    documents.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_documents'), co2_omis: { motif } } })
+    sorties.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_sorties') })
+    telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    render(<MemoryRouter><DocumentsExpert calepinageId={1} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
+    expect(screen.queryByTestId('cal-doc-co2-omis')).toBeNull()
+    fireEvent.click(await screen.findByTestId('cal-doc-bouton-image_3d'))
+    await waitFor(() => expect(telechargerSortie.mock.calls.map(([url]) => url))
+      .toContain('/api/django/calepinage/calepinages/41/roof-image/fichier/'))
+    // L'aperçu, empilé au-dessus des cartes, vient dans la vue avec la carte choisie.
+    const amenes = []
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function amener() { amenes.push(this.dataset.document) }
+    onTestFinished(() => { Element.prototype.scrollIntoView = avant })
+    fireEvent.click(within(screen.getByTestId('cal-docs-liste')).getByRole('button', { name: 'Rapport d’étude' }))
+    await waitFor(() => expect(amenes).toContain('rapport_etude'))
   })
 })
 
