@@ -61,7 +61,7 @@ describe('Historique du lead — relu sur une fiche ouverte', () => {
     renderEdit(sansChatter)
     await waitFor(() => expect(appelsHistorique()).toBe(1))
     expect(screen.queryByText('Aucune activité pour le moment.')).not.toBeInTheDocument()
-    expect(screen.getByText('Chargement du journal…')).toBeInTheDocument()
+    expect(screen.getAllByText('Chargement du journal…').length).toBeGreaterThan(0)
     await act(async () => { livrer({ data: [] }) })
     expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
     expect(screen.queryByText('Chargement du journal…')).not.toBeInTheDocument()

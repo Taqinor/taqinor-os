@@ -42,7 +42,7 @@ const CANAL_OPTIONS = [
 ]
 
 export default function TimelineTab({
-  state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
+  state, historique, historiqueNonLu, historiqueEnCours, refreshHistorique, composer, setComposer, resetComposer, onAction,
 }) {
   const leadId = state.leadId
   // MAJEUR2 — un appel journalisé bouge la cadence et peut poser « Relance le » : fiche, frise et historique
@@ -243,6 +243,8 @@ export default function TimelineTab({
   }
   // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
   const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
+  // Première lecture pas encore revenue et la fiche n'a rien dit du journal : on l'annonce, sans conclure.
+  const videEnCours = entries.length === 0 && historiqueEnCours && !Array.isArray(chatterRecent)
 
   return (
     <div className="lw-context-timeline">
@@ -394,7 +396,8 @@ export default function TimelineTab({
       )}
 
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
-      {!videNonLu && (
+      {videEnCours && <p className="gen-hint" role="status">Chargement du journal…</p>}
+      {!videNonLu && !videEnCours && (
         <ChatterTimeline
           entries={filtered}
           pinned

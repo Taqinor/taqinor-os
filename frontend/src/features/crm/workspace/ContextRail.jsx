@@ -72,7 +72,7 @@ function RetirerOngletDuLien() {
 // la même garantie anti-fuite structurelle, au prix du miroir sessionStorage
 // de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
 export default function ContextRail({
-  state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
+  state, users, historique, historiqueNonLu, historiqueEnCours, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
 }) {
   const leadId = state.leadId
@@ -261,6 +261,7 @@ export default function ContextRail({
             state={state}
             historique={historique}
             historiqueNonLu={historiqueNonLu}
+            historiqueEnCours={historiqueEnCours}
             refreshHistorique={refreshHistorique}
             onAction={onAction}
             composer={composer}

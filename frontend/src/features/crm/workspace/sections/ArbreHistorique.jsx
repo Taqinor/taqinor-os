@@ -43,7 +43,7 @@ const heureCourte = (iso, timeZone = FUSEAU_DEFAUT) => {
 }
 
 export default function ArbreHistorique({
-  historique, chatterRecent, nonLu, onReessayer,
+  historique, chatterRecent, nonLu, enCours, onReessayer,
 }) {
   const redux = useContext(ReactReduxContext)
   const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
@@ -81,7 +81,9 @@ export default function ArbreHistorique({
       </div>
       {nonLu && <NonCharge quoi="journal" onReessayer={onReessayer} />}
       {lignes.length === 0 ? (
-        !nonLu && <p className="gen-hint">Aucun échange enregistré pour l'instant.</p>
+        !nonLu && (enCours && !Array.isArray(chatterRecent)
+          ? <p className="gen-hint" role="status">Chargement du journal…</p>
+          : <p className="gen-hint">Aucun échange enregistré pour l'instant.</p>)
       ) : (
         <div className="lw-arbre-defile">
           {groupes.map((g) => (

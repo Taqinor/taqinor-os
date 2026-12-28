@@ -75,5 +75,7 @@ export default function useHistoriqueLead(leadId, mode) {
 
   // Un sondage raté APRÈS une lecture réussie ne signale rien : ce qui est à l'écran a été lu.
   const historiqueNonLu = !!leadId && echec === leadId && lu.pour !== leadId
-  return { historique: lu.pour === leadId ? lu.entrees : [], historiqueNonLu, refreshHistorique }
+  // Ni lu ni raté : la première lecture n'est pas revenue, « vide » serait faux.
+  const historiqueEnCours = actif && lu.pour !== leadId && echec !== leadId
+  return { historique: lu.pour === leadId ? lu.entrees : [], historiqueNonLu, historiqueEnCours, refreshHistorique }
 }

@@ -521,6 +521,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
               historique={refData.historique}
               chatterRecent={state.server?.chatter_recent}
               nonLu={refData.historiqueNonLu}
+              enCours={refData.historiqueEnCours}
               onReessayer={refData.onRelireHistorique}
             />
             {/* RLC2 — sous l'arbre du client, l'histoire du PLAN : chaque
