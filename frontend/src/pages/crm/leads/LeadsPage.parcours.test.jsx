@@ -17,7 +17,7 @@ import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import {
-  MemoryRouter, NavLink, Outlet, RouterProvider, 
+  MemoryRouter, NavLink, Outlet, RouterProvider,
 } from 'react-router-dom'
 import crmReducer from '../../../features/crm/store/crmSlice'
 import {
@@ -27,7 +27,7 @@ import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 import {
   lead, LEADS, PERMISSIONS, params, monter, attendreLead, attendreCarte,
   VUE_LISTE_, colonne, installerCadreLeadsPage, suivreEcouteursClavier,
-  menuCarte, servir, 
+  menuCarte, servir,
 } from '../../../test/leadsPageHarness'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
