@@ -40,6 +40,8 @@ from .cadence_reperes import (
     CLES_ETAPES_MOTEUR,
     FIN_NOTE_REPORT,
     MOTIF_PARQUE_AU_FROID,
+    RAISONS_FROID_CADENCE,
+    journaliser_mise_au_froid,
     OUTCOME_VISITE_ACCEPTEE,
     CHAMP_RAPPEL_POSE,
     PREFIXE_NOTE_REPORT,
@@ -466,6 +468,7 @@ def cloturer_cadence(lead, user, cadence):
             lead.refresh_from_db(fields=['stage', 'perdu', 'is_archived',
                                          'parc_etat', 'parc_raison',
                                          'parc_jusqu_au'])
+        deja_froid = lead.stage == stages.COLD
         if lead.stage != stages.COLD and (
                 _rang_funnel(lead.stage) > _rang_funnel(plafond)):
             # Le lead a PROGRESSÉ pendant la cadence (devis envoyé, signé) :
@@ -495,6 +498,8 @@ def cloturer_cadence(lead, user, cadence):
                else _CLOTURE_TAGS.get(cadence))
         if tag:
             poser_tag_lead(lead, user, tag)
+        if lead.stage == stages.COLD and not deja_froid:
+            journaliser_mise_au_froid(lead, RAISONS_FROID_CADENCE[cadence])
         # SUIVI E19 (30/09/2026) — une étape de FILET encore ouverte (cadence
         # ``generique`` : « Appeler le client », « Question de prix »,
         # « Rappeler le client (il l'a demandé) »…) BLOQUAIT les réveils :

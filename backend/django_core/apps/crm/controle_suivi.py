@@ -1009,7 +1009,8 @@ def controle_vide(raison):
             'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
             'sans_prochaine_etape': {'total': 0, 'lignes': []},
             'standby_echus': {'total': 0, 'lignes': []},
-            'premier_contact_hors_delai': {'total': 0, 'lignes': []}},
+            'premier_contact_hors_delai': {'total': 0, 'lignes': []},
+            'mises_au_froid': {'total': 0, 'lignes': []}},
         'par_type': [],
         'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
                             'mediane_minutes': None, 'delai_heures': None,
@@ -1050,7 +1051,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     from authentication.scoping import scope_queryset
     from core.dates import aujourd_hui_local
 
-    from . import cadence_absence, horaires
+    from . import cadence_absence, controle_listes, horaires
     from .models import Lead, RelanceEtape
     from .leads_premier_contact import lead_sla_hours
 
@@ -1130,6 +1131,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             'premier_contact_hors_delai': _liste(hors_delai, owner),
             'standby_echus': _liste(
                 _standby_echus(standby, today, absences, ouvres), owner),
+            'mises_au_froid': _liste(controle_listes.mises_au_froid(
+                company, portee_ids, today), owner),
         }
         retard_alerte = any(
             ligne['jours_de_retard'] >= RETARD_ALERTE_JOURS
@@ -1144,7 +1147,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
               or exceptions['reports']['plusieurs_fois']):
             niveau = NIVEAU_ATTENTION
         elif (not any(case['du'] for case in cases.values())
-              and not exceptions['reports']['total']):
+              and not exceptions['reports']['total']
+              and not exceptions['mises_au_froid']['total']):
             niveau = NIVEAU_VIDE
         else:
             niveau = NIVEAU_OK

@@ -68,6 +68,8 @@ from .cadence_reperes import (
     CLE_VALIDITE_A_RENOUVELER,
     FILET_JOINT_DELAI_JOURS,
     PASSATION_LIBELLE,
+    RAISON_FROID_PLUS_TARD,
+    journaliser_mise_au_froid,
     PREFIXE_NOTE_VEILLE,
     QUESTION_PRIX_LIBELLE,
     VISITE_ORDRE_DEBRIEF,
@@ -852,7 +854,10 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
     # Après la ligne de réponse : elle est la touche que CADV22 exige.
     try:
         if au_froid:
+            deja_froid = lead.stage == stages.COLD
             parquer_lead(lead, 'pas_maintenant_sans_date', None, user)
+            if lead.stage == stages.COLD and not deja_froid:
+                journaliser_mise_au_froid(lead, RAISON_FROID_PLUS_TARD)
         else:
             parquer_lead(lead, 'plus_tard_date', jour_convenu, user)
     except ParcRefuse as refus:
@@ -1573,7 +1578,10 @@ CANAUX_RECONTACT = {
     'evenement': 'inscription à un événement',  # ACVI13
     'locataire': 'coordonnées données par son locataire',  # ACVI13
 }
-CANAUX_RECONTACT_API = ('whatsapp', 'appel')
+#: L5S-057 — ``reprise`` : c'est NOUS qui remettons la fiche en suivi, le
+#: client n'a rien fait ; il n'a donc pas de libellé de canal client.
+CANAL_REPRISE = 'reprise'
+CANAUX_RECONTACT_API = ('whatsapp', 'appel', CANAL_REPRISE)
 
 
 def refus_recontact(lead, canal):
@@ -1584,7 +1592,7 @@ def refus_recontact(lead, canal):
     from core.conflit_etat import ConflitEtat
 
     if canal not in CANAUX_RECONTACT_API:
-        raise ValidationError({'canal': 'Canal attendu : whatsapp ou appel.'})
+        raise ValidationError({'canal': 'Canal attendu : whatsapp, appel ou reprise.'})
     if lead.perdu:
         raise ConflitEtat('Lead perdu : décochez « Perdu » pour le rouvrir.')
     if lead.is_archived:
@@ -1606,10 +1614,22 @@ def enregistrer_recontact(lead, user, *, canal, note=''):
     Le devis éventuel ne démarre rien (``avec_plan_devis=False``) : la suite
     d'une réponse est l'appel. Les touches encore ouvertes (réveils) sont
     annulées d'abord, sinon le filet ne poserait rien. L'appelant vérifie
-    ``refus_recontact`` avant. Renvoie l'étape posée."""
-    arreter_cadence(lead, user=user, motif='le client a recontacté')
+    ``refus_recontact`` avant. Renvoie l'étape posée.
+
+    L5S-057 — ``canal='reprise'`` : « Remise en suivi par <personne> », et
+    l'étape posée est « Décider la suite »."""
+    from .serializers import nom_affichable_responsable
+
+    reprise = canal == CANAL_REPRISE
+    arreter_cadence(lead, user=user,
+                    motif='remise en suivi' if reprise else 'le client a recontacté')
     reprendre_lead(lead, user, stages.CONTACTED)
-    corps = f'Le client a recontacté ({CANAUX_RECONTACT[canal]}).'
+    if reprise:
+        titre = 'Lead remis en suivi'
+        corps = f'Remise en suivi par {nom_affichable_responsable(user)}.'
+    else:
+        titre = 'Lead rouvert — le client a recontacté'
+        corps = f'Le client a recontacté ({CANAUX_RECONTACT[canal]}).'
     if (note or '').strip():
         corps += f' Note : {note.strip()}'
     activity.creer_activite(
@@ -1617,12 +1637,13 @@ def enregistrer_recontact(lead, user, *, canal, note=''):
         kind=LeadActivity.Kind.NOTE, body=corps)
     etape = assurer_prochaine_etape_apres_succes(
         lead, user, avec_plan_devis=False,
-        canal_touche=LeadActivity.Kind.WHATSAPP)
+        canal_touche=None if reprise else LeadActivity.Kind.WHATSAPP,
+        cle=CLE_DECIDER_SUITE if reprise else None)
     responsable = lead.owner
     if responsable is not None and responsable != user:
         from apps.notifications.services import notify
         notify(user=responsable, event_type='lead_assigned',
-               title='Lead rouvert — le client a recontacté', body=corps,
+               title=titre, body=corps,
                link=f'/crm/leads?lead={lead.pk}', reason='assigne_a_vous')
     return etape
 
