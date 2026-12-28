@@ -17,6 +17,9 @@ import { formatDate, formatNumber } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
+import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
+import { toucheEnRetard } from './carteLead'
+import { prochaineActionListe } from './prochaineActionListe'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import InlineEdit from '../../../../components/InlineEdit'
 import ExternalLink from '../../../../ui/ExternalLink'
@@ -263,8 +266,7 @@ export function CellulePriorite({ lead, onInlineSave }) {
   )
 }
 
-export function CelluleRelance({ lead, onInlineSave, today }) {
-  const enRetard = lead.relance_date && lead.relance_date < today
+export function CelluleRelance({ lead, onInlineSave }) {
   return (
     <td data-label="Relance" onClick={(e) => e.stopPropagation()}>
       <InlineEdit
@@ -272,7 +274,7 @@ export function CelluleRelance({ lead, onInlineSave, today }) {
         type="date"
         disabled={!onInlineSave}
         display={lead.relance_date ? (
-          <span className={enRetard ? 'lv-relance-late' : undefined}>
+          <span className={toucheEnRetard(lead) ? 'lv-relance-late' : undefined}>
             {formatDate(lead.relance_date)}
           </span>
         ) : null}
@@ -283,19 +285,15 @@ export function CelluleRelance({ lead, onInlineSave, today }) {
 }
 
 export function CelluleProchaineActivite({ lead }) {
+  const { etat, date, action, jours } = prochaineActionListe(lead)
   return (
-    <td className="m-hide">
-      {lead.next_activity ? (
-        <span
-          className={lead.next_activity.state === 'overdue'
-            ? 'lv-relance-late' : undefined}
-          title={lead.next_activity.summary || undefined}
-        >
-          {formatDate(lead.next_activity.due_date)}
-          {lead.next_activity.summary
-            ? ` · ${lead.next_activity.summary}` : ''}
-        </span>
-      ) : <span className="lv-muted">—</span>}
+    <td className="m-hide" data-label="Prochaine action">
+      <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
+        {jours
+          ? <PastilleRetard jours={jours} />
+          : <span className={`lv-etat lv-etat-${etat}`}>{date}</span>}
+        {action && <span className="lv-quoi-action">{jours ? action : `· ${action}`}</span>}
+      </span>
     </td>
   )
 }
@@ -472,7 +470,7 @@ export function CelluleActions({
 export const LigneLead = memo(function LigneLead({
   lead, checked, onToggleSelect, onOpenLead, armCallNudgeFor, onInlineSave,
   users, moi, onReassign, onAutoQuote, canDelete, busy, onRestore, onArchive,
-  onDelete, isMobile, onOpenInsights, today, colonnes,
+  onDelete, isMobile, onOpenInsights, colonnes,
   onMarkPerdu, repere, canalLibelle,
 }) {
   const perdu = isPerdu(lead)
@@ -482,7 +480,7 @@ export const LigneLead = memo(function LigneLead({
   const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
   const ligne = {
     lead, perdu, onOpenLead, armCallNudgeFor, onInlineSave, users, moi, onReassign, onAutoQuote,
-    canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights, today,
+    canDelete, busy, onRestore, onArchive, onDelete, isMobile, onOpenInsights,
     onMarkPerdu, canalLibelle, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid,
   }
   // LB21 — ligne ouvrable au clavier (recon-05 a11y #5 : onClick sur <tr>,

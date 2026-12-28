@@ -154,6 +154,35 @@
   .lv-row:hover .lv-lead-contact a, .lv-lead-contact a:focus-visible { opacity: 1; }
 }
 
+/* L5F-170 — la prochaine action : pastille ou signe, puis ses mots. */
+.lv-quoi { display: inline-flex; align-items: center; gap: 9px; max-width: 100%; vertical-align: middle; }
+.lv-quoi-action { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--texte-2); }
+.lv-etat { display: inline-flex; align-items: center; gap: 7px; flex: none; }
+.lv-etat + .lv-quoi-action { margin-left: -4px; }
+.lv-etat::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--or-trait);
+  border-radius: 50%;
+}
+.lv-etat-retard { color: var(--regler); font-weight: 600; }
+.lv-etat-retard::before {
+  width: 0;
+  height: 0;
+  border: 0;
+  border-right: 6px solid transparent;
+  border-bottom: 10px solid var(--regler);
+  border-left: 6px solid transparent;
+  border-radius: 0;
+}
+.lv-etat-jour { color: var(--lien); font-weight: 600; }
+.lv-etat-jour::before { border: 0; background: var(--lien); }
+.lv-etat-plus { color: var(--texte-2); }
+.lv-etat-plus::before { border-color: var(--texte-3); }
+.lv-etat-rien { color: var(--or-texte); }
+
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
   font-size: var(--t-14, 0.95rem);

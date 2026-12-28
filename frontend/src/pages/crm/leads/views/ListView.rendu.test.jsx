@@ -160,10 +160,27 @@ describe('ListView — tri par clic sur l’en-tête', () => {
     expect(noms()).toEqual(['Bravo', 'Charlie', 'Alpha'])
   })
 
-  it('Prochaine action, Hiver, Dernier contact, Tags et Actions ne se trient pas', () => {
+  it('Prochaine action se trie en 1 clic : le retard que dit le serveur d’abord', async () => {
+    const user = userEvent.setup()
+    rendre([
+      lead(1, { nom: 'Rien' }),
+      lead(2, { nom: 'Passe', relance_date: '2020-01-02' }),
+      lead(3, { nom: 'Tard', touche_en_retard: true }),
+    ])
+    await user.click(within(entete('Prochaine action')).getByRole('button'))
+    expect(noms()).toEqual(['Tard', 'Passe', 'Rien'])
+    const ligneDe = (nom) => lignes().find((r) => within(r).queryByRole('button', { name: nom }))
+    expect(ligneDe('Tard')).toHaveTextContent('En retard')
+    // Une date passée que le serveur ne dit pas en retard n'est pas un retard.
+    expect(ligneDe('Passe')).not.toHaveTextContent('En retard')
+    expect(ligneDe('Passe')).toHaveTextContent('Aujourd\'hui')
+    expect(ligneDe('Rien')).toHaveTextContent('Rien de prévu')
+  })
+
+  it('Hiver, Dernier contact, Tags et Actions ne se trient pas', () => {
     toutMontrer()
     rendre()
-    for (const label of ['Prochaine action', 'Hiver, MAD', 'Dernier contact', 'Tags', 'Actions']) {
+    for (const label of ['Hiver, MAD', 'Dernier contact', 'Tags', 'Actions']) {
       expect(within(entete(label)).queryByRole('button')).toBeNull()
     }
   })

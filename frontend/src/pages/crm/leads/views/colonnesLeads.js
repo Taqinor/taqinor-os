@@ -8,6 +8,7 @@ import {
 } from './LigneLead'
 import { PIPELINE_STAGES } from '../../../../features/crm/stages'
 import { fullName } from './outilsLigneLead'
+import { comparerProchaineAction } from './prochaineActionListe'
 
 // Priorité : haute > normale > basse (ordre croissant = haute d'abord).
 const PRIO_RANK = { haute: 0, normale: 1, basse: 2 }
@@ -36,7 +37,7 @@ export const LIST_COLUMNS = [
   },
   {
     id: 'next_activity', header: 'Prochaine action', width: 172, classeEntete: 'm-hide',
-    Cellule: CelluleProchaineActivite,
+    Cellule: CelluleProchaineActivite, tri: comparerProchaineAction,
   },
   {
     id: 'telephone', header: 'Téléphone', width: 150, classeEntete: 'm-hide',

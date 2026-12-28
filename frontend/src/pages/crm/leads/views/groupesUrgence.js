@@ -26,7 +26,7 @@ export const estATraiter = (lead) => (
 
 // Échéances du lead en « AAAA-MM-JJ » ou « AAAA-MM-JJ HH:MM » (heure du Maroc),
 // la plus proche d'abord ; un jour sans heure passe avant les heures du même jour.
-function echeances(lead) {
+export function echeances(lead) {
   const dates = [lead.relance_date, lead.next_activity?.due_date].filter(Boolean)
   const touche = new Date(lead.prochaine_touche_at || NaN)
   if (!Number.isNaN(touche.getTime())) {
@@ -35,7 +35,7 @@ function echeances(lead) {
   return dates.sort()
 }
 
-const estEnRetard = (lead) => (
+export const estEnRetard = (lead) => (
   toucheEnRetard(lead) || lead.next_activity?.state === 'overdue'
 )
 

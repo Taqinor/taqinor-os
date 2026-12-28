@@ -49,13 +49,6 @@ const MOBILE_QUERY = '(max-width: 768px)'
    pipelines — et borne le pire cas. */
 const LIST_RENDER_CAP = 200
 
-const todayISO = () => {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const j = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${j}`
-}
-
 export default function ListView({
   leads, onOpenLead, onAutoQuote, onRefetch, users = [], onReassign,
   selected = new Set(), onToggleSelect, onToggleAll, onInlineSave, onMarkPerdu,
@@ -136,7 +129,6 @@ export default function ListView({
   }, [onAutoQuote])
   // WR9 — fiche « Parcours » (timeline multi-touch + correspondance client).
   const [insightsLead, setInsightsLead] = useState(null)
-  const today = todayISO()
 
   // VX223 — « ✗ Perdu » en 2 clics depuis une ligne : (1) ouvrir la
   // mini-popover, (2) choisir un motif → confirmer, UNE seule requête PATCH
@@ -323,7 +315,6 @@ export default function ListView({
         onDelete={onDelete}
         isMobile={isMobile}
         onOpenInsights={setInsightsLead}
-        today={today}
         onMarkPerdu={onMarkPerdu}
         colonnes={colonnesRendues}
         canalLibelle={canaux[lead.canal]}
