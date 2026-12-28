@@ -161,6 +161,35 @@ function ChaineCommercialePanel({ navigate }) {
   )
 }
 
+/* L5S-224 — un compteur n'est connu qu'une fois SA lecture terminée : avant,
+   la tranche est vide ou partielle (les leads arrivent page par page). */
+const EN_ATTENTE = { clients: 'attente', leads: 'attente' }
+
+const COMPTEUR_INCONNU = {
+  attente: { signe: '…', texte: 'chargement en cours' },
+  echec: { signe: '—', texte: 'indisponible' },
+}
+
+function valeurCompteur(etat, nombre) {
+  const inconnu = COMPTEUR_INCONNU[etat]
+  if (!inconnu) return formatNumber(nombre)
+  return (
+    <>
+      <span aria-hidden="true">{inconnu.signe}</span>
+      <span className="sr-only">{inconnu.texte}</span>
+    </>
+  )
+}
+
+function phrasePanne({ clients, leads }) {
+  if (clients === 'echec' && leads === 'echec') {
+    return 'Les nombres de clients et de leads actifs n’ont pas pu être chargés.'
+  }
+  if (clients === 'echec') return 'Le nombre de clients n’a pas pu être chargé.'
+  if (leads === 'echec') return 'Le nombre de leads actifs n’a pas pu être chargé.'
+  return null
+}
+
 export default function CrmCockpit({ configCoque } = {}) {
   const t = useT()
   const dispatch = useDispatch()
@@ -182,11 +211,24 @@ export default function CrmCockpit({ configCoque } = {}) {
   // VX55 — annule les requêtes en vol au démontage (même patron que
   // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
   // l'état d'un autre écran après navigation.
+  const [etats, setEtats] = useState(EN_ATTENTE)
+  const [tentative, setTentative] = useState(0)
   useEffect(() => {
+    let active = true
     const tc = dispatch(fetchClients())
     const tl = dispatch(fetchLeads())
-    return () => { tc?.abort?.(); tl?.abort?.() }
-  }, [dispatch])
+    // `unwrap` : la fin et l'échec de la lecture lancée ICI, pas le drapeau
+    // `loading` de la tranche (partagé avec d'autres requêtes).
+    const suivre = (cle, tache) => {
+      const poser = (etat) => { if (active) setEtats((e) => ({ ...e, [cle]: etat })) }
+      Promise.resolve(tache?.unwrap?.()).then(() => poser('connu'), () => poser('echec'))
+    }
+    suivre('clients', tc)
+    suivre('leads', tl)
+    return () => { active = false; tc?.abort?.(); tl?.abort?.() }
+  }, [dispatch, tentative])
+  const panne = phrasePanne(etats)
+  const reessayer = () => { setEtats(EN_ATTENTE); setTentative((n) => n + 1) }
 
   // Compteurs légers, dérivés des mêmes champs que Dashboard.jsx
   // (`leadsChauds`) : is_archived/perdu, jamais un statut de pipeline
@@ -194,10 +236,10 @@ export default function CrmCockpit({ configCoque } = {}) {
   const stats = useMemo(() => {
     const leadsActifs = (leads ?? []).filter((l) => l && !l.is_archived && !l.perdu).length
     return [
-      { label: 'Clients', value: formatNumber((clients ?? []).length), to: '/crm' },
-      { label: 'Leads actifs', value: formatNumber(leadsActifs), to: '/crm/leads' },
+      { label: 'Clients', value: valeurCompteur(etats.clients, (clients ?? []).length), to: '/crm' },
+      { label: 'Leads actifs', value: valeurCompteur(etats.leads, leadsActifs), to: '/crm/leads' },
     ]
-  }, [clients, leads])
+  }, [clients, leads, etats])
 
   const contenu = (
     <div className="page">
@@ -242,6 +284,12 @@ export default function CrmCockpit({ configCoque } = {}) {
         kpiSlot={<ChiffresCockpit stats={stats} onOpen={navigate} colonnes="grid-cols-2" testId="crm-cockpit-stats" />}
       />
       </Piece>
+
+      {panne && (
+        <div className="mt-4" data-testid="cockpit-compteurs-panne">
+          <BlocPanne onReessayer={reessayer}>{panne}</BlocPanne>
+        </div>
+      )}
 
       <Piece as="div" className="cs-bloc mt-4">
         <CrmInsightsPanel />
