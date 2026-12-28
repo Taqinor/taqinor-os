@@ -142,6 +142,8 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     expect(aLEcran(etape)).toEqual({
       colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'], menu: ['Passer', 'Classer le dossier'],
     })
+    // Quatre jours : sous le seuil, rien ne bouge.
+    expect(aLEcran({ ...etape, overdue: true, jours_retard: 4 }).colonnes).toEqual(['Appeler', 'Pas joint', 'Client joint', 'Reporter'])
     expect(aLEcran({ ...etape, overdue: true, jours_retard: 12 })).toEqual({
       colonnes: ['Appeler', 'Classer le dossier', 'Client joint', 'Reporter'], menu: ['Pas joint', 'Passer'],
     })
