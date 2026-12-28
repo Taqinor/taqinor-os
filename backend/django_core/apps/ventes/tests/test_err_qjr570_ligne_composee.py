@@ -1193,7 +1193,7 @@ class ReviserSansPerdreUneLigneTests(TestCase):
 
     def test_lot93_fixation_et_pose_ne_part_que_si_les_deux_sont_deja_vendues(self):
         """Critique du lot 93 — « Fixation et pose des panneaux » vend aussi la main d'œuvre : elle part
-        quand la version vend le kit ET l'installation ; sans ligne d'installation, elle reste (la pose ne serait plus vendue)."""
+        quand la version vend le kit ET l'installation ; sans installation, elle reste (la pose serait perdue)."""
         from django.db import transaction
 
         kit, ligne = 'Kit fixation toiture', 'Fixation et pose des panneaux'
