@@ -21,6 +21,7 @@ const { toucheEnRetard } = await import('./carteLead.js')
 // L5F-163 à 165 — les vues de la liste et leurs nombres lisent les mêmes groupes.
 const {
   LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtrerLeads, filtresDeListe, filtresDeVue,
+  vuesEnTrop,
 } = await import('../vuesLeads.js')
 const { COLD_STAGE, EMPTY_FILTERS, PIPELINE_STAGES, SIGNED_STAGE, NEW_STAGE } = await import('../../../../features/crm/stages.js')
 
@@ -236,4 +237,24 @@ test('L5F-165 : ce que « À traiter » masque — raisons réellement présente
   assert.equal(retard.tout.q, 'x')
   assert.equal(retard.tout.vue, '')
   assert.deepEqual(fichesMasquees([L(1, {})], vue, { complet: true }).raisons, [])
+})
+
+test('rangée de vues : quand la place manque, les dernières sortent, jamais la vue active', () => {
+  const rangee = [
+    { cle: 'a_traiter', largeur: 100, fixe: true },
+    { cle: 'retard', largeur: 100 },
+    { cle: 'plus_tard', largeur: 100 },
+    { cle: 'mes_leads', largeur: 100 },
+    { cle: 'autres_listes', largeur: 100, fixe: true },
+  ]
+  const sorties = (liste, place, ecart) => [...vuesEnTrop(liste, place, ecart)]
+  assert.deepEqual(sorties(rangee, 500), [])
+  assert.deepEqual(sorties(rangee, 420), ['mes_leads'])
+  assert.deepEqual(sorties(rangee, 320), ['mes_leads', 'plus_tard'])
+  // L'écart entre boutons compte dans la place prise.
+  assert.deepEqual(sorties(rangee, 500, 6), ['mes_leads'])
+  const active = rangee.map((v) => (v.cle === 'mes_leads' ? { ...v, fixe: true } : v))
+  assert.deepEqual(sorties(active, 420), ['plus_tard'])
+  // Rien à mesurer (jsdom, barre masquée) : tout reste.
+  assert.deepEqual(sorties(rangee, 0), [])
 })

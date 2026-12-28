@@ -71,7 +71,7 @@ export function TriLeads({ filters, setFilters }) {
 // chips Mes leads/Rappels ET `panelTop` (le bandeau KPI passé par LeadsPage)
 // déménagent EN TÊTE du panneau « Filtres ». VX223/224 (« chips toujours
 // visibles ») SUPPLANTÉS par cette instruction fondateur explicite.
-export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, panelPlus = null, volet = null, rechercheHote, sansTri }) {
+export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, panelPlus = null, volet = null, rechercheHote, sansTri, archivesHors }) {
   // LB23 — recherche débouncée (blueprint D5/I7) : l'input reste un état
   // LOCAL (frappe instantanée, jamais bloquée) qui ne pousse `setFilters`
   // qu'après 250ms de pause — combiné à LB6 (viewProps mémoïsé), une frappe
@@ -433,6 +433,8 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
         variant={filters.archived === 'seuls' ? 'default' : 'outline'}
         size="sm"
         aria-pressed={filters.archived === 'seuls'}
+        data-vue-cle="bouton_archives"
+        data-hors-rangee={archivesHors || undefined}
         aria-label={filters.archived === 'seuls' ? 'Revenir aux leads actifs' : 'Voir les leads archivés'}
         title={filters.archived === 'seuls'
           ? 'Revenir aux leads actifs'

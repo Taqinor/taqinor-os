@@ -4,7 +4,7 @@ import { filtrerLeads, VUES_URGENCE } from './vuesLeads'
 
 // L5F-163 — LA rangée des vues : les vues d'urgence puis « Mes leads ». Une
 // vue ne porte un nombre que s'il est exact (`comptes`, voir vuesLeads.js).
-export function RangeeVues({ filters, comptes, onVue, onMesLeads, cles, mesLeads = true }) {
+export function RangeeVues({ filters, comptes, onVue, onMesLeads, cles, mesLeads = true, enTrop }) {
   const puce = (cle, libelle, pressee, onClick) => (
     <Button
       key={cle}
@@ -13,6 +13,8 @@ export function RangeeVues({ filters, comptes, onVue, onMesLeads, cles, mesLeads
       size="sm"
       className={`lp-puce lp-puce-${cle}`}
       aria-pressed={pressee}
+      data-vue-cle={cle}
+      data-hors-rangee={enTrop?.has(cle) || undefined}
       onClick={onClick}
     >
       {libelle}

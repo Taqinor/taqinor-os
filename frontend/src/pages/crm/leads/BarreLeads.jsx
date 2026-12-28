@@ -17,8 +17,9 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
+  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
 } from './vuesLeads'
+import useVuesEnTrop from './useVuesEnTrop'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
@@ -101,15 +102,22 @@ export default function BarreLeads({
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
   )
+  const choisirVue = (cle) => choisirFiltres((f) => filtresDeVue(f, cle))
+  const basculerMesLeads = () => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))
   const rangee = (props) => (
     <RangeeVues
       filters={filters}
       comptes={comptes}
-      onVue={(cle) => choisirFiltres((f) => filtresDeVue(f, cle))}
-      onMesLeads={() => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))}
+      onVue={choisirVue}
+      onMesLeads={basculerMesLeads}
       {...props}
     />
   )
+
+  // Au bureau, les vues qui ne tiennent plus passent en tête d'« Autres listes ».
+  const { refBarre, enTrop } = useVuesEnTrop()
+  const sorties = [...VUES_URGENCE, { cle: 'mesLeads', libelle: 'Mes leads' }]
+    .filter((v) => enTrop.has(v.cle))
 
   const liste = listeActive(filters)
   const [menuOuvert, setMenuOuvert] = menuListes
@@ -117,8 +125,13 @@ export default function BarreLeads({
     <LeadViewPicker
       activeName={liste?.libelle ?? (activeViewName === 'Pipeline' ? null : activeViewName)}
       savedViews={savedViews}
-      listes={LISTES.map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
-      onListe={(cle) => choisirFiltres((f) => filtresDeListe(f, cle))}
+      listes={[...sorties, ...LISTES]
+        .map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
+      onListe={(cle) => {
+        if (cle === 'mesLeads') basculerMesLeads()
+        else if (sorties.some((v) => v.cle === cle)) choisirVue(cle)
+        else choisirFiltres((f) => filtresDeListe(f, cle))
+      }}
       open={menuOuvert}
       onOpenChange={(ouvert) => { setMenuOuvert(ouvert); verifierVues(ouvert) }}
       onApply={applySavedView}
@@ -138,6 +151,7 @@ export default function BarreLeads({
       mobile={isMobile}
       volet={voletFiltres}
       sansTri={!isMobile}
+      archivesHors={enTrop.has('bouton_archives')}
       rechercheHote={isMobile ? undefined : rechercheHote}
       panelPlus={error ? null : (
         <QuickFilterChips
@@ -253,8 +267,8 @@ export default function BarreLeads({
               <Button onClick={openNew}>+ Nouveau lead</Button>
             </div>
           </div>
-          <div className="lp-controlbar lp-vues">
-            {rangee()}
+          <div className="lp-controlbar lp-vues" ref={refBarre}>
+            {rangee({ enTrop })}
             {autresListes}
             {/* Total du pipeline, discret (masqué sous 1600px). */}
             {!error && (

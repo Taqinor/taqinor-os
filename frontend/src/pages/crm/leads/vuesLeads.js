@@ -16,6 +16,25 @@ export const LISTES = [
   { cle: 'archives', libelle: 'Archivés', filtres: { archived: 'seuls' } },
 ]
 
+/**
+ * La rangée des vues faute de place — règle écrite UNE fois : les dernières
+ * passent dans « Autres listes », une à une, tant que la rangée déborde. `vues`
+ * = tout ce que porte la rangée, dans l'ordre : `{ cle, largeur, fixe }` ; une
+ * entrée `fixe` (vue active, outil) ne sort jamais. Sans largeur mesurée
+ * (`disponible` nul), rien ne sort.
+ */
+export function vuesEnTrop(vues, disponible, ecart = 0) {
+  const sorties = new Set()
+  if (!(disponible > 0)) return sorties
+  let total = vues.reduce((s, v) => s + v.largeur + ecart, -ecart)
+  for (let i = vues.length - 1; i >= 0 && total > disponible; i -= 1) {
+    if (vues[i].fixe) continue
+    sorties.add(vues[i].cle)
+    total -= vues[i].largeur + ecart
+  }
+  return sorties
+}
+
 const retenir = (leads, filters, options) => (
   filterLeads(leads, filters, { ...options, groupeUrgence })
 )
