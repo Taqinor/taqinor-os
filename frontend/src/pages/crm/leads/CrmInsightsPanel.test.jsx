@@ -18,6 +18,10 @@ function renderWithStore(ui, companyId = 1) {
   return render(<Provider store={makeStore(companyId)}>{ui}</Provider>)
 }
 
+vi.mock('../../../api/axios', () => ({
+  default: { get: vi.fn(() => Promise.resolve({ data: {} })) },
+}))
+
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getObjectifsAttainment: vi.fn(() => Promise.resolve({
@@ -50,6 +54,7 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 import crmApi from '../../../api/crmApi'
+import api from '../../../api/axios'
 import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import CrmInsightsPanel, { resetInsightsCache } from './CrmInsightsPanel'
 
@@ -174,5 +179,13 @@ describe('CrmInsightsPanel — retards lus dans le résumé (count + premières 
       reponseContrat('crm', 'lead_sla_resume', 'exemple_vide'))
     renderWithStore(<CrmInsightsPanel />)
     await waitFor(() => expect(screen.getByText(/SLA désactivé/)).toBeInTheDocument())
+  })
+})
+
+describe('crmApi.getSlaBreach — la requête du bandeau et du kanban', () => {
+  it('demande le résumé (resume=1), jamais les fiches entières', async () => {
+    const reel = (await vi.importActual('../../../api/crmApi')).default
+    await reel.getSlaBreach()
+    expect(api.get).toHaveBeenCalledWith('/crm/leads/sla-breach/', { params: { resume: 1 } })
   })
 })
