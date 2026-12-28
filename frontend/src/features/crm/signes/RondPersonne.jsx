@@ -20,8 +20,9 @@ function teinteDe(nom) {
  * @param {string} nom    nom complet : initiales, couleur, survol
  * @param {number} [taille] diamètre en px (24, 26, 28 ou 40 dans la maquette)
  * @param {boolean} [muet]  vrai quand le nom est déjà écrit à côté
+ * @param {1|2} [lettres]   nombre d'initiales affichées
  */
-export default function RondPersonne({ nom, taille = 28, muet = false }) {
+export default function RondPersonne({ nom, taille = 28, muet = false, lettres = 2 }) {
   const texte = String(nom ?? '').trim()
   const acces = muet ? { 'aria-hidden': true } : { role: 'img', 'aria-label': texte || 'Sans nom' }
   return (
@@ -31,7 +32,7 @@ export default function RondPersonne({ nom, taille = 28, muet = false }) {
       title={texte || undefined}
       {...acces}
     >
-      {initiale(texte, 2) || '?'}
+      {initiale(texte, lettres) || '?'}
     </span>
   )
 }

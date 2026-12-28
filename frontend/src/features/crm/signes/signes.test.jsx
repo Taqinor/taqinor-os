@@ -89,6 +89,11 @@ describe('RondPersonne', () => {
     expect(container.firstChild.textContent).toBe(attendu)
   })
 
+  it.each([[1, 'T'], [2, 'TF']])('lettres = %s : « %s »', (lettres, attendu) => {
+    const { container } = render(<RondPersonne nom="de la Tour Fatima" lettres={lettres} />)
+    expect(container.firstChild.textContent).toBe(attendu)
+  })
+
   it('se tait quand le nom est déjà écrit à côté', () => {
     const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
