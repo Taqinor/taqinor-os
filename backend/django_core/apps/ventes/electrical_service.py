@@ -1920,6 +1920,3 @@ def schema_electrique_public(devis, *, standard, option_totals):
                    and (option_totals or {}).get(cle))
         publiees[cle] = dict(doc, cote_reseau={"etat": ETAT_CALCULE, "motif": None}) if sur else None
     return {"options": publiees} if any(publiees.values()) else None
-
-
-from .annexe_schema import annexe_du_devis, annexes_par_option, rendre_schema_electrique_du_devis  # noqa: E402,F401

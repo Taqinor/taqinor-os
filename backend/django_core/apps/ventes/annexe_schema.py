@@ -51,7 +51,7 @@ def annexe_du_devis(devis, *, langue="fr", largeur_px=None, hauteur_max_px=None)
         es._chaines_du_calepinage(devis, documents)
     except es._LECTURE_CALEPINAGE_RATEE:
         es.logger.warning("SCHEL-B4 : chaînes du calepinage illisibles pour %s",
-                       getattr(devis, "reference", "?"), exc_info=True)
+                          getattr(devis, "reference", "?"), exc_info=True)
     doc = documents[es._cle_option(variante)]
     return {"electrical_design": bordereau_du_dessin(design, doc),
             "sld_svg": _rendre_schema_de_l_annexe(devis, doc, langue, largeur_px, hauteur_max_px)}
@@ -76,7 +76,7 @@ def annexes_par_option(devis, *, langue="fr", largeur_px=None, hauteur_max_px=No
         return []
     documents, origines = es._documents_du_devis(devis, False, avec_calepinage=True)
     designs = {es._cle_option(v): (figees.get(es._cle_option(v), {}).get("design") if imposee
-                                else es.conception_electrique_stockee(devis))
+                                   else es.conception_electrique_stockee(devis))
                for v, imposee in es._variantes_du_schema(devis)}
     rangees = [cle for cle in OPTIONS if (documents.get(cle) or {}).get("source") not in (None, SOURCE_LIGNES_DEVIS)
                and origines.get(cle) == es._ORIGINE_RANGEE and designs.get(cle)]

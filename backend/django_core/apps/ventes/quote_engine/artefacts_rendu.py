@@ -185,7 +185,7 @@ def _schema_electrique(devis, data, opts) -> dict:
     d'échec : l'annexe retombe alors sur la planche d'hier, jamais sur un PDF
     cassé. Aucun montant (règle #4 — le noyau n'en connaît aucun)."""
     try:
-        from apps.ventes.electrical_service import annexe_du_devis
+        from apps.ventes.annexe_schema import annexe_du_devis
         langue = (data.get("langue_sortie") or (opts or {}).get("langue_sortie")
                   or "fr")
         return annexe_du_devis(
@@ -213,11 +213,11 @@ def _planche_a_la_largeur(svg):
 
 def _annexes_par_option(devis, data, opts) -> list:
     """D-ACAL-166 — ``[{option, electrical_design, sld_svg}]`` des options dont
-    la conception est RANGÉE (``electrical_service.annexes_par_option``), ``[]``
+    la conception est RANGÉE (``annexe_schema.annexes_par_option``), ``[]``
     hors devis à deux options rangées ou en cas d'échec (l'annexe d'une page,
     jamais un PDF cassé). Aucun montant (règle #4)."""
     try:
-        from apps.ventes.electrical_service import annexes_par_option
+        from apps.ventes.annexe_schema import annexes_par_option
         langue = (data.get("langue_sortie") or (opts or {}).get("langue_sortie")
                   or "fr")
         return annexes_par_option(devis, langue=str(langue).strip().lower()[:2],
