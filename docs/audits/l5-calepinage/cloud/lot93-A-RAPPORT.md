@@ -1,4 +1,46 @@
-À JUGER : tête de la branche. **G1, G2 et G4 sont corrigés, G3 était déjà réglé par `19c23eb43e`.** H1 et H2 suivent. Aucune base réelle lue ; rien n'est rejoué dans l'ERP d'essai, tout est à rejouer chez toi.
+À JUGER : tête de la branche. **H1, H2, G1, G2 et G4 sont faits ; G3 était déjà réglé par `19c23eb43e`.** Il ne me reste rien de ta liste. Aucune base réelle lue ; H1 et H2 sont vus dans Chromium avec les échantillons de contrat, pas dans l'ERP d'essai : tout est à rejouer chez toi.
+
+Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à G4), devis envoyés et signés compris.
+
+## H1 (ACAL1307) : l'aperçu réel du DXF (`05ca3638b2`, `06913c93fa`)
+
+| Clause | Preuve |
+|---|---|
+| Vignette | Pictogramme de la carte, inchangé : la tâche dit « jamais des images » pour les vignettes. **C'est la grande feuille de la colonne d'aperçu qui devient l'image réelle.** Si « vignette comprise » voulait dire l'image aussi sur la petite carte, dis-le. |
+| « Aperçu » | Présent dans la colonne ; ouvre l'image en grand dans un onglet. Le test qui affirmait l'absence est retourné (rouge avant). |
+| « Télécharger » | Inchangé. |
+| Même tracé que le fichier | L'image est rendue en relisant les octets du fichier téléchargé, avec `ezdxf`, déjà présent. Tests : retirer un calque du fichier le retire de l'image, ajouter un cercle l'ajoute. |
+| Même porte que le fichier | Approbation exigée : l'image est refusée (409) comme le fichier. |
+| `PanneauDocuments.jsx` ne grossit pas | 1 322 lignes avant, 1 322 après H1, **1 312 après H2**. Code neuf dans `apercuDxf.js` et `services/apercu_dxf.py`. |
+
+- **Fond sombre, voulu :** c'est celui d'un logiciel de dessin. Le jaune et le vert du fichier sont illisibles sur du blanc.
+- **Les numéros ne se voient pas sur l'image, parce qu'ils ne se voient pas non plus dans le fichier :** ce sont des attributs invisibles des panneaux. La colonne le dit.
+- **Durée du rendu, mesurée ici :** 0,1 s pour 18 panneaux, 0,4 s pour 200, 3 s pour 2 000. Seulement quand on choisit la carte.
+- **Contrat :** chaque entrée de `sorties/` porte une clé `apercu`, l'adresse de l'image pour le DXF, `null` ailleurs.
+- **Qui a fait grossir le fichier (891 → 1 322) :** aucune tâche seule. Les plus gros ajouts : T4-X5-009 (+46), fidélité aux maquettes (+39 et +20), lot 69 (+30 et +20), ACAL697 (+28), ACAL1723 (+27), D107-9 (+23), le regroupement du niveau Expert au lot 21 (+21).
+- **À jouer :** étape Documents, « Plan au format DXF » : l'image du plan apparaît, « Aperçu » l'ouvre, « Télécharger » donne le fichier. Ouvrir le fichier à côté et comparer.
+
+## H2 (ACAL1834) : les mêmes cartes en Expert (`b2b81cfb6d`)
+
+| Clause | Preuve |
+|---|---|
+| Mêmes cartes | Même composant (`ColonneDocuments`). Le test compare le balisage des cinq cartes en Guidé et en Expert : identique. Rouge avant. |
+| Rien ne disparaît | Tableau ci-dessous ; les tests de l'ancien panneau restent, trois réalignés sur les cartes. |
+| Tient à l'écran | L'Expert est un volet de 384 px : l'aperçu passe au-dessus des cartes. Vu à 1440, 820 et 390 px, rien ne déborde. Guidé à 1440 : cartes de 146 et 142 px, comme avant. |
+| Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. **Écrit, pas exécuté ici** (il faut la pile). |
+
+| L'ancien panneau offrait | Où c'est maintenant |
+|---|---|
+| Empreinte, version du moteur, motif du CO₂ | même place, sous les cartes |
+| Télécharger, Aperçu, langue, Remettre, versions, ce qui manque, DXF du plan de câblage | même place, pièce par pièce |
+| Dossier technique, KML, planche PNG, plan de lestage, tableurs | même place |
+| Export et import de la conception, carte de chaleur, images jointes | même place |
+| Description et avis de la ligne DXF | sur la carte DXF, une seule fois ; phrase entière dans la colonne d'aperçu |
+| Devis que le client a reçu | en tête des cartes |
+
+- **Changer la langue du rapport en Expert** change aussi sa première page.
+- **Reste visible :** en Expert, quatre pièces ont leur « Télécharger » sur la carte et dans la liste du dessous (plan de pose, note de calcul, rapport d'étude, DXF). Je les ai gardés pour que rien ne disparaisse ; une erreur de téléchargement s'écrit donc aux deux endroits.
+- **À jouer :** même dossier en Guidé puis en Expert, cartes côte à côte ; puis la langue, « Remettre » et une version dans la liste du dessous.
 
 ## G1 à G4 (relecture sur `2936514677`)
 
