@@ -9,7 +9,7 @@ import LeadWorkspace from './LeadWorkspace'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { PIPELINE_STAGES, STAGE_LABELS } from '../stages'
 
-/* LW23 — mode ÉDITION : registre de raccourcis propre (a/d/n/1-4). Mêmes
+/* LW23 — mode ÉDITION : registre de raccourcis propre (d/n). Mêmes
    neutralisations que LeadWorkspaceCreate.test.jsx (les satellites/rails ne
    sont PAS encore construits par les autres lanes — on teste le CÂBLAGE de
    cette lane, pas leur contenu). */
@@ -25,7 +25,7 @@ function renderEdit(lead = LEAD_A) {
   return renderLeadWorkspace({ lead }, 42, { permissions: ['crm_modifier'] }) // ADRG121 — l'étape exige le droit
 }
 
-describe('LW23 — raccourcis propres (d/n/1-4)', () => {
+describe('LW23 — raccourcis propres (d/n)', () => {
   it('« a » n’archive PLUS le lead (incident 02/10/2026 — archiver est toujours confirmé)', async () => {
     renderEdit()
     fireEvent.keyDown(document, { key: 'a' })
@@ -58,12 +58,6 @@ describe('LW23 — raccourcis propres (d/n/1-4)', () => {
     window.removeEventListener('lw:open-note-composer', onEvt)
   })
 
-  it('« 2 » change l’étape vers CONTACTED (jamais SIGNED/COLD à une touche)', async () => {
-    renderEdit()
-    fireEvent.keyDown(document, { key: '2' })
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { stage: 'CONTACTED' }))
-  })
-
   it('mode création (pas de lead) : les raccourcis sont désactivés (enabled=false)', async () => {
     renderEdit(null)
     fireEvent.keyDown(document, { key: '2' })
@@ -74,11 +68,10 @@ describe('LW23 — raccourcis propres (d/n/1-4)', () => {
 
 /* ORDRE FONDATEUR 2026-08-01 — « les leads doivent pouvoir REVENIR EN ARRIÈRE
    d'étape, avec une confirmation avant ». La question se pose dans la FENÊTRE
-   lead, sur le chemin commun aux DEUX entrées du contrôle d'étape (menu LW16 et
-   raccourcis « 1-4 » LW23) ; le moteur transporte la réponse (`confirme_recul`)
+   lead, sur le chemin du menu d'étape (« Changer l'étape ») ; le moteur transporte la réponse (`confirme_recul`)
    jusqu'au PATCH, et une avancée reste un PATCH nu. Fenêtre, rails, moteur et
    boîte de confirmation RÉELS ; seul le réseau est simulé. */
-describe('LW23/LW16 — reculer d’étape se confirme avant le PATCH', () => {
+describe('LW16 — reculer d’étape se confirme avant le PATCH', () => {
   const [, CONTACTED, QUOTE_SENT] = PIPELINE_STAGES
   const LEAD_AU_DEVIS = { ...LEAD_A, stage: QUOTE_SENT }
   const TITRE_RECUL = `Ramener « ${LEAD_A.nom} » de ${STAGE_LABELS[QUOTE_SENT]} à ${STAGE_LABELS[CONTACTED]} ?`
@@ -96,17 +89,33 @@ describe('LW23/LW16 — reculer d’étape se confirme avant le PATCH', () => {
     )
   }
 
+  async function choisirEtape(cle) {
+    fireEvent.keyDown(document.querySelector('.lw-stagepill'), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: STAGE_LABELS[cle] }))
+  }
+
+  // Lead en « Froid » : chacune de ces touches aurait demandé un recul.
+  it.each(['1', '2', '3', '4'])('la touche « %s » ne change pas l’étape : ni question, ni requête', async (touche) => {
+    const froid = PIPELINE_STAGES.at(-1)
+    ouvrirAvecConfirmation({ ...LEAD_A, stage: froid })
+    fireEvent.keyDown(document, { key: touche })
+    await new Promise((r) => setTimeout(r, 0))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
+    expect(screen.getByRole('group', { name: 'Étape du lead' })).toHaveTextContent(STAGE_LABELS[froid])
+  })
+
   it('une AVANCÉE part directement : aucune question, PATCH nu sans marqueur de recul', async () => {
     ouvrirAvecConfirmation(LEAD_A)
-    fireEvent.keyDown(document, { key: '2' })
+    await choisirEtape(CONTACTED)
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1, { stage: CONTACTED }))
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
     expect(crmApi.updateLead.mock.calls[0][1]).not.toHaveProperty('confirme_recul')
   })
 
-  it('un RECUL au clavier demande d’abord, en nommant le lead et les DEUX étapes', async () => {
+  it('un RECUL demande d’abord, en nommant le lead et les DEUX étapes', async () => {
     ouvrirAvecConfirmation(LEAD_AU_DEVIS)
-    fireEvent.keyDown(document, { key: '2' })
+    await choisirEtape(CONTACTED)
     const dialogue = await screen.findByRole('alertdialog')
     expect(dialogue).toHaveTextContent(TITRE_RECUL)
     expect(crmApi.updateLead).not.toHaveBeenCalled()
@@ -114,7 +123,7 @@ describe('LW23/LW16 — reculer d’étape se confirme avant le PATCH', () => {
 
   it('« Ramener » (non destructif) envoie le PATCH avec confirme_recul: true', async () => {
     ouvrirAvecConfirmation(LEAD_AU_DEVIS)
-    fireEvent.keyDown(document, { key: '2' })
+    await choisirEtape(CONTACTED)
     const ramener = await screen.findByRole('button', { name: 'Ramener' })
     // Rien n’est supprimé : on remonte le pipeline, pas de rouge d’alerte.
     expect(ramener.className).not.toContain('destructive')
@@ -126,16 +135,15 @@ describe('LW23/LW16 — reculer d’étape se confirme avant le PATCH', () => {
 
   it('« Annuler » ne touche à rien : aucun PATCH, la boîte se ferme', async () => {
     ouvrirAvecConfirmation(LEAD_AU_DEVIS)
-    fireEvent.keyDown(document, { key: '2' })
+    await choisirEtape(CONTACTED)
     fireEvent.click(await screen.findByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
     expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
-  it('le MENU d’étape passe par la même question que les raccourcis (un seul chemin)', async () => {
+  it('le MENU d’étape pose la question puis envoie le recul confirmé', async () => {
     ouvrirAvecConfirmation(LEAD_AU_DEVIS)
-    fireEvent.keyDown(document.querySelector('.lw-stagepill'), { key: 'Enter' })
-    fireEvent.click(await screen.findByRole('menuitem', { name: STAGE_LABELS[CONTACTED] }))
+    await choisirEtape(CONTACTED)
     const dialogue = await screen.findByRole('alertdialog')
     expect(dialogue).toHaveTextContent(TITRE_RECUL)
     expect(crmApi.updateLead).not.toHaveBeenCalled()

@@ -83,11 +83,16 @@ describe('Incident 02/10 — touches tapées dans le panneau devis ouvert depuis
 })
 
 describe('Incident 02/10 — la fiche seule garde ses raccourcis, l’archivage est toujours demandé', () => {
-  it('sans panneau par-dessus, « 2 » change toujours l’étape (la garde ne coupe pas tout)', async () => {
-    // Lead au stade NEW : « 2 » est une AVANCÉE (pas de question de recul).
+  it('sans panneau par-dessus, « n » agit toujours (la garde ne coupe pas tout) et « 2 » ne change pas l’étape', async () => {
     renderLead({ lead: { ...LEAD, stage: 'NEW' } })
+    const noter = vi.fn()
+    window.addEventListener('lw:open-note-composer', noter)
     fireEvent.keyDown(document, { key: '2' })
-    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledWith(1569, { stage: 'CONTACTED' }))
+    fireEvent.keyDown(document, { key: 'n' })
+    await new Promise((r) => setTimeout(r, 0))
+    window.removeEventListener('lw:open-note-composer', noter)
+    expect(noter).toHaveBeenCalledTimes(1)
+    expect(crmApi.updateLead).not.toHaveBeenCalled()
   })
 
   it('« a » sur la fiche seule n’archive plus le lead', async () => {

@@ -176,62 +176,7 @@ _CRM_RAISON_GELEE = (
 )
 
 CRM_ALLOWLIST: dict[str, str] = {
-    "frontend/src/pages/crm/CrmIdentity.apx10.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/AppointmentBooker.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/ConvertirClientDialog.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/FilterBar.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadDevisPanel.wiring.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsBoardChrome.apx3.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsBoardColumns.apx4.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageBulkFloat.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageBulkFloatScrollbar.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageExpressMobile.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageKanbanEmptyStateWire.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageMarkPerdu.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageMemoStability.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageNoOverfetch.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPagePlanifierRelance.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageSelectionPruning.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageSkeletonShell.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageUrlFilters.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageVX147EmptyState.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/LeadsPageVX45Emojis.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/PerduPopover.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/PlanActiviteDialog.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/SigneDialog.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ForecastView.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/KanbanActivityBar.apx6.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/KanbanViewCollapse.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/KanbanViewColumns.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/KanbanViewFocusRestore.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardDensity.apx2.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardMenu.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardReadinessChips.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardSelectionActive.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardSwipeAction.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardTouchAnatomy.apx7.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCardVX24.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/LeadCard.mry16.test.mjs":
-        "MRY16 (2026-09-06) - LeadCard.jsx (composant React/JSX, imports "
-        "Radix/router) non importable pur sous node --test, meme contrainte "
-        "que les onze LeadCard*.test.mjs geles ; le test EXTRAIT les deux "
-        "fonctions pures estAujourdhuiCasa/heureToucheFr du source et les "
-        "EXECUTE (6 cas : nul/invalide, aujourd'hui = heure seule, autre "
-        "jour = jour court + heure) - jamais une assertion regex sur le code.",
-    "frontend/src/pages/crm/leads/views/ListViewCallReady.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewColumnChooser.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewDensity.apx5.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewGroupByStage.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewKeyboardRow.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewStageGuard.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/ListViewSticky.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/views/RenderCap.apx9.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/ViewSwitcherSegmented.test.mjs": _CRM_RAISON_GELEE,
     "frontend/src/pages/crm/leads/VX95ForgivenessKanbanArchive.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/pages/crm/leads/WIR229_bulk_whatsapp.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/features/crm/workspace/devisAutoKwc.ez5.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/features/crm/workspace/DevisTabKwcPalier.test.mjs": _CRM_RAISON_GELEE,
-    "frontend/src/features/crm/workspace/NoteComposerSize.test.mjs": _CRM_RAISON_GELEE,
 }
 
 

@@ -61,4 +61,14 @@ describe('ForecastPage (NTCRM7)', () => {
     // apparaît deux fois → requête non-ambiguë.
     expect((await screen.findAllByText('25000')).length).toBeGreaterThan(0)
   })
+
+  it('porte une seule identité de module (accent azur), un mois nommé et le sous-total', async () => {
+    api.get.mockResolvedValue({ data: rollupFixture(10000) })
+    const { container } = render(<ForecastPage />)
+    expect(await screen.findByText('Sous-total équipe')).toBeInTheDocument()
+    expect(screen.getByLabelText('Période du forecast')).toBeInTheDocument()
+    expect(container.querySelectorAll('[style*="--module-accent-azur"]').length).toBeGreaterThan(0)
+    expect(container.querySelectorAll('h1, h2')).toHaveLength(1)
+    expect(container.querySelectorAll('.page-header:not(.lp-controlbar)')).toHaveLength(0)
+  })
 })

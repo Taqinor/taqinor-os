@@ -8,6 +8,8 @@
    complètes). Inerte à l'écran : tout est sous @media print. */
 @import "./styles/print.css";
 @import "./styles/deploy/variants.css";
+/* L5F-271 — jetons du CRM, limités à `.crm-jetons` (variables seulement). */
+@import "./styles/lead/00-jetons-crm.css";
 @import "./styles/deploy/01-base.css";
 @import "./styles/deploy/02-coquille.css";
 /* TCH41 — Tâches : base portée des maquettes + une feuille par zone d'écrans (tout sous `.tch`).
