@@ -127,7 +127,7 @@ describe('CAD70 — sans catalogue Réalisations, le J4 le dit et guide', () => 
     crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: SANS_PREUVE })
     render(<ToucheMessageDialog etape={ETAPE_J4} open onOpenChange={() => {}} />)
     const aide = await screen.findByTestId('preuve-manquante')
-    expect(aide).toHaveTextContent('Aucune réalisation publiée : choisissez-en une ou passez cette touche.')
+    expect(aide).toHaveTextContent('Aucune réalisation publiée : choisissez-en une ou passez cette étape.')
     expect(aide.querySelector('a')).toHaveAttribute('href', '/parametres')
     expect(screen.queryByRole('button', { name: /Ouvrir WhatsApp/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Copier/ })).not.toBeInTheDocument()

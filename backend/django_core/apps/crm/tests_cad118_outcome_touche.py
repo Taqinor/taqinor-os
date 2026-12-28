@@ -54,7 +54,8 @@ class ChoixTests(SimpleTestCase):
         self.assertIn('joint', champ.help_text)
 
     def test_la_colonne_est_vue_par_la_mesure_de_cad87(self):
-        self.assertTrue(mesure_cadence._colonne_issue_disponible())
+        champ = RelanceEtape._meta.get_field(mesure_cadence.CHAMP_ISSUE)
+        self.assertEqual(champ.name, 'outcome')
 
 
 class OutcomeSurLaToucheTests(TestCase):

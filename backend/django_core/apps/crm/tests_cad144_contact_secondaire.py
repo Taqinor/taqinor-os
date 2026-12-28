@@ -19,7 +19,7 @@ from authentication.models import Company
 from apps.crm import cadence_temps, stages, cadence_plan
 from apps.crm import leads_doublons
 from apps.crm.models import Lead
-from apps.crm.serializers import LEAD_PII_FIELDS
+from apps.crm.serializers_communs import LEAD_PII_FIELDS
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 

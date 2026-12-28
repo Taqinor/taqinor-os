@@ -13,6 +13,7 @@ Run:
         -Modules "apps.crm.tests_lead_devis_versions"
 """
 import json
+from datetime import datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -23,7 +24,9 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
+from apps.crm import stages as STAGES
 from apps.crm.models import Client, Lead
+from apps.ventes.domain.revision import reviser_devis
 from apps.ventes.models import Devis, Facture
 from authentication.models import Company
 
@@ -179,3 +182,97 @@ class TestLeadDevisVersions(TestCase):
         # Plafond DÉRIVÉ (détail 15 sans devis + lignes devis + lot de la
         # vente) — la mesure CI fait foi.
         self.assertLessEqual(trois, 80)
+
+
+class TestDevisRetenu(TestCase):
+    """L5F-284 — le serveur désigne LE devis retenu d'un lead
+    (``devis[].retenu``) : l'accepté le plus récent, sinon le plus récent ni
+    refusé ni remplacé. Fiche et liste par leurs vraies routes."""
+
+    def setUp(self):
+        self.company = Company.objects.create(
+            nom='L5F284 Co', slug='l5f284-co')
+        self.user = User.objects.create_user(
+            username='l5f284_resp', password='x', role_legacy='responsable',
+            company=self.company)
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.user)}')
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='Zitouni', prenom='L5F284',
+            email='l5f284@example.com', telephone='+212600000284')
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Zitouni', prenom='Rim',
+            stage=STAGES.SIGNED, telephone='0612345284')
+
+    def _devis(self, reference, statut, jour, **extra):
+        devis = Devis.objects.create(
+            company=extra.pop('company', self.company), reference=reference,
+            lead=extra.pop('lead', self.lead),
+            client=extra.pop('client', self.client_obj), statut=statut,
+            taux_tva=20, remise_globale=0, created_by=self.user, **extra)
+        Devis.objects.filter(pk=devis.pk).update(
+            date_creation=datetime(2026, 9, jour, tzinfo=timezone.utc))
+        return devis
+
+    def _retenus(self):
+        """Ids retenus, lus à la fiche ET à la liste (identiques)."""
+        fiche = self.api.get(f'/api/django/crm/leads/{self.lead.id}/')
+        self.assertEqual(fiche.status_code, 200, fiche.content)
+        liste = self.api.get('/api/django/crm/leads/')
+        self.assertEqual(liste.status_code, 200, liste.content)
+        corps = liste.json()
+        cartes = corps['results'] if isinstance(corps, dict) else corps
+        carte = next(c for c in cartes if c['id'] == self.lead.id)
+        lus = [[d['id'] for d in source['devis'] if d['retenu']]
+               for source in (fiche.json(), carte)]
+        self.assertEqual(lus[0], lus[1])
+        return lus[0]
+
+    def test_accepte_ancien_prime_sur_brouillon_recent(self):
+        accepte = self._devis('DEV-L5F284-A', 'accepte', 1)
+        self._devis('DEV-L5F284-B', 'brouillon', 20)
+        self.assertEqual(self._retenus(), [accepte.id])
+
+    def test_accepte_revise_reste_retenu_tant_que_la_v2_est_brouillon(self):
+        v1 = self._devis('DEV-L5F284-V1', 'accepte', 1)
+        v2 = reviser_devis(v1, user=self.user)
+        v1.refresh_from_db()
+        self.assertFalse(v1.is_active)
+        self.assertEqual(v2.statut, 'brouillon')
+        self.assertEqual(self._retenus(), [v1.id])
+
+    def test_v2_acceptee_prend_la_place_de_la_v1(self):
+        v1 = self._devis('DEV-L5F284-V1', 'accepte', 1)
+        v2 = reviser_devis(v1, user=self.user)
+        Devis.objects.filter(pk=v2.pk).update(statut='accepte')
+        self.assertEqual(self._retenus(), [v2.id])
+
+    def test_deux_acceptes_distincts_le_plus_recent(self):
+        self._devis('DEV-L5F284-A', 'accepte', 1)
+        recent = self._devis('DEV-L5F284-B', 'accepte', 10)
+        self._devis('DEV-L5F284-C', 'envoye', 20)
+        self.assertEqual(self._retenus(), [recent.id])
+
+    def test_sans_accepte_ni_refuse_ni_remplace(self):
+        envoye = self._devis('DEV-L5F284-E', 'envoye', 1)
+        self._devis('DEV-L5F284-X', 'envoye', 10, is_active=False)
+        self._devis('DEV-L5F284-R', 'refuse', 20)
+        self.assertEqual(self._retenus(), [envoye.id])
+
+    def test_aucun_devis_ou_aucun_eligible_aucun_retenu(self):
+        self.assertEqual(self._retenus(), [])
+        self._devis('DEV-L5F284-R', 'refuse', 20)
+        self.assertEqual(self._retenus(), [])
+
+    def test_autre_societe_jamais_lue_ni_retenue(self):
+        autre = Company.objects.create(nom='L5F284 Autre', slug='l5f284-autre')
+        client = Client.objects.create(company=autre, nom='Voisin')
+        lead = Lead.objects.create(company=autre, nom='Voisin')
+        self._devis('DEV-L5F284-Z', 'accepte', 25, company=autre,
+                    lead=lead, client=client)
+        egare = self._devis('DEV-L5F284-Y', 'accepte', 26, company=autre,
+                            client=client)
+        envoye = self._devis('DEV-L5F284-E', 'envoye', 1)
+        self.assertEqual(self._retenus(), [envoye.id])
+        self.assertNotIn(egare.id, self._retenus())

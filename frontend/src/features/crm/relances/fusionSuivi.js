@@ -25,9 +25,9 @@ export function estEnRetard(etape) {
 }
 
 /** Le tri de LECTURE du serveur (`cadence_selectors.relance_etapes_periode` :
- *  `due_date`, puis `due_at` croissant NULLS LAST, puis `ordre`), rejoué à
- *  l'identique : une touche fusionnée se range à SA place dans sa journée, et
- *  jamais en fin de groupe (l'écran groupe par `due_date`). */
+ *  `due_date`, puis `due_at` croissant NULLS LAST, puis `ordre`, puis `pk`),
+ *  rejoué à l'identique : une touche fusionnée se range à SA place dans sa
+ *  journée, et jamais en fin de groupe (l'écran groupe par `due_date`). */
 export function comparerLignes(a, b) {
   if (a.due_date !== b.due_date) return a.due_date < b.due_date ? -1 : 1
   if (a.due_at !== b.due_at) {
@@ -35,7 +35,7 @@ export function comparerLignes(a, b) {
     if (!b.due_at) return -1
     return a.due_at < b.due_at ? -1 : 1
   }
-  return (a.ordre ?? 0) - (b.ordre ?? 0)
+  return (a.ordre ?? 0) - (b.ordre ?? 0) || (a.id ?? 0) - (b.id ?? 0)
 }
 
 /** Les compteurs de `resume` auxquels une ligne appartient. « En retard » est

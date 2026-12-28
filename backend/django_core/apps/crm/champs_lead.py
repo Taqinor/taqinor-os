@@ -261,7 +261,7 @@ class _DecimalLeadBornePublie(OpenApiSerializerFieldExtension):
     ``"95"``, que la borne du champ refuse. La branche chaîne du schéma de
     requête de ces champs suit désormais la borne (le nombre JSON la portait
     déjà) ; le serveur est inchangé."""
-    target_class = 'apps.crm.serializers.LeadDecimalField'
+    target_class = 'apps.crm.serializers_communs.LeadDecimalField'
     match_subclasses = False
     priority = 1
 

@@ -28,7 +28,7 @@ const lf = (s) => s.replace(/\r\n/g, '\n')
 const lire = (p) => lf(readFileSync(join(SRC, p), 'utf8'))
 
 const COMPOSANT = lire('ui/DictationButton.jsx')
-const CHATTER = lire('features/crm/workspace/TimelineTab.jsx')
+const CHATTER = lire('features/crm/workspace/NoteComposer.jsx')
 const TICKETS = lire('pages/sav/TicketsPage.jsx')
 const PERDU = lire('pages/crm/leads/PerduPopover.jsx')
 

@@ -89,7 +89,7 @@ const LISTES = [
     // Sous la liste, pour le responsable / l'admin SEULEMENT : la carte qui sait
     // remettre ces dossiers dans une cadence ne s'affiche que pour eux (elle se gate
     // elle-même), une commerciale ne verrait qu'un renvoi vers rien.
-    aideResponsable: 'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.',
+    aideResponsable: 'Pour les remettre en suivi : carte « Anciens leads à placer », plus bas.',
   },
   {
     // CADV88 (D-CADV-4) — une veille (Standby) dont la date est dépassée : le retard
@@ -111,6 +111,14 @@ const LISTES = [
     // Attente sur l'horloge du délai : « 27,5 h » sous 48 h, sinon « 4 jours ouvrés ».
     detail: (l) => (l.attend_depuis_heures == null ? ''
       : `attend depuis ${dureeAttente(l.attend_depuis_heures)}`),
+  },
+  {
+    // L5S-056 — fiches passées au Froid par le suivi (date et raison SERVIES).
+    cle: 'mises_au_froid',
+    titre: () => 'Fiches passées au Froid',
+    tone: 'warning',
+    detail: (l) => [l.date ? `passée au Froid le ${jjmm(l.date)}` : '', l.raison ?? '']
+      .filter(Boolean).join(' — '),
   },
 ]
 

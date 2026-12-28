@@ -14,7 +14,7 @@ from django.test import SimpleTestCase
 
 from apps.crm.activity import CHAMPS_NON_SUIVIS, TRACKED_FIELDS
 from apps.crm.models import Lead
-from apps.crm.serializers import LeadSerializer
+from apps.crm.serializers_lead import LeadSerializer
 
 
 def champs_inscriptibles_concrets():

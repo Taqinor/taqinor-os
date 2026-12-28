@@ -125,11 +125,15 @@ def _bloc_calepinage(user, lead):
             'a_faire': resume['a_faire'], 'lien': resume['lien']}
 
 
-def _tete_de_devis(devis):
-    """Le devis le plus avancé de ``devis`` (lignes du résumé, le plus récent
-    d'abord) : un accepté d'abord, sinon le plus récent ; ``None`` sans devis."""
-    acceptes = [d for d in devis if d['statut'] == 'accepte']
-    return (acceptes or devis or [None])[0]
+def _tete_de_devis(lead, devis):
+    """La ligne de ``devis`` (résumé) du devis retenu du lead (L5F-284 :
+    ``devis_retenu.devis_retenu``) ; ``None`` sans devis retenu."""
+    from .devis_retenu import devis_retenu_du_lead
+
+    retenu = devis_retenu_du_lead(lead) if devis else None
+    if retenu is None:
+        return None
+    return next((d for d in devis if d['id'] == retenu.pk), None)
 
 
 def _bloc_devis(tete):
@@ -190,7 +194,7 @@ def bloc_dossier(user, lead, devis):
 
     from apps.ventes.selectors_assistant import lit_les_factures
 
-    tete = _tete_de_devis(devis)
+    tete = _tete_de_devis(lead, devis)
     dossier = {}
     if _user_has_or_legacy(user, 'visites_voir'):
         dossier['visite'] = _bloc_visite(lead)

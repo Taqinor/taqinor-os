@@ -260,7 +260,8 @@ class ChatterPiiMasqueTests(TestCase):
     # ── Source unique des champs PII ───────────────────────────────────────
 
     def test_une_seule_liste_de_champs_pii(self):
-        from apps.crm.serializers import LEAD_PII_FIELDS, LeadSerializer
+        from apps.crm.serializers_communs import LEAD_PII_FIELDS
+        from apps.crm.serializers_lead import LeadSerializer
         self.assertIs(LeadSerializer.PII_FIELDS, LEAD_PII_FIELDS)
         # GPS7 (07/09/2026) : + `lien_maps` — le lien Google Maps du client
         # localise son domicile, PII au même titre que gps_lat/gps_lng.

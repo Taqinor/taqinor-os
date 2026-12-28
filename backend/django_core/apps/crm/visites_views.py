@@ -487,7 +487,7 @@ class LeadVisitesActionsMixin:
 
         LECTURE PURE : le serveur REND, il n'ENVOIE pas (décision D5).
         """
-        from .serializers import pii_masquee_pour
+        from .serializers_communs import pii_masquee_pour
         from .cadence_messages import (
             cles_message_visite_du_lead, garde_contact_du_lead, message_visite_pour_lead)
 

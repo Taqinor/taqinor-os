@@ -345,6 +345,8 @@
    supprimé côté étapes le 2026-08-02) + hint de drop en pointillés pour une
    colonne-mois vide (« Non daté » garde son texte neutre — jamais une cible
    valide, cf. handleDragEnd). */
+.fv-ecarte { filter: grayscale(1); opacity: 0.55; }
+
 .fv-month-mover {
   display: flex;
   align-items: center;

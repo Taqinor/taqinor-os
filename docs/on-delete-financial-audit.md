@@ -48,8 +48,7 @@ Généré par `python scripts/check_on_delete.py --financial`. Ce tableau recens
 | `backend/django_core/apps/crm/models.py::SiteProfile.company` | backend/django_core/apps/crm/models.py:2498 | authentication.Company | CASCADE |
 | `backend/django_core/apps/crm/models.py::ChatSessionPublique.company` | backend/django_core/apps/crm/models.py:2608 | authentication.Company | CASCADE |
 | `backend/django_core/apps/crm/models.py::BookingLink.company` | backend/django_core/apps/crm/models.py:2664 | authentication.Company | CASCADE |
-| `backend/django_core/apps/crm/models.py::TerritoireCommercial.company` | backend/django_core/apps/crm/models.py:2724 | authentication.Company | CASCADE |
-| `backend/django_core/apps/crm/models.py::QuestionnaireLien.company` | backend/django_core/apps/crm/models.py:2952 | authentication.Company | CASCADE |
+| `backend/django_core/apps/crm/models.py::QuestionnaireLien.company` | backend/django_core/apps/crm/models.py:2893 | authentication.Company | CASCADE |
 | `backend/django_core/apps/crm/models_cadence.py::RelanceEtape.company` | backend/django_core/apps/crm/models_cadence.py:64 | authentication.Company | CASCADE |
 | `backend/django_core/apps/crm/models_cadence.py::RelanceEtape.devis` | backend/django_core/apps/crm/models_cadence.py:94 | ventes.Devis | SET_NULL |
 | `backend/django_core/apps/crm/models_cadence.py::MessageTemplate.company` | backend/django_core/apps/crm/models_cadence.py:283 | authentication.Company | CASCADE |

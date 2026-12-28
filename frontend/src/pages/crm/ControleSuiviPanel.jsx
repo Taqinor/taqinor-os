@@ -152,7 +152,7 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Contrôle du suivi
             </CardTitle>
             <CardDescription>
-              Ce qui devait être fait l&apos;a-t-il été ? Mêmes chiffres pour tous les rôles.
+              Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
             </CardDescription>
           </div>
           {commercialActif && (

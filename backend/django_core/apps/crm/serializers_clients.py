@@ -22,7 +22,7 @@ from .models import (
     AppareilEquipe, Apporteur, Client, DealEnregistre, Defi, Partenaire, SalleVente,
     SalleVenteItem, VisiteExterne,
 )
-from .serializers import (
+from .serializers_communs import (
     _ClientEnPorteeMixin, _CompanyScopedRelationsMixin, _CurrentCompanyDefault,
     _LeadEnPorteeMixin, _scope_unique_validators,
 )
@@ -458,7 +458,53 @@ class ClientSerializer(UniciteEn409Mixin, IdInconnu404Mixin,
 
     class Meta:
         model = Client
-        exclude = ['search_vector']  # NTPLT32 — index plein-texte, jamais servi
+        # L5F-066 (D-CRXB, S-49) — liste EXPLICITE, dans l'ordre servi : un champ
+        # neuf du modèle n'entre dans l'API que s'il est ajouté ici.
+        # NTPLT32 — ``search_vector`` (index plein-texte) n'y est jamais.
+        fields = [
+            'id',
+            'devis_count',
+            'total_facture_ttc',
+            'total_paye',
+            'company',
+            'created_by',
+            'created_by_nom',
+            'identite_entreprise',
+            'ne_plus_contacter',
+            'exemple',
+            'nom',
+            'prenom',
+            'email',
+            'telephone',
+            'adresse',
+            'type_client',
+            'cin',
+            'ice',
+            'if_fiscal',
+            'rc',
+            'adresse_siege',
+            'contact_nom',
+            'contact_fonction',
+            'tva_recuperable',
+            'raison_sociale_a_confirmer',
+            'date_creation',
+            'date_modification',
+            'custom_data',
+            'plafond_credit',
+            'is_anonymized',
+            'anonymized_at',
+            'langue_document',
+            'releve_mensuel_auto',
+            'delai_paiement_jours',
+            'fin_de_mois',
+            'code_parrainage',
+            'avertissement_vente',
+            'avertissement_bloquant',
+            'derniere_alerte_dormance',
+            'liste_prix',
+            'parent',
+            'tiers',
+        ]
         read_only_fields = ['date_modification']
         # CI #997 (fuzz) — motif d'ICE publié (validation : ``validate_ice``).
         # ENF15 : la contrainte (société, code_parrainage) ne rend pas le
