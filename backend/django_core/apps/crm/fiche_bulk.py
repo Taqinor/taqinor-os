@@ -530,7 +530,8 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                         # séquences compta XMKT1 partaient pour un PATCH
                         # unitaire, jamais pour un bulk).
                         if target_stage == stages.COLD:
-                            parquer_lead(lead, parc_raison, None, user)
+                            parquer_lead(lead, parc_raison, None, user,
+                                         ligne_controle=True)
                         else:
                             appliquer_stage_lead(lead, target_stage, user=user)
                             activity.log_bulk_change(

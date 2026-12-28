@@ -1260,7 +1260,8 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             from .fiche_funnel import parquer_lead
             parquer_lead(
                 lead, self._parc_raison, None,
-                getattr(self.context.get('request'), 'user', None), journal=False)
+                getattr(self.context.get('request'), 'user', None), journal=False,
+                ligne_controle=True)
         if getattr(self, '_froid_annule', False):  # L5F-274
             from .fiche_ecritures import defaire_parcage_du_froid
             defaire_parcage_du_froid(

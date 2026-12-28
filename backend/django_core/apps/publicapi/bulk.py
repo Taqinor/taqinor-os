@@ -308,7 +308,8 @@ def _process_lead_row(company, mode, dedup_key, row):
                 existing = crm_services.find_lead_by_phone(company, value)
         if existing is not None:
             crm_services.update_lead_from_public_api(
-                company=company, lead_id=existing.id, fields=row)
+                company=company, lead_id=existing.id, fields=row,
+                ligne_controle=False)  # L5F-296 — masse, pas un geste
             return
     crm_services.create_lead_from_public_api(company=company, fields=row)
 

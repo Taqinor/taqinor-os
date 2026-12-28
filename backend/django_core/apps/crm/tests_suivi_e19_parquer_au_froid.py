@@ -31,11 +31,14 @@ from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_plan
 from apps.crm.cadence_reperes import (
-    MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
+    CHAMP_MISE_AU_FROID, MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
+from apps.crm.controle_listes import mises_au_froid
+from apps.crm.fiche_api_publique import update_lead_from_public_api
 from apps.crm.cadence_config import (
     CLE_APPEL_APRES_REPONSE, CLE_DECIDER_SUITE, CLE_DEVIS, q_etape,
 )
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.publicapi.bulk import _process_lead_row
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 
@@ -601,6 +604,74 @@ class ParquerAuFroidTests(TestCase):
         self.assertEqual(leads_froid_sans_raison(self.company), [
             {'id': sans.pk, 'stage': stages.COLD, 'source': sans.source}])
         self.assertEqual(self.lead.stage, stages.CONTACTED)
+
+
+class LigneDuControleAuFroidTests(TestCase):
+    """L5F-296 — une mise au Froid faite à la main écrit la ligne que lit
+    « Fiches passées au Froid » ; un import en masse n'en écrit pas."""
+
+    setUp = ParquerAuFroidTests.setUp
+    _appels = ParquerAuFroidTests._appels
+
+    def _lignes(self):
+        return list(self.lead.activites.filter(field=CHAMP_MISE_AU_FROID)
+                    .values_list('new_value', flat=True))
+
+    def _verifier(self, raison):
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.COLD)
+        self.assertEqual(self._lignes(), [raison])
+        lues = mises_au_froid(self.company, [self.lead.pk], GEL.date())
+        self.assertEqual([(li['lead'], li['raison']) for _, li in lues],
+                         [(self.lead.pk, raison)])
+
+    def _patch(self):
+        res = self.api.patch(
+            f'/api/django/crm/leads/{self.lead.pk}/',
+            {'stage': stages.COLD, 'parc_raison': 'budget'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def _lot(self):
+        res = self.api.post('/api/django/crm/leads/bulk/', {
+            'ids': [self.lead.pk], 'action': 'set_stage',
+            'stage': stages.COLD, 'parc_raison': 'trop_cher',
+        }, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_patch_de_la_fiche(self):
+        self._patch()
+        self._verifier('budget')
+        self._patch()
+        self._verifier('budget')
+
+    def test_patch_sur_une_fiche_dont_le_parcage_d_avant_est_reste(self):
+        Lead.objects.filter(pk=self.lead.pk).update(
+            parc_etat='nurture', parc_raison='budget')
+        self.lead.refresh_from_db()
+        self._patch()
+        self._verifier('budget')
+
+    def test_action_en_lot(self):
+        self._lot()
+        self._verifier('trop_cher')
+        self._lot()
+        self._verifier('trop_cher')
+
+    def test_api_publique_unitaire(self):
+        champs = {'stage': stages.COLD, 'parc_raison': 'concurrent'}
+        for _ in range(2):
+            update_lead_from_public_api(
+                company=self.company, lead_id=self.lead.pk, fields=champs)
+            self._verifier('concurrent')
+
+    def test_import_en_masse_aucune_ligne(self):
+        _process_lead_row(self.company, 'upsert', 'telephone', {
+            'nom': self.lead.nom, 'telephone': self.lead.telephone,
+            'stage': stages.COLD, 'parc_raison': 'budget'})
+        self.lead.refresh_from_db()
+        self.assertEqual((self.lead.stage, self.lead.parc_raison),
+                         (stages.COLD, 'budget'))
+        self.assertEqual(self._lignes(), [])
 
 
 class AnnulerLeFroidTests(TestCase):
