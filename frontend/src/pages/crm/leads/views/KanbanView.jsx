@@ -1,13 +1,12 @@
 // Vue kanban des leads CRM, façon Odoo : 6 colonnes canoniques (stages.js,
 // miroir de STAGES.py — jamais de liste d'étapes en dur ici), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { ChevronDown, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  COLD_STAGE, formatMAD, groupLeadsByStage, isSortieSigne, isStageMoveAllowed,
-  isStageMoveBackward, PIPELINE_STAGES, STAGE_LABELS,
+  formatMAD, groupLeadsByStage, PIPELINE_STAGES, STAGE_LABELS,
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
@@ -18,11 +17,6 @@ import {
 import { readCollapsedStages, writeCollapsedStages } from '../../../../features/kanban/collapsedColumns'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { usePrefersReducedMotion } from '../../../../hooks/usePrefersReducedMotion'
-// ORDRE FONDATEUR 2026-08-01 — un recul d'étape se DEMANDE. La formulation
-// (elle nomme le lead et les deux étapes) est mutualisée avec la fenêtre lead :
-// une seule phrase pour tous les gestes qui font reculer un lead.
-import { useConfirmerRecul } from '../../../../features/crm/confirmRecul'
-import { useRaisonFroid } from '../../../../features/crm/useRaisonFroid'
 // EZ14 — undo universel : appliquer tout de suite, inverser à l'annulation.
 // Un board se démonte au moindre changement de vue : aucun commit différé ici.
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
@@ -34,6 +28,7 @@ import LeadCard from './LeadCard'
 import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import EtatVideVueLeads from './EtatVideVueLeads'
 import BoutonChargerPlus from './BoutonChargerPlus'
+import { useDeplacementKanban } from './useDeplacementKanban'
 
 // VX135 — dropAnimation dnd-kit par défaut désalignée des tokens de
 // mouvement de l'app ; alignée --motion-*/--ease-out (tokens.css). Sous
@@ -258,11 +253,6 @@ export default function KanbanView({
   // usePanScroll.js) : ref à poser sur `.kb-board`, aucun autre câblage —
   // le hook attache lui-même ses écouteurs natifs pointerdown/move/up/cancel.
   const boardRef = usePanScroll()
-  // ORDRE FONDATEUR 2026-08-01 — le bandeau éphémère « On ne recule pas une
-  // étape » DISPARAÎT : il annonçait un refus qui n'existe plus. Un recul se
-  // demande maintenant (useConfirmerRecul), il ne se signale plus après coup.
-  const confirmerRecul = useConfirmerRecul()
-  const { demanderRaisonFroid, dialogueRaisonFroid } = useRaisonFroid()
   /* PHYSIQUE TACTILE (B1/B2) — deux défauts du TouchSensor, corrigés ensemble.
      B2 : `{ delay: 150, tolerance: 8 }` armait un drag pendant un scroll LENT
      (150 ms de contact, 8 px de tolérance : un pouce qui démarre doucement
@@ -322,7 +312,6 @@ export default function KanbanView({
   const columns = useMemo(() => groupLeadsByStage(leads, tri), [leads, tri])
   const slaHours = sla?.sla_hours ?? 0
   const slaIds = useMemo(() => new Set((sla?.results ?? []).map((l) => l.id)), [sla])
-  const [activeLead, setActiveLead] = useState(null)
 
   // LB10 — repli de colonne PERSISTÉ (localStorage, features/kanban/
   // collapsedColumns.js) : lu UNE FOIS au montage (lazy useState — jamais de
@@ -369,6 +358,11 @@ export default function KanbanView({
     })
   }, [])
 
+  const {
+    activeLead, handleDragStart, handleDragEnd, handleDragCancel,
+    deplacerDepuisMenu, dialogueRaisonFroid,
+  } = useDeplacementKanban(onChangeStage)
+
   // VX192 — annonces FR : id de lead → nom, id de colonne → libellé d'étape.
   const announcements = useMemo(() => {
     const byId = new Map((leads ?? []).map((l) => [l.id, l]))
@@ -379,66 +373,6 @@ export default function KanbanView({
     }
     return buildKanbanAnnouncements(labelFor)
   }, [leads])
-
-  const handleDragStart = ({ active }) => {
-    setActiveLead(active.data.current?.lead ?? null)
-  }
-
-  // UN SEUL chemin de changement d'étape : le glisser ET « Déplacer vers… » du
-  // menu de la carte. « Annuler » vient du parent (`onChangeStage`).
-  const deplacer = async (lead, cible) => {
-    if (!lead || cible === lead.stage || !onChangeStage) return
-    // LB4 — garde-fou UI : MÊME règle que le serveur (isStageMoveAllowed,
-    // miroir _bulk_stage_allowed, stages.js). Bug #7 (recon2-03) : l'ancien
-    // `stageRank` local classait COLD au rang le plus HAUT → tout drag
-    // COLD→actif était refusé comme un recul, alors que le serveur autorise
-    // DÉJÀ cette réactivation (COLD est un parking, pas un rang avancé).
-    // ORDRE FONDATEUR 2026-08-01 — un drop EN ARRIÈRE n'est plus refusé : il
-    // pose une question. Confirmée, elle emprunte le MÊME chemin
-    // d'enregistrement avec le marqueur `confirmeRecul` (que LeadsPage traduit
-    // en `confirme_recul` dans le PATCH) ; annulée, on ne touche à rien — la
-    // carte n'a jamais quitté sa colonne (aucun optimiste n'a été dispatché).
-    // Les deux prédicats sont exclusifs et couvrent tout couple distinct : ce
-    // `return` défensif ne se déclenche donc jamais en pratique.
-    const enAvant = isStageMoveAllowed(lead.stage, cible)
-    const enArriere = isStageMoveBackward(lead.stage, cible)
-    if (!enAvant && !enArriere) return
-    if (enArriere && !(await confirmerRecul(lead, cible))) return
-    // Décision fondateur 08/10/2026 — quitter « Signé » vers Froid (pas un
-    // recul) dés-accepte AUSSI le devis côté serveur : même question.
-    if (!enArriere && isSortieSigne(lead.stage, cible)
-        && !(await confirmerRecul(lead, cible))) return
-    // ACVI9 — le Froid exige une raison côté serveur : on la demande avant le PATCH.
-    let parcRaison
-    if (cible === COLD_STAGE) {
-      parcRaison = await demanderRaisonFroid(lead)
-      if (!parcRaison) return
-    }
-    onChangeStage(lead, cible, { confirmeRecul: enArriere, parcRaison })
-    // LB12 — la carte déposée se RE-PARENTE dans sa nouvelle colonne (React
-    // démonte/remonte l'instance — un `key={lead.id}` qui change de tableau
-    // parent n'est jamais un simple déplacement DOM) : sans ça, le focus
-    // retombe sur `<body>` (recon-05 a11y #4). `requestAnimationFrame`
-    // laisse le re-rendu déclenché par `onChangeStage` (dispatch Redux
-    // optimiste) se poser avant de chercher le nœud dans sa NOUVELLE colonne
-    // — même chemin, souris OU clavier (KeyboardSensor passe par ce même
-    // `handleDragEnd`). Un drop refusé/annulé/sur-place ne re-parente rien :
-    // le focus reste naturellement sur la carte d'origine, aucun code requis.
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-lead-id="${lead.id}"]`)?.focus()
-    })
-  }
-  // Identité FIXE pour les cartes mémoïsées (LB6) : elle relit le dernier `deplacer`.
-  const deplacerRef = useRef(deplacer)
-  useEffect(() => { deplacerRef.current = deplacer })
-  const deplacerDepuisMenu = useCallback((lead, cible) => deplacerRef.current(lead, cible), [])
-
-  const handleDragEnd = async ({ active, over }) => {
-    setActiveLead(null)
-    if (over) await deplacer(active.data.current?.lead, over.id)
-  }
-
-  const handleDragCancel = () => setActiveLead(null)
 
   // VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur ChartsView, la
   // seule vue déjà correcte) au lieu de 6 colonnes vides en texte brut.
