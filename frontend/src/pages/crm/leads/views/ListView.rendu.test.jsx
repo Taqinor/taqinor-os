@@ -1060,9 +1060,19 @@ describe('ListView — la règle de « Prochaine action » (prochaineActionListe
   afterEach(() => { vi.useRealTimers() })
 
   it('retard : le nombre servi, jamais un nombre recompté depuis la date', () => {
-    expect(prochaineActionListe(lead({ touche_en_retard: true, jours_ouvres_retard: 7, relance_date: '2026-12-01' })))
+    // Touche de cadence : `relance_date` recopie son jour, aucune date à écrire.
+    const touche = { relance_date: '2026-12-01', prochaine_touche_at: '2026-12-01T09:00:00Z', touche_en_retard: true }
+    expect(prochaineActionListe(lead({ ...touche, jours_ouvres_retard: 7 })))
       .toEqual({ etat: 'retard', date: 'En retard', action: 'Rappeler', jours: 7 })
-    expect(prochaineActionListe(lead({ touche_en_retard: true, relance_date: '2026-12-01' })).jours).toBeNull()
+    expect(prochaineActionListe(lead(touche)).jours).toBeNull()
+  })
+
+  it('rappel manuel dépassé : sa date toujours, le nombre seulement s’il est servi', () => {
+    const rappel = { relance_date: '2026-12-07' }
+    expect(prochaineActionListe(lead(rappel)))
+      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', action: 'Rappeler', jours: null })
+    expect(prochaineActionListe(lead({ ...rappel, touche_en_retard: true, jours_ouvres_retard: 15 })))
+      .toEqual({ etat: 'retard', date: 'En retard · Lun. 7 déc.', action: 'Rappeler', jours: 15 })
   })
 
   it("aujourd'hui, avec l'heure du Maroc ; une touche passée non dite en retard s'y range sans heure", () => {

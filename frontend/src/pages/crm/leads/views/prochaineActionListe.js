@@ -42,8 +42,8 @@ export function prochaineActionListe(lead) {
     : VERBES[lead.stage] ?? null
   if (estEnRetard(lead)) {
     const jours = lead.jours_ouvres_retard
-    // Sans nombre servi, un rappel manuel dépassé s'écrit avec sa date.
-    const rappel = jours >= 1 ? null : rappelDepasse(lead)
+    // Un rappel manuel dépassé s'écrit avec sa date, nombre servi ou non.
+    const rappel = rappelDepasse(lead)
     const date = rappel ? `En retard · ${jourEnClair(rappel)}` : 'En retard'
     return { etat: 'retard', date, action, jours: jours >= 1 ? jours : null }
   }
