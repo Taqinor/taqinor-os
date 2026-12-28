@@ -37,7 +37,7 @@ import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraic
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
-  poserIssueDevis,
+  cleVerrouDevis, poserIssueDevis,
 } from './atelier/contexteAtelier'
 import { compte } from '@roofpro/accord'
 
@@ -726,6 +726,14 @@ function BoutonDevisCalepinageRendu({
     : varianteManquante ? 'Choisissez d’abord une variante retenue.'
       : aucuneCochee ? 'Cochez au moins une surface.'
         : refusConnu ?? (bloqueAvant ? `Devis bloqué : ${bloqueAvant[0].libelle ?? 'un point à régler'}.` : undefined)
+
+  // L93 — le bouton du bandeau se désactive avec celui-ci (un geste en cours a déjà son propre état occupé, commun aux deux).
+  const verrouille = desactive && !occupe
+  useEffect(() => {
+    const cle = cleVerrouDevis(calepinageId)
+    poserIssueDevis(cle, verrouille ? { motif: motifDesactive ?? null } : null)
+    return () => poserIssueDevis(cle, null)
+  }, [calepinageId, verrouille, motifDesactive])
 
   const executer = async (appel, { messageServeur, attente = false, geste = 'generer' } = {}) => {
     if (enCours) return
