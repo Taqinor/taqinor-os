@@ -361,7 +361,8 @@ export default function ListView({
   }
 
   // Regroupement et choix de colonnes : au pied de la page (`piedHote`) au
-  // bureau, sinon au-dessus du tableau, HORS du scrolleur .lv-wrap (LB19/LB20).
+  // bureau, sinon au-dessus du tableau, HORS du scrolleur .lv-wrap (LB19/LB20) ;
+  // au téléphone, au bout de la liste.
   const outils = (
     <div className="lv-toolbar">
       {piedHote && <span>Grouper :</span>}
@@ -381,7 +382,7 @@ export default function ListView({
 
   return (
     <div className="lv-view">
-      {piedHote ? createPortal(outils, piedHote) : outils}
+      {piedHote ? createPortal(outils, piedHote) : !isMobile && outils}
       <div className="lv-wrap" ref={wrapRef}>
         {/* VX7 — calm color : séparateurs adoucis + actions révélées au survol. */}
         <table className="data-table lv-table calm-list">
@@ -478,6 +479,8 @@ export default function ListView({
           )}
         </tbody>
         </table>
+        {/* Au téléphone, sous les lignes : le premier écran est aux leads. */}
+        {isMobile && !piedHote && outils}
         {insightsLead && (
           <LeadInsightsDialog
             lead={insightsLead}

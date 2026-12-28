@@ -507,3 +507,89 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
   [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
 }
+
+/* ── L5F-179 : la ligne du téléphone. Rond, nom, prochaine action, « ville ·
+      étape », WhatsApp et Appeler. ── */
+@media (max-width: 768px) {
+  .lv-table.data-table tr.lv-row { padding: 0; border-left-width: 1px; }
+  .lv-table.data-table td.lv-tl-cellule { display: block; padding: 0; text-align: left; }
+  .lv-tl { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 10px 8px 12px; }
+  .lv-tl-rond { position: relative; display: inline-flex; flex: none; }
+  /* La case couvre le rond : cible de 44 px, visible une fois cochée. */
+  .lv-wrap .lv-tl-rond > button {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+  }
+  .lv-wrap .lv-tl-rond > button[data-state='checked'] {
+    background: radial-gradient(circle, var(--nuit) 0 14px, transparent 14.5px);
+    color: var(--nuit-texte);
+  }
+  .lv-tl-texte { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; min-width: 0; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name {
+    display: block;
+    max-width: 100%;
+    min-height: 18px;
+    padding: 0;
+    overflow: hidden;
+    line-height: 18px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
+  .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
+  .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
+  table .lv-tl .sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
+  table .lv-tl .sg-jr.sg-jr-fort { background: var(--retard-fort-fond); }
+  .lv-tl-ou {
+    display: flex;
+    gap: 4px;
+    max-width: 100%;
+    color: var(--texte-3);
+    font-size: var(--t-12);
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .lv-tl-ville { overflow: hidden; text-overflow: ellipsis; }
+  /* L'étape reste un texte ; sa zone de 44 px monte sur la ligne de l'action. */
+  .lv-tl-etape { flex: none; }
+  .lv-wrap .lv-tl-etape .ie-cell,
+  .lv-wrap .lv-tl-etape .ie-display {
+    position: relative;
+    display: inline-flex;
+    align-items: flex-end;
+    min-width: 44px;
+    min-height: 44px;
+    margin: -22px 0 -6px;
+    padding: 0 0 6px;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+  .lv-wrap .lv-tl-etape .ie-input { min-height: 44px; margin: -14px 0; font-size: var(--t-16); }
+  .lv-tl .lv-lead-contact { display: flex; flex: none; gap: 8px; margin: 0; }
+  .lv-wrap .lv-tl .lv-lead-contact > * {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-tuile);
+    opacity: 1;
+  }
+  .lv-wrap .lv-tl .lv-lead-contact .lv-message { order: 1; color: var(--wa); }
+  .lv-wrap .lv-tl .lv-lead-contact .lv-appel { order: 2; background: var(--surface-3); color: var(--texte-1); }
+  .lv-wrap .lv-tl .lv-lead-contact span.lv-message { color: var(--texte-3); }
+}
