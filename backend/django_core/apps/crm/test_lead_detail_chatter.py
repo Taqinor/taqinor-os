@@ -161,3 +161,26 @@ class LeadDetailChatterRecentTests(AssertQueryBudgetMixin, TestCase):
         l'étape (clé lue dans `apps.crm.stages`, miroir de STAGES.py)."""
         from apps.crm import stages
         self._patch_mesure(lambda lead: {'stage': stages.CONTACTED}, 83)
+
+    # ── L5F-277 — l'historique départage deux lignes de même instant ────────
+
+    def test_historique_departage_le_meme_instant_par_l_identifiant(self):
+        """Deux lignes écrites au MÊME instant (une horloge figée en test, ou
+        deux écritures dans la même microseconde) sortaient dans un ordre
+        laissé à la base. La plus récente (identifiant le plus grand) sort
+        d'abord, comme avec deux instants distincts."""
+        import datetime
+
+        from django.utils import timezone
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        LeadActivity.objects.filter(lead=self.lead).update(created_at=instant)
+        r = self.api.get(self._detail_url() + 'historique/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [ligne['id'] for ligne in r.data],
+            [ligne.pk for ligne in reversed(lignes)])
