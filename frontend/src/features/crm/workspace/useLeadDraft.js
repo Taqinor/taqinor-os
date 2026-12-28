@@ -418,8 +418,8 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // Le lead MODIFIÉ voyage avec l'appel : la fiche ouverte a pu changer entre-temps (« lead suivant »).
       onSavedRef.current?.(res, st.leadId)
       // AERR119 (D-AERR-2) — avancée (touches 1-4 / menu) : « Annuler » comme le kanban
-      // (marqueur `undo`, LB39) ; recul confirmé, Froid avec raison, sortie de Signé : sans.
-      if (confirmeRecul || parcRaison || !prev || prev === CONVERSION_STAGE) return
+      // (marqueur `undo`, LB39), Froid compris (L5F-274) ; recul confirmé, sortie de Signé : sans.
+      if (confirmeRecul || !prev || prev === CONVERSION_STAGE) return
       const nom = [st.server?.prenom, st.server?.nom].filter(Boolean).join(' ')
       toastWithUndo({
         message: `Lead « ${nom} » → ${STAGE_LABELS[newStage] ?? newStage}`,
