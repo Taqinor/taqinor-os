@@ -99,9 +99,17 @@ function useSaisonReelle(saison, date) {
   return saison ?? (date && vue.date === date ? vue.saison : null)
 }
 
+/** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
+const OUVERTURE_ETE = { heure: 12, date: '2027-06-21', saison: 'summer' }
+/** L'instant enregistré (`sunDay` : jour d'une année sans 29 février, 172 = 21 juin, 355 = 21 décembre), tel que la barre le montre. */
+const instantEnregistre = ({ sunDay, sunHour }) => ({
+  heure: Number(sunHour), date: new Date(Date.UTC(2027, 0, Number(sunDay))).toISOString().slice(0, 10),
+  saison: { 172: 'summer', 355: 'winter' }[Number(sunDay)] ?? null,
+})
+
 /** J1 — l'ouverture : été à midi, sauf instant choisi par le commercial (gardé), une fois, la 3D prête.
- *  L93 (ACAL1837) — vrai tant que cet été n'est pas encore posé : la barre le dit dès l'ouverture, au lieu de montrer
- *  l'instant par défaut du constructeur (« 21 décembre ») pendant tout le chargement. */
+ *  L93 (ACAL1837) — rend, tant que la 3D n'est pas prête, l'instant que la vue VA montrer (celui choisi et enregistré, sinon
+ *  l'été à midi) : la barre le dit dès l'ouverture, jamais l'instant par défaut du constructeur (« 21 décembre »). */
 function useEteAMidi(pret, doc) {
   const fait = useRef(false)
   const [pose, setPose] = useState(false)
@@ -113,21 +121,20 @@ function useEteAMidi(pret, doc) {
     gestes.saison('summer')
     gestes.heure(12)
   }, [pret, doc])
-  return !pose && !(doc.etat === 'ok' && instantSoleilChoisi(doc.document))
+  if (pose) return null
+  return doc.etat === 'ok' && instantSoleilChoisi(doc.document) ? instantEnregistre(doc.document.scene) : OUVERTURE_ETE
 }
 
 /** ACAL1838 — les repères de la barre du soleil du bureau : de la borne basse à la borne haute SERVIES par le curseur du constructeur. */
 const reperes = (min, max) => [0, 1, 2, 3, 4].map((i) => Math.round(min + ((max - min) * i) / 4))
 
-/** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
-const OUVERTURE_ETE = { heure: 12, date: '2028-06-21', saison: 'summer' }
 
-function LecteurSoleil({ bureau = false, enOuverture = false }) {
+function LecteurSoleil({ bureau = false, enOuverture = null }) {
   const [etat, rafraichir] = useConstructeur()
   const [touche, setTouche] = useState(false)
   useLayoutEffect(() => { if (!enOuverture) rafraichir() }, [enOuverture, rafraichir])
   const { lecture, min, max, ...vrai } = etat.soleil
-  const { heure, date, saison } = enOuverture && !touche && vrai.heure != null ? OUVERTURE_ETE : vrai
+  const { heure, date, saison } = enOuverture && !touche && vrai.heure != null ? enOuverture : vrai
   const saisonReelle = useSaisonReelle(saison, date)
   if (heure == null) return null
   const g = (geste) => (...a) => { geste(...a); setTouche(true); rafraichir() }
@@ -160,8 +167,9 @@ function LecteurSoleil({ bureau = false, enOuverture = false }) {
 
 /** L92L-1 — le décor, son soleil posé pour l'heure et la saison que la scène montre. La formule est celle du constructeur
  *  (`sunDirection`), chargée à part comme le reste du moteur ; absente, le disque reste à sa place de la maquette. */
-function DecorDeLHeure({ latitude, cap, bureau }) {
-  const [{ soleil }] = useConstructeur()
+function DecorDeLHeure({ latitude, cap, bureau, enOuverture }) {
+  const [{ soleil: vrai }] = useConstructeur()
+  const soleil = enOuverture ?? vrai
   const [sunDirection, setSunDirection] = useState(null)
   useEffect(() => {
     let vivant = true
@@ -210,7 +218,7 @@ export default function HabillageClient({
     <>
       {/* Le décor (ciel dégradé, soleil et halo, collines, arbres — maquette TelephoneClient) DERRIÈRE la carte 3D, qui est
           transparente en présentation : posé dans la scène même (parent du nœud des pièces), à z-index -1. */}
-      {noeudScene && createPortal(<DecorDeLHeure latitude={latitudeDuToit(donnees.doc.document)} cap={cap} bureau={bureau} />, noeudScene.parentElement ?? noeudScene)}
+      {noeudScene && createPortal(<DecorDeLHeure latitude={latitudeDuToit(donnees.doc.document)} cap={cap} bureau={bureau} enOuverture={enOuverture} />, noeudScene.parentElement ?? noeudScene)}
       {noeudScene && createPortal(
         <>
           {!pret && (

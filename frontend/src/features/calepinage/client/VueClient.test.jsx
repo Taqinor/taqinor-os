@@ -547,6 +547,16 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     expect(barre).not.toHaveTextContent('21 juin')
   })
 
+  it.each([[172, 12, '21 juin · 12 h', 'Été'], [100, 15, '10 avril · 15 h', null], [355, 10, '21 décembre · 10 h', 'Hiver']])(
+    'L93 (dossiers 977 et 751) — instant enregistré (jour %i, %i h) : la barre le dit dès l’ouverture, jamais celui du constructeur', async (sunDay, sunHour, quand, saison) => {
+      api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE], activeAreaId: 'z1', scene: { sunDay, sunHour } }, empreinte_document: 'e' } })
+      reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation: vi.fn(() => true), cadrerToit: vi.fn(() => true) }) // jamais prête
+      rendre({ webgl: true })
+      const barre = await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
+      await waitFor(() => expect(barre).toHaveTextContent(quand))
+      expect(within(barre).queryAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(saison ? [saison] : [])
+    })
+
   it('J1 — un instant CHOISI par le commercial est gardé (aucun Été posé d’office)', async () => {
     api.layout.mockResolvedValue({ data: {
       roof_layout: { zones: [ZONE], activeAreaId: 'z1', scene: { sunDay: 100, sunHour: 15 } }, empreinte_document: 'e',
