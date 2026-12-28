@@ -635,6 +635,8 @@ function useRangeesEntieres(ref, dependance) {
    dans la place LIBRE entre la liste et le pied (carte qui descend au bas du cadre), un par étape puis un deuxième : jamais de quoi
    pousser « Générer le devis ». Sans place (beaucoup de points à régler, téléphone) : rien ne change. */
 const MONTRES_AU_PLUS = 10
+// L93 (ACAL1725) — les lignes aérées de la maquette (69 px) tant que les points à régler sont peu nombreux ; au-delà la carte reste serrée et ne défile pas.
+const POINTS_AERES = 3
 const RANGEE_BONNE = 53
 function usePlaceLibre(ref, dependance) {
   const [place, setPlace] = useState(0)
@@ -708,8 +710,10 @@ function Groupes({
   const etat = etatPret(tous)
   const message = messagePied(tous, sansPuissance)
   const montres = bonsAMontrer(groupes, place)
+  const points = tous.filter(pointVisible).length
   return (
-    <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret">
+    <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret"
+      data-aere={points <= POINTS_AERES ? 'oui' : undefined}>
       <div className="cdoc-pret-tete">
         <div className="cdoc-pret-titres">
           <h2 id="cdoc-pret-titre" className="cdoc-titre">Prêt à envoyer ?</h2>
