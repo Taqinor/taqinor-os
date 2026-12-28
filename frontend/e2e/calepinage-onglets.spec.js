@@ -369,6 +369,7 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
 // plus une toile WebGL ainsi redimensionnée. Ici la feuille grandit une fois la carte dessinée.
 test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres ne change pas la taille de la carte', async ({ page }) => {
   test.setTimeout(150_000)
+  await carteRefusee(page.context()) // sans clé, l'écran client ne monte aucune toile
   const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
   const id = await creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 X1'), ville: 'Casablanca' }), nom: uniq('L94 X1') })
