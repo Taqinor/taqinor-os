@@ -19,6 +19,7 @@ import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../featur
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
+import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
@@ -236,6 +237,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
   const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
+  // La pièce Contrôle relit après un geste (relecture en place), jamais au montage.
+  const [versionControle, setVersionControle] = useState(0)
+  const [resumeControle, setResumeControle] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
 
@@ -322,6 +326,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         setDonnees(r.data)
         setPasAJour(false)
         setLueA(new Date().toISOString())
+        if (enPlace) setVersionControle((v) => v + 1)
       })
       // SUIVI-RELOAD (02/11/2026) — une relecture EN PLACE qui échoue ne VIDE
       // plus l'écran. Mesuré en production ce jour-là : la relecture de la
@@ -557,6 +562,14 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
             onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
         ) : null}
+        /* Le responsable lit déjà la route du contrôle par sa vue d'équipe : la pièce ne se monte
+           que pour qui ne l'a pas, sans lecture en double. */
+        controle={isResponsableOuAdmin ? null : (
+          <div data-testid="suivi-controle-suivi">
+            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} />
+          </div>
+        )}
+        resumeControle={resumeControle}
         equipe={isResponsableOuAdmin ? (
           /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
              (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */

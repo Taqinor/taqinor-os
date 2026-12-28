@@ -361,13 +361,17 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(lignesVisibles()).toHaveLength(0))
   })
 
-  it('la vue d\'équipe est absente au rôle normal, présente aux responsables et lue sur le contrat controle_suivi', async () => {
+  it('la vue d\'équipe est absente au rôle normal (qui a la pièce Contrôle), présente aux responsables et lue sur le contrat controle_suivi', async () => {
     isAdminOrResponsableMock.mockReturnValue(false)
     mount()
     await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalled())
     expect(screen.queryByTestId('relances-equipe-panel')).not.toBeInTheDocument()
-    expect(crmApi.getControleSuivi).not.toHaveBeenCalled()
+    // Le rôle normal a la pièce Contrôle : la route est lue UNE fois, par elle seule.
+    await waitFor(() => expect(screen.getByTestId('suivi-controle-suivi')).toBeInTheDocument())
+    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
+    expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 })
     cleanup()
+    crmApi.getControleSuivi.mockClear()
 
     isAdminOrResponsableMock.mockReturnValue(true)
     mount()
@@ -376,6 +380,9 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 }))
     // Société vide (`exemple_vide`) : le bloc le dit, sans inventer un chiffre.
     await waitFor(() => expect(screen.getByTestId('equipe-vide')).toBeInTheDocument())
+    // Pas de seconde lecture pour le responsable : sa vue d'équipe lit déjà la route.
+    expect(screen.queryByTestId('suivi-controle-suivi')).not.toBeInTheDocument()
+    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -566,6 +573,8 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByTestId('suivi-pas-a-jour')).not.toBeInTheDocument())
     expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(1)
+    // La pièce Contrôle relit avec la file : une fois au montage, une fois après la relecture en place.
+    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(2))
   })
 
   it('un chargement de NOUVELLE fenêtre en échec reste une erreur, et « Réessayer » la recharge', async () => {
