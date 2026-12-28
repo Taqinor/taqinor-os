@@ -232,7 +232,7 @@ function ChroniqueJours({ jours, periode }) {
   )
 }
 
-export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
+export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffectif }) {
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   const [loading, setLoading] = useState(true)
   const [erreur, setErreur] = useState(false)
@@ -260,6 +260,8 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
   const verdict = donnees?.verdict
   const exceptions = donnees?.exceptions
   const parCommercial = donnees?.par_commercial ?? []
+  const effectif = donnees ? parCommercial.length : null
+  useEffect(() => { onEffectif?.(effectif) }, [effectif, onEffectif])
   const vide = !donnees || verdict?.niveau === 'vide'
   const retardTotal = exceptions?.en_retard?.total
   const attenteTotal = exceptions?.taches_en_attente?.total

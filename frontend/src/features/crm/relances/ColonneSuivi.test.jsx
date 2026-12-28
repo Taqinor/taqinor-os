@@ -67,14 +67,21 @@ describe('DispositionSuivi', () => {
     expect(within(colonne()).getByText('Équipe servie')).toBeInTheDocument()
   })
 
-  it('étroite : pas de colonne ni de repli, le contrôle au-dessus de la file et l’équipe dessous', () => {
-    monter({ large: false, controle: <p>Contrôle servi</p>, equipe: <p>Équipe servie</p> })
+  it('étroite : la file d’abord, puis le contrôle et l’équipe repliés sur leur résumé', () => {
+    monter({
+      large: false, controle: <p>Contrôle servi</p>, equipe: <p>Équipe servie</p>,
+      resumeControle: 'À surveiller · 2 en retard', resumeEquipe: '3 personnes',
+    })
     expect(colonne()).toBeNull()
-    expect(document.querySelector('details')).toBeNull()
-    const [haut, piece, bas] = document.querySelector('.cs-suivi').children
-    expect(within(haut).getByText('Contrôle servi')).toBeVisible()
+    const [piece, bas] = document.querySelector('.cs-suivi').children
     expect(piece).toHaveClass('cs-file')
-    expect(within(bas).getByText('Équipe servie')).toBeVisible()
+    expect(within(bas).getByText('À surveiller · 2 en retard')).toBeVisible()
+    expect(within(bas).getByText('3 personnes')).toBeVisible()
+    expect(within(bas).getByText('Contrôle servi')).not.toBeVisible()
+    expect(within(bas).getByText('Équipe servie')).not.toBeVisible()
+    fireEvent.click(within(bas).getByRole('button', { name: /^Contrôle/ }))
+    expect(within(bas).getByText('Contrôle servi')).toBeVisible()
+    expect(within(bas).getByText('Équipe servie')).not.toBeVisible()
   })
 
   it('large : une liste filtrée vide garde la prochaine action de la file entière', () => {

@@ -1,7 +1,7 @@
 import { MarqueSuivi, lignesDuCadre, numeroLisible } from './marqueSuivi'
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, Phone } from 'lucide-react'
+import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
 import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
@@ -11,7 +11,7 @@ import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 
 /* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
    « Prochaine action » (elle suit la ligne marquée), puis les pièces Contrôle et Équipe. Étroite : le
-   contrôle reste au-dessus de la file, l'équipe passe dessous, tous deux à découvert. La file garde sa clé
+   contrôle et l'équipe passent sous la file, repliés sur une ligne de résumé. La file garde sa clé
    d'une disposition à l'autre : la ligne marquée et la saisie en cours restent. */
 const LARGE = '(min-width: 1280px)'
 
@@ -71,11 +71,28 @@ export function EquipeSuivi({ commerciaux }) {
   )
 }
 
+/* Étroite : une pièce repliée sur UNE ligne (ce qu'elle sert déjà), après la file. Son contenu reste
+   monté, caché : c'est lui qui lit le serveur, donc qui donne le résumé. */
+function Replie({ titre, resume, children }) {
+  const [ouvert, setOuvert] = useState(false)
+  const id = useId()
+  return (
+    <Piece as="div" className="cs-bloc">
+      <button type="button" className="cs-replie" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((v) => !v)}>
+        <span className="cs-replie__titre">{titre}</span>{' '}
+        {resume && <span className="cs-replie__resume">{resume}</span>}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </button>
+      <div id={id} hidden={!ouvert}>{children}</div>
+    </Piece>
+  )
+}
+
 const aFaire = (liste) => liste.filter((e) => !e.statut || e.statut === 'a_faire')
 
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
-  avant = null, controle = null, equipe = null,
+  avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const [marque, setMarque] = useState(null)
@@ -135,12 +152,14 @@ export default function DispositionSuivi({
           {bloc(equipe)}
         </div>,
       ] : [
-        <div key="avant" className="cs-autour">
-          {avant}
-          {bloc(controle)}
-        </div>,
+        avant && <div key="avant" className="cs-autour">{avant}</div>,
         piece,
-        equipe && <div key="apres" className="cs-autour">{bloc(equipe)}</div>,
+        (controle || equipe) && (
+          <div key="apres" className="cs-autour">
+            {controle && <Replie titre="Contrôle" resume={resumeControle}>{controle}</Replie>}
+            {equipe && <Replie titre="Équipe" resume={resumeEquipe}>{equipe}</Replie>}
+          </div>
+        ),
       ]}
     </div>
   )

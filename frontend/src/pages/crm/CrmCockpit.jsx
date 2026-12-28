@@ -207,6 +207,7 @@ export default function CrmCockpit({ configCoque } = {}) {
   const [lecture, setLecture] = useState({ faites: null, total: null, lueA: null })
   // L5S-134 — les commerciaux servis au contrôle, redits à la pièce Équipe.
   const [commerciaux, setCommerciaux] = useState([])
+  const [resumeControle, setResumeControle] = useState(null)
 
   // VX55 — annule les requêtes en vol au démontage (même patron que
   // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
@@ -256,10 +257,15 @@ export default function CrmCockpit({ configCoque } = {}) {
             chargement={chargement} onOuvrirMessage={ouvrirMessage}
             controle={(
               <div data-testid="cockpit-controle-suivi">
-                <ControleSuiviPanel rafraichir={versionFile + versionPrise} onCommerciaux={setCommerciaux} />
+                <ControleSuiviPanel
+                  rafraichir={versionFile + versionPrise}
+                  onCommerciaux={setCommerciaux} onResume={setResumeControle}
+                />
               </div>
             )}
             equipe={commerciaux.length > 0 ? <EquipeSuivi commerciaux={commerciaux} /> : null}
+            resumeControle={resumeControle}
+            resumeEquipe={`${commerciaux.length} ${commerciaux.length > 1 ? 'personnes' : 'personne'}`}
           />
         )}
       />

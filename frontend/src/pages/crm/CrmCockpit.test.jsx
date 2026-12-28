@@ -232,7 +232,7 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
 
   // Les blocs de la page, par leur hook DOM, dans l'ordre où on les rencontre.
   const BLOCS = [
-    'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
+    'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
     'chaine-commerciale-panel', 'kpi-relances-panel', 'placement-anciens-leads-card', 'dormant-accounts-stub',
     'portfolio-widget-stub',
   ]
@@ -241,11 +241,11 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     .filter((id) => BLOCS.includes(id))
 
   it.each(['admin', 'responsable', 'normal'])(
-    '%s : le MÊME ordre — contrôle, file, puis en-tête, insights, chaîne et la grille (L5S-134)',
+    '%s : le MÊME ordre — file, contrôle, puis en-tête, insights, chaîne et la grille (étroit)',
     async (role) => {
       await monterEtAttendre(role)
       expect(ordreDuDocument()).toEqual([
-        'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
+        'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
         'chaine-commerciale-panel', 'kpi-relances-panel',
         // La carte de placement se gate elle-même aux rôles responsable / admin
         // (MRY33) : c'est la SEULE différence entre les rôles.
@@ -261,6 +261,10 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
       await screen.findByTestId('controle-verdict')
       expect(within(screen.getByTestId('cockpit-controle-suivi')).getByTestId('controle-suivi-panel'))
         .toBeInTheDocument()
+      // Sous 1280 px : replié sur une ligne (le verdict et ses retards servis), puis son bandeau.
+      const bloc = await screen.findByRole('button', { name: /^Contrôle (Tout va bien|À surveiller|En alerte)/ })
+      expect(bloc).toHaveAttribute('aria-expanded', 'false')
+      fireEvent.click(bloc)
       expect(screen.getByRole('button', { name: 'Voir le détail' })).toHaveAttribute('aria-expanded', 'false')
       expect(screen.queryByTestId('controle-frise')).not.toBeInTheDocument()
       unmount()
@@ -278,13 +282,13 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it.each(['admin', 'normal'])('%s : le contrôle et la file sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
+  it.each(['admin', 'normal'])('%s : la file puis le contrôle sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
     const {
       controle, file, insights, chaine, dormants,
     } = await monterEtAttendre(role)
     const entete = screen.getByRole('heading', { name: 'CRM' })
-    expect(precede(controle, file)).toBe(true)
-    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(file, reste)).toBe(true))
+    expect(precede(file, controle)).toBe(true)
+    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
   })
 
   it('pleine largeur : ni le contrôle ni la file ne sont dans la grille à deux colonnes', async () => {
@@ -379,6 +383,8 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     await attendreLesBlocs('controle')
     const controle = within(screen.getByTestId('cockpit-controle-suivi'))
     expect(await controle.findByText(INDISPONIBLE)).toBeInTheDocument()
+    // Replié, son résumé dit déjà la panne ; « Réessayer » est à un clic.
+    fireEvent.click(screen.getByRole('button', { name: 'Contrôle Indisponible' }))
     expect(controle.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 

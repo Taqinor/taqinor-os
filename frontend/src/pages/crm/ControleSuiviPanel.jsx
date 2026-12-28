@@ -37,7 +37,7 @@ import crmApi from '../../api/crmApi'
 import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui'
 import { cn } from '../../lib/cn'
 import { safeGet, safeSet } from '../../lib/safeStorage'
-import { libelleSegment } from './controleSuiviTexte'
+import { MOTS_NIVEAU, libelleSegment, nombre } from './controleSuiviTexte'
 import {
   Selecteurs, Bandeau, Comparaison,
 } from '../../features/crm/relances/controle/BandeauControle'
@@ -63,7 +63,7 @@ function donneesSegment(donnees) {
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
  *  sans changer ni la période ni le commercial choisis. */
-export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux } = {}) {
+export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume } = {}) {
   const navigate = useNavigate()
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
@@ -128,6 +128,13 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux } = {
 
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat
+
+  // Le résumé d'une ligne du bloc replié (écran étroit) : le niveau et les retards SERVIS.
+  const mot = MOTS_NIVEAU[donnees?.verdict?.niveau]
+  const retards = Number(donnees?.exceptions?.en_retard?.total) || 0
+  const servi = mot ? [mot, retards > 0 && `${nombre(retards)} en retard`].filter(Boolean).join(' · ') : null
+  const resume = panne ? 'Indisponible' : servi
+  useEffect(() => { onResume?.(resume) }, [resume, onResume])
 
   const changerPeriode = (v) => { setJours(v) }
   const changerCommercial = (v) => { setOwnerId(v) }

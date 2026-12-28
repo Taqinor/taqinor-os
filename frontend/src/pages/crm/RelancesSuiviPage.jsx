@@ -214,6 +214,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
+  const [effectif, setEffectif] = useState(null)
   const { retiree: finVue } = useFin(priseEnMain)
   const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -549,8 +550,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         equipe={isResponsableOuAdmin ? (
           /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
              (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */
-          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
+          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} onEffectif={setEffectif} />
         ) : null}
+        resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
         file={(
           <div>
       <div className="lp-controlbar crm-controlbar mb-3">

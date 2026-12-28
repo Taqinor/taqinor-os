@@ -457,6 +457,11 @@ span.cs-action__forme::before { content: none; }
 .cs-colonne > :last-child { flex-grow: 1; }
 .cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .cs-autour:empty { display: none; }
+.cs-replie { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; padding: 0 16px; text-align: left; }
+.cs-replie__titre { font-size: var(--t-14); font-weight: 700; }
+.cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
+.cs-replie > svg { margin-left: auto; flex: none; }
+.cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
 .cs-equipe { display: grid; gap: 8px; padding: 16px; }
 .cs-equipe__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
