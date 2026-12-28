@@ -317,7 +317,8 @@ export default function KanbanView({
   }, [pointerCoarse])
   const columns = useMemo(() => groupLeadsByStage(leads, tri), [leads, tri])
   const slaHours = sla?.sla_hours ?? 0
-  const slaIds = useMemo(() => new Set(sla?.ids ?? []), [sla])
+  // Un serveur ancien (pendant un déploiement) ne sert pas `ids` : ses `results` portent tous les leads.
+  const slaIds = useMemo(() => new Set(sla?.ids ?? (sla?.results ?? []).map((r) => r.id)), [sla])
   const [activeLead, setActiveLead] = useState(null)
 
   // LB10 — repli de colonne PERSISTÉ (localStorage, features/kanban/

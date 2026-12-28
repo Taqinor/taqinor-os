@@ -213,7 +213,7 @@ function LeadCard({
   lead, busy = false, onOpen, onAutoQuote, users = [], onReassign,
   selected = false, onToggleSelect, onPlanifierRelance,
   // ACVI73 — valeurs servies par `sla-breach` (primitives : memo intact) :
-  // 0 = suivi désactivé ; en retard = le lead est dans ses `results`.
+  // 0 = suivi désactivé ; en retard = le lead est dans les `ids` du résumé.
   slaHours = 0, slaEnRetard = false,
   // LB5 — callback stable de LeadsPage (dispatch updateLead, store seul
   // source de vérité — jamais de refetch ni de crmApi direct depuis la carte).

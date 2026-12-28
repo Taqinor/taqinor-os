@@ -153,6 +153,15 @@ describe('Kanban — liseré des retards lu dans le résumé', () => {
     expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(30)
   })
 
+  it('serveur ancien (pas de `ids`) : les leads de `results` sont marqués', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 26 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const sla = { count: 25, sla_hours: 24, results: leads.slice(0, 25) }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(25)
+  })
+
   it('délai désactivé (contrat vide) : aucune carte marquée', () => {
     const { container } = render(<KanbanView
       leads={[lead({ stage: NEW_STAGE, date_creation: new Date(Date.now() - 48 * 3600000).toISOString() })]}
