@@ -122,6 +122,10 @@ function FicheContenu({ d }) {
         {calepinage?.non_reprise && (
           <p className="mt-2 text-sm text-warning-text" data-testid="calepinage-non-reprise">{calepinage.non_reprise}</p>
         )}
+        {/* ACAL2148 — l'option « avec » garde le calcul du devis : dit à l'équipe, jamais au client. */}
+        {calepinage?.origine_batterie && (
+          <p className="mt-2 text-sm text-muted-foreground" data-testid="calepinage-origine-batterie">{calepinage.origine_batterie}</p>
+        )}
       </EnteteVentes>
 
       {/* PEM21 — un devis d'essai se reconnaît à sa référence. */}

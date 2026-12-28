@@ -438,6 +438,21 @@ def refus_a_regler(devis):
     return {'cause': f'le devis n’a pas pu lire la batterie du calepinage : {motif}', 'geste': GESTE_REFUS}
 
 
+def origine_de_l_option_avec(devis):
+    """ACAL2148 (L93F, Z5) — l'économie « avec batterie » que CE devis porte vient de son propre calcul, pas de la
+    simulation du calepinage : la phrase pour l'ÉQUIPE (fiche du devis, éditeur), jamais pour le client. ``None``
+    sans batterie à l'étude, hors résidentiel, ou quand la simulation est bien celle qui est lue. Lit l'étude
+    rangée seule ; aucun recalcul, aucune requête."""
+    params = _dict(getattr(devis, 'etude_params', None))
+    bloc = _dict(params.get('etude_horaire'))
+    if getattr(devis, 'mode_installation', None) != 'residentiel' or not bloc.get('batterie_kwh_utile') \
+            or isinstance(bloc.get(CLE_BLOC), dict):
+        return None
+    motif = motif_refus(devis)
+    return ('Option avec batterie : l’économie vient du calcul du devis, pas d’une simulation de batterie au '
+            'calepinage%s.' % (f' ({motif})' if motif else ''))
+
+
 def batterie_servie_a_jour(devis, bloc):
     """Le bilan du calepinage lu par ce bloc est-il encore celui du calepinage ? Toujours
     vrai hors brouillon ou hors champ. Le calepinage ne sert aucun bilan : à jour sans

@@ -50,9 +50,37 @@ class SelectorCalepinageTest(TestCase):
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
         self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
-                                     'non_reprise', 'articles'})
+                                     'non_reprise', 'articles', 'origine_batterie'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
+
+    def test_acal2148_le_devis_qui_garde_son_calcul_de_batterie_le_dit(self):
+        """ACAL2148 (L93F, Z5) — le calepinage n'a pas simulé de batterie, ou le devis n'a pas pu lire sa simulation :
+        l'option « avec » vient du calcul du devis et le bloc le dit, brouillon comme envoyé. Rien quand la
+        simulation est lue, sans batterie, ni sur un autre marché."""
+        import json
+
+        from apps.ventes.horaire.batterie_servie import CLE_BLOC, CLE_REFUS
+
+        Calepinage.objects.create(company=self.company, client=self.client_a, devis=self.devis,
+                                  titre='Villa Anfa', layout_hash='a' * 64)
+
+        def dit(etude, *, mode='residentiel', statut='brouillon'):
+            Devis.objects.filter(pk=self.devis.pk).update(
+                etude_params={'etude_horaire': etude}, mode_installation=mode, statut=statut)
+            return calepinage_du_devis(Devis.objects.get(pk=self.devis.pk))['origine_batterie']
+
+        avec = {'batterie_kwh_utile': 4.6}
+        contrat = json.loads((RACINE_VENTES.parent / 'calepinage' / 'contract_samples' / 'calepinage_du_devis.json')
+                             .read_text(encoding='utf-8'))
+        phrase = contrat['exemple_partiel']['calepinage']['origine_batterie']
+        self.assertEqual(dit(avec), phrase)
+        self.assertEqual(dit(avec, statut='envoye'), phrase)
+        self.assertEqual(dit(dict(avec, **{CLE_REFUS: {'motif': 'la simulation est périmée'}})),
+                         phrase[:-1] + ' (la simulation est périmée).')
+        self.assertIsNone(dit(dict(avec, **{CLE_BLOC: {'source': 'calepinage'}})))
+        self.assertIsNone(dit({'batterie_kwh_utile': None}))
+        self.assertIsNone(dit(avec, mode='commercial'))
 
     def test_p98_03_onduleur_different_l_ecart_montre_les_deux(self):
         """P98-03 — même pose, autre onduleur : « à jour » est faux, les deux articles sont servis ; un devis
@@ -208,7 +236,7 @@ class SerializerCalepinageTest(TestCase):
         # R2-12 — ``reference`` (CAL-AAMM-NNNN) est ADDITIVE (contrat
         # ``calepinage_du_devis.json``, lue par ``BlocCalepinageDevis.jsx``).
         self.assertEqual(set(bloc), {'id', 'titre', 'reference', 'layout_hash', 'a_jour', 'ecart',
-                                     'non_reprise', 'articles'})
+                                     'non_reprise', 'articles', 'origine_batterie'})
         self.assertEqual(bloc['titre'], 'Villa Anfa')
         self.assertTrue(bloc['a_jour'])
 
