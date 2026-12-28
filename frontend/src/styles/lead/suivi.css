@@ -262,3 +262,131 @@ button.cs-jauge:hover { background: var(--surface-3); }
   .cs-filtres { overflow-x: auto; padding-bottom: 12px; }
   .cs-filtre { padding: 0 14px; }
 }
+
+/* L5S-208 — bloc « Prochaine action » : bleu nuit et lumière dorée, dans les deux
+   thèmes. Les tuiles des gestes sont le blanc du texte en transparence (::before). */
+.crm-jetons.cs-action {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 24px;
+  overflow: hidden;
+  border-radius: var(--r-carte);
+  background-color: var(--panneau-nuit);
+  background-image: var(--panneau-lumiere);
+  box-shadow: var(--ombre-menu);
+  color: var(--nuit-texte);
+  font-family: var(--police);
+  font-size: var(--t-14);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.cs-action__surtitre {
+  margin: 0;
+  color: var(--or);
+  font-size: var(--t-12);
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.cs-action__titre {
+  margin: 12px 0 6px;
+  color: var(--nuit-texte);
+  font-family: var(--police-titre);
+  font-size: var(--t-24);
+  font-weight: 600;
+  line-height: 28px;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+.cs-action__raison { margin: 0; color: var(--nuit-detail); font-size: var(--t-13); }
+.cs-action__retard { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 0; }
+/* Sur bleu nuit, le rouge de la liste ne se lit pas : l'orangé pâle des jetons. */
+.cs-action .cs-signe--regler { color: var(--retard-fort-fond); }
+.cs-action .cs-signe--regler::before { border-bottom-color: var(--retard-fort-fond); }
+.cs-action .cs-signe--surveiller { color: var(--or); }
+.cs-action__numero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  margin-top: 18px;
+}
+.cs-action__chiffres {
+  display: inline-flex;
+  align-items: center;
+  color: var(--nuit-texte);
+  font-family: var(--police-titre);
+  font-size: var(--t-24);
+  font-weight: 600;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  unicode-bidi: isolate;
+}
+.cs-action__bas { margin-top: 18px; }
+.cs-action__bas:empty { display: none; }
+.cs-action__refus { margin: 0 0 8px; color: var(--retard-fort-fond); font-weight: 600; }
+.cs-action__geste {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--cible);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-bouton);
+  background: none;
+  color: var(--nuit-texte);
+  font-family: inherit;
+  font-size: var(--t-13);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cs-action__geste::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--nuit-texte);
+  opacity: 0.1;
+}
+.cs-action__geste:hover::before { opacity: 0.18; }
+.cs-action__geste:disabled { opacity: 0.6; cursor: default; }
+.cs-action__geste:focus-visible,
+.cs-action__chiffres:focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-action__copier { flex: none; min-height: 40px; padding: 0 14px; }
+.cs-action__principal {
+  display: flex;
+  width: 100%;
+  min-height: var(--bouton-action);
+  border-radius: var(--r-tuile);
+  font-size: var(--t-14);
+}
+.cs-action__principal--dore {
+  background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or));
+  box-shadow: var(--action-ombre);
+  color: var(--nuit);
+}
+.cs-action__principal--dore::before { content: none; }
+.cs-action__suite {
+  display: grid;
+  grid-template-columns: repeat(var(--cs-colonnes), minmax(0, auto));
+  gap: 8px;
+}
+.cs-action__principal + .cs-action__suite { margin-top: 8px; }
+
+@media (max-width: 767px) {
+  .cs-action__numero,
+  .cs-action__chiffres { min-height: var(--cible); }
+}
