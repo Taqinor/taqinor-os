@@ -157,7 +157,8 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   const enRetard = !exact || HORS_URGENCE.includes(col.key)
     ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
   if (collapsed && bande) {
-    const libelle = `${col.label}, hors de cette liste, ouvrir`
+    // Le nom accessible commence par le texte écrit sur le bouton (libellé, puis nombre s'il est montré).
+    const libelle = `${col.label}${exact ? ` ${col.count}` : ''}, hors de cette liste, ouvrir`
     return (
       <section
         ref={setNodeRef}
@@ -169,11 +170,11 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
           className="kb-col-bande-btn"
           aria-expanded="false"
           aria-label={libelle}
-          aria-describedby={exact ? `kb-bande-${col.key}` : undefined}
           title={libelle}
           onClick={onToggleCollapse}
         >
           <span className="kb-col-title">{col.label}</span>
+          {exact && ' '}
           {exact && <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>}
           <span className="kb-col-bande-fleche" aria-hidden="true"><ChevronRight size={16} /></span>
         </button>

@@ -965,7 +965,10 @@ describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste �
     expect(bande.querySelector('.kb-col-count').textContent).toBe('1')
     expect(bande.querySelector('article')).toBeNull()
     const libelle = STAGE_LABELS[SIGNED_STAGE]
-    fireEvent.click(screen.getByRole('button', { name: `${libelle}, hors de cette liste, ouvrir` }))
+    // Le nom du bouton commence par ce qui est écrit dessus (libellé et nombre).
+    const bouton = screen.getByRole('button', { name: `${libelle} 1, hors de cette liste, ouvrir` })
+    expect(bouton.textContent).toBe(`${libelle} 1`)
+    fireEvent.click(bouton)
     expect(within(region(SIGNED_STAGE)).getByText('Echo')).toBeInTheDocument()
     expect(region(SIGNED_STAGE).querySelector('.kb-check-hit')).toBeNull()
     expect(region(actives[0]).querySelector('.kb-check-hit')).not.toBeNull()
