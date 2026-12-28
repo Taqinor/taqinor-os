@@ -51,6 +51,26 @@ vi.mock('./dashboard/PortfolioWidget', () => ({
   default: () => <div data-testid="portfolio-widget-stub" />,
 }))
 
+// L5S-245 — les blocs du cockpit qu'un test ne pilote pas lisent `api` pour de vrai : chacun
+// reçoit ici la réponse vide de son contrat. Un test qui espionne une méthode de `crmApi` passe avant.
+const REPONSES_VIDES = [
+  ['/relance-etapes/cadences-echues/', 'cadences_echues'],
+  ['/relance-etapes/chaine-commerciale/', 'chaine_commerciale'],
+  ['/relance-etapes/controle/', 'controle_suivi'],
+  ['/relance-etapes/', 'relance_etape_v2'],
+  ['/leads/kpi-cadences/', 'kpi_cadences'],
+  ['/leads/kpi-premier-contact/', 'kpi_premier_contact'],
+  ['/leads/liste-froide/', 'liste_froide'],
+]
+beforeEach(() => {
+  vi.spyOn(api, 'get').mockImplementation((url) => {
+    const contrat = REPONSES_VIDES.find(([route]) => url.includes(route))
+    return contrat
+      ? Promise.resolve(reponseContrat('crm', contrat[1], 'exemple_vide'))
+      : Promise.reject(new Error(`route non simulée : ${url}`))
+  })
+})
+
 // La préférence « détail du contrôle déplié » du navigateur ne doit pas fuir d'un test à l'autre.
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
 
@@ -121,8 +141,8 @@ describe('CrmCockpit — rendu smoke (ODY15)', () => {
 // Seul `crmApi.getChaineCommerciale` est espionné (`vi.spyOn`, jamais un
 // `vi.mock` du module entier) : les autres widgets du cockpit
 // (RelancesDuJourWidget, KpiRelancesPanel…) gardent leur comportement réel
-// déjà toléré par les tests smoke ci-dessus (appel réseau qui échoue vite en
-// environnement de test, géré par chacun).
+// des tests smoke ci-dessus : leurs lectures reçoivent les réponses vides du haut
+// du fichier.
 describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
@@ -186,7 +206,7 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue(reponseContrat('crm', 'relance_etape_v2'))
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue(reponseContrat('crm', 'chaine_commerciale'))
     // Espion SANS remplacement sur le client HTTP : on relève les routes que le
-    // cockpit demande vraiment (les autres widgets, eux, gardent leur appel réel).
+    // cockpit demande vraiment (les autres widgets reçoivent la réponse vide posée en haut).
     vi.spyOn(api, 'get')
   })
   afterEach(() => { vi.restoreAllMocks() })

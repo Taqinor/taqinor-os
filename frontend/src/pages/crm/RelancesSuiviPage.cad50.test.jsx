@@ -20,14 +20,21 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/relancesSuiviM
 }))
 
 import crmApi from '../../api/crmApi'
+import api from '../../api/axios'
 import { arreterSuiviAvecMotif } from '../../features/crm/relances/arreterSuiviMotif.testkit'
 
 function casaISO(d) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(d)
 }
 
+// L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
+// réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
+  vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve({
+    data: url.includes('fiche-exemple')
+      ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 

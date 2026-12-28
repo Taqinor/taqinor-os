@@ -42,9 +42,15 @@ import RelancesEquipePanel from './RelancesEquipePanel'
 import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
+// L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
+// réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
+  vi.spyOn(api, 'get').mockImplementation((url) => Promise.resolve({
+    data: url.includes('fiche-exemple')
+      ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
+  }))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
@@ -695,7 +701,8 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     post = vi.spyOn(api, 'post').mockResolvedValue({ data: {} })
   }
   beforeEach(() => { sessionStorage.clear(); crmApi.getRelanceEtapesSuivi.mockResolvedValue(file()) })
-  afterEach(() => { lecture.mockRestore(); post.mockRestore() })
+  // Démonter d'abord : une relecture tardive ne doit pas retomber sur le vrai `api.get` rendu.
+  afterEach(() => { cleanup(); lecture.mockRestore(); post.mockRestore() })
 
   it('ouvrir la file par le menu ou l’adresse coche le geste : une écriture, puis une relecture', async () => {
     window.dispatchEvent(new Event('taqinor:auth-logout')) // une nouvelle session
@@ -1385,5 +1392,19 @@ describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de reta
       expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
       expect(row).not.toHaveTextContent('maintenant')
     }
+  })
+})
+
+describe('RelancesSuiviPage — aucun appel réseau réel', () => {
+  it('monter la page et lire ses lignes n’envoie aucune requête', async () => {
+    const envoi = vi.spyOn(XMLHttpRequest.prototype, 'send')
+    try {
+      mount()
+      activerOnglet('7 derniers jours')
+      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+      // axios n'envoie qu'après ses intercepteurs : on laisse ce tour passer.
+      await act(() => new Promise((resolve) => { setTimeout(resolve, 50) }))
+      expect(envoi).not.toHaveBeenCalled()
+    } finally { envoi.mockRestore() }
   })
 })
