@@ -71,8 +71,7 @@ def productions(calepinage, porteur):
 
 
 def _devis(calepinage, devis_id):
-    from apps.calepinage.selectors_devis import devis_lu_par_pk
-    from apps.ventes.selectors_calepinage import devis_est_signe
+    from apps.calepinage.selectors_devis import devis_est_signe, devis_lu_par_pk
 
     devis = devis_lu_par_pk(devis_id) if devis_id else None
     if devis is None or devis.company_id != calepinage.company_id:
