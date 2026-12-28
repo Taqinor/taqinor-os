@@ -8,10 +8,10 @@ serveur ni sur un vrai téléphone.
 | Écran | Taille | Verdict | Ce qui diffère encore |
 |---|---|---|---|
 | Liste en tableau | 1440 × 900 | PROCHE | Le menu latéral et l'en-tête de l'ERP entourent l'écran (absents de la maquette). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. |
-| Rangée de vues | 1440 × 900 | PROCHE | Les nombres ne s'affichent que si la liste est lue en entier. À 1440 le bouton « Archivés » sort de la rangée et reste dans « Filtres ». |
-| Par étape (kanban) | 1440 × 900 | PROCHE | 4 cartes entières par colonne au lieu de 5 (3 à 1366) : la hauteur est prise par l'en-tête de l'ERP. « Voir les N suivantes » est sous la partie visible. Le retard est un triangle sans nombre de jours. |
+| Rangée de vues | 1440 × 900 | PROCHE | Les nombres ne s'affichent que si la liste est lue en entier. Une seule ligne, rien de coupé à 1440 et 1366, menu ouvert ou réduit (mesuré sur 8 états de filtres). Ce qui manque de place passe dans « Autres listes » : « Plus tard », « Mes leads » et « Archivés » menu ouvert, « Archivés » menu réduit ; la liste active reste dans la rangée. La maquette n'a pas de bouton « Archivés » dans la rangée. |
+| Par étape (kanban) | 1440 × 900 | PROCHE | 4 cartes entières par colonne au lieu de 5 (3 à 1366) : la hauteur est prise par l'en-tête de l'ERP. « Voir les N suivantes » reste visible au bas de chaque colonne. Quand on fait défiler le tableau, les titres de colonne se superposent aux cartes (non traité ici). Le retard est un triangle sans nombre de jours. |
 | Liste au téléphone | 390 × 844 | PROCHE | 5 leads entiers au lieu de 8 : en-tête de l'ERP, barre d'onglets et bouton flottant « Nouveau lead » (la maquette met « + Nouveau » en haut). |
-| Barre de sélection | 1440 × 900 | PROCHE | Elle remplace les filtres ; à 390 elle prend trois lignes. |
+| Barre de sélection | 1440 × 900 | PROCHE | Elle remplace les filtres. À 390 elle tient sur deux lignes (104 px au lieu de 141) : compte et « Annuler », puis Responsable, Étape, Archiver et « ⋯ », qui contient Exporter Excel et les autres gestes. La maquette ne montre pas de sélection au téléphone. |
 
 ## Ce qui change pour la commerciale
 
