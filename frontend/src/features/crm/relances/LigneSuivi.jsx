@@ -8,6 +8,7 @@ import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
 import { MarqueSuivi } from './marqueSuivi'
+import LigneDepliee from './LigneDepliee'
 import { CANAL_LABELS } from './libellesSuivi'
 import { LEXIQUE } from './lexique'
 import {
@@ -185,6 +186,7 @@ export default function LigneSuivi(props) {
         )}
       </div>
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
+      {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
         <ul className="cs-ligne__dessous" data-dessous ref={dessous}>
           <RelanceEtapeRow

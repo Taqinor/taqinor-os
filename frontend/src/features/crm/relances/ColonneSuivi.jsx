@@ -1,8 +1,7 @@
-import { MarqueSuivi, lignesDuCadre } from './marqueSuivi'
+import { MarqueSuivi, lignesDuCadre, numeroLisible } from './marqueSuivi'
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle, Phone } from 'lucide-react'
-import { formatPhoneMA } from '../../../lib/format'
 import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
@@ -24,9 +23,6 @@ function abonner(rappel) {
 const estLarge = () => Boolean(window.matchMedia?.(LARGE).matches)
 
 const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message: 'Écrire à', appel: 'Rappeler' }
-
-// Un numéro marocain à indicatif se lit comme on le compose (« 06 … ») ; `tel:` garde le numéro servi.
-const numeroLisible = (numero) => formatPhoneMA(String(numero).replace(/^\s*(\+|00)?212[\s-]*0?/, '0'))
 
 /* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Aucun appel d'API de plus :
    le message s'ouvre comme depuis la ligne (`onOuvrirMessage`), et « Appeler » demande à la ligne

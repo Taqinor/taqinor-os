@@ -109,3 +109,37 @@ describe('LigneSuivi — la ligne marquée', () => {
     expect(racine()).not.toHaveAttribute('data-dore')
   })
 })
+
+describe('LigneSuivi — la ligne dépliée', () => {
+  const ouvrir = (etape, props) => {
+    monter(etape, props)
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    return screen.getByTestId('ligne-depliee')
+  }
+
+  it('le numéro groupé par deux, en lien tel:, et « Copier » met ce numéro', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+    const bloc = ouvrir()
+    expect(within(bloc).getByRole('link', { name: '05 00 00 00 01' })).toHaveAttribute('href', 'tel:+212500000001')
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Copier le numéro' }))
+    expect(writeText).toHaveBeenCalledWith('05 00 00 00 01')
+    expect(await within(bloc).findByRole('button', { name: 'Numéro copié' })).toBeInTheDocument()
+    delete navigator.clipboard
+  })
+
+  it('les reports, le devis et la note servis ; ni montant ni étape de fiche quand rien n’est servi', () => {
+    const bloc = ouvrir({ nb_reports: 2, due_initial_at: '2026-01-12T09:00:00Z', devis_reference: 'DEV-TEST-0001', note: 'Rappeler après la facture' })
+    expect(bloc).toHaveTextContent(/Reporté 2 fois, prévu au départ le 12\/01/)
+    expect(bloc).toHaveTextContent('Devis DEV-TEST-0001')
+    expect(bloc).toHaveTextContent('Rappeler après la facture')
+    expect(bloc.textContent).not.toMatch(/TTC|DH|MAD/)
+  })
+
+  it('numéro masqué ou « ne plus contacter » : aucun lien d’appel', () => {
+    const bloc = ouvrir({ lead_ne_plus_contacter: true })
+    expect(within(bloc).queryByRole('link')).not.toBeInTheDocument()
+    expect(within(bloc).queryByRole('button', { name: /Copier/ })).not.toBeInTheDocument()
+    expect(bloc).toHaveTextContent('Ne plus contacter')
+  })
+})
