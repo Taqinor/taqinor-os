@@ -708,7 +708,8 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
     return trier_file_du_jour(qs)
 
 
-def file_du_cockpit(company, user, *, owner=None, today=None):
+def file_du_cockpit(company, user, *, owner=None, today=None,
+                    maintenant=None):
     """COCKPIT-CONTRÔLE (30/09/2026) — le bloc ``file`` de la liste des
     touches (contrat ``relance_etape_v2``, note ``cockpit_controle``), servi
     quand ``scope`` est demandé : combien de touches dans chaque segment de
@@ -720,8 +721,12 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
     ``week``) : un segment ne peut pas compter autrement que la liste qu'il
     ouvre. ``traitees_aujourdhui`` = les étapes closes « fait » aujourd'hui
     (jour Africa/Casablanca) — un « fait » est toujours un geste humain
-    (CKP1 : le moteur n'écrit que ``annulee``). Quatre requêtes COUNT."""
+    (CKP1 : le moteur n'écrit que ``annulee``). ``maintenant`` : le nombre de
+    lignes de la file ``all`` quand l'appelant vient de la charger ; sinon une
+    requête COUNT. Les trois autres comptes sont lus en UNE requête."""
     import datetime as _dt
+
+    from django.db.models import Count, Q
 
     from core.dates import aujourd_hui_local
     from . import horaires
@@ -738,16 +743,31 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
         lead_id__in=leads_visibles(user, company).values('id'))
     if owner:
         faites = faites.filter(lead__owner_id=owner)
-    return {
-        'maintenant': relance_etapes_dues(
-            company, user, scope='all', owner=owner, today=today).count(),
-        'demain': relance_etapes_dues(
-            company, user, scope='tomorrow', owner=owner,
-            today=today).count(),
-        'semaine': relance_etapes_dues(
-            company, user, scope='week', owner=owner, today=today).count(),
-        'traitees_aujourdhui': faites.count(),
-    }
+    if maintenant is None:
+        maintenant = relance_etapes_dues(
+            company, user, scope='all', owner=owner, today=today).count()
+    # « demain » est la part de « semaine » datée de demain (mêmes exclusions).
+    semaine = relance_etapes_dues(
+        company, user, scope='week', owner=owner, today=today)
+    a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    lus = RelanceEtape.objects.filter(
+        company=company,
+        pk__in=semaine.order_by().values('pk').union(
+            faites.order_by().values('pk'), all=True),
+    ).aggregate(
+        demain=Count('pk', filter=a_faire & Q(
+            due_date=today + _dt.timedelta(days=1))),
+        semaine=Count('pk', filter=a_faire),
+        traitees_aujourdhui=Count(
+            'pk', filter=Q(statut=RelanceEtape.Statut.FAIT)))
+    # Clés écrites une à une : ``check_api_shapes`` les lit dans la source.
+    # L5S-069 — « 7 faites, 5 restantes » et le compte de demain : les mêmes
+    # comptes, sous les noms que l'écran dit (une note n'est pas une étape).
+    return {'maintenant': maintenant, 'demain': lus['demain'],
+            'semaine': lus['semaine'],
+            'traitees_aujourdhui': lus['traitees_aujourdhui'],
+            'faites_aujourdhui': lus['traitees_aujourdhui'],
+            'restantes': maintenant, 'suite_demain': lus['demain']}
 
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
@@ -1636,7 +1656,8 @@ def trier_file_du_jour(qs):
        pris avec le client à 10 h reste à 10 h, quelle que soit la priorité du
        dossier de 11 h.
     4. ``ordre`` — le barreau du plan, dernier mot (deux touches du même lead
-       ont la même priorité et le même score).
+       ont la même priorité et le même score), puis l'identifiant : deux
+       lectures rendent la même liste.
 
     MRY32 reste intact : aucune touche n'est ajoutée, retirée ni déplacée dans
     le temps ; seul l'ordre de lecture intra-tranche change.

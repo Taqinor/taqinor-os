@@ -9,6 +9,7 @@ l'inverse).
 """
 import logging
 
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
@@ -24,8 +25,10 @@ from .models import LeadActivity, RelanceEtape
 from .serializers_cadence import RelanceEtapeSerializer
 # ``urls.py`` importe la classe d'ici : elle reste visible après son déplacement.
 from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
+from . import file_suivi
 from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
+from .controle_listes import LISTES
 from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
@@ -325,15 +328,24 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        serializer = self.get_serializer(qs, many=True)
-        payload = {'count': qs.count(), 'results': exemples + serializer.data}
+        complete, rangee = request.query_params.get('scope') == 'all', None
+        if complete and lead_id is None:
+            lignes, rangee = file_suivi.lire_la_file(
+                qs, self.get_serializer, request.user.company, timezone.now())
+        else:
+            lignes = self.get_serializer(qs, many=True).data
+        payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
             # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
             # compte jamais dans la file.
             with fermee():
                 payload['file'] = file_du_cockpit(
-                    request.user.company, request.user, owner=owner)
+                    request.user.company, request.user, owner=owner,
+                    maintenant=len(lignes) if rangee else None)
+                if complete:
+                    file_suivi.completer(
+                        payload['file'], rangee, request, owner)
         return Response(payload)
 
     @extend_schema(parameters=[sd.param('date_debut', OpenApiTypes.DATE, required=True),
@@ -520,7 +532,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             chaine_commerciale(request.user, request.user.company))
 
     @extend_schema(parameters=[sd.param('jours', OpenApiTypes.INT, enum=[7, 14, 30]), sd.P_OWNER_ID,
-                               sd.param('segment', enum=[*SEGMENTS_ADMIS])],
+                               sd.param('segment', enum=[*SEGMENTS_ADMIS]),
+                               sd.param('liste', enum=[*LISTES]),
+                               sd.param('page', OpenApiTypes.INT)],
                    responses=inline_serializer('CrmControleSuivi', {
                        'periode_jours': serializers.IntegerField(),
                        'owner': serializers.IntegerField(allow_null=True),
@@ -552,7 +566,12 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         message}}`` qui NOMME le champ : ``jours`` hors 7/14/30, ``owner``
         non numérique — levés (``DRFValidationError``) pour que la forme
         versionnée reste celle de la réponse. ``owner`` ENTIER mais inconnu
-        ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM)."""
+        ou hors portée : 404, même corps (ERR-ENF11-FUZZ-CRM).
+
+        L5S-068 — ``?liste=<clé>&page=<n>`` ajoute dans ``liste`` les lignes
+        d'un nombre, 50 à la fois (clé inconnue : 400 qui nomme ``liste``)."""
+        from .controle_listes import (
+            bloc_de_liste, parametres_liste)
         from .controle_suivi import (
             a_des_fiches_a_suivre, controle_suivi, controle_vide,
             entier_ascii, parametre_segment, parametres_controle,
@@ -561,7 +580,11 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         if (not DroitDeLaGrille('crm_voir')().has_permission(request, self)
                 and not a_des_fiches_a_suivre(request.user.company,
                                               request.user)):
-            return Response(controle_vide('hors_role'))
+            vide = controle_vide('hors_role')
+            cle, page, _erreurs = parametres_liste(request.query_params)
+            if cle is not None:
+                vide['liste'] = bloc_de_liste(cle, page)
+            return Response(vide)
         jours, owner, erreurs = parametres_controle(
             request.user.company, request.user,
             request.query_params.get('jours'),
@@ -572,6 +595,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             request.query_params.get('segment'))
         if erreur_segment:
             erreurs = {**erreurs, 'segment': erreur_segment}
+        cle, page, erreurs_liste = parametres_liste(request.query_params)
+        erreurs = {**erreurs, **erreurs_liste}
         if erreurs:
             if (list(erreurs) == ['owner']
                     and entier_ascii(
@@ -584,7 +609,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             raise DRFValidationError({'erreurs': erreurs})
         return Response(controle_suivi(
             request.user.company, request.user, jours=jours, owner=owner,
-            segment=segment))
+            segment=segment, ouverte=cle and (cle, page)))
 
     def _refus(self, refus):
         """Rend un refus des contrôles de ``geste_touche``."""

@@ -9,11 +9,14 @@ mêmes jours, les mêmes libellés, le même nombre de touches (CAD52/CAD124).
 
 Le temps est GELÉ.
 """
+import ast
 import datetime
+import inspect
+import re
 from unittest import mock
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import SimpleTestCase, TestCase
 
 from authentication.models import Company
 from testkit.time import frozen
@@ -238,6 +241,26 @@ class CanalAdapteTests(_Base):
                   cadence_temps.CAUSE_FIXE_APPEL}
         self.assertTrue(causes <= set(
             json.dumps(contrat, ensure_ascii=False).split('"')))
+
+
+class MotsDEcranTests(SimpleTestCase):
+    """L5S-259 — aucune phrase de ``cadence_temps`` (hors docstrings) ne dit
+    « touche » ni « cadence » : l'écran dit « étape » et « suivi »."""
+
+    def test_aucune_phrase_servie_ne_dit_touche_ni_cadence(self):
+        arbre = ast.parse(
+            inspect.getsource(cadence_temps))
+        docstrings = {
+            id(n.body[0].value) for n in ast.walk(arbre)
+            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef))
+            and isinstance(n.body[0], ast.Expr)}
+        phrases = [
+            n.value for n in ast.walk(arbre)
+            if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            and id(n) not in docstrings and ' ' in n.value.strip()]
+        self.assertIn(cadence_temps.CAUSE_FIXE_EMAIL, phrases)
+        self.assertEqual(
+            [p for p in phrases if re.search('touche|cadence', p, re.I)], [])
 
 
 class DarijaTests(_Base):

@@ -24,6 +24,8 @@ import datetime
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from testkit.time import frozen
@@ -186,3 +188,39 @@ class IsolationSocieteTests(_Base):
         mien = self._lead('Mien', priorite=Lead.Priorite.BASSE)
         t_mien = self._touche(mien, _heure(10))
         self.assertEqual(self._file(), [t_mien.pk])
+
+
+class FileRangeeParGroupeTests(_Base):
+    """L5S-062 — la file servie : les groupes, puis un ordre stable."""
+
+    slug = 'cad83-groupes'
+
+    def _servie(self):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        resp = api.get('/api/django/crm/relance-etapes/', {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return [ligne['id'] for ligne in resp.data['results']]
+
+    def test_le_rappel_promis_passe_devant_le_retard(self):
+        hier = self._touche(self._lead('Hier'), _heure(9, jour=8))
+        avant_hier = self._touche(self._lead('Avant'), _heure(16, jour=7))
+        promis = self._touche(self._lead('Promis'), _heure(7, jour=9))
+        RelanceEtape.objects.filter(pk=promis.pk).update(
+            rappel_convenu_le=MERCREDI.date())
+        a_midi = self._touche(self._lead('Midi'), _heure(12, jour=9))
+        a_neuf = self._touche(self._lead('Neuf'), _heure(9, jour=9))
+        attendu = [promis.pk, avant_hier.pk, hier.pk, a_neuf.pk, a_midi.pk]
+        self.assertEqual(self._servie(), attendu)
+        self.assertEqual(self._servie(), attendu)
+
+    def test_traiter_une_etape_ne_change_l_ordre_d_aucune_autre(self):
+        touches = [self._touche(self._lead(nom), _heure(10))
+                   for nom in ('A', 'B', 'C', 'D')]
+        avant = self._servie()
+        self.assertEqual(avant, [t.pk for t in touches])
+        RelanceEtape.objects.filter(pk=touches[1].pk).update(
+            statut=RelanceEtape.Statut.FAIT)
+        self.assertEqual(
+            self._servie(), [pk for pk in avant if pk != touches[1].pk])
