@@ -10,9 +10,10 @@ import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SRC = readFileSync(join(HERE, 'SavedViewsBar.jsx'), 'utf8')
-const LEADS_SRC = readFileSync(
-  join(HERE, '..', 'pages', 'crm', 'leads', 'LeadsPage.jsx'), 'utf8',
-)
+// L'écran des leads vit dans la page et les fichiers qu'elle assemble.
+const LEADS_SRC = ['LeadsPage.jsx', 'useFiltresLeads.js'].map((f) => readFileSync(
+  join(HERE, '..', 'pages', 'crm', 'leads', f), 'utf8',
+)).join('\n')
 const CLIENTS_SRC = readFileSync(
   join(HERE, '..', 'pages', 'crm', 'ClientList.jsx'), 'utf8',
 )
