@@ -139,7 +139,7 @@ export default function BarreGestes({
       )}
       {faitVerrouille && (
         <p className="mt-1 text-right text-xs text-muted-foreground" data-testid="touche-en-avance">
-          Touche à venir : appeler, écrire ou reporter dès maintenant — « Fait » s’ouvrira à son échéance,
+          Étape à venir : appeler, écrire ou reporter dès maintenant — « Fait » s’ouvrira à son échéance,
           ou dès que le geste est fait{toucheMessage
             ? ' (message ouvert depuis l’ERP).'
             : ' (appel passé : « Appeler », puis « Saisir l’issue de l’appel »).'}

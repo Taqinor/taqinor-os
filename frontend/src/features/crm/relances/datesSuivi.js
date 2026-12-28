@@ -58,12 +58,17 @@ export function dateHeureCasa(iso) {
     Casablanca : son année doit alors s'écrire. */
 export const autreAnnee = (yyyyMmDd) => yyyyMmDd.slice(0, 4) !== aujourdhuiCasa().slice(0, 4)
 
+/** L5S-228 — l'en-tête de jour date aussi une année en cours dès que le jour a
+    plus de 30 jours. */
+const anneeAEcrire = (yyyyMmDd) => autreAnnee(yyyyMmDd)
+  || Date.parse(aujourdhuiCasa()) - Date.parse(yyyyMmDd) > 30 * 86400000
+
 /** Date « AAAA-MM-JJ » → « lundi 7 septembre » (minuit LOCAL, jamais UTC, pour ne
-    jamais faire glisser le jour affiché), suivie de l'année si elle diffère. */
+    jamais faire glisser le jour affiché), suivie de l'année si elle diffère ou si le jour a plus de 30 jours. */
 export function jourTitre(yyyyMmDd) {
   const d = new Date(`${yyyyMmDd}T00:00:00`)
   const semaine = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(d)
   const jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(d)
   const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(d)
-  return `${semaine} ${jour} ${mois}${autreAnnee(yyyyMmDd) ? ` ${yyyyMmDd.slice(0, 4)}` : ''}`
+  return `${semaine} ${jour} ${mois}${anneeAEcrire(yyyyMmDd) ? ` ${yyyyMmDd.slice(0, 4)}` : ''}`
 }

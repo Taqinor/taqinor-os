@@ -371,7 +371,7 @@ export default function RelanceEtapeRow({
     toucheMessage && !messageOuvertLe && !sansOuverture
     && !issueAppel && confirmationMessageExigee(reponseChoisie))
   // Le libellé de la case — la raison grisée de « Confirmer » le CITE tel quel.
-  const libelleSansOuverture = `Vous n’avez pas ouvert de message ${CANAL_LABELS[etape.canal] ?? etape.canal} pour cette touche — c’est normal si vous avez appelé à la place.`
+  const libelleSansOuverture = `Vous n’avez pas ouvert de message ${CANAL_LABELS[etape.canal] ?? etape.canal} pour cette étape — c’est normal si vous avez appelé à la place.`
   // La case « ne parle que darija » : seulement une fois le client JOINT, jamais
   // sur une tâche (`parcours.js`).
   const afficherDarija = etape.lead_langue !== 'darija' && proposerDarija(type, reponseChoisie)

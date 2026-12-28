@@ -89,7 +89,7 @@ const LISTES = [
     // Sous la liste, pour le responsable / l'admin SEULEMENT : la carte qui sait
     // remettre ces dossiers dans une cadence ne s'affiche que pour eux (elle se gate
     // elle-même), une commerciale ne verrait qu'un renvoi vers rien.
-    aideResponsable: 'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.',
+    aideResponsable: 'Pour les remettre en suivi : carte « Anciens leads à placer », plus bas.',
   },
   {
     // CADV88 (D-CADV-4) — une veille (Standby) dont la date est dépassée : le retard
