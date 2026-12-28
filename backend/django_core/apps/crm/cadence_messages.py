@@ -1042,38 +1042,30 @@ def message_pour_etape(etape, *, request=None, user=None, cle=None,
             wa_url = wa_url.split('?text=')[0]
     else:
         wa_url = build_wa_url(phone, message)
-    return _avec_langue_manquante({
+    rendu = {
         'message': message,
         'wa_url': wa_url,
         'langue': langue,
         'phone': phone,
         'placeholders_manquants': manquants,
-        # CAD64 — `True` : le texte n'existe pas dans `langue`, la version
-        # française part à sa place (l'aperçu le dit ; le cas se mesure).
+        # CAD64 — le texte n'existe pas dans `langue` : le français part.
         'repli_langue': repli_langue,
         # CAD69 — les blancs `[…]` à compléter à la main avant tout envoi
         # (l'aperçu bloque « Ouvrir WhatsApp » tant qu'il y en a).
         'crochets': _crochets_a_completer(message),
-        # CAD70 — `True` : le texte demande une preuve (J4) et la société n'a
-        # AUCUNE réalisation publiée — jamais une preuve inventée ni un
-        # chantier mélangé : l'aperçu remplace l'envoi par l'aide.
+        # CAD70 — le texte demande une preuve (J4) sans AUCUNE réalisation
+        # publiée : l'aperçu remplace l'envoi par l'aide, rien d'inventé.
         'preuve_manquante': preuve_manquante,
-        # CAD79 — `True` : le texte est le SCRIPT d'une note vocale à DIRE
-        # (`wa_url` sans `?text=`), jamais un message écrit à envoyer.
+        # CAD79 — SCRIPT d'une note vocale à DIRE (`wa_url` sans `?text=`).
         'vocal': template_cle in _TEMPLATES_VOCAUX,
-        # CIQ506 — l'objet de l'e-mail (chaîne VIDE hors canal e-mail) et le
-        # lien `mailto:` (RFC 6068) ; `null` hors e-mail, sans adresse, ou
-        # pour un rôle sans `client_pii_voir` (même masquage que `lead_email`).
+        # CIQ506 — objet (vide hors e-mail) et lien `mailto:` (RFC 6068) ;
+        # `null` hors e-mail, sans adresse ou sans `client_pii_voir`.
         'objet': objet if est_email else '',
         'mailto_url': (_mailto_url(lead, objet, message, user)
                        if est_email else None),
-    })
-
-
-def _avec_langue_manquante(rendu):
-    """L5S-073 — ``langue_manquante: 'darija'`` quand le texte demandé en
-    darija n'existe pas (le français part) ; la clé est ABSENTE sinon."""
-    if rendu['repli_langue'] and rendu['langue'] == 'darija':
+    }
+    # L5S-073 — clé ABSENTE sauf darija demandée et introuvable.
+    if repli_langue and langue == 'darija':
         rendu['langue_manquante'] = 'darija'
     return rendu
 
