@@ -339,6 +339,7 @@ export function libelleDevisOccupe(phase, { attente = false, resynchro = false }
 }
 
 function phraseStatutApercu(apercu) {
+  if (apercu?.statut === 'envoye' && apercu.refus_confirmation?.code === 'quantite_a_corriger') return 'Ce devis a déjà été envoyé : il ne change pas, et aucune version ne sera créée.' // L93F-7
   if (apercu?.statut === 'envoye') return messageEnvoyeVersion(apercu.version_creee?.version)
   if (LIBELLES_FIGES[apercu?.statut]) return `Ce devis est ${LIBELLES_FIGES[apercu.statut]} : ${MESSAGE_FIGE_MODIFIE}`
   return MESSAGE_BROUILLON_MIS_A_JOUR

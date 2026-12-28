@@ -1244,7 +1244,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
 
   it('ACAL1726 : une pièce à aperçu HTML montre sa première page réelle (cadre isolé) ; sinon le modèle de page, dit comme tel', async () => {
     servir()
-    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: '<html><body><h1>Rapport servi</h1></body></html>' })
+    calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: '<html><head></head><body><section class="page-de-garde">Rapport servi</section><section>Sommaire</section></body></html>' })
     const utilisateur = userEvent.setup()
     monter()
     const colonne = await screen.findByTestId('cal-docs-colonne-apercu')
@@ -1253,7 +1253,9 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await utilisateur.click(screen.getByRole('button', { name: 'Rapport d’étude' }))
     const reelle = await screen.findByTestId('cal-docs-colonne-feuille-reelle')
     const cadre = reelle.querySelector('iframe')
-    expect(cadre.getAttribute('srcdoc')).toContain('Rapport servi')
+    const servi = new DOMParser().parseFromString(cadre.getAttribute('srcdoc'), 'text/html'), page = [servi.querySelector('style'), ...servi.body.children]; document.body.append(...page) // L93H-2 : la garde seule, comme la page 1 du PDF
+    expect(page.slice(1).map((e) => getComputedStyle(e).display)).toEqual(['block', 'none']); page.forEach((e) => e.remove())
+    expect(readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')).toContain('width: min(304px, calc(100cqh / 1.414))') // la feuille suit la hauteur du cadre
     expect(cadre.getAttribute('sandbox')).toBe('') // aucun script du document servi ne s'exécute
     expect(screen.getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
     expect(calepinageApi.calepinages.apercuDocument).toHaveBeenCalledWith(1, 'rapport_etude', { langue: expect.any(String) })

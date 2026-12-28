@@ -1,4 +1,26 @@
-À JUGER : tête de la branche. **Un devis signé garde à la réimpression ce qu'il imprimait. Z1 à Z6, D1, D4 et D5 sont faits ; D2 et D3 étaient déjà livrés par l'autre session cloud.** Il ne me reste rien de ta liste. Aucune base réelle lue, aucun essai sur un vrai écran.
+À JUGER : tête de la branche. **Un devis signé garde à la réimpression ce qu'il imprimait. Z1 à Z6, D1, D4 et D5 sont faits ; D2 et D3 étaient déjà livrés par l'autre session cloud.** **E1 et E2 sont faits.** Il ne me reste rien de ta liste. Aucune base réelle lue ; E1 est mesuré dans Chromium hors de l'ERP, à rejouer chez toi.
+
+## E1 (ACAL1726, L93H-2) : la page 1 du rapport d'étude, entière (`007f2a0a00`) — ANTÉRIEUR
+
+Deux causes : la feuille avait une taille fixe, quelle que soit la hauteur du cadre ; et l'aperçu recevait le rapport entier d'un seul tenant. La feuille se règle maintenant sur la hauteur du cadre, et seule la page de garde est montrée, dans les marges du PDF.
+
+| Cadre | Feuille avant | Feuille après |
+|---|---|---|
+| 320 × 348 (ton 853) | 304 × 430, 82 px coupés | **246 × 348, 0 coupé** |
+| 320 × 404 (ton 752) | 304 × 430, 26 px coupés | **286 × 404, 0 coupé** |
+| 320 × 440 | 304 × 430 | 304 × 430 |
+
+- **Même page que le fichier :** j'ai rendu un vrai rapport de 21 pages et posé sa page 1 à côté de l'aperçu. Même contenu, mêmes places à 3 px près. Seule la mention « page 1 / 21 » manque dans l'aperçu.
+- **Autres cartes :** un plan en paysage garde exactement sa taille (304 × 215). Une page en portrait, comme la note de calcul (430 dans 422), n'est plus rognée non plus. À 1280, 820 et 390 px, rien ne change.
+
+## E2 (ACAL935, L93F-7) : devis envoyé à quantité saisie
+
+La version suivante d'un devis envoyé était exemptée du refus, exprès, depuis le lot 93 (J1). L'exemption est retirée, à l'aperçu comme à la confirmation. Réponse : 409 `quantite_a_corriger`, la même phrase que sur un brouillon, qui nomme « Quantité ».
+
+- **Le devis envoyé ne bouge pas**, aucune version n'est créée, le calepinage reste lié au devis envoyé : le test compare lignes, total, étude, nombre de devis et lien, avant et après.
+- **À l'écran**, plus de bouton « Créer la version 2 » : « Ce devis a déjà été envoyé : il ne change pas, et aucune version ne sera créée. », puis le refus. Le bouton « Corriger la quantité dans le devis » vient de la branche de cloud B et lit le même code.
+- **Aussi concerné :** un devis envoyé à deux options, toutes deux sous la pose, est refusé de même (D-ACAL-402).
+- **Pas touché :** la publication par l'assistant garde son comportement, sur un envoyé comme sur un brouillon (un avertissement, pas un refus).
 
 ## Devis SIGNÉS : avant et après, constat par constat
 
@@ -75,6 +97,8 @@ OK
 | `cc2ad51405`, `df8b07f8ec` | L93F-20 | **ANTÉRIEUR** |
 | `f6f08dee5f` | L93F-15 | **ANTÉRIEUR** |
 | `e3fcc39316` | D5, L93G-22 | **ANTÉRIEUR** |
+| `007f2a0a00` | E1, L93H-2 | **ANTÉRIEUR** |
+| « L93F-7 (D-ACAL-402)… » | E2 | **INTRODUIT** par `af7330a908` pour le refus manquant sur un envoyé ; la version 2 à l'identique existait déjà |
 | `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
 | `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
 
@@ -104,9 +128,10 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 ## Tests
 
+- **E2 :** les sept modules qui touchent la mise à jour d'un devis et la version suivante, 313 sur 313. **E1 :** 113 sur 113 à l'étape Documents.
 - **Signés, Z6 et D5 :** `test_acal_ecart_devis` 74 sur 74, `test_chiffrage_conception` 33 sur 33, `test_calx46_calepinage_du_devis` 30 sur 30, `test_selector_calepinage` 15 sur 15, `test_apdf_options_relayees` 8 sur 8. Chaque test neuf est rouge sans son correctif.
 - `CarteConceptionDuLeadTest` (ACAL2147) passe de `test_acal_ecart_devis.py`, arrivé au mur des 2 000 lignes, à `test_acal_cible_lead.py`, sans changement.
-- `test_conception_lead` (219) et `test_pv78_conception_lead` (76) sont **en cours** pour L93F-15 au moment de cette poussée ; résultat à la prochaine.
+- **L93F-15 :** `test_conception_lead` 219 sur 219 et `test_pv78_conception_lead` 76 sur 76.
 - **Serveur, 2 824 tests liés au devis et au calepinage : 2 822 passent.** Les deux échecs viennent de `test_acal_liste_forme.py`. Le tri par titre échoue aussi sur `main` ici. L'autre attend un numéro à quatre chiffres, et ma base d'essai en est à 12148 ; il passe sur `main` avec une base plus neuve.
 - Cette passe a tourné avant `277a44dbd1` ; les 340 tests les plus proches sont repassés après, tous verts.
 - **Écran devis :** 1 941 verts sur 1 943 ; les deux rouges venaient de mon changement et de tests trop pressés, corrigés, et leur fichier repasse en entier (29 sur 29). **Calepinage :** 4 585 verts avant ces points.
