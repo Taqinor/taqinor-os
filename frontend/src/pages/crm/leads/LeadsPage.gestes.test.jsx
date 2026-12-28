@@ -30,6 +30,7 @@ import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { documentContrat } from '../../../test/fixtures/contractSamples'
+import { mockMatchMedia } from '../../../test/matchMedia'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 
@@ -551,6 +552,23 @@ describe('LeadsPage — sélectionnés non affichés', () => {
       </>,
     )
     expect(compte()).toBe('312 sélectionnés, dont 262 non affichés')
+  })
+
+  it('au téléphone : « Annuler » à côté du compte, export et autres gestes sous « ⋯ »', async () => {
+    mockMatchMedia(true)
+    const onExport = vi.fn()
+    render(<BulkActionBar count={2} canDelete onAction={vi.fn()} onExport={onExport} onClear={vi.fn()} />)
+    const barre = screen.getByRole('region', { name: 'Actions en masse' })
+    expect(within(barre).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent.trim()))
+      .toEqual(['Annuler', 'Responsable', 'Étape', 'Archiver', 'Plus d\'actions en masse'])
+    await userEvent.click(within(barre).getByRole('button', { name: 'Plus d\'actions en masse' }))
+    expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent.trim())).toEqual([
+      'Exporter Excel', 'Canal', 'Priorité', 'Tag', 'Relance', 'Planifier activité', 'Perdu',
+      'WhatsApp en masse', 'Restaurer', 'Supprimer',
+    ])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Exporter Excel' }))
+    expect(onExport).toHaveBeenCalledTimes(1)
+    mockMatchMedia(false)
   })
 })
 

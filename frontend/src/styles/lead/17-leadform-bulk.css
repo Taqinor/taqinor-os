@@ -86,3 +86,12 @@
     margin-top: 12px;
   }
 }
+/* Au téléphone, la sélection tient sur deux lignes : le compte et « Annuler »,
+   puis les gestes les plus fréquents et « ⋯ ». Tout se touche sur 44 px. */
+@media (max-width: 768px) {
+  .lp-page .lp-selection .bulk-bar { gap: 4px; padding-inline: 10px; }
+  .lp-page .lp-selection .bulk-bar-count { flex: 1; min-width: 0; white-space: normal; }
+  .lp-page .lp-selection .bulk-bar-clear { min-height: 44px; }
+  .lp-page .lp-selection .bulk-bar-actions button { min-width: 44px; }
+  .bulk-menu [role="menuitem"] { min-height: 44px; }
+}
