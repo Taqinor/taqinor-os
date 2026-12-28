@@ -2415,6 +2415,10 @@
 .cal-client-plan[data-fond='ciel'] { overflow: visible; }
 .cal-tel-carte-toit .cal-client-plan[data-fond='ciel'] { top: 56px; height: calc(100% - 95px); }
 .cal-client-plan[data-fond='ciel'] .cal-client-pan { fill: color-mix(in srgb, var(--cal-or-trait) 8%, transparent); stroke-width: 2px; }
+/* ACAL1836 (M2) — sans vue du ciel (aucune clé, ouvert hors ligne), le schéma reste un toit vu d'en haut : le sol, les tuiles si le toit est en pente. */
+.cal-tel-carte-toit[data-toit] { background: linear-gradient(to bottom, var(--cal-sol-haut), var(--cal-sol-bas)); }
+.cal-tel-carte-toit[data-toit] .cal-client-pan { fill: var(--cal-papier); }
+.cal-tel-carte-toit[data-toit='pente'] .cal-client-pan { fill: color-mix(in srgb, var(--cal-refus) 42%, var(--cal-papier)); }
 .cal-client-poignee { fill: white; stroke: var(--cal-or-trait); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .cal-tel-credit { position: absolute; right: 8px; bottom: 43px; padding: 0 5px; border-radius: 5px; background: color-mix(in srgb, var(--cal-surface) 80%, transparent); font: 500 10px/14px var(--font-brand); color: var(--cal-texte-1); }
 .cal-tel-carte-vide { position: absolute; inset: 96px 24px auto 24px; margin: 0; text-align: center; font: 500 0.875rem/1.4 var(--font-brand); color: var(--cal-texte-2); }
@@ -2466,10 +2470,11 @@
 .cal-tel-projet-titre { font-family: var(--cal-police-titre); font-weight: 600; font-size: 1rem; line-height: 1.2; letter-spacing: -0.01em; }
 .cal-tel-projet-ligne {
   font-size: 0.75rem;
+  line-height: 1.2;
   color: var(--cal-texte-2);
-  white-space: nowrap;
+  /* ACAL1836 (M2) — à côté de « Hors ligne », un nom long se lit sur deux lignes : l'en-tête garde ses 58 px. */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 .cal-tel-pastille {
   flex: none;
@@ -2725,10 +2730,11 @@
 .cal-tel-explication > summary { list-style: none; }
 .cal-tel-explication > summary::-webkit-details-marker { display: none; }
 .cal-tel-explication-q {
-  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px 0 -6px auto;
+  display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
   border-radius: 22px; cursor: pointer; font-weight: 700; color: var(--cal-texte-2);
 }
-.cal-tel-explication { display: flex; flex-direction: column; gap: 8px; }
+.cal-tel-explication-titre { display: flex; align-items: center; margin: -11px 0; cursor: pointer; }
+.cal-tel-explication[open] { display: flex; flex-direction: column; gap: 8px; }
 .cal-tel-explication[open] .cal-tel-explication-q { color: var(--cal-texte-1); }
 .cal-tel-erreur { margin: 0; font-size: 0.875rem; color: var(--destructive); }
 /* ACAL1812 — la réponse de « Terminer le relevé » : une bannière ENTRE le corps défilant et le pied fixe (jamais sous la
@@ -2754,7 +2760,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  background: color-mix(in srgb, var(--cal-lien) 9%, var(--cal-surface));
+  background: var(--cal-info-fond);
   border-radius: var(--cal-rayon-pile);
   font-size: 0.8125rem;
   line-height: 1.45;
@@ -2762,7 +2768,7 @@
 .cal-tel-note svg { flex: none; color: var(--cal-lien); }
 /* Lot 64 (B62-G4-F2) — la note hors ligne, hors du corps défilant : posée au-dessus du pied, aux marges du corps. */
 .cal-tel-feuille > .cal-tel-note { flex: none; margin: 0 16px 8px; }
-.cal-tel-note span { color: var(--cal-texte-1); }
+.cal-tel-note span { color: var(--cal-info-texte); }
 
 /* ── Pied : « Voir en 3D » à filet, l'action dorée (54 px, rayon 15) ────────── */
 .cal-tel-pied {

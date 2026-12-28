@@ -60,7 +60,7 @@ const { TYPES_BINAIRES_VIDES_A_LA_DECONNEXION, emitAuthLogout } = await import('
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
 const { default: ReleveVisite } = await import('./ReleveVisite')
-const { tuilesDuCiel } = await import('./releveTelephone')
+const { dessinDuReleve, tuilesDuCiel } = await import('./releveTelephone')
 const { default: PanneauReleve } = await import('../atelier/PanneauReleve')
 
 let enLigne = true
@@ -843,6 +843,10 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(images[0].getAttribute('href')).toMatch(/^https:\/\/api\.maptiler\.com\/tiles\/satellite-v2\/19\/\d+\/\d+\.jpg\?key=cle-essai$/)
     expect(plan().querySelectorAll('.cal-client-poignee')).toHaveLength(4)
     expect(screen.getByTestId('releve-credit-carte')).toHaveTextContent('© MapTiler © OpenStreetMap')
+    // M2 — le réseau tombe : la vue déjà obtenue reste sous le toit.
+    enLigne = false
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(plan().querySelectorAll('image')).toHaveLength(images.length)
     fireEvent.error(images[0])
     await waitFor(() => expect(plan().querySelector('image')).toBeNull())
     expect(screen.queryByTestId('releve-credit-carte')).toBeNull()
@@ -1040,6 +1044,18 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     rendre()
     expect(await screen.findByTestId('releve-cote-longueur')).toHaveClass('cal-tel-cote-largeur') // à droite, contre le côté vertical
     expect(screen.getByTestId('releve-cote-largeur')).toHaveClass('cal-tel-cote-longueur')
+  })
+
+  it('ACAL1836 (M2) — corriger 12,4 en 12,5 garde le toit et ses panneaux ; le « ? » est dans la ligne du titre « Mesures »', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
+    rendre()
+    await screen.findByTestId('client-plan')
+    expect(within(screen.getByTestId('releve-cotes-explication')).getByRole('heading', { name: 'Mesures' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: 'Mesures' })).toHaveLength(1)
+    const repere = { Longueur: 12.4, Largeur: 8.6 }
+    const plan = { minX: 0, maxX: 12.4, minY: 0, maxY: 8.6, modules: [[]] }
+    expect(dessinDuReleve({ plan, cotesToit: repere, longueur: '12.5', largeur: '8.6' })).toMatchObject({ plan, source: 'atelier', montrerLongueur: true, montrerLargeur: true })
+    expect(dessinDuReleve({ plan, cotesToit: repere, longueur: '14', largeur: '8.6' }).source).toBe('releve')
   })
 
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {
