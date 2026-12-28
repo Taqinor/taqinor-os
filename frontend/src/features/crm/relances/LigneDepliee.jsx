@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Check, Copy } from 'lucide-react'
-import useEstTelephone from '../../../hooks/useEstTelephone'
 import { telHref } from '../../../lib/contactLinks'
 import { jourMoisCasablanca } from './brouillonTouche'
 import { numeroLisible } from './marqueSuivi'
@@ -10,11 +9,10 @@ import { typeEtape } from './parcours'
    champs servis sont écrits : la file ne sert ni le montant du devis ni l'étape de la fiche, ils n'y
    sont donc pas. */
 function Numero({ numero, sansContact }) {
-  const telephone = useEstTelephone()
   const [copie, setCopie] = useState(null)
   const affiche = numeroLisible(numero)
   const lien = sansContact ? null : telHref(numero)
-  const copiable = !sansContact && !telephone && typeof navigator.clipboard?.writeText === 'function'
+  const copiable = !sansContact && typeof navigator.clipboard?.writeText === 'function'
   const copier = () => navigator.clipboard.writeText(affiche).then(() => setCopie(affiche), () => setCopie(null))
   const fait = copie === affiche
   const Picto = fait ? Check : Copy

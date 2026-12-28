@@ -169,6 +169,21 @@ describe('LigneSuivi — la ligne dépliée', () => {
   })
 })
 
+describe('LigneSuivi — la ligne ouverte au téléphone', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine; delete navigator.clipboard })
+
+  it('la ligne se dit ouverte (son fond couvre le tout) et « Copier » reste offert', () => {
+    mockMatchMedia(true)
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn(() => Promise.resolve()) } })
+    monter()
+    const li = ligne()
+    expect(li).not.toHaveAttribute('data-ouverte')
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    expect(li).toHaveAttribute('data-ouverte', 'oui')
+    expect(within(screen.getByTestId('ligne-depliee')).getByRole('button', { name: 'Copier le numéro' })).toBeInTheDocument()
+  })
+})
+
 describe('LigneSuivi — l’arabe reste isolé', () => {
   it('un nom en arabe, un numéro et une date gardent chacun leur sens de lecture', () => {
     const nom = 'فاطمة الزهراء العلوي'
