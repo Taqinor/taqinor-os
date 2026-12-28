@@ -1645,9 +1645,8 @@ class ForecastEntry(TenantModel):
     @property
     def montant_effectif(self):
         """Montant retenu pour l'agrégation forecast : ``montant_prevu`` posé
-        explicitement, sinon le devis RETENU du lead (L5F-284 :
-        ``devis_retenu.devis_retenu``), sinon ``Lead.montant_estime``
-        (XSAL7), sinon zéro."""
+        explicitement, sinon le devis RETENU du lead (L5F-284,
+        ``devis_retenu``), sinon ``Lead.montant_estime`` (XSAL7), sinon zéro."""
         from decimal import Decimal
         if self.montant_prevu is not None:
             return self.montant_prevu
