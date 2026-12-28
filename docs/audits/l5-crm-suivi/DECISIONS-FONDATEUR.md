@@ -19,6 +19,7 @@ Réponses données avec l'outil de question, après la maquette redessinée (« 
 | D-SUIVI-13 | (28/12) Accès aux autres rôles sur l'ERP d'essai | La session suivi peut lire `C:/dev/taqinor-pile-revue/comptes.txt` et se connecter avec les comptes anon_* sur l'ERP d'essai seulement ; rien n'est recopié ailleurs. |
 | D-SUIVI-14 | (28/12) Fiches des comptes B, C, D vers le compte A | Liste à blanc maintenant, en lecture seule sur la production ; rien n'est modifié avant qu'il l'ait vue. |
 | D-SUIVI-15 | (28/12) Qui compte comme recrue (script d'appel entier) ? | Tout compte commercial créé depuis moins de quatre semaines ; il passe ensuite tout seul à la forme courte. Les raisons de « Froid » et les motifs de « Perdue » restent ceux de la maquette, sans objection de sa part. |
+| D-SUIVI-16 | (28/12) Cadre des trois écrans du suivi (file, cockpit, cockpit d'équipe), alors que la fiche et la liste gardent le menu et le bandeau de l'ERP (décision du même jour, 12:45 UTC, à la session fiche) | Plein écran comme la maquette : les trois écrans du suivi prennent leur propre rail et leur propre bandeau au bureau, comme le calepinage. La fiche et la liste gardent le cadre de l'ERP. Le fondateur a choisi en connaissant l'écart de comportement entre les deux. |
 
 Les choix de `maquette/CHOIX-PRIS.md` sur les raisons de « Froid », les motifs de « Perdue » et la recrue sont tranchés par D-SUIVI-15 (28/12).
 
