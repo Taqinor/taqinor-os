@@ -226,8 +226,8 @@
      devenaient une) ; le lien « Devis lié » garde 24 px de haut utile, le bouton ses 52 px. */
   .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-pied-texte { display: contents; }
   .cdoc-ecran .cdoc-pied-texte > .cdoc-note { flex: 1 0 100%; }
-  .cdoc-ecran .cdoc-pied-texte > .cdoc-legende { flex: 1 1 0; min-width: 0; }
-  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: 60%; }
+  .cdoc-ecran .cdoc-pied-texte > .cdoc-legende { flex: 1 0 auto; flex-wrap: nowrap; white-space: nowrap; } /* M7 : la légende tient sur sa ligne */
+  .cdoc-ecran .cdoc-pret > .cdoc-pied > .cdoc-devis { flex: none; max-width: min(60%, calc(100% - 256px)); }
   .cdoc-ecran .cdoc-devis > [data-testid='cal-bouton-devis'] { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; }
   .cdoc-ecran .cdoc-devis a { min-height: 28px; }
   /* Bandeau de carte au-dessus du cadre (728 px au lieu de 796) : la colonne de droite suivait la FENÊTRE (100dvh − 104 px) et gardait
@@ -1089,7 +1089,7 @@
 @media (min-width: 901px) {
   .cdoc-pret > .cdoc-pied {
     position: sticky; bottom: 0; z-index: 1; background: var(--cal-surface);
-    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0 0 var(--cal-rayon-carte) var(--cal-rayon-carte);
+    padding-bottom: 20px; margin-bottom: -20px; border-radius: 0; /* lot 93 : collé, un coin arrondi laissait voir le texte qui défile dessous */
   }
 }
 
