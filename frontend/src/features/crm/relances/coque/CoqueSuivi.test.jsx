@@ -13,6 +13,10 @@ import { mockMatchMedia } from '../../../../test/matchMedia'
 import CoqueSuivi from './CoqueSuivi'
 import Piece from './Piece'
 
+vi.mock('../../../../components/layout/NotificationBell', () => ({
+  default: () => <button type="button">Notifications</button>,
+}))
+
 function rendre({ cfg = config, role = 'admin', permissions = [], chemin = '/crm/relances', ...props } = {}) {
   const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
   return render(
@@ -144,6 +148,11 @@ describe('Coque du suivi', () => {
     rendre({ faites: 1, total: 2, onVoirFait: voir })
     fireEvent.click(screen.getByRole('button', { name: /1 faite sur 2/ }))
     expect(voir).toHaveBeenCalledTimes(1)
+  })
+
+  it('le cadre de l’ERP remplacé, la cloche est à un clic dans le bandeau', async () => {
+    rendre()
+    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Notifications' })).toBeInTheDocument()
   })
 
   it('au téléphone : ni bandeau, ni rail, ni second repère main', () => {

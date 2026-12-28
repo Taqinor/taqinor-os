@@ -1,7 +1,11 @@
+import { Suspense, lazy } from 'react'
 import useEstTelephone from '../../../../hooks/useEstTelephone'
 import BandeauSuivi from './BandeauSuivi'
 import RailCrm from './RailCrm'
 import AideSuivi from './AideSuivi'
+
+/* La cloche du cadre de l'ERP, telle quelle : la coque remplace ce cadre au bureau. */
+const NotificationBell = lazy(() => import('../../../../components/layout/NotificationBell'))
 
 /* L5S-206 — coque du suivi : fond papier, bandeau flottant, rail, puis les pièces
    blanches de l'écran (`Piece`). Pose la portée des jetons du CRM (`.crm-jetons`).
@@ -19,7 +23,11 @@ export default function CoqueSuivi({ config, children, actions = null, ...bandea
   }
   return (
     <div className="crm-jetons cs-coque" data-cadre="plein">
-      <BandeauSuivi {...bandeau} actions={<>{actions}<AideSuivi /></>} />
+      <BandeauSuivi {...bandeau} actions={<>
+        {actions}
+        <Suspense fallback={null}><NotificationBell /></Suspense>
+        <AideSuivi />
+      </>} />
       <RailCrm config={config} />
       <main className="cs-corps">{children}</main>
     </div>
