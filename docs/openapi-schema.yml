@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5553, operations: 8439, components: 4345}
+counts: {paths: 5553, operations: 8439, components: 4347}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -8675,6 +8675,7 @@ query_params:
   get /api/django/crm/leads/mesure-cadence/: jours
   get /api/django/crm/leads/relances/: scope
   get /api/django/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/django/crm/leads/sla-breach/: limit resume
   post /api/django/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/django/crm/leads/{id}/client-match/: ordering search
   get /api/django/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -9551,6 +9552,7 @@ query_params:
   get /api/v1/crm/leads/mesure-cadence/: jours
   get /api/v1/crm/leads/relances/: scope
   get /api/v1/crm/leads/roi-sources/: canal from ordering page page_size search to
+  get /api/v1/crm/leads/sla-breach/: limit resume
   post /api/v1/crm/leads/{id}/appliquer-plan/: ordering page page_size search
   get /api/v1/crm/leads/{id}/client-match/: ordering search
   get /api/v1/crm/leads/{id}/duplicates/: ordering page page_size search
@@ -11097,6 +11099,7 @@ components:
 - CrmLeadMergeRequestRequest
 - CrmLeadMessageVisite
 - CrmLeadRecontactRequestRequest
+- CrmLeadSlaBreach
 - CrmLeadSupprime
 - CrmLeadVisitePassee
 - CrmLeadVisitePlanifiee
@@ -13476,6 +13479,7 @@ components:
 - ReinitialiserMotDePasseReponse
 - ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
+- RelanceEtapeAnnulation
 - RelanceEtapeStatutEnum
 - RelanceImpayeLigne
 - RelanceLog

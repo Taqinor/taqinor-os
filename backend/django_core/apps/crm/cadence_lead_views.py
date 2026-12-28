@@ -8,6 +8,7 @@ fichiers. Sens des imports : ce module lit ``cadence_views`` (le décorateur
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from apps.parametres.models_relance import CADENCES_MOTEUR, Cadence
@@ -25,6 +26,97 @@ from authentication.permissions import HasPermissionOrLegacy, IsAnyRole, IsRespo
 #: l'appel, visite — sont posés par le moteur, jamais démarrés à la main).
 CADENCES_LANCABLES = [
     code for code, _ in Cadence.choices if code not in CADENCES_MOTEUR]
+
+
+def _refus_de_demarrage(lead, cadence):
+    """Les deux refus lus sur la fiche avant tout démarrage (400 cadence
+    inconnue, 409 « ne plus contacter »), ou ``None``."""
+    # PARAM-CADENCE (25/09/2026) — « Après l'appel » et « Visite
+    # technique » sont les gabarits des étapes que le MOTEUR pose, jamais
+    # un plan qu'on démarre sur un lead.
+    if cadence not in CADENCES_LANCABLES:
+        return Response(
+            {'cadence': 'Cadence inconnue. Choisir parmi : '
+                        + ', '.join(CADENCES_LANCABLES) + '.'},
+            status=status.HTTP_400_BAD_REQUEST)
+    if lead.ne_plus_contacter:
+        return Response(
+            {'detail': 'Lead marqué « ne plus contacter ».'},
+            status=status.HTTP_409_CONFLICT)
+    return None
+
+
+def _demarrer_le_suivi(request, lead, cadence):
+    """CAD51/CAD55 — les questions d'avant le démarrage (devis à citer, cadence
+    remplacée, motif), puis le lancement du plan."""
+    from .cadence_initialisation import (
+        OUI, DevisHorsRelance, devis_pour_relance, remplacement_a_confirmer)
+    confirme = request.data.get('confirmer_remplacement') in OUI
+    motif = str(request.data.get('motif') or '').strip()
+    try:
+        devis, questions, erreurs = devis_pour_relance(
+            lead, cadence, request.data)
+    except DevisHorsRelance:
+        return Response(
+            {'detail': "Ce devis n'est pas un devis envoyé de ce "
+                       'lead, en attente de réponse.',
+             'erreurs': {'devis': [
+                 "Ce devis n'est pas un devis envoyé de ce lead, "
+                 'en attente de réponse.']}},
+            status=status.HTTP_404_NOT_FOUND)
+    apercu, message, messages = remplacement_a_confirmer(
+        lead, cadence, devis, confirme, questions, erreurs)
+    if questions:
+        return Response(
+            {'detail': ' '.join(messages), 'erreurs': erreurs,
+             **questions},
+            status=status.HTTP_409_CONFLICT)
+    if apercu is not None and not motif:
+        return Response(
+            {'detail': "Le motif d'arrêt est obligatoire.",
+             'erreurs': {'motif': [
+                 "Le motif d'arrêt est obligatoire : " + message]},
+             'remplacement': apercu},
+            status=status.HTTP_409_CONFLICT)
+    return _lancer_le_plan(
+        request, lead, cadence=cadence, devis=devis,
+        motif_remplacement=motif if apercu is not None else '')
+
+
+def _lancer_le_plan(request, lead, *, cadence, devis, motif_remplacement):
+    """Crée le plan et rend ses étapes (200), ou le 409 du conflit."""
+    from .cadence_plan import (
+        CadenceActiveConflit,
+        CadenceRemplacementAConfirmer,
+        initialiser_plan_relance,
+    )
+    try:
+        etapes = initialiser_plan_relance(
+            lead, request.user, cadence=cadence, devis=devis,
+            exiger_confirmation=True, motif_remplacement=motif_remplacement)
+    except CadenceRemplacementAConfirmer as exc:
+        # Course : une cadence est apparue entre l'aperçu et l'écriture.
+        return Response(
+            {'detail': str(exc),
+             'erreurs': {'confirmer_remplacement': [str(exc)]},
+             'remplacement': exc.apercu},
+            status=status.HTTP_409_CONFLICT)
+    except CadenceActiveConflit as exc:
+        # CADX (fondateur 15/09/2026) — jamais deux cadences en
+        # parallèle : le refus NOMME le champ et dit le geste à faire
+        # (« Arrêter la cadence » d'abord).
+        return Response({'erreurs': {'cadence': [str(exc)]}},
+                        status=status.HTTP_409_CONFLICT)
+    return Response(
+        RelanceEtapeSerializer(
+            etapes, many=True, context={'request': request}).data,
+        status=status.HTTP_200_OK)
+
+
+class _PlacementSuspendu(APIException):
+    # ACRM47 — 503 ``{detail}`` (contrat ACRM61) ; LEVÉE, pas renvoyée, pour
+    # ne pas entrer ``detail`` dans la forme du rapport.
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
 
 class LeadCadenceActionsMixin:
@@ -133,80 +225,13 @@ class LeadCadenceActionsMixin:
         true`` lance quand même. Les questions en attente partent ENSEMBLE
         dans un seul 409.
         Forme : ``contract_samples/lead_relance_initialiser.json``."""
-        from apps.parametres.models_relance import CADENCES_MOTEUR, Cadence
-
         lead = self.get_object()
         # api-fuzz PR #1176 — un corps tableau levait ``.get`` (500) : 400.
         cadence = (corps_objet(request).get('cadence') or Cadence.CONTACT)
-        # PARAM-CADENCE (25/09/2026) — « Après l'appel » et « Visite
-        # technique » sont les gabarits des étapes que le MOTEUR pose, jamais
-        # un plan qu'on démarre sur un lead.
-        plans = [c for c, _ in Cadence.choices if c not in CADENCES_MOTEUR]
-        if cadence not in plans:
-            return Response(
-                {'cadence': 'Cadence inconnue. Choisir parmi : '
-                            + ', '.join(plans) + '.'},
-                status=status.HTTP_400_BAD_REQUEST)
-        if lead.ne_plus_contacter:
-            return Response(
-                {'detail': 'Lead marqué « ne plus contacter ».'},
-                status=status.HTTP_409_CONFLICT)
-        from .cadence_initialisation import (
-            OUI, DevisHorsRelance, devis_pour_relance, remplacement_a_confirmer)
-        from .cadence_plan import (
-            CadenceActiveConflit,
-            CadenceRemplacementAConfirmer,
-            initialiser_plan_relance,
-        )
-        confirme = request.data.get('confirmer_remplacement') in OUI
-        motif = str(request.data.get('motif') or '').strip()
-        try:
-            devis, questions, erreurs = devis_pour_relance(
-                lead, cadence, request.data)
-        except DevisHorsRelance:
-            return Response(
-                {'detail': "Ce devis n'est pas un devis envoyé de ce "
-                           'lead, en attente de réponse.',
-                 'erreurs': {'devis': [
-                     "Ce devis n'est pas un devis envoyé de ce lead, "
-                     'en attente de réponse.']}},
-                status=status.HTTP_404_NOT_FOUND)
-        apercu, message, messages = remplacement_a_confirmer(
-            lead, cadence, devis, confirme, questions, erreurs)
-        if questions:
-            return Response(
-                {'detail': ' '.join(messages), 'erreurs': erreurs,
-                 **questions},
-                status=status.HTTP_409_CONFLICT)
-        if apercu is not None and not motif:
-            return Response(
-                {'detail': "Le motif d'arrêt est obligatoire.",
-                 'erreurs': {'motif': [
-                     "Le motif d'arrêt est obligatoire : " + message]},
-                 'remplacement': apercu},
-                status=status.HTTP_409_CONFLICT)
-        try:
-            etapes = initialiser_plan_relance(
-                lead, request.user, cadence=cadence, devis=devis,
-                exiger_confirmation=True,
-                motif_remplacement=motif if apercu is not None else '')
-        except CadenceRemplacementAConfirmer as exc:
-            # Course : une cadence est apparue entre l'aperçu et l'écriture.
-            return Response(
-                {'detail': str(exc),
-                 'erreurs': {'confirmer_remplacement': [str(exc)]},
-                 'remplacement': exc.apercu},
-                status=status.HTTP_409_CONFLICT)
-        except CadenceActiveConflit as exc:
-            # CADX (fondateur 15/09/2026) — jamais deux cadences en
-            # parallèle : le refus NOMME le champ et dit le geste à faire
-            # (« Arrêter la cadence » d'abord).
-            return Response({'erreurs': {'cadence': [str(exc)]}},
-                            status=status.HTTP_409_CONFLICT)
-        return Response(
-            RelanceEtapeSerializer(
-                etapes, many=True, context={'request': request}).data,
-            status=status.HTTP_200_OK)
+        refus = _refus_de_demarrage(lead, cadence)
+        if refus is not None:
+            return refus
+        return _demarrer_le_suivi(request, lead, cadence)
 
     # ENF11 (api-fuzz-full 24/10) : textes STRICTS — motif non blanc et
     # cadences « sans caractère nul » (le serveur refuse le nul en 400 : un
@@ -311,14 +336,7 @@ class LeadCadenceActionsMixin:
                 {'limite': f'Entier attendu entre 1 et {PLACEMENT_LOT_MAX} '
                            f'(défaut {PLACEMENT_LOT_DEFAUT}).'})
         # ALEA25 — borné par la portée du viewset (société + équipe).
-        from rest_framework.exceptions import APIException
-
         from .cadence_placement import PlacementImpossible
-
-        class _PlacementSuspendu(APIException):
-            # ACRM47 — 503 ``{detail}`` (contrat ACRM61) ; LEVÉE, pas
-            # renvoyée, pour ne pas entrer ``detail`` dans la forme du rapport.
-            status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
         try:
             rapport = placer_anciens_leads(

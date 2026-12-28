@@ -131,3 +131,100 @@ class LeadDetailChatterRecentTests(AssertQueryBudgetMixin, TestCase):
         with self.assertMaxQueries(16):
             resp = self.api.get(self._detail_url())
         self.assertEqual(resp.status_code, 200)
+
+    # ── Budget de requêtes d'une ÉCRITURE de la fiche ────────────────────────
+    # Mesuré en régime permanent : le même geste est d'abord joué sur un autre
+    # lead de la société (caches de processus et réglages de la société lus une
+    # première fois), puis mesuré. Les nombres sont ceux mesurés à l'écriture
+    # du test : une requête de plus dans `perform_update` fait échouer.
+
+    def _patch_mesure(self, corps_de, plafond):
+        temoin = Lead.objects.create(
+            company=self.company, nom='LW30 Témoin', owner=self.owner,
+            telephone='+212661000091')
+        Lead.objects.filter(pk=self.lead.pk).update(telephone='+212661000090')
+        resp = self.api.patch(
+            f'/api/django/crm/leads/{temoin.id}/', corps_de(temoin),
+            format='json')
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+        with self.assertMaxQueries(plafond):
+            resp = self.api.patch(
+                self._detail_url(), corps_de(self.lead), format='json')
+        self.assertEqual(resp.status_code, 200, getattr(resp, 'data', resp))
+
+    def test_patch_d_un_champ_dans_son_budget(self):
+        """Mesuré le 27/12/2026 : 60 requêtes pour un PATCH d'un seul champ."""
+        self._patch_mesure(lambda lead: {'ville': 'Rabat'}, 60)
+
+    def test_patch_d_etape_dans_son_budget(self):
+        """Mesuré le 27/12/2026 : 83 requêtes pour un PATCH qui fait avancer
+        l'étape (clé lue dans `apps.crm.stages`, miroir de STAGES.py)."""
+        from apps.crm import stages
+        self._patch_mesure(lambda lead: {'stage': stages.CONTACTED}, 83)
+
+    # ── L5F-277 — l'historique départage deux lignes de même instant ────────
+
+    def test_historique_departage_le_meme_instant_par_l_identifiant(self):
+        """Deux lignes écrites au MÊME instant (une horloge figée en test, ou
+        deux écritures dans la même microseconde) sortaient dans un ordre
+        laissé à la base. La plus récente (identifiant le plus grand) sort
+        d'abord, comme avec deux instants distincts."""
+        import datetime
+
+        from django.utils import timezone
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        LeadActivity.objects.filter(lead=self.lead).update(created_at=instant)
+        r = self.api.get(self._detail_url() + 'historique/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [ligne['id'] for ligne in r.data],
+            [ligne.pk for ligne in reversed(lignes)])
+
+    def test_chatter_recent_departage_le_meme_instant_par_l_identifiant(self):
+        """L5F-277 (jumeau) — même règle pour ``chatter_recent`` de la fiche :
+        à instant égal, la ligne la plus récente sort d'abord."""
+        import datetime
+
+        from django.utils import timezone
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        # Réécrites une à une dans le désordre : l'ordre physique de la base
+        # n'est alors ni croissant ni décroissant.
+        for i in (3, 0, 5, 1, 4, 2):
+            LeadActivity.objects.filter(pk=lignes[i].pk).update(
+                created_at=instant)
+        r = self.api.get(self._detail_url())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(
+            [ligne['id'] for ligne in r.data['chatter_recent']],
+            [ligne.pk for ligne in reversed(lignes)])
+
+    def test_enveloppe_departage_le_meme_instant_par_l_identifiant(self):
+        """L5F-283 — même règle pour l'enveloppe uniforme du chatter (lue par
+        ``selectors`` ; aucune route HTTP ne la sert)."""
+        import datetime
+
+        from django.utils import timezone
+
+        from apps.crm.selectors import lead_chatter_envelope
+        instant = timezone.make_aware(datetime.datetime(2026, 12, 27, 9, 0))
+        lignes = [
+            LeadActivity.objects.create(
+                company=self.company, lead=self.lead, user=self.owner,
+                kind=LeadActivity.Kind.NOTE, body=f'Même instant {i}')
+            for i in range(6)]
+        for i in (3, 0, 5, 1, 4, 2):
+            LeadActivity.objects.filter(pk=lignes[i].pk).update(
+                created_at=instant)
+        self.assertEqual(
+            [ligne['id'] for ligne in lead_chatter_envelope(self.lead)],
+            [ligne.pk for ligne in reversed(lignes)])

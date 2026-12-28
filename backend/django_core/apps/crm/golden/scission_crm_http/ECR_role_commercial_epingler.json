@@ -1,0 +1,23 @@
+{
+ "appel": "ECR role commercial epingler",
+ "compte": "commercial",
+ "corps": {
+  "attachment_filename": null,
+  "attachment_mime": null,
+  "attachment_url": null,
+  "body": "Note à épingler",
+  "bulk": false,
+  "created_at": "<masque>",
+  "field": null,
+  "field_label": null,
+  "id": "activite?#1",
+  "kind": "note",
+  "new_value": null,
+  "old_value": null,
+  "outcome": "",
+  "pinned": true,
+  "user_nom": "golden-ecr-resp"
+ },
+ "journal": [],
+ "statut": 200
+}

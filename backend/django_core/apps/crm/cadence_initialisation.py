@@ -168,8 +168,8 @@ def _sous_verrou_du_lead(lead_de):
 def _refus_cadence(lead, user, raison):
     """Note chatter expliquant pourquoi AUCUNE cadence n'a été posée.
 
-    Un refus silencieux est le pire des deux mondes : Meryem croit le lead
-    relancé alors qu'il ne l'est pas. Le refus est donc toujours écrit.
+    Un refus silencieux est le pire des deux mondes : la commerciale croit le
+    lead relancé alors qu'il ne l'est pas. Le refus est donc toujours écrit.
 
     FG28/MRY19 — note SYSTÈME (``user=None``), jamais l'utilisateur qui a
     déclenché la création/l'initialisation : même motif que

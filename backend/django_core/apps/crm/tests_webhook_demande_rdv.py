@@ -9,6 +9,7 @@ Gardes prouvées ici (contrat `contract_samples/demande_rdv_site.json`, YBW50) :
   * chaque clé du contrat est mappée par la vue ou listée dans `refus` ;
   * pas de devis automatique (le récepteur taqinor.ma en lance un).
 """
+import datetime
 import hashlib
 import hmac
 import json
@@ -22,6 +23,7 @@ from django.urls import reverse
 
 from authentication.models import Company
 from core.idempotency import ProcessedWebhookEvent
+from testkit.time import frozen
 
 from apps.crm import webhooks
 from apps.crm.models import Lead, LeadActivity
@@ -254,6 +256,15 @@ class TestDemandeRdvWebhook(TestCase):
 
     @override_settings(SITE_RDV_LIMITE_PAR_MINUTE=1)
     def test_limite_par_cle(self):
+        # La limite compte par minute d'horloge : sans heure figée, deux envois
+        # de part et d'autre d'un changement de minute passent tous les deux
+        # (« 201 != 429 », vu en CI). Heure figée au début de la minute courante.
+        debut = datetime.datetime.now(datetime.timezone.utc).replace(
+            second=5, microsecond=0)
+        with frozen(debut):
+            self._limite_par_cle()
+
+    def _limite_par_cle(self):
         self.assertEqual(self.post(corps_valide()).status_code, 201)
         r = self.post(corps_valide())
         self.assertEqual(r.status_code, 429)

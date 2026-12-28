@@ -501,6 +501,8 @@ export const relireListe = () => async (dispatch, getState) => {
   const params = getState().crm?.fetchLeadsParams
   if (params == null) return
   dispatch(listeARelire())
+  // Les paramètres relus sont ceux du dernier appel de la page (`archivedParam`).
+  // parametres-requete: archived
   await dispatch(fetchLeads(JSON.parse(params)))
 }
 

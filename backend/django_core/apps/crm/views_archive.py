@@ -3,7 +3,7 @@ archive YOPSB11), sorti de ``views.py`` (fichier ≥ 2 000 lignes, C20)."""
 
 
 from .models import LeadActivity
-from .serializers import LeadActivitySerializer
+from .serializers_journal import LeadActivitySerializer
 
 
 def historique_avec_archive(request, lead):

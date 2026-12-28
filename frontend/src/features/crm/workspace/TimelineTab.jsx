@@ -1,13 +1,8 @@
-import { useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { Paperclip } from 'lucide-react'
-import { Button, IconButton, HelpTip } from '../../../ui'
-// EZ15 — dictée INLINE navigateur (bureau).
-import {
-  DictationButton, DICTATION_PRIVACY_FR,
-} from '../../../ui/DictationButton'
+import { useMemo, useState, useEffect, useCallback } from 'react'
+import { Button } from '../../../ui'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
-import CallLogPopover from '../CallLogPopover'
+import NoteComposer from './NoteComposer'
 import { TIMELINE_FILTERS, matchesTimelineFilter } from './timelineFiltres'
 import ChatterTimeline from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
@@ -26,7 +21,6 @@ import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, s
 // Historique du lead — le filtre n'est plus retenu d'un lead à l'autre ni d'une session à l'autre (il cachait les
 // notes du client sous « Devis » / « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Tous » ; le
 // choix tient tant que CE lead reste ouvert.
-const NOTE_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
 
 // PACT104 — vocabulaire STRICTEMENT réutilisé de `Lead.Canal` (aucun nouveau
 // jeu de valeurs inventé — même contrat que le serveur, `models.py:282`).
@@ -45,9 +39,6 @@ export default function TimelineTab({
   state, historique, historiqueNonLu, refreshHistorique, composer, setComposer, resetComposer, onAction,
 }) {
   const leadId = state.leadId
-  // MAJEUR2 — un appel journalisé bouge la cadence et peut poser « Relance le » : fiche, frise et historique
-  // sont relus ensemble, l'historique seul laissait l'ancienne relance à l'écran.
-  const apresAppel = onAction ? () => onAction('cadence-refresh') : refreshHistorique
   const peutNoter = useDroitMetier('crm_modifier') // ADRG121 — POST noter exige IsResponsableOrAdmin
 
   // LW30 — `chatter_recent` (embarqué sur le GET du lead) alimente le PREMIER
@@ -182,55 +173,6 @@ export default function TimelineTab({
       .catch((err) => toastError(errorMessageFrom(err, "L'action n'a pas pu être effectuée — réessayez.")))
   }, [leadId, refreshHistorique])
 
-  // ── Composer (note + pièce jointe VX111 + CallLogPopover) — état MOTEUR ──
-  const noteFileInputRef = useRef(null)
-  const [posting, setPosting] = useState(false)
-  const [callLogOpen, setCallLogOpen] = useState(false)
-
-  /* ORDRE FONDATEUR 2026-08-01 — la zone de note grandit avec ce qu'on y
-     écrit. On remet la hauteur à `auto` AVANT de lire `scrollHeight` : sans
-     ça on mesure la hauteur qu'on a soi-même posée au frame précédent, et le
-     champ ne peut plus jamais RÉTRÉCIR (l'erreur classique de l'autosize).
-     Les BORNES ne sont pas ici : `min-height`/`max-height` vivent en CSS, en
-     `em`, donc solidaires de la taille de police et du zoom — et c'est le
-     `max-height` qui produit le défilement interne au-delà de ~8 lignes,
-     sans aucun calcul de lignes en JS. `useLayoutEffect` (et non `useEffect`)
-     : la mesure se fait avant la peinture, le champ ne saute jamais. */
-  const noteRef = useRef(null)
-  useLayoutEffect(() => {
-    const el = noteRef.current
-    if (!el) return
-    el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
-  }, [composer.note])
-
-  const postNote = useCallback(() => {
-    if (!leadId) return
-    const body = (composer.note || '').trim()
-    if (!body && !composer.file) return
-    setPosting(true)
-    const done = () => {
-      resetComposer()
-      if (noteFileInputRef.current) noteFileInputRef.current.value = ''
-      refreshHistorique?.()
-      setPosting(false)
-    }
-    const fail = (err) => {
-      toastError(errorMessageFrom(err, "La note n'a pas pu être enregistrée — réessayez."))
-      setPosting(false)
-    }
-    if (composer.file) {
-      const form = new FormData()
-      form.append('body', body)
-      form.append('file', composer.file)
-      api.post(`/crm/leads/${leadId}/noter/`, form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      }).then(done).catch(fail)
-    } else {
-      api.post(`/crm/leads/${leadId}/noter/`, { body }).then(done).catch(fail)
-    }
-  }, [leadId, composer, resetComposer, refreshHistorique])
-
   const rate = (cle) => lectures.pour === leadId && lectures[cle] === 'rate'
   const nonLus = [
     historiqueNonLu && 'journal',
@@ -293,92 +235,14 @@ export default function TimelineTab({
       </div>
 
       {peutNoter && (
-      <div className="chatter-note-box">
-        {/* ORDRE FONDATEUR 2026-08-01 — « la zone de NOTE est trop petite ».
-            C'était une <input> d'UNE ligne de 36 px : on y écrit le compte
-            rendu d'un appel, et on ne relisait jamais que les huit derniers
-            mots tapés. C'est un <textarea> qui s'ouvre sur TROIS lignes et
-            grandit avec le texte jusqu'à huit, puis défile — les bornes
-            vivent en CSS (en `em`, donc solidaires de la taille de police),
-            le JS ne fait que suivre le contenu.
-            Conséquence directe : Entrée écrit une NOUVELLE LIGNE (sinon une
-            note multiligne serait impossible à taper). L'envoi passe par
-            Ctrl/⌘+Entrée — la convention de tous les composers — et par le
-            bouton « Noter », qui n'a jamais bougé. */}
-        <textarea
-          ref={noteRef}
-          className="form-control chatter-note-input"
-          rows={3}
-          placeholder="Écrire une note (appel, commentaire…)"
-          value={composer.note}
-          onChange={(e) => setComposer({ note: e.target.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault()
-              postNote()
-            }
-          }}
-        />
-        {/* ORDRE FONDATEUR 2026-08-02 — « il faut que ça tienne sur TOUTE la
-            ligne » : le champ occupe seul sa rangée (pleine largeur), les
-            actions (dictée · trombone · Noter) vivent sur une rangée dédiée
-            en dessous, alignées à droite sous la fin du texte. */}
-        <div className="chatter-note-actions">
-        {/* EZ15 — dictée inline au BUREAU. Le bouton n'existe pas sur un
-            navigateur sans Web Speech (Firefox) : le champ est alors
-            strictement celui d'avant. Le texte s'AJOUTE (jamais un
-            remplacement) — on peut dicter après avoir tapé, et l'inverse. */}
-        <DictationButton
-          label="Dicter la note"
-          onText={(txt) => setComposer({
-            note: composer.note ? `${composer.note} ${txt}` : txt,
-          })}
-        />
-        <HelpTip label="Confidentialité de la dictée">{DICTATION_PRIVACY_FR}</HelpTip>
-        <input
-          ref={noteFileInputRef}
-          type="file"
-          accept={NOTE_ACCEPT}
-          className="chatter-note-file-input"
-          aria-label="Joindre un fichier à la note"
-          onChange={(e) => setComposer({ file: e.target.files?.[0] ?? null })}
-        />
-        <IconButton
-          type="button"
-          variant="outline"
-          label="Attacher une pièce jointe à la note"
-          onClick={() => noteFileInputRef.current?.click()}
-        >
-          <Paperclip aria-hidden="true" size={16} />
-        </IconButton>
-        <Button type="button" variant="outline" disabled={posting} onClick={postNote}>
-          {posting ? '…' : 'Noter'}
-        </Button>
-        <CallLogPopover
+        <NoteComposer
           leadId={leadId}
-          open={callLogOpen}
-          onOpenChange={setCallLogOpen}
-          onLogged={apresAppel}
-          onPartiel={apresAppel}
+          composer={composer}
+          setComposer={setComposer}
+          resetComposer={resetComposer}
+          refreshHistorique={refreshHistorique}
+          onAction={onAction}
         />
-        </div>
-      </div>
-      )}
-      {peutNoter && composer.file && (
-        <p className="chatter-note-file-preview" data-testid="chatter-note-file-preview">
-          <Paperclip size={12} aria-hidden="true" /> {composer.file.name}
-          <button
-            type="button"
-            className="chatter-note-file-clear"
-            aria-label="Retirer la pièce jointe"
-            onClick={() => {
-              setComposer({ file: null })
-              if (noteFileInputRef.current) noteFileInputRef.current.value = ''
-            }}
-          >
-            ✕
-          </button>
-        </p>
       )}
 
       {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
