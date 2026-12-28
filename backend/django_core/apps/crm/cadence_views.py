@@ -322,10 +322,12 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         L5S-222 — ``?lead=<id>&scope=all`` porte le MÊME bloc ``file`` : celui
         de toute la file de l'appelant, pas de la seule fiche (``count`` et
         ``results`` restent ceux de la fiche)."""
-        # CI #997 (fuzz) — ``lead`` / ``owner`` sont des entiers publiés : un
-        # « null » levait ValueError dans le filtre (500) ou était ignoré.
+        # CI #997 (fuzz) — ``lead`` / ``owner`` entiers : « null » faisait 500.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
+        courte = file_suivi.reponse_courte(request, lead_id, owner)
+        if courte is not None:
+            return Response(courte)
         exemples, qs = self.touches_listees(lead_id, owner)
         complete, rangee = request.query_params.get('scope') == 'all', None
         if complete and lead_id is None:
@@ -336,8 +338,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
-            # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
-            # compte jamais dans la file.
+            # PEM21 — refermée : l'exemple ne se compte jamais dans la file.
             with fermee():
                 payload['file'] = file_du_cockpit(
                     request.user.company, request.user, owner=owner,

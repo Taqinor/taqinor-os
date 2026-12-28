@@ -17,6 +17,7 @@ from django.db.models import (
     DateTimeField, Exists, ExpressionWrapper, F, OuterRef, Q, Subquery, Value,
 )
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 
 from core.dates import aujourd_hui_local
@@ -660,6 +661,8 @@ PARAMETRES = [
     sd.param_entier_ou_vide('limite', 'Lignes par page (scope=all).'),
     sd.param('curseur', description='Le curseur_suivant de la page reçue.'),
     sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
+    sd.param('depuis', description='Instant ISO 8601 de la dernière lecture.'),
+    sd.param_entier_ou_vide('compte', '1 : les deux nombres, sans ligne.'),
 ]
 
 
@@ -748,3 +751,53 @@ def lire_la_file(qs, serialiser, request, exemples):
     if limite is not None:
         reponse['curseur_suivant'] = suite
     return reponse, (rangees, calendrier)
+
+
+# ── L5S-076 — ce qui est arrivé depuis la dernière lecture ─────────────────
+
+
+def _lire_instant(brut):
+    """L'instant ``depuis`` (sans fuseau : heure de Casablanca)."""
+    try:
+        instant = parse_datetime(brut or '')
+    except ValueError:
+        instant = None
+    if instant is None:
+        raise serializers.ValidationError(
+            {'depuis': 'Une date et une heure ISO 8601 sont attendues.'})
+    return (instant if timezone.is_aware(instant)
+            else instant.replace(tzinfo=horaires.CASABLANCA))
+
+
+def _compter_depuis(qs, depuis, maintenant):
+    """``nouvelles`` : les demandes de la file arrivées après ``depuis`` ;
+    ``promis_dus`` : ses rappels promis dont l'heure est passée. Une requête,
+    sans lire la file entière."""
+    etapes = qs.filter(
+        Q(lead__date_creation__gt=depuis)
+        | Q(lead__date_creation_origine__gt=depuis)
+        | Q(rappel_convenu_le__isnull=False, due_at__lte=maintenant))
+    nouvelles, promis_dus = set(), 0
+    for etape in etapes:
+        if etape.lead.date_origine > depuis:
+            nouvelles.add(etape.lead_id)
+        if (est_un_rappel_promis(etape) and heure_passee(etape, maintenant)
+                and _peut_attendre(etape.lead)):
+            promis_dus += 1
+    return {'nouvelles': len(nouvelles), 'promis_dus': promis_dus}
+
+
+def reponse_courte(request, lead_id, owner):
+    """La réponse SANS ligne demandée sur la file (``scope=all``, sans
+    ``lead``), dans la portée de l'appelant ; sinon ``None``."""
+    params = request.query_params
+    if lead_id is not None or params.get('scope') != 'all':
+        return None
+    if params.get('compte') != '1':
+        return None
+    from .cadence_selectors import relance_etapes_dues
+
+    depuis = _lire_instant(params.get('depuis'))
+    qs = relance_etapes_dues(
+        request.user.company, request.user, scope='all', owner=owner)
+    return _compter_depuis(qs, depuis, timezone.now())

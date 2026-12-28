@@ -1167,3 +1167,58 @@ class PagesDeLaFileTests(_Base):
             resp = self._get(**{'limite': 50, nom: valeur})
             self.assertEqual(resp.status_code, 400, nom)
             self.assertIn(nom, resp.data)
+
+
+class DemandesDepuisLaDerniereLectureTests(_Base):
+    """L5S-076 — ``?scope=all&depuis=&compte=1`` : deux nombres, aucune ligne."""
+
+    def _get(self, **params):
+        return self.api.get(URL, {'scope': 'all', 'compte': 1, **params})
+
+    def _demande(self, creee, **champs):
+        lead = self._lead()
+        Lead.objects.filter(pk=lead.pk).update(date_creation=creee, **champs)
+        self._etape(_a(0, 16), lead=lead)
+        return lead
+
+    def test_deux_demandes_arrivees_apres_l_instant(self):
+        self._demande(_a(-3))
+        neuve = self._demande(_a(0, 9))
+        self._etape(_a(0, 17), lead=neuve)  # deux étapes, UNE demande
+        self._demande(_a(0, 9, 30))
+        # Un dossier repris d'un autre système date de sa naissance là-bas.
+        self._demande(_a(0, 9), date_creation_origine=_a(-90))
+        # Le refus ne lit rien : ses requêtes sont celles de l'enveloppe
+        # (authentification, modules, réseau), communes à toute route.
+        with CaptureQueriesContext(connection) as enveloppe:
+            self._get(depuis='hier')
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self._get(depuis=_a(0, 8).isoformat())
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data, {'nouvelles': 2, 'promis_dus': 0})
+        self.assertLessEqual(
+            len(ctx.captured_queries) - len(enveloppe.captured_queries), 3,
+            [q['sql'][:90] for q in ctx.captured_queries])
+
+    def test_les_rappels_promis_dont_l_heure_est_passee(self):
+        jour = GEL.date()
+        self._etape(_a(0, 9), rappel_convenu_le=jour)
+        self._etape(_a(0, 16), rappel_convenu_le=jour)  # pas encore l'heure
+        self._etape(_a(0, 9))                           # rien de promis
+        signee = self._lead()
+        Lead.objects.filter(pk=signee.pk).update(stage=stages.SIGNED)
+        self._etape(_a(0, 9), lead=signee, rappel_convenu_le=jour)
+        resp = self._get(depuis=_a(1).isoformat())
+        self.assertEqual(resp.data, {'nouvelles': 0, 'promis_dus': 1})
+
+    def test_un_instant_illisible_est_refuse_en_le_nommant(self):
+        for params in ({'depuis': 'hier'}, {'depuis': '2026-13-40T10:00'}, {}):
+            resp = self._get(**params)
+            self.assertEqual(resp.status_code, 400, params)
+            self.assertIn('depuis', resp.data)
+
+    def test_sans_compte_la_reponse_est_celle_d_aujourd_hui(self):
+        self._demande(_a(0, 9))
+        nue = self.api.get(URL, {'scope': 'all'})
+        avec = self.api.get(URL, {'scope': 'all', 'depuis': 'hier'})
+        self.assertEqual(avec.content, nue.content)

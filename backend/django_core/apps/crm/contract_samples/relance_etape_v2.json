@@ -1178,5 +1178,14 @@
       "results": [],
       "curseur_suivant": "WzIsIDczOTgzNCwgMCwgMTc5ODYxNzYwMC4wLCAxMl0="
     }
+  },
+  "ajout_l5s076_depuis_la_derniere_lecture": {
+    "pourquoi": "Dire ce qui est arrivé depuis la dernière lecture sans recharger la file.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&depuis=<instant ISO 8601, encodé>&compte=1",
+    "regle": "Aucune ligne. `nouvelles` : fiches de la file de l'appelant arrivées après `depuis`. `promis_dus` : rappels promis de la file dont l'heure est passée. `owner` s'applique ; `depuis` absent ou illisible est refusé (400). Sans `compte=1`, la réponse reste celle d'avant.",
+    "exemple": {
+      "nouvelles": 2,
+      "promis_dus": 1
+    }
   }
 }
