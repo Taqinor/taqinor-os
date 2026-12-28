@@ -3,31 +3,20 @@ import {
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-// VX45 — ⚡/🔀 (emoji fonctionnels, rendu variable selon l'OS) remplacés par
-// Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
-// LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
-import { Upload, Download, X, Plus, MoreHorizontal, Zap, GitMerge, Maximize2, Minimize2, Move } from 'lucide-react'
+import { X, Plus, Maximize2, Minimize2 } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import StateBlock from '../../../components/StateBlock'
 import { fetchLeads, leadStagePatched, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
-import { downloadBlobInGesture } from '../../../utils/downloadBlob'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
 import {
-  Button, IconButton, Spinner, FloatingActionButton,
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
-  FadeSwap, SkeletonCard, SkeletonTableRow,
+  Button, IconButton, Spinner, FloatingActionButton, FadeSwap,
 } from '../../../ui'
 // LB27 — squelette EN FORME dans le shell (blueprint I9), même hook que
 // ClientList/DevisList/LeadWorkspace : rien avant 300ms (anti-flash), un
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
-import { errorMessageFrom, toastError } from '../../../lib/toast'
-// LB47 — le menu ⋯ porte le changement de vue sur mobile (une seule ligne
-// de chrome) : même liste VIEWS que le sélecteur desktop, jamais une 2e.
-import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import ArchivedSearchHint from './ArchivedSearchHint'
 import useDeepLinkedLead from './useDeepLinkedLead'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
@@ -38,18 +27,14 @@ import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 // journal d'appel, en mode planification).
 import CallLogPopover from '../../../features/crm/CallLogPopover'
 import ExcelImport from '../../../components/ExcelImport'
-// LB50 — le titre EST le sélecteur de vues (blueprint cockpit) ; la barre
-// SavedViewsBar reste le composant des AUTRES écrans (ClientList).
-import LeadViewPicker from './LeadViewPicker'
-import QuickFilterChips from './QuickFilterChips'
-import PipelineTotal from './PipelineTotal'
-import FilterBar from './FilterBar'
 import useRetourCouche from './useRetourCouche'
 import BulkActionBar from './BulkActionBar'
 import DoublonsPanel from './DoublonsPanel'
 import SigneDialog from './SigneDialog'
 import LeadExpressModal from './LeadExpressModal'
-import useFiltresLeads, { useAdresseLeads } from './useFiltresLeads'
+import useFiltresLeads, { useAdresseLeads, usePleinEcranBoard } from './useFiltresLeads'
+import BarreLeads from './BarreLeads'
+import BandeauxEtatLeads, { BandeauLienEchec, EchecLectureLeads, SqueletteVue } from './BandeauxEtatLeads'
 import useActionsMasse, { echapDejaPris } from './useActionsMasse'
 import useGestesLead from './useGestesLead'
 // VX186 — KanbanView reste STATIQUE (vue par défaut la plus fréquente, zéro
@@ -59,70 +44,11 @@ import useGestesLead from './useGestesLead'
 // seule vue à la fois est visible.
 import KanbanView from './views/KanbanView'
 import { useOuvrirNouveauParUrl } from '../../../hooks/useOuvrirNouveauParUrl'
-import FacetteFiltre from './FacetteFiltre'
 const ListView = lazy(() => import('./views/ListView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
 const ChartsView = lazy(() => import('./views/ChartsView'))
 const CarteView = lazy(() => import('./views/CarteView'))  // FG37
 const ForecastView = lazy(() => import('./views/ForecastView'))  // XSAL15
-
-// APX4 — « plein écran board » : préférence PROPRE à l'écran leads (jamais la
-// préférence globale de sidebar, qui appartient au shell).
-const BOARD_FULLSCREEN_KEY = 'taqinor.leads.boardFullscreen'
-// ERR-W33-WA-MOTIFS — les deux codes de réactivation renvoyés par `prepare_whatsapp`
-// (les autres motifs du serveur sont déjà en français).
-const MOTIFS_FILE_WA = {
-  palier2_ferme: 'cette réactivation n’est pas encore ouverte',
-  'hors seau': 'hors du groupe de réactivation choisi',
-}
-
-// L5F-109 — une phrase par cause d'un lien `?lead=` qui ne mène à rien.
-function phraseEchecLien(statut) {
-  if (statut === 404) return 'Ce lead est introuvable : il a peut-être été supprimé.'
-  if (statut === 403) return 'Vous n’avez pas le droit d’ouvrir ce lead.'
-  return 'Impossible d’ouvrir ce lead pour le moment : le serveur ou le réseau ne répond pas. Rechargez la page pour réessayer.'
-}
-
-// L5F-107 — la phrase d'un échec de lecture de la liste. Un corps en texte (page HTML, relais en panne, corps vide) ne
-// s'affiche jamais : on écrit la phrase nous-mêmes, avec le code d'erreur quand on le connaît.
-function phraseEchecListe(erreur, status) {
-  const repli = status
-    ? `Impossible de charger les leads (code ${status}). Réessayez dans un instant.`
-    : 'Impossible de charger les leads.'
-  if (typeof erreur === 'string' && (status || /^\s*</.test(erreur))) return repli
-  return errorMessageFrom({ response: { data: erreur, status } }, repli)
-}
-
-// LB27 — squelette EN FORME de la vue active (blueprint I9) : 6 colonnes ×
-// 3 SkeletonCard en kanban/prévision (la forme du board), SkeletonTableRow en
-// liste ; calendrier/graphique/carte retombent sur le même bloc kanban (des
-// vues moins fréquentes au premier chargement, une forme neutre suffit).
-function LeadsViewSkeleton({ view }) {
-  if (view === 'liste') {
-    return (
-      <div className="lp-skeleton-liste" aria-hidden="true">
-        <table className="lv-table">
-          <tbody>
-            {Array.from({ length: 8 }).map((unused, i) => (
-              <SkeletonTableRow key={i} columns={7} />
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )
-  }
-  return (
-    <div className="lp-skeleton-kanban" aria-hidden="true">
-      {Array.from({ length: 6 }).map((unused, col) => (
-        <div key={col} className="lp-skeleton-col">
-          {Array.from({ length: 3 }).map((unused2, card) => (
-            <SkeletonCard key={card} />
-          ))}
-        </div>
-      ))}
-    </div>
-  )
-}
 
 export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
@@ -170,42 +96,8 @@ export default function LeadsPage() {
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie,
   } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
 
-  /* APX4 — « ⛶ Plein écran board ».
-     -------------------------------------------------------------------------
-     Objectif : rendre les 6 étapes du funnel (STAGES.py) visibles d'un regard
-     en donnant TOUTE la largeur utile au board. L'intention du plan était de
-     replier la sidebar via `COLLAPSE_KEY` ; ce n'est PAS atteignable depuis
-     cet écran : `collapsed` est un `useState` LOCAL de `Layout.jsx` (lu une
-     seule fois au montage) et `Layout.jsx` appartient à une autre lane — y
-     écrire la clé en douce ne rafraîchirait rien ET écraserait la préférence
-     GLOBALE de sidebar de l'utilisateur pour tout l'ERP. On obtient donc le
-     même résultat, en mieux et sans couplage : la page passe en calque plein
-     écran (`.lp-page--fullscreen`), ce qui libère la largeur de la sidebar ET
-     celle du header. Préférence propre à l'écran leads, réversible, jamais
-     globale. */
-  const [boardFullscreen, setBoardFullscreen] = useState(() => {
-    try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === '1' } catch { return false }
-  })
-  const toggleBoardFullscreen = useCallback(() => {
-    setBoardFullscreen((v) => {
-      const next = !v
-      try { localStorage.setItem(BOARD_FULLSCREEN_KEY, next ? '1' : '0') } catch { console.warn('LeadsPage (LeadsPage) : échec ignoré (dégradé)') }
-      return next
-    })
-  }, [])
-  // Échap sort du plein écran (attente universelle d'un mode plein écran) —
-  // écouteur monté UNIQUEMENT quand le mode est actif.
-  useEffect(() => {
-    if (!boardFullscreen) return undefined
-    const onKey = (e) => {
-      if (e.key === 'Escape' && !echapDejaPris(e)) {
-        setBoardFullscreen(false)
-        try { localStorage.setItem(BOARD_FULLSCREEN_KEY, '0') } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [boardFullscreen])
+  // APX4 — « ⛶ Plein écran board ».
+  const { boardFullscreen, toggleBoardFullscreen } = usePleinEcranBoard()
 
   /* (B1) — « MODE DÉPLACEMENT » du board au doigt. Le TouchSensor de dnd-kit
      pose un `touchmove` NON PASSIF permanent sur `window` dès qu'il est monté,
@@ -241,22 +133,6 @@ export default function LeadsPage() {
   const [showImport, setShowImport] = useState(false)
   // FG35 — Lead express quick capture modal.
   const [showExpressModal, setShowExpressModal] = useState(false)
-
-  // Export Excel de la liste filtrée courante (T9) — respecte les filtres.
-  // VX172 — geste ouvert AVANT le premier `await` (voir downloadBlob.js).
-  // LB7 — bug recon2-03 #11 : catch silencieux (`/* ignore */`), l'export
-  // échouait sans AUCUN signal visible. toastError FR désormais (I8).
-  const exportFiltered = async () => {
-    const ids = filtered.map((l) => l.id)
-    if (!ids.length) return
-    const pending = downloadBlobInGesture()
-    try {
-      const res = await crmApi.exportLeadsXlsx(ids)
-      pending.deliver(new Blob([res.data]), 'leads.xlsx')
-    } catch {
-      toastError('Export indisponible — réessayez.')
-    }
-  }
 
   const canDelete = useIsAdmin()
   const canReassign = useDroitMetier('crm_reassign'), canWrite = useDroitMetier('crm_modifier'), canExport = useDroitMetier('crm_export')
@@ -297,7 +173,7 @@ export default function LeadsPage() {
   // Sélection et actions de masse.
   const {
     visibleSelected, hasArchivedSelected, onToggleSelect, onToggleAll, clearSelection,
-    runBulk, exportSelection, bulkBusy, bulkMsg, setBulkMsg,
+    runBulk, exportSelection, exportFiltered, bulkBusy, bulkMsg, setBulkMsg,
     waQueue, setWaQueue, waSkipped, setWaSkipped,
   } = useActionsMasse({ leads, filtered })
 
@@ -464,17 +340,7 @@ export default function LeadsPage() {
   )
   // L5F-109 — lien `?lead=` sans fiche : dire pourquoi. « Fermer » retire aussi le paramètre de l'adresse.
   const bandeauLien = !deepLead && echecLien && String(echecLien.id) === String(wantedLeadId) && (
-    <div className="lp-stage-error" role="alert" data-testid="lead-lien-echec">
-      <span>{phraseEchecLien(echecLien.statut)}</span>
-      <IconButton
-        variant="ghost"
-        className="lp-stage-error-close"
-        label="Fermer le message du lien"
-        onClick={() => { setEchecLien(null); closeForm() }}
-      >
-        <X />
-      </IconButton>
-    </div>
+    <BandeauLienEchec statut={echecLien.statut} onFermer={() => { setEchecLien(null); closeForm() }} />
   )
   // T4-X8-016 — un 403 dit le droit manquant (jamais « Erreur » + « Réessayer » : réessayer ne donne pas le droit) ; la fiche
   // ouverte par son lien, elle, reste montée comme pour toute autre erreur de la liste.
@@ -495,161 +361,17 @@ export default function LeadsPage() {
       className={`page lp-page${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
       data-view={view}
     >
-      {/* LB43 (retour fondateur) — UNE ligne de contrôle façon Odoo (anatomie
-          vérifiée à la source : boutons d'action → titre → recherche+facettes
-          → navigation) : titre+compteur, la barre recherche/facettes/Filtres
-          (FilterBar) au centre, et à droite ⋯ (Express/Doublons/Importer/
-          Exporter/Enregistrer la vue — tout ce qui est basse fréquence),
-          + Nouveau, et le sélecteur de vues. Plus jamais 3 rangées de chrome. */}
-      {/* LB46 (fondateur) — TOUT le cockpit en UNE ligne large : titre →
-          recherche+facettes+Filtres → KPI en chips compactes → chips de vues
-          enregistrées → ⋯ / Nouveau / sélecteur. Sous ~1450px la ligne se
-          replie en 2 lignes MINCES ; au téléphone (LB47) il ne reste que
-          [titre|🔍|Filtres|⋯] — KPI et chips vivent dans le panneau Filtres,
-          les vues et le changement de vue dans ⋯, la création dans le FAB. */}
-      <div className="page-header lp-header lp-controlbar">
-        <LeadViewPicker
-          activeName={activeViewName}
-          count={error ? null : filtered.length}
-          savedViews={savedViews}
-          onApply={applySavedView}
-          onSave={saveCurrentView}
-          onMove={moveSavedView}
-          onDelete={deleteSavedView}
-          buildShareUrl={buildShareUrl}
-          onOpenChange={verifierVues}
-          erreurLecture={erreurVues}
-        />
-        <FilterBar
-          filters={filters}
-          setFilters={setFilters}
-          leads={leads}
-          mobile={isMobile}
-          volet={voletFiltres}
-          panelTop={isMobile && !error ? (
-            <>
-              <QuickFilterChips
-                leads={kpiPool}
-                filters={filters}
-                setFilters={setFilters}
-                myUsername={currentUser?.username}
-              />
-              <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-            </>
-          ) : null}
-        />
-        {/* LB51 — chips-filtres comptées (fusion tuiles KPI + chips
-            fréquentes ; critique Fable LB #3 : pool kpiPool, jamais leads
-            brut) + total Pipeline discret (masqué < 1600px). Sur mobile les
-            deux rendent DANS le panneau Filtres (panelTop). */}
-        {!isMobile && !error && (
-          <QuickFilterChips
-            leads={kpiPool}
-            filters={filters}
-            setFilters={setFilters}
-            myUsername={currentUser?.username}
-          />
-        )}
-        {!isMobile && !error && (
-          <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-        )}
-        <div className="page-header-actions lp-header-actions">
-          <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" title="Plus d'actions" aria-label="Plus d'actions">
-                <MoreHorizontal />
-                {doublonsCount > 0 && (
-                  <span className="count-badge" title="Groupes de doublons détectés">
-                    {doublonsCount}
-                  </span>
-                )}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setShowExpressModal(true)}>
-                <Zap aria-hidden="true" /> Express
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowDoublons(true)}>
-                <GitMerge aria-hidden="true" /> Doublons
-                {doublonsCount > 0 && (
-                  <span className="count-badge" title="Groupes de doublons détectés">
-                    {doublonsCount}
-                  </span>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setShowImport(true)}>
-                <Upload /> Importer
-              </DropdownMenuItem>
-              {canExport && <DropdownMenuItem onSelect={exportFiltered}>
-                <Download /> Exporter Excel
-              </DropdownMenuItem>}
-              {/* LB47 — au téléphone, ⋯ porte AUSSI le changement de vue
-                  (items depuis la MÊME liste VIEWS que le sélecteur desktop)
-                  et l'application des vues enregistrées du compte. */}
-              {isMobile && (
-                <>
-                  <DropdownMenuSeparator />
-                  {VIEWS.map((vw) => {
-                    // Classe lint maison #23b : le rename de déstructuration
-                    // (`icon: Icon`) n'est pas crédité par no-unused-vars.
-                    const Icon = vw.icon
-                    return (
-                      <DropdownMenuItem
-                        key={vw.value}
-                        onSelect={() => setView(vw.value)}
-                        aria-current={view === vw.value ? 'true' : undefined}
-                      >
-                        <Icon aria-hidden="true" /> {vw.label}{view === vw.value ? ' ✓' : ''}
-                      </DropdownMenuItem>
-                    )
-                  })}
-                  {/* (B1) — le drag tactile du board coûte un écouteur
-                      `touchmove` non passif permanent : il s'allume à la
-                      demande, et seulement là où il sert. */}
-                  {dragModeOffert && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onSelect={() => setDragMode((v) => !v)}
-                        aria-current={dragMode ? 'true' : undefined}
-                      >
-                        <Move aria-hidden="true" /> Réorganiser par glisser{dragMode ? ' ✓' : ''}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          {/* LB47 — au téléphone la création vit dans le FAB (déjà à portée
-              de pouce) : le bouton d'en-tête ne rend qu'au desktop. */}
-          {!isMobile && <Button onClick={openNew}>+ Nouveau lead</Button>}
-          {!isMobile && (
-            <div className="lp-header-sep" role="separator" aria-orientation="vertical" />
-          )}
-          {!isMobile && <ViewSwitcher view={view} setView={setView} />}
-        </div>
-      </div>
-
-      {/* LB52 — rangée facettes CONDITIONNELLE (Twenty ViewBarDetails /
-          Linear) : hors DOM à 0 facette — le chrome au repos = UNE rangée. */}
-      {!isMobile && facets.length > 0 && (
-        <div className="lp-facet-row">
-          {facets.map((f) => (
-            <FacetteFiltre key={f.key} facette={f}
-              onRetirer={() => setFilters((prev) => ({ ...prev, [f.key]: EMPTY_FILTERS[f.key] }))} />
-          ))}
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="fb-clear"
-            onClick={() => setFilters(EMPTY_FILTERS)}
-          >
-            Effacer les filtres
-          </Button>
-        </div>
-      )}
+      <BarreLeads
+        activeViewName={activeViewName} error={error} filtered={filtered} savedViews={savedViews}
+        applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
+        deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
+        erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}
+        voletFiltres={voletFiltres} kpiPool={kpiPool} currentUser={currentUser} menuPlus={menuPlus}
+        setMenuPlus={setMenuPlus} doublonsCount={doublonsCount} setShowExpressModal={setShowExpressModal}
+        setShowDoublons={setShowDoublons} setShowImport={setShowImport} canExport={canExport}
+        exportFiltered={exportFiltered} view={view} setView={setView} dragModeOffert={dragModeOffert}
+        dragMode={dragMode} setDragMode={setDragMode} openNew={openNew} facets={facets}
+      />
 
       {/* LB25 — barre bulk FLOTTANTE (blueprint D5) : l'ancienne barre inline
           poussait le layout à chaque sélection (le board sautait de
@@ -673,84 +395,12 @@ export default function LeadsPage() {
         </div>
       )}
 
-      {/* WIR229/FG33 — file de liens WhatsApp pré-remplis (prepare_whatsapp) :
-          chaque lien s'ouvre à la main, un par un — jamais un envoi auto. */}
-      {waQueue && (
-        <div className="lp-bulk-msg" role="status" data-testid="lp-wa-queue">
-          {waQueue.length === 0 ? (
-            <span>
-              {waSkipped.length > 0
-                ? 'Aucun message préparé :'
-                : "Aucun lead sélectionné n'a de numéro WhatsApp/téléphone."}
-            </span>
-          ) : (
-            <ul>
-              {waQueue.map((q) => (
-                <li key={q.lead_id}>
-                  <a href={q.wa_url} target="_blank" rel="noopener noreferrer">
-                    {q.nom} ({q.phone})
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {waSkipped.length > 0 && (
-            <ul data-testid="lp-wa-skipped">
-              {waSkipped.map((s) => <li key={s.id}>{s.nom} : {MOTIFS_FILE_WA[s.reason] ?? s.reason}</li>)}
-            </ul>
-          )}
-          <IconButton
-            variant="ghost"
-            className="lp-stage-error-close"
-            label="Fermer la file WhatsApp"
-            onClick={() => { setWaQueue(null); setWaSkipped([]) }}
-          >
-            <X />
-          </IconButton>
-        </div>
-      )}
-
-      {bulkMsg && (
-        <div className="lp-bulk-msg" role="status">
-          <span>{bulkMsg}</span>
-          <IconButton
-            variant="ghost"
-            className="lp-stage-error-close"
-            label="Fermer le message"
-            onClick={() => setBulkMsg(null)}
-          >
-            <X />
-          </IconButton>
-        </div>
-      )}
-
-      {stageError && (
-        <div className="lp-stage-error" role="alert">
-          <span>{stageError}</span>
-          <IconButton
-            variant="ghost"
-            className="lp-stage-error-close"
-            label="Fermer le message d'erreur"
-            onClick={() => setStageError(null)}
-          >
-            <X />
-          </IconButton>
-        </div>
-      )}
-
-      {bandeauLien}
-
-      {/* AERR100 — relecture échouée alors que des leads sont déjà là : la liste
-          et la fiche restent, on le DIT et on offre de réessayer. */}
-      {((leadsError && leads.length > 0) || nonRelu !== undefined) && (
-        <div className="lp-stage-error" role="status" data-testid="leads-pas-a-jour">
-          <span>Liste pas à jour — {leadsError
-            ? phraseEchecListe(leadsError, leadsErrorStatus) : phraseEchecListe(null, nonRelu)}</span>
-          <Button type="button" size="sm" variant="outline" onClick={refetch}>
-            Réessayer
-          </Button>
-        </div>
-      )}
+      <BandeauxEtatLeads
+        waQueue={waQueue} waSkipped={waSkipped} setWaQueue={setWaQueue} setWaSkipped={setWaSkipped}
+        bulkMsg={bulkMsg} setBulkMsg={setBulkMsg} stageError={stageError} setStageError={setStageError}
+        bandeauLien={bandeauLien} leads={leads} leadsError={leadsError} leadsErrorStatus={leadsErrorStatus}
+        nonRelu={nonRelu} refetch={refetch}
+      />
 
       {/* VX187 — atténuation discrète pendant que React rattrape le filtre
           différé (jamais sur l'input lui-même, seulement la liste rendue). */}
@@ -795,7 +445,7 @@ export default function LeadsPage() {
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
-          skeleton={<LeadsViewSkeleton view={view} />}
+          skeleton={<SqueletteVue view={view} />}
         >
         {/* LB9-wire — KanbanView (lane LB1, board) accepte désormais 4 props
             OPTIONNELLES pour ses empty states à deux paliers (0 lead du tout
@@ -851,10 +501,7 @@ export default function LeadsPage() {
         </Suspense>
         </FadeSwap>
         ) : (
-          <StateBlock
-            error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`}
-            onRetry={refetch}
-          />
+          <EchecLectureLeads erreur={error} statut={leadsErrorStatus} onRetry={refetch} />
         ))}
       </div>
 

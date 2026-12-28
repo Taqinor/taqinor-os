@@ -163,9 +163,25 @@ export default function useActionsMasse({ leads, filtered }) {
     }
   }
 
+  // Export Excel de la liste filtrée courante (T9) — respecte les filtres.
+  // VX172 — geste ouvert AVANT le premier `await` (voir downloadBlob.js).
+  // LB7 — bug recon2-03 #11 : catch silencieux (`/* ignore */`), l'export
+  // échouait sans AUCUN signal visible. toastError FR désormais (I8).
+  const exportFiltered = async () => {
+    const ids = filtered.map((l) => l.id)
+    if (!ids.length) return
+    const pending = downloadBlobInGesture()
+    try {
+      const res = await crmApi.exportLeadsXlsx(ids)
+      pending.deliver(new Blob([res.data]), 'leads.xlsx')
+    } catch {
+      toastError('Export indisponible — réessayez.')
+    }
+  }
+
   return {
     visibleSelected, hasArchivedSelected, onToggleSelect, onToggleAll, clearSelection,
-    runBulk, exportSelection, bulkBusy, bulkMsg, setBulkMsg,
+    runBulk, exportSelection, exportFiltered, bulkBusy, bulkMsg, setBulkMsg,
     waQueue, setWaQueue, waSkipped, setWaSkipped,
   }
 }

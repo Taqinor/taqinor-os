@@ -20,6 +20,11 @@ import {
   VALID_VIEWS, hasUrlFilterState, readFiltersFromParams, readViewFromParams,
   writeFiltersToParams,
 } from './urlFilters'
+import { echapDejaPris } from './useActionsMasse'
+
+// APX4 — « plein écran board » : préférence PROPRE à l'écran leads (jamais la
+// préférence globale de sidebar, qui appartient au shell).
+const BOARD_FULLSCREEN_KEY = 'taqinor.leads.boardFullscreen'
 
 const VIEW_KEY = 'taqinor.leads.view'
 const FILTERS_KEY = 'taqinor.leads.filters'
@@ -236,4 +241,45 @@ export function useAdresseLeads(filters, view, setSearchParams, adresseLibre) {
     t = setTimeout(ecrire, 300)
     return () => clearTimeout(t)
   }, [filters, view, setSearchParams, adresseLibre])
+}
+
+export function usePleinEcranBoard() {
+  /* APX4 — « ⛶ Plein écran board ».
+     -------------------------------------------------------------------------
+     Objectif : rendre les 6 étapes du funnel (STAGES.py) visibles d'un regard
+     en donnant TOUTE la largeur utile au board. L'intention du plan était de
+     replier la sidebar via `COLLAPSE_KEY` ; ce n'est PAS atteignable depuis
+     cet écran : `collapsed` est un `useState` LOCAL de `Layout.jsx` (lu une
+     seule fois au montage) et `Layout.jsx` appartient à une autre lane — y
+     écrire la clé en douce ne rafraîchirait rien ET écraserait la préférence
+     GLOBALE de sidebar de l'utilisateur pour tout l'ERP. On obtient donc le
+     même résultat, en mieux et sans couplage : la page passe en calque plein
+     écran (`.lp-page--fullscreen`), ce qui libère la largeur de la sidebar ET
+     celle du header. Préférence propre à l'écran leads, réversible, jamais
+     globale. */
+  const [boardFullscreen, setBoardFullscreen] = useState(() => {
+    try { return localStorage.getItem(BOARD_FULLSCREEN_KEY) === '1' } catch { return false }
+  })
+  const toggleBoardFullscreen = useCallback(() => {
+    setBoardFullscreen((v) => {
+      const next = !v
+      try { localStorage.setItem(BOARD_FULLSCREEN_KEY, next ? '1' : '0') } catch { console.warn('LeadsPage (LeadsPage) : échec ignoré (dégradé)') }
+      return next
+    })
+  }, [])
+  // Échap sort du plein écran (attente universelle d'un mode plein écran) —
+  // écouteur monté UNIQUEMENT quand le mode est actif.
+  useEffect(() => {
+    if (!boardFullscreen) return undefined
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !echapDejaPris(e)) {
+        setBoardFullscreen(false)
+        try { localStorage.setItem(BOARD_FULLSCREEN_KEY, '0') } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [boardFullscreen])
+
+  return { boardFullscreen, toggleBoardFullscreen }
 }
