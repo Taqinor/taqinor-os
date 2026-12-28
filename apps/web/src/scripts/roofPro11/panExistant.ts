@@ -152,7 +152,7 @@ export function anneeValide(saisie: string, anneeCourante = new Date().getFullYe
 /** Le refus d'un geste sur les modules d'un pan existant, ou `null` s'il est modifiable. */
 export function motifPanExistant(pan: Pick<AreaRecord, 'existant'> | null | undefined, index = 0): string | null {
   if (!pan?.existant) return null;
-  return `${areaLabel(index)} : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Pan existant » pour le modifier`;
+  return `${areaLabel(index)} : pan existant (déjà posé) — ses modules ne se modifient pas ; décochez « Modules déjà en place » pour les modifier`;
 }
 
 /** ACAL1900 — écrit l'écart de `noteEcartPoseRelue` dans la note du nombre de panneaux (`rp9-need-note`) ; rien sans écart ni note. */

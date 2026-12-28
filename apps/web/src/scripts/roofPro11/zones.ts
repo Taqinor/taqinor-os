@@ -952,7 +952,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
   }
 
   /** Remplit le panneau avec les cotes RÉELLES du pan actif (jamais une cote devinée). */
-  function syncGeometryPanel() {
+  function syncGeometryPanel(champActifAussi = false) {
     if (!geometryPanelEl) return;
     geometryPanelEl.hidden = !ctx.closed || ctx.vertices.length < 3;
     if (geometryPanelEl.hidden) return;
@@ -965,12 +965,12 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     const dims = dimensionsRectangleM(ctx.vertices);
     // Lot 65 — l'arrondi des cotes de la carte ; la valeur exacte reste lue par « Appliquer » tant que le champ n'est pas retouché.
     const fmtDim = (el: HTMLInputElement, v: number) => { el.dataset.exact = String(v); return (el.dataset.affiche = chiffreCote(v)); };
-    if (panLargeurEl && document.activeElement !== panLargeurEl) {
+    if (panLargeurEl && (champActifAussi || document.activeElement !== panLargeurEl)) {
       panLargeurEl.value = dims ? fmtDim(panLargeurEl, dims.largeurM) : '';
       // Pan non rectangulaire : les cotes n'existent pas, on ne les invente pas.
       panLargeurEl.disabled = !dims;
     }
-    if (panLongueurEl && document.activeElement !== panLongueurEl) {
+    if (panLongueurEl && (champActifAussi || document.activeElement !== panLongueurEl)) {
       panLongueurEl.value = dims ? fmtDim(panLongueurEl, dims.longueurM) : '';
       panLongueurEl.disabled = !dims;
     }
@@ -1000,7 +1000,10 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
     if (t.id === 'rp9-pan-existant') {
       if (t.checked) pan.existant = true; else { delete pan.existant; delete pan.anneeMiseEnService; } // absent = pan neuf : octet pour octet
       syncBoutonDisposition(); // ACAL574
+      direRefusGeometrie(null); // ACAL2088 — la case change : l'ancien refus n'a plus cours, et les champs reprennent les cotes réelles
       renderAreasPanel(); // ACAL1431 — l'étiquette « · Existant <année> » suit la case, comme le cadenas
+      syncGeometryPanel(true);
+      if (!t.checked) deps.setStatus?.(`${nomDuPanActif()} : ses modules se modifient de nouveau.`);
       return;
     }
     const v = anneeValide(t.value);
