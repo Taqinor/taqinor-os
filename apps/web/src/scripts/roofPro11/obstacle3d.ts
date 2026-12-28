@@ -8,7 +8,7 @@ import { DEG2M, DEG2RAD, OBSTACLE_BOX_H_M } from './constants';
 import { contourDegagement, COUCHE_DEGAGEMENT } from './obstacleDegagement'; // W2
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
-import { eclatPresentation } from './jeuPresentation';
+import { chapeauCheminee, eclatPresentation } from './jeuPresentation';
 import { ECART_ETIQUETTES_PX, NOM_COTE_BOITE } from './etiquettesEcran'; // Lot 52
 export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
@@ -91,6 +91,8 @@ export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: nu
   mesh.castShadow = p.ombres;
   mesh.receiveShadow = p.ombres;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: p.teinte, transparent: true, opacity: p.opaciteAretes ?? 0.95 })));
+  const chapeau = p.opacite >= 1 ? chapeauCheminee(o, h) : null; // ACAL1838
+  if (chapeau) mesh.add(chapeau);
   const trait = p.ombres ? pointilleDegagement(o as Obstacle, h) : null; // W2
   if (trait) mesh.add(trait);
   return mesh;

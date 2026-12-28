@@ -9,11 +9,13 @@ import { type JeuPanneau } from './panelTexture';
 import { ELEVATION_AFFICHAGE_MIN_DEG, ringsBBox } from './threeShared';
 
 export const TEINTES_PRESENTATION = {
-  mur: 0xf4dfb8,
-  pignon: 0xf4dfb8, // ACAL1314 — celui du mur : le pignon est une seule façade, sans couture au départ de la pente
-  tuile: 0xb8714f,
+  mur: 0xfee9bf,
+  pignon: 0xdab77f,
+  tuile: 0xa46b53,
+  tuileBas: 0x8c5a48,
   beton: 0xd9d5cc,
   cheminee: 0x9a7b66,
+  chapeau: 0x6f5647,
   cadre: 0xdfe5f3,
 } as const;
 
@@ -78,15 +80,15 @@ export function solOmbreClient(opts: OptsPresentation, rings: readonly (readonly
 }
 
 /** Teintes du bâtiment d'un pan : `null` = les matériaux de travail (atelier), inchangés. */
-export function teintesBatiment(jeu: JeuPanneau, enPente: boolean): { mur: number; pignon: number; dalle: number } | null {
+export function teintesBatiment(jeu: JeuPanneau, enPente: boolean): { mur: number; pignon: number; dalle: number; dalleBas: number } | null {
   if (jeu !== 'presentation') return null;
   const t = TEINTES_PRESENTATION;
-  return { mur: t.mur, pignon: t.pignon, dalle: enPente ? t.tuile : t.beton };
+  return { mur: t.mur, pignon: t.pignon, dalle: enPente ? t.tuile : t.beton, dalleBas: enPente ? t.tuileBas : t.beton };
 }
 
 /** Les murs d'un client sont CLAIRS même à l'ombre du soleil affiché (maquette) : une lueur propre de leur teinte. Vide hors
  *  présentation (aucune teinte) : matériau de travail inchangé. */
-export function eclatPresentation(teinte: number | undefined, intensite = 0.62): { emissive?: number; emissiveIntensity?: number } {
+export function eclatPresentation(teinte: number | undefined, intensite = 0.85): { emissive?: number; emissiveIntensity?: number } {
   return teinte == null ? {} : { emissive: teinte, emissiveIntensity: intensite };
 }
 /** ACAL1314 — le toit garde son modelé au soleil ; à l'ombre (l'autre versant) sa tuile reste une tuile, jamais du noir. */
@@ -133,7 +135,7 @@ export function contourDeborde(ring: readonly Pt[], debord: (milieu: Pt, normale
 /** L'avant-toit d'un pan en pente montré au client : une dalle mince, dans le plan du pan, qui dépasse des murs à l'égout et aux
  *  rampants. En retrait au faîtage (son chant y dessinait un trait sombre), rien sur une arête partagée avec un autre pan (`voisins`). `null` hors présentation. */
 export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteDeg: number; dessus: (x: number, y: number) => number },
-  voisins: readonly (readonly Pt[])[], teintes: { dalle: number } | null): THREE.Mesh | null {
+  voisins: readonly (readonly Pt[])[], teintes: { dalle: number; dalleBas: number } | null): THREE.Mesh | null {
   if (!teintes || ring.length < 3) return null;
   const az = plan.azimutDeg * DEG2RAD;
   const amont: Pt = [-Math.sin(az), -Math.cos(az)];
@@ -148,6 +150,7 @@ export function avantToit(ring: readonly Pt[], plan: { azimutDeg: number; penteD
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({
     color: teintes.dalle, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes.dalle, ECLAT_TOIT), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: -8 })); // devant le haut des murs, à 1,5 cm dessous ; ACAL1839 — facteur 0 : vu presque par la tranche, le pan ARRIÈRE était tiré à travers le faîtage (tirets sombres)
+  nuancer(mesh, degradeDuToit(ring, plan.azimutDeg, teintes));
   mesh.name = 'avant-toit';
   mesh.receiveShadow = true;
   return mesh;
@@ -174,22 +177,68 @@ export function creteDuSolPx(toile: { bottom: number; height: number }, sol: { t
 }
 const SANS_CRETE_PX = 1e6;
 
-/** L92M (ACAL1838) — l'ombre douce au pied des murs (maquette Presentation) : sans elle la maison flotte sur l'herbe. Décor de la
- *  vue client : une bande fondue de 1,8 m, jamais l'ombre du soleil (elle ne dit ni heure ni saison, aucun chiffre n'en dépend). */
-export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[]): THREE.Mesh[] {
+/** Enveloppe convexe (sens direct) d'un nuage de points. */
+function enveloppe(points: readonly Pt[]): Pt[] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const demi = (liste: readonly Pt[]) => liste.reduce<Pt[]>((h, q) => {
+    while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (q[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (q[0] - h[h.length - 2][0]) <= 0) h.pop();
+    return [...h, q];
+  }, []);
+  return [...demi(p).slice(0, -1), ...demi([...p].reverse()).slice(0, -1)];
+}
+
+/** Les contours qui se touchent (à `ecartM` près) font une seule maison : une seule ombre au sol. */
+function maisons(rings: readonly (readonly Pt[])[], ecartM = 1): Pt[][] {
+  const boites = rings.filter((r) => r.length >= 3).map((r) => ({ pts: [...r], b: ringsBBox([r as [number, number][]]) }));
+  const groupes: typeof boites = [];
+  for (const x of boites) {
+    let g = x;
+    for (let k = groupes.length - 1; k >= 0; k--) {
+      const h = groupes[k];
+      if (h.b.minX > g.b.maxX + ecartM || g.b.minX > h.b.maxX + ecartM || h.b.minY > g.b.maxY + ecartM || g.b.minY > h.b.maxY + ecartM) continue;
+      const pts = [...h.pts, ...g.pts];
+      g = { pts, b: ringsBBox([pts as [number, number][]]) };
+      groupes.splice(k, 1);
+    }
+    groupes.push(g);
+  }
+  return groupes.map((g) => g.pts);
+}
+
+/** Portée (m) et fondu (m) de l'ombre au pied, en décor : elle s'étale devant la maison, du côté gauche vu de l'arrivée. */
+const PORTEE_PIED_M = 3;
+const FONDU_PIED_M = 1.6;
+
+/** L92M, L94 (ACAL1838) — l'ombre au pied de la maison (maquette Presentation) : UNE tache douce posée sur l'herbe, à gauche et devant
+ *  la maison vue de l'arrivée (`capDeg` : le cap de cette vue). Décor : jamais l'ombre du soleil (ni heure ni saison, aucun chiffre). */
+export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[], capDeg = 0): THREE.Mesh[] {
   if (jeu !== 'presentation') return [];
-  return rings.filter((r) => r.length >= 3).map((ring) => {
-    const [pied, bord] = [contourDeborde(ring, () => 0), contourDeborde(ring, () => 1.8)];
-    const [n, geo] = [pied.length, new THREE.BufferGeometry()];
-    geo.setAttribute('position', new THREE.Float32BufferAttribute([...pied, ...bord].flatMap(([x, y]) => [x, y, 0.02]), 3));
-    // Couleur + opacité par sommet : pleine au mur, nulle au bord ; le fondu est celui du triangle, sans texture.
-    geo.setAttribute('color', new THREE.Float32BufferAttribute([...pied, ...bord].flatMap((_, i) => [0.012, 0.024, 0.008, i < n ? 0.42 : 0]), 4));
-    geo.setIndex(pied.flatMap((_, i) => [i, (i + 1) % n, n + i, (i + 1) % n, n + ((i + 1) % n), n + i]));
+  const vers = (capDeg - 135) * DEG2RAD;
+  const [dx, dy] = [Math.sin(vers) * PORTEE_PIED_M, Math.cos(vers) * PORTEE_PIED_M];
+  return maisons(rings).map((pts) => {
+    const coeur = contourDeborde(enveloppe(pts.flatMap(([x, y]): Pt[] => [[x, y], [x + dx, y + dy]])), () => -FONDU_PIED_M);
+    // Bord arrondi : chaque sommet porte un éventail de normales ; quatre anneaux suivent la courbe du fondu (aucune arête visible).
+    const bord = coeur.flatMap(([x, y], i) => {
+      const [a, c] = [coeur[(i + coeur.length - 1) % coeur.length], coeur[(i + 1) % coeur.length]];
+      const [t0, t1] = [Math.atan2(a[0] - x, y - a[1]), Math.atan2(x - c[0], c[1] - y)]; // normales sortantes des deux côtés
+      const tour = ((t1 - t0) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+      return Array.from({ length: 9 }, (_, k): [number, number, number] => [x, y, t0 + (tour * k) / 8]);
+    });
+    const anneaux = [-1, -0.5, 0, 0.5, 1].map((u) => ({ d: (u + 1) * FONDU_PIED_M, a: 0.34 * (1 - (u + 1) ** 2 * (2 - u) / 4) }));
+    const n = bord.length;
+    const [cx, cy] = [0, 1].map((k) => coeur.reduce((t, p) => t + p[k], 0) / coeur.length);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([cx, cy, 0.02, ...anneaux.flatMap(({ d }) => bord.flatMap(([x, y, t]) => [x + Math.cos(t) * d, y + Math.sin(t) * d, 0.02]))], 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute([0.016, 0.03, 0.012, 0.34, ...anneaux.flatMap(({ a }) => bord.flatMap(() => [0.016, 0.03, 0.012, a]))], 4));
+    geo.setIndex([...bord.flatMap((_, i) => [0, 1 + i, 1 + ((i + 1) % n)]), ...[0, 1, 2, 3].flatMap((r) => bord.flatMap((_, i) => {
+      const [p, q] = [1 + r * n + i, 1 + r * n + ((i + 1) % n)];
+      return [p, p + n, q, q, p + n, q + n];
+    }))]);
     const crete = { value: SANS_CRETE_PX };
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => {
       s.uniforms.uCrete = crete;
-      s.fragmentShader = `uniform float uCrete;\n${s.fragmentShader}`.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uCrete * 0.96, uCrete, gl_FragCoord.y);');
+      s.fragmentShader = `uniform float uCrete;\n${s.fragmentShader}`.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uCrete * 0.8, uCrete, gl_FragCoord.y);');
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'ombre-au-pied';
@@ -201,6 +250,69 @@ export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[]):
   });
 }
 
+/** ACAL1838 — nuance une surface montrée au client, sommet par sommet (dégradé du toit, pignon plus sombre que la façade) : la couleur ET
+ *  la lueur propre du matériau suivent la nuance. */
+export function nuancer(mesh: THREE.Mesh, nuance: (x: number, y: number, normale: Pt) => THREE.Color): void {
+  const geo = mesh.geometry;
+  const [pos, nor] = [geo.attributes.position as THREE.BufferAttribute, geo.attributes.normal as THREE.BufferAttribute];
+  const c = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) nuance(pos.getX(i), pos.getY(i), [nor.getX(i), nor.getY(i)]).toArray(c, 3 * i);
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const mat = mesh.material as THREE.MeshStandardMaterial;
+  mat.vertexColors = true;
+  mat.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n#if defined( USE_COLOR ) || defined( USE_COLOR_ALPHA )\ntotalEmissiveRadiance *= vColor.rgb;\n#endif');
+  };
+}
+
+const rapportTeintes = (teinte: number, base: number): THREE.Color => {
+  const [t, b] = [new THREE.Color(teinte), new THREE.Color(base)];
+  return new THREE.Color(t.r / b.r, t.g / b.g, t.b / b.b);
+};
+
+/** ACAL1838 — le dégradé du toit de la maquette : du clair (haut, à gauche vu d'en bas) au sombre (bas, à droite). */
+export function degradeDuToit(ring: readonly Pt[], azimutDeg: number, teintes: { dalle: number; dalleBas: number }): (x: number, y: number) => THREE.Color {
+  const az = azimutDeg * DEG2RAD;
+  const axes: Pt[] = [[Math.sin(az), Math.cos(az)], [-Math.cos(az), Math.sin(az)]]; // vers l'aval, vers la droite
+  const bornes = axes.map((a) => { const v = ring.map(([x, y]) => x * a[0] + y * a[1]); return [Math.min(...v), Math.max(...v)]; });
+  const [haut, bas] = [new THREE.Color(1, 1, 1), rapportTeintes(teintes.dalleBas, teintes.dalle)];
+  return (x, y) => haut.clone().lerp(bas, Math.min(1, Math.max(0, axes.reduce((t, a, k) => t + (x * a[0] + y * a[1] - bornes[k][0]) / ((bornes[k][1] - bornes[k][0]) || 1), 0) / 2)));
+}
+
+/** ACAL1838 — la nuance d'un mur : celle du pignon quand il longe la pente du toit, la façade sinon. */
+export function nuanceDesMurs(azimutDeg: number, teintes: { mur: number; pignon: number }): (x: number, y: number, normale: Pt) => THREE.Color {
+  const az = azimutDeg * DEG2RAD;
+  const [facade, pignon] = [new THREE.Color(1, 1, 1), rapportTeintes(teintes.pignon, teintes.mur)];
+  return (_x, _y, n) => (Math.abs(n[0] * Math.sin(az) + n[1] * Math.cos(az)) < Math.hypot(n[0], n[1]) * 0.7 ? pignon : facade).clone();
+}
+
+/** ACAL1838 — les panneaux d'un pan en pente ne se montrent au client que du côté où ils se voient : par-dessous, seuls leur chant et leurs
+ *  attaches dépassaient du faîtage, en petits traits noirs. `plan` : un point du toit et sa normale. */
+export function marquerPoseEnPente(objets: readonly THREE.Object3D[], plan: { point: THREE.Vector3; azimutDeg: number; penteDeg: number }): void {
+  const [az, p] = [plan.azimutDeg * DEG2RAD, plan.penteDeg * DEG2RAD];
+  const normale = new THREE.Vector3(Math.sin(p) * Math.sin(az), Math.sin(p) * Math.cos(az), Math.cos(p));
+  for (const o of objets) if ((o as THREE.InstancedMesh).isInstancedMesh && !o.userData.poseEnPente) o.userData.poseEnPente = { point: plan.point, normale };
+}
+
+/** Avant chaque image : l'œil est-il au-dessus du pan (panneaux montrés) ou dessous (cachés) ? */
+export function montrerPosesVues(scene: THREE.Object3D | null, oeil: THREE.Vector3): void {
+  for (const o of scene?.children ?? []) {
+    const pose = o.userData.poseEnPente as { point: THREE.Vector3; normale: THREE.Vector3 } | undefined;
+    if (pose) o.visible = oeil.clone().sub(pose.point).dot(pose.normale) > 0;
+  }
+}
+
+/** ACAL1838 — le chapeau d'une cheminée (maquette) : une dalle débordante DANS la hauteur saisie, jamais au-dessus. */
+export function chapeauCheminee(o: { type?: string; widthM: number; lengthM: number }, h: number): THREE.Mesh | null {
+  if (o.type !== 'cheminee') return null;
+  const ep = Math.min(0.12, h / 4);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(o.widthM + 0.24, o.lengthM + 0.24, ep), new THREE.MeshStandardMaterial({ color: TEINTES_PRESENTATION.chapeau, metalness: 0, roughness: 0.8, ...eclatPresentation(TEINTES_PRESENTATION.chapeau) }));
+  m.position.z = h / 2 - ep / 2 + 0.005;
+  m.name = 'chapeau-cheminee';
+  m.castShadow = true;
+  return m;
+}
+
 /** Les contours des AUTRES pans (sommets lng/lat) dans le repère de `ring` : celui qui contient son centre est le sien. */
 export function autresPansENU(pans: readonly { vertices: readonly Pt[] }[], ring: readonly Pt[], origine: Pt, offX: number, offY: number): [number, number][][] {
   const cos = Math.cos(origine[1] * DEG2RAD);
@@ -209,11 +321,21 @@ export function autresPansENU(pans: readonly { vertices: readonly Pt[] }[], ring
     .filter((r) => r.length >= 3 && !dansAnneau(r, cx, cy));
 }
 
-/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, lueur propre comme les murs
- *  (restent lisibles à l'ombre). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec une zone. */
-export function materiauxOuvertures(): THREE.MeshStandardMaterial[] {
-  const faire = (color: number, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({
-    color, roughness, metalness, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...eclatPresentation(color),
+/** Les trois matériaux du décor des ouvertures (verre, porte, cadre) : couleurs de la maquette, telles quelles quel que soit le soleil
+ *  (une vitre n'est pas un mur ; à l'ombre elle virait au gris). Matériaux PARTAGÉS : créés une fois par scène, jamais libérés avec
+ *  une zone. Le verre est en dégradé : ses couleurs sont celles des sommets (`geometrieOuvertures`). */
+export function materiauxOuvertures(): THREE.MeshBasicMaterial[] {
+  const faire = (color: number, vertexColors = false) => new THREE.MeshBasicMaterial({
+    color, vertexColors, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
-  return [faire(0x9fc4e6, 0.25, 0.1), faire(0x8a5a3e, 0.7), faire(0xf8f3ea, 0.8)];
+  return [faire(0xffffff, true), faire(0x8b5e45), faire(0xfbf8f2)];
+}
+/** Le dégradé du verre : clair en haut à gauche, plus soutenu en bas à droite (maquette). */
+export const VERRE_DEGRADE = [0xb9dcee, 0x86b7d4] as const;
+/** Les couleurs du verre, pour des rectangles de six sommets (bas gauche, bas droit, haut droit ; bas gauche, haut droit, haut gauche). */
+export function couleursDuVerre(sommets: number): THREE.Float32BufferAttribute {
+  const [clair, fonce] = VERRE_DEGRADE.map((c) => new THREE.Color(c));
+  const milieu = clair.clone().lerp(fonce, 0.5);
+  const coins = [milieu, fonce, milieu, milieu, milieu, clair];
+  return new THREE.Float32BufferAttribute(Array.from({ length: sommets }, (_, i) => coins[i % 6].toArray()).flat(), 3);
 }

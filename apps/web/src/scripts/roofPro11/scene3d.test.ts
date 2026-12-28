@@ -861,7 +861,7 @@ describe('ACAL1839 — jeu « présentation » : maison à murs clairs, toit col
     expect(atelier.tex.colorSpace).not.toBe(THREE.SRGBColorSpace);
   });
   it('murs clairs, toit tuile en pente et béton à plat ; l’atelier garde ses matériaux de travail', () => {
-    expect(teintesBatiment('presentation', true)).toEqual({ mur: TEINTES_PRESENTATION.mur, pignon: TEINTES_PRESENTATION.pignon, dalle: TEINTES_PRESENTATION.tuile });
+    expect(teintesBatiment('presentation', true)).toEqual({ mur: TEINTES_PRESENTATION.mur, pignon: TEINTES_PRESENTATION.pignon, dalle: TEINTES_PRESENTATION.tuile, dalleBas: TEINTES_PRESENTATION.tuileBas });
     expect(teintesBatiment('presentation', false)?.dalle).toBe(TEINTES_PRESENTATION.beton);
     expect(teintesBatiment('atelier', true)).toBeNull();
   });
