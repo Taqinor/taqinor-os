@@ -1,4 +1,6 @@
-À JUGER : tête de la branche. Suites entières ventes et calepinage sur 10591a2fdb : deux parts sur quatre finies, 3 rouges propres à mon installation ; N1 et les tests ajoutés depuis ne sont couverts que par leurs modules (voir « Contrôle »)
+À JUGER : tête de la branche. Suites entières ventes et calepinage finies sur 10591a2fdb : 22 550 tests, 6 rouges, tous propres à mon installation. Les tâches faites depuis (N1, E1, E2) ne sont couvertes que par leurs modules (voir « Contrôle »)
+
+**À trancher : deux pans du même nom font une production fausse, côté serveur** (vu en faisant E1, non corrigé car il change des chiffres). La simulation range la série de chaque pan sous son nom : le second pan écrase le premier. Même toit de test, 10 panneaux au sud et 4 à l'est : noms distincts, 107,5 kWh (76,8 + 30,7) ; même nom, **61,4 kWh** (30,7 deux fois). Cause : `simulation.py::_plans_du_contexte` (`'cle': repere`). L'atelier renomme les pans par leur rang, donc le cas demande un ancien document ou une surface de pose de même nom ; je n'ai pas compté les dossiers concernés. Correctif proposé : la clé stable du pan à la place du nom, et cette clé ajoutée à `par_pan`. Avant de le construire, compter en production les dossiers qui ont deux pans de même nom.
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 
@@ -12,6 +14,34 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 - P2 : une ligne « Rails de montage », « Support… » ou « Fixation… » vendue sous un article sans rôle part quand la version vend déjà la structure ou le kit. Le total baisse du prix de cette ligne (test : 700 MAD HT). La fenêtre « ce qui change » le dit.
 
 **À faire une fois après la mise en ligne** (détail : `docs/audits/l5-calepinage/lot93/apres-deploiement.md`) : `juger_simulations_rangees --company-id <id>` (à blanc), puis `--appliquer`. Sans elle, la liste garde ses anciens verdicts jusqu'à la passe de nuit de 3 h 40 (P1).
+
+## E1, E2, E3 (liste du 28/12)
+
+Cloud B avait déjà fait l'essentiel d'E1 et d'E2, réuni dans `dev-lot93` (70b26893b1, 2e4ff48674). J'ai fusionné `dev-lot93`, vérifié clause par clause et ajouté ce qui manquait.
+
+**E1, ACAL853 (4a396b8c64).** Clause : « deux pans ⇒ le Total est la somme des zones, la zone active y entre avec le kWh de sa carte ».
+
+| Demandé | État |
+|---|---|
+| la carte lit `par_pan` pour la zone active | fait par cloud B |
+| somme des zones = total au kWh près | test ajouté (8 300,3 + 3 800,1 et 12 100,4) |
+| `p50_kwh` vide ⇒ « simulation à refaire » | manquait : la carte disait « — » ; fait, test rouge puis vert |
+
+- Si la case a déjà une raison plus précise, elle reste. Tant que le serveur n'a pas répondu, « — » reste.
+- Limite : avec des modifications non enregistrées, la carte garde « — ». L'atelier efface alors la simulation, et rien ne distingue ce cas d'une attente de réponse. Le distinguer demande de modifier `simulationFraiche.js`, hors de mes fichiers.
+- La première clause (les 182 modules de T1-S1-005) n'a pas été rejouée ici.
+
+**E2, ACAL1917 (b600c16416).** Les deux cartes et « Pose actuelle » disent « ce pan » dès qu'un autre pan porte des panneaux. « Le plus de panneaux » dit le site entier, sans mention, quand le serveur donne ce total. La maquette ne montre qu'un seul pan et n'écrit aucune portée : la règle « ce pan » vient de votre consigne. J'ai ajouté le test de « Couvrir la facture », qui n'en avait pas ; il est rouge sans la mention. `L92P-ACAL1917.md` n'est ni dans ma branche ni dans `dev-lot93` : je n'ai pas pu la relire.
+
+**E3, ACAL2148 : question à poser à Reda.**
+
+> Quand le calepinage n'a pas simulé de batterie, d'où vient le chiffre « avec batterie » du devis ?
+> A. Le devis garde son propre calcul, et le dit. Les 215 brouillons concernés (sur 218 avec batterie, copie du 26/12) gardent leur chiffre ; il passe à celui du calepinage dès que la batterie y est simulée.
+> B. Le calepinage seul. Ces 215 brouillons n'ont plus de chiffre « avec batterie » tant que leur calepinage n'est pas simulé avec cette batterie.
+> Dans les deux cas, les devis envoyés ou signés ne changent pas.
+> Recommandation : A, car B vide 215 brouillons d'un coup ; le « fini quand » d'ACAL2148 dirait alors « lit le calepinage dès qu'il a un bilan de batterie ».
+
+**Contrôles E1 et E2** : outil du toit 61 fichiers, 2 746 tests ; atelier 40 fichiers, 1 711 tests, puis `EtapePanneaux` rejoué avec le test ajouté, 149 ; lint du frontend et types du site verts. Rien n'a été regardé à l'écran.
 
 ## G1, générateur de devis : recherche au serveur (b740bd114e)
 
@@ -298,11 +328,11 @@ Test : `apps.ventes.tests.test_quote_engine_snapshot.TestQuoteEngineGoldenSnapsh
 
 ## ACAL853 : le serveur donne déjà un kWh par zone
 
-Oui, rien à ajouter au serveur. **Pour cloud B** : `GET resultat/`, `production.par_pan[]` = `{pan, modules, kwc, p50_kwh, …}`. `pan` est l'`id` de la zone (`PAN-<rang>` si elle n'en a pas).
+Oui, rien à ajouter au serveur. **Pour cloud B** : `GET resultat/`, `production.par_pan[]` = `{pan, modules, kwc, p50_kwh, …}`. `pan` est le NOM de la zone (son `id` seulement si elle n'a pas de nom) : corrigé le 28/12, j'avais écrit l'inverse. La clé stable est dans `pose.pans[].cle`.
 
 - **Somme des zones = total**, au dixième de kWh : `test_calx181_agregats.py::TableauxCoherentsTest::test_les_pans_somment_le_total` (deux pans posés, un vide), rejoué vert.
 - `p50_kwh` est vide tant que la simulation n'est pas à jour ou que la météo ne couvre pas douze mois : l'écran doit alors le dire, pas calculer.
-- L'étape Résultats montre déjà ce tableau (« Par pan », `PanneauProduction.jsx`). La carte Recommandation de l'atelier, elle, écrit « — » quand la puissance de la zone n'est pas celle du dossier (`affichageErp.ts:31`) : elle ne lit pas `par_pan`.
+- L'étape Résultats montre déjà ce tableau (« Par pan », `PanneauProduction.jsx`). La carte Recommandation le lit aussi depuis le lot 93 (voir E1).
 - La clause de la tâche ne demande pas un kWh par zone, mais « le Total est la somme des zones ».
 
 ## W2, libellé de la facture
@@ -354,6 +384,4 @@ Aussi corrigé : 57a13e5e6d, mon correctif R1 ajoutait un 26e fichier de `ventes
 
 - **Sur 10591a2fdb** : `apps.crm` entière, 6 128 tests, un seul rouge (`test_aucune_migration_en_attente`, migrations désactivées dans mon installation). Modules de W2 : `test_conception_lead` 219 OK ; `test_pv78_conception_lead`, la classe rouge au premier passage (j'avais modifié un fichier pendant l'exécution) rejouée seule : 19 OK.
 - **Depuis 10591a2fdb**, modules rejoués verts : `test_calx390_budgets_requetes` (51 tests, N1 compris), `test_acal_ecart_devis`, `test_calx195_validation`, `test_acal_regle_de_copie` (187 ensemble).
-- **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb**, en quatre parts ; deux finies, deux en cours, sans résultat :
-  - une part : Ran 5423 tests, OK ;
-  - une part : Ran 5777 tests, **1 échec, 2 erreurs**, déjà connus comme propres à mon installation : `test_render_html_for_identique_au_golden`, et `MigrationRecalculTest` deux fois (« Node … not a valid node »).
+- **Suites entières `apps.ventes` et `apps.calepinage` sur 10591a2fdb, finies** : 5 777 (1 échec, 2 erreurs), 5 805 (2 échecs), 5 423 (OK), 5 545 (1 échec). Les six rouges sont déjà dans le tableau ci-dessus comme propres à mon installation. Trois rejoués seuls sur `origin/main` (cccf3be69b) y échouent aussi : `test_render_html_for_identique_au_golden`, `test_empreintes_html_identiques`, `test_tri_titre_suit_le_nom_affiche…`.
