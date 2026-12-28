@@ -3,7 +3,9 @@
    KanbanView.test.jsx les regardent à travers le rendu, aucun fichier ne les
    appelle directement. */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { ancienneteEtape, isEnRetard, prochaineAction, signalFor } from './carteLead'
+import {
+  ancienneteEtape, jourPasse, prochaineAction, signalFor, toucheEnRetard,
+} from './carteLead'
 import {
   COLD_STAGE, CONTACTED_STAGE, NEW_STAGE, QUOTE_SENT_STAGE,
 } from '../../../../features/crm/stages'
@@ -31,11 +33,33 @@ describe('règles de la carte lead', () => {
     expect(prochaineAction({ stage: COLD_STAGE })).toBeNull()
   })
 
-  it('retard : une date passée l’est, celle du jour ne l’est pas', () => {
+  it('jour passé : hier l’est, aujourd’hui ne l’est pas', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 2, 12, 9, 0))
-    expect(isEnRetard('2026-03-11')).toBe(true)
-    expect(isEnRetard('2026-03-12')).toBe(false)
+    expect(jourPasse('2026-03-11')).toBe(true)
+    expect(jourPasse('2026-03-12')).toBe(false)
+  })
+
+  it('« aujourd’hui » est le jour du Maroc, pas celui du poste', () => {
+    const avant = globalThis.process.env.TZ
+    // Poste à UTC+13 ; au Maroc (UTC+1) il est 23 h 30 le 12 juin.
+    globalThis.process.env.TZ = 'Pacific/Auckland'
+    try {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-06-12T22:30:00Z'))
+      expect(new Date().getDate()).toBe(13)
+      expect(jourPasse('2026-06-12')).toBe(false)
+      expect(jourPasse('2026-06-11')).toBe(true)
+    } finally {
+      globalThis.process.env.TZ = avant
+    }
+  })
+
+  it('retard de relance : le verdict du serveur, jamais une date', () => {
+    expect(toucheEnRetard({ relance_date: '2000-01-01' })).toBe(false)
+    expect(toucheEnRetard({ touche_en_retard: true })).toBe(true)
+    expect(toucheEnRetard({ touche_en_retard: true, jours_ouvres_retard: 0 })).toBe(false)
+    expect(toucheEnRetard({ jours_ouvres_retard: 1 })).toBe(true)
   })
 
   it('ancienneté : âge brut dans l’étape, jamais de stagnation sur un perdu', () => {

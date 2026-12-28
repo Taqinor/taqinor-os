@@ -4,7 +4,7 @@ import { tagColor } from '../../../../features/crm/stages'
 // VX122 — finesse française : espace fine insécable devant « : » du tooltip.
 import { nbsp } from '../../../../lib/format'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
-import { formatDateFr, formatDepuis } from './carteLead'
+import { formatDateFr, formatDepuis, jourPasse } from './carteLead'
 
 // VX223 — canal léger « focus au prochain ouvert », posé par le lien
 // « → Renseigner la facture » ci-dessous SANS ajouter de prop de navigation
@@ -45,7 +45,8 @@ export default function LeadCardRevele({
           <div className="kb-card-actionline kb-actionline-perdu">Perdu</div>
         ) : relanceEnRetard ? (
           <div className="kb-card-actionline kb-actionline-danger" title={nbsp('Relance en retard')}>
-            ⚠ Relance en retard — {formatDateFr(lead.relance_date)}
+            ⚠ Relance en retard
+            {lead.relance_date && jourPasse(lead.relance_date) && ` — ${formatDateFr(lead.relance_date)}`}
           </div>
         ) : rappelDemande ? (
           <div

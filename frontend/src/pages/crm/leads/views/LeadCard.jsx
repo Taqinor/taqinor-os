@@ -32,7 +32,7 @@ import { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import useCanaux from '../../../../features/crm/useCanaux'
 import {
-  ancienneteEtape, isEnRetard, minutesDepuis, prochaineAction, signalFor,
+  ancienneteEtape, minutesDepuis, prochaineAction, signalFor, toucheEnRetard,
 } from './carteLead'
 import LeadCardSouris from './LeadCardSouris'
 import LeadCardDoigt from './LeadCardDoigt'
@@ -126,7 +126,7 @@ function LeadCard({
 
   const { ageJours, rot } = ancienneteEtape(lead, perdu)
 
-  const relanceEnRetard = !perdu && !!lead.relance_date && isEnRetard(lead.relance_date)
+  const relanceEnRetard = !perdu && toucheEnRetard(lead)
   const rappelDemande = !perdu && lead.contact_preference === 'phone_ok'
   const action = prochaineAction(lead)
 

@@ -186,6 +186,7 @@ describe('LeadCard — trois lignes au repos, le reste révélé', () => {
 describe('LeadCard — un seul signal d’action, par ordre de priorité', () => {
   const tout = {
     perdu: true, statut: 'perdu', relance_date: '2000-01-01', contact_preference: 'phone_ok',
+    touche_en_retard: true,
     devis: [{ statut: 'expire', total_ttc: '100' }],
     next_activity: { state: 'today', summary: 'Visite inventée', due_date: '2000-01-02' },
     devis_auto: { pret: false, message: 'Facture manquante' },
@@ -197,10 +198,10 @@ describe('LeadCard — un seul signal d’action, par ordre de priorité', () =>
   it.each([
     ['Perdu', 'perdu', 'Perdu', tout, {}],
     ['Relance en retard', 'danger', '⚠ Relance en retard', sans(...P), {}],
-    ['Rappel demandé', 'info', '☎ Rappel demandé', sans(...P, 'relance_date'), {}],
-    ['Devis expiré', 'warning', 'Devis expiré', sans(...P, 'relance_date', 'contact_preference'), {}],
+    ['Rappel demandé', 'info', '☎ Rappel demandé', sans(...P, 'touche_en_retard'), {}],
+    ['Devis expiré', 'warning', 'Devis expiré', sans(...P, 'touche_en_retard', 'contact_preference'), {}],
     ['Activité planifiée', 'warning', '⏰ Visite inventée',
-      sans(...P, 'relance_date', 'contact_preference', 'devis'), {}],
+      sans(...P, 'touche_en_retard', 'contact_preference', 'devis'), {}],
     ['À contacter — premier contact en attente', 'warning', '⏱ À contacter',
       { ...neuf, devis_auto: tout.devis_auto }, { slaHours: 1 }],
     ['À contacter — premier contact en attente', 'danger', '⏱ À contacter',
