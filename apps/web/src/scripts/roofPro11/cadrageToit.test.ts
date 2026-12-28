@@ -9,7 +9,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, creteDuSolPx, hauteurMurClient, jupePorteOmbre, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
+import { avantToit, chapeauCheminee, creteDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -919,15 +919,17 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(hauteurMurClient({ hauteurM: 6.4, origine: 'saisie' }, 'presentation', false)).toBe(6.4);
     expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', true)).toBe(6);
     expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'atelier', false)).toBe(6);
-    // L92M (ACAL1838) — l'ombre au pied : la vue client seule, plus large que la maison de 1,4 m, au sol, jamais une ombre portée.
+    // L92M, L94 (ACAL1838) — l’ombre au pied : la vue client seule ; UNE tache pour toute la maison (deux pans accolés), posée au sol, étalée à
+    // gauche et devant vue de l’arrivée (cap 0 : on regarde le nord, donc vers le sud-ouest), pleine au milieu, nulle au bord.
     const carre = [[0, 0], [10, 0], [10, 8], [0, 8]] as const;
     expect(ombreAuPied('atelier', [carre])).toEqual([]);
-    const [ombre] = ombreAuPied('presentation', [carre]);
+    expect(ombreAuPied('presentation', [carre, [[0, 8], [10, 8], [10, 16], [0, 16]], [[40, 0], [50, 0], [50, 8], [40, 8]]])).toHaveLength(2);
+    const [ombre] = ombreAuPied('presentation', [carre], 0);
     ombre.geometry.computeBoundingBox();
     const b = ombre.geometry.boundingBox!;
-    expect([b.min.x, b.max.x, b.min.y, b.max.y, b.max.z].map((v) => Math.round(v * 100) / 100)).toEqual([-1.8, 11.8, -1.8, 9.8, 0.02]);
+    expect([b.min.x, b.max.x, b.min.y, b.max.y, b.max.z].map((v) => Math.round(v * 100) / 100)).toEqual([-3.72, 11.6, -3.72, 9.6, 0.02]);
     const teinte = ombre.geometry.getAttribute('color');
-    expect([teinte.getW(0), teinte.getW(4)].map((v) => Math.round(v * 100) / 100)).toEqual([0.42, 0]); // pleine au mur, nulle au bord
+    expect([teinte.getW(0), teinte.getW(teinte.count - 1)].map((v) => Math.round(v * 100) / 100)).toEqual([0.34, 0]);
     expect(ombre.castShadow || ombre.receiveShadow).toBe(false);
     // ACAL1837 — l'ombre s'arrête à la crête du sol dessiné (20/160 de son cadre) ; sans décor, aucune borne.
     const toile = { bottom: 430, height: 430 };
@@ -935,7 +937,7 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(creteDuSolPx(toile, null, 860)).toBe(1e6);
     const s = { uniforms: {} as Record<string, unknown>, fragmentShader: 'void main() {\n#include <dithering_fragment>\n}' };
     (ombre.material as { onBeforeCompile(p: unknown, r: unknown): void }).onBeforeCompile(s, null);
-    expect([Object.keys(s.uniforms), s.fragmentShader.includes('smoothstep(uCrete * 0.96, uCrete, gl_FragCoord.y)')]).toEqual([['uCrete'], true]);
+    expect([Object.keys(s.uniforms), s.fragmentShader.includes('smoothstep(uCrete * 0.8, uCrete, gl_FragCoord.y)')]).toEqual([['uCrete'], true]);
   });
   it('ACAL1839 — le volume qui porte l’ombre des murs passe sous l’avant-toit (14 cm) au client ; l’atelier garde ses 10 cm', () => {
     const porte = (opts: { productionAtelier?: unknown; presentationClient?: boolean }, jeu: 'atelier' | 'presentation') => jupePorteOmbre(opts, jeu);
@@ -943,11 +945,34 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect([porte({ productionAtelier: true }, 'presentation'), porte({ productionAtelier: true }, 'atelier'), porte({ presentationClient: true }, 'presentation')]).toEqual([false, true, true]);
     expect([retraitOmbreMurs('atelier'), retraitOmbreMurs('presentation') > 0.14 + 0.1]).toEqual([0.1, true]);
   });
+  it('ACAL1838 — toit en dégradé, pignon distinct de la façade, chapeau de cheminée dans la hauteur saisie', () => {
+    const pan = [[0, 0], [10, 0], [10, 6], [0, 6]] as const; // égout au sud
+    const toit = degradeDuToit(pan, 180, { dalle: 0xc0c0c0, dalleBas: 0x606060 });
+    expect(toit(0, 6).r).toBeCloseTo(1, 6); // au faîtage, à gauche vu d’en bas : la teinte claire
+    expect(toit(10, 0).r).toBeLessThan(toit(5, 3).r); // à l’égout, à droite : la plus sombre
+    const mur = nuanceDesMurs(180, { mur: 0xc0c0c0, pignon: 0x606060 });
+    expect([mur(0, 0, [0, -1]).r, mur(0, 0, [1, 0]).r < 0.5]).toEqual([1, true]); // façade à l’égout, pignon à l’est
+    const chapeau = chapeauCheminee({ type: 'cheminee', widthM: 0.8, lengthM: 0.6 }, 1.2)!;
+    const { width, depth } = (chapeau.geometry as THREE.BoxGeometry).parameters;
+    expect([width > 0.8, chapeau.position.z + depth / 2 < 0.61]).toEqual([true, true]);
+    expect(chapeauCheminee({ type: 'lanterneau', widthM: 1, lengthM: 1 }, 1)).toBeNull();
+  });
+  it('ACAL1838 — les panneaux d’un pan en pente se cachent quand l’œil passe dessous (petits traits noirs au faîtage)', () => {
+    const scene = new THREE.Group();
+    const pose = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+    const mur = new THREE.Mesh();
+    scene.add(pose, mur);
+    marquerPoseEnPente(scene.children, { point: new THREE.Vector3(0, 6, 5), azimutDeg: 0, penteDeg: 22 }); // pan tourné vers le nord
+    montrerPosesVues(scene, new THREE.Vector3(0, -30, 12)); // vu du sud
+    expect([pose.visible, mur.visible]).toEqual([false, true]);
+    montrerPosesVues(scene, new THREE.Vector3(0, 40, 12)); // vu du nord
+    expect(pose.visible).toBe(true);
+  });
   it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
     const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
     const plan = { azimutDeg: 180, penteDeg: 20, dessus: (_x: number, y: number) => 3 + y * Math.tan(Math.PI / 9) };
     const boite = (voisins: [number, number][][]) => {
-      const m = avantToit(pan, plan, voisins, { dalle: 0xb8714f })!;
+      const m = avantToit(pan, plan, voisins, { dalle: 0xb8714f, dalleBas: 0xa9694a })!;
       m.geometry.computeBoundingBox();
       const b = m.geometry.boundingBox!;
       return [b.min.x, b.min.y, b.max.x, b.max.y].map((v) => Math.round(v * 100) / 100 + 0);
@@ -956,7 +981,7 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 5.94]); // un pan accolé à l’est
     expect(avantToit(pan, plan, [], null)).toBeNull();
     // ACAL1839 — aucun décalage selon la pente vue : il tirait le pan arrière devant le faîtage, en tirets sombres.
-    expect(avantToit(pan, plan, [], { dalle: 0xb8714f })!.material).toMatchObject({ polygonOffsetFactor: 0, polygonOffsetUnits: -8 });
+    expect(avantToit(pan, plan, [], { dalle: 0xb8714f, dalleBas: 0xa9694a })!.material).toMatchObject({ polygonOffsetFactor: 0, polygonOffsetUnits: -8 });
   });
 });
 

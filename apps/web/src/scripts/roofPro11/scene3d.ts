@@ -57,7 +57,7 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, c
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { autresPansENU, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, degradeDuToit, nuancer, nuanceDesMurs, marquerPoseEnPente, montrerPosesVues, couleursDuVerre, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
@@ -949,7 +949,7 @@ export function ouverturesDesMurs(ring: readonly (readonly [number, number])[], 
   return sortie;
 }
 
-const CADRE_OUVERTURE_M = 0.07;
+const CADRE_OUVERTURE_M = 0.1; // ACAL1838 — 4 px au bureau, comme la maquette
 const SAILLIE_OUVERTURE_M = 0.015;
 /** Indices de groupe de la géométrie des ouvertures : verre des fenêtres, vantail de la porte, cadre clair. */
 export const GROUPE_OUVERTURES = { verre: 0, porte: 1, cadre: 2 } as const;
@@ -981,6 +981,7 @@ export function geometrieOuvertures(ring: readonly (readonly [number, number])[]
   if (positions.length === 0) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', couleursDuVerre(positions.length / 3)); // ACAL1838
   let debut = 0;
   parGroupe.forEach((g, i) => { geo.addGroup(debut, g.length / 3, i); debut += g.length / 3; });
   geo.computeVertexNormals();
@@ -1614,7 +1615,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
       poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
-      renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
+      montrerPosesVues(sceneRoot, threeCamera.position); renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
       renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl); // ACAL1347 ; L92M
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
@@ -1851,7 +1852,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     );
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH + (flush ? 0 : ridgeLiftM)); // ACAL2042
-    sceneRoot!.add(building);
+    sceneRoot!.add(building); if (teintes && flush && !dim) nuancer(building, nuanceDesMurs(pack.azimuthDeg, teintes)); // ACAL1838
     if (!dim) poserOuvertures(ring, wallH, teintes, pack.azimuthDeg); // ACAL1839 (suite)
 
     // CAL61 — pan PLAT : `ridgeLiftM` est inclus ICI (dans baseZ), donc chaque usage plus
@@ -1889,7 +1890,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       dpos.needsUpdate = true;
       deckGeo.computeVertexNormals();
     }
-    const deck = new THREE.Mesh(deckGeo, deckMat);
+    const deck = new THREE.Mesh(deckGeo, deckMat); if (teintes && flush && !dim) nuancer(deck, degradeDuToit(ring, pack.azimuthDeg, teintes)); // ACAL1838
     // CAL61 — pan plat relevé : la dalle suit le mur étiré ci-dessus (même `ridgeLiftM`).
     // Pan en pente : inchangé (son relief est déjà porté par les sommets, pitchedDeckZ).
     deck.position.z = wallH + 0.02 + (flush ? 0 : ridgeLiftM);
@@ -2178,7 +2179,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       makeIM(plateGeo, rackMat, plateMats, true, false),
       makeIM(socleGeo, socleMat, socleMats, true, true),
     ];
-    for (const me of meshes) if (me) sceneRoot!.add(me);
+    for (const me of meshes) if (me) sceneRoot!.add(me); if (teintes && flush) marquerPoseEnPente(sceneRoot!.children, { point: new THREE.Vector3(ring[0][0], ring[0][1], dessusDalle(ring[0][0], ring[0][1])), azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg }); // ACAL1838
     // CALX111 — étiquettes de NUMÉRO sur les modules rendus, lues depuis le document (jamais
     // depuis l'index du tableau). Bascule « Numéroter » éteinte par défaut ⇒ aucun objet ajouté.
     poserEtiquettesNumeros({ three: TROIS_ETIQUETTES, racine: sceneRoot, panId: ctx.activeAreaId, modules: panels, matrices: panelMatsArr, zoom: deps.map?.getZoom?.() ?? null, autreZone: isOtherZone, hote: ctx.dom.areasWindowEl, repeint: () => deps.map?.triggerRepaint?.() });
@@ -2251,7 +2252,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     const building = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false }), buildingMat);
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH); // ACAL2042
-    sceneRoot!.add(building);
+    sceneRoot!.add(building); if (teintes && enPente) nuancer(building, nuanceDesMurs(pente.azimuthDeg, teintes)); // ACAL1838
     poserOuvertures(ring, wallH, teintes, pente?.azimuthDeg); // ACAL1839 (suite)
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes?.dalle, ECLAT_TOIT), transparent: !teintes, opacity: teintes ? 1 : 0.7 });
@@ -2265,7 +2266,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const monte = (x: number, y: number) => pitchedDeckZ(x, y, egout, 0, pente.tiltDeg, pente.azimuthDeg);
       const pos = deck.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) pos.setZ(i, monte(pos.getX(i), pos.getY(i)));
-      deck.geometry.computeVertexNormals();
+      deck.geometry.computeVertexNormals(); if (teintes) nuancer(deck, degradeDuToit(ring, pente.azimuthDeg, teintes)); // ACAL1838
       const dessous = (x: number, y: number) => (teintes ? -0.04 : 0.02) + monte(x, y);
       const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ctx.areas, ring, activeOrigin, 0, 0), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
@@ -2598,7 +2599,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
     attacherCoucheElectrique(); // CALX219 câblage — la couche électrique revient sur la scène
     if (scene) poignees3d.poser(scene, !readOnly && ctx.closed ? ctx.vertices : [], pack.origin, wallH); // ACAL1185
-    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
+    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings, cibleVue('client', pack.azimuthDeg).bearing)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
     map.triggerRepaint();
   }
 
