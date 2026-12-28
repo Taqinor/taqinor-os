@@ -678,6 +678,16 @@ class LigneDuControleAuFroidTests(TestCase):
                          (stages.COLD, 'budget'))
         self.assertEqual(self._lignes(), [])
 
+    def test_fiche_creee_directement_au_froid_aucune_ligne(self):
+        # Gel du comportement actuel : la création ne passe pas par
+        # ``parquer_lead``.
+        res = self.api.post('/api/django/crm/leads/', {
+            'nom': 'Créée au Froid E19', 'stage': stages.COLD}, format='json')
+        self.assertEqual(res.status_code, 201, res.content)
+        self.lead = Lead.objects.get(company=self.company, pk=res.data['id'])
+        self.assertEqual(self.lead.stage, stages.COLD)
+        self.assertEqual(self._lignes(), [])
+
 
 #: L5F-296 — liste FERMÉE des appelants de ``parquer_lead`` (chemins sous
 #: ``apps/``). Seuls les « geste » passent ``ligne_controle=True``.
