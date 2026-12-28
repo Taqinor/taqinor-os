@@ -2,6 +2,7 @@
 import { Fragment, memo } from 'react'
 import { MoreHorizontal, Phone, PhoneCall, MessageCircle, MessageCircleOff } from 'lucide-react'
 import {
+  STAGE_LABELS,
   PRIORITE_LABELS,
   PRIORITE_STARS,
   estOppose,
@@ -37,6 +38,38 @@ import {
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '../../../../ui'
 import { fullName, stageOptionsFor, PRIORITE_OPTIONS } from './outilsLigneLead'
+
+// Appeler et WhatsApp : un lead « ne plus contacter » garde l'appel, son
+// WhatsApp est remplacé par la raison. Tableau et ligne du téléphone.
+function LiensContact({ lead, armCallNudgeFor, taille = 'size-3.5', iconeAppel = PhoneCall }) {
+  const IconeAppel = iconeAppel
+  if (!telHref(lead.telephone) && !waHref(lead.whatsapp)) return null
+  return (
+    <span className="lv-lead-contact" onClick={(e) => e.stopPropagation()}>
+      {telHref(lead.telephone) && (
+        <a href={telHref(lead.telephone)} title="Appeler"
+           aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
+           className="lv-appel text-muted-foreground hover:text-foreground"
+           onClick={() => armCallNudgeFor(lead)}>
+          <IconeAppel className={taille} aria-hidden="true" />
+        </a>
+      )}
+      {estOppose(lead) && (
+        <span role="img" className="lv-message text-muted-foreground"
+              title={RAISON_WHATSAPP_OPPOSE} aria-label={RAISON_WHATSAPP_OPPOSE}>
+          <MessageCircleOff className={taille} aria-hidden="true" />
+        </span>
+      )}
+      {!estOppose(lead) && waHref(lead.whatsapp) && (
+        <ExternalLink href={waHref(lead.whatsapp)}
+           title="Ouvrir WhatsApp" aria-label={`WhatsApp ${fullName(lead) || 'ce lead'}`}
+           className="lv-message text-muted-foreground hover:text-foreground">
+          <MessageCircle className={taille} aria-hidden="true" />
+        </ExternalLink>
+      )}
+    </span>
+  )
+}
 
 // APX5 — LA VUE LA PLUS DENSE : UNE ligne par lead. La cellule Lead
 // empilait jusqu'à 3 lignes (nom / société / icônes de contact, +1 si
@@ -86,45 +119,23 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
             restent visibles dans la cellule Lead (jamais masquée).
             APX5 : poussées à DROITE de la cellule (marge auto par la
             feuille de style), plus empilées sous le nom. */}
-        {(telHref(lead.telephone) || waHref(lead.whatsapp)) && (
-          <span className="lv-lead-contact" onClick={(e) => e.stopPropagation()}>
-            {telHref(lead.telephone) && (
-              <a href={telHref(lead.telephone)} title="Appeler"
-                 aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
-                 className="text-muted-foreground hover:text-foreground"
-                 onClick={() => armCallNudgeFor(lead)}>
-                <PhoneCall className="size-3.5" aria-hidden="true" />
-              </a>
-            )}
-            {estOppose(lead) && (
-              <span role="img" className="text-muted-foreground"
-                    title={RAISON_WHATSAPP_OPPOSE} aria-label={RAISON_WHATSAPP_OPPOSE}>
-                <MessageCircleOff className="size-3.5" aria-hidden="true" />
-              </span>
-            )}
-            {!estOppose(lead) && waHref(lead.whatsapp) && (
-              <ExternalLink href={waHref(lead.whatsapp)}
-                 title="Ouvrir WhatsApp" aria-label={`WhatsApp ${fullName(lead) || 'ce lead'}`}
-                 className="text-muted-foreground hover:text-foreground">
-                <MessageCircle className="size-3.5" aria-hidden="true" />
-              </ExternalLink>
-            )}
-          </span>
-        )}
+        <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} />
       </div>
       </div>
     </td>
   )
 }
 
-export function CelluleStade({ lead, onInlineSave, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid }) {
+function StadeEnPlace({
+  lead, onInlineSave, confirmerRecul, demanderRaisonFroid, dialogueRaisonFroid, display,
+}) {
   return (
-    <td data-label="Étape" onClick={(e) => e.stopPropagation()}>
+    <>
       <InlineEdit
         value={lead.stage}
         options={stageOptionsFor(lead.stage)}
         disabled={!onInlineSave}
-        display={<TraitsEtape etape={lead.stage} />}
+        display={display}
         // Critique Fable LB #2 : « Signé » ouvre SigneDialog via la
         // sentinelle rejetée (LB3) — l'avaler ICI, sinon InlineEdit peint
         // un faux « Échec de l'enregistrement » rouge PERSISTANT sur un
@@ -148,6 +159,14 @@ export function CelluleStade({ lead, onInlineSave, confirmerRecul, demanderRaiso
         }}
       />
       {dialogueRaisonFroid}
+    </>
+  )
+}
+
+export function CelluleStade(ligne) {
+  return (
+    <td data-label="Étape" onClick={(e) => e.stopPropagation()}>
+      <StadeEnPlace {...ligne} display={<TraitsEtape etape={ligne.lead.stage} />} />
     </td>
   )
 }
@@ -284,16 +303,22 @@ export function CelluleRelance({ lead, onInlineSave }) {
   )
 }
 
-export function CelluleProchaineActivite({ lead }) {
+function Quoi({ lead }) {
   const { etat, date, action, jours } = prochaineActionListe(lead)
   return (
+    <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
+      {jours
+        ? <PastilleRetard jours={jours} />
+        : <span className={`lv-etat lv-etat-${etat}`}>{date}</span>}
+      {action && <span className="lv-quoi-action">{jours ? action : `· ${action}`}</span>}
+    </span>
+  )
+}
+
+export function CelluleProchaineActivite({ lead }) {
+  return (
     <td data-label="Prochaine action">
-      <span className="lv-quoi" title={lead.next_activity?.summary || undefined}>
-        {jours
-          ? <PastilleRetard jours={jours} />
-          : <span className={`lv-etat lv-etat-${etat}`}>{date}</span>}
-        {action && <span className="lv-quoi-action">{jours ? action : `· ${action}`}</span>}
-      </span>
+      <Quoi lead={lead} />
     </td>
   )
 }
@@ -329,12 +354,11 @@ export function CelluleTags({ lead, onInlineSave }) {
   )
 }
 
-export function CelluleActions({
+function MenuLead({
   lead, perdu, onMarkPerdu, onOpenLead, onOpenInsights, onAutoQuote, onRestore,
   onArchive, onDelete, canDelete, busy, isMobile,
 }) {
   return (
-    <td data-label="Actions" onClick={(e) => e.stopPropagation()}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
       {/* VX223 — « ✗ Perdu » : action à 2 clics toujours visible sur
           la ligne (pas enfouie dans le menu « ⋯ » mobile — le
@@ -453,7 +477,54 @@ export function CelluleActions({
         )
       })()}
       </div>
+  )
+}
+
+export function CelluleActions(ligne) {
+  return (
+    <td data-label="Actions" onClick={(e) => e.stopPropagation()}>
+      <MenuLead {...ligne} />
     </td>
+  )
+}
+
+// L5F-179 — au téléphone, une ligne = rond, nom, prochaine action,
+// « ville · étape », WhatsApp et Appeler. Le rond coche le lead ; le menu « ⋯ »
+// suit la colonne « Actions » choisie.
+function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
+  const { lead, perdu, onOpenLead, armCallNudgeFor } = ligne
+  const nom = fullName(lead) || lead.societe
+  return (
+    <div className="lv-tl">
+      <span className="lv-tl-rond" onClick={onToggleSelect && ((e) => e.stopPropagation())}>
+        <RondPersonne nom={nom} taille={28} muet />
+        {onToggleSelect && (
+          <Checkbox
+            aria-label={`Sélectionner ${fullName(lead) || 'ce lead'}`}
+            checked={checked}
+            onCheckedChange={() => onToggleSelect(lead.id)}
+          />
+        )}
+      </span>
+      <div className="lv-tl-texte">
+        <button type="button" className="lv-lead-name"
+                onClick={(e) => { e.stopPropagation(); onOpenLead(lead) }}>
+          {nom || '—'}
+          {perdu && <span className="lv-badge-perdu">Perdu</span>}
+          {lead.is_archived && <span className="lv-lead-archived-by">Archivé</span>}
+        </button>
+        <Quoi lead={lead} />
+        <div className="lv-tl-ou">
+          {lead.ville && <span className="lv-tl-ville">{lead.ville}</span>}
+          {lead.ville && <span aria-hidden="true">·</span>}
+          <span className="lv-tl-etape" onClick={(e) => e.stopPropagation()}>
+            <StadeEnPlace {...ligne} display={STAGE_LABELS[lead.stage] ?? lead.stage} />
+          </span>
+        </div>
+      </div>
+      {menu && <span onClick={(e) => e.stopPropagation()}><MenuLead {...ligne} /></span>}
+      <LiensContact lead={lead} armCallNudgeFor={armCallNudgeFor} taille="size-5" iconeAppel={Phone} />
+    </div>
   )
 }
 
@@ -503,6 +574,17 @@ export const LigneLead = memo(function LigneLead({
       onKeyDown={onRowKeyDown}
       data-lead-id={lead.id}
     >
+      {isMobile ? (
+        <td className="lv-tl-cellule">
+          <ContenuTelephone
+            ligne={ligne}
+            checked={checked}
+            onToggleSelect={onToggleSelect}
+            menu={colonnes.some((c) => c.id === 'actions')}
+          />
+        </td>
+      ) : (
+      <>
       {onToggleSelect && (
         <td
           className="lv-check-col"
@@ -519,6 +601,8 @@ export const LigneLead = memo(function LigneLead({
         const Cellule = c.Cellule ?? CelluleTexte
         return <Cellule key={c.id} {...ligne} texte={c.texte} />
       })}
+      </>
+      )}
     </tr>
   )
 })
