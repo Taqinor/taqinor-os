@@ -1071,7 +1071,7 @@ def repondre_question_prix(etape, user, *, note='', body=''):
         lead, libelle=QUESTION_PRIX_LIBELLE, canal=RelanceEtape.Canal.APPEL,
         vise=timezone.now() + datetime.timedelta(days=FILET_JOINT_DELAI_JOURS),
         note='Posée automatiquement : question de prix — le suivi de '
-             'proposition est en pause.')
+             'proposition est en pause.', exemple_admis=True)
     _recaler_file(lead, user)
     if pause is None:
         return etape
@@ -1446,7 +1446,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
         if lead.stage == stages.COLD:
             avancer_stage_lead_vers(lead, user, stages.CONTACTED)
     rappel = _poser_etape_de_filet(
-        lead, cle=CLE_RAPPEL_CONVENU, a_la_date=quand,
+        lead, cle=CLE_RAPPEL_CONVENU, a_la_date=quand, exemple_admis=True,
         note='Posée : créneau d’appel convenu avec le client.')
     _recaler_file(lead, user)
     if rappel is None:
