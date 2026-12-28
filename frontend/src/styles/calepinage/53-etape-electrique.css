@@ -332,9 +332,11 @@
 }
 .cel-pastille-case > .cal-indicateur { padding: 0 16px; }
 .cel-pastille-filet { width: 1px; height: 30px; background: var(--cal-filet-fort); }
-/* Rejeu 24 (ACAL2028) — le câble sans longueur : « — » puis la raison courte (12 px, une ligne), le motif replié sous elle. */
-.cel-pastille-omise { display: inline-flex; flex-direction: column; align-items: flex-start; }
-.cel-pastille-omise summary { font-size: 0.75rem; line-height: 16px; font-weight: 400; color: var(--cal-texte-3); white-space: nowrap; cursor: pointer; }
+/* Rejeu 24 (ACAL2028) — le câble sans longueur : « — » et sa raison courte sur UNE ligne (ACAL1312 : l'une sous l'autre, elles
+   touchaient les deux bords de la bande de 62 px), le motif replié dessous. La raison se touche sur 44 px de haut. */
+.cel-pastille-omise { display: inline-flex; align-items: baseline; gap: 6px; }
+.cel-pastille-omise summary { position: relative; font-size: 0.75rem; line-height: 16px; font-weight: 400; color: var(--cal-texte-3); white-space: nowrap; cursor: pointer; }
+.cel-pastille-omise summary::after { content: ''; position: absolute; inset: -14px -10px; }
 .cel-pastille-motif { display: block; max-width: 260px; font-size: 0.75rem; line-height: 1.4; font-weight: 400; color: var(--cal-texte-2); white-space: normal; }
 .cel-legende {
   position: absolute;

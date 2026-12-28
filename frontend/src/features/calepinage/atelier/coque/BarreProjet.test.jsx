@@ -81,9 +81,9 @@ describe('BarreProjet — ACAL2176 : au doigt, « Montrer au client » s’attei
       expect(within(plus).getByTestId('cal-barre-releve')).toHaveAttribute('href', '/calepinage/7/releve')
       expect(within(plus).getByTestId('cal-barre-montrer-client')).toHaveAttribute('href', '/calepinage/7/client')
       expect(screen.getAllByTestId('cal-barre-montrer-client')).toHaveLength(1)
-      // lot 90 (B22) — le segmenté Guidé / Expert et la couleur d'ensoleillement aussi
-      for (const name of ['Guidé', 'Expert', 'Colorer selon l’ensoleillement']) {
-        expect(within(plus).getByText(name)).toBeInTheDocument()
+      expect(within(plus).getByText('Colorer selon l’ensoleillement')).toBeInTheDocument() // lot 90 (B22)
+      for (const name of ['Guidé', 'Expert']) { // lot 91 (P1) — la maquette v2 les montre dans le bandeau
+        expect(within(plus).queryByText(name)).toBeNull()
         expect(screen.getAllByText(name)).toHaveLength(1)
       }
     } finally { window.matchMedia = avant }
@@ -328,6 +328,18 @@ describe('lot 69 — l’attente du clic pendant la lecture de la fiche est dite
     } finally { vi.useRealTimers(); vrai.remove() }
   })
 
+  it('Q1 — le bouton de l’étape reste désactivé : le clic du haut annonce sa raison, au lieu de ne rien dire', async () => {
+    const { vrai, lance } = await monterEnLecture(() => Promise.resolve({ data: {} }))
+    try {
+      vrai.removeAttribute('data-lecture')
+      vrai.setAttribute('data-motif', 'Choisissez d’abord une variante retenue.')
+      fireEvent.click(screen.getByTestId('cal-generer-devis-haut'))
+      await act(async () => { await vi.advanceTimersByTimeAsync(6000) })
+      expect(screen.getByRole('alert')).toHaveTextContent('Choisissez d’abord une variante retenue.')
+      expect(lance).not.toHaveBeenCalled()
+    } finally { vi.useRealTimers(); vrai.remove() }
+  })
+
   it('une lecture de la fiche en échec arrête l’attente tout de suite', async () => {
     const { vrai, lance } = await monterEnLecture(() => Promise.reject(new Error('réseau')))
     try {
@@ -392,7 +404,12 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
       unmount()
       monter(['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'])
       expect(screen.getByTestId('cal-generer-devis-haut').disabled).toBe(false)
-      expect(screen.queryByTestId('cal-devis-bloque-avant-haut')).toBeNull()
+      const raison = screen.getByTestId('cal-devis-bloque-avant-haut') // Q1 — la raison reste dite, avec le lien vers le point
+      expect(raison.textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
+      expect(within(raison).getByRole('link', { name: controle.libelle }).getAttribute('href')).toContain(`onglet=${controle.points[0].cible.onglet}`)
+      // L93 (ACAL1835, ACAL1312) — tablette : deux mots, le même lien, la phrase entière pour un lecteur d'écran.
+      cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {} })); monter(['calepinage_voir', 'calepinage_gerer'])
+      expect([screen.getByTestId('cal-devis-bloque-avant-haut').textContent, screen.getByRole('link', { name: `Devis bloqué : ${controle.libelle}.` }).textContent]).toEqual(['Devis bloqué', 'Devis bloqué']); vi.unstubAllGlobals()
     } finally {
       perimerLecturePret('7', Number.MAX_SAFE_INTEGER)
     }

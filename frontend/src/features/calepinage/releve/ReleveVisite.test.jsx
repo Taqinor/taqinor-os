@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur, noteHorsLigne } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -23,6 +23,8 @@ const api = {
   enregistrerReleve: vi.fn(), corrigerReleve: vi.fn(), supprimerReleve: vi.fn(),
   enregistrerSectionLayout: vi.fn(), appliquerCoteReleve: vi.fn(),
 }
+const carte = vi.fn(() => Promise.reject(new Error('sans carte')))
+vi.mock('../../../api/axios', () => ({ default: { get: (...a) => carte(...a) } }))
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: new Proxy({}, { get: (_, nom) => (...a) => api[nom](...a) }) },
 }))
@@ -58,6 +60,7 @@ const { TYPES_BINAIRES_VIDES_A_LA_DECONNEXION, emitAuthLogout } = await import('
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
 const { default: ReleveVisite } = await import('./ReleveVisite')
+const { tuilesDuCiel } = await import('./releveTelephone')
 const { default: PanneauReleve } = await import('../atelier/PanneauReleve')
 
 let enLigne = true
@@ -136,8 +139,11 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
 
   // Lot 69 — cap 160° enregistré « 340° » : le haut du téléphone vise le faîte et le pan regarde à l'opposé (ACAL516,
   // convention de `SaisiePente`). L'écran ne disait pas comment tenir l'appareil.
-  it('« Le toit regarde vers » dit comment tenir le téléphone, comme la saisie de la pente', async () => {
+  it('« Le toit regarde vers » dit comment tenir le téléphone dès qu’on touche « Boussole » (L92M : la carte garde la hauteur de la maquette)', async () => {
     rendre()
+    const bouton = await screen.findByTestId('releve-orientation-bouton')
+    expect(screen.queryByTestId('releve-azimut-aide')).toBeNull()
+    fireEvent.click(bouton)
     expect(await screen.findByTestId('releve-orientation'))
       .toHaveTextContent('Posez le téléphone à plat sur le toit, le haut vers le faîte.')
     expect(mesureDuCapteur({ betaDeg: 22, gammaDeg: 0 }, { azimutDeg: 160 }).azimutDeg).toBe(340)
@@ -149,7 +155,7 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     rendre()
     expect(await screen.findByTestId('releve-hors-ligne')).toHaveTextContent('Hors ligne')
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 photos gardées sur cet appareil. Elles partiront dès le retour du réseau.'))
+      .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
     // Lot 64 (B62-G4-F2, ACAL1313 c7) — la note vit HORS du corps qui défile, juste au-dessus du pied : visible sans défiler.
     const note = screen.getByTestId('releve-note-hors-ligne')
     expect(note.closest('.cal-tel-corps')).toBeNull()
@@ -237,6 +243,12 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
       expect(saisie.parentElement).toHaveClass('cal-tel-saisie')
       expect(getComputedStyle(saisie).minHeight).toBe('44px')
       expect(getComputedStyle(screen.getByTestId('releve-largeur')).minHeight).toBe('44px')
+      // L92M (ACAL1836) — les cotes de la maquette Telephone : cases de 50 px, rangées de 64 (10 + 44 + 10), libellés serrés.
+      expect(getComputedStyle(saisie.parentElement).height).toBe('50px')
+      const pente = screen.getByTestId('releve-pente')
+      expect(getComputedStyle(pente).padding).toBe('10px 8px 10px 14px')
+      expect(getComputedStyle(pente.querySelector('.cal-tel-carte-ligne')).minHeight).toBe('44px')
+      expect(getComputedStyle(pente.querySelector('.cal-tel-libelle')).lineHeight).toBe('1.3')
     } finally { style.remove() }
   })
 
@@ -819,6 +831,39 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     data: { roof_layout: { zones: [{ ...ZONE, id: 'z1', vertices }] }, empreinte_document: 'emp-1' },
   })
 
+  it('L93 (ACAL1836) — la vue du ciel passe sous le contour doré, calée sur le toit ; une tuile perdue rend le schéma', async () => {
+    carte.mockResolvedValue({ data: { available: true, maptilerKey: 'cle-essai' } })
+    avecToit(rectangle())
+    rendre()
+    const plan = () => within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')
+    await waitFor(() => expect(plan().querySelectorAll('image').length).toBeGreaterThan(0))
+    expect(carte).toHaveBeenCalledWith('/ventes/roof-config/')
+    const images = [...plan().querySelectorAll('image')]
+    expect(images.length).toBeLessThanOrEqual(4)
+    expect(images[0].getAttribute('href')).toMatch(/^https:\/\/api\.maptiler\.com\/tiles\/satellite-v2\/19\/\d+\/\d+\.jpg\?key=cle-essai$/)
+    expect(plan().querySelectorAll('.cal-client-poignee')).toHaveLength(4)
+    expect(screen.getByTestId('releve-credit-carte')).toHaveTextContent('© MapTiler © OpenStreetMap')
+    fireEvent.error(images[0])
+    await waitFor(() => expect(plan().querySelector('image')).toBeNull())
+    expect(screen.queryByTestId('releve-credit-carte')).toBeNull()
+    carte.mockRejectedValue(new Error('sans carte'))
+  })
+
+  it('L93 (ACAL1836) — les tuiles se posent à leurs coordonnées : le coin du toit tombe au même endroit que son pixel de tuile', () => {
+    const sommet = rectangle()[0]
+    const plan = { origine: sommet, minX: 0, maxX: 12.4, minY: 0, maxY: 8.6 }
+    const tuiles = tuilesDuCiel(plan, 'k')
+    const n = 2 ** 19
+    const [xt, yt] = [((sommet[0] + 180) / 360) * n, ((1 - Math.asinh(Math.tan((sommet[1] * Math.PI) / 180)) / Math.PI) / 2) * n]
+    const dessous = tuiles.find((t) => t.url.includes(`/19/${Math.floor(xt)}/${Math.floor(yt)}.jpg`))
+    expect(dessous.x + (xt % 1) * dessous.largeur).toBeCloseTo(0, 1) // l'origine du plan, en mètres
+    expect(dessous.y - (yt % 1) * dessous.hauteur).toBeCloseTo(0, 1)
+    // tout le plan et son tour sont couverts
+    expect(Math.min(...tuiles.map((t) => t.x))).toBeLessThan(-10)
+    expect(Math.max(...tuiles.map((t) => t.x + t.largeur))).toBeGreaterThan(22)
+    expect(tuilesDuCiel(plan, null)).toBeNull()
+  })
+
   it('un toit rectangle déjà créé préremplit Longueur et Largeur, DITES « reprises du toit » ; jamais envoyées comme mesures (T4-X8-001)', async () => {
     avecToit(rectangle())
     rendre()
@@ -956,7 +1001,7 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
   it('les cotes reprises du toit dessiné disent qu’elles sont vues de dessus (reprise seule, liste pan par pan, toit sans rectangle)', async () => {
     avecToit(rectangle())
     rendre()
-    expect(await screen.findByTestId('releve-cotes-reprises')).toHaveTextContent('cotes vues de dessus')
+    expect(await screen.findByTestId('releve-cotes-reprises')).toHaveTextContent('jamais mesurées (vues de dessus).')
     cleanup()
     api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
     rendre()
@@ -1066,8 +1111,8 @@ describe('Relevé de visite — la pente est celle du PAN, lue comme l’atelier
   it('un pan en pente sans provenance : « à confirmer » + l’aide « valeur de départ » ; tapée = « saisie à la main »', async () => {
     avecZone({ roofType: 'pitched', pitchDeg: 22 })
     rendre()
-    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('22° · à confirmer'))
-    expect(screen.getByTestId('releve-pente-aide')).toHaveTextContent('Valeur de départ du pan, jamais mesurée.')
+    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('22° · valeur de départ, à confirmer'))
+    expect(screen.queryByTestId('releve-pente-aide')).toBeNull() // sur la ligne de la valeur, comme la maquette (L92M)
     cleanup()
     avecZone({ roofType: 'pitched', pitchDeg: 18, pitchSource: { mode: 'degres', degres: 18 } })
     rendre()
@@ -1188,7 +1233,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-longueur', '9,5')
     taper('releve-largeur', '6,2')
     expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».')
+      .toHaveTextContent('2 mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».')
     cleanup()
     rendre()
     await screen.findByTestId('releve-projet')
@@ -1523,15 +1568,24 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
   })
 
   it('une photo refusée : on RESTE et l’écran le dit', async () => {
-    file.deposerOuMettreEnFile.mockRejectedValue(new Error('Fichier illisible'))
+    file.deposerOuMettreEnFile.mockRejectedValue(new DOMException('The I/O read operation failed.', 'NotReadableError'))
     rendre()
     await screen.findByTestId('releve-projet')
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     await deposerPhoto('oblique')
-    await screen.findByTestId('releve-photos-erreur')
+    // L93 (ACAL1836) — le texte brut du navigateur (en anglais sur iPhone) ne s'affiche jamais.
+    expect(await screen.findByTestId('releve-photos-erreur')).toHaveTextContent('La photo n’a pas pu être gardée sur ce téléphone : reprenez-la, ou choisissez-en une autre.')
+    expect(document.body).not.toHaveTextContent('The I/O read operation failed.')
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Une photo a été refusée'))
     expect(allerA).not.toHaveBeenCalled()
+  })
+
+  it('L93 (ACAL1836) : photos et mesures en UNE phrase ; « Elles partiront » seulement une fois le relevé en file', () => {
+    expect(noteHorsLigne(2, false, true, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
+    expect(noteHorsLigne(2, false, false, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. «\u00a0Terminer le relevé\u00a0» enregistre la mesure.')
+    expect(noteHorsLigne(2, false)).toBe('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
+    expect(noteHorsLigne(1, true, false, 3)).toBe('1 photo et 3 mesures gardées sur ce téléphone. «\u00a0Terminer le relevé\u00a0» enregistre les mesures.')
   })
 
   it('Lot 22 — une photo refusée avec un champ nommé : le texte du serveur, jamais le nom du champ', async () => {

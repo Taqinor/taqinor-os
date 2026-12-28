@@ -1,5 +1,5 @@
 import { plansDesPans, productionHorsPose } from '../../../productionDeLaPose' // P08-1
-import { useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { panneauxDuModule } from '../../cibleAuModule'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import useResource from '../../../../../hooks/useResource'
@@ -26,6 +26,8 @@ import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
 import { AlerteConceptionRefusee, LienHorsReglages } from '../../../production/PanneauProduction'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
+import { refusDejaDansLaListe } from '../../../production/ResultatIncomplet.helpers'
+import { useBureau } from '../../../client/vueClient.helpers'
 import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
 import { messageResultatIndisponible } from '../../../delaiReseau'
@@ -40,7 +42,7 @@ import {
   useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
 } from '../../../commun/lecturePretAEnvoyer'
 import { dernierResultat, ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
-import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
+import { conceptionRefuseeServie, publierRefus, sansLaFicheDuRefus, useRefusPublie } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
 import ChutesTension from '../../../electrique/ChutesTension'
@@ -184,8 +186,8 @@ const LIBELLE_OPTION = { sans: 'option sans batterie', avec: 'option avec batter
    année » (maquette v2), même quand la conception est servie à côté : l'ancien nom « Production simulée de la pose » est retiré. */
 /** T4-X7-006 — « Réviser le devis » de la conception : ce que le serveur fait réellement. */
 const phraseReviserSurLaConception = (statut) => `Le devis ${etatDuDevis(statut)} n’est pas modifié : « Réviser le devis » en crée une `
-  + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Votre pose n’y entre '
-  + 'qu’en resynchronisant cette nouvelle version (étape Documents).'
+  + 'nouvelle version, copie de ce devis remise sur la conception du lead si elle a changé depuis. Si votre pose '
+  + 'demande d’autres lignes, « Resynchroniser le devis » (étape Documents) les montre avant de les changer.'
 
 /** ACAL2015 (C4-E5, D-ACAL-96) — LA conception (`conception` de `GET resultat/`) : UN chiffre de production, celui que le
     moteur unique a rangé ; un devis ENVOYÉ dont l'écart servi (`devis_envoye.ecart_devis`, lignes de ventes) porte la
@@ -227,7 +229,7 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null, onduleurs = null }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null, onduleurs = null, conceptionRefusee = null }) {
   // R104-9 — une autre pose est à l'écran : celle des chiffres servis se nomme « la pose enregistrée », jamais « votre pose ».
   const [laPose, deLaPose] = enregistree ? ['la pose enregistrée', 'de la pose enregistrée'] : ['votre pose', 'de votre pose']
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
@@ -259,7 +261,10 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
-  const { phrases, note: noteOnduleur } = designationsCourantes(bloc, onduleurs) // lot 90 (B68) — jamais l'onduleur d'avant
+  const { phrases: designees, note: noteOnduleur } = designationsCourantes(bloc, onduleurs) // lot 90 (B68) — jamais l'onduleur d'avant
+  // L93 (ACAL1833) — la conception refusée le dit dans SON alerte : cette carte ne redit pas la fiche absente, et disparaît sans chiffre.
+  const phrases = sansLaFicheDuRefus(designees, conceptionRefusee?.motif)
+  if (phrases.length < designees.length && kwh == null && !phrases.length && !noteOnduleur && !envoye && !lie) return null
   if (sansChiffre && !phrases.length && !noteOnduleur && !lieSansLaPose && !lie?.ecart) return null
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
@@ -304,7 +309,7 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
           {/* R28-3 (ACAL1956) — POURQUOI la pose en donne une autre : la phrase SERVIE (`devis_envoye.raison_ecart`), telle quelle. */}
           {envoye.raison_ecart?.phrase && <p className="cal-res-sourdine" data-zone="raison-ecart">{envoye.raison_ecart.phrase}</p>}
           {/* T4-X7-006 — ce que la révision fait VRAIMENT (`reviser_sur_la_conception`) : une copie du devis, remise sur
-              la conception du lead seulement si elle a changé depuis ce devis ; la pose n'y entre qu'en resynchronisant. */}
+              la conception du lead seulement si elle a changé depuis ce devis (L92J-3). */}
           <p className="cal-res-sourdine" data-zone="reviser-explique">
             {plusRecente ? (
               <>
@@ -440,13 +445,15 @@ function DevisSansEcart({ data }) {
 /** D-ACAL-202 — « Ce que ce résultat suppose » : les trois pertes RÉELLEMENT appliquées par la simulation, lues sur leur
     étape servie de `cascade.etapes` (`salissure`, `lid`, `mismatch_fabricant` : `perte_pct`). Une perte non servie est omise
     (jamais une valeur de la maquette) ; aucune servie ⇒ pas de bloc. Rien n'est calculé. */
+// Quatrième et cinquième colonnes : le réglage figé de la perte, et le poste de « Du soleil au réseau » qui la contient.
 const PERTES_SUPPOSEES = [
-  ['salissure', 'Poussière et salissure', 'Poussière'], ['lid', 'Vieillissement initial', 'Vieillissement initial'],
-  ['mismatch_fabricant', 'Écarts entre panneaux', 'Écarts entre panneaux'],
+  ['salissure', 'Poussière et salissure', 'Poussière', 'salissure_mensuelle_pct', 'poussiere'],
+  ['lid', 'Vieillissement initial', 'Vieillissement initial', 'lid_par_techno', 'autres'],
+  ['mismatch_fabricant', 'Écarts entre panneaux', 'Écarts entre panneaux', 'mismatch_fabricant_pct', 'autres'],
 ]
 function lignesPertes(cascade) {
   const etapes = cascade?.etapes ?? []
-  return PERTES_SUPPOSEES.map(([cle, nom, court]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct, court])
+  return PERTES_SUPPOSEES.map(([cle, nom, court, reglage, poste]) => [nom, etapes.find((e) => e?.etape === cle)?.perte_pct, court, reglage, poste])
     .filter(([, pct]) => typeof pct === 'number' && Number.isFinite(pct))
 }
 function ListePertes({ lignes }) {
@@ -474,7 +481,7 @@ function CeQueCeResultatSuppose({ cascade }) {
 }
 /** Guidé — décision du fondateur (15/12) : UN SEUL bloc réunit les pertes appliquées, les replis servis (`suppose[]`, chacun
     avec le lien vers son champ) et, en dépliant, le détail des pertes et réglages. Rien n'est calculé. */
-function BlocSuppose({ cascade, suppose, calepinageId, children }) {
+function BlocSuppose({ cascade, suppose, calepinageId, note = null, children }) {
   const lignes = lignesPertes(cascade)
   /* ACAL1630 — sans supposition ni perte chiffrée, aucun bloc : pas de titre au-dessus de rien. Le détail reste. */
   if (lignes.length === 0 && !(Array.isArray(suppose) && suppose.length > 0)) {
@@ -482,8 +489,10 @@ function BlocSuppose({ cascade, suppose, calepinageId, children }) {
   }
   return (
     <section className="cal-res-carte flex flex-col gap-2" data-testid="cal-res-suppose">
-      <h3 className="cal-res-sourdine m-0 font-medium">Ce que ce résultat suppose</h3>
+      {/* Lot 92 (maquette v2) — « Ce que ce résultat suppose » est le titre du bloc du pied ; ici, le détail de ce bloc. */}
+      <h3 className="cal-res-sourdine m-0 font-medium">{lignes.length > 0 ? 'Le détail de ce qui est supposé' : 'Ce que ce résultat suppose'}</h3>
       {lignes.length > 0 && <ListePertes lignes={lignes} />}
+      {note && lignes.length > 0 && <p className="cal-res-sourdine m-0 text-xs">{note}</p>}
       <Suppose suppose={suppose} calepinageId={calepinageId} integre />
       {children}
     </section>
@@ -555,7 +564,7 @@ function PointsElectriquesARegler({ calepinageId, parcours }) {
     setParametres(suivants, { state: { etapeChoisie: true } })
   }
   return (
-    <p className="cal-res-sourdine m-0" data-testid="cal-res-points-electriques" role="status">
+    <p className="cal-res-sourdine cal-res-points-electriques m-0" data-testid="cal-res-points-electriques" role="status">
       {n > 1 ? `${n} points électriques restent à régler` : '1 point électrique reste à régler'} : le résultat peut changer.{' '}
       {onglet && <button type="button" className="cal-res-lien" data-testid="cal-res-points-electriques-aller" onClick={aller}>Aller à l’étape Électrique</button>}
     </p>
@@ -724,6 +733,7 @@ export default function EtapeResultats({
   const { id: idRoute } = useParams()
   const id = calepinageId ?? idRoute
   const [expert] = useModeExpert()
+  const bureau = useBureau()
   const [avanceOuvert, setAvanceOuvert] = useState(null) // null = suit le mode ; sinon le choix de l'utilisateur
   const [sourcesOuvertes, setSourcesOuvertes] = useState(false)
   const { data: lu, loading, error, refetch } = useResource(
@@ -805,6 +815,7 @@ export default function EtapeResultats({
   }
   // Lot 23 — LA lecture partagée avec « Montrer au client » : la vue client montre le même chiffre dans le même état.
   const { simule, incomplet, complet } = etatSimulation(data)
+  const Pied = incomplet && bureau ? Fragment : PiedEtape
   const total = data?.production?.total
   const leadId = contexteAtelier?.calepinage?.lead ?? (contexte.etat === 'ok' ? contexte.donnees?.calepinage?.lead : null) ?? null
   // R104-11 — période météo partielle (aucun P50 annuel) : ni tuiles ni état « incomplet », les notes restent dues.
@@ -817,6 +828,10 @@ export default function EtapeResultats({
   const voirEtapes = () => setAvanceOuvert(true)
   const note = publiees.length > 0
     ? <NoteValeursPubliees simulation={data?.simulation} onVoirSources={voirSources} /> : null
+  // Lot 92 (maquette v2) — les pertes du pied, et celles dont le réglage figé est une valeur publiée (point doré du poste).
+  const pertesDuPied = complet && !expert ? lignesPertes(data?.cascade) : []
+  const pertesPubliees = lignesPertes(data?.cascade)
+    .filter(([, , , reglage]) => publiees.some((cle) => cle === reglage || cle.endsWith(`.${reglage}`)))
   const auto = data?.simulation_automatique
   const enCours = !simule && auto?.en_cours === true
   const raisonPerimee = raisonDeRelance(data)
@@ -871,7 +886,7 @@ export default function EtapeResultats({
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
             p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose}
-            onduleurs={data?.electrique?.onduleurs}
+            onduleurs={data?.electrique?.onduleurs} conceptionRefusee={simule ? conceptionRefuseeServie(data) : null}
             horsPose={productionHorsPose({ chiffrage: (contexte.etat === 'ok' ? contexte.donnees?.chiffrage : null) ?? contexteAtelier?.chiffrage, plans: plansDesPans(data?.pose?.pans) })} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
@@ -882,27 +897,30 @@ export default function EtapeResultats({
     </>
   )
 
+  // N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé.
+  const autrePoseDite = autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />
   const alertes = (
     <>
-      {/* N23 — pendant l'enregistrement, ou la simulation déjà repartie, le geste n'est plus demandé. */}
-      {autrePose && <PoseEcranDifferente enregistres={data.pose.total_modules} ecran={poseEcran?.panneaux ?? null} sansGeste={enregistrementEnCours || auto?.en_cours === true} />}
+      {!incomplet && autrePoseDite}
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
-      {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
+      {simule && !(incomplet && refusDejaDansLaListe(data, parcours)) && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code
           `rendement_invraisemblable`), lue en Guidé comme en Expert ; absente dès que la borne n'est plus franchie. */}
       {simule && <RendementHorsPlage parcours={parcours} />}
-      {complet && <PointsElectriquesARegler calepinageId={id} parcours={parcours} />}
     </>
   )
   return (
     <div className="cal-res" data-zone="etape-resultats">
       {valeursGardees}
-      {!complet && paves}
-      {!complet && alertes}
+      {/* L92M (ACAL1833) — résultat incomplet : les deux colonnes de la maquette ouvrent l'étape, les bandeaux se lisent DESSOUS ;
+          seule reste en tête la pose à l'écran différente de l'enregistrée (elle change le sens de tous les chiffres). */}
+      {incomplet && autrePoseDite}
+      {!complet && !incomplet && paves}
+      {!complet && !incomplet && alertes}
       {enCours && <SimulationEnCours calepinageId={id} intervalleMs={intervalleMs} onTermine={refetch} raison={auto?.raison || raisonPerimee} />}
       {!simule && !enCours && <SimulationEnAttente calepinageId={id} manquants={auto?.manquants} />}
       {!simule && !enCours && (
@@ -913,6 +931,8 @@ export default function EtapeResultats({
       {(incomplet || (simule && periodeMeteo(data))) && (
         <ResultatIncomplet calepinageId={id} data={data} parcours={parcours} onVoirEtapes={voirEtapes} />
       )}
+      {incomplet && alertes}
+      {incomplet && paves}
       {/* R104-11 — résultat incomplet (pas de tuiles) : la batterie du devis (lié, ou reçu du lead) que la simulation ne compte pas reste dite
           (phrase et geste SERVIS, ceux de la tuile « De la consommation » du résultat complet). */}
       {(incomplet || periodePartielle) && batterieDuDevis(data) && (
@@ -934,7 +954,8 @@ export default function EtapeResultats({
             <MoisParMois data={data} calepinageId={id} />
             <div className="cal-res-droite">
               <div className="cal-res-alertes" data-zone="alertes-resultat">{alertes}</div>
-              <DuSoleilAuReseau cascade={data?.cascade} note={note} />
+              <DuSoleilAuReseau cascade={data?.cascade} note={pertesDuPied.length > 0 ? null : note} publies={pertesPubliees.map((l) => l[4])}
+                avis={<PointsElectriquesARegler calepinageId={id} parcours={parcours} />} />
             </div>
           </section>
           {paves}
@@ -951,17 +972,19 @@ export default function EtapeResultats({
       {/* ACAL1630 — les replis cachés du moteur, servis (`suppose[]`), sous la production ; vide ⇒ rien. En guidé,
           ils sont dans le bloc unique plus bas. */}
       {complet && !expert
-        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId}>{detail}</BlocSuppose>
+        ? <BlocSuppose cascade={data?.cascade} suppose={data?.suppose} calepinageId={calepinageId} note={note}>{detail}</BlocSuppose>
         : <Suppose suppose={data?.suppose} calepinageId={calepinageId} />}
       {/* ACAL1958 — le bouton de l'étape est là dans les TROIS états (avant simulation, incomplet, complet) ;
           la phrase de durée ne lit que les valeurs d'un résultat complet.
           ACAL868 (R13) — posé au PIED du cadre (`<PiedEtape>`), hors du défilement, comme Toit, Panneaux et Électrique ;
           hors coque, rendu sur place. */}
-      <PiedEtape>
+      {/* L92M (ACAL1833) — résultat incomplet au bureau : la maquette n'a pas de barre collée au bas (elle cachait « Années basses » et
+          l'indice) ; le bouton reste, à la suite de l'écran. */}
+      <Pied>
         <PiedResultats production={complet ? data?.production : null} action={action}
-          pastilles={complet && !expert ? lignesPertes(data?.cascade).map(([, , court]) => court) : []}
+          pastilles={pertesDuPied.map(([, , court]) => court)} publiees={pertesDuPied.length > 0 ? pertesPubliees.length : 0}
           onVoirSources={complet && !expert ? voirSources : null} />
-      </PiedEtape>
+      </Pied>
       {!(complet && !expert) && detail}
       {!expert && <EntreeVersions calepinageId={id} />}
     </div>

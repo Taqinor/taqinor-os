@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_filet
 from apps.crm import cadence_reperes
 from apps.crm import suite_touche as st
@@ -28,6 +29,9 @@ from apps.crm.cadence_config import CLE_DEVIS, CLE_PLANIFIER, q_etape
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
 
 User = get_user_model()
 
@@ -44,7 +48,7 @@ class PromesseTests(SimpleTestCase):
         etape = RelanceEtape(cadence='apres_devis',
                              ordre=cadence_reperes.VISITE_ORDRE_FILET,
                              canal=RelanceEtape.Canal.APPEL,
-                             libelle=cadence_reperes.VISITE_FILET_LIBELLE,
+                             libelle=LIB_PLANIFIER,
                              statut=A_FAIRE)
         etape.lead = Lead(nom='témoin', stage=stages.CONTACTED)
         promesses = st.promesses_touche(etape, ordres=frozenset(),

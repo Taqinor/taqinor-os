@@ -719,3 +719,9 @@ def specs_onduleur_du_calepinage(specs, nom):
     — lue par ``domain/chaines_schema_ci.py``."""
     from apps.calepinage.services.chaines import specs_onduleur
     return specs_onduleur(specs, nom)
+
+
+def une_publication_par_dossier():
+    """Le bloc sous lequel le résultat d'un même calepinage n'est calculé qu'une fois (lot 93, R1)."""
+    from apps.calepinage.services.publication_unique import une_publication_par_dossier as bloc
+    return bloc()

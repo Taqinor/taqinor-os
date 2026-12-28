@@ -10,17 +10,18 @@ import {
   Button, Input, Checkbox,
 } from '../../ui'
 import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
-import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
-import { PARCOURS } from '../../features/crm/relances/parcours'
+import { AnnulerArreterControl } from '../../features/crm/relances/AnnulerArreter'
+import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
 import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
-import ToucheMessageDialog from './ToucheMessageDialog'
+import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
+import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import RelancesEquipePanel from './RelancesEquipePanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { toastError } from '../../lib/toast'
-import { TableauLignes } from '../../ui/TableauDefilant'
 import CartePriseEnMain from '../../features/onboarding/priseEnMain/CartePriseEnMain'
 import usePriseEnMain, { relirePriseEnMain } from '../../features/onboarding/priseEnMain/usePriseEnMain'
 import { useModuleActif } from '../../hooks/useModuleActif'
@@ -29,7 +30,7 @@ import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/on
 import { getApiError } from '../../lib/apiError'
 
 /* ============================================================================
-   MRY31 — Écran « Suivi des relances » (`/crm/relances`) : Meryem et sa
+   MRY31 — Écran « Suivi des relances » (`/crm/relances`) : la commerciale et sa
    direction voient les touches par jour avec leur statut, sur quatre plages
    (« Aujourd'hui + retard » / « Demain » / « 7 prochains jours » / « 7
    derniers jours »), filtrables par responsable (Moi par défaut ; « toute
@@ -75,10 +76,6 @@ import { getApiError } from '../../lib/apiError'
 // Bornes Casablanca — même trick que `LeadCard.jsx estAujourdhuiCasa` : `en-CA`
 // formate nativement en AAAA-MM-JJ, ancré au fuseau EXPLICITE (jamais celui du
 // navigateur — un commercial en déplacement verrait sinon le mauvais « demain »).
-function todayCasa() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
-}
-
 // Décale une date AAAA-MM-JJ de `delta` jours, en arithmétique de calendrier
 // pure (Date.UTC sur les composantes déjà extraites) — jamais une addition de
 // millisecondes, qui glisserait d'un jour autour d'un changement d'heure.
@@ -86,16 +83,6 @@ function decalerJours(yyyyMmDd, delta) {
   const [y, m, d] = yyyyMmDd.split('-').map(Number)
   // ENF15 : formatage en-CA (AAAA-MM-JJ) ancré UTC — pas de 	oISOString.
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d + delta)))
-}
-
-// Titre de groupe « lundi 7 septembre » — minuit LOCAL (comme `formatDateFr`
-// de `LeadCard.jsx`), jamais UTC, pour ne jamais faire glisser le jour affiché.
-function jourTitre(yyyyMmDd) {
-  const d = new Date(`${yyyyMmDd}T00:00:00`)
-  const semaine = new Intl.DateTimeFormat('fr-FR', { weekday: 'long' }).format(d)
-  const jour = new Intl.DateTimeFormat('fr-FR', { day: 'numeric' }).format(d)
-  const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(d)
-  return `${semaine} ${jour} ${mois}`
 }
 
 const ONGLETS = [
@@ -137,7 +124,7 @@ function bornesOnglet(onglet, today) {
 // fenêtre — aucun filtrage supplémentaire.
 function visiblesPourOnglet(onglet, results, today) {
   if (onglet !== 'aujourdhui') return results
-  return results.filter((e) => e.due_date === today || estEnRetard(e, today))
+  return results.filter((e) => e.due_date === today || estEnRetard(e))
 }
 
 // SUIVI-FILTRE — les cinq cases à cocher, dans l'ordre des compteurs ; `cle`
@@ -162,382 +149,12 @@ function lireStatuts(searchParams) {
 }
 
 /** Aucune case cochée = tout ; sinon l'UNION des règles cochées. */
-function visiblesPourStatuts(coches, results, today) {
+function visiblesPourStatuts(coches, results) {
   if (coches.size === 0) return results
   const regles = STATUTS_FILTRE.filter((s) => coches.has(s.cle))
-  return results.filter((e) => regles.some((s) => s.retient(e, today)))
+  return results.filter((e) => regles.some((s) => s.retient(e)))
 }
 
-
-// CAD100 (moitié écran de CAD87) — canal/jour en clair, mêmes clés que le
-// serveur (jamais un vocabulaire inventé ici). `jour_semaine` : 0 = lundi
-// (contrat `mesure_cadence.json`).
-const CANAL_LABELS_MESURE = {
-  appel: 'Appel', whatsapp: 'WhatsApp', email: 'E-mail', visite: 'Visite',
-}
-const JOURS_SEMAINE_LABELS = [
-  'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche',
-]
-// CAD178 (constat CAD86 : les 4 écrans de cadence n'avaient aucune trace
-// d'usage mobile) — libellés FR des deux dimensions du troisième tableau,
-// mêmes clés que le serveur (`mesure_cadence.gestes_par_appareil`).
-const GESTE_LABELS_MESURE = {
-  fait: 'Fait', reporter: 'Reporter', appeler: 'Appeler', whatsapp: 'WhatsApp',
-}
-const APPAREIL_LABELS_MESURE = {
-  mobile: 'Mobile', tablette: 'Tablette', ordinateur: 'Ordinateur',
-  inconnu: 'Inconnu',
-}
-
-// Un tableau qui défile de côté se rejoint et se fait défiler au clavier (axe).
-const defilable = (nom) => ({ tabIndex: 0, role: 'group', 'aria-label': `${nom}, tableau à faire défiler` })
-
-/** CAD100 — les deux tableaux produits par CAD87 (`mesure_cadence`), en
- *  LECTURE SEULE : taux de joint par (touche × canal × heure × jour de
- *  semaine) et signatures par nombre de touches consommées. Rien n'est
- *  recalculé ici — les deux tableaux viennent TELS QUELS de la réponse
- *  serveur. Fenêtre temporelle propre à cette mesure (défaut serveur, 90 j) :
- *  indépendante du sélecteur de période des touches ci-dessus. */
-function MesureCadencePanel() {
-  const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState(false)
-  const [donnees, setDonnees] = useState(null)
-
-  useEffect(() => {
-    let active = true
-    // Garde défensive (même motif que `JournalRelance.jsx`) : une suite
-    // existante qui mocke `crmApi` sans encore connaître `getMesureCadence`
-    // doit se taire, jamais lever une TypeError.
-    const requete = typeof crmApi.getMesureCadence === 'function'
-      ? crmApi.getMesureCadence()
-      : Promise.reject(new Error('getMesureCadence indisponible'))
-    requete
-      .then((r) => { if (active) setDonnees(r.data) })
-      .catch(() => { if (active) setErreur(true) })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [])
-
-  if (loading) {
-    return <Card className="mt-3"><CardContent className="pt-4"><Spinner /></CardContent></Card>
-  }
-  if (erreur || !donnees) {
-    return (
-      <Card className="mt-3">
-        <CardContent className="pt-4">
-          <p className="text-sm text-muted-foreground">Mesure de la cadence indisponible pour le moment.</p>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const creneaux = donnees.taux_joint_par_creneau ?? []
-  const distribution = donnees.signatures_par_touches_consommees ?? []
-  // CAD178 — additif : les 4 gestes clés, par famille d'appareil.
-  const gestesAppareil = donnees.gestes_par_appareil ?? []
-  // AGR541 — additif : les mêmes mesures découpées par segment (AGR540).
-  const parSegment = donnees.par_segment ?? []
-
-  return (
-    <>
-    <Card className="mt-3" data-testid="mesure-cadence-panel">
-      <CardContent className="flex flex-col gap-4 pt-4">
-        <section>
-          <h3 className="mb-1.5 text-sm font-semibold">
-            Taux de joint par touche × heure × jour × canal
-          </h3>
-          {creneaux.length === 0 ? (
-            <p className="text-xs text-muted-foreground">—</p>
-          ) : (
-            <TableauLignes enveloppe="overflow-x-auto" className="w-full text-xs" data-testid="mesure-taux-joint"
-              enveloppeProps={defilable('Taux de joint')}
-              tete={(
-                <thead>
-                  <tr className="border-b border-border text-left text-muted-foreground">
-                    <th className="py-1 pr-2">Touche</th>
-                    <th className="py-1 pr-2">Canal</th>
-                    <th className="py-1 pr-2">Jour</th>
-                    <th className="py-1 pr-2 text-right">Heure</th>
-                    <th className="py-1 pr-2 text-right">Closes</th>
-                    <th className="py-1 pr-2 text-right">Joints</th>
-                    <th className="py-1 text-right">Taux de joint</th>
-                  </tr>
-                </thead>
-              )}>
-              {creneaux.map((c) => (
-                <tr
-                  key={`${c.ordre}-${c.canal}-${c.jour_semaine}-${c.heure}`}
-                  className="border-b border-border/50"
-                >
-                  <td className="py-1 pr-2">{c.ordre}</td>
-                  <td className="py-1 pr-2">{CANAL_LABELS_MESURE[c.canal] ?? c.canal}</td>
-                  <td className="py-1 pr-2">{JOURS_SEMAINE_LABELS[c.jour_semaine] ?? c.jour_semaine}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{c.heure}h</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{c.closes}</td>
-                  <td className="py-1 pr-2 text-right tabular-nums">{c.joints}</td>
-                  <td className="py-1 text-right tabular-nums">
-                    {c.taux_joint_pct == null ? '—' : `${c.taux_joint_pct} %`}
-                  </td>
-                </tr>
-              ))}
-            </TableauLignes>
-          )}
-        </section>
-        <section>
-          <h3 className="mb-1.5 text-sm font-semibold">Signatures par nombre de touches consommées</h3>
-          {distribution.length === 0 ? (
-            <p className="text-xs text-muted-foreground">—</p>
-          ) : (
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-border text-left text-muted-foreground">
-                  <th className="py-1 pr-2">Touches consommées</th>
-                  <th className="py-1 text-right">Signatures</th>
-                </tr>
-              </thead>
-              <tbody>
-                {distribution.map((d) => (
-                  <tr key={d.touches} className="border-b border-border/50">
-                    <td className="py-1 pr-2">{d.touches}</td>
-                    <td className="py-1 text-right tabular-nums">{d.signatures}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-        {/* CAD178 (constat CAD86, 24/09/2026) — troisième mesure, JAMAIS
-            mélangée aux deux ci-dessus : les 4 gestes clés de la cadence
-            (Fait, Reporter, Appeler, WhatsApp), par famille d'appareil.
-            Colonne « Appareil » manquante jusqu'ici sur tout l'écran. */}
-        <section>
-          <h3 className="mb-1.5 text-sm font-semibold">Gestes clés par famille d'appareil</h3>
-          {gestesAppareil.length === 0 ? (
-            <p className="text-xs text-muted-foreground">—</p>
-          ) : (
-            <table className="w-full text-xs" data-testid="mesure-gestes-appareil">
-              <thead>
-                <tr className="border-b border-border text-left text-muted-foreground">
-                  <th className="py-1 pr-2">Geste</th>
-                  <th className="py-1 pr-2">Appareil</th>
-                  <th className="py-1 text-right">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gestesAppareil.map((g) => (
-                  <tr
-                    key={`${g.geste}-${g.famille_appareil}`}
-                    className="border-b border-border/50"
-                  >
-                    <td className="py-1 pr-2">{GESTE_LABELS_MESURE[g.geste] ?? g.geste}</td>
-                    <td className="py-1 pr-2">
-                      {APPAREIL_LABELS_MESURE[g.famille_appareil] ?? g.famille_appareil}
-                    </td>
-                    <td className="py-1 text-right tabular-nums">{g.total}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-      </CardContent>
-    </Card>
-    {parSegment.length > 0 && <MesureParSegment lignes={parSegment} />}
-    </>
-  )
-}
-
-// AGR541 — libellés des segments de `mesure_cadence.par_segment` (mêmes
-// clés que le serveur, `crm.Lead.TypeInstallation` + `non_renseigne`).
-const SEGMENT_LABELS_MESURE = {
-  residentiel: 'Résidentiel', commercial: 'Commercial', industriel: 'Industriel',
-  agricole: 'Agricole', non_renseigne: 'Non renseigné',
-}
-const AIDE_INCOHERENTS = 'leads non agricoles avec un devis agricole — '
-  + 'corriger le type sur la fiche'
-const TIRET = '—'
-
-/** Une valeur servie, rendue TELLE QUELLE : `null` → « — », jamais 0 %. */
-function valeur(v, suffixe = '') {
-  return v == null ? TIRET : `${v}${suffixe}`
-}
-
-// CIQ519 — les colonnes que le C&I ajoute (CIQ518) : des COMPTES servis par
-// le serveur, rendus tels quels (aucun calcul, aucune couleur). Les libellés
-// des raisons sont ceux de la table du parcours (`raisons` de la réponse
-// « En attente d'un accord »), jamais une liste retapée ici.
-const LIBELLES_RAISON = Object.fromEntries(
-  (PARCOURS.modeles?.attente_accord?.raisons ?? []).map((r) => [r.valeur, r.libelle]))
-const LIBELLES_CRENEAU = {
-  matin: 'Matin', midi: 'Midi', apres_midi: 'Après-midi', soir: 'Soir',
-}
-const LIBELLES_CANAL_CONVERTI = { email: 'e-mail', appel: 'appel' }
-
-/** « Libellé : n · Libellé : n » d'un objet de comptes servi ; `null` → « — ». */
-function comptes(objet, libelles, { sansZero = false } = {}) {
-  if (objet == null || typeof objet !== 'object') return TIRET
-  const morceaux = Object.entries(objet)
-    .filter(([, n]) => !(sansZero && !n))
-    .map(([cle, n]) => `${libelles[cle] ?? cle} : ${n}`)
-  return morceaux.length ? morceaux.join(' · ') : TIRET
-}
-
-/** La liste servie des délais (jours), telle quelle ; `null` ou vide → « — ». */
-function listeJours(liste) {
-  return Array.isArray(liste) && liste.length ? liste.join(' · ') : TIRET
-}
-
-/** AGR541 — le tableau « Par segment » (AGR540), en LECTURE SEULE : une
- *  ligne par segment, les valeurs du serveur telles quelles, aucun calcul,
- *  aucune couleur de jugement. */
-function MesureParSegment({ lignes }) {
-  return (
-    <Card className="mt-3" data-testid="mesure-par-segment">
-      <CardContent className="flex flex-col gap-2 pt-4">
-        <h3 className="text-sm font-semibold">Par segment</h3>
-        <TableauLignes enveloppe="overflow-x-auto" className="w-full text-xs"
-          enveloppeProps={defilable('Par segment')}
-          tete={(
-            <thead>
-              <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-1 pr-2">Segment</th>
-                <th className="py-1 pr-2 text-right">Leads</th>
-                <th className="py-1 pr-2 text-right">Devis envoyés</th>
-                <th className="py-1 pr-2 text-right">Délai médian 1er devis (j)</th>
-                <th className="py-1 pr-2 text-right">Délai médian signature (j)</th>
-                <th className="py-1 pr-2 text-right">Signatures</th>
-                <th className="py-1 pr-2">Signatures par mois</th>
-                <th className="py-1 pr-2 text-right">Taux froid</th>
-                <th className="py-1 pr-2 text-right">Taux de joint</th>
-                <th className="py-1 pr-2 text-right">En attente d’un accord</th>
-                <th className="py-1 pr-2">Dossiers de subvention</th>
-                <th className="py-1 pr-2 text-right" title={AIDE_INCOHERENTS}>Incohérents</th>
-                <th className="py-1 pr-2">Attentes par raison</th>
-                <th className="py-1 pr-2">Touches converties (e-mail / appel)</th>
-                <th className="py-1 pr-2">Joints par créneau</th>
-                <th className="py-1">Délais devis → signature (jours)</th>
-              </tr>
-            </thead>
-          )}>
-          {lignes.map((l) => {
-            const parMois = Array.isArray(l.signatures_par_mois)
-              ? l.signatures_par_mois : []
-            const dossiers = Object.entries(l.dossiers_subvention || {})
-            return (
-              <tr
-                key={l.segment} className="border-b border-border/50"
-                data-testid={`mesure-segment-${l.segment}`}
-              >
-                <td className="py-1 pr-2">{SEGMENT_LABELS_MESURE[l.segment] ?? l.segment}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.nb_leads)}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.devis_envoyes)}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">
-                  {valeur(l.delai_median_premier_devis_jours)}
-                </td>
-                <td className="py-1 pr-2 text-right tabular-nums">
-                  {valeur(l.delai_median_signature_jours)}
-                </td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.signatures)}</td>
-                <td className="py-1 pr-2">
-                  {parMois.length === 0 ? TIRET
-                    : parMois.map((m) => `${m.mois} : ${m.signatures}`).join(' · ')}
-                </td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.taux_froid_pct, ' %')}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.taux_joint_pct, ' %')}</td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.en_attente_accord)}</td>
-                <td className="py-1 pr-2">
-                  {dossiers.length === 0 ? TIRET
-                    : dossiers.map(([etat, n]) => `${etat} : ${n}`).join(' · ')}
-                </td>
-                <td className="py-1 pr-2 text-right tabular-nums">{valeur(l.incoherents)}</td>
-                <td className="py-1 pr-2" data-testid="mesure-attentes-par-raison">
-                  {comptes(l.attente_accord_par_raison, LIBELLES_RAISON, { sansZero: true })}
-                </td>
-                <td className="py-1 pr-2" data-testid="mesure-touches-converties">
-                  {comptes(l.touches_converties, LIBELLES_CANAL_CONVERTI)}
-                </td>
-                <td className="py-1 pr-2" data-testid="mesure-joints-par-creneau">
-                  {comptes(l.joints_par_creneau, LIBELLES_CRENEAU)}
-                </td>
-                <td className="py-1" data-testid="mesure-delais-signature">
-                  {listeJours(l.delais_signature_jours)}
-                </td>
-              </tr>
-            )
-          })}
-        </TableauLignes>
-        <p className="text-xs text-muted-foreground" data-testid="aide-incoherents">
-          Incohérents : {AIDE_INCOHERENTS}.
-        </p>
-      </CardContent>
-    </Card>
-  )
-}
-
-// CAD50 — « Annuler » (retour arrière 24h, `crmApi.annulerRelanceEtape`) et
-// « Arrêter la cadence » (motif obligatoire, `crmApi.arreterCadence` — même
-// contrat que `SectionPipeline.jsx RelanceCadenceControls`) directement sur
-// la ligne : les deux actions n'existaient jusqu'ici que sur la fiche du
-// lead (`apps/crm/services.py annuler_touche_relance` porte déjà la fenêtre
-// 24h, refus motivé au-delà). Contrairement au Cockpit
-// (`RelancesDuJourWidget.jsx`), cet écran sert TOUS les statuts
-// (`relance_etapes_periode`) : une touche fait/sautée récente est déjà dans
-// `donnees.results`, aucun suivi local séparé n'est nécessaire ici. Rendu en
-// `<li>` SIBLING de `RelanceEtapeRow` (jamais à l'intérieur — composant
-// possédé par une autre lane) via un `Fragment` keyé.
-function estAnnulable(etape) {
-  if (!etape.traite_le) return false
-  if (etape.statut !== 'fait' && etape.statut !== 'sautee') return false
-  return Date.now() - new Date(etape.traite_le).getTime() < 24 * 3600 * 1000
-}
-
-function AnnulerArreterControl({ etape, onAnnuler, onArreter }) {
-  const [ouvert, setOuvert] = useState(false)
-  const [motif, setMotif] = useState('')
-  const [busy, setBusy] = useState(false)
-  const annulable = estAnnulable(etape)
-  const arretable = etape.statut === 'a_faire'
-  if (!annulable && !arretable) return null
-
-  const annuler = async () => {
-    setBusy(true)
-    try {
-      await onAnnuler(etape.id)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmerArret = async () => {
-    const m = motif.trim()
-    if (!m) return
-    setBusy(true)
-    try {
-      const ok = await onArreter(etape.lead, m)
-      if (ok) { setOuvert(false); setMotif('') }
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <li className="flex flex-wrap items-center gap-1.5 pb-1 pl-1" data-testid="cad50-controls">
-      {annulable && (
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={annuler}>
-          Annuler
-        </Button>
-      )}
-      {arretable && (
-        <ArretCadenceChamps
-          ouvert={ouvert} motif={motif} busy={busy}
-          onOuvrir={() => setOuvert(true)}
-          onFermer={() => { setOuvert(false); setMotif('') }}
-          onMotif={setMotif} onConfirmer={confirmerArret}
-        />
-      )}
-    </li>
-  )
-}
 
 // PEM21 — la fiche d'exemple se retire en un geste, confirmé dans la ligne (aucune fenêtre). Un
 // refus du serveur se dit près du bouton.
@@ -607,6 +224,8 @@ export default function RelancesSuiviPage() {
   // rafraîchissement a échoué alors que des touches étaient déjà à l'écran.
   // Distinct de `erreur`, qui dit « rien à montrer pour cette fenêtre ».
   const [pasAJour, setPasAJour] = useState(false)
+  // Heure de la dernière lecture réussie de la période, dite par l'avis ci-dessus.
+  const [lueA, setLueA] = useState(null)
   const [donnees, setDonnees] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
@@ -643,7 +262,10 @@ export default function RelancesSuiviPage() {
   // borne la file à lui (re-cliquer revient à toute l'équipe).
   const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
-  const today = useMemo(() => todayCasa(), [])
+  // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
+  // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
+  const [today, setToday] = useState(aujourdhuiCasa)
+  useEffect(() => suivreLeJour(setToday), [])
   const owner = ownerFiltre === 'moi'
     ? currentUserId
     : (ownerFiltre === 'tous' ? '' : ownerFiltre)
@@ -663,9 +285,20 @@ export default function RelancesSuiviPage() {
   // par un spinner : les lignes étaient démontées et toute fenêtre ouverte
   // (planification de la visite) disparaissait avec elles. Le spinner ne vaut
   // que pour un onglet ou un filtre qui change.
-  const charger = ({ enPlace = false } = {}) => {
+  // La fenêtre (onglet, responsable) des lignes réellement servies.
+  const servie = useRef(null)
+  // L5S-241 — jour des lignes SERVIES : l'onglet du jour filtre avec lui jusqu'à la lecture réussie du nouveau jour.
+  const [jourServi, setJourServi] = useState(today)
+  const demande = useRef(0) // seule la DERNIÈRE demande a le droit d'écrire l'écran
+  const charger = ({ enPlace: demandeEnPlace = false } = {}) => {
     let active = true
+    const numero = ++demande.current
+    const perimee = () => !active || numero !== demande.current
     const { date_debut, date_fin } = bornes
+    const fenetre = `${onglet}|${owner}`
+    const jourDemande = today
+    // « En place » n'a de sens que sur des lignes de CETTE fenêtre.
+    const enPlace = demandeEnPlace && servie.current === fenetre
     // setState différé au prochain microtask (jamais synchrone dans l'effet) —
     // évite react-hooks/set-state-in-effect, même patron que
     // `RelancesDuJourWidget.jsx`/`KpiRelancesPanel.jsx`.
@@ -673,7 +306,14 @@ export default function RelancesSuiviPage() {
     const params = { date_debut, date_fin }
     if (owner) params.owner = owner
     crmApi.getRelanceEtapesSuivi(params)
-      .then((r) => { if (active) { setDonnees(r.data); setPasAJour(false) } })
+      .then((r) => {
+        if (perimee()) return
+        servie.current = fenetre
+        setJourServi(jourDemande)
+        setDonnees(r.data)
+        setPasAJour(false)
+        setLueA(new Date().toISOString())
+      })
       // SUIVI-RELOAD (02/11/2026) — une relecture EN PLACE qui échoue ne VIDE
       // plus l'écran. Mesuré en production ce jour-là : la relecture de la
       // période (~1,5 Mo) dépassait le délai d'attente du navigateur pendant
@@ -685,16 +325,21 @@ export default function RelancesSuiviPage() {
       // de NOUVELLE fenêtre (onglet, responsable) tombe en erreur : les
       // lignes de l'ancienne fenêtre ne répondraient pas à la question posée.
       .catch(() => {
-        if (!active) return
+        if (perimee()) return
         if (enPlace) setPasAJour(true); else setErreur(true)
       })
-      .finally(() => { if (active) setLoading(false) })
+      .finally(() => { if (!perimee()) setLoading(false) })
     return () => { active = false }
   }
 
-  useEffect(() => charger(),
+  // Seul le jour change (minuit, retour sur l'onglet) : relecture en place.
+  const fenetreDemandee = useRef(null)
+  useEffect(() => {
+    const jourSeul = fenetreDemandee.current === `${onglet}|${owner}`
+    fenetreDemandee.current = `${onglet}|${owner}`
+    return charger({ enPlace: jourSeul })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `charger` recrée une fermeture à chaque rendu (owner/today/onglet la referment déjà) ; l'ajouter provoquerait un rechargement à chaque frappe sans rien changer aux dépendances réelles. (D-ENF22)
-    [onglet, owner, today])
+  }, [onglet, owner, today])
 
   // Z22 A3-09 — « Prise en main » : la touche reportée de la fiche d'exemple est à venir.
   useEffect(() => {
@@ -732,7 +377,7 @@ export default function RelancesSuiviPage() {
   const fusionnerUneLigne = (ligne) => {
     if (ligne?.id == null) return false
     setDonnees((prev) => (prev
-      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes, today)
+      ? fusionnerLignes(prev, new Set([ligne.id]), [ligne], bornes)
       : prev))
     return true
   }
@@ -759,7 +404,7 @@ export default function RelancesSuiviPage() {
           const ids = new Set(prev.results
             .filter((e) => e.lead === leadId).map((e) => e.id))
           return fusionnerLignes(
-            prev, ids, servies.filter((e) => e.lead === leadId), bornes, today)
+            prev, ids, servies.filter((e) => e.lead === leadId), bornes)
         })
       })
       .catch(() => setPasAJour(true))
@@ -830,7 +475,7 @@ export default function RelancesSuiviPage() {
 
   const groupes = useMemo(() => {
     const lignes = donnees
-      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, today), today)
+      ? visiblesPourStatuts(statutsCoches, visiblesPourOnglet(onglet, donnees.results, jourServi))
       : []
     const map = new Map()
     // PEM28 — la fiche d'exemple (`exemple`, PEM21) passe devant les jours.
@@ -840,7 +485,7 @@ export default function RelancesSuiviPage() {
       map.get(cle).push(etape)
     }
     return [...map.entries()]
-  }, [donnees, onglet, today, statutsCoches])
+  }, [donnees, onglet, jourServi, statutsCoches])
 
   const resume = donnees?.resume ?? {
     a_faire: 0, en_retard: 0, fait: 0, sautee: 0, annulee: 0,
@@ -867,7 +512,7 @@ export default function RelancesSuiviPage() {
   let enTete = null
   if (priseEnMain && donnees && !loading && !erreur && onglet === 'aujourdhui'
     && (!isResponsableOuAdmin || ownerFiltre === 'moi')) {
-    const aFaire = visiblesPourOnglet(onglet, donnees.results, today).filter((e) => e.statut === 'a_faire')
+    const aFaire = visiblesPourOnglet(onglet, donnees.results, jourServi).filter((e) => e.statut === 'a_faire')
     const n = new Set(aFaire.filter((e) => !e.exemple).map((e) => e.lead)).size
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
@@ -964,27 +609,23 @@ export default function RelancesSuiviPage() {
               affichées restent : on le DIT au lieu de vider l'écran, et on
               offre de réessayer. « Réessayer » relit la période en place. */}
           {pasAJour && !erreur && (
-            <div
-              className="mb-3 flex flex-wrap items-center gap-2"
-              role="status" data-testid="suivi-pas-a-jour"
+            <BlocPanne
+              role="status" className="mb-3" data-testid="suivi-pas-a-jour"
+              onReessayer={() => charger({ enPlace: true })}
             >
-              <span className="text-sm text-muted-foreground">
-                Liste non rafraîchie — le serveur n’a pas répondu. Les touches
-                affichées datent du dernier chargement réussi ; vos gestes
-                enregistrés, eux, sont bien partis.
-              </span>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => charger({ enPlace: true })}
-              >
-                Réessayer
-              </Button>
-            </div>
+              Liste non rafraîchie — le serveur n’a pas répondu. Les touches
+              affichées {lueA
+                ? `sont à jour à ${heureCasa(lueA).replace(':', ' h ')}`
+                : 'datent du dernier chargement réussi'} ; vos gestes
+              enregistrés, eux, sont bien partis.
+            </BlocPanne>
           )}
           {loading ? (
             <Spinner />
           ) : erreur ? (
-            <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+            <BlocPanne onReessayer={() => charger()}>
+              Les touches de la période n’ont pas pu être chargées.
+            </BlocPanne>
           ) : groupes.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucune touche sur cette période.</p>
           ) : (
@@ -1054,6 +695,9 @@ export default function RelancesSuiviPage() {
           setMessageEtape(null)
           if (!fusionnerUneLigne(data?.etape)) rafraichirLead(leadId)
         }}
+        // CAD63 — la langue écrite sur la fiche : seules les touches du lead
+        // sont relues, la fenêtre reste ouverte.
+        onLangueEnregistree={() => rafraichirLead(messageEtape?.lead)}
       />
     </div>
   )

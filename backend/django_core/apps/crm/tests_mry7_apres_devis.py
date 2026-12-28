@@ -24,6 +24,7 @@ from django.utils import timezone
 from authentication.models import Company
 from core.events import devis_refused, devis_sent
 
+from apps.crm import cadence_config
 from apps.crm import horaires
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import devis_a_cadence_active
@@ -31,6 +32,9 @@ from apps.crm.cadence_plan import calculer_echeances_cadence, initialiser_plan_r
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCE_APRES_DEVIS_DEFAUT
 from apps.ventes.models import Devis
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
 
 User = get_user_model()
 
@@ -238,12 +242,11 @@ class RefusTests(_Base):
         active, un devis refusé laisse une étape « décider la suite » (le
         dossier ne disparaît pas) ; un événement REJOUÉ n'ajoute rien (le
         filet no-op sur une étape déjà ouverte — anti-spam conservé)."""
-        from apps.crm.cadence_reperes import FILET_REFUS_LIBELLE
         devis = self._devis('DEV-MRY7-0101')
         devis_refused.send(sender='test', devis=devis, user=self.acteur,
                            motif_refus='Trop cher')
         decisions = self.lead.relance_etapes.filter(
-            cadence='generique', libelle=FILET_REFUS_LIBELLE,
+            cadence='generique', libelle=LIB_REFUS,
             statut=RelanceEtape.Statut.A_FAIRE)
         self.assertEqual(decisions.count(), 1)
         avant = LeadActivity.objects.filter(lead=self.lead).count()

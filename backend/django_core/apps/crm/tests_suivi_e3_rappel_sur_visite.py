@@ -23,6 +23,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_visite
 from apps.crm import cadence_filet
 from apps.crm import cadence_reperes
@@ -32,6 +33,9 @@ from apps.crm.cadence_config import (
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_PLANIFIER,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_PLANIFIER)
 
 User = get_user_model()
 
@@ -45,7 +49,7 @@ _seq = itertools.count(1)
 class PromesseTests(SimpleTestCase):
 
     def test_le_rappel_sur_une_etape_de_visite_la_deplace(self):
-        for cle, libelle in ((CLE_PLANIFIER, cadence_reperes.VISITE_FILET_LIBELLE),
+        for cle, libelle in ((CLE_PLANIFIER, LIB_PLANIFIER),
                              (CLE_DEBRIEF, cadence_reperes.VISITE_DEBRIEF_LIBELLE),
                              (CLE_DEVIS_MODIFIE,
                               cadence_reperes.VISITE_DEVIS_LIBELLE)):

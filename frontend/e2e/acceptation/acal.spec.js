@@ -98,6 +98,10 @@ async function ecrireLayout(request, id, roofLayout) {
   }), 'écriture du layout')
 }
 
+/** Un pan fermé autour de l'épingle A : le plus petit document qui ouvre les étapes après le Toit. */
+const TOIT = { version: 2, pin: A, activeAreaId: 'z1', zones: [{ id: 'z1', label: 'Pan sud', roofType: 'pitched', pitchDeg: 15,
+  facingAzimuthDeg: 180, facingManual: true, vertices: R.map(({ lat, lng }) => [lng, lat]) }] }
+
 async function lireParametres(request) {
   return lireJson(await request.get(`${CAL}/parametres/`, T), 'réglages calepinage')
 }
@@ -256,6 +260,7 @@ etape('P6.1', ['ACAL279'], async ({ page, suivi }) => {
   // RETENUE — seul le feu vert (et le verdict électrique) le peut : c'est lui qui est joué.
   const lead = await creerLead(page.request, 'ACC CAL Retenir')
   const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   await lireJson(await page.request.post(`${CAL}/calepinages/${cal.id}/variantes/`, {
     ...T, data: { nom: uniq('ACC Variante'), parametres: {} },
   }), 'variante')
@@ -284,6 +289,7 @@ etape('P6.3', ['ACAL279'], async ({ page, suivi }) => {
   // `error` rendue telle quelle (« Objects are not valid as a React child »).
   const lead = await creerLead(page.request, 'ACC CAL Approbation')
   const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   const reel = await page.request.post(`${CAL}/calepinages/999999999/approbation/`, {
     ...T, data: { decision: 'approuve', motif: '' },
   })
@@ -307,30 +313,22 @@ etape('P6.3', ['ACAL279'], async ({ page, suivi }) => {
   await expect(page.getByTestId('calx349-bandeau'), 'la clé `error` n’est jamais un champ').toHaveCount(0)
 })
 
-etape('P6.3-devis', ['ACAL279'], async ({ page, suivi }) => {
-  // Approbation exigée → « Générer le devis » (BoutonDevis) : le motif « approbation »
-  // nommé. Le bouton ENREGISTRE d'abord la conception de l'écran (constructeur 3D) :
-  // sans carte, il s'arrête sur « La conception à l'écran n'a pas pu être enregistrée »
-  // sans appeler le serveur (constaté au rejeu du 29/10).
+etape('P6.3-devis', ['ACAL279'], async ({ page }) => {
+  // Approbation exigée et conception non approuvée : le serveur refuse `generer-devis/` (400 {approbation: [...]}). Depuis le lot 69
+  // l'écran le sait AVANT l'envoi : le bandeau nomme le point, la bulle « ? » de sa ligne dit le motif du serveur, jamais une clé brute.
   const lead = await creerLead(page.request, 'ACC CAL Approbation devis')
   const cal = await creerCalepinage(page.request, lead.id)
-  const ctx = await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T), 'design-context')
-  if (!ctx.carte?.available) {
-    nonJouable('Générer le devis enregistre d’abord la conception du constructeur 3D, qui ne boote pas sans clé '
-      + 'carte : aucun appel generer-devis/ n’atteint le serveur, le refus « approbation » n’est pas affichable '
-      + '(la forme 400 {approbation:[…]} est servie par le serveur, vérifiée par API)')
-  }
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   await avecPresets(page.request, { approbation_exigee: true }, async () => {
-    await page.goto(`/calepinage/${cal.id}`)
-    await expect(page.getByTestId('cal-bouton-devis')).toBeVisible({ timeout: 30_000 })
-    // Le refus « approbation » EST le résultat attendu de l'étape (400 servi).
-    suivi.attendre(new RegExp(`/calepinages/${cal.id}/generer-devis/`), 400)
-    const rep = page.waitForResponse((r) => r.url().includes(`/calepinages/${cal.id}/generer-devis/`), T)
-    await page.getByTestId('cal-generer-devis').click()
-    const reponse = await rep
-    expect(reponse.status(), 'generer-devis refusé').toBe(400)
-    const corps = await reponse.json()
-    await expect(page.getByTestId('cal-devis-refus')).toContainText(corps.approbation[0])
+    const refus = await page.request.post(`${CAL}/calepinages/${cal.id}/generer-devis/`, { ...T, data: {} })
+    expect(refus.status(), 'generer-devis refusé').toBe(400)
+    const { approbation } = await refus.json()
+    expect(approbation?.[0], 'motif servi sous `approbation`').toBeTruthy()
+    await page.goto(`/calepinage/${cal.id}?onglet=documents`)
+    await expect(page.getByTestId('cal-devis-bloque-avant-haut')).toContainText('Approbation', T)
+    await page.getByRole('button', { name: 'Pourquoi : Approbation à jour' }).first().click(T)
+    await expect(page.getByRole('dialog').getByText(approbation[0], { exact: false })).toBeVisible(T)
+    await expect(page.locator('#root')).not.toContainText('[object Object]')
   })
 })
 

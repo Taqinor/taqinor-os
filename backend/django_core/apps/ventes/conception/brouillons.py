@@ -184,8 +184,8 @@ def _panneaux_de_la_conception(devis, version):
 def _ce_qui_a_change(version):
     """Les entrées nommées par leur libellé (jamais leurs valeurs : une ligne
     du devis survit à l'effacement du lead), sinon le motif de l'origine. Relecture E5
-    (c) — accord en français simple, sans « (s) » : « champ modifié : Facture hiver »,
-    « champs modifiés : Facture hiver, Ville » (le genre des libellés n'est pas connu)."""
+    (c) — accord en français simple, sans « (s) » : « champ modifié : Facture mensuelle (MAD/mois) »,
+    « champs modifiés : Facture mensuelle (MAD/mois), Ville » (le genre des libellés n'est pas connu)."""
     from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from apps.ventes.conception.service import MOTIFS_ORIGINE, libelle_champ
 
@@ -455,7 +455,9 @@ def _recomposer_residentiel(devis, version, user):
         gardees.extend(garder_les_lignes_non_decidees(ecrit, avant))
         if completer is not None:
             completer(ecrit)
-    intention = replace(intention, completer_etude=remettre_puis_completer)
+    # Lot 92, U4 (D-ACAL-39) — un toit incliné à panneaux affleurants garde son kit, ni structure ni socle.
+    intention = replace(intention, completer_etude=remettre_puis_completer,
+                        pose_portee=getattr(devis, 'roof_layout', None))
     avertissements = list(appliquer(devis, intention).get('avertissements') or [])
     avertissements.extend(_dire_les_lignes_gardees(gardees))
     devis.refresh_from_db()

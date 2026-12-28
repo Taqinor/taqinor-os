@@ -14,7 +14,8 @@
 // étape » n'a aucun nom d'étape écrit à la main.
 import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours'
 import { formatNumber, formatPercent } from '../../lib/format'
-import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../lib/dateLocale'
+import { heureCasa } from '../../features/crm/relances/datesSuivi'
 
 /** Français : 0 et 1 restent au singulier (« 0 étape », « 1 étape »). */
 export const pl = (n, un, plusieurs) => (Number(n) >= 2 ? plusieurs : un)
@@ -154,11 +155,8 @@ export function jjmm(date) {
   return dateValide(date) ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : '—'
 }
 
-/** Instant ISO → « HH:MM » à l'heure de Casablanca (jamais celle du navigateur). */
-export function heureCasa(iso) {
-  if (!iso) return null
-  return heureMaroc(iso) || null
-}
+// Instant ISO → « HH:MM » Casablanca : écrite dans `datesSuivi`, ré-exportée ici.
+export { heureCasa }
 
 // Le JOUR de Casablanca d'un instant, comparable à une
 // date de calendrier servie (`due_date`) par simple égalité de chaînes.
@@ -179,7 +177,9 @@ export function momentTraitement(iso, jour) {
 // ── Verdict ────────────────────────────────────────────────────────────────
 /** UNE phrase construite depuis les cinq listes d'exceptions (les retards d'abord). */
 export function phraseExceptions(exceptions, niveau) {
-  const ex = exceptions || {}
+  // Pas de réponse : on ne sait rien, on ne dit surtout pas que rien n'attend.
+  if (!exceptions) return 'Contrôle indisponible.'
+  const ex = exceptions
   const total = (cle) => Number(ex[cle]?.total) || 0
   const parts = []
 
@@ -220,6 +220,9 @@ export function phraseExceptions(exceptions, niveau) {
   if (sans > 0) {
     parts.push(`${nombre(sans)} ${pl(sans, 'dossier sans prochaine étape', 'dossiers sans prochaine étape')}`)
   }
+
+  const standby = total('standby_echus')
+  if (standby > 0) parts.push(`${nombre(standby)} ${pl(standby, 'standby échu', 'standby échus')}`)
 
   const premier = total('premier_contact_hors_delai')
   if (premier > 0) {
@@ -313,20 +316,11 @@ export function libelleSegment(cle) {
 // ── Table du parcours ──────────────────────────────────────────────────────
 const TYPES = new Map(PARCOURS.etapes.map((t) => [t.id, t]))
 
-/** Le type d'étape de la table pour son identifiant, ou `undefined`. */
-export const typeDeLaTable = (id) => TYPES.get(id)
-
 /** Le NOM du type lu dans la table ; identifiant tel quel s'il n'y figure pas, '' s'il est vide. */
 export function nomType(id) {
   if (!id) return ''
   return TYPES.get(id)?.nom ?? id
 }
-
-/** La FAMILLE du type lue dans la table (« Visite technique »…), '' si inconnue. */
-export const familleType = (id) => TYPES.get(id)?.famille ?? ''
-
-/** Une TÂCHE selon la table (préparer le devis, décider la suite…). */
-export const typeEstTache = (id) => Boolean(TYPES.get(id)?.tache)
 
 /** REPLI UNIQUE : le libellé GÉNÉRIQUE de chaque issue enregistrée par le
  *  serveur (`par_type[].reponses[].cle`). Il sert quand la clé ne désigne pas UNE

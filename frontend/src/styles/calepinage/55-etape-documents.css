@@ -47,7 +47,7 @@
 .cdoc-pret-etat { display: flex; align-items: center; gap: 12px; }
 .cdoc-anneau { flex: none; display: block; }
 .cdoc-badge {
-  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 14px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px; border-radius: 14px;
   font-size: 12px; font-weight: 600;
   background: color-mix(in srgb, var(--cal-production) 38%, var(--cal-surface)); color: var(--cal-surveiller-texte);
 }
@@ -57,7 +57,7 @@
   display: flex; flex: none; overflow-y: visible; flex-direction: column; gap: 10px;
 }
 .cdoc-groupe { display: flex; flex-direction: column; gap: 5px; }
-.cdoc-groupe-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }
+.cdoc-groupe-titre { margin: 0; font-family: var(--cal-police-texte, var(--font-brand)); font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }
 /* ACAL1725 — un groupe sans point à régler : une ligne « Électrique — 4 bons » qui se déplie (cible tactile 44 px). */
 .cdoc-groupe-replie > summary {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; cursor: pointer; list-style: none;
@@ -120,7 +120,7 @@
 .cdoc-aide > span {
   width: 26px; height: 26px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: 13px;
   display: flex; align-items: center; justify-content: center;
-  font: 600 13px var(--font-brand); color: var(--cal-texte-2); background: transparent;
+  font: 600 13px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-2); background: transparent;
 }
 .cdoc-ligne[data-etat='a_regler'] .cdoc-aide > span, .cdoc-ligne[data-etat='bloquant'] .cdoc-aide > span {
   border-color: var(--cal-surveiller-filet); color: var(--cal-surveiller-texte); background: var(--cal-surface);
@@ -194,7 +194,7 @@
 .cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* R52 — la première page d'un PDF garde SES proportions : un plan ou un schéma en paysage n'est plus noyé dans un cadre
    portrait (une bande de 215 px au milieu de 430, traits illisibles) ; il occupe toute la largeur de la feuille. */
-.cdoc-feuille-image { aspect-ratio: auto; }
+.cdoc-feuille-image { aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
 .cdoc-feuille-image > img { height: auto; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
@@ -227,7 +227,7 @@
 .cdoc-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .cdoc-carte-titre {
   padding: 0; border: 0; background: transparent; color: var(--cal-texte-1); text-align: left; cursor: pointer;
-  font: 600 15px var(--font-brand);
+  font: 600 15px/20px var(--cal-police-texte, var(--font-brand)); /* interligne fixé : « Noto Sans Arabic », en tête de cette pile, le portait à 32 px et la 5e carte sous l'écran */
 }
 .cdoc-carte-titre:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 4px; }
 .cdoc-carte-description { margin: 0; font-size: 12px; line-height: 1.4; color: var(--cal-texte-2); }
@@ -257,6 +257,16 @@
   background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok);
 }
 .cdoc-pastille[data-ton='manque'] { height: auto; min-height: 22px; background: var(--cal-surveiller-fond); color: var(--cal-surveiller-texte); }
+/* L93 (ACAL1834) — « À régler : <point> » sur UNE ligne de 22 px ; un nom long finit par « … », entier en info-bulle. */
+.cdoc-pastille[data-point='oui'] { position: relative; height: 22px; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.cdoc-pastille[data-point='oui'] > .cdoc-pastille-geste { position: static; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Lot 91 (P2) — la pastille « À régler avant l'envoi : … » mène au réglage ; cible de 44 px sans l'épaissir. */
+.cdoc-pastille-geste {
+  padding: 0; border: 0; background: none; cursor: pointer; color: inherit; font: inherit; text-align: left;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.cdoc-pastille-geste::after { content: ''; position: absolute; inset: -11px -9px; }
+.cdoc-pastille-geste:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: 6px; }
 .cdoc-pastille-point { flex: none; width: 6px; height: 6px; border-radius: 3px; background: currentColor; }
 .cdoc-icone {
   flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; cursor: pointer;
@@ -287,4 +297,3 @@
 
 /* DOC-PUBLIC — à qui s'adresse la pièce, à côté de sa pastille (carte guidée). */
 .cdoc-carte-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.cdoc-carte-public { font-size: 12px; line-height: 1.4; color: var(--cal-texte-3); }

@@ -4,6 +4,8 @@
 // et UN doigt fait tourner la maison (cap), au lieu de déplacer la carte. Rien n'est écrit : ni géométrie, ni
 // document, ni brouillon ; la caméra n'est pas sérialisée. Le site public et l'atelier ordinaire ne l'appellent pas.
 
+import { surEtatScene, type EtatScene } from './repriseContexteGl';
+
 /** Calques qui ne servent qu'à éditer : masqués en présentation, rendus tels quels à la sortie. */
 export const CALQUES_EDITION = [
   'rp9-pts', 'rp9-line', 'rp9-mesure-line', 'rp9-mesure-label', 'rp9-obs-label', 'rp9-obs-preview',
@@ -18,8 +20,12 @@ export const CALQUES_EDITION = [
   'fond-sans-imagerie',
 ] as const;
 
-/** Degrés de cap par pixel glissé d'un doigt. */
+/** Degrés de cap par pixel glissé d'un doigt, sur un écran large. */
 const DEG_PAR_PX = 0.4;
+/** L92L-2 — sur un écran étroit, traverser la carte du doigt fait au moins un demi-tour : 240° pour la largeur entière (un
+ *  glissé réel s'arrête à une vingtaine de pixels des deux bords : ≈ 215° sur 350 px d'un téléphone de 390). */
+const TOUR_PAR_LARGEUR_DEG = 240;
+const degresParPx = (largeur: number | undefined): number => (largeur && largeur > 0 ? Math.max(DEG_PAR_PX, TOUR_PAR_LARGEUR_DEG / largeur) : DEG_PAR_PX);
 
 export interface CartePresentable {
   getLayer?(id: string): unknown;
@@ -38,8 +44,6 @@ export interface CartePresentable {
   getZoom?(): number;
   getPitch?(): number;
   setPadding?(p: { top: number; bottom: number; left: number; right: number }): unknown;
-  project?(ll: [number, number]): { x: number; y: number };
-  unproject?(p: [number, number]): { lng: number; lat: number };
 }
 
 /** J1 (tour 4) — la VUE TENUE de la présentation : la vue client s'ouvre de trois quarts et Y RESTE (atterrissage du
@@ -56,6 +60,14 @@ export interface VueTenue {
   /** T4-V1-010 — le CENTRE de la maison `[lng, lat]` : le glisser la tourne autour de lui (elle reste où le cadrage
    *  l'a posée, dans la zone libre), jamais autour du centre de la caméra. `null` / absent : autour du centre. */
   pivot?: () => [number, number] | null;
+  /** L92L-2 — recadre la maison pour le cap où le doigt l'a laissée (absent : elle reste où elle est). */
+  recadrer?: () => void;
+  /** L92L-1 — le cap de la caméra à chaque rotation : le soleil du décor reste du côté d'où vient la lumière. */
+  surCap?: (cap: number) => void;
+  /** L92M (M1) — vrai quand la maison a été peinte ; `surPrete` l'attend (absent : non demandé). */
+  dessinee?: () => boolean;
+  /** L92M (M1) — la scène perdue (contexte graphique), rendue, ou qui ne revient pas. */
+  surScene?: (etat: EtatScene) => void;
 }
 
 /** Re-poses au plus (un module qui bougerait la caméra sans fin ne fait jamais tourner la vue en boucle). */
@@ -87,46 +99,73 @@ function taire(map: CartePresentable, e: Etat): void {
   }
 }
 
-/** T4-V1-010 — tourne le cap AUTOUR de `pivot` : le point du sol garde sa place à l'écran (la caméra glisse d'autant). Sans
- *  pivot ou sans projection : le cap seul, autour du centre de la caméra (comportement d'avant). */
-function tournerAutour(map: CartePresentable, cap: number, pivot: [number, number] | null): void {
-  const { project, unproject, getCenter, jumpTo } = map as CartePresentable & { jumpTo?: (o: { center: [number, number] }) => unknown };
-  const centre = getCenter?.call(map);
-  if (!pivot || !project || !unproject || !centre || !jumpTo) { map.setBearing!(cap); return; }
-  const avant = project.call(map, pivot);
-  map.setBearing!(cap);
-  const apres = project.call(map, pivot);
-  // Le point du centre de la caméra (padding compris) décalé de ce dont le pivot a bougé : il redevient le centre.
-  const c = project.call(map, [centre.lng, centre.lat]);
-  const nouveau = unproject.call(map, [c.x + apres.x - avant.x, c.y + apres.y - avant.y]);
-  jumpTo.call(map, { center: [nouveau.lng, nouveau.lat] });
+/** T4-V1-010 / L92L-2 — le CENTRE de la caméra une fois le cap tourné de `deltaDeg` autour de `pivot` : la même rotation, au sol
+ *  et en mètres, autour du pivot. La caméra et la maison gardent ainsi exactement leur position relative ; un écart lu en
+ *  pixels (perspective) s'ajoutait à chaque pas du doigt et la maison sortait du cadre en trois glissés. */
+export function centreTourne(centre: [number, number], pivot: [number, number], deltaDeg: number): [number, number] {
+  const cos = Math.cos((pivot[1] * Math.PI) / 180);
+  const a = (deltaDeg * Math.PI) / 180; // le cap croît vers l'est (sens horaire)
+  const [est, nord] = [(centre[0] - pivot[0]) * cos, centre[1] - pivot[1]];
+  return [pivot[0] + (est * Math.cos(a) + nord * Math.sin(a)) / cos, pivot[1] + nord * Math.cos(a) - est * Math.sin(a)];
+}
+
+/** Tourne le cap AUTOUR de `pivot` depuis l'état du départ du geste (aucune dérive d'un pas à l'autre). Sans pivot : le cap seul,
+ *  autour du centre de la caméra. */
+function tournerAutour(map: CartePresentable, cap: number, d: { cap: number; centre: [number, number] | null; pivot: [number, number] | null }): void {
+  const { jumpTo } = map as CartePresentable & { jumpTo?: (o: { center: [number, number]; bearing: number }) => unknown };
+  if (!d.pivot || !d.centre || !jumpTo) { map.setBearing!(cap); return; }
+  jumpTo.call(map, { center: centreTourne(d.centre, d.pivot, cap - d.cap), bearing: cap });
 }
 
 /** UN doigt (ou le bouton principal) fait tourner la maison ; deux doigts restent à la carte (pincer). T4-V1-010 —
- *  autour du centre de la maison (`pivot`) quand l'hôte le donne. */
-function tournerUnDoigt(map: CartePresentable, surGeste: () => void, pivot?: () => [number, number] | null): () => void {
+ *  autour du centre de la maison (`pivot`) quand l'hôte le donne. L92L-2 — au lever du doigt la maison est recadrée pour son
+ *  nouveau cap (`recadrer`), sauf si le client a lui-même zoomé (molette, pincer) : son zoom est gardé. */
+function tournerUnDoigt(map: CartePresentable, surGeste: () => void, vue?: VueTenue): () => void {
   const el = map.getCanvasContainer?.();
   if (!el || !map.setBearing || !map.getBearing) return () => {};
   const doigts = new Set<number>();
-  let depart: { x: number; cap: number; pivot: [number, number] | null } | null = null;
+  let depart: { x: number; cap: number; pas: number; centre: [number, number] | null; pivot: [number, number] | null } | null = null;
+  let tourne = false;
+  let zoome = false;
+  // MapLibre éteint, la toile redevenait « pan-x pan-y » : le navigateur prenait le glissé horizontal pour lui et l'annulait
+  // après quelques pixels (`pointercancel`) — la maison ne tournait que de quelques degrés au doigt.
+  const toiles = [el, map.getCanvas?.()].filter((t): t is HTMLElement => Boolean(t?.style));
+  const gestesAvant = toiles.map((t) => t.style.touchAction);
+  for (const t of toiles) t.style.touchAction = 'none';
   const bas = (ev: PointerEvent) => {
     surGeste();
     doigts.add(ev.pointerId);
+    if (doigts.size > 1) zoome = true;
     try { el.setPointerCapture?.(ev.pointerId); } catch { /* pointeur déjà relâché */ }
-    depart = doigts.size === 1 && ev.button === 0 ? { x: ev.clientX, cap: map.getBearing!(), pivot: pivot?.() ?? null } : null;
+    const c = map.getCenter?.();
+    tourne = false;
+    depart = doigts.size === 1 && ev.button === 0
+      ? { x: ev.clientX, cap: map.getBearing!(), pas: degresParPx(el.clientWidth), centre: c ? [c.lng, c.lat] : null, pivot: vue?.pivot?.() ?? null }
+      : null;
   };
-  const bouge = (ev: PointerEvent) => { if (depart && doigts.has(ev.pointerId)) tournerAutour(map, depart.cap - (ev.clientX - depart.x) * DEG_PAR_PX, depart.pivot); };
-  const haut = (ev: PointerEvent) => { doigts.delete(ev.pointerId); depart = null; };
+  const bouge = (ev: PointerEvent) => {
+    if (!depart || !doigts.has(ev.pointerId)) return;
+    tourne = true;
+    tournerAutour(map, depart.cap - (ev.clientX - depart.x) * depart.pas, depart);
+    vue?.surCap?.(map.getBearing!());
+  };
+  const haut = (ev: PointerEvent) => {
+    doigts.delete(ev.pointerId);
+    if (depart && tourne && !zoome) vue?.recadrer?.();
+    depart = null;
+  };
+  const molette = () => { zoome = true; surGeste(); };
   el.addEventListener('pointerdown', bas);
   el.addEventListener('pointermove', bouge);
   for (const t of ['pointerup', 'pointercancel'] as const) el.addEventListener(t, haut);
-  el.addEventListener('wheel', surGeste);
+  el.addEventListener('wheel', molette);
   map.dragPan?.disable();
   return () => {
     el.removeEventListener('pointerdown', bas);
     el.removeEventListener('pointermove', bouge);
     for (const t of ['pointerup', 'pointercancel'] as const) el.removeEventListener(t, haut);
-    el.removeEventListener('wheel', surGeste);
+    el.removeEventListener('wheel', molette);
+    toiles.forEach((t, i) => { t.style.touchAction = gestesAvant[i]; });
     map.dragPan?.enable();
   };
 }
@@ -181,12 +220,13 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
     // l'atterrissage de l'hydratation déplacera la caméra, et la vue sera reposée à ce repos-là.
     if (!cadree) { cadree = vue.cadrer(); return; }
     if (!posee) posee = cam;
-    if (!prete) { prete = true; vue.surPrete?.(); }
+    if (!prete && vue.dessinee?.() !== false) { prete = true; if (cam) vue.surCap?.(cam[4]); vue.surPrete?.(); }
   };
   // Après la pile d'événements en cours (un `moveend` peut en déclencher un autre, et le cadrage s'y accroche).
   const plusTard = () => { if (minuteur === null) minuteur = setTimeout(verifier, 0); };
   map.on?.('moveend', plusTard);
   map.on?.('idle', plusTard);
+  const finScene = surEtatScene(map, (etat) => vue.surScene?.(etat));
   poser();
   plusTard();
   return {
@@ -194,6 +234,7 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
     fin: () => {
       map.off?.('moveend', plusTard);
       map.off?.('idle', plusTard);
+      finScene();
       if (minuteur !== null) clearTimeout(minuteur);
       map.setPadding?.({ top: 0, bottom: 0, left: 0, right: 0 }); // le ciel gardé de la vue client ne la suit pas
     },
@@ -210,7 +251,7 @@ export function poserPresentation(map: CartePresentable, actif: boolean, vue?: V
     taire(map, e);
     for (const t of ['idle', 'styledata']) map.on?.(t, veiller);
     const tenue = vue ? tenirVue(map, e, vue) : null;
-    const finRotation = tournerUnDoigt(map, () => tenue?.geste(), vue?.pivot);
+    const finRotation = tournerUnDoigt(map, () => tenue?.geste(), vue);
     const finToile = nommerToile(map);
     e.quitter = () => { for (const t of ['idle', 'styledata']) map.off?.(t, veiller); finRotation(); finToile(); tenue?.fin(); };
   } else {

@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 
 const CAL = `${API_DJANGO}/calepinage`
 const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
@@ -74,7 +75,7 @@ async function resultatSimule(context) {
       { repere: 'W1', longueur_m: 14, section_mm2: 6, chute_tension_pct: 0.63 },
       { repere: 'W2', longueur_m: 10, section_mm2: 10, chute_tension_pct: 0.7 },
     ],
-    // Lot 90 — les trois pertes que le pied annonce en pastilles : avec le motif de durée, c'est le pied haut du dossier réel (168 px).
+    // Lot 90 — les trois pertes que le pied annonce en pastilles : avec le motif de durée, c'est le pied haut du dossier réel.
     cascade: {
       ...contrat.exemple.cascade,
       etapes: [...contrat.exemple.cascade.etapes, ...['salissure', 'lid', 'mismatch_fabricant'].map((etape) => ({
@@ -127,7 +128,8 @@ test('Lot 69 (a): Résultats Guidé 1440 × 900 — « Mois par mois » garde sa
       fenetre: window.innerHeight,
     }
   })
-  expect(lu.pied?.h, 'le pied mesuré est le pied HAUT (pertes, motif, bouton)').toBeGreaterThanOrEqual(160)
+  // Lot 92 (P3a, maquette v2) — pertes, motif et bouton tiennent dans la rangée de 104 px (168 px avant : le motif avait sa carte).
+  expect(lu.pied?.h, 'le pied mesuré est le pied HAUT (pertes, motif, bouton)').toBeGreaterThanOrEqual(104)
   expect(lu.trace, 'le tracé du graphique (.cal-res-graphe .cal-res-mois) est servi').not.toBeNull()
   expect(lu.trace.h, `hauteur du tracé : ${Math.round(lu.trace.h)} px`).toBeGreaterThanOrEqual(TRACE_PLANCHER_PX)
   expect(lu.noms, 'les noms de mois (.cal-res-mois-noms) sont dans le graphique').not.toBeNull()
@@ -191,8 +193,7 @@ test('Lot 69 (b): tracé Expert 1440 × 900 — la carte garde sa place quand la
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Lot69 Trace')
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible({ timeout: 60_000 })
+  await passerEnExpert(page)
   await expect(page.locator('#rp9-toit-cotes')).toBeAttached()
   await expect(page.locator('#rp9-cote')).toBeAttached()
   await apresMiseEnPage(page)
@@ -253,11 +254,16 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
         const dessus = document.elementFromPoint(x, y)
         return dessus != null && (el.contains(dessus) || dessus.contains(el))
       }).map((el) => el.getAttribute('aria-label') || el.innerText.trim()))
-    expect(commandes.length, commandes.join(' | ')).toBeLessThanOrEqual(COMMANDES_TABLETTE - COMMANDES_AVIS_OMBRE)
+    // Lot 92 — le curseur d'heure est DESSINÉ sur la maquette sans y être un contrôle : la liste de D-ACAL-283 ne le compte pas.
+    const comptees = commandes.filter((nom) => nom !== 'Heure du soleil')
+    expect(commandes.length - comptees.length, 'un seul curseur d’heure hors compte').toBe(1)
+    expect(comptees.length, comptees.join(' | ')).toBeLessThanOrEqual(COMMANDES_TABLETTE - COMMANDES_AVIS_OMBRE)
     // Rien n'est retiré : ce qui a quitté l'écran est dans « Plus ».
+    // Lot 92 (P1, D-ACAL-233) — Guidé | Expert est dans le bandeau, comme sur la maquette.
+    expect(commandes).toEqual(expect.arrayContaining(['Guidé', 'Expert']))
     await page.locator('.cal-barre-plus > summary').click()
     const plus = page.locator('.cal-barre-plus-menu')
-    for (const nom of ['Guidé', 'Expert', 'Plein écran', 'Remettre le nord', 'Colorer selon l’ensoleillement']) {
+    for (const nom of ['Plein écran', 'Remettre le nord', 'Colorer selon l’ensoleillement']) {
       await expect(plus.getByRole('button', { name: nom, exact: true })).toBeVisible()
     }
     await page.keyboard.press('Escape')
@@ -313,6 +319,23 @@ test.describe('Lot 90 (d): tablette au doigt', () => {
       expect(lu.h, JSON.stringify(lu)).toBeLessThanOrEqual(84)
       expect(lu.deborde, JSON.stringify(lu)).toBeLessThanOrEqual(1)
     }
+    // ACAL1312 — étape Électrique, câble sans longueur : la case tient dans la bande de 62 px avec de l'air, sa raison se touche.
+    const elec = await bande.evaluate((el) => {
+      const copie = document.createElement('div')
+      copie.className = 'cal-carte-flottante cel-pastille'
+      const cas = (libelle, valeur) => `<div class="cel-pastille-case"><span class="cal-indicateur"><span class="cal-indicateur-libelle">${libelle}</span><span class="cal-indicateur-valeur">${valeur}</span></span></div>`
+      copie.innerHTML = cas('Chaînes', '2 × 6') + cas('Onduleur', '10 kW')
+        + cas('Câble côté panneaux', '<span class="cel-pastille-omise"><span>—</span><details><summary>non tracé</summary></details></span>')
+      el.after(copie)
+      const [b, c, s] = [copie, copie.lastElementChild.firstElementChild, copie.querySelector('summary')].map((e) => e.getBoundingClientRect())
+      const [x, y] = [s.left + s.width / 2, s.top + s.height / 2]
+      const cible = [-21, 0, 21].map((d) => document.elementFromPoint(x, y + d)?.closest('summary') !== null)
+      copie.remove()
+      return { h: b.height, haut: c.top - b.top, bas: b.bottom - c.bottom, cible }
+    })
+    expect(elec.h).toBeLessThanOrEqual(64)
+    expect(Math.min(elec.haut, elec.bas), JSON.stringify(elec)).toBeGreaterThanOrEqual(6)
+    expect(elec.cible).toEqual([true, true, true])
   })
 })
 
@@ -374,4 +397,55 @@ test('Lot 90 (e): téléphone 390 × 664 — « Reprendre », « Détail » et �
     return { hauteur: p.offsetHeight, interligne: parseFloat(getComputedStyle(p).lineHeight), n: hauts.size }
   })
   expect(lignes.hauteur, JSON.stringify(lignes)).toBeLessThanOrEqual(lignes.interligne * Math.max(2, lignes.n) + 2)
+})
+
+// L92K-1 — un bilan de révision long (8 avis, 12 lignes) : la boîte « À vérifier » avait 404 px de contenu dans 270 px, et « Rester ici » /
+// « Ouvrir la nouvelle version » étaient sous le bas de l'écran. La réponse de `reviser/` est servie ici, aucun devis n'est révisé.
+test('Lot 92 (V3): fenêtre de révision 1440 × 900 — aucun avis coupé, une seule zone qui défile, les boutons à l’écran', async ({ page, context }) => {
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await amorcerSession(page)
+  const T = { timeout: 120_000 }
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    ...T, data: { nom: uniq('E2E bilan revision'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '800' },
+  }), 'lead')
+  const devis = await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/`, { ...T,
+    data: { lead: lead.id, taux_tva: '20.00', mode_installation: 'residentiel' } }), 'devis')
+  const produits = await lireJson(await page.request.get(`${API_DJANGO}/stock/produits/?page_size=200`, T), 'catalogue')
+  const materiel = [/^panneau/i, /^onduleur réseau/i].map((nom) => (produits.results ?? produits).find((p) => nom.test(p.nom) && parseFloat(p.prix_vente) > 0))
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/replace-lines/`, { ...T, data: { lignes: materiel.map((p, ordre) => ({
+    produit: p.id, designation: p.nom, quantite: ordre ? '1.00' : '10.00', prix_unitaire: '5000.00', remise: '0.00', taux_tva: '20.00', type_ligne: 'produit', ordre })) } }), 'lignes')
+  await lireJson(await page.request.post(`${API_DJANGO}/ventes/devis/${devis.id}/whatsapp/`, { ...T, data: {} }), 'envoi du devis')
+  const avis = Array.from({ length: 8 }, (_, i) => ({ champ: `c${i}`,
+    raison: `Coffret de protection AC/DC numéro ${i + 1} : gardée, à vérifier : peut faire double avec « Tableau De Protection AC/DC », gardez une seule des deux lignes.` }))
+  const lignes = Array.from({ length: 12 }, (_, i) => ({ designation: `Article changé ${i + 1}`, avant: '12', apres: '18', prix_avant: '450.00', prix_apres: '416.67' }))
+  await context.route(/\/ventes\/devis\/\d+\/reviser\/$/, (route) => route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+    id: devis.id, reference: 'DEV-V3', version: 2, statut: 'brouillon',
+    revision: { lignes_changees: lignes, non_appliquees: avis, total_ttc_avant: '68600.00', total_ttc_apres: '74300.00' } }) }))
+  await page.goto(`/ventes/devis/${devis.id}`)
+  await page.getByRole('button', { name: /Plus d'actions/ }).first().click()
+  await page.getByRole('menuitem', { name: /Réviser/ }).click()
+  const fenetre = page.getByRole('alertdialog')
+  await expect(fenetre.getByRole('listitem')).toHaveCount(20, { timeout: 30_000 })
+  await apresMiseEnPage(page)
+  const mesure = await fenetre.evaluate((f) => {
+    const defile = [f, ...f.querySelectorAll('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight + 1)
+    const boite = (e) => { const r = e.getBoundingClientRect(); return { haut: r.top, bas: r.bottom, gauche: r.left, droite: r.right } }
+    const avis = f.querySelector('[aria-label="À vérifier"]')
+    return { fenetre: boite(f), boutons: [...f.querySelectorAll('button')].map(boite), nbDefile: defile.length,
+      coupe: avis.scrollHeight - avis.clientHeight, large: Math.max(...[f, ...f.querySelectorAll('*')].map((e) => e.scrollWidth - e.clientWidth)) }
+  })
+  const trace = JSON.stringify(mesure)
+  expect(mesure.boutons.length, trace).toBe(2)
+  for (const b of [...mesure.boutons, mesure.fenetre]) {
+    expect(b.haut, trace).toBeGreaterThanOrEqual(0)
+    expect(b.bas, trace).toBeLessThanOrEqual(900)
+  }
+  for (const b of mesure.boutons) expect(b.bas, trace).toBeLessThanOrEqual(mesure.fenetre.bas)
+  expect(mesure.coupe, trace).toBeLessThanOrEqual(1)
+  expect(mesure.nbDefile, trace).toBe(1)
+  // Le dernier avis et le total s'atteignent en défilant la fenêtre.
+  await fenetre.locator('[data-zone="total-version"]').scrollIntoViewIfNeeded()
+  await expect(fenetre.locator('[data-zone="total-version"]')).toBeInViewport()
+  await fenetre.getByRole('button', { name: 'Rester ici' }).click()
 })

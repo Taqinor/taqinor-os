@@ -235,6 +235,11 @@ class Calepinage(TenantModel):
     #: ``updated_at`` ni version). ``None`` = jamais balayé.
     dernier_balayage = models.JSONField('Dernier balayage « Optimiser »',
                                         null=True, blank=True)
+    #: ACAL2173 (D-ACAL-395) — le dernier verdict rendu sur la simulation rangée
+    #: (``{cle, nature}``) : la liste le lit avec la ligne. Seul écrivain :
+    #: ``services.jugement_simulation.ranger_nature`` par ``update()``. ``None`` = jamais jugée.
+    jugement_simulation = models.JSONField('Dernier verdict sur la simulation',
+                                           null=True, blank=True)
 
     class Meta:
         verbose_name = 'Calepinage'

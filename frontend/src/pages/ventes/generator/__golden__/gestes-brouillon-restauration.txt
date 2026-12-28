@@ -46,9 +46,7 @@ Avec batterie
 Date de validité
 Lead &amp; Client
 Lead (point de départ)*
-span]:line-clamp-1 [&amp;>span]:text-left" id="gen-lead">
 — Sélectionner un lead —
-Khalid Golden — 3000 MAD/mois
 Téléphone
 …ou choisir un client directement (sans lead)
 — Sélectionner un client —
@@ -225,127 +223,110 @@ gen-num=Généré automatiquement
 #3=on [ ]
 #4=Auto
 gen-validite=
-#6=
 gen-tel=
 gen-adresse=
-#9=inconnu
+#8=inconnu
 gen-hiver=
 gen-ete=
-#12=500
-#13=450
-#14=400
-#15=380
-#16=360
-#17=500
-#18=700
-#19=680
-#20=580
-#21=480
-#22=430
-#23=480
-#24=onee
+#11=500
+#12=450
+#13=400
+#14=380
+#15=360
+#16=500
+#17=700
+#18=680
+#19=580
+#20=480
+#21=430
+#22=480
+#23=onee
 gen-realbill=
-#26=mad
+#25=mad
 gen-kwc-cible=
 gen-nbpanneaux=
 gen-panelw=710
-#30=on [ ]
-#31=Onduleur réseau
+#29=on [ ]
+#30=Onduleur réseau
 line-qty=1
-#33=0
-#34=20
+#32=0
+#33=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#36=Onduleur hybride
+#35=Onduleur hybride
 line-qty=1
-#38=0
-#39=20
+#37=0
+#38=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#41=Smart Meter
+#40=Smart Meter
 line-qty=0
-#43=1440
-#44=20
+#42=1440
+#43=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#46=Wifi Dongle
+#45=Wifi Dongle
 line-qty=0
-#48=0
-#49=20
+#47=0
+#48=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#51=Panneaux
+#50=Panneaux
 line-qty=0
-#53=0
-#54=20
+#52=0
+#53=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#56=Batterie
+#55=Batterie
 line-qty=1
-#58=0
-#59=20
+#57=0
+#58=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#61=Batterie
+#60=Batterie
 line-qty=0
-#63=0
-#64=20
+#62=0
+#63=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#66=Structures acier
+#65=Structures acier
 line-qty=0
-#68=450
-#69=20
+#67=450
+#68=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#71=Structures aluminium
+#70=Structures aluminium
 line-qty=0
-#73=0
-#74=20
+#72=0
+#73=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#76=Socles
+#75=Socles
 line-qty=0
-#78=0
-#79=20
+#77=0
+#78=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#81=Accessoires
+#80=Accessoires
 line-qty=1
-#83=0
-#84=20
+#82=0
+#83=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#86=Tableau De Protection AC/DC
+#85=Tableau De Protection AC/DC
 line-qty=1
-#88=0
-#89=20
+#87=0
+#88=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#91=Installation
+#90=Installation
 line-qty=1
-#93=0
-#94=20
+#92=0
+#93=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#96=Transport
+#95=Transport
 line-qty=1
-#98=0
-#99=20
+#97=0
+#98=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#101=Suivi journalier, maintenance chaque 12 mois pendant 2 ans
+#100=Suivi journalier, maintenance chaque 12 mois pendant 2 ans
 line-qty=1
-#103=0
-#104=20
+#102=0
+#103=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#106=0
-#107=
-#108=Pose sous quinzaine.
+#105=0
+#106=
+#107=Pose sous quinzaine.
 == APPELS ==
 {
-  "crmApi.getClients": [
-    [
-      {
-        "page": 1,
-        "page_size": 200
-      }
-    ]
-  ],
-  "crmApi.getLeads": [
-    [
-      {
-        "page": 1,
-        "page_size": 200
-      }
-    ]
-  ],
   "stockApi.getPanneauParDefaut": [
     []
   ],

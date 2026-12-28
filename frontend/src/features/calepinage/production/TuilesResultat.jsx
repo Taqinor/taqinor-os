@@ -77,7 +77,7 @@ function Heros({ total, data, nom }) {
   }
   const moyenne = total?.portee === 'annee_moyenne'
   const parKwc = nombre(total?.specific_yield_kwh_kwc)
-    ? `${formatNumber(total.specific_yield_kwh_kwc, { decimals: 0 })} kWh par kWc${moyenne ? ' · année moyenne (P50)' : ''}`
+    ? `${formatNumber(total.specific_yield_kwh_kwc, { decimals: 0 })} kWh par kWc${moyenne ? ' · année moyenne' : ''}`
     : null
   return (
     <div className="cal-res-tuile cal-res-heros" data-tuile="heros">
@@ -122,6 +122,10 @@ function Consommation({ autoconsommation, phraseTailles = null, resultat = null,
       {autreConsommation && <span className="cal-res-tuile-note" data-tuile="consommation-du-devis">{autreConsommation}</span>}
     </>
   )
+  // L93 (ACAL1302, maquette v2) — sous l'anneau, la tuile garde ses 212 px : un mot dit que le devis diffère, les phrases SERVIES
+  // s'ouvrent sous « Pourquoi ce chiffre ? » (elles la portaient à 348 px et coupaient « Mois par mois »).
+  const resumeDuDevis = phraseBatterie && autreConsommation ? 'Batterie et consommation autres que le devis'
+    : phraseBatterie ? 'Batterie du devis non comptée' : autreConsommation ? 'Consommation autre que celle du devis' : null
   // ACAL1631 — la part n'est pas servie : la tuile reste, « — » et le MOTIF servi (la phrase de la tuile jumelle
   // `TuileCouverture` à défaut), jamais un 0 % ni une tuile qui disparaît en laissant un trou à droite.
   if (!nombre(taux)) {
@@ -170,15 +174,16 @@ function Consommation({ autoconsommation, phraseTailles = null, resultat = null,
         </svg>
         <span className="cal-res-tuile-valeur"><GrosChiffre valeur={pct} decimals={0} unite="%" /></span>
       </span>
-      {notesDuDevis}
-      {definition && (
+      {resumeDuDevis && <span className="cal-res-tuile-note" data-tuile="devis-different">{resumeDuDevis}</span>}
+      {(definition || resumeDuDevis) && (
         <>
           <button type="button" className="cal-res-lien" style={{ alignSelf: 'flex-start', minHeight: 0 }}
             aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}
             data-tuile="pourquoi">
             Pourquoi ce chiffre ?
           </button>
-          {ouvert && <p className="cal-res-explication" data-tuile="pourquoi-texte">{definition}</p>}
+          {ouvert && definition && <p className="cal-res-explication" data-tuile="pourquoi-texte">{definition}</p>}
+          {ouvert && notesDuDevis}
         </>
       )}
     </div>

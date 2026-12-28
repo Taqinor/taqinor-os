@@ -841,7 +841,7 @@ export function rowSelfShading(latitudeDeg: number, geo: TiltedRowGeometry): Row
 /**
  * Palette de la carte d'accès solaire, CHOISIE PAR L'HÔTE (maquette Panneaux, 22/11) : le site
  * public garde `site` (rouge → vert, inchangé) ; l'atelier de l'ERP pose `atelier` (bleu nuit →
- * or, la rampe de la maquette) par `choisirPaletteAcces`. La carte ET les légendes lisent la même
+ * jaune, les sept tons de la maquette v2) par `choisirPaletteAcces`. La carte ET les légendes lisent la même
  * palette active : elles ne peuvent pas diverger. Même valeur d'accès, seule la teinte change.
  */
 export type PaletteAcces = 'site' | 'atelier';
@@ -849,19 +849,11 @@ let paletteAccesActive: PaletteAcces = 'site';
 export function choisirPaletteAcces(palette: PaletteAcces): void {
   paletteAccesActive = palette === 'atelier' ? 'atelier' : 'site';
 }
-/** Rampe de la maquette Panneaux (#1f3b73 0 %, #2f8fa8 30 %, #5ec4b6 50 %, #f3d36a 72 %, #f59e0b 100 %). */
-const RAMPE_ATELIER: ReadonlyArray<readonly [number, number, number, number]> = [
-  [0, 0x1f, 0x3b, 0x73], [0.3, 0x2f, 0x8f, 0xa8], [0.5, 0x5e, 0xc4, 0xb6], [0.72, 0xf3, 0xd3, 0x6a], [1, 0xf5, 0x9e, 0x0b],
+/** L93 — les SEPT TONS FRANCS de la maquette v2 (LANGAGE.md, « Ensoleillement d'un module », du moins au plus ; lisibles par
+ *  les daltoniens) : un panneau porte l'un de ces sept tons, celui de l'accès le plus proche (pas égaux de 1/6). */
+const TONS_ATELIER: ReadonlyArray<readonly [number, number, number]> = [
+  [0x00, 0x22, 0x4e], [0x2a, 0x3f, 0x6d], [0x57, 0x5d, 0x6d], [0x7d, 0x7c, 0x78], [0xa5, 0x9c, 0x74], [0xd2, 0xc0, 0x60], [0xfe, 0xe8, 0x38],
 ];
-function rampe(arrets: typeof RAMPE_ATELIER, a: number): { r: number; g: number; b: number } {
-  let i = 1;
-  while (i < arrets.length - 1 && a > arrets[i][0]) i++;
-  const [x0, r0, g0, b0] = arrets[i - 1];
-  const [x1, r1, g1, b1] = arrets[i];
-  const t = x1 > x0 ? Math.max(0, Math.min(1, (a - x0) / (x1 - x0))) : 0;
-  const m = (u: number, v: number) => (u + (v - u) * t) / 255;
-  return { r: m(r0, r1), g: m(g0, g1), b: m(b0, b1) };
-}
 
 /**
  * Couleur RVB (0–1 par canal) d'une valeur d'accès solaire (0–1) : dégradé continu
@@ -880,8 +872,23 @@ export function solarAccessColorRGB(access: number): { r: number; g: number; b: 
 }
 
 /** La couleur d'accès de la PALETTE ACTIVE (carte de chaleur et légendes de l'atelier) : `site` = exactement
- *  `solarAccessColorRGB` (contrat ACAL727 du rapport d'ombrage, inchangé) ; `atelier` = la rampe de la maquette. */
+ *  `solarAccessColorRGB` (contrat ACAL727 du rapport d'ombrage, inchangé) ; `atelier` = les sept tons de la maquette. */
 export function couleurAccesActive(access: number, palette: PaletteAcces = paletteAccesActive): { r: number; g: number; b: number } {
   if (palette !== 'atelier') return solarAccessColorRGB(access);
-  return rampe(RAMPE_ATELIER, Number.isFinite(access) ? Math.max(0, Math.min(1, access)) : 1);
+  const a = Number.isFinite(access) ? Math.max(0, Math.min(1, access)) : 1;
+  const [r, g, b] = TONS_ATELIER[Math.round(a * (TONS_ATELIER.length - 1))];
+  return { r: r / 255, g: g / 255, b: b / 255 };
+}
+
+/** La barre de la légende (CSS) dans la palette active : `site` = le dégradé d'avant ; `atelier` = sept bandes égales, sans
+ *  fondu, comme la maquette. Les couleurs sont lues de `couleurAccesActive`. */
+export function barreAcces(palette: PaletteAcces = paletteAccesActive): string {
+  const css = (a: number): string => {
+    const c = couleurAccesActive(a, palette);
+    return `rgb(${[c.r, c.g, c.b].map((v) => Math.round(v * 255)).join(',')})`;
+  };
+  if (palette !== 'atelier') return `linear-gradient(90deg, ${[0, 0.5, 1].map((a) => `${css(a)} ${a * 100}%`).join(', ')})`;
+  const n = TONS_ATELIER.length;
+  const bandes = TONS_ATELIER.map((_, i) => `${css(i / (n - 1))} ${+((100 * i) / n).toFixed(2)}%, ${css(i / (n - 1))} ${+((100 * (i + 1)) / n).toFixed(2)}%`);
+  return `linear-gradient(90deg, ${bandes.join(', ')})`;
 }

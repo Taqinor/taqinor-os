@@ -57,9 +57,10 @@ export default function TuilesPhotos({ photos, genresEnFile, genresEnvoyes = [],
           /* ACAL1836 — la photo gardée hors ligne montre SA vignette (l'image locale) et la marque « à envoyer ». */
           <div key={t.genre} className="cal-tel-tuile-photo" data-testid={`releve-photo-${t.genre}`}>
             <img src={apercus[t.genre]} alt="" data-testid={`releve-photo-${t.genre}-vignette`} />
-            <span className="cal-tel-tuile-etiquette">
-              <span>{t.libelle}{' · '}<span data-testid={`releve-photo-${t.genre}-etat`}>à envoyer</span></span>
-            </span>
+            {/* L93 (ACAL1836) — une ligne, comme « Toit entier » : le genre en bas, la flèche d'envoi (celle de la note bleue) en haut. */}
+            <span className="cal-tel-tuile-envoi" title="À envoyer"><Envoi /></span>
+            <span className="cal-tel-tuile-etiquette" data-une-ligne=""><span aria-hidden="true">{t.libelle.replace(/ \(.*\)$/, '')}</span></span>
+            <span className="sr-only">{t.libelle}{' · '}<span data-testid={`releve-photo-${t.genre}-etat`}>à envoyer</span></span>
           </div>
         ) : t.enFile || t.envoyee ? (
           /* T4-U4-023 — la photo gardée (ou envoyée, en relecture) : le genre et son état sur deux lignes, en encre

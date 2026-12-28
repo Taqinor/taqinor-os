@@ -24,10 +24,11 @@ vi.mock('../../../api/calepinageApi', () => ({
   },
 }))
 
+vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
 import PretAEnvoyer from './PretAEnvoyer'
-import { RefusReplie } from './GroupesPretAEnvoyer'
+import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
@@ -38,7 +39,7 @@ import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { publierResultat } from '../atelier/resultatPartage'
 import {
-  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
+  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, etatPret, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 
 const pret = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple')
@@ -131,7 +132,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
         <PretAEnvoyer testIdCompte="compte" calepinageId={108} filtre="electrique" court />
       </MemoryRouter>,
     )
-    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler \(électrique\)$/) // B44 : le compte dit sa portée
+    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler, dont 1 bloquant \(électrique\)$/) // B44 : le compte dit sa portée ; lot 93 (Q2) : et sa part bloquante
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
@@ -154,6 +155,14 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(ligneDossier).not.toHaveTextContent('Bloquant : 2 Bloquant')
   })
 
+  it('Q2 (ACAL935) — une seule phrase pour les deux comptes : « 4 points à régler, dont 1 bloquant »', () => {
+    const c = (...etats) => etats.map((etat) => ({ etat }))
+    expect(etatPret(c('bloquant', 'a_regler', 'a_regler', 'a_regler', 'ok')).texte).toBe('4 points à régler, dont 1 bloquant')
+    expect(etatPret(c('bloquant', 'bloquant', 'a_regler')).texte).toBe('3 points à régler, dont 2 bloquants')
+    expect(etatPret(c('bloquant')).texte).toBe('1 point à régler, bloquant')
+    expect(etatPret(c('a_regler', 'a_regler', 'ok')).texte).toBe('2 points à régler')
+  })
+
   it('R6-N3 — valeurAffichee : singulier, autre état ou autre contrôle laissés tels que servis', () => {
     expect(valeurAffichee({ code: 'verdict_electrique', etat: 'bloquant', valeur_texte: 'Bloquant : 1' })).toBe('Bloquant : 1 point du dossier')
     // le champ structuré `points` prime sur le chiffre du texte servi, qui n'est que le repli
@@ -164,7 +173,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     expect(valeurAffichee({ code: 'verdict_electrique', etat: 'bloquant', valeur_texte: 'Autre phrase' })).toBe('Autre phrase')
   })
 
-  it('par étape (Documents) : le groupe qui porte un point à régler passe en tête, ses points à régler d’abord', async () => {
+  it('par étape (Documents) : les groupes dans l’ordre des étapes, les points à régler d’abord dans chacun (L93, maquette v2)', async () => {
     const controles = [
       ligne(modeleOk, 'visite_validee'), ligne(modeleOk, 'pentes_confirmees'),
       ligne(modeleInfo, 'ecart_pvgis'), ligne(modeleARegler, 'simulation_fraiche'), ligne(modeleOk, 'dossier_pieces'),
@@ -173,7 +182,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     monter({ calepinageId: 102, groupes: true })
     await screen.findByTestId('cal-pret-groupe-resultats')
     const groupes = [...document.querySelectorAll('[data-testid^="cal-pret-groupe-"]')].map((n) => n.dataset.testid)
-    expect(groupes).toEqual(['cal-pret-groupe-resultats', 'cal-pret-groupe-toit'])
+    expect(groupes).toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-resultats'])
     expect(codesAffiches(screen.getByTestId('cal-pret-groupe-resultats')))
       .toEqual(['simulation_fraiche', 'dossier_pieces', 'ecart_pvgis'])
     expect(calepinageApi.calepinages.pretAEnvoyer).toHaveBeenCalledWith(102, undefined)
@@ -701,7 +710,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(codesAffiches(toit)).toHaveLength(4)
   })
 
-  it('les groupes qui portent un point à régler restent dépliés, en tête, avec leurs six points ; aucune hauteur fixe', async () => {
+  it('les groupes qui portent un point à régler restent dépliés, dans l’ordre des étapes, avec leurs six points ; aucune hauteur fixe', async () => {
     calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
     monter({ calepinageId: 302, groupes: true })
     await screen.findByTestId('cal-pret-groupe-electrique')
@@ -710,7 +719,7 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     }
     const groupes = screen.getByTestId('cal-pret-groupes')
     expect([...groupes.children].map((n) => n.dataset.testid))
-      .toEqual(['cal-pret-groupe-electrique', 'cal-pret-groupe-resultats', 'cal-pret-groupe-toit', 'cal-pret-groupe-panneaux'])
+      .toEqual(['cal-pret-groupe-toit', 'cal-pret-groupe-panneaux', 'cal-pret-groupe-electrique', 'cal-pret-groupe-resultats'])
     expect(groupes.querySelectorAll('li[data-etat="a_regler"]')).toHaveLength(6)
     // plus de dix contrôles : un groupe déplié ne montre que ses points, le reste suit sur une ligne repliée
     const reste = within(screen.getByTestId('cal-pret-groupe-electrique')).getByText('Autres contrôles — 2 bons').closest('details')
@@ -720,6 +729,22 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(within(screen.getByTestId('cal-pret-groupe-resultats')).getByText('Autres contrôles — 1 bon')).toBeTruthy()
     expect(groupes.style.height).toBe('')
     expect(groupes.style.maxHeight).toBe('')
+  })
+
+  it('lot 91 (P2) — place libre au-dessus du pied : les contrôles bons s’y montrent, un par étape, sans dépasser la place', async () => {
+    const boite = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function boite() {
+      const haut = this.classList.contains('cdoc-pied') ? 330 : 0 // liste jusqu'à y 0, pied à y 330 : 318 px libres, six rangées
+      return { top: haut, bottom: this.classList.contains('cdoc-pied') ? 400 : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: haut }
+    })
+    try {
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
+      monter({ calepinageId: 391, groupes: true })
+      const toit = await screen.findByTestId('cal-pret-groupe-toit')
+      await waitFor(() => expect(toit.isConnected && screen.getByTestId('cal-pret-groupe-toit').tagName).not.toBe('DETAILS'))
+      const ouvertes = [...screen.getByTestId('cal-pret-groupes').querySelectorAll('.cdoc-ligne')]
+      expect(ouvertes).toHaveLength(10) // les six points et quatre bons : dix, comme la maquette
+      expect(ouvertes.filter((n) => n.dataset.etat === 'ok')).toHaveLength(4)
+    } finally { boite.mockRestore() }
   })
 
   // ACAL1193 — la mesure de l'étape Documents (spec `mesurerEtapeOuverte`, Chromium) comptait les « ? » des plis
@@ -1665,5 +1690,43 @@ describe('« et N autres »', () => {
     screen.getByTestId('cal-pret-bons').scrollIntoView = amener
     fireEvent.click(lien)
     expect(amener).toHaveBeenCalled()
+  })
+})
+
+// L93 (ACAL1834) — dossier 773 : un PDF préparé en plus de 15 s était abandonné, et « Modèle de page » passait pour l'aperçu.
+describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler et la pastille de la maquette', () => {
+  const CARTE = { cle: 'pose', vignette: 'plan_pose', titre: 'Plan de pose', description: '', source: 'sortie', apercu: 'pdf', disponible: true, entree: { format: 'PDF', disponible: true } }
+  it('l’attente se dit, puis la vraie page remplace le modèle, même après une minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let servirPdf
+      render(<MemoryRouter><ColonneDocuments calepinageId={9201} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} chargerPdf={() => new Promise((r) => { servirPdf = r })} /></MemoryRouter>)
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { servirPdf(new Blob(['%PDF'])) })
+      expect(await screen.findByText('Aperçu de la première page')).toBeInTheDocument()
+      expect(screen.queryByText(/se prépare/)).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+  it('pastille d’un point à régler : une ligne de 22 px, le nom entier en info-bulle', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      publierLecturePret(9202, null, [{ code: 'terre_protections', etat: 'bloquant', libelle: 'Terre et protections', cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' } }])
+      render(<MemoryRouter><ColonneDocuments calepinageId={9202} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+      expect(getComputedStyle(screen.getByTestId('cal-docs-pastille-pose')).height).toBe('22px')
+      const geste = screen.getByTestId('cal-docs-lever')
+      expect([getComputedStyle(geste).whiteSpace, geste.title]).toEqual(['nowrap', 'Régler : Terre et protections'])
+    } finally { style.remove() }
+  })
+  // Rejeux 19 et 20 (e2e) — six points à 69 px faisaient passer la dernière ligne 149 px sous le pied : l'air de la maquette vaut pour trois points au plus.
+  it.each([[3, 'oui'], [4, undefined]])('%i points à régler : lignes aérées = %s', (n, attendu) => {
+    const controles = Array.from({ length: n }, (_, i) => ({ code: `c${i}`, libelle: `Contrôle ${i}`, etat: 'a_regler', valeur_texte: '', cible: { etape: 'toit', onglet: 'pente', champ: '' } }))
+    render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'toit', libelle: 'Toit', controles }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-pret-a-envoyer').dataset.aere).toBe(attendu)
   })
 })

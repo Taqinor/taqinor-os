@@ -6,8 +6,10 @@
 // les montants et pourcentages sont des `ChampDecimal` (la virgule se lit).
 import ChampDecimal from './ChampDecimal'
 import { Button, Card, CardContent, Input, Label } from '../../../ui'
+import { Combobox } from '../../../ui/Combobox'
 import { CalendarClock } from 'lucide-react'
 import { GenCardHeader } from './CarteMetrique'
+import { optionClient } from './hooks/useFichesLeadClient'
 import { useState } from 'react'
 import {
   JALONS_PROPOSES, UNITE_MONTANT, UNITE_PCT, saisieParDefaut, erreurEcheancier,
@@ -28,7 +30,7 @@ function Erreur({ erreurs, champ }) {
  * financeur (un client de la société), référence de commande du client.
  * Libellé « organisme financeur », jamais « crédit-bail ».
  */
-function ConditionsContractuelles({ conditions, setCondition, erreurs, clients, setSaisie }) {
+function ConditionsContractuelles({ conditions, setCondition, erreurs, clients, onSearchClient, setSaisie }) {
   const c = conditions || {}
   const [acompteFinanceur, setAcompteFinanceur] = useState('')
   const nombre = (champ, libelle) => (
@@ -69,11 +71,10 @@ function ConditionsContractuelles({ conditions, setCondition, erreurs, clients, 
         </div>
         <div className="grid gap-1">
           <Label htmlFor="gen-cond-tiersPayeur">Organisme financeur</Label>
-          <select id="gen-cond-tiersPayeur" className={CHAMP} value={c.tiersPayeur ?? ''}
-                  onChange={e => setCondition('tiersPayeur', e.target.value)}>
-            <option value="">— aucun —</option>
-            {(clients || []).map(cl => <option key={cl.id} value={String(cl.id)}>{cl.nom}</option>)}
-          </select>
+          <Combobox id="gen-cond-tiersPayeur" options={(clients || []).map(optionClient)}
+                    value={c.tiersPayeur ? String(c.tiersPayeur) : null} onSearch={onSearchClient}
+                    onChange={v => setCondition('tiersPayeur', v ?? '')} placeholder="— aucun —"
+                    searchPlaceholder="Nom ou ICE…" emptyText="Aucun client trouvé" />
         </div>
         <div className="grid gap-1">
           <Label htmlFor="gen-cond-acompte-financeur">Acompte client (%)</Label>
@@ -100,7 +101,7 @@ const OPTIONS_JALON = [
 
 export default function CarteEcheancier({
   saisie, setSaisie, mode, effectifs,
-  conditions = null, setCondition = null, erreursConditions = null, clients = [],
+  conditions = null, setCondition = null, erreursConditions = null, clients = [], onSearchClient = undefined,
   totalTtc = null, erreurServeur = null,
 }) {
   const modifier = (i, champ, valeur) => {
@@ -213,7 +214,7 @@ export default function CarteEcheancier({
         )}
         {setCondition && (
           <ConditionsContractuelles conditions={conditions} setCondition={setCondition}
-                                    erreurs={erreursConditions} clients={clients}
+                                    erreurs={erreursConditions} clients={clients} onSearchClient={onSearchClient}
                                     setSaisie={setSaisie} />
         )}
       </CardContent>

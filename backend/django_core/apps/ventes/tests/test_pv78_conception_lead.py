@@ -113,24 +113,39 @@ class ConceptionPourLeadTest(TestCase):
                          refus={'code': 'localisation_inconnue', 'champ': 'ville', 'message': 'x'})
         self.assertIsNone(conception_pour_lead(self.lead, self.company)['kwc'])
 
+    def test_lot93_la_facture_porte_le_nom_du_champ_affiche_par_la_fiche(self):
+        """L5F-198 (fondateur, 27/12/2026) — la phrase « pourquoi » et l'objet d'un refus nomment la facture comme la
+        fiche du lead l'affiche, selon la case « L'été est différent de l'hiver ? »."""
+        from apps.ventes.conception.service import libelle_champ
+        from apps.ventes.conception.societe import objet_du_refus
+
+        for coche, hiver in ((False, 'Facture mensuelle (MAD/mois)'), (True, 'Facture Hiver (MAD/mois)')):
+            with self.subTest(ete_differente=coche):
+                self.lead.ete_differente = coche
+                self.assertEqual(libelle_champ(self.lead, 'facture_hiver'), hiver)
+                self.assertEqual(objet_du_refus('facture_hiver', self.lead),
+                                 'le champ « %s » de la fiche du lead' % hiver)
+                self.assertEqual(libelle_champ(self.lead, 'facture_ete'), 'Facture Été (MAD/mois)')
+
     def test_lot42_le_refus_servi_dit_son_objet_en_mots(self):
         """Lot 42 (R42-3) — la conception refusée servie à la fiche du lead porte ``refus.objet`` : l'objet
         du refus en mots de métier (« le panneau du catalogue »), que le bandeau affiche à la place du nom
-        technique du champ ; ``None`` quand rien ne le dit en français (l'écran se tait)."""
+        technique du champ ; ``None`` quand rien ne le dit en français (l'écran se tait). Décision du
+        fondateur du 27/12/2026 (L5F-198, « Selon la case ») : la facture porte le libellé exact de l'écran."""
         from apps.ventes.selectors_conception import conception_courante
 
         for champ, objet in (('panneau_produit_id', 'le panneau du catalogue'),
                              ('onduleur_produit_id', "l'onduleur du catalogue"),
-                             ('facture_hiver', None), ('champ_inconnu_du_moteur', None), (None, None)):
-            with self.subTest(champ=champ):
+                             ('facture_hiver', 'le champ « Facture mensuelle (MAD/mois) » de la fiche du lead'),
+                             ('facture_hiver', 'le champ « Facture Hiver (MAD/mois) » de la fiche du lead'),
+                             ('champ_inconnu_du_moteur', None), (None, None)):
+            with self.subTest(champ=champ, objet=objet):
+                type(self.lead).objects.filter(pk=self.lead.pk).update(ete_differente='Hiver' in (objet or ''))
                 self._conception(etat='refus', option_retenue='', valeurs={},
                                  refus={'code': 'refus_moteur', 'champ': champ, 'message': 'Couple incompatible.'})
                 refus = conception_courante(self.company, self.lead.pk)['refus']
                 self.assertEqual((refus['champ'], refus['message']), (champ, 'Couple incompatible.'))
-                if champ == 'facture_hiver':
-                    self.assertRegex(refus['objet'], '^le champ « .+ » de la fiche du lead$')
-                else:
-                    self.assertEqual(refus['objet'], objet)
+                self.assertEqual(refus['objet'], objet)
                 self.assertNotIn(str(champ), refus['objet'] or '')
 
     def test_lot42_les_phrases_rangees_se_redisent_a_la_lecture(self):

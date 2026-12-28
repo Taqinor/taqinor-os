@@ -60,6 +60,7 @@ async function montrerLesChangements(nouveau) {
     confirmLabel: 'Ouvrir la nouvelle version',
     cancelLabel: 'Rester ici',
     destructive: false,
+    longue: true,
   })
 }
 
@@ -134,15 +135,19 @@ export async function reviserEtOuvrir({ devis, navigate, onApres, onConflit, onR
   }
   if (devis?.statut === 'accepte' && !(await demanderConfirmation(questionReviserAccepte(devis)))) return { annule: true }
   let nouveau
+  // Lot 93 (P5) — UNE clé par geste : la même demande renvoyée rend la réponse perdue, jamais une seconde version.
+  const cle = { idempotencyKey: globalThis.crypto?.randomUUID?.() }
+  // T4-X5-011 — l'atelier compose la V2 sur la conception courante du lead (corps `sur_la_conception`).
+  const reviser = () => ventesApi.reviserDevis(devis.id, surLaConception ? { sur_la_conception: true } : undefined, cle)
   try {
-    // T4-X5-011 — l'atelier compose la V2 sur la conception courante du lead (corps `sur_la_conception`).
-    const res = await (surLaConception ? ventesApi.reviserDevis(devis.id, { sur_la_conception: true })
-      : ventesApi.reviserDevis(devis.id))
-    nouveau = res?.data
+    nouveau = (await reviser())?.data
   } catch (err) {
     if (estSansReponse(err)) {
       const attente = toast.info?.(MESSAGE_RELECTURE, { duration: Infinity })
       nouveau = await relireVersionCreee(devis)
+      // Lot 93 (P5) — la version relue ne dit pas ce qui a changé : la réponse perdue est redemandée, sinon la fenêtre
+      // « ce qui change » ne s'ouvrait jamais après une révision lente.
+      if (nouveau && cle.idempotencyKey) nouveau = (await reviser().catch(() => null))?.data ?? nouveau
       if (attente != null) toast.dismiss?.(attente)
     }
     const data = err?.response?.data

@@ -55,6 +55,8 @@ export interface ChiffrageAtelier {
 export interface SimulationRelayee {
   /** Vrai : la simulation est fraîche (simulée, non périmée, P50 servi) pour la pose enregistrée. */
   a_jour?: boolean;
+  /** Vrai : la pose à l'écran n'est pas enregistrée, donc jamais simulée. */
+  a_enregistrer?: boolean;
   p50_kwh?: number | null;
   /** La puissance de la pose simulée (`pose.kwc`) : les valeurs ne se lisent qu'à côté de CETTE puissance. */
   kwc?: number | null;
@@ -305,7 +307,7 @@ export interface RoofToolApi {
   /** ACAL537 — la scène 3D en glTF binaire (repère local), ou `null` si non rendable. */
   exporterSceneGltf: () => Promise<{ blob: Blob } | null>;
   /** ACAL435 — caméra sur l'une des quatre vues prêtes (600 ms, instantané si reduced-motion). */
-  appliquerVue: (nom: 'dessus' | 'sud' | 'trois-quarts' | 'face-panneaux') => void;
+  appliquerVue: (nom: 'dessus' | 'sud' | 'trois-quarts' | 'face-panneaux' | 'client') => void;
   /** F6 — cadre la caméra sur TOUS les pans (sans animation, pente/cap gardés, jamais pendant un tracé) ;
    *  caméra seule, rien de sérialisé. Faux = rien à cadrer. `zoomMax` absent = plafond d'aujourd'hui (19). */
   cadrerToit: (options?: import('../../lib/roof').OptionsCadrage) => boolean;
