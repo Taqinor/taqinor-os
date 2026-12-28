@@ -1045,6 +1045,29 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
       expect(a.etats).toEqual(['perdue', 'rendue']);
     } finally { vi.useRealTimers(); }
   });
+  it('L94 (Q1) — style pas encore revenu : la couche attend le fond ; revenu sans `style.load`, elle est reposée ; jamais revenu, l’échec est dit', () => {
+    vi.useFakeTimers();
+    try {
+      const poses = (a: ReturnType<typeof atelierPerdable>) => (a.map.addLayer as ReturnType<typeof vi.fn>).mock.calls.length;
+      const partir = () => {
+        const a = atelierPerdable();
+        (a.scene.renderScene as (...x: unknown[]) => void)('doc');
+        Object.assign(a.map, { isStyleLoaded: () => false, getStyle: () => undefined });
+        a.perdre();
+        a.fire('webglcontextrestored');
+        vi.advanceTimersByTime(1_000);
+        expect(poses(a)).toBe(1); // MapLibre accepterait la couche sur un style vide : la maison sur du vide
+        return a;
+      };
+      const revient = partir();
+      Object.assign(revient.map, { getStyle: () => ({ layers: [{ id: 'fond' }] }) }); // des tuiles chargent encore
+      vi.advanceTimersByTime(300);
+      expect(poses(revient)).toBe(2);
+      const jamais = partir();
+      vi.advanceTimersByTime(DELAI_RESTAURATION_GL_MS);
+      expect(jamais.etats).toEqual(['perdue', 'echec']);
+    } finally { vi.useRealTimers(); }
+  });
   it('un contexte jamais rendu, ou rendu sans que rien ne se peigne : l’échec est dit', () => {
     vi.useFakeTimers();
     try {
