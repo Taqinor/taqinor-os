@@ -1,4 +1,140 @@
-À JUGER : tête de la branche. **Liste S faite (S1 à S4). UN CHIFFRE CLIENT CHANGE** (S3) : la production annuelle de certains devis en brouillon, d'un kilowattheure environ. Aucune ligne du plan n'est touchée. Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
+À JUGER : tête de la branche. **Liste U faite (U1 à U5). DES CHIFFRES CLIENT CHANGENT** (U5, brouillons et nouveaux devis). Aucune case cochée. Aucun écran ouvert, aucune base réelle lue.
+
+**À reprendre au lot 95, dans cet ordre :** `2fe74cc56b`, `ecae412013`, `68cbaf3ff0`, `edff3a385d`, `f59145ee29`, puis le commit de ce rapport. Les trois premiers vont ensemble : `test_conception_lead.py` redevient identique à `main`.
+
+| Commit | Quoi |
+|---|---|
+| `2fe74cc56b` | U1 : l'onglet Économie lit la production du document commercial. **Poussé avec une garde rouge, mon erreur** : je n'avais pas lu la sortie avant de pousser. |
+| `ecae412013`, `68cbaf3ff0` | U1 : le test de la carte du lead sort du fichier au mur |
+| `edff3a385d`, `f59145ee29` | U5 : plus de valeur ré-arrondie, plus de panneau de trop dans l'étude commerciale. Le premier a la garde du mur rouge (`etude_ci.py`, +1), le second la lève : à prendre ensemble. |
+
+**Le test est dans un module existant, pas dans un fichier à part.** Tu demandais un fichier à part : `check_test_placement.py` le refuse sans ligne de plan « Nouveau fichier car : ». Il vit donc dans `calepinage/tests/test_acal_ecart_devis.py`, avec les aides reprises par `_emprunt` ; aucun test de `PoseReelleTests` n'est rejoué.
+
+```
+check_forme_code : OK — forme du code conforme (C20).            (68cbaf3ff0, --base origin/main)
+check_test_placement : OK — placement des tests conforme (AMET84). (68cbaf3ff0)
+Ran 70 tests in 21.391s — OK                                      (test_acal_ecart_devis)
+GARDES VERTES                                                     (f59145ee29, les sept gardes, flake8, lint-imports)
+```
+
+**Les chiffres client qui changent (U5)**
+
+| Devis en brouillon | Chiffre | Avant | Après |
+|---|---|---|---|
+| Commercial, 71 × 715 Wc (50,77 kWc) | Production | 75 613 kWh | **74 563 kWh** |
+| | Couverture | 26,5 % | **26,2 %** |
+| | Économie annuelle TTC | 108 874,45 MAD | **107 447,55 MAD** |
+| Résidentiel, 19 × 715 Wc (13,59 kWc) | Production | 15 612 kWh | **15 606 kWh** |
+
+- **Commercial et industriel :** l'étude comptait un panneau de trop quand la puissance, rangée à deux décimales, était arrondie vers le haut. L'écart vaut un panneau : 1,4 % sur 71. Le retour sur investissement suit ; je ne l'ai pas relevé, le cas d'essai n'en rend pas.
+- **Résidentiel :** l'écart vaut au plus 0,005 kWc de production, et ne touche que les puissances qui ne tombent pas juste à deux décimales. Avec 710 Wc, rien ne change.
+- **Devis envoyés ou signés :** aucune donnée n'est modifiée ; ils gardent la production rangée à l'envoi.
+- **Autre cas possible :** un devis dont le toit limite la taille peut gagner un panneau (9 × 715 Wc n'en portait que 8).
+
+## U1 : ACAL2147, clause par clause
+
+Deux clauses : « la production vue par le client est celle du rapport d'étude à tous les endroits », et « la liste des devis dont le chiffre change a été montrée au fondateur ».
+
+| Endroit | Test | Sortie |
+|---|---|---|
+| Résultats, liste, rapport d'étude, fiche du devis, PDF, page client (résidentiel) | `test_acal_ecart_devis.py::test_acal2147_le_meme_nombre_a_la_fiche_au_devis_au_pdf_a_la_page_et_a_resultats` : 710 Wc complet, 710 incomplet, 715 | OK |
+| Carte « Conception » du lead | même fichier, `test_acal2147_la_carte_du_lead_annonce_la_production_du_rapport_d_etude` | OK |
+| Commercial et industriel : Résultats, fiche, onglet Économie, PDF, page publique et sa synthèse | `test_ciq119_rafraichir_ci.py::test_acal2147_commercial_et_industriel_le_meme_nombre_partout` | OK |
+| Agricole | `test_agr310_renderer_agricole.py::test_acal2147_le_document_agricole_n_imprime_aucune_production` : aucun kWh imprimé, **la ligne ne le vise pas** | OK |
+| Un devis signé, accepté ou envoyé ne bouge pas | `test_acal_ombrage_etude_devis.py::test_acal2147_signe_accepte_envoye_ne_bougent_pas` | OK |
+| La commande de liste | `test_lot69_liste_des_devis_deux_productions_lecture_seule`, `test_acal2147_change_au_rendu_et_resume` | OK |
+| **La liste montrée au fondateur** | Aucun test possible | **À faire** |
+
+**Défaut trouvé et corrigé :** sur un devis commercial ou industriel, l'onglet « Économie » du calepinage affichait la production de la ville (76 330 kWh au lieu de 74 563) et une économie de 80 147 MAD, au lieu des 107 447,55 MAD du document. C'est un écran interne, pas un chiffre client.
+
+**À jouer à l'écran** (compte `anon_admin`), sur deux devis en **brouillon** au calepinage **déjà simulé** (PVGIS est en panne) : un résidentiel à deux options, un commercial.
+
+1. Atelier, étape Résultats : noter la production annuelle. C'est le nombre de référence.
+2. Le lire à l'identique dans : la liste des calepinages, le rapport d'étude PDF, la fiche du devis (les deux options), le PDF du devis, la carte « Conception » du lead.
+3. Devis commercial : le lire aussi dans l'onglet Économie, et vérifier que l'économie y est celle du PDF.
+4. Envoyer une **copie** du devis, ouvrir la page client : même nombre.
+5. Montrer à Reda la sortie de `manage.py lister_devis_deux_productions --company-id <id>`, jouée sur les vraies données. Elle est en lecture seule. Je ne l'ai pas lancée.
+
+## U2 : ACAL1254, clause par clause
+
+71 tâches filles sur 72 sont cochées, et les 62 qui demandent une preuve en direct sont couvertes par un procès-verbal. Reste ACAL1253, bloquée par PVGIS : la clause « couvre chaque id **coché** » ne l'exige pas.
+
+| Clause | Preuve | État |
+|---|---|---|
+| (1) La société B n'atteint aucun calepinage, lead ou devis de A (quatre rôles, toutes les routes) | `test_acal_oracle_inter_societes.py::test_aucun_role_de_b_n_atteint_un_dossier_de_a` | OK. Un rôle sans le droit reçoit 403, mais le même que pour un numéro inexistant. |
+| (1) Lien de partage de A lisible par son seul jeton | même fichier, `test_le_lien_de_partage_de_a_se_lit_par_son_seul_jeton` | OK |
+| (2) Plan de pose : 200 si affecté, 404 sinon, sans prix ni marge | `tests_cal245_bloc_calepinage.py::PlanPoseRouteTest`, 4 tests | OK |
+| (3) F1-027, champ au sol trop serré | `test_api_pose.py::PolitiqueDuSolTest`, `mode_terrain.test.jsx` ; PV `2026-11-23-bfb859c90` (ACAL606, 609) | OK, geste A |
+| (3) F1-030, devis zone + terrain | `test_acal_generer_devis_portes.py`, `test_api_detail.py` ; PV `2026-12-05-2a28c75b2` et `2026-12-20-0dd23ff31` (ACAL915, 916, 968) | OK, geste B |
+| (3) ACAL945, enregistrer hors ligne | `brouillon.test.mjs`, `ToitureDesign.calepinage.test.jsx` ; PV `2026-11-23-bfb859c90` | OK |
+| (3) ACAL948, recherche par numéro | `test_acal_liste_forme.py` ; PV `2026-12-05-2a28c75b2` | OK |
+| (3) R6-05, longueur de l'atelier au téléphone | `calepinage-mesures-ecran.spec.js` (ACAL989) ; PV `2026-12-06-702c2e3f5` et `2026-11-22-41cd61bd9` | Geste C |
+| (3) R2-09, puces d'aide sous la carte | `mapDraw.test.ts`, bloc « R2-09 / R3-03 » (non rejoué) | Geste D |
+| (3) Sommet déplacé au doigt, pincement | `calepinage_tactile.spec.js`, « ACAL988 — gestes de carte au doigt (iPhone) » | Geste E |
+| (3) Obstacle posé, panneau touché | même fichier, « CAL107 » (tablette). Il **sélectionne** un panneau, il ne prouve pas le déplacement. | Geste F |
+| (3) « Dessiner le toit » sur un vrai iPhone | `IdentityRail.test.jsx`, bloc ACAL1271 | **Geste de Reda** |
+
+Joué aujourd'hui : 144 tests serveur et 345 tests d'écran, tous verts. Les specs Playwright n'ont pas été jouées ici.
+
+**ACAL1024, 1025 et 1056**, citées par la clause F1-030, sont introuvables dans `docs/` hors de cette ligne. Ce que F1-030 décrit est porté par ACAL915, 916 et 968.
+
+**Les gestes** (copie d'essai, société 66)
+
+- **A.** `anon_admin`, onglet Terrain, 30 × 22 m, 25°, 710 Wc, 2 modules par table. Allée vide : pas d'environ 5,9 m, avec « Entraxe calculé contre l'ombre d'hiver ». Allée 0,6 : alerte « Rangées trop serrées » et bouton « Utiliser l'entraxe calculé ».
+- **B.** `anon_admin`, un calepinage avec une zone et un champ au sol, Documents. Avant « Générer le devis », la ligne « Le devis chiffre : Zone 1 (…) + Champ au sol 1 (…) = … modules ». Décocher la zone, générer : le devis porte les seuls modules du champ.
+- **C.** `anon_commercial`, 390 × 844, ouvrir l'atelier d'un calepinage : il tient dans l'écran, sans défilement de côté.
+- **D.** Même taille, commencer un tracé : « Angles droits » et les autres puces sont sous la carte, jamais dessus.
+- **E.** `calepinage_tactile.spec.js -g ACAL988` sur la pile de revue. À la main : tirer un coin du doigt (lui seul bouge, la page ne défile pas), écarter deux doigts (la carte zoome).
+- **F.** `calepinage_tactile.spec.js -g CAL107`. À la main : poser un obstacle au doigt (son panneau s'ouvre), puis « Personnaliser la disposition », déplacer un panneau, enregistrer, recharger : il est resté à sa place.
+- **G.** `anon_tech`, un chantier qui lui est affecté : le plan de pose s'ouvre sans prix ni marge ; l'adresse d'un chantier non affecté répond 404.
+- **Reda, sur son iPhone :** fiche d'un lead, « Dessiner le toit » : l'atelier s'ouvre au premier appui.
+
+**Cochable** quand A à G sont au procès-verbal avec `couvre:`. L'iPhone réel fait partie du texte de la ligne : sans lui, la case reste ouverte, ou Reda accepte la réserve déjà écrite pour ACAL1271.
+
+## U3 : la mention d'ACAL890
+
+- **Texte exact :** « [BLOCKED: code livré le 2026-11-21 sur dev-acal-v2 ; preuve en direct due à ACAL1031 (acceptation de la vague 2)] ».
+- **Pourquoi elle tient :** la mesure existe (`frontend/e2e/calepinage-perf.limite.json`, 27/12 : 280 ms à 2 000 panneaux, 456 à 5 000, 576 à 10 000, limite retenue 5 000), mais elle vient d'une machine cloud sans carte graphique. La ligne demande un relevé sur la pile locale. Le procès-verbal `2026-12-26-497c21adc` la dit « partielle », et aucun ne la compte PASS.
+- **Ce qui la lève :** pile de revue au repos, `calepinage-perf.spec.js -g ACAL890`, les deux cas verts et non sautés (la spec se saute si la charge est inconnue), puis un procès-verbal PASS qui cite ACAL890. Ensuite retirer la mention et cocher.
+
+## U4 : les deux rouges de rendu
+
+**Cause trouvée : ma machine, pas le code.** Son fichier `/etc/matplotlib/matplotlibrc` impose la police Inter, coupe le lissage et change la résolution. Les graphiques du PDF sont donc dessinés avec une autre police. Avec le réglage d'origine de matplotlib, les deux modules sont verts (3 et 5 tests, sur `7364782d45`). Les versions de matplotlib, numpy, Pillow et WeasyPrint sont celles du dépôt. Aucune image régénérée. La section S4 plus bas disait « cause inconnue » : c'est corrigé ici.
+
+| Test | Où en CI | Dernier état lu |
+|---|---|---|
+| `test_empreintes_html_identiques` | à chaque PR, `ci.yml`, `backend-tests-shard (4)` | ok, 28/12, run 52250246016 |
+| `test_render_html_for_identique_au_golden` | **jamais sur une PR** (étiquette `pdf`) ; seulement la nuit, `release-verify.yml`, `backend-full` | ok les 24 et 25/12 ; absent des journaux des 26 et 27/12 |
+
+**À signaler :** `backend-full` a été coupé après environ 6 heures les 25, 26 et 27/12, la limite de GitHub. Les tests étiquetés `pdf` ne sont donc plus tous jugés, ni sur les PR ni la nuit. Le découper en lots réglerait la question ; je n'y ai pas touché.
+
+## U5 : les valeurs ré-arrondies avant le devis
+
+**Balayage :** `test_calx190_autoconsommation.py::MemeValeurDesDeuxCotesTest`, 20 dossiers fabriqués (puissances de panneau et nombres variés), chaque valeur lue au calepinage puis au devis. Contre-épreuve : la correction résidentielle neutralisée, il tombe sur deux dossiers (27 × 585 Wc et 47 × 715 Wc).
+
+| Valeur | Constat |
+|---|---|
+| Puissance (kWc) | Trois décimales au toit, deux au devis. **Corrigé** : résidentiel, et nombre de panneaux de l'étude commerciale, option « avec batterie » comprise |
+| Taille maximale du toit | Arrondie à deux décimales, perdait parfois un panneau. **Corrigé** |
+| Production d'une pose dessinée, non simulée | Année ré-arrondie au dixième. **Corrigé** : somme des douze mois |
+| Couverture, autoconsommation, injection | Égales des deux côtés |
+| Énergie achetée au réseau | Écart de 0,15 kWh par an au plus, somme de valeurs arrondies. Laissé, invisible |
+| Économies | Le calepinage ne publie aucun dirham : rien à comparer. Elles suivent la production |
+| Plan par défaut, sans toit dessiné | Douze mois arrondis au dixième, la même valeur des deux côtés. Laissé |
+
+L'autoconsommation commerciale ne vient pas du calepinage : le devis la calcule lui-même, heure par heure, par conception.
+
+**Tests voisins :** environ 90 modules joués après les corrections. Tous verts, avec ces réserves :
+
+- `test_acal_liste_forme.py::test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` : rouge ici **et sur `main`** (`7364782d45`), sans rapport.
+- `test_ligne_client_seul_porte_reference_image_modifie_le_client_apercu` : rouge une fois dans le lot en parallèle, vert rejoué seul. Cause non cherchée.
+- `test_pv78_conception_lead` : neuf classes sur onze jouées en entier, aucun rouge. **`FicheEtDevisMemeVerdictTests` et `RecommandationSuivieOuChoisieTests` ne sont pas jugées** : plus de 9 minutes sans finir. Le module entier ne finissait pas non plus en 6 minutes sur `main`. Elles tournent encore à l'heure de cette poussée ; la CI les jugera.
+
+---
+
+## Liste S (déjà prise)
+
+**Liste S faite (S1 à S4). UN CHIFFRE CLIENT CHANGE** (S3) : la production annuelle de certains devis en brouillon, d'un kilowattheure environ. Aucune ligne du plan n'est touchée. Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
 
 | Commit | Quoi |
 |---|---|
