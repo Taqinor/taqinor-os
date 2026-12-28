@@ -278,3 +278,20 @@ de revenir sur la même ligne. Proposition à confirmer par elle.
   une panne ou une erreur de saisie, avec un commentaire) ; `--actif` = `--nuit` s'il vaut #0c1335.
 - Rayons communs : `--r-puce` 10, `--r-bouton` 11, `--r-tuile` 14, `--r-entete` 16, `--r-panneau` 20, `--r-carte` 22.
 - Lot SE30 (coque) : à lancer à la fusion de 1781.
+
+## 28/12 : noms et contrats du serveur du suivi après la fusion de la PR 1799 (L5S-016, L5S-028)
+
+Envoyé à la session « fiche » le 28/12/2026. Chemins sous `backend/django_core/apps/crm/`.
+
+- Liste froide et délégation de la fiche : `cadence_lead_views.py`, classe `LeadCadenceActionsMixin`.
+  Sa tâche L5F-031 vise ce fichier.
+- Plafond des réveils saisonniers : `cadence_config.py`, `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE`.
+  Sa tâche L5F-032 vise ce fichier.
+- Report d'une relance depuis la fiche : `report_touche.py`,
+  `reporter_depuis_la_fiche(lead, user, quand, *, annule='écriture annulée')`, refus = `ReportToucheRefuse`.
+  Le 500 et `ReportToucheEchoue` restent du côté de la fiche.
+- Aussi à sa disposition : `annoter_prochaine_touche` (L5S-026) et le retard le plus ancien par lead,
+  `retard_max_par_lead`, dont le calcul vit dans `controle_suivi.py` (`etapes_echues_des_leads`, L5S-201).
+- Demande ouverte chez elle : `apps/parametres/views_referentiels.py` (L5S-040), détail dans le corps de la PR 1799.
+- Trois fonctions de `cadence_initialisation.py` sont devenues privées (tiret bas devant) : `_apercu_remplacement_cadence`,
+  `_choix_devis_relance`, `_message_remplacement_cadence`. Personne hors du suivi ne les appelait.

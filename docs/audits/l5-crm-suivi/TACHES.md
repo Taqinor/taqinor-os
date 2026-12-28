@@ -139,7 +139,7 @@ Aucune ligne de produit ne change. Ces tests doivent être verts sur le code act
   À faire : Pour chaque branche de `RelanceEtapeViewSet._marquer` et `._repondre` (`crm/cadence_views.py`) : statut HTTP, clé du champ refusé, étapes fermées, étapes nées, activités écrites, dans l'ordre. Couvrir le refus « déjà traitée », le motif de refus, l'issue obligatoire d'un appel (409), le rappel passé, le frein principal, et les branches de rappel (planifier, créneau, dernier réveil, dernière étape, filet).
   Fini quand : une ligne de table par branche ; retirer l'appel `definir_frein_principal` ou inverser deux contrôles rend le test rouge. Preuve : test serveur, `apps.crm.tests_suivi_e14_table_reponses`.
   Attention : la PR 1752, fusionnée, a changé ces deux fonctions : écrire l'essai sur `origin/main`, jamais sur une branche plus ancienne.
-- [ ] **L5S-003** Figer ce que chaque route du suivi rend, par rôle et par société. (SS01 · GEL · SS-04 · EX-78 · EX-81)
+- [x] **L5S-003** Figer ce que chaque route du suivi rend, par rôle et par société. (SS01 · GEL · SS-04 · EX-78 · EX-81)
   Fichiers : `crm/tests_cockpit_gardes.py`.
   À faire : Pour chaque route de `crm/relance-etapes/` et pour `leads/relances/`, `leads/kpi-cadences/`, `leads/mesure-cadence/`, `leads/<id>/panneau-appel/`, `leads/liste-froide/`, `leads/deleguer/`, `cockpit-equipe/` : le code rendu à un Directeur, un Commercial, un Technicien et une personne d'une autre société, avec le nombre de lignes reçues.
   Fini quand : la table « rôle × route » est écrite dans le test ; une route ajoutée sans ligne rend le test rouge ; 0 ligne de l'autre société partout. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
@@ -158,16 +158,16 @@ Aucune ligne de produit ne change. Ces tests doivent être verts sur le code act
 
 Un seul fichier de test, à nous, pour TOUS les noms `crm.*` (accord de la session fiche). `crm/tasks.py` n'est pas modifié.
 
-- [ ] **L5S-006** Vérifier que chaque tâche planifiée `crm.*` existe vraiment. (SS02 · GEL · C-01 · C-11)
+- [x] **L5S-006** Vérifier que chaque tâche planifiée `crm.*` existe vraiment. (SS02 · GEL · C-01 · C-11)
   Fichiers : `crm/tests_decouverte_taches_planifiees.py` (neuf).
   À faire : Parcourir `app.conf.beat_schedule` (`backend/django_core/erp_agentique/celery.py`) et vérifier que chaque nom `crm.*` est dans `app.tasks` après découverte. Ajouter une liste écrite des noms hors calendrier : `crm.assembler_photos_toit`, `crm.chercher_emprise_toit`, `crm.sync_odoo_leads`. Nouveau fichier car : aucun test existant ne couvre la découverte des tâches du CRM.
   Fini quand : douze noms au calendrier et trois hors calendrier sont trouvés ; renommer une tâche dans l'essai rend le test rouge et la nomme. Preuve : test serveur, `apps.crm.tests_decouverte_taches_planifiees`.
   Attention : `crm.appointment_reminders` vit dans `backend/django_core/apps/ventes/scheduled.py` : ne pas la déplacer. Ne pas lancer de planificateur.
-- [ ] **L5S-007** Figer le calendrier des tâches `crm.*`. (SS02 · GEL · C-02 · C-09)
+- [x] **L5S-007** Figer le calendrier des tâches `crm.*`. (SS02 · GEL · C-02 · C-09)
   Fichiers : `crm/tests_decouverte_taches_planifiees.py` (neuf).
   À faire : Écrire dans le test, pour chaque entrée `crm.*` : clé, nom de tâche, horaire, arguments. Comparer à `app.conf.beat_schedule`.
   Fini quand : changer une heure, un argument ou une clé rend le test rouge, avec l'entrée nommée. Preuve : test serveur, `apps.crm.tests_decouverte_taches_planifiees`.
-- [ ] **L5S-008** Figer le second passage des tâches qui écrivent dans le suivi. (SS02 · GEL · C-04 · C-06 · C-07 · C-10)
+- [x] **L5S-008** Figer le second passage des tâches qui écrivent dans le suivi. (SS02 · GEL · C-04 · C-06 · C-07 · C-10)
   Fichiers : `crm/tests_decouverte_taches_planifiees.py` (neuf).
   À faire : Appeler deux fois de suite le corps de `traiter_chaine_acceptation` (`crm/cadence_filet.py`), `poser_reveils_saisonniers` (`crm/cadence_reveil_saison.py`) et des commandes `notifier_relances_dues`, `escalader_premier_contact`, `escalader_rappels_demandes`, `recycler_leads_non_travailles`, avec une date fixée. Comparer étapes, activités et notifications après le premier et le second passage, et la forme de la valeur rendue.
   Fini quand : le second passage est écrit pour chacune ; s'il écrit en double, le test fige ce double et la PR le signale comme défaut à corriger ailleurs. Preuve : test serveur, `apps.crm.tests_decouverte_taches_planifiees`.
@@ -177,19 +177,19 @@ Un seul fichier de test, à nous, pour TOUS les noms `crm.*` (accord de la sessi
 
 Sert de filet aux lots SS14, SS17, SS19, SS21 et SS22.
 
-- [ ] **L5S-009** Dresser la liste des cas où « Annuler » refuse aujourd'hui. (SS03 · GEL · EX-39 · SS-04)
+- [x] **L5S-009** Dresser la liste des cas où « Annuler » refuse aujourd'hui. (SS03 · GEL · EX-39 · SS-04)
   Fichiers : `crm/tests_rlc1_annuler_touche.py`.
   À faire : Un cas par refus de `annuler_touche_relance` (`crm/cadence_touche.py`) : jamais traitée, sans horodatage, plus de 24 h, fiche archivée, perdue, « ne plus contacter », signée, partie au Froid, étape née déjà traitée, devis envoyé, étape de la fiche changée depuis. Figer le champ et la phrase. Ajouter ceux qui manquent aux tests existants.
   Fini quand : onze refus, onze tests ; chaque test cite le champ rendu en 409. Preuve : test serveur, `apps.crm.tests_rlc1_annuler_touche`.
-- [ ] **L5S-010** Figer ce que « Reporter » fait aux étapes suivantes. (SS03 · GEL · EX-71 · SS-04)
+- [x] **L5S-010** Figer ce que « Reporter » fait aux étapes suivantes. (SS03 · GEL · EX-71 · SS-04)
   Fichiers : `crm/tests_mry10_journal_rappel.py`.
   À faire : Fixer l'heure. Un appel de 18 h reporté au lendemain 9 h, avec trois étapes suivantes (appel, message, appel du dimanche) : écrire la date et l'heure exactes de chacune après le report, plus `nb_reports`, `due_initial_at` et `cadence_depart`.
   Fini quand : les heures d'aujourd'hui, même mauvaises (la nuit, le week-end), sont écrites dans le test avec le mot « constat ». Preuve : test serveur, `apps.crm.tests_mry10_journal_rappel`.
-- [ ] **L5S-011** Figer quelles poses d'étape vérifient « ne plus contacter ». (SS03 · GEL · EX-79 · SS-09)
+- [x] **L5S-011** Figer quelles poses d'étape vérifient « ne plus contacter ». (SS03 · GEL · EX-79 · SS-09)
   Fichiers : `crm/tests_cad5_ne_plus_contacter.py`.
   À faire : Appeler chaque pose sur une fiche « ne plus contacter » : `_poser_etape_de_filet` et `_poser_etape_visite` (`crm/cadence_filet.py`), `initialiser_plan_relance` (`crm/cadence_plan.py`), `poser_touche_signal` et `_poser_touche_rappel_demande` (`crm/cadence_signaux.py`), `_poser_etape_passation` (`crm/cadence_reponses.py`), `assurer_prochaine_etape_apres_succes` (`crm/cadence_filet.py`). Écrire : pose, ou refuse.
   Fini quand : sept poses, sept résultats écrits ; le test dit lesquelles posent encore une étape. Preuve : test serveur, `apps.crm.tests_cad5_ne_plus_contacter`.
-- [ ] **L5S-012** Figer chaque chemin qui arrête un suivi ou envoie une fiche au Froid. (SS03 · GEL · EX-06 · EX-20 · EX-22)
+- [x] **L5S-012** Figer chaque chemin qui arrête un suivi ou envoie une fiche au Froid. (SS03 · GEL · EX-06 · EX-20 · EX-22)
   Fichiers : `crm/tests_mry11_fin_cadence.py`, `crm/tests_mry9_arrets.py`.
   À faire : Pour chaque chemin : arrêt à la main (`arreter_relance`), fin de plan (`cloturer_cadence`), réveils sans réponse (`cloturer_reveils_sans_reponse`), ancien dossier placé en dormant (`_placer_dormant`), devis refusé, fiche archivée puis restaurée, devis envoyé avec une panne simulée dans `_planifier_apres_devis_on_devis_sent`. Écrire : étape ouverte restante, étape de la fiche, raison écrite dans l'historique ou non. Figer aussi `nombre_reveils_permis` (`crm/cadence_plan.py`), qu'aucun test ne nomme et que SS08 déplace : fiche jamais jointe, jointe, chiffrée, grosse facture déclarée.
   Fini quand : un test par chemin, sept au moins, et un par cas de `nombre_reveils_permis` ; ceux qui ne laissent ni étape ni raison portent le mot « constat ». Preuve : test serveur, `apps.crm.tests_mry11_fin_cadence` et `apps.crm.tests_mry9_arrets`.
@@ -198,7 +198,7 @@ Sert de filet aux lots SS14, SS17, SS19, SS21 et SS22.
 
 Dépend de : SS01. `cadence_views.py` fait 2 010 lignes et ne doit plus grossir d'une ligne. Le nom du fichier neuf doit finir par `_views.py` : la garde des droits (`backend/django_core/core/action_permission_scan.py`) ne lit que ces fichiers.
 
-- [ ] **L5S-013** Déplacer `MessageTemplateViewSet` et `_rendre_modele_message` tels quels. (SS04 · RANGEMENT · S-16 · S-28 · S-52)
+- [x] **L5S-013** Déplacer `MessageTemplateViewSet` et `_rendre_modele_message` tels quels. (SS04 · RANGEMENT · S-16 · S-28 · S-52)
   Fichiers : `crm/modeles_message_views.py` (neuf), `crm/cadence_views.py`.
   À faire : Premier temps : couper-coller sans retoucher un caractère du corps. `crm/urls.py` importe la classe depuis `cadence_views` et ne nous appartient pas : garder dans `cadence_views.py` une ligne d'import qui la rend visible.
   Fini quand : contrôle R ; `cadence_views.py` perd au moins 80 lignes ; `golden/scission_crm/routes__MessageTemplateViewSet.json` et `permissions__MessageTemplateViewSet.json` inchangés. Preuve : test serveur, `apps.crm.tests_scission_golden`.
@@ -208,7 +208,7 @@ Dépend de : SS01. `cadence_views.py` fait 2 010 lignes et ne doit plus grossir 
 
 Dépend de : SS04. Donne à la session fiche le nom qu'elle attend : son lot S09 (tâche L5F-031) déplacera `liste-froide` et `deleguer` dans la classe ci-dessous.
 
-- [ ] **L5S-014** Déplacer `LeadCadenceActionsMixin` dans son propre fichier. (SS05 · RANGEMENT · S-16 · S-28 · SS-06)
+- [x] **L5S-014** Déplacer `LeadCadenceActionsMixin` dans son propre fichier. (SS05 · RANGEMENT · S-16 · S-28 · SS-06)
   Fichiers : `crm/cadence_lead_views.py` (neuf), `crm/cadence_views.py`, `scripts/palier_seul_dette.txt`, `scripts/liste_page1_non_paginees.txt`.
   À faire : Premier temps, sans retoucher les neuf méthodes. Suivre les clés de gardes dans le même commit : les cinq lignes `LeadCadenceActionsMixin.*` de `palier_seul_dette.txt` et les lignes `leads/relances/` de `liste_page1_non_paginees.txt`. `crm/views.py` importe la classe depuis `cadence_views` : la garder visible.
   Fini quand : contrôle R ; `python scripts/check_palier_seul.py` et `python scripts/check_liste_page1.py` verts ; `cadence_views.py` sous 1 550 lignes. Preuve : test serveur, `apps.crm.tests_scission_golden`.
@@ -217,7 +217,7 @@ Dépend de : SS04. Donne à la session fiche le nom qu'elle attend : son lot S09
   Fichiers : `crm/cadence_lead_views.py` (neuf), `crm/cadence_initialisation.py` (neuf).
   À faire : Second temps, commit à part : la vue lit la requête et rend la réponse ; le choix du devis, la confirmation de remplacement et la composition du résultat descendent dans des fonctions de service de 60 lignes au plus.
   Fini quand : aucune méthode de la classe au-dessus de 60 lignes ; `golden/scission_crm_http/` inchangé ; les tests `tests_mry6_demarrage_auto` et `tests_cad55_devis_rattache` verts sans modification. Preuve : test serveur, `apps.crm.tests_mry6_demarrage_auto` et `apps.crm.tests_cad55_devis_rattache`.
-- [ ] **L5S-016** Donner aux autres le nom des modules du suivi. (SS05 · RANGEMENT · S-28 · demandes D3 et D5)
+- [x] **L5S-016** Donner aux autres le nom des modules du suivi. (SS05 · RANGEMENT · S-28 · demandes D3 et D5)
   Fichiers : `docs/audits/l5-crm-suivi/FRONTIERE.md`.
   À faire : Écrire et envoyer à la session fiche : routes liste froide et délégation dans `crm/cadence_lead_views.py`, classe `LeadCadenceActionsMixin` ; plafond des réveils saisonniers dans `crm/cadence_config.py`, nom `REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE`. Elle seule fait ces deux gestes. La prévenir que L5F-031 vise `crm/cadence_lead_views.py` et non `cadence_views.py`, et que L5F-032 vise `cadence_config.py` et passe avant ou après SS08, jamais pendant, car elle cite `cadence_plan.py`.
   Fini quand : la note porte les deux noms et la date d'envoi ; aucun fichier de code modifié. Preuve : relecture de la note.
@@ -226,16 +226,16 @@ Dépend de : SS04. Donne à la session fiche le nom qu'elle attend : son lot S09
 
 Dépend de : SS01, SS03. Libre depuis la fusion de la PR 1752, qui a changé `_marquer`, `_repondre`, `marquer_etape_relance` et des réponses (`repondre_attente_accord`, `repondre_plus_tard`, `repondre_rappel_convenu`). Repartir de `origin/main` et relire ces noms avant de déplacer une ligne. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite l'extraction en fonctions (S-16).
 
-- [ ] **L5S-017** Extraire les contrôles de `_marquer`, sans changer leur ordre. (SS06 · RANGEMENT · SS-06 · S-16 · S-22)
+- [x] **L5S-017** Extraire les contrôles de `_marquer`, sans changer leur ordre. (SS06 · RANGEMENT · SS-06 · S-16 · S-22)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/cadence_views.py`.
   À faire : Une fonction par contrôle : déjà traitée, motif de refus, issue obligatoire, date de rappel, frein principal. Chacune rend « rien » ou le refus (statut, champ, phrase). La vue les appelle dans l'ordre d'aujourd'hui.
   Fini quand : la table figée en SS01 est verte sans modification ; aucune phrase changée. Preuve : test serveur, `apps.crm.tests_suivi_e14_table_reponses`.
   Attention : `crm/assistant_touches.py` importe `_parse_rappel`, `_refus_date_passee` et trois messages depuis `cadence_views` : ces noms y restent visibles.
-- [ ] **L5S-018** Extraire le choix de la branche « rappel ». (SS06 · RANGEMENT · SS-06 · S-16 · S-22)
+- [x] **L5S-018** Extraire le choix de la branche « rappel ». (SS06 · RANGEMENT · SS-06 · S-16 · S-22)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/cadence_views.py`.
   À faire : Une table « condition, fonction » remplace la suite de `if` : planifier sans réponse, créneau convenu, dernier réveil, dernière étape, filet ou visite, puis cas général. Les frontières de transaction (`_geste_atomique`) ne bougent pas.
   Fini quand : table SS01 verte ; `tests_suivi_e10_creneau_convenu`, `tests_suivi_e12_planifier_sans_reponse` et `tests_suivi_e17_dernier_reveil_rappel` verts sans modification. Preuve : test serveur, ces trois modules.
-- [ ] **L5S-019** Réduire `_marquer`, `_repondre` et `reporter` à lire, appeler, rendre. (SS06 · RANGEMENT · SS-06 · S-52 · S-53)
+- [x] **L5S-019** Réduire `_marquer`, `_repondre` et `reporter` à lire, appeler, rendre. (SS06 · RANGEMENT · SS-06 · S-52 · S-53)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/cadence_views.py`, `scripts/check_actions_atomiques.py`.
   À faire : Il ne reste dans la vue que la lecture du corps, l'appel et la réponse. La clé `RelanceEtapeViewSet.fait` de la garde atomique reste exacte.
   Fini quand : aucune de ces trois méthodes au-dessus de 60 lignes ; `golden/scission_crm_http/POST_relance-etapes_fait.json`, `_reporter.json` et `_sauter.json` inchangés ; `python scripts/check_actions_atomiques.py` vert. Preuve : test serveur, `apps.crm.tests_scission_golden`.
@@ -244,11 +244,11 @@ Dépend de : SS01, SS03. Libre depuis la fusion de la PR 1752, qui a changé `_m
 
 Dépend de : SS01. La PR 1752 a ajouté un champ à ce fichier : repartir de `origin/main`. Deux commits au moins : d'abord le déplacement, corps identiques ; ensuite le passage à la lecture par lot (S-16).
 
-- [ ] **L5S-020** Sortir les lectures par lot de `RelanceEtapeSerializer`. (SS07 · RANGEMENT · SS-07 · S-16)
+- [x] **L5S-020** Sortir les lectures par lot de `RelanceEtapeSerializer`. (SS07 · RANGEMENT · SS-07 · S-16)
   Fichiers : `crm/lecture_touches.py` (neuf), `crm/serializers_cadence.py`.
   À faire : Premier commit : déplacer tels quels les corps de `_visite_du_lead`, `get_message_ouvert_le`, `get_lead_devis_envoye` et `get_lead_est_junk`. Second commit : ces fonctions prennent la liste des étapes et rendent un dictionnaire. Le champ garde son nom et lit ce dictionnaire.
   Fini quand : les budgets figés en SS01 ne montent pas d'une requête ; `golden/scission_crm/serialiseur__RelanceEtapeSerializer.json` inchangé. Preuve : test serveur, `apps.crm.tests_cockpit_touche_servie`.
-- [ ] **L5S-021** Sortir les règles « suites » et « conditions » du sérialiseur. (SS07 · RANGEMENT · SS-07 · S-16)
+- [x] **L5S-021** Sortir les règles « suites » et « conditions » du sérialiseur. (SS07 · RANGEMENT · SS-07 · S-16)
   Fichiers : `crm/lecture_touches.py` (neuf), `crm/serializers_cadence.py`.
   À faire : `get_suites`, `get_conditions_suite`, `get_appel_decision` et `get_canal_adapte` appellent une fonction par lot ; les mémos du contexte (`_cad17_ordres`, `_param_cad_paliers`, `_cadv22_conditions`) y vivent.
   Fini quand : `tests_cad17_parite_promesse_effet` et `tests_parcours_suivi` verts sans modification ; budgets SS01 tenus. Preuve : test serveur, ces deux modules.
@@ -257,7 +257,7 @@ Dépend de : SS01. La PR 1752 a ajouté un champ à ce fichier : repartir de `or
 
 Dépend de : SS03, SS05. Le fichier fait 1 997 lignes : il ne peut plus recevoir une ligne. Repartir de `origin/main` : la PR 1752 a changé `sync_relance_activity` et `reporter_prochaine_touche` ; relire ces deux noms, et les laisser où ils sont. Seules les lignes « cible » de NOS noms changent dans `golden/services_split_ast.json`.
 
-- [ ] **L5S-022** Déplacer le calcul des échéances. (SS08 · RANGEMENT · S-16 · S-18 · S-30 · SS-01)
+- [x] **L5S-022** Déplacer le calcul des échéances. (SS08 · RANGEMENT · S-16 · S-18 · S-30 · SS-01)
   Fichiers : `crm/cadence_echeances.py` (neuf), `crm/cadence_plan.py`, `crm/golden/services_split_ast.json`.
   À faire : Déplacer `calculer_echeances_cadence`, `_normaliser_depart`, `_creneau_dans` et `nombre_reveils_permis`. Les garder importables depuis `cadence_plan` (la façade `services.py` n'est pas à nous). Un import paresseux reste paresseux.
   Fini quand : contrôle R ; empreinte des quatre corps identique ; `cadence_plan.py` sous 1 750 lignes. Preuve : test serveur, `apps.crm.tests_services_split_golden` et `apps.crm.tests_parcours_suivi`.
@@ -266,7 +266,7 @@ Dépend de : SS03, SS05. Le fichier fait 1 997 lignes : il ne peut plus recevoir
   À faire : Déplacer `initialiser_plan_relance`, `choix_devis_relance`, `devis_envoyes_pour_relance`, `apercu_remplacement_cadence`, `message_remplacement_cadence` et leurs deux exceptions. La clé `cadence_plan.py::initialiser_plan_relance::touche` de la garde suit dans le même commit.
   Fini quand : contrôle R ; `python scripts/check_garde_contact.py` et `lint-imports` verts ; `cadence_plan.py` sous 1 350 lignes. Preuve : test serveur, `apps.crm.tests_services_split_golden`.
   Attention : ne retirer aucune entrée de la liste d'exceptions ici (SS-09).
-- [ ] **L5S-024** Couper `calculer_echeances_cadence` et `initialiser_plan_relance` en étapes nommées. (SS08 · RANGEMENT · S-16 (second temps) · S-53)
+- [x] **L5S-024** Couper `calculer_echeances_cadence` et `initialiser_plan_relance` en étapes nommées. (SS08 · RANGEMENT · S-16 (second temps) · S-53)
   Fichiers : `crm/cadence_echeances.py` (neuf), `crm/cadence_initialisation.py` (neuf), `crm/golden/services_split_ast.json`.
   À faire : Commit à part. Une fonction par étape : gabarit, dates brutes, un geste par jour, recalage. Mettre à jour l'empreinte de ces deux seuls noms.
   Fini quand : aucune fonction au-dessus de 100 lignes ; `tests_cad20_un_appel_un_message`, `tests_cad23_dimanche_le_plus_proche` et `tests_cadence_revision` verts sans modification. Preuve : test serveur, ces trois modules.
@@ -275,17 +275,17 @@ Dépend de : SS03, SS05. Le fichier fait 1 997 lignes : il ne peut plus recevoir
 
 Dépend de : SS01, SS08. Lot à part, exigé par SS-03. Débloque le lot S14 de la session fiche (L5F-046).
 
-- [ ] **L5S-025** Écrire l'ordre une fois et le faire lire par nos sept copies. (SS09 · NETTOYAGE · SS-03 · S-38 · demande D1)
+- [x] **L5S-025** Écrire l'ordre une fois et le faire lire par nos sept copies. (SS09 · NETTOYAGE · SS-03 · S-38 · demande D1)
   Fichiers : `crm/cadence_reperes.py`, `crm/cadence_plan.py`, `crm/panneau_appel.py`, `crm/cadence_selectors.py`, `crm/cadence_signaux.py`, `crm/cadence_visite.py`, `crm/cadence_placement.py`, `crm/golden/services_split_ast.json`.
   À faire : Ajouter dans `cadence_reperes.py` la fonction `ordre_prochaine_touche()` (heure, vides en dernier, puis date, puis ordre). Remplacer les sept `order_by` écrits à la main. Ne pas toucher aux exclusions propres à chaque copie.
   Fini quand : le test de SS01 est vert sans modification ; `git grep -n "asc(nulls_last=True)" -- backend/django_core/apps/crm` est collé dans la PR et chaque ligne restante est nommée avec sa raison : `cadence_reperes.py` (la source), `views.py`, `views_assistant.py`, `parcours_suivi_outils.py` (l'essai garde sa propre écriture), et les trois tris de `cadence_selectors.py` qui ne sont pas « prochaine étape » (lignes 469, 840 et 1586 le 27/12/2026). Preuve : test serveur, `apps.crm.tests_cockpit_file`.
   Attention : `views_assistant.py` n'est pas dans nos fichiers : ne pas le modifier ; demande acceptée (L5F-264) : prévenir la session fiche à l'ouverture de la PR. Le total des noms ne change pas.
-- [ ] **L5S-026** Donner à la liste des leads son sélecteur. (SS09 · NETTOYAGE · demande D1 · S-09)
+- [x] **L5S-026** Donner à la liste des leads son sélecteur. (SS09 · NETTOYAGE · demande D1 · S-09)
   Fichiers : `crm/cadence_selectors.py`, `crm/tests_cockpit_file.py`, `docs/audits/l5-crm-suivi/FRONTIERE.md`.
   À faire : Écrire `annoter_prochaine_touche(qs)` : mêmes annotations que `LeadViewSet._annoter_prochaine_touche` (`prochaine_touche_at`, `prochaine_touche_canal`, `plus_ancienne_touche_ouverte`). Envoyer ce nom à la session fiche.
   Fini quand : un test compare les deux annotations sur le même jeu de fiches : valeurs identiques, une seule requête. Preuve : test serveur, `apps.crm.tests_cockpit_file`.
   Attention : ne pas modifier `views.py` : la session fiche fait le remplacement (L5F-046).
-- [ ] **L5S-201** Donner le plus grand retard de chaque fiche. (SS09 · NETTOYAGE · EX-23 · demande de la session fiche)
+- [x] **L5S-201** Donner le plus grand retard de chaque fiche. (SS09 · NETTOYAGE · EX-23 · demande de la session fiche)
   Fichiers : `crm/cadence_selectors.py`, `crm/tests_alea_retard_unique.py`, `docs/audits/l5-crm-suivi/FRONTIERE.md`.
   À faire : Écrire `retard_max_par_lead(lead_ids, company, today) -> dict[int, int]` : une seule requête groupée sur les étapes ouvertes et échues de ces fiches, filtrée par société, avec le responsable de la fiche ; puis `jours_de_retard_par_etape` de `crm/controle_suivi.py`, qui retire déjà les jours non ouvrés et les congés du responsable. Garder le plus grand nombre par fiche. Une fiche sans retard, ou à 0 jour ouvré, est ABSENTE du dictionnaire. Aucune seconde définition du retard. Envoyer le nom à la session fiche.
   Fini quand : dates fixées : étape du vendredi lue le lundi : 1 ; étape du samedi lue le dimanche : absente ; férié et congé du responsable non comptés ; deux étapes : la plus en retard ; fiche d'une autre société passée dans la liste : absente ; même nombre de requêtes pour 1 et 200 fiches, écrit dans le test ; 0 fiche : 0 requête. Preuve : test serveur, `apps.crm.tests_alea_retard_unique`.
@@ -295,11 +295,11 @@ Dépend de : SS01, SS08. Lot à part, exigé par SS-03. Débloque le lot S14 de 
 
 Dépend de : SS03. Débloque L5F-047 (lot S14 de la session fiche). Type NETTOYAGE, car une fonction neuve naît (S-46) ; aucun comportement ne change. `reporter_prochaine_touche` n'est pas modifiée ici ; la relire sur `origin/main`, la PR 1752 l'a changée.
 
-- [ ] **L5S-027** Écrire `reporter_depuis_la_fiche`. (SS10 · NETTOYAGE · demande D2 · S-22)
+- [x] **L5S-027** Écrire `reporter_depuis_la_fiche`. (SS10 · NETTOYAGE · demande D2 · S-22)
   Fichiers : `crm/report_touche.py` (neuf), `crm/tests_mry10_journal_rappel.py`.
   À faire : La fonction prend la fiche, la personne et la date, appelle `reporter_prochaine_touche`, écrit l'avertissement au journal du serveur et relève `ReportToucheRefuse` en cas de panne. C'est ce que font aujourd'hui deux blocs de `crm/views.py` (modification d'une fiche, journal d'appel).
   Fini quand : test : une panne simulée relève l'erreur et la transaction de l'appelant n'écrit rien ; le succès rend l'étape déplacée. Preuve : test serveur, `apps.crm.tests_mry10_journal_rappel`.
-- [ ] **L5S-028** Annoncer le nom et le contrat du service. (SS10 · NETTOYAGE · demande D2)
+- [x] **L5S-028** Annoncer le nom et le contrat du service. (SS10 · NETTOYAGE · demande D2)
   Fichiers : `docs/audits/l5-crm-suivi/FRONTIERE.md`.
   À faire : Écrire et envoyer à la session fiche : `crm/report_touche.py`, `reporter_depuis_la_fiche(lead, user, quand)`, l'erreur relevée, et le fait que la réponse 500 et son texte restent de son côté (`ReportToucheEchoue`).
   Fini quand : la note porte la signature exacte, relue contre le code fusionné. Preuve : relecture de la note.
@@ -308,12 +308,12 @@ Dépend de : SS03. Débloque L5F-047 (lot S14 de la session fiche). Type NETTOYA
 
 Dépend de : SS01. Lot à part (SS-15). Avant chaque retrait : `git grep` du nom dans tout le dépôt, `backend/parked` compris, sortie collée dans la PR. La session qui fusionne en second recalcule le total depuis `main`.
 
-- [ ] **L5S-029** Retirer les six noms morts suivis par la table figée. (SS11 · NETTOYAGE · SS-15 · S-30)
+- [x] **L5S-029** Retirer les six noms morts suivis par la table figée. (SS11 · NETTOYAGE · SS-15 · S-30)
   Fichiers : `crm/cadence_messages.py`, `crm/cadence_plan.py`, `crm/cadence_reperes.py`, `crm/cadence_reponses.py`, `crm/cadence_signaux.py`, `crm/golden/services_split_ast.json`, `crm/tests_services_split_golden.py`.
   À faire : Retirer `CAD124_PAS_D_AXE_SEGMENT`, `_OUTCOMES_SANS_MATERIALISATION`, `_LIBELLES_DEBRIEF`, `FILET_TEMPLATE_CLES`, `CONSENT_SOURCE_OPPOSITION_LEVEE_CLIENT` et `NOTE_OPPOSITION_LEVEE_CLIENT`, leur ligne dans la table, et ajuster dans le même commit le total de `test_la_table_couvre_553_noms` (665 aujourd'hui, donc 659).
   Fini quand : table et total verts ; si `crm/services.py` ré-exporte un de ces noms, ce nom reste et la demande D4 est envoyée. Preuve : test serveur, `apps.crm.tests_services_split_golden`.
   Attention : `creer_relance_lead` et `ajuster_score_lead` ne sont PAS morts : `backend/parked/compta` les appelle.
-- [ ] **L5S-030** Retirer les noms morts hors de la table. (SS11 · NETTOYAGE · SS-15)
+- [x] **L5S-030** Retirer les noms morts hors de la table. (SS11 · NETTOYAGE · SS-15)
   Fichiers : `crm/cadence_config.py`, `crm/panneau_appel.py`.
   À faire : Retirer `_palier_actif` et `PHASES_PRO`.
   Fini quand : `git grep` ne trouve plus ces noms ; `apps.crm.tests_cad152_panneau_saisie` vert. Preuve : test serveur, `apps.crm.tests_cad152_panneau_saisie`.
@@ -326,7 +326,7 @@ Dépend de : SS11.
   Fichiers : `crm/mesure_cadence.py`.
   À faire : Retirer `_colonne_issue_disponible` et la branche de repli : la colonne `outcome` existe partout.
   Fini quand : `golden/scission_crm_http/GET_leads_mesure-cadence.json` inchangé ; `apps.crm.tests_cad87_kpi_touche_heure_jour` vert. Preuve : test serveur, `apps.crm.tests_cad87_kpi_touche_heure_jour`.
-- [ ] **L5S-032** Retirer le paramètre `visite` jamais utilisé. (SS12 · NETTOYAGE · SS-15)
+- [x] **L5S-032** Retirer le paramètre `visite` jamais utilisé. (SS12 · NETTOYAGE · SS-15)
   Fichiers : `crm/suite_touche.py`.
   À faire : Retirer le paramètre `visite` de `_codes_a_cote_du_plan` et de ses appels.
   Fini quand : `apps.crm.tests_cad17_parite_promesse_effet` vert sans modification. Preuve : test serveur, `apps.crm.tests_cad17_parite_promesse_effet`.
@@ -340,7 +340,7 @@ Dépend de : SS11.
 
 Dépend de : SS12. PR à part : 27 fichiers de test lisent les dix premiers noms. Aucun lecteur dans le produit pour ces noms (`git grep` du 27/12/2026), sauf des commentaires.
 
-- [ ] **L5S-034** Retirer douze noms et faire lire la vraie source aux tests. (SS36 · NETTOYAGE · SS-15 · S-30)
+- [x] **L5S-034** Retirer douze noms et faire lire la vraie source aux tests. (SS36 · NETTOYAGE · SS-15 · S-30)
   Fichiers : `crm/cadence_reperes.py`, `crm/cadence_reponses.py`, `crm/cadence_visite.py`, `crm/panneau_appel.py`, `crm/suite_touche.py`, `crm/golden/services_split_ast.json`, `crm/tests_services_split_golden.py`, et les tests qui lisent ces noms (27 le 27/12/2026, plus ceux des deux derniers noms ; liste par `git grep -lE` collée dans la PR).
   À faire : Retirer `FILET_APPEL_LIBELLE`, `FILET_REFUS_LIBELLE`, `FILET_RAPPEL_LIBELLE`, `FILET_MESSAGE_CRENEAU_LIBELLE`, `FILET_DERNIER_APPEL_LIBELLE`, `VISITE_FILET_LIBELLE`, `VISITE_CONFIRMATION_LIBELLE`, `_palier_sans_reponse`, `MENTION_DEVIS_APRES_VISITE`, `CHAMPS_ORAUX_PRO`, `_FILET_JOINT_LIBELLE_ANCIEN` et `_LIBELLES_FILET`. Les tests lisent `libelles_par_defaut` (`crm/cadence_config.py`), `prochain_palier_sans_reponse`, `_mention_devis_apres_visite` et `ETAPES_PRO`. Total de la table ajusté dans le même commit.
   Fini quand : les douze noms sont absents de `git grep` dans `backend/` et `scripts/`, commentaires compris ; aucune valeur attendue changée dans un test, seulement l'endroit où il la lit. Preuve : test serveur, `apps.crm.tests_services_split_golden` et chaque test modifié.
@@ -350,11 +350,11 @@ Dépend de : SS12. PR à part : 27 fichiers de test lisent les dix premiers noms
 
 Dépend de : SS03, SS12. Chaque réunion a son test de parité écrit avant.
 
-- [ ] **L5S-035** Passer une fiche en « perdu » à un seul endroit. (SS13 · NETTOYAGE · S-38)
+- [x] **L5S-035** Passer une fiche en « perdu » à un seul endroit. (SS13 · NETTOYAGE · S-38)
   Fichiers : `crm/cadence_reponses.py`, `crm/tests_cad164_locataire.py`, `crm/golden/services_split_ast.json`.
   À faire : `clore_locataire_sans_proprietaire` recopie `marquer_lead_perdu` : l'appeler. Figer d'abord les activités et les étapes annulées des deux chemins.
   Fini quand : `apps.crm.tests_cad164_locataire` et `apps.crm.tests_mry22_motif_obligatoire` verts ; une seule écriture de `perdu=True` dans le fichier. Preuve : test serveur, ces deux modules.
-- [ ] **L5S-036** Annuler une étape posée par le programme à un seul endroit. (SS13 · NETTOYAGE · S-38)
+- [x] **L5S-036** Annuler une étape posée par le programme à un seul endroit. (SS13 · NETTOYAGE · S-38)
   Fichiers : `crm/cadence_visite.py`, `crm/cadence_reperes.py`, `crm/golden/services_split_ast.json`.
   À faire : Quatre mises à jour écrites à la main dans `cadence_visite.py` passent par `annuler_etapes_moteur_ouvertes`, avec leur motif.
   Fini quand : `apps.crm.tests_visite_cadence` et `apps.crm.tests_suivi_e21_arret_annule_le_rdv` verts sans modification. Preuve : test serveur, ces deux modules.
@@ -363,7 +363,7 @@ Dépend de : SS03, SS12. Chaque réunion a son test de parité écrit avant.
 
 Dépend de : SS13. Défaut prouvé dans le code : `lot_reactivation` filtre `role__nom='Commercial'`. PR à part, car le résultat change (S-46).
 
-- [ ] **L5S-037** Compter les commerciaux par ce qu'ils peuvent faire. (SS35 · DÉFAUT · règle « aucun nom en dur » · SYNTHESE § 5.5)
+- [x] **L5S-037** Compter les commerciaux par ce qu'ils peuvent faire. (SS35 · DÉFAUT · règle « aucun nom en dur » · SYNTHESE § 5.5)
   Fichiers : `crm/mesure_cadence.py`, `crm/tests_acrm_reveil_plafond.py`.
   À faire : Compter les personnes actives qui portent des fiches et ont le droit `crm_voir`.
   Fini quand : renommer le rôle dans l'essai ne change pas le résultat ; test vu rouge avant ; un Technicien actif n'est pas compté. Preuve : test serveur, `apps.crm.tests_acrm_reveil_plafond`.
@@ -373,16 +373,16 @@ Dépend de : SS13. Défaut prouvé dans le code : `lot_reactivation` filtre `rol
 
 Dépend de : SS03, SS08. Défaut prouvé : deux poses ne vérifient pas l'opposition, les quatre autres n'appellent pas la garde reconnue par le dépôt, et une garde écrite n'est jamais branchée.
 
-- [ ] **L5S-038** Vérifier l'opposition avant chaque pose restante. (SS14 · DÉFAUT · EX-79 · SS-09)
+- [x] **L5S-038** Vérifier l'opposition avant chaque pose restante. (SS14 · DÉFAUT · EX-79 · SS-09)
   Fichiers : `crm/cadence_filet.py`, `crm/cadence_initialisation.py` (neuf), `crm/cadence_signaux.py`, `crm/cadence_reponses.py`, `crm/tests_cad5_ne_plus_contacter.py`, `crm/golden/services_split_ast.json`.
   À faire : Dans ces six fonctions, `_poser_etape_de_filet`, `_poser_etape_visite`, `assurer_prochaine_etape_apres_succes`, `initialiser_plan_relance`, `poser_touche_signal` et `_poser_etape_passation`, lire `peut_contacter(lead, canal)` de `crm/portee_selectors.py` avant de créer. Refus : rien n'est posé, la fonction rend ce qu'elle rend déjà quand elle ne pose rien (`None`, ou une liste vide).
   Fini quand : les cas « constat » de SS03 deviennent « refuse » ; le rappel que le client vient de demander reste posé (décision D-APUB-1). Preuve : test serveur, `apps.crm.tests_cad5_ne_plus_contacter`.
   Attention : la garde du dépôt cherche l'appel à `peut_contacter` DANS la fonction qui crée l'étape : une vérification faite par l'appelant ne compte pas.
-- [ ] **L5S-039** Vider la liste d'attente de la garde, côté suivi. (SS14 · DÉFAUT · EX-79 · SS-09)
+- [x] **L5S-039** Vider la liste d'attente de la garde, côté suivi. (SS14 · DÉFAUT · EX-79 · SS-09)
   Fichiers : `scripts/check_garde_contact.py`.
   À faire : Retirer de `LISTE_BLANCHE` les entrées du suivi désormais gardées : filet, visite, suite après succès, plan initial, signal, passation. Écrire la raison D-APUB-1 sur `_poser_touche_rappel_demande`. Baisser `PLAFOND_A_CORRIGER_SANS_TACHE` d'autant.
   Fini quand : `python scripts/check_garde_contact.py` vert ; il ne reste qu'une entrée du suivi, motivée ; les entrées des autres applications ne bougent pas. Preuve : garde du dépôt.
-- [ ] **L5S-040** Brancher la garde « gabarit assignable ». (SS14 · DÉFAUT · SS-15)
+- [x] **L5S-040** Brancher la garde « gabarit assignable ». (SS14 · DÉFAUT · SS-15)
   Fichiers : `crm/cadence_messages.py`, `crm/tests_cad71_avis_google.py`, `crm/golden/services_split_ast.json`.
   À faire : `_verifier_gabarit_assignable` n'est appelée que par ses tests. Choix : la brancher, ne pas la retirer. Le rattachement d'un modèle à une étape se fait dans `apps/parametres/views_referentiels.py`, qui n'est pas à nous : demande NEUVE pour qu'il l'appelle avant d'enregistrer. Chez nous, `message_pour_etape` l'appelle : sans le réglage, le message n'est pas proposé et la réponse nomme le réglage manquant.
   Fini quand : lien Google vide : aucun texte avec un lien vide n'est rendu, le motif nomme « lien de la fiche Google » ; lien rempli : texte inchangé ; les autres modèles : aucune requête de plus. Preuve : test serveur, `apps.crm.tests_cad71_avis_google`.
@@ -391,11 +391,11 @@ Dépend de : SS03, SS08. Défaut prouvé : deux poses ne vérifient pas l'opposi
 
 Dépend de : SS01, SS09. Défaut prouvé : la pastille et le filtre tiennent compte des congés (`etape_en_retard`), quatre compteurs non (comparaison SQL à `seuil_retard`).
 
-- [ ] **L5S-041** Écrire le comptage commun. (SS15 · DÉFAUT · EX-23 · SS-03)
+- [x] **L5S-041** Écrire le comptage commun. (SS15 · DÉFAUT · EX-23 · SS-03)
   Fichiers : `crm/controle_suivi.py`, `crm/tests_alea_retard_unique.py`.
   À faire : Ajouter `compter_en_retard(etapes, company)` : reprend `etape_en_retard` avec un seul chargement des jours ouvrés et des absences pour toute la liste. Ne pas ajouter de ligne à la fonction `controle_suivi()` (188 lignes).
   Fini quand : test avec une personne en congé : le compte égale le nombre de pastilles ; nombre de requêtes identique pour 2 et 40 étapes. Preuve : test serveur, `apps.crm.tests_alea_retard_unique`.
-- [ ] **L5S-042** Faire lire ce comptage par les quatre autres écrans. (SS15 · DÉFAUT · EX-23 · SS-03)
+- [x] **L5S-042** Faire lire ce comptage par les quatre autres écrans. (SS15 · DÉFAUT · EX-23 · SS-03)
   Fichiers : `crm/cadence_selectors.py`, `crm/cockpit_equipe.py`, `crm/delegation.py`, `crm/tests_alea_retard_unique.py`.
   À faire : Remplacer la comparaison SQL dans `relance_etapes_periode` (`resume.en_retard`), `chaine_commerciale`, `_relances_en_retard` et `apercu_delegation`.
   Fini quand : un seul test, un jeu avec congé et jour férié : file, suivi, chaîne, équipe, délégation et contrôle rendent le même nombre. Preuve : test serveur, `apps.crm.tests_alea_retard_unique`.
@@ -405,12 +405,12 @@ Dépend de : SS01, SS09. Défaut prouvé : la pastille et le filtre tiennent com
 
 Dépend de : SS01. Défaut prouvé : `controle/` est servi au Technicien (`IsAnyRole`).
 
-- [ ] **L5S-043** Rendre le contrôle vide pour un Technicien, et le dire. (SS16 · DÉFAUT · EX-78)
+- [x] **L5S-043** Rendre le contrôle vide pour un Technicien, et le dire. (SS16 · DÉFAUT · EX-78)
   Fichiers : `crm/controle_suivi.py`, `crm/cadence_views.py`, `crm/contract_samples/controle_suivi.json`, `crm/cockpit_oracle_outils.py`, `crm/tests_cockpit_gardes.py`.
   À faire : Écrire `controle_vide(raison)` dans `controle_suivi.py`, sur le patron `dict(VIDE)` de `crm/cockpit_equipe.py`. L'action `controle` la rend, code 200 et `raison: "hors_role"`, à qui n'a ni le droit `crm_voir` ni fiche à suivre.
   Fini quand : un Technicien reçoit 0 ligne, 0 nom d'un collègue et la raison ; les autres rôles reçoivent la même réponse qu'avant. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
   Attention : ne pas rendre 403 : l'écran du cockpit l'appelle pour tous. `dispatch_views.py` attend la demande D15 (lot SS34).
-- [ ] **L5S-044** Essayer toutes les listes avec deux sociétés. (SS16 · DÉFAUT · EX-81)
+- [x] **L5S-044** Essayer toutes les listes avec deux sociétés. (SS16 · DÉFAUT · EX-81)
   Fichiers : `crm/tests_cockpit_gardes.py`.
   À faire : Pour chaque liste et chaque compteur du suivi, un jeu dans deux sociétés avec les mêmes noms et les mêmes dates.
   Fini quand : 0 ligne et 0 unité de compteur venues de l'autre société, pour chaque route de la table de SS01. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
@@ -1831,3 +1831,25 @@ Vu et déjà couvert, rien d'ajouté : le Directeur lit « Vous ne dirigez aucun
 - [ ] **L5S-232** (finit L5S-110) Le test du lexique prouve « aucun mot interdit de plus », pas « aucun » : il fige dix textes fautifs (deux précisions servies depuis `parcours_suivi.json`, huit phrases de `suite_phrases.json`).
   À faire : corriger les dix textes ; les deux de `parcours_suivi.json` dans un lot de COMPORTEMENT à part (la garde des 181 cas reste verte), jamais dans un lot de rangement.
   Fini quand : la liste des textes tolérés est vide et le test échoue au premier mot interdit. Preuve : test écran + garde du parcours.
+
+## 28/12 : PR 1799 fusionnée (3e663f02b6) et relue
+
+Deux relecteurs neufs (opus, lecture seule, code fusionné ; aucun test Django rejoué par eux, la CI de la PR fait foi) :
+35 tâches TENUES et cochées (L5S-003, 006 à 014, 017 à 022, 024 à 027, 029, 030, 032, 034 à 044, 201) ; L5S-016 et
+L5S-028 tenues par moi le 28/12 (`FRONTIERE.md`, section du 28/12, envoyée à la session fiche). Restent ouvertes
+L5S-015, 023, 031, 033, finies par les tâches ci-dessous. Code déplacé identique, frontière respectée, aucun commit
+ne mêle rangement et comportement. Rapports : `relecture-1799-a.md` et `relecture-1799-b.md` (dossier de travail).
+
+- [ ] **L5S-233** (finit L5S-015) Deux méthodes de `cadence_lead_views.py` dépassent 60 lignes : `initialiser_relance` (102 lignes, 74 sans description) et `placement_cadences` (61).
+  Fini quand : aucune méthode du fichier au-dessus de 60 lignes physiques, sans changement de comportement. Preuve : garde de forme + tests figeants verts.
+- [ ] **L5S-234** (finit L5S-023) `devis_envoyes_pour_relance` est revenue dans `cadence_plan.py:145` (commit `511226b755`) alors que la tâche demandait de la déplacer.
+  Fini quand : la fonction vit dans le module prévu par L5S-023, ou la tâche dit par écrit pourquoi elle reste (cycle d'imports nommé). Preuve : test d'import + garde verte.
+- [ ] **L5S-235** (finit L5S-031) Retirer le reste de « appariement_2min » : `_colonne_issue_disponible` (`mesure_cadence.py:64`), le `else 'appariement_2min'` (l. 770-771), la description de la fonction qui le lit, la valeur dans `contract_samples/mesure_cadence.json` (l. 318 et 476) ; adapter `tests_agr_mesure_segment.py:71`, `tests_cad118_outcome_touche.py:57`, `tests_cad87_kpi_touche_heure_jour.py:116`, `tests_ciq_mesure_segment.py:90`.
+  Fini quand : la recherche de `appariement_2min` dans `apps/crm` ne rend rien. Preuve : recherche + tests verts.
+- [ ] **L5S-236** (finit L5S-033) Un prénom reste dans `cadence_initialisation.py:171` (commentaire venu de `cadence_plan.py`).
+  Fini quand : la recherche de prénoms dans les fichiers cadence_* ne rend rien. Preuve : garde.
+- [ ] **L5S-237** (COMPORTEMENT, fiche d'exemple seulement, vu à la relecture de L5S-038) `peut_contacter` est faux pour la fiche d'exemple : « Rappel convenu » (`cadence_reponses.py:1406`) et « question de prix » (l. 1036) y ferment la relance sans poser l'étape suivante ni la note, ce qu'ils faisaient avant. Aucun client réel touché ; lu dans le code, pas essayé à l'écran.
+  À faire : rétablir sur la fiche d'exemple la pose de l'étape suivante et de la note (même exception que le commit `a35dd49bf2`), le bac à sable doit montrer le vrai parcours.
+  Fini quand : sur la fiche d'exemple, les deux gestes posent l'étape suivante et la note comme sur une vraie fiche, sans aucun envoi. Preuve : deux tests serveur + essai sur l'ERP d'essai.
+- [ ] **L5S-238** Figer en entier les onze phrases de refus de L5S-009 (aujourd'hui figées par fragment). OPTIONNEL.
+  Fini quand : un test compare les onze phrases complètes. Preuve : test serveur.
