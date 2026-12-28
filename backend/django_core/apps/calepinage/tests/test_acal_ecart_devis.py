@@ -399,18 +399,21 @@ class EcartDevisTest(BaseApiCalepinage):
         ecrire((panneau, 8, 'sans'), (panneau, 5, 'avec'), (reseau, 1, 'sans'), (hybride, 1, 'avec'),
                (batterie, 1, 'avec'))
 
-        def lire():
-            servi = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
-            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
-            texte = re.sub(r'(\s|&nbsp;)+', ' ', re.sub('<[^>]+>', ' ', render.build_html(renderer._augment(donnees))))
+        def editeur():
             apercu = self.api.post('/api/django/ventes/conception/apercu/', {
                 'lead': lead.pk, 'calepinage': calepinage.pk, 'devis': devis.pk, 'entrees': {}, 'imposes': {
                     'nb_panneaux': 5, 'panneau_produit_id': panneau.pk, 'onduleur_produit_id': hybride.pk,
                     'batterie_produit_id': batterie.pk}}, format='json').json()
             ligne = next(li for li in apercu['blocs']['dimensionnement']['tableau'] if li['panneaux'] == 5)
-            return servi, donnees, texte, {
-                'tuile': round(apercu['valeurs']['avec']['economies_annuelles']['valeur']),
-                'tableau': round(ligne['economie_avec_mad'] or ligne['stockage_refuse']['economie_mad'])}
+            return {'tuile': round(apercu['valeurs']['avec']['economies_annuelles']['valeur']),
+                    'tableau': round(ligne['economie_avec_mad'] or ligne['stockage_refuse']['economie_mad'])}
+
+        def lire():
+            servi = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            texte = re.sub(r'(\s|&nbsp;)+', ' ', re.sub('<[^>]+>', ' ', render.build_html(renderer._augment(donnees))))
+            return servi, donnees, texte, editeur()
+        lire.editeur = editeur
         return Devis.objects.get(pk=devis.pk), lire
 
     def test_l93f18_une_seule_economie_par_option_stable_et_identique_partout(self):
@@ -439,6 +442,26 @@ class EcartDevisTest(BaseApiCalepinage):
         lus['page du client'], lus['page, par mois'] = page['quote']['eco_a_ann'], round(
             sum(page['quote']['eco_a_monthly']))
         self.assertEqual(lus, dict.fromkeys(lus, 7632))
+
+    def test_l93k1_la_taille_vendue_ne_publie_la_simulation_qu_une_fois(self):
+        """L93K-1 — la tuile de l'éditeur demande la taille vendue (5 panneaux, la pose en compte 8) : le calcul
+        relisait 27 fois le résultat du calepinage et dimensionnait deux profils que l'écran ne lit pas (85 à 147 s sur
+        l'ERP d'essai, coupés à 60). Mêmes chiffres, une seule publication."""
+        from apps.calepinage.services import electrique, pose_pour_moteur
+        from apps.ventes import profils_comparatifs
+
+        manquants = pose_pour_moteur._manquants
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL), \
+                mock.patch.object(pose_pour_moteur, '_manquants',  # la pose complète : la taille vendue s'en écarte
+                                  side_effect=lambda *a, **k: (*manquants(*a, **k)[:2], [])):
+            _devis, lire = self._deux_options_8_et_5()
+            with mock.patch.object(electrique, 'conception_du_calepinage',
+                                   wraps=electrique.conception_du_calepinage) as lue, \
+                    mock.patch.object(profils_comparatifs, 'calculer_profils_comparatifs',
+                                      wraps=profils_comparatifs.calculer_profils_comparatifs) as profils:
+                editeur = lire.editeur()
+        self.assertEqual(editeur, {'tuile': 7632, 'tableau': 7632})
+        self.assertEqual((lue.call_count, profils.call_count), (2, 0))  # la pose, puis son résultat
 
     def test_l93f19_deux_tailles_la_production_du_calepinage_ne_recouvre_pas_celle_de_l_autre_option(self):
         """L93F-19 — « 8 · 5 panneaux » : la production venue du calepinage n'est pas une saisie qui vaut pour les

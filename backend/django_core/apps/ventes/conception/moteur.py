@@ -102,6 +102,8 @@ class ResultatConception:
     plan_a_produire: object = None
     #: MAJEUR1i — le devis enregistré que l'aperçu rejuge à une autre taille : sa production. Jamais servi.
     devis_ouvert: object = None
+    #: L93K-1 — l'aperçu de l'écran : sans les profils comparatifs, qu'il ne montre pas. Jamais servi.
+    pour_l_ecran: bool = False
     suppositions_plan: list = field(default_factory=list)
     #: Reste d'ACAL2020 — résidentiel : la forme 24 h (somme = 1) de la consommation que le
     #: moteur horaire a utilisée (occupation + équipements), servie par ``valeurs``.
@@ -118,7 +120,7 @@ class ResultatConception:
 
 
 def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None, investissement=None,
-                        calepinage_id=None, souple=False, devis_ouvert=None):
+                        calepinage_id=None, souple=False, devis_ouvert=None, pour_l_ecran=False):
     """La conception du ``lead`` (de ``company`` seulement), SANS ÉCRITURE.
 
     ``entrees`` : ``EntreesConception`` déjà lues (sinon ``entrees_pour``) ;
@@ -151,7 +153,7 @@ def calculer_conception(lead, company, *, entrees=None, toit=None, imposes=None,
         lead, entrees = porte, None
     with reglages_lus_sans_creer(company):
         return _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id, souple,
-                         devis_ouvert)
+                         devis_ouvert, pour_l_ecran)
 
 
 def separer_consommation(imposes):
@@ -198,14 +200,14 @@ def reglages_lus_sans_creer(company):
 
 
 def _calculer(lead, company, entrees, toit, imposes, investissement, calepinage_id=None, souple=False,
-              devis_ouvert=None):
+              devis_ouvert=None, pour_l_ecran=False):
     from apps.ventes.conception.entrees import entrees_pour
     from apps.ventes.domain.regles_calcul import REGLES_COURANTES
 
     entrees = entrees or entrees_pour(lead, company, toit=toit)
     resultat = ResultatConception(
         marche=entrees.marche, entrees_utilisees=entrees.entrees_utilisees,
-        niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes))
+        niveau_regles=REGLES_COURANTES, empreinte=empreinte_conception(entrees, imposes), pour_l_ecran=pour_l_ecran)
     designes, imposes = (imposes, None) if souple and entrees.marche == 'residentiel' else (None, imposes)
     pose = pose_reelle(company, calepinage_id, entrees.marche)
     # Décision du fondateur du 18/12/2026 (un seul chiffre partout) : une pose COMPLÈTE donne aussi
@@ -795,8 +797,9 @@ def _etudes(resultat, devis, contexte, *, sortie=None):
     if marche == 'residentiel':
         _au_mieux(resultat, 'etude_horaire', _horaire)
     _au_mieux(resultat, 'dimensionnement', _dimensionnement)
-    _au_mieux(resultat, 'profils_comparatifs', lambda: _fusion(
-        devis, es.MOTEUR_PROFILS, profils_comparatifs=profils_comparatifs_estampilles(contexte)))
+    if not resultat.pour_l_ecran:  # L93K-1 : deux dimensionnements entiers, que l'écran ne montre pas
+        _au_mieux(resultat, 'profils_comparatifs', lambda: _fusion(
+            devis, es.MOTEUR_PROFILS, profils_comparatifs=profils_comparatifs_estampilles(contexte)))
     if marche != 'residentiel':
         design = _conception_electrique(resultat, contexte, garde=True)
     if marche in ('commercial', 'industriel'):
