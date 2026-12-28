@@ -41,6 +41,7 @@ import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusion
 import RelancesEquipePanel from './RelancesEquipePanel'
 import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import { suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
 beforeEach(() => {
   isAdminOrResponsableMock.mockReturnValue(false)
@@ -1228,7 +1229,15 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     await vi.advanceTimersByTimeAsync(61_000)
     await waitFor(() => expect(dernierJourDemande()).toBe('2026-01-15'))
     unmount()
-    expect(vi.getTimerCount()).toBe(0)
+    // La minuterie de minuit est annulée au démontage : un jour entier passe, aucune
+    // lecture ne part. (On ne compte pas TOUTES les minuteries : jsdom et la
+    // bibliothèque de test en posent, qui ne sont pas à l'écran.)
+    const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
+    const relire = vi.fn()
+    suivreLeJour(relire)() // la page rend ce même nettoyage à React
+    await vi.advanceTimersByTimeAsync(25 * 3_600_000)
+    expect(relire).not.toHaveBeenCalled()
+    expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(lectures)
   })
 
   it('au retour sur l’onglet le lendemain, la liste du nouveau jour est relue', async () => {
