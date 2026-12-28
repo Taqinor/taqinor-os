@@ -282,6 +282,7 @@
     },
     "raison": null,
     "liste": null,
+    "portee": "toute_la_societe",
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
@@ -374,6 +375,7 @@
     },
     "raison": null,
     "liste": null,
+    "portee": "toute_la_societe",
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": []
   },
@@ -675,6 +677,7 @@
     },
     "raison": null,
     "liste": null,
+    "portee": "toute_la_societe",
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [
       {
@@ -768,7 +771,8 @@
     "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
     "cohorte_hebdo": [],
     "raison": "hors_role",
-    "liste": null
+    "liste": null,
+    "portee": null
   },
   "exemple_liste": {
     "cle": null,
@@ -791,6 +795,7 @@
     ]
   },
   "notes": {
+    "portee": "L5S-271 — `portee` : ce que couvrent les chiffres pour le DEMANDEUR, lu de la règle de visibilité qui filtre les dossiers (`visible_user_ids`) : `mes_dossiers` (il ne voit que les siens), `mon_equipe` (les siens et ceux de son équipe), `toute_la_societe` (aucune restriction : Directeur, Commercial responsable). `?owner=` et `?segment=` ne la changent pas. `null` seulement sur le bloc hors rôle.",
     "liste": "L5S-068 — `?liste=<clé>&page=<n>` sert dans `liste` (forme `exemple_liste` ; `null` sans `?liste=`) les lignes d'un nombre, 50 à la fois (`par_page`), avec les MÊMES `jours`/`owner`/`segment` et la même portée ; `total` égale le nombre servi sans `?liste=`. Clés : en_retard, taches_en_attente, reports, sans_prochaine_etape, premier_contact_hors_delai, standby_echus, mises_au_froid (lignes de la liste `exceptions` du même nom) ; faites, tentees_sans_joindre, reportees, sautees, retirees, ouvertes (`verdict.comptes`, lignes d'étape de `exemple_liste`, par échéance). Clé inconnue : 400 qui nomme `liste` ; `page` non entière ou < 1 : 400 qui nomme `page`. Hors rôle : bloc vide, `raison` = hors_role.",
     "hors_role": "L5S-043 : qui n'a ni le droit `crm_voir` ni fiche à suivre (aucun lead actif dont il est responsable) reçoit, en 200 et jamais en 403, `exemple_hors_role` : la forme d'`exemple_vide`, aucune ligne, aucun nom, `premier_contact_heures` et `delai_heures` nuls, et `raison: \"hors_role\"`. Les paramètres ne sont pas lus. Toute autre réponse porte `raison: null`.",
     "retard": "LA règle, écrite une fois : un JOUR COMPTÉ est un jour ouvré de la société (`ouvre`) que n'excuse aucune absence déclarée du responsable du lead. Le retard d'une étape OUVERTE = le nombre de jours comptés STRICTEMENT après son échéance courante, aujourd'hui compris (échéance vendredi, lue lundi, samedi et dimanche non ouvrés → 1). À 0 l'étape n'est pas encore en retard : elle n'est ni dans `exceptions.en_retard`, ni dans `verdict`/`par_type` (non jugée, comme une étape d'aujourd'hui), et la case de son jour est `en_cours`. Une étape CLOSE reste jugée sur son jour : « à temps » = close au plus tard le jour de son échéance (ou excusée : née en retard, ou échue un jour d'absence déclarée), « en retard » = close après. L'ancienneté d'une TÂCHE (`ouverte_depuis_jours`) se compte de la même façon depuis le jour où elle a été posée.",

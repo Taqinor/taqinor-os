@@ -548,6 +548,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
                        'premier_contact': serializers.DictField(),
                        'resultats': serializers.DictField(),
                        'raison': serializers.CharField(allow_null=True),
+                       'portee': serializers.CharField(allow_null=True),
                    }))
     @action(detail=False, methods=['get'], url_path='controle',
             permission_classes=[IsAnyRole])

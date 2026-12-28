@@ -173,6 +173,23 @@ def filtrer_par_segment(leads, segment):
     return leads.filter(type_installation=segment)
 
 
+#: L5S-271 — ce que couvrent les chiffres pour le demandeur (clé ``portee``).
+PORTEE_MES_DOSSIERS = 'mes_dossiers'
+PORTEE_MON_EQUIPE = 'mon_equipe'
+PORTEE_SOCIETE = 'toute_la_societe'
+
+
+def _portee_servie(user):
+    """La portée de ``user``, lue de ``visible_user_ids`` : la règle qui filtre
+    les dossiers du contrôle. Aucune règle propre."""
+    from authentication.scoping import visible_user_ids
+
+    visibles = visible_user_ids(user)
+    if visibles is None:
+        return PORTEE_SOCIETE
+    return PORTEE_MES_DOSSIERS if visibles == {user.pk} else PORTEE_MON_EQUIPE
+
+
 def _owner_dans_la_portee(company, user, owner_id):
     from django.contrib.auth import get_user_model
 
@@ -1069,6 +1086,8 @@ def controle_vide(raison):
         'definition_joint': DEFINITION_JOINT,
         'raison': raison,
         'liste': None,
+        # L5S-271 — aucun chiffre servi, aucune portée à annoncer.
+        'portee': None,
     }
 
 
@@ -1101,6 +1120,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     from apps.notifications.calendar_utils import jours_ouvres_entre
     from authentication.scoping import scope_queryset
     from core.dates import aujourd_hui_local
+    from core.scoping import portee_memorisee
 
     from . import cadence_absence, controle_listes, horaires
     from .models import Lead, RelanceEtape
@@ -1113,10 +1133,14 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     debut_precedent = debut - datetime.timedelta(days=jours)
     sla = lead_sla_hours(company)
 
-    portee = scope_queryset(
-        filtrer_par_segment(
-            Lead.objects.filter(company=company, is_archived=False), segment),
-        user, ['owner'])
+    # L5S-271 — la hiérarchie n'est lue qu'une fois : aucune requête de plus.
+    with portee_memorisee():
+        portee = scope_queryset(
+            filtrer_par_segment(
+                Lead.objects.filter(company=company, is_archived=False),
+                segment),
+            user, ['owner'])
+        portee_servie = _portee_servie(user)
     portee_ids = portee.values('id')
     proprietaire = dict(portee.values_list('id', 'owner_id'))
 
@@ -1300,4 +1324,6 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'raison': None,
         # L5S-068 — la liste ouverte par ``?liste=``.
         'liste': liste,
+        # L5S-271 — la portée du DEMANDEUR (jamais celle de ``owner``).
+        'portee': portee_servie,
     }
