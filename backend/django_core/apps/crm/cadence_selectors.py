@@ -760,7 +760,10 @@ def file_du_cockpit(company, user, *, owner=None, today=None,
         semaine=Count('pk', filter=a_faire),
         traitees_aujourdhui=Count(
             'pk', filter=Q(statut=RelanceEtape.Statut.FAIT)))
-    return {'maintenant': maintenant, **lus}
+    # Clés écrites une à une : ``check_api_shapes`` les lit dans la source.
+    return {'maintenant': maintenant, 'demain': lus['demain'],
+            'semaine': lus['semaine'],
+            'traitees_aujourdhui': lus['traitees_aujourdhui']}
 
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
