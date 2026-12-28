@@ -523,7 +523,7 @@ test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compac
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
   const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
   assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '5px')
-  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 20px 14px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 24px 14px') // L92M (ACAL1726) — titre et groupes à x 132, comme la maquette
   assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
   const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
   assert.ok(aRegler, 'règle des lignes à régler')
