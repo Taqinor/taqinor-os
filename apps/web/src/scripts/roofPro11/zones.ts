@@ -663,7 +663,7 @@ export function createZones(ctx: Ctx, deps: ZonesDeps = {}): Zones {
         const active = a.id === activeAreaId;
         const panels = r ? fmt(r.panels) : '—';
         const kwcPan = r ? kwcDeLaPose(a, r).kwc : null; // Lot 22 — même calcul que le total du site, au module du pan
-        const kwhPan = p50DuPan(ctx.opts?.chiffrage, a.id, kwcPan); // lot 93 (ACAL853) — la part servie de ce pan : la somme des zones se lit
+        const kwhPan = areas.length < 2 ? null : p50DuPan(ctx.opts?.chiffrage, a.id, kwcPan); // lot 93 (ACAL853) — la part servie de ce pan : la somme des zones se lit
         const kwc = r ? (kwcPan == null ? '—' : `${kwcPan.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc`) : a.vertices.length >= 3 ? (panTourneAuNord(pansVivants.find((p) => p.id === a.id) ?? a) ? 'aucune pose (face au nord)' : 'non calculé') : 'à tracer';
         const rowClass = active
           ? 'border-brass-400 bg-brass-400/10'
