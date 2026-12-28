@@ -490,13 +490,15 @@ span.cs-action__forme::before { content: none; }
 /* L5S-138 — la ligne de la file : un filet entre deux lignes, aucun cadre. */
 .cs-file__cadre { container: zone / inline-size; }
 .cs-file__cadre ul > li.cs-ligne { position: relative; margin: 0; list-style: none; border-radius: var(--r-tuile); padding: 0 8px; }
-.cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 60px; padding: 5px 0; }
+.cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 60px; padding: 3px 0; }
+/* Un trait fin entre deux lignes, sans cadre. */
+.cs-file__cadre ul > li.cs-ligne::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 1px solid var(--filet-fort); }
 .cs-ligne__rond { display: none; }
 .cs-ligne__texte { min-width: 0; }
 .cs-ligne__tete { display: flow-root; }
-.cs-ligne__nom { font-size: var(--t-14); line-height: 20px; font-weight: 700; color: var(--texte-1); overflow-wrap: anywhere; }
+.cs-ligne__nom { font-size: var(--t-14); line-height: 18px; font-weight: 700; color: var(--texte-1); overflow-wrap: anywhere; }
 .crm-jetons .cs-ligne__exemple { flex: none; border: 1px dashed currentColor; border-radius: 999px; padding: 0 6px; font-size: 12px; }
-.cs-ligne__quand { float: right; margin-left: 12px; font-size: var(--t-13); line-height: 20px; color: var(--texte-2); white-space: nowrap; }
+.cs-ligne__quand { float: right; margin-left: 12px; font-size: var(--t-13); line-height: 18px; color: var(--texte-2); white-space: nowrap; }
 .cs-ligne__phrase { display: block; width: 100%; text-align: left; font-size: var(--t-13); line-height: 17px; color: var(--texte-2); overflow-wrap: anywhere; }
 .cs-ligne__dessous { margin: 0; padding: 0 0 8px; list-style: none; }
 @container zone (min-width: 1000px) {
