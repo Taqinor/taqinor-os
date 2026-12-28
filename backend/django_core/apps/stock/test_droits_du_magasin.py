@@ -644,7 +644,9 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
             f'Chantier {proche.reference}: complément': f'Chantier {proche.reference}: complément',
             f'Que le chantier {self.REF} : crochets du chantier {self.REF}.':
                 'Qu’un autre chantier : crochets d’un autre chantier.',
-            f'Au chantier {self.REF}, BL-{self.REF} reçu': 'À un autre chantier, un autre chantier reçu',
+            f'Au chantier {self.REF}, BL-{self.REF} reçu': 'À un autre chantier, BL d’un autre chantier reçu',
+            f'Le BL-{self.REF}, puis les chantiers {self.REF} et {proche.reference}':
+                f'Le BL d’un autre chantier, puis un autre chantier et {proche.reference}',
         }
         for note in notes:
             TransfertStock.objects.create(

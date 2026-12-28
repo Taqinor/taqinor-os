@@ -45,15 +45,17 @@ def _motif(company, lecteur, mots):
         pk__in=lisibles.order_by().values('pk')).values_list('reference', flat=True) if mots else ()
     references = '|'.join(re.escape(r) for r in sorted(caches, key=len, reverse=True))
     return re.compile(
-        r'(?<![\w-])(?:(?P<article>que\s+le|que|le|du|de|au)\s+)?(?:chantier\s+)?'
-        rf'(?:[a-z]+-)*(?:{references})(?!\w|-\w)',
+        r'(?<![\w-])(?:(?P<article>que\s+le|que|les|le|ce|des|du|de|au)\s+)?(?:chantiers?\s+)?'
+        rf'(?:RETOUR-)?(?P<piece>(?:[a-z]+-)*)(?:{references})(?!\w|-\w)',
         re.IGNORECASE) if references else None
 
 
 def _un_autre(trouve):
-    """« le chantier X » → « un autre chantier », « du chantier X » → « d’un autre… »."""
-    article = trouve['article'] or ''
-    liaisons = {'que': 'qu’', 'du': 'd’', 'de': 'd’', 'au': 'à '}
+    """« du chantier X » → « d’un autre chantier » ; « le BL-X » → « le BL d’un autre chantier »."""
+    article, piece = trouve['article'] or '', trouve['piece'].rstrip('-')
+    if piece:
+        return f"{article} {piece} d’{autres_chantiers(1)}".strip()
+    liaisons = {'que': 'qu’', 'des': 'd’', 'du': 'd’', 'de': 'd’', 'au': 'à '}
     dit = liaisons.get(article.lower()[:3].strip(), '') + autres_chantiers(1)
     return dit[0].upper() + dit[1:] if article[:1].isupper() else dit
 
