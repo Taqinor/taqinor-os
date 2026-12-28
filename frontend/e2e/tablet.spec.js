@@ -40,8 +40,9 @@ test('VX68: aucun débordement horizontal sur les écrans denses (iPad paysage)'
   const fiche = await urlFicheLead(page)
   for (const path of [...PAGES, ...(fiche ? [fiche] : [])]) {
     await page.goto(path)
-    // L5 coque-cadre : /chantiers s'ouvre en plein cadre (en-tête du module, sans .header-title).
-    await expect(page.locator('.header-title, .ch-entete__titre').first()).toBeVisible()
+    // L5 coque-cadre : /chantiers s'ouvre en plein cadre (en-tête du module, sans .header-title) ;
+    // le cockpit et les relances du CRM aussi (D-SUIVI-16), leur titre est celui du bandeau du suivi.
+    await expect(page.locator('.header-title, .ch-entete__titre, .cs-bandeau__titre').first()).toBeVisible()
     await page.waitForLoadState('networkidle').catch(() => {})
     await assertNoHorizontalOverflow(page, path)
   }
