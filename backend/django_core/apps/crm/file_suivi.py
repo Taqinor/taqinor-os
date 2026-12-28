@@ -675,17 +675,62 @@ def _ecrire_curseur(paire):
     return base64.urlsafe_b64encode(brut).decode()
 
 
+#: Longueur au-delà de laquelle un curseur n'est même pas décodé : le plus
+#: long qu'``_ecrire_curseur`` produise reste en dessous.
+CURSEUR_MAXI = 400
+
+#: Les places d'une clé après son groupe, selon ``_cle_de_rang`` : ``i``
+#: entier, ``j`` jour, ``d`` drapeau, ``f`` instant, ``h`` instant ou 0.
+_PLACES_ARRIVEES = 'fi'
+_PLACES_PAR_ANCIENNETE = 'jdhi'
+_PLACES_ORDINAIRES = 'jdhidiii'
+
+
+def _place_possible(sorte, valeur):
+    """``valeur`` peut-elle occuper une place de cette ``sorte`` ? Un booléen
+    n'est jamais un nombre ; ``NaN`` et l'infini ne sont jamais un instant."""
+    if type(valeur) is float:
+        # 3e11 secondes : au-delà de l'an 9999.
+        return sorte in 'fh' and abs(valeur) < 3e11
+    if type(valeur) is not int or abs(valeur) >= 2 ** 63:
+        return False
+    if sorte == 'j':
+        return 1 <= valeur <= datetime.date.max.toordinal()
+    if sorte == 'd':
+        return valeur in (0, 1)
+    return sorte == 'i' or (sorte == 'h' and valeur == 0)
+
+
+def _cle_possible(cle):
+    """``cle`` a-t-elle la forme d'une clé de ``_cle_de_rang`` ?"""
+    groupes = list(TITRES)
+    if not (isinstance(cle, list) and cle and type(cle[0]) is int
+            and 0 <= cle[0] < len(groupes)):
+        return False
+    groupe = groupes[cle[0]]
+    if groupe == ARRIVEES:
+        places = _PLACES_ARRIVEES
+    elif groupe in _PAR_ANCIENNETE:
+        places = _PLACES_PAR_ANCIENNETE
+    else:
+        places = _PLACES_ORDINAIRES
+    return len(cle) == len(places) + 1 and all(
+        map(_place_possible, places, cle[1:]))
+
+
 def _lire_curseur(brut):
-    """La clé portée par ``curseur`` ; ``None`` pour la première page."""
+    """La clé portée par ``curseur`` ; ``None`` pour la première page. Tout ce
+    qu'``_ecrire_curseur`` n'aurait pas pu écrire est refusé."""
     if not brut:
         return None
-    try:
-        cle = json.loads(base64.urlsafe_b64decode(brut.encode()))
-        if (isinstance(cle, list) and cle
-                and all(isinstance(v, (int, float)) for v in cle)):
-            return tuple(cle)
-    except ValueError:
-        pass
+    if len(brut) <= CURSEUR_MAXI:
+        try:
+            cle = json.loads(base64.urlsafe_b64decode(brut.encode()))
+            if (_cle_possible(cle) and brut == base64.urlsafe_b64encode(
+                    json.dumps(cle).encode()).decode()):
+                return tuple(cle)
+        except (ValueError, RecursionError):
+            pass
     raise serializers.ValidationError({'curseur': 'Curseur illisible.'})
 
 

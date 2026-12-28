@@ -17,10 +17,12 @@ maintenant » quelle que soit son échéance :
 
 Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 """
+import base64
 import datetime
 import itertools
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -1167,6 +1169,46 @@ class PagesDeLaFileTests(_Base):
             resp = self._get(**{'limite': 50, nom: valeur})
             self.assertEqual(resp.status_code, 400, nom)
             self.assertIn(nom, resp.data)
+
+    def test_un_curseur_forge_est_refuse_en_400_jamais_500(self):
+        self._semer(8)
+        vrai = self._get(limite=5).data['curseur_suivant']
+        self.assertEqual(
+            self._get(limite=5, curseur=vrai).status_code, 200)
+        for nom, curseur in _curseurs_forges(vrai):
+            with self.subTest(curseur=nom):
+                resp = self._get(limite=5, curseur=curseur)
+                self.assertEqual(resp.status_code, 400, resp.content[:200])
+                self.assertIn('curseur', resp.data)
+
+    def test_tout_curseur_produit_se_relit(self):
+        lead = SimpleNamespace(date_origine=GEL, score=None)
+        noyau = {'due_date': GEL.date(), 'due_at': GEL, 'lead': lead,
+                 'cad83_priorite_rang': 2, 'ordre': 3, 'pk': 2 ** 62}
+        for ecarts in ({}, {'due_at': None, 'due_date': None}):
+            etape = SimpleNamespace(**{**noyau, **ecarts})
+            for groupe in fs.TITRES:
+                with self.subTest(groupe=groupe, **ecarts):
+                    curseur = fs._ecrire_curseur((groupe, etape))
+                    self.assertEqual(
+                        fs._lire_curseur(curseur),
+                        fs._cle_de_rang(groupe, etape))
+
+
+def _curseurs_forges(vrai):
+    """Des curseurs que ``_ecrire_curseur`` n'aurait pas pu produire."""
+    def code(texte):
+        return base64.urlsafe_b64encode(texte.encode()).decode()
+
+    profond = '[' * 900 + ']' * 900
+    textes = (
+        '[true]', '[NaN]', '[Infinity]', '[1e300]', '[]', '{}', '[3]',
+        '[9, 1, 0, 1.0, 1]', '[2, 1, 0, 1.0, true]', '[2, 1, 0, NaN, 1]',
+        '[2, 1, 0, 1e300, 1]', '[2,1,0,1.0,1]', '[1, 1.0, 1e3]')
+    return [(t, code(t)) for t in textes] + [
+        ('profondeur', code(profond)), ('trop long', 'A' * 4000),
+        ('pas du base64', 'pas-un'), ('non ascii', 'é' * 8),
+        ('suffixe en trop', vrai + '!')]
 
 
 class DemandesDepuisLaDerniereLectureTests(_Base):
