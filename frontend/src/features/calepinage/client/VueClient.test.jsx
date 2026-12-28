@@ -1154,7 +1154,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       .toBe('Aucun devis n’est lié à ce calepinage : le lien de la page client se crée avec le devis.'))
   })
 
-  it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 px de rayon 15 — lus dans la feuille de style', async () => {
+  it('la feuille : rayon 26, carte nuit 22, conseil de geste 32 px, boutons du pied 54 et 56 px de rayon 15 — lus dans la feuille de style', async () => {
     const { readFileSync } = await import('node:fs')
     const style = document.createElement('style')
     style.textContent = ['49-jetons-v2.css', '50-coque-atelier.css', '56-coque-responsive.css']
@@ -1167,7 +1167,7 @@ describe('ACAL1837 — le téléphone sur sa maquette v2', () => {
       expect(getComputedStyle(screen.getByTestId('client-tuiles')).borderRadius).toBe('var(--cal-rayon-carte)')
       expect(getComputedStyle(screen.getByTestId('client-envoyer-lien')).height).toBe('54px')
       expect(getComputedStyle(screen.getByTestId('client-envoyer-lien')).borderRadius).toBe('15px')
-      expect(getComputedStyle(screen.getByTestId('client-retour-atelier')).height).toBe('54px')
+      expect(getComputedStyle(screen.getByTestId('client-retour-atelier')).height).toBe('56px')
     } finally {
       style.remove()
     }

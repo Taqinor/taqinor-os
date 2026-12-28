@@ -2373,14 +2373,14 @@
   align-items: center;
   padding: 0 10px;
   border-radius: 13px;
-  background: var(--cal-flottante-dense);
+  background: color-mix(in srgb, var(--cal-surface) 92%, transparent);
   box-shadow: var(--cal-ombre-flottante);
   font: 600 0.8125rem var(--font-brand);
   color: var(--cal-texte-1);
 }
 .cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
 .cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
-.cal-tel-cote-largeur { right: 24px; top: 138px; }
+.cal-tel-cote-largeur { right: 48px; top: 138px; }
 
 /* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
 .cal-tel-entete {
@@ -2395,7 +2395,7 @@
   gap: 6px;
   padding: 0 8px 0 4px;
   border-radius: var(--cal-rayon-outils);
-  background: var(--cal-flottante);
+  background: color-mix(in srgb, var(--cal-surface) 88%, transparent);
   border: 1px solid var(--cal-flottante-filet);
   box-shadow: var(--cal-ombre-flottante);
   -webkit-backdrop-filter: var(--cal-flou);
@@ -2475,7 +2475,7 @@
 .cal-tel-section { display: flex; flex-direction: column; gap: 8px; }
 .cal-tel-titre-ligne { display: flex; align-items: baseline; justify-content: space-between; }
 .cal-tel-h { margin: 0; font-family: var(--cal-police-titre); font-weight: 600; font-size: 1.25rem; line-height: normal; letter-spacing: -0.01em; }
-.cal-tel-compte { font-size: 0.875rem; color: var(--cal-texte-2); }
+.cal-tel-compte { font-size: 0.875rem; line-height: 1.3; color: var(--cal-texte-2); }
 .cal-tel-compte b { font: 700 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 /* Un trait doré par genre de photo servi : pris = or, à prendre = piste. */
 .cal-tel-barre { display: flex; gap: 3px; }
@@ -2561,12 +2561,12 @@
 
 .cal-tel-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cal-tel-champ { display: flex; flex-direction: column; gap: 4px; }
-.cal-tel-libelle { font-size: 0.8125rem; color: var(--cal-texte-2); }
+.cal-tel-libelle { font-size: 0.8125rem; line-height: 1.3; color: var(--cal-texte-2); }
 .cal-tel-saisie {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 48px;
+  height: 50px;
   padding: 0 14px;
   box-sizing: border-box;
   background: var(--cal-surface);
@@ -2625,11 +2625,11 @@
   border: 1px solid var(--cal-filet);
   box-shadow: var(--cal-ombre-posee);
 }
-.cal-tel-carte { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 4px 14px; }
+.cal-tel-carte { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px 10px 14px; }
 .cal-tel-carte + .cal-tel-carte {
   background: linear-gradient(var(--cal-filet), var(--cal-filet)) 14px 0 / calc(100% - 28px) 1px no-repeat;
 }
-.cal-tel-carte-ligne { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.cal-tel-carte-ligne { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .cal-tel-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cal-tel-valeur {
   display: flex;
@@ -2640,6 +2640,7 @@
   font-family: var(--cal-police-titre, var(--font-display));
   font-weight: 700;
   font-size: 1.25rem;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
 .cal-tel-provenance { display: flex; align-items: center; gap: 4px; font: 500 0.8125rem var(--cal-police-texte); letter-spacing: 0; color: var(--cal-texte-2); }
@@ -2662,6 +2663,7 @@
 .cal-tel-boussole-nord { fill: var(--cal-refus); }
 .cal-tel-boussole-sud { fill: var(--cal-texte-3); }
 .cal-tel-aide { margin: 0; font-size: 0.875rem; color: var(--cal-texte-2); }
+.cal-tel-aide-fine { font-size: 0.75rem; line-height: 1.5; }
 /* Lot 40 (ACAL1836) — les explications des cotes reprises, repliées derrière un « ? » de 44 px (Telephone.dc.html). */
 .cal-tel-explication > summary { list-style: none; }
 .cal-tel-explication > summary::-webkit-details-marker { display: none; }
@@ -2721,7 +2723,7 @@
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 54px;
+  height: 56px;
   padding: 0 18px;
   border: 1px solid var(--cal-tel-bord-bouton);
   border-radius: 15px;
@@ -2944,7 +2946,7 @@
 .cal-coque[data-presentation='1'] .cal-client-puce,
 .cal-tel .cal-client-puce { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
 .cal-coque[data-presentation='1'] .cal-tel-pied,
-.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 /* La feuille du bas : papier, rayon 26 qui recouvre le pied de la scène, ombre vers le haut. */
 .cal-client-corps {
   position: relative;
