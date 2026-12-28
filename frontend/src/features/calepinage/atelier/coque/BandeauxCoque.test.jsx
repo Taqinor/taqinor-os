@@ -111,6 +111,27 @@ describe('BandeauAlertes — « module absent du catalogue » au ton « À régl
   })
 })
 
+describe('ACAL1302 (M3) — Résultats : l’alerte de deux lignes et l’unité des grands chiffres, sous les vraies feuilles', () => {
+  it('l’alerte lue en entier garde 5 px d’air (Documents inchangé) ; « % » fait les 18 px de la maquette', () => {
+    const styles = ['50-coque-atelier.css', '54-etape-resultats.css'].map((nom) => {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      return style
+    })
+    const rendu = (etape) => render(
+      <div className="cal-coque" data-etape={etape}><div className="cal-coque-alertes" data-deplie="0"><div className="cal-coque-alertes-contenu">
+        <div className="cal-alerte-entiere" data-testid={`alerte-${etape}`}><p>Lecture seule</p><p>Motif de deux lignes</p></div></div></div>
+        <span className="cal-gros-u" data-testid={`unite-${etape}`}>%</span></div>)
+    rendu('resultats'); rendu('documents')
+    const vu = (id) => getComputedStyle(screen.getByTestId(id))
+    expect([vu('alerte-resultats').paddingTop, vu('alerte-resultats').paddingBottom, vu('alerte-resultats').minHeight]).toEqual(['5px', '5px', '40px'])
+    expect(vu('alerte-documents').paddingTop).toBe('0px')
+    expect(vu('unite-resultats').fontSize).toBe('18px')
+    styles.forEach((style) => style.remove())
+  })
+})
+
 /* ACAL2076 (R87 D8) — la VRAIE coque montée (Expert, `?onglet=production`), sous les VRAIES feuilles de style du panneau
    (50-coque-atelier.css : le corps du panneau est une colonne flex ; 54-etape-resultats.css : la règle d'ordre). jsdom ne
    dispose rien : l'ordre visuel est recalculé comme le ferait un conteneur flex (propriété `order`, puis ordre du DOM). */
@@ -366,6 +387,23 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.getAttribute('data-pl-libre')).toBe('122,318')
     expect(t.coque.getAttribute('data-pl-toit-min')).toBe('1')
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
+  })
+
+  it('ACAL1347 — pendant un glissé, les textes du geste et un attribut réécrit à l’identique ne remesurent rien ; un état qui change, si', async () => {
+    telephone(true)
+    const t = monterCoque()
+    const bulle = Object.assign(document.createElement('div'), { id: 'rp9-glisse-cause', hidden: true })
+    const autre = Object.assign(document.createElement('div'), { hidden: true })
+    t.scene.append(bulle, autre)
+    const image = () => act(() => new Promise((fini) => { requestAnimationFrame(() => requestAnimationFrame(fini)) }))
+    await image()
+    const lire = vi.spyOn(t.scene, 'getBoundingClientRect')
+    for (let i = 0; i < 5; i += 1) { autre.hidden = true; bulle.hidden = false; bulle.textContent = `Ici : rive ${i} cm`; bulle.hidden = true }
+    await image()
+    expect(lire).not.toHaveBeenCalled()
+    autre.hidden = false
+    await image()
+    expect(lire).toHaveBeenCalled()
   })
 
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
@@ -1584,6 +1622,31 @@ describe('M4 — au doigt, les liens et le résumé de la carte reçoivent le to
     expect(bloc).toContain('@media (pointer: coarse) and (max-width: 639px)')
     expect(bloc).toContain('> p:not(.sr-only):has(> a) { padding-block: 14px; }')
     expect(bloc).toContain('> p a::after { inset: -14px 0; }')
+  })
+})
+
+describe('ACAL2181 (L94) — la barre du haut à 1280 px', () => {
+  // jsdom ignore les requêtes de média : les règles qu'une requête porte sont posées telles quelles, puis lues sur l'écran rendu.
+  const poser = (requete) => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf(`@media ${requete} {\n`)
+    expect(debut).toBeGreaterThan(-1)
+    const style = document.createElement('style')
+    style.textContent = css.slice(css.indexOf('{', debut) + 1, css.indexOf('\n}', debut))
+    document.head.appendChild(style)
+    return style
+  }
+  it('l’état garde la largeur du bouton qu’il remplace ; le motif se lit par son début, la suite reste lue', () => {
+    const styles = [poser('(min-width: 1024px) and (pointer: fine)'), poser('(min-width: 1024px) and (max-width: 1359px)')]
+    const phrase = 'Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis.'
+    render(<MemoryRouter><div className="cal-coque"><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
+      refusDevis={phrase} enregistrement={<BarreEnregistrement enregistreLe="2026-12-28T07:40:00Z" libelle="Enregistrer le calepinage" onEnregistrer={() => {}} />} /></div></MemoryRouter>)
+    expect(getComputedStyle(screen.getByTestId('cal-enregistrer-calepinage')).minWidth).toBe('11.75rem')
+    const motif = screen.getByTestId('cal-devis-refus-connu-haut')
+    expect(motif).toHaveTextContent(phrase)
+    expect(motif.firstChild.textContent).toBe('Aucun panneau posé')
+    expect(getComputedStyle(motif.querySelector('.cal-barre-motif-suite')).position).toBe('absolute')
+    styles.forEach((style) => style.remove())
   })
 })
 

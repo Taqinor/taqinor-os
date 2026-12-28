@@ -1,5 +1,82 @@
 # Lot 93 — cloud B (écran) — rapport
 
+**Fait à cette poussée : ACAL1347, ACAL890, ACAL1426 (images prêtes, à ranger par toi).** Déjà poussés : ACAL2181 (`678d415492`), ACAL1917 et `onglets:341` (`e0706d4f0a`), Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
+
+**À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
+
+## Dernière poussée : fusion du lot, M2, M3 et la barre du haut
+
+| Sujet | Fait | Preuve |
+|---|---|---|
+| Fusion de `lot94/fiches-relecteurs` | `calepinage-perf.spec.js` : la charge vient de K3 seule (`suivreCharge`), le saut « non jugé » est gardé, mon « image seule » et son message aussi | spec rejouée : 280 ms, image seule 89 ms, charge 4,05 sur 4 : ACAL440 rouge ici (attendu, sans carte graphique) ; bas de gamme et sonde verts |
+| Test rouge **sur la branche du lot** | « L93F-7 : le refus nomme « Quantité » » attendait la phrase d'ACAL935, la phrase générale de L93F-5 la recouvrait. La phrase propre à « Quantité » gagne | `atelier` + `BoutonDevis.test.jsx` : 1 868 verts |
+| « Montrer au client » glissait de 10 à 58 px | corrigé : la case garde la largeur du bouton qu'elle remplace | relevé image par image, 1280 et 1440, deux dossiers : x 580 et 740 du début à la fin, et au passage à Résultats |
+| Motif coupé à 1280 | corrigé : « Aucun panneau posé » entier sur une ligne ; la suite en info-bulle et au lecteur d'écran | boîte 114 × 16 (texte de 78 px dans 47 avant) ; entier à 1440 |
+| M2, « ? » isolé (1836) | corrigé : à côté du titre « Mesures » | carte de la pente à y 505 avec et sans « ? » |
+| M2, panneaux qui disparaissent à 12,5 | corrigé : à 5 % près, le plan et ses panneaux restent | capture, dossier d'un pan de 12,4 m |
+| M2, hors ligne | corrigé : fond (238, 242, 253), texte (36, 48, 107) ; nom sur deux lignes, en-tête toujours de 58 px | mesuré à 390 × 844, hors ligne |
+| M2, vue du ciel absente sur 853 | **cause non vérifiée sur ta pile**. Elle demande une clé MapTiler servie par `ventes/roof-config/` et une page ouverte en ligne ; à vérifier d'abord. Sans elle, le schéma dessine maintenant le sol, les tuiles et les coins. La vue déjà chargée reste hors ligne | test ; l'image réelle n'est PAS vue ici (réseau refusé) |
+| M3, en-tête de 853 (1302) | déjà réglé par `fc2a5cbf69`, après la tête jugée | simulé avec « 22/12/2026 à 10:08 » et un devis bloqué : une ligne, sous-titre entier. Pas joué sur 853 |
+| M3, bandeau à deux lignes | corrigé à Résultats seulement : 5 px d'air, 46 px de haut | mesuré ; Documents intact |
+| M3, « % » de 16 px | corrigé : 18 px | test |
+| M3, pied à y 797 (814) et arrivée à 683 (688) | **laissé** : le pied porte « Production sur la durée : la fiche du module ne porte pas sa dégradation », et la carte « 4 points électriques restent à régler ». La maquette n'a pas ces deux lignes ; les ôter cacherait une donnée absente | capture |
+| M3, rail de 82 px avec « N à régler » | **laissé** : la maquette ne dessine pas de point à régler | capture |
+
+- **ACAL1426** : la barre du haut a changé, les images du passage 52322151585 sont donc **périmées**. Ne les range pas : je relance le workflow sur la tête finale.
+- **Reste** : une simulation d'un autre jour (« 22/12/2026 à 10:08 ») est plus large que la case ; en arrivant à Résultats, « Montrer au client » glisse encore d'environ 50 px.
+- **À jouer par le relecteur** : 1297, 1230 et 853 à 1280 et 1440, chargement complet, l'œil sur « Montrer au client » ; `/calepinage/<n>/releve` à 390 × 844, couper le réseau, taper 12,5.
+
+## Les quatre tâches : clause du « fini quand » → preuve
+
+| Tâche | Clause | Preuve | État |
+|---|---|---|---|
+| ACAL1917 | les deux cartes disent panneaux, kWc et % à l'ouverture et après un rechargement | cas `PA2.3-ACAL1917-deux-cartes`, rouge puis PASS (section plus bas) | fini |
+| ACAL1426 | la spec existe et couvre liste, atelier, production, documents, clair et sombre | `calepinage-visuel.spec.js`, 8 cas | tenue |
+| ACAL1426 | ses 8 images sont rangées | générées sur le runner, passage 52322151585, **pas rangées** : à faire par toi | **reste une commande** |
+| ACAL1347 | sous 200 ms, OU la cause écrite avec la mesure | 232 / 256 / 280 ms au repos ; cause mesurée ci-dessous | fini par la seconde issue |
+| ACAL890 | la limite est un nombre lu d'un fichier daté et non tapé | `calepinage-perf.limite.json`, daté 27/12/2026, commit `bd0221b063` ; spec rejouée verte | fini |
+
+### ACAL1426 : les 8 images
+
+- Produites par le workflow `calepinage-visuel-images.yml`, lancé à la main sur `e0706d4f0a` : https://github.com/taqinor/taqinor-os/actions/runs/52322151585, terminé en succès. Ses étapes vertes : génération, « Compter les images (8 attendues) », seconde passe sans mise à jour (images stables).
+- Je ne les ai **ni rangées ni regardées** : le réseau de ma machine refuse l'hébergement des artefacts GitHub. À la racine du dépôt :
+
+```bash
+gh run download 52322151585 -R taqinor/taqinor-os -n calepinage-visuel-images -D .
+```
+
+  L'archive porte l'arborescence du dépôt (`frontend/e2e/calepinage-visuel.spec.js-snapshots/`). **Périmées depuis, voir plus haut.** Un changement visible venu de l'autre session (Documents) périme les siennes : relancer alors le workflow.
+- Test du test, ici, avec des images locales jetées ensuite : écran identique, 4 verts ; fond de la carte de la liste changé, rouge, « 30971 pixels (ratio 0.04 of all image pixels) are different ».
+- **À jouer par le relecteur** : regarder les 8 images avant de les commiter.
+
+### ACAL1347 : glissé de 500 modules, la cause est le rendu sans carte graphique
+
+Commande : `npx playwright test e2e/calepinage-perf.spec.js -g "ACAL440: glissé" --project=setup --project=chromium --workers=1 --retries=0 --trace off`, trois fois, charge 0,85 avant la première :
+
+```
+pire interaction, médiane de 3 (232 / 232 / 264 ; image seule 85 ms, rendu « … SwiftShader driver ») = 232 ms (banc : charge 2.49 sur 4 cœurs)
+pire interaction, médiane de 3 (288 / 256 / 256 ; image seule 84 ms, rendu « … SwiftShader driver ») = 256 ms (banc : charge 3.25 sur 4 cœurs)
+pire interaction, médiane de 3 (304 / 280 / 264 ; image seule 87 ms, rendu « … SwiftShader driver ») = 280 ms (banc : charge 3.53 sur 4 cœurs)
+```
+
+- **Une image de la carte, sans aucun geste, coûte déjà 84 à 87 ms** : la 3D est dessinée par le processeur (SwiftShader). Une interaction attend l'image en cours puis la suivante : environ 170 ms. Au relâchement, le code du produit prend 25 à 50 ms de plus (Event Timing, `mouseup`). Dans une image : environ 40 ms de calques de la carte, 25 ms de scène 3D, 15 ms de page. Aucun calque ne pèse à lui seul.
+- **NON mesuré : un poste avec carte graphique.** Je ne peux pas dire que le glissé passe sous 200 ms chez un commercial.
+- **Un défaut du produit trouvé et corrigé** : à chaque mouvement du glissé, l'écran remesurait tout son placement, 6 à 11 ms par image, parce que la bulle de survol était « recachée » à l'identique. Test rouge puis vert : `BandeauxCoque.test.jsx`, « ACAL1347 — pendant un glissé… ». Le gain ne se voit pas sur la médiane ici, il est plus petit que le bruit du banc.
+- La spec écrit maintenant le temps d'une image seule et le moteur de rendu à côté de la mesure, et sous Windows « charge non mesurable » au lieu de « 0.00 ». Le plafond ne change pas, le cas ACAL440 reste donc **rouge ici** en local.
+- **À jouer par le relecteur** : la même commande ; lire « image seule » et « rendu » sur la ligne `[ACAL440]`.
+
+### ACAL890 : trois tailles, rejouées sans `CAL_PERF_ECRIRE`
+
+```
+Atelier 2000 modules — médiane de 3 (320 / 320 / 296) = 320 ms    (limite du fichier : 560)
+Atelier 5000 modules — médiane de 3 (456 / 547 / 472) = 472 ms    (limite du fichier : 912)
+Atelier 10000 modules — médiane de 3 (544 / 680 / 472) = 544 ms   (limite du fichier : 1152)
+3 passed (3.8m)
+```
+
+- La limite publiée est `limite_modules: 5000`, écrite par la spec (« la plus grande taille sous 500 ms »). Le procès-verbal est dans le même fichier : passes, banc, charge avant et après, date, commit.
+- **À jouer par le relecteur** : `npx playwright test e2e/calepinage-perf.spec.js -g ACAL890 …`.
+
 ## ACAL2181 : le cas « appui, arrivée du motif, relâchement »
 
 Dans le cas « ACAL2181 : le motif ne déplace pas Guidé | Expert » de `calepinage-onglets.spec.js`, en premier, à 1440 et 1280 px, sur le dossier sans panneau : `page.route` retient `GET calepinages/<id>/` (la réponse qui amène le motif) ; « Expert » mesuré ; `mouse.down` ; réponse libérée ; motif attendu ; « Expert » mesuré de nouveau (1 px au plus) ; `mouse.up` ; l'atelier est en Expert. Le relevé à chaque image reste derrière.
@@ -82,10 +159,6 @@ Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `fron
 ```
 
 117 tests : 117 verts, 0 rouge. **Inchangé** : le bloc « CALX387 : un motif au repos ne chasse pas Guidé | Expert » (36 lignes) est identique à celui de la base commune avec `main` (`diff` vide). Le reste du fichier a changé dans `fc2a5cbf69` et `570ca11416`.
-
-**Fait à cette poussée : ACAL2181, le cas demandé à la lettre.** Déjà poussés : ACAL1917 et `onglets:341` (`e0706d4f0a`), Q6 (en entier, `973545ce8c`), Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
-
-**À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 
 ## Y1, ACAL1286 : « Devis bloqué » dans le bandeau
 

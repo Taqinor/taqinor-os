@@ -517,8 +517,8 @@ export default function ReleveVisite() {
   return (
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
-      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
-        {dessin.plan && <PlanDessus plan={dessin.plan} fond={ciel.tuiles} onFondPerdu={ciel.perdre} />}
+      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined} data-toit={!dessin.plan || ciel.tuiles ? undefined : plat ? 'plat' : 'pente'}>
+        {dessin.plan && <PlanDessus plan={dessin.plan} fond={ciel.tuiles} onFondPerdu={ciel.perdre} sommets />}
         {ciel.tuiles && <span className="cal-tel-credit" data-testid="releve-credit-carte">© MapTiler © OpenStreetMap</span>}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
@@ -549,30 +549,12 @@ export default function ReleveVisite() {
             message={photos.message} onDeposer={deposer} />
 
           <section className="cal-tel-section cal-tel-mesures" data-testid="releve-mesures">
-            <h2 className="cal-tel-h">Mesures</h2>
-            {lecture === 'erreur' && (
-              <div role="alert" className="cal-tel-erreur" data-testid="releve-lecture-erreur">
-                <p className="cal-tel-aide">Le relevé enregistré n’a pas pu être relu : des champs vides ne veulent pas dire qu’il est perdu.</p>
-                <button type="button" className="cal-tel-bouton" onClick={() => relire(true)}>Réessayer</button>
-              </div>
-            )}
-            <div className="cal-tel-deux">
-              <ChampDecimal id="releve-longueur" testId="releve-longueur" libelle="Longueur" unite="m"
-                valeur={longueur} onChange={(v) => majMesure(LONGUEUR, v)} />
-              <ChampDecimal id="releve-largeur" testId="releve-largeur" libelle="Largeur" unite="m"
-                valeur={largeur} onChange={(v) => majMesure(LARGEUR, v)} />
-            </div>
-            {/* ACAL1836 — la mention des cotes reprises se LIT sous les champs (une ligne), jamais derrière un « ? » : sans elle
-                un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
-            {reprises && (
-              <p className="cal-tel-aide cal-tel-aide-fine" data-testid="releve-cotes-reprises">
-                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} ({nomsRepris.length === 2 ? 'vues' : 'vue'} de dessus).
-              </p>
-            )}
-            {(pansNommes.length > 0 || toitSansPanRectangle) && (
+            {!(pansNommes.length > 0 || toitSansPanRectangle) ? <h2 className="cal-tel-h">Mesures</h2> : (
             <details className="cal-tel-explication" data-testid="releve-cotes-explication">
-              <summary className="cal-tel-explication-q" title="D’où viennent ces cotes ?">
-                <span aria-hidden="true">?</span><span className="sr-only">D’où viennent ces cotes ?</span>
+              {/* ACAL1836 (M2) — le « ? » à côté du titre : seul sur sa ligne, il descendait la carte de la pente de 48 px. */}
+              <summary className="cal-tel-explication-titre">
+                <h2 className="cal-tel-h">Mesures</h2>
+                <span className="cal-tel-explication-q" title="D’où viennent ces cotes ?"><span aria-hidden="true">?</span><span className="sr-only">D’où viennent ces cotes ?</span></span>
               </summary>
             {pansNommes.length > 0 && (
               // ACAL1836 — un toit de plusieurs pans : les cotes dessinées de CHAQUE pan, nommé (jamais une seule cote de pan
@@ -596,6 +578,25 @@ export default function ReleveVisite() {
               </p>
             )}
             </details>
+            )}
+            {lecture === 'erreur' && (
+              <div role="alert" className="cal-tel-erreur" data-testid="releve-lecture-erreur">
+                <p className="cal-tel-aide">Le relevé enregistré n’a pas pu être relu : des champs vides ne veulent pas dire qu’il est perdu.</p>
+                <button type="button" className="cal-tel-bouton" onClick={() => relire(true)}>Réessayer</button>
+              </div>
+            )}
+            <div className="cal-tel-deux">
+              <ChampDecimal id="releve-longueur" testId="releve-longueur" libelle="Longueur" unite="m"
+                valeur={longueur} onChange={(v) => majMesure(LONGUEUR, v)} />
+              <ChampDecimal id="releve-largeur" testId="releve-largeur" libelle="Largeur" unite="m"
+                valeur={largeur} onChange={(v) => majMesure(LARGEUR, v)} />
+            </div>
+            {/* ACAL1836 — la mention des cotes reprises se LIT sous les champs (une ligne), jamais derrière un « ? » : sans elle
+                un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
+            {reprises && (
+              <p className="cal-tel-aide cal-tel-aide-fine" data-testid="releve-cotes-reprises">
+                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} ({nomsRepris.length === 2 ? 'vues' : 'vue'} de dessus).
+              </p>
             )}
 
             <div className="cal-tel-cartes">

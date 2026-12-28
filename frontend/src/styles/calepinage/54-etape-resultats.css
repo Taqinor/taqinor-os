@@ -28,7 +28,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-gros-n { font-family: var(--cal-police-chiffres); font-weight: 700; letter-spacing: -0.02em; }
 /* L'espace des milliers (U+202F) : le glyphe n'est pas dessiné par la police ; une largeur propre le rend lisible. */
 .cal-gros-sep { display: inline-block; width: 0.24em; overflow: hidden; text-indent: 1em; white-space: nowrap; }
-.cal-gros-u { font: 500 16px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-texte-2); }
+.cal-gros-u { font-family: var(--cal-police-texte, var(--font-brand)); font-weight: 500; font-size: 18px; line-height: normal; letter-spacing: 0; color: var(--cal-texte-2); }
 
 /* ── Quatre tuiles : le héros (500 px) puis trois lectures de même hauteur (212 px) ─────────────────────── */
 .cal-res-tuiles { display: grid; grid-template-columns: 500px repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 212px; }

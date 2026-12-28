@@ -162,6 +162,13 @@ function libelleCourt(libelle) {
   return m ? <span>{m[1]}<span className="cal-libelle-suite">{m[2]}</span>{m[3]}</span> : libelle
 }
 
+/** ACAL2181 (L94) — un motif au repos : à 1280 px, sa case ne tient que son début (« Aucun panneau posé »), qui se lit entier au lieu d'être
+    coupé au milieu d'un mot ; la suite reste dans l'info-bulle et pour les lecteurs d'écran (feuille 56). */
+function MotifAuRepos({ texte }) {
+  const [debut, ...suite] = texte.split(' : ')
+  return suite.length ? <>{debut}<span className="cal-barre-motif-suite"> : {suite.join(' : ')}</span></> : texte
+}
+
 export default function BarreProjet({
   retour, titre, sousTitre = '', onEcart = null, enregistrement = null, expert = false, onExpert,
   libelleDevis = 'Générer le devis', onDevis = null, lienDevis = null, devisEnCours = false, cache = false, attenteSimulation = false, attenteLecture = false,
@@ -263,9 +270,9 @@ export default function BarreProjet({
       {/* ACAL2181 puis L94 (W3) — le motif au repos se pose dans l'espace libre, à GAUCHE de tous les boutons : ni « Montrer au client »,
           ni « Enregistrer », ni Guidé | Expert ne bougent quand il arrive (au téléphone, sa ligne reste sous le bouton : `order`, feuille 56). */}
       {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
-      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
+      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}><MotifAuRepos texte={devisFige} /></p>}
       {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut"><MotifAuRepos texte={refusDevis} /></p>
       )}
       {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
@@ -277,7 +284,7 @@ export default function BarreProjet({
         </p>
       )}
       {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
-        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || verrou.motif}</p>
+        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || <MotifAuRepos texte={verrou.motif} />}</p>
       )}
       {/* Maquette v2 (Main.dc.html) : l'entrée « Relevé / Montrer au client » n'y est pas dessinée ; posée à GAUCHE de l'enregistrement,
           elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
