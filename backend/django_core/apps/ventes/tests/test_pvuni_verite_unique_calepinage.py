@@ -792,14 +792,54 @@ class BilanSansBatterieUniqueTest(SimpleTestCase):
             aligne = S.bilan_sans_unique(self._devis('brouillon', bloc), bloc)
 
         def a_suivre(etude, lu=servi, marche='residentiel'):
-            with mock.patch('apps.ventes.selectors_calepinage.bilan_sans_batterie_de_la_pose', return_value=lu):
+            with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose', return_value=lu):
                 return R._bilan_a_suivre(SimpleNamespace(marche=marche, blocs={'etude_horaire': etude}), None, 5)
         self.assertTrue(a_suivre(bloc))
         self.assertFalse(a_suivre(aligne))
         self.assertFalse(a_suivre(bloc, lu=None))
         self.assertFalse(a_suivre(bloc, lu=dict(servi, perime=True)))
         self.assertFalse(a_suivre(bloc, marche='commercial'))
-        self.assertFalse(a_suivre(dict(bloc, batterie_kwh_utile=4.6)))
+        self.assertFalse(a_suivre(dict(bloc, batterie_kwh_utile=4.6), lu=None))  # aucune batterie simulée
+
+    def test_l93f22_la_conception_du_lead_lit_la_batterie_simulee_comme_le_devis(self):
+        """L93F-22 — le devis disait 8 167 MAD/an (batterie simulée au calepinage), la carte du lead, Résultats et
+        la tuile de l'éditeur 7 935 : la conception, un devis en mémoire, ne lisait jamais cette simulation."""
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from apps.ventes.conception import receivers as R
+        from apps.ventes.horaire import batterie_servie as BS
+        from apps.ventes.tests import test_etude_horaire as T
+
+        bloc, servi, _ = T.BatterieCalculUniqueTest()._cas('hiver_court')
+        lecture = 'apps.ventes.selectors_calepinage.bilan_batterie_du_calepinage'
+        memoire = SimpleNamespace(pk=None, mode_installation='residentiel', company=None, etude_params={},
+                                  **{BS.ATTRIBUT_BILAN: servi})
+        with mock.patch.object(BS, '_tarifs', return_value=(None, None)):
+            with mock.patch(lecture, return_value=servi):
+                devis = BS.batterie_unique(self._devis('brouillon', bloc), bloc)
+            with mock.patch(lecture, side_effect=AssertionError('aucun devis')):
+                conception = BS.batterie_unique(memoire, bloc)
+        self.assertNotEqual(devis['annuel']['economie_avec_mad'], bloc['annuel']['economie_avec_mad'])
+        self.assertEqual(conception, devis)
+        # Le moteur pose les deux bilans de la pose sur son devis en mémoire, chacun au sien.
+        from apps.ventes.conception import moteur as M
+        from apps.ventes.horaire import bilan_sans_batterie as S
+        resultat = SimpleNamespace(pose_a_produire=(5, {}), absents={}, productible_pose=None)
+        en_memoire = SimpleNamespace(pk=None)
+        with mock.patch.object(M, '_materiel_des_lignes', return_value={}), \
+                mock.patch('apps.ventes.conception.porte_calepinage.productible_de_la_pose', return_value={}), \
+                mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
+                           side_effect=lambda pk, company, *, batterie: 'avec' if batterie else 'sans'):
+            M._base_de_la_pose(resultat, en_memoire, None)
+        self.assertEqual((getattr(en_memoire, BS.ATTRIBUT_BILAN), getattr(en_memoire, S.ATTRIBUT_BILAN)),
+                         ('avec', 'sans'))
+        # Une simulation avec batterie rangée après la conception la fait relire une fois, jamais deux.
+        with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose', return_value=servi) as lu:
+            for etude, attendu in ((bloc, True), (conception, False)):
+                suivie = SimpleNamespace(marche='residentiel', blocs={'etude_horaire': etude})
+                self.assertIs(R._bilan_a_suivre(suivie, None, 5), attendu)
+            self.assertEqual(lu.call_args.kwargs, {'batterie': True})
 
     def test_commande_liste_les_brouillons_sans_batterie_sans_rien_ecrire(self):
         """Lue sous ``lecture_de_liste`` (aucune relance en file) ; mutant : retirer le bloc ⇒ échec."""

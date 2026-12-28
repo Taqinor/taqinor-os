@@ -28,11 +28,11 @@ def bilan_sans_batterie_du_calepinage(devis_id, company):
     return bilan_sans_batterie_servi(devis_id, company)
 
 
-def bilan_sans_batterie_de_la_pose(calepinage_id, company):
-    """D-ACAL-324 — le même bilan lu par la conception du lead (aucun devis encore), sur le
-    calepinage de la société ; ``None`` sinon. Lecture seule."""
-    from apps.calepinage.services.batterie_devis import bilan_sans_batterie_de_la_pose as lire
-    return lire(calepinage_de_societe(calepinage_id, company) if calepinage_id else None)
+def bilan_de_la_pose(calepinage_id, company, *, batterie=False):
+    """D-ACAL-324, L93F-22 — le même bilan (sans, ou avec ``batterie``) lu par la conception du lead (aucun
+    devis encore), sur le calepinage de la société ; ``None`` sinon. Lecture seule."""
+    from apps.calepinage.services.batterie_devis import bilan_de_la_pose as lire
+    return lire(calepinage_de_societe(calepinage_id, company) if calepinage_id else None, batterie=batterie)
 
 
 def lecture_sans_relance():
