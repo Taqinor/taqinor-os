@@ -1430,7 +1430,7 @@ describe('étape Panneaux — sur la carte', () => {
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
-    for (const [ou, t] of [[puce, '52 695 kWh'], [puce, '36'], [puce, '25,56 kWc'], [screen.getByTestId('cal-panneaux-option-max'), /^Le plus de panneauxdépasse la consommation36 panneaux · 25,56 kWc$/]]) expect(ou).toHaveTextContent(t) // L93 (ACAL1835) : la phrase de la maquette
+    for (const [ou, t] of [[puce, '52 695 kWh'], [puce, '36'], [puce, '25,56 kWc'], [screen.getByTestId('cal-panneaux-option-max'), /^Le plus de panneauxdépasse la consommation36 panneaux · 25,56 kWc · ≈ 52 % de la consommation$/]]) expect(ou).toHaveTextContent(t) // ACAL1835 : la phrase de la maquette ; ACAL1917 : ET le pourcentage
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
     expect(puce).toHaveTextContent('De la consommation52 %') // ACAL2028 : LE chiffre de la tuile des Résultats, jamais 590 %
     expect(puce).not.toHaveTextContent('estimation')

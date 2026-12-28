@@ -99,3 +99,17 @@ sortie({'module': module, 'onduleur': onduleur})`)
   if (!r?.module || !r?.onduleur) throw new Error(`NON JOUABLE sur ce runner — matériel non désignable : ${JSON.stringify(r)}`)
   return r
 }
+
+/** La conception du lead (taille tirée de la facture), rangée tout de suite par l'écrivain unique du serveur : sans file de travaux sur le
+ *  poste, la carte « Couvrir la facture » dirait « calcul en cours » sans fin. Aucun appel réseau. */
+export async function calculerConception(lead) {
+  return py(`import urllib.error
+from apps.crm.models import Lead
+from apps.ventes.conception.service import relancer
+from apps.ventes.selectors_conception import conception_courante
+l = Lead.objects.get(pk=${Number(lead)})
+with mock.patch('urllib.request.urlopen', side_effect=urllib.error.URLError('hors de l ERP')):
+    relancer(l, company=l.company, declencheur={'origine': 'remplissage', 'champs': []})
+c = conception_courante(l.company, l.pk)
+sortie({'rangee': c is not None, 'motif': None if c is None else c.get('motif')})`)
+}

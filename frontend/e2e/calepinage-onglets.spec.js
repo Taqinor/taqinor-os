@@ -251,6 +251,34 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
   const dossier = async (nom) => creer(`${API}/calepinages/`,
     { lead: await creer('/api/django/crm/leads/', { nom: uniq(nom), ville: 'Casablanca' }), nom: uniq(nom) })
   const vide = await dossier('ACAL2181 vide')
+  // Le clic commencé AVANT le motif : la lecture du calepinage sans panneau (`GET calepinages/<id>/`, qui amène « devis refusé ») est
+  // retenue ; appui sur « Expert », arrivée du motif, relâchement au même point.
+  for (const largeur of [1440, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 })
+    let liberer
+    const retenue = new Promise((fini) => { liberer = fini })
+    let retenues = 0
+    const detail = `**${API}/calepinages/${vide}/`
+    await page.route(detail, async (route) => { retenues += 1; await retenue; await route.continue() })
+    await page.goto(`/calepinage/${vide}`)
+    const barre = page.getByTestId('cal-barre-projet')
+    const expert = barre.getByRole('button', { name: 'Expert' })
+    const motif = barre.getByTestId('cal-devis-refus-connu-haut')
+    await expect(expert).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => retenues, 'lecture du calepinage retenue').toBeGreaterThan(0)
+    await expect(motif).toHaveCount(0)
+    const avant = await expert.boundingBox()
+    await page.mouse.move(avant.x + avant.width / 2, avant.y + avant.height / 2)
+    await page.mouse.down()
+    liberer()
+    await expect(motif).toBeVisible({ timeout: 60_000 })
+    const apres = await expert.boundingBox()
+    await page.mouse.up()
+    expect(Math.abs(apres.x - avant.x), `« Expert » à ${largeur} px : ${Math.round(avant.x)} avant le motif, ${Math.round(apres.x)} après`).toBeLessThanOrEqual(1)
+    await expect(page.locator('.cal-coque[data-expert="1"]'), 'le clic commencé avant le motif passe en Expert').toBeVisible()
+    await barre.getByRole('button', { name: 'Guidé' }).click()
+    await page.unroute(detail)
+  }
   const pose = await dossier('ACAL2181 posé')
   await poserToitParApi(page.request, pose, { simple: true })
   await page.addInitScript(() => {
@@ -352,9 +380,10 @@ test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres
   await expect(toile).toBeAttached({ timeout: 60_000 })
   await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
   const avant = await taille()
-  // Une feuille plus haute (celle de 751 : une mention de plus sur deux lignes) arrive après la carte : elle monte par-dessus.
+  // Une feuille plus haute arrive après la carte : elle monte par-dessus. La feuille réserve 320 px, sa place libre absorbe une partie de
+  // l'ajout (160 px la montaient de 105 px ici, de 39 px ailleurs) : 400 px la mènent toujours à sa hauteur la plus grande.
   const haut = (await feuille.boundingBox()).y
-  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:160px;margin:0'; f.append(p) })
+  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:400px;margin:0'; f.append(p) })
   await expect.poll(async () => (await feuille.boundingBox()).y).toBeLessThan(haut - 60)
   await page.evaluate(() => new Promise((fini) => { let n = 0; const image = () => (++n > 40 ? fini() : requestAnimationFrame(image)); image() })) // la carte suit sa boîte en une image
   expect(await taille()).toBe(avant)
