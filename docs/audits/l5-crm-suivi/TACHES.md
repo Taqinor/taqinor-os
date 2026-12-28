@@ -1853,3 +1853,15 @@ ne mêle rangement et comportement. Rapports : `relecture-1799-a.md` et `relectu
   Fini quand : sur la fiche d'exemple, les deux gestes posent l'étape suivante et la note comme sur une vraie fiche, sans aucun envoi. Preuve : deux tests serveur + essai sur l'ERP d'essai.
 - [ ] **L5S-238** Figer en entier les onze phrases de refus de L5S-009 (aujourd'hui figées par fragment). OPTIONNEL.
   Fini quand : un test compare les onze phrases complètes. Preuve : test serveur.
+
+## 28/12 : PR 1800 (écran, groupe 2) jugée sur l'ERP d'essai avant fusion
+
+Code servi `c3e8de203`, compte Directeur, 1024 px de large, aucun geste enregistré, aucun message envoyé.
+- VU, conforme : le brouillon de « Fait » (réponse, précision, note) revient après un rechargement de la page ; « Annuler » le vide (L5S-129).
+- VU, conforme : panne simulée au changement de période, bloc « Les touches de la période n'ont pas pu être chargées. » + « Réessayer », le clic recharge la liste (L5S-126).
+- VU, conforme : phrases neuves « Le suivi continue : son étape suivante… », « L'étape suivante du suivi est programmée à la date choisie. » (L5S-232).
+- PAS VU à l'écran (preuve = tests de la PR seulement) : liste gardée après une relecture en place ratée avec « à jour à … » (L5S-127, il faut un geste enregistré pour la déclencher), phrase du contrôle (L5S-128), minuit (L5S-130), année (L5S-131), langue (L5S-132), refus sous le champ (L5S-133), pannes des autres écrans, autres rôles, téléphone.
+
+- [ ] **L5S-239** Le mot « touche » et « cadence » restent à l'écran hors des huit phrases corrigées : « pour cette touche » (case et message du panneau « Fait »), « Touches dues sur la période », « Les touches de la période… », « Les touches affichées… », « Aucune touche sur cette période. », « Taux de joint par touche », « Signatures par nombre de touches consommées », bouton « Arrêter la cadence ». COMPORTEMENT (textes), lot à part.
+  Fini quand : la recherche de « touche » et « cadence » dans les textes affichés de `/crm/relances` ne rend rien, et le test du lexique couvre les fichiers d'écran, pas seulement les fichiers de phrases. Preuve : test écran + vue sur l'ERP d'essai.
+
