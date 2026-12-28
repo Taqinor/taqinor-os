@@ -158,6 +158,8 @@ def _html_table_verdicts(verdicts, langue='fr'):
     jamais « OK » et jamais une valeur devinée (vocabulaire du moteur,
     ``core/electrique/chaines.py``). PURE — aucune base, aucun recalcul.
     """
+    from ..pret_a_envoyer import _avec_temperature
+
     verdicts = [v for v in verdicts or () if isinstance(v, dict)]
     if not verdicts:
         return ''
@@ -176,6 +178,8 @@ def _html_table_verdicts(verdicts, langue='fr'):
         texte_bloquant = ('oui' if bloquant else 'non'
                           if bloquant is not None else '—')
         detail = str(verdict.get('detail') or '')
+        if detail:  # D-ACAL-421 : la température du contrôle, écrite comme à l'écran
+            detail = _avec_temperature(detail, verdict.get('temperature_c'))
         mention_temp = str(verdict.get('temperature_mention') or '')
         if mention_temp:
             detail = (detail + ' — ' + mention_temp) if detail \
