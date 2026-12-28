@@ -629,7 +629,7 @@
 .lp-page.crm-jetons[data-view] .kb-col-header {
   /* Fond plein, au-dessus des cartes : elles glissent DESSOUS au défilement. */
   top: -0.5rem; /* la marge intérieure du board, sinon une bande reste à découvert */
-  z-index: 2;
+  z-index: calc(var(--z-base) + 2);
   background: var(--surface-2);
   border: 0;
   border-radius: var(--r-panneau) var(--r-panneau) 0 0;
