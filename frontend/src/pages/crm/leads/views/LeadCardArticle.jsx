@@ -3,6 +3,7 @@
 // la rangée d'actions rapides.
 import { FileText, Lock, MessageCircleOff, Send } from 'lucide-react'
 import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../../../../features/crm/stages'
+import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import ExternalLink from '../../../../ui/ExternalLink'
 import { Responsable } from '../../../../features/crm/signes/RondPersonne'
@@ -34,6 +35,7 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
             cibles de 44 px sans survol. */}
         <div className="kb-card-value">
           <span className="kb-card-lieu" title={lieu || undefined}>{lieu}</span>
+          <MarqueOppose lead={lead} />
           <div className="kb-quick" aria-label="Actions rapides">
             {/* LB17 — PII masquée (`lead.pii_masked`) : un cadenas à la place
                 des actions d'appel. */}

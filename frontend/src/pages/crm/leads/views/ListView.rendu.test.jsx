@@ -854,6 +854,27 @@ describe('ListView — garde d’étape sur la cellule Stade', () => {
   })
 })
 
+describe('ListView — « ne plus contacter » se lit sur la ligne', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['au bureau', false], ['au téléphone', true]])(
+    '%s : les mots, « Appeler » reste, aucun WhatsApp', (_ou, telephone) => {
+      vi.stubGlobal('matchMedia', (requete) => ({
+        matches: telephone, media: requete, addEventListener() {}, removeEventListener() {},
+      }))
+      const numero = '06 00 00 00 09'
+      rendre([
+        lead(1, { nom: 'Delta', telephone: numero, whatsapp: numero, ne_plus_contacter: true }),
+        lead(2, { nom: 'Echo', telephone: numero, whatsapp: numero }),
+      ])
+      const ligneDe = (nom) => within(screen.getByRole('link', { name: nom }).closest('tr'))
+      expect(ligneDe('Delta').getByText('Ne plus contacter')).toBeInTheDocument()
+      expect(ligneDe('Delta').getAllByRole('link', { name: 'Appeler Delta' }).length).toBeGreaterThan(0)
+      expect(ligneDe('Delta').queryByRole('link', { name: 'WhatsApp Delta' })).toBeNull()
+      expect(ligneDe('Echo').queryByText('Ne plus contacter')).toBeNull()
+    })
+})
+
 describe('ListView — le nom est un lien vers la fiche', () => {
   const auTelephone = () => vi.stubGlobal('matchMedia', (requete) => ({
     matches: true, media: requete, addEventListener() {}, removeEventListener() {},

@@ -426,6 +426,18 @@
 }
 table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
 .sg-jr-fort { background: var(--retard-fort-fond); color: var(--retard-fort-texte); }
+/* « Ne plus contacter » : des mots, sur la ligne comme sur la carte. */
+.sg-oppose {
+  flex: none;
+  padding: 0 7px;
+  border-radius: var(--r-puce);
+  background: var(--retard-fort-fond);
+  color: var(--retard-fort-texte);
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte);
+  line-height: 16px;
+  white-space: nowrap;
+}
 .sg-rond {
   display: inline-flex;
   flex: none;

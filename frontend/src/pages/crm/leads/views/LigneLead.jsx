@@ -16,6 +16,7 @@ import {
 } from '../../../../features/crm/stages'
 import { formatDate, formatNumber } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
+import MarqueOppose from '../../../../features/crm/signes/MarqueOppose'
 import RondPersonne, { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import TraitsEtape from '../../../../features/crm/signes/TraitsEtape'
 import PastilleRetard from '../../../../features/crm/signes/PastilleRetard'
@@ -111,6 +112,7 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
           {fullName(lead) || '—'}
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
         </NomLead>
+        <MarqueOppose lead={lead} />
         {lead.societe ? (
           <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
         ) : null}
@@ -531,6 +533,7 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
           <span className="lv-tl-etape" onClick={(e) => e.stopPropagation()}>
             <StadeEnPlace {...ligne} display={STAGE_LABELS[lead.stage] ?? lead.stage} />
           </span>
+          <MarqueOppose lead={lead} />
         </div>
       </div>
       {menu && <span onClick={(e) => e.stopPropagation()}><MenuLead {...ligne} /></span>}
