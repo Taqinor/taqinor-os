@@ -656,8 +656,9 @@ def geler_document_engage(devis, user, *, statut=None, acceptation=False):
     from apps.ventes.horaire.bilan_sans_batterie import (
         CLE_SANS_ENVOI, bilan_sans_a_jour, bilan_sans_a_ranger_a_l_envoi)
     bloc_etude = (devis.etude_params or {}).get('etude_horaire')
-    if isinstance(bloc_etude, dict) and not (
-            batterie_servie_a_jour(devis, bloc_etude) and bilan_sans_a_jour(devis, bloc_etude)):
+    from apps.ventes.horaire.etude_du_rendu import lignes_changees_depuis_l_etude  # L93F-18
+    if isinstance(bloc_etude, dict) and (lignes_changees_depuis_l_etude(devis) or not (
+            batterie_servie_a_jour(devis, bloc_etude) and bilan_sans_a_jour(devis, bloc_etude))):
         from apps.ventes.domain.etudes import rafraichir_etude_horaire_devis
         rafraichir_etude_horaire_devis(devis, force=True)
     batterie_envoi = bilan_a_ranger_a_l_envoi(devis)

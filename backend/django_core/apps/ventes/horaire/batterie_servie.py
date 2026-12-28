@@ -37,6 +37,8 @@ from apps.ventes.domain.regles_calcul import REGLES_COURANTES, regles_au_moins
 
 logger = logging.getLogger(__name__)
 
+#: L93F-22 — le bilan « avec batterie » de la pose, que le moteur de conception pose sur son devis EN MÉMOIRE.
+ATTRIBUT_BILAN = 'bilan_batterie_moteur'
 #: Le bilan imprimé par le brouillon, rangé à l'envoi (dérivée, hors empreinte).
 CLE_BATTERIE_ENVOI = 'batterie_servie_envoi'
 #: La trace posée dans le bloc horaire aligné (le bilan entier du calepinage).
@@ -317,9 +319,14 @@ def aligner_bloc(bloc, bilan, *, tranches, charges_fixes_mad):
     return sortie, ''
 
 
+def _en_memoire(devis):
+    """Le devis du moteur de conception : jamais enregistré, son bilan posé par le moteur."""
+    return not getattr(devis, 'pk', None) and hasattr(devis, ATTRIBUT_BILAN)
+
+
 def _hors_champ(devis, bloc):
     """Motif pour lequel le calepinage ne concerne pas ce bloc ('' s'il le concerne)."""
-    if devis is None or not getattr(devis, 'pk', None):
+    if devis is None or not (getattr(devis, 'pk', None) or _en_memoire(devis)):
         return 'devis non enregistré'
     if not regles_au_moins(devis, REGLES_COURANTES):
         return 'règles d’avant le 21/11'
@@ -336,6 +343,8 @@ def _brouillon(devis):
 
 def servi_du_devis(devis):
     """``(bilan servi | None, lisible)`` — lecture seule, par la porte ``ventes.selectors_calepinage``."""
+    if _en_memoire(devis):
+        return getattr(devis, ATTRIBUT_BILAN), True
     try:
         from apps.ventes.selectors_calepinage import bilan_batterie_du_calepinage
         return bilan_batterie_du_calepinage(devis.pk, getattr(devis, 'company', None)), True
@@ -438,6 +447,21 @@ def refus_a_regler(devis):
     return {'cause': f'le devis n’a pas pu lire la batterie du calepinage : {motif}', 'geste': GESTE_REFUS}
 
 
+def origine_de_l_option_avec(devis):
+    """ACAL2148 (L93F, Z5) — l'économie « avec batterie » que CE devis porte vient de son propre calcul, pas de la
+    simulation du calepinage : la phrase pour l'ÉQUIPE (fiche du devis, éditeur), jamais pour le client. ``None``
+    sans batterie à l'étude, hors résidentiel, ou quand la simulation est bien celle qui est lue. Lit l'étude
+    rangée seule ; aucun recalcul, aucune requête."""
+    params = _dict(getattr(devis, 'etude_params', None))
+    bloc = _dict(params.get('etude_horaire'))
+    if getattr(devis, 'mode_installation', None) != 'residentiel' or not bloc.get('batterie_kwh_utile') \
+            or isinstance(bloc.get(CLE_BLOC), dict):
+        return None
+    motif = motif_refus(devis)
+    return ('Option avec batterie : l’économie vient du calcul du devis, pas d’une simulation de batterie au '
+            'calepinage%s.' % (f' ({motif})' if motif else ''))
+
+
 def batterie_servie_a_jour(devis, bloc):
     """Le bilan du calepinage lu par ce bloc est-il encore celui du calepinage ? Toujours
     vrai hors brouillon ou hors champ. Le calepinage ne sert aucun bilan : à jour sans
@@ -445,10 +469,13 @@ def batterie_servie_a_jour(devis, bloc):
     Il sert un bilan : un brouillon sans trace est périmé."""
     if not isinstance(bloc, dict) or not _brouillon(devis) or _hors_champ(devis, bloc):
         return True
-    trace = bloc.get(CLE_BLOC) if isinstance(bloc.get(CLE_BLOC), dict) else bloc.get(CLE_REFUS)
     servi, lisible = servi_du_devis(devis)
-    if not lisible:
-        return False
+    return lisible and trace_a_jour(bloc, servi)
+
+
+def trace_a_jour(bloc, servi):
+    """La trace du bloc (lecture ou refus) est-elle celle du bilan ``servi`` ? PUR."""
+    trace = bloc.get(CLE_BLOC) if isinstance(bloc.get(CLE_BLOC), dict) else bloc.get(CLE_REFUS)
     if servi is None:
         return not isinstance(trace, dict)
     return isinstance(trace, dict) and trace.get('empreinte') == empreinte_servi(servi)

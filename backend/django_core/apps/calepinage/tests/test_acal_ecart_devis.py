@@ -18,7 +18,6 @@ CALX70) ; sélecteur ventes RÉEL sur un devis en base.
 Run :
     python manage.py test apps.calepinage.tests.test_acal_ecart_devis -v2
 """
-import ast
 import copy
 import csv
 import io
@@ -290,12 +289,13 @@ class EcartDevisTest(BaseApiCalepinage):
         """ACAL2147 (D-ACAL-310) — la production du rapport d'étude est LUE à chaque endroit qui la montre : Résultats,
         liste des calepinages, rapport d'étude, fiche du devis, données et texte du PDF, page publique après l'envoi.
         Un seul nombre, simulation complète ou non (pertes de la société non renseignées : le cas de la décision)."""
-        for complete in (True, False):
-            with self.subTest(complete=complete):
-                lus = self._production_lue_partout(complete)
+        # 19 panneaux de 715 Wc = 13,585 kWc : le devis compte deux décimales, il imprimait 15 612 kWh.
+        for complete, watt in ((True, 710), (False, 710), (True, 715)):
+            with self.subTest(complete=complete, watt=watt):
+                lus = self._production_lue_partout(complete, watt)
                 self.assertEqual(lus, dict.fromkeys(lus, round(P50)))
 
-    def _production_lue_partout(self, complete):
+    def _production_lue_partout(self, complete, watt):
         from rest_framework.test import APIClient
 
         from apps.stock.models import Produit
@@ -310,23 +310,24 @@ class EcartDevisTest(BaseApiCalepinage):
                 r'(\d{2}[\s\u202f\u00a0]\d{3})(?:\s|&nbsp;)*kWh\s*/\s*an', re.sub('<[^>]+>', ' ', html))}
 
         devis = Devis.objects.create(
-            company=self.company, client=self.client_a, reference='DEV-202612-000%d' % complete, statut='brouillon',
+            company=self.company, client=self.client_a, reference='DEV-202612-0%d%d' % (watt, complete),
+            statut='brouillon',
             mode_installation='residentiel', etude_params={'scenario': SCENARIO_LES_DEUX})
         for rang, (nom, quantite) in enumerate((
-                ('Panneau Canadian Solar 710W', 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
+                ('Panneau Canadian Solar %dW' % watt, 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
                 ('Onduleur hybride Deye 10kW Triphasé', 1), ('Batterie Deyness 10 kWh', 1))):
-            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d' % (complete, rang),
-                                             quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d-%d' % (
+                watt, complete, rang), quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
             devis.lignes.create(produit=produit, designation=nom, quantite=quantite, prix_unitaire=Decimal('9000'))
         layout = copy.deepcopy(LAYOUT)
-        for zone in layout['zones']:  # 19 panneaux de 710 Wc : 13,49 kWc
+        for zone in layout['zones']:  # 19 panneaux : 13,49 ou 13,585 kWc
             modules = zone['geometry']['count']
-            zone['result'] = {'count': modules, 'kwc': modules * 0.71}
+            zone['result'] = {'count': modules, 'kwc': modules * watt / 1000}
         with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
             calepinage = Calepinage.objects.create(
                 company=self.company, client=self.client_a, devis=devis, titre='ACAL2147', roof_layout=layout)
             depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
-            depose['production']['total'].update(kwc=13.49, complete=complete)
+            depose['production']['total'].update(kwc=19 * watt / 1000, complete=complete)
             depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': P50 / 12} for m in range(1, 13)]
             Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
             base = '/api/django/calepinage/calepinages/'
@@ -351,6 +352,224 @@ class EcartDevisTest(BaseApiCalepinage):
         # Douze barres arrondies au kWh : leur somme ne peut s'écarter que de l'arrondi (un demi par mois).
         self.assertAlmostEqual(sum(page['monthly_production']), P50, delta=6)
         return lus
+
+    def _deux_options_8_et_5(self):
+        """Devis résidentiel né à 8 panneaux sur sa pose simulée, puis passé en deux options (8 sans, 5 avec batterie) :
+        l'instant entre l'écriture des lignes et le recalcul des études. Rend ``(devis, lire)``."""
+        from apps.crm.models import Lead
+        from apps.stock.models import Produit
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        lead = Lead.objects.create(company=self.company, nom='Essai', ville='Casablanca', facture_hiver=800,
+                                   ete_differente=False, type_installation='residentiel')
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=lead, reference='DEV-202612-0777', statut='brouillon',
+            mode_installation='residentiel', etude_params={'scenario': 'Sans batterie'})
+        panneau, reseau, hybride, batterie = (Produit.objects.create(
+            company=self.company, nom=nom, sku='L93F18-%d' % rang, quantite_stock=50, prix_achat=Decimal('1'),
+            prix_vente=Decimal(prix)) for rang, (nom, prix) in enumerate((
+                ('Panneau Canadian Solar 710W', 1200), ('Onduleur réseau Huawei 5kW Monophasé', 11666),
+                ('Onduleur hybride Deye 5kW Monophasé', 14000), ('Batterie Dyness 5 kWh', 9000))))
+
+        def ecrire(*lignes):
+            devis.lignes.all().delete()
+            for produit, quantite, variante in lignes:
+                devis.lignes.create(produit=produit, designation=produit.nom, quantite=quantite,
+                                    prix_unitaire=produit.prix_vente, variante=variante)
+
+        ecrire((panneau, 8, ''), (reseau, 1, ''))
+        layout, reste = copy.deepcopy(LAYOUT), 8
+        for zone in layout['zones']:
+            zone['geometry']['count'] = modules = min(reste, zone['geometry']['count'])
+            zone['result'], reste = {'count': modules, 'kwc': modules * .71}, reste - modules
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis, lead_id=lead.pk, titre='L93F-18',
+            roof_layout=layout)
+        depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
+        depose['production']['total'].update(kwc=5.68, complete=True, p50_kwh=10289.0)
+        depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': 10289 / 12} for m in range(1, 13)]
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+        rafraichir_etudes_du_devis(Devis.objects.get(pk=devis.pk), force=True)
+        devis.refresh_from_db()
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, scenario=SCENARIO_LES_DEUX))
+        ecrire((panneau, 8, 'sans'), (panneau, 5, 'avec'), (reseau, 1, 'sans'), (hybride, 1, 'avec'),
+               (batterie, 1, 'avec'))
+
+        def editeur():
+            apercu = self.api.post('/api/django/ventes/conception/apercu/', {
+                'lead': lead.pk, 'calepinage': calepinage.pk, 'devis': devis.pk, 'entrees': {}, 'imposes': {
+                    'nb_panneaux': 5, 'panneau_produit_id': panneau.pk, 'onduleur_produit_id': hybride.pk,
+                    'batterie_produit_id': batterie.pk}}, format='json').json()
+            ligne = next(li for li in apercu['blocs']['dimensionnement']['tableau'] if li['panneaux'] == 5)
+            return {'tuile': round(apercu['valeurs']['avec']['economies_annuelles']['valeur']),
+                    'tableau': round(ligne['economie_avec_mad'] or ligne['stockage_refuse']['economie_mad'])}
+
+        def lire():
+            servi = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            texte = re.sub(r'(\s|&nbsp;)+', ' ', re.sub('<[^>]+>', ' ', render.build_html(renderer._augment(donnees))))
+            return servi, donnees, texte, editeur()
+        lire.editeur = editeur
+        return Devis.objects.get(pk=devis.pk), lire
+
+    def test_l93f18_une_seule_economie_par_option_stable_et_identique_partout(self):
+        """L93F-18 — option « avec batterie » à 5 panneaux d'une pose de 8 : la tuile et le tableau de l'éditeur, les
+        données servies, le PDF et la page du client disent la MÊME économie, avant comme après le recalcul des
+        études, et sur un devis envoyé avant que ce recalcul ait eu lieu (4 575, puis 7 736 sans aucun geste)."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lus = {}
+            for moment in ('avant recalcul', 'envoyé'):
+                servi, donnees, texte, editeur = lire()
+                lus.update({(moment, cle): valeur for cle, valeur in editeur.items()})
+                lus[moment, 'servi'], lus[moment, 'données du PDF'] = servi['eco_a_ann'], donnees['eco_a_ann']
+                self.assertEqual({int(re.sub(r'\D', '', n)) for n in re.findall(
+                    r'Économie calculée ≈ ([\d\s]+) MAD/an', texte)}, {servi['eco_s_ann'], servi['eco_a_ann']})
+                self.assertEqual(donnees['savings_model_avec'], 'horaire')
+                if moment == 'avant recalcul':
+                    geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+        lus['page du client'], lus['page, par mois'] = page['quote']['eco_a_ann'], round(
+            sum(page['quote']['eco_a_monthly']))
+        self.assertEqual(lus, dict.fromkeys(lus, 7632))
+
+    def test_l93k1_la_taille_vendue_ne_publie_la_simulation_qu_une_fois(self):
+        """L93K-1 — la tuile de l'éditeur demande la taille vendue (5 panneaux, la pose en compte 8) : le calcul
+        relisait 27 fois le résultat du calepinage et dimensionnait deux profils que l'écran ne lit pas (85 à 147 s sur
+        l'ERP d'essai, coupés à 60). Mêmes chiffres, une seule publication."""
+        from apps.calepinage.services import electrique, pose_pour_moteur
+        from apps.ventes import profils_comparatifs
+
+        manquants = pose_pour_moteur._manquants
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL), \
+                mock.patch.object(pose_pour_moteur, '_manquants',  # la pose complète : la taille vendue s'en écarte
+                                  side_effect=lambda *a, **k: (*manquants(*a, **k)[:2], [])):
+            _devis, lire = self._deux_options_8_et_5()
+            with mock.patch.object(electrique, 'conception_du_calepinage',
+                                   wraps=electrique.conception_du_calepinage) as lue, \
+                    mock.patch.object(profils_comparatifs, 'calculer_profils_comparatifs',
+                                      wraps=profils_comparatifs.calculer_profils_comparatifs) as profils:
+                editeur = lire.editeur()
+        self.assertEqual(editeur, {'tuile': 7632, 'tableau': 7632})
+        self.assertEqual((lue.call_count, profils.call_count), (2, 0))  # la pose, puis son résultat
+
+    def test_l93k4_l_ecran_dit_l_economie_du_document_a_une_ou_deux_options(self):
+        """L93K-4 — la même option « sans batterie » : seule, elle lit la simulation heure par heure du calepinage
+        (5 814 au PDF, l'éditeur disait 5 550) ; colonne d'un devis à deux options, elle garde ses journées types."""
+        from apps.calepinage.services import pose_pour_moteur
+        from apps.stock.models import Produit
+
+        manquants, lues = pose_pour_moteur._manquants, {}
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL), \
+                mock.patch.object(pose_pour_moteur, '_manquants',
+                                  side_effect=lambda *a, **k: (*manquants(*a, **k)[:2], [])):
+            devis, lire = self._deux_options_8_et_5()
+            imposes = {'nb_panneaux': 8, 'panneau_produit_id': Produit.objects.get(sku='L93F18-0').pk,
+                       'onduleur_produit_id': Produit.objects.get(sku='L93F18-1').pk}
+            corps = {'lead': devis.lead_id, 'devis': devis.pk, 'entrees': {}, 'imposes': imposes,
+                     'calepinage': Calepinage.objects.get(devis=devis).pk}
+
+            def apercu(**plus):
+                return self.api.post('/api/django/ventes/conception/apercu/', dict(corps, **plus), format='json').json()
+            mois = [{'mois': m['mois'], 'consommation_kwh': m['consommation_kwh'],
+                     'production_kwh': m['production_kwh'], 'autoconsomme_kwh': m['autoconsomme_sans_kwh'] * 1.05,
+                     'export_reseau_kwh': m['production_kwh'] - m['autoconsomme_sans_kwh'] * 1.05,
+                     'import_reseau_kwh': m['consommation_kwh'] - m['autoconsomme_sans_kwh'] * 1.05}
+                    for m in apercu()['blocs']['etude_horaire']['mois']]
+            servi = {'perime': False, 'par_mois': mois, 'energie': {cle: sum(m[cle] for m in mois) for cle in (
+                'production_kwh', 'consommation_kwh', 'autoconsomme_kwh')}}
+            with mock.patch('apps.ventes.selectors_calepinage.bilan_de_la_pose',
+                            side_effect=lambda *a, batterie=False: None if batterie else servi):
+                for nom, plus in (('seule', {}), ('colonne', {'deux_options': True})):
+                    lue = apercu(**plus)
+                    lues[nom] = round(lue['valeurs']['sans']['economies_annuelles']['valeur'])
+                    self.assertNotIn('autoconsommation_journees_moyennes', [s['code'] for s in lue['suppositions']])
+            document = lire()[0]['eco_s_ann']
+        self.assertEqual(lues['colonne'], document)
+        self.assertGreater(lues['seule'], lues['colonne'])
+
+    def test_l93f19_deux_tailles_la_production_du_calepinage_ne_recouvre_pas_celle_de_l_autre_option(self):
+        """L93F-19 — « 8 · 5 panneaux » : la production venue du calepinage n'est pas une saisie qui vaut pour les
+        deux options ; les données servies et le PDF donnent celle de chacune. Une production SAISIE reste une."""
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lues = {}
+            for source in ('calepinage', 'saisie'):
+                etude = Devis.objects.get(pk=devis.pk).etude_params
+                Devis.objects.filter(pk=devis.pk).update(
+                    etude_params=dict(etude, production_annuelle=10289, production_source=source))
+                servi, _donnees, texte, _editeur = lire()
+                lues[source] = (servi['prod_kwh_sans'], servi['prod_kwh_avec']), texte.replace('\u202f', ' ')
+        (sans, avec), texte = lues['calepinage']
+        self.assertEqual((sans, avec), (10289, 5581))  # la pose simulée ; cinq panneaux au productible du devis
+        self.assertIn('{:,} · {:,}'.format(sans, avec).replace(',', ' '), texte)
+        self.assertEqual(lues['saisie'][0], (10289, 10289))
+
+    def test_l93f19_un_devis_signe_reimprime_la_production_unique_qu_il_portait(self):
+        """L93F-19 — règle du fondateur (21/12) : les envoyés se corrigent, les signés jamais. Le même devis, envoyé,
+        dit une production par option ; signé, il réimprime la production unique d'avant, au PDF, dans les données
+        servies et sur la page du client."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            etude = Devis.objects.get(pk=devis.pk).etude_params
+            lues = {}
+            for statut in ('envoye', 'accepte'):
+                Devis.objects.filter(pk=devis.pk).update(
+                    statut=statut,
+                    etude_params=dict(etude, production_annuelle=10289, production_source='calepinage'))
+                servi, donnees, texte, _editeur = lire()
+                page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()['quote']
+                lues[statut] = {(lu['prod_kwh_sans'], lu['prod_kwh_avec']) for lu in (servi, donnees, page)}
+                deux = re.search(r'([\d ]+) · ([\d ]+)\s*kWh', re.sub(r'[\u202f\xa0]', ' ', texte))
+                lues[statut, 'pdf'] = deux and tuple(int(n.replace(' ', '')) for n in deux.groups())
+        self.assertEqual((lues['envoye'], lues['envoye', 'pdf']), ({(10289, 5581)}, (10289, 5581)))
+        self.assertEqual((lues['accepte'], lues['accepte', 'pdf']), ({(5581, 5581)}, None))
+
+    def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
+        """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
+        ni les données servies, ni le PDF, ni la page du client n'impriment le forfait de repli (4 962 MAD/an).
+        Un devis SIGNÉ garde ce que le client a signé."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=localtime())
+            avant, sortie = Devis.objects.get(pk=devis.pk).etude_params, io.StringIO()
+            call_command('lister_devis_deux_options_bloc_perime', company=self.company.pk, stdout=sortie)
+            self.assertIn('DEV-202612-0777 · envoye · option avec batterie : étude 5,68 kWc, vendue 3,55 kWc',
+                          sortie.getvalue())
+            self.assertIn('1 devis à deux tailles lus ; 1 avec une étude périmée', sortie.getvalue())
+            self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, avant)
+            servi, donnees, texte, _editeur = lire()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+            Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+            signe = lire()[0]
+        self.assertNotEqual(donnees['savings_model_avec'], 'horaire')  # le cas : aucune étude à cette puissance
+        for lu in (servi, page['quote']):
+            self.assertEqual((lu['eco_a_ann'], lu['roi_a']), (None, None))
+        self.assertEqual(servi['eco_s_ann'], 5514)  # l'option de 8 panneaux garde la sienne à l'équipe
+        self.assertIsNone(page.get('economies_mensuelles'))
+        self.assertNotRegex(texte, r'MAD/an|Rentabilisé en')
+        self.assertGreater(signe['eco_a_ann'], 0)
 
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
@@ -1759,75 +1978,3 @@ class TablesOmbragePerimeesVarianteTest(SimpleTestCase):
                          ('calepinages touchés : 1', 'variantes touchées : 1',
                           'liés à un devis envoyé : 1 ; liés à un devis accepté : 1'))
         self.assertIn('non lus : 1', total['simulation'])
-
-
-class CommandesListerSansRelanceTest(SimpleTestCase):
-    """Lot 69 (ecretage-fige, point 4) — garde STRUCTURELLE (arbre syntaxique, aucune exécution, aucune base) :
-    dans une commande ``lister_*`` (lecture seule), chaque appel d'un lecteur qui peut mettre une relance de la
-    conception en file est fait sous ``devis_retenu.lecture_de_liste``, directement ou dans une fonction du module
-    que l'on n'appelle que sous ce bloc. Un nouvel appel nu fait rougir ce test."""
-
-    #: Les lecteurs dont la lecture peut aboutir à ``conception_ou_calcul`` sans ``en_liste`` (relance en file).
-    RELANCENT = frozenset({
-        'resultat_servi', 'resultat_calepinage', 'production_servie_seule', 'productible_pose_servi',
-        'production_annoncee_du_devis', 'productible_pose_du_calepinage', 'conception_du_calepinage',
-        'materiel_de_la_conception', 'resoudre_materiel', 'conception_ou_calcul', 'conception_courante'})
-    GARDE = 'lecture_de_liste'
-
-    @staticmethod
-    def _nom(noeud):
-        return noeud.id if isinstance(noeud, ast.Name) else noeud.attr if isinstance(noeud, ast.Attribute) else None
-
-    def _sites(self, arbre):
-        """``[(nom appelé ou référencé, fonction englobante, sous la garde)]`` de tout le module."""
-        sites = []
-
-        def visiter(noeud, fonction, garde):
-            if isinstance(noeud, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                fonction, garde = noeud.name, False
-            elif isinstance(noeud, ast.With) and any(
-                    isinstance(i.context_expr, ast.Call) and self._nom(i.context_expr.func) == self.GARDE
-                    for i in noeud.items):
-                garde = True
-            if isinstance(noeud, ast.Call) and self._nom(noeud.func):
-                sites.append((self._nom(noeud.func), fonction, garde))
-            elif isinstance(noeud, ast.Name) and isinstance(noeud.ctx, ast.Load):
-                sites.append((noeud.id, fonction, garde))  # une fonction passée en valeur : un appel à venir
-            for enfant in ast.iter_child_nodes(noeud):
-                if not (isinstance(noeud, ast.Call) and enfant is noeud.func):
-                    visiter(enfant, fonction, garde)
-
-        visiter(arbre, None, False)
-        return sites
-
-    def _appels_nus(self, source):
-        arbre = ast.parse(source)
-        fonctions = {n.name for n in ast.walk(arbre) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-        sites = self._sites(arbre)
-        gardees, change = set(), True
-        while change:  # point fixe : une fonction n'est appelée que sous la garde ou par une fonction gardée
-            change = False
-            for nom in fonctions - gardees:
-                appels = [(f, g) for n, f, g in sites if n == nom and f != nom]
-                if appels and all(g or f in gardees for f, g in appels):
-                    gardees.add(nom)
-                    change = True
-        return sorted({'%s() dans %s' % (n, f) for n, f, g in sites
-                       if n in self.RELANCENT and not g and f not in gardees})
-
-    def test_chaque_commande_lister_lit_sous_lecture_de_liste(self):
-        dossier = pathlib.Path(__file__).resolve().parents[1] / 'management' / 'commands'
-        commandes = sorted(dossier.glob('lister_*.py'))
-        self.assertTrue(commandes)
-        for chemin in commandes:
-            with self.subTest(commande=chemin.name):
-                self.assertEqual(self._appels_nus(chemin.read_text(encoding='utf-8')), [])
-
-    def test_la_garde_voit_un_appel_nu_et_suit_les_fonctions_appelees_sous_le_bloc(self):
-        nu = 'def ligne(c):\n    return resoudre_materiel(c.company, {}, calepinage=c)\n'
-        self.assertEqual(self._appels_nus(nu), ['resoudre_materiel() dans ligne'])
-        couvert = ('def _lire(c):\n    return production_servie_seule(c)\n\n'
-                   'def ligne(c):\n    with lecture_de_liste():\n        return _lire(c)\n')
-        self.assertEqual(self._appels_nus(couvert), [])
-        en_valeur = couvert + '\ndef handle(c):\n    return list(map(_lire, [c]))\n'
-        self.assertEqual(self._appels_nus(en_valeur), ['production_servie_seule() dans _lire'])

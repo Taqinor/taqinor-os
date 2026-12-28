@@ -252,6 +252,10 @@ export default function BlocCalepinageDevis({ devisId, statut, onResynchronise }
             calepinageId={calepinage.id} />
         </div>
       )}
+      {/* ACAL2148 — l'économie « avec batterie » de ce devis vient de son propre calcul : la phrase du serveur. */}
+      {calepinage.origine_batterie && (
+        <p className="mt-1 text-sm text-muted-foreground" data-testid="cal-devis-origine-batterie">{calepinage.origine_batterie}</p>
+      )}
       {retour && <p className="mt-1 text-sm text-muted-foreground" role="status">{retour}</p>}
       <AnnonceVersion2 version={version} />
     </div>

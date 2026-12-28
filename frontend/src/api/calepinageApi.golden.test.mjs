@@ -185,11 +185,12 @@ test('SPL291 — extraireCles(calepinageApi.js) rend exactement les NOMBRE_CLES_
    peut-être abouti : le message d'expiration est celui de l'intercepteur) ; les lectures légères restent au délai par défaut. */
 test('ACAL2075 — les lectures d\u2019ouverture d\u2019Expert partent à 60 s sans toast d\u2019expiration, les écritures non', () => {
   const config = (id) => actuel[id][0].config ?? {}
-  for (const id of ['raccordement', 'troncons', 'productionMesuree', 'meteoFichier', 'comparer']) {
+  for (const id of ['raccordement', 'troncons', 'productionMesuree', 'meteoFichier', 'comparer',
+    'couverture', 'cibleFactures']) { // L93J-2 : 6,3 s seules, au-delà de 20 s avec les autres lectures de l'ouverture
     assert.equal(config(`calepinages.${id}`).timeout, 60000, `${id} : délai de lecture lent attendu`)
     assert.equal(config(`calepinages.${id}`).silencieuxExpiration, true, `${id} : aucun toast d'expiration attendu`)
   }
-  for (const id of ['enregistrerRaccordement', 'enregistrerProductionMesuree', 'explications', 'couverture', 'cibleFactures']) {
+  for (const id of ['enregistrerRaccordement', 'enregistrerProductionMesuree', 'explications']) {
     assert.equal(config(`calepinages.${id}`).timeout, undefined, `${id} : délai par défaut attendu`)
     assert.notEqual(config(`calepinages.${id}`).silencieuxExpiration, true, `${id} : l'expiration doit rester dite`)
   }

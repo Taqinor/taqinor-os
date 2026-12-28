@@ -169,7 +169,7 @@ def apercu_de_resynchronisation(devis, layout, user=None, *, designations=None, 
             jeu['articles'] = ([] if version_suivante is not None
                                else articles_a_trancher(frais, jeu['resultat']))
             relu = jeu['devis'] = lus.get(pk=frais.pk)
-            jeu['compte'] = None if version_suivante is not None else refus_de_compte(relu, layout)
+            jeu['compte'] = refus_de_compte(relu, layout)
             jeu['apres'] = _photo(relu)
             jeu['apres']['lignes'] = {copies.get(pk, pk): ligne for pk, ligne in jeu['apres']['lignes'].items()}
             # Critique M (B1) — ACAL1709 : sans ligne changée, le geste réel (``resynchroniser_conception``)

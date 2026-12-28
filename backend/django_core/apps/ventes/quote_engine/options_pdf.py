@@ -185,3 +185,24 @@ def devis_final_enregistre(devis):
     option de rendu à repasser. Absente ⇒ rendu d'hier, octet pour octet."""
     etude = getattr(devis, "etude_params", None)
     return isinstance(etude, dict) and etude.get("devis_final") is True
+
+
+def refus_annexe_technique(devis, options, is_residential):
+    """L93G-22 — le motif (409) d'une annexe technique EXPLICITEMENT demandée que le
+    document choisi ne dessine jamais, sinon ``None``. Seul le document résidentiel
+    avec étude la porte (ACAL2060) : ailleurs elle était ignorée sans un mot.
+
+    ``is_residential`` (``residential.renderer.is_residential``) est PASSÉ par
+    l'appelant : ce module reste une feuille qui n'importe que ``re`` (SPL165)."""
+    if not options.get('include_annexe_technique'):
+        return None
+    if options.get('pdf_mode') == 'onepage':
+        return ("L'annexe technique n'existe pas dans le format une page : choisissez "
+                "le document complet, avec la page « Étude ».")
+    if is_residential(devis, options):
+        return ("L'annexe technique n'existe pas dans le document résidentiel sans "
+                "étude : demandez aussi la page « Étude ».")
+    if not is_residential(devis):
+        return ("L'annexe technique n'existe que pour un devis résidentiel : retirez-la "
+                "de la demande.")
+    return None

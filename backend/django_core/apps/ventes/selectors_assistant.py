@@ -321,6 +321,14 @@ def lit_les_devis(user):
     return bool(LectureVentes().has_permission(SimpleNamespace(method='GET', user=user), vue))
 
 
+def devis_ouvrable_par(user, devis_id):
+    """L93F-17 — ``user`` ouvrirait-il ce devis ? La garde de lecture (:func:`lit_les_devis`) et la portée de la
+    liste (``_devis_visibles``), sinon la route répond 403 ou 404. Une requête au plus."""
+    from .selectors_libelles import _devis_visibles
+
+    return bool(devis_id and lit_les_devis(user) and _devis_visibles(user).filter(pk=devis_id).exists())
+
+
 def ecrit_l_etude_du_devis(user, devis_id):
     """R2-02 — vrai si ``user`` peut PATCHer ``etude-params`` (case « Devis final ») du devis
     ``devis_id``, évalué telle quelle : la garde DÉCLARÉE de l'action

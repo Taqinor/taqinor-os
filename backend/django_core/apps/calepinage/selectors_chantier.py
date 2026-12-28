@@ -187,3 +187,15 @@ def points_de_controle_pose(devis_id, company):
                        'libelle': _libelle_de_chaine(chaine, lignes)})
     return {'calepinage_id': calepinage.pk, 'points': points,
             'omissions': omissions}
+
+
+def calepinage_ouvrable_par(user, calepinage_id):
+    """L93F-17 — ``user`` ouvrirait-il ce calepinage ? Le droit de lecture ET LE prédicat d'accès des écrans
+    (``selectors.calepinages_visibles``) : la même réponse que la route, jamais une règle de plus."""
+    from core.permissions import _user_has_or_legacy
+
+    from .permissions import CAL_VOIR
+    from .selectors import calepinages_visibles
+
+    return bool(_user_has_or_legacy(user, CAL_VOIR)
+                and calepinages_visibles(user, inclure_archives=True).filter(pk=calepinage_id).exists())
