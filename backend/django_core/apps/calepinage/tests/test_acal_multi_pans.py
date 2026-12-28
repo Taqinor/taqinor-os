@@ -432,3 +432,73 @@ if __name__ == '__main__':  # pragma: no cover — chemin « --write » seulemen
     if '--write' not in sys.argv[1:]:
         raise SystemExit('--write est obligatoire : écrire écrase le golden.')
     print(ecrire_le_golden())
+
+
+class ListeDesOptionsSousLaPoseTest(BaseApiCalepinage):
+    """Lot 94, R5 — ``lister_devis_options_sous_la_pose`` : les brouillons dont une option a moins de panneaux que la
+    pose de leur calepinage, ce que la mise à jour en ferait ; lecture seule."""
+
+    def _dossier(self, *lignes, pose=23, **champs):
+        """Un devis aux lignes de panneaux ``(variante, quantité, tapée)`` et le calepinage lié, posé à ``pose``."""
+        devis = Devis.objects.create(**{'company': self.company, 'client': self.client_a, 'statut': 'brouillon',
+                                        'reference': 'DEV-202612-8%03d' % Devis.objects.count(), **champs})
+        for variante, quantite, tapee in lignes:
+            devis.lignes.create(designation='Panneau Canadian Solar 715 Wc', variante=variante, quantite=quantite,
+                                quantite_manuelle=tapee, prix_unitaire=1000)
+        Calepinage.objects.create(company=self.company, client=self.client_a, devis=devis,
+                                  roof_layout=_layout(_zone(1, pose)))
+        return devis
+
+    def _lister(self):
+        sortie, fin = io.StringIO(), io.StringIO()
+        with mock.patch('celery.app.task.Task.apply_async') as tache, self.captureOnCommitCallbacks() as en_file, \
+                mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')), \
+                CaptureQueriesContext(connection) as requetes:
+            call_command('lister_devis_options_sous_la_pose', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        tache.assert_not_called()
+        self.assertEqual(en_file, [])
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if (q['sql'] or 'refusée').split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
+        return list(csv.DictReader(io.StringIO(sortie.getvalue()))), fin.getvalue()
+
+    def test_la_commande_liste_sans_rien_ecrire_ni_mettre_en_file(self):
+        deux = self._dossier(('sans', 10, False), ('avec', 12, False))
+        une_seule = self._dossier(('sans', 10, False), ('avec', 23, False))
+        tapee = self._dossier(('', 10, True))
+        suivra = self._dossier(('', 10, False))
+        self._dossier(('sans', 23, False), ('avec', 23, False))  # à la pose
+        self._dossier(('', 30, False))  # au-dessus : une autre question
+        self._dossier(('', 10, False), statut='envoye')
+        self._dossier(('', 10, False), is_active=False)
+        self._dossier(('', 10, False), mode_installation='agricole')
+        lignes, fin = self._lister()
+        cles = ('deux_options', 'panneaux_sans', 'panneaux_avec', 'panneaux_poses', 'manque_sans', 'manque_avec',
+                'quantite_saisie', 'mise_a_jour', 'motif')
+        self.assertEqual({int(li['devis']): tuple(li[cle] for cle in cles) for li in lignes}, {
+            deux.pk: ('oui', '10', '12', '23', '13', '11', 'non', 'refusée', ''),
+            une_seule.pk: ('oui', '10', '23', '23', '13', '0', 'non', 'possible', ''),
+            tapee.pk: ('non', '10', '10', '23', '13', '13', 'oui', 'refusée', ''),
+            suivra.pk: ('non', '10', '10', '23', '13', '13', 'non', 'possible', '')})
+        self.assertIn('7 brouillon(s) relié(s) lu(s), dont 1 de pompage non jugé(s) ; 4 avec une option sous la pose, '
+                      'dont 2 que la mise à jour refuse ; 0 en erreur ; rien écrit', fin)
+
+    def test_un_devis_en_erreur_ou_qui_ecrirait_est_dit_et_la_liste_continue(self):
+        """La garde de lecture seule refuse l'écriture ; le devis suivant est lu quand même."""
+        from apps.calepinage import selectors_devis
+
+        casse, bon = self._dossier(('', 10, False)), self._dossier(('', 10, False))
+        lire = selectors_devis.options_sous_la_pose
+
+        def ecrit(devis):
+            if devis.pk == casse.pk:
+                with connection.cursor() as curseur:
+                    curseur.execute("UPDATE ventes_devis SET note = 'essai' WHERE id = %s", [devis.pk])
+            return lire(devis)
+
+        with mock.patch.object(selectors_devis, 'options_sous_la_pose', side_effect=ecrit):
+            lignes, fin = self._lister()
+        self.assertEqual([int(li['devis']) for li in lignes], [casse.pk, bon.pk])
+        self.assertIn('écriture en base refusée', lignes[0]['motif'])
+        self.assertEqual((lignes[1]['panneaux_poses'], lignes[1]['motif']), ('23', ''))
+        self.assertIn('1 en erreur', fin)

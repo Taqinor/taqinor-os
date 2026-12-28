@@ -253,6 +253,23 @@ export default function BarreProjet({
           elle ne pousse plus le segmenté Guidé / Expert (1125 px à 1440 px de large) ni « Générer le devis » vers la gauche. */}
       {!replie.has('visite') && entree()}
       {enregistrement}
+      {/* ACAL2181 — le motif au repos se pose à GAUCHE de Guidé | Expert : il prend l'espace libre, la bascule et le bouton ne bougent pas
+          quand il arrive (au téléphone, sa ligne reste sous le bouton : `order`, feuille 56). */}
+      {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
+      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
+      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
+      )}
+      {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
+        <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
+          {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
+          {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
+            : <>Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.</>}
+        </p>
+      )}
+      {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
+        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || verrou.motif}</p>
+      )}
       {/* Miroir du segmenté (contrat `cal-mode-expert` des tests) : hors du parcours clavier et sans boîte (le
           segmenté est LE contrôle ; un seul arrêt de tabulation, un seul contrôle compté à l'écran). */}
       <label className="sr-only cal-case-expert" aria-hidden="true">
@@ -271,8 +288,6 @@ export default function BarreProjet({
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient
           de CE bouton (le bas se tait alors). R41-12 — posée JUSTE AVANT le bouton cliqué (elle était à ~486 px, contre
           l'espace libre) ; c'est elle qui rétrécit la première (CSS `.cal-barre-attente`), jamais le titre du projet. */}
-      {/* ACAL351 S-H — devis lié figé : DIT ici, en clair, à la place du bouton principal (aucun contrôle de plus). */}
-      {devisFige && <p className="cal-barre-attente cal-barre-motif" title={devisFige}>{devisFige}</p>}
       {onDevis && peutDevis && attenteSimulation && attenteDiteEnHaut && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-simulation-haut" title={PHRASE_ATTENTE_SIMULATION}>
           {PHRASE_ATTENTE_SIMULATION}
@@ -280,19 +295,6 @@ export default function BarreProjet({
       )}
       {onDevis && peutDevis && attenteLecture && !gesteParti && (
         <p className="cal-barre-attente" role="status" data-testid="cal-devis-attente-lecture-haut">{MOTIF_ATTENTE_LECTURE}</p>
-      )}
-      {onDevis && peutDevis && refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={refusDevis} data-testid="cal-devis-refus-connu-haut">{refusDevis}</p>
-      )}
-      {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
-        <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
-          {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
-          {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
-            : <>Devis bloqué : {bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{bloque.noms}</Link> : bloque.noms}.</>}
-        </p>
-      )}
-      {onDevis && peutDevis && (motifClic || verrou?.motif) && !phraseBloque && !refusDevis && !occupe && (
-        <p className="cal-barre-attente cal-barre-motif" role={motifClic ? 'alert' : 'status'} title={motifClic || verrou.motif}>{motifClic || verrou.motif}</p>
       )}
       {/* R41-8 — le devis lié porte déjà la pose enregistrée : l'ÉTAT se dit (référence, « Ouvrir le devis ») ; « Resynchroniser
           le devis » reste à portée, en lien discret (jamais le bouton marine qui invite à agir). Pendant le geste : le bouton d'avant. */}

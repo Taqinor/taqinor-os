@@ -289,8 +289,16 @@ def _devis_lie(calepinage):
     from apps.ventes.selectors_calepinage import refus_kwh_declare_du_devis
 
     from ..serializers import peremption_du_calepinage
+    from .equipements import devis_lie_et_pose
 
-    if peremption_du_calepinage(devis, calepinage).get('layout_stale'):
+    # J1 — UN verdict : celui de l'en-tête (``devis_lie_et_pose``) pour un brouillon ; la péremption quand il est
+    # inconnu, ou pour un devis sorti du brouillon.
+    lie = devis_lie_et_pose(calepinage) or {}
+    if lie.get('statut') == 'brouillon' and lie['a_jour'] is not None:
+        perime = not lie['a_jour']
+    else:
+        perime = peremption_du_calepinage(devis, calepinage).get('layout_stale')
+    if perime:
         # T4-X7-006 : « cette version reprend les lignes de la V(n-1) » n'est PAS dite ici : aucun fait servi
         # par apps/ventes ne prouve que les lignes sont encore la copie (resynchronisée puis périmée de
         # nouveau, ou recomposée par reviser_sur_la_conception). Il faudra un marqueur servi par ventes.
@@ -299,8 +307,7 @@ def _devis_lie(calepinage):
             'il ne suit plus la conception et reste tel quel') or _controle(
             'conception_perimee', libelle_conception, 'a_regler',
             'Le devis ne suit plus la conception',
-            cause='La conception a changé depuis la dernière mise à jour '
-                  'du devis.',
+            cause=lie.get('ecart') or 'La conception a changé depuis la dernière mise à jour du devis.',
             geste='Resynchroniser le devis')
     else:
         conception = _controle('conception_perimee', libelle_conception,
@@ -908,10 +915,13 @@ def _verdicts_de_la_conception(calepinage):
     from apps.ventes.selectors_conception import verdicts_pour_le_calepinage
 
     from .devis_retenu import conception_du_calepinage
+    from .equipements import option_que_le_devis_porte
 
     conception = conception_du_calepinage(calepinage)
     if not conception or conception.get('etat') != 'complet':
         return None, '', False
+    # J2 (lot 93) — l'option jugée est celle que l'étape Électrique lit : deux règles donnaient deux comptes.
+    conception = dict(conception, option_retenue=option_que_le_devis_porte(calepinage, conception))
     pose = _pose_jugee(calepinage)
     # Lot 73 (B) — la note est servie entière par ``ventes`` (provenance et nom de l'onduleur jugé lus dans
     # ``pose``) : aucune phrase n'est recoupée ici.

@@ -164,10 +164,14 @@ async function attendreStable(page, mesure = (p) => p.evaluate(() => `${document
 const encoreEnChargement = (page) => page.evaluate(() => {
   const vu = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) }
   const statut = (e) => /^(Chargement|Lecture d|Calcul en cours|Recherche d|La première page se prépare|La vue 3D se prépare)/.test((e.getAttribute('aria-label') || e.textContent).trim())
+  // ACAL1806 (lot 94) — une attente peut s'écrire n'importe où, hors de tout statut : le texte PROPRE de chaque élément visible est lu.
+  const propre = (e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').replace(/\s+/g, ' ').trim()
+  const attente = (t) => /calcul en cours|lecture en cours|^lecture d(e|u|es)\b|^lecture d['’]/i.test(t)
   return [
     ...[...document.querySelectorAll('.skeleton-shimmer, [class*="squelette"]')].filter(vu).map(() => 'squelette de chargement'),
     ...[...document.querySelectorAll('[aria-busy="true"]')].filter(vu).map(() => 'zone en cours de lecture'),
     ...[...document.querySelectorAll('[role="status"]')].filter((e) => vu(e) && statut(e)).map((e) => `« ${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 60)} »`),
+    ...[...document.body.querySelectorAll('*:not(script):not(style)')].filter((e) => attente(propre(e)) && vu(e) && !e.closest('[role="status"]')).map((e) => `« ${propre(e).slice(0, 60)} »`),
     ...(/prend plus de temps que prévu/.test(document.body.innerText) ? ['une lecture n’a pas abouti (« prend plus de temps que prévu »)'] : []),
   ].filter((t, i, l) => l.indexOf(t) === i).join(', ')
 })
@@ -281,6 +285,10 @@ test('L93C-1: un squelette immobile, une zone en lecture ou une lecture échoué
     ['<section aria-busy="true">Points</section>', 'zone en cours de lecture'],
     ['<p role="status">La première page se prépare : elle remplacera ce modèle.</p>', '« La première page se prépare : elle remplacera ce modèle. »'],
     ['<p>Le contrôle prend plus de temps que prévu.</p>', 'une lecture n’a pas abouti (« prend plus de temps que prévu »)'],
+    ['<div><b>Pertes</b> <span>Calcul en cours…</span></div>', '« Calcul en cours… »'],
+    ['<p>Carte : lecture en cours…</p>', '« Carte : lecture en cours… »'],
+    ['<div>Lecture de la fiche…</div><p style="display:none">Calcul en cours</p>', '« Lecture de la fiche… »'],
+    ['<p>Relecture des points : 3 sur 3</p>', ''],
     ['<div class="skeleton-shimmer" style="display:none">x</div><p role="status">Enregistré à 14:36</p>', ''],
   ]) {
     await page.setContent(html)
