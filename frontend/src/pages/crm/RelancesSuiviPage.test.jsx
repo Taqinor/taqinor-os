@@ -355,10 +355,10 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     expect(boutonAfficher()).toHaveAttribute('aria-expanded', 'false')
   })
 
-  it('la tête de file : le compte servi avec les pastilles, puis les périodes avec « Afficher »', async () => {
+  it('la tête de file : le compte des lignes avec les pastilles, puis les périodes avec « Afficher »', async () => {
     monterAvecUrl()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^1 relance à faire$/))
+    await waitFor(() => expect(document.querySelector('.cs-suivi-tete h2')).toHaveTextContent(/^1 relance à faire · 1 faite$/))
     const tete = document.querySelector('.cs-suivi-tete')
     const barre = document.querySelector('.cs-suivi-barre')
     expect(tete).toContainElement(await screen.findByRole('group', { name: 'Filtrer par type' }))
@@ -1575,5 +1575,49 @@ describe('RelancesSuiviPage — aucun appel réseau réel', () => {
       await act(() => new Promise((resolve) => { setTimeout(resolve, 50) }))
       expect(envoi).not.toHaveBeenCalled()
     } finally { envoi.mockRestore() }
+  })
+})
+
+// L'en-tête de la file et la pastille « Tout » comptent les mêmes lignes.
+describe('RelancesSuiviPage — l’en-tête de la file dit les populations', () => {
+  const ligne = (id, surcharge) => ({ ...ETAPES[1], id, statut: 'a_faire', ...surcharge })
+  const entete = () => document.querySelector('.cs-suivi-tete h2')
+  const tout = () => Number(within(screen.getByRole('group', { name: 'Filtrer par type' }))
+    .getByRole('button', { name: /^Tout/ }).textContent.replace(/\D/g, ''))
+  const somme = () => (entete().textContent.match(/\d+/g) ?? []).reduce((s, n) => s + Number(n), 0)
+
+  async function monterAvec(results, resume) {
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results, resume } })
+    mount()
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(entete()).toHaveTextContent('à faire'))
+  }
+
+  it('nomme chaque statut affiché, et la somme est le compte de la pastille « Tout »', async () => {
+    await monterAvec([
+      ligne(1), ligne(2),
+      ligne(3, { statut: 'fait' }),
+      ligne(4, { statut: 'annulee', cle: 'planifier', note: 'visite planifiée' }),
+      ligne(5, { statut: 'sautee' }),
+      ligne(6, { statut: 'sautee' }),
+      ligne(7, { statut: 'annulee', note: null }),
+      ligne(8, { exemple: true }),
+    ], { a_faire: 3, en_retard: 0, fait: 1, sautee: 2, annulee: 2 })
+    expect(entete()).toHaveTextContent(/^2 relances à faire · 2 faites · 2 sautées · 1 annulée \(moteur\)$/)
+    expect(tout()).toBe(7)
+    expect(somme()).toBe(tout())
+  })
+
+  it('tout est à faire : un seul morceau', async () => {
+    await monterAvec([ligne(1), ligne(2)], { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 })
+    expect(entete()).toHaveTextContent(/^2 relances à faire$/)
+    expect(somme()).toBe(tout())
+  })
+
+  it('lecture en échec : aucun nombre', async () => {
+    crmApi.getRelanceEtapesSuivi.mockRejectedValue({ response: { status: 500 } })
+    mount()
+    await screen.findByRole('button', { name: /réessayer/i })
+    expect(entete()).toHaveTextContent(/^Relances$/)
   })
 })

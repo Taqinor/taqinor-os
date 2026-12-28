@@ -32,7 +32,7 @@ import { getApiError } from '../../lib/apiError'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
-import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
+import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
@@ -558,10 +558,10 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     />
   )
 
-  // SE13 — la tête de file, comme au cockpit : le compte servi et les pastilles sur une rangée, les périodes
+  // SE13 — la tête de file, comme au cockpit : le compte et les pastilles sur une rangée, les périodes
   // et les réglages sur la suivante. Au téléphone : titre et périodes, puis les pastilles ; les réglages
-  // passent sous la file.
-  const aFaireServi = !loading && !erreur && Number.isInteger(donnees?.resume?.a_faire) ? donnees.resume.a_faire : null
+  // passent sous la file. Le compte vient des lignes de la pastille « Tout » (`CompteFile`), jamais de
+  // `resume`, qui couvre toute la fenêtre lue.
   const titre = (
     <div className="cs-suivi-titre">
       {!auBandeau && (
@@ -571,9 +571,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         </h1>
       )}
       <h2 className="cs-suivi-compte">
-        {aFaireServi === null ? 'Relances' : (
-          <>{aFaireServi} <span className="cs-suivi-compte__mot">{aFaireServi > 1 ? 'relances' : 'relance'} </span>à faire</>
-        )}
+        {loading || erreur || !donnees ? 'Relances' : <CompteFile lignes={chargees} />}
         {telephone && statutsCoches.size > 0 && ' · filtré'}
       </h2>
       {!telephone && enTete && <p className="m-0 text-xs text-muted-foreground">{enTete}</p>}

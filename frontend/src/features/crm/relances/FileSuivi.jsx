@@ -4,6 +4,7 @@ import { Button } from '../../../ui'
 import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
 import { familleCanal } from './parcours'
+import { libelleFaiteParPlanification } from './visiteGuidance'
 
 /* L5S-134 — la file du suivi en UNE pièce blanche : ce qu'on lui confie défile dans son cadre, avec un
    pied et un fondu au bas. Elle ne lit et ne trie rien : les lignes restent dessinées par l'appelant, dans
@@ -44,6 +45,30 @@ export function useFiltreEtTranche(vue) {
     libelleVide: FILTRES.find((f) => f.value === filtre)?.libelleVide,
     voirSuite: () => setTranche({ cle, limite: limite + TRANCHE }),
   }
+}
+
+// Les statuts autres que « à faire », avec les mots de l'écran. « En retard » est une part de « à faire ».
+const AUTRES_STATUTS = [
+  ['fait', 'faite', 'faites'],
+  ['sautee', 'sautée', 'sautées'],
+  ['annulee', 'annulée (moteur)', 'annulées (moteur)'],
+]
+
+/** L'en-tête de la file : les populations des MÊMES lignes que la pastille « Tout » (fiche d'exemple à part).
+    Un statut sans ligne ne s'écrit pas ; « à faire » se dit toujours. Une visite planifiée se lit « Faite ». */
+export function CompteFile({ lignes }) {
+  const statuts = lignes.filter((e) => !e.exemple)
+    .map((e) => (libelleFaiteParPlanification(e) ? 'fait' : e.statut))
+  const nombre = (statut) => statuts.filter((s) => s === statut).length
+  const aFaire = nombre('a_faire')
+  return (
+    <>
+      {aFaire} <span className="cs-suivi-compte__mot">{aFaire > 1 ? 'relances' : 'relance'} </span>à faire
+      {AUTRES_STATUTS.map(([statut, un, plusieurs]) => nombre(statut) > 0 && (
+        <span key={statut} className="cs-suivi-compte__autre"> · {nombre(statut)} {nombre(statut) > 1 ? plusieurs : un}</span>
+      ))}
+    </>
+  )
 }
 
 /** La rangée de filtres. Les comptes sont ceux de la liste entière chargée, jamais de la tranche ;
