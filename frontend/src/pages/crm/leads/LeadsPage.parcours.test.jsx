@@ -25,10 +25,14 @@ import {
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 import {
-  LISTE, lead, LEADS, PERMISSIONS, params, monter, attendreLead, attendreCarte,
+  lead, LEADS, PERMISSIONS, params, monter, attendreLead, attendreCarte,
   VUE_LISTE_, colonne, installerCadreLeadsPage, suivreEcouteursClavier,
   menuCarte, servir, 
 } from '../../../test/leadsPageHarness'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+
+// La liste servie par le faux serveur part de l'exemple de contrat du vrai serveur.
+const LISTE = exempleContrat('crm', 'lead_list')
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVide')).crmApiVide())
 
