@@ -714,9 +714,12 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
   })
 
   it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
+    const tiede = lead(3, 'Charlie', { owner_nom: 'moi', score_label: 'Tiède' })
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: [...LEADS, tiede], next: null } })
     monter({ url: '/crm/leads?score=froid' })
     await attendreCarte('Alpha')
     expect(document.querySelector('[data-lead-id="2"]')).toBeNull()
+    expect(document.querySelector('[data-lead-id="3"]')).toBeNull()
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
 
     await userEvent.click(screen.getByRole('button', { name: /Score.*Froid/ }))
@@ -1857,5 +1860,106 @@ describe('LeadsPage — le Retour du téléphone garde « Abandonner les modific
     await waitFor(() => expect(etapeOuverte(router)).toBe(false))
     await retour(router)
     expect(await screen.findByText('Écran précédent')).toBeInTheDocument()
+  })
+})
+
+describe('LeadsPage — score dans le panneau « Filtres »', () => {
+  const panneau = () => document.querySelector('.fb-panel')
+  const choix = (nom) => within(panneau()).getByRole('radio', { name: nom })
+  const boutonFiltres = () => screen.getByRole('button', { name: /^Filtres/, hidden: true })
+  const carte = (id) => document.querySelector(`[data-lead-id="${id}"]`)
+  async function ouvrirFiltres() {
+    await userEvent.click(boutonFiltres())
+    await waitFor(() => expect(panneau()).not.toBeNull())
+  }
+
+  it('un seul choix, écrit dans l\'adresse et compté ; le re-choisir l\'enlève', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await ouvrirFiltres()
+
+    await userEvent.click(choix('Score froid'))
+    expect(choix('Score froid')).toBeChecked()
+    await waitFor(() => expect(params().get('score')).toBe('froid'))
+    expect(boutonFiltres()).toHaveTextContent('1')
+    expect(carte(2)).toBeNull()
+    expect(carte(1)).not.toBeNull()
+
+    await userEvent.click(choix('Score chaud'))
+    expect(choix('Score chaud')).toBeChecked()
+    expect(choix('Score froid')).not.toBeChecked()
+    await waitFor(() => expect(params().get('score')).toBe('chaud'))
+    expect(boutonFiltres()).toHaveTextContent('1')
+
+    await userEvent.click(choix('Score chaud'))
+    expect(choix('Score chaud')).not.toBeChecked()
+    await waitFor(() => expect(params().has('score')).toBe(false))
+    expect(boutonFiltres()).not.toHaveTextContent('1')
+    expect(carte(1)).not.toBeNull()
+    expect(carte(2)).not.toBeNull()
+  })
+
+  it('le bouton rapide « Chauds » et le panneau montrent le même état ; la pastille l\'enlève', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await userEvent.click(chip(/^Chauds/))
+    await ouvrirFiltres()
+    expect(choix('Score chaud')).toBeChecked()
+    await userEvent.click(choix('Score froid'))
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(choix('Score chaud'))
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Score : Chaud' }))
+    expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
+    await waitFor(() => expect(params().has('score')).toBe(false))
+    await attendreCarte('Alpha')
+  })
+
+  it('vaut pour le kanban, la liste et la prévision', async () => {
+    monter()
+    await attendreCarte('Alpha')
+    await ouvrirFiltres()
+    await userEvent.click(choix('Score chaud'))
+    await waitFor(() => expect(carte(1)).toBeNull())
+    expect(carte(2)).not.toBeNull()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Vue liste' }))
+    await attendreLead('Bravo')
+    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Vue prévision' }))
+    await waitFor(() => expect(carte(2)).not.toBeNull(), { timeout: 10000 })
+    expect(carte(1)).toBeNull()
+  })
+
+  it('se garde dans une vue enregistrée, que la connexion suivante recharge', async () => {
+    let vues = []
+    crmApi.listSavedViews.mockImplementation(() => Promise.resolve({ data: vues }))
+    crmApi.createSavedView.mockImplementation((corps) => {
+      vues = [{ id: 8, rank: 0, ...corps }]
+      return Promise.resolve({ data: vues[0] })
+    })
+    monter()
+    await attendreCarte('Alpha')
+    await ouvrirFiltres()
+    await userEvent.click(choix('Score froid'))
+    await userEvent.click(screen.getByRole('button', { name: /^Vues —/ }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /Enregistrer la vue actuelle/ }))
+    await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue froide')
+    await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
+    await waitFor(() => expect(crmApi.createSavedView).toHaveBeenCalled())
+    expect(vues[0].payload.filters).toEqual({ ...EMPTY_FILTERS, score: 'froid' })
+
+    cleanup()
+    sessionStorage.clear()
+    monter()
+    expect(await screen.findByRole('button', { name: /vue active : Ma vue froide/ },
+      { timeout: 10000 })).toBeInTheDocument()
+    await waitFor(() => expect(params().get('score')).toBe('froid'))
+    await waitFor(() => expect(carte(2)).toBeNull())
+    expect(carte(1)).not.toBeNull()
+    await ouvrirFiltres()
+    expect(choix('Score froid')).toBeChecked()
   })
 })

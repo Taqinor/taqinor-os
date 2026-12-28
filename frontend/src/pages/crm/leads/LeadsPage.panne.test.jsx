@@ -82,6 +82,22 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
     expect(texteEcran()).not.toContain('<')
   })
 
+  it('score choisi dans le panneau puis relecture en 502 : la liste filtrée reste', async () => {
+    const froid = { ...UN_LEAD, id: 2, nom: 'Bravo', score_label: 'Froid' }
+    crmApi.getLeads.mockImplementation(async () => ({
+      data: { ...CONTRAT, results: [{ ...UN_LEAD, score_label: 'Chaud' }, froid], next: null },
+    }))
+    const magasin = monter()
+    await screen.findAllByText('Alpha')
+    fireEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    fireEvent.click(await screen.findByRole('radio', { name: 'Score chaud' }))
+    crmApi.getLeads.mockRejectedValue(refus(502, ''))
+    await act(async () => { await magasin.dispatch(fetchLeads()) })
+    expect(screen.getByTestId('leads-pas-a-jour')).toBeInTheDocument()
+    expect(screen.getAllByText('Alpha').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Bravo')).toBeNull()
+  })
+
   // Pannes sans page HTML : corps vide ou texte brut d'un relais.
   const PANNES = [
     ['corps vide', 502, ''],

@@ -270,7 +270,7 @@ export const EMPTY_FILTERS = {
   mesLeads: false,
   // LB24 — tuile KPI « Chauds » (bandeau KPI = filtres, blueprint D5) :
   // filtre sur `score_label` (scoring.py, serializer) — '' | 'chaud' | 'froid'
-  // ('froid' sans tuile : adresse ou vue enregistrée, retiré par sa facette).
+  // (les deux se choisissent aussi dans le panneau « Filtres », L5F-276).
   score: '',
   // Ordre fondateur 2026-09-01 — clé de TRI (LEAD_SORTERS), pas un filtre :
   // filterLeads l'ignore ; portée par le même état pour hériter gratuitement

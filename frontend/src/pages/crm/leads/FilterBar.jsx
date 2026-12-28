@@ -283,6 +283,19 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
         </SelectContent>
       </Select>
 
+      {/* L5F-276 — score : même clé `score` que la puce « Chauds », un seul
+          choix ; re-choisir le choix actif l'enlève. */}
+      <Segmented
+        size="sm"
+        aria-label="Filtre score"
+        value={filters.score}
+        onChange={(v) => setKey('score')(v === filters.score ? EMPTY_FILTERS.score : v)}
+        options={[
+          { value: 'chaud', label: 'Score chaud' },
+          { value: 'froid', label: 'Score froid' },
+        ]}
+      />
+
       {/* LB24 — le Segmented relance gagne « Aujourd'hui » (miroir de la
           tuile KPI « Dû aujourd'hui », même clé de filtre — un seul état de
           filtres, KPI et FilterBar restent parfaitement synchronisés). */}
