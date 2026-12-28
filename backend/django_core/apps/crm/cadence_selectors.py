@@ -708,7 +708,8 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
     return trier_file_du_jour(qs)
 
 
-def file_du_cockpit(company, user, *, owner=None, today=None):
+def file_du_cockpit(company, user, *, owner=None, today=None,
+                    maintenant=None):
     """COCKPIT-CONTRÔLE (30/09/2026) — le bloc ``file`` de la liste des
     touches (contrat ``relance_etape_v2``, note ``cockpit_controle``), servi
     quand ``scope`` est demandé : combien de touches dans chaque segment de
@@ -720,7 +721,9 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
     ``week``) : un segment ne peut pas compter autrement que la liste qu'il
     ouvre. ``traitees_aujourdhui`` = les étapes closes « fait » aujourd'hui
     (jour Africa/Casablanca) — un « fait » est toujours un geste humain
-    (CKP1 : le moteur n'écrit que ``annulee``). Quatre requêtes COUNT."""
+    (CKP1 : le moteur n'écrit que ``annulee``). Quatre requêtes COUNT, trois
+    quand l'appelant donne ``maintenant`` : le nombre de lignes de la file
+    ``all`` qu'il vient de charger."""
     import datetime as _dt
 
     from core.dates import aujourd_hui_local
@@ -738,9 +741,11 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
         lead_id__in=leads_visibles(user, company).values('id'))
     if owner:
         faites = faites.filter(lead__owner_id=owner)
+    if maintenant is None:
+        maintenant = relance_etapes_dues(
+            company, user, scope='all', owner=owner, today=today).count()
     return {
-        'maintenant': relance_etapes_dues(
-            company, user, scope='all', owner=owner, today=today).count(),
+        'maintenant': maintenant,
         'demain': relance_etapes_dues(
             company, user, scope='tomorrow', owner=owner,
             today=today).count(),

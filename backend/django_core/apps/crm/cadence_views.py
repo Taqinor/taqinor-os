@@ -340,7 +340,8 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             # compte jamais dans la file.
             with fermee():
                 payload['file'] = file_du_cockpit(
-                    request.user.company, request.user, owner=owner)
+                    request.user.company, request.user, owner=owner,
+                    maintenant=len(lignes) if rangee else None)
                 if complete:
                     file_suivi.completer(
                         payload['file'], rangee, request, owner)
