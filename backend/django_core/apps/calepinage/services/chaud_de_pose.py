@@ -98,8 +98,8 @@ def juger_a_la_pose(conception, document, materiel, reglages, devis=None):
     sont rejugés par les mêmes fonctions. Elle-même quand rien n'est à dériver (température saisie, pas d'année
     type, aucune chaîne) ou que la pose rend la température déjà employée ; le calepinage d'un ``devis`` SIGNÉ garde
     le jugement avec lequel il a été signé."""
-    from apps.ventes.selectors_conception import garde_ce_qui_est_signe
     from core.electrique.chaines import _verdicts_tension
+    from ..selectors_devis import garde_ce_qui_est_signe
     from core.electrique.types import STATUTS_ALERTANTS, libelles
 
     temperatures, resultat = conception.temperatures, conception.resultat
