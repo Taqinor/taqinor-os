@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import stockApi from '../../../api/stockApi'
 import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
@@ -44,11 +46,24 @@ function produitDuPanneau(ligne, parcours) {
   return ligne.cible?.produit_id
     ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
 }
-function gesteDeLaLigne(calepinageId, ligne, parcours, designer) {
+/* Lot 93 (Q3) — le panneau dont la fiche est à compléter a pu être retiré du catalogue depuis (404 : archivé ou supprimé). `true`
+   seulement sur cette réponse ; une lecture en cours ou en panne ne dit rien et « Renseigner » reste offert. */
+function useArticleRetire(produitId) {
+  const [retire, setRetire] = useState(null)
+  useEffect(() => {
+    if (produitId == null) return undefined
+    let actif = true
+    Promise.resolve(stockApi.getProduit(produitId)).catch((err) => { if (actif && err?.response?.status === 404) setRetire(produitId) })
+    return () => { actif = false }
+  }, [produitId])
+  return retire
+}
+const RAISON_RETIRE = 'Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée'
+function gesteDeLaLigne(calepinageId, ligne, parcours, designer, retire = null) {
   if (designer) return { to: lienEtape(calepinageId, 'electrique'), libelle: 'Désigner' }
   if (ligne.nature !== 'fiche_panneau') return { to: lienManque(calepinageId, ligne.cible), libelle: 'Renseigner' }
   const produit = produitDuPanneau(ligne, parcours)
-  if (produit == null) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
+  if (produit == null || produit === retire) return { to: lienEtape(calepinageId, 'panneaux'), state: { etapeChoisie: true }, libelle: 'Choisir le panneau' }
   const champ = ligne.cle ? `&champ=${encodeURIComponent(ligne.cle)}` : ''
   return { to: `/stock?produit=${encodeURIComponent(produit)}${champ}`, libelle: 'Renseigner' }
 }
@@ -285,6 +300,8 @@ function voirLesEtapes(onVoirEtapes) {
 }
 
 export default function ResultatIncomplet({ calepinageId, data, parcours = null, onVoirEtapes = null, nomProduction = null }) {
+  const ligneDeFiche = (data?.cascade?.a_renseigner?.lignes ?? []).find((l) => l?.nature === 'fiche_panneau')
+  const articleRetire = useArticleRetire(ligneDeFiche ? produitDuPanneau(ligneDeFiche, parcours) ?? null : null)
   const total = data?.production?.total
   // Relecture E5 M1 — la conception servie à côté : la production de la POSE porte son nom exact.
   const nom = nomProduction ?? 'Production la première année'
@@ -319,7 +336,8 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   const sansOnduleur = sansOnduleurDesigne(parcours)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
-    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer)
+    const geste = gesteDeLaLigne(calepinageId, ligne, parcours, designer, articleRetire)
+    const retire = !designer && articleRetire != null && ligne.nature === 'fiche_panneau' && produitDuPanneau(ligne, parcours) === articleRetire
     return (
       <li key={`${ligne.etape}-${ligne.cle}`} className="cal-resinc-ligne" data-testid="acal700-ligne">
         <span className="cal-resinc-rang" aria-hidden="true">{rang}</span>
@@ -328,7 +346,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
             {nomsDesEtapes(ligne.etapes)}
           </span>
           {RAISON[ligne.nature] && (
-            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : raisonDe(ligne)}</span>
+            <span className="cal-resinc-raison">{designer ? 'Aucun onduleur désigné' : retire ? RAISON_RETIRE : raisonDe(ligne)}</span>
           )}
         </span>
         <Link to={geste.to} state={geste.state} className="cal-resinc-bouton" data-testid="acal700-renseigner">

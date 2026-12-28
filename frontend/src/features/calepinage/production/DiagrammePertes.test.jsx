@@ -24,6 +24,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../../../hooks/useHasPermission', () => ({ useHasPermission: () => true }))
 
 import calepinageApi from '../../../api/calepinageApi'
+import stockApi from '../../../api/stockApi'
 import DiagrammePertes from './DiagrammePertes'
 import PanneauProduction from './PanneauProduction'
 import { HAUTEUR_RESERVEE } from '../atelier/onglets'
@@ -876,6 +877,18 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     monter(null)
     expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+  })
+
+  it('Q3 (ACAL700) — panneau retiré du catalogue : la ligne le dit et mène au choix du panneau, jamais « Renseigner » vers une fiche absente', async () => {
+    const lu = vi.spyOn(stockApi, 'getProduit').mockRejectedValue({ response: { status: 404 } })
+    try {
+      rendreIncomplet({ ...BORNE.cascade.a_renseigner, lignes: [{ ...BORNE.cascade.a_renseigner.lignes[0], nature: 'fiche_panneau', motif: undefined,
+        cle: 'temp_coeff_pmax_pct_c', cible: { produit_id: 1273, champ: 'temp_coeff_pmax_pct_c' } }] })
+      expect(await screen.findByText('Le panneau n’est plus au catalogue : sa fiche ne peut pas être complétée')).toBeInTheDocument()
+      expect(lu).toHaveBeenCalledWith(1273)
+      expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
+      expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+    } finally { lu.mockRestore() }
   })
 
   it('ACAL700 — la phrase du plafond s’accorde : « 1 perte n’est pas… », « 2 pertes ne sont pas… »', () => {
