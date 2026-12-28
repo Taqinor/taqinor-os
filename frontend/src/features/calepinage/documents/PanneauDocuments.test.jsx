@@ -53,7 +53,6 @@ vi.mock('../commun/useExplications', async (original) => {
   const vrai = await original()
   return { ...vrai, default: () => { const lu = vrai.default(); return registre.force ?? lu } }
 })
-import premierePagePdf from './premierePagePdf'
 vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 import calepinageApi from '../../../api/calepinageApi'
