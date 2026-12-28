@@ -1865,3 +1865,11 @@ Code servi `c3e8de203`, compte Directeur, 1024 px de large, aucun geste enregist
 - [ ] **L5S-239** Le mot « touche » et « cadence » restent à l'écran hors des huit phrases corrigées : « pour cette touche » (case et message du panneau « Fait »), « Touches dues sur la période », « Les touches de la période… », « Les touches affichées… », « Aucune touche sur cette période. », « Taux de joint par touche », « Signatures par nombre de touches consommées », bouton « Arrêter la cadence ». COMPORTEMENT (textes), lot à part.
   Fini quand : la recherche de « touche » et « cadence » dans les textes affichés de `/crm/relances` ne rend rien, et le test du lexique couvre les fichiers d'écran, pas seulement les fichiers de phrases. Preuve : test écran + vue sur l'ERP d'essai.
 
+## 28/12 : test instable du suivi sur main (a fait tomber la PR 1798)
+
+Relecteur neuf (opus, lecture du journal du run 52236799649 et du code de main) : PAS de fuite entre sociétés (filtre société posé sur toutes les requêtes de la route), c'est un ordre de liste non fixé. Défaut ancien (21/09/2026), révélé par le test `DeuxSocietesTests` arrivé avec la PR 1799. Test non rejoué par le relecteur.
+
+- [ ] **L5S-240** (COMPORTEMENT, URGENT, en tête du prochain groupe serveur) Deux relances à égalité (même échéance, même rang, même score, même ordre) changent de place d'un chargement à l'autre : le tri de la file finit sur `ordre`, sans départage unique.
+  À faire : ajouter `pk` en dernier critère dans `cadence_selectors.py:1653` (`trier_file_du_jour`) et `:854` (`relance_etapes_periode`, route `suivi/`). Regarder les trois autres tris sans départage : `cadence_reperes.py:33` (`ordre_prochaine_touche`, choisit LA prochaine étape d'un lead), `cadence_selectors.py:1550`, `exemple_views.py:95`. Ne pas trier les réponses dans le test.
+  Fini quand : un test neuf pose deux étapes à égalité totale et lit l'ordre par identifiant sur `relance-etapes/?scope=all` et sur `suivi/` ; `tests_cockpit_gardes` vert dix fois de suite. Preuve : tests serveur + rejeu répété.
+
