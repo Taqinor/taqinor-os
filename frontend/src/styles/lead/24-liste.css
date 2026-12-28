@@ -246,7 +246,9 @@
   font: inherit;
   cursor: pointer;
 }
-.lv-suite:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .lv-suite:hover { text-decoration: underline; }
+}
 /* Au téléphone, titre et « Voir les N autres » ne sont pas des cartes. */
 @media (max-width: 768px) {
   .lv-table.data-table tr.lv-titre,
