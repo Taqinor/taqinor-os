@@ -18,6 +18,8 @@ export const HISTORIQUE_INTERVALLE_MS = 30 * 1000
 
 export default function useHistoriqueLead(leadId, mode) {
   const [lu, setLu] = useState({ pour: null, entrees: [] })
+  // Lead dont la dernière lecture du journal a échoué : « pas lu » n'est pas « vide ».
+  const [echec, setEchec] = useState(null)
   const idRef = useRef(leadId)
   const enVol = useRef(new Map())
   const lireRef = useRef(null)
@@ -33,7 +35,9 @@ export default function useHistoriqueLead(leadId, mode) {
     // ACAL1243 — lecture d'arrière-plan (ouverture, focus, sondage) : un échec se tait, comme `getLead` dans useLeadDraft.
     api.get(`/crm/leads/${id}/historique/`, { suppressErrorToast: true })
       .then((r) => {
-        if (idRef.current !== id || !Array.isArray(r?.data)) return
+        if (idRef.current !== id) return
+        if (!Array.isArray(r?.data)) { setEchec(id); return }
+        setEchec(null)
         const signature = JSON.stringify(r.data)
         // Chaque recalcul de la conception écrit une ligne « Conception recalculée » à l'historique : un historique qui CHANGE
         // (pas sa première lecture) fait relire la conception une fois — la carte suit même après la fenêtre bornée.
@@ -43,7 +47,7 @@ export default function useHistoriqueLead(leadId, mode) {
         setLu((prev) => (prev.pour === id && JSON.stringify(prev.entrees) === signature
           ? prev : { pour: id, entrees: r.data }))
       })
-      .catch(() => {})
+      .catch(() => { if (idRef.current === id) setEchec(id) })
       .finally(() => {
         enVol.current.delete(id)
         if (etat.rejouer && idRef.current === id) lireRef.current?.(id, false)
@@ -69,5 +73,7 @@ export default function useHistoriqueLead(leadId, mode) {
     return () => { window.removeEventListener('focus', auRetour); retirer() }
   }, [actif, leadId, lire, relirePassif])
 
-  return { historique: lu.pour === leadId ? lu.entrees : [], refreshHistorique }
+  // Un sondage raté APRÈS une lecture réussie ne signale rien : ce qui est à l'écran a été lu.
+  const historiqueNonLu = !!leadId && echec === leadId && lu.pour !== leadId
+  return { historique: lu.pour === leadId ? lu.entrees : [], historiqueNonLu, refreshHistorique }
 }

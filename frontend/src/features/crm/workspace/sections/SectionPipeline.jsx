@@ -520,6 +520,8 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
             <ArbreHistorique
               historique={refData.historique}
               chatterRecent={state.server?.chatter_recent}
+              nonLu={refData.historiqueNonLu}
+              onReessayer={refData.onRelireHistorique}
             />
             {/* RLC2 — sous l'arbre du client, l'histoire du PLAN : chaque
                 ligne dit sa cause. Même jeton de rechargement que la frise

@@ -78,6 +78,9 @@ function WorkspaceSection({ id, title, Icon, collapsed, complete, onToggle, chil
   )
 }
 
+// Jeu toléré sous les bandeaux collants. Plus large (90 px), une section repliée (~45 px) cédait le repère à sa voisine.
+const MARGE_REPERE = 8
+
 export default function SectionsPane({
   state, setField, errors, mode, focusSection = null,
   formId, onSubmit, refData = {},
@@ -223,9 +226,14 @@ export default function SectionsPane({
   // ROUND 5 — un SEUL saut, celui que partage l'onglet Devis : il déplie
   // toujours la section cible (via son en-tête, l'affordance publique) avant
   // de scroller. `jumpTo(target)` reste le geste, à l'identique.
+  // La section demandée reste surlignée tant qu'aucun geste ne reprend la main : une
+  // section courte ou la dernière ne peut pas toujours atteindre le haut de la zone.
+  const cibleRef = useRef(null)
   const jumpTo = useCallback((id, field = null) => {
     const box = scrollRef.current
     if (!box) return
+    cibleRef.current = id
+    setActive(id)
     jumpToField({ section: id, field, root: box })
   }, [])
 
@@ -241,8 +249,13 @@ export default function SectionsPane({
       rafRef.current = null
       const box = scrollRef.current
       if (!box) return
-      const nav = box.querySelector('.lw-secnav')
-      const ref = (nav ? nav.getBoundingClientRect().bottom : box.getBoundingClientRect().top)
+      if (cibleRef.current) { setActive(cibleRef.current); return }
+      // La zone visible commence sous les bandeaux collants : le rail, puis « À compléter ».
+      const haut = box.querySelector('.lw-todo') ?? box.querySelector('.lw-secnav')
+      const ref = (haut ? haut.getBoundingClientRect().bottom : box.getBoundingClientRect().top)
+      // Arrivé au bout du défilement, la dernière section est là même si elle n'atteint pas le haut.
+      const auBout = [box, box.closest('.lw-body')].some((el) => el && el.scrollTop > 0
+        && el.scrollTop + el.clientHeight >= el.scrollHeight - 2)
       // ROUND 5 (hygiène) — le repli valait 'contact' EN DUR : une deuxième
       // vérité sur « quelle est la première section », qui mentirait le jour
       // où le registre changerait de tête. On lit le registre, via une ref
@@ -250,7 +263,7 @@ export default function SectionsPane({
       // ré-attacher à chaque rendu).
       let current = premiereSectionRef.current
       for (const el of box.querySelectorAll('[data-nav-id]')) {
-        if (el.getBoundingClientRect().top - ref <= 90) current = el.dataset.navId
+        if (auBout || el.getBoundingClientRect().top - ref <= MARGE_REPERE) current = el.dataset.navId
       }
       setActive(current)
     })
@@ -269,6 +282,16 @@ export default function SectionsPane({
   }, [onScroll])
 
   useEffect(() => () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }, [])
+
+  // Molette, doigt, souris ou clavier : le surlignage repart de ce qui est à l'écran. Et une autre
+  // fiche ne garde pas la cible de la précédente.
+  useEffect(() => {
+    cibleRef.current = null
+    const liberer = () => { cibleRef.current = null }
+    const gestes = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+    gestes.forEach((g) => window.addEventListener(g, liberer, true))
+    return () => gestes.forEach((g) => window.removeEventListener(g, liberer, true))
+  }, [state.leadId])
 
   // QX25/VX223 — ouverture directe sur une section (prop `focusSection` ou clé
   // sessionStorage ciblant CE lead), une seule fois.

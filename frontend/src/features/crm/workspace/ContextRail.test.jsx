@@ -9,6 +9,8 @@ import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
 import recordsApi from '../../../api/recordsApi'
+import ventesApi from '../../../api/ventesApi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 expect.extend(axeMatchers)
 
@@ -53,7 +55,15 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 // T2-02 — l'onglet Visite peut s'ouvrir par lien : son contenu n'est pas l'objet ici.
-vi.mock('./VisiteTab', () => ({ default: () => <div data-testid="visite-tab" /> }))
+// La doublure affiche ce que le rail lui passe et offre « constat noté ».
+vi.mock('./VisiteTab', () => ({
+  default: ({ leadId, exemple, datePrevue, onConstat }) => (
+    <div data-testid="visite-tab">
+      {`lead ${leadId} · exemple ${exemple} · prévue ${datePrevue}`}
+      <button type="button" onClick={onConstat}>constat noté</button>
+    </div>
+  ),
+}))
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 beforeEach(() => { try { sessionStorage.clear() } catch { /* noop */ } })
@@ -255,5 +265,104 @@ describe('LW35 — ContextRail : axe-core, aucune violation critique', () => {
     await screen.findByText('DEV-2026-001')
     const results = await axe(container)
     expect(results).toHaveNoViolations()
+  })
+})
+
+describe('Rail de droite — ce qu’il transmet et ce qu’il écoute', () => {
+  it('l’onglet Visite reçoit le lead, le drapeau d’essai et la date prévue ; un constat rafraîchit la fiche', async () => {
+    const user = userEvent.setup()
+    const onAction = vi.fn()
+    const state = leadState({ exemple: true, visite_prevue_le: '2026-04-02' })
+    renderWithStore(<ContextRail {...baseProps({ state, onAction })} />)
+    await user.click(screen.getByRole('tab', { name: /visite/i }))
+    expect(screen.getByTestId('visite-tab')).toHaveTextContent('lead 7 · exemple true · prévue 2026-04-02')
+    await user.click(screen.getByRole('button', { name: 'constat noté' }))
+    expect(onAction.mock.calls).toEqual([['refresh']])
+  })
+
+  it('« lw:open-note-composer » revient sur l’historique et met le curseur dans la note', async () => {
+    const user = userEvent.setup()
+    renderWithStore(<ContextRail {...baseProps({ state: { ...leadState(), composer: { noteBody: '', fichiers: [] } } })} />)
+    await user.click(screen.getByRole('tab', { name: 'Activités' }))
+    window.dispatchEvent(new CustomEvent('lw:open-note-composer'))
+    await waitFor(() => expect(document.activeElement).toHaveClass('chatter-note-input'))
+    expect(screen.getByRole('tab', { name: 'Historique' })).toHaveAttribute('data-state', 'active')
+  })
+})
+
+// La conception arrive du réseau APRÈS la zone de note : sa carte ne doit rien
+// pousser. jsdom ne mesure pas de hauteur ; on lit l'ordre dans la page.
+describe('Rail de droite — la note garde sa place quand la conception arrive', () => {
+  const avant = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+  // Tout ce qui précède la note dans le rail, ancêtres exclus.
+  const auDessus = (note) => [...screen.getByTestId('lw-context-rail').querySelectorAll('*')]
+    .filter((el) => !el.contains(note) && avant(el, note))
+
+  it('la carte Conception est sous la note et le journal, et rien ne s’insère au-dessus', async () => {
+    let servir
+    const lecture = vi.spyOn(ventesApi, 'getConceptionLead')
+      .mockImplementation(() => new Promise((res) => { servir = res }))
+    try {
+      renderWithStore(<ContextRail {...baseProps()} />)
+      await screen.findByRole('tab', { name: /Activités \(1\)/ })
+      await waitFor(() => expect(servir).toBeTypeOf('function'))
+      const note = document.querySelector('.chatter-note-input')
+      expect(screen.queryByTestId('carte-conception')).toBeNull()
+      const precedents = auDessus(note)
+      servir({ data: exempleContrat('ventes', 'conception_lead') })
+      const carte = await screen.findByTestId('carte-conception')
+      expect(avant(note, carte)).toBe(true)
+      expect(avant(document.querySelector('.lw-context-timeline'), carte)).toBe(true)
+      expect(document.querySelector('.lw-context-timeline').contains(carte)).toBe(false)
+      expect(auDessus(note)).toEqual(precedents)
+    } finally {
+      lecture.mockRestore()
+    }
+  })
+})
+
+describe('ContextRail — compteurs non lus', () => {
+  const delaiDepasse = () => Promise.reject({ code: 'ECONNABORTED' })
+
+  it('lecture ratée : les deux nombres sont nommés « Non chargé », « Réessayer » les relit', async () => {
+    recordsApi.getActivities.mockImplementationOnce(delaiDepasse)
+    recordsApi.getAttachments.mockImplementationOnce(delaiDepasse)
+    renderWithStore(<ContextRail {...baseProps()} />)
+    await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités, nombre de pièces/)).toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: 'Activités' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Activités (1)' })).toBeInTheDocument())
+    expect(screen.getByRole('tab', { name: 'Pièces (1)' })).toBeInTheDocument()
+    expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
+  })
+
+  it('le nombre du lead précédent ne reste pas quand la lecture du suivant échoue', async () => {
+    const { rerender } = renderWithStore(<ContextRail {...baseProps()} />)
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Activités (1)' })).toBeInTheDocument())
+    recordsApi.getActivities.mockImplementation(delaiDepasse)
+    rerender(<Provider store={makeStore()}><ContextRail {...baseProps({ state: leadState({ id: 8 }) })} /></Provider>)
+    await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités/)).toBeInTheDocument())
+    expect(screen.queryByRole('tab', { name: 'Activités (1)' })).not.toBeInTheDocument()
+    recordsApi.getActivities.mockImplementation(() => Promise.resolve({ data: [{ id: 1, done: false }, { id: 2, done: true }] }))
+  })
+})
+
+describe('Rail de droite — un compteur non lu ne pousse pas la note', () => {
+  it('l’échec arrive tard : rien de neuf avant la note, le signalement vient après', async () => {
+    let rater
+    recordsApi.getActivities.mockImplementationOnce(() => new Promise((_, reject) => { rater = reject }))
+    renderWithStore(<ContextRail {...baseProps()} />)
+    const rail = screen.getByTestId('lw-context-rail')
+    const note = rail.querySelector('.chatter-note-input')
+    const avantLaNote = () => [...rail.querySelectorAll('*')].filter((el) => !el.contains(note)
+      && (note.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING))
+    const avant = avantLaNote()
+
+    await waitFor(() => expect(rater).toBeTypeOf('function'))
+    rater({ code: 'ECONNABORTED' })
+
+    const signal = await screen.findByText(/Non chargé : nombre d’activités/)
+    expect(avantLaNote()).toEqual(avant)
+    expect(note.compareDocumentPosition(signal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 })

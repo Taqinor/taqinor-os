@@ -20,7 +20,7 @@ import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
-import { useFocusedRecordShortcuts, LEAD_STAGE_SHORTCUTS, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
+import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
 import { COLD_STAGE, RAISON_WHATSAPP_OPPOSE, isStageMoveBackward } from '../stages'
@@ -42,6 +42,7 @@ import { devisIntent } from './devisTabLogique'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
+import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
 import QuestionnaireDialog from './QuestionnaireDialog'
@@ -139,6 +140,20 @@ function SaveChip({ saveState, saveError, errorField, onRetry }) {
   return null
 }
 
+// Aides de `lireReferentiels`, posées ici (hors du composant) : une liste lue ou non lue tient le bandeau à jour.
+function lireListe(nom, charger, poser, setRefNonLus, seulement) {
+  if (seulement && !seulement.includes(nom)) return
+  charger()
+    .then((rows) => { poser(rows); setRefNonLus((l) => l.filter((x) => x !== nom)) })
+    .catch(() => setRefNonLus((l) => (l.includes(nom) ? l : [...l, nom])))
+}
+// ENF15 : référentiels paginés (PAGE_SIZE 50) — lecture COMPLÈTE, pas la seule page 1.
+function lireTout(get) {
+  return fetchAllPages((page, { page_size: pageSize } = {}) =>
+    get({ page, page_size: pageSize }).then((r) => r.data))
+    .then((rows) => (Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((x) => !x.archived))
+}
+
 export default function LeadWorkspace({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
@@ -226,16 +241,16 @@ export default function LeadWorkspace({
   const [motifOptions, setMotifOptions] = useState([])
   const peutAssignables = useCanListAssignableUsers() // ADRG113 — sinon 403 (Viewer)
 
-  useEffect(() => {
-    if (peutAssignables) crmApi.getAssignableUsers().then((r) => setUsers(r.data.results ?? r.data)).catch(() => {})
-    // ENF15 : référentiels paginés (PAGE_SIZE 50) — lecture COMPLÈTE, pas la seule page 1.
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
-      crmApi.getTags({ page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => setTagOptions((Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((t) => !t.archived))).catch(() => {})
-    fetchAllPages((page, { page_size: pageSize } = {}) =>
-      crmApi.getMotifsPerte({ page, page_size: pageSize }).then((r) => r.data))
-      .then((rows) => setMotifOptions((Array.isArray(rows) ? rows : (rows?.results ?? [])).filter((m) => !m.archived))).catch(() => {})
+  // Listes dont la lecture a échoué : nommées dans un bandeau, avec « Réessayer » (qui ne relit qu'elles).
+  const [refNonLus, setRefNonLus] = useState([])
+  const lireReferentiels = useCallback((seulement) => {
+    lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
+    lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
+    if (peutAssignables) {
+      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers, setRefNonLus, seulement)
+    }
   }, [peutAssignables])
+  useEffect(() => { lireReferentiels() }, [lireReferentiels])
   // Racine de la fiche : les raccourcis (d/n/1-4, J/K) se taisent dès qu'une
   // boîte ouverte ne la contient pas (satellite posé par-dessus — incident
   // 02/10/2026, voir dialogueParDessus).
@@ -243,7 +258,7 @@ export default function LeadWorkspace({
   // Historique du lead — relu à l'ouverture (`chatter_recent` n'est que le premier rendu), au retour au premier plan, à
   // intervalle calme et à l'arrivée d'une notification de CE lead (useHistoriqueLead) ; `refreshHistorique` reste le geste
   // des actions de l'utilisateur (note, appel, épingle).
-  const { historique, refreshHistorique } = useHistoriqueLead(leadId, mode)
+  const { historique, historiqueNonLu, refreshHistorique } = useHistoriqueLead(leadId, mode)
 
   // ERR-QAH-CRM-HISTORIQUE-VIDE-RELANCE — un autosave RÉUSSI (« Relance le »,
   // responsable, tout champ suivi) écrit côté serveur une entrée de chatter
@@ -509,15 +524,12 @@ export default function LeadWorkspace({
       // SET_FIELD, débouncé/flushé par le moteur comme toute autre frappe.
       case 'set-field': return setField(payload.key, payload.value)
       // LW16-wire — StageControl (transitions non-SIGNED) : passe TOUJOURS par
-      // le moteur `changeStage` (flush-puis-PATCH dédié, LW23 s'en sert déjà
-      // pour 1-4) ; un recul de funnel refusé (400) surface un toast — géré
-      // à l'INTÉRIEUR de `changeStage` (useLeadDraft.js), un seul endroit
-      // pour les DEUX appelants (raccourci clavier + StageControl).
+      // le moteur `changeStage` (flush-puis-PATCH dédié) ; un recul de funnel
+      // refusé (400) surface un toast — géré à l'INTÉRIEUR de `changeStage`
+      // (useLeadDraft.js).
       // ORDRE FONDATEUR 2026-08-01 — un recul est désormais possible, sous
-      // confirmation. La QUESTION se pose ici et pas dans StageControl :
-      // c'est le seul point par lequel passent les DEUX entrées du contrôle
-      // (le menu d'étape ET les raccourcis « 1-4 »), et StageControl reste ce
-      // que son contrat annonce — un déclencheur qui ne patche jamais.
+      // confirmation. La QUESTION se pose ici et pas dans StageControl, qui
+      // reste ce que son contrat annonce — un déclencheur qui ne patche jamais.
       case 'change-stage': return changeStageConfirme(payload)
       // 'apply-card' : volontairement inerte pour l'instant (hors périmètre).
       // Un `refresh` générique ne change pas la relance : fiche + historique seulement, aucun bump
@@ -702,18 +714,14 @@ export default function LeadWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ne réagit qu'au VRAI changement de lead (state.leadId après LOAD_LEAD), jamais à chaque frappe du nom (D-ENF22)
   }, [mode, state.leadId])
 
-  // ── LW23 : registre de raccourcis propre (d/n/1-4) ────────────────────────
+  // ── LW23 : registre de raccourcis propre (d/n) ────────────────────────
   // (`a` archiver RETIRÉ — incident 02/10/2026, voir doArchive.) `d` focus le
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
   // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
-  // — DOIT écouter), `1`-`4` = StageControl (LEAD_STAGE_SHORTCUTS, jamais
-  // SIGNED/COLD). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
+  // — DOIT écouter). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
-  // Les touches 1-4 appartiennent à StageControl (il s'enregistre lui-même,
-  // StageControl.jsx — critique Fable #5 : la double inscription exécutait
-  // chaque changement d'étape DEUX fois : double PATCH, double toast).
   const focusedHandlers = useMemo(() => ({
     d: () => { document.querySelector('.ap-trigger')?.focus() },
     n: () => { window.dispatchEvent(new CustomEvent('lw:open-note-composer', { detail: { leadId } })) },
@@ -914,8 +922,10 @@ export default function LeadWorkspace({
         // est lui DANS le FadeSwap (children ci-dessous) — masqué comme le
         // reste du corps tant que `showSkeleton` est vrai, remplacé par son
         // propre squelette (avatar + 3 lignes) le temps du GET détail.
+        // Le squelette ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que
+        // l'étape est connue (ligne de la liste), la fiche est lisible et reste à l'écran.
         <FadeSwap
-          loading={showSkeleton}
+          loading={showSkeleton && !stageCourant}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
@@ -954,7 +964,7 @@ export default function LeadWorkspace({
                 // commercial) lit le MÊME historique que TimelineTab —
                 // aucun fetch supplémentaire, même précédence LW30/LW41
                 // (repli chatter_recent du GET lead dans le composant).
-                historique,
+                historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
                 // F4 — voir la déclaration de relanceVersion plus haut.
                 relanceVersion,
                 // MRY32 — la frise de la fiche (CadenceFrise, via
@@ -976,6 +986,7 @@ export default function LeadWorkspace({
                 state={state}
                 users={users}
                 historique={historique}
+                historiqueNonLu={historiqueNonLu}
                 refreshHistorique={refreshHistorique}
                 onAction={onAction}
                 // Câblage moteur (demande lane 3) : composer/wa vivent dans le
@@ -1000,6 +1011,7 @@ export default function LeadWorkspace({
               state={state}
               users={users}
               historique={historique}
+              historiqueNonLu={historiqueNonLu}
               refreshHistorique={refreshHistorique}
               onAction={onAction}
               dispatch={draft.dispatch}
@@ -1010,6 +1022,14 @@ export default function LeadWorkspace({
             />
           </SheetContent>
         </Sheet>
+      )}
+
+      {/* Arrive après le premier affichage : SOUS le corps, pour ne pousser ni la note ni le reste. */}
+      {refNonLus.length > 0 && (
+        <div className="lw-banner lw-banner--warning lw-banner--bas">
+          <NonCharge quoi={['tags', 'motifs de perte', 'responsables'].filter((n) => refNonLus.includes(n)).join(', ')}
+            onReessayer={() => lireReferentiels(refNonLus)} />
+        </div>
       )}
 
       {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail

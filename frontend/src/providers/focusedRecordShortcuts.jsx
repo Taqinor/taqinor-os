@@ -22,21 +22,7 @@
 // cette tâche corrige par ailleurs : la cheatsheet promettait déjà des
 // raccourcis identiques à tous les rôles sans jamais les adapter).
 import { createContext, useContext, useEffect, useState } from 'react'
-import { PIPELINE_STAGES, STAGE_LABELS } from '../features/crm/stages'
 import { isTypingTarget } from './shortcuts'
-
-// VX248 — 4 touches de stage = les transitions du QUOTIDIEN commercial
-// (Nouveau → Contacté → Devis envoyé → Relance). SIGNED exige le dialogue
-// d'acceptation (devis + option, jamais un PATCH direct — même garde que
-// LeadForm.handleSubmit) ; COLD est un abandon délibéré. Ni l'un ni l'autre
-// ne reçoit de raccourci à une touche. Labels dérivés de STAGE_LABELS —
-// JAMAIS un libellé en dur (règle #2 — les clés viennent de STAGES.py).
-// eslint-disable-next-line react-refresh/only-export-components -- constante co-localisée, pas un composant (D-ENF22)
-export const LEAD_STAGE_SHORTCUTS = PIPELINE_STAGES.slice(0, 4).map((stage, i) => ({
-  key: String(i + 1),
-  stage,
-  label: `Étape : ${STAGE_LABELS[stage]}`,
-}))
 
 // VX248 — `roles` est un filtre d'AFFICHAGE de la cheatsheet (regroupement
 // « Pour votre rôle » d'abord), calqué sur la même classification que
@@ -59,7 +45,7 @@ export const FOCUSED_RECORD_SHORTCUTS = {
       // focus le composer (événement `lw:open-note-composer`, cf.
       // features/crm/workspace/LeadWorkspace.jsx).
       { key: 'n', label: "Noter (bascule sur l'onglet Historique)" },
-      ...LEAD_STAGE_SHORTCUTS,
+      // Aucune touche ne change l'étape (27/12/2026) : « Changer l'étape ».
     ],
   },
   devisDetail: {
@@ -151,7 +137,7 @@ export function useFocusedRecordShortcuts(screenId, handlers, enabled = true, { 
    PAR-DESSUS la fiche lead, qui reste montée avec son écouteur `window`. Une
    frappe hors champ texte dans ce panneau (après un clic sur un bouton, une
    case, un sélecteur) atteignait les raccourcis de la fiche : « a » archivait
-   le lead, « 1 »-« 4 » changeaient son étape. Règle sûre par défaut : si une
+   le lead, des chiffres changeaient son étape. Règle sûre par défaut : si une
    boîte de dialogue ouverte ne contient PAS l'écran, c'est qu'un autre écran
    est posé par-dessus — les touches de la fiche se taisent. (Une fiche
    elle-même ouverte au-dessus d'une autre boîte perd aussi ses raccourcis :
