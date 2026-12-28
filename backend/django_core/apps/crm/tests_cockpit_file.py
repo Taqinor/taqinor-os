@@ -731,16 +731,28 @@ class GroupesServisTests(_Base):
 
     def test_une_cloture_joint_puis_annulee_ne_nous_attend_pas(self):
         """L5S-061 — « Annuler » retire l'issue : le client ne nous attend
-        plus, l'étape rouverte reprend son groupe."""
-        etape = self._etape(_a(0, 16))
-        RelanceEtape.objects.filter(pk=etape.pk).update(created_at=_a(-1))
+        plus, l'étape rouverte reprend son groupe et (L5S-275) son RANG, au
+        milieu de trois étapes du même groupe."""
+        posees = [self._etape(_a(0, heure), lead=lead) for heure, lead in (
+            (14, self._lead()), (15, self.lead), (16, self._lead()))]
+        RelanceEtape.objects.filter(pk__in=[e.pk for e in posees]).update(
+            created_at=_a(-1))
+        etape = posees[1]
+        avant = self._rang_de(etape)
+        self.assertEqual(avant, (fs.AUJOURDHUI, 1, [e.pk for e in posees]))
         base = f'/api/django/crm/relance-etapes/{etape.pk}'
         for geste, corps in (('fait', {'outcome': 'joint'}), ('annuler', {})):
             resp = self.api.post(f'{base}/{geste}/', corps, format='json')
             self.assertEqual(resp.status_code, 200, resp.data)
-        groupes = {ligne['id']: ligne['groupe']
-                   for ligne in self._get()['results']}
-        self.assertEqual(groupes[etape.pk], fs.AUJOURDHUI)
+        self.assertEqual(self._rang_de(etape), avant)
+
+    def _rang_de(self, etape):
+        """``(groupe, rang dans le groupe, étapes du groupe)`` de la file."""
+        lignes = self._get()['results']
+        [groupe] = [ligne['groupe'] for ligne in lignes
+                    if ligne['id'] == etape.pk]
+        ids = [ligne['id'] for ligne in lignes if ligne['groupe'] == groupe]
+        return groupe, ids.index(etape.pk), ids
 
     def test_la_frise_d_une_fiche_porte_les_memes_groupes(self):
         self._etape(_a(-1))
