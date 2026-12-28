@@ -404,11 +404,14 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
   // rive, obstacles, seuil solaire, module trop grand, pan au nord : `causeDuToitVide`) ; sinon elle ne l'invente pas —
   // jamais « vérifiez ce contour » sur un contour juste (toit de 3 × 1,5 m vidé par un retrait de 0,80 m).
   const cause = tient === 0 ? causeDuToitVide(besoin?.note) : null
+  // F3 — le kWc des panneaux qui tiennent, à la puissance d'UN panneau (comme « Le plus ») : le prorata donnait 10,7249… (10,72).
+  const wattCible = cible?.watt ?? cible?.moduleWc
+  const kwcTient = !(tient > 0) ? null : wattCible > 0 ? (tient * wattCible) / 1000 : cible.kwc != null ? (cible.kwc * tient) / cible.panneaux : null
   const ligneTaille = tient == null ? null : tient === 0 ? [
     cause ? `${rienNeTient(etat.pan)} : ${cause}` : `${rienNeTient(etat.pan)} avec les réglages actuels (retraits, obstacles, taille du module)`,
     `${cible.panneaux} cible (${sourceCible})`, etat.pan?.ailleurs || null,
   ].filter(Boolean).join(' · ') : [
-    compte(tient), cible.kwc != null ? fmtKwc((cible.kwc * tient) / cible.panneaux) : null, portee,
+    compte(tient), kwcTient != null ? fmtKwc(kwcTient) : null, portee,
     `${cible.panneaux} cible (${sourceCible})`, `${cible.panneaux - tient} de moins que la cible`,
   ].filter(Boolean).join(' · ')
   // ACAL1917 / ACAL1514 — LA part de la consommation de chaque carte, SERVIE à SA taille par une seule fonction serveur (part

@@ -87,7 +87,10 @@ export const Combobox = forwardRef(function Combobox(
   // VX128 — id de l'option active suivant le curseur clavier, posé sur
   // `aria-activedescendant` du champ de recherche : NVDA/VoiceOver annoncent
   // enfin l'option survolée en parcourant la liste (0 occurrence avant).
-  const activeOptId = filtered[cursor] ? `${listId}-opt-${cursor}` : undefined
+  // Tant que la recherche est en vol, `filtered` est encore la réponse PRÉCÉDENTE, que l'écran ne montre plus : aucune option
+  // courante, donc ni Entrée ni Tab ne choisissent.
+  const courante = loading ? null : filtered[cursor]
+  const activeOptId = courante ? `${listId}-opt-${cursor}` : undefined
 
   useEffect(() => {
     if (open) requestAnimationFrame(() => inputRef.current?.focus())
@@ -113,15 +116,14 @@ export const Combobox = forwardRef(function Combobox(
       setCursor((c) => Math.max(c - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      pick(filtered[cursor])
+      pick(courante)
     } else if (e.key === 'Escape') {
       setOpen(false)
     } else if (e.key === 'Tab' && !e.shiftKey) {
       // VX238(b) — Tab sélectionne l'option courante SANS bloquer la
       // tabulation (pas de preventDefault) : le focus continue naturellement
       // vers le champ suivant au lieu de blur à vide en perdant la recherche.
-      const opt = filtered[cursor]
-      if (opt && !opt.disabled) pick(opt)
+      pick(courante)
     }
   }
 

@@ -137,7 +137,7 @@ def simulees(company, *, lead_id=None, devis_id=None, calepinage_id=None):
                                      **portee).order_by('pk')
 
 
-def tour_depuis(valeurs, dernier):
+def _tour_depuis(valeurs, dernier):
     """``valeurs`` en un tour complet qui commence juste après ``dernier`` (``None`` : dans l'ordre)."""
     valeurs = sorted(valeurs)
     if dernier is None:
@@ -151,7 +151,7 @@ def societes_de_la_nuit(societes):
     from django.core.cache import cache
 
     par_pk = {societe.pk: societe for societe in societes}
-    for pk in tour_depuis(par_pk, cache.get(CLE_SOCIETE_COMMENCEE)):
+    for pk in _tour_depuis(par_pk, cache.get(CLE_SOCIETE_COMMENCEE)):
         cache.set(CLE_SOCIETE_COMMENCEE, pk, DUREE_REPRISE_S)
         yield par_pk[pk]
 
@@ -169,7 +169,7 @@ def juger(company, *, ranger=True, reprendre=False, **portee):
     changees = []
     pks = list(simulees(company, **portee).values_list('pk', flat=True))
     if reprendre:
-        pks = tour_depuis(pks, cache_societe.get(company.pk, CLE_REPRISE))
+        pks = _tour_depuis(pks, cache_societe.get(company.pk, CLE_REPRISE))
 
     def vu(pk):
         if reprendre:

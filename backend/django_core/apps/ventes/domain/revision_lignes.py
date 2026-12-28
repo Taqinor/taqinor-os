@@ -72,6 +72,8 @@ MATERIEL_DE_STRUCTURE = re.compile(r'\b(?:rail|support|fixation|socle)s?\b')
 #: Lot 93 — le rang, dans :data:`MOTS_DU_GENRE`, d'une fixation vendue sous un article sans rôle (« Rails de montage »).
 RANG_FIXATION = 4
 NOM_DE_FIXATION = re.compile(r'(?:kits? (?:de |d.)?)?(?:rail|support(?! technique)|fixation)s?\b')
+#: Critique du lot 93 — « Fixation et pose des panneaux » vend aussi la main d'œuvre (rang 1 des genres).
+ET_LA_POSE = re.compile(r'\bet (?:la |l.)?(?:pose|installation|montage)\b')
 #: Ce qui, dit AVANT le mot d'entretien, est le vrai sujet (« Panneau 715 W, entretien inclus »).
 SUJET_AVANT = re.compile(MATERIEL.pattern + '|' + '|'.join(genre.pattern for genre in GENRES_PAR_LE_NOM))
 
@@ -240,6 +242,8 @@ def _double_possible(ligne, autres, marche):
     articles soient classés ou non (deux protections : au moins un appareil commun, au même côté) ; ``''`` sinon."""
     genre = _genre(ligne, marche)
     if genre and genre[0] == RANG_FIXATION:
+        if ET_LA_POSE.search(_nom(ligne)) and not any((_genre(li, marche) or ('',))[0] == 1 for li in autres):
+            return ''
         return next((autre.designation for autre in autres if _tient_les_panneaux(autre, marche)), '')
     for autre in autres if genre else ():
         sien = _genre(autre, marche)

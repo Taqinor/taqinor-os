@@ -149,8 +149,10 @@ export function pansFrais(resultat) {
 // `affichageErp.ts::productionServie`), la production de la conception devient le P50 (`source: 'simulation'`) et l'économie
 // servie — calculée sur l'AUTRE production — est retirée (« économie : à la mise à jour du devis »). Rien n'est calculé ici.
 export function chiffrageAvecSimulation(chiffrage, p50, duree = null, kwc = null, ombres = null,
-  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false, pans = null } = {}) {
+  { couverture = null, consommation = null, conceptionDite = false, repondu = false, productionDuRapport = false, pans = null, aEnregistrer = false } = {}) {
   const dite = conceptionDite ? { conception_dite: true } : {}
+  // F2 — retouche non enregistrée : rien n'est simulé pour cette pose, et l'outil dit quoi faire (« enregistrez pour recalculer »).
+  if (p50 == null && chiffrage && aEnregistrer) return { ...chiffrage, simulation: { a_jour: false, a_enregistrer: true } }
   if (p50 == null) return chiffrage && repondu ? { ...chiffrage, simulation: { a_jour: false, ...dite } } : chiffrage ?? null
   const kwcConception = chiffrage?.kwc?.etat === 'servi' ? nombre(chiffrage.kwc.valeur) : null
   const duRapport = productionDuRapport && memeTaille(kwcConception, kwc) ? {
@@ -233,10 +235,13 @@ export function useSimulationEtDuree(calepinageId, rechargerLe) {
   useRelectureTantQueSimulation(enCours.source === source && enCours.vrai, lire, source)
   const modifiee = usePoseModifiee(calepinageId)
   // Le chiffre affiché est celui de la version de la pose affichée : après un enregistrement, l'ancien ne reste pas « à jour ».
-  return etat.cle === calepinageId && etat.source === source && !modifiee ? etat : SANS_SIMULATION
+  if (modifiee) return A_ENREGISTRER
+  return etat.cle === calepinageId && etat.source === source ? etat : SANS_SIMULATION
 }
 // `resultat` : le résultat servi (`GET resultat/`) de la pose affichée, tel quel ; `null` tant qu'il n'a pas répondu.
 const SANS_SIMULATION = { p50: null, duree: null, kwc: null, ombres: null, resultat: null, cle: null }
+// F2 — la pose affichée diffère du document enregistré : aucun chiffre, et la raison.
+const A_ENREGISTRER = { ...SANS_SIMULATION, aEnregistrer: true }
 
 /* ACAL2155 — la simulation repart parce que la conception a changé : la cause SERVIE (`motif`, la même phrase que la note de
    calcul) est nommée. Sans cause servie, `null` : l'écran garde sa phrase générale. Rien d'inventé. */

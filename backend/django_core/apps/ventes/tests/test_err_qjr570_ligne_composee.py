@@ -1191,6 +1191,23 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 self.assertTrue(bilan['total_ttc_avant'] and bilan['total_ttc_apres'])
                 transaction.set_rollback(True)
 
+    def test_lot93_fixation_et_pose_ne_part_que_si_les_deux_sont_deja_vendues(self):
+        """Critique du lot 93 — « Fixation et pose des panneaux » vend aussi la main d'œuvre : elle part
+        quand la version vend le kit ET l'installation ; sans installation, elle reste (la pose serait perdue)."""
+        from django.db import transaction
+
+        kit, ligne = 'Kit fixation toiture', 'Fixation et pose des panneaux'
+        pose = {'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': True}}]}
+        for catalogue, reste in (((kit, 'Installation'), False), ((kit,), True)):
+            with self.subTest(catalogue=catalogue), transaction.atomic():
+                devis, bilan = self._reviser_avec('res_batterie_avec', {ligne: {}}, catalogue, pose=pose)
+                noms = set(devis.lignes.values_list('designation', flat=True))
+                self.assertEqual({'Installation' in noms, kit in noms}, {not reste, True}, noms)
+                self.assertEqual(ligne in noms, reste)
+                self.assertEqual([li['motif'] for li in bilan['lignes_changees'] if li['designation'] == ligne],
+                                 [] if reste else ['retirée : faisait double avec « %s »' % kit])
+                transaction.set_rollback(True)
+
     def test_lot93_une_structure_en_remplace_une_autre(self):
         """Lot 93, P2 — la révision qui compose une structure retire l'ancienne d'une autre matière : une seule reste,
         aux panneaux de la version, et le retrait est dit."""
