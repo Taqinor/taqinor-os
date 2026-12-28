@@ -301,6 +301,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             self.request.user, self.request.user.company)
         return qs.filter(lead_id__in=visibles.values('id'))
 
+    @file_suivi.servir_les_reponses_courtes
     def list(self, request, *args, **kwargs):
         """File « Relances du jour ». ``?scope=overdue|today|all`` (défaut
         today) + ``?owner=<id>``.
@@ -325,9 +326,6 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         # CI #997 (fuzz) — ``lead`` / ``owner`` entiers : « null » faisait 500.
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
-        courte = file_suivi.reponse_courte(request, lead_id, owner)
-        if courte is not None:
-            return Response(courte)
         exemples, qs = self.touches_listees(lead_id, owner)
         complete, rangee = request.query_params.get('scope') == 'all', None
         if complete and lead_id is None:

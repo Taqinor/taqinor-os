@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import contextlib
 import datetime
+import functools
 import json
 import re
 from dataclasses import dataclass
@@ -19,6 +20,7 @@ from django.db.models import (
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
+from rest_framework.response import Response
 
 from core.dates import aujourd_hui_local
 
@@ -820,6 +822,21 @@ def reponse_courte(request, lead_id, owner):
     if compte:
         return _compter_depuis(qs, depuis, timezone.now())
     return ordre_de_la_file(qs, company, timezone.now())
+
+
+def servir_les_reponses_courtes(liste):
+    """Décore ``list`` de la file : ``?compte=1`` et ``?ordre=1`` sont servis
+    ICI. Le corps de ``list`` ne rend que la liste, seule forme que la garde
+    des formes d'API (``check_api_shapes``) doit y lire."""
+    @functools.wraps(liste)
+    def enveloppe(self, request, *args, **kwargs):
+        courte = reponse_courte(
+            request, entier_param(request, 'lead'),
+            entier_param(request, 'owner'))
+        if courte is not None:
+            return Response(courte)
+        return liste(self, request, *args, **kwargs)
+    return enveloppe
 
 
 # ── L5S-203 — l'ordre de la file, pour la fiche ────────────────────────────
