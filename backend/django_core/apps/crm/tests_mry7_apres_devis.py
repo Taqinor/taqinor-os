@@ -163,6 +163,20 @@ class PanneDeLaPlanificationTests(_Base):
         self._envoyer_en_panne(devis)
         self.assertEqual([e.libelle for e in self._ouvertes()], [LIB_REFUS])
 
+    def test_la_panne_avant_la_planification_laisse_aussi_une_suite(self):
+        """La lecture du prédécesseur accepté tombe : même filet."""
+        initialiser_plan_relance(
+            self.lead, self.acteur, depart=ENVOI, cadence='contact')
+        devis = self._devis('DEV-MRY7-0022')
+        with mock.patch(
+                'apps.crm.receivers_cadence._a_un_predecesseur_accepte',
+                side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.crm', level='WARNING'):
+            self._envoyer(devis)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'envoye')
+        self.assertEqual([e.libelle for e in self._ouvertes()], [LIB_REFUS])
+
     def test_le_renvoi_apres_la_panne_ne_double_pas(self):
         devis = self._devis('DEV-MRY7-0021')
         self._envoyer_en_panne(devis)

@@ -217,12 +217,14 @@ def _planifier_apres_devis_on_devis_sent(sender, devis, user, ancien_statut,
         # cadence de relance commerciale ne s'ouvre ; une seule tâche
         # interne « faire signer l'avenant » est posée. Prédécesseurs lus
         # par les sélecteurs ventes (jamais ses modèles).
-        if _a_un_predecesseur_accepte(devis):
-            poser_tache_avenant(lead, devis, user)
-            return
+        # L5S-051 — la lecture du prédécesseur et la tâche d'avenant sont
+        # DANS le rattrapage : leur panne aussi pose « Décider la suite ».
         try:
             with transaction.atomic():
-                _ouvrir_suivi_de_proposition(lead, devis, user)
+                if _a_un_predecesseur_accepte(devis):
+                    poser_tache_avenant(lead, devis, user)
+                else:
+                    _ouvrir_suivi_de_proposition(lead, devis, user)
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
                 "MRY7: cadence après devis non planifiée (devis #%s)",
