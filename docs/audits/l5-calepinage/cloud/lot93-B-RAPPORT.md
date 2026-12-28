@@ -10,7 +10,10 @@
 | M4 teintes, ombre, faîte (ACAL1838/1839) | `0a49a0aa58`, `1eab733c0c` ; T2 le reprend |
 | Contrôle « encore en chargement » du banc (ACAL1806) | fait, `62d97665f7` ; planches à rejouer et à regarder en dernier |
 | L3, L4, L6 | faits, `2e693b5947`, `a5847ead7d`, `6b81da9ba1` |
-| Q2, Q3 (N2), Q5, T1 à T6, Q6, M1 à M3, M5, M6 | à faire |
+| **W1** coin double au tracé | fait : un appui sur la pastille d’un coin déjà posé (14 px d’écran, la même tolérance que la fermeture sur le premier coin) n’ajoute rien, au doigt comme à la souris, et l’écran le dit. Test « L94 (W1) » rouge (3 sommets) puis vert. **La spec tactile iPhone 13 WebKit n’est pas jouée ici (navigateur absent).** Pour cloud A : fusionner aussi les sommets consécutifs confondus au serveur, pour les documents déjà enregistrés ou les autres entrées |
+| **T1** carte des contrôles sans défilement | fait : quand elle déborde, la carte se resserre par paliers (groupes repliés sur une rangée, « Le devis portera » sur une ligne, puis détails sur une ligne, entiers en info-bulle). Mesuré ici sur 1222, contrôles servis par le banc : 6 à 9 points dont 2 bloquants, cadre 740 et 796 → 0 px (746 / 740 avant à 6 points) ; 7 points, devis lié, cadre 680 → 0 px. 752, 853 et 981 n'existent pas ici. Limite : 9 points + devis lié + cadre 680 déborde encore de 53 px. Test : « Rejeu 20 » |
+| T4, boutons « Régler » collés | fait : 36 px peints, 9 px entre deux, cible de 44 px gardée. Le bandeau de 981 / 984 reste à faire |
+| Q2, Q3 (N2), Q5, W2 à W6, V1 à V6, T2, T3, T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
@@ -27,7 +30,7 @@
 | Essai | Avant | Après |
 |---|---|---|
 | Test « L94: vue client au téléphone — vingt ouvertures », une sur deux reçoit une erreur d'écouteur | **10 maisons sur 20** (les 10 absentes sont celles qui reçoivent l'erreur) | **20 sur 20** |
-| Contexte perdu à un instant tiré au hasard dans les 1,5 s | 16 maisons sur 27 | 24 sur 24 |
+| Contexte perdu à un instant tiré au hasard dans les 1,5 s | 16 maisons sur 27 (mesuré avec la vérification des pixels mais sans l’isolement des erreurs) | 24 sur 24 |
 | Sans rien provoquer | 12 sur 12 : l'absence spontanée n'est PAS reproduite ici | 10 sur 10 (contrôle fait avant le dernier correctif) |
 
 Commande WebKit : `npx playwright test e2e/calepinage-parcours.spec.js -g "L94:" --project=calepinage-webkit --workers=1`.
