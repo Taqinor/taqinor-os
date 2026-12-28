@@ -74,7 +74,7 @@ export function planDessus(document, moteur = null) {
   const tous = [...pans.flat(), ...modules.flat()]
   const xs = tous.map((p) => p.x)
   const ys = tous.map((p) => p.y)
-  return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  return { origine: zones[0].vertices[0], pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
 /** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de

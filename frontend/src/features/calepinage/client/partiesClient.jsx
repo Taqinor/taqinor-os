@@ -38,18 +38,23 @@ const RAISON_COURTE = {
 }
 
 /** Le toit enregistré vu de dessus (pans + modules du document). */
-export function PlanDessus({ plan }) {
+/* L93 (ACAL1836) — `fond` : les tuiles de la vue du ciel, posées en mètres dans le repère du plan (relevé seulement) ; le toit n'est alors que
+   son contour doré et ses poignées, comme la maquette Telephone. `onFondPerdu` : une tuile manque, l'hôte revient au schéma. */
+export function PlanDessus({ plan, fond = null, onFondPerdu }) {
   const marge = 2
   const larg = plan.maxX - plan.minX + 2 * marge
   const haut = plan.maxY - plan.minY + 2 * marge
   const pt = (p) => `${(p.x - plan.minX + marge).toFixed(2)},${(plan.maxY - p.y + marge).toFixed(2)}`
   return (
     <>
-    <svg className="cal-client-plan" viewBox={`0 0 ${larg.toFixed(2)} ${haut.toFixed(2)}`}
+    <svg className="cal-client-plan" data-fond={fond ? 'ciel' : undefined} viewBox={`0 0 ${larg.toFixed(2)} ${haut.toFixed(2)}`}
       preserveAspectRatio="xMidYMid meet" role="img" data-testid="client-plan"
       aria-label={`Le toit vu de dessus : ${plan.pans.length} pan${plan.pans.length > 1 ? 's' : ''}${plan.sansModules ? '' : `, ${plan.modules.length} panneau${plan.modules.length > 1 ? 'x' : ''} dessiné${plan.modules.length > 1 ? 's' : ''}`}`}>
+      {fond?.map((t) => <image key={t.url} href={t.url} preserveAspectRatio="none" onError={onFondPerdu}
+        x={(t.x - plan.minX + marge).toFixed(3)} y={(plan.maxY - t.y + marge).toFixed(3)} width={t.largeur.toFixed(3)} height={t.hauteur.toFixed(3)} />)}
       {plan.pans.map((pan, i) => <polygon key={`p${i}`} className="cal-client-pan" points={pan.map(pt).join(' ')} />)}
-      {plan.modules.map((q, i) => <polygon key={`m${i}`} className="cal-client-module" points={q.map(pt).join(' ')} />)}
+      {fond && plan.pans.flat().map((p, i) => <circle key={`c${i}`} className="cal-client-poignee" cx={(p.x - plan.minX + marge).toFixed(2)} cy={(plan.maxY - p.y + marge).toFixed(2)} r={larg / 50} />)}
+      {!fond && plan.modules.map((q, i) => <polygon key={`m${i}`} className="cal-client-module" points={q.map(pt).join(' ')} />)}
     </svg>
     {plan.motifs?.length > 0 && (<p className="cal-client-plan-motif" data-testid="client-plan-motif">{`${plan.motifs.join(' ; ')}.`.replace(/^./, (c) => c.toUpperCase())}</p>)}
     </>
