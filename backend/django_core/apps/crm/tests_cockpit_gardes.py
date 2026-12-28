@@ -47,7 +47,11 @@ from apps.crm.cadence_views import (
 from apps.crm.views import LeadViewSet
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
-from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+from apps.roles.permissions_registre import (
+    CANONICAL_SYSTEM_ROLES, COMMERCIAL_PERMISSIONS,
+    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+from apps.crm.tests_cockpit_controle import URL as URL_CONTROLE
+from apps.crm.tests_cockpit_controle import _Base as _BaseControle
 
 User = get_user_model()
 
@@ -737,3 +741,51 @@ class DeuxSocietesTests(_Base):
                        action, methode, chemin, r]
                        for r in ('directeur', 'commercial'))}
         self.assertEqual(muettes, set())
+
+
+class PorteeServieTests(_BaseControle):
+    """L5S-271 — ``portee`` dit ce que couvrent les chiffres du demandeur."""
+
+    def _compte(self, nom, permissions, **champs):
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom=nom,
+            defaults={'permissions': list(permissions)})
+        return self._utilisateur(
+            f'p{next(self._k)}', role=role, **champs)
+
+    def _portee(self, compte, requete=''):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(compte)}')
+        resp = api.get(URL_CONTROLE + requete)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data['portee']
+
+    def test_un_commercial_lit_ses_dossiers(self):
+        commercial = self._compte('Commercial', COMMERCIAL_PERMISSIONS)
+        self.assertEqual(self._portee(commercial), 'mes_dossiers')
+        self.assertEqual(
+            self._portee(commercial, f'?owner={commercial.pk}'),
+            'mes_dossiers')
+
+    def test_un_commercial_qui_encadre_lit_son_equipe(self):
+        chef = self._compte('Commercial', COMMERCIAL_PERMISSIONS)
+        membre = self._compte(
+            'Commercial', COMMERCIAL_PERMISSIONS, supervisor=chef)
+        self.assertEqual(self._portee(chef), 'mon_equipe')
+        # La portée est celle du DEMANDEUR, pas celle du filtre ``owner``.
+        self.assertEqual(
+            self._portee(chef, f'?owner={membre.pk}'), 'mon_equipe')
+        self.assertEqual(self._portee(membre), 'mes_dossiers')
+
+    def test_un_commercial_responsable_lit_toute_la_societe(self):
+        compte = self._compte(
+            'Commercial responsable', COMMERCIAL_RESP_PERMISSIONS)
+        self.assertEqual(self._portee(compte), 'toute_la_societe')
+
+    def test_un_directeur_lit_toute_la_societe(self):
+        compte = self._compte('Directeur', DIRECTEUR_PERMISSIONS)
+        self.assertEqual(self._portee(compte), 'toute_la_societe')
+        self.assertEqual(
+            self._portee(compte, f'?owner={self.acteur.pk}'),
+            'toute_la_societe')
