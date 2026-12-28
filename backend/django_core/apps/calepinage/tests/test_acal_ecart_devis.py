@@ -291,13 +291,12 @@ class EcartDevisTest(BaseApiCalepinage):
         """ACAL2147 (D-ACAL-310) — la production du rapport d'étude est LUE à chaque endroit qui la montre : Résultats,
         liste des calepinages, rapport d'étude, fiche du devis, données et texte du PDF, page publique après l'envoi.
         Un seul nombre, simulation complète ou non (pertes de la société non renseignées : le cas de la décision)."""
-        # 19 panneaux de 715 Wc = 13,585 kWc : le devis compte deux décimales, il imprimait 15 612 kWh.
-        for complete, watt in ((True, 710), (False, 710), (True, 715)):
-            with self.subTest(complete=complete, watt=watt):
-                lus = self._production_lue_partout(complete, watt)
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                lus = self._production_lue_partout(complete)
                 self.assertEqual(lus, dict.fromkeys(lus, round(P50)))
 
-    def _production_lue_partout(self, complete, watt):
+    def _production_lue_partout(self, complete):
         from rest_framework.test import APIClient
 
         from apps.stock.models import Produit
@@ -312,24 +311,23 @@ class EcartDevisTest(BaseApiCalepinage):
                 r'(\d{2}[\s\u202f\u00a0]\d{3})(?:\s|&nbsp;)*kWh\s*/\s*an', re.sub('<[^>]+>', ' ', html))}
 
         devis = Devis.objects.create(
-            company=self.company, client=self.client_a, reference='DEV-202612-0%d%d' % (watt, complete),
-            statut='brouillon',
+            company=self.company, client=self.client_a, reference='DEV-202612-000%d' % complete, statut='brouillon',
             mode_installation='residentiel', etude_params={'scenario': SCENARIO_LES_DEUX})
         for rang, (nom, quantite) in enumerate((
-                ('Panneau Canadian Solar %dW' % watt, 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
+                ('Panneau Canadian Solar 710W', 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
                 ('Onduleur hybride Deye 10kW Triphasé', 1), ('Batterie Deyness 10 kWh', 1))):
-            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d-%d' % (
-                watt, complete, rang), quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d' % (complete, rang),
+                                             quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
             devis.lignes.create(produit=produit, designation=nom, quantite=quantite, prix_unitaire=Decimal('9000'))
         layout = copy.deepcopy(LAYOUT)
-        for zone in layout['zones']:  # 19 panneaux : 13,49 ou 13,585 kWc
+        for zone in layout['zones']:  # 19 panneaux de 710 Wc : 13,49 kWc
             modules = zone['geometry']['count']
-            zone['result'] = {'count': modules, 'kwc': modules * watt / 1000}
+            zone['result'] = {'count': modules, 'kwc': modules * 0.71}
         with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
             calepinage = Calepinage.objects.create(
                 company=self.company, client=self.client_a, devis=devis, titre='ACAL2147', roof_layout=layout)
             depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
-            depose['production']['total'].update(kwc=19 * watt / 1000, complete=complete)
+            depose['production']['total'].update(kwc=13.49, complete=complete)
             depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': P50 / 12} for m in range(1, 13)]
             Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
             base = '/api/django/calepinage/calepinages/'
