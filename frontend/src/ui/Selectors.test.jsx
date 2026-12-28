@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Select, SelectContent, SelectTrigger, SelectValue, SelectItem } from './Select'
 import { Combobox } from './Combobox'
 import { MultiSelect } from './MultiSelect'
+import CarteLeadClient from '../pages/ventes/generator/CarteLeadClient'
 
 /* G126 — États de chargement / erreur des sélecteurs. */
 describe('G126 — Select : état de chargement', () => {
@@ -79,5 +80,33 @@ describe('R11-21 — la liste reçue s’affiche avant toute saisie', () => {
     await userEvent.type(screen.getByRole('searchbox'), 'trou')
     await waitFor(() => expect(screen.getByRole('option', { name: 'Trouvé au serveur' })).toBeInTheDocument())
     expect(screen.getAllByRole('option')).toHaveLength(1)
+  })
+})
+
+/* C1 (critique du lot 93) — « Karim » puis Entrée ou Tab avant la réponse : l'écran dit « Chargement… » et le PREMIER lead de
+   la liste précédente partait au devis, avec son client et sa facture. Joué sur les deux champs de la carte du générateur. */
+describe('C1 — une recherche en vol : Entrée et Tab ne choisissent rien', () => {
+  it.each([['gen-lead', 'applyLead'], ['gen-client', 'applyClient']])('%s', async (champ, applique) => {
+    let repondre
+    const chercher = (q) => (q === 'Karim' ? new Promise((ok) => { repondre = ok }) : Promise.resolve([{ value: '1', label: 'Premier de la liste' }]))
+    const gestes = { applyLead: vi.fn(), applyClient: vi.fn() }
+    const { container } = render(<CarteLeadClient clients={[]} leadsListe={[]} errors={{}} fHiver="" champVille={null}
+      onSearchLead={chercher} onSearchClient={chercher} {...gestes} />)
+    const ouvrir = () => userEvent.click(container.querySelector(`#${champ}`))
+    await ouvrir()
+    await screen.findByRole('option', { name: 'Premier de la liste' })
+    await userEvent.type(screen.getByRole('searchbox'), 'Karim{Enter}')
+    expect(screen.getByText('Chargement…')).toBeInTheDocument()
+    expect(gestes[applique]).not.toHaveBeenCalled()
+    await userEvent.keyboard('{Tab}')
+    expect(gestes[applique]).not.toHaveBeenCalled()
+    // La réponse arrivée, Entrée choisit bien celui qui est affiché.
+    await waitFor(() => expect(repondre).toBeTypeOf('function'))
+    repondre([{ value: '7', label: 'Karim' }])
+    await screen.findByRole('option', { name: 'Karim' })
+    screen.getByRole('searchbox').focus()
+    await userEvent.keyboard('{Enter}')
+    expect(gestes[applique]).toHaveBeenCalledTimes(1)
+    expect(gestes[applique].mock.calls[0][0]).toBe('7')
   })
 })
