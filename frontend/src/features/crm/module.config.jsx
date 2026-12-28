@@ -26,7 +26,14 @@ const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'ar
 
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
 // ODY15 — Cockpit CRM : porte d'entrée de l'app (ModuleHero + actions + KPI).
-const CrmCockpit = lazy(() => import('../../pages/crm/CrmCockpit'))
+/* L5S-211 — les trois écrans du suivi : plein écran au bureau (`plein: 'bureau'`, CadreBureau), mise en
+   page de l'ERP au téléphone. La page reçoit le menu du module pour monter sa coque (elle ne peut pas
+   importer ce fichier : cycle). */
+const enCoque = (mod) => ({
+  default: function EcranSuivi() { return createElement(mod.default, { configCoque: config }) },
+})
+
+const CrmCockpit = lazy(() => import('../../pages/crm/CrmCockpit').then(enCoque))
 const ClientList = lazy(() => import('../../pages/crm/ClientList'))
 const LeadsPage = lazy(() => import('../../pages/crm/leads/LeadsPage'))
 // VX22 — fiche lead adressable (deep-link, F5, ctrl-clic nouvel onglet).
@@ -53,14 +60,14 @@ const ConcurrentsPertePage = lazy(() => import('./ConcurrentsPerte'))
 const DefisPage = lazy(() => import('../../pages/crm/defis/DefisPage'))
 // MRY31 — écran « Suivi des relances » : les touches de cadence par jour et
 // leur statut (au-delà de la file « aujourd'hui + retard » du Cockpit).
-const RelancesSuiviPage = lazy(() => import('../../pages/crm/RelancesSuiviPage'))
+const RelancesSuiviPage = lazy(() => import('../../pages/crm/RelancesSuiviPage').then(enCoque))
 // VIS1 (fondateur 14/09/2026) — écran « Visiteurs & alertes » : la place pour
 // revoir qui a ouvert quels devis/liens externes, et marquer un appareil
 // équipe pour l'exclure du comptage/des alertes anti-fraude.
 const VisiteursPage = lazy(() => import('../../pages/crm/VisiteursPage'))
 // Attribution des leads par le responsable d'équipe (fondateur 27/10/2026).
 const AttributionLeadsPage = lazy(() => import('../../pages/crm/AttributionLeadsPage'))
-const CockpitEquipePage = lazy(() => import('../../pages/crm/CockpitEquipePage'))
+const CockpitEquipePage = lazy(() => import('../../pages/crm/CockpitEquipePage').then(enCoque))
 // VTA8 — les 4 écrans de visite technique terrain ont QUITTÉ le CRM : ils
 // vivent dans l'app autonome « Visites » (`features/visites/module.config.jsx`,
 // routes `/visites/...`), parce que le commercial terrain qui les utilise n'a
@@ -83,13 +90,6 @@ const CockpitEquipePage = lazy(() => import('../../pages/crm/CockpitEquipePage')
 const ROLES_CRM = ['normal', 'responsable', 'admin']
 const LECTURE_CRM = { roles: ROLES_CRM, perm: 'crm_voir', permRepliPalier: REPLI_ROLES }
 const LECTURE_MODULE_CRM = { roles: ROLES_CRM, permModule: 'crm', permRepliPalier: REPLI_ROLES }
-
-/* L5S-211 — les trois écrans du suivi : plein écran au bureau (`plein: 'bureau'`, CadreBureau), mise en
-   page de l'ERP au téléphone. La page reçoit le menu du module pour monter sa coque (elle ne peut pas
-   importer ce fichier : cycle). */
-const enCoque = (Page) => function EcranSuivi() {
-  return createElement(Page, { configCoque: config })
-}
 
 const config = {
   key: 'crm',
@@ -146,7 +146,7 @@ const config = {
   },
   routes: [
     // ODY15 — cockpit CRM (porte d'entrée de l'app).
-    { path: '/crm/cockpit', component: enCoque(CrmCockpit), plein: 'bureau', ...LECTURE_CRM },
+    { path: '/crm/cockpit', component: CrmCockpit, plein: 'bureau', ...LECTURE_CRM },
     { path: '/crm', component: ClientList },
     { path: '/crm/leads', component: LeadsPage, ...LECTURE_CRM },
     // VX22 — page dédiée : deep-link partageable, F5 recharge via crmApi.getLead.
@@ -166,11 +166,11 @@ const config = {
     // NTCRM24 — leaderboard des défis d'équipe.
     { path: '/crm/defis', component: DefisPage, ...LECTURE_MODULE_CRM },
     // MRY31 — suivi des relances par jour.
-    { path: '/crm/relances', component: enCoque(RelancesSuiviPage), plein: 'bureau', ...LECTURE_CRM },
+    { path: '/crm/relances', component: RelancesSuiviPage, plein: 'bureau', ...LECTURE_CRM },
     // VIS1 — Visiteurs & alertes (anti-fraude anonyme/appareil équipe).
     { path: '/crm/visiteurs', component: VisiteursPage },
     { path: '/crm/attribution', component: AttributionLeadsPage },
-    { path: '/crm/cockpit-equipe', component: enCoque(CockpitEquipePage), plein: 'bureau' },
+    { path: '/crm/cockpit-equipe', component: CockpitEquipePage, plein: 'bureau' },
     // VTA8 — les 4 routes `/crm/visites*` sont parties dans l'app Visites
     // (`/visites`, `/visites/toutes`, `/visites/revue`, `/visites/:id[/calage]`).
   ],
