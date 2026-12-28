@@ -5,8 +5,10 @@ Dernière écriture : 28/12/2026, corbeille de la photo et du mémo (section ci-
 NON déployé : le déploiement est le geste de Reda — le lot 6 non plus). Les lots 1 à 6 sont sur `main`. La page publique
 du devis (`apps/web`), elle, part en ligne à la fusion.
 
-**Prochaine action unique** : les réponses de Reda (section « Lot 7 : ce qui attend Reda »). La campagne est finie :
-320 tâches, 316 cochées à preuve, 4 ouvertes, non jouables sur la pile de revue (raisons au lot 6). Rien d'autre n'est dû.
+**Prochaine action unique** : aucune. La campagne est finie : 320 tâches, 318 cochées à preuve, 2 ouvertes
+(ACHT1940 et ACHT2025 : construites, mais ni la pile de revue ni l'ERP réel n'ont de donnée pour les jouer — pas de
+pose à venir en production le 28/12, cinq des six tableaux du portail vides). Le deploy du 28/12 (main cccf3be69b,
+demandé par Reda) a mis en ligne les lots 6 et 7 ; la corbeille de la photo et du mémo attend le deploy suivant.
 
 ## Après le lot 7 : corbeille de la photo et du mémo (28/12/2026, branche `dev-l5-chantiers-corbeille`)
 - Le lot 7 est fusionné (PR #1787, 27/12/2026), NON déployé, comme le lot 6.
@@ -28,6 +30,8 @@ du devis (`apps/web`), elle, part en ligne à la fusion.
   « Confirmer la suppression » (il sert aussi aux numéros de série) ; deux mémos d'une même pose portent le même
   nom à la corbeille ; la corbeille a affiché une heure de plus que le journal dans le navigateur du relecteur.
 - Une seule PR finale (demande de Reda du 28/12 : la PR #1795 a été fermée, sa branche gardée).
+- D-CHL5-103 jouée le 28/12 après le deploy : ACHT1921 et ACHT1932 cochées (`lot8/sondes/prod-cccf3be69b.md`,
+  `docs/audits/acceptation/ACHT/2026-12-28-cccf3be69.md`) ; ACHT1940 et ACHT2025 restent ouvertes, faute de donnée.
 
 ## Lot 7 : état final (27/12/2026, PR #1787, branche `dev-l5-chantiers-lot7`, tête de code 3d429e6ef2)
 - Décisions du fondateur du 27/12 construites : D-CHL5-92 à 99 (`docs/audits/decisions.yml`).
