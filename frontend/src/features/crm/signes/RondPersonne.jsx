@@ -26,14 +26,15 @@ function teinteDe(nom) {
 export default function RondPersonne({ nom, taille = 28, muet = false, lettres = 2, arrete = false }) {
   const texte = String(nom ?? '').trim()
   const inactif = arrete && texte !== ''
-  const libelle = inactif ? `${texte}, compte inactif` : texte || 'Sans nom'
+  const libelle = inactif ? `${texte}, compte inactif` : texte || 'Personne non désignée'
+  const etat = (!texte && 'vide') || (inactif && 'arrete')
   let acces = { role: 'img', 'aria-label': libelle }
   if (muet) acces = inactif ? { role: 'img', 'aria-label': 'compte inactif' } : { 'aria-hidden': true }
   return (
     <span
-      className={`sg-rond${inactif ? ' sg-rond-arrete' : ''}`}
-      style={{ ...(inactif ? null : teinteDe(texte)), width: taille, height: taille, fontSize: taille >= 40 ? 16 : 12 }}
-      title={inactif ? libelle : texte || undefined}
+      className={`sg-rond${etat ? ` sg-rond-${etat}` : ''}`}
+      style={{ ...(etat ? null : teinteDe(texte)), width: taille, height: taille, fontSize: taille >= 40 ? 16 : 12 }}
+      title={libelle}
       {...acces}
     >
       {initiale(texte, lettres) || '?'}

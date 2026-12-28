@@ -281,3 +281,4 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   }
 }
 .sg-rond-arrete { background: var(--surface-2); color: var(--texte-2); }
+.sg-rond-vide { border: 1px dashed var(--contour-champ); background: transparent; color: var(--texte-2); box-shadow: none; }

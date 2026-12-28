@@ -107,6 +107,15 @@ describe('RondPersonne', () => {
     expect(screen.getByRole('img', { name: 'compte inactif' })).toHaveClass('sg-rond-arrete')
   })
 
+  it.each(['', '   ', null, undefined])('personne non désignée (%s) : rond pointillé « ? »', (nom) => {
+    render(<RondPersonne nom={nom} />)
+    const rond = screen.getByRole('img', { name: 'Personne non désignée' })
+    expect(rond).toHaveClass('sg-rond-vide')
+    expect(rond).toHaveAttribute('title', 'Personne non désignée')
+    expect(rond.textContent).toBe('?')
+    expect(rond.style.background).toBe('')
+  })
+
   it('se tait quand le nom est déjà écrit à côté', () => {
     const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
