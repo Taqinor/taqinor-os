@@ -8197,7 +8197,7 @@ decisions:
         texte: "Garder les deux"
     reponse: rapport_d_etude
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2147 : 75a725afe6), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2147, ACAL2149]
   - id: D-ACAL-311
     question: "Option « avec batterie » : un seul calcul ou deux ?"
@@ -8208,7 +8208,7 @@ decisions:
         texte: "Garder le calcul du moteur du devis en plus"
     reponse: un_seul_calcul
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2148 : 8b8a4a01a4 et suite), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2148, ACAL2149]
   - id: D-ACAL-312
     question: "Panneau et onduleur incompatibles : que fait la génération du devis ?"
