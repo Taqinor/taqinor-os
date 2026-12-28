@@ -269,6 +269,8 @@ _CLOTURE_PLAFOND = {
 #: SUIVI E19 — le motif écrit sur une étape de filet annulée parce que le
 #: dossier part au parking Froid (``cloturer_cadence``).
 MOTIF_PARQUE_AU_FROID = 'dossier parqué au Froid'
+#: L5S-229 — le motif écrit par l'arrêt au changement d'étape vers Froid.
+MOTIF_PASSE_EN_FROID = 'lead passé en froid'
 #: ACVI37 — le rendez-vous remplace la prise de contact (lu par la clôture E18).
 MOTIF_VISITE_PLANIFIEE = 'visite planifiée'
 
