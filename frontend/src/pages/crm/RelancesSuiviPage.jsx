@@ -638,7 +638,7 @@ export default function RelancesSuiviPage() {
                         <span className="inline-flex h-[22px] items-center rounded-full border border-dashed border-muted-foreground px-2.5 text-xs font-semibold text-muted-foreground">Exemple</span>
                       </h3>
                     )
-                    : <h3 className="mb-1.5 text-sm font-semibold capitalize">{jourTitre(jour)}</h3>}
+                    : <h3 className="mb-1.5 text-sm font-semibold">{jourTitre(jour)}</h3>}
                   <ul className="space-y-2">
                     {etapesJour.map((etape) => (
                       <Fragment key={etape.id}>

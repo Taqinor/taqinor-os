@@ -1419,3 +1419,27 @@ describe('RelancesSuiviPage — une réponse tardive après « Réessayer »', (
     expect(rangee(FUTURE)).toBeDefined()
   })
 })
+
+describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de retard)', () => {
+  it('écrit le jour en minuscules, avec l’année au-delà de 30 jours, et « En retard » une seule fois', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T10:00:00Z'))
+    const ligne = (id, due_date) => ({
+      ...ETAPES[0], id, due_date, due_at: `${due_date}T09:00:00Z`, statut: 'a_faire', overdue: true,
+    })
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: { ...DONNEES, results: [ligne(901, '2026-11-26'), ligne(902, '2026-12-24')] },
+    })
+    mount()
+    activerOnglet('7 derniers jours')
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+
+    const jours = screen.getAllByRole('heading', { level: 3, name: /^jeudi /i })
+    expect(jours.map((h) => h.textContent)).toEqual(['jeudi 26 novembre 2026', 'jeudi 24 décembre'])
+    expect(jours[0]).not.toHaveClass('capitalize')
+    for (const row of screen.getAllByTestId('relance-etape-row')) {
+      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+      expect(row).not.toHaveTextContent('maintenant')
+    }
+  })
+})

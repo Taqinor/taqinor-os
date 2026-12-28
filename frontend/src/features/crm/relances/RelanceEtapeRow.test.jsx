@@ -1483,3 +1483,11 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
     expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).toBeChecked()
   })
 })
+
+describe('L5S-228 RelanceEtapeRow — le retard sans badge de statut (file du jour)', () => {
+  it('dit « En retard » une seule fois, sans « maintenant »', () => {
+    render(<RelanceEtapeRow etape={{ ...ETAPE_APPEL, overdue: true, due_at: '2020-01-06T09:00:00Z' }}
+      onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    expect(screen.getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+  })
+})
