@@ -119,6 +119,7 @@ interface Suivi {
   /** L94 (Q1) — la veille des pixels : `null` hors de la vue client. */
   veille: { vueLe: number; absenteDepuis: number | null; palier: number; rendus: number } | null;
   reposer: (() => void) | null;
+  reallouer: boolean;
   journal: JournalScene;
 }
 /** Ce que la scène a vécu, pour établir une cause (`window.__calSceneGl` en vue client) : [ms, fait, détail]. */
@@ -127,7 +128,7 @@ const JOURNAL_MAX = 60;
 const suivis = new WeakMap<object, Suivi>();
 const suiviDe = (map: object): Suivi => {
   let s = suivis.get(map);
-  if (!s) { s = { dessinee: false, etat: null, ecouteurs: new Set(), retablis: 0, toileMax: null, veille: null, reposer: null, journal: [] }; suivis.set(map, s); }
+  if (!s) { s = { dessinee: false, etat: null, ecouteurs: new Set(), retablis: 0, toileMax: null, veille: null, reposer: null, reallouer: false, journal: [] }; suivis.set(map, s); }
   return s;
 };
 const instant = () => Math.round(typeof performance === 'undefined' ? Date.now() : performance.now());
@@ -148,8 +149,23 @@ const RETABLIS_MAX = 5;
 function retablirSurface(map: object, s: Suivi): void {
   const m = map as { _maxCanvasSize?: [number, number]; resize?: () => void; triggerRepaint?: () => void };
   if (s.toileMax) m._maxCanvasSize = [...s.toileMax];
-  m.resize?.();
+  s.reallouer = true; // ici, une surface neuve est voulue
+  try { m.resize?.(); } finally { s.reallouer = false; }
   m.triggerRepaint?.();
+}
+
+/** L94 (Q1, L93G-26) — chaque cadrage appelle `map.resize()`, et MapLibre réaffecte alors `canvas.width/height` MÊME à taille égale : la
+ *  toile est vidée et sa surface recréée (13 fois à l'ouverture de la vue client, dont 9 après la première image de la maison). À taille
+ *  égale la surface est gardée ; le reste de `resize` (caméra, évènements) est inchangé. */
+export function garderSurface(map: object, forcer: () => boolean = () => suiviDe(map).reallouer): void {
+  const m = map as { _resizeCanvas?: (l: number, h: number, r: number) => void; getCanvas?: () => HTMLCanvasElement };
+  const { _resizeCanvas: reallouer } = m;
+  if (!reallouer) return;
+  m._resizeCanvas = (l, h, r) => {
+    const c = m.getCanvas?.();
+    const pareil = c && c.width === Math.round(l * r) && c.height === Math.round(h * r) && Math.abs(parseFloat(c.style.width) - c.width / r) < 0.01;
+    if (!pareil || forcer()) reallouer.call(map, l, h, r);
+  };
 }
 
 /** La couche 3D vient de peindre une image (appelée par `scene3d` à chaque rendu) ; `porteLaMaison` : un toit fermé est dans la scène.
@@ -253,6 +269,7 @@ export function sceneReprise<S extends { customLayer: { id: string; onAdd?: (...
   scene.renderScene = ((...a: never[]) => { dernier = () => dessiner(...a); dessiner(...a); }) as S['renderScene'];
   const s = suiviDe(map);
   proteger(map, (e) => noter(s, 'erreur', String(e)));
+  garderSurface(map);
   const max = (map as { _maxCanvasSize?: [number, number] })._maxCanvasSize;
   if (Array.isArray(max)) s.toileMax = [Math.max(max[0], 4096), Math.max(max[1], 4096)]; // la limite par défaut de MapLibre : jamais moins
   const { onAdd } = scene.customLayer;
