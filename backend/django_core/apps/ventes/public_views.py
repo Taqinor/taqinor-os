@@ -24,7 +24,6 @@ from rest_framework.response import Response
 
 from apps.parametres.selectors import company_identity
 from .economies_periodes import construire_economies_periodes
-from .horaire.etude_du_rendu import retirer_economies_perimees
 from .models import ShareLink
 from .public.noyau import (
     PublicLinkRateThrottle, _niveau_lien, _noindex, _not_found,
@@ -49,7 +48,7 @@ from .public.payload_conditions import (
 )
 from .public.payload_economie import (
     _bankable_headline, _economies_mensuelles_publiques, _mode_kpis,
-    _mode_kpis_ci, _monthly_consumption, _monthly_production, _sans_internes_bancables,
+    _mode_kpis_ci, _monthly_consumption, _monthly_production, donnees_servables,
 )
 from .public.payload_horaire import (
     _dimensionnement_options_publique, _estimation_conso_publique,
@@ -1225,12 +1224,12 @@ def proposal_data(request, token):
         # imbriqué dans ``data`` avec des clés « prix_achat »/« marge » sur
         # chaque panneau — un filtre de premier niveau les manquait. On retire
         # donc toute clé confidentielle à N'IMPORTE QUELLE profondeur.
-        data = retirer_economies_perimees(devis, _strip_confidential_deep(data))  # L93F-18
+        data = _strip_confidential_deep(data)
         # PV77 — l'étude bancable BRUTE (P90/P75, arbre de pertes, VAN/TRI) ne
         # franchit jamais la frontière publique : seul le titre à deux chiffres
         # ci-dessous en sort. Devis sans simulation → dict inchangé.
         bankable = _bankable_headline(devis, data)
-        data = _sans_internes_bancables(data)
+        data = donnees_servables(devis, data)
         # PVCOV — synthèse économies/couverture, calculée par LE code de la
         # page 1 du PDF (import paresseux : frontière quote_engine).
         from .quote_engine.residential.renderer import (
@@ -1943,7 +1942,7 @@ def _data_pour_taille_detail(devis, link):
     # AMOT66 — même jeton servi que ``proposal_data`` (données identiques).
     data = _strip_confidential_deep(build_quote_data(
         devis, _opts_quote_data_public(link)))
-    data = retirer_economies_perimees(devis, _sans_internes_bancables(data))
+    data = donnees_servables(devis, data)
     resid = is_residential(devis, {'pdf_mode': 'full'})
     if resid and ancrage_reel_absent(data):
         for cle in ('eco_s_ann', 'eco_a_ann', 'eco_a_cumul',

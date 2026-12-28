@@ -405,6 +405,17 @@ def _etude_sans_economie_imposee(devis, devis_etude_override, mode_ci):
     return etude
 
 
+def _modeles_des_colonnes(devis, roi, savings_model, par_option, totaux_seuls):
+    """``((modèle, estimé) sans, (modèle, estimé) avec, repli périmé)``. L93F-18 — le dernier est vrai quand une
+    colonne est au modèle de repli parce que l'étude rangée décrit une autre puissance : omise, jamais imprimée."""
+    defaut = (savings_model, bool(roi.get("savings_estimated")))
+    if savings_model == "etude" or not par_option:
+        par_option = {"sans": defaut, "avec": defaut}
+    perime = not totaux_seuls and bool(options_a_etude_perimee(
+        devis, {option: modele for option, (modele, _estime) in par_option.items()}))
+    return par_option["sans"], par_option["avec"], perime
+
+
 def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_differee,
                    avec_items, avec_ok, avertissements_internes, deux_options,
                    devis, devis_etude_override, has_batterie, mode,
@@ -853,16 +864,9 @@ def chiffrer_etude(*, _blob, _corrige, _mode_ci, _totaux_seuls, avec_batterie_di
     # impose UN chiffre aux deux options : les deux colonnes sont alors
     # 'etude'. Sinon, chaque colonne déclare le modèle qui l'a réellement
     # chiffrée (identique au modèle du document tant que rien ne diverge).
-    _sm_defaut = (savings_model, bool(roi.get("savings_estimated")))
-    if savings_model == "etude" or not _modeles_par_option:
-        savings_model_sans = savings_model_avec = _sm_defaut[0]
-        savings_estimated_sans = savings_estimated_avec = _sm_defaut[1]
-    else:
-        savings_model_sans, savings_estimated_sans = _modeles_par_option["sans"]
-        savings_model_avec, savings_estimated_avec = _modeles_par_option["avec"]
-    if not _totaux_seuls:  # L93F-18 — repli dû à une étude d'une autre puissance : omis, jamais imprimé
-        masquer_economies |= bool(options_a_etude_perimee(
-            devis, {"sans": savings_model_sans, "avec": savings_model_avec}))
+    ((savings_model_sans, savings_estimated_sans), (savings_model_avec, savings_estimated_avec),
+     _repli_perime) = _modeles_des_colonnes(devis, roi, savings_model, _modeles_par_option, _totaux_seuls)
+    masquer_economies |= _repli_perime
     if savings_model == "factures":
         # Persistance dans les paramètres d'étude RENDUS : la page étude et la
         # proposition web reprennent exactement les mêmes chiffres (une seule

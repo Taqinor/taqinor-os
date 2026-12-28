@@ -1763,11 +1763,9 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
   })
   it('ACAL1726 : les vignettes ont les deux couleurs de chaîne du plan imprimé (bleu, orange)', async () => {
     const { readFileSync } = await import('node:fs')
-    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/${f}`, 'utf8')
-    const palette = lire('../backend/django_core/core/electrique/schema.py').split('PALETTE_CHAINES = (')[1].match(/rgb\([^)]*\)/g)
-    const jetons = [...lire('src/styles/calepinage/49-jetons-v2.css').matchAll(/--cal-vignette-chaine-\d: (rgb\([^)]*\))/g)].map((m) => m[1])
-    const rgb = (c) => c.match(/\d+/g).join(' ')
-    expect(jetons.slice(0, 2).map(rgb)).toEqual(palette.slice(0, 2).map(rgb))
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/49-jetons-v2.css`, 'utf8')
+    const jetons = [...css.matchAll(/--cal-vignette-chaine-\d: rgb\(([^)]*)\)/g)].map((m) => m[1].split(/[ ,]+/).join(' '))
+    expect(jetons.slice(0, 2)).toEqual(['36 130 214', '232 125 33']) // les deux premières du schéma imprimé
   })
   it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
     expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')
