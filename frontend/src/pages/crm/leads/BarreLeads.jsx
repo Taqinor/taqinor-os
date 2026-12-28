@@ -247,7 +247,7 @@ export default function BarreLeads({
   return (
     <>
       {isMobile ? (
-        /* Au téléphone : [Leads|loupe|Filtres|⋯], puis les trois vues les plus
+        /* Au téléphone : [Leads|⋯, puis recherche|Filtres], puis les trois vues les plus
            urgentes ; la création est dans le FAB. */
         <>
           <div className="page-header lp-header lp-controlbar">

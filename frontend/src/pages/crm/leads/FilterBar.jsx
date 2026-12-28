@@ -151,9 +151,6 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   // La page pilote l'ouverture du panneau (Retour du téléphone) ; seul, le composant la garde.
   const voletLocal = useState(false)
   const [open, setOpen] = volet ?? voletLocal
-  // Mobile : la recherche est une icône qui déplie l'input pleine largeur
-  // (patron Odoo SearchBarToggler) — jamais une ligne permanente.
-  const [searchOpen, setSearchOpen] = useState(false)
   // La pastille compte les filtres actifs : un par facette, chacune retirable
   // en un clic. La recherche, le tri, la vue et « Mes leads » ne comptent pas.
   const facets = buildLeadFacets(filters, canalOptions)
@@ -180,7 +177,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   ))
 
   const champRecherche = (
-    <div className={mobile ? 'fb-search fb-search-expanded' : 'fb-search'}>
+    <div className="fb-search">
       <Input
         type="search"
         leading={<Search />}
@@ -194,19 +191,10 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
 
   return (
     <div className="fb-bar">
-      {mobile && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label="Rechercher"
-          aria-expanded={searchOpen}
-          onClick={() => setSearchOpen((v) => !v)}
-        ><Search /></Button>
-      )}
       {/* Au bureau, le champ se pose dans le bandeau de la page (`rechercheHote`,
-          `null` tant que le bandeau n'est pas monté) ; seule, la barre le garde. */}
-      {(!mobile || searchOpen) && (rechercheHote === undefined
+          `null` tant que le bandeau n'est pas monté) ; seule, la barre le garde.
+          L5F-180 — au téléphone le champ est toujours là, sans loupe à ouvrir. */}
+      {(rechercheHote === undefined
         ? champRecherche
         : rechercheHote && createPortal(champRecherche, rechercheHote))}
 
