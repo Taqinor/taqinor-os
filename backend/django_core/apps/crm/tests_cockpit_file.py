@@ -754,6 +754,52 @@ class GroupesServisTests(_Base):
         ids = [ligne['id'] for ligne in lignes if ligne['groupe'] == groupe]
         return groupe, ids.index(etape.pk), ids
 
+    def _apres_un_geste_sur_la_soeur(self, cadence, corps):
+        """L5S-274 — deux étapes ouvertes d'une fiche, la réponse du client
+        notée à 10 h, la première traitée à 10 h 05, tout par les routes. Rend
+        les groupes de la seconde, avant puis après."""
+        lead = self._lead()
+        with frozen(_a(-1)):
+            premiere = self._etape(_a(0, 9), lead=lead, cadence=cadence)
+            seconde = self._etape(
+                _a(0, 16), lead=lead, cadence='apres_devis', canal='whatsapp')
+        resp = self.api.post(
+            f'/api/django/crm/leads/{lead.pk}/log-interaction/',
+            {'kind': 'appel', 'outcome': 'joint', 'body': 'Essai : réponse'},
+            format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        avant = self._groupe_servi(seconde)
+        with frozen(_a(0, 10, 5)):
+            resp = self.api.post(
+                f'/api/django/crm/relance-etapes/{premiere.pk}/fait/', corps,
+                format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            return avant, self._groupe_servi(seconde)
+
+    def _groupe_servi(self, etape):
+        [groupe] = [ligne['groupe'] for ligne in self._get()['results']
+                    if ligne['id'] == etape.pk]
+        return groupe
+
+    def test_traiter_une_tache_ne_traite_pas_la_reponse_pour_la_soeur(self):
+        self.assertEqual(
+            self._apres_un_geste_sur_la_soeur('generique', {}),
+            (fs.CLIENT_ATTEND, fs.CLIENT_ATTEND))
+
+    def test_un_appel_sans_reponse_ne_traite_pas_la_reponse_pour_la_soeur(self):
+        """La suite que ce geste fait naître n'est pas une suite à la
+        réponse."""
+        self.assertEqual(
+            self._apres_un_geste_sur_la_soeur(
+                'apres_devis', {'outcome': 'non_joint'}),
+            (fs.CLIENT_ATTEND, fs.CLIENT_ATTEND))
+
+    def test_joindre_le_client_par_une_etape_traite_la_reponse(self):
+        self.assertEqual(
+            self._apres_un_geste_sur_la_soeur(
+                'apres_devis', {'outcome': 'joint'}),
+            (fs.CLIENT_ATTEND, fs.AUJOURDHUI))
+
     def test_la_frise_d_une_fiche_porte_les_memes_groupes(self):
         self._etape(_a(-1))
         entiere = self._get()
