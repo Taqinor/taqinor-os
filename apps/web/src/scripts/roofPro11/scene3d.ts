@@ -53,14 +53,14 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
+import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, pointsDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
 import { autresPansENU, degradeDuToit, nuancer, nuanceDesMurs, marquerPoseEnPente, montrerPosesVues, couleursDuVerre, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
-import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
+import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee, sonderMaison } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
 // CALX94 câblage — couleur d'arête RETENUE (correction manuelle prioritaire), PURE.
@@ -1551,6 +1551,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
   function buildRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+    glLost = Boolean(gl.isContextLost?.()); if (glLost) return; // L94 (Q1) — perdu avant le `load` : Three lèverait et l'ouverture s'arrêtait là ; il est construit au retour
     renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: !lowEnd });
     configureShadowRenderer(renderer);
   }
@@ -1575,7 +1576,6 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       | null;
     if (!gl) return;
     buildRenderer(gl);
-    glLost = false;
     map.triggerRepaint();
   }
 
@@ -1615,8 +1615,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
       poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
-      montrerPosesVues(sceneRoot, threeCamera.position); renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl); // ACAL1347 ; L92M
+      montrerPosesVues(sceneRoot, threeCamera.position); const sonde = sonderMaison(map, _gl, m.elements, () => pointsDuToit(sceneRoot)); renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
+      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl, sonde?.()); // ACAL1347 ; L92M
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),

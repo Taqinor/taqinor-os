@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrageTourne, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
-import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee } from './repriseContexteGl';
+import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee, proteger, sonderMaison, type VuePixels } from './repriseContexteGl';
+import { NOM_DALLE, pointsDuToit } from './obstacle3d';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
@@ -1014,7 +1015,7 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
     const prete = vi.fn();
     api.modePresentation(true, { vue: 'client', cadrage: {}, surPrete: prete, surScene: (e) => etats.push(e) } as never);
     const perdre = () => { couches.clear(); c.fire('webglcontextlost'); };
-    return { ...c, map, scene, renderScene, etats, prete, perdre, peindre: () => noterSceneDessinee(map, true) };
+    return { ...c, map, perdreCouche: () => couches.clear(), scene, renderScene, etats, prete, perdre, peindre: () => noterSceneDessinee(map, true) };
   }
   it('la vue n’est « prête » qu’une fois la maison peinte ; après une perte, la couche est reposée et le dernier rendu rejoué', () => {
     vi.useFakeTimers();
@@ -1050,6 +1051,86 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
       vi.advanceTimersByTime(2 * DELAI_RESTAURATION_GL_MS);
       expect(muet.etats).toEqual(['perdue', 'echec']);
     } finally { vi.useRealTimers(); }
+  });
+  // L94 (Q1) — la CAUSE, reproduite avec la file d'images de MapLibre 6.4.1 (celle de l'ERP) : une seule erreur d'écouteur pendant un
+  // mouvement, et plus aucune image n'était peinte, sans contexte perdu ni message.
+  it('Q1 — une erreur levée pendant un mouvement de caméra ne fige plus la carte : les images suivantes viennent', () => {
+    const file = {
+      _queue: [] as { callback: (t: number) => void }[], enCours: false,
+      run(t = 0) {
+        if (this.enCours) throw new Error('Attempting to run(), but is already running.');
+        this.enCours = true;
+        const q = this._queue;
+        this._queue = [];
+        for (const tache of q) tache.callback(t);
+        this.enCours = false;
+      },
+    };
+    const ecouteurs: Record<string, () => void> = { move: () => { throw new Error('Style is not done loading.'); }, load: () => { throw new Error('ouverture'); } };
+    const map = { _renderTaskQueue: file, fire(ev: { type: string }) { ecouteurs[ev.type]?.(); return this; } };
+    const dites = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const erreurs: unknown[] = [];
+    proteger(map, (e) => erreurs.push(String(e)));
+    let images = 0;
+    for (let i = 0; i < 3; i++) {
+      file._queue.push({ callback: () => { map.fire({ type: 'move' }); images += 1; } }, { callback: () => { throw new Error('tâche'); } });
+      file.run(i);
+    }
+    expect(images).toBe(3); // sans le correctif : la 1re image lève, les suivantes « already running »
+    expect(erreurs).toHaveLength(6);
+    expect(() => map.fire({ type: 'load' })).toThrow('ouverture'); // l'échec d'ouverture reste levé
+    dites.mockRestore();
+  });
+  // L94 (Q1, ACAL1839) — au téléphone (WebKit), la scène était « rendue » et l’écran restait un pré vide, sans message : 8 ouvertures sur 16.
+  const veiller = (lues: (n: number) => VuePixels, peinte = true) => {
+    const a = atelierPerdable();
+    Object.assign(a.map, { removeLayer: vi.fn(() => a.perdreCouche()) });
+    let n = 0;
+    if (peinte) a.map.triggerRepaint = vi.fn(() => { noterSceneDessinee(a.map, true, undefined, lues(n++)); a.fire('idle'); });
+    (a.scene.renderScene as (...x: unknown[]) => void)('doc');
+    return a;
+  };
+  it('Q1 — une maison rendue mais jamais PEINTE n’est pas prête : surface rétablie, couche reposée, puis l’échec est dit', () => {
+    vi.useFakeTimers();
+    try {
+      const a = veiller(() => 'absente');
+      vi.advanceTimersByTime(4_500);
+      expect(a.prete).not.toHaveBeenCalled(); // jamais un pré vide montré comme prêt
+      expect(a.map.resize).toHaveBeenCalled(); // 1er geste : la surface
+      vi.advanceTimersByTime(4_000);
+      expect((a.map.addLayer as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(2); // 2e : une couche neuve
+      vi.advanceTimersByTime(5_000);
+      expect(a.etats).toEqual(['perdue', 'echec']); // et jamais « rendue »
+    } finally { vi.useRealTimers(); }
+  });
+  it('Q1 — absente puis repeinte par la réparation : la maison revient sans message ; une maison sortie de l’écran au doigt n’alarme pas', () => {
+    vi.useFakeTimers();
+    try {
+      const a = veiller((n) => (n < 6 ? 'absente' : 'vue'));
+      vi.advanceTimersByTime(12_000);
+      expect(a.prete).toHaveBeenCalledTimes(1);
+      expect(a.etats).not.toContain('echec');
+      const b = veiller((n) => (n < 1 ? 'vue' : 'hors-champ'));
+      vi.advanceTimersByTime(40_000);
+      expect([b.prete.mock.calls.length, b.etats]).toEqual([1, []]);
+    } finally { vi.useRealTimers(); }
+  });
+  it('Q1 — la sonde compare les pixels du toit avant et après le rendu ; hors de la vue client elle ne lit rien', () => {
+    const dalle = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape([[0, 0], [0.6, 0], [0.6, 0.6]].map(([x, y]) => new THREE.Vector2(x, y)))));
+    dalle.name = NOM_DALLE;
+    const racine = new THREE.Group().add(dalle, new THREE.Mesh());
+    expect(pointsDuToit(racine)).toHaveLength(1);
+    let couleur = 0;
+    const gl = { drawingBufferWidth: 100, drawingBufferHeight: 100, readPixels: vi.fn((..._a: unknown[]) => { (_a[6] as Uint8Array).fill(couleur); }) };
+    const m = new THREE.Matrix4().elements;
+    const a = atelierPerdable();
+    const lire = sonderMaison(a.map, gl as never, m, () => pointsDuToit(racine))!;
+    expect(lire()).toBe('absente');
+    couleur = 200;
+    expect(lire()).toBe('vue');
+    expect(gl.readPixels.mock.calls[0].slice(0, 2)).toEqual([70, 60]); // le centre du toit, à l’écran
+    expect(sonderMaison(a.map, gl as never, m, () => [[9, 9, 0]])!()).toBe('hors-champ');
+    expect(sonderMaison({}, gl as never, m, () => pointsDuToit(racine))).toBeNull();
   });
   it('une surface revenue à 1 px (limite lue à 0 pendant la perte) ne compte pas comme une image : limite et taille rendues', () => {
     vi.useFakeTimers();
