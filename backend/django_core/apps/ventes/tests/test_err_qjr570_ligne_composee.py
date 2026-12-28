@@ -1150,6 +1150,47 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                                  ['%s : gardée, à vérifier : peut faire double avec « Structures acier »' % rails])
                 transaction.set_rollback(True)
 
+    def test_lot93_le_devis_envoye_ou_signe_reste_tel_quel_quand_sa_revision_retire_une_ligne(self):
+        """Lot 93, P2 — la ligne en double ne part QUE de la nouvelle version, un brouillon : le devis envoyé, et le devis
+        signé, gardent chaque ligne, prix, total, statut et date. Le bilan dit le prix retiré et les deux totaux."""
+        from unittest import mock
+
+        from django.db import transaction
+
+        from apps.ventes.conception import brouillons
+        from apps.ventes.models import Devis, LigneDevis
+
+        kit, rails = 'Kit fixation toiture', 'Rails de montage'
+        pose = {'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': True}}]}
+        reviser, photos = brouillons.reviser_et_dire, []
+
+        def photo(pk):
+            devis = Devis.objects.get(pk=pk)
+            return ({'statut': devis.statut, 'total_ht': devis.total_ht, 'total_ttc': devis.total_ttc,
+                     **Devis.objects.filter(pk=pk).values('date_envoi', 'date_acceptation', 'etude_params', 'roof_layout',
+                                                          'remise_globale').get()},
+                    list(LigneDevis.objects.filter(devis_id=pk).order_by('pk').values()))
+
+        for statut in ('envoye', 'accepte'):
+            def depuis_ce_statut(ancien, *args, **options):
+                Devis.objects.filter(pk=ancien.pk).update(statut=statut)
+                ancien.refresh_from_db()
+                photos[:] = [ancien.pk, photo(ancien.pk)]
+                return reviser(ancien, *args, **options)
+
+            with self.subTest(statut=statut), transaction.atomic(), \
+                    mock.patch.object(brouillons, 'reviser_et_dire', depuis_ce_statut):
+                nouveau, bilan = self._reviser_avec('res_batterie_avec', {rails: {}}, (kit, 'Installation'), pose=pose)
+                ancien, avant = photos
+                self.assertEqual((avant[0]['statut'], nouveau.statut), (statut, 'brouillon'))
+                self.assertIn(rails, [ligne['designation'] for ligne in avant[1]])
+                self.assertEqual(photo(ancien), avant)
+                self.assertFalse(nouveau.lignes.filter(designation=rails).exists())
+                retiree, = [li for li in bilan['lignes_changees'] if li['designation'] == rails]
+                self.assertEqual((retiree['avant'], retiree['apres'], retiree['prix_avant']), ('1', None, '700.00'))
+                self.assertTrue(bilan['total_ttc_avant'] and bilan['total_ttc_apres'])
+                transaction.set_rollback(True)
+
     def test_lot93_une_structure_en_remplace_une_autre(self):
         """Lot 93, P2 — la révision qui compose une structure retire l'ancienne d'une autre matière : une seule reste,
         aux panneaux de la version, et le retrait est dit."""
