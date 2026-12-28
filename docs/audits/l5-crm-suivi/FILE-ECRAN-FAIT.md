@@ -10,3 +10,4 @@ l'ajoute (garde `scripts/check_test_placement.py`). Le cahier des tâches reste 
 - [x] L5S-206 Coque du suivi (bandeau, rail, pièces). Nouveau fichier car : `frontend/src/features/crm/relances/coque/CoqueSuivi.test.jsx` ; composants neufs, aucun test de coque n'existait dans le CRM.
 - [x] L5S-207 Signes du suivi (retard, état, personne, filtre). Nouveau fichier car : `frontend/src/features/crm/signes/signes.test.jsx` ; composants neufs, aucun test de ces signes n'existait.
 - [x] L5S-208 Bloc « Prochaine action » (composant et propriétés). Nouveau fichier car : `frontend/src/features/crm/relances/ProchaineAction.test.jsx` ; composant neuf, aucun test de ce bloc n’existait.
+- [x] L5S-211 Les trois écrans du suivi dans la coque. Nouveau fichier car : `frontend/src/pages/crm/SuiviCoque.test.jsx` ; il couvre les trois pages à la fois.

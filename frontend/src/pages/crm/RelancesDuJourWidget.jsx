@@ -256,7 +256,7 @@ function Progression({ file }) {
   )
 }
 
-export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) {
+export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture } = {}) {
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
@@ -267,6 +267,16 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
   const [filtre, setFiltre] = useState('tout')
   const [messageEtape, setMessageEtape] = useState(null)
+
+  // L5S-211 — le bandeau de la coque dit l'avancement et l'heure de lecture : ce sont les nombres du bloc
+  // `file` et l'instant de la dernière lecture réussie, jamais recomptés.
+  const faites = file && Number.isInteger(file.traitees_aujourdhui) ? file.traitees_aujourdhui : null
+  const total = faites !== null && Number.isInteger(file.maintenant) ? faites + file.maintenant : null
+  const lueA = reussite?.instant ?? null
+  useEffect(() => {
+    onLecture?.({ faites, total, lueA })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de nombre ou d'heure est à dire.
+  }, [faites, total, lueA])
 
   // Sélecteur : le compteur du segment vient du bloc `file`, jamais recompté.
   const optionsScope = SCOPES.map(({ value, label, cle }) => ({

@@ -28,6 +28,9 @@ import { useModuleActif } from '../../hooks/useModuleActif'
 import useFicheExemple from '../../features/onboarding/priseEnMain/useFicheExemple'
 import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/onboarding/priseEnMain/commun'
 import { getApiError } from '../../lib/apiError'
+import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
+import Piece from '../../features/crm/relances/coque/Piece'
+import useEstTelephone from '../../hooks/useEstTelephone'
 
 /* ============================================================================
    MRY31 — Écran « Suivi des relances » (`/crm/relances`) : la commerciale et sa
@@ -198,7 +201,10 @@ function fermerPriseEnMain(compte) {
   try { sessionStorage.setItem(clePriseEnMain(compte), '1') } catch { console.warn('RelancesSuiviPage (fermerPriseEnMain) : stockage indisponible') }
 }
 
-export default function RelancesSuiviPage() {
+export default function RelancesSuiviPage({ configCoque } = {}) {
+  // L5S-211 — en pleine fenêtre, le titre est au bandeau de la coque ; au téléphone, pas de bandeau.
+  const telephone = useEstTelephone()
+  const auBandeau = Boolean(configCoque) && !telephone
   const navigate = useNavigate()
   const isResponsableOuAdmin = useIsAdminOrResponsable()
   const currentUserId = useSelector((s) => s.auth.user?.id)
@@ -513,13 +519,15 @@ export default function RelancesSuiviPage() {
     enTete = `${n} ${n > 1 ? 'leads' : 'lead'} dans votre file${aFaire.some((e) => e.exemple) ? ', plus votre fiche d’exemple' : ''}.`
   }
 
-  return (
+  const contenu = (
     <div className={carte ? 'page xl:relative xl:!max-w-[1616px] xl:min-h-[calc(100dvh-7rem)] xl:pr-[416px]' : 'page'}>
       <div className="lp-controlbar crm-controlbar mb-3">
-        <h1 className="lp-cb-title flex items-center gap-2">
-          <CalendarClock className="h-5 w-5" aria-hidden="true" />
-          Suivi des relances
-        </h1>
+        {!auBandeau && (
+          <h1 className="lp-cb-title flex items-center gap-2">
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+            Suivi des relances
+          </h1>
+        )}
         {isResponsableOuAdmin && (
           <Select value={ownerFiltre} onValueChange={setOwnerFiltre}>
             <SelectTrigger className="w-48" aria-label="Responsable"><SelectValue /></SelectTrigger>
@@ -557,7 +565,9 @@ export default function RelancesSuiviPage() {
           suit le sélecteur Responsable ci-dessus (tuiles, frise) et sert la
           barre de TOUS les commerciaux quel qu'il soit. */}
       {isResponsableOuAdmin && (
-        <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
+        <Piece as="div" className="cs-bloc mb-3">
+          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
+        </Piece>
       )}
 
       <Tabs value={onglet} onValueChange={setOnglet}>
@@ -674,7 +684,7 @@ export default function RelancesSuiviPage() {
         </CardContent>
       </Card>
 
-      <MesureCadencePanel />
+      <Piece as="div" className="cs-bloc"><MesureCadencePanel /></Piece>
 
       {/* SUIVI-RELOAD — le clic « Ouvrir WhatsApp » (POST `whatsapp/`) renvoie
           DÉJÀ la touche à jour (`etape` de la forme rendue, RLC3 « message
@@ -696,5 +706,10 @@ export default function RelancesSuiviPage() {
         onLangueEnregistree={() => rafraichirLead(messageEtape?.lead)}
       />
     </div>
+  )
+
+  if (!configCoque) return contenu
+  return (
+    <CoqueSuivi config={configCoque} titre="Suivi des relances" titreEnH1 lueA={lueA}>{contenu}</CoqueSuivi>
   )
 }

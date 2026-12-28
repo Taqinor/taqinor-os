@@ -405,3 +405,11 @@ span.cs-action__forme::before { content: none; }
   .cs-action__numero,
   .cs-action__chiffres { min-height: var(--cible); }
 }
+
+/* L5S-211 — les blocs d'avant, posés en pièces blanches. La carte qu'ils dessinent eux-mêmes se fond
+   dans la pièce ; un bloc qui ne rend rien ne laisse pas de rectangle vide. */
+.cs-corps > .page { max-width: none; padding: 0; }
+.cs-coque .cs-bloc { min-width: 0; }
+.cs-coque .cs-bloc:empty { display: none; }
+.cs-coque .cs-bloc--marge { padding: 16px; }
+.cs-coque .cs-bloc > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--r-carte); }

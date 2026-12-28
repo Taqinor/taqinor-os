@@ -19,6 +19,8 @@ import KpiRelancesPanel from './KpiRelancesPanel'
 import PlacementAnciensLeadsCard from './PlacementAnciensLeadsCard'
 import ListeFroideCard from './ListeFroideCard'
 import { ChiffresCockpit } from '../../ui/module/ChiffresCockpit'
+import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
+import Piece from '../../features/crm/relances/coque/Piece'
 
 /* ============================================================================
    ODY15 — Cockpit CRM : porte d'entrée de l'app (ModuleHero VX15 + actions
@@ -158,7 +160,7 @@ function ChaineCommercialePanel({ navigate }) {
   )
 }
 
-export default function CrmCockpit() {
+export default function CrmCockpit({ configCoque } = {}) {
   const t = useT()
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -171,6 +173,8 @@ export default function CrmCockpit() {
   // Liste froide (17/11/2026) — une prise pose des appels : la file du jour et le
   // contrôle les relisent (la file, elle, ne se relit pas sur ses propres gestes).
   const [versionPrise, setVersionPrise] = useState(0)
+  // L5S-211 — ce que la file a lu, redit au bandeau de la coque.
+  const [lecture, setLecture] = useState({ faites: null, total: null, lueA: null })
 
   // VX55 — annule les requêtes en vol au démontage (même patron que
   // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
@@ -192,8 +196,9 @@ export default function CrmCockpit() {
     ]
   }, [clients, leads])
 
-  return (
+  const contenu = (
     <div className="page">
+      <Piece as="div" className="cs-bloc cs-bloc--marge">
       <ModuleHero
         title="CRM"
         subtitle={t('crm.cockpit.subtitle', null, 'Pistes, clients, activités et carte commerciale')}
@@ -213,6 +218,7 @@ export default function CrmCockpit() {
         )}
         kpiSlot={<ChiffresCockpit stats={stats} onOpen={navigate} colonnes="grid-cols-2" testId="crm-cockpit-stats" />}
       />
+      </Piece>
 
       {/* COCKPIT-CONTRÔLE passe 2 (fondateur, 30/09/2026) — UNE seule page, le MÊME
           ordre pour tous les rôles (aucune branche par rôle : la commerciale voit
@@ -223,38 +229,42 @@ export default function CrmCockpit() {
           Le contrôle et la file remplacent les tuiles perso CKP4 et le panneau
           « Adhérence » (CKP5) : leur contenu utile est repris par le contrôle
           (à-l'heure, retards, sautées, premier contact, dossiers sans étape). */}
-      <div className="mt-4" data-testid="cockpit-controle-suivi">
+      <Piece as="div" className="cs-bloc mt-4" data-testid="cockpit-controle-suivi">
         <ControleSuiviPanel rafraichir={versionFile + versionPrise} />
-      </div>
+      </Piece>
 
-      <div className="mt-4">
+      <Piece as="div" className="cs-bloc mt-4">
         <CrmInsightsPanel />
-      </div>
+      </Piece>
 
       {/* PARAM-CADENCE (décision fondateur 25/09/2026) — les trois
           compteurs de la chaîne appel → visite → devis → suivi, sous les
           insights et avant la file du jour. */}
-      <div className="mt-4">
+      <Piece as="div" className="cs-bloc cs-bloc--marge mt-4">
         <ChaineCommercialePanel navigate={navigate} />
-      </div>
+      </Piece>
 
-      <div className="mt-4" data-testid="cockpit-file">
+      <Piece as="div" className="cs-bloc mt-4" data-testid="cockpit-file">
         <RelancesDuJourWidget
           onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
+          onLecture={setLecture}
         />
-      </div>
+      </Piece>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <KpiRelancesPanel />
+        <Piece as="div" className="cs-bloc"><KpiRelancesPanel /></Piece>
         {/* MRY33 — la carte se gate elle-même aux rôles responsable/admin
             (`useIsAdminOrResponsable`, `null` sinon) — même esprit que le
             badge « vient de la pub » de `IdentityRail.jsx`. */}
-        <PlacementAnciensLeadsCard />
+        <Piece as="div" className="cs-bloc"><PlacementAnciensLeadsCard /></Piece>
         {/* Liste froide (17/11/2026) — se tait pour qui n'a aucun dossier au vivier. */}
-        <ListeFroideCard onPris={() => setVersionPrise((v) => v + 1)} />
-        <DormantAccountsWidget />
-        <PortfolioWidget />
+        <Piece as="div" className="cs-bloc"><ListeFroideCard onPris={() => setVersionPrise((v) => v + 1)} /></Piece>
+        <Piece as="div" className="cs-bloc"><DormantAccountsWidget /></Piece>
+        <Piece as="div" className="cs-bloc"><PortfolioWidget /></Piece>
       </div>
     </div>
   )
+
+  if (!configCoque) return contenu
+  return <CoqueSuivi config={configCoque} titre="Relances" {...lecture}>{contenu}</CoqueSuivi>
 }
