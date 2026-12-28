@@ -465,7 +465,8 @@ class BlocFileTests(_Base):
         self.assertEqual(data['count'], 3)
         self.assertEqual(data['file'], {
             'maintenant': 3, 'demain': 1, 'semaine': 2,
-            'traitees_aujourdhui': 1})
+            'traitees_aujourdhui': 1, 'faites_aujourdhui': 1,
+            'restantes': 3, 'suite_demain': 1})
         self.assertEqual(self._get(scope='tomorrow')['count'],
                          data['file']['demain'])
         self.assertEqual(self._get(scope='week')['count'],
@@ -486,8 +487,10 @@ class BlocFileTests(_Base):
         self.assertEqual(seul['file']['maintenant'], 3)
         self.assertEqual(seul['count'], 3)
         chez_lui = self._get(scope='all', owner=collegue.pk)['file']
-        self.assertEqual(chez_lui, {'maintenant': 1, 'demain': 0,
-                                    'semaine': 0, 'traitees_aujourdhui': 0})
+        self.assertEqual(chez_lui, {
+            'maintenant': 1, 'demain': 0, 'semaine': 0,
+            'traitees_aujourdhui': 0, 'faites_aujourdhui': 0,
+            'restantes': 1, 'suite_demain': 0})
 
     def test_une_autre_societe_ne_compte_jamais(self):
         autre = Company.objects.create(
@@ -509,7 +512,8 @@ class BlocFileTests(_Base):
             canal='appel', due_at=GEL, due_date=GEL.date())
         self.assertEqual(self._get(scope='all')['file'], {
             'maintenant': 3, 'demain': 1, 'semaine': 2,
-            'traitees_aujourdhui': 1})
+            'traitees_aujourdhui': 1, 'faites_aujourdhui': 1,
+            'restantes': 3, 'suite_demain': 1})
 
 
 class BlocFileDUneFicheTests(_Base):
@@ -590,3 +594,24 @@ class BlocFileDUneFicheTests(_Base):
         with CaptureQueriesContext(connection) as deux_cents:
             self.assertEqual(self._get(**params)['file']['maintenant'], 200)
         self.assertEqual(len(deux_cents), len(une))
+
+
+class FaitesEtRestantesTests(_Base):
+    """L5S-069 — « 7 faites, 5 restantes », et le compte de demain."""
+
+    def test_sept_faites_une_note_libre_cinq_dues(self):
+        for _ in range(7):
+            self._etape(_a(0, 9), statut=RelanceEtape.Statut.FAIT,
+                        traite_le=GEL - datetime.timedelta(minutes=30),
+                        traite_par=self.acteur)
+        for jours in (-2, -1, 0, 0, 0):
+            self._etape(_a(jours, 16))
+        self._etape(_a(1))
+        resp = self.api.post(
+            f'/api/django/crm/leads/{self.lead.pk}/noter/',
+            {'body': 'Le client rappellera.'}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        file = self.api.get(URL, {'scope': 'all'}).data['file']
+        self.assertEqual(
+            (file['faites_aujourdhui'], file['restantes'],
+             file['suite_demain']), (7, 5, 1))
