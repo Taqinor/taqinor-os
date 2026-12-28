@@ -562,7 +562,7 @@ def document_du_devis_lie(devis):
 
 def options_sous_la_pose(devis):
     """Relais de ``ventes.domain.compte_de_la_pose.options_sous_la_pose``, sur le document du calepinage lié."""
-    from apps.ventes.selectors_calepinage import options_sous_la_pose as lire
+    from apps.ventes.selectors_listes import options_sous_la_pose as lire
 
     layout = document_du_devis_lie(devis)
     return lire(devis, layout) if layout else None
