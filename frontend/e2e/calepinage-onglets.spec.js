@@ -319,9 +319,10 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
       avisModule.innerHTML = '<p><strong>À régler</strong></p><p>Zone 1 : le module ne figure plus dans le catalogue de la société — choisissez un module de la liste, puis recommencez la pose du toit, ou rechargez le catalogue.</p>'
       c.append(avisModule)
     })
-    expect((await boite(bande)).h, `Résultats, ${largeur} px`).toBeLessThanOrEqual(44)
+    await expect.poll(async () => (await boite(bande)).h, `Résultats, ${largeur} px`).toBeLessThanOrEqual(44) // « En savoir plus » arrive une image après
     if (largeur < 1280) continue
     // Q3 (N2) — l'avis « Le serveur met plus de temps… » (356 × 72, posé par le Toaster) tient dans la bande du pied, à gauche du bouton or.
+    await expect(page.getByTestId('cal-resultats-pied')).toBeVisible({ timeout: 30_000 })
     const avisLent = await page.evaluate(() => {
       const liste = document.createElement('ol')
       Object.assign(liste.dataset, { sonnerToaster: '', yPosition: 'bottom', xPosition: 'right' })
@@ -329,8 +330,32 @@ test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place'
       document.body.append(liste)
       const { top, right } = liste.getBoundingClientRect()
       const pied = document.querySelector('[data-testid="cal-resultats-pied"]')
-      return { sousLeContenu: top >= pied.getBoundingClientRect().top, avantLeBouton: right <= pied.querySelector('.cal-bouton-or-plein, button:last-of-type').getBoundingClientRect().left }
+      return { sousLeContenu: top >= pied.getBoundingClientRect().top - 13, /* le filet de la bande */ avantLeBouton: right <= [...pied.querySelectorAll('button')].at(-1).getBoundingClientRect().left }
     })
     expect(avisLent).toEqual({ sousLeContenu: true, avantLeBouton: true })
   }
+})
+
+// X1 (L93G-26) — la taille interne de la toile changeait quand les chiffres arrivaient après elle (la feuille grandissait) : WebKit n'affiche
+// plus une toile WebGL ainsi redimensionnée. Ici la feuille grandit une fois la carte dessinée.
+test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres ne change pas la taille de la carte', async ({ page }) => {
+  test.setTimeout(150_000)
+  const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
+  const id = await creer(`${API}/calepinages/`,
+    { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 X1'), ville: 'Casablanca' }), nom: uniq('L94 X1') })
+  await poserToitParApi(page.request, id, { simple: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toile = page.locator('.maplibregl-canvas')
+  const feuille = page.getByTestId('cal-vue-client')
+  const taille = () => toile.evaluate((c) => `${c.width}x${c.height}`)
+  await page.goto(`/calepinage/${id}/client`)
+  await expect(toile).toBeAttached({ timeout: 60_000 })
+  await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
+  const avant = await taille()
+  // Une feuille plus haute (celle de 751 : une mention de plus sur deux lignes) arrive après la carte : elle monte par-dessus.
+  const haut = (await feuille.boundingBox()).y
+  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:160px;margin:0'; f.append(p) })
+  await expect.poll(async () => (await feuille.boundingBox()).y).toBeLessThan(haut - 60)
+  await page.waitForTimeout(500)
+  expect(await taille()).toBe(avant)
 })

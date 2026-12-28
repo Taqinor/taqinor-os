@@ -1,27 +1,14 @@
 # Lot 93 — cloud B (écran) — rapport
 
-## Q1, maison absente sous WebKit (L93G-26) : premier suspect corrigé, cause PAS encore prouvée, sonde à jouer
+## X1 et X2, maison absente sous WebKit (L93G-26) : corrigé selon la cause du relecteur, à rejouer sous WebKit
 
-**Ce que j'ai mesuré** (dossier local 1222, téléphone, Chromium) : à l'ouverture de la vue client, la toile de la carte était réaffectée 13 fois À TAILLE ÉGALE, dont 9 fois après la première image de la maison. Chaque cadrage appelle `map.resize()`, et MapLibre réécrit alors `canvas.width/height` même si rien n'a changé : la toile est vidée et sa surface recréée. Ton journal de 751 montre la même suite de « resize », jusqu'à 5 s après « maison vue ».
+Cause établie par le relecteur (`L93G-1839-cause.md`) : la taille interne de la toile change après son premier dessin, et le WebKit d'essai ne l'affiche plus.
 
-**Ce que j'ai corrigé** : à taille égale la surface est gardée (`repriseContexteGl.ts::garderSurface`) ; 13 réaffectations deviennent 1, même image à l'écran. C'est un défaut certain ; que ce soit LA cause du pré vide sous WebKit est une hypothèse, que je ne peux pas vérifier ici. « Maison vue » lit toujours la toile : une page ne peut pas lire l'écran.
-
-**Sonde pour le relecteur** (lecture seule), depuis `frontend/`, un seul navigateur à la fois :
-
-```bash
-node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie>
-```
-
-```bash
-node ../docs/audits/l5-calepinage/cloud/sonde-webkit-1839.mjs <adresse ERP d'essai> <session.json> 751 20 webkit <dossier de sortie> stable
-```
-
-- Sur un paquet SANS ce commit, la seconde série joue le correctif sans attendre : comparer les deux taux d'absence. Sur un paquet AVEC, la première suffit.
-- Une ligne par ouverture : `toitPct` = part de toit sur la PHOTO de l'écran (≥ 5 = maison là ; < 0,5 = absente), `reallocations` = réaffectations de la toile.
-- À chaque absence, neuf essais, un seul à la fois, chacun photographié : `rien`, `miroir2d` (une copie 2D posée sur la toile), `reinserer`, `sansDecor`, `sansIsolation`, `sansDecoupe`, `fondOpaque`, `coucheAPart`, `tailleCss`. Celui dont le pourcentage remonte désigne la cause.
-- À me renvoyer : les lignes affichées et `sonde-751.json` / `sonde-751stable.json` (éléments au-dessus de la toile, styles des ancêtres, tailles, journal, pour une bonne et une mauvaise ouverture).
-- Script essayé ici sous Chromium seulement (1 ouverture par série, maison présente : 13 % de toit).
-- Si les absences restent avec `stable` et que `miroir2d` ramène la maison, je pose ce miroir dans le produit.
+- **X1, taille constante.** Au téléphone debout, la carte garde une hauteur fixe (464 sur 844, celle de la maquette ; 260 au moins). La feuille remplit le reste et, plus haute, monte PAR-DESSUS la carte. Mesuré ici, Chromium : 780 × 928 de la création à la fin sur 1222, 1710 et 1950 (avant : 904 ou 1062 selon les chiffres). La maison ne saute plus à leur arrivée. Test « L94 X1 » : rouge sans la règle (531 → 359), vert avec.
+- **X1, rotation.** Le changement est inévitable. Une page ne peut pas savoir si l'écran suit : sous WebKit seulement, le contexte est donc refait UNE fois, 0,6 s après la dernière taille, par le chemin de reprise existant. Joué ici dans Chromium avec l'identité d'un iPhone : une reconstruction par rotation, maison revenue en 0,9 s environ, deux rotations de suite. Test « L94 (X1) » dans `cadrageToit.test.ts`.
+- **X2.** Commentaires et rapport corrigés : la lecture des pixels dit que la maison est PEINTE, jamais qu'elle est affichée. Le contrôle reste pour ce qu'il voit.
+- **PAS vérifié** : ni WebKit (absent ici), ni un vrai iPhone. À rejouer : 751, 20 ouvertures, puis une rotation aller et retour (`sonde-webkit-1839.mjs`, `toitPct` lu sur la photo de l'écran).
+- Vu en passant : téléphone couché (844 × 390), le bas de la maison est coupé après la rotation ; la vue garde son cadrage. Pas corrigé.
 
 ## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
 
@@ -67,7 +54,8 @@ Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajust
 | **Q2** cylindre vert | fait : un voisin (arbre, immeuble) n’est plus dessiné dans la vue client de l’ERP, son ombre reste sur le toit ; atelier et lien de confiance inchangés |
 | **Q3** (N2) avis « Le serveur met plus de temps… » | fait : à Résultats il tient dans la bande du pied, à gauche du bouton or (1280, 1440, 1920) ; à Documents au bas de la feuille d’aperçu (1440, 1920). À 1280 à Documents il peut encore toucher « Aperçu » tant que la feuille n’est pas chargée |
 | **M5** double espace | fait |
-| X1 et X2 (en cours), Q6, M2, M3, M6, reste de T6 | à faire |
+| **X1, X2** maison absente sous WebKit | fait, à rejouer sous WebKit : voir en tête |
+| Q6, M2, M3, M6, reste de T6 | à faire |
 
 ### Q1 — cause
 - **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.

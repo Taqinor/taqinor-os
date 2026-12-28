@@ -3404,3 +3404,18 @@
   body[data-cal-atelier]:has(.cal-coque[data-etape='documents'][data-expert='0']) { --cal-toast-bas: 326px; --cal-toast-droite: calc(100vw - 704px - 320px); } /* la feuille commence à x 704, son titre à 318 px du bas au plus */
   body[data-cal-atelier]:has(.cal-coque[data-etape='documents'][data-expert='0']) [data-sonner-toaster] { --width: 320px !important; }
 }
+
+/* L94 (X1, L93G-26) — « Montrer au client », téléphone debout : la carte 3D garde UNE hauteur (maquette : 464 sur 844). Elle prenait ce que la
+   feuille laissait : l'arrivée des chiffres la redimensionnait après son premier dessin (la maison sautait, et disparaissait dans WebKit). La
+   feuille remplit le reste ; plus haute, elle monte PAR-DESSUS la carte. `svh` : la barre du navigateur ne change rien non plus. */
+@media all and (max-width: 1023px) and (orientation: portrait), all and (max-width: 1023px) and (min-height: 521px) {
+  .cal-coque.cal-coque[data-presentation='1'] {
+    --cal-client-carte: max(260px, calc(100svh - 380px));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(120px, var(--cal-client-carte)) minmax(min-content, 1fr) auto;
+  }
+  .cal-coque.cal-coque[data-presentation='1'] .cal-coque-corps { grid-row: 1; align-self: start; height: var(--cal-client-carte); min-height: 0; }
+  .cal-coque.cal-coque[data-presentation='1'] .cal-client-corps { grid-row: 2; max-height: calc(100svh - 180px); box-sizing: border-box; }
+  .cal-coque.cal-coque[data-presentation='1'] .cal-tel-pied { grid-row: 3; }
+}

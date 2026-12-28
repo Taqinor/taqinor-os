@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { apiCamera, cadrageTourne, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
-import { DELAI_RESTAURATION_GL_MS, garderSurface, noterSceneDessinee, proteger, sonderMaison, type VuePixels } from './repriseContexteGl';
+import { DELAI_RESTAURATION_GL_MS, apresTaille, garderSurface, noterSceneDessinee, proteger, sonderMaison, veillerSurLaMaison, type VuePixels } from './repriseContexteGl';
 import { NOM_DALLE, pointsDuToit } from './obstacle3d';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
@@ -1069,6 +1069,26 @@ describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revie
     force = true;
     map._resizeCanvas(390, 452, 3);
     expect(_resizeCanvas.mock.calls).toEqual([[390, 451, 3], [585, 678, 2], [390, 452, 3]]);
+  });
+  it('L94 (X1) — WebKit : après une rotation, le contexte est refait UNE fois ; jamais ailleurs, ni dans l’atelier, ni avant le premier dessin', () => {
+    vi.useFakeTimers();
+    try {
+      const jouer = (webkit: boolean, client: boolean, peinte: boolean) => {
+        const gestes: string[] = [];
+        const perte = { loseContext: () => gestes.push('perdu'), restoreContext: () => gestes.push('rendu') };
+        const map = { getCanvas: () => ({ getContext: () => ({ getExtension: () => perte }) }), triggerRepaint: () => {} };
+        const fin = client ? veillerSurLaMaison(map) : () => {};
+        if (peinte) noterSceneDessinee(map, true);
+        apresTaille(map, webkit);
+        vi.advanceTimersByTime(300);
+        apresTaille(map, webkit);
+        vi.advanceTimersByTime(2_000);
+        fin();
+        return gestes;
+      };
+      expect(jouer(true, true, true)).toEqual(['perdu', 'rendu']);
+      expect([jouer(false, true, true), jouer(true, false, true), jouer(true, true, false)]).toEqual([[], [], []]);
+    } finally { vi.useRealTimers(); }
   });
   it('L94 (Q1) — style pas encore revenu : la couche attend le fond ; revenu sans `style.load`, elle est reposée ; jamais revenu, l’échec est dit', () => {
     vi.useFakeTimers();
