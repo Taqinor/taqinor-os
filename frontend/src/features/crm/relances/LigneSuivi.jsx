@@ -69,13 +69,17 @@ function catalogue(etape, type, props) {
   const groupe = organiserReponses(reponses).find((it) => it.cle === 'pas_joint')
   const repondu = reponses.find((r) => r.outcome === 'joint')
   const classer = reponses.find((r) => r.motif_perte)
-  const issue = (libelle, cible) => ({ libelle, chemin: cheminVers(reponses, cible) })
+  // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
+  // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
+  const verrou = props.enAvance && !estTache(type)
+    && !(['whatsapp', 'email'].includes(etape.canal) && heureTraite(etape.message_ouvert_le))
+  const issue = (libelle, cible) => (verrou ? null : { libelle, chemin: cheminVers(reponses, cible) })
   return {
     appeler: { libelle: table.appeler },
     whatsapp: etape.lead_ne_plus_contacter ? null : { libelle: CANAL_LABELS.whatsapp },
     email: { libelle: CANAL_LABELS.email },
     tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
-    pasjoint: groupe ? { libelle: groupe.label, chemin: [groupe.label] }
+    pasjoint: groupe && !verrou ? { libelle: groupe.label, chemin: [groupe.label] }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     sansreponse: nonJoint ? issue(nonJoint.label, nonJoint) : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,

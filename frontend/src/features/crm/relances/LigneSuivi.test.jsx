@@ -17,7 +17,7 @@ const monter = (etape = {}, props = {}) => render(
 )
 const ligne = () => document.querySelector('[data-ligne]')
 
-afterEach(() => { window.localStorage.clear() })
+afterEach(() => { window.localStorage.clear(); window.sessionStorage.clear() })
 
 describe('LigneSuivi — la ligne au repos', () => {
   it('le nom entier, la phrase du serveur, aucun panneau', () => {
@@ -227,5 +227,29 @@ describe('LigneSuivi — le focus', () => {
     fireEvent.change(motif, { target: { value: 'Client injoignable' } })
     fireEvent.keyDown(motif, { key: 'Escape' })
     expect(screen.getByTestId('cad50-arreter-motif')).toHaveValue('Client injoignable')
+  })
+})
+
+describe('LigneSuivi — une étape à venir n’offre aucun geste verrouillé', () => {
+  const offerts = () => within(ligne().querySelector('.cs-ligne__gestes')).getAllByRole('button')
+    .map((b) => b.textContent.trim()).filter(Boolean)
+
+  it('un appel : « Appeler » et « Reporter » seuls, la raison du verrou lue à l’ouverture', () => {
+    monter({}, { enAvance: true })
+    expect(offerts()).toEqual(['Appeler', 'Reporter'])
+    fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
+    expect(within(screen.getByRole('group', { name: 'Plus de gestes' })).queryByRole('button', { name: /Classer|Passer/ })).not.toBeInTheDocument()
+    fireEvent.click(phraseDeLigne())
+    expect(screen.getByTestId('touche-en-avance')).toHaveTextContent('Étape à venir')
+  })
+
+  it('un message pas encore ouvert : « WhatsApp » et « Reporter » seuls', () => {
+    monter({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone }, { enAvance: true })
+    expect(offerts()).toEqual(['WhatsApp', 'Reporter'])
+  })
+
+  it('un message déjà ouvert depuis l’ERP : les réponses restent offertes', () => {
+    monter({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone, message_ouvert_le: '2026-01-05T09:00:00Z' }, { enAvance: true })
+    expect(offerts()).toContain('Le client a répondu')
   })
 })
