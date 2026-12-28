@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const LIST_VIEW = readFileSync(join(HERE, 'views', 'ListView.jsx'), 'utf8')
+const LIST_VIEW = readFileSync(join(HERE, 'views', 'useGestesTableau.js'), 'utf8')
 const LEADS_PAGE = readFileSync(join(HERE, 'LeadsPage.jsx'), 'utf8')
 const STOCK_LIST = readFileSync(
   join(HERE, '..', '..', 'stock', 'StockList.jsx'), 'utf8',
