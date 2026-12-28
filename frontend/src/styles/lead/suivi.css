@@ -1,0 +1,182 @@
+/* L5S-206 — coque du suivi (maquette du suivi) : bandeau et rail flottants sur le
+   papier, pièces blanches. Aucune couleur écrite ici : les variables sont celles de
+   00-jetons-crm.css, posées par la classe .crm-jetons sur la racine. */
+.cs-coque {
+  background: var(--fond);
+  color: var(--texte-1);
+  font-family: var(--police);
+}
+.cs-coque[data-cadre='plein'] {
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  grid-template-rows: var(--bandeau) minmax(0, 1fr);
+  gap: var(--marge);
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  padding: var(--marge) max(var(--marge), calc((100% - 1680px) / 2 + var(--marge)));
+}
+.cs-piece {
+  background: var(--surface);
+  border-radius: var(--r-carte);
+  box-shadow: var(--ombre-posee);
+}
+.cs-corps {
+  display: grid;
+  gap: var(--marge);
+  align-content: start;
+  min-width: 0;
+}
+/* Le défilement reste dans la page : la marge négative laisse vivre les ombres. */
+.cs-coque[data-cadre='plein'] .cs-corps {
+  min-height: 0;
+  overflow: auto;
+  margin: 0 calc(-1 * var(--marge)) calc(-1 * var(--marge));
+  padding: 0 var(--marge) var(--marge);
+}
+
+/* Bandeau : 56 px, rayon 16. */
+.cs-coque .cs-bandeau {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 0 14px 0 20px;
+  border-radius: var(--r-entete);
+}
+.cs-bandeau__titre {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-size: var(--t-18);
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+.cs-bandeau__date { color: var(--texte-2); font-size: var(--t-13); }
+.cs-bandeau__espace { flex: 1 1 auto; }
+.cs-jauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-bouton);
+  background: none;
+  color: var(--texte-2);
+  font-family: inherit;
+  font-size: var(--t-13);
+}
+.cs-jauge b { color: var(--texte-1); }
+button.cs-jauge { cursor: pointer; }
+button.cs-jauge:hover { background: var(--surface-3); }
+.cs-jauge__piste {
+  display: block;
+  width: 150px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-bouton);
+  background: var(--a-venir);
+}
+.cs-jauge__part { display: block; height: 100%; border-radius: var(--r-bouton); background: var(--ok); }
+.cs-ajour {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ok-texte);
+  font-size: var(--t-12);
+}
+
+/* Rail : 76 px, rayon 20, tuiles de 64 px. */
+.cs-coque .cs-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-radius: var(--r-panneau);
+}
+.cs-rail__tuile {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-tuile);
+  background: none;
+  color: var(--texte-2);
+  font-family: inherit;
+  font-size: var(--t-12);
+  font-weight: 400;
+  line-height: 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.cs-rail__tuile:hover { background: var(--surface-3); }
+.cs-rail__tuile[aria-current='page'],
+.cs-rail__tuile[aria-current='page']:hover {
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-weight: 600;
+  box-shadow: var(--actif-ombre);
+}
+.cs-rail__tuile[data-courant='oui'] { color: var(--texte-1); font-weight: 600; text-decoration: underline; }
+.cs-rail__tuile:focus-visible,
+.cs-rail__lien:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-rail__compte {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--r-bouton);
+  background: var(--regler);
+  color: var(--nuit-texte);
+  font-family: var(--police-titre);
+  font-size: var(--t-12);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.cs-rail__tuile[aria-current='page'] .cs-rail__compte { box-shadow: 0 0 0 2px var(--nuit); }
+.cs-rail__plus { position: relative; margin-top: auto; }
+.cs-rail__liste {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + 12px);
+  z-index: var(--z-dropdown);
+  min-width: 240px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  border-radius: var(--r-tuile);
+  background: var(--surface);
+  box-shadow: var(--ombre-menu);
+}
+.cs-rail__lien {
+  display: flex;
+  align-items: center;
+  min-height: var(--cible);
+  padding: 0 12px;
+  border-radius: var(--r-puce);
+  color: var(--texte-1);
+  font-size: var(--t-14);
+  text-decoration: none;
+}
+.cs-rail__lien:hover { background: var(--surface-3); }
+.cs-rail__lien[aria-current='page'] { background: var(--surface-2); font-weight: 600; }
+.cs-rail__sortie { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--filet); }

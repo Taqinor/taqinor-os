@@ -120,3 +120,5 @@
 @import "./styles/stock/89-numero-l5.css";
 @import "./styles/stock/90-numero-telephone-l5.css";
 @import "./styles/stock/91-demarrage-l5.css";
+/* L5S-206 — coque et signes du suivi, sous `.crm-jetons`. */
+@import "./styles/lead/suivi.css";
