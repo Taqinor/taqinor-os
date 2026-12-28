@@ -180,3 +180,77 @@ button.cs-jauge:hover { background: var(--surface-3); }
 .cs-rail__lien:hover { background: var(--surface-3); }
 .cs-rail__lien[aria-current='page'] { background: var(--surface-2); font-weight: 600; }
 .cs-rail__sortie { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--filet); }
+
+/* L5S-207 — signes. Retard : pâle, puis forte dès le seuil. */
+.cs-retard {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--r-puce);
+  background: var(--retard-fond);
+  color: var(--retard-texte);
+  font-size: var(--t-12);
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+.cs-retard--fort { background: var(--retard-fort-fond); color: var(--retard-fort-texte); }
+
+/* État : trois formes différentes (triangle, anneau, point), lisibles sans couleur. */
+.cs-signe { display: inline-flex; align-items: baseline; gap: 7px; }
+.cs-signe::before { content: ''; flex: none; align-self: center; }
+.cs-signe--regler { color: var(--regler); font-weight: 600; }
+.cs-signe--regler::before {
+  width: 0;
+  height: 0;
+  border-right: 5.5px solid transparent;
+  border-bottom: 9px solid var(--regler);
+  border-left: 5.5px solid transparent;
+}
+.cs-signe--surveiller { color: var(--surveiller-texte); }
+.cs-signe--surveiller::before,
+.cs-signe--ok::before { box-sizing: border-box; width: 9px; height: 9px; border-radius: 50%; }
+.cs-signe--surveiller::before { border: 2px solid var(--or-trait); }
+.cs-signe--ok::before { background: var(--ok); }
+
+/* Personne : rond de 32 px à initiales. */
+.cs-rond {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-family: var(--police-titre);
+  font-size: var(--t-13);
+  font-weight: 700;
+  line-height: 1;
+}
+.cs-rond--vide { border: 1.5px dashed var(--contour-champ); background: none; color: var(--texte-2); }
+.cs-rond--arrete { background: var(--surface-2); color: var(--texte-2); }
+
+/* Filtre : 44 px, rayon 22, bleu nuit quand il est choisi. */
+.cs-filtre {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-carte);
+  background: var(--surface);
+  box-shadow: var(--ombre-posee);
+  color: var(--texte-1);
+  font-family: inherit;
+  font-size: var(--t-13);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-filtre:hover { background: var(--surface-3); }
+.cs-filtre:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
+.cs-filtre__compte { color: var(--texte-3); }
+.cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
+.cs-filtre[aria-pressed='true'] .cs-filtre__compte { color: var(--nuit-detail); }
