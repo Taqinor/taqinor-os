@@ -35,12 +35,16 @@ def selon_retrait(qs, avec_retirees):
     return avec_marque_retrait(qs) if avec_retirees else sans_pieces_retirees(qs)
 
 
-def _nom_sans_montant(piece):
+def nom_sans_montant(piece):
     """Le nom du fichier, lu ensuite par d'autres comptes (fil, corbeille) :
-    aucun montant écrit n'y passe, quel que soit celui qui retire."""
+    aucun montant écrit n'y passe, quel que soit celui qui retire. Le préfixe
+    technique du créneau d'une photo d'intervention n'est pas un nom."""
     from core import montants_ecrits
     from core.texte_libre import MENTION
+    from .field_services import _SLOT_PREFIX, _SLOT_SEP
     nom = piece.filename or 'fichier sans nom'
+    if nom.startswith(_SLOT_PREFIX) and _SLOT_SEP in nom:
+        nom = nom.split(_SLOT_SEP, 1)[1]
     lisible = nom.replace('_', ' ')
     if not montants_ecrits.portees(lisible):
         return nom
@@ -103,17 +107,32 @@ def _rattacher(marque):
         ).update(checklist_item=etape)
 
 
-def retirer(piece, user):
+def _chantier_de(piece):
+    """Le chantier de la fiche qui porte ``piece`` : le sien, ou celui de son
+    intervention (``object_id`` n'est alors pas un numéro de chantier)."""
+    from .models import Installation, Intervention
+    if piece.content_type.model == 'intervention':
+        interv = Intervention.objects.filter(
+            pk=piece.object_id, company_id=piece.company_id).select_related('installation').first()
+        return interv and interv.installation
+    return Installation.objects.filter(
+        pk=piece.object_id, company_id=piece.company_id).first()
+
+
+def retirer(piece, user, chantier=None):
     """PUBLIC — retire ``piece`` de la fiche de son chantier : marque, ligne au
     fil (qui, quand), entrée de corbeille. Renvoie la marque ; ``None`` si le
-    chantier n'existe plus. Une pièce déjà retirée garde sa marque."""
+    chantier n'existe plus. Une pièce déjà retirée garde sa marque.
+    ``chantier`` : par défaut, celui de la fiche ou de l'intervention qui la
+    porte (``_chantier_de``).
+    D-CHL5-96 : portée par un document signé, 409 sauf passe-outre."""
     from apps.records.models import Attachment
     from core.events import record_soft_deleted
 
     from .activity import log_note
-    from .models import Installation, PieceChantierRetiree
-    chantier = Installation.objects.filter(
-        pk=piece.object_id, company_id=piece.company_id).first()
+    from .models import PieceChantierRetiree
+    from .photos_pv import exiger_retirable
+    chantier = chantier or _chantier_de(piece)
     if chantier is None:
         return None
     auteur = user if getattr(user, 'pk', None) else None
@@ -122,7 +141,8 @@ def retirer(piece, user):
         deja = _marques_en_vigueur().filter(attachment=piece).first()
         if deja is not None:
             return deja
-        nom, (objet, retire, _) = _nom_sans_montant(piece), _mots(piece)
+        exiger_retirable(piece, user=user)
+        nom, (objet, retire, _) = nom_sans_montant(piece), _mots(piece)
         marque = PieceChantierRetiree.objects.create(
             company=chantier.company, installation=chantier, attachment=piece,
             retiree_par=auteur, liens=_detacher(piece))
@@ -154,4 +174,4 @@ def noter_restauration(marque, user):
     from .activity import log_note
     objet, _, restaure = _mots(marque.attachment)
     log_note(marque.installation, user if getattr(user, 'pk', None) else None,
-             f'{objet} {restaure} depuis la corbeille : {_nom_sans_montant(marque.attachment)}')
+             f'{objet} {restaure} depuis la corbeille : {nom_sans_montant(marque.attachment)}')

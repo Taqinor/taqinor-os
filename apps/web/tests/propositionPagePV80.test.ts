@@ -19,6 +19,7 @@ import {
   cableLabel,
   type ProposalResponse,
 } from '../src/lib/proposition';
+import { modificationApresAcceptation } from '../src/lib/modificationAcceptee';
 import {
   type ProductionAvailability,
   availableViews,
@@ -753,6 +754,42 @@ describe('resync après envoi — rendu de la page', () => {
     expect(prix).toBeGreaterThan(0);
     expect(ligne).toBeGreaterThan(prix);
     expect(ligne).toBeLessThan(gammes);
+  });
+});
+
+// APOD76 (D-APOD-3) — un devis ACCEPTÉ modifié par passe-outre le dit au client.
+describe('modifié après acceptation', () => {
+  const avec = (v: unknown) =>
+    modificationApresAcceptation({ modifie_apres_acceptation: v } as unknown as ProposalResponse);
+
+  it('dit la modification et sa date, avec les mots du PDF, en fr/en/ar', () => {
+    expect(avec({ date: '2026-12-05T10:00:00+01:00' })).toEqual({
+      fr: 'Modifié le 5 décembre 2026 après acceptation',
+      en: 'Modified on 5 December 2026 after acceptance',
+      ar: 'تم التعديل في 5 دجنبر 2026 بعد القبول',
+    });
+  });
+
+  it('le jour dit est celui du Maroc, comme sur le PDF, pas le jour UTC', () => {
+    expect(avec({ date: '2026-12-05T23:30:00+00:00' })?.fr)
+      .toBe('Modifié le 6 décembre 2026 après acceptation');
+  });
+
+  it('clé absente, nulle ou date illisible → rien', () => {
+    expect(modificationApresAcceptation({} as unknown as ProposalResponse)).toBeNull();
+    for (const v of [null, {}, { date: null }, { date: '' }, { date: 'bientôt' }, { date: 42 }, 'oui', []]) {
+      expect(avec(v), JSON.stringify(v)).toBeNull();
+    }
+  });
+
+  it('la page rend la ligne dans le chapitre du prix, à la place de « mis à jour »', () => {
+    const PAGE = lirePageProposition();
+    expect(PAGE).toContain('modificationApresAcceptation(data!)');
+    expect(PAGE).toContain('ok && !modifApres ? resyncApresEnvoi(data!) : null');
+    expect(PAGE).toContain('data-fr={modifApres.fr} data-en={modifApres.en} data-ar={modifApres.ar}');
+    const ligne = PAGE.indexOf('{modifApres && (');
+    expect(ligne).toBeGreaterThan(PAGE.indexOf('<section id="options"'));
+    expect(ligne).toBeLessThan(PAGE.indexOf('<section id="gammes"'));
   });
 });
 

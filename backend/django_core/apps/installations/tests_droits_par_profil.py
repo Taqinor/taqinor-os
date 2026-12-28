@@ -1067,3 +1067,84 @@ class PassageDeLApercuTests(SimpleTestCase):
         with mock.patch.object(photos_client, 'PhotoClient') as table:
             self.assertIsNone(photos_client.photo_publique('a:b:c'))
         table.objects.filter.assert_not_called()
+
+
+class SuperUtilisateurCommeLeDirecteurTests(TestCase):
+    """D-CHL5-95 — l'écran offre au super-utilisateur les gestes du Directeur
+    (``/auth/me/`` lui en sert les droits) : aucune route ne les lui refuse."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='F4 SU', slug='f4-su')
+        roles = {nom: Role.objects.create(
+            company=self.company, nom=nom, permissions=codes, est_systeme=True)
+            for nom, codes in CANONICAL_SYSTEM_ROLES if nom in ('Directeur', 'Technicien')}
+        self.directeur, self.su, self.su_technicien = (
+            User.objects.create_user(username=f'f4-{i}', password='x', company=self.company, **champs)
+            for i, champs in enumerate((
+                {'role': roles['Directeur']}, {'is_superuser': True},
+                {'is_superuser': True, 'role': roles['Technicien']})))
+
+    @staticmethod
+    def _routes():
+        from importlib import import_module
+        a_lire = [route for module in ('apps.installations.urls', 'apps.documents.urls')
+                  for route in import_module(module).urlpatterns]
+        while a_lire:
+            route = a_lire.pop()
+            a_lire.extend(getattr(route, 'url_patterns', ()))
+            vue = getattr(route.callback, 'cls', None)
+            if vue is None:
+                continue
+            actions = getattr(route.callback, 'actions', None) or {
+                m: None for m in vue.http_method_names if hasattr(vue, m)}
+            for methode, action in actions.items():
+                if methode not in ('head', 'options'):
+                    yield vue, action, methode.upper()
+
+    def test_aucune_route_du_directeur_n_est_fermee_au_super_utilisateur(self):
+        from rest_framework.views import APIView
+
+        from apps.documents.views_contrats import _ActePortee
+        from apps.installations.permissions import la_route_accepte
+        # Les routes d'un acte lisent d'abord leur acte : seul le droit est jugé ici.
+        sans_acte = mock.patch.object(_ActePortee, 'check_permissions', APIView.check_permissions)
+        sans_acte.start()
+        self.addCleanup(sans_acte.stop)
+        jugees, refus = 0, set()
+        for vue, action, methode in self._routes():
+            if not la_route_accepte(vue, action, self.directeur, methode=methode):
+                continue
+            jugees += 1
+            for compte in (self.su, self.su_technicien):
+                if not la_route_accepte(vue, action, compte, methode=methode):
+                    refus.add((vue.__name__, action, methode, compte.username))
+        self.assertEqual(refus, set())
+        self.assertGreater(jugees, 200)
+
+    def test_les_gestes_de_la_fiche_repondent_comme_au_directeur(self):
+        from apps.crm.models import Client
+        anciens = [Client.objects.create(
+            company=self.company, nom=nom, email=f'{nom.lower()}@example.invalid')
+            for nom in ('Bennani', 'Alaoui')]
+
+        def gestes(compte):
+            chantier = Installation.objects.create(
+                company=self.company, reference=f'CH-F4-{compte.pk}', client=anciens[0],
+                created_by=self.directeur)
+            api, url = _api(compte), f'{BASE}/chantiers/{chantier.pk}/'
+            lue = api.get(url)
+            reponses = [
+                api.patch(url, {'notes': 'Portail vert'}, format='json'),
+                api.patch(url, {'client': anciens[1].pk}, format='json'),
+                api.post(f'{url}noter/', {'body': 'Appelé ce matin'}, format='json'),
+                api.post(f'{url}annuler/', {'motif': 'Client parti'}, format='json'),
+                api.post(f'{url}reactiver/', {}, format='json')]
+            chantier.refresh_from_db()
+            return ([r.status_code for r in reponses], chantier.client_id, chantier.notes,
+                    lue.data['peut_modifier'], lue.data['peut_remplir'])
+
+        attendu = gestes(self.directeur)
+        self.assertEqual(attendu, ([200, 200, 201, 200, 200], anciens[1].pk, 'Portail vert', True, True))
+        for compte in (self.su, self.su_technicien):
+            with self.subTest(compte=compte.username):
+                self.assertEqual(gestes(compte), attendu)
