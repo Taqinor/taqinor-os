@@ -178,8 +178,10 @@ const lireLayout = async (request, id) => lireJson(await request.get(`${CAL}/cal
 /** Montage ACAL377 : clé carte factice servie par `design-context`, style d'imagerie refusé (403, déclaré). */
 async function carteRefusee(context, suivi) {
   await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, async (route) => {
-    const reelle = await route.fetch()
-    const corps = await reelle.json()
+    // La page a pu être quittée entre la demande et la réponse : plus personne à servir. Un vrai échec se voit à l'écran (carte absente).
+    const reelle = await route.fetch().catch(() => null)
+    const corps = await reelle?.json().catch(() => null)
+    if (!corps) { await route.abort().catch(() => undefined); return }
     corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-acal10', mapboxToken: null }
     await route.fulfill({ response: reelle, json: corps })
   })
