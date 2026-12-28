@@ -166,13 +166,13 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
 describe('CKP1/CKP4 RelanceEtapeRow — badges honnêtes (sautée ≠ annulée)', () => {
   it('« sautee » affiche « Sautée · qui · HH:MM » (auteur ET heure visibles)', () => {
     const etape = {
-      ...ETAPE_APPEL, statut: 'sautee', traite_par_nom: 'meryem', traite_le: '2026-09-10T09:05:00Z',
+      ...ETAPE_APPEL, statut: 'sautee', traite_par_nom: 'Commerciale Test', traite_le: '2026-09-10T09:05:00Z',
     }
     render(
       <RelanceEtapeRow etape={etape} onFait={noop} onSauter={noop} onReporter={noop}
         onOuvrirMessage={noop} showStatut readOnly />,
     )
-    expect(screen.getByText(/^Sautée · meryem · \d{2}:\d{2}$/)).toBeInTheDocument()
+    expect(screen.getByText(/^Sautée · Commerciale Test · \d{2}:\d{2}$/)).toBeInTheDocument()
   })
 
   it('« annulee » affiche « Annulée (moteur) · motif », jamais un auteur', () => {

@@ -2,7 +2,7 @@
 // RÉELLE sur une touche message : le panneau rappelle si le message a été
 // ouvert (activité « WhatsApp ouvert », servie par le serveur dans
 // `message_ouvert_le`) et, sinon, demande une confirmation EXPLICITE — jamais
-// un blocage dur (Meryem peut avoir écrit depuis son téléphone).
+// un blocage dur (la commerciale peut avoir écrit depuis son téléphone).
 //
 // Étapes de départ = les deux résultats du contrat COMMITTÉ
 // `relance_etape_v2.json` (le premier : canal appel, message_ouvert_le null ;

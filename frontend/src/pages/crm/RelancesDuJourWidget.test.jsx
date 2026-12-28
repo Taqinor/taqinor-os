@@ -273,13 +273,14 @@ describe('RelancesDuJourWidget (MRY14)', () => {
 
 /* « Déléguer mes dossiers » — l'aperçu et le résultat viennent de l'exemple
    COMMITTÉ `lead_deleguer.json` (PACT10), jamais d'un objet retapé. */
-const APERCU = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
-const RESULTAT = exempleContrat('crm', 'lead_deleguer')
+// Seul le nom du collègue est remplacé : l'exemple porte un nom propre.
+const APERCU = { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), vers_nom: 'Commerciale Test' }
+const RESULTAT = { ...exempleContrat('crm', 'lead_deleguer'), vers_nom: 'Commerciale Test' }
 
 async function ouvrirEtChoisir() {
   fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
   const select = await screen.findByLabelText('Collègue')
-  await screen.findByRole('option', { name: 'meryem' })
+  await screen.findByRole('option', { name: 'commerciale' })
   fireEvent.change(select, { target: { value: '12' } })
   await screen.findByTestId('delegation-apercu')
 }
@@ -288,7 +289,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
   beforeEach(() => {
     droit.mockReturnValue(true)
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
-      { id: 3, username: 'reda' }, { id: 12, username: 'meryem' },
+      { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale' },
     ] })
     crmApi.apercuDelegation.mockResolvedValue({ data: APERCU })
     crmApi.deleguerDossiers.mockResolvedValue({ data: RESULTAT })
@@ -313,13 +314,13 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     await ouvrirEtChoisir()
     expect(crmApi.apercuDelegation).toHaveBeenCalledWith({ vers: '12' })
     expect(await screen.findByTestId('delegation-apercu')).toHaveTextContent(
-      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Meryem.')
+      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
       { vers: 12, prevenir_clients: false }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
-      '26 dossiers confiés à Meryem.'))
+      '26 dossiers confiés à Commerciale Test.'))
     expect(onDone).toHaveBeenCalledWith(RESULTAT)
   })
 
@@ -337,27 +338,27 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     crmApi.apercuDelegation.mockResolvedValue({ data: { ...APERCU, dossiers: 0 } })
     mount()
     await ouvrirEtChoisir()
-    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Meryem.')
+    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Commerciale Test.')
     expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
   })
 
   it('le collègue est nommé comme dans l’aperçu (prénom, à défaut identifiant)', async () => {
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
-      { id: 3, username: 'reda' }, { id: 12, username: 'meryem', first_name: 'Meryem' },
+      { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale', first_name: 'Commerciale Test' },
     ] })
     mount()
     fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
-    expect(await screen.findByRole('option', { name: 'Meryem' })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: 'reda' })).toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: 'Commerciale Test' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'responsable' })).toBeInTheDocument()
   })
 
   it('agit sur un autre responsable avec `de`', async () => {
-    render(<BoutonDeleguerDossiers de={3} deNom="reda" />)
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de reda/ }))
+    render(<BoutonDeleguerDossiers de={3} deNom="responsable" />)
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de responsable/ }))
     const select = await screen.findByLabelText('Collègue')
-    await screen.findByRole('option', { name: 'meryem' })
+    await screen.findByRole('option', { name: 'commerciale' })
     // le propriétaire des dossiers n'est pas proposé comme cible
-    expect(screen.queryByRole('option', { name: 'reda' })).toBeNull()
+    expect(screen.queryByRole('option', { name: 'responsable' })).toBeNull()
     fireEvent.change(select, { target: { value: '12' } })
     await waitFor(() => expect(crmApi.apercuDelegation).toHaveBeenCalledWith(
       { vers: '12', de: 3 }))

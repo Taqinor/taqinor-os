@@ -474,7 +474,7 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
    ========================================================================== */
 describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)', () => {
   const AUJOURDHUI = () => casaISO(new Date())
-  // Une touche WhatsApp À FAIRE d'aujourd'hui : le geste de Meryem.
+  // Une touche WhatsApp À FAIRE d'aujourd'hui : le geste de la commerciale.
   const touche = () => ({
     ...ETAPES.find((e) => e.canal === 'whatsapp'),
     id: 782, due_date: AUJOURDHUI(), overdue: false, statut: 'a_faire',

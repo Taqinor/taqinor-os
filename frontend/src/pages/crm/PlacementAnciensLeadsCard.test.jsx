@@ -121,7 +121,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Appliquer' })).not.toBeDisabled())
 
     // Le choix du volume (décision fondateur 07/09/2026) est proposé à UN lot
-    // par défaut — jamais les 270 d'un coup dans la file de Meryem.
+    // par défaut — jamais les 270 d'un coup dans la file de la commerciale.
     expect(screen.getByLabelText('Nombre à placer')).toHaveValue(40)
 
     fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }))
@@ -168,7 +168,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Appliquer' })).not.toBeDisabled())
 
-    // Meryem/Reda choisit 50 : un lot plein de 40, puis un lot de 10 —
+    // Le responsable choisit 50 : un lot plein de 40, puis un lot de 10 —
     // jamais un 3ᵉ lot même s'il reste 220 leads côté serveur.
     fireEvent.change(screen.getByLabelText('Nombre à placer'), { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }))
