@@ -417,49 +417,16 @@
   }
 }
 
-/* ---- Bouton « plein ecran » de la zone de vue ---- */
-.lp-fullscreen-btn {
-  position: absolute;
-  top: 0.3rem;
-  right: 0.3rem;
-  /* Doit passer AU-DESSUS des en-tetes de colonne collants (`.kb-col-head`,
-     z-index 1) : le bouton est rendu AVANT le board, il perdrait l'egalite.
-     Reste sous `--z-sticky` pour ne jamais recouvrir l'en-tete de page. */
-  z-index: var(--z-dropdown);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--card);
-  color: var(--muted-foreground);
-  cursor: pointer;
-  opacity: 0.55;
-  transition: opacity var(--motion-fast) ease, color var(--motion-fast) ease;
-}
 .lp-page[data-view] > .lp-view-area { position: relative; }
-@media (hover: hover) {
-  .lp-fullscreen-btn:hover { opacity: 1; color: var(--foreground); }
-}
-.lp-fullscreen-btn:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-  opacity: 1;
-}
-.lp-fullscreen-btn[aria-pressed='true'] {
-  opacity: 1;
-  color: var(--foreground);
-  border-color: color-mix(in srgb, var(--module-accent-azur) 45%, transparent);
-}
 
 /* ---- Le mode plein ecran lui-meme ----
    La page devient un calque qui couvre le shell : toute la largeur de la
    sidebar ET du header revient au board. On ne touche PAS a la preference
    globale de sidebar (`taqinor.sidebar.collapsed`, propriete de Layout.jsx) —
    ce mode est local a l'ecran leads et reversible (bouton ou Echap). */
+/* Le fondu de route (`.route-fade`) crée un contexte d'empilement qui
+   retenait le calque sous l'en-tête de l'application. */
+.route-fade:has(> .lp-page--fullscreen[data-view]) { animation: none; }
 .lp-page--fullscreen {
   position: fixed;
   inset: 0;

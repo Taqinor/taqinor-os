@@ -210,7 +210,7 @@ test('LB34: la page leads redessinée (KPI + kanban + barre flottante + menu •
   await expect(page.locator('.lp-bulk-float')).toHaveCount(0)
 
   // Menu ••• ouvert (DropdownMenu Radix, portalé sur <body>).
-  await page.getByRole('button', { name: "Plus d'actions" }).click()
+  await page.getByRole('button', { name: 'Autres actions de la liste' }).click()
   await expect(page.getByRole('menu')).toBeVisible()
   await assertNoSeriousA11yViolations(page, { include: '[role="menu"]' })
   await page.keyboard.press('Escape') // referme le menu avant de changer de vue

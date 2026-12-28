@@ -404,8 +404,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
 
   it.each([
     ['la liste filtrée', async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-      await userEvent.click(await screen.findByRole('menuitem', { name: /Exporter Excel/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+      await userEvent.click(await screen.findByRole('menuitem', { name: /^Exporter/ }))
     }],
     ['la sélection', async () => {
       await userEvent.click(screen.getByRole('checkbox', { name: 'Sélectionner Alpha' }))
@@ -461,8 +461,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
       }],
     })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
@@ -476,7 +476,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     })
     importApi.commit.mockResolvedValue({ data: { created: 1, skipped: [], errors: [] } })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Importer/ }))
     await userEvent.upload(document.querySelector('input[type="file"]'),
       new File(['Nom'], 'leads.csv', { type: 'text/csv' }))

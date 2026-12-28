@@ -320,8 +320,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     monter()
     await attendreCarte('Fiche 3')
     const total = colonne(PREMIERE).querySelector('.kb-col-money').textContent
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Express' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
@@ -386,8 +386,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   })
 
   const fusionnerLeGroupe = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())

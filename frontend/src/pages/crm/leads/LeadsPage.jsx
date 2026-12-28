@@ -3,7 +3,7 @@ import {
 } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
-import { X, Plus, Maximize2, Minimize2 } from 'lucide-react'
+import { X, Plus, } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import { fetchLeads, leadStagePatched, leadPatchedFromServer,
@@ -383,6 +383,7 @@ export default function LeadsPage() {
         voletFiltres={voletFiltres} kpiPool={kpiPool} currentUser={currentUser} menuPlus={menuPlus}
         setMenuPlus={setMenuPlus} doublonsCount={doublonsCount} setShowExpressModal={setShowExpressModal}
         setShowDoublons={setShowDoublons} setShowImport={setShowImport} canExport={canExport}
+        boardFullscreen={boardFullscreen} toggleBoardFullscreen={toggleBoardFullscreen}
         exportFiltered={exportFiltered} view={view} setView={setView} dragModeOffert={dragModeOffert}
         dragMode={dragMode} setDragMode={setDragMode} openNew={openNew} facets={facets}
       />
@@ -404,24 +405,6 @@ export default function LeadsPage() {
       {/* VX187 — atténuation discrète pendant que React rattrape le filtre
           différé (jamais sur l'input lui-même, seulement la liste rendue). */}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
-        {/* APX4 — « ⛶ Plein écran » : libère la largeur de la sidebar ET du
-            header pour que les 6 étapes du funnel (STAGES.py) tiennent d'un
-            regard. Masqué au téléphone (le plein écran y est déjà l'état
-            naturel et la place est trop précieuse pour un bouton de plus). */}
-        {!isMobile && (
-          <button
-            type="button"
-            className="lp-fullscreen-btn"
-            aria-pressed={boardFullscreen}
-            title={boardFullscreen ? 'Quitter le plein écran (Échap)' : 'Plein écran — tout le funnel d’un regard'}
-            aria-label={boardFullscreen ? 'Quitter le plein écran' : 'Plein écran'}
-            onClick={toggleBoardFullscreen}
-          >
-            {boardFullscreen
-              ? <Minimize2 size={15} aria-hidden="true" />
-              : <Maximize2 size={15} aria-hidden="true" />}
-          </button>
-        )}
         {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
             I9) : 0-300ms rien (le contenu réel, encore vide, ne flashe pas
             à cette échelle) ; 300-500ms un spinner discret ; ≥500ms le

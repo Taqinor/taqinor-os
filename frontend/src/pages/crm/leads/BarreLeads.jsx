@@ -46,7 +46,8 @@ export default function BarreLeads({
   activeViewName, error, filtered, savedViews, applySavedView, saveCurrentView, moveSavedView,
   deleteSavedView, buildShareUrl, verifierVues, erreurVues, filters, setFilters, leads, isMobile,
   voletFiltres, kpiPool, currentUser, menuPlus, setMenuPlus, doublonsCount, setShowExpressModal,
-  setShowDoublons, setShowImport, canExport, exportFiltered, view, setView, dragModeOffert,
+  setShowDoublons, setShowImport, canExport, exportFiltered, boardFullscreen, toggleBoardFullscreen,
+  view, setView, dragModeOffert,
   dragMode, setDragMode, openNew, facets,
 }) {
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
@@ -93,33 +94,28 @@ export default function BarreLeads({
   const menuSecondaire = (
     <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" title="Plus d'actions" aria-label="Plus d'actions">
+        <Button variant="outline" title="Autres actions de la liste" aria-label="Autres actions de la liste">
           <MoreHorizontal />
-          {doublonsCount > 0 && (
-            <span className="count-badge" title="Groupes de doublons détectés">
-              {doublonsCount}
-            </span>
-          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={() => setShowExpressModal(true)}>
-          <Zap aria-hidden="true" /> Express
+          <Zap aria-hidden="true" /> Saisie express
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setShowImport(true)}>
+          <Upload aria-hidden="true" /> Importer
+        </DropdownMenuItem>
+        {canExport && <DropdownMenuItem onSelect={exportFiltered}>
+          <Download aria-hidden="true" /> Exporter
+        </DropdownMenuItem>}
         <DropdownMenuItem onSelect={() => setShowDoublons(true)}>
-          <GitMerge aria-hidden="true" /> Doublons
+          <GitMerge aria-hidden="true" /> Chercher les doublons
           {doublonsCount > 0 && (
-            <span className="count-badge" title="Groupes de doublons détectés">
-              {doublonsCount}
+            <span className="count-badge">
+              {doublonsCount} {doublonsCount > 1 ? 'groupes' : 'groupe'}
             </span>
           )}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => setShowImport(true)}>
-          <Upload /> Importer
-        </DropdownMenuItem>
-        {canExport && <DropdownMenuItem onSelect={exportFiltered}>
-          <Download /> Exporter Excel
-        </DropdownMenuItem>}
         {/* LB47 — au téléphone, ⋯ porte AUSSI le changement de vue
             (items depuis la MÊME liste VIEWS que le sélecteur desktop)
             et l'application des vues enregistrées du compte. */}
@@ -200,7 +196,8 @@ export default function BarreLeads({
               <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
             )}
             {barreFiltres}
-            <ViewSwitcher view={view} setView={setView} />
+            <ViewSwitcher view={view} setView={setView}
+          pleinEcran={{ actif: boardFullscreen, basculer: toggleBoardFullscreen }} />
           </div>
         </>
       )}

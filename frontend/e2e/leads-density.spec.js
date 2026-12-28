@@ -190,13 +190,10 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     // APX4 a livré un calque plein écran LOCAL à l'écran leads (position:fixed,
     // inset:0) et NON un repli de la sidebar globale : le plan demandait
     // « sidebar repliée », le code a fait mieux sans toucher la préférence
-    // globale de Layout — c'est ce que la gate mesure. Le bouton est ciblé par
-    // sa classe : son nom accessible bascule entre « Plein écran » et
-    // « Quitter le plein écran », deux libellés dont l'un contient l'autre
-    // (le mode strict de Playwright cherche une SOUS-CHAÎNE).
-    const bouton = page.locator('.lp-fullscreen-btn')
-    await expect(bouton).toBeVisible()
-    await bouton.click()
+    // globale de Layout — c'est ce que la gate mesure. La commande
+    // est une entrée du menu « Autres vues » de la barre.
+    await page.getByRole('button', { name: /^Autres vues/ }).click()
+    await page.getByRole('menuitem', { name: 'Plein écran', exact: true }).click()
     await expect(page.locator('.lp-page--fullscreen')).toHaveCount(1)
 
     // Toutes les étapes de STAGES.py sont rendues (règle #2 : jamais une liste

@@ -795,11 +795,11 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
 })
 
 describe('LeadsPage — au téléphone', () => {
-  const plus = () => userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
-  const express = () => screen.findByRole('menuitem', { name: 'Express' })
+  const plus = () => userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+  const express = () => screen.findByRole('menuitem', { name: 'Saisie express' })
 
   it.each([['au téléphone', true], ['sur grand écran', false]])(
-    '%s : « Express » est au menu ⋯ et ouvre la saisie express', async (_, mobile) => {
+    '%s : « Saisie express » est au menu ⋯ et ouvre la saisie express', async (_, mobile) => {
       mockMatchMedia(mobile)
       monter()
       await attendreCarte('Alpha')
@@ -852,7 +852,7 @@ describe('LeadsPage — au téléphone', () => {
     await attendreCarte('Alpha')
     await plus()
     const menu = await screen.findByRole('menu')
-    for (const nom of ['Express', 'Doublons']) {
+    for (const nom of ['Saisie express', 'Importer', 'Exporter', 'Chercher les doublons']) {
       expect(within(menu).getByRole('menuitem', { name: new RegExp(`^${nom}`) })
         .querySelector('svg[aria-hidden="true"]')).not.toBeNull()
     }
@@ -994,8 +994,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
-    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Express' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
@@ -1019,8 +1019,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
-    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await confirmer('Fusionner')
 
@@ -1047,8 +1047,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
-    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await confirmer('Fusionner')
     await waitFor(() => expect(rangee('Bravo')).toBeNull())
@@ -1088,7 +1088,10 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
 describe('LeadsPage — habillage du board', () => {
   const PLEIN = 'taqinor.leads.boardFullscreen'
   const racine = () => document.querySelector('.lp-page')
-  const bouton = () => screen.getByRole('button', { name: /plein écran$/i })
+  const entree = async () => {
+    await userEvent.click(screen.getByRole('button', { name: /^Autres vues/ }))
+    return screen.findByRole('menuitem', { name: /plein écran$/i })
+  }
 
   it('la page porte la vue active dans `data-view`, que le style du board vise', async () => {
     monter()
@@ -1112,20 +1115,16 @@ describe('LeadsPage — habillage du board', () => {
     expect(document.querySelectorAll('.kb-col-collapsed')).toHaveLength(1)
   })
 
-  it('« Plein écran » : bouton annoncé, calque posé, préférence propre aux leads, gardée au retour', async () => {
+  it('« Plein écran » : dans « Autres vues », calque posé, préférence propre aux leads, gardée au retour', async () => {
     localStorage.setItem('taqinor.sidebar.collapsed', '0')
     monter()
     await attendreCarte('Alpha')
-    expect(bouton()).toHaveAccessibleName('Plein écran')
-    expect(bouton()).toHaveAttribute('aria-pressed', 'false')
-    expect(bouton()).toHaveClass('lp-fullscreen-btn')
     expect(racine()).not.toHaveClass('lp-page--fullscreen')
 
-    await userEvent.click(bouton())
+    const ouvrir = await entree()
+    expect(ouvrir).toHaveTextContent(/^Plein écran$/)
+    await userEvent.click(ouvrir)
     expect(racine()).toHaveClass('lp-page--fullscreen')
-    expect(bouton()).toHaveAccessibleName('Quitter le plein écran')
-    expect(bouton()).toHaveAttribute('title', 'Quitter le plein écran (Échap)')
-    expect(bouton()).toHaveAttribute('aria-pressed', 'true')
     expect(localStorage.getItem(PLEIN)).toBe('1')
     expect(localStorage.getItem('taqinor.sidebar.collapsed')).toBe('0')
 
@@ -1133,7 +1132,10 @@ describe('LeadsPage — habillage du board', () => {
     monter()
     await attendreCarte('Alpha')
     expect(racine()).toHaveClass('lp-page--fullscreen')
-    await userEvent.click(bouton())
+    const quitter = await entree()
+    expect(quitter).toHaveTextContent(/^Quitter le plein écran$/)
+    expect(quitter).toHaveAttribute('title', 'Quitter le plein écran (Échap)')
+    await userEvent.click(quitter)
     expect(racine()).not.toHaveClass('lp-page--fullscreen')
     expect(localStorage.getItem(PLEIN)).toBe('0')
   })
@@ -1153,7 +1155,7 @@ describe('LeadsPage — habillage du board', () => {
       monter()
       await attendreCarte('Alpha')
       const auRepos = actifs.size
-      await userEvent.click(bouton())
+      await userEvent.click(await entree())
       expect(actifs.size).toBe(auRepos + 1)
       fireEvent.keyDown(document.body, { key: 'Enter' })
       expect(racine()).toHaveClass('lp-page--fullscreen')
@@ -1191,8 +1193,8 @@ describe('LeadsPage — habillage du board', () => {
     }))
     monter()
     await attendreCarte('Alpha')
-    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await screen.findByRole('alertdialog')
     const panneau = () => document.querySelector('.dbl-panel')
@@ -1665,7 +1667,7 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
   })
 
   const duMenu = (nom) => async () => {
-    await userEvent.click(screen.getByRole('button', { name: "Plus d'actions" }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: nom }))
   }
   const COUCHES = [
@@ -1677,19 +1679,19 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     },
     {
       nom: 'le menu « … »',
-      ouvrir: () => userEvent.click(screen.getByRole('button', { name: "Plus d'actions" })),
+      ouvrir: () => userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' })),
       ouverte: () => screen.queryByRole('menu'),
       fermer: () => userEvent.keyboard('{Escape}'),
     },
     {
       nom: 'la saisie express',
-      ouvrir: duMenu(/Express/),
+      ouvrir: duMenu(/Saisie express/),
       ouverte: () => screen.queryByText(/Nouveau lead express/),
       fermer: () => userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' })),
     },
     {
       nom: 'le panneau de doublons',
-      ouvrir: duMenu(/Doublons/),
+      ouvrir: duMenu(/doublons/i),
       ouverte: () => document.querySelector('.dbl-overlay'),
       fermer: () => userEvent.click(document.querySelector('.dbl-overlay .modal-close')),
     },
