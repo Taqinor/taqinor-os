@@ -63,7 +63,7 @@ function donneesSegment(donnees) {
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
  *  sans changer ni la période ni le commercial choisis. */
-export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
+export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux } = {}) {
   const navigate = useNavigate()
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
@@ -96,7 +96,10 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
         setResultat({ cle, donnees: r?.data ?? null, erreurs: null, panne: false })
         // La liste des commerciaux survit à un refus : sans elle, le sélecteur
         // fautif disparaîtrait avec son message d'erreur.
-        if (Array.isArray(r?.data?.commerciaux)) setCommerciaux(r.data.commerciaux)
+        if (Array.isArray(r?.data?.commerciaux)) {
+          setCommerciaux(r.data.commerciaux)
+          onCommerciaux?.(r.data.commerciaux)  // L5S-134 — la pièce Équipe voisine
+        }
       })
       .catch((err) => {
         if (!active) return
@@ -121,7 +124,7 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
         if (nomme) setDetailOuvert(true)
       })
     return () => { active = false }
-  }, [cle, jours, ownerId, segment])
+  }, [cle, jours, ownerId, segment, onCommerciaux])
 
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat

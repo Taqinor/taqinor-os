@@ -21,6 +21,7 @@ import ListeFroideCard from './ListeFroideCard'
 import { ChiffresCockpit } from '../../ui/module/ChiffresCockpit'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
+import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
 
 /* ============================================================================
    ODY15 — Cockpit CRM : porte d'entrée de l'app (ModuleHero VX15 + actions
@@ -175,6 +176,8 @@ export default function CrmCockpit({ configCoque } = {}) {
   const [versionPrise, setVersionPrise] = useState(0)
   // L5S-211 — ce que la file a lu, redit au bandeau de la coque.
   const [lecture, setLecture] = useState({ faites: null, total: null, lueA: null })
+  // L5S-134 — les commerciaux servis au contrôle, redits à la pièce Équipe.
+  const [commerciaux, setCommerciaux] = useState([])
 
   // VX55 — annule les requêtes en vol au démontage (même patron que
   // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
@@ -198,7 +201,27 @@ export default function CrmCockpit({ configCoque } = {}) {
 
   const contenu = (
     <div className="page">
-      <Piece as="div" className="cs-bloc cs-bloc--marge">
+      {/* L5S-134 (maquette du suivi) — la file est le PREMIER bloc, avec à sa droite « Prochaine action »,
+          le contrôle et l'équipe ; les autres blocs suivent. COCKPIT-CONTRÔLE passe 2 reste vrai : une
+          seule page, le même ordre pour tous les rôles. */}
+      <RelancesDuJourWidget
+        onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
+        onLecture={setLecture}
+        habiller={({ carte, lignes, chargement, ouvrirMessage }) => (
+          <DispositionSuivi
+            file={<div data-testid="cockpit-file">{carte}</div>}
+            lignes={lignes} chargement={chargement} onOuvrirMessage={ouvrirMessage}
+            controle={(
+              <div data-testid="cockpit-controle-suivi">
+                <ControleSuiviPanel rafraichir={versionFile + versionPrise} onCommerciaux={setCommerciaux} />
+              </div>
+            )}
+            equipe={commerciaux.length > 0 ? <EquipeSuivi commerciaux={commerciaux} /> : null}
+          />
+        )}
+      />
+
+      <Piece as="div" className="cs-bloc cs-bloc--marge mt-4">
       <ModuleHero
         title="CRM"
         subtitle={t('crm.cockpit.subtitle', null, 'Pistes, clients, activités et carte commerciale')}
@@ -220,35 +243,12 @@ export default function CrmCockpit({ configCoque } = {}) {
       />
       </Piece>
 
-      {/* COCKPIT-CONTRÔLE passe 2 (fondateur, 30/09/2026) — UNE seule page, le MÊME
-          ordre pour tous les rôles (aucune branche par rôle : la commerciale voit
-          exactement ce que voit le responsable, transparence CKP3/CKP5) :
-          « Contrôle du suivi » (repliable, replié par défaut : le bandeau du
-          verdict se lit d'un coup d'œil) juste sous l'en-tête, puis les insights,
-          la chaîne commerciale, la file « À faire aujourd'hui » et la grille.
-          Le contrôle et la file remplacent les tuiles perso CKP4 et le panneau
-          « Adhérence » (CKP5) : leur contenu utile est repris par le contrôle
-          (à-l'heure, retards, sautées, premier contact, dossiers sans étape). */}
-      <Piece as="div" className="cs-bloc mt-4" data-testid="cockpit-controle-suivi">
-        <ControleSuiviPanel rafraichir={versionFile + versionPrise} />
-      </Piece>
-
       <Piece as="div" className="cs-bloc mt-4">
         <CrmInsightsPanel />
       </Piece>
 
-      {/* PARAM-CADENCE (décision fondateur 25/09/2026) — les trois
-          compteurs de la chaîne appel → visite → devis → suivi, sous les
-          insights et avant la file du jour. */}
       <Piece as="div" className="cs-bloc cs-bloc--marge mt-4">
         <ChaineCommercialePanel navigate={navigate} />
-      </Piece>
-
-      <Piece as="div" className="cs-bloc mt-4" data-testid="cockpit-file">
-        <RelancesDuJourWidget
-          onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
-          onLecture={setLecture}
-        />
       </Piece>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2">

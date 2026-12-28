@@ -30,6 +30,7 @@ import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/on
 import { getApiError } from '../../lib/apiError'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
+import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 
 /* ============================================================================
@@ -520,7 +521,21 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   }
 
   const contenu = (
-    <div className={carte ? 'page xl:relative xl:!max-w-[1616px] xl:min-h-[calc(100dvh-7rem)] xl:pr-[416px]' : 'page'}>
+    <div className="page">
+      <DispositionSuivi
+        lignes={loading || erreur ? [] : groupes.flatMap(([, liste]) => liste)}
+        chargement={loading} onOuvrirMessage={setMessageEtape}
+        avant={carte ? (
+          <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
+            onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
+        ) : null}
+        equipe={isResponsableOuAdmin ? (
+          /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
+             (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */
+          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
+        ) : null}
+        file={(
+          <div>
       <div className="lp-controlbar crm-controlbar mb-3">
         {!auBandeau && (
           <h1 className="lp-cb-title flex items-center gap-2">
@@ -550,25 +565,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
       </div>
 
       {enTete && <p className="mb-3 text-sm text-muted-foreground">{enTete}</p>}
-
-      {/* PEM28 — à droite de la file sur grand écran (maquette `Main`). */}
-      {carte && (
-        <div className="mb-3 xl:absolute xl:bottom-0 xl:right-0 xl:top-0 xl:mb-0 xl:w-[400px]">
-          <div className="xl:sticky xl:top-0 xl:h-[calc(100dvh-7rem)]">
-            <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
-              onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
-          </div>
-        </div>
-      )}
-
-      {/* SUIVI-ÉQUIPE — la vue d'équipe des responsables, AVANT la file ; elle
-          suit le sélecteur Responsable ci-dessus (tuiles, frise) et sert la
-          barre de TOUS les commerciaux quel qu'il soit. */}
-      {isResponsableOuAdmin && (
-        <Piece as="div" className="cs-bloc mb-3">
-          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} />
-        </Piece>
-      )}
 
       <Tabs value={onglet} onValueChange={setOnglet}>
         <TabsList>
@@ -684,7 +680,12 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         </CardContent>
       </Card>
 
-      <Piece as="div" className="cs-bloc"><MesureCadencePanel /></Piece>
+          </div>
+        )}
+      />
+
+      {/* L5S-134 — sous la file, en pièce blanche. */}
+      <Piece as="div" className="cs-bloc mt-4"><MesureCadencePanel /></Piece>
 
       {/* SUIVI-RELOAD — le clic « Ouvrir WhatsApp » (POST `whatsapp/`) renvoie
           DÉJÀ la touche à jour (`etape` de la forme rendue, RLC3 « message

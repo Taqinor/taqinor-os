@@ -413,3 +413,55 @@ span.cs-action__forme::before { content: none; }
 .cs-coque .cs-bloc:empty { display: none; }
 .cs-coque .cs-bloc--marge { padding: 16px; }
 .cs-coque .cs-bloc > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--r-carte); }
+
+/* L5S-134 — la disposition. Large : la file à gauche dans son cadre, 400 px à droite (430 dès 1600).
+   La classe `data-disposition` vient de l'écran : une seule règle décide la bascule. */
+.cs-suivi { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); min-width: 0; }
+.cs-suivi[data-disposition='large'] {
+  grid-template-columns: minmax(0, 1fr) 400px;
+  grid-template-rows: minmax(0, 1fr);
+  height: calc(100dvh - var(--bandeau) - 3 * var(--marge));
+  min-height: 480px;
+}
+@media (min-width: 1600px) {
+  .cs-suivi[data-disposition='large'] { grid-template-columns: minmax(0, 1fr) 430px; }
+}
+.cs-file { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.cs-file__cadre { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 12px; }
+.cs-suivi[data-disposition='large'] .cs-file__cadre { overflow: auto; }
+.cs-file__cadre > [class*='shadow-card'],
+.cs-file__cadre [data-testid='cockpit-file'] > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; }
+.cs-file__cadre .page { max-width: none; padding: 0; }
+.cs-file__cadre li[data-marquee] { outline: 2px solid var(--texte-1); outline-offset: -2px; }
+.cs-file__pied {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 20px;
+  border-top: 1px solid var(--filet);
+  color: var(--texte-3);
+  font-size: var(--t-12);
+}
+.cs-suivi[data-disposition='large'] .cs-file__pied::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100% 0;
+  height: 32px;
+  background: linear-gradient(to bottom, transparent, var(--surface));
+  pointer-events: none;
+}
+.cs-colonne { display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
+.cs-colonne > * { flex: 0 0 auto; }
+.cs-colonne > :last-child { flex-grow: 1; }
+.cs-replis { display: grid; gap: 8px; min-width: 0; }
+.cs-replis:empty { display: none; }
+.cs-repli > summary { min-height: 44px; padding: 12px 16px; cursor: pointer; font-weight: 600; }
+.cs-equipe { display: grid; gap: 8px; padding: 16px; }
+.cs-equipe__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
+.cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.cs-equipe li { display: flex; align-items: center; gap: 8px; }
+.cs-equipe a { color: var(--texte-2); text-decoration: underline; }

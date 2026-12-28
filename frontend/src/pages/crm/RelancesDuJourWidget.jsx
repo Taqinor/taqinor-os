@@ -256,7 +256,7 @@ function Progression({ file }) {
   )
 }
 
-export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture } = {}) {
+export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller } = {}) {
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
@@ -298,7 +298,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const visibles = filtre === 'tout' ? etapes : etapes.filter((e) => categorie(e) === filtre)
   const filtreCourant = FILTRES.find((f) => f.value === filtre)
 
-  return (
+  const carte = (
     <Card data-testid="relances-du-jour-widget">
       <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
         <div>
@@ -433,4 +433,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
       />
     </Card>
   )
+
+  // L5S-134 — le cockpit pose la file dans sa disposition (colonne de droite) ; seul, le widget se dessine tel quel.
+  return habiller
+    ? habiller({ carte, lignes: loading ? [] : visibles, chargement: loading, ouvrirMessage: setMessageEtape })
+    : carte
 }

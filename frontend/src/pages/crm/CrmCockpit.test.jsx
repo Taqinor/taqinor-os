@@ -161,8 +161,8 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
 })
 
 // COCKPIT-CONTRÔLE passe 2 (fondateur, 30/09/2026) — UNE seule page, le MÊME ordre
-// pour tous les rôles (aucune branche par rôle) : en-tête, « Contrôle du suivi »
-// (repliable), insights, chaîne commerciale, la file du jour, puis la grille ;
+// pour tous les rôles (aucune branche par rôle). Depuis L5S-134 (nouveau dessin) :
+// « Contrôle du suivi », la file du jour, puis en-tête, insights, chaîne et grille ;
 // l'ancienne vue « Adhérence » et les tuiles perso CKP4 ont quitté la page.
 // Charges utiles = les exemples COMMITTÉS du contrat (PACT10).
 describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôles', () => {
@@ -196,8 +196,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
 
   // Les blocs de la page, par leur hook DOM, dans l'ordre où on les rencontre.
   const BLOCS = [
-    'crm-cockpit-stats', 'cockpit-controle-suivi', 'crm-insights-stub', 'chaine-commerciale-panel',
-    'cockpit-file', 'kpi-relances-panel', 'placement-anciens-leads-card', 'dormant-accounts-stub',
+    'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
+    'chaine-commerciale-panel', 'kpi-relances-panel', 'placement-anciens-leads-card', 'dormant-accounts-stub',
     'portfolio-widget-stub',
   ]
   const ordreDuDocument = () => [...document.querySelectorAll('[data-testid]')]
@@ -205,12 +205,12 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     .filter((id) => BLOCS.includes(id))
 
   it.each(['admin', 'responsable', 'normal'])(
-    '%s : le MÊME ordre — en-tête, contrôle, insights, chaîne, file, puis la grille',
+    '%s : le MÊME ordre — contrôle, file, puis en-tête, insights, chaîne et la grille (L5S-134)',
     async (role) => {
       await monterEtAttendre(role)
       expect(ordreDuDocument()).toEqual([
-        'crm-cockpit-stats', 'cockpit-controle-suivi', 'crm-insights-stub', 'chaine-commerciale-panel',
-        'cockpit-file', 'kpi-relances-panel',
+        'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
+        'chaine-commerciale-panel', 'kpi-relances-panel',
         // La carte de placement se gate elle-même aux rôles responsable / admin
         // (MRY33) : c'est la SEULE différence entre les rôles.
         ...(role === 'normal' ? [] : ['placement-anciens-leads-card']),
@@ -242,16 +242,13 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it.each(['admin', 'normal'])('%s : le contrôle est sous l\'en-tête et AU-DESSUS du reste de la page', async (role) => {
+  it.each(['admin', 'normal'])('%s : le contrôle et la file sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
     const {
       controle, file, insights, chaine, dormants,
     } = await monterEtAttendre(role)
     const entete = screen.getByRole('heading', { name: 'CRM' })
-    expect(precede(entete, controle)).toBe(true)
-    ;[insights, chaine, file, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
-    // La file du jour vient APRÈS la chaîne commerciale et AVANT la grille.
-    expect(precede(chaine, file)).toBe(true)
-    expect(precede(file, dormants)).toBe(true)
+    expect(precede(controle, file)).toBe(true)
+    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(file, reste)).toBe(true))
   })
 
   it('pleine largeur : ni le contrôle ni la file ne sont dans la grille à deux colonnes', async () => {
