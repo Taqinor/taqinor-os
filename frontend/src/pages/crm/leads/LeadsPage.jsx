@@ -54,6 +54,14 @@ const ForecastView = lazy(() => import('./views/ForecastView'))  // XSAL15
 // préférence globale de sidebar, qui appartient au shell).
 const BOARD_FULLSCREEN_KEY = 'taqinor.leads.boardFullscreen'
 
+// Ce que chaque vue annonce : la liste et le pipeline suivent la vue d'urgence,
+// les vues d'analyse non, et « Prévision » ne montre que les leads ouverts.
+const leadsAnnonces = (view, filtered, pourAnalyse) => {
+  if (view === 'kanban' || view === 'liste') return filtered
+  if (view === 'prevision') return pourAnalyse.filter((l) => l.stage !== CONVERSION_STAGE)
+  return pourAnalyse
+}
+
 export default function LeadsPage() {
   // VX82 — titre d'onglet dédié (chrome navigateur vivant).
   useDocumentTitle('Leads')
@@ -199,7 +207,7 @@ export default function LeadsPage() {
     visibleSelected, hasArchivedSelected, onToggleSelect, onToggleAll, clearSelection,
     runBulk, exportSelection, exportFiltered, bulkBusy, bulkMsg, setBulkMsg,
     waQueue, setWaQueue, waSkipped, setWaSkipped,
-  } = useActionsMasse({ leads, filtered })
+  } = useActionsMasse({ leads, filtered, annonces: leadsAnnonces(view, filtered, pourAnalyse) })
 
   const openNew = () => { setEditLead(null); setFormDevisIntent(null); setFormFocusSection(null); setShowForm(true) }
   // VX187 — `useCallback` : cette fonction est passée à CHAQUE carte/ligne

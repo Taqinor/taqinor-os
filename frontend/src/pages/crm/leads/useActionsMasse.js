@@ -20,7 +20,9 @@ export function echapDejaPris(e) {
   ))
 }
 
-export default function useActionsMasse({ leads, filtered }) {
+// `annonces` : les leads que l'écran courant annonce (« Exporter ») ; la
+// sélection, elle, suit `filtered`.
+export default function useActionsMasse({ leads, filtered, annonces = filtered }) {
   const dispatch = useDispatch()
 
   // ── Sélection multiple (actions en masse, T3) ───────────────────────────
@@ -168,7 +170,7 @@ export default function useActionsMasse({ leads, filtered }) {
   // LB7 — bug recon2-03 #11 : catch silencieux (`/* ignore */`), l'export
   // échouait sans AUCUN signal visible. toastError FR désormais (I8).
   const exportFiltered = async () => {
-    const ids = filtered.map((l) => l.id)
+    const ids = annonces.map((l) => l.id)
     if (!ids.length) return
     const pending = downloadBlobInGesture()
     try {
