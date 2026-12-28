@@ -1,6 +1,6 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 27/12/2026, session serveur, avec la PR des cinq points.
+Dernière écriture : 28/12/2026, session serveur, avec la PR des cinq points.
 
 ## Reprendre ici
 - **Tout est construit** : le serveur (lots 1 à 3 : PR #1753, #1755 portée par #1763, #1762), la coque et les 18 écrans (PR #1750, #1754, #1760, #1763),
@@ -23,13 +23,20 @@ d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un
 Confirmations simultanées d'une réception (plus d'interblocage), chantier d'un autre masqué dans les numéros de série, téléphone importé
 en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Le 28/12 : la même
 fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, scan, mouvements, transferts, rappels, commandes), une seule règle. Preuve :
-`docs/audits/acceptation/ASTK/2026-12-28-ac47ef8fa.md`, `docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
+`docs/audits/acceptation/ASTK/2026-12-28-ac47ef8fa.md`, `docs/audits/acceptation/ASTK/2026-12-28-4157aeb02.md`, `docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
 - **Production non lue** (28/12, session cloud sans accès au serveur) : des provisions de réception ont pu se perdre en silence avant ASTK347. Après le
   déploiement, sur le serveur, dans `/opt/taqinor-os` : `docker compose exec -T django_core python manage.py lister_receptions_sans_provision`
   (lecture seule, tenue par la base). Rien n'est réparé : la réparation se décide sur cette liste (D37).
 - Chantiers : même fuite fermée le 28/12 sur toutes les routes du module (ASTK354, D38). Restent, sans nommer un chantier : le client d'un programme et l'identifiant d'une
   intervention dans une alerte de zone.
 - Un nom de client écrit à la main dans une note, sans la référence du chantier, reste lisible.
+- Vus par le relecteur du 28/12, identiques avant ces corrections et laissés tels quels : l'étiquette et les photos d'une réception commandée
+  pour le chantier d'un autre s'ouvrent encore (l'étiquette ne porte que produit et lot ; une photo de bordereau peut nommer le chantier) ; un
+  technicien peut modifier la livraison, le colis ou l'ordre d'assemblage d'un collègue ; `inventaires-annuels/<id>/export-xlsx/` a répondu 500
+  sur des données d'essai.
+- Une note masquée puis RÉÉCRITE par ce lecteur garde « un autre chantier » à la place de la référence (renvoyée telle quelle, elle est intacte).
+- Le masque des montants des Chantiers prend parfois un identifiant égal à un montant pour ce montant (`conflit_id` du Planning, vu une fois
+  dans la suite complète, vert seul) : à voir avec la campagne Chantiers.
 - Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
   carte, donc un bouton, par article (le même PDF).
 
