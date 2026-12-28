@@ -1431,6 +1431,38 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         apres['jugement_simulation'] = avant['jugement_simulation']
         self.assertEqual(apres, avant)  # ni résultat, ni date, ni version
 
+    def test_lot93_dix_dossiers_la_reprise_rend_a_la_liste_le_verdict_du_dossier_ouvert(self):
+        """Lot 93, P1 (ACAL2173) — l'état d'avant la mise en ligne : quatre dossiers périmés jamais jugés (la liste sert
+        leur kWh), deux à jour jugés périmés à tort, deux à jour, deux jamais simulés. Après la reprise, la liste dit de
+        chacun ce que le dossier dit à l'ouverture, sans kWh périmé, et n'écrit jamais « à jour »."""
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from apps.calepinage.services.jugement_simulation import ranger_nature
+
+        produits = _catalogue_composable(self.company, 'dix')
+        dossiers = [self._ligne_simulee_du_jour('dix%d' % rang, produits) for rang in range(8)]
+        jamais = self._semer_libres(produits, 2, 'dixnu')
+        Calepinage.objects.filter(pk__in=jamais).update(resultat={}, jugement_simulation=None)
+        for _pk, lead in dossiers[:4]:
+            lead.update(raccordement='triphase')  # en masse : aucun signal, le verdict rangé reste l'ancien
+        for pk, _lead in dossiers[4:6]:
+            ranger_nature(Calepinage.objects.get(pk=pk), 'simulation_perimee')
+        tous = [pk for pk, _lead in dossiers] + list(jamais)
+
+        def liste():
+            return {ligne['id']: (ligne['production_nature'], ligne['production_kwh_an'] is not None)
+                    for ligne in _lire_liste(self)[0]}
+
+        perimee, chiffree, vide = ('simulation_perimee', False), ('simulation_non_verifiee', True), (None, False)
+        self.assertEqual([liste()[pk] for pk in tous], [chiffree] * 4 + [perimee] * 2 + [chiffree] * 2 + [vide] * 2)
+        call_command('juger_simulations_rangees', '--company-id', str(self.company.pk), '--appliquer', stdout=StringIO())
+        servie = liste()
+        self.assertEqual([servie[pk] for pk in tous], [perimee] * 4 + [chiffree] * 4 + [vide] * 2)
+        self.assertEqual([bool(self._ouvrir_le_dossier(pk)) for pk in tous], [True] * 4 + [False] * 6)
+        self.assertEqual(liste(), servie)  # ouvrir n'apprend plus rien à la liste
+
     def test_la_passe_de_nuit_juge_ce_qu_une_ecriture_en_masse_a_change(self):
         from apps.calepinage.tasks import juger_simulations_calepinage
         from apps.stock.models import Produit
