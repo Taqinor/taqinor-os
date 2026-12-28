@@ -41,6 +41,23 @@
   padding: 3px 0;
   font-size: var(--t-14, 0.875rem);
   line-height: 18px;
+  color: var(--texte-1, var(--foreground));
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .kb-card--lead .kb-card-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+.kb-card--lead .kb-card-name:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+/* Pendant un glisser, le lâcher ne doit pas suivre le lien. */
+.kb-drag-source .kb-card--lead .kb-card-name { pointer-events: none; }
+/* Le menu se voit sans survol : c'est lui qui porte « Déplacer vers… ». */
+.kb-card--lead .kb-card-menu-btn {
+  opacity: 1;
+  color: var(--texte-3, var(--muted-foreground));
 }
 /* La case prend la place du rond : au survol, au focus, pendant une selection. */
 .kb-card--lead .kb-check-hit {

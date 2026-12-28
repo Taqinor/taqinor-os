@@ -46,10 +46,24 @@ export default function LeadCardTete({
               />
             </label>
           )}
-          <span className="kb-card-name" title={nomComplet}>{nomComplet}</span>
-          {/* LB15 — menu ••• (révélé au survol/focus, permanent au toucher) :
-              toutes les actions du lead, atteignables au clavier. Le bouton ✗
-              20×20 a quitté la face (blueprint D3). */}
+          {/* Le nom est un vrai lien vers la fiche : Ctrl + clic l'ouvre dans un
+              onglet ; un clic simple ouvre la fiche par-dessus le board. */}
+          <a
+            className="kb-card-name"
+            href={`/crm/leads/${lead.id}`}
+            draggable={false}
+            title={nomComplet}
+            onClick={(e) => {
+              e.stopPropagation()
+              if (e.ctrlKey || e.metaKey || e.shiftKey || !onOpen) return
+              e.preventDefault()
+              onOpen(lead)
+            }}
+          >
+            {nomComplet}
+          </a>
+          {/* LB15 — menu ••• toujours visible : toutes les actions du lead,
+              atteignables au clavier. */}
           <div className="kb-card-menu" onClick={(e) => e.stopPropagation()}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -57,6 +71,7 @@ export default function LeadCardTete({
                   type="button"
                   className="kb-card-menu-btn"
                   aria-label={`Actions du lead ${nomComplet}`}
+                  title={onDeplacer ? 'Déplacer vers…' : 'Actions du lead'}
                   onClick={(e) => e.stopPropagation()}
                   onPointerDown={(e) => e.stopPropagation()}
                   onTouchStart={(e) => e.stopPropagation()}

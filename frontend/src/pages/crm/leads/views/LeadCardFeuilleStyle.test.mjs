@@ -38,6 +38,11 @@ test('au survol rien ne bouge : la carte ne se soulève pas, les actions se pose
   assert.doesNotMatch(APX2(), /kb-card-reveal/)
 })
 
+test('le menu se voit sans survol ; un glisser ne suit pas le lien du nom', () => {
+  assert.match(regle('.kb-card--lead .kb-card-menu-btn {'), /opacity: 1/)
+  assert.match(regle('.kb-drag-source .kb-card--lead .kb-card-name {'), /pointer-events: none/)
+})
+
 test('le bloc de la carte ne code aucune couleur en dur', () => {
   const bloc = APX2().slice(0, APX2().indexOf('APX3 —')).replace(/\/\*[\s\S]*?\*\//g, '')
   assert.doesNotMatch(bloc, /#[0-9a-fA-F]{3,8}\b/)

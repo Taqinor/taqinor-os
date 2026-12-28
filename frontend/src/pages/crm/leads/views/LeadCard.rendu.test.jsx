@@ -54,6 +54,36 @@ describe('LeadCard — identité et ouverture', () => {
   })
 })
 
+describe('LeadCard — le nom est un lien, le menu suit au clavier', () => {
+  const nom = () => screen.getByRole('link', { name: 'Golf Hotel' })
+
+  it('vise la fiche du lead ; un clic simple l’ouvre sur place', () => {
+    const r = rappels()
+    const lead = fiche()
+    monter(lead, r)
+    expect(nom()).toHaveAttribute('href', '/crm/leads/7')
+    expect(fireEvent.click(nom())).toBe(false)
+    expect(r.onOpen).toHaveBeenCalledTimes(1)
+    expect(r.onOpen).toHaveBeenCalledWith(lead)
+  })
+
+  it.each(['ctrlKey', 'metaKey', 'shiftKey'])('%s + clic : le navigateur garde le lien', (touche) => {
+    const r = rappels()
+    monter(fiche(), r)
+    expect(fireEvent.click(nom(), { [touche]: true })).toBe(true)
+    expect(r.onOpen).not.toHaveBeenCalled()
+  })
+
+  it('Tab atteint le nom puis « ⋯ »', async () => {
+    const user = userEvent.setup()
+    monter(fiche(), rappels())
+    await user.tab()
+    expect(nom()).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Actions du lead Golf Hotel' })).toHaveFocus()
+  })
+})
+
 describe('LeadCard — téléphone', () => {
   it('lien tel: nettoyé, qui n’ouvre pas la fiche', async () => {
     const user = userEvent.setup()
