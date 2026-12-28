@@ -1659,6 +1659,9 @@ describe('ACAL2181 (L94) — la barre du haut à 1280 px', () => {
     render(<MemoryRouter><div className="cal-coque"><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
       refusDevis={phrase} enregistrement={<BarreEnregistrement enregistreLe="2026-12-28T07:40:00Z" libelle="Enregistrer le calepinage" onEnregistrer={() => {}} />} /></div></MemoryRouter>)
     expect(getComputedStyle(screen.getByTestId('cal-enregistrer-calepinage')).minWidth).toBe('11.75rem')
+    // L94 (N5) — un calcul d'un autre jour est plus long que la case : il passe à la ligne, il n'élargit pas la case.
+    const etat = screen.getByTestId('cal-etat-enregistrement')
+    expect([getComputedStyle(etat.parentElement).maxWidth, getComputedStyle(etat).whiteSpace]).toEqual(['11.75rem', 'normal'])
     const motif = screen.getByTestId('cal-devis-refus-connu-haut')
     expect(motif).toHaveTextContent(phrase)
     expect(motif.firstChild.textContent).toBe('Aucun panneau posé')
