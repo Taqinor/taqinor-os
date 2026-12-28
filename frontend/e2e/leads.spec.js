@@ -108,7 +108,11 @@ test('E7: move a lead between stages, including into Signé', async ({ page }) =
 
   // Stage moves happen inline in the list (the canonical control besides kanban).
   await setLeadsView(page, 'liste')
-  const row = page.locator('tr.lv-row', { hasText: name })
+  // Un lead signé sort de la vue d'urgence « À traiter » : on ouvre « Tous les
+  // leads » avant de le chercher, pour le relire après la signature.
+  await page.getByRole('button', { name: /^Autres listes/ }).click()
+  await page.getByRole('menuitem', { name: /^Tous les leads/ }).click()
+  const { row } = await chercherLead(page, name)
 
   // NEW → CONTACTED (a plain transition).
   await row.locator('.ie-cell').filter({ hasText: 'Nouveau' }).click()
