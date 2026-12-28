@@ -4,6 +4,7 @@ Module de type (a) de la scission : il n'importe ni ``.services`` ni un
 module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 import datetime
+import json
 import logging
 
 from django.utils import timezone
@@ -132,6 +133,50 @@ def canal_fait(etape):
     return getattr(etape, _ATTRIBUT_CANAL_DECLARE, None) or etape.canal
 
 
+def _photo_avant_cloture(etape):
+    """Ce qui se lit AVANT toute écriture de la clôture, en une requête :
+    ``(restantes, notes)``. ``restantes`` compte les autres étapes ouvertes
+    de CETTE cadence. ``notes`` (L5S-266) est le JSON ``{id: note}`` des
+    étapes ouvertes annotées, celle-ci comprise : le geste et l'arrêt qu'il
+    déclenche écrasent ces notes, « Annuler » les rend."""
+    ouvertes = list(etape.lead.relance_etapes.filter(
+        statut=RelanceEtape.Statut.A_FAIRE,
+    ).exclude(pk=etape.pk).values_list('pk', 'cadence', 'note'))
+    notes = {pk: note for pk, _, note in ouvertes if note}
+    if etape.note:
+        notes[etape.pk] = etape.note
+    restantes = sum(1 for _, cadence, _ in ouvertes
+                    if cadence == etape.cadence)
+    return restantes, json.dumps(notes) if notes else None
+
+
+def _notes_avant_cloture(cloture):
+    """L5S-266 — ``{id: note}`` rangées sur la ligne de clôture (``{}`` pour
+    une ligne introuvable ou écrite avant ce rangement)."""
+    if cloture is None or not cloture.old_value:
+        return {}
+    return {int(pk): note
+            for pk, note in json.loads(cloture.old_value).items()}
+
+
+def _rouvrir_retirees(lead, debut, fin, notes):
+    """Les étapes retirées du plan par l'ARRÊT de cadence que la clôture a
+    déclenché : jamais traitées par un humain (``traite_par`` NULL), elles
+    redeviennent à faire avec la note qu'elles portaient. Rend leur nombre."""
+    from .cadence_filet import q_chaine_retiree
+
+    retirees = list(lead.relance_etapes.filter(
+        statut=RelanceEtape.Statut.ANNULEE,
+        traite_le__gte=debut, traite_le__lte=fin,
+    ).exclude(q_chaine_retiree()).values_list('pk', flat=True))
+    lead.relance_etapes.filter(pk__in=retirees).update(
+        statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+    for pk in retirees:
+        if pk in notes:
+            lead.relance_etapes.filter(pk=pk).update(note=notes[pk])
+    return len(retirees)
+
+
 @_sous_verrou_du_lead(_lead_de_l_etape)
 def marquer_etape_relance(etape, user, statut, note='', outcome='',
                           body='', suite=True, canal_reel=None):
@@ -178,10 +223,7 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
     # ensuite répondait donc toujours « non », et le lead qu'on venait
     # justement de JOINDRE partait au froid, étiqueté injoignable, avec des
     # réveils J30/J60. La photo est prise avant, jamais après.
-    restantes_avant = etape.lead.relance_etapes.filter(
-        cadence=etape.cadence,
-        statut=RelanceEtape.Statut.A_FAIRE,
-    ).exclude(pk=etape.pk).count()
+    restantes_avant, notes_avant = _photo_avant_cloture(etape)
 
     etape.statut = statut
     etape.note = note or ''
@@ -242,6 +284,7 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
     ligne = LeadActivity(
         company=etape.company, lead=etape.lead, user=user,
         kind=kind, body=corps, outcome=(outcome or ''),
+        old_value=notes_avant,
         field=(CHAMP_RAPPEL_POSE
                if getattr(etape, ATTRIBUT_RAPPEL_CONVENU, False) else ''))
     # SUIVI E22 (30/09/2026) — la touche close VOYAGE avec sa ligne de
@@ -698,8 +741,6 @@ def annuler_touche_relance(etape, user):
     qui a annulé et ce qui a été défait. Renvoie la touche remise à faire."""
     from django.db import transaction
 
-    from .cadence_filet import q_chaine_retiree
-
     effets = _EffetsCloture(etape)
     motif = motif_non_annulable(etape, effets)
     if motif:
@@ -733,17 +774,11 @@ def annuler_touche_relance(etape, user):
             (e.libelle or e.get_canal_display())
             for e in nees.only('libelle', 'canal'))
         nees.delete()
-        # Les touches retirées du plan par l'ARRÊT de cadence déclenché par
-        # cette issue : elles n'ont jamais été traitées par un humain
-        # (`traite_par` NULL), leur motif vit en note — les deux repartent.
-        restaurees = lead.relance_etapes.filter(
-            statut=RelanceEtape.Statut.ANNULEE,
-            traite_le__gte=debut, traite_le__lte=fin,
-        ).exclude(q_chaine_retiree()).update(
-            statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
+        notes = _notes_avant_cloture(cloture)
+        restaurees = _rouvrir_retirees(lead, debut, fin, notes)
         libelle = (etape.libelle or '').strip() or etape.get_canal_display()
         etape.statut = RelanceEtape.Statut.A_FAIRE
-        etape.note = ''
+        etape.note = notes.get(etape.pk, '')
         etape.outcome = ''
         etape.traite_par = None
         etape.traite_le = None
