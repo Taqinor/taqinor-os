@@ -327,7 +327,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
     monter()
     await attendreCarte('Fiche 3')
-    const total = colonne(PREMIERE).querySelector('.kb-col-money').textContent
+    // Page 2 en route : ni nombre ni total.
+    expect(document.querySelectorAll('.kb-col-count, .kb-col-money')).toHaveLength(0)
     await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
@@ -343,8 +344,9 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     expect([...document.querySelectorAll('[data-lead-id]')].map((c) => c.dataset.leadId).sort())
       .toEqual(['1', '2', '3', '4', '5', '6'])
     expect(compte(PREMIERE)).toBe('6')
-    expect(total).toMatch(/90/)
-    expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', total)
+    const total = colonne(PREMIERE).querySelector('.kb-col-money')
+    expect(total).toHaveTextContent(/90/)
+    expect(total).not.toHaveTextContent(/180/)
   })
 
   /* La relecture de TOUTE la liste échoue : les lignes déjà là restent, et l'écran le dit. */
