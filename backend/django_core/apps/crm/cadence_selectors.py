@@ -849,9 +849,12 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
 
     # Tri de LECTURE (le jour d'abord), et non le tri d'urgence de la file du
     # jour : l'écran groupe par journée. `due_at` départage à la minute, les
-    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée.
+    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée. ``pk`` en
+    # dernier : deux étapes de même jour, même heure et même rang (deux fiches)
+    # sortaient dans un ordre que la base ne garantit pas d'une lecture à
+    # l'autre (L5S-044 : la même liste, relue, changeait d'ordre).
     etapes = qs.order_by(
-        'due_date', F('due_at').asc(nulls_last=True), 'ordre')
+        'due_date', F('due_at').asc(nulls_last=True), 'ordre', 'pk')
     return etapes, resume
 
 
