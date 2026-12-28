@@ -612,7 +612,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
   it('carte « au plus » et « Pour un résultat complet » côte à côte, sans tuiles ni pied', async () => {
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
-    servir({ ...base, production: borne.production, simulation: borne.simulation, cascade: borne.cascade })
+    servir({ ...base, panneaux_non_raccordes: { phrase: '2 panneaux posés ne sont raccordés à aucun onduleur.' }, production: { ...borne.production, hors_chaine: { modules: 2 } }, simulation: borne.simulation, cascade: borne.cascade })
     rendre()
     const bloc = await screen.findByTestId('acal700-incomplet')
     const haut = bloc.querySelector('.cal-resinc-haut')

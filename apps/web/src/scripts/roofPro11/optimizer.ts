@@ -1348,8 +1348,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
   }
 
   /** ACAL1970, L92M (M6) — pourquoi un pan en pente est vide, avec le retrait réellement passé au pavage. */
-  const causesEnPente = (nordique: boolean, poses: number, tient: number, fp: FlushPack, marge: PitchedMarginAxis) => motifsEnPente(ctx.activeAreaId, { nordique, poses, tient, besoin: ctx.neededPanels, azimutDeg: ctx.facingAzimuthDeg, penteDeg: fp.pitchDeg,
-    mesures: () => mesurerPenteVide(flushToPack(fp), retraitApplique(setbacksForMargin(marge), marge === 'keep' ? PERIMETER_SETBACK_M : 0), cotesDePavage(cotesDuModuleDuPanActif()), ctx.vertices, retraitsParArete()) });
+  const causesEnPente = (nordique: boolean, poses: number, tient: number, fp: FlushPack, marge: PitchedMarginAxis) => motifsEnPente(ctx.activeAreaId, { nordique, poses, tient, besoin: ctx.neededPanels, azimutDeg: ctx.facingAzimuthDeg, penteDeg: fp.pitchDeg, mesures: () => mesurerPenteVide(flushToPack(fp), retraitApplique(setbacksForMargin(marge), marge === 'keep' ? PERIMETER_SETBACK_M : 0), cotesDePavage(cotesDuModuleDuPanActif()), ctx.vertices, retraitsParArete()) });
   function pitchedWhy(): string {
     if (!ctx.pitchedRec) return '';
     const p = ctx.pitchedRec.planes[0];
@@ -1472,8 +1471,7 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const pctCarte = repli ? (w.annualKwh * f / cible) * 100 : w.pctOfTarget * f;
     const eco = f < 1 || repli ? annualSavingsMad(w.annualKwh * f, cible) : { low: w.savingsLow, high: w.savingsHigh };
     const cov = Math.round(pctCarte);
-    const tiltTxt = `${Math.round(ctx.pitchDeg)}°`;
-    const tient = tiennentSurPan(plusEnPente(), res.northFacing); const { montre: motifPan } = causesEnPente(res.northFacing, w.placedCount, tient, w.pack, w.margin); // ACAL1970, L92M (M6)
+    const tiltTxt = `${Math.round(ctx.pitchDeg)}°`; const tient = tiennentSurPan(plusEnPente(), res.northFacing); const { montre: motifPan } = causesEnPente(res.northFacing, w.placedCount, tient, w.pack, w.margin); // ACAL1970, L92M (M6)
     // W74 — pan orienté nord (production quasi nulle) ET pan non viable (trop petit /
     // contraint à néant) ont chacun leur message honnête, distincts d'un faux gagnant.
     // L2 — devis sans ligne panneau (cible vendue = 0) : message dédié AVANT le générique
