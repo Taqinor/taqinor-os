@@ -127,7 +127,15 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
   it('affiche les trois tuiles depuis le contrat committé, avec liens et « et N autres »', async () => {
-    const donnees = exempleContrat('crm', 'chaine_commerciale')
+    const servi = exempleContrat('crm', 'chaine_commerciale')
+    // Le premier dossier servi reçoit un nom neutre, après lecture de l'exemple.
+    const [premier, ...autres] = servi.joints_sans_devis.leads
+    const donnees = {
+      ...servi,
+      joints_sans_devis: {
+        ...servi.joints_sans_devis, leads: [{ ...premier, prenom: 'Compte', nom: 'A' }, ...autres],
+      },
+    }
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: donnees })
     mount()
     const panneau = await screen.findByTestId('chaine-commerciale-panel')
@@ -136,7 +144,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     expect(screen.getByTestId('chaine-total-visites_a_venir')).toHaveTextContent('1')
     expect(screen.getByTestId('chaine-total-devis_a_preparer')).toHaveTextContent('2')
     // Chaque dossier servi est un LIEN vers sa fiche (/crm/leads?lead=<id>).
-    const lien = screen.getByRole('link', { name: 'Fatima Alaoui' })
+    const lien = screen.getByRole('link', { name: 'Compte A' })
     expect(lien).toHaveAttribute('href', '/crm/leads?lead=1489')
     // « et N autres » : total (3) > le seul dossier servi → N = 2 ; la
     // limite (5) affichée vient du contrat, jamais devinée côté écran.

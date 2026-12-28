@@ -15,7 +15,16 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 import { PARCOURS } from '../../features/crm/relances/parcours'
 import { STAGE_LABELS } from '../../features/crm/stages'
 
-const CONTROLE = exempleContrat('crm', 'controle_suivi')
+// Les noms de dossiers servis par l'exemple sont remplacés, après lecture, par des noms neutres.
+const NOMS_NEUTRES = { 1490: 'Compte A', 1502: 'Compte B', 1511: 'Compte C' }
+const neutraliser = (controle) => ({
+  ...controle,
+  exceptions: Object.fromEntries(Object.entries(controle.exceptions).map(([cle, bloc]) => [cle, {
+    ...bloc,
+    lignes: bloc.lignes.map((l) => ({ ...l, lead_nom: NOMS_NEUTRES[l.lead] ?? l.lead_nom })),
+  }])),
+})
+const CONTROLE = neutraliser(exempleContrat('crm', 'controle_suivi'))
 const VIDE = exempleContrat('crm', 'controle_suivi', 'exemple_vide')
 // `exemple_alerte` : le serveur en niveau « alerte », avec la ligne d'un dossier
 // sans prochaine étape (stage, derniere_etape_le, depuis_jours).
@@ -47,7 +56,7 @@ import ControleSuiviPanel from './ControleSuiviPanel'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
-  crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
+  crmApi.getControleSuivi.mockResolvedValue({ data: CONTROLE })
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
@@ -580,7 +589,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Salma Idrissi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte A' }))
       .toHaveAttribute('href', '/crm/leads?lead=1490')
     expect(ligne).toHaveTextContent('Appel de suivi')
     // Le type vient de la table du parcours (`suivi_appel`), pas du code.
@@ -599,7 +608,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('taches_en_attente')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Youssef Bennani' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte B' }))
       .toHaveAttribute('href', '/crm/leads?lead=1502')
     expect(ligne).toHaveTextContent('posée il y a 4 jours ouvrés')
     // La tâche a été repoussée deux fois : la ligne le dit (aussi sur les tâches en attente).
@@ -644,7 +653,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('premier_contact_hors_delai')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Karim El Fassi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte C' }))
       .toHaveAttribute('href', '/crm/leads?lead=1511')
     expect(ligne).toHaveTextContent('attend depuis 27,5 h')
     expect(ligne).toHaveTextContent('Responsable : commerciale')
