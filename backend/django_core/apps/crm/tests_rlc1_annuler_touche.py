@@ -149,6 +149,25 @@ class ToucheNeeDeLIssueTests(_Base):
         self.assertEqual(etape.statut, RelanceEtape.Statut.A_FAIRE)
         self.assertEqual(etape.note, '')
 
+    def test_letape_nee_deja_traitee_bloque_lannulation(self):
+        """L5S-009 — 409 sur ``statut``."""
+        etape = self.etapes[0]
+        avant = list(self.lead.relance_etapes.values_list('pk', flat=True))
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
+        nee = self.lead.relance_etapes.exclude(pk__in=avant).get()
+        marquer_etape_relance(nee, self.acteur, RelanceEtape.Statut.SAUTEE)
+
+        resp = self._api().post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/annuler/', {},
+            format='json')
+
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(list(resp.data['erreurs']), ['statut'])
+        self.assertIn('a déjà été traitée', resp.data['erreurs']['statut'])
+        etape.refresh_from_db()
+        self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
+
 
 class ArretDeCadenceDefaitTests(_Base):
     """Les touches retirées par l'ARRÊT de cadence repartent, et l'avance
@@ -231,6 +250,81 @@ class RefusMotiveTests(_Base):
 
     slug = 'rlc1-refus'
 
+    def _assert_409(self, etape, champ, message):
+        """L5S-009 — la route rend ce refus en 409, sur le même champ."""
+        resp = self._api().post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/annuler/', {},
+            format='json')
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data['erreurs'], {champ: message})
+
+    def _faite(self, outcome='non_joint'):
+        etape = self.etapes[0]
+        marquer_etape_relance(
+            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome=outcome)
+        return etape
+
+    def _assert_refus(self, etape, champ, fragment):
+        statut = RelanceEtape.objects.get(pk=etape.pk).statut
+        with self.assertRaises(AnnulationToucheRefusee) as capture:
+            annuler_touche_relance(etape, self.acteur)
+        self.assertEqual(capture.exception.champ, champ)
+        self.assertIn(fragment, capture.exception.message)
+        self._assert_409(etape, champ, capture.exception.message)
+        self.assertEqual(
+            RelanceEtape.objects.get(pk=etape.pk).statut, statut)
+
+    def test_sans_horodatage_la_touche_ne_sannule_pas(self):
+        """L5S-009 — 409 sur ``traite_le``."""
+        etape = self._faite()
+        RelanceEtape.objects.filter(pk=etape.pk).update(traite_le=None)
+        etape.refresh_from_db()
+        self._assert_refus(etape, 'traite_le', "pas d'horodatage")
+
+    def test_un_lead_ne_plus_contacter_ne_rouvre_plus_ses_touches(self):
+        """L5S-009 — 409 sur ``lead``."""
+        etape = self._faite()
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+        self._assert_refus(etape, 'lead', 'Ne plus contacter')
+
+    def test_un_dossier_parti_au_froid_ne_se_rouvre_pas(self):
+        """L5S-009 — 409 sur ``statut`` : la dernière touche clôt la cadence."""
+        derniere = None
+        while True:
+            suivante = self.lead.relance_etapes.filter(
+                cadence='contact',
+                statut=RelanceEtape.Statut.A_FAIRE).order_by('ordre').first()
+            if suivante is None:
+                break
+            derniere = suivante
+            marquer_etape_relance(
+                suivante, self.acteur, RelanceEtape.Statut.FAIT,
+                outcome='non_joint')
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.COLD)
+        self._assert_refus(derniere, 'statut', 'parti au froid')
+
+    def test_un_lead_dont_letape_a_change_depuis_refuse(self):
+        """L5S-009 — 409 sur ``lead`` : « joint » a avancé la fiche, puis elle
+        a bougé ailleurs."""
+        etape = self._faite('joint')
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.CONTACTED)
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.QUOTE_SENT)
+        self._assert_refus(etape, 'lead', "L'étape du lead a changé depuis")
+
+    def test_constat_douzieme_refus_statut_relu_sous_verrou(self):
+        """L5S-009 — constat : un DOUZIÈME point de refus existe dans le code.
+        Le statut est relu sous verrou (deux annulations simultanées) : même
+        champ ``statut`` et même phrase que « jamais traitée »."""
+        etape = self._faite()
+        RelanceEtape.objects.filter(pk=etape.pk).update(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        with self.assertRaises(AnnulationToucheRefusee) as capture:
+            annuler_touche_relance(etape, self.acteur)
+        self.assertEqual(capture.exception.champ, 'statut')
+        self.assertIn("n'a pas été traitée", capture.exception.message)
+
     def test_lead_archive_refuse(self):
         """ACVI40 — un lead archivé garde sa touche faite."""
         etape = self.etapes[0]
@@ -243,6 +337,7 @@ class RefusMotiveTests(_Base):
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'lead')
         self.assertIn('archivé', capture.exception.message)
+        self._assert_409(etape, 'lead', capture.exception.message)
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
 
@@ -251,6 +346,8 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'statut')
+        self.assertIn("n'a pas été traitée", capture.exception.message)
+        self._assert_409(etape, 'statut', capture.exception.message)
 
     def test_passe_24h_la_touche_ne_sannule_plus(self):
         etape = self.etapes[0]
@@ -265,6 +362,8 @@ class RefusMotiveTests(_Base):
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'traite_le')
         self.assertIn(str(ANNULATION_TOUCHE_HEURES), capture.exception.message)
+        self.assertIn("ne s'annule plus", capture.exception.message)
+        self._assert_409(etape, 'traite_le', capture.exception.message)
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
 
@@ -277,6 +376,8 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'lead')
+        self.assertIn('Ce lead est signé', capture.exception.message)
+        self._assert_409(etape, 'lead', capture.exception.message)
 
     def test_un_lead_perdu_ne_rouvre_plus_ses_touches(self):
         etape = self.etapes[0]
@@ -287,6 +388,8 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(etape, self.acteur)
         self.assertEqual(capture.exception.champ, 'lead')
+        self.assertIn('marqué perdu', capture.exception.message)
+        self._assert_409(etape, 'lead', capture.exception.message)
 
     def test_lenvoi_du_devis_ne_se_defait_pas(self):
         """La touche « préparer et envoyer le devis » cochée place le lead à
@@ -304,6 +407,8 @@ class RefusMotiveTests(_Base):
         with self.assertRaises(AnnulationToucheRefusee) as capture:
             annuler_touche_relance(envoi, self.acteur)
         self.assertEqual(capture.exception.champ, 'statut')
+        self.assertIn("acté l'envoi du devis", capture.exception.message)
+        self._assert_409(envoi, 'statut', capture.exception.message)
         envoi.refresh_from_db()
         self.assertEqual(envoi.statut, RelanceEtape.Statut.FAIT)
 

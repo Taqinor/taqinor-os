@@ -330,6 +330,43 @@ def etape_en_retard(etape, maintenant=None, *, memo=None, aujourd_hui=None):
                           ouvres, absences) >= 1
 
 
+def etapes_en_retard(etapes, company, aujourd_hui=None, *, memo=None):
+    """L5S-041 — celles de ``etapes`` (de ``company``) qui sont en retard au
+    sens de ``etape_en_retard``. Toute la liste partage UNE lecture des jours
+    ouvrés et des absences : la plus ancienne échéance est jugée d'abord, sa
+    fenêtre couvre les autres. Chaque étape doit porter son ``lead`` (un
+    queryset est joint ici)."""
+    from core.dates import aujourd_hui_local
+
+    if hasattr(etapes, 'select_related'):
+        etapes = etapes.select_related(None).select_related('lead')
+    today = aujourd_hui or aujourd_hui_local()
+    memo = {} if memo is None else memo
+    datees = sorted((e for e in etapes
+                     if e.company_id == company.pk and e.due_date),
+                    key=lambda e: e.due_date)
+    return [e for e in datees
+            if etape_en_retard(e, aujourd_hui=today, memo=memo)]
+
+
+def compter_en_retard(etapes, company, aujourd_hui=None):
+    """L5S-041 — LE nombre de pastilles « En retard » de ``etapes``."""
+    return len(etapes_en_retard(etapes, company, aujourd_hui))
+
+
+def etapes_echues_des_leads(lead_ids, company, today):
+    """L5S-201 — les étapes ouvertes et ÉCHUES (échéance avant ``today``) des
+    fiches ``lead_ids`` de ``company``, chacune avec son ``lead``. Une seule
+    requête. L'échéance se compare ICI, source unique du retard (ALEA43)."""
+    from .models import RelanceEtape
+
+    return list(RelanceEtape.objects
+                .filter(company=company, lead_id__in=list(lead_ids),
+                        statut=RelanceEtape.Statut.A_FAIRE,
+                        due_date__lt=today)
+                .select_related('lead'))
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
@@ -937,6 +974,48 @@ def _cohorte_hebdo(company, portee, owner, debut):
     } for lundi, bloc in sorted(semaines.items())]
 
 
+# ── Le contrôle VIDE (L5S-043) ───────────────────────────────────────────────
+
+def controle_vide(raison):
+    """Le contrôle sans aucune ligne ni aucun nom, qui DIT pourquoi (``raison``) :
+    la forme d'``exemple_vide``, neuve à chaque appel. Aucune société n'est lue :
+    ``premier_contact_heures`` et ``delai_heures`` restent ``None``."""
+    return {
+        'periode_jours': JOURS_DEFAUT, 'owner': None, 'segment': None,
+        'commerciaux': [],
+        'seuils': {'retard_alerte_jours': RETARD_ALERTE_JOURS,
+                   'tache_attente_jours': TACHE_ATTENTE_JOURS,
+                   'reports_min': REPORTS_MIN, 'premier_contact_heures': None},
+        'verdict': {'niveau': NIVEAU_VIDE, 'du': 0, A_TEMPS: 0, EN_RETARD: 0,
+                    SAUTEES: 0, OUVERT: 0, 'reportees': 0, 'a_temps_pct': None,
+                    'precedent_a_temps_pct': None},
+        'jours': [], 'par_commercial': [],
+        'exceptions': {
+            'en_retard': {'total': 0, 'lignes': []},
+            'taches_en_attente': {'total': 0, 'lignes': []},
+            'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
+            'sans_prochaine_etape': {'total': 0, 'lignes': []},
+            'standby_echus': {'total': 0, 'lignes': []},
+            'premier_contact_hors_delai': {'total': 0, 'lignes': []}},
+        'par_type': [],
+        'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
+                            'mediane_minutes': None, 'delai_heures': None,
+                            'plus_longue_attente_heures': None},
+        'resultats': {'visites_planifiees': 0, 'devis_envoyes': 0,
+                      'devis_acceptes': 0},
+        'cohorte_hebdo': [],
+        'raison': raison,
+    }
+
+
+def a_des_fiches_a_suivre(company, user):
+    """Vrai si ``user`` est responsable d'au moins un lead actif de ``company``."""
+    from .models import Lead
+
+    return Lead.objects.filter(
+        company=company, owner=user, is_archived=False).exists()
+
+
 # ── LA lecture ───────────────────────────────────────────────────────────────
 
 def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
@@ -1126,4 +1205,6 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'resultats': _resultats(company, portee, owner, debut),
         # CADV65 — additif : la cohorte hebdomadaire (créés → joints → devis).
         'cohorte_hebdo': _cohorte_hebdo(company, portee, owner, debut),
+        # L5S-043 — servi ; seul ``controle_vide`` porte une raison.
+        'raison': None,
     }

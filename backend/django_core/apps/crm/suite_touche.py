@@ -13,7 +13,7 @@ CAD97 (« demain » annoncé pour un barreau posé à son délai).
 
 LA RÉPONSE. La promesse n'est plus écrite à l'écran : elle est CALCULÉE ICI, à
 partir des MÊMES tables et fonctions de décision que le moteur
-(``CADENCES_ARRETEES_PAR_ISSUE``, ``_palier_sans_reponse``, les libellés de
+(``CADENCES_ARRETEES_PAR_ISSUE``, ``prochain_palier_sans_reponse``, les libellés de
 filet et de visite, les barreaux actifs du gabarit, ``REPONSES_TOUCHE``), et
 servie avec la touche (clé ``suites`` du contrat ``relance_etape_v2``) : pour
 chaque réponse que l'écran propose, une LISTE DE CODES D'EFFET. L'écran ne
@@ -794,7 +794,7 @@ def _codes_filet(etape, issue, est_actif):
     return [ETAPE_DEVIS_DEMAIN_SAUF_SUIVI]
 
 
-def _codes_a_cote_du_plan(issue, *, visite, cle=''):
+def _codes_a_cote_du_plan(issue, *, cle=''):
     """Une touche posée À CÔTÉ du plan en cours (geste de visite, passation) :
     ce qu'elle déclenche dépend de ce qui reste OUVERT à côté d'elle — d'où
     des phrases conditionnelles, vérifiées dans chacune de leurs branches.
@@ -844,7 +844,7 @@ def _codes_sauter(etape, *, nature, derniere, au_froid, est_actif, lecteur=None)
     if nature == NATURE_FILET:
         return _codes_filet(etape, '', est_actif)
     if nature in (NATURE_VISITE, NATURE_PASSATION):
-        return _codes_a_cote_du_plan('', visite=nature == NATURE_VISITE)
+        return _codes_a_cote_du_plan('')
     return _codes_barreau(etape, '', derniere=derniere, au_froid=au_froid,
                           est_actif=est_actif, lecteur=lecteur)
 
@@ -1202,9 +1202,7 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
             elif nature == NATURE_FILET:
                 codes = _codes_filet(etape, issue, est_actif)
             elif nature in (NATURE_VISITE, NATURE_PASSATION):
-                codes = _codes_a_cote_du_plan(
-                    issue, visite=nature == NATURE_VISITE,
-                    cle=cle_de(etape))
+                codes = _codes_a_cote_du_plan(issue, cle=cle_de(etape))
             else:
                 codes = _codes_barreau(
                     etape, issue, derniere=derniere, au_froid=au_froid,

@@ -451,3 +451,119 @@ class BackfillAnnuleeTests(_Base):
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.SAUTEE)
         self.assertEqual(etape.note, 'lead signé')
+
+
+class GelDesArretsTests(TestCase):
+    """L5S-012 — gel des chemins qui ARRÊTENT un suivi : étape ouverte
+    restante, étape de la fiche, raison écrite à l'historique."""
+    slug = 'mry9-gel'
+
+    def setUp(self):
+        self.company = _company(self.slug)
+        self.acteur = User.objects.create_user(
+            username=f'{self.slug}-u', password='x',
+            role_legacy='responsable', company=self.company)
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Essai suivi 001', owner=self.acteur,
+            telephone='+212600000001')
+
+    def _etat(self):
+        self.lead.refresh_from_db()
+        ouvertes = self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).count()
+        return ouvertes, self.lead.stage
+
+    def _ecrit(self, texte):
+        return self.lead.activites.filter(body__contains=texte).exists()
+
+    def _contact(self):
+        initialiser_plan_relance(
+            self.lead, self.acteur, depart=LUNDI, cadence='contact')
+
+    def _devis(self):
+        from decimal import Decimal
+
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+        client = Client.objects.create(
+            company=self.company, nom='Essai suivi 002',
+            email=f'{self.slug}@example.com')
+        return Devis.objects.create(
+            company=self.company, reference=f'DV-{self.slug}', client=client,
+            lead=self.lead, statut='envoye', taux_tva=Decimal('20.00'),
+            date_envoi=LUNDI)
+
+    def _envoyer(self, devis):
+        from core.events import devis_sent
+        devis_sent.send(sender='test', devis=devis, user=self.acteur,
+                        ancien_statut='brouillon')
+
+    def test_arret_a_la_main(self):
+        """0 étape, étape de fiche inchangée, motif saisi écrit."""
+        self._contact()
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.acteur)}')
+        resp = api.post(
+            f'/api/django/crm/leads/{self.lead.pk}/relance/arreter/',
+            {'motif': 'Essai motif main'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._etat(), (0, stages.NEW))
+        self.assertTrue(self._ecrit('Essai motif main'))
+
+    def test_devis_refuse(self):
+        """Refus sans « marquer perdu » : une étape de décision, motif écrit."""
+        from core.events import devis_refused
+        devis = self._devis()
+        self._envoyer(devis)
+        devis_refused.send(sender='test', devis=devis, user=self.acteur,
+                           motif_refus='Essai motif refus')
+        self.assertEqual(self._etat(), (1, stages.QUOTE_SENT))
+        self.assertTrue(self._ecrit('Essai motif refus'))
+
+    def test_archive_puis_restauree(self):
+        """Archivée : 0 étape, raison écrite. Restaurée : la prise de contact
+        ne reprend pas, une étape « décider la suite » est posée."""
+        from apps.crm.fiche_bulk import archiver_lead
+        from apps.crm.fiche_ecritures import restaurer_lead
+        self._contact()
+        archiver_lead(self.lead, self.acteur)
+        self.assertEqual(self._etat(), (0, stages.NEW))
+        self.assertTrue(self._ecrit('lead archivé'))
+        restaurer_lead(self.lead, self.acteur)
+        self.assertEqual(self._etat(), (1, stages.NEW))
+        etape = self.lead.relance_etapes.get(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(etape.cadence, 'generique')
+
+    def test_constat_devis_envoye_panne_du_recepteur_entier(self):
+        """Constat : le récepteur entier en panne, les 8 touches de prise de
+        contact restent À FAIRE sur une fiche « devis envoyé », sans aucun suivi
+        de proposition ni ligne d'historique sur la panne (journal seul)."""
+        from unittest import mock
+        self._contact()
+        avant = self.lead.relance_etapes.count()
+        with mock.patch(
+                'apps.crm.receivers_cadence._planifier_apres_devis_on_devis_sent',
+                side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.crm', level='WARNING'):
+            self._envoyer(self._devis())
+        self.assertEqual(self._etat(), (avant, stages.QUOTE_SENT))
+        self.assertFalse(
+            self.lead.relance_etapes.filter(cadence='apres_devis').exists())
+        self.assertFalse(self._ecrit('panne'))
+
+    def test_constat_devis_envoye_panne_pendant_la_planification(self):
+        """Constat : la panne survient après l'arrêt de la prise de contact.
+        0 étape ouverte ; l'historique dit « devis envoyé » mais rien sur
+        l'absence de suivi."""
+        from unittest import mock
+        self._contact()
+        with mock.patch(
+                'apps.crm.receivers_cadence.initialiser_plan_relance',
+                side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.crm', level='WARNING'):
+            self._envoyer(self._devis())
+        self.assertEqual(self._etat(), (0, stages.QUOTE_SENT))
+        self.assertTrue(self._ecrit('devis envoyé'))
+        self.assertFalse(self._ecrit('panne'))

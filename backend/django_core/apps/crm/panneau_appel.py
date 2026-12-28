@@ -31,6 +31,7 @@ import logging
 from django.db import models
 
 from . import cadence_temps, horaires, questionnaire
+from .cadence_reperes import ordre_prochaine_touche
 from .models import Lead, RelanceEtape
 from .segment_suggere import segment_suggere
 
@@ -133,8 +134,6 @@ ETAPES_PRO = (
     ('surface', ('type_surface', 'type_toiture', 'surface_toiture_m2')),
     ('decideur', ('decideur',)),
 )
-CHAMPS_ORAUX_PRO = tuple(
-    champ for _etape, champs in ETAPES_PRO for champ in champs)
 
 #: CIQ410 — la question PRO de chaque colonne, reprise MOT POUR MOT du
 #: contrat CIQ1 (``lead_pro.json`` : ``questions_pro`` pour les variantes
@@ -235,7 +234,6 @@ PREFIXE_QUESTION = "Question à l'appel : "
 #: ne sont pas des réponses pour le moteur, ils ne ferment jamais la question.
 #: CSV17 — même vocabulaire pour l'alimentation de la pompe agricole.
 PHASES_SERVIES = ('monophase', 'triphase')
-PHASES_PRO = PHASES_SERVIES
 
 #: CSV18 — la question du débit de la pompe actuelle (m³/h), dite à l'oreille.
 QUESTION_DEBIT_POMPE_ACTUELLE = ('« Combien de m³ par heure sort votre pompe '
@@ -841,11 +839,9 @@ def _touche_en_cours(lead):
     Même tri que ``services._prochaine_touche_a_faire`` (l'heure d'abord, les
     lignes sans heure en dernier) : le panneau d'appel et la file « Relances du
     jour » ne doivent jamais désigner deux touches différentes."""
-    from django.db.models import F
-
     return (lead.relance_etapes
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
-            .order_by(F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+            .order_by(*ordre_prochaine_touche())
             .first())
 
 
