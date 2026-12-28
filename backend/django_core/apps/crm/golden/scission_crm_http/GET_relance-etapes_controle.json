@@ -176,6 +176,7 @@
    "nouveaux": 3,
    "plus_longue_attente_heures": 0.0
   },
+  "raison": null,
   "resultats": {
    "devis_acceptes": 0,
    "devis_envoyes": 0,

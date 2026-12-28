@@ -47,7 +47,6 @@ crm.PlanActivite
 crm.PointContact
 crm.SiteProfile
 crm.SoumissionLeadPartenaire
-crm.TerritoireCommercial
 crm.WebsiteLeadPayload
 customfields.CustomFieldDef
 customfields.CustomObjectDef

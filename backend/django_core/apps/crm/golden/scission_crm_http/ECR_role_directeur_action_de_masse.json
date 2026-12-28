@@ -1,0 +1,25 @@
+{
+ "appel": "ECR role directeur action de masse",
+ "compte": "directeur",
+ "corps": {
+  "ok": true,
+  "skipped": [],
+  "total": 1,
+  "unchanged": 0,
+  "updated": 1
+ },
+ "journal": [
+  {
+   "body": null,
+   "bulk": true,
+   "field": "priorite",
+   "kind": "modification",
+   "lead": "lead#6",
+   "new_value": "Haute",
+   "old_value": "Normale",
+   "outcome": "",
+   "user": "user#2"
+  }
+ ],
+ "statut": 200
+}
