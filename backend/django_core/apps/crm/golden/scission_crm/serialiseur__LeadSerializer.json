@@ -193,6 +193,12 @@
    "required": false
   },
   {
+   "classe": "_DateSiAnnotee",
+   "nom": "dernier_contact_le",
+   "read_only": true,
+   "required": false
+  },
+  {
    "classe": "SerializerMethodField",
    "nom": "repere_toit",
    "read_only": true,

@@ -349,13 +349,20 @@ def derniers_contacts_par_lead(company, lead_ids):
     joint » n'en est pas une) pour les leads ``lead_ids`` de ``company``. Un
     lead sans contact est absent. Lecture seule, une requête pour N leads."""
     from django.db.models import Max
+    return dict(activites_de_contact(company).filter(
+        lead_id__in=list(lead_ids),
+    ).order_by().values_list('lead_id').annotate(d=Max('created_at')))
+
+
+def activites_de_contact(company):
+    """Les lignes du journal de ``company`` qui sont un contact (ACHT1904) —
+    LA définition, partagée avec la liste des leads (L5F-298)."""
     from .models import LeadActivity
     genres = LeadActivity.Kind
-    return dict(LeadActivity.objects.filter(
-        company=company, lead_id__in=list(lead_ids),
+    return LeadActivity.objects.filter(
+        company=company,
         kind__in=(genres.APPEL, genres.WHATSAPP, genres.EMAIL),
-    ).exclude(kind=genres.APPEL, outcome='non_joint').order_by()
-        .values_list('lead_id').annotate(d=Max('created_at')))
+    ).exclude(kind=genres.APPEL, outcome='non_joint')
 
 
 def pages_equipe_visibles(user):
