@@ -2855,7 +2855,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     }
     // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
     if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-    tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
+    if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
   });
   map.on('mousemove', (e) => {
     if (glisseFond) {
@@ -2901,7 +2901,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
       if (obstacleMode) { beginDraw([e.lngLat.lng, e.lngLat.lat], e.point); return; }
       // W92 — un SOMMET du tracé a priorité sur un obstacle (pastille au-dessus).
       if (tryBeginVertexMove([e.lngLat.lng, e.lngLat.lat], e.point)) return;
-      tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point);
+      if (!edgesUi.isEdgeMode() && !edgesUi.isAzimuthMode()) tryBeginMove([e.lngLat.lng, e.lngLat.lat], e.point); // L93J — arête à désigner : un obstacle voisin n'avale pas le clic
     }
   });
   map.on('touchmove', (e) => {
