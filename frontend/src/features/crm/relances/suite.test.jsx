@@ -16,6 +16,9 @@ import {
 } from './suite'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 // Une réponse rangée derrière un groupe (« Pas joint », « Plus tard… ») ou derrière
 // « Autre réponse » : on ouvre d'abord son groupe, puis on clique la réponse.
 function cliquerDans(groupe, nom) {

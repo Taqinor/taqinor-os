@@ -103,7 +103,7 @@ import {
 } from '../lib/applianceConsumption';
 import { type LayoutState } from '../lib/layoutVariability';
 import { type FreeLayoutState, type FreeMargins } from '../lib/freeLayout';
-import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
+import { departDuPas } from './roofPro11/besoinRouvert'; import { DEFAULT_FREE_MARGINS, freeGeomFrom, phraseToitPoseLibre, poseLibreEnregistree } from './roofPro11/freeMode'; import { paverEnTenant, recalculerEnTenant, redessinerEnTenant, reprendrePose } from './roofPro11/poseRejouee'; import { rendreBesoinAuto } from './roofPro11/besoinRouvert'; // O106-6
 import { statutSurfaceTropPetite } from './roofPro11/statutPanVide'; import { phraseBesoinRefuse } from './roofPro11/affichageErp'; // ACAL1966 ; lot 69
 
 import {
@@ -3148,9 +3148,9 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
     renderActive();
   }
   needMinusEl?.addEventListener('click', () => {
-    if (neededPanels > 0) setNeeded((needInputEl?.dataset.lePlus ? Number((needInputEl.dataset.besoinFacture ?? '').replace(/\D/g, '')) || neededPanels : neededPanels) - 1); // T4-X8-012 — depuis « le plus » : le besoin affiché − 1
+    const depart = departDuPas(ctx); if (depart > 0) setNeeded((neededPanels > 0 && needInputEl?.dataset.lePlus ? Number((needInputEl.dataset.besoinFacture ?? '').replace(/\D/g, '')) || depart : depart) - 1); // T4-X8-012 — depuis « le plus » : le besoin affiché − 1
   });
-  needPlusEl?.addEventListener('click', () => setNeeded(neededPanels + 1));
+  needPlusEl?.addEventListener('click', () => setNeeded(departDuPas(ctx) + 1)); // ACAL401
   needInputEl?.addEventListener('input', () => {
     const v = parseInt((needInputEl.value || '').replace(/\D/g, ''), 10);
     if (Number.isFinite(v) && v > 0) setNeeded(v); const refus = phraseBesoinRefuse(v, neededPanels); if (refus && needNoteEl) needNoteEl.textContent = refus; // lot 69 — jamais remis en silence : « 0 » ou « 500 » est dit sous le champ, qui garde ce qui est tapé jusqu'à la sortie

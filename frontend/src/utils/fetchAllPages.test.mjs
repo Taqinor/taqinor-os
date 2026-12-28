@@ -269,8 +269,9 @@ const SLICES = [
   'features/sav/store/ticketsSlice.js',
   'features/sav/store/equipementsSlice.js',
 ]
+// Le générateur de devis n'est plus ici (lot 93) : il ne charge plus tous les leads et
+// clients, il les cherche au serveur à la frappe (`useFichesLeadClient`).
 const HORS_STORE = [
-  'pages/ventes/DevisGenerator.jsx',
   'pages/ventes/FactureForm.jsx',
   'pages/ventes/Conception3DPage.jsx',
   'features/stock/StructureSelector.jsx',

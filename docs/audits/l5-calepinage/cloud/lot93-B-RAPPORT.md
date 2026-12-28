@@ -1,5 +1,183 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## URGENCE PR 1801 : les 4 rouges de `apps/web` sont corrigés (commit « site public : les 4 rouges de la PR 1801 »)
+
+Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajusté.
+
+- **Tracé public (3 tests).** Mon « coin double » jugeait à l'écran seulement (14 px). Sur une carte dézoomée, 14 px font des mètres (3,5 m au zoom 18, 7 m au zoom 17) : deux vrais coins voisins étaient avalés. Désormais il faut AUSSI être à moins de 1,5 m du coin déjà posé.
+- **Visionneuse publique (1 test).** Ma relecture du style prenait « la carte accepte la couche » pour la preuve que le style est revenu. Or MapLibre crée un style VIDE et accepte : la maison sur du vide, sans repli. Désormais le fond doit être là (`getStyle()` rend des calques) ; sinon le repli part au bout de 5 s, comme avant.
+- Deux gardes ajoutées, rouges sur l'ancien code (avec les 4 autres : 6 rouges), vertes ensuite.
+- `cd apps/web && npx vitest run` : `Test Files 366 passed (366)`, `Tests 11775 passed (11775)`.
+
+## LOT 94 — points faits (tenu à chaque poussée)
+
+| Point | État |
+|---|---|
+| **Q1** maison absente au téléphone | **fait dans Chromium ; à rejouer sous WebKit, absent de mon installation** (détail ci-dessous) |
+| Q4 pied de façade coupé après un glissé | fait, `fd7dd0499b` |
+| N1 réglages, pans tenus | fait, `01c04dff8e` |
+| M4 teintes, ombre, faîte (ACAL1838/1839) | `0a49a0aa58`, `1eab733c0c` ; T2 le reprend |
+| Contrôle « encore en chargement » du banc (ACAL1806) | fait, `62d97665f7` ; planches à rejouer et à regarder en dernier |
+| L3, L4, L6 | faits, `2e693b5947`, `a5847ead7d`, `6b81da9ba1` |
+| **W1** coin double au tracé | fait : un appui sur la pastille d’un coin déjà posé (14 px d’écran, la même tolérance que la fermeture sur le premier coin) n’ajoute rien, au doigt comme à la souris, et l’écran le dit. Test « L94 (W1) » rouge (3 sommets) puis vert. **La spec tactile iPhone 13 WebKit n’est pas jouée ici (navigateur absent).** Pour cloud A : fusionner aussi les sommets consécutifs confondus au serveur, pour les documents déjà enregistrés ou les autres entrées |
+| **T2** maison de la vue client | fait : (1) l’ombre suit la crête réelle de la colline (17 relevés) au lieu de s’arrêter à sa partie la plus basse : elle touche le pied du mur à gauche et à droite, et ne monte pas sur le ciel (vu ici sur un pan et deux pans, bureau et téléphone ; 853 n’existe pas ici) ; (2) un pan vu à moins de 5° ne montre plus ses panneaux par la tranche, donc plus de filet ni de tirets au faîte : **non reproduit ici, à rejouer sur 853** ; (3) façade et pignon s’assombrissent vers le pied, dans le rapport de la maquette (234,225,207 vers 224,213,190). Trois tests rouges puis verts. (4) **Non corrigé, à inscrire** : coin du toit à 2 px sous le conseil sur 773 et 977. La maison y remplit déjà la hauteur (3 px au-dessus de la feuille) et la règle des 80 % de largeur interdit de la réduire (essayé : 0,895 donne 78 %, test rouge) |
+| **V1** « Chaleur des panneaux » | fait : la ligne dit la raison enregistrée (« La météo ne donne pas la température de l’air (relancez la simulation ou déposez un fichier météo). ») et « Déposer un fichier météo » ouvre l’onglet Séries sur la case du fichier. Les deux blocs absents (Indice, Années basses) portent le même geste, le compteur dit « 1 à régler ». Au passage, la case du fichier ne venait pas à l’écran (y 1098 sur 900) : elle y est (y 740). Test « B26 / L92M (M8) » étendu, rouge puis vert ; 600 tests verts |
+| **V2** « Renseigner » le rendement selon l’éclairement | fait : la fiche s’ouvre sur le bloc de la courbe, curseur sur « Ajouter un point » (y 434 sur 900 ici, 2 659 avant). Test « L94 (V2) » rouge puis vert ; 836 tests verts |
+| **T3** plan de pose sans panneaux | **cause trouvée, au serveur (cloud A)** : le PDF lui-même est vide de panneaux, l’écran le montre fidèlement. `services/planche.py::coins_du_module` ne dessine un rectangle que si `geometry.panelOrientation` est enregistré ; un calepinage plus ancien ne l’a pas, chaque panneau n’est alors qu’un point. Prouvé ici sur 1222, même symptôme : 0 rectangle sur 12 tel quel, 12 sur 12 avec la clé ajoutée en mémoire (la clé est à contrôler sur 772, 752 et 981, absents ici). La vue 3D, elle, déduit la pose des écarts entre panneaux (`viewerFullModel.ts::inferPanelPose`). À faire par cloud A : la même déduction dans la planche et le DXF, et, quand elle est impossible, le publier sur la pièce `plan_pose` de `documents/` pour que la carte ne dise plus « Prêt · PDF » ; ne plus demander d’« ouvrir et enregistrer » un dossier en lecture seule. L’écran suivra dès que ce champ existe |
+| **T1** carte des contrôles sans défilement | fait : quand elle déborde, la carte se resserre par paliers (groupes repliés sur une rangée, « Le devis portera » sur une ligne, puis détails sur une ligne, entiers en info-bulle). Mesuré ici sur 1222, contrôles servis par le banc : 6 à 9 points dont 2 bloquants, cadre 740 et 796 → 0 px (746 / 740 avant à 6 points) ; 7 points, devis lié, cadre 680 → 0 px. 752, 853 et 981 n'existent pas ici. Limite : 9 points + devis lié + cadre 680 déborde encore de 53 px. Test : « Rejeu 20 » |
+| T4, boutons « Régler » collés | fait : 36 px peints, 9 px entre deux, cible de 44 px gardée. Le bandeau de 981 / 984 reste à faire |
+| Q2, Q3 (N2), Q5, W2 à W6, V3 à V6, T4 (bandeau), T5, T6, Q6, M1 à M3, M5, M6 | à faire |
+
+### Q1 — cause
+- **Établi (journal instrumenté).** L'ERP utilise MapLibre 6.4.1. Si une erreur est levée pendant un mouvement de caméra, sa file d'images n'est jamais rouverte : toutes les images suivantes échouent (« Attempting to run(), but is already running »). Le pré et les chiffres restent, la maison ne vient plus, sans message.
+- **L'erreur de départ vue ici** : `cotesAretes.ts` réglait la visibilité des cotes à chaque changement de pente, donc aussi pendant que le style de la carte était remplacé (« Style is not done loading »). Aucune perte de contexte n'est nécessaire : ma reprise précédente ne pouvait pas le couvrir.
+- **Deuxième cause établie** : contexte perdu juste avant le `load` de la carte ; Three.js levait et l'ouverture s'arrêtait.
+- **Non prouvé** : que ce soit la même erreur sous WebKit sur 751, 853 et 977. Le symptôme correspond (absence définitive, sans message).
+
+### Q1 — correctif
+1. Les écouteurs de mouvement et les tâches d'image sont isolés : une erreur est écrite en console, l'image suivante vient.
+2. La vue client lit les pixels là où est le toit. Rendue mais pas peinte : surface rétablie, puis couche reposée, puis « Réessayer » (environ 10 s). « Prête » exige la maison VUE.
+3. `window.__calSceneGl.journal` dit ce que la scène a vécu : à relever si une ouverture manque encore.
+
+### Q1 — mesures (Chromium, 390 × 844, rendu logiciel)
+| Essai | Avant | Après |
+|---|---|---|
+| Test « L94: vue client au téléphone — vingt ouvertures », une sur deux reçoit une erreur d'écouteur | **10 maisons sur 20** (les 10 absentes sont celles qui reçoivent l'erreur) | **20 sur 20** |
+| Contexte perdu à un instant tiré au hasard dans les 1,5 s | 16 maisons sur 27 (mesuré avec la vérification des pixels mais sans l’isolement des erreurs) | 24 sur 24 |
+| Sans rien provoquer | 12 sur 12 : l'absence spontanée n'est PAS reproduite ici | 10 sur 10 (contrôle fait avant le dernier correctif) |
+
+Commande WebKit : `npx playwright test e2e/calepinage-parcours.spec.js -g "L94:" --project=calepinage-webkit --workers=1`.
+
+## ROUGES CI CORRIGÉS : `3e59653af3` + `664a6fdb63` (rejeux 19 et 20), `9c67d5c6de` (`map.once`). Tête à prendre : `664a6fdb63`
+
+1. **`calepinage-parcours.spec.js` entier, sur `3e59653af3` : 10 verts, 5 rouges** : CAL221 (l. 168), CALX130 (349), CALX386 (635), ACAL987 (797), ACAL1641 (1524). Les cinq sont rouges aussi sur `27d361f4d6` (dernier commit commun avec la PR), même pile. Mon témoin est `27d361f4d6`, PAS `dc87928015`, que je n'ai pas rejoué. Quatre échouent sur la même erreur dans les deux cas ; ACAL987 a 24 lignes au lieu de 20 (l'écart n'est pas étudié). CALX130 s'arrêtait plus tôt sur ma tête : course du test avec le recadrage d'ouverture (zoom 12 après le saut à 20), corrigée dans `55bfcc296a` (test seul) ; elle échoue maintenant à `#rp9-finish`, comme le témoin. Elle est sautée quand le serveur ne publie aucune clé de carte.
+2. **Rejeux 19 et 20 : 3 passages sur 3 verts** (6 sur 6), et verts dans le fichier entier. Cause : mon `7703506ec7` (28/12, 03 h 27) donnait 69 px à CHAQUE ligne à régler. Reproduit à l'identique avant correction (-62 et -149,1). L'air de la maquette ne vaut plus que pour trois points au plus ; au-delà, les cotes d'avant. Aucun seuil de ces rejeux touché.
+3. **`apps/web`, suite entière sur `3e59653af3` : 11 768 verts, 2 rouges sur 11 770** (`seo-dist`, `seo-pages`), `userJourneyPro11` vert. Les deux rouges venaient de mon `dist` local, qui contenait l'article de blog en brouillon ; après `npm run build` propre, ces fichiers et `userJourneyPro11` : 204 sur 204. Pour `map.once` : corrigé dans le PRODUIT (`on('remove')` au lieu de `once`, une ligne), déjà poussé avant ta demande ; la doublure n'est donc pas nécessaire et n'a pas été ajoutée.
+4. **Front : eslint 0 erreur (`55bfcc296a`), tests node 4807 verts, 0 rouge (`664a6fdb63`).** La suite vitest entière TOURNE encore : aucun compte à donner, « PRÊT À JUGER » n'est pas écrit.
+5. **Mon erreur : `3e59653af3` est parti avec une garde rouge** (`themeAtelier.test.mjs`, « ACAL1725 (lot 50) ») ; j'avais lu le résultat d'un contrôle précédent. `664a6fdb63` remet dans ce test les cotes serrées d'avant `7703506ec7` et y ajoute celles de l'air. Ne prends pas `3e59653af3` seul.
+6. **R42-8 et ACAL2143 : verts chez moi**, 126 sur 126 sur `664a6fdb63`, depuis la racine comme depuis `frontend/`. Ce sont deux tests qui chargent un paquet à l'exécution (`lightningcss`, `jsdom`) : regarde d'abord si ton arbre d'assemblage a son `node_modules` complet. Hypothèse, non vérifiée sur ton poste ; envoie-moi le message d'erreur si ce n'est pas ça.
+
+**PRÊT À REJOUER : ACAL1833, ACAL1834, ACAL1307, ACAL1726, ACAL1835, ACAL1312, ACAL1836, ACAL1837, ACAL1838, ACAL1302, ACAL1314** (points 0 à 6, H1 à H8).
+
+« PRÊT À JUGER » n'est PAS encore écrit : la suite entière + lint n'ont pas fini sur cette tête (dernière complète : `82ed627df2`).
+
+## Réponse à chaque écart des fiches des relecteurs
+
+« Vu » = mesuré ici à l'écran, Chromium, pile locale. Les dossiers 751, 752, 772, 773, 853, 907, 977, 981 et 984 n'existent pas ici : tout est à revoir sur eux.
+
+### ACAL1833 (`c7a64ca086`)
+| Écart | Réponse |
+|---|---|
+| 1. Bandeau de 96 px, même cause dite plusieurs fois | corrigé : 40 px, une ligne ; panneau retiré du catalogue dit une seule fois |
+| 2. « 1 perte » mais 13 cases vides | corrigé : les cases vides sont les pertes manquantes ; les étapes facultatives vides sont comptées à part |
+| 3. Première rangée grise | corrigé |
+| 4. « 1 à renseigner » | corrigé : « N valeurs vides » (pas « réglages » : certaines sont des mesures) |
+| 5. « Saisir mes mesures » | corrigé : « Remplir … ». Bouton or absent : pas un écart, aucune valeur publiée à montrer |
+| 6. Hauteur de la carte droite | pas un écart : elle suit le nombre de pertes du dossier |
+| 7. « kWh » +5 px, pilule | corrigé (ligne de base égale à la maquette) |
+| 8. Halo, liseré | corrigé |
+| 9. « N à régler » du rail | pas un écart : dessiné par la maquette Documents |
+| 10. « Guidé / Expert », « Devis bloqué » | pas un écart : commandes communes à toutes les étapes. Retour 44 px : cible tactile |
+| Avis « Le serveur met plus de temps » sur « Années basses » (907) | non traité, non reproduit ici |
+
+### ACAL1834, ACAL1307, ACAL1726 (`7703506ec7`, `7fdc8cd7a5`, `11b937d3fc`)
+| Écart | Réponse |
+|---|---|
+| 1. « Modèle de page » au lieu de la vraie première page | corrigé : l'écran n'abandonne plus après 15 s, il dit l'attente ou l'échec. Que ce soit LA cause sur 773 est probable, pas prouvé |
+| 2. Lignes de 44 à 54 px | corrigé : 69 px, 12 px d'air |
+| 3. Titres en Noto Sans | corrigé : `bd762d05de` (groupes), `7703506ec7` (cartes) |
+| 4. Contrôles bons repliés | pas un écart : ACAL1725 |
+| 5. Pastille sur deux lignes | corrigé : une ligne, 22 px |
+| 6. Titre, bouton or, note | corrigé : titre y 110, bouton y 810 ; note y 803 (807 sur la maquette : 4 px restants, elle tient sur deux lignes) |
+| 7. Badge | couleur : jeton commun ; texte plus long voulu, il dit le nombre de bloquants |
+| 8. Descriptions des cartes | première corrigée. « avec la section de chaque câble » NON mis : le PDF ne l'écrit que si des longueurs existent, et rien ne le dit à l'écran (voir Pour cloud A) |
+| 9. Textes en plus | « Voir les autres (Expert) » retiré, « Plan de câblage » limité à la pièce choisie (`7fdc8cd7a5`). « Renseigner le facteur d'émission » : D-ACAL-374. « Le devis portera » : T4-X5-010 |
+| 10. Bandeau qui pousse la page | corrigé : 40 px |
+| 772, actions collées | corrigé : `11b937d3fc` |
+| 853, deux boutons à deux états | corrigé : `11b937d3fc` |
+| 772, 14,40 et 8,52 kWc | expliqué, voir plus bas ; aucun chiffre changé |
+
+### ACAL1835 et ACAL1312 (`fbe05b5d5a`)
+| Écart | Réponse |
+|---|---|
+| Note du module sur 4 lignes | corrigé, vu : une ligne « Panneau par défaut non retenu : pourquoi ? », la phrase servie au toucher |
+| Date sur deux lignes | corrigé, vu : une ligne |
+| Sous-titre coupé | corrigé, vu avec « 12 panneaux · 8,52 kWc · onduleur en recalcul » ; « Devis bloqué » tient en deux mots, avec le même lien |
+| « non tracé », 61 × 16 | pas un écart : la cible déborde la boîte de 14 px en haut et en bas (`c26243defb`), soit 44 px. Lu dans la feuille, NON remesuré à l'écran |
+| « Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée » | voulus : ACAL1298 pour le premier ; décision à écrire par l'orchestrateur pour les autres |
+
+### ACAL1836 (`17dfd5e44d`, `191c9f0ccb`, `af9459a221`)
+| Écart | Réponse |
+|---|---|
+| 1. Vue du ciel | codé (`17dfd5e44d`), vu seulement avec des tuiles simulées : MapTiler est refusé ici. Hors ligne ou sans clé, le schéma reste |
+| 2. Couleurs de « Hors ligne » | corrigé, vu : rgb(243,227,168) et rgb(111,84,7) |
+| 3. Encadré bleu | corrigé, vu : deux lignes (38 px) ; le contenu défile jusqu'au-dessus. **Texte différent de l'ordre, exprès** : avant « Terminer le relevé », une mesure ne part PAS au retour du réseau. L'écran dit alors « 2 photos et 1 mesure gardées sur ce téléphone. « Terminer le relevé » enregistre la mesure. », et « Elles partiront dès le retour du réseau. » une fois le relevé terminé |
+| 4. Étiquettes « · à envoyer » | corrigé, vu : le genre sur une ligne, une flèche d'envoi en haut de la vignette ; « à envoyer » reste lu par un lecteur d'écran |
+| 5, 6. Obstacles, Notes de terrain, phrase des cotes | voulus (`52127f186c`, `68aa5905e3`) ; décision à écrire |
+| 7. Puce de longueur | corrigé, vu : 161,88 pour « 12,4 m » |
+| Message anglais | corrigé : « La photo n'a pas pu être gardée sur ce téléphone : reprenez-la, ou choisissez-en une autre. » L'échec WebKit lui-même n'est pas reproduit (WebKit absent ici) |
+
+### ACAL1837 et ACAL1838 (`d1916ca6a1`, `1e15376081`)
+| Écart | Réponse |
+|---|---|
+| « Casablanca » seul à deux pans | corrigé par `1e15376081`, absent du code servi au relecteur |
+| « Les montants figurent dans le devis » trop tôt | corrigé : seulement une fois le devis trouvé |
+| Date qui change pendant le chargement | corrigé : 21 juin, 12 h dès l'ouverture |
+| Puce « pan sud » seule | corrigé |
+| Maison trop large à deux pans | corrigé : cadre de la maquette |
+| Couleurs de la mention et des libellés, halo | corrigé |
+| Conseil à x 614 | voulu : mieux centré |
+| Dessin de la maison, cheminée | ACAL1839 |
+
+### « Expert » cliqué pendant le chargement (CALX387, file de fusion)
+- **Tests : corrigé** (`27d361f4d6`). Aide commune `frontend/e2e/calepinage-bandeau.js::passerEnExpert` : elle attend le motif du devis dans le bandeau, clique, vérifie `data-expert="1"`. Posée dans `calepinage-onglets.spec.js` et `calepinage-mesures-hauteurs.spec.js` (« Lot 69 (b) »). Rejeu : `--repeat-each=5`, 5 passés (7,7 à 9,2 s) ; « Lot 69 (b) » passé une fois.
+- **Autres clics « Expert » : non exposés.** Sur trois ouvertures de dossiers avec panneaux (1280 et 1440), le bouton ne bouge pas : aucun motif n'arrive. Une exception, corrigée aussi : CALX130 (`calepinage-parcours.spec.js`) clique sur un dossier vide ; il est sauté en CI, sans carte servie, et n'est pas rejoué ici.
+- **Produit : non corrigé, pour le lot 94.** Le défaut est réel : dossier sans panneau, « Expert » passe de x = 1189 à 935 à 1440 de large, environ 0,2 s après son apparition (1280 : 1029, 775, puis 891). Mettre la phrase avant « Guidé | Expert » fixerait le bouton, mais elle quitterait le bouton du devis qu'elle explique (R41-12, figé par `BarreProjet.test.jsx`) ; réserver sa place laisserait un vide de 254 px que la maquette n'a pas. À trancher : phrase à gauche, ou phrase montrée seulement au clic ou au survol.
+
+### ACAL401 (point 3)
+**Cause : défaut du produit.** Sur un dossier sans cible, « on pose ce qui tient » : 126 panneaux étaient dessinés, mais « − » restait grisé (`optimizer.ts` ne regardait que la cible, à zéro) et « + » repartait de zéro, donc laissait un seul panneau. Corrigé : les deux partent du nombre posé (`besoinRouvert.ts::departDuPas`) ; un devis lié sans ligne panneau et la page publique ne changent pas. Tests : « ACAL401 — pose enregistrée sans cible », deux cas dans `userJourneyPro11.suite.test.ts`, rouges avant. Rejoué à l'écran : 126 → 125 panneaux, 89,46 → 88,75 kWc. La fin de l'étape (« P50 … (simulation) ») reste rouge ici : la source météo est refusée.
+
+### Décision à poser à Reda (H6) : « Dans la plage habituelle »
+La maquette Résultats met ce repère vert à côté du chiffre de production ; aucune plage n'est servie aujourd'hui.
+1. **Garder le repère, avec une source.** Le serveur fournit une plage de production par kWc et par ville, avec sa source ; l'écran dit « Dans la plage habituelle » ou « Hors de la plage habituelle », et la source au survol.
+2. **Retirer le repère.** L'écran montre le chiffre et sa provenance, comme maintenant ; la maquette est amendée.
+**Recommandation : 2.** Le chiffre vient déjà d'une simulation sur la météo du lieu ; un voyant vert de plus rassure sans rien vérifier.
+
+### ACAL1314 (H3) et L93C-2 (H4)
+| Écart | Réponse |
+|---|---|
+| « Casablanca » sans « · 2 pans » | corrigé par `1e15376081`, vu |
+| Maison à deux pans, 387 px | corrigé par `d1916ca6a1`, vu : 346 px (342 sur la maquette) |
+| Pied caché sous la feuille | `d1916ca6a1` ne suffisait pas : plancher de largeur de 84 à 82 % (`d5933bffad` + le commit suivant, à prendre ENSEMBLE : le premier seul a 3 tests rouges dans `cadrageToit.test.ts`). Vu à un pan : pied visible, 325 px. Des murs encore plus hauts que ceux d'ici passeront toujours un peu sous la feuille : la largeur reste au-dessus de 80 % |
+| Cheminée, tirets du faîtage | ACAL1839 |
+| Refus d'envoi, quatre lignes devant le client | corrigé (`961ec390a0`) : le bouton dit « Lien non parti », aucune ligne ajoutée. Au retour dans l'atelier, le vendeur lit le motif ; pour l'ombrage : « … Relancez-le à l'étape Panneaux, puis renvoyez le lien. » Le refus du serveur est inchangé. Testé, non vu sur un vrai refus 409 |
+
+### L93C-1 (H5), le banc des maquettes (`21254366c5`)
+Corrigé. Le banc attend la fin des squelettes, des zones en lecture et des statuts d'attente, sans délai fixe ; ce qui charge encore est écrit « NON ATTEINT » sur la planche. Une lecture échouée (« prend plus de temps que prévu ») comptait aussi comme atteinte : elle ne compte plus. Test : « L93C-1 » dans le spec.
+
+### H8, présentation client vide sous WebKit
+**WebKit non mesuré : il n'est pas installé ici.** Le spec est écrit et étiqueté `@webkit` (« L93: vue client — de l'ouverture à la maison… », `89c1056d07`) ; il écrit les durées au rapport du test et échoue si l'écran reste un instant sans attente ni maison. Sous Chromium, tuiles refusées : attente à 0,66 s, toile à 1,16 s, style à 1,39 s, couche de la maison à 1,75 s, maison à 2,40 s, aucun trou. L'état d'attente de la maquette existe donc déjà. À jouer chez vous : `npx playwright test e2e/calepinage-parcours.spec.js --project=calepinage-webkit -g "L93: vue client"`. L'étape la plus longue dira la cause.
+
+### ACAL1302 (`4c2521f4be`)
+| Écart | Réponse |
+|---|---|
+| Haut du tracé 378 → 407 | corrigé, vu : 407 |
+| Janvier 189 → 180 | corrigé, vu : 180 |
+| « Poussière » 512 → 505 | corrigé, vu : 505 ; premières et dernières lignes à 1,5 et 4,5 px |
+| Pied des barres | corrigé |
+| « Dans la plage habituelle » (H6) | non affiché : aucune plage sourcée n'est servie. **Décision à prendre** : servir une plage avec sa source (demandée à cloud A), ou retirer le repère de la maquette |
+| 1002, note qui repousse les pertes | non traité |
+
+Les étapes (a), (b) et (c) du spec « Lot 69 » passent avec ce code.
+
+### ACAL1809
+Jugée cochable par l'orchestrateur. ACAL1720 : voir sa fiche, rien de demandé à cloud B.
+
+### 772 : d'où viennent 14,40 et 8,52 kWc
+Pas une faute d'écran ; aucun chiffre changé. Contrôle `kwc_coherent` de `pret_a_envoyer.py` : 14,40 est la puissance écrite dans la conception à son dernier enregistrement (`roof_layout.result.kwc`), 8,52 est recalculée depuis la fiche des modules posés (12 × 710 W).
+
+Le même couple existe ici sur 1222, et la cause y est établie : le banc `calepinage-maquettes.banc.js` sème le document d'exemple `roof_layout_v2.schema.json`, dont le résumé dit « 20 panneaux, 14,4 kWc » alors que 12 panneaux y sont dessinés. L'écart vient donc de la donnée d'essai. Que 772 soit semé de la même façon est très probable, à confirmer sur votre pile (`result` = 20 panneaux, 18771 kWh). Le document d'exemple est à cloud A.
+
 ## Où prendre le travail
 
 - **Garde `check_test_determinism.py` : corrigée dans `cb2bd29dc1`**, tête contrôlée `962f66bafe`. Les attentes fixes de `calepinage-parcours.spec.js` sont remplacées par quatre moments du chargement attendus sur condition (toile posée, style chargé, couche de la maison ajoutée, vue prête). Scénario « L92M » rejoué ici : vert. Les quatre gardes demandées passent avant chaque poussée.
@@ -54,7 +232,18 @@ personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtr
 | M5, M6 | fait : la note du toit en pente nomme le retrait et ses mètres ; « table de secours » | `459f8eb58f` | dans le commit |
 | M10, ACAL1286 | fait : la bande d'avis suit son titre ; plein écran et boussole sous le zoom à la souris | `4c3bae662c` | `calepinage-mesures-ecran.spec.js` |
 
-## Fidélité aux maquettes, écart par écart
+## Fidélité aux maquettes : la liste pour le relecteur
+
+| Tâche | Tous les écarts de la fiche corrigés ? | Ce qui reste |
+|---|---|---|
+| ACAL1833 | non, 2 restes | bandes au-dessus des cartes quand le dossier en a ; « N à régler » du rail, +18 px |
+| ACAL1834, 1726, 1307 | non, 6 restes | aperçu à deux pages ; anneau à environ 100 px à gauche ; textes en plus ; contrôles bons repliés ; titre 8 px plus haut ; bandeau de 68 px |
+| ACAL1835 | non, 2 restes | « Pose actuelle » en plus ; « ≈ 53 % de la consommation » au lieu de « dépasse la consommation » |
+| ACAL1836 | non, 2 restes | toit en schéma au lieu d'une vue du ciel ; « Obstacles » et « Notes » en plus |
+| ACAL1837 | oui | rien de mesuré |
+| ACAL1838 | oui sur le 1222 | rien de mesuré au-delà de 15 px |
+
+Aucun des restes n'est un oubli de mise en page : ils viennent d'une décision, d'une donnée du dossier ou d'un texte ajouté par un autre lot. Les écarts en px sont dans les tableaux.
 
 Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdict FIDÈLE revient à un relecteur neuf.
 
@@ -67,7 +256,7 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 | « Retour » 54 → 56 px | fermé (`067fe6a511`) : 16,770, 56 de haut |
 | Valeurs du bas +3 px | fermé : y 633, libellés 667, mention 710, comme la maquette |
 | Deux arbres | fermé : un seul |
-| « Casablanca » seul à deux pans | non rejoué sur un dossier à deux pans |
+| « Casablanca » seul à deux pans | fermé : « Casablanca · 2 pans », vu sur le 1710 au téléphone. **Changement voulu :** le test J1 interdisait toute mention ; il interdit toujours une direction incertaine |
 | Maison (murs, fenêtres, débord, cheminée) | fermé pour la maison sans hauteur saisie ; une hauteur SAISIE est gardée, ses murs restent donc hauts |
 
 ### ACAL1838, vue client au bureau (1440 × 900) — `cb2bd29dc1`, `c1a353bd1c`
@@ -104,10 +293,13 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 |---|---|
 | Vignettes 66 × 89 ; téléchargement centré ; cartes à y 138, 292, 442, 592, 742 | fermé |
 | Ordre des groupes | fermé : ordre des étapes |
+| « Prêt · PDF » jamais vu | fermé (`bd762d05de`) : vu en vert sur un dossier sans point bloquant, et prouvé par `calepinage-parcours.spec.js` « Lot 90: Documents » |
+| Titres de groupe : mauvaise police | fermé (`bd762d05de`) : Hanken Grotesk |
+| Contrôles bons repliés | reste : « Autres contrôles — 4 bons » se déplie (ACAL1725) |
 | Titre et groupes à x 132 | fermé. Le titre reste 8 px plus haut que la maquette : la carte est compactée sous 960 px de haut (ACAL1725) |
 | Pictogrammes « Aperçu » et « Télécharger » | fermé : ceux de la maquette |
 | CO₂ sur une ligne | fermé |
-| Anneau x 487 | reste, 389 : la pastille « 7 points à régler, dont 1 bloquant » est plus longue |
+| Anneau x 487 | reste, environ 385 : la pastille dit sa portée, « (toutes les étapes) » (D-ACAL-378) |
 | Aperçu : deux pages couchées | reste : décidé au lot 74 (B74), ce sont les vraies pages |
 | « Voir les autres (Expert) », « Plan de câblage », « Le devis portera », mentions de public | reste : question. Mon avis : garder « Le devis portera », retirer « Voir les autres (Expert) » |
 | Bandeau d'avis : 68 px | reste |
@@ -126,7 +318,20 @@ Mesures faites ici sous Chromium, sur les dossiers locaux 1222 et 1710. Le verdi
 
 ### ACAL1833, Résultats incomplet
 
-Voir la ligne du tableau. Reste « N à régler » sous les étapes du rail (décision) ; « Raccordement » et « Ombres » sont des données.
+Mesuré ici à 1440 × 900 sur le 1222, avec un résultat incomplet servi par interception.
+
+| Écart de la fiche | État (maquette → écran) |
+|---|---|
+| 1. Bandes au-dessus de la carte | sans bande, la carte est à y 88 comme la maquette. Un avis réel du dossier la descend toujours |
+| 2. Carte de droite 546 px | fermé : 475 → 475 |
+| 3. « Années basses » et « Indice » hors du premier écran | fermé : 305 → 305 et 135 → 133, à y 579 et 751 |
+| 4. Pied collé de 83 px | fermé : retiré |
+| 5. Rangées 72 px | fermé : 88 et 89 → 89 |
+| 6. « Déjà sûr », tuiles, pilule | fermé : 289 → 291, 100 → 101, 28 → 28 |
+| 7. « et 1 autre » en première rangée | fermé : la perte est nommée |
+| 8. Deux encadrés pour la même cause | non rejoué : le dossier 984 n'existe pas ici |
+| 9. Rail 82 px | reste : « N à régler », +18 px, décision |
+| 10. Blanc du chiffre | non remesuré |
 
 ## ACAL1809 — ce que contient « Plus » à 1180 × 820, au doigt (rien changé)
 
@@ -148,8 +353,32 @@ Voir la ligne du tableau. Reste « N à régler » sous les étapes du rail (dé
 | ACAL890 | — | déjà faite : `bfb51e6703` |
 | ACAL1302 | trois tuiles, quatre avec l'écart PVGIS | déjà faite : `BandeauProvenanceProduction.acal.test.jsx` |
 
+## ACAL1287 — `acal10.spec.js` et `acal.spec.js` joués ici
+
+Premier passage : 27 étapes, 6 vertes, 21 rouges. Après correction des specs, les étapes rouges restent rouges ici, pour les raisons suivantes.
+
+| Étapes | Raison du rouge |
+|---|---|
+| P1.1, P1.2, P1.1-atelier, P2.5, P2.3, P2.5+P6.4+P7.6, P3.1-cle, P4.6 | réseau : la seule faute relevée est l'imagerie MapTiler, refusée par le réseau de cette machine. À rejouer sur la pile de revue |
+| P6.1, P6.3 | spec corrigée : le dossier d'essai n'avait pas de toit, et l'atelier renvoie alors toute adresse au Toit (lot 69). Il ne reste que la faute MapTiler |
+| P6.3-devis | réécrite : le refus est maintenant connu avant l'envoi. Toutes ses vérifications passent ; elle reste rouge ICI pour la seule faute MapTiler |
+| PA2.5-ACAL402 | **verte ici** |
+| PA2.5-ACAL424 | réseau : tuiles OpenStreetMap refusées |
+| PA2.5-ACAL421 | « Conception automatique » masquée ; dépend aussi d'Overpass, refusé ici |
+| PA2.5-ACAL401 | « − » corrigé et rejoué (voir « ACAL401 »). Reste rouge : la simulation, source météo refusée ici |
+| PA2.5-ACAL425 | spec corrigée (`d82ecccb92`) : son glissé ne saisissait pas le panneau |
+| P5.1+P6.2+P8.1 | `rapport-etude.pdf` répond 409. Cause non établie |
+| P5.5 | « Affiner ma consommation » absent de l'atelier. Cause non établie |
+| PA2.5-ACAL459, 460, 472 | **vertes ici**. Cause prouvée : l'atelier ouvert relisait un dossier que la spec effaçait. 472 avait en plus une course dans l'attente du bouton d'enregistrement. Seules les specs changent |
+
+Défaut trouvé au passage et corrigé : 126 panneaux dessinés, jamais enregistrés, et la barre refusait le devis avec « Aucun panneau posé ». Elle dit maintenant « Modifications non enregistrées ». Cause : pour un dossier dont aucune pose n'a été enregistrée, le serveur ne donne aucun compte, et l'écart avec la scène n'était pas vu. Test : `EtapeResultats.test.jsx` « O-1 », compte `null`. Non rejoué à l'écran.
+
 ## Pour cloud A
 
+- Document d'exemple `roof_layout_v2.schema.json` : son `result` annonce 20 panneaux et 14,4 kWc pour 12 dessinés ; l'aligner fermerait l'écart vu sur 772.
+- Pièce `plan_cablage` : servir un booléen « sections présentes » (texte de la carte, ACAL1834).
+- Résultats : servir une plage habituelle SOURCÉE, ou décider de retirer le repère (ACAL1302).
+- `couverture/?kwc=` et `cible-factures/` : servir production et consommation de chaque taille (ACAL1835).
 - `legende_acces_solaire.json` (`stops_atelier`) et `rapport_ombrage.py::STOPS_LEGENDE` : aligner sur `#00224e #2a3f6d #575d6d #7d7c78 #a59c74 #d2c060 #fee838`.
 - `production.par_pan` : servir la `cle` du pan ; liste : servir le nombre de points bloquants.
 - « Chaleur des panneaux » `non_localisables` ; plage totale des pertes ; clé d'imagerie refusée ; réservation d'idempotence.

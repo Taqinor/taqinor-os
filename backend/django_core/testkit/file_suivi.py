@@ -18,13 +18,15 @@ from typing import NamedTuple
 from django.conf import settings
 from django.db import transaction
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages
 from apps.crm.cadence_config import CLE_DEVIS, CLES_VISITE
-from apps.crm.cadence_reperes import (
-    FILET_JOINT_LIBELLE, VISITE_CONFIRMATION_LIBELLE,
-)
+from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.crm.leads_doublons import normalize_phone
 from apps.crm.models import Lead, RelanceEtape
+
+(LIB_CONFIRMATION,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_CONFIRMATION)
 
 REGLAGES_PRODUCTION = 'erp_agentique.settings.prod'
 
@@ -56,7 +58,7 @@ PROPORTIONS = (
           False),
     Motif('tache_devis', 2, 'generique', _APPEL, FILET_JOINT_LIBELLE,
           CLE_DEVIS, 0, 9, False),
-    Motif('visite', 1, 'visite', _VISITE, VISITE_CONFIRMATION_LIBELLE,
+    Motif('visite', 1, 'visite', _VISITE, LIB_CONFIRMATION,
           CLES_VISITE[1], 0, 16, False),
     Motif('sans_heure', 2, 'contact', _APPEL, 'Appel', '', -1, None, False),
     Motif('rappel_promis', 1, 'contact', _APPEL, 'Appel', '', 0, 17, True),

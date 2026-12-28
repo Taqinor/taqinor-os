@@ -40,6 +40,40 @@ function usePublierHauteurAlertes(ref) {
   }, [ref])
 }
 
+/* ACAL1346 — au téléphone, la carte ne remonte pas sous le doigt : une ligne du bandeau du haut (motif du devis, alerte de calcul) qui
+   part après un toucher la faisait monter de 33 à 53 px, et le toucher suivant tombait sur « Annuler le dernier point ». Dès qu'on
+   touche la scène, sa place est TENUE : ce que le haut perd est rendu en marge du corps, avant l'image suivante. Un toucher
+   ailleurs (rail, bandeau, alertes, panneau) ou une rotation rend la place. En Guidé, les alertes se taisent exprès au premier coin
+   pour agrandir la carte (R45-1, feuille 56) : la place n'est tenue qu'une fois ce coin posé. */
+function useCarteTenue(ref) {
+  useEffect(() => {
+    const coque = ref.current?.closest?.('.cal-coque')
+    const corps = coque?.querySelector('.cal-coque-corps')
+    if (!corps || typeof window.matchMedia !== 'function') return undefined
+    let tenu = null
+    let touchee = false
+    let marge = 0
+    const poser = (px) => { if (px !== marge) { marge = px; corps.style.marginTop = px > 0 ? `${px}px` : '' } }
+    const naturel = () => corps.getBoundingClientRect().top - coque.getBoundingClientRect().top + coque.scrollTop - marge
+    const tenir = () => {
+      const trace = coque.querySelector('#rp9-undo-point')
+      if (!touchee || (tenu == null && coque.getAttribute('data-expert') !== '1' && (!trace || trace.hidden))) return
+      const haut = naturel()
+      tenu = Math.max(tenu ?? haut, haut)
+      poser(Math.round(tenu - haut))
+    }
+    const rendre = () => { tenu = null; touchee = false; poser(0) }
+    const toucher = (e) => {
+      if (window.matchMedia(TELEPHONE).matches && e.target?.closest?.('#rp9-studio-scene')) { touchee = true; tenir() } else rendre()
+    }
+    const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(tenir) : null
+    for (const el of coque.querySelectorAll('.cal-barre-projet, .cal-coque-alertes')) obs?.observe(el)
+    coque.addEventListener('pointerdown', toucher, { capture: true, passive: true })
+    window.addEventListener('resize', rendre)
+    return () => { obs?.disconnect(); coque.removeEventListener('pointerdown', toucher, { capture: true }); window.removeEventListener('resize', rendre); rendre() }
+  }, [ref])
+}
+
 /* Lot 49 « téléphone » — la coque applique LE placement (cadrageZoneLibre.js::placementTelephone) : elle mesure la boîte utile
    (haut de la scène → haut du tiroir) et la hauteur de chaque pièce posée sur la scène, puis publie le résultat :
    `data-pl="1"`, `data-pl-<pièce>="posee|compacte|puce|masquee"` et `data-pl-libre="haut,bas"` sur la coque (la feuille 56
@@ -201,9 +235,9 @@ function usePlacementTelephone(ref) {
         if (r.width > 0 && r.height > 0) obstacles.push({ haut: r.top - rc.top, bas: r.bottom - rc.top, gauche: r.left, droite: r.right })
       }
       const compas = coque.querySelector('#rp9-compass')
-      // Tue par nous (`data-pile-boussole="0"`), elle se juge sur l'étape : les feuilles 51 / 52 la montrent au Toit et à Panneaux.
+      // Tue par nous (`data-pile-boussole="0"`), elle se juge sur l'étape : les feuilles 51 / 52 la montrent au Toit, à Panneaux et à Électrique.
       const boussole = Boolean(compas) && (coque.getAttribute('data-pile-boussole') === '0'
-        ? ['toit', 'panneaux'].includes(coque.getAttribute('data-etape')) : window.getComputedStyle(compas).display !== 'none')
+        ? ['toit', 'panneaux', 'electrique'].includes(coque.getAttribute('data-etape')) : window.getComputedStyle(compas).display !== 'none')
       const libre = pxDe(window.getComputedStyle(coque).getPropertyValue('--cal-libre-haut'))
       return placementPile({
         haut: (libre ?? 0) + DECALAGE_PILE_TABLETTE_PX, bas: rc.height - ECART_PX, milieu: rc.height / 2,
@@ -346,6 +380,8 @@ const PHONE_REPLI = '(max-width: 599px)'
 const BROUILLON = '.cal-brouillon-bandeau'
 const JAMAIS_REPLIEE = `[role="alert"], [data-testid="cal-conception-rapide"], [data-testid="acal-derive-repere"], ${BROUILLON}`
 const nomAlerte = (e) => e.dataset.alerteNom || (e.textContent ?? '').trim().slice(0, 40)
+// Le panneau (jamais l'onduleur ni la batterie) absent du catalogue.
+const RE_PANNEAU_ABSENT = /^(?!.*(?:onduleur|batterie)).*(?:panneau|module|produit)[^.]*(?:introuvable|ne figure plus|plus au catalogue|pas au catalogue)/is
 function useRepliAlertes(ref, deplie) {
   const [repli, setRepli] = useState({ n: 0, gardees: 0, noms: '', forme: undefined })
   const poser = useRef(null)
@@ -363,6 +399,10 @@ function useRepliAlertes(ref, deplie) {
         if (!ouvert && aRanger.includes(e)) e.setAttribute('data-repliee', '1')
         else e.removeAttribute('data-repliee')
       }
+      // L93 (ACAL1833) — « Produit 1273 introuvable » et « le module … ne figure plus dans le catalogue » disent la même absence :
+      // bande repliée, la ligne du module (qui porte le geste) la dit seule ; « En savoir plus » rend l'autre.
+      const module = bandeaux.find((e) => e.dataset.testid === 'cal-a-regler-module')
+      for (const e of bandeaux) e.toggleAttribute('data-doublon', !ouvert && Boolean(module) && e !== module && RE_PANNEAU_ABSENT.test(e.textContent ?? ''))
       const gardes = bandeaux.filter((e) => !aRanger.includes(e))
       const forme = !aRanger.length ? undefined : gardes.length !== 1 ? '1' : brouillon ? 'brouillon' : 'cote'
       const suite = { n: aRanger.length, gardees: gardes.length, noms: aRanger.map(nomAlerte).join(', '), forme }
@@ -469,6 +509,7 @@ export function BandeauAlertes({ children, cache = false }) {
   const [deplie, setDeplie] = useState(false)
   const bande = useRef(null)
   usePublierHauteurAlertes(bande)
+  useCarteTenue(bande)
   usePlacementTelephone(bande)
   const aDeplier = useADeplier(bande)
   const motifARegler = useMotifARegler(bande)

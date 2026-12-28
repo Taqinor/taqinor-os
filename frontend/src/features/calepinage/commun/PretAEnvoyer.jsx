@@ -220,7 +220,7 @@ export default function PretAEnvoyer({
     return (
       <section data-testid="cal-pret-a-envoyer" aria-label="Points relevés à la signature" className="mb-3 rounded-lg border border-border bg-card p-3">
         {avis}
-        <h3 className="text-base font-semibold">Devis signé</h3>
+        <h3 className="cdoc-titre">Devis signé</h3>
         <p data-testid={testIdCompte} className="text-sm text-muted-foreground">
           {releves.length > 0
             ? `${releves.length} point${releves.length > 1 ? 's' : ''} relevé${releves.length > 1 ? 's' : ''} à la signature, pour information.`

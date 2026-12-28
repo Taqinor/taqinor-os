@@ -18,7 +18,7 @@
 .cal-res-alerte-titre { margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--cal-texte-1); }
 .cal-res-alerte-texte { margin: 0; font-size: 0.8125rem; line-height: 1.45; color: var(--cal-surveiller-texte); }
 .cal-res-lien { background: transparent; border: 0; padding: 0; min-height: 44px; color: var(--cal-lien);
-  font: 600 13px var(--font-brand); text-decoration: underline; cursor: pointer; }
+  font: 600 13px var(--cal-police-texte, var(--font-brand)); text-decoration: underline; cursor: pointer; }
 .cal-res-sourdine { color: var(--cal-texte-2); }
 /* Lot 90 (B29) — un bouton dans une phrase garde ses 44 px de cible sans écarter les lignes de la phrase. */
 p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
@@ -28,7 +28,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-gros-n { font-family: var(--cal-police-chiffres); font-weight: 700; letter-spacing: -0.02em; }
 /* L'espace des milliers (U+202F) : le glyphe n'est pas dessiné par la police ; une largeur propre le rend lisible. */
 .cal-gros-sep { display: inline-block; width: 0.24em; overflow: hidden; text-indent: 1em; white-space: nowrap; }
-.cal-gros-u { font: 500 16px var(--font-brand); letter-spacing: 0; color: var(--cal-texte-2); }
+.cal-gros-u { font: 500 16px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-texte-2); }
 
 /* ── Quatre tuiles : le héros (500 px) puis trois lectures de même hauteur (212 px) ─────────────────────── */
 .cal-res-tuiles { display: grid; grid-template-columns: 500px repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 212px; }
@@ -65,6 +65,9 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-heros { padding: 24px 26px; }
 .cal-res-heros::before, .cal-resinc-plafond::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(70% 70% at 88% 6%, color-mix(in srgb, var(--cal-action) 38%, transparent), color-mix(in srgb, var(--cal-action) 6%, transparent) 55%, transparent); }
+/* ResultatsIncomplet.dc.html : lueur plus petite et plus douce, aucun liseré. */
+.cal-resinc-plafond { box-shadow: 0 18px 40px color-mix(in oklch, var(--color-encre) 28%, transparent); }
+.cal-resinc-plafond::before { background: radial-gradient(68% 68% at 92% 4%, color-mix(in srgb, var(--cal-action) 30%, transparent), color-mix(in srgb, var(--cal-action) 5%, transparent) 55%, transparent); }
 .cal-res-heros > *, .cal-resinc-plafond > * { position: relative; }
 /* Lot 92 (maquette v2) — le chiffre, puis sa phrase 10 px dessous ; les pastilles restent au pied de la carte. */
 .cal-res-heros > .cal-res-heros-corps { position: static; flex: none; justify-content: flex-start; }
@@ -122,7 +125,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-mois-paire { position: relative; display: flex; justify-content: center; align-items: flex-end; min-height: 44px;
   padding: 0; border: 0; background: transparent; cursor: pointer; }
 .cal-res-barre { width: 30px; max-width: 70%; min-height: 0; border-radius: 7px 7px 0 0;
-  background: linear-gradient(180deg, color-mix(in oklch, var(--cal-production) 88%, var(--cal-surface)), var(--cal-production)); }
+  background: linear-gradient(180deg, var(--cal-barre-haut), var(--cal-barre-pied)); }
 .cal-res-mois-paire[aria-pressed='true'] .cal-res-barre { box-shadow: 0 0 0 2px var(--cal-texte-1); border-radius: 7px; }
 .cal-res-point { position: absolute; left: 50%; width: 8px; height: 8px; margin: 0 0 -4px -4px; box-sizing: border-box;
   border-radius: 50%; background: var(--cal-surface); border: 2px solid var(--cal-consommation); z-index: 1; }
@@ -172,7 +175,14 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-carte:not(.cal-res-carte-mois),
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-droite { contain: size; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-alertes:not(:empty) ~ .cal-res-carte { contain: none; }
-  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; }
+  /* L93 (ACAL1302) — le tracé de la maquette : 407 à 707 px, première colonne centrée à x 195. Les 29 px au-dessus (l'air sous la pastille
+     du mois) et les 13 px autour des noms ne sont pris que dans la zone de 676 px (carte de 448) ; plus basse, le tracé garde ses 150 px. */
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-graphe { min-height: 150px; box-sizing: border-box; grid-template-columns: 35px minmax(0, 1fr);
+    padding: clamp(0px, 100cqh - 647px, 29px) 5px 0 0; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-mois-noms { grid-template-columns: 35px repeat(12, minmax(0, 1fr)); padding: clamp(0px, 100cqh - 673px, 3px) 5px clamp(0px, 100cqh - 666px, 10px) 0; }
+  /* La liste des pertes part du haut de sa carte (« Soleil reçu » à y 412), l'air du haut cédant le premier quand la place manque. */
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-postes { justify-content: flex-start; }
+  .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-postes::before { content: ''; flex: 0 1 17px; }
   /* Lot 92 — 44 px par poste (52 aux deux bouts), la maquette, quand la carte a la place ; jusqu'à 32 px sinon. */
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste { flex: 1 0 auto; min-height: 32px; max-height: 44px; }
   .cal-coque[data-expert='0'] .cal-res-milieu .cal-res-poste:has(> details[open]) { flex: none; max-height: none; }
@@ -268,15 +278,15 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* L'action suivante : l'UNIQUE aplat doré de l'écran (52 px, rayon 14, 15 px graisse 700, ombre dorée). */
 .cal-res-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px;
   padding: 0 22px; border: 0; border-radius: var(--cal-rayon-pile); background: var(--cal-action);
-  color: var(--cal-action-texte); font: 700 15px var(--font-brand); text-decoration: none; cursor: pointer;
+  color: var(--cal-action-texte); font: 700 15px var(--cal-police-texte, var(--font-brand)); text-decoration: none; cursor: pointer;
   box-shadow: var(--cal-action-ombre); }
 /* ── Résultat incomplet (ResultatsIncomplet.dc.html) : deux colonnes, 540 px à gauche ────────────────────── */
 .cal-resinc-haut { display: grid; grid-template-columns: 540px minmax(0, 1fr); gap: 16px; align-items: stretch; }
 .cal-resinc-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cal-resinc-plafond { min-height: 340px; padding: 26px 28px 24px; gap: 0; }
 .cal-resinc-plafond-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px;
-  border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
+.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 10px;
+  border-radius: 13px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
   background: color-mix(in oklch, var(--cal-action) 16%, transparent);
   border: 1px solid color-mix(in oklch, var(--cal-action) 40%, transparent); }
 .cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: center; height: 58px; margin-top: 10px; }
@@ -284,7 +294,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-phrase { font-size: 14px; line-height: 1.5; margin: 14px 0 0; max-width: 430px; color: var(--color-lune); }
 .cal-resinc-progres { margin-top: auto; padding-top: 16px; }
 .cal-resinc-progres-tete { display: flex; align-items: baseline; justify-content: space-between; }
-.cal-resinc-progres-compte { font: 600 14px var(--font-brand); color: var(--color-azur-100); }
+.cal-resinc-progres-compte { font: 600 14px var(--cal-police-texte, var(--font-brand)); color: var(--color-azur-100); }
 .cal-resinc-segments { display: flex; gap: 3px; margin-top: 10px; }
 .cal-resinc-segments > span { flex: 1; height: 12px; box-sizing: border-box; border-radius: 3px; background: var(--cal-action); }
 .cal-resinc-segments > span[data-fait='non'] { background: transparent;
@@ -312,7 +322,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
   letter-spacing: -0.02em; }
 .cal-resinc-tuile[data-ton='ok'] .cal-resinc-tuile-valeur { color: var(--cal-ok); }
 .cal-resinc-conforme { margin-block: auto; display: inline-flex; align-items: center; gap: 10px; font-size: 28px; }
-.cal-resinc-a-renseigner { margin-block: auto; font: 600 15px var(--font-brand); letter-spacing: 0; color: var(--cal-or-texte); }
+.cal-resinc-a-renseigner { margin-block: auto; font: 600 15px var(--cal-police-texte, var(--font-brand)); letter-spacing: 0; color: var(--cal-or-texte); }
 
 /* Ce qui ne s'affiche pas encore : rien d'inventé (pointillés, hachures, « À renseigner ») */
 .cal-resinc-absent { flex: 1; min-height: 0; display: flex; align-items: center; gap: 22px; box-sizing: border-box;
@@ -324,7 +334,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-absent-phrase { font-size: 13px; line-height: 1.45; color: var(--cal-texte-2); }
 .cal-resinc-pastille-vide { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 12px;
   background: var(--cal-surface-2); font-size: 12px; font-weight: 600; color: var(--cal-texte-2); }
-.cal-resinc-remplir { align-self: flex-start; font: 600 13px var(--font-brand); color: var(--cal-lien); text-decoration: underline; text-underline-offset: 2px; }
+.cal-resinc-remplir { align-self: flex-start; font: 600 13px var(--cal-police-texte, var(--font-brand)); color: var(--cal-lien); text-decoration: underline; text-underline-offset: 2px; }
 .cal-resinc-jauge { flex: none; }
 .cal-resinc-jauge-piste { stroke: var(--cal-surface-2); }
 .cal-resinc-jauge-trait { stroke: var(--cal-filet-fort); }
@@ -353,7 +363,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 /* Le texte garde au moins 240 px (flex-basis) : le bouton voisin, large d'environ 440 px, passe sous lui au lieu de l'écraser. */
 .cal-resinc-rang:empty { visibility: hidden; }
 .cal-resinc-texte { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.cal-resinc-nom { font: 600 15px/18px var(--font-brand); }
+.cal-resinc-nom { font: 600 15px/18px var(--cal-police-texte, var(--font-brand)); }
 .cal-resinc-facultatives { min-height: 56px; }
 .cal-resinc-raison { font-size: 13px; line-height: 17px; color: var(--cal-texte-2); }
 /* ACAL1942 — « Recalculer » (Expert > Pertes, résultat frais : plus d'action suivante) prend le même gabarit contour : l'or reste
@@ -361,7 +371,7 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-bouton,
 .cal-coque [data-testid='calx48-lancer-bouton'][data-etat='frais'] { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex: none; max-width: 100%;
   padding: 0 18px; box-sizing: border-box; border: 1px solid var(--cal-filet-fort); border-radius: var(--cal-rayon-bouton);
-  background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--font-brand); text-decoration: none; }
+  background: var(--cal-surface); color: var(--cal-texte-1); font: 600 14px var(--cal-police-texte, var(--font-brand)); text-decoration: none; }
 .cal-resinc-demarrage { display: flex; align-items: center; gap: 18px; padding: 18px 18px 18px 20px;
   border-radius: var(--cal-rayon-piece); background: var(--cal-surveiller-fond);
   border: 1px solid var(--cal-surveiller-filet); color: var(--cal-surveiller-texte); }
@@ -398,12 +408,12 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-plafond [data-testid="calx48-lancer"] { margin-top: 12px; }
 .cal-resinc-aide { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
   margin-left: 6px; border: 1px solid var(--cal-filet-fort); border-radius: 10px; background: var(--cal-surface);
-  color: var(--cal-texte-2); font: 600 12px var(--font-brand); cursor: pointer; vertical-align: middle; }
+  color: var(--cal-texte-2); font: 600 12px var(--cal-police-texte, var(--font-brand)); cursor: pointer; vertical-align: middle; }
 /* J6 — « Rien à remplir » : un lien discret (pas le bouton or) ; le détail des pertes, discret au pied de l'écran. */
 .cal-resinc-discret { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px;
-  font: 600 14px var(--font-brand); color: var(--cal-texte-1); text-decoration: underline; text-underline-offset: 3px; }
+  font: 600 14px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-1); text-decoration: underline; text-underline-offset: 3px; }
 .cal-res > details[data-zone="avance"] { background: transparent; border: 0; padding: 0 4px; box-shadow: none; }
-.cal-res > details[data-zone="avance"] > summary { font: 500 14px var(--font-brand); color: var(--cal-texte-2); min-height: 44px;
+.cal-res > details[data-zone="avance"] > summary { font: 500 14px var(--cal-police-texte, var(--font-brand)); color: var(--cal-texte-2); min-height: 44px;
   display: flex; align-items: center; }
 
 /* ── Squelette de chargement de l'étape (ACAL1822) : les boîtes de l'écran incomplet — carte héros de 540 px, puis
@@ -414,3 +424,4 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-squelette > .cal-res-squelette-heros { min-height: 342px; }
 /* Demande croisée — la ligne « et N autres » : comble l écart entre le compte annoncé et les lignes listées. */
 .cal-resinc-autres { background: var(--cal-papier); }
+.cal-resinc-autres:first-child { background: transparent; } /* L93 — la première perte est une rangée comme les autres : blanche */

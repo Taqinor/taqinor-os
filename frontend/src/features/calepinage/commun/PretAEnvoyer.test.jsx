@@ -24,10 +24,12 @@ vi.mock('../../../api/calepinageApi', () => ({
   },
 }))
 
+vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
+import { insecable } from '../atelier/contexteAtelier'
 import PretAEnvoyer from './PretAEnvoyer'
-import { RefusReplie } from './GroupesPretAEnvoyer'
+import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
 import RailGuide from './RailGuide'
 import { ContexteDevisSigne } from './devisSigne'
@@ -1689,5 +1691,58 @@ describe('« et N autres »', () => {
     screen.getByTestId('cal-pret-bons').scrollIntoView = amener
     fireEvent.click(lien)
     expect(amener).toHaveBeenCalled()
+  })
+})
+
+// L93 (ACAL1834) — dossier 773 : un PDF préparé en plus de 15 s était abandonné, et « Modèle de page » passait pour l'aperçu.
+describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler et la pastille de la maquette', () => {
+  const CARTE = { cle: 'pose', vignette: 'plan_pose', titre: 'Plan de pose', description: '', source: 'sortie', apercu: 'pdf', disponible: true, entree: { format: 'PDF', disponible: true } }
+  it('l’attente se dit, puis la vraie page remplace le modèle, même après une minute', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      let servirPdf
+      render(<MemoryRouter><ColonneDocuments calepinageId={9201} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []}
+        onTelecharger={() => {}} onApercu={() => {}} chargerPdf={() => new Promise((r) => { servirPdf = r })} /></MemoryRouter>)
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { await vi.advanceTimersByTimeAsync(60000) })
+      expect(screen.getByText('La première page se prépare : elle remplacera ce modèle.')).toBeInTheDocument()
+      await act(async () => { servirPdf(new Blob(['%PDF'])) })
+      expect(await screen.findByText('Aperçu de la première page')).toBeInTheDocument()
+      expect(screen.queryByText(/se prépare/)).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+  it('pastille d’un point à régler : une ligne de 22 px, le nom entier en info-bulle', async () => {
+    const { readFileSync } = await import('node:fs')
+    const style = document.createElement('style')
+    style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/55-etape-documents.css`, 'utf8')
+    document.head.appendChild(style)
+    try {
+      publierLecturePret(9202, null, [{ code: 'terre_protections', etat: 'bloquant', libelle: 'Terre et protections', cible: { etape: 'electrique', onglet: 'materiel-electrique', champ: '' } }])
+      render(<MemoryRouter><ColonneDocuments calepinageId={9202} cartes={[CARTE]} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+      expect(getComputedStyle(screen.getByTestId('cal-docs-pastille-pose')).height).toBe('22px')
+      const geste = screen.getByTestId('cal-docs-lever')
+      expect([getComputedStyle(geste).whiteSpace, geste.title]).toEqual(['nowrap', 'Régler : Terre et protections'])
+    } finally { style.remove() }
+  })
+  // Rejeux 19 et 20 (e2e) — six points à 69 px faisaient passer la dernière ligne 149 px sous le pied : l'air de la maquette vaut pour trois points au plus.
+  it.each([[3, 'oui'], [4, undefined]])('%i points à régler : lignes aérées = %s', (n, attendu) => {
+    const controles = Array.from({ length: n }, (_, i) => ({ code: `c${i}`, libelle: `Contrôle ${i}`, etat: 'a_regler', valeur_texte: '', cible: { etape: 'toit', onglet: 'pente', champ: '' } }))
+    render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'toit', libelle: 'Toit', controles }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-pret-a-envoyer').dataset.aere).toBe(attendu)
+  })
+  it('un détail de plus de quatre lignes passe sous le titre ; un court reste à côté du bouton', () => {
+    const c = (code, valeur_texte) => ({ code, libelle: code, etat: 'a_regler', valeur_texte, cible: { etape: 'electrique', onglet: 'schema', champ: '' } })
+    render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'electrique', libelle: 'Électrique', controles: [c('long', 'mot '.repeat(40)), c('court', 'À recalculer')] }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
+    expect([screen.getByTestId('cal-pret-ligne-long').dataset.detail, screen.getByTestId('cal-pret-ligne-court').dataset.detail]).toEqual(['dessous', undefined])
+  })
+  it('vignettes « Plan de pose » et « Schéma » : la seconde chaîne a sa couleur, plus le gris', () => {
+    for (const vignette of ['plan_pose', 'schema']) {
+      const { container, unmount } = render(<MemoryRouter><ColonneDocuments calepinageId={9203} cartes={[{ ...CARTE, vignette }]} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+      expect(container.querySelector('.cdoc-carte svg [fill="var(--cal-vignette-chaine-2)"]'), vignette).not.toBeNull()
+      unmount()
+    }
+  })
+  it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
+    expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')
   })
 })

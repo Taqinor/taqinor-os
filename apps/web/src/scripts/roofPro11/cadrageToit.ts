@@ -29,6 +29,9 @@ export interface OptionsCadrage extends OptionsCadrageToit {
   /** Lot 90 (B23, ACAL1314) — vue client au téléphone : part MINIMALE de la largeur libre prise par la maison, en vue
    *  inclinée, quelle que soit sa forme (B59) : ce qui dépasse en hauteur passe derrière la feuille du bas. */
   largeurMin?: number;
+  /** L93 (ACAL1838) — vue client : part MAXIMALE de la largeur libre, en vue inclinée (une maison à deux pans, large et basse,
+   *  touchait les deux bords). Absent : `part` seule. */
+  largeurMax?: number;
 }
 
 export { appliquerVue };
@@ -100,7 +103,7 @@ function volumeDesPans(volume: readonly (readonly [number, number, number])[], a
  * divergeaient quand elle est basse (390 × 450 au téléphone). Repère de l'œil : `u` à droite, `v` devant (mètres depuis le
  * centre, tournés du cap), pente θ ; profondeur `D + s·(v·sin θ − z·cos θ)`, `s` = pixels par mètre au centre.
  */
-function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, number, number])[], libre: { x0: number; y0: number; x1: number; y1: number }, part: number, zoomMax: number, largeurMin = 0): boolean {
+function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, number, number])[], libre: { x0: number; y0: number; x1: number; y1: number }, part: number, zoomMax: number, largeurMin = 0, largeurMax = 1): boolean {
   if (!map.getPitch || sommets.length === 0) return false;
   const { clientWidth: w, clientHeight: h } = map.getContainer();
   const [cap, pente] = [((map.getBearing?.() ?? 0) * Math.PI) / 180, (map.getPitch() * Math.PI) / 180];
@@ -141,7 +144,7 @@ function cadrerVolume(map: CarteCadrable, sommets: readonly (readonly [number, n
   // `largeurMin` (B23) — la largeur demandée est tenue quelle que soit la forme : ce qui dépasse en hauteur descend derrière la
   // feuille du bas, par les murs d'abord. Sinon le volume entier tient à `part` près.
   const tient = (p: ReturnType<typeof poseA>) => p !== null
-    && (p.largeur <= largeurMin * wLibre || (p.largeur <= part * wLibre && p.hauteur <= part * hLibre));
+    && (p.largeur <= largeurMin * wLibre || (p.largeur <= Math.min(part, largeurMax) * wLibre && p.hauteur <= part * hLibre));
   let [bas, haut] = [2, zoomMax];
   if (!(Number.isFinite(haut) && h > 0 && tient(poseA(bas)))) return false;
   if (tient(poseA(haut))) bas = haut;
@@ -190,7 +193,7 @@ export function cadrerToit(map: CarteCadrable, sources: SourcesCamera, options: 
       // B76 — par la LARGEUR seule : une feuille haute laisse au téléphone une carte plus basse que large (390 × 387), qui perdait `largeurMin`.
       const telephone = clientWidth <= LARGEUR_TELEPHONE_MAX;
       const partVolume = telephone ? PART_VOLUME_MAX_TELEPHONE : Math.min((options.cielPx ?? 0) > 0 ? PART_VOLUME_CLIENT_MAX : PART_VOLUME_MAX, options.part ?? PART_VOLUME_ATELIER);
-      if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19, telephone ? options.largeurMin : 0)) return true;
+      if (cadrerVolume(map, volume, libre, partVolume, options.zoomMax ?? 19, telephone ? options.largeurMin : 0, options.largeurMax)) return true;
     }
     map.jumpTo(ciel > 0 ? { ...pose, padding: { top: ciel, bottom: 0, left: 0, right: 0 } } : pose);
     return true;
@@ -218,6 +221,12 @@ function centreDesPans(anneaux: readonly LngLat[][]): LngLat | null {
 
 const ecartAngle = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
+/** L94 (ACAL1314) — tournée au doigt, la maison se montre ENTIÈRE : la largeur tenue à l'ouverture (`largeurMin`) cachait son pied
+ *  sous la feuille dès que son petit côté faisait face. Les marges sont relues à cet instant. */
+export function cadrageTourne(cadrage: OptionsCadrage = {}): OptionsCadrage {
+  return { ...cadrage, margesPx: cadrage.margesPx, largeurMin: 0 };
+}
+
 /** Les commandes de caméra de l'API du constructeur (ACAL435 + F6) ; H6 — `modePresentation` (vue client) ; J1 — la vue
  *  client TENUE : posée à l'entrée, reposée après tout mouvement qui n'est pas un geste de l'utilisateur. */
 export function apiCamera(map: CarteCadrable & CartePresentable, sources: SourcesCamera, reducedMotion: boolean) {
@@ -234,7 +243,7 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
     dessinee: sources.dessinee, // L92M (M1)
     surScene: v.surScene,
     // L92L-2 — par le VOLUME seulement : le cadrage du contour ignore le cap et déplacerait la maison sous une carte.
-    recadrer: () => { if ((sources.volume?.() ?? []).length >= 3) cadrerToit(map, sources, v.cadrage); },
+    recadrer: () => { if ((sources.volume?.() ?? []).length >= 3) cadrerToit(map, sources, cadrageTourne(v.cadrage)); },
     pivot: () => centreDesPans(sources.anneaux()), // T4-V1-010 — la maison tourne sur elle-même
   });
   // ACAL1839 — changer de vue (Plan ↔ 3D) recadre le VOLUME avec le dernier cadrage demandé par l'hôte : en 3D la maison

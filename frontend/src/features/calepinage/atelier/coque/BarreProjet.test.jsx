@@ -405,8 +405,11 @@ describe('BarreProjet — « Générer le devis » selon le droit (D-ACAL-106)',
       monter(['calepinage_voir', 'calepinage_gerer', 'calepinage_approuver'])
       expect(screen.getByTestId('cal-generer-devis-haut').disabled).toBe(false)
       const raison = screen.getByTestId('cal-devis-bloque-avant-haut') // Q1 — la raison reste dite, avec le lien vers le point
-      expect(raison.textContent).toBe(`Devis bloqué : ${controle.libelle}.`)
+      expect([raison.textContent, Boolean(raison.compareDocumentPosition(screen.getByRole('button', { name: 'Guidé' })) & 4)]).toEqual([`Devis bloqué : ${controle.libelle}.`, true]) // ACAL2181 — à gauche de la bascule, qui ne bouge plus
       expect(within(raison).getByRole('link', { name: controle.libelle }).getAttribute('href')).toContain(`onglet=${controle.points[0].cible.onglet}`)
+      // L93 (ACAL1835, ACAL1312) — tablette : deux mots, le même lien, la phrase entière pour un lecteur d'écran.
+      cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => {}, removeEventListener: () => {} })); monter(['calepinage_voir', 'calepinage_gerer'])
+      expect([screen.getByTestId('cal-devis-bloque-avant-haut').textContent, screen.getByRole('link', { name: `Devis bloqué : ${controle.libelle}.` }).textContent]).toEqual(['Devis bloqué', 'Devis bloqué']); vi.unstubAllGlobals()
     } finally {
       perimerLecturePret('7', Number.MAX_SAFE_INTEGER)
     }

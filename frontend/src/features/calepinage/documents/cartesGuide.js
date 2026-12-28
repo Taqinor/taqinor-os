@@ -6,10 +6,10 @@
 
 const CARTES = [
   { cle: 'plan_pose', vignette: 'plan_pose', source: 'sortie', code: 'plan_pose_pdf', titre: 'Plan de pose pour l’équipe',
-    description: 'La pose cotée et à l’échelle, avec les chaînes en couleur. PDF.',
+    description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.',
     // ACAL1726 — le PDF ne peint les chaînes en couleur que si l'affectation publiée en donne (`planche_chaines`) ;
     // sans câblage, les modules restent en vert : la carte ne promet pas de couleurs.
-    descriptionSansChaine: 'La pose cotée et à l’échelle. PDF.' },
+    descriptionSansChaine: 'Place de chaque panneau, distances aux bords du toit. PDF.' },
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',
@@ -55,7 +55,7 @@ const PEREMPTION = /périmée|Simulation à jour de la conception/i
 
 /** ACAL1931 — le motif d'une pièce de `sorties/` quand l'inventaire entier n'a pas pu être lu : la carte
     reste à l'écran, grisée, au lieu de disparaître en silence (aucune donnée du serveur n'est inventée). */
-export const MOTIF_SORTIES_ILLISIBLES = 'La liste des plans et exports n’a pas pu être lue : rechargez la page.'
+export const MOTIF_SORTIES_ILLISIBLES = 'Liste non lue : rechargez la page.'
 
 /** L62A ACAL1721 c2b — le DXF porte-t-il des chaînes ? Lu sur la MÊME donnée servie que l'export : `GET resultat/`
     › `electrique.affectation` (le DXF lit `resultat_calepinage(...)['electrique']['affectation']`). Vrai dès qu'un module

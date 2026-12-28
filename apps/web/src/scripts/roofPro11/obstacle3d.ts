@@ -8,7 +8,7 @@ import { DEG2M, DEG2RAD, OBSTACLE_BOX_H_M } from './constants';
 import { contourDegagement, COUCHE_DEGAGEMENT } from './obstacleDegagement'; // W2
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
-import { eclatPresentation } from './jeuPresentation';
+import { chapeauCheminee, eclatPresentation } from './jeuPresentation';
 import { ECART_ETIQUETTES_PX, NOM_COTE_BOITE } from './etiquettesEcran'; // Lot 52
 export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
@@ -91,6 +91,8 @@ export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: nu
   mesh.castShadow = p.ombres;
   mesh.receiveShadow = p.ombres;
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: p.teinte, transparent: true, opacity: p.opaciteAretes ?? 0.95 })));
+  const chapeau = p.opacite >= 1 ? chapeauCheminee(o, h) : null; // ACAL1838
+  if (chapeau) mesh.add(chapeau);
   const trait = p.ombres ? pointilleDegagement(o as Obstacle, h) : null; // W2
   if (trait) mesh.add(trait);
   return mesh;
@@ -289,4 +291,16 @@ export function asseoirSurLesDalles(racine: THREE.Object3D | null): void {
     b.position.z = sous.length ? Math.min(...sous) + a.h / 2 + JEU_ASSISE_M : a.zRepli;
     poserPointille(dalles, b, a.h); // W2
   }
+}
+
+/** L94 (Q1) — un point SUR chaque dalle de la scène (le centre de son premier triangle) : là où la maison doit être peinte. */
+export function pointsDuToit(racine: THREE.Object3D | null): [number, number, number][] {
+  return (racine?.children ?? []).flatMap((o) => {
+    const geo = o.name === NOM_DALLE ? (o as THREE.Mesh).geometry : null;
+    const pos = geo?.attributes.position;
+    if (!geo || !pos || pos.count < 3) return [];
+    const i = [0, 1, 2].map((k) => (geo.index ? geo.index.getX(k) : k));
+    const c = (lire: (n: number) => number) => (lire(i[0]) + lire(i[1]) + lire(i[2])) / 3;
+    return [[c((n) => pos.getX(n)) + o.position.x, c((n) => pos.getY(n)) + o.position.y, c((n) => pos.getZ(n)) + o.position.z] as [number, number, number]];
+  });
 }

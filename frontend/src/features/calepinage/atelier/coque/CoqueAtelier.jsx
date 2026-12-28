@@ -28,7 +28,7 @@ import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
-import { refusConnuDuDetail } from '../../refusDevis'
+import { MOTIF_SANS_PANNEAU, refusConnuDuDetail } from '../../refusDevis'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { ecartDePanneaux, sousTitrePose } from './projet'
@@ -544,7 +544,10 @@ export default function CoqueAtelier({
   // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
   // pour référence et la barre disait « ✓ Enregistré ». La pose à l'écran (document du constructeur) est comparée au compte
   // du document que le serveur a relu après l'enregistrement : un écart est une modification non enregistrée.
-  const ecartAuServi = documentLisible && detailServi.panneaux != null && poseLue != null && poseLue.panneaux !== detailServi.panneaux
+  // L93 — jamais enregistré de pose : le compte servi est `null`, pas 0 ; le refus « Aucun panneau posé » vaut alors zéro (126 panneaux
+  // à l'écran, et la barre refusait le devis au lieu de proposer l'enregistrement).
+  const panneauxServis = detailServi.panneaux ?? (detailServi.refusDevis === MOTIF_SANS_PANNEAU ? 0 : null)
+  const ecartAuServi = documentLisible && panneauxServis != null && poseLue != null && poseLue.panneaux !== panneauxServis
   // « Enregistré » ne se dit que sur la relecture du serveur, jamais sur la seule fin de la requête.
   const enregistrementVrai = enregistrement && {
     ...enregistrement,

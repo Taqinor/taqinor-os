@@ -26,6 +26,7 @@ import { PiedEtape } from '../emplacements'
 import ResultatAvantSimulation from '../../../production/ResultatAvantSimulation'
 import { AlerteConceptionRefusee, LienHorsReglages } from '../../../production/PanneauProduction'
 import ResultatIncomplet from '../../../production/ResultatIncomplet'
+import { refusDejaDansLaListe } from '../../../production/ResultatIncomplet.helpers'
 import { useBureau } from '../../../client/vueClient.helpers'
 import TuilesResultat from '../../../production/TuilesResultat'
 import { memeTaille, phraseTailles, tailleDifferente } from '@roofpro/tailleConception' // T4-X9 — LE prédicat de taille de l'atelier
@@ -41,7 +42,7 @@ import {
   useAReglerPret, useCompleterLecturePret, useEtatLecturePret, useLecturePretInitiale,
 } from '../../../commun/lecturePretAEnvoyer'
 import { dernierResultat, ecouterResultat, relireResultatPartage, erreurDefinitive, raisonDeRelance, usePoseModifiee } from '../../simulationFraiche'
-import { publierRefus, useRefusPublie } from '../../../production/refusPublie'
+import { conceptionRefuseeServie, publierRefus, sansLaFicheDuRefus, useRefusPublie } from '../../../production/refusPublie'
 import { GESTE_PRODUCTION_NULLE, TITRE_PRODUCTION_NULLE, causesProductionNulle, raisonsProductionNulle } from '../../../production/productionNulle'
 import PanneauPertes from '../../PanneauPertes'
 import ChutesTension from '../../../electrique/ChutesTension'
@@ -228,7 +229,7 @@ const ditTaille = ({ panneaux, kwc, watt = null }) => `${formatNumber(kwc, { dec
   typeof panneaux === 'number' ? ` (${panneauxDuModule(panneaux, watt)})` : ''}`
 
 /** R27-2 — exportée pour son test (le module de test de l’étape dépasse 2 000 lignes). */
-export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null, onduleurs = null }) {
+export function ProductionDeLaConception({ bloc, taille = null, pose = null, simulee = false, p50 = null, sansChiffre = false, avant = false, enregistree = false, horsPose = null, onduleurs = null, conceptionRefusee = null }) {
   // R104-9 — une autre pose est à l'écran : celle des chiffres servis se nomme « la pose enregistrée », jamais « votre pose ».
   const [laPose, deLaPose] = enregistree ? ['la pose enregistrée', 'de la pose enregistrée'] : ['votre pose', 'de votre pose']
   const kwh = typeof bloc.production_annuelle_kwh === 'number' ? bloc.production_annuelle_kwh : null
@@ -260,7 +261,10 @@ export function ProductionDeLaConception({ bloc, taille = null, pose = null, sim
   ) : null
   const lieSansLaPose = lie && lie.a_jour === false && lie.devis !== envoye?.devis
   // ACAL2015 / D-ACAL-86 — la simulation à jour est LE chiffre : la carte ne garde que ses phrases sans chiffre.
-  const { phrases, note: noteOnduleur } = designationsCourantes(bloc, onduleurs) // lot 90 (B68) — jamais l'onduleur d'avant
+  const { phrases: designees, note: noteOnduleur } = designationsCourantes(bloc, onduleurs) // lot 90 (B68) — jamais l'onduleur d'avant
+  // L93 (ACAL1833) — la conception refusée le dit dans SON alerte : cette carte ne redit pas la fiche absente, et disparaît sans chiffre.
+  const phrases = sansLaFicheDuRefus(designees, conceptionRefusee?.motif)
+  if (phrases.length < designees.length && kwh == null && !phrases.length && !noteOnduleur && !envoye && !lie) return null
   if (sansChiffre && !phrases.length && !noteOnduleur && !lieSansLaPose && !lie?.ecart) return null
   return (
     <section className="cal-res-carte cal-res-carte-conception flex flex-col gap-1" data-zone="production-conception"
@@ -882,7 +886,7 @@ export default function EtapeResultats({
         : data?.conception
           ? <ProductionDeLaConception bloc={data.conception} pose={data?.pose} simulee={complet} taille={tailleConception}
             p50={complet && !nulle ? total?.p50_kwh : null} sansChiffre={uniqueChiffre} avant={!simule} enregistree={autrePose}
-            onduleurs={data?.electrique?.onduleurs}
+            onduleurs={data?.electrique?.onduleurs} conceptionRefusee={simule ? conceptionRefuseeServie(data) : null}
             horsPose={productionHorsPose({ chiffrage: (contexte.etat === 'ok' ? contexte.donnees?.chiffrage : null) ?? contexteAtelier?.chiffrage, plans: plansDesPans(data?.pose?.pans) })} />
           : <ProductionDuDevis bloc={blocDuDevis(data)} p50={complet ? total?.p50_kwh : null} incomplet={incomplet}
             pose={data?.pose} />}
@@ -901,7 +905,7 @@ export default function EtapeResultats({
       {simule && <PanneauxNonRaccordes data={data} />}
       {/* Lot 41 — la simulation a réussi, la conception est refusée : dit près du résultat (avant simulation, c'est la
           carte du bouton de calcul qui le dit). */}
-      {simule && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
+      {simule && !(incomplet && refusDejaDansLaListe(data, parcours)) && <AlerteConceptionRefusee calepinageId={id} donnees={data} />}
       {complet && <ProductionNulle data={data} />}
       {complet && <CablagePerdLaProduction data={data} />}
       {/* ACAL1623 — le rendement hors de la plage de la société : la phrase SERVIE (`parcours.manque`, code

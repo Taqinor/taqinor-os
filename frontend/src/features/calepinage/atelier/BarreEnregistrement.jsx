@@ -1,5 +1,4 @@
-import { formaterHeureBrouillon } from './contexteAtelier'
-import { fuseauMaroc, todayLocalIso } from '../../../lib/dateLocale'
+import { quandEnregistre } from './contexteAtelier'
 import { Icone } from './coque/primitives'
 import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
 
@@ -15,16 +14,6 @@ import { LIBELLE_ENREGISTREMENT_EN_COURS } from '../BoutonDevis'
      le bouton « Enregistrer le calepinage » plein, avec « Modifications non enregistrées » s'il y a lieu.
    Les messages (statut, erreur) s'affichent sous la barre. Le bouton de l'étape suivante n'est
    PLUS ici : il est au pied du panneau d'étape (un seul bouton « suivant » par étape). */
-/** « Enregistré à HH:MM » (aujourd'hui) ou « Enregistré le JJ/MM à HH:MM » ; rien si l'horodatage est illisible. */
-function texteEnregistre(iso) {
-  const heure = iso ? formaterHeureBrouillon(iso) : ''
-  if (!heure) return null
-  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant)) // P94-08
-  const jour = jourMaroc(new Date(Date.parse(iso)))
-  if (jour === jourMaroc(new Date())) return `Enregistré à ${heure}`
-  return `Enregistré le ${jour.slice(8)}/${jour.slice(5, 7)} à ${heure}`
-}
-
 export default function BarreEnregistrement({
   libelle, enCours, desactive, onEnregistrer, modifiee, enregistreLe, statut, erreur,
   actionErreur = null, // T4-B4-002 — `{libelle, onClick}` : le geste qui lève l'erreur (jamais un message mort)
@@ -38,7 +27,8 @@ export default function BarreEnregistrement({
   // n'enregistre rien : l'heure reste celle de la version — la même qu'à la réouverture.
   const heure = derniereVersionLe || enregistreLe
   const propre = !modifiee && !enCours && !refus
-  const textePropre = etatPropre || texteEnregistre(heure)
+  const quand = quandEnregistre(heure)
+  const textePropre = etatPropre || (quand ? `Enregistré ${quand}` : null)
   // Scène propre, état connu et aucune erreur : l'état seul, sans bouton (rien à enregistrer).
   const etatSeul = propre && hydratee && !!textePropre && !erreur
   return (

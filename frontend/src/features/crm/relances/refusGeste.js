@@ -19,10 +19,91 @@ async function lancerGesteTouche(action, id, payload) {
  *  traitée »). La ligne l'affiche sous le geste ; le panneau reste ouvert. */
 export function estRefusNomme(err) {
   const statut = err?.response?.status
+  const detail = err?.response?.data?.detail
+  return statut === 403 || Boolean(erreursDuRefus(err))
+    || ((statut === 400 || statut === 409) && typeof detail === 'string' && detail !== '')
+}
+
+/** Les refus PAR CHAMP d'une réponse 400/409, ou `null`. Le serveur les range
+ *  sous `erreurs`, mais répond parfois les champs À LA RACINE (une date de
+ *  rappel illisible : `{rappel_le: '…'}`) — reconnus à leur clé connue. */
+export function erreursDuRefus(err) {
+  const statut = err?.response?.status
   const donnees = err?.response?.data
-  return statut === 403 || ((statut === 400 || statut === 409)
-    && (Object.keys(donnees?.erreurs ?? {}).length > 0
-      || (typeof donnees?.detail === 'string' && donnees.detail !== '')))
+  if (statut !== 400 && statut !== 409) return null
+  if (Object.keys(donnees?.erreurs ?? {}).length > 0) return donnees.erreurs
+  const racine = Object.entries(donnees ?? {}).filter(([cle, v]) => (
+    !['detail', 'code', 'non_field_errors'].includes(cle)
+    && [v].flat().every((m) => typeof m === 'string' && m)))
+  return racine.some(([cle]) => CLES_DE_CHAMP.includes(cle)) ? Object.fromEntries(racine) : null
+}
+
+// Le nom À L'ÉCRAN du champ que chaque clé de refus désigne. `etape` (état de
+// la touche) et toute clé inconnue ne sont pas des champs : message inchangé.
+const CHAMPS_REFUSES = {
+  outcome: 'Réponse',
+  reponse: 'Réponse',
+  raison_attente: 'Raison de l’attente',
+  motif_refus: 'Motif du refus',
+  perdu_junk: 'Motif junk',
+  motif_perte: 'Motif de perte',
+  langue: 'Langue du client',
+}
+const CLES_DE_CHAMP = [...Object.keys(CHAMPS_REFUSES),
+  'rappel_le', 'rappel_heure', 'etape', 'frein_principal', 'mode']
+
+/** « champ » : message — inchangé si le serveur nomme déjà son champ. */
+export function nommerRefus(champ, message) {
+  const texte = String([message].flat()[0])
+  return texte.startsWith('«') ? texte : `« ${champ} » : ${texte}`
+}
+
+/** Les `erreurs` d'un refus, chacune préfixée du nom de son champ.
+ *  `libelleDate` : le libellé de la date dans le panneau ouvert. L'heure se
+ *  signale au même endroit que la date, sous son propre nom. */
+export function nommerErreurs(erreurs, libelleDate) {
+  if (!erreurs) return erreurs
+  const champs = { ...CHAMPS_REFUSES, rappel_le: libelleDate, rappel_heure: 'Heure' }
+  const nommees = Object.fromEntries(Object.entries(erreurs).map(([cle, message]) => (
+    [cle, champs[cle] && message ? nommerRefus(champs[cle], message) : message])))
+  const date = [nommees.rappel_le, nommees.rappel_heure].filter(Boolean)
+  if (date.length) nommees.rappel_le = date.join(' ')
+  return nommees
+}
+
+// Le champ de la ligne où chaque clé de refus se place.
+const EMPLACEMENTS = {
+  rappel_le: 'rappel', motif_refus: 'motif', perdu_junk: 'motif', motif_perte: 'motif',
+  raison_attente: 'raison', frein_principal: 'frein', langue: 'langue',
+}
+
+/** Les champs que le panneau ouvert MONTRE, donc où un refus peut se lire. */
+function champsMontres(panneau, reponse) {
+  if (panneau === 'sauter') return []
+  if (panneau === 'reporter') return ['rappel']
+  return [...(reponse?.date ? ['rappel'] : []), 'motif', 'raison', 'frein', 'langue']
+}
+
+/** Répartit les `erreurs` nommées : chaque champ montré sous son champ, TOUT le
+ *  reste (inconnu, ou champ absent du panneau) dans `general`. `muet` : rien à
+ *  montrer nulle part, à l'appelant de dire la phrase du statut. */
+export function repartirRefus(erreurs, panneau, reponse) {
+  const montres = champsMontres(panneau, reponse)
+  const places = {}
+  const general = []
+  for (const [cle, message] of Object.entries(erreurs ?? {})) {
+    if (cle === 'rappel_heure') continue // déjà joint à la date
+    const textes = [message].flat().filter((m) => typeof m === 'string' && m)
+    const place = EMPLACEMENTS[cle]
+    if (!textes.length) continue
+    if (place && montres.includes(place)) places[place] = textes.join(' ')
+    else general.push(...textes)
+  }
+  return {
+    ...places,
+    general: [...new Set(general)].join(' '),
+    muet: !general.length && !Object.keys(places).length,
+  }
 }
 
 /** Traite un geste de bout en bout pour un écran : `setBusyId(id)` pendant

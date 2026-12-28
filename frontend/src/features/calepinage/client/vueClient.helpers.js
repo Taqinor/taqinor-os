@@ -74,7 +74,7 @@ export function planDessus(document, moteur = null) {
   const tous = [...pans.flat(), ...modules.flat()]
   const xs = tous.map((p) => p.x)
   const ys = tous.map((p) => p.y)
-  return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  return { origine: zones[0].vertices[0], pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
 /** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
@@ -92,7 +92,8 @@ const DIRECTIONS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'o
 
 /** J1 — l'orientation du toit, SEULEMENT si elle est certaine : la face SERVIE de chaque pan tracé
     (`geometry.azimuthDeg`, 0 = nord, 180 = sud — la face lue par `#rp9-facing-value`) ; un seul pan → « pan sud »,
-    tous les pans dans la même direction → « orienté sud » ; une face manquante ou deux directions → rien. */
+    tous les pans dans la même direction → « orienté sud » ; deux directions, ou une face manquante : le seul nombre de
+    pans tracés, « 2 pans » (L93, ACAL1837) ; un seul pan sans face → rien. */
 export function orientationToit(document) {
   const zones = zonesTracees(document)
   if (!zones.length) return ''
@@ -101,7 +102,7 @@ export function orientationToit(document) {
     if (z?.geometry?.azimuthDeg == null || !Number.isFinite(az)) return null
     return DIRECTIONS[Math.round((((az % 360) + 360) % 360) / 45) % 8]
   })
-  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return ''
+  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return zones.length > 1 ? `${zones.length} pans` : ''
   return zones.length === 1 ? `pan ${directions[0]}` : `orienté ${directions[0]}`
 }
 
@@ -340,6 +341,9 @@ function useRelectures(lectures) {
   return useCallback(() => enEchec.forEach((l) => l.reessayer()), [etats]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Les tuiles qui dépendent du résultat publié et du moteur : retenues tant que l'un des deux n'est pas lu. */
+const TUILES_DE_PRODUCTION = ['miseajour', 'kwh', 'couverture', 'calcul']
+
 /** Les lectures de la vue client (GET seulement, PARTAGÉES avec l'atelier : `panneaux/lectures.js`) : document
     enregistré, contexte, résultat publié. `contexte` déjà chargé par l'atelier : aucune seconde lecture ;
     `lireContexte: false` (l'atelier démarre et le lira) : le contexte n'est pas lu ici.
@@ -366,6 +370,7 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const donnees = lu.donnees
   const ok = lu.etat === 'ok' && donnees !== null && typeof donnees === 'object'
   const document = ok && donnees.roof_layout && typeof donnees.roof_layout === 'object' ? donnees.roof_layout : {}
+  const resultatConnu = (resultat !== null || lectureResultat.etat !== 'chargement') && (moteur !== null || moteurEchec)
   const doc = { etat: ok ? 'ok' : ETAT_DOC[lu.etat] ?? 'chargement', document: ok ? document : null }
   const ville = (contexte?.calepinage?.client_ville ?? '').trim()
   return {
@@ -374,14 +379,18 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
     plan: ok ? planDessus(document, moteur) : null,
     moteurEchec, // ACAL1353 — le moteur n'a pas pu se charger : plan 2D des pans seul ; l'écran le dit (`AvisMoteurEchec`)
     // ACAL2023 — la conception courante servie (bloc `chiffrage` du design-context) : la vue ne calcule rien.
-    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur) : [],
+    // L93 — tant que le résultat (ou le moteur) n'est pas lu, rien n'est affirmé sur la production : ni « calculée à la mise à
+    // jour… » (vue 3 s sur un dossier simulé), ni un chiffre qu'un autre remplacerait. Une lecture en échec ne retient plus rien.
+    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur)
+      .filter((t) => !TUILES_DE_PRODUCTION.includes(t.cle) || resultatConnu) : [],
     // Le nom servi du projet ; sinon le client du devis lié (servi) ; sinon le nom que l'atelier donne lui-même
     // au calepinage (« Calepinage N », coque/projet.js).
     titre: (contexte?.calepinage?.titre ?? '').trim() || (contexte?.calepinage?.devis_lie?.client_nom ?? '').trim()
       || (contexte ? `Calepinage ${id}` : ''),
     ville,
     // J1 — l'orientation seulement si elle est certaine (face servie de chaque pan), jamais le nom d'un pan.
-    sousTitre: [ville, ok ? orientationToit(document) : ''].filter(Boolean).join(' · '),
+    // L93 — avec la ville seulement une fois le contexte lu : « pan sud » seul, sans nom ni ville, ne disait rien.
+    sousTitre: [ville, ok && contexte ? orientationToit(document) : ''].filter(Boolean).join(' · '),
     reessayer,
   }
 }

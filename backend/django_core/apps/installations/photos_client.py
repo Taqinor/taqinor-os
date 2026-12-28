@@ -19,6 +19,7 @@ from django.utils import timezone
 from . import field_services
 from .models import Intervention, PhotoClient
 from .nom_client import nom_personne
+from .pieces_retirees import sans_pieces_retirees
 
 MAX = PhotoClient.MAX_PAR_INTERVENTION
 MESSAGE_MAX = f'Au plus {MAX} photos pour le client.'
@@ -38,6 +39,24 @@ class ChoixRefuse(Exception):
 
 
 _url = field_services.url_photo
+
+
+def _en_place():
+    """Les photos proposées dont la pièce n'est pas à la corbeille : retirée de
+    l'intervention, une photo n'est plus montrée au client ni comptée."""
+    return sans_pieces_retirees(PhotoClient.objects, champ='attachment_id')
+
+
+def garder_le_maximum(attachment_id):
+    """La pièce revient de la corbeille. Si d'autres photos ont pris les
+    ``MAX`` places, elle ne reparaît pas au client : le bureau la ré-accepte."""
+    for ligne in PhotoClient.objects.filter(attachment_id=attachment_id).exclude(
+            etat=PhotoClient.Etat.RETIREE):
+        autres = _en_place().filter(intervention_id=ligne.intervention_id).exclude(
+            etat=PhotoClient.Etat.RETIREE).exclude(attachment_id=attachment_id)
+        if autres.count() >= MAX:
+            ligne.etat = PhotoClient.Etat.RETIREE
+            ligne.save(update_fields=['etat', 'updated_at'])
 
 
 def _images(intervention):
@@ -72,7 +91,7 @@ def choisir(intervention, ids, user):
                          .values_list('pk', flat=True)):
             raise ChoixRefuse(MESSAGE_PHOTO_ETRANGERE)
         lignes = {p.attachment_id: p for p in
-                  PhotoClient.objects.filter(intervention=intervention)}
+                  _en_place().filter(intervention=intervention)}
         relues = {a for a, p in lignes.items() if p.etat != PhotoClient.Etat.CHOISIE}
         acceptees = sum(1 for p in lignes.values() if p.etat == PhotoClient.Etat.ACCEPTEE)
         en_attente = voulues - relues  # une photo relue n'est pas redemandée
@@ -102,7 +121,7 @@ def _ligne_bureau(photo):
 
 
 def _du_chantier(installation):
-    return (PhotoClient.objects
+    return (_en_place()
             .filter(installation=installation, company_id=installation.company_id)
             .select_related('intervention', 'choisie_par', 'relue_par'))
 
@@ -122,7 +141,7 @@ def nombre_de_photos(installation):
     from django.contrib.contenttypes.models import ContentType
 
     from apps.records.models import Attachment
-    return Attachment.objects.filter(
+    return sans_pieces_retirees(Attachment.objects).filter(
         company_id=installation.company_id, mime__startswith='image/',
         content_type=ContentType.objects.get_for_model(Intervention),
         object_id__in=Intervention.objects.filter(
@@ -146,8 +165,8 @@ def _ecrire_relecture(photo, etat, user):
     Intervention.objects.select_for_update().get(pk=photo.intervention_id)
     photo.refresh_from_db(fields=['etat'])
     if etat == PhotoClient.Etat.ACCEPTEE and photo.etat != etat and (
-            PhotoClient.objects.filter(intervention_id=photo.intervention_id,
-                                       etat=PhotoClient.Etat.ACCEPTEE).count() >= MAX):
+            _en_place().filter(intervention_id=photo.intervention_id,
+                               etat=PhotoClient.Etat.ACCEPTEE).count() >= MAX):
         raise ChoixRefuse(MESSAGE_MAX_ACCEPTEES)
     if photo.etat != etat:
         photo.etat, photo.relue_par, photo.relue_le = etat, user, timezone.now()
@@ -160,7 +179,7 @@ def compteurs_par_intervention(company, intervention_ids):
     ``photos_client`` d'un arrêt de « Ma journée »)."""
     out = {pk: {'choisies': 0, 'acceptees': 0, 'max': MAX} for pk in intervention_ids}
     cles = {PhotoClient.Etat.CHOISIE: 'choisies', PhotoClient.Etat.ACCEPTEE: 'acceptees'}
-    for iv_id, etat in (PhotoClient.objects
+    for iv_id, etat in (_en_place()
                         .filter(company=company, intervention_id__in=list(out))
                         .values_list('intervention_id', 'etat')):
         if etat in cles:
@@ -235,7 +254,7 @@ def _photo_de_l_apercu(passage):
     lu = lire_apercu(passage)
     if lu is None:
         return None
-    photo = (_montrables(PhotoClient.objects.filter(company_id=lu[0], pk=lu[1]))
+    photo = (_montrables(_en_place().filter(company_id=lu[0], pk=lu[1]))
              .filter(attachment__mime__startswith='image/').select_related('attachment').first())
     return photo.attachment if photo else None
 
@@ -255,7 +274,7 @@ def photo_publique(token):
     de l'aperçu du bureau (``signer_apercu``) n'attend pas ce lien."""
     if ':' in token:  # un passage signé ; un jeton de photo n'en contient jamais
         return _photo_de_l_apercu(token)
-    photo = (PhotoClient.objects
+    photo = (_en_place()
              .select_related('attachment', 'installation', 'intervention')
              .filter(token=token, etat=PhotoClient.Etat.ACCEPTEE).first())
     if (photo is None or photo.installation.annule

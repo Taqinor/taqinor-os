@@ -4,14 +4,10 @@
 // PUIS l'appel serveur qui marque la touche faite — jamais l'inverse (le clic
 // humain a déjà eu lieu quoi qu'il arrive côté serveur).
 //
-// MRY32 — DÉPLACÉ de `pages/crm/ToucheMessageDialog.jsx` vers ici : la frise
-// de la fiche lead (`features/crm/workspace/sections/CadenceFrise.jsx`) doit
-// pouvoir l'ouvrir pour ses propres lignes actionnables (touche à faire/en
-// retard), et `features/` n'importe jamais depuis `pages/` (sens d'import
-// inverse). L'ancien chemin (`pages/crm/ToucheMessageDialog.jsx`) devient un
-// simple ré-export pour ne rien casser des appelants existants (le widget
-// Cockpit, l'écran de suivi, et leur test `ToucheMessageDialog.mry14.test.jsx`
-// qui importe encore `./ToucheMessageDialog`).
+// MRY32 — vit dans `features/` : la frise de la fiche lead
+// (`features/crm/workspace/sections/CadenceFrise.jsx`) l'ouvre pour ses propres
+// lignes actionnables (touche à faire/en retard), et `features/` n'importe
+// jamais depuis `pages/`. Le cockpit et l'écran de suivi l'importent d'ici.
 import { useEffect, useState } from 'react'
 import { Copy, Mic, Send, TriangleAlert } from 'lucide-react'
 import crmApi from '../../../api/crmApi'

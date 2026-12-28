@@ -15,7 +15,7 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, versPoint,
+  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, useVueDuCiel, versPoint,
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
@@ -97,7 +97,7 @@ function useEnLigne() {
 
 function PastilleHorsLigne() {
   return (
-    <span className="cal-tel-pastille" data-testid="releve-hors-ligne">
+    <span className="cal-tel-pastille" data-hors-ligne="" data-testid="releve-hors-ligne">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"
         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M2 8.5a15 15 0 0120 0M5.5 12a10 10 0 0113 0M9 15.5a5 5 0 016 0M3 3l18 18" />
@@ -463,7 +463,7 @@ export default function ReleveVisite() {
     } catch (err) {
       const refus = (texte, champ = null) => setMessage({ texte, ton: 'refus', champ })
       if (!err?.response) {
-        try { await garderSurLeTelephone() } catch (e) { refus(e?.message || 'Le relevé n’a pas pu être gardé sur cet appareil.') }
+        try { await garderSurLeTelephone() } catch (e) { refus((e?.name === 'OutboxQuotaError' && e.message) || 'Le relevé n’a pas pu être gardé sur cet appareil : laissez cet écran ouvert et réessayez.') }
       } else if (lireConflit(err)?.documentModifie) { refus('Le calepinage a changé ailleurs : il est relu, recommencez.'); doc.recharger() } else {
         const { champs } = refusServeur(err)
         setErreurs(champs)
@@ -502,6 +502,7 @@ export default function ReleveVisite() {
   const longueur = valeurChamp(LONGUEUR)
   const largeur = valeurChamp(LARGEUR)
   const dessin = dessinDuReleve({ plan, cotesToit, longueur, largeur }) // P89-2 — le dessin à l'échelle de ses cotes
+  const ciel = useVueDuCiel(dessin.plan, enLigne) // L93 (ACAL1836) — la vue du ciel dessous ; sans elle, le schéma
   if (accesRefuse) {
     return (
       <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-acces="refuse">
@@ -517,7 +518,8 @@ export default function ReleveVisite() {
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
       <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined}>
-        {dessin.plan && <PlanDessus plan={dessin.plan} />}
+        {dessin.plan && <PlanDessus plan={dessin.plan} fond={ciel.tuiles} onFondPerdu={ciel.perdre} />}
+        {ciel.tuiles && <span className="cal-tel-credit" data-testid="releve-credit-carte">© MapTiler © OpenStreetMap</span>}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
         {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}

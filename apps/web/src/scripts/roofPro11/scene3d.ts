@@ -53,14 +53,14 @@ import {
 import { type AreaRecord, type ZoneRenderPlan, type RenderSceneFn } from './types';
 import { makeCanadianPanelTexture, type JeuPanneau } from './panelTexture';
 import { aplatirEnPlan, poserOeil, verreEtOeilAtelier } from './oeilCamera'; // ACAL1984, T4-U1-017, LOT 6
-import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
+import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, pointsDuToit, coteBoite, poserCotesBoites } from './obstacle3d'; // ACAL1820 ; obstacle 3D, ACAL2069 ; ACAL2143 (dalles nommées) ; Lot 52 (cote face à l'écran)
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { autresPansENU, ombreAuPied, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, degradeDuToit, nuancer, nuanceDesMurs, marquerPoseEnPente, montrerPosesVues, couleursDuVerre, ombreAuPied, jupePorteOmbre, retraitOmbreMurs, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
-import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
+import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee, sonderMaison } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
 import { type Ctx } from './context';
 import { poserEtiquettesNumeros } from './numerotation'; // CALX111
 // CALX94 câblage — couleur d'arête RETENUE (correction manuelle prioritaire), PURE.
@@ -70,7 +70,6 @@ import { couleursAretes, type EdgeDeductionZone } from './edges';
  *  dalle pour ne pas z-fighter avec elle. Aucune portée d'ingénierie. */
 const EDGE_LINE_LIFT_M = 0.06;
 /** ACAL2042 — de combien le volume qui porte l'ombre des murs s'arrête sous leur sommet (m) : plus que l'écart mur/dalle (0,02 m) et que quelques texels de la carte d'ombre. */
-const RETRAIT_OMBRE_MURS_M = 0.1;
 
 import {
   HAUTEUR_DESSIN_M,
@@ -950,7 +949,7 @@ export function ouverturesDesMurs(ring: readonly (readonly [number, number])[], 
   return sortie;
 }
 
-const CADRE_OUVERTURE_M = 0.07;
+const CADRE_OUVERTURE_M = 0.1; // ACAL1838 — 4 px au bureau, comme la maquette
 const SAILLIE_OUVERTURE_M = 0.015;
 /** Indices de groupe de la géométrie des ouvertures : verre des fenêtres, vantail de la porte, cadre clair. */
 export const GROUPE_OUVERTURES = { verre: 0, porte: 1, cadre: 2 } as const;
@@ -982,6 +981,7 @@ export function geometrieOuvertures(ring: readonly (readonly [number, number])[]
   if (positions.length === 0) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', couleursDuVerre(positions.length / 3)); // ACAL1838
   let debut = 0;
   parGroupe.forEach((g, i) => { geo.addGroup(debut, g.length / 3, i); debut += g.length / 3; });
   geo.computeVertexNormals();
@@ -1551,6 +1551,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
   /** (Re)construit le WebGLRenderer Three.js sur le contexte GL fourni + (re)configure
    *  ses options de rendu. Extrait de onAdd pour être réutilisable à la restauration. */
   function buildRenderer(gl: WebGLRenderingContext | WebGL2RenderingContext) {
+    glLost = Boolean(gl.isContextLost?.()); if (glLost) return; // L94 (Q1) — perdu avant le `load` : Three lèverait et l'ouverture s'arrêtait là ; il est construit au retour
     renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: !lowEnd });
     configureShadowRenderer(renderer);
   }
@@ -1575,7 +1576,6 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       | null;
     if (!gl) return;
     buildRenderer(gl);
-    glLost = false;
     map.triggerRepaint();
   }
 
@@ -1615,8 +1615,8 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
         .multiply(aplatirEnPlan(map.getPitch())); // T4-U1-017 — en Plan, la dalle retombe sur le contour tracé au sol
       poignees3d.suivre(m.elements); matriceEcran = m.elements; if (glCanvas) poserCotesBoites(ctx.obstacleMeshes.values(), m.elements, glCanvas.clientWidth, glCanvas.clientHeight); // Lot 52 — cote collée au haut de la boîte
       if (!(verreEtOeilAtelier(opts) && poserOeil(threeCamera, m))) threeCamera.projectionMatrix = m; // ACAL1984 — l'œil réel (oeilCamera.ts) ; LOT 6
-      renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
-      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl); // ACAL1347 ; L92M
+      montrerPosesVues(sceneRoot, threeCamera.position); const sonde = sonderMaison(map, _gl, m.elements, () => pointsDuToit(sceneRoot)); renderer.resetState(); renderer.setViewport(0, 0, _gl.drawingBufferWidth, _gl.drawingBufferHeight); // H1 : la carte a pu changer de taille
+      renderer.render(scene, threeCamera); liberation.apresRendu(); noterSceneDessinee(map, ctx.closed && (sceneRoot?.children.length ?? 0) > 0, _gl, sonde?.()); // ACAL1347 ; L92M
     },
     // W70 — libère TOUTES les ressources GPU quand la couche est retirée (navigation
     // client Astro, démontage de la carte) : meshes/matériaux de scène (disposeScene),
@@ -1649,19 +1649,19 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
    *  (bias -0,0005, normalBias 0,03, texel de plusieurs cm), une bande sombre le long du bord du toit opposé au soleil, et
    *  un trait sur le dessus du bâtiment (auto-ombre à 0 cm). Ce n'est pas une ombre réelle : rien ne se tient à 2 cm
    *  au-dessus de la dalle. Le bâtiment ne projette donc plus lui-même ; un volume invisible (`colorWrite: false`, enfant du
-   *  bâtiment, mêmes murs) porte l'ombre, retiré de `RETRAIT_OMBRE_MURS_M` sous le sommet. Les murs ombrent toujours le sol
+   *  bâtiment, mêmes murs) porte l'ombre, retiré de `retraitOmbreMurs` sous le sommet. Les murs ombrent toujours le sol
    *  et les voisins ; seul le dernier décimètre du mur (qui ne dépasse pas la dalle) n'est plus pris pour un obstacle. Un
    *  obstacle, un acrotère, une lucarne ou un bâtiment plus haut gardent leur `castShadow` : leurs ombres sur la dalle restent. */
-  function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number) {
-    const retrait = depth > 2 * RETRAIT_OMBRE_MURS_M ? RETRAIT_OMBRE_MURS_M : depth / 2;
+  function poserOmbreDesMurs(building: THREE.Mesh, shape: THREE.Shape, depth: number, r = retraitOmbreMurs(jeuScene())) {
+    const retrait = depth > 2 * r ? r : depth / 2;
     porterOmbreSousDalle(building, new THREE.ExtrudeGeometry(shape, { depth: depth - retrait, bevelEnabled: false }), 'ombre-murs');
   }
 
   /** ACAL2069 — la JUPE d'un pan en pente : même règle que les murs (ACAL2042). Elle ne projette plus ; un volume invisible, la même
-   *  jupe descendue de `RETRAIT_OMBRE_MURS_M`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
+   *  jupe descendue de `retraitOmbreMurs`, porte l'ombre des pignons (rien au-dessus de -0,10 : liseré en vue Plan, lot 43).
    *  Bande OUVERTE, sens d'anneau non normalisé : ses DEUX faces entrent dans la carte d'ombre (`shadowSide`). */
-  function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number) {
-    porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > RETRAIT_OMBRE_MURS_M ? hauteurDalle(x, y) : 0)).translate(0, 0, -RETRAIT_OMBRE_MURS_M), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
+  function poserOmbreDeLaJupe(jupe: THREE.Mesh, ring: readonly (readonly [number, number])[], hauteurDalle: (x: number, y: number) => number, r = retraitOmbreMurs(jeuScene())) {
+    if (jupePorteOmbre(opts, jeuScene())) porterOmbreSousDalle(jupe, geometrieJupe(ring, (x, y) => (hauteurDalle(x, y) > r ? hauteurDalle(x, y) : 0)).translate(0, 0, -r), 'ombre-jupe').material.shadowSide = THREE.DoubleSide;
   }
 
   /** ACAL2042 / ACAL2069 — `visible` ne projette plus ; `porteur` (invisible : seule la carte d'ombre le voit) projette à sa place. */
@@ -1852,7 +1852,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     );
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH + (flush ? 0 : ridgeLiftM)); // ACAL2042
-    sceneRoot!.add(building);
+    sceneRoot!.add(building); if (teintes && flush && !dim) nuancer(building, nuanceDesMurs(pack.azimuthDeg, teintes)); // ACAL1838
     if (!dim) poserOuvertures(ring, wallH, teintes, pack.azimuthDeg); // ACAL1839 (suite)
 
     // CAL61 — pan PLAT : `ridgeLiftM` est inclus ICI (dans baseZ), donc chaque usage plus
@@ -1890,7 +1890,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       dpos.needsUpdate = true;
       deckGeo.computeVertexNormals();
     }
-    const deck = new THREE.Mesh(deckGeo, deckMat);
+    const deck = new THREE.Mesh(deckGeo, deckMat); if (teintes && flush && !dim) nuancer(deck, degradeDuToit(ring, pack.azimuthDeg, teintes)); // ACAL1838
     // CAL61 — pan plat relevé : la dalle suit le mur étiré ci-dessus (même `ridgeLiftM`).
     // Pan en pente : inchangé (son relief est déjà porté par les sommets, pitchedDeckZ).
     deck.position.z = wallH + 0.02 + (flush ? 0 : ridgeLiftM);
@@ -1931,17 +1931,17 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const skirtGeo = geometrieJupe(ring, deckRiseAt);
       // Murs de pignon = même teinte que le bâtiment (continuité du volume), double face.
       const skirtMat = new THREE.MeshStandardMaterial({
-        color: dim ? 0x9aa3b4 : teintes?.pignon ?? 0xe2e7f2,
+        color: dim ? 0x9aa3b4 : teintes?.mur ?? 0xe2e7f2,
         roughness: 0.85,
         metalness: 0,
         side: THREE.DoubleSide,
-        ...eclatPresentation(dim ? undefined : teintes?.pignon), // ACAL1839
+        ...eclatPresentation(dim ? undefined : teintes?.mur), // ACAL1839
         transparent: dim,
         opacity: dim ? 0.55 : 1,
       });
       const toitClient = dim ? null : avantToit(ring, { azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg, dessus: dessusDalle }, autresPansENU(ctx.areas, ring, pack.origin, offX, offY), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
-      const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+      const skirt = new THREE.Mesh(skirtGeo, skirtMat); if (teintes && !dim) nuancer(skirt, nuanceDesMurs(pack.azimuthDeg, teintes));
       skirt.position.z = wallH; // base posée sur le toit plat du bâtiment
       skirt.receiveShadow = true;
       poserOmbreDeLaJupe(skirt, ring, deckRiseAt); // ACAL2069
@@ -2179,7 +2179,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       makeIM(plateGeo, rackMat, plateMats, true, false),
       makeIM(socleGeo, socleMat, socleMats, true, true),
     ];
-    for (const me of meshes) if (me) sceneRoot!.add(me);
+    for (const me of meshes) if (me) sceneRoot!.add(me); if (teintes && flush) marquerPoseEnPente(sceneRoot!.children, { point: new THREE.Vector3(ring[0][0], ring[0][1], dessusDalle(ring[0][0], ring[0][1])), azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg }); // ACAL1838
     // CALX111 — étiquettes de NUMÉRO sur les modules rendus, lues depuis le document (jamais
     // depuis l'index du tableau). Bascule « Numéroter » éteinte par défaut ⇒ aucun objet ajouté.
     poserEtiquettesNumeros({ three: TROIS_ETIQUETTES, racine: sceneRoot, panId: ctx.activeAreaId, modules: panels, matrices: panelMatsArr, zoom: deps.map?.getZoom?.() ?? null, autreZone: isOtherZone, hote: ctx.dom.areasWindowEl, repeint: () => deps.map?.triggerRepaint?.() });
@@ -2252,7 +2252,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
     const building = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: wallH, bevelEnabled: false }), buildingMat);
     building.receiveShadow = true;
     poserOmbreDesMurs(building, shape, wallH); // ACAL2042
-    sceneRoot!.add(building);
+    sceneRoot!.add(building); if (teintes && enPente) nuancer(building, nuanceDesMurs(pente.azimuthDeg, teintes)); // ACAL1838
     poserOuvertures(ring, wallH, teintes, pente?.azimuthDeg); // ACAL1839 (suite)
     // Dalle nue subduée posée sur le toit (lecture « toit plat sans panneaux »).
     const deckMat = new THREE.MeshStandardMaterial({ color: teintes?.dalle ?? 0x8b9099, roughness: 0.95, metalness: 0, ...eclatPresentation(teintes?.dalle, ECLAT_TOIT), transparent: !teintes, opacity: teintes ? 1 : 0.7 });
@@ -2266,12 +2266,12 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       const monte = (x: number, y: number) => pitchedDeckZ(x, y, egout, 0, pente.tiltDeg, pente.azimuthDeg);
       const pos = deck.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) pos.setZ(i, monte(pos.getX(i), pos.getY(i)));
-      deck.geometry.computeVertexNormals();
+      deck.geometry.computeVertexNormals(); if (teintes) nuancer(deck, degradeDuToit(ring, pente.azimuthDeg, teintes)); // ACAL1838
       const dessous = (x: number, y: number) => (teintes ? -0.04 : 0.02) + monte(x, y);
       const toitClient = avantToit(ring, { azimutDeg: pente.azimuthDeg, penteDeg: pente.tiltDeg, dessus: (x, y) => wallH + 0.02 + monte(x, y) }, autresPansENU(ctx.areas, ring, activeOrigin, 0, 0), teintes); // ACAL1314
       if (toitClient) sceneRoot!.add(toitClient);
       const jupe = new THREE.Mesh(geometrieJupe(ring, dessous), new THREE.MeshStandardMaterial({
-        color: teintes?.pignon ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.pignon) }));
+        color: teintes?.mur ?? 0x9aa3b4, roughness: 0.85, metalness: 0, side: THREE.DoubleSide, transparent: !teintes, opacity: teintes ? 1 : 0.55, ...eclatPresentation(teintes?.mur) })); if (teintes) nuancer(jupe, nuanceDesMurs(pente.azimuthDeg, teintes));
       jupe.position.z = wallH;
       poserOmbreDeLaJupe(jupe, ring, dessous); // ACAL2069
       sceneRoot!.add(jupe);
@@ -2599,7 +2599,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
     attacherCoucheElectrique(); // CALX219 câblage — la couche électrique revient sur la scène
     if (scene) poignees3d.poser(scene, !readOnly && ctx.closed ? ctx.vertices : [], pack.origin, wallH); // ACAL1185
-    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
+    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings, cibleVue('client', pack.azimuthDeg).bearing)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
     map.triggerRepaint();
   }
 

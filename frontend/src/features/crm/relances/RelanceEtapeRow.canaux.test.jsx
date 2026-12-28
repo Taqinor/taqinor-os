@@ -13,6 +13,9 @@ import { toastInfo } from '../../../lib/toast'
 
 import crmApi from '../../../api/crmApi'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 // Une réponse rangée derrière un groupe (« Pas joint », « Plus tard… ») ou derrière
 // « Autre réponse » : on ouvre d'abord son groupe, puis on clique la réponse.
 function cliquerDans(groupe, nom) {
@@ -50,6 +53,7 @@ describe('CAD63 — la réponse « ne parle que darija » sur la touche', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).not.toBeChecked()
     unmount()
+    window.sessionStorage.clear()
     ligne({ ...ETAPE_APPEL, lead_langue: 'darija' })
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
