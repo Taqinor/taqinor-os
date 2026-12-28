@@ -184,8 +184,8 @@ def _panneaux_de_la_conception(devis, version):
 def _ce_qui_a_change(version):
     """Les entrées nommées par leur libellé (jamais leurs valeurs : une ligne
     du devis survit à l'effacement du lead), sinon le motif de l'origine. Relecture E5
-    (c) — accord en français simple, sans « (s) » : « champ modifié : Facture hiver »,
-    « champs modifiés : Facture hiver, Ville » (le genre des libellés n'est pas connu)."""
+    (c) — accord en français simple, sans « (s) » : « champ modifié : Facture mensuelle (MAD/mois) »,
+    « champs modifiés : Facture mensuelle (MAD/mois), Ville » (le genre des libellés n'est pas connu)."""
     from apps.ventes.conception.batterie_dite import CHAMP_BATTERIE
     from apps.ventes.conception.service import MOTIFS_ORIGINE, libelle_champ
 

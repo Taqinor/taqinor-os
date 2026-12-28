@@ -1646,7 +1646,7 @@ class RelanceConceptionTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher'
         self.assertEqual(relue.entrees_utilisees['facture_hiver'], {'valeur': 2400.0, 'source': 'lead'})
         moment = timezone.localtime(relue.calcule_le)
         self.assertEqual(relue.declencheur, {
-            'raison': 'Recalculé le %s à %d h %02d : Facture hiver 1 800 → 2 400 MAD' % (
+            'raison': 'Recalculé le %s à %d h %02d : Facture mensuelle (MAD/mois) 1 800 → 2 400 MAD' % (
                 moment.strftime('%d/%m'), moment.hour, moment.minute),
             'champs': [{'champ': 'facture_hiver', 'avant': 1800.0, 'apres': 2400.0}],
             'origine': 'lead_entrees_modifiees'})
@@ -1706,7 +1706,7 @@ class RelanceConceptionTests(_emprunt(FigeageDevisAutoTests, 'setUp', '_patcher'
             'lead_entrees_modifiees', facture_hiver=(Decimal('1800'), Decimal('2400')))).conception
         lignes = LeadActivity.objects.filter(lead=lead, field='conception_version', new_value='2')
         self.assertEqual([(li.body, li.user_id) for li in lignes],
-                         [('Conception recalculée : Facture hiver 1 800 → 2 400 MAD', None)])
+                         [('Conception recalculée : Facture mensuelle (MAD/mois) 1 800 → 2 400 MAD', None)])
         conception_recalculee.send(sender='ventes.ConceptionLead', company_id=company.pk, lead_id=lead.pk,
                                    calepinage_id=None, version=2, declencheur=version.declencheur)
         self.assertEqual(lignes.count(), 1)
@@ -2239,7 +2239,7 @@ class ServirConceptionTests(_emprunt(RelanceConceptionTests, '_relancer'),
         self.assertEqual((corps['version'], corps['lead'], corps['calepinage'], corps['perimee']),
                          (2, lead.pk, None, False))
         self.assertEqual((corps['etat'], corps['option_retenue'], corps['ecart_devis']), ('complet', 'avec', []))
-        self.assertTrue(corps['declencheur']['raison'].endswith(' : Facture hiver 1 800 → 2 400 MAD'))
+        self.assertTrue(corps['declencheur']['raison'].endswith(' : Facture mensuelle (MAD/mois) 1 800 → 2 400 MAD'))
         self.assertEqual(_cles_interdites(corps), [])
         self.assertEqual(api.get(URL_CONCEPTION % lead.pk).json(), corps)  # relire = même version
         self.assertEqual(ConceptionLead.objects.count(), avant)  # la lecture n'écrit rien
@@ -3911,7 +3911,7 @@ class PariteDevisDepuisConceptionTests(_emprunt(RelanceConceptionTests, '_relanc
         nouveau = self._devis_auto(company, lead, user)
         from apps.ventes.models import ConceptionLead
         self.assertTrue(ConceptionLead.objects.get(lead=lead, courante=True).declencheur['raison'].endswith(
-            ' : Facture hiver 1 800 → 2 500 MAD'
+            ' : Facture mensuelle (MAD/mois) 1 800 → 2 500 MAD'
             ' ; Batterie 10 kWh utiles pour 15 panneaux → 5 kWh utiles pour 18 panneaux'))
         ancien = self._ancien_chemin(company, lead, user)
         self.assertEqual(_ecarts_figeage(_photo_du_devis(ancien), _photo_du_devis(nouveau)), [])
@@ -4074,12 +4074,12 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
         attendu = {option: valeurs['nb_panneaux']['valeur'] for option, valeurs in v2.valeurs.items()}
         self.assertEqual({option: panneaux.get(option, panneaux.get('')) for option in attendu}, attendu)
         ligne = DevisActivity.objects.filter(devis=relu, body__startswith='Mis à jour : panneaux ').get()
-        self.assertTrue(ligne.body.endswith(' (champ modifié : Facture hiver)'), ligne.body)  # rejeu E5 (c)
+        self.assertTrue(ligne.body.endswith(' (champ modifié : Facture mensuelle (MAD/mois))'), ligne.body)  # rejeu E5 (c)
         from types import SimpleNamespace
 
         from apps.ventes.conception.brouillons import _ce_qui_a_change
         deux = SimpleNamespace(lead=lead, declencheur={'champs': [{'champ': 'facture_hiver'}, {'champ': 'ville'}]})
-        self.assertEqual(_ce_qui_a_change(deux), 'champs modifiés : Facture hiver, Ville')
+        self.assertEqual(_ce_qui_a_change(deux), 'champs modifiés : Facture mensuelle (MAD/mois), Ville')
         for pk, photo in photos.items():
             self.assertEqual(_photo_devis(pk), photo)
         # Une seconde relance sans changement ne le touche pas.
@@ -4288,8 +4288,8 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
             corps = self._api(user).post(URL_MISE_A_JOUR % retouche.pk).json()
         raisons = [n['raison'] for n in corps['non_appliquees'] if n['champ'] == 'composition']
         self.assertEqual(raisons, [
-            'La conception du lead porte le devis de 5 à 7 panneaux (champ modifié : Facture hiver).',
-            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture hiver) : "
+            'La conception du lead porte le devis de 5 à 7 panneaux (champ modifié : Facture mensuelle (MAD/mois)).',
+            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture mensuelle (MAD/mois)) : "
             'corrigez la cause ci-dessus puis cliquez de nouveau « Mettre à jour ».',
             'Autre avertissement.'])
         self.assertFalse([r for r in raisons if 'calepinage' in r or '3D' in r])
