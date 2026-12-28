@@ -36,3 +36,15 @@ test('suivi au téléphone : « 7 derniers jours » s’atteint sans que la page
   await expect(onglet).toHaveAttribute('aria-selected', 'true')
   await pasDeDefilementDeCote(page, '/crm/relances')
 })
+
+test('suivi au téléphone : les quatre périodes sont entières à l’écran, sans les faire défiler', async ({ page }) => {
+  await ouvrir(page, '/crm/relances')
+  const onglets = page.locator('[role="tab"][aria-controls="suivi-liste"]')
+  await expect(onglets).toHaveCount(4)
+  for (const onglet of await onglets.all()) {
+    // ratio 1 : l'onglet tient tout entier dans l'écran, son libellé n'est pas coupé par le bord.
+    await expect(onglet).toBeInViewport({ ratio: 1 })
+    const boite = await onglet.boundingBox()
+    expect(boite.height).toBeGreaterThanOrEqual(44)
+  }
+})
