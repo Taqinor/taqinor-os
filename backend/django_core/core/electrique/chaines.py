@@ -819,13 +819,14 @@ def _parafoudre_a_prevoir(entree):
             or dc_m > LONGUEUR_DC_SANS_PARAFOUDRE_M)
 
 
-def fenetre_du_groupe(entree, groupe, fenetre):
-    """La fenêtre des chaînes de ``groupe`` : ``fenetre`` (celle de l'entrée), ou la même à la température chaude
+def fenetre_du_pan(entree, pan, fenetre=None):
+    """La fenêtre des chaînes du pan nommé ``pan`` : ``fenetre`` (celle de l'entrée), ou la même à la température chaude
     de CE pan quand il en porte une."""
-    if groupe.temp_chaud_c is None:
+    chaud = dict(entree.temps_chaudes_par_pan).get(pan)
+    if chaud is None:
         return fenetre
     return fenetre_admissible(
-        entree.module, entree.onduleur, entree.temp_froid_c, groupe.temp_chaud_c,
+        entree.module, entree.onduleur, entree.temp_froid_c, chaud,
         temp_source=getattr(entree, "temp_source", None), temp_mention=getattr(entree, "temp_mention", ""),
         limites_organes=limites_des_organes(entree, parafoudre=_parafoudre_a_prevoir(entree)))
 
@@ -959,7 +960,7 @@ def concevoir_chaines(entree):
                     entree, "chaines_inegales_sur_bloquant_seul", False)
                 else None)
     for index, groupe in enumerate(groupes):
-        sienne = fenetre_du_groupe(entree, groupe, fenetre)
+        sienne = fenetre_du_pan(entree, groupe.label, fenetre)
         nb_modules = _entier(groupe.nb_modules)
         entrees = blocs[index] if index < len(blocs) else (1,)
         # L'équilibrage vise les entrées RÉELLEMENT allouées à ce pan.

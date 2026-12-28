@@ -50,7 +50,6 @@ from core.electrique.types import (
     SpecOnduleur, fr, fr_v, onduleur_et_entree,
 )
 from .bornes_affectation import causes_materiel_dc, controle_numeros, refus_numeros  # Lot 50 — borne UNIQUE
-from .chaud_de_pose import groupes_a_la_pose
 from .libelle_materiel import libelle_marque_nom
 from .numeros_chaines import numeros_affichage, numeroter
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
@@ -666,7 +665,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
     """
     return EntreeElectrique(
         module=module, onduleur=onduleur,
-        groupes=groupes_a_la_pose(_groupes_electriques(layout, tolerance_orientation_deg), temperatures),
+        groupes=_groupes_electriques(layout, tolerance_orientation_deg),
         dc_m=float(dc_m or 0.0), ac_m=float(ac_m or 0.0),
         phases=int(phases or getattr(onduleur, 'phases', 1) or 1),
         temp_froid_c=temperatures.froid_c, temp_chaud_c=temperatures.chaud_c,
@@ -691,6 +690,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
         # modules hors chaîne) ; une conception valide reste celle d'avant.
         chaines_inegales_entre_entrees=True,
         tensions_organes_dc=tuple(tensions_organes_dc or ()),
+        temps_chaudes_par_pan=tuple(getattr(temperatures, 'composes_par_pan', ()) or ()),
     )
 
 
@@ -859,7 +859,8 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         sous_pans = groupes[cle_modele]
         entree = EntreeElectrique(
             module=spec, onduleur=replace(onduleur, n_mppt=part),
-            groupes=groupes_a_la_pose([groupe for pan in sous_pans for groupe in _groupes_du_pan(pan)], temperatures),
+            groupes=tuple(groupe for pan in sous_pans
+                          for groupe in _groupes_du_pan(pan)),
             temp_froid_c=temperatures.froid_c,
             temp_chaud_c=temperatures.chaud_c,
             temp_source=getattr(temperatures, 'source', None),
@@ -867,6 +868,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
             longueur_chaine_forcee=options.get('longueur_forcee'),
             dc_m=float(options.get('dc_m') or 0.0), zone_keraunique=bool(options.get('zone_keraunique')),
             tensions_organes_dc=tuple(options.get('tensions_organes_dc') or ()),
+            temps_chaudes_par_pan=tuple(getattr(temperatures, 'composes_par_pan', ()) or ()),
             chaines_inegales_entre_entrees=True)
         resultat = concevoir_chaines(entree)
         for repartition in resultat.repartitions:

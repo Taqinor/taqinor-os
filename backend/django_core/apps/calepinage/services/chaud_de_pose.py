@@ -17,6 +17,7 @@ garde tout.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import partial
 from typing import Optional
 
 from .valeurs import nombre as _nombre
@@ -103,12 +104,6 @@ def fenetre_a_chaud(fenetre, temperatures, chaines):
     return replace(fenetre, temp_chaud_c=chaud_de_la_chaine(temperatures, basse.pan))
 
 
-def groupes_a_la_pose(groupes, temperatures):
-    """Les ``GroupePan`` du noyau, chacun à la température de composition de son pan (``composes_par_pan``)."""
-    chauds = dict(getattr(temperatures, 'composes_par_pan', ()) or ())
-    return tuple(replace(g, temp_chaud_c=chauds[g.label]) if g.label in chauds else g for g in groupes)
-
-
 def saisie_recompose(rangee, saisie):
     """``saisie`` (partielle) recompose-t-elle les chaînes ? Un matériel ou une longueur changé, ou « Raccorder
     automatiquement » (``affectation_manuelle`` vidée)."""
@@ -145,14 +140,21 @@ def _panneaux_par_chaine(conception):
     return [(c.pan, c.nb_modules, c.mppt) for c in conception.chaines]
 
 
-def recomposer_a_la_pose(calepinage, saisie):
-    """Marque le calepinage d'avant la règle que ``saisie``, déjà rangée, recompose. « Raccorder automatiquement »
-    quand rien ne change à ses chaînes : non marqué, sa simulation reste à jour."""
+def composer(calepinage, entree, concevoir_par_pan, document, **donnees):
+    """``(conception, concevoir)`` : la conception à la température du site et, si ce calepinage compose à la pose,
+    de quoi la refaire (``None`` sinon). À donner à :func:`juger_a_la_pose`."""
+    concevoir = partial(concevoir_par_pan, document, **donnees)
+    return concevoir(), concevoir if compose_a_la_pose(calepinage, entree) else None
+
+
+def recomposer_a_la_pose(calepinage, avant, saisie):
+    """Marque le calepinage d'avant la règle que ``saisie``, déjà rangée sur ``avant``, recompose. « Raccorder
+    automatiquement » quand rien ne change à ses chaînes : non marqué, sa simulation reste à jour."""
     from .electrique import conception_du_calepinage
 
-    if getattr(calepinage, 'chaines_a_la_pose', True):
+    if getattr(calepinage, 'chaines_a_la_pose', True) or not saisie_recompose(avant, saisie):
         return False
-    materiel = saisie_recompose({}, {cle: saisie[cle] for cle in SAISIES_COMPOSANTES if cle in saisie})
+    materiel = saisie_recompose(avant, {cle: saisie[cle] for cle in SAISIES_COMPOSANTES if cle in saisie})
     if not materiel and _panneaux_par_chaine(conception_du_calepinage(calepinage)[0]) == _panneaux_par_chaine(
             conception_du_calepinage(calepinage, entree=RACCORDER)[0]):
         return False
@@ -165,17 +167,15 @@ def _composer_a_la_pose(concevoir, conception, chauds):
     """La ``conception`` recomposée, chaque pan à la température ``chauds`` de sa pose. Un pan garde la composition du
     site quand sa pose ne laisse aucune longueur possible, ou laisserait des panneaux hors chaîne que le site
     câblait : jamais un blocage ni un panneau perdu, le contrôle le dit en alerte."""
-    from core.electrique.chaines import fenetre_du_groupe
-    from core.electrique.types import GroupePan
+    from core.electrique.chaines import fenetre_du_pan
 
     def cables(quoi, pan):
         return sum(c.nb_modules for c in quoi.chaines if c.pan == pan)
 
     modules = dict(conception.modules_par_pan or ())
-    entree = replace(conception.entree, temp_source=SOURCE_TMY_POSE, temp_mention='')
-    fenetres = {pan: fenetre_du_groupe(replace(entree, module=modules.get(pan, entree.module)),
-                                       GroupePan(pan, 1, 0.0, 0.0, temp_chaud_c=chaud), None)
-                for pan, chaud in chauds.items()}
+    entree = replace(conception.entree, temp_source=SOURCE_TMY_POSE, temp_mention='',
+                     temps_chaudes_par_pan=tuple(chauds.items()))
+    fenetres = {pan: fenetre_du_pan(replace(entree, module=modules.get(pan, entree.module)), pan) for pan in chauds}
     retenus = {pan: chaud for pan, chaud in chauds.items() if not fenetres[pan].trop_etroite}
     while retenus:
         neuve = concevoir(temperatures=replace(conception.temperatures, composes_par_pan=tuple(retenus.items())))
