@@ -135,3 +135,9 @@ avant → après de L5S-269) est le dernier message de la session `session_011QA
   nous attend” » : à confirmer contre la maquette et le cahier.
 - Test d'un autre propriétaire que 269 cassera : `frontend/e2e/acceptation/acvi2.spec.js:241` (attend « cadence de
   reprise posée. », joué à la main seulement) : demande à faire à son propriétaire.
+
+**22 h UTC : PR 1810 FUSIONNÉE** (commit 4ad360e221, 21 h 54 UTC), à la demande de l'aiguilleur, après mon jugement.
+Non déployée : 1807, 1808 et 1810 attendent le déploiement du calepinage (prévenu, avec la ligne pour la
+commerciale ; aucune migration). À FAIRE à la reprise : relecture après fusion de la 1810 par un relecteur neuf
+(opus), puis cocher ses tâches prouvées (SE30, SE31, SE12, SE13, L5S-251 et les retouches) : AUCUNE n'est cochée ;
+mesurer le coût (`cout_session.py`, depuis le worktree).
