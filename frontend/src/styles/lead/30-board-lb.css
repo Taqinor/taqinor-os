@@ -27,6 +27,22 @@
   --ombre-posee: var(--shadow-xs);
   --ombre-menu: var(--shadow-lg);
 }
+/* Sombre seulement (« plein soleil » garde le clair) : les couleurs de sens que le
+   bloc ci-dessus laissait claires, illisibles sur les surfaces sombres. */
+:root.dark:not([data-sunlight='1']) .lp-page.crm-jetons {
+  --regler: var(--destructive);
+  --retard-fond: color-mix(in srgb, var(--destructive) 14%, var(--card));
+  --retard-fort-fond: color-mix(in srgb, var(--destructive) 34%, var(--card));
+  --retard-fort-texte: var(--foreground);
+  --or-haut: var(--nuit-texte);   /* compte de la vue active, posé sur fond or */
+  --contour-champ: color-mix(in srgb, var(--muted-foreground) 55%, var(--card));
+  --wa: var(--brand-whatsapp);
+  --ok: var(--success);
+  --jour-fond: color-mix(in srgb, var(--info) 14%, var(--card));
+  --surveiller-fond: color-mix(in srgb, var(--warning) 12%, var(--card));
+}
+/* Mes initiales : ici « nuit » est l'or, l'encre du rond ne peut pas être l'or. */
+:root.dark:not([data-sunlight='1']) .lp-page.crm-jetons .sg-rond-moi { color: var(--nuit-texte); }
 
 /* ══════════════════════════════════════════════════════════════════════════
    LB2 — Leads : shell borné view-aware (docs/design/leads-board-blueprint.md

@@ -57,3 +57,106 @@ test('aucune variable n\'est déclarée deux fois', () => {
   const noms = variables(blocs(CODE)[0].declarations).map(([nom]) => nom)
   assert.equal(new Set(noms).size, noms.length)
 })
+
+// ── Thème sombre de l'ERP (`<html class="dark">`) sur la liste des leads ──
+// La maquette n'a que le clair : 30-board-lb.css reporte les jetons sur le thème.
+// Calcul pur : on empile tokens.css (:root, .dark), les jetons du CRM puis les
+// blocs sombres de la liste, et on juge chaque texte sur son fond (WCAG).
+// Les réglages sous @media (au doigt, contraste renforcé) ne sont pas jugés ici.
+const TOKENS = sansCommentaires(lire('..', '..', 'design', 'tokens.css'))
+  .replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '')
+const SOMBRE = sansCommentaires(lire('30-board-lb.css'))
+const SIGNES = sansCommentaires(lire('45-signes.css'))
+
+function environnement() {
+  const env = new Map()
+  const poser = (css, garde) => {
+    for (const bloc of blocs(css)) {
+      if (garde(bloc.selecteur)) for (const [nom, valeur] of variables(bloc.declarations)) env.set(nom, valeur)
+    }
+  }
+  poser(TOKENS, (s) => s === ':root')
+  poser(TOKENS, (s) => s === '.dark')
+  poser(CODE, (s) => s === '.crm-jetons')
+  poser(SOMBRE, (s) => s.includes('.dark') && s.endsWith('.lp-page.crm-jetons'))
+  return env
+}
+
+// Rend [r, g, b] en 0-255 pour les formes présentes : hex, var(), oklch(), color-mix(in srgb).
+function couleur(env, expression) {
+  const e = expression.trim()
+  let m = e.match(/^var\((--[\w-]+)\)$/)
+  if (m) {
+    assert.ok(env.has(m[1]), `jeton ${m[1]} sans valeur`)
+    return couleur(env, env.get(m[1]))
+  }
+  if (e.startsWith('#')) return [1, 3, 5].map((i) => parseInt(e.slice(i, i + 2), 16))
+  m = e.match(/^color-mix\(in srgb, (.+) (\d+)%, (.+)\)$/)
+  if (m) {
+    const [a, b] = [couleur(env, m[1]), couleur(env, m[3])]
+    return a.map((v, i) => v * (m[2] / 100) + b[i] * (1 - m[2] / 100))
+  }
+  m = e.match(/^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/)
+  assert.ok(m, `couleur non lue : ${e}`)
+  const [L, C, h] = [m[1] / 100, Number(m[2]), (m[3] * Math.PI) / 180]
+  const [a, b] = [C * Math.cos(h), C * Math.sin(h)]
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const mm = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return [
+    4.0767416621 * l - 3.3077115913 * mm + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * mm - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * mm + 1.707614701 * s,
+  ].map((c) => {
+    const v = Math.max(0, Math.min(1, c))
+    return 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)
+  })
+}
+
+function contraste(a, b) {
+  const lum = (rgb) => {
+    const [r, g, bl] = rgb.map((v) => {
+      const c = v / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  const [haut, bas] = [lum(a), lum(b)].sort((x, y) => y - x)
+  return (haut + 0.05) / (bas + 0.05)
+}
+
+function jugerSombre(paires, seuil) {
+  const env = environnement()
+  const rates = paires
+    .map(([texte, fond]) => [texte, fond, contraste(couleur(env, `var(${texte})`), couleur(env, `var(${fond})`))])
+    .filter(([, , r]) => r < seuil)
+    .map(([texte, fond, r]) => `${texte} sur ${fond} : ${r.toFixed(2)}`)
+  assert.deepEqual(rates, [])
+}
+
+test('sombre : le nom d\'un lead se lit, sur les surfaces des jetons comme sur celles de l\'ERP', () => {
+  jugerSombre([
+    ['--texte-1', '--surface'], ['--texte-1', '--fond'], ['--texte-1', '--surface-2'],
+    ['--texte-1', '--card'], ['--texte-1', '--background'],
+  ], 4.5)
+})
+
+test('sombre : textes secondaires, retards, compte de la vue active', () => {
+  jugerSombre([
+    ['--texte-2', '--surface'], ['--texte-3', '--surface'], ['--texte-2', '--surface-2'],
+    ['--regler', '--surface'], ['--regler', '--fond'], ['--regler', '--surface-2'],
+    ['--retard-texte', '--retard-fond'], ['--retard-fort-texte', '--retard-fort-fond'],
+    ['--nuit-texte', '--nuit'], ['--or-haut', '--nuit'], ['--lien', '--surface'],
+  ], 4.5)
+  jugerSombre([['--wa', '--surface'], ['--contour-champ', '--surface']], 3)
+})
+
+test('sombre : mes initiales se lisent dans le rond plein', () => {
+  const env = environnement()
+  const declare = (css) => blocs(css)
+    .filter((b) => b.selecteur.endsWith('.sg-rond-moi'))
+    .flatMap((b) => variables(b.declarations))
+  const rond = new Map([...declare(SIGNES), ...declare(SOMBRE)])
+  const r = contraste(couleur(env, rond.get('color')), couleur(env, rond.get('background')))
+  assert.ok(r >= 4.5, `initiales : ${r.toFixed(2)}`)
+})
