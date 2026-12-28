@@ -655,6 +655,18 @@ class LigneDuControleAuFroidTests(TestCase):
         self._patch()
         self._verifier('budget')
 
+    def test_la_ligne_du_geste_entre_dans_la_mine_d_objections(self):
+        """Fait figé (changement connu de L5F-296) : la note d'une mise au
+        Froid à la main est rendue par ``objection_mining_rows``, comme
+        celles du moteur du suivi l'étaient déjà."""
+        from apps.crm.selectors import objection_mining_rows
+
+        self._lot()
+        notes = next(ligne['notes']
+                     for ligne in objection_mining_rows(self.company)
+                     if ligne['id'] == self.lead.pk)
+        self.assertIn('Mise au Froid : Trop cher.', notes)
+
     def test_patch_sur_une_fiche_dont_le_parcage_d_avant_est_reste(self):
         Lead.objects.filter(pk=self.lead.pk).update(
             parc_etat='nurture', parc_raison='budget')
