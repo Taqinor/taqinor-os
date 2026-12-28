@@ -1,4 +1,35 @@
-À JUGER : tête de la branche. **Le commercial est retiré ; Z1 à Z4 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
+À JUGER : tête de la branche. **Un devis signé garde à la réimpression ce qu'il imprimait. Z1 à Z6, D1, D4 et D5 sont faits ; D2 et D3 étaient déjà livrés par l'autre session cloud.** Il ne me reste rien de ta liste. Aucune base réelle lue, aucun essai sur un vrai écran.
+
+## Devis SIGNÉS : avant et après, constat par constat
+
+« Signé » = statut accepté, signature électronique ou non. Une seule porte, `horaire/etude_du_rendu.py::garde_ce_qui_est_signe` : L93F-18 et L93F-19 la lisent toutes les deux.
+
+| Constat | Ce qu'un devis signé affichait | Ce qu'il affiche maintenant |
+|---|---|---|
+| **L93F-18** | son économie et son retour, au PDF et sur la page du client | **la même chose** : aucune économie retirée |
+| **L93F-19** | un seul nombre de production pour « 8 · 5 panneaux » (5 581 dans mon test) | **le même nombre** (`ec34b29933`) ; un devis envoyé non signé passe, lui, à 10 289 · 5 581 |
+| **L93F-13** | PDF et page : non concernés | inchangés ; seuls la carte du lead et l'écart du calepinage changent, dans l'ERP |
+| **L93F-14** | PDF et page : non concernés | inchangés ; seule la carte du lead change |
+| **L93F-16** | PDF et page : non concernés | inchangés ; la fiche du devis gagne une ligne interne, qui répète la production que **son** PDF imprime |
+
+**Preuve.** `test_l93f19_un_devis_signe_reimprime_la_production_unique_qu_il_portait` est rouge sans la porte et vert avec. J'ai aussi rendu le même devis signé, avec les mêmes données rangées, par le code de `main` (`7364782d45`) et par cette branche : données servies, données du PDF et texte du PDF sont identiques. J'ai comparé le texte, pas l'image.
+
+## La commande de lecture, ligne exacte
+
+Sur le serveur, dans `/opt/taqinor-os`, une fois le lot déployé (la commande arrive avec lui) :
+
+```bash
+docker compose exec django_core python manage.py lister_devis_deux_options_bloc_perime
+```
+
+`--company ID` la limite à une société. Elle lit les devis résidentiels envoyés et acceptés, dans une transaction en lecture seule, ne met rien en file et ne sort aucun nom de client.
+
+## Z6, D2, D3 et D5
+
+- **L93F-15** (`f6f08dee5f`) : sans facture, l'éditeur montre la production de la pose simulée. L'économie et le retour restent vides. La carte « Conception » du lead la montre aussi.
+- **L93F-20** (`cc2ad51405`, `df8b07f8ec`) : l'éditeur ne réclame plus une facture que la fiche du lead porte déjà. L'image de référence `i-residentiel-etude-horaire.html` est mise à jour à la main : elle avait figé ce défaut (écran interne, pas un PDF).
+- **D2 et D3 : rien à prendre chez moi.** Cloud B les a livrés dans `939024d87d` (ses points T4 et T5). J'avais écrit un correctif de D2 avant de le voir ; retiré, jamais poussé. Sur les liens « Remplir … » de D3, B garde « Choisir le panneau » : il n'y a pas de champ à remplir. Ses deux branches et la mienne se heurtent sur trois fichiers que je n'ai pas modifiés pour ces points : `affichageErp.kwcSimulation.test.ts`, `cadrageToit.test.ts` et son rapport.
+- **D5, L93G-22** (`e3fcc39316`) : le dialogue PDF ne propose pas cette case, c'est donc le serveur qui répond. `generer-pdf` refuse (409) une annexe technique demandée sur un document qui ne la porte jamais, et dit quoi faire : « demandez aussi la page « Étude » ». Même refus au format une page et hors résidentiel. Avant, le PDF sortait sans annexe et sans un mot. Un PDF déjà rendu ou renvoyé au client n'est pas touché.
 
 ## Le test de l'annexe, rejoué seul (ACAL2060) : vert
 
@@ -22,15 +53,9 @@ OK
 | **L93F-18** | Devis **déjà envoyé** dont l'étude décrit une autre puissance que ses lignes | données servies à l'équipe : économie de repli (4 962 relevés) | **aucune économie ni aucun retour** pour cette option |
 | **L93F-18**, même devis | **PDF réimprimé** | je n'ai pas isolé le cas où il imprimait le repli ; celui du relecteur n'imprimait rien | aucune économie, **pour aucune des deux options** (le PDF retire ce bloc d'un seul tenant) |
 | **L93F-18**, même devis | **Page du client** | au rejeu, elle ne montrait déjà ni économie annuelle ni retour | rien ; les douze mois de l'option ne partent plus non plus |
-| **L93F-19** (Z2) | PDF et page d'un devis à deux tailles dont la production vient du calepinage, **y compris déjà envoyé, à la réimpression** | un seul nombre pour « 8 · 5 panneaux » : 5 581 kWh | **10 289 · 5 581 kWh** |
+| **L93F-19** (Z2) | PDF et page d'un devis à deux tailles dont la production vient du calepinage, **y compris déjà envoyé, à la réimpression** | un seul nombre pour « 8 · 5 panneaux » : 5 581 kWh | **10 289 · 5 581 kWh**. **Un devis signé garde 5 581** |
 
-**Rien n'est réécrit dans un devis envoyé ou signé.** Un devis signé garde aussi son économie au rendu ; la production de Z2 change en revanche sur tout devis réimprimé, signé compris : **à trancher par toi si un signé doit en être exclu.**
-
-**Commande de lecture pour la production**, transaction en lecture seule, rien en file, aucun nom de client :
-
-```bash
-python manage.py lister_devis_deux_options_bloc_perime
-```
+**Rien n'est réécrit dans un devis envoyé ou signé.** Un devis signé garde aussi son économie au rendu ; et sa production : voir le tableau des signés plus haut.
 
 ## Commits, et origine de chaque défaut
 
@@ -46,6 +71,10 @@ python manage.py lister_devis_deux_options_bloc_perime
 | « L93F-17 : la fiche du chantier… » | L93F-17 (Z4) : un lien que le compte ne peut pas ouvrir n'est plus servi ; sans le PDF, un bouton « Voir le plan de pose » ouvre sur place le plan du chantier, sans prix. Droits inchangés, un chantier non affecté reste introuvable. Aucun chiffre client | **ANTÉRIEUR** |
 | `19c23eb43e` | ACAL2148 (Z5) : la fiche du devis et l'éditeur disent « Option avec batterie : l'économie vient du calcul du devis, pas d'une simulation de batterie au calepinage », avec le motif quand une simulation existe mais n'a pas pu être lue. Jamais au PDF ni à la page du client | **ANTÉRIEUR** |
 | « L93F-16 : la fiche du devis… » | L93F-16 : la fiche du devis lié à un calepinage montre la production du PDF, une par option. L'écran Résultats n'est pas touché | **ANTÉRIEUR** |
+| `ec34b29933` | L93F-19 : un devis signé garde sa production unique | sans objet |
+| `cc2ad51405`, `df8b07f8ec` | L93F-20 | **ANTÉRIEUR** |
+| `f6f08dee5f` | L93F-15 | **ANTÉRIEUR** |
+| `e3fcc39316` | D5, L93G-22 | **ANTÉRIEUR** |
 | `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
 | `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
 
@@ -75,6 +104,8 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 ## Tests
 
+- **Signés, Z6 et D5 :** `test_acal_ecart_devis` 74 sur 74, `test_chiffrage_conception` 33 sur 33, `test_calx46_calepinage_du_devis` 30 sur 30, `test_selector_calepinage` 15 sur 15, `test_apdf_options_relayees` 8 sur 8. Chaque test neuf est rouge sans son correctif.
+- `test_conception_lead` (219) et `test_pv78_conception_lead` (76) sont **en cours** pour L93F-15 au moment de cette poussée ; résultat à la prochaine.
 - **Serveur, 2 824 tests liés au devis et au calepinage : 2 822 passent.** Les deux échecs viennent de `test_acal_liste_forme.py`. Le tri par titre échoue aussi sur `main` ici. L'autre attend un numéro à quatre chiffres, et ma base d'essai en est à 12148 ; il passe sur `main` avec une base plus neuve.
 - Cette passe a tourné avant `277a44dbd1` ; les 340 tests les plus proches sont repassés après, tous verts.
 - **Écran devis :** 1 941 verts sur 1 943 ; les deux rouges venaient de mon changement et de tests trop pressés, corrigés, et leur fichier repasse en entier (29 sur 29). **Calepinage :** 4 585 verts avant ces points.
@@ -84,7 +115,6 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 - **D1 :** le plan de pose d'un dossier déjà envoyé ou signé, réimprimé, montre des rectangles au lieu de points. Le dessin seul change. Non vérifié sur 772, 752 et 981, absents ici.
 - **D4 :** la maquette dessine la deuxième chaîne en violet. J'ai gardé la palette du plan imprimé (bleu, orange) ; passer au violet serait une décision à part.
-- **Reste à faire, dans l'ordre :** L93F-15, L93F-20, puis D2, D3, D5.
 
 ---
 
