@@ -65,6 +65,9 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-heros { padding: 24px 26px; }
 .cal-res-heros::before, .cal-resinc-plafond::before { content: ''; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(70% 70% at 88% 6%, color-mix(in srgb, var(--cal-action) 38%, transparent), color-mix(in srgb, var(--cal-action) 6%, transparent) 55%, transparent); }
+/* ResultatsIncomplet.dc.html : lueur plus petite et plus douce, aucun liseré. */
+.cal-resinc-plafond { box-shadow: 0 18px 40px color-mix(in oklch, var(--color-encre) 28%, transparent); }
+.cal-resinc-plafond::before { background: radial-gradient(68% 68% at 92% 4%, color-mix(in srgb, var(--cal-action) 30%, transparent), color-mix(in srgb, var(--cal-action) 5%, transparent) 55%, transparent); }
 .cal-res-heros > *, .cal-resinc-plafond > * { position: relative; }
 /* Lot 92 (maquette v2) — le chiffre, puis sa phrase 10 px dessous ; les pastilles restent au pied de la carte. */
 .cal-res-heros > .cal-res-heros-corps { position: static; flex: none; justify-content: flex-start; }
@@ -275,8 +278,8 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cal-resinc-plafond { min-height: 340px; padding: 26px 28px 24px; gap: 0; }
 .cal-resinc-plafond-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px;
-  border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
+.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 10px;
+  border-radius: 13px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
   background: color-mix(in oklch, var(--cal-action) 16%, transparent);
   border: 1px solid color-mix(in oklch, var(--cal-action) 40%, transparent); }
 .cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: center; height: 58px; margin-top: 10px; }
@@ -414,3 +417,4 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-res-squelette > .cal-res-squelette-heros { min-height: 342px; }
 /* Demande croisée — la ligne « et N autres » : comble l écart entre le compte annoncé et les lignes listées. */
 .cal-resinc-autres { background: var(--cal-papier); }
+.cal-resinc-autres:first-child { background: transparent; } /* L93 — la première perte est une rangée comme les autres : blanche */
