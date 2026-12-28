@@ -197,7 +197,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     setFilters({ ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) })
     const savedView = v.state?.view ?? v.view
     if (VALID_VIEWS.includes(savedView)) setView(savedView)
-  }, [])
+  }, [setFilters])
   // L5F-163 — une vue ou une liste choisie dans la rangée remplace la vue
   // enregistrée : son nom ne reste pas affiché.
   const choisirFiltres = (suivant) => {

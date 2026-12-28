@@ -94,3 +94,41 @@ describe('« À traiter » est un point de départ, jamais une cage (filtres)', 
     expect(screen.queryByText('Perdita')).toBeNull()
   })
 })
+
+describe('une recherche sous « À traiter » porte sur tous les leads chargés', () => {
+  const chercher = (texte) => userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), texte)
+
+  it.each([
+    ['signé', 'Signor', 'Signor'],
+    ['signé, par son téléphone', '0661000003', 'Signor'],
+    ['froid', 'Frigo', 'Frigo'],
+    ['perdu', 'Perdita', 'Perdita'],
+  ])('retrouve un lead %s et le dit hors de la vue', async (_cas, saisie, nom) => {
+    await ouvrir()
+    await chercher(saisie)
+    await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull())
+    await montre(nom)
+    expect(screen.getByText('La recherche porte sur tous les leads, pas seulement « À traiter ».'))
+      .toBeInTheDocument()
+    // Un nombre d'urgence ne dirait plus ce qui est à l'écran : il est retiré.
+    expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent(/^À traiter$/)
+  })
+
+  it('propose les archivés, et « Chercher aussi » les trouve', async () => {
+    await ouvrir()
+    await chercher('Archibald')
+    await userEvent.click(await screen.findByRole(
+      'button', { name: 'Chercher aussi dans les leads archivés' },
+    ))
+    await montre('Archibald')
+  })
+
+  it('effacer la recherche rend « À traiter »', async () => {
+    await ouvrir()
+    await chercher('Signor')
+    await waitFor(() => expect(screen.queryByText('Alpha')).toBeNull())
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Chercher' }))
+    await montre('Alpha')
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+  })
+})

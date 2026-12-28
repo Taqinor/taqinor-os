@@ -18,6 +18,7 @@ import {
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
+import { filtresAffiches, libelleVue } from './vuesLeads'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
 import useDocumentTitle from '../../../hooks/useDocumentTitle'
@@ -317,6 +318,9 @@ export default function LeadsPage() {
     onToggleAll, onInlineSave, onMarkPerdu, canWrite, canReassign,
   ])
 
+  // Ce que les vues lisent : sous une recherche, sans la vue d'urgence.
+  const filtresVus = useMemo(() => filtresAffiches(filters), [filters])
+
   // LB27 — squelette EN FORME dans le shell (blueprint I9) : au lieu de
   // blanchir la page ENTIÈRE au premier chargement (VX147's ancien retour
   // anticipé), le shell (en-tête + FilterBar + KPI) reste visible tout de
@@ -428,6 +432,11 @@ export default function LeadsPage() {
             squelette EN FORME de la vue active, avec un crossfade FadeSwap
             (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
             une fois les leads arrivés. */}
+        {!error && filters.q.trim() && filters.vue && (
+          <p className="mb-2 text-[13px] text-muted-foreground" role="status">
+            La recherche porte sur tous les leads, pas seulement «&nbsp;{libelleVue(filters.vue)}&nbsp;».
+          </p>
+        )}
         {!error && (
           <ArchivedSearchHint
             q={filters.q}
@@ -458,7 +467,7 @@ export default function LeadsPage() {
             sla={slaBreach}
             totalLeads={leads.length}
             poolHorsListe={kpiPool}
-            filtres={filters}
+            filtres={filtresVus}
             moi={currentUser?.username}
             onClearFilters={() => setFilters(EMPTY_FILTERS)}
             /* MB6 — en mobile le bouton flottant plus bas EST l'action de
@@ -479,7 +488,7 @@ export default function LeadsPage() {
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
           {view === 'liste' && (
-            <ListView {...viewProps} filtres={filters} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
+            <ListView {...viewProps} filtres={filtresVus} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
               listeComplete={leadsParams != null && !fetchLeadsInFlight}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
           )}

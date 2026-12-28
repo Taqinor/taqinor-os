@@ -35,9 +35,21 @@ export function vuesEnTrop(vues, disponible, ecart = 0) {
   return sorties
 }
 
+const cherche = (filters) => Boolean((filters.q ?? '').trim())
+
+/** Les filtres que l'écran applique : une recherche porte sur TOUS les leads
+    chargés, donc sans la vue d'urgence ni le masquage des perdus de départ. */
+export const filtresAffiches = (filters) => (cherche(filters) ? {
+  ...filters,
+  vue: '',
+  perdus: filters.perdus === EMPTY_FILTERS.perdus ? 'avec' : filters.perdus,
+} : filters)
+
 const retenir = (leads, filters, options) => (
-  filterLeads(leads, filters, { ...options, groupeUrgence })
+  filterLeads(leads, filtresAffiches(filters), { ...options, groupeUrgence })
 )
+
+export const libelleVue = (cle) => VUES_URGENCE.find((v) => v.cle === cle)?.libelle
 
 /** Les leads des filtres, dans l'ordre d'urgence quand c'est le tri choisi
     (les autres tris sont appliqués par les vues). */
@@ -118,7 +130,10 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   const charges = filters.archived ?? 'actifs'
   const compter = (f) => retenir(leads, f, { myUsername }).length
   if (couvre(charges, 'actifs')) {
-    for (const { cle } of VUES_URGENCE) comptes[cle] = compter(filtresDeVue(filters, cle))
+    // Sous une recherche la vue est suspendue : elle n'a pas de nombre à dire.
+    if (!cherche(filters)) {
+      for (const { cle } of VUES_URGENCE) comptes[cle] = compter(filtresDeVue(filters, cle))
+    }
     comptes.mesLeads = compter({ ...filtresDeVue(filters, 'a_traiter'), mesLeads: true })
   }
   for (const { cle } of LISTES) {
