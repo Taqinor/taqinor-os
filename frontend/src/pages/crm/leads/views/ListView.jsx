@@ -380,6 +380,19 @@ export default function ListView({
     </div>
   )
 
+  const enCartes = isMobile && Boolean(montees)
+  const lignesUrgence = montees && (
+    <LignesUrgence
+      sections={montees}
+      avecSelection={Boolean(onToggleSelect)}
+      colonnes={visibleColumns.length}
+      renderRow={renderRow}
+      onVoirPlus={voirPlus}
+      hoteMention={isMobile ? hoteMention : undefined}
+      enCartes={enCartes}
+    />
+  )
+
   return (
     <div className="lv-view">
       {piedHote ? createPortal(outils, piedHote) : !isMobile && outils}
@@ -404,7 +417,10 @@ export default function ListView({
           toutCoche={allChecked}
           onToutCocher={() => onToggleAll?.(visibleIds)}
         />
-        <tbody>
+        {/* L5F-256 — au téléphone, chaque groupe d'urgence est sa propre carte. */}
+        {enCartes && lignesUrgence}
+        {!enCartes && (
+        <tbody className={isMobile ? 'lv-carte' : undefined}>
           {!sorted.length && (
             <tr>
               <td colSpan={emptyColSpan} className="lv-empty">
@@ -421,16 +437,7 @@ export default function ListView({
           {/* Mode Plat (défaut) : les 100 % des tests/e2e existants passent
               par ce chemin — tr.lv-row/.ie-cell/select.ie-input inchangés. */}
           {!!sorted.length && listGroup !== 'stage' && !montees && rendus.map(renderRow)}
-          {montees && (
-            <LignesUrgence
-              sections={montees}
-              avecSelection={Boolean(onToggleSelect)}
-              colonnes={visibleColumns.length}
-              renderRow={renderRow}
-              onVoirPlus={voirPlus}
-              hoteMention={isMobile ? hoteMention : undefined}
-            />
-          )}
+          {!enCartes && lignesUrgence}
           {/* LB20 — mode « Par étape » : rangées de groupe collantes
               (tr.lv-group, sous le thead) au-dessus des lignes de CE
               groupe — repliables, ordre = l'ordre du funnel
@@ -478,6 +485,7 @@ export default function ListView({
             </tr>
           )}
         </tbody>
+        )}
         </table>
         {/* Au téléphone, sous les lignes : le premier écran est aux leads. */}
         {isMobile && !piedHote && outils}

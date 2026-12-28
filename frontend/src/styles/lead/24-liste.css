@@ -593,3 +593,45 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   .lv-wrap .lv-tl .lv-lead-contact .lv-appel { order: 2; background: var(--surface-3); color: var(--texte-1); }
   .lv-wrap .lv-tl .lv-lead-contact span.lv-message { color: var(--texte-3); }
 }
+
+/* ── L5F-256 : au téléphone, une seule carte par groupe, des filets entre les
+      leads, une seule ombre. ── */
+@media (max-width: 768px) {
+  /* Les cartes se posent sur le fond de la page, sans le bac beige. */
+  .lp-view-area:has(.lv-view) { background: none; }
+  .lv-view .lv-wrap { border: 0; background: none; box-shadow: none; }
+  .lv-wrap .lv-table.data-table { border: 0; background: none; box-shadow: none; }
+  .lv-table.data-table tbody.lv-carte {
+    margin-bottom: 4px;
+    overflow: hidden;
+    border-radius: 18px;
+    background: var(--surface);
+    box-shadow: var(--ombre-posee);
+  }
+  .lv-table.data-table tbody.lv-carte:empty { display: none; }
+  .lv-table.data-table tbody.lv-carte tr {
+    margin: 0;
+    border: 0;
+    border-bottom: 1px solid var(--filet);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .lv-table.data-table tbody.lv-carte tr:last-child { border-bottom: 0; }
+  .lv-table.data-table tbody.lv-carte tr.lv-row-selected {
+    background: color-mix(in srgb, var(--nuit) 10%, transparent);
+  }
+  .lv-table.data-table tbody.lv-carte tr.lv-row-repere { outline-offset: -2px; }
+  /* Le titre du groupe, hors de la carte. */
+  .lv-wrap .lv-table.data-table tr.lv-titre { margin: 0; }
+  .lv-wrap .lv-table.data-table tr.lv-titre td {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 4px;
+    align-items: center;
+    font-size: var(--t-12);
+    white-space: nowrap;
+  }
+  .lv-wrap .lv-table.data-table tr.lv-suivantes td { display: flex; justify-content: center; padding: 0; }
+  .lv-wrap .lv-suite { width: 100%; min-height: 44px; }
+}
