@@ -69,7 +69,7 @@ describe('LigneSuivi — la phrase longue', () => {
     expect(screen.getByText(NOM).className).toBe('cs-ligne__nom')
     fireEvent.click(bouton)
     expect(bouton).toHaveAttribute('aria-expanded', 'true')
-    const css = readFileSync(resolve(cwd(), 'src/styles/lead/suivi.css'), 'utf8')
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
     // En début de ligne : la règle n'est sous aucune requête de largeur.
     expect(css).toMatch(/^\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/m)
     expect(css).not.toMatch(/\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)/)

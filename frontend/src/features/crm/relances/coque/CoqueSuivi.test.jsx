@@ -166,7 +166,7 @@ describe('Coque du suivi', () => {
 })
 
 describe('Feuille du suivi', () => {
-  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/lead/suivi.css'), 'utf8')
+  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
 
   it('la coque fixe la taille de base du texte à 14 px par le jeton', () => {
     expect(feuille()).toMatch(/\.cs-coque \{[^}]*font-size: var\(--t-14\);/)
@@ -181,7 +181,7 @@ describe('Feuille du suivi', () => {
   })
 
   it('aucune couleur écrite : seulement des variables', () => {
-    const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/suivi.css'), 'utf8')
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
     const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join(';')
       .replace(/var\(--[a-z0-9-]+\)/g, '')

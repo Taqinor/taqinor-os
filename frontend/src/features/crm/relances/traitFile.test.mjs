@@ -29,7 +29,7 @@ function variables(declarations) {
 /* L5S-141 — le trait entre deux lignes de la file se voit : contraste APCA (Lc) d'au moins 15 sur la
    pièce, dans les deux thèmes. Le thème sombre reprend la règle claire, sauf ce qu'une règle sombre
    redirait ; les jetons du CRM n'en ont aucune aujourd'hui. */
-const SUIVI = lire('suivi.css')
+const SUIVI = lire('46-suivi.css')
 
 const jetons = (theme) => Object.fromEntries(blocs(CODE)
   .filter((r) => theme === 'sombre' || !/dark|sombre/.test(r.selecteur))
