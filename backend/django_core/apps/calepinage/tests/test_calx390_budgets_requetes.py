@@ -1186,7 +1186,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(carte()[0], non_verifiee)
         self.assertTrue(ouvrir())
         self.assertEqual(carte(), (perimee, requetes))
-        with patch.object(lecture_liste, '_jugee_perimee', return_value=False):  # mutant : verdict oublié
+        with patch.object(lecture_liste, '_nature_jugee', return_value=None):  # mutant : verdict oublié
             self.assertEqual(carte()[0], non_verifiee)
         module.update(noct_c=None, temp_coeff_pmax_pct_c=None)
         self.assertFalse(ouvrir())
@@ -1266,7 +1266,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(self._carte(pk), avant)
         self.assertTrue(self._ecrire(ecriture), 'aucun jugement mis en file')
         self.assertEqual(self._carte(pk), ('simulation_perimee', None, None))
-        with mock.patch.object(lecture_liste, '_jugee_perimee', return_value=False):
+        with mock.patch.object(lecture_liste, '_nature_jugee', return_value=None):
             self.assertEqual(self._carte(pk), avant)
         self.assertTrue(self._ouvrir_le_dossier(pk))
         self.assertEqual(self._carte(pk), ('simulation_perimee', None, None))
@@ -1463,6 +1463,47 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual([servie[pk] for pk in tous], [perimee] * 4 + [chiffree] * 4 + [vide] * 2)
         self.assertEqual([bool(self._ouvrir_le_dossier(pk)) for pk in tous], [True] * 4 + [False] * 6)
         self.assertEqual(liste(), servie)  # ouvrir n'apprend plus rien à la liste
+
+    def test_lot93_liste_et_resultat_rendent_le_meme_verdict(self):
+        """Lot 93, G1 (ACAL2173) — même empreinte entière, mais un bloc rangé qui ne se lit plus comme le document (kWc
+        arrondi autrement, compte de modules, empreinte de pose d'un ancien format) : le dossier dit « à jour », la
+        liste disait « périmée » même après l'ouverture. Le verdict rangé l'emporte tant que rien n'est écrit."""
+        def pose(**valeurs):
+            return lambda resultat: resultat.update(pose=valeurs)
+
+        def reglage(resultat):
+            resultat['simulation']['parties']['reglages'] = 'autre'
+
+        produits = _catalogue_composable(self.company, 'g1')
+        cas = {'intact': (lambda resultat: None, False), 'kwc': (pose(kwc=999.99), False),
+               'modules': (pose(total_modules=999), False),
+               'empreinte de pose': (lambda r: r.update(empreinte_pose_simulee='ancien-format'), False),
+               'version du calcul': (lambda r: r['simulation'].update(version_simulation='0', hash_entree='x'), True),
+               'autre empreinte': (lambda r: r['simulation'].update(hash_entree='x'), True)}
+        for rang, (nom, (changer, perimee)) in enumerate(cas.items()):
+            with self.subTest(nom):
+                pk, _lead = self._ligne_simulee_du_jour('g1%d' % rang, produits)
+                resultat = Calepinage.objects.get(pk=pk).resultat
+                changer(resultat)
+                Calepinage.objects.filter(pk=pk).update(resultat=resultat, jugement_simulation=None)
+                self.assertIs(bool(self._ouvrir_le_dossier(pk)), perimee)
+                attendu = 'simulation_perimee' if perimee else 'simulation_non_verifiee'
+                self.assertEqual(self._carte(pk)[0], attendu)
+                self.assertIs(self._carte(pk)[1] is None, perimee)
+        # Un verdict « à jour » ne couvre pas ce qui change après lui : réglage de la société, pose redessinée.
+        pk, _lead = self._ligne_simulee_du_jour('g1fin', produits)
+        resultat = Calepinage.objects.get(pk=pk).resultat
+        reglage(resultat)
+        Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+        self.assertEqual(self._carte(pk)[0], 'simulation_perimee')
+        pk, _lead = self._ligne_simulee_du_jour('g1pose', produits)
+        ligne = Calepinage.objects.get(pk=pk)
+        ligne.resultat['empreinte_pose_simulee'] = 'pose-1'
+        Calepinage.objects.filter(pk=pk).update(resultat=ligne.resultat, layout_hash='pose-1')
+        self.assertFalse(self._ouvrir_le_dossier(pk))
+        self.assertEqual(self._carte(pk)[0], 'simulation_non_verifiee')
+        Calepinage.objects.filter(pk=pk).update(layout_hash='autre-pose')
+        self.assertEqual(self._carte(pk)[0], 'simulation_perimee')
 
     def test_lot93_deux_nuits_coupees_couvrent_tous_les_dossiers(self):
         """Lot 93, N1 — la passe de nuit coupée par sa durée reprend APRÈS le dernier dossier vu : nuit 1 les premiers,
