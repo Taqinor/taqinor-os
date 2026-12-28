@@ -183,6 +183,9 @@ describe('Feuille du suivi', () => {
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
+      // Seule exception (D1, coque claire quel que soit le thème) : les jetons redéclarés sous
+      // `:root.dark`, que `../traitFile.test.mjs` compare un à un à design/tokens.css.
+      .replace(/(:root\.dark[^{}]*\{)([^{}]*)\}/g, (_, tete, corps) => `${tete}${corps.replace(/--[a-z0-9-]+:[^;]*;/g, '')}}`)
     const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join(';')
       .replace(/var\(--[a-z0-9-]+\)/g, '')
     expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|color-mix)\(|\b(white|black|red|green|orange|gr[ae]y)\b(?!-)/i)

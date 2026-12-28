@@ -621,3 +621,71 @@ span.cs-action__forme::before { content: none; }
 .cs-coque #suivi-liste [data-aide-tete] { gap: 4px; }
 .cs-coque #suivi-liste .cs-filtres { padding-block: 0 4px; }
 .cs-coque #suivi-liste h3 { margin-bottom: 0; }
+
+/* ── Coque claire quel que soit le thème ─────────────────────────────────────────
+   La maquette du suivi est claire et aucun thème sombre n'est dessiné. Les jetons de
+   00-jetons-crm.css ne basculent pas, ceux du socle si (`.dark`) : texte bleu nuit sur
+   fond sombre. Sous `.dark`, la coque et ce qu'elle sort en portail sur `body`
+   reprennent les valeurs CLAIRES de design/tokens.css. SEUL endroit de cette feuille
+   où des couleurs sont recopiées ; traitFile.test.mjs compare chacune à sa source. */
+:root.dark:not([data-sunlight='1']) .cs-coque,
+:root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) {
+  color-scheme: light;
+  /* Source : design/tokens.css, bloc `:root` (et ses dérivés des mêmes variables). */
+  --background: #f6f8fc; --foreground: #0c1335; --surface: #ffffff; --card: #ffffff;
+  --card-foreground: #0c1335; --popover: #ffffff; --popover-foreground: #0c1335; --primary: #e8b54a;
+  --primary-foreground: #1a1505; --primary-text: var(--color-brass-600); --secondary: #eef2fb;
+  --secondary-foreground: #0f1c54; --muted: #eef1f8; --muted-foreground: #5a6488; --accent: #eef2fb;
+  --accent-foreground: #0f1c54; --destructive: #b3402a; --destructive-foreground: #ffffff;
+  --success: #2f7a3f; --success-foreground: #ffffff; --success-text: #256b34; --warning: #c8870f;
+  --warning-foreground: #1a1505; --warning-text: #855a0a; --info: #2342b5;
+  --info-foreground: #ffffff; --module-accent-brass: var(--color-brass-600);
+  --module-accent-azur: var(--info); --module-accent-nuit: var(--color-encre-soft);
+  --module-accent-success: var(--success); --module-accent-destructive: var(--destructive);
+  --module-accent-warning: var(--warning); --module-accent-lune: var(--color-lune-faint);
+  --module-accent-primary: var(--primary-text); --cat-gold: var(--primary);
+  --gen-chart-avec: var(--primary); --stage-new: var(--info);
+  --stage-contacted: color-mix(in oklch, var(--info) 55%, var(--color-nuit) 45%);
+  --stage-quote-sent: var(--primary);
+  --stage-follow-up: color-mix(in oklch, var(--primary) 55%, var(--destructive) 45%);
+  --stage-signed: var(--success); --stage-cold: var(--muted-foreground);
+  --score-chaud-bg: color-mix(in oklch, var(--warning) 22%, var(--card) 78%);
+  --score-chaud-fg: color-mix(in oklch, var(--warning) 65%, var(--foreground) 35%);
+  --score-chaud-border: color-mix(in oklch, var(--warning) 45%, var(--card) 55%);
+  --score-tiede-bg: color-mix(in oklch, var(--info) 15%, var(--card) 85%);
+  --score-tiede-fg: color-mix(in oklch, var(--info) 70%, var(--foreground) 30%);
+  --score-tiede-border: color-mix(in oklch, var(--info) 35%, var(--card) 65%);
+  --score-froid-bg: var(--muted); --score-froid-fg: var(--muted-foreground);
+  --score-froid-border: var(--border); --owner-color-1: var(--info);
+  --owner-color-2: var(--success); --owner-color-3: var(--primary);
+  --owner-color-4: color-mix(in oklch, var(--destructive) 55%, var(--color-encre-soft) 45%);
+  --owner-color-5: var(--destructive);
+  --owner-color-6: color-mix(in oklch, var(--info) 55%, var(--success) 45%);
+  --owner-color-7: color-mix(in oklch, var(--color-nuit-700) 45%, var(--info) 55%);
+  --owner-color-8: color-mix(in oklch, var(--warning) 70%, var(--color-nuit) 30%);
+  --owner-color-9: color-mix(in oklch, var(--destructive) 50%, var(--primary) 50%);
+  --owner-color-10: color-mix(in oklch, var(--success) 55%, var(--color-nuit) 45%);
+  --tag-1-bg: #e0f2fe; --tag-1-fg: #075985; --tag-2-bg: #fef3c7; --tag-2-fg: #92600a;
+  --tag-3-bg: #dcfce7; --tag-3-fg: #15803d; --tag-4-bg: #fae8ff; --tag-4-fg: #a21caf;
+  --tag-5-bg: #fee2e2; --tag-5-fg: #b91c1c; --tag-6-bg: #e2e8f0; --tag-6-fg: #475569;
+  --tag-7-bg: #fdf0dc; --tag-7-fg: #9a5b0a; --tag-8-bg: #dbeafe; --tag-8-fg: #1d4ed8;
+  --tag-9-bg: #fce7f3; --tag-9-fg: #a5175b; --tag-10-bg: #ecfccb; --tag-10-fg: #4d7c0f;
+  --brand-whatsapp: #1fa855; --brand-whatsapp-foreground: #ffffff; --border: #dde3f0;
+  --input: #d2d9ea; --ring: #2342b5;
+  --focus-ring: 0 0 0 var(--ring-width) var(--ring), 0 0 0 calc(var(--ring-width) + var(--ring-offset)) var(--background);
+  --shadow-xs: 0 1px 2px 0 rgb(12 19 53 / 0.06);
+  --shadow-sm: 0 1px 3px 0 rgb(12 19 53 / 0.10), 0 1px 2px -1px rgb(12 19 53 / 0.08);
+  --shadow-md: 0 4px 12px -2px rgb(12 19 53 / 0.12), 0 2px 6px -2px rgb(12 19 53 / 0.08);
+  --shadow-lg: 0 12px 28px -6px rgb(12 19 53 / 0.18), 0 6px 12px -6px rgb(12 19 53 / 0.10);
+  --elevation-card: 0 0 0 1px var(--border); --elevation-card-hover: var(--shadow-sm);
+  --elevation-menu: var(--shadow-md); --elevation-modal: var(--shadow-lg);
+  --elevation-toast: var(--shadow-lg);
+  --shadow-primary-hover: 0 1px 3px 0 color-mix(in oklch, var(--primary) 35%, rgb(12 19 53 / 0.10)), 0 1px 2px -1px rgb(12 19 53 / 0.08);
+}
+/* Un portail hérite sinon de la couleur de texte sombre de `body`. */
+:root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) { color: var(--foreground); }
+/* Source : design/tokens.css, texte secondaire au doigt (`pointer: coarse`, AVIS337). */
+@media (pointer: coarse) {
+  :root.dark:not([data-sunlight='1']) .cs-coque,
+  :root.dark:not([data-sunlight='1']) body:has(.cs-coque) > :not(#root) { --muted-foreground: #434c70; }
+}
