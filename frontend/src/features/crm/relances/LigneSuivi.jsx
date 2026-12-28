@@ -99,6 +99,8 @@ export default function LigneSuivi(props) {
   const [annonce, setAnnonce] = useState('')
   const [montage, setMontage] = useState(0)
   const dessous = useRef(null)
+  // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
+  const focusRef = useRef(false)
 
   const ouvrir = (chemin = []) => { setOuvert(true); setSuite(chemin) }
   // La saisie « Fait » mise de côté le temps d'ouvrir un AUTRE panneau.
@@ -136,6 +138,16 @@ export default function LigneSuivi(props) {
     return () => clearTimeout(minuterie)
   }, [suite, etape.id])
 
+  useEffect(() => {
+    if (!focusRef.current || !ouvert || suite.length) return undefined
+    const minuterie = setTimeout(() => {
+      focusRef.current = false
+      const zone = dessous.current
+      ;(zone?.querySelector('input, textarea, select') ?? zone)?.focus()
+    }, 0)
+    return () => clearTimeout(minuterie)
+  }, [ouvert, suite, montage])
+
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, props) : {}
@@ -144,7 +156,8 @@ export default function LigneSuivi(props) {
   const apresContact = () => {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
   }
-  const faire = (code) => {
+  const faire = (code, clavier = false) => {
+    focusRef.current = clavier
     if (code === 'appeler') {
       // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
       apresContact()
@@ -194,7 +207,7 @@ export default function LigneSuivi(props) {
                   type="button" key={code} disabled={busyId === etape.id}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
-                  onClick={() => faire(code)}
+                  onClick={(e) => faire(code, e.detail === 0)}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
                   <span>{offre[code].libelle}</span>
@@ -203,7 +216,7 @@ export default function LigneSuivi(props) {
             })}
             <MenuPlus
               nom={etape.lead_nom}
-              entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: () => faire(code) } : null))}
+              entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
               {pied}
             </MenuPlus>
@@ -213,7 +226,7 @@ export default function LigneSuivi(props) {
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
-        <ul className="cs-ligne__dessous" data-dessous ref={dessous}>
+        <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
           <RelanceEtapeRow
             key={montage}
             {...props} porteAncres={porteAncres}

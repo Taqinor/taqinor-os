@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
+import { AnnulerArreterControl } from './AnnulerArreter'
 
 const ETAPE = {
   id: 1, lead: 10, lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils', libelle: 'Appel de suivi', canal: 'appel',
@@ -184,5 +185,47 @@ describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
     await waitFor(() => expect(screen.queryByLabelText('Reporter au')).not.toBeInTheDocument())
     fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
     expect(gestes.onSauter).toHaveBeenCalledWith(42, '')
+  })
+})
+
+describe('LigneSuivi — le focus', () => {
+  const plus = () => bouton(`Plus de gestes pour ${ETAPE.lead_nom}`)
+  const menu = () => screen.queryByRole('group', { name: 'Plus de gestes' })
+
+  it('Échap dans « ⋯ » le ferme et rend le focus à son bouton', () => {
+    monter()
+    fireEvent.click(plus())
+    const entree = within(menu()).getByRole('button', { name: 'Passer' })
+    entree.focus()
+    fireEvent.keyDown(entree, { key: 'Escape' })
+    expect(menu()).not.toBeInTheDocument()
+    expect(plus()).toHaveFocus()
+  })
+
+  it('un clic dehors ferme « ⋯ », un clic dedans non', () => {
+    monter()
+    fireEvent.click(plus())
+    fireEvent.pointerDown(menu())
+    expect(menu()).toBeInTheDocument()
+    fireEvent.pointerDown(document.body)
+    expect(menu()).not.toBeInTheDocument()
+  })
+
+  it('un geste activé au clavier mène le focus dans le panneau ouvert', async () => {
+    monter()
+    bouton('Client joint').focus()
+    fireEvent.click(bouton('Client joint'))
+    await waitFor(() => expect(document.activeElement.closest('[data-dessous]')).not.toBeNull())
+    expect(document.activeElement.matches('input, textarea, select')).toBe(true)
+  })
+
+  it('Échap pendant la saisie du motif d’arrêt ne perd pas le motif tapé', () => {
+    monter({}, { pied: <AnnulerArreterControl etape={ETAPE} onAnnuler={vi.fn()} onArreter={vi.fn()} /> })
+    fireEvent.click(plus())
+    fireEvent.click(bouton('Arrêter le suivi'))
+    const motif = screen.getByTestId('cad50-arreter-motif')
+    fireEvent.change(motif, { target: { value: 'Client injoignable' } })
+    fireEvent.keyDown(motif, { key: 'Escape' })
+    expect(screen.getByTestId('cad50-arreter-motif')).toHaveValue('Client injoignable')
   })
 })
