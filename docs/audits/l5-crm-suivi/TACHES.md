@@ -2041,3 +2041,7 @@ serveur ; l'écran manque, L5S-265), 222, 048, 049, 051, 052, 053, 056, 057, 058
   moteur inchangée, « autre raison » pour un code inconnu, jamais la clé brute) ; un test par code et un du repli.
   Forme convenue avec la fiche : `parquer_lead(..., ligne_controle=False)` par défaut, `True` pour les gestes d'une
   personne ; nos quatre appels du moteur ne changent pas ; fiche créée directement au Froid = aucune ligne.
+  Limite convenue (28/12) : la mise au Froid automatique du recouvrement des devis expirés
+  (`apps/ventes/domain/recouvrement.py:1127`, tâche planifiée, non bornée) n'écrit AUCUNE ligne ; elle ne paraît donc
+  pas dans la liste. Libellés lus chez la fiche (`Lead.ParcRaison.label`) par une lecture publique, jamais par import
+  de ses modèles.
