@@ -42,6 +42,7 @@ from __future__ import annotations
 import logging
 
 from dataclasses import dataclass
+from functools import partial
 from typing import Optional
 
 from core.electrique.types import (
@@ -1014,6 +1015,8 @@ def enregistrer_entree(calepinage, donnees, *, user=None, empreinte=None):
     from .layout import simuler_apres_enregistrement
     from .simulation_auto import relancer_sur_designation
 
+    if _chaud_de_pose.saisie_recompose(avant_saisie, reglages):
+        _chaud_de_pose.recomposer_a_la_pose(calepinage, {c: v for c, v in reglages.items() if avant_saisie.get(c) != v})
     relancer_sur_designation(calepinage, avant_saisie, posee)  # ACAL2013 : désignation ⇒ entrée imposée
 
     if apres_envoi(calepinage):
@@ -1373,8 +1376,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une température de CELLULE.
     temperatures = temperatures_pour_calepinage(
         calepinage, saisie=donnees, module_specs=materiel.get('module'))
-    conception = concevoir_par_pan(
-        document, module_specs=materiel['module'],
+    concevoir = partial(
+        concevoir_par_pan, document, module_specs=materiel['module'],
         onduleur_specs=materiel['onduleur'], temperatures=temperatures,
         module_designation=materiel['designations']['module'],
         onduleur_designation=materiel['designations']['onduleur'],
@@ -1391,7 +1394,8 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
     return (_nommer_module_pose(_chaud_de_pose.juger_a_la_pose(  # D-ACAL-414
-        conception, document, materiel, reglages, getattr(calepinage, 'devis', None)), materiel, document),
+        concevoir(), document, materiel, reglages, getattr(calepinage, 'devis', None),
+        concevoir if _chaud_de_pose.compose_a_la_pose(calepinage, entree) else None), materiel, document),
             materiel, donnees, document)
 
 

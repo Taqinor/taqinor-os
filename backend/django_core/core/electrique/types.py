@@ -406,6 +406,8 @@ class GroupePan:
     nb_modules: int
     azimut_deg: float
     inclinaison_deg: float
+    #: La température de cellule par forte chaleur de CE pan (sa pose réelle) ; ``None`` = celle de l'entrée.
+    temp_chaud_c: Optional[float] = None
 
 
 @dataclass(frozen=True)

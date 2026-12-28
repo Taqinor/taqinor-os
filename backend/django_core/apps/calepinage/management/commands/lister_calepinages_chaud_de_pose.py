@@ -4,8 +4,9 @@ chaleur est « conforme » à la température d'un panneau ventilé et passe EN 
 
 Une ligne CSV par calepinage touché (numéros et références internes, jamais un nom de client ni un prix) : la pose de
 la chaîne la plus basse, les panneaux par chaîne, la température et la tension avant / après, le plancher de la plage
-de travail de l'onduleur et sa tension de démarrage, le seuil franchi, et si le calepinage portait déjà un autre
-défaut électrique. Un calepinage en erreur est listé avec son motif, la commande continue.
+de travail de l'onduleur et sa tension de démarrage, le seuil franchi, si le calepinage portait déjà un autre défaut
+électrique, et ``panneaux_par_chaine_recompose`` : ce que l'automatique proposerait désormais. Le calepinage garde ses
+chaînes tant qu'on ne les recompose pas. Un calepinage en erreur est listé avec son motif, la commande continue.
 
 Rien n'est écrit : une requête d'écriture est REFUSÉE pendant la lecture et le calepinage le dit ; aucune tâche en
 file. Un devis signé garde son jugement : il n'est jamais listé.
@@ -29,19 +30,23 @@ from .lister_devis_deux_productions import MOTIF_ECRITURE_REFUSEE, _GardeLecture
 logger = logging.getLogger(__name__)
 
 COLONNES = ('societe', 'calepinage', 'devis', 'reference', 'statut_devis', 'pose', 'panneaux_par_chaine',
+            'panneaux_par_chaine_recompose', 'alerte_apres_recomposition',
             'temperature_avant_c', 'temperature_apres_c', 'tension_avant_v', 'tension_apres_v',
             'plancher_onduleur_v', 'demarrage_v', 'seuil_franchi', 'autre_defaut', 'motif')
 
 
 def _juger(calepinage, sans_reseau):
     """``(ligne ou None, jugé)`` du calepinage enregistré."""
-    from apps.calepinage.services.chaud_de_pose import CODES_A_CHAUD, passage_en_alerte
+    from apps.calepinage.services.chaud_de_pose import (
+        CODES_A_CHAUD, RACCORDER, panneaux_par_chaine_dits, passage_en_alerte,
+    )
     from apps.calepinage.services.devis_retenu import lecture_de_liste
     from apps.calepinage.services.electrique import SOURCE_SAISIE, conception_du_calepinage
     from apps.calepinage.services.temperatures_tmy import temperatures_sans_reseau
 
     with lecture_de_liste(), temperatures_sans_reseau() if sans_reseau else contextlib.nullcontext():
         conception, _materiel, _donnees, document = conception_du_calepinage(calepinage)
+        proposee = conception_du_calepinage(calepinage, entree=RACCORDER)[0]
     if not conception.chaines:
         return None, True  # rien de chaîné : aucun contrôle à chaud, avant comme après
     temperatures = conception.temperatures
@@ -51,6 +56,9 @@ def _juger(calepinage, sans_reseau):
     if ligne is not None:
         a_chaud = {v.libelle for v in conception.resultat.verdicts if v.code in CODES_A_CHAUD}
         autres = set(conception.resultat.bloquants + conception.resultat.alertes) - a_chaud
+        ligne['panneaux_par_chaine_recompose'] = panneaux_par_chaine_dits(proposee)
+        ligne['alerte_apres_recomposition'] = 'oui' if any(
+            v.code in CODES_A_CHAUD for v in proposee.resultat.verdicts) else 'non'
         ligne['autre_defaut'] = 'oui' if autres else 'non'
     return ligne, True
 

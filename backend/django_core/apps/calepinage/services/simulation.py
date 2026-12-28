@@ -588,7 +588,7 @@ def _signature_meteo_deposee(calepinage):
 PARTIES_EMPREINTE = (
     ('pose', ('document', 'azimut_de_face'), 'le plan de pose'),
     ('materiel', ('materiel', 'niveau_irradiance'), 'le matériel'),
-    ('electrique', ('entree', 'options', 'raccordement'),
+    ('electrique', ('entree', 'options', 'raccordement', 'chaines_a_la_pose'),
      'les saisies électriques'),
     ('pertes', ('postes',), 'les pertes saisies'),
     ('reglages', ('reglages', 'tou_heures'), 'un réglage de la société'),
@@ -726,6 +726,8 @@ def empreinte_et_parties(calepinage, *, document, donnees, materiel,
                    for cle in ENTREES_ELECTRIQUES_SIMULEES
                    if donnees.get(cle) is not None and donnees.get(cle) != []},
         'options': _options_entree(donnees),
+        # « Aligner l'automatique » — clé absente d'un calepinage d'avant : sa simulation rangée reste à jour.
+        **({'chaines_a_la_pose': True} if getattr(calepinage, 'chaines_a_la_pose', None) else {}),
         'raccordement': _limites.saisie_pour_simulation(
             saisie_du_calepinage(calepinage)),
         'site': site,

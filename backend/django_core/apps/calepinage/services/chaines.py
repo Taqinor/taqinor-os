@@ -50,6 +50,7 @@ from core.electrique.types import (
     SpecOnduleur, fr, fr_v, onduleur_et_entree,
 )
 from .bornes_affectation import causes_materiel_dc, controle_numeros, refus_numeros  # Lot 50 — borne UNIQUE
+from .chaud_de_pose import groupes_a_la_pose
 from .libelle_materiel import libelle_marque_nom
 from .numeros_chaines import numeros_affichage, numeroter
 from .production import cle_de_module, pan_en_clair, panneau_en_clair
@@ -665,7 +666,7 @@ def entree_electrique(layout, module, onduleur, temperatures, *,
     """
     return EntreeElectrique(
         module=module, onduleur=onduleur,
-        groupes=_groupes_electriques(layout, tolerance_orientation_deg),
+        groupes=groupes_a_la_pose(_groupes_electriques(layout, tolerance_orientation_deg), temperatures),
         dc_m=float(dc_m or 0.0), ac_m=float(ac_m or 0.0),
         phases=int(phases or getattr(onduleur, 'phases', 1) or 1),
         temp_froid_c=temperatures.froid_c, temp_chaud_c=temperatures.chaud_c,
@@ -858,8 +859,7 @@ def _concevoir_par_module(pans, fiches_par_pan, module, onduleur,
         sous_pans = groupes[cle_modele]
         entree = EntreeElectrique(
             module=spec, onduleur=replace(onduleur, n_mppt=part),
-            groupes=tuple(groupe for pan in sous_pans
-                          for groupe in _groupes_du_pan(pan)),
+            groupes=groupes_a_la_pose([groupe for pan in sous_pans for groupe in _groupes_du_pan(pan)], temperatures),
             temp_froid_c=temperatures.froid_c,
             temp_chaud_c=temperatures.chaud_c,
             temp_source=getattr(temperatures, 'source', None),
