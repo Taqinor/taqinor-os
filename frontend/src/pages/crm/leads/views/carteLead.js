@@ -8,6 +8,7 @@ import {
   QUOTE_SENT_STAGE,
   devisRetenu,
 } from '../../../../features/crm/stages'
+import { prochaineActionListe } from './prochaineActionListe'
 // LB14 — rampe « rotting » réutilisée TELLE QUELLE (module pur, testable node).
 // Les seuils sont indexés sur l'ORDRE de PIPELINE_STAGES (jamais une clé
 // d'étape en dur) — renommer une étape reste impossible sans passer par stages.js.
@@ -77,9 +78,19 @@ export function ancienneteEtape(lead, perdu) {
 
 // Où en est le devis de la fiche (`devisRetenu` : le plus récent qui n'est ni
 // refusé ni remplacé). Un pictogramme pour le brouillon et l'envoyé seulement :
-// accepté, expiré, ou aucun devis, la carte ne dit rien.
+// accepté, expiré, ou aucun devis, pas de pictogramme.
 const MOTS_DEVIS = { brouillon: 'Devis en brouillon', envoye: 'Devis envoyé' }
 export const etatDevisCarte = (lead) => {
   const statut = devisRetenu(lead)?.statut
   return MOTS_DEVIS[statut] ? { statut, mots: MOTS_DEVIS[statut] } : null
 }
+
+// « Devis expiré » porte sur le devis le plus récent de la fiche (le premier
+// servi). Il se tait quand la carte a plus pressé à dire : fiche perdue,
+// relance en retard, rappel demandé.
+export const devisExpireAMarquer = (lead, perdu) => (
+  !perdu
+  && lead?.devis?.[0]?.statut === 'expire'
+  && lead.contact_preference !== 'phone_ok'
+  && prochaineActionListe(lead).etat !== 'retard'
+)

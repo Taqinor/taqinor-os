@@ -270,9 +270,24 @@ describe('LeadCard — où en est le devis', () => {
     ['accepté', [devis('accepte')]],
     ['refusé', [devis('refuse')]],
     ['expiré', [devis('expire')]],
-  ])('%s : rien', (_cas, liste) => {
+  ])('%s : aucun pictogramme', (_cas, liste) => {
     monter(fiche({ devis: liste }))
     expect(pictos()).toHaveLength(0)
+  })
+
+  it('expiré : la carte le dit en toutes lettres', () => {
+    monter(fiche({ devis: [devis('expire')] }))
+    expect(screen.getByText('Devis expiré')).toHaveClass('kb-card-expire')
+  })
+
+  it.each([
+    ['fiche perdue', { perdu: true }],
+    ['relance en retard', { touche_en_retard: true }],
+    ['rappel demandé', { contact_preference: 'phone_ok' }],
+    ['un devis plus récent', { devis: [devis('envoye'), devis('expire')] }],
+  ])('%s : « Devis expiré » ne s’affiche pas', (_cas, over) => {
+    monter(fiche({ devis: [devis('expire')], ...over }))
+    expect(screen.queryByText('Devis expiré')).toBeNull()
   })
 
   it('le devis de la fiche : le plus récent, sauté s’il est refusé ou remplacé', () => {

@@ -11,12 +11,12 @@ import { Responsable } from '../../../../features/crm/signes/RondPersonne'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import LeadCardTete from './LeadCardTete'
 import LeadCardQuoi from './LeadCardQuoi'
-import { etatDevisCarte } from './carteLead'
+import { devisExpireAMarquer, etatDevisCarte } from './carteLead'
 
 export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   const {
     lead, onOpen, classes, rot, tel, wa, nomComplet, armCallNudge, lieu, users,
-    onReassign, moi, nudgeVisible, dismissNudge,
+    onReassign, moi, nudgeVisible, dismissNudge, perdu,
   } = vue
   const responsable = users.find((u) => String(u.id) === String(lead.owner))?.username
     ?? lead.owner_nom
@@ -90,6 +90,11 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
             {actionEnPlus}
           </div>
         </div>
+
+        {/* Sur sa propre ligne : elle ne prend la place d'aucun texte. */}
+        {devisExpireAMarquer(lead, perdu) && (
+          <div className="kb-card-expire">Devis expiré</div>
+        )}
 
         {/* L3 — la prochaine action à gauche, le responsable à droite. */}
         <div className="kb-card-foot">

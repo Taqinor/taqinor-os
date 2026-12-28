@@ -82,6 +82,18 @@
   .kb-card--lead .kb-card-head:has(.kb-check-hit) > .sg-rond { visibility: hidden; }
 }
 
+/* Mention discrète, entre la ville et la prochaine action. */
+.kb-card--lead .kb-card-expire {
+  width: max-content;
+  margin-top: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--filet-fort, var(--border));
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--texte-2, var(--muted-foreground));
+}
+
 /* ---- L2 ---- */
 .kb-card--lead .kb-card-value {
   position: relative;
