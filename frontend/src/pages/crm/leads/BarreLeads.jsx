@@ -18,7 +18,8 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
+  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
 import { dateDuJourMaroc } from '../../../lib/dateLocale'
@@ -296,15 +297,17 @@ export default function BarreLeads({
             <FacetteFiltre key={f.key} facette={f}
               onRetirer={() => setFilters((prev) => ({ ...prev, [f.key]: EMPTY_FILTERS[f.key] }))} />
           ))}
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="fb-clear"
-            onClick={() => setFilters((f) => ({ ...EMPTY_FILTERS, vue: f.vue, tri: f.tri }))}
-          >
-            Effacer les filtres
-          </Button>
+          {!rienAEffacer(filters) && (
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="fb-clear"
+              onClick={() => setFilters(filtresEffaces)}
+            >
+              Effacer les filtres
+            </Button>
+          )}
         </div>
       )}
     </>

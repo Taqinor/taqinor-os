@@ -18,7 +18,9 @@ import {
 // spinner discret jusqu'à 500ms, puis un squelette au-delà.
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import ArchivedSearchHint from './ArchivedSearchHint'
-import { filtresAffiches, listeEstComplete } from './vuesLeads'
+import {
+  filtresAffiches, filtresEffaces, listeEstComplete, rienAEffacer,
+} from './vuesLeads'
 import { NombresExacts } from './nombresExacts'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { RefusDeDroit, estRefusDeDroit } from '../../../ui/Forbidden'
@@ -353,6 +355,8 @@ export default function LeadsPage() {
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
   const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
+  // Rien à effacer : l'état vide n'offre pas un bouton sans effet.
+  const effacerFiltres = rienAEffacer(filters) ? undefined : () => setFilters(filtresEffaces)
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
   // quand la liste n'a pas pu être lue.
   const fiche = (showForm || deepLead) && (
@@ -484,7 +488,7 @@ export default function LeadsPage() {
             poolHorsListe={kpiPool}
             filtres={filtresVus}
             moi={currentUser?.username}
-            onClearFilters={() => setFilters(EMPTY_FILTERS)}
+            onClearFilters={effacerFiltres}
             /* MB6 — en mobile le bouton flottant plus bas EST l'action de
                creation canonique (fixe, toujours atteignable au-dessus de la
                barre d'onglets). Laisser l'empty state du kanban en rendre un
@@ -512,7 +516,7 @@ export default function LeadsPage() {
             <ChartsView
               {...propsAnalyse}
               totalLeads={leads.length}
-              onClearFilters={() => setFilters(EMPTY_FILTERS)}
+              onClearFilters={effacerFiltres}
             />
           )}
           {/* FG37 — Vue carte : leads par GPS, colorés par étape */}

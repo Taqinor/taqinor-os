@@ -80,6 +80,19 @@ export const filtresDeListe = (filters, cle) => ({
   ...LISTES.find((l) => l.cle === cle).filtres,
 })
 
+/** LE résultat d'« Effacer les filtres », d'où qu'on le déclenche : filtres et
+    recherche partent, on reste dans la vue ou la liste affichée. */
+export const filtresEffaces = (filters) => ({
+  ...EMPTY_FILTERS,
+  vue: filters.vue,
+  tri: filters.tri,
+  ...listeActive(filters)?.filtres,
+})
+
+/** Vrai quand « Effacer les filtres » ne changerait rien. */
+export const rienAEffacer = (filters) => Object.entries(filtresEffaces(filters))
+  .every(([cle, valeur]) => filters[cle] === valeur)
+
 /* « À traiter » est un point de départ, jamais une cage. Les valeurs de filtre
    qui désignent des leads qu'aucune vue d'urgence ne montre, écrites ICI. */
 const HORS_VUES = {

@@ -16,6 +16,7 @@ import useCanaux from '../../../features/crm/useCanaux'
 // LB52 — facettes construites par le helper PUR partagé avec la rangée
 // desktop conditionnelle de LeadsPage (jamais deux logiques).
 import { buildLeadFacets } from './leadFacets'
+import { filtresEffaces, rienAEffacer } from './vuesLeads'
 import {
   Input, Button, Segmented, Combobox,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
@@ -37,11 +38,6 @@ const CLES_PLUS = [
   'contact_preference', 'priorite', 'tag', 'score', 'relance', 'perdus', 'archived',
   'touche', 'tentatives',
 ]
-
-// La vue d'urgence (`vue`) se choisit dans la rangée et le tri (`tri`) au pied :
-// ce ne sont pas des filtres, « Effacer » les garde.
-const isAllCleared = (f) => Object.keys(EMPTY_FILTERS)
-  .every((k) => k === 'vue' || k === 'tri' || f[k] === EMPTY_FILTERS[k])
 
 /** Tri de l'écran (kanban et liste), rangé au pied de la liste au bureau. */
 export function TriLeads({ filters, setFilters, colonne, onChoisir }) {
@@ -106,7 +102,8 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   const [prevFilters, setPrevFilters] = useState(filters)
   if (prevFilters !== filters) {
     setPrevFilters(filters)
-    if (isAllCleared(filters) && searchLocal !== filters.q) setSearchLocal(filters.q)
+    if (rienAEffacer(filters) && !rienAEffacer(prevFilters)
+      && searchLocal !== filters.q) setSearchLocal(filters.q)
   }
   useEffect(() => {
     if (searchLocal === filters.q) return undefined
@@ -137,7 +134,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   const setPerdus = (value) => setFilters({ ...filters, perdus: value })
   const setArchived = (value) => setFilters({ ...filters, archived: value })
 
-  const isDirty = !isAllCleared(filters)
+  const isDirty = !rienAEffacer(filters)
 
   // LB36 — l'effacement local vide AUSSI le texte de recherche tout de suite :
   // quand `filters` est DÉJÀ EMPTY_FILTERS (même référence), React court-circuite
@@ -145,7 +142,7 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   // pourrait alors rien annuler. Un seul chemin d'effacement dans la barre.
   const clearAll = () => {
     setSearchLocal(EMPTY_FILTERS.q)
-    setFilters({ ...EMPTY_FILTERS, vue: filters.vue, tri: filters.tri })
+    setFilters(filtresEffaces(filters))
   }
 
   // La page pilote l'ouverture du panneau (Retour du téléphone) ; seul, le composant la garde.

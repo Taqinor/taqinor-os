@@ -15,10 +15,14 @@ import { lead, monter, installerCadreLeadsPage, params, LISTE } from '../../../t
 import { installerShimsJsdom } from '../../../test/shimsEcran'
 
 // Chaque vue d'analyse est remplacée par la liste des noms qu'elle reçoit.
+// Le bouton témoin porte le geste « effacer » que la page passe à la vue.
 const { temoin } = vi.hoisted(() => ({
   temoin: (vue) => ({
-    default: ({ leads }) => (
-      <p data-testid={vue}>{leads.map((l) => l.nom).sort().join(' ')}</p>
+    default: ({ leads, onClearFilters }) => (
+      <>
+        <p data-testid={vue}>{leads.map((l) => l.nom).sort().join(' ')}</p>
+        {onClearFilters && <button type="button" onClick={onClearFilters}>Effacer les filtres</button>}
+      </>
     ),
   }),
 }))
@@ -423,5 +427,47 @@ describe('la date du bandeau est celle du Maroc', () => {
     monter({ url: '/crm/leads?view=liste' })
     await montre('Alpha')
     expect(document.querySelector('.lp-bandeau-date')).toHaveTextContent('Lundi 28 décembre')
+  })
+})
+
+describe('« Effacer les filtres » : un seul effet, et l’on reste dans la vue', () => {
+  const boutons = () => screen.queryAllByRole('button', { name: 'Effacer les filtres' })
+  const DECLENCHEURS = {
+    'le panneau des filtres': ['liste', async () => {
+      await ouvrirFiltres()
+      return boutons().find((b) => b.closest('[role="dialog"]'))
+    }],
+    'la rangée des facettes': ['liste', () => boutons().find((b) => b.closest('.lp-facet-row'))],
+    'le kanban vide': ['kanban', () => boutons().find((b) => !b.classList.contains('fb-clear'))],
+    'le graphique': ['graphique', async () => {
+      await screen.findByTestId('recu')
+      return boutons().find((bouton) => !bouton.classList.contains('fb-clear'))
+    }],
+  }
+  const VUES = {
+    '« À traiter »': { vue: 'a_traiter' },
+    'la liste « Archivés »': { archived: 'seuls' },
+    'la liste « Froid »': { stage: COLD_STAGE },
+  }
+  const CAS = Object.keys(DECLENCHEURS).flatMap((d) => Object.keys(VUES).map((v) => [d, v]))
+
+  it.each(CAS)('%s, dans %s : filtres et recherche partent, la vue reste', async (quoi, ou) => {
+    const [view, trouver] = DECLENCHEURS[quoi]
+    const reste = VUES[ou]
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: `/crm/leads?${new URLSearchParams({ view, ...reste, priorite: 'haute', q: 'zzz' })}` })
+    let bouton
+    await waitFor(async () => {
+      bouton = await trouver()
+      expect(bouton).toBeTruthy()
+    }, { timeout: 15000 })
+    await userEvent.click(bouton)
+    await waitFor(() => expect(params().get('priorite')).toBeNull())
+    expect(params().get('q')).toBeNull()
+    for (const cle of ['vue', 'archived', 'stage']) {
+      expect([cle, params().get(cle)]).toEqual([cle, reste[cle] ?? null])
+    }
+    // Plus rien à effacer : le bouton, qui ne ferait rien, disparaît.
+    await waitFor(() => expect(boutons()).toHaveLength(0))
   })
 })
