@@ -15,15 +15,17 @@ const enGrand = (ring: LngLat[]) => geodesicAreaM2(ring) > SURFACE_PAR_TRANCHES_
 /** Reste-t-il assez de pavages à faire pour figer l'écran ? */
 export const balayageLong = (...args: Args): boolean => enGrand(args[0]) && pavagesRestants(...args).length > 0;
 
-/** Fait les pavages restants par tranches. Rend `false` si `encore()` dit que le toit a changé entre deux tranches. */
+/** Fait les pavages restants par tranches. Rend `false` si `encore()` dit que le toit a changé entre deux tranches, ou si l'atelier
+ *  a été fermé : un ancien balayage ne peint jamais dans l'atelier suivant. */
 export async function balayerParTranches(encore: () => boolean, ...args: Args): Promise<boolean> {
   if (!enGrand(args[0])) return true;
+  const tableau = document.getElementById('rp9-compare');
   let debut = performance.now();
   for (const paver of pavagesRestants(...args)) {
     paver();
     if (performance.now() - debut < TRANCHE_MS) continue;
     await new Promise((suite) => { setTimeout(suite); });
-    if (!encore()) return false;
+    if (tableau?.isConnected === false || !encore()) return false;
     debut = performance.now();
   }
   return true;

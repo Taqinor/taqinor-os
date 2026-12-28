@@ -715,6 +715,16 @@ describe('L94 (Q6) — un grand toit : la comparaison rend la main, mêmes chiff
     expect(apresBalayage).not.toHaveBeenCalled();
   }, 60_000);
 
+  it('l’atelier fermé en route : son balayage ne peint pas dans l’atelier suivant', async () => {
+    const { ctx, m, apresBalayage } = monter(rect(40, 32));
+    m.recomputeMatrix();
+    monterDom(); // la page suivante
+    await new Promise((suite) => { setTimeout(suite, 1500); });
+    expect(ctx.matrixResult).toBeNull();
+    expect(apresBalayage).not.toHaveBeenCalled();
+    expect(corps().textContent).toBe('');
+  }, 60_000);
+
   it('le même toit recalculé ne pave rien une seconde fois', () => {
     const ring = rect(12, 13);
     const premier = fineGridMatrixV6(ring, LAT, FACTURE, []);
