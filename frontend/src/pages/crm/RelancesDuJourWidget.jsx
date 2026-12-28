@@ -17,6 +17,7 @@ import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog
 import { toastError } from '../../lib/toast'
 import { formatNumber } from '../../lib/format'
 import { pl } from './controleSuiviTexte'
+import { aujourdhuiCasa } from '../../features/crm/relances/datesSuivi'
 
 /* ============================================================================
    RELANCE FOUNDATION / MRY14 — panneau « Relances du jour » v2, aujourd'hui
@@ -122,10 +123,6 @@ function categorie(etape) {
 // par simple ordre de chaîne). Copié plutôt qu'importé (même motif que
 // `CadenceFrise.jsx heureDueAt` — deux dérivations de présentation
 // indépendantes du même state, pas une logique métier partagée).
-function todayCasa() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
-}
-
 // CAD50 — « Arrêter la cadence » depuis la ligne, motif OBLIGATOIRE (même
 // contrat que `SectionPipeline.jsx RelanceCadenceControls`, jamais recopié —
 // deux petits composants indépendants sur le même appel serveur). Rendu en
@@ -483,7 +480,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
                   <Fragment key={etape.id}>
                     <RelanceEtapeRow
                       etape={etape} busyId={busyId} navigate={navigate}
-                      enAvance={etape.due_date > todayCasa()}
+                      enAvance={etape.due_date > aujourdhuiCasa()}
                       onFait={(id, payload) => traiter(id, 'fait', payload)}
                       onSauter={(id, note) => traiter(id, 'sauter', note)}
                       onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)}
