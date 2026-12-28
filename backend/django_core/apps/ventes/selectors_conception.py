@@ -341,6 +341,7 @@ def _payback_servi(version, valeurs):
             [role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) for li in portees],
             1 - float(devis.remise_globale or 0) / 100, devis.taux_tva, getattr(devis, 'company', None), devis)
         investissement = option_totaux(devis, '', lignes=de_l_option)['ttc']
+        _lire_la_simulation_du_devis(version, devis, option, table)
         economie = (table.get('economies_annuelles') or {}).get('valeur')
         # Modèle HORAIRE (résidentiel) : l'économie « avec » est déjà nette du rendement de la batterie,
         # le cashflow n'en re-déduit rien (part stockée 0, comme le PDF, AMOT58).
@@ -355,6 +356,19 @@ def _payback_servi(version, valeurs):
                                                      stockage=option == 'avec' and version.marche != 'residentiel'))
         table['payback'].update(_ecart_au_devis_range(devis, option, table, retour))
     return servies, dict({'devis_ref': devis.reference, 'motif': motif}, **({'motifs': motifs} if motifs else {}))
+
+
+def _lire_la_simulation_du_devis(version, devis, option, table):
+    """L93F-13 — la carte du lead dit l'économie et les taux du devis quand seule la méthode les sépare : la
+    simulation heure par heure fait foi, fiche du lead comprise (D-ACAL-324). ``table`` est déjà une copie."""
+    from .horaire.bilan_sans_batterie import simulation_lue_par_le_devis
+
+    lu = option == 'sans' and simulation_lue_par_le_devis(
+        devis.etude_params, version.blocs, (table.get('economies_annuelles') or {}).get('valeur'))
+    for cle, champ in (('economies_annuelles', 'economie_sans_mad'), ('autoconsommation', 'taux_autoconso_sans'),
+                       ('couverture', 'couverture_sans')) if lu else ():
+        if isinstance(table.get(cle), dict) and lu.get(champ) is not None:
+            table[cle]['valeur'] = lu[champ]
 
 
 def _mad(valeur):
@@ -375,6 +389,7 @@ def economies_en_ecart(devis, calepinage):
 
     from .conception.valeurs import _bilan
     from .domain.ecretage_onduleur import _options_du_devis
+    from .horaire.bilan_sans_batterie import simulation_lue_par_le_devis
     from .quote_engine.builder import _compte_du_layout
 
     params = getattr(devis, 'etude_params', None)
@@ -382,7 +397,7 @@ def economies_en_ecart(devis, calepinage):
     if not (isinstance(params, dict) and params.get('etude_horaire') and (lead_id or pk)):
         return None
     version = (_versions(devis.company, lead_id, pk).filter(courante=True, etat='complet', marche='residentiel')
-               .values('option_retenue', 'valeurs', 'empreinte_pose').first())
+               .values('option_retenue', 'valeurs', 'empreinte_pose', 'blocs').first())
     if version is None or (version['empreinte_pose'] and version['empreinte_pose'] != calepinage.layout_hash):
         return None
     poses, trouves = _compte_du_layout(getattr(calepinage, 'roof_layout', None)), {}
@@ -392,7 +407,8 @@ def economies_en_ecart(devis, calepinage):
         nb = (table.get('nb_panneaux') or {}).get('valeur')
         if None in (rangee, economie) or (poses and nb and int(nb) != poses):
             continue
-        if round(float(rangee)) != round(float(economie)):
+        if round(float(rangee)) != round(float(economie)) and not (
+                option == 'sans' and simulation_lue_par_le_devis(params, version['blocs'], economie)):
             trouves[option] = (float(rangee), float(economie))
     vendues = _options_du_devis(devis) if trouves else ()
     return next((trouves[option] for option in (version['option_retenue'], *trouves)

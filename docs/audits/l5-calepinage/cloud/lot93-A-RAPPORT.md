@@ -1,4 +1,18 @@
-À JUGER : tête de la branche. **Le commercial est retiré ; Z1, Z2 et la moitié L93F-14 de Z3 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
+À JUGER : tête de la branche. **Le commercial est retiré ; Z1 à Z4 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
+
+## Le test de l'annexe, rejoué seul (ACAL2060) : vert
+
+Joué sur `19c23eb43e`, avec les seules modifications de L93F-16 non encore enregistrées (fiche du devis, sans lien avec l'annexe). Sortie brute, sans les avertissements de réglages au démarrage :
+
+```
+$ python manage.py test apps.ventes.tests.test_regles_calcul_rendu_origine -k test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne --keepdb --noinput
+  Generating charts...   (six fois)
+.
+----------------------------------------------------------------------
+Ran 1 test in 20.364s
+
+OK
+```
 
 ## CHIFFRES CLIENT QUI CHANGENT
 
@@ -28,6 +42,10 @@ python manage.py lister_devis_deux_options_bloc_perime
 | `b515097dec` | L93F-18, écran : la tuile et le tableau disent « calcul en cours… » tant que l'aperçu décrit une autre taille | **ANTÉRIEUR** |
 | `12127561d4` | L93F-19 | **ANTÉRIEUR** |
 | `8a55ce4706`, `bab1ceaa18` | L93F-14 : la carte du lead ne donne ni prix ni retour à une option que le devis ne vend pas, et dit pourquoi. À prendre ensemble (test au mur) | **ANTÉRIEUR** |
+| « L93F-13 : la carte du lead et le calepinage… » | L93F-13 : plus de faux « Le devis ne suit plus la conception » | **ANTÉRIEUR** |
+| « L93F-17 : la fiche du chantier… » | L93F-17 (Z4) : un lien que le compte ne peut pas ouvrir n'est plus servi ; sans le PDF, un bouton « Voir le plan de pose » ouvre sur place le plan du chantier, sans prix. Droits inchangés, un chantier non affecté reste introuvable. Aucun chiffre client | **ANTÉRIEUR** |
+| `19c23eb43e` | ACAL2148 (Z5) : la fiche du devis et l'éditeur disent « Option avec batterie : l'économie vient du calcul du devis, pas d'une simulation de batterie au calepinage », avec le motif quand une simulation existe mais n'a pas pu être lue. Jamais au PDF ni à la page du client | **ANTÉRIEUR** |
+| « L93F-16 : la fiche du devis… » | L93F-16 : la fiche du devis lié à un calepinage montre la production du PDF, une par option. L'écran Résultats n'est pas touché | **ANTÉRIEUR** |
 | `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
 | `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
 
@@ -36,6 +54,20 @@ python manage.py lister_devis_deux_options_bloc_perime
 **La cause de Z1, établie en rejouant :** l'enregistrement écrit les lignes, puis refait les études hors transaction. Entre les deux, l'étude décrit encore l'installation d'avant, et le moteur servait un forfait à sa place. Un devis envoyé à ce moment gardait l'étude périmée. Le rendu d'un brouillon refait maintenant le calcul en mémoire, et l'envoi le range.
 
 **Preuve :** `test_acal_ecart_devis.py::test_l93f18_une_seule_economie_par_option_stable_et_identique_partout` lit la tuile, le tableau, les données servies, le PDF et la page du client. Les tests `l93f18`, `l93f19` et `l93f14` sont rouges sans leur correctif et verts avec.
+
+## Tes points 2 et 3 : déjà faits dans `36d6954a51`
+
+- **La commande** tourne dans une transaction que la base elle-même met en lecture seule, annulée à la fin. Son test vérifie la ligne sortie, le total et que l'étude du devis n'a pas bougé. Elle lit les devis **résidentiels** envoyés et acceptés, option par option.
+- **L'envoi** (`geler_document_engage`) refait les études quand les lignes ont changé depuis. Le test part d'une étude périmée, envoie, et relit la même économie (7 632) partout. Si le recalcul échoue, l'étude reste périmée et aucune économie n'est servie pour cette option.
+- **Un devis déjà envoyé** : voir le tableau des chiffres client plus haut.
+
+## L93F-13 : d'où vient l'écart 5 814 / 5 550
+
+**Deux méthodes, pas deux données.** Le devis « Sans batterie » lit la simulation heure par heure du calepinage (D-ACAL-324). La conception du lead compte deux options ; dès qu'une batterie est dans son étude, elle garde ses douze journées moyennes, même pour l'option sans batterie. J'ai reproduit le mécanisme avec d'autres montants (10 533 au devis, 9 688 à la conception) ; je n'ai pas pu relire les dossiers 1256 et 1257.
+
+- **Corrigé :** quand la méthode est le seul écart, le calepinage ne dit plus que le devis ne suit pas, et la carte du lead montre l'économie, l'autoconsommation et la couverture du devis. Une facture qui change reste un écart, dit avec ses deux nombres.
+- **Aucun chiffre client ne change**, ni sur un brouillon, ni sur un devis envoyé ou signé.
+- **Reste une question pour Reda :** sur un devis à **deux** options, la colonne « sans batterie » garde les journées moyennes (5 538 relevés sur le devis 1022), alors que le même devis à une seule option dit 5 814. L'aligner changerait un chiffre client et réduirait le gain affiché de la batterie. Je n'y ai pas touché.
 
 ## La partie commerciale est mise de côté
 
@@ -52,7 +84,7 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 - **D1 :** le plan de pose d'un dossier déjà envoyé ou signé, réimprimé, montre des rectangles au lieu de points. Le dessin seul change. Non vérifié sur 772, 752 et 981, absents ici.
 - **D4 :** la maquette dessine la deuxième chaîne en violet. J'ai gardé la palette du plan imprimé (bleu, orange) ; passer au violet serait une décision à part.
-- **Reste à faire, dans l'ordre :** L93F-13, Z4, Z5, Z6, puis D2, D3, D5.
+- **Reste à faire, dans l'ordre :** L93F-15, L93F-20, puis D2, D3, D5.
 
 ---
 

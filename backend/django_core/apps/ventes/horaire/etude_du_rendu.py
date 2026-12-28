@@ -111,3 +111,15 @@ def retirer_economies_perimees(devis, donnees):
     for option in options_a_etude_perimee(devis, modeles) if all(modeles.values()) else ():
         donnees.update({cle: None for cle in CLES_ARGENT[option] if cle in donnees})
     return donnees
+
+
+def productions_du_rendu(devis, affiche, data):
+    """L93F-16 — ``{'sans': kWh, 'avec': kWh}`` (deux options) ou ``{'unique': kWh}`` : la production annuelle que le
+    PDF de ce devis imprime, lue sur ``data`` (``build_quote_data``), jamais recalculée. ``None`` sans rendu, en
+    pompage, ou quand rien n'est chiffré."""
+    if not data or getattr(devis, 'mode_installation', None) == 'agricole':
+        return None
+    cles = {'sans': 'prod_kwh_sans', 'avec': 'prod_kwh_avec'} if affiche.get('nb_options') == 2 else {
+        'unique': 'prod_kwh'}
+    lues = {option: data.get(cle) for option, cle in cles.items()}
+    return {option: round(float(kwh)) for option, kwh in lues.items()} if all(lues.values()) else None

@@ -637,6 +637,47 @@ class R27FactureCorrigeeApresLaSimulationTest(
             'avec': 'retour sur investissement non chiffré : le devis %s ne vend pas l’option avec batterie'
                     % devis.reference})
 
+    def test_l93f13_devis_sans_batterie_et_conception_disent_la_meme_economie(self):
+        """L93F-13 — « 5 814 MAD par an au devis, 5 550 pour la conception du calepinage », et « Resynchroniser » qui
+        répond « Rien à changer » : le devis « Sans batterie » lit la simulation, la conception à deux options garde
+        ses journées moyennes. Une facture qui change reste un écart, dit."""
+        from apps.ventes.domain.concordance_calepinage import ecart_d_economie
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.domain.role_ligne import role_de_ligne
+        from apps.ventes.models import ConceptionLead, Devis
+        from apps.ventes.selectors import conception_courante
+
+        company, lead, _user, devis, calepinage = self._devis_de_la_simulation()
+        # Une seule option vendue, sans batterie : ses lignes n'ont plus ni batterie ni hybride.
+        devis.lignes.filter(pk__in=[li.pk for li in devis.lignes.all() if li.variante == 'avec' or role_de_ligne(
+            li, li.designation, devis=devis) in ('batterie', 'onduleur_hybride')]).delete()
+        version = ConceptionLead.objects.get(lead=lead, courante=True)
+        par_mois = []
+        for m in version.blocs['etude_horaire']['mois']:
+            auto = m['autoconsomme_sans_kwh'] * 1.05
+            par_mois.append({'mois': m['mois'], 'consommation_kwh': m['consommation_kwh'], 'autoconsomme_kwh': auto,
+                             'production_kwh': m['production_kwh'], 'export_reseau_kwh': m['production_kwh'] - auto,
+                             'import_reseau_kwh': m['consommation_kwh'] - auto})
+        servi = {'perime': False, 'par_mois': par_mois, 'energie': {cle: sum(m[cle] for m in par_mois) for cle in (
+            'production_kwh', 'consommation_kwh', 'autoconsomme_kwh')}}
+        with mock.patch('apps.ventes.selectors_calepinage.bilan_sans_batterie_du_calepinage', return_value=servi):
+            Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, scenario='Sans batterie'))
+            rafraichir_etudes_du_devis(Devis.objects.get(pk=devis.pk), force=True)
+        devis.refresh_from_db()
+        calepinage.refresh_from_db()
+        au_devis = self._economie_rangee(devis.pk, 'sans')
+        conception = version.valeurs['sans']['economies_annuelles']['valeur']
+        self.assertGreater(round(au_devis), round(conception))  # deux méthodes, deux nombres rangés
+        self.assertIsNone(ecart_d_economie(devis, calepinage))
+        carte = conception_courante(company, lead.pk)['valeurs']['sans']
+        self.assertEqual((carte['economies_annuelles']['valeur'], carte['payback']['source']), (au_devis, 'devis'))
+        self.assertNotIn('phrase', carte['payback'])
+        self.assertEqual(carte['couverture']['valeur'],
+                         devis.etude_params['etude_horaire']['annuel']['couverture_sans'])
+        version.valeurs['sans']['economies_annuelles']['valeur'] = conception - 900
+        version.save(update_fields=['valeurs'])
+        self.assertIn('MAD par an au devis', ecart_d_economie(devis, calepinage))
+
     def test_r27_6_devis_refuse_jamais_touche(self):
         self._devis_parti('refuse')
 
