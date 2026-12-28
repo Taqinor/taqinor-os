@@ -561,8 +561,9 @@ span.cs-action__forme::before { content: none; }
   .cs-ligne__rang { display: block; position: relative; padding: 2px 0; }
   .cs-geste { min-height: var(--cible); padding: 0; }
   .cs-plus { position: absolute; right: -4px; top: 2px; }
-  /* Nom et heure, puis la phrase ENTIÈRE, puis les gestes : rien n'est coupé par « … » (L5S-138).
-     Tout le bloc de texte déplie la ligne : la cible reste haute sans allonger la phrase. */
+  /* Nom et heure ENTIERS, puis la phrase sur DEUX lignes au plus (entière une fois la ligne ouverte, et
+     toujours dans le nom lu du bouton), puis les gestes. Tout le bloc de texte déplie la ligne. */
+  .cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
   .cs-ligne__texte { position: relative; min-height: var(--cible); }
   .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; }
   .cs-ligne__nom { flex: 0 1 auto; min-width: 0; }
@@ -616,6 +617,11 @@ span.cs-action__forme::before { content: none; }
   .cs-afficher__panneau { position: static; }
   .cs-coque [role='tablist']:has([aria-controls='suivi-liste']) { height: var(--cible); }
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
+  /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
+  .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 4px 8px; }
+  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+  .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
 }
 .cs-coque #suivi-liste { margin-top: 4px; }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }

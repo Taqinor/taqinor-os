@@ -192,3 +192,31 @@ describe('le suivi dans sa coque — titres, file et aide', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Vous n’avez pas accès au cockpit d’équipe.')
   })
 })
+
+// SE13 — au téléphone, au-dessus de la file : le titre et les périodes, puis les pastilles ; rien d'autre.
+describe('le suivi au téléphone — la tête de file', () => {
+  const avant = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('/crm/cockpit : les périodes à côté du titre court, les portes sous la file', async () => {
+    mockMatchMedia(true)
+    monter(CrmCockpit, '/crm/cockpit')
+    const ligne = (await screen.findAllByTestId('relance-etape-row'))[0]
+    const entete = document.querySelector('.cs-file__entete')
+    expect(entete).toContainElement(screen.getByRole('radiogroup', { name: 'Période de la file' }))
+    expect(entete).toContainElement(screen.getByRole('group', { name: 'Filtrer par type' }))
+    expect(entete).toHaveTextContent('4 relances à faire')
+    expect(avant(ligne, screen.getByRole('link', { name: 'Voir le suivi' }))).toBe(true)
+  })
+
+  it('/crm/relances : titre et périodes, puis les pastilles ; « Afficher » sous la file', async () => {
+    mockMatchMedia(true)
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    const ligne = (await screen.findAllByTestId('relance-etape-row'))[0]
+    const tete = document.querySelector('.cs-suivi-tete')
+    expect(tete).toContainElement(screen.getByRole('tab', { name: '7 derniers jours' }))
+    expect(avant(tete, screen.getByRole('group', { name: 'Filtrer par type' }))).toBe(true)
+    expect(avant(screen.getByRole('group', { name: 'Filtrer par type' }), ligne)).toBe(true)
+    expect(avant(ligne, screen.getByRole('button', { name: /^Afficher :/ }))).toBe(true)
+  }, 20000)
+})

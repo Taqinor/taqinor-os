@@ -200,7 +200,7 @@ export default function LigneSuivi(props) {
             <Quand etape={etape} />
           </div>
           <button type="button" className="cs-ligne__phrase" aria-expanded={ouvert} onClick={() => { rendreSaisie(); setSuite([]); setAppel(false); setOuvert((v) => !v) }}>
-            {etape.libelle}
+            <span className="cs-ligne__coupe">{etape.libelle}</span>
           </button>
         </div>
         {actif && (

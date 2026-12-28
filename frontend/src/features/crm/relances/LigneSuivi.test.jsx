@@ -2,6 +2,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
@@ -49,6 +52,27 @@ describe('LigneSuivi — la ligne au repos', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+})
+
+/* SE13 — au téléphone la hauteur d'une ligne est bornée PAR CONSTRUCTION : phrase coupée à deux lignes tant que
+   la ligne est fermée. jsdom ne mesure rien : la hauteur réelle se vérifie au navigateur. */
+describe('LigneSuivi — la phrase longue au téléphone', () => {
+  const PHRASE = 'Rappeler le client au sujet de son devis et de la visite technique. '.repeat(3).trim()
+  const NOM = 'Abderrahmane Bennani-Lahlou Essaidi Filsx'
+
+  it('la phrase reste entière dans le nom lu ; la coupe ne vise que la ligne fermée ; le nom n’est jamais coupé', () => {
+    monter({ libelle: PHRASE, lead_nom: NOM })
+    const bouton = screen.getByRole('button', { name: PHRASE })
+    expect(bouton.querySelector('.cs-ligne__coupe')).toHaveTextContent(PHRASE)
+    expect(bouton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByText(NOM).className).toBe('cs-ligne__nom')
+    fireEvent.click(bouton)
+    expect(bouton).toHaveAttribute('aria-expanded', 'true')
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/suivi.css'), 'utf8')
+    const telephone = css.slice(css.indexOf('@container zone (max-width: 639px)'))
+    expect(telephone).toMatch(/\.cs-ligne__phrase\[aria-expanded='false'\] \.cs-ligne__coupe \{[^}]*-webkit-line-clamp: 2;[^}]*overflow: hidden;/)
+    expect(css).not.toMatch(/\.cs-ligne__nom[^{]*\{[^}]*(line-clamp|ellipsis|nowrap)/)
   })
 })
 

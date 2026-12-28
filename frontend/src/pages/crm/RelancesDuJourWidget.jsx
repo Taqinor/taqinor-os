@@ -312,16 +312,26 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Au téléphone, ces portes passent sous la file : au-dessus d'elle, le titre et les filtres seuls.
   const porteEnBas = enCoque && telephone
   const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
+  const periodes = (
+    <Segmented
+      className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
+      options={optionsScope} value={scope} onChange={setScope}
+    />
+  )
 
   const carte = (
     <Card data-testid="relances-du-jour-widget">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+      <CardHeader className={`flex-row flex-wrap items-center justify-between gap-2 space-y-0${porteEnBas ? ' cs-file__entete' : ''}`}>
         <div>
           <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4" /> {titre}
+            {/* Au téléphone, le titre court laisse la place aux périodes ; le mot reste lu. */}
+            {porteEnBas && Number.isInteger(restantes) && !illisible
+              ? <span className="cs-suivi-compte">{formatNumber(restantes)} <span className="cs-suivi-compte__mot">{pl(restantes, 'relance', 'relances')} </span>à faire</span>
+              : <><CalendarClock className="h-4 w-4" /> {titre}</>}
           </CardTitle>
           {!enCoque && <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>}
         </div>
+        {porteEnBas && periodes}
         {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
             tous statuts, filtre Responsable) — ce widget reste volontairement
             limité à la file d'action. */}
@@ -330,13 +340,12 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           : <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>}
       </CardHeader>
       <CardContent>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <Segmented
-            className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
-            options={optionsScope} value={scope} onChange={setScope}
-          />
-          {enCoque && !porteEnBas && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
-        </div>
+        {!porteEnBas && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {periodes}
+            {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
+          </div>
+        )}
         {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}

@@ -24,7 +24,6 @@ export default function MenuAfficher({ nombre, children, ...reste }) {
   }
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Échap referme le panneau.
     <div className="cs-afficher" ref={racine} onKeyDown={echapper}>
       <Button
         ref={bouton} type="button" size="sm" variant="outline"
