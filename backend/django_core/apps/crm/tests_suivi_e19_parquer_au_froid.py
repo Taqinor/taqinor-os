@@ -18,7 +18,9 @@ import datetime
 import itertools
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -26,6 +28,8 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_plan
+from apps.crm.cadence_reperes import (
+    MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
 from apps.crm.cadence_config import CLE_APPEL_APRES_REPONSE, CLE_DEVIS, q_etape
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
@@ -498,3 +502,138 @@ class ParquerAuFroidTests(TestCase):
         self.assertEqual(leads_froid_sans_raison(self.company), [
             {'id': sans.pk, 'stage': stages.COLD, 'source': sans.source}])
         self.assertEqual(self.lead.stage, stages.CONTACTED)
+
+
+class AnnulerLeFroidTests(TestCase):
+    """L5S-229 — « Annuler » un passage en Froid rend les relances prévues."""
+
+    setUp = ParquerAuFroidTests.setUp
+    _appels = ParquerAuFroidTests._appels
+
+    def _touche(self, ordre, lead=None, **kw):
+        lead = lead or self.lead
+        quand = GEL + datetime.timedelta(days=ordre)
+        return RelanceEtape.objects.create(**{
+            'company': lead.company, 'lead': lead, 'cadence': 'contact',
+            'ordre': ordre, 'canal': RelanceEtape.Canal.APPEL,
+            'libelle': f'Appel {ordre}', 'due_at': quand,
+            'due_date': quand.date(), **kw})
+
+    def _parquer(self):
+        resp = self.api.patch(
+            f'/api/django/crm/leads/{self.lead.pk}/',
+            {'stage': stages.COLD, 'parc_raison': 'budget'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+
+    def _rouvrir(self, depuis=GEL):
+        return cadence_plan.rouvrir_touches_arretees(
+            self.lead, self.acteur, motif=MOTIF_PASSE_EN_FROID, depuis=depuis)
+
+    def _plan(self):
+        self.lead.refresh_from_db()
+        return (self.lead.relance_date, list(self.lead.relance_etapes.order_by(
+            'ordre').values_list('pk', 'statut', 'note', 'traite_le',
+                                 'due_at', 'due_date')))
+
+    def _notes(self):
+        return self.lead.activites.filter(body__startswith='Arrêt annulé').count()
+
+    def test_le_passage_en_froid_puis_la_reouverture_rend_le_plan(self):
+        touches = [self._touche(1), self._touche(2)]
+        cadence_plan._recaler_file(self.lead, self.acteur)
+        avant = self._plan()
+        self.assertEqual(avant[0], touches[0].due_date)
+        self._parquer()
+        self.assertEqual(
+            {(e.statut, e.note, e.traite_par_id)
+             for e in self.lead.relance_etapes.all()},
+            {(ANNULEE, MOTIF_PASSE_EN_FROID, None)})
+        self.assertIsNone(self._plan()[0])
+
+        rouvertes = self._rouvrir()
+
+        self.assertEqual([e.pk for e in rouvertes], [e.pk for e in touches])
+        self.assertEqual(self._plan(), avant)
+        self.assertEqual(self._rouvrir(), [])
+        self.assertEqual(self._plan(), avant)
+        self.assertEqual(self._notes(), 1)
+
+    def test_une_touche_traitee_entre_temps_reste_traitee(self):
+        faite, signee, libre = [self._touche(n) for n in (1, 2, 3)]
+        self._parquer()
+        # Deux traces d'un geste postérieur, chacune gardée par un seul filtre.
+        RelanceEtape.objects.filter(pk=faite.pk).update(
+            statut=RelanceEtape.Statut.FAIT)
+        RelanceEtape.objects.filter(pk=signee.pk).update(traite_par=self.acteur)
+
+        self.assertEqual([e.pk for e in self._rouvrir()], [libre.pk])
+        faite.refresh_from_db()
+        signee.refresh_from_db()
+        self.assertEqual((faite.statut, signee.statut),
+                         (RelanceEtape.Statut.FAIT, ANNULEE))
+
+    def test_un_barreau_deja_ouvert_n_est_pas_double(self):
+        ancienne, autre = self._touche(1), self._touche(2)
+        self._parquer()
+        neuve = self._touche(1)
+
+        self.assertEqual([e.pk for e in self._rouvrir()], [autre.pk])
+        ancienne.refresh_from_db()
+        neuve.refresh_from_db()
+        self.assertEqual((ancienne.statut, neuve.statut), (ANNULEE, A_FAIRE))
+
+    def test_depuis_tolere_l_horloge_mais_pas_un_arret_d_hier(self):
+        recente, hier = self._touche(1), self._touche(2)
+        self._parquer()
+        RelanceEtape.objects.filter(pk=hier.pk).update(
+            traite_le=GEL - datetime.timedelta(days=1))
+
+        rouvertes = self._rouvrir(depuis=GEL + datetime.timedelta(milliseconds=300))
+
+        self.assertEqual([e.pk for e in rouvertes], [recente.pk])
+
+    def test_l_arret_de_cloture_n_est_pas_rouvert_par_le_motif_du_geste(self):
+        touche = self._touche(1, statut=ANNULEE, traite_le=GEL,
+                              note=MOTIF_PARQUE_AU_FROID)
+        self.assertEqual(self._rouvrir(), [])
+        touche.refresh_from_db()
+        self.assertEqual(touche.statut, ANNULEE)
+
+    def test_la_societe_borne_la_reouverture(self):
+        autre = Company.objects.create(nom='E19 autre', slug='suivi-e19-autre')
+        voisin = Lead.objects.create(
+            company=autre, nom='Essai suivi voisin', stage=stages.COLD)
+        arret = {'statut': ANNULEE, 'note': MOTIF_PASSE_EN_FROID, 'traite_le': GEL}
+        chez_lui = self._touche(1, voisin, **arret)
+        egaree = self._touche(2, company=autre, **arret)
+
+        self.assertEqual(self._rouvrir(), [])
+        for etape in (chez_lui, egaree):
+            etape.refresh_from_db()
+            self.assertEqual(etape.statut, ANNULEE)
+
+    def test_opposition_archive_et_suppression_refusent(self):
+        touche = self._touche(1)
+        self._parquer()
+        fiche = Lead._base_manager.filter(pk=self.lead.pk)
+        for champ in ('ne_plus_contacter', 'is_archived', 'is_deleted', 'perdu'):
+            with self.subTest(champ):
+                fiche.update(**{champ: True})
+                self.assertEqual(self._rouvrir(), [])
+                fiche.update(**{champ: False})
+        touche.refresh_from_db()
+        self.assertEqual((touche.statut, self._notes()), (ANNULEE, 0))
+
+    def test_le_nombre_de_requetes_ne_depend_pas_du_nombre_de_touches(self):
+        mesures = []
+        for nombre in (1, 2, 10):  # le premier chauffe les caches
+            self.lead = Lead.objects.create(
+                company=self.company, nom=f'Essai suivi {nombre}',
+                stage=stages.COLD, owner=self.acteur)
+            for ordre in range(1, nombre + 1):
+                self._touche(ordre, statut=ANNULEE, traite_le=GEL,
+                             note=MOTIF_PASSE_EN_FROID)
+            with CaptureQueriesContext(connection) as requetes:
+                self.assertEqual(len(self._rouvrir()), nombre)
+            mesures.append(len(requetes))
+        self.assertEqual(mesures[1], mesures[2])
