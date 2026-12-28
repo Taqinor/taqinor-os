@@ -16,3 +16,11 @@ export const lignesDeLaFile = (toutes) => toutes.filter((r) => !r.closest('[data
 export async function ouvrirLaFile() {
   lignesDeLaFile(await screen.findAllByTestId('relance-etape-row')).forEach(ouvrirLigne)
 }
+
+// Ouvre la ligne puis note « Client joint ».
+export async function noterClientJoint() {
+  await ouvrirLaFile()
+  for (const name of [/^Fait$/, 'Client joint', 'Confirmer']) {
+    fireEvent.click(screen.getByRole('button', { name }))
+  }
+}

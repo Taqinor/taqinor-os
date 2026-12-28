@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
-import { ouvrirLaFile, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
+import { ouvrirLaFile, lignesDeLaFile, noterClientJoint } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
 import { screen, cleanup, waitFor, fireEvent, render, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -143,11 +143,8 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('le mini-formulaire Fait envoie l\'issue choisie', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
-    await ouvrirLaFile()
-    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     // QJ-QUESTIONS — la réponse en langage clair porte l'issue serveur.
-    fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await noterClientJoint()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait)
       .toHaveBeenCalledWith(PREMIERE.id, { outcome: 'joint' }))
     // CAD50 — la touche traitée QUITTE la file (sa ligne disparaît) mais son
