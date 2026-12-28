@@ -104,6 +104,13 @@ _MSG_PUISSANCE_SOUSCRITE = (
     "Laissez le champ vide si elle n'est pas connue.")
 
 
+def _comparable(valeur):
+    """Vide = ``None`` ; une liste (M2M) se compare sans ordre."""
+    if isinstance(valeur, list):
+        return sorted(valeur, key=repr)
+    return None if valeur == '' else valeur
+
+
 class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                      _CompanyScopedRelationsMixin,
                      VerrouOptimisteSerializerMixin,  # NTPLT17 — opt-in
@@ -1252,6 +1259,40 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         reprendre_cadence_si_numero_ajoute(
             lead, numero_avant, getattr(self.context.get('request'), 'user', None))
         return lead
+
+    def _conflit(self, actuelle):
+        """L5F-279 — le 409 de version dépassée (NTPLT17) NOMME en plus les
+        champs ENVOYÉS dont la valeur diffère de la fiche actuelle. Le serveur
+        ne connaît pas l'état lu par le client : il ne dit pas QUI a changé."""
+        conflit = super()._conflit(actuelle)
+        conflit.detail['champs_changes'] = self._champs_changes(
+            conflit.detail['actuel'])
+        return conflit
+
+    def _champs_changes(self, actuel):
+        """Valeurs prises dans ``actuel`` (masqué pour ce compte). Un champ
+        masqué est listé SANS comparaison : sinon la liste permettrait de
+        deviner la coordonnée cachée."""
+        from .selectors import libelle_champ_lead
+        masques = self.PII_FIELDS if self._pii_masked() else ()
+        changes = []
+        for champ in self.initial_data:
+            if champ == 'lock_version' or champ not in actuel:
+                continue
+            if champ not in masques:
+                field = self.fields[champ]
+                if field.source not in self.validated_data:
+                    continue
+                voulu = self.validated_data[field.source]
+                if voulu is not None:
+                    voulu = field.to_representation(voulu)
+                if _comparable(voulu) == _comparable(actuel[champ]):
+                    continue
+            changes.append({
+                'champ': champ,
+                'libelle': libelle_champ_lead(champ) or champ,
+                'valeur_actuelle': actuel[champ]})
+        return changes
 
     # FG20 — coordonnées personnelles masquées sans ``client_pii_voir``.
     # CRX19 — SOURCE UNIQUE (module) partagée avec le masquage du chatter :
