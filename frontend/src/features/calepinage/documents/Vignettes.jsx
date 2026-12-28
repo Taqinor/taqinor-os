@@ -14,6 +14,8 @@ const SOURD = 'var(--cal-texte-3)'
 const PAGE = 'var(--cal-surface)'
 const PAPIER = 'var(--cal-papier)'
 const BLEU = 'var(--cal-lien)'
+const CHAINE_1 = 'var(--cal-vignette-chaine-1)'
+const CHAINE_2 = 'var(--cal-vignette-chaine-2)' // L93 — les deux chaînes de la maquette : bleu et violet (la seconde était grise)
 const OK = 'var(--cal-ok)'
 const PROD = 'var(--cal-production)'
 
@@ -32,8 +34,8 @@ function PlanDePose() {
       <rect x="5" y="5" width="18" height="3" rx="1.5" fill={NAVY} />
       <rect x="7" y="16" width="38" height="30" fill={PAPIER} stroke={OR} strokeWidth=".8" />
       <path d="M7 31h38" stroke={OR} strokeWidth=".5" />
-      <rect x="20" y="32" width="23" height="6" fill={BLEU} />
-      <rect x="20" y="39" width="23" height="6" fill={SOURD} />
+      <rect x="20" y="32" width="23" height="6" fill={CHAINE_1} />
+      <rect x="20" y="39" width="23" height="6" fill={CHAINE_2} />
       <path d="M20 32v13M24 32v13M28 32v13M32 32v13M36 32v13M40 32v13" stroke={PAGE} strokeWidth=".5" />
       <rect x="5" y="56" width="42" height="9" rx="1.5" fill={PAPIER} />
     </Feuille>
@@ -44,10 +46,10 @@ function SchemaElectrique() {
   return (
     <Feuille>
       <rect x="5" y="5" width="18" height="3" rx="1.5" fill={NAVY} />
-      <g fill={BLEU}><rect x="5" y="17" width="4" height="6" /><rect x="10" y="17" width="4" height="6" /></g>
-      <g fill={SOURD}><rect x="5" y="27" width="4" height="6" /><rect x="10" y="27" width="4" height="6" /></g>
-      <path d="M14 20h7" stroke={BLEU} strokeWidth=".9" />
-      <path d="M14 30h7" stroke={SOURD} strokeWidth=".9" />
+      <g fill={CHAINE_1}><rect x="5" y="17" width="4" height="6" /><rect x="10" y="17" width="4" height="6" /></g>
+      <g fill={CHAINE_2}><rect x="5" y="27" width="4" height="6" /><rect x="10" y="27" width="4" height="6" /></g>
+      <path d="M14 20h7" stroke={CHAINE_1} strokeWidth=".9" />
+      <path d="M14 30h7" stroke={CHAINE_2} strokeWidth=".9" />
       <g fill="none" stroke={NAVY} strokeWidth=".9">
         <rect x="21" y="15" width="9" height="20" rx="1.5" />
         <rect x="36" y="15" width="11" height="34" rx="1.5" />
