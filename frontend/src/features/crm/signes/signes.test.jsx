@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
-import RondPersonne, { TEINTES } from './RondPersonne'
+import RondPersonne, { Responsable, TEINTES } from './RondPersonne'
 
 describe('PastilleRetard', () => {
   it.each([0, null, undefined])('ne montre rien à %s', (jours) => {
@@ -81,5 +81,31 @@ describe('RondPersonne', () => {
   it('se tait quand le nom est déjà écrit à côté', () => {
     const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')
+  })
+})
+
+describe('Responsable', () => {
+  const rond = (moi) => {
+    const { container, unmount } = render(<Responsable nom="compte.un" moi={moi} />)
+    const classes = [...container.querySelector('.sg-rond').classList]
+    unmount()
+    return classes
+  }
+
+  it('le même responsable est « moi » pour un compte, pâle pour l’autre', () => {
+    expect(rond('compte.un')).toContain('sg-rond-moi')
+    expect(rond('compte.deux')).toContain('sg-rond-autre')
+    expect(rond(undefined)).toContain('sg-rond-autre')
+  })
+
+  it('écrit le nom à côté du rond et au survol', () => {
+    render(<Responsable nom="compte.un" moi="compte.deux" />)
+    expect(screen.getByText('compte.un')).toHaveClass('sg-resp-nom')
+    expect(screen.getByTitle('compte.un')).toBeInTheDocument()
+  })
+
+  it.each([null, '', undefined])('sans responsable (%s), le dit en toutes lettres', (nom) => {
+    render(<Responsable nom={nom} moi="compte.un" />)
+    expect(screen.getByText('Sans responsable')).not.toHaveClass('sg-resp-nom')
   })
 })

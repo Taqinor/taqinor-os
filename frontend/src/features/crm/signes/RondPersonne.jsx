@@ -34,3 +34,24 @@ export default function RondPersonne({ nom, taille = 28, muet = false }) {
     </span>
   )
 }
+
+/**
+ * Le responsable d'un lead : « moi » en bleu nuit et lettres or, les autres en pâle.
+ * @param {string} [nom] responsable du lead (`owner_nom`)
+ * @param {string} [moi] identifiant du compte connecté, dans la même forme
+ */
+export function Responsable({ nom, moi, taille = 24 }) {
+  if (!nom) return <span className="sg-resp">Sans responsable</span>
+  return (
+    <span className="sg-resp" title={nom}>
+      <span
+        aria-hidden="true"
+        className={`sg-rond ${moi && nom === moi ? 'sg-rond-moi' : 'sg-rond-autre'}`}
+        style={{ width: taille, height: taille, fontSize: 12 }}
+      >
+        {initials(nom) || '?'}
+      </span>
+      <span className="sg-resp-nom">{nom}</span>
+    </span>
+  )
+}
