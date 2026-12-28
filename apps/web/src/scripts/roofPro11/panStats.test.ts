@@ -224,7 +224,8 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
         liveResult: { winner: { placedCount: 10, kwc: 7.2, annualKwh: 12000, savingsLow: 1, savingsHigh: 2 }, target: 12000 },
         shadeAnnualFactor: 1, horizonAnnualFactor: 1,
         dom: { areasWindowEl: document.getElementById('rp9-areas'), areasListEl: document.getElementById('rp9-areas-list') } } as unknown as Ctx;
-      createZones(ctx, { setStatus: () => undefined }).renderAreasPanel();
+      const etats: string[] = [];
+      createZones(ctx, { setStatus: (t: string) => { etats.push(t); } }).renderAreasPanel();
       const caseEl = document.getElementById('rp9-pan-existant') as HTMLInputElement;
       expect(caseEl.checked).toBe(true);
       expect(caseEl.disabled).toBe(false);
@@ -233,12 +234,21 @@ describe('ACAL1404 — pan existant rouvert : case, année, cotes, liste', () =>
       expect((document.getElementById('rp9-pan-longueur') as HTMLInputElement).value).not.toBe('');
       expect(document.querySelectorAll('[data-area-row]')).toHaveLength(1);
       expect(document.querySelector('[data-area-row="area-1"]')?.textContent).toContain('2019');
+      // ACAL2088 — une cote refusée (champ encore actif) : décocher efface le refus et rend la cote réelle du pan
+      const largeur = document.getElementById('rp9-pan-largeur') as HTMLInputElement;
+      const [reelle, erreur] = [largeur.value, document.getElementById('rp9-pan-geometry-erreur')!];
+      largeur.focus();
+      largeur.value = '4,00';
+      document.getElementById('rp9-pan-coter')!.click();
+      expect(erreur.textContent).toContain('décochez « Modules déjà en place »');
+      expect(document.getElementById('rp9-pan-existant')!.parentElement!.textContent).toContain('Modules déjà en place');
       // décochable : le pan redevient neuf, octet pour octet
       caseEl.checked = false;
       caseEl.dispatchEvent(new document.defaultView!.Event('change', { bubbles: true }));
       expect('existant' in pan).toBe(false);
       expect('anneeMiseEnService' in pan).toBe(false);
       expect((document.getElementById('rp9-pan-existant') as HTMLInputElement).checked).toBe(false);
+      expect([erreur.hidden, erreur.textContent, largeur.value, etats.at(-1)]).toEqual([true, '', reelle, 'Zone 1 : ses modules se modifient de nouveau.']);
     } finally { g.document = avant; }
   });
 });
