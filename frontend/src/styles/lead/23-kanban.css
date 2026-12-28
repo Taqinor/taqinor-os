@@ -615,3 +615,120 @@
   outline-offset: -1px;
 }
 
+
+/* L5F-175 — le board des leads : colonnes à la maquette et deux bandes étroites
+   « hors de cette liste ». Borné au board des leads : `.kb-col` est partagé. */
+.lp-page.crm-jetons[data-view] .kb-col {
+  background: var(--surface-2);
+  border: 0;
+  border-radius: var(--r-panneau);
+}
+.lp-page.crm-jetons[data-view] .kb-col.kb-over {
+  box-shadow: inset 0 0 0 2px var(--or-trait);
+}
+.lp-page.crm-jetons[data-view] .kb-col-header {
+  background: transparent;
+  border: 0;
+  padding: 14px 16px 6px;
+}
+.lp-page.crm-jetons[data-view] .kb-col-title {
+  font-family: var(--police-titre);
+  font-size: var(--t-16);
+  font-weight: var(--graisse-forte);
+  letter-spacing: -0.01em;
+  color: var(--texte-1);
+  text-transform: none;
+}
+.lp-page.crm-jetons[data-view] .kb-col-count {
+  padding: 0;
+  background: transparent;
+  font-size: var(--t-14);
+  font-weight: var(--graisse-forte);
+  color: var(--texte-2);
+}
+.lp-page.crm-jetons[data-view] .kb-col-retard {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--t-12);
+  color: var(--texte-2);
+}
+.lp-page.crm-jetons[data-view] .kb-col-money {
+  text-align: left;
+  color: var(--texte-2);
+}
+/* Le repli reste offert à la souris sans prendre la place du titre au repos. */
+@media (hover: hover) {
+  .lp-page.crm-jetons[data-view] .kb-col:not(.kb-col-collapsed) .kb-col-collapse-btn {
+    order: 3;
+    margin-left: auto;
+    opacity: 0;
+  }
+  .lp-page.crm-jetons[data-view] .kb-col:hover .kb-col-collapse-btn,
+  .lp-page.crm-jetons[data-view] .kb-col .kb-col-collapse-btn:focus-visible {
+    opacity: 1;
+  }
+}
+.lp-page.crm-jetons[data-view] .kb-col.kb-col-bande {
+  flex: 0 0 64px;
+  width: 64px;
+  min-width: 64px;
+  align-self: stretch;
+  background: transparent;
+  border: 1.5px dashed var(--filet-fort);
+}
+.lp-page.crm-jetons[data-view] .kb-col-bande-btn {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.lp-page.crm-jetons[data-view] .kb-col-bande-btn:focus-visible {
+  outline: 2px solid var(--or-trait);
+  outline-offset: -2px;
+}
+.lp-page.crm-jetons[data-view] .kb-col-bande .kb-col-title {
+  font-family: var(--police);
+  font-size: var(--t-13);
+  color: var(--texte-2);
+}
+.lp-page.crm-jetons[data-view] .kb-col-bande .kb-col-count {
+  font-size: var(--t-16);
+  color: var(--texte-1);
+}
+.lp-page.crm-jetons[data-view] .kb-col-bande-fleche {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 8px;
+  border-radius: var(--r-puce);
+  background: var(--surface);
+  box-shadow: var(--ombre-carte);
+  color: var(--texte-2);
+}
+
+/* « Voir les N suivantes » : un lien en pied de colonne (souris seulement). */
+.kb-voir-suivantes {
+  align-self: flex-start;
+  min-height: 24px;
+  margin: auto 8px 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .kb-voir-suivantes:hover { text-decoration: underline; }
+}
+.kb-voir-suivantes:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

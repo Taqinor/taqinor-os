@@ -5,7 +5,9 @@ import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
-import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, formatMAD } from '../../../../features/crm/stages'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, SIGNED_STAGE, formatMAD,
+  EMPTY_FILTERS } from '../../../../features/crm/stages'
+import { compterVues, filtrerLeads } from '../vuesLeads'
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
@@ -570,7 +572,7 @@ describe('KanbanView — en-tête, repli et clavier', () => {
     render(<KanbanView leads={[lead({ id: 42, nom: 'Hotel', devis: [{ total_ttc: '100000' }],
       next_activity: { due_date: '2020-01-01', summary: 'Relancer' } })]} users={[]} />)
     const entete = colonne(QUOTE_SENT).querySelector('header')
-    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-money num'])
+    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-retard', 'kb-col-money num'])
     expect([...entete.firstElementChild.children].map((n) => n.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN'])
   })
 
@@ -717,33 +719,53 @@ describe('KanbanView — plafond d’affichage', () => {
   const cartes = () => colonneEtape().querySelectorAll('[data-lead-id]')
   const totalAffiche = () => colonneEtape().querySelector('.kb-col-money').textContent
 
-  it('40 cartes montées, compteur et montant réels, puis le reste au clic sans rien relire', () => {
+  it('cinq cartes montrées, compteur et montant réels, « Voir les N suivantes » montre le reste sans rien relire', () => {
     const reseau = vi.spyOn(globalThis, 'fetch')
-    render(<KanbanView leads={fiches(81)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('81')
-    expect(colonneEtape().getAttribute('aria-label')).toContain('81 leads')
-    expect(totalAffiche().startsWith(formatMAD(81000))).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (41 restants)' }))
-    expect(cartes()).toHaveLength(80)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (1 restant)' }))
-    expect(cartes()).toHaveLength(81)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(5)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('31')
+    expect(colonneEtape().getAttribute('aria-label')).toContain('31 leads')
+    expect(totalAffiche().startsWith(formatMAD(31000))).toBe(true)
+    // N = le nombre de la colonne moins les cartes montrées.
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
+    expect(cartes()).toHaveLength(31)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(reseau).not.toHaveBeenCalled()
     reseau.mockRestore()
-  }, 60000)
+  })
 
-  it('à 40 fiches, aucun bouton', () => {
-    render(<KanbanView leads={fiches(40)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+  it('à 5 fiches aucun bouton ; à 6, « Voir la suivante »', () => {
+    const { unmount } = render(<KanbanView leads={fiches(5)} users={[]} />)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
+    unmount()
+    render(<KanbanView leads={fiches(6)} users={[]} />)
+    expect(screen.getByRole('button', { name: 'Voir la suivante' })).toBeTruthy()
+  })
+
+  it('fenêtre basse : quatre cartes, N suit', () => {
+    window.matchMedia = (query) => ({
+      matches: query === '(max-height: 800px)',
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Voir les 27 suivantes' })).toBeTruthy()
+  })
+
+  it.each(['recent', 'urgence'])('les retards d’abord dans la colonne (tri %s)', (tri) => {
+    const liste = fiches(8).map((l, i) => (i >= 6 ? { ...l, touche_en_retard: true } : l))
+    render(<KanbanView leads={liste} users={[]} tri={tri} />)
+    const montres = [...cartes()].map((c) => c.getAttribute('data-lead-id'))
+    expect(montres.slice(0, 2).sort()).toEqual(['106', '107'])
   })
 
   it('ordre fondateur 2026-08-01 : au doigt tout est monté, sans bouton ni sélecteur d’étape', () => {
     mockMatchMedia(true)
     render(<KanbanView leads={fiches(41)} users={[]} />)
     expect(cartes()).toHaveLength(41)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
   }, 60000)
 
@@ -870,5 +892,56 @@ describe('KanbanView — « Déplacer vers… » dans le menu ⋯ de la carte', 
     await userEvent.click(actions())
     await screen.findByRole('menu')
     expect(screen.queryByRole('menuitem', { name: 'Déplacer vers…' })).toBeNull()
+  })
+})
+
+describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste » (L5F-175)', () => {
+  afterEach(() => { localStorage.clear() })
+  const actives = PIPELINE_STAGES.filter((s) => s !== SIGNED_STAGE && s !== COLD_STAGE)
+  const enRetard = { touche_en_retard: true }
+  const pool = [
+    lead({ id: 1, nom: 'Alpha', stage: actives[0], ...enRetard }),
+    lead({ id: 2, nom: 'Bravo', stage: actives[0] }),
+    lead({ id: 3, nom: 'Charlie', stage: actives[1], next_activity: { state: 'overdue', due_date: '2020-01-01' } }),
+    lead({ id: 4, nom: 'Delta', stage: actives[3], ...enRetard }),
+    lead({ id: 5, nom: 'Echo', stage: SIGNED_STAGE, ...enRetard }),
+    lead({ id: 6, nom: 'Foxtrot', stage: COLD_STAGE }),
+  ]
+  const aTraiter = { ...EMPTY_FILTERS, vue: 'a_traiter' }
+  const monterVue = (filtres = aTraiter) => render(
+    <KanbanView leads={filtrerLeads(pool, filtres, {})} users={[]}
+      poolHorsListe={pool} filtres={filtres} onToggleSelect={vi.fn()} />,
+  )
+  const region = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
+  const nombre = (noeud) => Number.parseInt(noeud.textContent, 10)
+
+  it('les quatre colonnes totalisent « À traiter » et leurs retards la vue « En retard »', () => {
+    monterVue()
+    const compte = compterVues(pool, EMPTY_FILTERS, { complet: true })
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-count')), 0))
+      .toBe(compte.a_traiter)
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-retard')), 0))
+      .toBe(compte.retard)
+  })
+
+  it('une bande compte ses fiches hors de la liste, s’ouvre d’un clic, sans case à cocher, et se referme', () => {
+    monterVue()
+    const bande = region(SIGNED_STAGE)
+    expect(bande.querySelector('.kb-col-count').textContent).toBe('1')
+    expect(bande.querySelector('article')).toBeNull()
+    const libelle = STAGE_LABELS[SIGNED_STAGE]
+    fireEvent.click(screen.getByRole('button', { name: `${libelle}, hors de cette liste, ouvrir` }))
+    expect(within(region(SIGNED_STAGE)).getByText('Echo')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-check-hit')).toBeNull()
+    expect(region(actives[0]).querySelector('.kb-check-hit')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    expect(region(SIGNED_STAGE).querySelector('article')).toBeNull()
+  })
+
+  it('liste entière (sans vue d’urgence) : six colonnes, aucune bande', () => {
+    monterVue(EMPTY_FILTERS)
+    expect(screen.queryByRole('button', { name: /hors de cette liste/ })).toBeNull()
+    expect(within(region(COLD_STAGE)).getByText('Foxtrot')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-col-retard')).toBeNull()
   })
 })

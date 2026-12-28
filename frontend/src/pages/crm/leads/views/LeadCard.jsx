@@ -1,39 +1,27 @@
-// Carte lead réutilisable (colonne kanban + aperçu DragOverlay).
-// LB13 — anatomie à 4 zones (blueprint D3) : nom → valeur → UNE ligne d'action
-// → pied. Contrat DOM conservé (`article.kb-card`, `.kb-card-name`, e2e). Plus
-// aucun style présentationnel inline sur la face de la carte : tout passe par
-// des classes `.kb-card*` (index.css). Ce qui QUITTE la face : liens tel/WA
-// permanents (→ actions rapides révélées au survol, permanentes sur
-// `(hover:none)`), chips readiness (→ micro-icônes 12px tooltipées au pied),
-// étoiles de priorité, « Inactif N j »+horloge (→ pill d'âge), tags plafonnés
-// à 2 + « +N ».
-//
-// Présentation pure : aucune mutation directe — la mini-popover « ✗ Perdu »
-// (VX223) passe par le callback stable `onMarkPerdu` (LB5, blueprint I2)
-// plutôt que d'appeler crmApi en direct (bug recon2-03 #3).
+// Carte lead réutilisable (colonne kanban + aperçu DragOverlay) : trois lignes,
+// jamais plus, et rien ne bouge au survol.
+//   L1  rond · nom · menu ⋯
+//   L2  ville · type · kWc souhaités (liens d'appel au survol ou au doigt)
+//   L3  prochaine action · responsable
+// Présentation pure : aucune mutation directe (LB5).
 // VX187/LB6 — memo() : chaque frappe dans la recherche/un filtre re-rendait
 // TOUTES les cartes visibles. Ne tient que si les callbacks parents sont
 // stables (useCallback sur onOpenLead/onAutoQuote/changeStage/… dans LeadsPage).
+import { formatNumber } from '../../../../lib/format'
 import { useState, useRef, memo } from 'react'
 import { catalogueCiBloque } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
   NEW_STAGE,
   TYPE_INSTALLATION_LABELS,
-  formatMAD,
   isPerdu,
-  latestDevisTotal,
-  tagList,
 } from '../../../../features/crm/stages'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 // VX87 — nudge post-appel « Appel terminé — noter le résultat ? ».
 import { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
 // Hook média CANONIQUE (le même que le kanban).
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
-import useCanaux from '../../../../features/crm/useCanaux'
-import {
-  ancienneteEtape, minutesDepuis, prochaineAction, signalFor, toucheEnRetard,
-} from './carteLead'
+import { ancienneteEtape, minutesDepuis } from './carteLead'
 import LeadCardSouris from './LeadCardSouris'
 import LeadCardDoigt from './LeadCardDoigt'
 
@@ -71,32 +59,21 @@ function LeadCard({
   // booléenne (jamais le `Set` entier) : memo(DraggableCard)/memo(LeadCard)
   // ne comparent qu'un booléen, la sonde LB6 reste verte.
   selectionActive = false,
+  // Identifiant du compte connecté : son rond de responsable se distingue.
+  moi,
 }) {
   const perdu = isPerdu(lead)
-  const tags = tagList(lead)
   const nomComplet =
     [lead.nom, lead.prenom].filter(Boolean).join(' ') || lead.societe || '—'
-  // APX2 — L1 = « nom · société », les DEUX tronqués sur une seule ligne. La
-  // société n'est rendue que si elle n'est pas déjà le nom affiché (cas d'un
-  // lead sans nom de contact : `nomComplet` vaut alors déjà la société).
-  const societeLabel = lead.societe && lead.societe !== nomComplet ? lead.societe : null
-  const canal = useCanaux().noms[lead.canal]
-  const typeLabel = TYPE_INSTALLATION_LABELS[lead.type_installation] || null
-  // Devis le plus récent (le serializer trie du plus récent au plus ancien).
-  const dernierDevisExpire = lead.devis?.[0]?.statut === 'expire'
-
-  // ── Zone VALEUR — total du dernier devis, sinon montant estimé (préfixe
-  //    « est. ») ; rien si aucun des deux. XSAL7 : le devis prime l'estimation.
-  const devisTotal = latestDevisTotal(lead)
-  const estimeRaw =
-    lead.montant_estime != null && lead.montant_estime !== ''
-      ? parseFloat(lead.montant_estime)
-      : null
-  const valeur = devisTotal > 0
-    ? { montant: formatMAD(devisTotal), estime: false }
-    : (estimeRaw != null && Number.isFinite(estimeRaw))
-      ? { montant: formatMAD(estimeRaw), estime: true }
-      : null
+  // L2 : seulement ce que le lead porte. La puissance est celle que le client
+  // souhaite (`taille_souhaitee_kwc`) ; absente, elle n'est pas écrite.
+  const kwc = Number(lead.taille_souhaitee_kwc)
+  const lieu = [
+    lead.ville,
+    TYPE_INSTALLATION_LABELS[lead.type_installation],
+    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })} kWc` : null,
+    lead.societe && lead.societe !== nomComplet ? lead.societe : null,
+  ].filter(Boolean).join(' · ')
 
   const tel = telHref(lead.telephone)
   const wa = waHref(lead.whatsapp)
@@ -110,39 +87,13 @@ function LeadCard({
   const factureManquante =
     lead.devis_auto && !lead.devis_auto.pret ? lead.devis_auto.message : null
 
-  // QX28 — signaux de « préparation » captés par le site, désormais des
-  // micro-icônes 12px tooltipées dans le pied (jamais un chip « manquant » —
-  // seule l'absence du signal positif).
-  // L-TRACE (25/08) — trois états : contour tracé par le client (≥3 sommets)
-  // > simple repère GPS > rien. Même règle que le rail (IdentityRail.jsx).
-  const roofOutlineReady = Array.isArray(lead.roof_outline)
-    && lead.roof_outline.length >= 3
-  const roofReady = roofOutlineReady || !!lead.roof_point
-  const factureReady = lead.facture_hiver != null && lead.facture_hiver !== ''
   const releveEau = releveEauRequis(lead.devis_auto) // R11-30 — le moteur refuserait : pas « prêt »
   const devisReady = !!lead.devis_auto?.pret && !releveEau
   // ALEA63 — « Devis auto » : prêt ET catalogue C&I prêt (motif nommé sinon).
   const devisAutoOk = devisReady && !catalogueCiBloque(lead.devis_auto)
 
-  const { ageJours, rot } = ancienneteEtape(lead, perdu)
-
-  const relanceEnRetard = !perdu && toucheEnRetard(lead)
+  const { rot } = ancienneteEtape(lead, perdu)
   const rappelDemande = !perdu && lead.contact_preference === 'phone_ok'
-  const action = prochaineAction(lead)
-
-  // APX2 — l'icône colorée qui reste au repos, dérivée de la MÊME précédence
-  // que la ligne d'action révélée (une seule source de vérité).
-  const signal = signalFor({
-    perdu,
-    relanceEnRetard,
-    rappelDemande,
-    dernierDevisExpire,
-    nextActivityState: lead.next_activity?.state ?? null,
-    slaMinutes: minutesNouveau,
-    slaEnRetard,
-    factureManquante,
-    action,
-  })
 
   const classes = [
     'kb-card',
@@ -182,19 +133,17 @@ function LeadCard({
 
   return (
     <Carte
-      lead={lead} busy={busy} users={users} selected={selected}
+      lead={lead} busy={busy} users={users} selected={selected} moi={moi}
       onOpen={onOpen} onAutoQuote={onAutoQuote} onReassign={onReassign}
       onToggleSelect={onToggleSelect} onPlanifierRelance={onPlanifierRelance}
       onMarkPerdu={onMarkPerdu} onArchive={onArchive} onDeplacer={onDeplacer}
-      slaEnRetard={slaEnRetard} classes={classes} rot={rot} ageJours={ageJours}
-      nomComplet={nomComplet} societeLabel={societeLabel} typeLabel={typeLabel}
-      canal={canal} valeur={valeur} tel={tel} wa={wa} tags={tags} signal={signal}
-      action={action} perdu={perdu} relanceEnRetard={relanceEnRetard}
-      rappelDemande={rappelDemande} dernierDevisExpire={dernierDevisExpire}
+      slaEnRetard={slaEnRetard} classes={classes} rot={rot}
+      nomComplet={nomComplet} lieu={lieu} tel={tel} wa={wa}
+      perdu={perdu} rappelDemande={rappelDemande}
       minutesNouveau={minutesNouveau} factureManquante={factureManquante}
-      roofOutlineReady={roofOutlineReady} roofReady={roofReady}
-      factureReady={factureReady} devisReady={devisReady} devisAutoOk={devisAutoOk}
-      releveEau={releveEau} nudgeVisible={nudgeVisible} armCallNudge={armCallNudge}
+      devisReady={devisReady} devisAutoOk={devisAutoOk} releveEau={releveEau}
+      roofReady={!!lead.roof_point || (lead.roof_outline?.length ?? 0) >= 3}
+      nudgeVisible={nudgeVisible} armCallNudge={armCallNudge}
       dismissNudge={dismissNudge} perduOpen={perduOpen} setPerduOpen={setPerduOpen}
       relanceChoisieRef={relanceChoisie}
     />

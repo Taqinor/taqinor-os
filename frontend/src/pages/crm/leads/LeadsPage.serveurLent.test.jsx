@@ -335,6 +335,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
     await attendreCarte('Neuf')
     await portes.page2.ouvrir()
+    // La sixième fiche attend derrière « Voir la suivante ».
+    await userEvent.click(await screen.findByRole('button', { name: 'Voir la suivante' }))
     await attendreCarte('Fiche 1')
     await reposer(300)
 

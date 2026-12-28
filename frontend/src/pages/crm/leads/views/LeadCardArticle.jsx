@@ -1,29 +1,25 @@
 // Corps commun de la carte lead, à la souris comme au doigt : `article.kb-card`,
-// ses zones et le nudge post-appel. `actionEnPlus` = ce que la variante ajoute à
+// ses trois lignes et le nudge post-appel. `actionEnPlus` = ce que la variante ajoute à
 // la rangée d'actions rapides.
-import { Lock, MessageCircleOff } from 'lucide-react'
-import { RAISON_WHATSAPP_OPPOSE, estOppose, tagColor } from '../../../../features/crm/stages'
+import { FileText, Lock, MessageCircleOff, Send } from 'lucide-react'
+import { RAISON_WHATSAPP_OPPOSE, estOppose } from '../../../../features/crm/stages'
 import AssigneePicker from '../../../../components/AssigneePicker'
-import { nbsp } from '../../../../lib/format'
 import ExternalLink from '../../../../ui/ExternalLink'
-// VX24 — score de qualité visible sur la carte (ex Liste seule).
-// VX221 — tooltip top-3 facteurs.
-import ScoreBadge from '../../../../features/crm/ScoreBadge'
+import { Responsable } from '../../../../features/crm/signes/RondPersonne'
 // VX87 — nudge post-appel « Appel terminé — noter le résultat ? ».
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
-import { heureToucheFr, toucheEnRetard } from './carteLead'
 import LeadCardTete from './LeadCardTete'
-import LeadCardRevele from './LeadCardRevele'
-
-// APX2 — nombre de POINTS de tag rendus au repos avant le « +N » (les
-// libellés en clair restent, révélés). 3 points tiennent en 3rem sur L3.
-const TAG_DOTS_VISIBLE = 3
+import LeadCardQuoi from './LeadCardQuoi'
+import { etatDevisCarte } from './carteLead'
 
 export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   const {
-    lead, onOpen, classes, rot, valeur, signal, tel, wa, nomComplet, armCallNudge,
-    tags, ageJours, users, onReassign, nudgeVisible, dismissNudge,
+    lead, onOpen, classes, rot, tel, wa, nomComplet, armCallNudge, lieu, users,
+    onReassign, moi, nudgeVisible, dismissNudge,
   } = vue
+  const responsable = users.find((u) => String(u.id) === String(lead.owner))?.username
+    ?? lead.owner_nom
+  const devis = etatDevisCarte(lead)
   return (
     <>
       <article
@@ -33,88 +29,14 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
       >
         <LeadCardTete {...vue} />
 
-        {/* ── L2 / VALEUR + BUDGET DE SIGNAUX (APX2) : montant `.num`, puis les
-            trois signaux qui NE DISPARAISSENT JAMAIS au repos —
-            (1) l'icône colorée de la ligne d'action (relance en retard / devis
-                expiré / SLA… restent distinguables SANS survol),
-            (2) le micro-badge de score (VX221, tooltip conservé),
-            (3) la pastille « rotting » (rampe LB14, teintée par [data-rot]).
-            La ligne est TOUJOURS rendue : c'est le socle du budget, même sans
-            montant. Le chip « type d'installation » est passé dans la zone
-            révélée (il condense, il ne disparaît pas). ── */}
+        {/* L2 — où et quoi : ville, type, puissance souhaitée. Les liens d'appel
+            vivent sur cette ligne : par-dessus au survol (rien ne bouge), en
+            cibles de 44 px sans survol. */}
         <div className="kb-card-value">
-          {valeur && (
-            <span
-              className="kb-card-montant num"
-              title={valeur.estime ? nbsp('Montant estimé (avant devis)') : nbsp('Total TTC du dernier devis')}
-            >
-              {valeur.estime ? 'est. ' : ''}{valeur.montant}
-            </span>
-          )}
-          <span className="kb-card-signals">
-            {signal && (
-              <span
-                className={`kb-card-signal kb-signal-${signal.tone}`}
-                title={nbsp(signal.label)}
-                aria-label={signal.label}
-                role="img"
-              >
-                {signal.glyph}
-              </span>
-            )}
-            {/* VX24 — ScoreBadge partagé (features/crm) ; VX221 — tooltip top-3 facteurs.
-                APX2 : rendu en micro-badge (classe de taille sur l'enveloppe,
-                le composant partagé reste intact — la sonde VX221 aussi). */}
-            <span className="kb-card-score-micro">
-              <ScoreBadge lead={lead} />
-            </span>
-            {/* MRY16 — badge de la prochaine touche de cadence (crm.RelanceEtape,
-                MRY5) : heure Casablanca, rouge selon `toucheEnRetard`, comme la
-                ligne d'action « Relance en retard » — condition à sa
-                présence (`prochaine_touche_at`), donc silencieux pour un lead
-                sans cadence active. */}
-            {lead.prochaine_touche_at && (
-              <span
-                className={`kb-card-touche-micro${toucheEnRetard(lead) ? ' kb-card-touche-micro--retard' : ''}`}
-                title={nbsp(toucheEnRetard(lead)
-                  ? 'Touche de relance en retard'
-                  : 'Prochaine touche de relance')}
-                aria-label={nbsp(
-                  `${toucheEnRetard(lead) ? 'Touche en retard' : 'Prochaine touche'} — ${heureToucheFr(lead.prochaine_touche_at)}`,
-                )}
-              >
-                {heureToucheFr(lead.prochaine_touche_at)}
-              </span>
-            )}
-            {/* LB14 — pastille de rotting : le liseré `[data-rot='danger']` et
-                la pill d'âge existent déjà ; cette pastille rend le niveau
-                lisible au repos même quand la pill d'âge est absente. */}
-            {rot !== 'ok' && (
-              <span
-                className="kb-rot-dot"
-                aria-label={rot === 'danger' ? 'Lead qui stagne' : 'Lead qui commence à traîner'}
-                title={nbsp(rot === 'danger' ? 'Stagne dans cette étape' : 'Commence à traîner dans cette étape')}
-                role="img"
-              />
-            )}
-          </span>
-
-          {/* ── APX7 — ACTIONS RAPIDES, SUR LA LIGNE DU MONTANT.
-              Elles vivaient dans la zone révélée : au TOUCHER (`hover:none`)
-              cette zone est permanente, ce qui ajoutait ~36 px par carte et ne
-              laissait que ~3 cartes sur un 390×844. Elles remontent ici, sur
-              L2 : au toucher la ligne du montant DEVIENT la rangée d'actions
-              44×44 (téléphone ET tablette — jamais un seuil de largeur : c'est
-              `hover:none` qui décide, donc l'iPad WebKit hérite exactement de
-              l'anatomie du téléphone, VX68) ; en pointeur fin elles restent
-              révélées au survol / au focus. UN SEUL exemplaire des liens
-              tel/WhatsApp dans le DOM (contrat) — jamais un doublon tactile.
-              Le RESTE (texte d'action, type, canal/ville, readiness, tags en
-              clair) reste derrière le menu ••• et la fiche. ── */}
+          <span className="kb-card-lieu" title={lieu || undefined}>{lieu}</span>
           <div className="kb-quick" aria-label="Actions rapides">
-            {/* LB17 — PII masquée (le serializer nullifie tel/whatsapp sans la
-                permission client_pii_voir, `lead.pii_masked`) : à la place des
-                actions d'appel, un cadenas tooltipé — plus jamais un blanc muet. */}
+            {/* LB17 — PII masquée (`lead.pii_masked`) : un cadenas à la place
+                des actions d'appel. */}
             {lead.pii_masked ? (
               <span
                 className="kb-quick-lock"
@@ -167,38 +89,15 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
           </div>
         </div>
 
-        {/* ── L3 / PIED (APX2) : tags en POINTS (3 + n) · pill d'âge · avatar 16.
-            Les libellés de tags en clair, le canal/la ville et les micro-icônes
-            de readiness ont rejoint la zone révélée — condensés, jamais
-            supprimés. ── */}
+        {/* L3 — la prochaine action à gauche, le responsable à droite. */}
         <div className="kb-card-foot">
-          {tags.length > 0 && (
-            <span className="kb-tag-dots" title={nbsp(tags.join(' · '))} aria-label={`Étiquettes : ${tags.join(', ')}`}>
-              {tags.slice(0, TAG_DOTS_VISIBLE).map((tag) => (
-                <span
-                  key={tag}
-                  className="kb-tag-dot"
-                  style={{ background: tagColor(tag).bg }}
-                  aria-hidden="true"
-                />
-              ))}
-              {tags.length > TAG_DOTS_VISIBLE && (
-                <span className="kb-tag-dots-more" aria-hidden="true">+{tags.length - TAG_DOTS_VISIBLE}</span>
-              )}
-            </span>
-          )}
-          {ageJours != null && (
-            <span
-              className="kb-age-pill"
-              title={nbsp(
-                rot === 'danger'
-                  ? `Stagne dans cette étape depuis ${ageJours} jours — à relancer`
-                  : rot === 'warning'
-                    ? `Dans cette étape depuis ${ageJours} jours — commence à traîner`
-                    : `Dans cette étape depuis ${ageJours} jour${ageJours > 1 ? 's' : ''}`,
-              )}
-            >
-              {ageJours} j
+          <LeadCardQuoi {...vue} />
+          {devis && (
+            <span className="kb-card-devis" title={devis.mots}>
+              <span className="sr-only">{devis.mots}</span>
+              {devis.statut === 'envoye'
+                ? <Send size={16} aria-hidden="true" />
+                : <FileText size={16} aria-hidden="true" />}
             </span>
           )}
           <span
@@ -210,15 +109,16 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
             <AssigneePicker
               users={users}
               value={lead.owner ?? ''}
+              nomServi={lead.owner_nom}
               onChange={(id) => onReassign?.(lead, id)}
-              size={16}
               compact
               disabled={!onReassign}
+              declencheur={responsable
+                ? <Responsable nom={responsable} moi={moi} />
+                : <span aria-hidden="true" className="kb-card-sans-resp">?</span>}
             />
           </span>
         </div>
-
-        <LeadCardRevele {...vue} />
 
         {/* VX87 — nudge post-appel : proposé au retour dans l'onglet après un
             tap tel: (armCallNudge), jamais intrusif — dismissable, ne bloque
