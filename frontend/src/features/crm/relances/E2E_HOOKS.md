@@ -26,6 +26,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 |---|---|---|---|
 | `bouton-deleguer-dossiers` | `features/crm/relances/DelegationDialog.jsx` | 1 | `pages/RelancesDuJourWidget.test.jsx` |
 | `delegation-apercu` | `features/crm/relances/DelegationDialog.jsx` | 1 | `pages/RelancesDuJourWidget.test.jsx` |
+| `delegation-dialog` | `features/crm/relances/DelegationDialog.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
 
 ## PanneauProposerVisite.jsx
 
@@ -96,6 +97,9 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `confirmer-sans-ouverture` | `features/crm/relances/PanneauFait.jsx` | 1 | `e2e/prise-en-main-parcours.spec.js`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.rlc3.test.jsx` (+1) |
 | `erreur-frein-principal` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.test.jsx` |
 | `erreur-langue` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
+| `erreur-motif-perte` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.refus_geste.test.jsx` |
+| `erreur-motif-refus` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.refus_geste.test.jsx` |
+| `erreur-perdu-junk` | `features/crm/relances/PanneauFait.jsx` | 1 | `relances/RelanceEtapeRow.refus_geste.test.jsx` |
 | `erreur-outcome` | `features/crm/relances/PanneauFait.jsx` | 1 | `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.refus_geste.test.jsx` (+1) |
 | `erreur-outcome` | `features/crm/relances/PanneauReporter.jsx` | 2 | `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx`, `relances/RelanceEtapeRow.refus_geste.test.jsx` (+1) |
 | `erreur-piece-recue` | `features/crm/relances/PanneauPiece.jsx` | 1 | `relances/RelanceEtapeRow.canaux.test.jsx` |
@@ -149,6 +153,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
 | `cockpit-periode` | `pages/crm/CockpitEquipePage.jsx` | 1 | `e2e/acceptation/aerr2.spec.js` |
+| `cockpit-total-objectifs` | `pages/crm/CockpitEquipePage.jsx` | 1 | `pages/parametres/EquipeTerrainSection.test.jsx` |
 
 ## ControleSuiviPanel.jsx
 
@@ -161,6 +166,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | `controle-comparaison` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
 | `controle-detail` | `features/crm/relances/controle/DetailControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-detail-corps` | `pages/crm/ControleSuiviPanel.jsx` | 1 | `e2e/acceptation/aerr8.spec.js`, `pages/ControleSuiviPanel.test.jsx` |
+| `controle-erreur-autre` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-erreur-jours` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-erreur-owner` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `controle-erreur-segment` | `features/crm/relances/controle/BandeauControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
@@ -212,6 +218,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
+| `liste-froide-card` | `pages/crm/ListeFroideCard.jsx` | 1 | `pages/CrmCockpit.test.jsx` |
 | `liste-froide-ouverts` | `pages/crm/ListeFroideCard.jsx` | 1 | `pages/PlacementAnciensLeadsCard.test.jsx` |
 | `liste-froide-succes` | `pages/crm/ListeFroideCard.jsx` | 1 | `pages/PlacementAnciensLeadsCard.test.jsx` |
 | `liste-froide-vivier` | `pages/crm/ListeFroideCard.jsx` | 1 | `pages/PlacementAnciensLeadsCard.test.jsx` |
@@ -227,6 +234,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
 | `cad50-annuler-liste` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad50.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx` |
+| `cad50-arreter-motif` | `features/crm/relances/ArretCadenceChamps.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad99-cadences-echues` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad99.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx` |
 | `file-filtre-vide` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
 | `file-pas-a-jour` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `e2e/acceptation/aerr2.spec.js`, `pages/RelancesDuJourWidget.test.jsx` |
@@ -238,6 +246,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
+| `equipe-barres` | `pages/crm/RelancesEquipePanel.jsx` | 1 | `pages/RelancesSuiviPage.cad100.test.jsx` |
 | `equipe-legende-commercial` | `pages/crm/RelancesEquipePanel.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
 | `equipe-legende-jours` | `pages/crm/RelancesEquipePanel.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
 | `equipe-ligne-*` | `pages/crm/RelancesEquipePanel.jsx` | 1 | `pages/RelancesSuiviPage.test.jsx` |
