@@ -2179,8 +2179,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
       makeIM(plateGeo, rackMat, plateMats, true, false),
       makeIM(socleGeo, socleMat, socleMats, true, true),
     ];
-    for (const me of meshes) if (me) sceneRoot!.add(me);
-    if (teintes && flush) marquerPoseEnPente(sceneRoot!.children, { point: new THREE.Vector3(ring[0][0], ring[0][1], dessusDalle(ring[0][0], ring[0][1])), azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg }); // ACAL1838
+    for (const me of meshes) if (me) sceneRoot!.add(me); if (teintes && flush) marquerPoseEnPente(sceneRoot!.children, { point: new THREE.Vector3(ring[0][0], ring[0][1], dessusDalle(ring[0][0], ring[0][1])), azimutDeg: pack.azimuthDeg, penteDeg: tiltDeg }); // ACAL1838
     // CALX111 — étiquettes de NUMÉRO sur les modules rendus, lues depuis le document (jamais
     // depuis l'index du tableau). Bascule « Numéroter » éteinte par défaut ⇒ aucun objet ajouté.
     poserEtiquettesNumeros({ three: TROIS_ETIQUETTES, racine: sceneRoot, panId: ctx.activeAreaId, modules: panels, matrices: panelMatsArr, zoom: deps.map?.getZoom?.() ?? null, autreZone: isOtherZone, hote: ctx.dom.areasWindowEl, repeint: () => deps.map?.triggerRepaint?.() });
