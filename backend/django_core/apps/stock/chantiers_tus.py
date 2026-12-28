@@ -30,7 +30,9 @@ def _parcourir(valeur, ids, mots):
         ids.update(valeur[cle] for cle in CITES if isinstance(valeur.get(cle), int))
         valeur = valeur.values()
     if isinstance(valeur, str):
-        mots.update(mot.upper().removeprefix('RETOUR-') for mot in _MOT.findall(valeur))
+        for mot in _MOT.findall(valeur.upper()):  # « BL-CHT-… », « RETOUR-CHT-… » : sans leurs préfixes aussi
+            parts = mot.split('-')
+            mots.update('-'.join(parts[rang:]) for rang in range(len(parts)))
     elif not isinstance(valeur, (bytes, int, float, type(None))) and hasattr(valeur, '__iter__'):
         for element in valeur:
             _parcourir(element, ids, mots)
@@ -43,7 +45,17 @@ def _motif(company, lecteur, mots):
         pk__in=lisibles.order_by().values('pk')).values_list('reference', flat=True) if mots else ()
     references = '|'.join(re.escape(r) for r in sorted(caches, key=len, reverse=True))
     return re.compile(
-        rf'(?<![\w-])(?:chantier\s+)?(?:RETOUR-)?(?:{references})(?!\w|-\w)', re.IGNORECASE) if references else None
+        r'(?<![\w-])(?:(?P<article>que\s+le|que|le|du|de|au)\s+)?(?:chantier\s+)?'
+        rf'(?:[a-z]+-)*(?:{references})(?!\w|-\w)',
+        re.IGNORECASE) if references else None
+
+
+def _un_autre(trouve):
+    """« le chantier X » → « un autre chantier », « du chantier X » → « d’un autre… »."""
+    article = trouve['article'] or ''
+    liaisons = {'que': 'qu’', 'du': 'd’', 'de': 'd’', 'au': 'à '}
+    dit = liaisons.get(article.lower()[:3].strip(), '') + autres_chantiers(1)
+    return dit[0].upper() + dit[1:] if article[:1].isupper() else dit
 
 
 def _taire(valeur, tus, motif):
@@ -54,7 +66,7 @@ def _taire(valeur, tus, motif):
     if isinstance(valeur, str):
         if motif is None or not motif.search(valeur):
             return valeur
-        return None if motif.fullmatch(valeur) else motif.sub(autres_chantiers(1), valeur)
+        return None if motif.fullmatch(valeur) else motif.sub(_un_autre, valeur)
     if isinstance(valeur, (list, tuple)):
         return [_taire(v, tus, motif) for v in valeur]
     return valeur
