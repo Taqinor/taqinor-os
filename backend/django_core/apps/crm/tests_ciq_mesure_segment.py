@@ -87,9 +87,8 @@ class _Base(TestCase):
             due_at=instant, due_date=instant.date(),
             canal=RelanceEtape.Canal.APPEL, libelle='Appel', statut='fait',
             traite_le=instant, traite_par=self.acteur)
-        if mesure_cadence._colonne_issue_disponible():
-            setattr(touche, mesure_cadence.CHAMP_ISSUE, outcome)
-            touche.save(update_fields=[mesure_cadence.CHAMP_ISSUE])
+        setattr(touche, mesure_cadence.CHAMP_ISSUE, outcome)
+        touche.save(update_fields=[mesure_cadence.CHAMP_ISSUE])
         activite = LeadActivity.objects.create(
             company=self.company, lead=lead, user=self.acteur,
             kind=LeadActivity.Kind.APPEL, body='Touche faite.',

@@ -13479,6 +13479,7 @@ components:
 - ReinitialiserMotDePasseReponse
 - ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
+- RelanceEtapeAnnulation
 - RelanceEtapeStatutEnum
 - RelanceImpayeLigne
 - RelanceLog

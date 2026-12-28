@@ -157,7 +157,7 @@ describe('ControleSuiviPanel — verdict', () => {
     expect(verdict).toHaveTextContent('À surveiller')
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, '
-      + '1 étape reportée plusieurs fois, 1 premier contact hors délai.')
+      + '1 étape reportée plusieurs fois, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », toutes les listes dans la phrase', async () => {
@@ -173,7 +173,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai.')
+      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {
@@ -689,6 +689,21 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     await attendreVerdict()
     expect(within(bloc('premier_contact_hors_delai')).getByTestId('controle-exception-ligne'))
       .toHaveTextContent('attend depuis 2 jours ouvrés')
+  })
+
+  describe('« Fiches passées au Froid » (L5S-056, ligne fixée par exemple_alerte)', () => {
+    it('la liste se rend depuis le contrat : lien du lead, date et raison servies, responsable', async () => {
+      const LIGNE = ALERTE.exceptions.mises_au_froid.lignes[0]
+      crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
+      monter()
+      await attendreVerdict()
+      expect(screen.getByTestId('controle-total-mises_au_froid')).toHaveTextContent('1')
+      const ligne = within(bloc('mises_au_froid')).getByTestId('controle-exception-ligne')
+      expect(within(ligne).getByRole('link', { name: LIGNE.lead_nom }))
+        .toHaveAttribute('href', `/crm/leads?lead=${LIGNE.lead}`)
+      expect(ligne).toHaveTextContent(`passée au Froid le 28/09 — ${LIGNE.raison}`)
+      expect(ligne).toHaveTextContent(`Responsable : ${LIGNE.owner_nom}`)
+    })
   })
 
   describe('« Standby échus » (CADV88, ligne fixée par exemple_alerte)', () => {

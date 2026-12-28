@@ -16,6 +16,8 @@ Horloge FIXE : mercredi 23/09/2026, 10 h à Casablanca.
 """
 import datetime
 import itertools
+import json
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -30,7 +32,9 @@ from testkit.time import frozen
 from apps.crm import horaires, stages, cadence_plan
 from apps.crm.cadence_reperes import (
     MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
-from apps.crm.cadence_config import CLE_APPEL_APRES_REPONSE, CLE_DEVIS, q_etape
+from apps.crm.cadence_config import (
+    CLE_APPEL_APRES_REPONSE, CLE_DECIDER_SUITE, CLE_DEVIS, q_etape,
+)
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
@@ -42,6 +46,9 @@ A_FAIRE = RelanceEtape.Statut.A_FAIRE
 ANNULEE = RelanceEtape.Statut.ANNULEE
 
 _seq = itertools.count(1)
+CONTRAT_RECONTACT = json.loads(
+    (Path(__file__).parent / 'contract_samples' / 'lead_recontact.json')
+    .read_text(encoding='utf-8'))
 
 
 class ParquerAuFroidTests(TestCase):
@@ -729,3 +736,45 @@ class AnnulerLeFroidTests(TestCase):
                 self.assertEqual(len(self._rouvrir()), nombre)
             mesures.append(len(requetes))
         self.assertEqual(mesures[1], mesures[2])
+
+
+class RemiseEnSuiviTests(TestCase):
+    """L5S-057 — ``POST leads/<id>/recontact/`` avec ``canal: reprise``."""
+
+    setUp = ParquerAuFroidTests.setUp
+    _appels = ParquerAuFroidTests._appels
+
+    def _recontact(self, **corps):
+        return self.api.post(f'/api/django/crm/leads/{self.lead.pk}/recontact/',
+                             {'canal': 'reprise', **corps}, format='json')
+
+    def _au_froid(self):
+        cadence_plan.cloturer_cadence(self.lead, self.acteur, 'contact')
+
+    def test_froid_vers_contacte_avec_une_seule_etape(self):
+        self._au_froid()
+        res = self._recontact(note='À revoir avec lui.')
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(res.data, CONTRAT_RECONTACT['exemple_reprise'])
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.CONTACTED)
+        [etape] = self.lead.relance_etapes.filter(statut=A_FAIRE)
+        self.assertEqual(etape.cle, CLE_DECIDER_SUITE)
+        [ligne] = self.lead.activites.filter(body__startswith='Remise en suivi')
+        self.assertEqual(ligne.user, self.acteur)
+        self.assertIn('Note : À revoir avec lui.', ligne.body)
+        self.assertFalse(self.lead.activites.filter(
+            body__icontains='recontacté').exists())
+
+    def test_les_refus_restent_des_409(self):
+        self.assertEqual(self._recontact().status_code, 409)  # hors Froid
+        self._au_froid()
+        for champs in ({'perdu': True}, {'is_archived': True},
+                       {'ne_plus_contacter': True}, {'stage': stages.SIGNED}):
+            with self.subTest(champs=champs):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    **{'perdu': False, 'is_archived': False,
+                       'ne_plus_contacter': False, 'stage': stages.COLD,
+                       **champs})
+                res = self._recontact()
+                self.assertEqual(res.status_code, 409, res.content)

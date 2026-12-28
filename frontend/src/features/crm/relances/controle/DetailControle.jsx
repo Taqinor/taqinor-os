@@ -112,6 +112,14 @@ const LISTES = [
     detail: (l) => (l.attend_depuis_heures == null ? ''
       : `attend depuis ${dureeAttente(l.attend_depuis_heures)}`),
   },
+  {
+    // L5S-056 — fiches passées au Froid par le suivi (date et raison SERVIES).
+    cle: 'mises_au_froid',
+    titre: () => 'Fiches passées au Froid',
+    tone: 'warning',
+    detail: (l) => [l.date ? `passée au Froid le ${jjmm(l.date)}` : '', l.raison ?? '']
+      .filter(Boolean).join(' — '),
+  },
 ]
 
 function LigneException({ liste, ligne, navigate }) {

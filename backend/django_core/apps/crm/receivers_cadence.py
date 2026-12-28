@@ -101,6 +101,92 @@ def _arreter_cadence_on_devis_accepted(sender, devis, user, ancien_statut,
                        getattr(devis, 'pk', '?'), exc_info=True)
 
 
+def _ouvrir_suivi_de_proposition(lead, devis, user):
+    """Arrête la prise de contact puis démarre le suivi de proposition."""
+    # RELANCE-SUITE (08/09/2026) — l'envoi ferme aussi l'étape générique
+    # « préparer et envoyer le devis » / « appeler le client » devenue
+    # sans objet : le plan après-devis prend la suite.
+    arreter_cadence(lead, user=user, motif='devis envoyé',
+                    cadences=['contact', 'generique'])
+    # SUIVI E1 (30/09/2026) — l'étape « Préparer le devis modifié »
+    # encore ouverte a rempli son office : le devis modifié part.
+    if annuler_etapes_moteur_ouvertes(lead, CLE_DEVIS_MODIFIE,
+                                      note='devis envoyé'):
+        # SUIVI I6 — l'annulation passe par un ``update()`` : sans
+        # recalage, ``relance_date`` pointait encore sur l'étape annulée
+        # quand elle était la plus proche (``initialiser_plan_relance``
+        # ne l'avance que si elle est plus TARDIVE que sa première
+        # touche).
+        _recaler_file(lead, user)
+    # SUIVI E1 — seuls les BARREAUX du protocole après-devis sont « un
+    # suivi en cours » : une étape de VISITE ouverte (planifier,
+    # confirmer, débrief — cadence `apres_devis`, devis souvent NULL, donc
+    # jamais écartée par `.exclude(devis_id=…)`) bloquait le démarrage du
+    # suivi de proposition, et le devis partait sans aucune relance.
+    barreaux_ouverts = lead.relance_etapes.filter(
+        cadence='apres_devis', statut='a_faire').exclude(q_visite())
+    deja = barreaux_ouverts.exclude(devis_id=devis.pk).first()
+    # QJR561 — la RÉVISION envoyée reprend le suivi de la version qu'elle
+    # remplace : les barreaux ouverts des prédécesseurs (sélecteur ventes,
+    # jamais ses modèles) sont RE-POINTÉS sur ce devis, sans redater. La
+    # branche « aucune seconde série » reste pour un AUTRE devis du lead.
+    if deja is not None and deja.devis_id:
+        from apps.ventes.selectors import (
+            devis_predecesseurs_revision_ids)
+        predecesseurs = devis_predecesseurs_revision_ids(devis)
+        if deja.devis_id in predecesseurs:
+            barreaux_ouverts.filter(
+                devis_id__in=predecesseurs).update(devis_id=devis.pk)
+            creer_activite(
+                company=lead.company, lead=lead, user=user,
+                kind=LeadActivity.Kind.NOTE,
+                body=('Suivi repris sur la révision '
+                      f'{getattr(devis, "reference", "") or "?"}.'))
+            deja = barreaux_ouverts.exclude(devis_id=devis.pk).first()
+            if deja is None:
+                return
+    if deja is not None:
+        reference = getattr(deja.devis, 'reference', '') or '?'
+        creer_activite(
+            company=lead.company, lead=lead, user=user,
+            kind=LeadActivity.Kind.NOTE,
+            body=('Cadence après devis déjà en cours pour '
+                  f'{reference} — aucune seconde série lancée.'))
+        return
+    # QJR660 (décision fondateur 01/10/2026) — le MÊME devis déjà suivi
+    # (corrigé sur place, D-QJR5-1) garde la cadence d'ORIGINE, ancrée sur
+    # son premier envoi : rien n'est proposé, rien n'est redaté.
+    if barreaux_ouverts.filter(devis_id=devis.pk).exists():
+        return
+    etapes = initialiser_plan_relance(
+        lead, user, cadence='apres_devis',
+        depart=getattr(devis, 'date_envoi', None), devis=devis)
+    # M2 (revue Fable 07/09/2026) — société sans gabarit après-devis (ou
+    # barreaux tous écartés) : le plan est vide et la prise de contact
+    # vient d'être arrêtée — sans filet, le lead sortait de toutes les
+    # files. L'étape générique tient l'invariant Froid-ou-Signé.
+    if not any(getattr(e, 'statut', '') == 'a_faire' for e in etapes):
+        assurer_prochaine_etape_apres_succes(lead, user)
+
+
+def _rattraper_suite_apres_devis(lead, devis, user):
+    """L5S-051 — le suivi d'un devis envoyé n'a pas pu naître : la fiche ne
+    reste pas sans suite. Transaction neuve (la planification en panne est
+    annulée) : la prise de contact s'arrête comme prévu, puis le filet pose
+    « Décider la suite » (rien si une étape reste ouverte ou si la fiche est
+    close)."""
+    try:
+        with transaction.atomic():
+            arreter_cadence(lead, user=user, motif='devis envoyé',
+                            cadences=['contact', 'generique'])
+            assurer_prochaine_etape_apres_succes(
+                lead, user, cle=CLE_DECIDER_SUITE, avec_plan_devis=False)
+    except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+        logger.warning(
+            'L5S-051: « Décider la suite » non posée (devis #%s)',
+            getattr(devis, 'pk', '?'), exc_info=True)
+
+
 def _planifier_apres_devis_on_devis_sent(sender, devis, user, ancien_statut,
                                          **kwargs):
     """MRY7 — L'ENVOI d'un devis bascule le lead sur la cadence « après devis ».
@@ -115,7 +201,9 @@ def _planifier_apres_devis_on_devis_sent(sender, devis, user, ancien_statut,
     séries de messages parallèles pour un seul dossier. Le fait est journalisé
     plutôt que silencieux.
 
-    Best-effort : ne fait jamais retomber un envoi déjà acté."""
+    Best-effort : ne fait jamais retomber un envoi déjà acté. L5S-051 — une
+    panne de la planification pose « Décider la suite »
+    (``_rattraper_suite_apres_devis``)."""
     lead_id = getattr(devis, 'lead_id', None)
     if not lead_id:
         return
@@ -130,73 +218,19 @@ def _planifier_apres_devis_on_devis_sent(sender, devis, user, ancien_statut,
         # cadence de relance commerciale ne s'ouvre ; une seule tâche
         # interne « faire signer l'avenant » est posée. Prédécesseurs lus
         # par les sélecteurs ventes (jamais ses modèles).
-        if _a_un_predecesseur_accepte(devis):
-            poser_tache_avenant(lead, devis, user)
-            return
-        # RELANCE-SUITE (08/09/2026) — l'envoi ferme aussi l'étape générique
-        # « préparer et envoyer le devis » / « appeler le client » devenue
-        # sans objet : le plan après-devis prend la suite.
-        arreter_cadence(lead, user=user, motif='devis envoyé',
-                        cadences=['contact', 'generique'])
-        # SUIVI E1 (30/09/2026) — l'étape « Préparer le devis modifié »
-        # encore ouverte a rempli son office : le devis modifié part.
-        if annuler_etapes_moteur_ouvertes(lead, CLE_DEVIS_MODIFIE,
-                                          note='devis envoyé'):
-            # SUIVI I6 — l'annulation passe par un ``update()`` : sans
-            # recalage, ``relance_date`` pointait encore sur l'étape annulée
-            # quand elle était la plus proche (``initialiser_plan_relance``
-            # ne l'avance que si elle est plus TARDIVE que sa première
-            # touche).
-            _recaler_file(lead, user)
-        # SUIVI E1 — seuls les BARREAUX du protocole après-devis sont « un
-        # suivi en cours » : une étape de VISITE ouverte (planifier,
-        # confirmer, débrief — cadence `apres_devis`, devis souvent NULL, donc
-        # jamais écartée par `.exclude(devis_id=…)`) bloquait le démarrage du
-        # suivi de proposition, et le devis partait sans aucune relance.
-        barreaux_ouverts = lead.relance_etapes.filter(
-            cadence='apres_devis', statut='a_faire').exclude(q_visite())
-        deja = barreaux_ouverts.exclude(devis_id=devis.pk).first()
-        # QJR561 — la RÉVISION envoyée reprend le suivi de la version qu'elle
-        # remplace : les barreaux ouverts des prédécesseurs (sélecteur ventes,
-        # jamais ses modèles) sont RE-POINTÉS sur ce devis, sans redater. La
-        # branche « aucune seconde série » reste pour un AUTRE devis du lead.
-        if deja is not None and deja.devis_id:
-            from apps.ventes.selectors import (
-                devis_predecesseurs_revision_ids)
-            predecesseurs = devis_predecesseurs_revision_ids(devis)
-            if deja.devis_id in predecesseurs:
-                barreaux_ouverts.filter(
-                    devis_id__in=predecesseurs).update(devis_id=devis.pk)
-                creer_activite(
-                    company=lead.company, lead=lead, user=user,
-                    kind=LeadActivity.Kind.NOTE,
-                    body=('Suivi repris sur la révision '
-                          f'{getattr(devis, "reference", "") or "?"}.'))
-                deja = barreaux_ouverts.exclude(devis_id=devis.pk).first()
-                if deja is None:
-                    return
-        if deja is not None:
-            reference = getattr(deja.devis, 'reference', '') or '?'
-            creer_activite(
-                company=lead.company, lead=lead, user=user,
-                kind=LeadActivity.Kind.NOTE,
-                body=('Cadence après devis déjà en cours pour '
-                      f'{reference} — aucune seconde série lancée.'))
-            return
-        # QJR660 (décision fondateur 01/10/2026) — le MÊME devis déjà suivi
-        # (corrigé sur place, D-QJR5-1) garde la cadence d'ORIGINE, ancrée sur
-        # son premier envoi : rien n'est proposé, rien n'est redaté.
-        if barreaux_ouverts.filter(devis_id=devis.pk).exists():
-            return
-        etapes = initialiser_plan_relance(
-            lead, user, cadence='apres_devis',
-            depart=getattr(devis, 'date_envoi', None), devis=devis)
-        # M2 (revue Fable 07/09/2026) — société sans gabarit après-devis (ou
-        # barreaux tous écartés) : le plan est vide et la prise de contact
-        # vient d'être arrêtée — sans filet, le lead sortait de toutes les
-        # files. L'étape générique tient l'invariant Froid-ou-Signé.
-        if not any(getattr(e, 'statut', '') == 'a_faire' for e in etapes):
-            assurer_prochaine_etape_apres_succes(lead, user)
+        # L5S-051 — la lecture du prédécesseur et la tâche d'avenant sont
+        # DANS le rattrapage : leur panne aussi pose « Décider la suite ».
+        try:
+            with transaction.atomic():
+                if _a_un_predecesseur_accepte(devis):
+                    poser_tache_avenant(lead, devis, user)
+                else:
+                    _ouvrir_suivi_de_proposition(lead, devis, user)
+        except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
+            logger.warning(
+                "MRY7: cadence après devis non planifiée (devis #%s)",
+                getattr(devis, 'pk', '?'), exc_info=True)
+            _rattraper_suite_apres_devis(lead, devis, user)
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(
             "MRY7: cadence après devis non planifiée (devis #%s)",

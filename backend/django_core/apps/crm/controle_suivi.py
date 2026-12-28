@@ -367,6 +367,13 @@ def etapes_echues_des_leads(lead_ids, company, today):
                 .select_related('lead'))
 
 
+def etape_datee_avant(etape, instant):
+    """L5S-045 — l'étape était-elle datée AVANT ``instant`` ? Sert au recalage
+    d'un plan après un report, pour garder l'ordre des étapes entre elles ;
+    l'échéance d'une étape ne se compare qu'ICI (ALEA43)."""
+    return etape.due_at < instant
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors
@@ -898,6 +905,12 @@ def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
     return lignes
 
 
+#: L5S-049 — LA phrase qui définit ``cadence_plan.ISSUES_CLIENT_JOINT``, servie
+#: à côté du nombre par le contrôle ET par ``kpi_cadences``.
+DEFINITION_JOINT = (
+    'Un client est « joint » quand il a répondu : issue « joint », '
+    '« intéressé » ou « visite acceptée ».')
+
 #: CADV65 — fenêtres de la cohorte hebdomadaire (conception v4 §7.7) : « joint
 #: en 14 jours », « chiffré en 21 jours » après la création du lead.
 COHORTE_JOINT_JOURS = 14
@@ -996,7 +1009,8 @@ def controle_vide(raison):
             'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
             'sans_prochaine_etape': {'total': 0, 'lignes': []},
             'standby_echus': {'total': 0, 'lignes': []},
-            'premier_contact_hors_delai': {'total': 0, 'lignes': []}},
+            'premier_contact_hors_delai': {'total': 0, 'lignes': []},
+            'mises_au_froid': {'total': 0, 'lignes': []}},
         'par_type': [],
         'premier_contact': {'nouveaux': 0, 'dans_le_delai': 0,
                             'mediane_minutes': None, 'delai_heures': None,
@@ -1004,6 +1018,7 @@ def controle_vide(raison):
         'resultats': {'visites_planifiees': 0, 'devis_envoyes': 0,
                       'devis_acceptes': 0},
         'cohorte_hebdo': [],
+        'definition_joint': DEFINITION_JOINT,
         'raison': raison,
     }
 
@@ -1036,7 +1051,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     from authentication.scoping import scope_queryset
     from core.dates import aujourd_hui_local
 
-    from . import cadence_absence, horaires
+    from . import cadence_absence, controle_listes, horaires
     from .models import Lead, RelanceEtape
     from .leads_premier_contact import lead_sla_hours
 
@@ -1116,6 +1131,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             'premier_contact_hors_delai': _liste(hors_delai, owner),
             'standby_echus': _liste(
                 _standby_echus(standby, today, absences, ouvres), owner),
+            'mises_au_froid': _liste(controle_listes.mises_au_froid(
+                company, portee_ids, today), owner),
         }
         retard_alerte = any(
             ligne['jours_de_retard'] >= RETARD_ALERTE_JOURS
@@ -1130,7 +1147,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
               or exceptions['reports']['plusieurs_fois']):
             niveau = NIVEAU_ATTENTION
         elif (not any(case['du'] for case in cases.values())
-              and not exceptions['reports']['total']):
+              and not exceptions['reports']['total']
+              and not exceptions['mises_au_froid']['total']):
             niveau = NIVEAU_VIDE
         else:
             niveau = NIVEAU_OK
@@ -1205,6 +1223,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         'resultats': _resultats(company, portee, owner, debut),
         # CADV65 — additif : la cohorte hebdomadaire (créés → joints → devis).
         'cohorte_hebdo': _cohorte_hebdo(company, portee, owner, debut),
+        'definition_joint': DEFINITION_JOINT,
         # L5S-043 — servi ; seul ``controle_vide`` porte une raison.
         'raison': None,
     }

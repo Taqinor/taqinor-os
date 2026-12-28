@@ -110,7 +110,7 @@ describe('phraseExceptions', () => {
   it('reprend les cinq listes de l\'exemple, retards d\'abord', () => {
     expect(phraseExceptions(CONTROLE.exceptions, 'attention')).toBe(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, '
-      + '1 étape reportée plusieurs fois, 1 premier contact hors délai.')
+      + '1 étape reportée plusieurs fois, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('accorde le singulier (« 1 étape en retard ») et le pluriel des tâches', () => {
@@ -161,6 +161,14 @@ describe('phraseExceptions', () => {
     const somme = (liste) => liste.reduce((a, b) => a + b, 0)
     expect(somme(dits)).toBe(somme(totaux))
     expect(phraseExceptions(exceptions, 'alerte')).toContain('1 standby échu')
+  })
+
+  it('dit les fiches passées au Froid, au singulier et au pluriel (L5S-056)', () => {
+    const froid = (total) => phraseExceptions(
+      { ...VIDE.exceptions, mises_au_froid: { total, lignes: [] } }, 'attention')
+    expect(froid(1)).toBe('1 fiche passée au Froid.')
+    expect(froid(2)).toBe('2 fiches passées au Froid.')
+    expect(froid(0)).toBe('')
   })
 
   it('accorde les standby échus au pluriel', () => {
