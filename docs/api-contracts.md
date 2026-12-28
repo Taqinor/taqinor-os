@@ -152,8 +152,6 @@
     detail:texte, gps_lat:texte, gps_lng:texte, precision:inconnu
 - frontend/src/api/crmApi.js :: restaurerCorbeille -> /api/django/core/corbeille/<>/restaurer
     record:inconnu, restored:booleen
-- frontend/src/api/crmApi.js :: resumeAssocie -> /api/django/crm/leads/<>/resume-associe
-    accord_client:liste, contact_secondaire_telephone:liste, detail:texte, devis_id:liste, message:inconnu, phone:inconnu, wa_url:inconnu
 - frontend/src/api/crmApi.js :: savePermanences -> /api/django/crm/dispatch/permanences/<>
     equipe:inconnu, permanences:liste
 - frontend/src/api/crmApi.js :: saveReglagesDispatch -> /api/django/crm/dispatch/reglages/<>
