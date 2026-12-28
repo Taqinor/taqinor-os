@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Maximize2 } from 'lucide-react'
+import { ArrowDownToLine, Maximize } from 'lucide-react'
 import Vignette from './Vignettes'
 
 /* ACAL1726 — la colonne d'APERÇU de l'étape Documents (maquette v2 `Documents.dc.html`, 320 px) : la feuille du
@@ -97,13 +97,13 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             {carte.apercu ? (
               <button type="button" className="cdoc-bouton" disabled={!carte.disponible}
                 data-testid={`cal-docs-apercu-${carte.cle}`} onClick={() => onApercu(carte)}>
-                <Maximize2 size={16} aria-hidden="true" />Aperçu
+                <Maximize size={16} aria-hidden="true" />Aperçu
               </button>
             ) : null}
             <button type="button" className="cdoc-bouton cdoc-bouton-marine" disabled={!carte.disponible || enCours}
               aria-busy={enCours || undefined} data-testid={`cal-docs-colonne-telecharger-${carte.cle}`}
               onClick={() => onTelecharger(carte)}>
-              <Download size={16} aria-hidden="true" />Télécharger
+              <ArrowDownToLine size={16} aria-hidden="true" />Télécharger
             </button>
           </div>
         </div>

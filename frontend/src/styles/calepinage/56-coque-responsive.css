@@ -201,7 +201,7 @@
    cadre de 796 px (`.cal-coque-plein`, seul à défiler) et le cadre coupait un bouton en deux. Sous 960 px de haut la carte se
    compacte (marges, interlignes, lignes à régler sans hauteur mini) ; aucun texte n'est retiré, aucune hauteur n'est fixée. */
 @media (min-width: 1301px) and (max-height: 960px) {
-  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 14px 20px 14px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
+  .cdoc-ecran .cdoc-pret { flex-grow: 1; gap: 5px; padding: 14px 24px 14px; } /* B74 — la carte descend jusqu'au bas du cadre, comme la maquette */
   .cdoc-ecran .cdoc-groupes { gap: 4px; }
   .cdoc-ecran .cdoc-groupe { gap: 3px; }
   .cdoc-ecran .cdoc-ligne[data-etat='a_regler'], .cdoc-ecran .cdoc-ligne[data-etat='bloquant'] { min-height: 0; padding-block: 0; }
@@ -2373,14 +2373,14 @@
   align-items: center;
   padding: 0 10px;
   border-radius: 13px;
-  background: var(--cal-flottante-dense);
+  background: color-mix(in srgb, var(--cal-surface) 92%, transparent);
   box-shadow: var(--cal-ombre-flottante);
   font: 600 0.8125rem var(--font-brand);
   color: var(--cal-texte-1);
 }
 .cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
 .cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
-.cal-tel-cote-largeur { right: 24px; top: 138px; }
+.cal-tel-cote-largeur { right: 48px; top: 138px; }
 
 /* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
 .cal-tel-entete {
@@ -2395,7 +2395,7 @@
   gap: 6px;
   padding: 0 8px 0 4px;
   border-radius: var(--cal-rayon-outils);
-  background: var(--cal-flottante);
+  background: color-mix(in srgb, var(--cal-surface) 88%, transparent);
   border: 1px solid var(--cal-flottante-filet);
   box-shadow: var(--cal-ombre-flottante);
   -webkit-backdrop-filter: var(--cal-flou);
@@ -2475,7 +2475,7 @@
 .cal-tel-section { display: flex; flex-direction: column; gap: 8px; }
 .cal-tel-titre-ligne { display: flex; align-items: baseline; justify-content: space-between; }
 .cal-tel-h { margin: 0; font-family: var(--cal-police-titre); font-weight: 600; font-size: 1.25rem; line-height: normal; letter-spacing: -0.01em; }
-.cal-tel-compte { font-size: 0.875rem; color: var(--cal-texte-2); }
+.cal-tel-compte { font-size: 0.875rem; line-height: 1.3; color: var(--cal-texte-2); }
 .cal-tel-compte b { font: 700 0.9375rem var(--cal-police-titre, var(--font-display)); color: var(--cal-texte-1); }
 /* Un trait doré par genre de photo servi : pris = or, à prendre = piste. */
 .cal-tel-barre { display: flex; gap: 3px; }
@@ -2561,12 +2561,12 @@
 
 .cal-tel-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .cal-tel-champ { display: flex; flex-direction: column; gap: 4px; }
-.cal-tel-libelle { font-size: 0.8125rem; color: var(--cal-texte-2); }
+.cal-tel-libelle { font-size: 0.8125rem; line-height: 1.3; color: var(--cal-texte-2); }
 .cal-tel-saisie {
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 48px;
+  height: 50px;
   padding: 0 14px;
   box-sizing: border-box;
   background: var(--cal-surface);
@@ -2625,11 +2625,11 @@
   border: 1px solid var(--cal-filet);
   box-shadow: var(--cal-ombre-posee);
 }
-.cal-tel-carte { display: flex; flex-direction: column; gap: 8px; padding: 4px 8px 4px 14px; }
+.cal-tel-carte { display: flex; flex-direction: column; gap: 8px; padding: 10px 8px 10px 14px; }
 .cal-tel-carte + .cal-tel-carte {
   background: linear-gradient(var(--cal-filet), var(--cal-filet)) 14px 0 / calc(100% - 28px) 1px no-repeat;
 }
-.cal-tel-carte-ligne { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.cal-tel-carte-ligne { display: flex; align-items: center; gap: 12px; min-height: 44px; }
 .cal-tel-carte-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .cal-tel-valeur {
   display: flex;
@@ -2640,6 +2640,7 @@
   font-family: var(--cal-police-titre, var(--font-display));
   font-weight: 700;
   font-size: 1.25rem;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
 .cal-tel-provenance { display: flex; align-items: center; gap: 4px; font: 500 0.8125rem var(--cal-police-texte); letter-spacing: 0; color: var(--cal-texte-2); }
@@ -2662,6 +2663,7 @@
 .cal-tel-boussole-nord { fill: var(--cal-refus); }
 .cal-tel-boussole-sud { fill: var(--cal-texte-3); }
 .cal-tel-aide { margin: 0; font-size: 0.875rem; color: var(--cal-texte-2); }
+.cal-tel-aide-fine { font-size: 0.75rem; line-height: 1.5; }
 /* Lot 40 (ACAL1836) — les explications des cotes reprises, repliées derrière un « ? » de 44 px (Telephone.dc.html). */
 .cal-tel-explication > summary { list-style: none; }
 .cal-tel-explication > summary::-webkit-details-marker { display: none; }
@@ -2721,7 +2723,7 @@
   justify-content: center;
   gap: 6px;
   box-sizing: border-box;
-  height: 54px;
+  height: 56px;
   padding: 0 18px;
   border: 1px solid var(--cal-tel-bord-bouton);
   border-radius: 15px;
@@ -2944,7 +2946,7 @@
 .cal-coque[data-presentation='1'] .cal-client-puce,
 .cal-tel .cal-client-puce { top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); }
 .cal-coque[data-presentation='1'] .cal-tel-pied,
-.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+.cal-tel .cal-client-corps ~ .cal-tel-pied { padding-bottom: max(18px, env(safe-area-inset-bottom)); }
 /* La feuille du bas : papier, rayon 26 qui recouvre le pied de la scène, ombre vers le haut. */
 .cal-client-corps {
   position: relative;
@@ -3009,7 +3011,7 @@
 .cal-client-nuit {
   position: relative;
   box-sizing: border-box;
-  padding: 16px 20px;
+  padding: 16px 20px 13px;
   border-radius: var(--cal-rayon-carte);
   background: var(--color-encre);
   color: var(--app-tile-glyph);
@@ -3040,16 +3042,18 @@
   font-weight: 600;
 }
 .cal-client-pilule i { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
-.cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); color: var(--cal-bulle-texte); }
-.cal-client-marine-filet { height: 1px; margin: 10px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
+.cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); line-height: 1.3; color: var(--cal-bulle-texte); }
+.cal-client-marine-filet { height: 1px; margin: 12px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
 /* ACAL1837 / ACAL1838 — deux moitiés ; un libellé long (« …, sans la batterie du devis ») élargit sa colonne : deux lignes, pas trois. */
 .cal-client-marine-grille { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content); gap: 14px; }
 .cal-client-marine-chiffre { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cal-client-marine-valeur { font: 700 1.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.02em; white-space: nowrap; }
 /* Une valeur en mots (« calcul en cours ») passe à la ligne : jamais tronquée à 390 px. */
 .cal-client-marine-valeur-texte { white-space: normal; font-size: 1.25rem; line-height: 1.15; }
-.cal-client-marine-valeur small { font: 500 1rem var(--font-brand); letter-spacing: 0; color: var(--cal-bulle-texte); }
+.cal-client-marine-valeur small { font: 500 1rem var(--font-brand); line-height: 1; letter-spacing: 0; color: var(--cal-bulle-texte); }
 .cal-client-marine-libelle { font-size: 0.875rem; line-height: 1.3; color: var(--cal-bulle-texte); }
+/* L92M (ACAL1837) — une mention seule garde les deux lignes de la maquette : la feuille ne glisse pas (haut à y 426). */
+.cal-client-nuit + .cal-client-mention:last-child { min-height: 3em; }
 .cal-client-mention { margin: 0; padding: 0 4px; font-size: 0.75rem; line-height: 1.5; color: var(--cal-texte-2); }
 /* H2 — la 3D n'a pas démarré (atelier en échec de chargement) : dit en bas de la scène, le toit enregistré reste. */
 .cal-client-repli-retard {
@@ -3091,17 +3095,17 @@
     box-shadow: 0 22px 54px color-mix(in srgb, var(--color-encre) 36%, transparent);
   }
   .cal-client-marine-tete { display: contents; }
-  .cal-client-marine-sur { order: 0; font-size: 0.875rem; font-weight: 500; color: var(--cal-bulle-texte); }
+  .cal-client-marine-sur { order: 0; font-size: 0.875rem; line-height: 1.3; font-weight: 500; color: var(--cal-bulle-texte); }
   .cal-client-marine-gros { order: 1; margin-top: 4px; font-size: 4.5rem; letter-spacing: -0.03em; }
   .cal-client-marine-unite { order: 2; margin-top: 6px; font-size: 1.125rem; }
   .cal-client-pilule { order: 3; align-self: flex-start; height: 26px; margin-top: 14px; padding: 0 11px; border-radius: 13px; }
-  .cal-client-marine-filet { margin: 16px 0; }
+  .cal-client-marine-filet { margin: 22px 0; }
   .cal-client-marine-grille { gap: 18px; }
   .cal-client-marine-valeur { font-size: 2.5rem; }
   /* ACAL2023 — une valeur en mots (« calcul en cours ») garde sa taille de texte au bureau : à 2,5 rem « calcul » ne tenait plus dans la colonne (≈ 150 px) de la carte à `overflow: hidden`. */
   .cal-client-marine-valeur-texte { font-size: 1.25rem; }
   .cal-client-marine-valeur small { font-size: 1.25rem; }
-  .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+  .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
   .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }
   .cal-client-soleil-reperes { display: flex; justify-content: space-between; margin-top: 10px; font-size: 0.75rem; color: var(--cal-texte-3); }
   .cal-client-soleil-reperes span[data-courant] { font-weight: 700; color: var(--cal-texte-1); }
@@ -3175,8 +3179,8 @@
   /* La barre du soleil, pleine largeur en bas (1384 × 76 à 1440) : lecture · « Soleil · 21 juin · 12 h » · curseur et repères · saison. */
   .cal-coque .cal-client-soleil {
     position: absolute; left: 28px; right: 28px; bottom: 28px; height: 76px; box-sizing: border-box; z-index: calc(var(--z-base) + 13);
-    grid-template-columns: 50px 158px minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
-    border-radius: var(--cal-rayon-carte); background: var(--cal-flottante-dense); border: 1px solid var(--cal-flottante-filet);
+    grid-template-columns: 50px minmax(118px, max-content) minmax(0, 1fr) auto; grid-template-rows: auto; column-gap: 20px; row-gap: 0; padding: 0 18px 0 14px;
+    border-radius: var(--cal-rayon-carte); background: color-mix(in srgb, var(--cal-flottante-dense) 97.8%, transparent); border: 1px solid var(--cal-flottante-filet);
     box-shadow: var(--cal-ombre-outils); -webkit-backdrop-filter: var(--cal-flou); backdrop-filter: var(--cal-flou);
   }
   .cal-coque .cal-client-soleil-lecture { grid-row: 1; width: 50px; height: 50px; border-radius: var(--cal-rayon-piece); }

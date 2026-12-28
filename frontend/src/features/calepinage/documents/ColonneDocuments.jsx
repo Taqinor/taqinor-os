@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link, useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, Info } from 'lucide-react'
+import { ArrowDownToLine, Info } from 'lucide-react'
 import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
@@ -226,7 +226,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
       <button type="button" className="cdoc-icone" disabled={!disponible || enCours} aria-busy={enCours || undefined}
         aria-label={`Télécharger : ${carte.titre}`} title="Télécharger"
         data-testid={`cal-docs-telecharger-${carte.cle}`} onClick={() => onTelecharger(carte)}>
-        <Download size={20} aria-hidden="true" />
+        <ArrowDownToLine size={20} aria-hidden="true" />
       </button>
     </article>
   )

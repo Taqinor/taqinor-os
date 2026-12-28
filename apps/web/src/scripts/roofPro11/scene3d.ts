@@ -57,7 +57,7 @@ import { boiteObstacle, selonLaVue, NOM_DALLE, obstaclesSurLeToit, pansDuToit, c
 import { poseMasqueeSurCoque, celluleDessinee } from './poseMasquee'; // ACAL1945
 import { shapeToEnu, shapeFromEnu, enuAzimuthDeg, enuVertexAverage, outwardEdgeAzimuthDeg } from './roofShapeEnu'; import { decoupeCroupes } from './croupes'; import { findReflexVertexIndex, splitIntoConvexWings } from './ailes'; // E110-6
 import { etiquettesChaines, calqueElectriqueVisible, brancherCalqueElectrique, pastillesEcran } from './electrique3d'; // ACAL1944 ; T4-X7-015
-import { autresPansENU, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
+import { autresPansENU, ombreAuPied, avantToit, ECLAT_TOIT, materiauxOuvertures, hauteurMurClient, teintesBatiment, eclatPresentation, TEINTES_PRESENTATION, jeuDeLaScene, cadreOmbreClient, solOmbreClient, ombresObstacles } from './jeuPresentation'; // ACAL1839 ; lot 8
 import { geometrieJupe } from './jupePignon'; import { creerDalleVivante } from './dalleVivante'; // ACAL1839 ; dalle vivante (glissé d'un coin)
 import { cibleVue } from './vuesCamera'; // ACAL1839 (suite) — d'où l'on regarde la maison montrée au client
 import { enPresentation, montreALEtape, surEtape, surPresentation } from './presentationCarte'; import { noterSceneDessinee } from './repriseContexteGl'; // ACAL1839 ; suites v2 — l'étape
@@ -2599,7 +2599,7 @@ export function createScene3d(ctx: Ctx, deps: Scene3dDeps): Scene3d {
 
     attacherCoucheElectrique(); // CALX219 câblage — la couche électrique revient sur la scène
     if (scene) poignees3d.poser(scene, !readOnly && ctx.closed ? ctx.vertices : [], pack.origin, wallH); // ACAL1185
-    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
+    for (const m of [...construireMaillagesPose(ctx.surfacesPose, pack.origin, readOnly), ...solOmbreClient(opts, shadowRings, wallH), ...ombreAuPied(jeuScene(), shadowRings)]) sceneRoot!.add(m); // CALX124 — surfaces de pose : volumes et ombres portées ; aucune surface ⇒ rien d'ajouté ; lot 8 — sol qui reçoit les ombres (lien de confiance)
     map.triggerRepaint();
   }
 

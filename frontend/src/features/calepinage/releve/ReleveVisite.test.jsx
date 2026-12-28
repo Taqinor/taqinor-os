@@ -136,8 +136,11 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
 
   // Lot 69 — cap 160° enregistré « 340° » : le haut du téléphone vise le faîte et le pan regarde à l'opposé (ACAL516,
   // convention de `SaisiePente`). L'écran ne disait pas comment tenir l'appareil.
-  it('« Le toit regarde vers » dit comment tenir le téléphone, comme la saisie de la pente', async () => {
+  it('« Le toit regarde vers » dit comment tenir le téléphone dès qu’on touche « Boussole » (L92M : la carte garde la hauteur de la maquette)', async () => {
     rendre()
+    const bouton = await screen.findByTestId('releve-orientation-bouton')
+    expect(screen.queryByTestId('releve-azimut-aide')).toBeNull()
+    fireEvent.click(bouton)
     expect(await screen.findByTestId('releve-orientation'))
       .toHaveTextContent('Posez le téléphone à plat sur le toit, le haut vers le faîte.')
     expect(mesureDuCapteur({ betaDeg: 22, gammaDeg: 0 }, { azimutDeg: 160 }).azimutDeg).toBe(340)
@@ -237,6 +240,12 @@ describe('ACAL1836 — les cibles tactiles du relevé font 44 px au moins', () =
       expect(saisie.parentElement).toHaveClass('cal-tel-saisie')
       expect(getComputedStyle(saisie).minHeight).toBe('44px')
       expect(getComputedStyle(screen.getByTestId('releve-largeur')).minHeight).toBe('44px')
+      // L92M (ACAL1836) — les cotes de la maquette Telephone : cases de 50 px, rangées de 64 (10 + 44 + 10), libellés serrés.
+      expect(getComputedStyle(saisie.parentElement).height).toBe('50px')
+      const pente = screen.getByTestId('releve-pente')
+      expect(getComputedStyle(pente).padding).toBe('10px 8px 10px 14px')
+      expect(getComputedStyle(pente.querySelector('.cal-tel-carte-ligne')).minHeight).toBe('44px')
+      expect(getComputedStyle(pente.querySelector('.cal-tel-libelle')).lineHeight).toBe('1.3')
     } finally { style.remove() }
   })
 
@@ -956,7 +965,7 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
   it('les cotes reprises du toit dessiné disent qu’elles sont vues de dessus (reprise seule, liste pan par pan, toit sans rectangle)', async () => {
     avecToit(rectangle())
     rendre()
-    expect(await screen.findByTestId('releve-cotes-reprises')).toHaveTextContent('cotes vues de dessus')
+    expect(await screen.findByTestId('releve-cotes-reprises')).toHaveTextContent('jamais mesurées (vues de dessus).')
     cleanup()
     api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
     rendre()
@@ -1066,8 +1075,8 @@ describe('Relevé de visite — la pente est celle du PAN, lue comme l’atelier
   it('un pan en pente sans provenance : « à confirmer » + l’aide « valeur de départ » ; tapée = « saisie à la main »', async () => {
     avecZone({ roofType: 'pitched', pitchDeg: 22 })
     rendre()
-    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('22° · à confirmer'))
-    expect(screen.getByTestId('releve-pente-aide')).toHaveTextContent('Valeur de départ du pan, jamais mesurée.')
+    await waitFor(() => expect(screen.getByTestId('releve-pente-valeur')).toHaveTextContent('22° · valeur de départ, à confirmer'))
+    expect(screen.queryByTestId('releve-pente-aide')).toBeNull() // sur la ligne de la valeur, comme la maquette (L92M)
     cleanup()
     avecZone({ roofType: 'pitched', pitchDeg: 18, pitchSource: { mode: 'degres', degres: 18 } })
     rendre()

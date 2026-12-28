@@ -305,7 +305,9 @@ export default function ReleveVisite() {
     const m = await lireCapteur('pente')
     if (m) majPente({ degres: m.penteDeg, capteur: true })
   }
+  const [aideBoussole, setAideBoussole] = useState(false) // L92M (ACAL1836) — la consigne vient avec le toucher, la carte garde sa hauteur
   const mesurerAzimut = async () => {
+    setAideBoussole(true)
     const m = await lireCapteur('azimut')
     if (m && m.azimutDeg !== null) {
       setAzimutDeg(String(m.azimutDeg)); setAzimutMain(''); setCapteurLu(true)
@@ -561,8 +563,8 @@ export default function ReleveVisite() {
             {/* ACAL1836 — la mention des cotes reprises se LIT sous les champs (une ligne), jamais derrière un « ? » : sans elle
                 un technicien les prend pour ses mesures. Seul le détail (pan par pan, contour non rectangle) reste replié. */}
             {reprises && (
-              <p className="cal-tel-aide" data-testid="releve-cotes-reprises">
-                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} (cotes vues de dessus).
+              <p className="cal-tel-aide cal-tel-aide-fine" data-testid="releve-cotes-reprises">
+                {nomsRepris.length === 2 ? 'Cotes reprises du toit dessiné, jamais mesurées' : `${nomsRepris[0]} reprise du toit dessiné, jamais mesurée`} ({nomsRepris.length === 2 ? 'vues' : 'vue'} de dessus).
               </p>
             )}
             {(pansNommes.length > 0 || toitSansPanRectangle) && (
@@ -611,7 +613,7 @@ export default function ReleveVisite() {
               <CarteMesure testId="releve-orientation" libelle="Le toit regarde vers"
                 valeur={direction || 'à relever'} provenance={direction && aMain ? 'saisie à la main' : null}
                 bouton="Boussole" icone={<PictoBoussole />} onBouton={mesurerAzimut}>
-                <p className="cal-tel-aide" data-testid="releve-azimut-aide">Posez le téléphone à plat sur le toit, le haut vers le faîte. La boussole peut dévier près du métal.</p>
+                {aideBoussole && <p className="cal-tel-aide" role="status" data-testid="releve-azimut-aide">Posez le téléphone à plat sur le toit, le haut vers le faîte. La boussole peut dévier près du métal.</p>}
                 {motifs.azimut && <p role="alert" className="cal-tel-aide">{motifs.azimut}</p>}
                 {manuel.azimut && (
                   <ChampDecimal id="releve-azimut-main" testId="releve-azimut-main" libelle="Orientation saisie à la main (0 = nord)" unite="°" compact

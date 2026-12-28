@@ -1158,20 +1158,30 @@ test('L92M: vue client — contexte graphique perdu : la maison revient, sinon l
   const toile = page.locator('#rp9-map canvas')
   const perdre = (rendre) => toile.evaluate(async (c, revient) => {
     const perte = c.getContext('webgl2').getExtension('WEBGL_lose_context')
+    const perdu = new Promise((dit) => { c.addEventListener('webglcontextlost', () => requestAnimationFrame(() => requestAnimationFrame(dit)), { once: true }) })
     perte.loseContext()
-    if (revient) { await new Promise((r) => { setTimeout(r, 300) }); perte.restoreContext() }
+    await perdu
+    if (revient) perte.restoreContext()
   }, rendre)
   await page.setViewportSize({ width: 390, height: 844 })
-  for (const delai of [0, 800, 1050, 4000]) {
+  // Quatre moments du chargement, chacun attendu par ce qui le définit : la toile, le style, la couche de la maison, la vue prête.
+  const couche = (id) => page.waitForFunction((c) => Boolean(window.__carte440?.()?.getLayer?.(c)), id, { timeout: 60_000 })
+  const moments = {
+    'toile posée': async () => {},
+    'style chargé': () => page.waitForFunction(() => Boolean(window.__carte440?.()?.isStyleLoaded?.()), null, { timeout: 60_000 }),
+    'couche de la maison ajoutée': () => couche('rp9-3d'),
+    'vue prête': () => expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 }),
+  }
+  for (const [moment, atteint] of Object.entries(moments)) {
     await page.goto(`/calepinage/${id}/client`)
     await toile.waitFor({ state: 'attached', timeout: 60_000 })
-    await page.waitForTimeout(delai)
+    await atteint()
     await perdre(true)
-    await expect(page.getByTestId('client-aide-geste'), `perte à ${delai} ms`).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId('client-aide-geste'), `perte, ${moment}`).toBeVisible({ timeout: 60_000 })
     await expect.poll(() => toile.evaluate((c) => {
       const gl = c.getContext('webgl2')
       return [Boolean(window.__carte440().getLayer('rp9-3d')), gl.isContextLost(), gl.drawingBufferWidth >= c.clientWidth]
-    }), { message: `perte à ${delai} ms : la maison est peinte à la taille de l’écran`, timeout: 20_000 }).toEqual([true, false, true])
+    }), { message: `perte, ${moment} : la maison est peinte à la taille de l’écran`, timeout: 20_000 }).toEqual([true, false, true])
   }
   for (const [width, height] of [[1440, 900], [390, 844]]) {
     await page.setViewportSize({ width, height })

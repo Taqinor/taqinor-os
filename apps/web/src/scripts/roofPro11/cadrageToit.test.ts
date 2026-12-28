@@ -9,7 +9,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, hauteurMurClient } from './jeuPresentation';
+import { avantToit, hauteurMurClient, ombreAuPied } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -898,6 +898,16 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(hauteurMurClient({ hauteurM: 6.4, origine: 'saisie' }, 'presentation', false)).toBe(6.4);
     expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', true)).toBe(6);
     expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'atelier', false)).toBe(6);
+    // L92M (ACAL1838) — l'ombre au pied : la vue client seule, plus large que la maison de 1,4 m, au sol, jamais une ombre portée.
+    const carre = [[0, 0], [10, 0], [10, 8], [0, 8]] as const;
+    expect(ombreAuPied('atelier', [carre])).toEqual([]);
+    const [ombre] = ombreAuPied('presentation', [carre]);
+    ombre.geometry.computeBoundingBox();
+    const b = ombre.geometry.boundingBox!;
+    expect([b.min.x, b.max.x, b.min.y, b.max.y, b.max.z].map((v) => Math.round(v * 100) / 100)).toEqual([-1.8, 11.8, -1.8, 9.8, 0.02]);
+    const teinte = ombre.geometry.getAttribute('color');
+    expect([teinte.getW(0), teinte.getW(4)].map((v) => Math.round(v * 100) / 100)).toEqual([0.42, 0]); // pleine au mur, nulle au bord
+    expect(ombre.castShadow || ombre.receiveShadow).toBe(false);
   });
   it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
     const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
