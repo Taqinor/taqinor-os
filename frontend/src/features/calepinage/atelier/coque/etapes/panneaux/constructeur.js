@@ -336,7 +336,7 @@ function lireSoleil() {
     saison: saisons.find(presse)?.dataset.sunSeason ?? null,
     lecture: lecture ? { active: presse(lecture) } : null,
     // R26-4 — allumée seulement si les modules PORTENT la teinte (`data-teinte-posee`, posé par `shadingUi.ts`)
-    carte: carte ? { active: presse(carte) && carte.dataset.teintePosee !== 'non', ...plageTeintee(carte) } : null,
+    carte: carte ? { active: presse(carte) && carte.dataset.teintePosee !== 'non', ...(presse(carte) && carte.dataset.teintePosee === 'non' ? { demandee: true } : {}), ...plageTeintee(carte) } : null,
   }
 }
 

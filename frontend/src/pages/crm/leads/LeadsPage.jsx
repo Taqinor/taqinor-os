@@ -96,6 +96,23 @@ const MOTIFS_FILE_WA = {
   'hors seau': 'hors du groupe de réactivation choisi',
 }
 
+// L5F-109 — une phrase par cause d'un lien `?lead=` qui ne mène à rien.
+function phraseEchecLien(statut) {
+  if (statut === 404) return 'Ce lead est introuvable : il a peut-être été supprimé.'
+  if (statut === 403) return 'Vous n’avez pas le droit d’ouvrir ce lead.'
+  return 'Impossible d’ouvrir ce lead pour le moment : le serveur ou le réseau ne répond pas. Rechargez la page pour réessayer.'
+}
+
+// L5F-107 — la phrase d'un échec de lecture de la liste. Un corps qui est une page HTML (proxy, serveur en panne) ne
+// s'affiche jamais : on écrit la phrase nous-mêmes, avec le code d'erreur quand on le connaît.
+function phraseEchecListe(erreur, status) {
+  const repli = 'Impossible de charger les leads.'
+  if (typeof erreur === 'string' && /^\s*</.test(erreur)) {
+    return status ? `Impossible de charger les leads (code ${status}). Réessayez dans un instant.` : repli
+  }
+  return errorMessageFrom({ response: { data: erreur, status } }, repli)
+}
+
 // LB49 — filtres persistés en SESSIONSTORAGE (plus localStorage) : l'état
 // survit aux allers-retours vers d'autres modules DANS la session ; une
 // NOUVELLE connexion repart propre → la vue rang 1 du compte s'applique.
@@ -146,7 +163,7 @@ export default function LeadsPage() {
   useDocumentTitle('Leads')
   const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { leads, leadsLoading, leadsError } = useSelector(s => s.crm)
+  const { leads, leadsLoading, leadsError, leadsErrorStatus } = useSelector(s => s.crm)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
   // rôle ci-dessous (normal=ON, manager=OFF, comportement historique inchangé).
@@ -339,7 +356,7 @@ export default function LeadsPage() {
   // depuis les chips (▲▼). L'adaptateur conserve la forme {name, state}
   // attendue par SavedViewsBar/applySavedView/buildShareUrl.
   const {
-    views: accountViews, loaded: viewsLoaded, saveView, deleteView, moveView,
+    views: accountViews, loaded: viewsLoaded, saveView, deleteView, moveView, refresh: refreshViews,
   } = useAccountViews('crm.leads')
   const savedViews = useMemo(
     () => accountViews.map((v) => ({ id: v.id, name: v.name, state: v.payload })),
@@ -351,15 +368,33 @@ export default function LeadsPage() {
     const name = await demanderSaisie('Enregistrer la vue', 'Nom de la vue enregistrée')
     if (!name) return
     const ok = await saveView(name, { filters, view })
-    if (!ok) toastError('Enregistrement impossible — ce nom existe peut-être déjà.')
+    if (!ok) toastError('Enregistrement impossible — la vue n’est pas enregistrée (nom déjà pris ou serveur injoignable).')
   }
-  const deleteSavedView = (name) => {
+  // L5F-110 — le hook rend `false` quand l'écriture échoue : on le dit, et l'écran ne change pas.
+  const deleteSavedView = async (name) => {
     const v = savedViews.find((x) => x.name === name)
-    if (v) deleteView(v.id)
+    if (v && !(await deleteView(v.id))) {
+      toastError(`La vue « ${name} » n’a pas été supprimée.`)
+      return
+    }
     // Supprimer la vue ACTIVE rend son nom mensonger — retour au libellé neutre.
-    if (name === activeViewName) setActiveViewName('Pipeline')
+    setActiveViewName((actif) => (actif === name ? 'Pipeline' : actif))
   }
-  const moveSavedView = (v, dir) => moveView(v.id, dir)
+  const moveSavedView = async (v, dir) => {
+    if (!(await moveView(v.id, dir))) toastError('L’ordre des vues n’a pas été enregistré.')
+  }
+  // L5F-110 — le hook tait une LECTURE en échec (liste vide) : à l'ouverture d'un menu sans vue, on relit pour
+  // distinguer « aucune vue » de « pas lue ».
+  const [erreurVues, setErreurVues] = useState(false)
+  const verifierVues = (ouvert) => {
+    if (!ouvert || savedViews.length > 0) return
+    crmApi.listSavedViews('crm.leads')
+      .then((r) => {
+        setErreurVues(false)
+        if ((r?.data?.results ?? r?.data)?.length) refreshViews()
+      })
+      .catch(() => setErreurVues(true))
+  }
   // LB50 — libellé du trigger du picker : « Pipeline » par défaut, le nom
   // de la vue enregistrée après application (le compteur, lui, vit toujours).
   const [activeViewName, setActiveViewName] = useState('Pipeline')
@@ -474,7 +509,8 @@ export default function LeadsPage() {
   const wantedLeadId = searchParams.get('lead')
   // Incident 02/10/2026 — repli sur la fiche elle-même quand le lead n'est
   // pas dans la liste chargée (lead ARCHIVÉ) : voir useDeepLinkedLead.
-  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading)
+  const [echecLien, setEchecLien] = useState(null)
+  const deepLead = useDeepLinkedLead(wantedLeadId, leads, leadsLoading, setEchecLien)
 
   useEffect(() => {
     if (!stageError) return undefined
@@ -935,24 +971,31 @@ export default function LeadsPage() {
       onNavigateLead={showForm ? onOpenLead : null}
     />
   )
+  // L5F-109 — lien `?lead=` sans fiche : dire pourquoi. « Fermer » retire aussi le paramètre de l'adresse.
+  const bandeauLien = !deepLead && echecLien && String(echecLien.id) === String(wantedLeadId) && (
+    <div className="lp-stage-error" role="alert" data-testid="lead-lien-echec">
+      <span>{phraseEchecLien(echecLien.statut)}</span>
+      <IconButton
+        variant="ghost"
+        className="lp-stage-error-close"
+        label="Fermer le message du lien"
+        onClick={() => { setEchecLien(null); closeForm() }}
+      >
+        <X />
+      </IconButton>
+    </div>
+  )
   // T4-X8-016 — un 403 dit le droit manquant (jamais « Erreur » + « Réessayer » : réessayer ne donne pas le droit) ; la fiche
   // ouverte par son lien, elle, reste montée comme pour toute autre erreur de la liste.
   if (error && estRefusDeDroit(error)) return (
     <>
       <RefusDeDroit objet="les leads" />
+      {bandeauLien}
       {fiche}
     </>
   )
-  if (error) return (
-    <>
-      <StateBlock
-        error={`Erreur : ${errorMessageFrom({ response: { data: error } }, 'Impossible de charger les leads.')}`}
-        onRetry={refetch}
-      />
-      {fiche}
-    </>
-  )
-
+  // L5F-108 — toute AUTRE panne à la première lecture garde la page : recherche, sélecteur de vue et « + Nouveau
+  // lead » restent. Seuls les comptes et la zone de vue laissent la place au message : aucun nombre n'est connu.
   return (
     // LB2 — `data-view` pilote le contrat CSS de hauteur (index.css) : le
     // scrolleur change de propriétaire selon la vue active (board/liste vs
@@ -976,20 +1019,22 @@ export default function LeadsPage() {
       <div className="page-header lp-header lp-controlbar">
         <LeadViewPicker
           activeName={activeViewName}
-          count={filtered.length}
+          count={error ? null : filtered.length}
           savedViews={savedViews}
           onApply={applySavedView}
           onSave={saveCurrentView}
           onMove={moveSavedView}
           onDelete={deleteSavedView}
           buildShareUrl={buildShareUrl}
+          onOpenChange={verifierVues}
+          erreurLecture={erreurVues}
         />
         <FilterBar
           filters={filters}
           setFilters={setFilters}
           leads={leads}
           mobile={isMobile}
-          panelTop={isMobile ? (
+          panelTop={isMobile && !error ? (
             <>
               <QuickFilterChips
                 leads={kpiPool}
@@ -1005,7 +1050,7 @@ export default function LeadsPage() {
             fréquentes ; critique Fable LB #3 : pool kpiPool, jamais leads
             brut) + total Pipeline discret (masqué < 1600px). Sur mobile les
             deux rendent DANS le panneau Filtres (panelTop). */}
-        {!isMobile && (
+        {!isMobile && !error && (
           <QuickFilterChips
             leads={kpiPool}
             filters={filters}
@@ -1013,7 +1058,7 @@ export default function LeadsPage() {
             myUsername={currentUser?.username}
           />
         )}
-        {!isMobile && (
+        {!isMobile && !error && (
           <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
         )}
         <div className="page-header-actions lp-header-actions">
@@ -1200,11 +1245,13 @@ export default function LeadsPage() {
         </div>
       )}
 
+      {bandeauLien}
+
       {/* AERR100 — relecture échouée alors que des leads sont déjà là : la liste
           et la fiche restent, on le DIT et on offre de réessayer. */}
       {leadsError && leads.length > 0 && (
         <div className="lp-stage-error" role="status" data-testid="leads-pas-a-jour">
-          <span>Liste pas à jour — {errorMessageFrom({ response: { data: leadsError } }, 'Impossible de charger les leads.')}</span>
+          <span>Liste pas à jour — {phraseEchecListe(leadsError, leadsErrorStatus)}</span>
           <Button type="button" size="sm" variant="outline" onClick={refetch}>
             Réessayer
           </Button>
@@ -1238,17 +1285,19 @@ export default function LeadsPage() {
             squelette EN FORME de la vue active, avec un crossfade FadeSwap
             (même pattern que LeadWorkspace.jsx, LW25) vers le contenu réel
             une fois les leads arrivés. */}
-        <ArchivedSearchHint
-          q={filters.q}
-          archived={filters.archived}
-          count={filtered.length}
-          loading={showSpinner || leadsLoading}
-          onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
-        />
+        {!error && (
+          <ArchivedSearchHint
+            q={filters.q}
+            archived={filters.archived}
+            count={filtered.length}
+            loading={showSpinner || leadsLoading}
+            onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
+          />
+        )}
         {showSpinner && (
           <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
         )}
-        {!showSpinner && (
+        {!showSpinner && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
@@ -1304,7 +1353,12 @@ export default function LeadsPage() {
           {view === 'prevision' && <ForecastView {...viewProps} />}
         </Suspense>
         </FadeSwap>
-        )}
+        ) : (
+          <StateBlock
+            error={`Erreur : ${phraseEchecListe(error, leadsErrorStatus)}`}
+            onRetry={refetch}
+          />
+        ))}
       </div>
 
       {fiche}

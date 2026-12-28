@@ -547,8 +547,8 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
                 self._calepinage({'onduleur_produit': 43}, marque)))  # choisi à la main : rien à juger
 
     def test_l_apercu_nomme_l_ecart_d_un_onduleur_repris_et_se_tait_s_il_est_identique(self):
-        """D-ACAL-205 — réécrit : l'onduleur repris qui ne convient pas n'est pas proposé, la phrase dit
-        POURQUOI (la raison de ``devis.raison_onduleur_repris_inadapte``)."""
+        """Lot 92 (L92J-2) — réécrit : la raison est dite UNE fois, par la note de l'option ; l'écart ne dit
+        que ce qu'elle ne dit pas, la conception encore sur l'onduleur de l'original."""
         from types import SimpleNamespace
         from unittest import mock
 
@@ -569,9 +569,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             ecarts = service._ecarts(calepinage, autre)
             self.assertEqual(service._ecarts(calepinage, meme), [])
         self.assertEqual(ecarts, [{'champ': 'onduleur_produit', 'message': (
-            'L’onduleur repris de l’original « Onduleur 5kW » n’est pas celui que le devis portera '
-            '(« Onduleur 10kW ») : il n’est plus au catalogue de la société (supprimé, archivé ou d’une autre '
-            'société). La conception affiche l’onduleur repris de l’original, le devis portera un autre onduleur.')}])
+            'La conception affiche l’onduleur repris de l’original, le devis portera un autre onduleur.')}])
 
     def test_deux_options_l_ecart_d_un_onduleur_repris_nomme_l_option_et_dit_vrai_sans_onduleur(self):
         """Critique lot 21 (C2) — avec deux options, la phrase nomme l'option qui ne porte pas l'onduleur
@@ -598,9 +596,8 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             option_vide = service._ecarts(calepinage, [sans, vide])
             devis_vide = service._ecarts(calepinage, [dict(vide, option=None, libelle='Devis')])
         self.assertEqual(bascule, [{'champ': 'onduleur_produit', 'message': (
-            'L’onduleur repris de l’original « Onduleur 5kW » n’est pas celui que l’option « Avec batterie » '
-            'portera (« Hybride 6kW ») : il ne convient pas à cette pose : Tension de circuit ouvert > 1000 V. '
-            'La conception affiche l’onduleur repris de l’original, cette option portera un autre onduleur.')}])
+            'La conception affiche l’onduleur repris de l’original, l’option « Avec batterie » portera un autre '
+            'onduleur.')}])
         self.assertEqual(option_vide, [{'champ': 'onduleur_produit', 'message': (
             'L’onduleur repris de l’original « Onduleur 5kW » n’est porté par aucune ligne de l’option '
             '« Avec batterie » : il ne convient pas à cette pose : Tension de circuit ouvert > 1000 V. '
@@ -641,9 +638,7 @@ class OnduleurReprisLuParSesLecteursTest(SimpleTestCase):
             ecart_repli = service._ecarts(calepinage, [autre], repli)
             ecart_passage = service._ecarts(calepinage, [sans, avec], passage)
         self.assertEqual(ecart_repli, [{'champ': 'onduleur_produit', 'message': (
-            'L’onduleur repris de l’original « Onduleur 5kW » n’est pas celui que le devis portera '
-            '(« Onduleur 10kW ») : il n’a pas de prix de vente. La conception affiche l’onduleur repris de '
-            'l’original, le devis portera un autre onduleur.')}])
+            'La conception affiche l’onduleur repris de l’original, le devis portera un autre onduleur.')}])
         # Lot 22 (Q-b) — le passage est ANNONCÉ avant la génération, pas la phrase de la génération.
         self.assertEqual(ecart_passage, [{'champ': 'onduleur_produit',
                                           'message': service.MESSAGE_ANNONCE_REPRIS_HYBRIDE % 'Onduleur 5kW'}])
@@ -1116,6 +1111,12 @@ class OnduleurReprisCheminReelTest(BaseApiCalepinage):
         self.assertNotEqual(porte, self.p4.nom)
         self.assertIn('n’est pas repris : sa fiche technique est à compléter : « puissance AC » non renseigné (dans '
                       'le catalogue, sur la fiche du produit)', note)
+        # Lot 92 (L92J-1, L92J-2) — la carte montre déjà l'onduleur du devis : aucun écart, la raison dite une fois.
+        url = '/api/django/calepinage/calepinages/%s/' % self.calepinage.pk
+        carte = self.api.get(url + 'entree-electrique/').data
+        self.assertEqual(carte['materiel']['onduleur']['designation'], porte)
+        self.assertEqual([e for e in self.api.get(url + 'apercu-devis/').data['ecarts']
+                          if e['champ'] == 'onduleur_produit'], [])
 
         def raison():
             return raison_onduleur_repris_inadapte(Calepinage.objects.get(pk=self.calepinage.pk))

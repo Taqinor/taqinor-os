@@ -38,7 +38,8 @@ describe('LW25 — squelette d’ouverture en forme de grille', () => {
     try {
       let resolveGet
       crmApi.getLead.mockImplementation(() => new Promise((resolve) => { resolveGet = resolve }))
-      renderEdit()
+      // Rien à lire avant la réponse : le lead n'est connu que par son numéro.
+      renderEdit({ id: 1 })
       await act(async () => { await vi.advanceTimersByTimeAsync(500) })
       expect(skeletonVisible()).toBe(true)
       expect(document.querySelectorAll('.lw-skeleton-pane').length).toBeGreaterThanOrEqual(3)
@@ -46,6 +47,20 @@ describe('LW25 — squelette d’ouverture en forme de grille', () => {
       // grille réelle — c'est aussi le mécanisme de re-fetch d'arrière-plan
       // requis par LW24 après une navigation vers un voisin pré-chargé.
       await act(async () => { resolveGet({ data: LEAD_A }) })
+      expect(skeletonVisible()).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('une fiche déjà lisible (l’étape est affichée) n’est jamais voilée, même si la lecture traîne', async () => {
+    vi.useFakeTimers()
+    try {
+      crmApi.getLead.mockImplementation(() => new Promise(() => {}))
+      renderEdit()
+      await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+      expect(skeletonVisible()).toBe(false)
+      await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
       expect(skeletonVisible()).toBe(false)
     } finally {
       vi.useRealTimers()

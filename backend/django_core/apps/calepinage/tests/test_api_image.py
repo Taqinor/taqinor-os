@@ -110,6 +110,42 @@ class ActionRoofImageTest(BaseApiCalepinage):
             if '__' not in colonne:
                 self.assertNotIn('"calepinage_calepinage"."%s"' % colonne, lu)
 
+    def test_lot92_la_vignette_de_la_liste_est_reduite_et_gardee_tant_que_l_image_ne_change_pas(self):
+        """Lot 92 (R2) — la liste sert l'image réduite sous une adresse qui porte sa version : le navigateur la garde,
+        l'original n'est relu qu'après un nouveau dépôt, et l'adresse sans version rend l'original."""
+        import io
+
+        from django.core.cache import cache
+        from PIL import Image
+
+        cache.clear()
+        grande = io.BytesIO()
+        Image.effect_noise((1600, 900), 60).convert('RGBA').save(grande, 'PNG')
+        grande = grande.getvalue()
+
+        def adresse():
+            (ligne,) = self.api.get('/api/django/calepinage/calepinages/').data['results']
+            return ligne['image']['url']
+        self._envoyer(self.api, self.calepinage, grande)
+        url = adresse()
+        with mock.patch('apps.calepinage.services.photos.lire_octets_piece', return_value=grande) as lu:
+            premiere, seconde = self.api.get(url), self.api.get(url)
+            entiere = self.api.get(url.split('?')[0])
+            perimee = self.api.get(url.split('?')[0] + '?vignette=ancienne')
+        self.assertEqual((premiere.status_code, premiere['Content-Type']), (200, 'image/webp'))
+        self.assertEqual(Image.open(io.BytesIO(premiere.content)).size, (640, 360))
+        self.assertLess(len(premiere.content), len(grande) / 5)
+        self.assertEqual(premiere['Cache-Control'], 'private, max-age=604800, immutable')
+        self.assertEqual(seconde.content, premiere.content)
+        self.assertEqual(entiere.content, grande)
+        self.assertEqual(lu.call_count, 2)  # la première vignette et l'original demandé ; jamais les suivantes
+        self.assertEqual(perimee['Cache-Control'], 'private, max-age=300')
+        self._envoyer(self.api, self.calepinage, grande)
+        self.assertNotEqual(adresse(), url)
+        with mock.patch('apps.calepinage.services.photos.lire_octets_piece', return_value=PNG):  # image illisible
+            self.assertEqual(self.api.get(adresse()).content, PNG)
+        self.assertEqual(self.api.get(url_image(self.etranger.pk) + 'fichier/?vignette=x').status_code, 404)
+
     def test_sans_permission_d_ecriture_403(self):
         reponse = self._envoyer(self.api_sans, self.calepinage, PNG)
         self.assertEqual(reponse.status_code, 403)

@@ -8806,7 +8806,7 @@ decisions:
         texte: "La liste recompose un devis à blanc pour chaque ligne à juger (mesuré sur le banc : 50 lignes, environ 5 s et 3 050 requêtes, pour un plafond de 12)"
     reponse: juger_a_l_ouverture
     date: "2026-12-24"
-    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-344 ; aucun code changé"
+    source: "prise par l'orchestrateur, à confirmer par le fondateur (24/12/2026), réversible ; ce n'est pas une décision de Reda ; précise D-ACAL-344 ; aucun code changé. Renversée sur ce point par D-ACAL-395 (fondateur, 27/12/2026) : chaque ligne porte le verdict"
     taches: [ACAL2173]
   - id: D-ACAL-366
     question: "Option batterie jugée non livrable par le moteur (le surplus solaire ne remplit pas la batterie) : que montrent la fiche du lead, l'atelier du calepinage et le devis généré ?"
@@ -10614,7 +10614,7 @@ decisions:
     question: "Pompage : la fiche du lead et les pans dessinés au calepinage n'ont pas la même pente ; laquelle sert au m³/jour ? (précision de D-ACAL-386)"
     options:
       - cle: pente_des_pans
-        texte: "L'inclinaison et l'orientation de chaque pan dessiné ; la pente de la fiche ne sert que sans pan dessiné, ou pour un pan sans pente saisie"
+        texte: "L'inclinaison et l'orientation de chaque pan dessiné ; la pente de la fiche ne sert que pour un pan dessiné sans pente saisie (sans pan dessiné : plein sud à 20°, D-ACAL-394)"
       - cle: pente_de_la_fiche
         texte: "La pente de la fiche remplace celle de tous les pans"
     reponse: pente_des_pans
@@ -10643,3 +10643,36 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Tout suit les panneaux ») ; code : apps/ventes/domain/variantes_taille.py. Nouvelles variantes seulement, aucun devis existant ne change"
     taches: []
+  - id: D-ACAL-393
+    question: "ACAL1917 : juste après un enregistrement, la carte « Couvrir la facture » peut-elle dire « en attente de la simulation » à la place de son pourcentage ?"
+    options:
+      - cle: accepter
+        texte: "Oui : l'attente est dite, le pourcentage revient une fois la simulation faite"
+      - cle: refuser
+        texte: "Non : un pourcentage est exigé à chaque étape"
+    reponse: accepter
+    date: "2026-12-27"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente ») ; aucun code changé"
+    taches: [ACAL1917]
+  - id: D-ACAL-394
+    question: "Pompage sans aucun pan dessiné, fiche du lead avec une autre pente : sur quel plan calculer le m³/jour ? (précise D-ACAL-390)"
+    options:
+      - cle: suivre_la_fiche
+        texte: "La pente et l'orientation de la fiche, sauf pose au sol"
+      - cle: garder_plein_sud
+        texte: "Le plan de référence du site : plein sud, 20°"
+    reponse: garder_plein_sud
+    date: "2026-12-27"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Garder plein sud ») ; confirmée le même jour par la session de l'orchestrateur ; aucun code changé, texte de D-ACAL-390 corrigé ; la fiche sert encore au pan dessiné sans pente saisie"
+    taches: [ACAL1201]
+  - id: D-ACAL-395
+    question: "Liste des calepinages (ACAL2173) : chaque ligne dit-elle elle-même que sa simulation est périmée d'après l'onduleur, ou seule l'ouverture du dossier le juge-t-elle ?"
+    options:
+      - cle: juger_chaque_ligne
+        texte: "Chaque ligne porte le verdict, le même que l'ouverture du dossier ; il est rendu et rangé quand le catalogue, une fiche technique, le lead ou le devis change, jamais recalculé quand la liste est lue ; les simulations d'avant sont jugées une fois par une commande"
+      - cle: juger_a_l_ouverture
+        texte: "Seule l'ouverture du dossier juge ; la ligne reste « simulation du JJ/MM », non vérifiée (D-ACAL-365)"
+    reponse: juger_chaque_ligne
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026 (« Juger chaque ligne »), transmise par la session de l'orchestrateur ; renverse D-ACAL-365 sur ce point"
+    taches: [ACAL2173]

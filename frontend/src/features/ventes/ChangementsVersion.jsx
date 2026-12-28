@@ -30,14 +30,25 @@ function phrasesDeLaLigne({ avant, apres, prix_avant: prixAvant, prix_apres: pri
   return [phraseDuMotif(motif), `Quantité : ${quantite}`, prix && `Prix unitaire HT : ${prix}`].filter(Boolean)
 }
 
+/** Lot 92 (P8) — « <ligne> : gardée, à vérifier : peut faire double avec « … » » (brouillons.py, LIGNE_GARDEE_A_VERIFIER) : la ligne en
+    tête, ce qu'on lui reproche dessous. Toute autre phrase du serveur est dite telle quelle. */
+function Avis({ phrase }) {
+  const [, ligne, doute] = /^(.+) : gardée, à vérifier : (.+)$/.exec(phrase) ?? []
+  if (!ligne) return phrase
+  return (<><strong>{ligne}</strong>{' : ligne gardée'}<span className="block">{doute[0].toUpperCase() + doute.slice(1)}</span></>)
+}
+
+/* L92K-1 — aucune hauteur limitée ici : deux listes à défilement propre cachaient 134 px d'avis et poussaient les boutons hors de
+   l'écran. La fenêtre (`longue`, ConfirmProvider) porte le seul défilement. */
 export default function ChangementsVersion({ changements, avis = [], total = null }) {
   return (
     <span className="block" data-zone="changements-version">
       {avis.length > 0 && (
         <span className="mb-3 block">
           <strong className="block">À vérifier dans la nouvelle version :</strong>
-          <span role="list" aria-label="À vérifier" className="mt-1 block max-h-[30vh] space-y-1 overflow-y-auto">
-            {avis.map((phrase) => <span role="listitem" key={phrase} className="block">{phrase}</span>)}
+          {/* pb-1 : « Noto Sans Arabic », en tête de la pile, descend 4 px sous une ligne de 20 px là où elle est installée. */}
+          <span role="list" aria-label="À vérifier" className="mt-1 block space-y-1 pb-1">
+            {avis.map((phrase) => <span role="listitem" key={phrase} className="block"><Avis phrase={phrase} /></span>)}
           </span>
         </span>
       )}
@@ -58,7 +69,7 @@ function Lignes({ changements }) {
       <span className="block">
         {changements.length === 1 ? 'Une ligne du devis a changé :' : `${changements.length} lignes du devis ont changé :`}
       </span>
-      <span role="list" aria-label="Lignes changées" className="mt-2 block max-h-[50vh] space-y-2 overflow-y-auto">
+      <span role="list" aria-label="Lignes changées" className="mt-2 block space-y-2">
         {changements.map((ligne, i) => (
           <span role="listitem" key={i /* lignes sans identifiant servi */} className="block">
             <strong>{etiquette(ligne.avant, ligne.apres)}</strong>

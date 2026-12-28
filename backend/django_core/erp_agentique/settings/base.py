@@ -1539,6 +1539,7 @@ CELERY_TASK_ROUTES = {
     # TCH99 — nuit des tâches personnelles (beat 03:00).
     'taches.nocturne': {'queue': 'scheduled'},
     'taches.balayer': {'queue': 'scheduled'},
+    'calepinage.juger_simulations': {'queue': 'scheduled'},  # lot 92 (D1)
 }
 # Le worker par défaut (sans -Q) écoute la queue nommée dans
 # task_default_queue — on la garde `default` pour ne rien casser ; en
