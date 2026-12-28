@@ -1888,4 +1888,6 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
   Fini quand : sur une lecture ratée la liste reste et le bloc de panne s'affiche avec « Réessayer ». Preuve : test écran « panne ».
 - [ ] **L5S-244** (écart au texte de L5S-129) Le brouillon de « Fait » est écrit par `sessionStorage` en direct, pas par `src/lib/safeStorage.js` comme demandé.
   Fini quand : le brouillon passe par `safeStorage.js` (ou la tâche dit pourquoi non), un test couvre le stockage refusé par le navigateur. Preuve : test écran.
+- [ ] **L5S-245** (trouvé en corrigeant le test instable de minuit, 28/12) Pendant les tests de `pages/crm/RelancesSuiviPage.test.jsx`, un composant enfant de la page appelle le réseau pour de bon au lieu d'une réponse simulée (d'où une minuterie de 20 s de l'outillage).
+  Fini quand : le composant est nommé, sa réponse est simulée dans le montage commun du test, et un test échoue si une requête non simulée part. Preuve : test écran.
 
