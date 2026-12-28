@@ -74,7 +74,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
   const nomLie = (nom) => screen.queryByRole('link', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
-  const ligne = (nom) => screen.getByText(nom, { selector: 'tr a' }).closest('tr')
+  const ligne = (nom) => screen.getByText(nom, { selector: 'tr a .lv-nom-texte' }).closest('tr')
   const reposer = (ms = 60) => act(() => new Promise((resolve) => { setTimeout(resolve, ms) }))
   const etapeAuTableau = async (vers) => {
     await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
