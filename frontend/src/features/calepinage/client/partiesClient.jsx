@@ -130,7 +130,7 @@ function Mentions({ tuiles, ville }) {
       {miseAJour && <span className="cal-client-mention" data-testid="client-mention-miseajour">{miseAJour.libelle}</span>}
       {kwh?.nature === 'simulation' && (
         <span className="cal-client-mention" data-testid="client-mention-simulation">
-          {`Production la première année, simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}. `
+          {`Simulée sur votre toit${kwh.anneeMoyenne ? ` pour une année moyenne${lieu}` : ''}. `
             + 'Les montants figurent dans le devis.'}
         </span>
       )}

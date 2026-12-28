@@ -452,6 +452,29 @@ describe('R42-11 — `/stock?produit=<id>` (lien « Compléter la fiche … » d
     await screen.findByRole('grid')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
+
+  /* L92K-5 — « Renseigner » du calepinage arrivait sur « Produits en stock 222 », ni fiche ni champ ouverts. */
+  it('ACAL700 : `&champ=temp_coeff_pmax_pct_c` ouvre la fiche, curseur DANS le coefficient de Pmax', async () => {
+    renderPage({}, '/stock?produit=1&champ=temp_coeff_pmax_pct_c')
+    const fiche = await screen.findByRole('dialog', { name: 'Éditer — Panneau 550 Wc' })
+    const case_ = await within(fiche).findByLabelText(/^Coefficient de température Pmax/)
+    expect(case_).toHaveFocus() // dès que le champ existe, sans minuterie
+  })
+  it('ACAL700 : un article hors de la liste chargée est lu seul ; introuvable, l’écran le dit', async () => {
+    const reponses = http.get.getMockImplementation()
+    http.get.mockImplementation((url, ...reste) => (url === '/stock/produits/1273/'
+      ? Promise.resolve({ data: { ...panneau, id: 1273, nom: 'Panneau 715 Wc' } })
+      : url === '/stock/produits/1274/' ? Promise.reject({ response: { status: 404 } }) : reponses?.(url, ...reste) ?? Promise.resolve({ data: [] })))
+    vi.useFakeTimers({ toFake: ['setInterval'] }) // machine chargée : aucune minuterie ne passe, le curseur est quand même posé
+    const vue = renderPage({}, '/stock?produit=1273&champ=temp_coeff_pmax_pct_c')
+    const fiche = await screen.findByRole('dialog', { name: 'Éditer — Panneau 715 Wc' })
+    expect(await within(fiche).findByLabelText(/^Coefficient de température Pmax/)).toHaveFocus()
+    vi.useRealTimers()
+    vue.unmount()
+    renderPage({}, '/stock?produit=1274')
+    expect(await screen.findByText(/L’article demandé n’est plus au catalogue/)).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
 })
 
 describe('ADRG106 — « Supprimer » du catalogue suit `stock_supprimer`', () => {

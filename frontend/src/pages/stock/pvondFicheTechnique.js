@@ -842,3 +842,12 @@ export function messageRefusFiche(data) {
   }
   return null
 }
+
+/* L92K-5 — l'`id` de la case de ProduitForm qui porte une clé de fiche technique (`?champ=<clé>`, « Renseigner » du
+   calepinage). Les cases du bloc panneau ont un id court ; toutes les autres sont montées sous `pf-ft-<clé>`. */
+const ID_COURT_FICHE = {
+  pmax_wc: 'pmax', voc_v: 'voc', isc_a: 'isc', vmp_v: 'vmp', imp_a: 'imp', temp_coeff_voc_pct_c: 'tcvoc',
+  temp_coeff_pmax_pct_c: 'tcpmax', longueur_mm: 'long', largeur_mm: 'larg', noct_c: 'noct', bifacialite_pct: 'bifa',
+  tolerance_pmax_min_pct: 'tolmin', tolerance_pmax_max_pct: 'tolmax',
+}
+export const idChampFiche = (cle) => (cle ? `pf-ft-${ID_COURT_FICHE[cle] ?? cle}` : null)

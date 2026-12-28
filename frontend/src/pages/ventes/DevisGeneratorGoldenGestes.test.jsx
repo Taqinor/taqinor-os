@@ -93,7 +93,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
     expect(champs).not.toContain('16800')
   }, 60000)
 
-  it('Auto-remplir agricole (pompe à courbe, aperçu pompage serveur)', async () => {
+  const autoRemplirAgricole = async (donnees) => {
     const vue = await monter('/ventes/devis/nouveau', {
       avant: (apis) => {
         void apis
@@ -101,7 +101,7 @@ describe('SPL41 — golden des gestes du générateur', () => {
     })
     const axios = (await import('../../api/axios')).default
     axios.post.mockImplementation((url) => (String(url).includes('etude-pompage/preview')
-      ? Promise.resolve({ data: exempleContrat('ventes', 'etude_pompage_preview', 'exemple') })
+      ? Promise.resolve({ data: donnees })
       : new Promise(() => {})))
     await stable(vue)
     await cliquer(await screen.findByRole('radio', { name: /Agricole/ }))
@@ -112,7 +112,25 @@ describe('SPL41 — golden des gestes du générateur', () => {
     await stable(vue)
     await cliquer(screen.getByTestId('btn-auto-remplir'))
     vue.axios = axios
+    return vue
+  }
+
+  it('Auto-remplir agricole (pompe à courbe, aperçu pompage serveur)', async () => {
+    const vue = await autoRemplirAgricole(exempleContrat('ventes', 'etude_pompage_preview', 'exemple'))
     await figerGeste(vue, 'autofill-agricole')
+  }, 60000)
+
+  it('lot 92 — Auto-remplir agricole sur un devis de 8 panneaux : tout suit les 14 panneaux du kit posé', async () => {
+    // Un devis ouvert : `champ` décrit ses lignes enregistrées (8), `kit` la proposition (14).
+    const exemple = exempleContrat('ventes', 'etude_pompage_preview', 'exemple')
+    const vue = await autoRemplirAgricole({ ...exemple, champ: { ...exemple.champ, nb_panneaux: 8, kwc: 5.68 } })
+    for (let clic = 1; clic <= 2; clic += 1) {
+      await stable(vue)
+      expect(screen.getByTestId('pompage-auto-rempli').textContent).toMatch(/9[.,]94 kWc \(14 panneaux\)/)
+      expect(document.getElementById('gen-nbpanneaux').value).toBe('14')
+      expect(vue.container.textContent).not.toMatch(/la cible en vise/)
+      await cliquer(screen.getByTestId('btn-auto-remplir'))
+    }
   }, 60000)
 
   it('Recalculer le dimensionnement', async () => {

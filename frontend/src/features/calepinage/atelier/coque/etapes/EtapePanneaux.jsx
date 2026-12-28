@@ -374,6 +374,7 @@ function ChampAuSolPose({ panneaux }) {
 const KWC_CHIFFRE = /^\d.*kWc$/ // une puissance, jamais une phrase (« module à choisir ») : elle, elle reste affichée
 
 function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLecture = null, g, builderApi = null, poseModifiee = false, chiffrage = null, solPose = null, pompage = false }) {
+  const tablette = useTablette()
   const solSeul = solPose != null
   const sansFacture = solSeul || pompage // P99-05 — un pompage n'a pas de facture d'électricité
   const { besoin, figures, memoire } = etat
@@ -623,9 +624,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         disabled={lectureSeule || !besoin} title={raisonLecture ?? undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-tete cal-pan-option-tete-part">
           <span className="cal-pan-option-nom">Le plus de panneaux</span>
-          {ligneMax && partMax?.texte && <span className="cal-pan-option-part">{partMax.texte}</span>}
+          {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
         </span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
+        {/* Tablette.dc.html : la mention sous les chiffres (à 1 440, à droite du titre). */}
+        {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
@@ -954,7 +957,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
     ? [
       ['Panneaux', publiee.panneaux != null ? String(publiee.panneaux) : null, <Pourquoi key="?" cle="toit.pose_panneaux" />],
       ['Puissance', publiee.kwc, <Pourquoi key="?" cle="production.kwc" valeurs={resultat} />],
-      [publiee.libelle, kwh(publiee.p50), <Pourquoi key="?" cle="production.p50_kwh" valeurs={resultat} />],
+      // Lot 91 (P1) — tablette : la forme courte de la maquette (« Production · … »), le même fait.
+      [tablette ? publiee.libelle.replace(/^Production la première année$/, 'Production · 1re année') : publiee.libelle, kwh(publiee.p50), <Pourquoi key="?" cle="production.p50_kwh" valeurs={resultat} />],
       // Rejeu 24 (ACAL2028) — la part de la pose simulée : celle des Résultats, ou un tiret et sa raison courte.
       ...(partPubliee ? [['De la consommation', partPubliee.valeur, <Pourquoi key="?" cle="toit.reco_couverture" />]] : []),
     ]
@@ -1080,17 +1084,24 @@ function plageServie(builderApi) {
 /** La borne chiffrée : l'accès solaire (0,6 = 60 % du soleil reçu), le mot de la carte d'accès solaire. */
 const borneAcces = (a) => <>{Math.round(a * 100) >= 100 ? 'plein soleil ' : 'accès solaire '}<b>{`${Math.min(100, Math.round(a * 100))} %`}</b></>
 
+const bornesDites = (plage) => (plage ? `Accès solaire des panneaux : de ${Math.round(plage.min * 100)} % à ${Math.min(100, Math.round(plage.max * 100))} %` : undefined)
+
 /** La légende de la maquette ; son titre est LE bouton de la carte d'accès solaire. Éteinte, le bouton reste là (sans
     dégradé ni bornes : ils ne décrivent que des panneaux teintés), pour la rallumer sans connaître « Avancé ». */
-function LegendeSoleil({ carte, g, builderApi = null }) {
-  const active = !!carte?.active
+function LegendeSoleil({ carte, g, builderApi = null, posee = false }) {
   const tablette = useTablette()
+  // Lot 91 (P1) — tablette : les teintes se calculent 8 à 17 s après l'ouverture et le cadre restait vide. Tant que la carte est
+  // attendue (l'étape l'allume elle-même, `useCarteSoleilALEntree`) la rampe et ses mots sont là ; éteinte à la main, elle le reste.
+  const teinte = !!carte?.active
+  const [passe, setPasse] = useState({ demandee: false, teinte: false })
+  if ((carte?.demandee && !passe.demandee) || (teinte && !passe.teinte)) setPasse({ demandee: true, teinte: teinte || passe.teinte })
+  const active = teinte || (tablette && posee && !passe.teinte && (carte?.demandee || !passe.demandee))
   // ACAL2088 — `carte.plage` : le min et le max que le script a teintés ; sinon (ACAL1829) ceux que la pose enregistrée
   // sert ; sans l'un ni l'autre, les mots seuls.
   const plage = active ? carte.plage ?? plageServie(builderApi) : null
   const egaux = plage != null && Math.round(plage.min * 100) >= Math.round(plage.max * 100)
   return (
-    <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'}>
+    <CarteFlottante className="cal-pan-legende" data-active={active ? 'oui' : 'non'} title={tablette ? bornesDites(plage) : undefined}>
       {/* Lot 90 (B22) — à la tablette le titre est un texte (maquette v2) : son geste est dans « Plus » du bandeau. */}
       {tablette ? <span className="cal-pan-legende-nom">Ensoleillement de chaque panneau</span> : (
         <button type="button" className="cal-pan-legende-titre" aria-pressed={active}
@@ -1104,8 +1115,10 @@ function LegendeSoleil({ carte, g, builderApi = null }) {
         <div className="cal-pan-legende-bornes">
           {egaux ? <span>tous les panneaux : {borneAcces(plage.min)}</span> : (
             <>
-              <span>{plage ? borneAcces(plage.min) : 'Ombragé'}</span>
-              <span>{plage ? borneAcces(plage.max) : 'Plein soleil'}</span>
+              {/* Tablette.dc.html : les mots seuls ; les deux accès chiffrés restent en info-bulle et au lecteur d'écran. */}
+              <span>{plage && !tablette ? borneAcces(plage.min) : 'Ombragé'}</span>
+              {tablette && plage && <span className="sr-only">{bornesDites(plage)}</span>}
+              <span>{plage && !tablette ? borneAcces(plage.max) : 'Plein soleil'}</span>
             </>
           )}
         </div>
@@ -1121,7 +1134,7 @@ function LecteurSoleil({ soleil, g }) {
   const valeur = heure ?? min
   const rempli = max > min ? Math.round(((valeur - min) / (max - min)) * 100) : 0
   return (
-    <CarteFlottante className="cal-pan-lecteur">
+    <CarteFlottante className="cal-pan-lecteur" role="group" aria-label="Soleil">
       <button type="button" className="cal-pan-lecture" aria-label="Lire la journée" aria-pressed={!!lecture?.active}
         disabled={!lecture} onClick={g.lecture}>
         <Icone nom="lecture" taille={16} epaisseur={2} />
@@ -1249,7 +1262,7 @@ export default function EtapePanneaux({
         <HistoriqueCarte lectureSeule={lectureSeule} rafraichir={rafraichir} />
         {/* ACAL2138 — la carte résumé vient APRÈS la carte d'ensoleillement : à même empilement, le dernier posé est au-dessus, ses trois valeurs ne passent plus dessous. */}
         <CarteSoleil>
-          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} />}
+          {etat.soleil.carte && <LegendeSoleil carte={etat.soleil.carte} g={g} builderApi={builderApi} posee={etat.figures?.panneaux > 0 || servi.publiee?.panneaux > 0 || site?.panneaux > 0} />}
           <LecteurSoleil soleil={etat.soleil} g={g} />
         </CarteSoleil>
         {!dansTiroir && puce}

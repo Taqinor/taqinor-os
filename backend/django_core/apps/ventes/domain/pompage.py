@@ -962,10 +962,10 @@ def _production_du_champ(champ_complet, plan_irr, alertes_moteur):
     return production
 
 
-def _panneaux_dessines(entrees, facture):
-    """P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ ; ``None`` sans
-    pose, ou quand un système FACTURÉ (lignes du devis) décrit déjà le sien."""
-    pose = (entrees or {}).get('champ') if facture is None else None
+def _panneaux_dessines(entrees):
+    """P99-12 — le champ DESSINÉ dans l'atelier fait foi sur la règle de départ, pour les
+    tailles et le kit PROPOSÉS ; ``None`` sans pose. Le système FACTURÉ (:func:`_systeme_facture`) compte ses lignes."""
+    pose = (entrees or {}).get('champ')
     return _num(pose.get('nb_panneaux_pose')) if isinstance(pose, dict) else None
 
 
@@ -1047,7 +1047,7 @@ def etudier_pompage(company, entrees, *, devis=None, lead=None,
                                          'agricole_salissure_supp_pct'),
                   agricole_pump_hours=heures_repli, coordonnees=coordonnees,
                   plafond_m3h=plafond_m3h,
-                  nb_impose=_panneaux_dessines(entrees, facture))
+                  nb_impose=_panneaux_dessines(entrees))
     alertes_moteur, hypotheses_moteur = [], []
     if panneau is None:
         alertes_moteur.append(_alerte(
@@ -1438,6 +1438,15 @@ def facture_du_devis(devis, catalogue):
             'nb_panneaux': nb, 'lignes': lignes, 'nb_pompes': nb_pompes,
             'nb_variateurs': nb_variateurs,
             'modeles_panneaux': len(modeles_panneaux)}
+
+
+def facture_de_l_apercu(devis):
+    """Lot 91, N2 (L90I-2) — le système que décrit l'aperçu d'un devis agricole OUVERT : ses lignes, comme les PDF.
+    ``None`` (l'aperçu garde la proposition) sans devis, hors agricole, ou sans pompe ni panneau dans les lignes."""
+    if devis is None or devis.mode_installation != 'agricole':
+        return None
+    facture = facture_du_devis(devis, lire_catalogue(devis.company))
+    return facture if facture['pompe'] or facture['nb_panneaux'] else None
 
 
 def _empreinte(etude, facture, lead_id, plan=None):

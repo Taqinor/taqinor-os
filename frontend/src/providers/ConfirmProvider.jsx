@@ -69,11 +69,16 @@ export function ConfirmProvider({ children }) {
     <ConfirmContext.Provider value={value}>
       {children}
       <AlertDialog open={open} onOpenChange={onOpenChange}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
+        {/* L92K-1 — `longue: true` (un bilan à lire avant de choisir) : boîte plus large, UNE zone qui défile (le texte), le titre
+            et les boutons toujours à l'écran. */}
+        <AlertDialogContent className={opts.longue ? 'max-w-2xl grid-rows-[minmax(0,1fr)_auto] overflow-hidden' : undefined}>
+          <AlertDialogHeader className={opts.longue ? 'min-h-0' : undefined}>
             <AlertDialogTitle>{opts.title}</AlertDialogTitle>
             {opts.description && (
-              <AlertDialogDescription>{opts.description}</AlertDialogDescription>
+              <AlertDialogDescription className={opts.longue ? 'min-h-0 overflow-y-auto overscroll-contain' : undefined}
+                tabIndex={opts.longue ? 0 : undefined}>
+                {opts.description}
+              </AlertDialogDescription>
             )}
           </AlertDialogHeader>
           {opts.motif && (

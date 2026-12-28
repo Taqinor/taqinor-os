@@ -116,7 +116,7 @@ export default function CartePostesPertes({ cascade }) {
    jamais une barre à zéro (l'état « résultat incomplet » dit ce qui manque) ; un poste « partiel »
    dit combien d'étapes ne sont pas comptées. La longueur des barres n'est que le cumul visuel
    des pourcentages servis. `note` : la ligne « valeurs publiées » (si le serveur la justifie). */
-export function DuSoleilAuReseau({ cascade, note = null }) {
+export function DuSoleilAuReseau({ cascade, note = null, publies = [] }) {
   const [ouvert, setOuvert] = useState(false)
   const postes = cascade?.postes_lisibles
   const liste = (Array.isArray(postes?.postes) ? postes.postes : [])
@@ -138,10 +138,9 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
           </button>
         )}
       </div>
-      <p className="cal-res-sourdine m-0" data-testid="cal-res-postes-legende">{LEGENDE_EFFETS}</p>
       <ul className="cal-res-postes">
         <li className="cal-res-poste" data-poste="soleil">
-          <span>Soleil reçu par les panneaux</span>
+          <span>Soleil reçu</span>
           <div className="cal-res-piste cal-res-piste-depart" aria-hidden="true" />
           <span className="cal-res-poste-pct cal-res-poste-fort">100 %</span>
         </li>
@@ -171,6 +170,9 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
             <li key={p.poste} className="cal-res-poste" data-poste={p.poste} data-statut={p.statut}>
               <span>
                 {p.libelle}
+                {publies.includes(p.poste) && (
+                  <span className="cal-res-poste-publie" role="img" aria-label="valeur publiée, pas mesurée" title="Valeur publiée, pas mesurée sur ce chantier" />
+                )}
                 {p.statut === 'partiel' && omises > 0 && (
                   <span className="cal-res-sourdine block text-xs">
                     {`+ ${omises} ${omises > 1 ? 'étapes non comptées' : 'étape non comptée'}`}
@@ -198,6 +200,8 @@ export function DuSoleilAuReseau({ cascade, note = null }) {
       </ul>
       {ouvert && (
         <div data-zone="etapes">
+          {/* F3 — l'effet (ci-dessus) et le réglage (ci-dessous) sont deux grandeurs : dit là où les deux se lisent. */}
+          <p className="cal-res-sourdine m-0" data-testid="cal-res-postes-legende">{LEGENDE_EFFETS}</p>
           <CascadePertesLignes lignes={construireCascadeDetaillee(etapes, cascade.total_pct ?? null, cascade.plages ?? null)} />
         </div>
       )}
