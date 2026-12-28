@@ -317,7 +317,7 @@ button.cs-jauge { cursor: pointer; }
   content: '';
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: var(--z-derriere);
   border-radius: inherit;
   background: var(--nuit-texte);
   opacity: 0.1;
@@ -537,7 +537,7 @@ span.cs-action__forme::before { content: none; }
 .cs-geste--wa svg { color: var(--wa); }
 .cs-plus { position: relative; grid-column: -2; }
 .cs-plus__bouton { width: 32px; justify-content: center; padding: 0; }
-.cs-plus__menu { position: absolute; right: 0; top: 100%; z-index: 20; display: flex; min-width: 220px; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); color: var(--texte-1); }
+.cs-plus__menu { position: absolute; right: 0; top: 100%; z-index: var(--z-dropdown); display: flex; min-width: 220px; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); color: var(--texte-1); }
 .cs-plus__menu > button { min-height: 36px; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); text-align: left; }
 @media (hover: hover) { .cs-plus__menu > button:hover { background: var(--surface-3); } }
 .cs-plus__menu hr { border: 0; border-top: 1px solid var(--filet); }
@@ -580,7 +580,7 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi-outils .cs-suivi-responsable { width: 140px; }
 .cs-afficher { position: relative; }
 .cs-afficher__panneau:not([hidden]) { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.cs-afficher__panneau { position: absolute; left: 0; top: 100%; z-index: 30; min-width: 220px; margin-top: 4px; padding: 10px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); }
+.cs-afficher__panneau { position: absolute; left: 0; top: 100%; z-index: calc(var(--z-dropdown) + 1); min-width: 220px; margin-top: 4px; padding: 10px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); }
 /* La liste se pose sur la pièce blanche, sans second cadre. */
 .cs-file .cs-suivi-pile > #suivi-liste { border-color: transparent; box-shadow: none; }
 @media (min-width: 768px) {
