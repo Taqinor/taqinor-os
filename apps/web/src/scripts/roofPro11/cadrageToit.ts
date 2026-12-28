@@ -221,6 +221,12 @@ function centreDesPans(anneaux: readonly LngLat[][]): LngLat | null {
 
 const ecartAngle = (a: number, b: number) => Math.abs(((((a - b) % 360) + 540) % 360) - 180);
 
+/** L94 (ACAL1314) — tournée au doigt, la maison se montre ENTIÈRE : la largeur tenue à l'ouverture (`largeurMin`) cachait son pied
+ *  sous la feuille dès que son petit côté faisait face. Les marges sont relues à cet instant. */
+export function cadrageTourne(cadrage: OptionsCadrage = {}): OptionsCadrage {
+  return { ...cadrage, margesPx: cadrage.margesPx, largeurMin: 0 };
+}
+
 /** Les commandes de caméra de l'API du constructeur (ACAL435 + F6) ; H6 — `modePresentation` (vue client) ; J1 — la vue
  *  client TENUE : posée à l'entrée, reposée après tout mouvement qui n'est pas un geste de l'utilisateur. */
 export function apiCamera(map: CarteCadrable & CartePresentable, sources: SourcesCamera, reducedMotion: boolean) {
@@ -237,7 +243,7 @@ export function apiCamera(map: CarteCadrable & CartePresentable, sources: Source
     dessinee: sources.dessinee, // L92M (M1)
     surScene: v.surScene,
     // L92L-2 — par le VOLUME seulement : le cadrage du contour ignore le cap et déplacerait la maison sous une carte.
-    recadrer: () => { if ((sources.volume?.() ?? []).length >= 3) cadrerToit(map, sources, v.cadrage); },
+    recadrer: () => { if ((sources.volume?.() ?? []).length >= 3) cadrerToit(map, sources, cadrageTourne(v.cadrage)); },
     pivot: () => centreDesPans(sources.anneaux()), // T4-V1-010 — la maison tourne sur elle-même
   });
   // ACAL1839 — changer de vue (Plan ↔ 3D) recadre le VOLUME avec le dernier cadrage demandé par l'hôte : en 3D la maison
