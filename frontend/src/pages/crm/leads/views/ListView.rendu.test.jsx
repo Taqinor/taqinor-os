@@ -16,6 +16,7 @@ import crmReducer from '../../../../features/crm/store/crmSlice'
 import { PIPELINE_STAGES, STAGE_LABELS, CANAL_LABELS } from '../../../../features/crm/stages'
 import { formatDate, formatMAD } from '../../../../lib/format'
 import { telHref, waHref } from '../../../../lib/contactLinks'
+import { todayLocalIso } from '../../../../lib/dateLocale'
 
 vi.mock('../../../../api/crmApi', () => ({ default: {} }))
 import crmApi from '../../../../api/crmApi'
@@ -111,9 +112,10 @@ describe('ListView — colonnes', () => {
 })
 
 describe('ListView — tri par clic sur l’en-tête', () => {
-  it('sans clic : le plus récent d’abord, aucun en-tête marqué', () => {
+  it('sans clic : la plus urgente d’abord, aucun en-tête marqué', () => {
     rendre()
-    expect(noms()).toEqual(['Charlie', 'Alpha', 'Bravo'])
+    // Charlie et Bravo ont un rappel échu (Charlie le plus ancien), Alpha n'a rien de prévu.
+    expect(noms()).toEqual(['Charlie', 'Bravo', 'Alpha'])
     expect(entete('Ville')).toHaveAttribute('aria-sort', 'none')
   })
 
@@ -316,9 +318,9 @@ describe('ListView — « Charger plus »', () => {
     const user = userEvent.setup()
     rendre(Array.from({ length: 205 }, (_, i) => lead(i + 1)))
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(200)
-    await user.click(screen.getByText('Charger plus (5 restants)'))
+    await user.click(screen.getByText('Voir les 5 autres sans rien de prévu'))
     expect(document.querySelectorAll('tr.lv-row')).toHaveLength(205)
-    expect(screen.queryByText(/Charger plus/)).toBeNull()
+    expect(screen.queryByText(/Charger plus|Voir les/)).toBeNull()
   }, 60000)
 })
 
@@ -495,7 +497,7 @@ describe('ListView — plafond d’affichage', () => {
     rendre(BEAUCOUP(), { onToggleSelect: vi.fn(), onToggleAll, onRefetch })
     fireEvent.click(screen.getByLabelText('Tout sélectionner'))
     expect(onToggleAll.mock.calls[0][0]).toHaveLength(200)
-    await user.click(screen.getByText('Charger plus (1 restant)'))
+    await user.click(screen.getByText('Voir 1 autre sans rien de prévu'))
     expect(montees()).toHaveLength(201)
     expect(onRefetch).not.toHaveBeenCalled()
     expect(reseau).not.toHaveBeenCalled()
@@ -520,7 +522,7 @@ describe('ListView — plafond d’affichage', () => {
     const filtrees = toutes.slice(1)
     const { changer } = rendre(toutes)
     const deplier = async (total) => {
-      await user.click(screen.getByText(/^Charger plus/))
+      await user.click(screen.getByText(/^(Charger plus|Voir (les|1) )/))
       expect(montees()).toHaveLength(total)
     }
 
@@ -563,7 +565,7 @@ describe('ListView — le plafond reste en place quand un lead change', () => {
     colonnesReduites()
     const filtres = { q: '' }
     const vue = render(page({ leads: fiches, filtres }))
-    const encore = () => fireEvent.click(screen.getByText('Charger plus (2 restants)'))
+    const encore = () => fireEvent.click(screen.getByText(/^(Charger plus \(2 restants\)|Voir les 2 autres)/))
     expect(montees()).toBe(200)
     encore()
     expect(montees()).toBe(202)
@@ -701,7 +703,7 @@ describe('ListView — retour à la ligne de départ', () => {
     sessionStorage.setItem('taqinor.leads.listRetour', '1000')
     const deux = Array.from({ length: 201 }, (_, i) => lead(i + 1))
     const vue = render(page({ leads: deux, listeComplete: false }))
-    fireEvent.click(screen.getByText('Charger plus (1 restant)'))
+    fireEvent.click(screen.getByText('Voir 1 autre sans rien de prévu'))
     vue.rerender(page({ leads: [lead(1000), ...deux] }))
     expect(ligne(1000)).not.toBeNull()
     expect(reperees()).toEqual([])
@@ -895,4 +897,71 @@ describe('ListView — canal ajouté dans les Paramètres', () => {
     fireEvent.click(within(entete('Canal')).getByRole('button'))
     expect(noms()).toEqual(['Ancien', 'Ajoute'])
   })
+})
+
+describe('ListView — « À traiter » sous quatre titres', () => {
+  const titres = () => [...document.querySelectorAll('tr.lv-titre')].map((t) => t.textContent)
+  const montees = () => document.querySelectorAll('tr.lv-row').length
+  const QUATRE = () => [
+    lead(1, { nom: 'Plus', relance_date: '2099-01-01' }),
+    lead(2, { nom: 'Rien' }),
+    lead(3, { nom: 'Retard', relance_date: '2026-09-01', touche_en_retard: true }),
+    lead(4, { nom: 'Jour', relance_date: todayLocalIso() }),
+  ]
+
+  it('un titre par groupe non vide, dans l’ordre, et chaque fiche une seule fois', () => {
+    rendre(QUATRE())
+    expect(titres()).toEqual([
+      'En retard · 1', 'Aujourd\'hui · 1', 'Rien de prévu · 1', 'Plus tard · 1',
+    ])
+    expect(noms()).toEqual(['Retard', 'Jour', 'Rien', 'Plus'])
+    cleanup()
+    rendre([lead(2), lead(5)])
+    expect(titres()).toEqual(['Rien de prévu · 2'])
+  })
+
+  it('les titres disparaissent dès qu’on trie ou qu’on groupe autrement', () => {
+    rendre(QUATRE())
+    fireEvent.click(entete('Nom').querySelector('button.lv-th-btn'))
+    expect(titres()).toEqual([])
+    cleanup()
+    sessionStorage.clear()
+    rendre(QUATRE(), { tri: 'ancien' })
+    expect(titres()).toEqual([])
+    cleanup()
+    rendre(QUATRE())
+    fireEvent.click(screen.getByText('Par étape'))
+    expect(titres()).toEqual([])
+  })
+
+  it('les fiches hors « À traiter » passent après, sous leur propre titre', () => {
+    rendre([lead(1, { is_archived: true }), lead(2)])
+    expect(titres()).toEqual(['Rien de prévu · 1', 'Autres · 1'])
+    cleanup()
+    rendre([lead(1, { is_archived: true })])
+    expect(titres()).toEqual([])
+    expect(montees()).toBe(1)
+  })
+
+  it('le plafond compte les fiches, pas les titres, et chaque groupe annonce son reste', () => {
+    colonnesReduites()
+    const fiches = Array.from({ length: 203 }, (_, i) => lead(i + 1, i < 150
+      ? { relance_date: '2026-09-01', touche_en_retard: true } : {}))
+    render(page({ leads: fiches }))
+    expect(montees()).toBe(200)
+    expect(titres()).toEqual(['En retard · 150', 'Rien de prévu · 53'])
+    fireEvent.click(screen.getByText('Voir les 3 autres sans rien de prévu'))
+    expect(montees()).toBe(203)
+  }, 180000)
+
+  it('au retour, une fiche rangée au-delà du plafond est montée et repérée', () => {
+    colonnesReduites()
+    sessionStorage.setItem('taqinor.leads.listRetour', '1')
+    // La fiche 1 n'a rien de prévu : ses 200 voisines en retard passent devant.
+    const fiches = [lead(1), ...Array.from({ length: 200 }, (_, i) => lead(i + 2, {
+      relance_date: '2026-09-01', touche_en_retard: true,
+    }))]
+    render(page({ leads: fiches }))
+    expect(document.querySelector('tr.lv-row-repere')?.dataset.leadId).toBe('1')
+  }, 180000)
 })

@@ -26,6 +26,8 @@ import { ColumnManager } from '../../../../ui/datatable'
 import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import { ecrireStockage, retirerStockage } from '../../../../lib/stockageBestEffort.js'
 import { LIST_COLUMNS, SORTERS } from './colonnesLeads'
+import LignesUrgence from './LignesUrgence'
+import { TRIS_PAR_URGENCE, sectionsUrgence, monterSections } from './sectionsUrgence'
 import useGestesTableau from './useGestesTableau'
 import useColonnesTableau from './useColonnesTableau'
 import EnteteTableau from './EnteteTableau'
@@ -190,6 +192,17 @@ export default function ListView({
     })
   }, [leads, sort, tri, canaux])
 
+  // L5F-255 — sous le tri de départ, le tableau se range par urgence ; une
+  // colonne triée, un autre tri ou « Par étape » retirent les titres.
+  const parUrgence = !sort.key && listGroup !== 'stage' && TRIS_PAR_URGENCE.includes(tri)
+  const sections = useMemo(
+    () => (parUrgence ? sectionsUrgence(sorted) : null), [parUrgence, sorted],
+  )
+  // Les lignes dans l'ordre affiché.
+  const ordonnes = useMemo(
+    () => (sections ? sections.flatMap((s) => s.leads) : sorted), [sections, sorted],
+  )
+
   /* APX9 — PLAFOND DE RENDU (même principe que le kanban, taille adaptée).
      -------------------------------------------------------------------------
      `fetchLeads` charge toutes les pages en mémoire et cette vue montait
@@ -209,6 +222,12 @@ export default function ListView({
     finirRetour()
     setLimiteRendu((n) => n + LIST_RENDER_CAP)
   }
+  // « Voir les N autres » : le palier suivant d'une seule section.
+  const [ajouts, setAjouts] = useState({})
+  const voirPlus = (cle) => {
+    finirRetour()
+    setAjouts((a) => ({ ...a, [cle]: (a[cle] ?? 0) + LIST_RENDER_CAP }))
+  }
   // Un changement de tri/filtre/groupe repart du premier palier (sinon on
   // garderait « 400 lignes montées » sur une liste qui n'en a plus que 12).
   // Un lead modifié (nouveau tableau `leads`) garde les lignes déjà montées.
@@ -216,9 +235,13 @@ export default function ListView({
   // ponctuelle d'un plafond d'affichage, jamais une cascade (la valeur posee
   // est une constante, elle ne peut pas re-declencher l'effet).
   // eslint-disable-next-line react-hooks/set-state-in-effect -- remise du plafond d'affichage au 1er palier (constante, pas de cascade) (D-ENF22)
-  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP) }, [sort, tri, listGroup, filtres])
+  useEffect(() => { setLimiteRendu(LIST_RENDER_CAP); setAjouts({}) }, [sort, tri, listGroup, filtres])
   const rendus = useMemo(() => sorted.slice(0, limiteRendu), [sorted, limiteRendu])
   const restants = Math.max(0, sorted.length - limiteRendu)
+  const montees = useMemo(
+    () => (sections ? monterSections(sections, limiteRendu, ajouts) : null),
+    [sections, limiteRendu, ajouts],
+  )
 
   // Au retour (fiche fermée, ou liste remontée après une autre page), la ligne
   // de départ est montée si le palier l'exclut et repérée ; la page ne défile
@@ -248,12 +271,12 @@ export default function ListView({
       if (id == null || listeComplete) finirRetour()
       return
     }
-    const groupe = listGroup === 'stage' ? sorted.filter((l) => l.stage === lead.stage) : sorted
+    const groupe = listGroup === 'stage' ? ordonnes.filter((l) => l.stage === lead.stage) : ordonnes
     const palier = Math.ceil((groupe.indexOf(lead) + 1) / LIST_RENDER_CAP) * LIST_RENDER_CAP
     // eslint-disable-next-line react-hooks/set-state-in-effect -- palier élargi une fois, au retour
     if (palier > limiteRendu) setLimiteRendu(palier)
     else finirRetour()
-  }, [ficheOuverte, sorted, affichage, listGroup, limiteRendu, listeComplete])
+  }, [ficheOuverte, sorted, ordonnes, affichage, listGroup, limiteRendu, listeComplete])
   useEffect(() => {
     if (repereId == null) return undefined
     const t = setTimeout(() => setRepereId(null), REPERE_MS)
@@ -283,7 +306,7 @@ export default function ListView({
   // qui n'est pas à l'écran, ni au-delà du palier ni dans un groupe replié.
   const visibleIds = (groupedRows
     ? groupedRows.filter((g) => !collapsedGroups.has(g.key)).flatMap((g) => g.leads)
-    : rendus
+    : montees?.flatMap((s) => s.rendus) ?? rendus
   ).map((l) => l.id)
   const allChecked = allVisibleSelected(selected, visibleIds)
 
@@ -381,7 +404,16 @@ export default function ListView({
           )}
           {/* Mode Plat (défaut) : les 100 % des tests/e2e existants passent
               par ce chemin — tr.lv-row/.ie-cell/select.ie-input inchangés. */}
-          {!!sorted.length && listGroup !== 'stage' && rendus.map(renderRow)}
+          {!!sorted.length && listGroup !== 'stage' && !montees && rendus.map(renderRow)}
+          {montees && (
+            <LignesUrgence
+              sections={montees}
+              avecSelection={Boolean(onToggleSelect)}
+              colonnes={visibleColumns.length}
+              renderRow={renderRow}
+              onVoirPlus={voirPlus}
+            />
+          )}
           {/* LB20 — mode « Par étape » : rangées de groupe collantes
               (tr.lv-group, sous le thead) au-dessus des lignes de CE
               groupe — repliables, ordre = l'ordre du funnel
@@ -419,7 +451,7 @@ export default function ListView({
           ))}
           {/* APX9 — mode Plat : le même palier, en pied de tableau. Le tableau
               est DÉJÀ chargé en mémoire — ce bouton ne déclenche aucun appel. */}
-          {!!sorted.length && listGroup !== 'stage' && restants > 0 && (
+          {!!sorted.length && listGroup !== 'stage' && !montees && restants > 0 && (
             <tr className="lv-charger-plus-row">
               <td colSpan={emptyColSpan}>
                 <button type="button" className="lv-charger-plus" onClick={chargerPlus}>

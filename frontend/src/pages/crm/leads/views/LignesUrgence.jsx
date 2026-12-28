@@ -1,0 +1,35 @@
+// L5F-255 — les lignes du tableau rangées sous « En retard · 41 »,
+// « Aujourd'hui · 12 », « Rien de prévu · 27 » et « Plus tard · 83 ».
+import { Fragment } from 'react'
+import { libelleSuite } from './sectionsUrgence'
+
+export default function LignesUrgence({
+  sections, avecSelection, colonnes, renderRow, onVoirPlus,
+}) {
+  return sections.map((s) => {
+    const [mot, nombre] = s.titre.split(' · ')
+    return (
+      <Fragment key={s.cle}>
+        <tr className="lv-titre">
+          {avecSelection && <td className="lv-check-col" />}
+          <td colSpan={colonnes}>
+            <span className={s.cle === 'autres' ? 'lv-titre-autres' : `lv-etat lv-etat-${s.cle}`}>{mot}</span>
+            {' '}
+            <span className="lv-titre-n">· {nombre}</span>
+          </td>
+        </tr>
+        {s.rendus.map(renderRow)}
+        {s.caches > 0 && (
+          <tr className="lv-suivantes">
+            {avecSelection && <td className="lv-check-col" />}
+            <td colSpan={colonnes}>
+              <button type="button" className="lv-suite" onClick={() => onVoirPlus(s.cle)}>
+                {libelleSuite(s.cle, s.caches)}
+              </button>
+            </td>
+          </tr>
+        )}
+      </Fragment>
+    )
+  })
+}

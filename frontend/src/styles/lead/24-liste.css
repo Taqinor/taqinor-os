@@ -227,6 +227,39 @@
     background: color-mix(in srgb, var(--fond) 55%, var(--surface));
   }
 }
+/* L5F-255 — titre de groupe de 30 px et « Voir les N autres ». */
+.lv-wrap .lv-table tbody tr.lv-titre td {
+  height: 30px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.lv-titre-n { color: var(--texte-3); }
+.lv-titre-autres { color: var(--texte-2); font-weight: 600; }
+.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: 13px; }
+.lv-suite {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--lien);
+  font: inherit;
+  cursor: pointer;
+}
+.lv-suite:hover { text-decoration: underline; }
+/* Au téléphone, titre et « Voir les N autres » ne sont pas des cartes. */
+@media (max-width: 768px) {
+  .lv-table.data-table tr.lv-titre,
+  .lv-table.data-table tr.lv-suivantes {
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .lv-table.data-table tr.lv-titre td,
+  .lv-table.data-table tr.lv-suivantes td { justify-content: flex-start; gap: 4px; border: 0; }
+  .lv-table.data-table tr.lv-titre td.lv-check-col,
+  .lv-table.data-table tr.lv-suivantes td.lv-check-col { display: none; }
+}
 /* La case, le nom et le numéro se cliquent sur 24 px au moins. */
 .lv-wrap .lv-check-col button {
   position: relative;
