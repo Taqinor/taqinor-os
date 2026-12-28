@@ -171,7 +171,8 @@ class PhotoChantierNettoyeTests(SimpleTestCase):
         chantier = mock.Mock(company=object())
         with mock.patch('django.contrib.contenttypes.models.ContentType.objects'), \
                 mock.patch('apps.records.models.Attachment.objects') as pieces:
-            requete = pieces.exclude.return_value.filter  # les pièces à la corbeille sont écartées d'abord
+            # Les pièces à la corbeille, puis le son d'un mémo à la corbeille, sont écartés d'abord.
+            requete = pieces.exclude.return_value.exclude.return_value.filter
             requete.return_value.order_by.return_value.first.return_value = piece
             return photo_chantier_nettoye(chantier), requete.call_args.kwargs, chantier
 
