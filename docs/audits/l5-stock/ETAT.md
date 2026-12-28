@@ -35,8 +35,8 @@ fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, 
   technicien peut modifier la livraison, le colis ou l'ordre d'assemblage d'un collègue ; `inventaires-annuels/<id>/export-xlsx/` a répondu 500
   sur des données d'essai.
 - Une note masquée puis RÉÉCRITE par ce lecteur garde « un autre chantier » à la place de la référence (renvoyée telle quelle, elle est intacte).
-- Le masque des montants des Chantiers prend parfois un identifiant égal à un montant pour ce montant (`conflit_id` du Planning, vu une fois
-  dans la suite complète, vert seul) : à voir avec la campagne Chantiers.
+- Le masque des montants des Chantiers prend pour un prix un numéro d'équipe d'au moins quatre chiffres dans `conflit_id` (Planning) : vu seulement
+  sur une base d'essai resservie (équipe 1391), sans effet tant qu'une base compte moins de 1 000 équipes.
 - Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
   carte, donc un bouton, par article (le même PDF).
 
