@@ -17,6 +17,7 @@ import {
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
+import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
@@ -42,6 +43,7 @@ import { devisIntent } from './devisTabLogique'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
+import NoteFeuille from './NoteFeuille'
 import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
@@ -170,6 +172,10 @@ export default function LeadWorkspace({
   // Même famille que `isMobile` ci-dessus (useIsMobile générique, requête
   // dédiée) — le SEUL jeu de seuils du bloc .lw-* reste 768/1024.
   const isTablet = useIsMobile('(min-width: 768px) and (max-width: 1023px)')
+  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : l'onglet Historique).
+  const peutNoter = useDroitMetier('crm_modifier')
+  const noteEnFeuille = isMobile && peutNoter
+  const boutonNoteRef = useRef(null)
   const [contextSheetOpen, setContextSheetOpen] = useState(false)
   // Critique Fable #8 : à 768-1023 le rail contexte n'est monté QUE dans le
   // Sheet — « n » / actions ⌘K (lw:open-*) partaient dans le vide. Le shell
@@ -719,7 +725,7 @@ export default function LeadWorkspace({
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
   // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
-  // — DOIT écouter). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
+  // — DOIT écouter ; au téléphone, `NoteFeuille`). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
   const focusedHandlers = useMemo(() => ({
@@ -994,6 +1000,7 @@ export default function LeadWorkspace({
                 // réducteur — le repli local de ContextRail devient inactif et
                 // le miroir sessionStorage anti-perte couvre aussi la note.
                 dispatch={draft.dispatch}
+                noteEnFeuille={noteEnFeuille}
                 kwcCible={kwcCible}
                 onKwcCibleChange={onKwcCibleChange}
                 kwcRefus={kwcRefus}
@@ -1036,8 +1043,7 @@ export default function LeadWorkspace({
       {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail
           identité (☎/🟢 déjà là, plus « Note ») en sticky bas safe-area,
           toujours atteignables sans défiler le formulaire. La « Note »
-          réutilise l'événement `lw:open-note-composer` déjà écouté par
-          ContextRail (câblage lane 4, inchangé). */}
+          émet `lw:open-note-composer`, que `NoteFeuille` écoute au téléphone. */}
       {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
         <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
       )}
@@ -1073,6 +1079,7 @@ export default function LeadWorkspace({
             </button>
           )}
           <button
+            ref={boutonNoteRef}
             type="button"
             className="lw-thumbbar-btn"
             onClick={() => window.dispatchEvent(new Event('lw:open-note-composer'))}
@@ -1119,6 +1126,17 @@ export default function LeadWorkspace({
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
+      {noteEnFeuille && (
+        <NoteFeuille
+          key={leadId}
+          boutonRef={boutonNoteRef}
+          leadId={state.leadId}
+          composer={state.composer}
+          dispatch={draft.dispatch}
+          refreshHistorique={refreshHistorique}
+          onAction={onAction}
+        />
+      )}
       {/* AERR120 — en pleine page, la fête joue sur la page : « Confirmer »
           ferme le dialogue sans quitter `/crm/leads/<id>` (un refus le rouvre). */}
       {signeOpen && (
