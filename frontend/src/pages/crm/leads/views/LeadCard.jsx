@@ -37,6 +37,15 @@ import {
 import LeadCardSouris from './LeadCardSouris'
 import LeadCardDoigt from './LeadCardDoigt'
 
+// GESTES PURS (retour fondateur 2026-08-01, « make the sweep the most pleasant
+// possible ») — le swipe-to-action VX43/LB17 est RETIRÉ : sa bande ☎/💬 était
+// devenue redondante (la rangée .kb-quick de la carte porte déjà ces boutons
+// en 44px, APX7) et son gestionnaire touchmove disputait le geste horizontal
+// au PAGER de colonnes — la cause du « leads collants ». La grammaire tactile
+// du board est désormais : vertical = scroll de colonne, horizontal = changer
+// de colonne, appui long en mode déplacement = drag. Aucun handler tactile ne
+// vit sur la carte.
+
 function LeadCard({
   lead, busy = false, onOpen, onAutoQuote, users = [], onReassign,
   selected = false, onToggleSelect, onPlanifierRelance,

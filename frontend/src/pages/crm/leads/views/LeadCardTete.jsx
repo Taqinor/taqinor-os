@@ -1,5 +1,6 @@
 // L1 de la carte lead : case de sélection, nom · société, menu ••• et popover
 // « Marquer perdu ». L'état d'ouverture vit dans LeadCard.
+// VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { Zap, MoreHorizontal } from 'lucide-react'
 import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { COLD_STAGE, CONVERSION_STAGE, PIPELINE_STAGES, STAGE_LABELS } from '../../../../features/crm/stages'
