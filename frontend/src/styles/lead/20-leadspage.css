@@ -191,7 +191,8 @@
 
   /* La rangée des vues : des puces, puis « Liste | Par étape | Autres vues ». */
   .lp-page .lp-controlbar.lp-vues {
-    flex-wrap: nowrap;
+    /* Faute de place, les outils passent à la ligne : aucune vue n'est cachée. */
+    flex-wrap: wrap;
     gap: 6px;
     min-height: 44px;
     margin: 0 0 var(--entre-pieces);
