@@ -81,6 +81,18 @@ class FormeDuContratTest(SimpleTestCase):
                         return_value=({}, [module])):
             self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage())['dxf_porte_les_chaines'], True)
 
+    def test_acal1834_la_liste_dit_quand_le_plan_de_pose_n_a_que_des_points(self):
+        """Des cotes de module inconnues : le plan existe, ses panneaux n'y sont que des points. Un tracé complet : non."""
+        import copy
+
+        sans_cotes = copy.deepcopy(LAYOUT)
+        sans_cotes.pop('modules', None)
+        sans_cotes['panelWatt'] = 123
+        self.assertIs(self.reponse['plan_pose_en_points'], False)
+        self.assertIs(vue_sorties.inventaire_des_sorties(
+            FauxCalepinage(roof_layout=sans_cotes))['plan_pose_en_points'], True)
+        self.assertIs(vue_sorties.inventaire_des_sorties(FauxCalepinage(roof_layout={}))['plan_pose_en_points'], False)
+
     def test_lot70_acal2154_la_liste_dit_pourquoi_le_dxf_ne_porte_pas_les_chaines(self):
         self.assertEqual(self.reponse['dxf_sans_chaines_cause'], 'sans_affectation')  # enregistré, aucune affectation
         module = {'module': 'P1#1', 'chaine': 'S1'}

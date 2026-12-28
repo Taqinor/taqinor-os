@@ -411,15 +411,49 @@ def _date_du_pied(moment=None):
     return 'Émis le %s' % moment.strftime('%d/%m/%Y')
 
 
-#: ACAL601 — la légende d'un module dont l'orientation n'est pas enregistrée.
-LIBELLE_MODULE_SANS_POSE = (
-    'Module posé — orientation non enregistrée (figuré par son centre) ; '
-    'ouvrir et enregistrer le calepinage')
+#: ACAL601 — la légende d'un module dont l'orientation n'est ni enregistrée ni mesurable (:func:`pose_mesuree`).
+#: ACAL1834 — le constat seul : le geste se lit sur la carte du document (un dossier peut être en lecture seule).
+LIBELLE_MODULE_SANS_POSE = 'Module posé — orientation non enregistrée (figuré par son centre)'
 
 #: D107-13 — la légende d'un module dont les dimensions ne sont pas connues.
-LIBELLE_MODULE_SANS_DIMENSIONS = (
-    'Module posé — dimensions non enregistrées (figuré par son centre) ; '
-    'choisir le panneau de ce pan et enregistrer le calepinage')
+LIBELLE_MODULE_SANS_DIMENSIONS = 'Module posé — dimensions non enregistrées (figuré par son centre)'
+
+#: ACAL1834 — jeu entre deux panneaux d'une rangée et tolérance sur le pas mesuré (m) : ceux de la vue 3D
+#: (``apps/web/src/lib/proposition.ts::inferPanelPose``). Une colonne sautée en portrait n'est jamais « paysage ».
+_JEU_LATERAL_M, _TOLERANCE_DU_PAS_M = 0.02, 0.15
+
+
+def pose_mesuree(centres, azimut_deg, pente_deg, module_m):
+    """ACAL1834 — ``portrait`` / ``landscape`` MESURÉ sur les centres posés, ou ``None``.
+
+    Un calepinage d'avant ACAL608 n'enregistre pas la pose de ses modules, mais ses rangées la disent : deux
+    voisins d'une même rangée sont écartés du petit côté (portrait) ou du grand (paysage), plus le jeu. Aucun
+    voisin, ou un pas qui n'est ni l'un ni l'autre : rien n'est conclu, le module reste figuré par son centre.
+    Un module dont le petit côté vaut la moitié du grand (2,278 × 1,134 m) se lit deux fois : « paysage » n'est
+    alors dit que si les rangées sont trop serrées pour des modules en portrait (sinon : une colonne sautée)."""
+    if azimut_deg is None or pente_deg is None or module_m is None:
+        return None
+    petit, grand = min(module_m), max(module_m)
+    sinus, cosinus = math.sin(math.radians(azimut_deg)), math.cos(math.radians(azimut_deg))
+    rangees = []
+    for aval, long_de_rangee in sorted((x * sinus + y * cosinus, y * sinus - x * cosinus) for x, y in centres):
+        if not rangees or aval - rangees[-1][0] > petit / 4.0:
+            rangees.append((aval, []))
+        rangees[-1][1].append(long_de_rangee)
+    pas = [b - a for _aval, rangee in rangees
+           for a, b in zip(sorted(rangee), sorted(rangee)[1:]) if b - a > 0.001]
+    if not pas:
+        return None
+
+    def tient(cote, colonnes=1):
+        return abs(min(pas) - colonnes * (cote + _JEU_LATERAL_M)) <= _TOLERANCE_DU_PAS_M
+
+    if tient(petit):
+        return 'portrait'
+    serrees = any(b[0] - a[0] < grand * math.cos(math.radians(pente_deg)) - _JEU_LATERAL_M
+                  for a, b in zip(rangees, rangees[1:]))
+    return 'landscape' if tient(grand) and (serrees or not tient(petit, 2)) else None
+
 
 #: L'identifiant du module par défaut de l'atelier (``moduleSelect.ts``).
 _MODULE_PAR_DEFAUT = 'atelier-defaut'

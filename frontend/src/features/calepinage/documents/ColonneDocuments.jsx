@@ -39,6 +39,7 @@ function Erreurs({ erreurs }) {
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
   if (carte.disponible && (carte.aAffecter || carte.reglage)) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
+  if (carte.disponible && carte.enPoints) return { ton: 'manque', texte: 'Panneaux non dessinés · PDF' }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }
   // Lot 69 — « sans objet » SERVI par `sorties/` (la note de calcul d'un pompage) : jamais déduit du type de lead ici.
   if (carte.entree?.sans_objet) return { ton: 'manque', texte: 'Sans objet pour un pompage' }

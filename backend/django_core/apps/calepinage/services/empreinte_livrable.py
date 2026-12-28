@@ -104,7 +104,8 @@ DEPUIS_LE_CALCUL = 'depuis le calcul'
 #: 13 (25/12/2026) : réunion des rendus 11 (cloud 7) et 12 (cloud 11) après fusion.
 #: 15 (27/12/2026, lot 90) : le rapport nomme la production du devis reçu et sa source même quand elle égale
 #: celle de l'étude, ou sans conception rangée (ACAL2035).
-VERSION_RENDU = 15
+#: 16 (28/12/2026, lot 94) : la planche dessine les panneaux d'un calepinage qui n'enregistrait pas leur pose (ACAL1834).
+VERSION_RENDU = 16
 
 #: Le code de rendu du rapport FIGÉ à cette version (:func:`.garde_rendu._empreinte_du_rendu`).
 #: Le code change ⇒ le test ``test_le_code_de_rendu_ne_change_pas_sans_la_version``
@@ -112,6 +113,7 @@ VERSION_RENDU = 15
 #: (sinon une version remise périmée serait resservie), puis refiger la valeur
 #: avec ``python backend/django_core/apps/calepinage/tests/garde_rendu.py``.
 EMPREINTE_DU_RENDU = {
+    16: '5752aac5accf05e82c3056b6d08df669c0c8ad8f1d09917e457e53ab86cd6a9d',
     15: 'b50aab88bdd0b75e504ada537ac0bdf8a61ed2b9746a95e9a9b59b4656c18241',
     14: 'b6a3e944234688dbdac8a66f516b4a43bfaac84cea4de8f410c5a9be7ede81a7',
     13: 'f3e91785f6cb87cc3f784c560c01bb56670dcf9b64b4c005292f91f75fcc6eba',

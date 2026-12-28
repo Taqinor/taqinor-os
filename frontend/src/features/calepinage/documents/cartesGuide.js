@@ -9,7 +9,9 @@ const CARTES = [
     description: 'Place de chaque panneau, distances aux bords du toit, chaînes en couleur. PDF.',
     // ACAL1726 — le PDF ne peint les chaînes en couleur que si l'affectation publiée en donne (`planche_chaines`) ;
     // sans câblage, les modules restent en vert : la carte ne promet pas de couleurs.
-    descriptionSansChaine: 'Place de chaque panneau, distances aux bords du toit. PDF.' },
+    descriptionSansChaine: 'Place de chaque panneau, distances aux bords du toit. PDF.',
+    // ACAL1834 — `sorties/` › `plan_pose_en_points` : le plan existe, mais ne peut pas dessiner l'emprise des panneaux.
+    avisEnPoints: 'Des panneaux y sont dessinés par un simple point : leur orientation ou leurs dimensions ne sont pas enregistrées.' },
   // ACAL1723 — l'ÉTAT de la carte (prête / il manque) est celui de la pièce `plan_cablage` servie ; ce qu'elle LIVRE est
   // le schéma unifilaire dessiné (`schema-unifilaire.pdf/`, ACAL1507), plus le plan de câblage (modules teintés).
   { cle: 'schema', vignette: 'schema', source: 'document', code: 'plan_cablage', livre: 'schema_unifilaire', titre: 'Schéma électrique',
@@ -45,7 +47,7 @@ export const LIEN_REGLAGE_CO2 = { vers: '/calepinage/reglages#facteur-co2', text
 export const CARTE_PAR_DEFAUT = 'plan_pose'
 
 /** L'avis dont la carte ne garde que le geste ou la mention : sa phrase s'écrit dans la colonne d'aperçu. */
-export const avisLuDansLApercu = (c) => Boolean(c?.avis && (c.avisLien || c.mention || c.aAffecter || (c.reglage?.geste && c.reglage.onglet)))
+export const avisLuDansLApercu = (c) => Boolean(c?.avis && (c.avisLien || c.mention || c.enPoints || c.aAffecter || (c.reglage?.geste && c.reglage.onglet)))
 
 /** Lot 69 — la mention que le serveur écrit sur les pièces tant que la conception est en recalcul
     (`services/equipements.py::MENTION_EN_RECALCUL`) ; l'écran la répète sur les cartes concernées. */
@@ -89,7 +91,7 @@ export function attendLeCalcul(entree) {
 
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null, co2Omis = null,
+  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null, co2Omis = null, planEnPoints = false,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -118,6 +120,7 @@ export function cartesGuide(documents, sorties, {
         carte = { ...carte, reglage: { geste: motifSansChaine?.geste || '', onglet: motifSansChaine?.cible?.onglet || '' } }
       }
     }
+    if (planEnPoints && carte.avisEnPoints) carte = { ...carte, enPoints: true, avis: carte.avisEnPoints }
     if (recalcul && CARTES_PROVISOIRES.has(carte.cle)) carte = { ...carte, mention: MENTION_EN_RECALCUL }
     // D-ACAL-374 — le rapport tait le CO₂ évité : la carte dit quel réglage renseigner (motif servi).
     if (carte.cle === 'rapport_etude' && co2Omis?.motif) {
