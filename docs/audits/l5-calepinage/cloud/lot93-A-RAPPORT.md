@@ -1,4 +1,4 @@
-À JUGER : tête de la branche. **Le commercial est retiré ; Z1, Z2 et Z3 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
+À JUGER : tête de la branche. **Le commercial est retiré ; Z1 à Z4 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
 
 ## CHIFFRES CLIENT QUI CHANGENT
 
@@ -29,6 +29,7 @@ python manage.py lister_devis_deux_options_bloc_perime
 | `12127561d4` | L93F-19 | **ANTÉRIEUR** |
 | `8a55ce4706`, `bab1ceaa18` | L93F-14 : la carte du lead ne donne ni prix ni retour à une option que le devis ne vend pas, et dit pourquoi. À prendre ensemble (test au mur) | **ANTÉRIEUR** |
 | « L93F-13 : la carte du lead et le calepinage… » | L93F-13 : plus de faux « Le devis ne suit plus la conception » | **ANTÉRIEUR** |
+| « L93F-17 : la fiche du chantier… » | L93F-17 (Z4) : un lien que le compte ne peut pas ouvrir n'est plus servi ; sans le PDF, un bouton « Voir le plan de pose » ouvre sur place le plan du chantier, sans prix. Droits inchangés, un chantier non affecté reste introuvable. Aucun chiffre client | **ANTÉRIEUR** |
 | `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
 | `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
 
@@ -61,7 +62,7 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 - **D1 :** le plan de pose d'un dossier déjà envoyé ou signé, réimprimé, montre des rectangles au lieu de points. Le dessin seul change. Non vérifié sur 772, 752 et 981, absents ici.
 - **D4 :** la maquette dessine la deuxième chaîne en violet. J'ai gardé la palette du plan imprimé (bleu, orange) ; passer au violet serait une décision à part.
-- **Reste à faire, dans l'ordre :** Z4, Z5, Z6, puis D2, D3, D5.
+- **Reste à faire, dans l'ordre :** Z5, Z6, puis D2, D3, D5.
 
 ---
 
