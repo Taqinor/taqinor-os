@@ -10641,7 +10641,7 @@ decisions:
         texte: "Non : les textes d'origine restent"
     reponse: reecrire
     date: "2026-12-28"
-    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur"
+    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur ; la preuve en direct sans numéro de dossier (faite pour ACAL2025) étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, à confirmer par le fondateur"
     taches: [ACAL1612, ACAL2024, ACAL2025]
   - id: D-ACAL-397
     question: "ACAL1951, remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) : comment la fermer ?"
