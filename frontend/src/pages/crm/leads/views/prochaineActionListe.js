@@ -17,7 +17,8 @@ const VERBES = {
 const lendemain = (jour) => {
   const d = new Date(`${jour}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + 1)
-  return d.toISOString().slice(0, 10)
+  const deux = (n) => String(n).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`
 }
 
 // « Lun. 4 janv. » (« 4 janv. » sans le jour de la semaine) : le jour est déjà
