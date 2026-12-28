@@ -25,7 +25,8 @@ personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtr
 | `StockList.test.jsx` avec la correction | 28/28, 10 passages sur 10 (5 au repos, 5 sous charge) avant le resserrement, 1 sur 1 après |
 | `src/pages/stock` + `src/features/stock` | 80 fichiers, 1 236 tests verts |
 | Vrai navigateur (Chromium, pile locale), fiche technique servie en 7 s | le curseur arrive dans le coefficient ; laissé dans « Nom » si la personne y a cliqué entre-temps |
-| Suite entière `frontend` + `npm run lint` | EN COURS au moment de cette poussée |
+| `npm run lint` entier, `0c6eab5000` | VERT |
+| Suite entière `frontend`, `0c6eab5000`, copie séparée | 1 207 fichiers verts sur 1 208, 18 661 tests verts, 0 test rouge. 1 fichier ne se charge pas : `src/lib/maplibreDefault.test.js`, « Denied ID …/node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url ». Il est propre à la copie (son `node_modules` est un lien symbolique, que Vite refuse) : le même fichier passe, 3 sur 3, dans l'arbre principal, correctif compris |
 
 `frontend-lint` rouge sur `1d89cc79fd` : ce contrôle ne fait que refléter le shard 4 (`frontend-static=success`, `frontend-vitest-shard=failure`).
 
@@ -40,3 +41,5 @@ personne. Avec un champ demandé, « Nom » n'a plus d'`autoFocus` et la fenêtr
 | Q4, variantes « v1, v2, v3 » | RIEN CHANGÉ : aucune maquette v2 (`docs/audits/l5-calepinage/maquettes-v2/*.html`) ne contient le mot « variante », elle ne fixe donc aucun nom | — | — |
 | Q5, ACAL853, somme des zones | fait : le serveur SERT le kWh par pan (`production.par_pan`), l'écran ne le lisait pas. À plusieurs pans et simulation à jour, la carte et chaque ligne disent le leur (11 500 + 10 500 = Total 22 000, vu à l'écran avec une réponse à deux pans fabriquée : aucun dossier local simulé n'en a deux). Deux pans du même nom : rien n'est dit, car `par_pan` ne porte que le libellé (pour cloud A : y ajouter `cle`) | `70b26893b1` et sa suite | `useAtelierBoot.test.js` (`pansFrais`), `cablageModules.test.ts` « Lot 73 (f) », `affichageErp.kwcSimulation.test.ts` « lot 64 (ACAL547) » |
 | Étape Panneaux, deux pans | fait : « Pose actuelle : 4 panneaux · ce pan », « 15 panneaux · 10,73 kWc · ce pan ». La maquette ne dessine qu'un pan : j'ai repris le mot que la bande de chiffres emploie déjà | `2e4ff48674` | `EtapeToit.toitVide.test.jsx` « lot 93 — d’autres pans » |
+| M7, bandeau et étape Documents | en partie. Fait : la légende reste sur une ligne, et le bout de texte qui se voyait sous le coin arrondi du pied a disparu. Reste : un bandeau prend toujours 68 px (52 + 16) à la liste, qui défile donc sous le pied. Vu avec le bandeau « Lecture seule » sur 1710, pas sur le 853 | « M7 » dans `git log` | feuille de style, aucun test unitaire : capture 1440 × 900 |
+| M9, Expert, colonne ouverte au milieu | fait. Cause : choisir une étape amenait en vue l'onglet monté tout en bas (12 684 px sur 14 965). La colonne s'ouvre maintenant en haut aux cinq étapes et au rechargement ; un lien direct vers un onglet y mène toujours | « M9 » dans `git log` | `Rail.test.jsx` « M9 — une ÉTAPE choisie se lit depuis son début » |
