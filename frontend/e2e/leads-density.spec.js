@@ -61,7 +61,7 @@ const PX = 4
 // tient sur deux rangs au tableau (docs/audits/l5-crm-fiche/LISTE-VERDICT.md et
 // captures-liste/LISEZ-MOI.md). Maquette : docs/audits/l5-crm-fiche/maquette/
 // maquette.html (branche claude/loving-mclaren-fe7288), colonnes mises à la
-// largeur de l'écran (204 px, menu de l'ERP gardé). Les titres des tests gardent
+// largeur de l'écran (204 px, menu de l'ERP gardé). Les
 // planchers en vigueur (les titres des tests les disent).
 //
 // Carte la plus haute de la maquette à 1440×900 (nom sur trois lignes, ville sur
