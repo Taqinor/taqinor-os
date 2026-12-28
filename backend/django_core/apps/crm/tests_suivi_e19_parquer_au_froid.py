@@ -799,6 +799,24 @@ class AppelantsDeParquerLeadTests(TestCase):
                     'au test des gestes ; retirer une entrée disparue).')
 
 
+class LibelleRaisonFroidTests(TestCase):
+    """L5F-296 — ``selectors.libelle_raison_froid`` : le libellé français
+    d'une raison de mise au Froid, lu par le contrôle du suivi."""
+
+    def test_chaque_code_rend_son_libelle(self):
+        from apps.crm.selectors import libelle_raison_froid
+        for code, libelle in Lead.ParcRaison.choices:
+            with self.subTest(code=code):
+                self.assertEqual(libelle_raison_froid(code), libelle)
+                self.assertTrue(libelle.strip())
+
+    def test_code_inconnu_ou_vide_rend_none(self):
+        from apps.crm.selectors import libelle_raison_froid
+        for code in ('raison_inventee', '', None, 0, ['budget']):
+            with self.subTest(code=code):
+                self.assertIsNone(libelle_raison_froid(code))
+
+
 class AnnulerLeFroidTests(TestCase):
     """L5S-229 — « Annuler » un passage en Froid rend les relances prévues."""
 
