@@ -1919,3 +1919,35 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
   d'essai pour mémoire (12:12 et 12:13 UTC) ; `leads/sla-breach/` y rend 6,4 Mo en 13 s. Même cause que L5S-225
   (L5F-278 chez la fiche). **Fini quand** : L5S-225 livrée, le cockpit se charge sur l'ERP d'essai sans tuer de
   processus (journal du noyau lu après le chargement).
+
+## 28/12 : relecture en direct des autres rôles (ERP d'essai, code 96e3a136d, PR 1802)
+
+Relecteur neuf (opus), cinq comptes d'essai (Commercial, Commercial responsable, Administrateur, Technicien,
+Technicien responsable), à 1440 px et 390 px, aucun geste validé, aucun message envoyé. Bon : le Commercial ne voit que
+ses dossiers, le responsable et l'Administrateur voient l'équipe, les deux techniciens sont refusés proprement
+(/403 clair) sur les relances et le cockpit ; totaux de la « Vue d'équipe » justes ; aucun prix d'achat ni marge vu par
+un technicien sur les pages ouvertes. Non vu : l'effet réel des gestes et de la délégation, le cockpit d'équipe avec
+une vraie équipe, les gestes du responsable à 390 px.
+
+- [ ] **L5S-251** `/crm/relances` à 390 px : la page fait 511 px de large, l'onglet « 7 derniers jours » est hors
+  écran, toute la page glisse et les noms des clients sont coupés. **Fini quand** : à 390 px aucune barre horizontale
+  sur la page (`scrollWidth` = largeur de la fenêtre), les quatre onglets atteignables. Preuve : test e2e téléphone +
+  capture sur l'ERP d'essai. (À reprendre dans le groupe écran 3b, la nouvelle ligne.)
+- [ ] **L5S-252** (DEMANDE à la session fiche : `features/crm/module.config.jsx`) Les entrées « Cockpit d'équipe » et
+  « Attribution des leads » du menu CRM sont visibles du Commercial simple et des deux techniciens, et ne mènent qu'à
+  « Vous ne dirigez aucune équipe commerciale ». **Fini quand** : une entrée n'est montrée qu'aux rôles pour qui la
+  page a un contenu ; test du menu par rôle.
+- [ ] **L5S-253** (reste de L5S-239) « touche » encore affiché : script d'appel (« L'issue se saisit avec les
+  réponses de la touche (« Fait ») »), panneau Fait > Pas joint > « Numéro invalide » et « A bloqué / signalé »
+  (« La touche est close « non joint » »). **Fini quand** : ces trois phrases disent « étape », et le test du lexique
+  les aurait attrapées (il lit aussi les textes venus du serveur ou des fichiers de script, à vérifier : d'où viennent
+  ces phrases).
+- [ ] **L5S-254** `/crm/cockpit` affiche « Mêmes chiffres pour tous les rôles. » alors que le Commercial lit 146
+  étapes en retard et le responsable 393 (chacun sa portée). **Fini quand** : la phrase dit la portée réelle (« vos
+  dossiers » / « toute l'équipe ») selon ce que le serveur a servi. Preuve : test écran par rôle.
+- [ ] **L5S-255** `/crm/relances`, onglet « Aujourd'hui + retard » : le compteur « Annulées (moteur) » ne suit pas la
+  liste (9 annoncées pour 3 lignes chez le Commercial, 38 pour 17 chez l'Administrateur). **Fini quand** : le nombre
+  du filtre égale le nombre de lignes qu'il montre, dans chaque onglet ; test écran + test serveur sur le même jeu.
+- [ ] **L5S-256** (À CONFIRMER) « Leads actifs » du cockpit a mis environ 62 s à s'afficher pour le responsable, peu
+  après un redémarrage de l'ERP d'essai. **Fini quand** : mesuré trois fois à froid et à chaud sur l'ERP d'essai ;
+  au-delà de 5 s à chaud, une tâche de correction est écrite (liée à L5S-225).
