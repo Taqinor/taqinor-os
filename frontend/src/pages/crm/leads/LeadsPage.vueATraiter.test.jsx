@@ -256,6 +256,17 @@ describe('une liste pas entièrement lue n’affiche aucun nombre', () => {
     expect(document.body).not.toHaveTextContent(/restant/)
   }, 60000)
 
+  it('page 2 en panne : la fiche ouverte dit son rang, pas de total', async () => {
+    page2(panne)
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: '/crm/leads?view=liste' })
+    await montre('Alpha')
+    await waitFor(() => expect(crmApi.getLeads.mock.calls.length).toBeGreaterThan(1))
+    await userEvent.click(screen.getAllByText('Alpha')[0])
+    await waitFor(() => expect(document.querySelector('.lw-nav-pos')).not.toBeNull(), { timeout: 10000 })
+    expect(document.querySelector('.lw-nav-pos').textContent).not.toMatch(/\//)
+  }, 30000)
+
   it('liste entièrement lue : les nombres sont là', async () => {
     await ouvrir()
     expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveTextContent('À traiter 1')
