@@ -98,19 +98,19 @@ export default function BarreLeads({
       volet={voletFiltres}
       sansTri={!isMobile}
       rechercheHote={isMobile ? undefined : rechercheHote}
+      panelPlus={error ? null : (
+        <QuickFilterChips
+          leads={kpiPool}
+          filters={filters}
+          setFilters={setFilters}
+          myUsername={currentUser?.username}
+        />
+      )}
       panelTop={(
         <>
           {/* Au téléphone, le même bouton porte les autres vues et listes. */}
           {isMobile && rangee({ cles: ['rien', 'plus'] })}
           {isMobile && autresListes}
-          {!error && (
-            <QuickFilterChips
-              leads={kpiPool}
-              filters={filters}
-              setFilters={setFilters}
-              myUsername={currentUser?.username}
-            />
-          )}
           {isMobile && !error && (
             <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
           )}

@@ -90,6 +90,7 @@ describe('LeadsPage — le code HTML du serveur ne s\'affiche jamais', () => {
     const magasin = monter()
     await screen.findAllByText('Alpha')
     fireEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Plus de filtres' }))
     fireEvent.click(await screen.findByRole('radio', { name: 'Score chaud' }))
     crmApi.getLeads.mockRejectedValue(refus(502, ''))
     await act(async () => { await magasin.dispatch(fetchLeads()) })

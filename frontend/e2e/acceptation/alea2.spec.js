@@ -44,6 +44,7 @@ etape('P.fetch_perime', ['ALEA62'], async ({ page, suivi }) => {
     } catch { /* page fermée : plus rien à rendre */ }
   })
   await page.getByRole('button', { name: /^Filtres/ }).first().click()
+  await page.getByRole('button', { name: 'Plus de filtres' }).click()
   await page.locator('[aria-label="Filtre leads archivés"]').getByText('Tous', { exact: true }).click()
   await page.keyboard.press('Escape')
   await expect.poll(() => fetchTenu, { timeout: 30_000 }).toBeGreaterThan(0)

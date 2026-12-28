@@ -57,10 +57,18 @@ const vue = (nom) => within(screen.getByRole('radiogroup', { name: 'Changer de v
 const recherche = () => screen.getByPlaceholderText('Nom, téléphone, ville…')
 const chip = (nom) => screen.getByRole('button', { name: nom })
 // L5F-163 — « Chauds » et « ☎ Rappels » sont rangés dans le panneau « Filtres ».
+// L5F-166 — « Plus de filtres » se déplie dans le même panneau.
+const deplierPlus = async () => {
+  const bouton = within(document.querySelector('.fb-panel'))
+    .getByRole('button', { name: 'Plus de filtres', hidden: true })
+  if (bouton.getAttribute('aria-expanded') !== 'true') await userEvent.click(bouton)
+}
 const ouvrirRapides = async () => {
-  if (document.querySelector('.fb-panel')) return
-  await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
-  await waitFor(() => expect(document.querySelector('.fb-panel')).not.toBeNull())
+  if (!document.querySelector('.fb-panel')) {
+    await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await waitFor(() => expect(document.querySelector('.fb-panel')).not.toBeNull())
+  }
+  await deplierPlus()
 }
 
 describe('LeadsPage — adresse et session', () => {
@@ -1758,6 +1766,7 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
   const ouvrirFiltres = async () => {
     await userEvent.click(screen.getByRole('button', { name: /Filtres/ }))
     await waitFor(() => expect(panneau()).not.toBeNull())
+    await deplierPlus()
     await pause(100)
   }
   beforeEach(() => {
@@ -1889,6 +1898,7 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
   async function ouvrirFiltres() {
     await userEvent.click(boutonFiltres())
     await waitFor(() => expect(panneau()).not.toBeNull())
+    await deplierPlus()
   }
 
   it('un seul choix, écrit dans l\'adresse et compté ; le re-choisir l\'enlève', async () => {
@@ -1933,6 +1943,34 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'false')
     await waitFor(() => expect(params().has('score')).toBe(false))
     await attendreCarte('Alpha')
+  })
+
+  // L5F-166 — les cinq filtres sous le même bouton.
+  it('ville cherchée sans accent, « Sans responsable », chacun compté et retiré en un clic, Échap ferme', async () => {
+    const charlie = lead(3, 'Charlie', { owner_nom: '', ville: 'Kénitra' })
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: [...LEADS, charlie], next: null } })
+    monter()
+    await attendreCarte('Alpha')
+    await userEvent.click(boutonFiltres())
+    await userEvent.click(within(panneau()).getByRole('combobox', { name: 'Filtrer par ville' }))
+    await userEvent.type(await screen.findByPlaceholderText('Chercher une ville…'), 'keni')
+    await userEvent.click(screen.getByRole('option', { name: /Kénitra/ }))
+    await waitFor(() => expect(params().get('ville')).toBe('Kénitra'))
+    await waitFor(() => expect(carte(1)).toBeNull())
+    expect(carte(3)).not.toBeNull()
+    expect(boutonFiltres()).toHaveTextContent('1')
+
+    await userEvent.click(within(panneau()).getByRole('combobox', { name: 'Filtrer par responsable' }))
+    await userEvent.click(await screen.findByRole('option', { name: 'Sans responsable' }))
+    expect(boutonFiltres()).toHaveTextContent('2')
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(panneau()).toBeNull())
+
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Ville : Kénitra' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Responsable : Sans responsable' }))
+    await attendreCarte('Alpha')
+    expect(boutonFiltres()).not.toHaveTextContent(/\d/)
   })
 
   it('vaut pour le kanban, la liste et la prévision', async () => {

@@ -22,6 +22,7 @@ export function buildLeadFacets(filters, canalOptions = []) {
   if (filters.canal) facets.push({ key: 'canal', dim: 'Canal', label: canalOptions.find((o) => o.value === filters.canal)?.label ?? filters.canal })
   if (filters.contact_preference) facets.push({ key: 'contact_preference', dim: 'Contact', label: filters.contact_preference === 'phone_ok' ? 'Rappel demandé' : 'WhatsApp uniquement' })
   if (filters.owner) facets.push({ key: 'owner', dim: 'Responsable', label: filters.owner === SANS_RESPONSABLE ? 'Sans responsable' : filters.owner })
+  if (filters.ville) facets.push({ key: 'ville', dim: 'Ville', label: filters.ville })
   if (filters.priorite) facets.push({ key: 'priorite', dim: 'Priorité', label: PRIORITE_LABELS[filters.priorite] ?? filters.priorite })
   if (filters.tag) facets.push({ key: 'tag', dim: 'Tag', label: filters.tag })
   if (filters.relance) facets.push({ key: 'relance', dim: 'Relance', label: RELANCE_LABELS[filters.relance] ?? filters.relance })

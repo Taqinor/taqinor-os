@@ -1242,6 +1242,14 @@
 }
 /* Le panneau Filtres mobile empile chips rapides + total proprement. */
 .fb-panel .lp-quick-chips { flex-wrap: wrap; }
+.fb-panel .fb-titre {
+  margin: 0;
+  color: var(--texte-3);
+  font-size: var(--t-12);
+  font-weight: var(--graisse-forte);
+}
+.fb-panel .fb-plus { justify-content: flex-start; }
+.fb-panel-plus { display: grid; gap: 0.5rem; }
 .fb-panel .lp-pipeline-total { display: block; }
 
 /* LB53 — trims mesurés : 128px → ≤100px desktop (marge héritée de

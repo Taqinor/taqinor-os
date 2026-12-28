@@ -135,6 +135,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   }
   const versTous = async () => {
     await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus de filtres' }))
     await userEvent.click(within(await screen.findByRole('radiogroup', { name: 'Filtre leads archivés' }))
       .getByRole('radio', { name: 'Tous' }))
     await userEvent.keyboard('{Escape}')

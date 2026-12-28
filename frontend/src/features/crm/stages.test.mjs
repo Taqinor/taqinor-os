@@ -444,7 +444,7 @@ const dansNJours = (n) => {
 
 test('L5F-085 : valeurs de départ de EMPTY_FILTERS figées (clés et valeurs)', () => {
   assert.deepEqual(EMPTY_FILTERS, {
-    vue: '', q: '',
+    vue: '', ville: '', q: '',
     canal: '',
     owner: '',
     priorite: '',

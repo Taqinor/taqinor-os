@@ -1,21 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Archive, Search, SlidersHorizontal } from 'lucide-react'
+import { Archive, ChevronDown, ChevronRight, Search, SlidersHorizontal } from 'lucide-react'
 import {
   EMPTY_FILTERS,
   PRIORITE_LABELS,
+  SANS_RESPONSABLE,
   STAGE_LABELS,
   PIPELINE_STAGES,
   TRI_OPTIONS,
   TYPE_INSTALLATION_LABELS,
   tagList,
+  texteNormalise,
 } from '../../../features/crm/stages'
 import useCanaux from '../../../features/crm/useCanaux'
 // LB52 — facettes construites par le helper PUR partagé avec la rangée
 // desktop conditionnelle de LeadsPage (jamais deux logiques).
 import { buildLeadFacets } from './leadFacets'
 import {
-  Input, Button, Segmented,
+  Input, Button, Segmented, Combobox,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Popover, PopoverTrigger, PopoverContent,
 } from '../../../ui'
@@ -30,6 +32,12 @@ const fromSel = (v) => (v === ALL ? '' : v)
 // LB36 — « aucun filtre actif du tout » : source UNIQUE, partagée par la
 // détection d'un « Effacer les filtres » (resync/annulation du débounce) et
 // par `isDirty` (affichage du bouton) — jamais deux règles de comparaison.
+// L5F-166 — les clés rangées sous « Plus de filtres ».
+const CLES_PLUS = [
+  'contact_preference', 'priorite', 'tag', 'score', 'relance', 'perdus', 'archived',
+  'touche', 'tentatives',
+]
+
 // La vue d'urgence (`vue`) se choisit dans la rangée : ce n'est pas un filtre.
 const isAllCleared = (f) => Object.keys(EMPTY_FILTERS)
   .every((k) => k === 'vue' || f[k] === EMPTY_FILTERS[k])
@@ -62,7 +70,7 @@ export function TriLeads({ filters, setFilters }) {
 // chips Mes leads/Rappels ET `panelTop` (le bandeau KPI passé par LeadsPage)
 // déménagent EN TÊTE du panneau « Filtres ». VX223/224 (« chips toujours
 // visibles ») SUPPLANTÉS par cette instruction fondateur explicite.
-export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, volet = null, rechercheHote, sansTri }) {
+export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, panelPlus = null, volet = null, rechercheHote, sansTri }) {
   // LB23 — recherche débouncée (blueprint D5/I7) : l'input reste un état
   // LOCAL (frappe instantanée, jamais bloquée) qui ne pousse `setFilters`
   // qu'après 250ms de pause — combiné à LB6 (viewProps mémoïsé), une frappe
@@ -143,12 +151,26 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
   // Mobile : la recherche est une icône qui déplie l'input pleine largeur
   // (patron Odoo SearchBarToggler) — jamais une ligne permanente.
   const [searchOpen, setSearchOpen] = useState(false)
-  // Nombre de filtres actifs (hors recherche libre ET hors `tri` — un ordre
-  // d'affichage n'est pas un filtre, il ne cache aucun lead) — pastille.
-  const activeCount = Object.keys(EMPTY_FILTERS)
-    .filter((k) => k !== 'q' && k !== 'tri' && k !== 'vue' && filters[k] !== EMPTY_FILTERS[k]).length
-
+  // La pastille compte les filtres actifs : un par facette, chacune retirable
+  // en un clic. La recherche, le tri, la vue et « Mes leads » ne comptent pas.
   const facets = buildLeadFacets(filters, canalOptions)
+  const activeCount = facets.length
+
+  // « Plus de filtres » : ouvert d'office quand l'un de ses filtres est actif.
+  const [plusChoisi, setPlusChoisi] = useState(null)
+  const plusOuvert = plusChoisi
+    ?? CLES_PLUS.some((k) => filters[k] !== EMPTY_FILTERS[k])
+
+  // Une ville par écriture, à l'accent et à la majuscule près.
+  const villes = useMemo(() => {
+    const parCle = new Map()
+    for (const l of leads ?? []) {
+      const cle = texteNormalise(l.ville)
+      if (cle && !parCle.has(cle)) parCle.set(cle, l.ville.trim())
+    }
+    return [...parCle.values()].sort((a, b) => a.localeCompare(b, 'fr'))
+      .map((v) => ({ value: v, label: v }))
+  }, [leads])
 
   const facetChips = facets.map((f) => (
     <FacetteFiltre key={f.key} facette={f} onRetirer={() => setKey(f.key)(EMPTY_FILTERS[f.key])} />
@@ -196,8 +218,9 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
             size="sm"
             aria-expanded={open}
           >
-            <SlidersHorizontal /> Filtres
+            {mobile && <SlidersHorizontal />} Filtres
             {activeCount > 0 && <span className="count-badge">{activeCount}</span>}
+            {!mobile && <ChevronDown aria-hidden="true" />}
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="fb-panel w-80">
@@ -212,6 +235,8 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
       {/* Au bureau, le tri vit au pied de la liste (`sansTri`). */}
       {!sansTri && <TriLeads filters={filters} setFilters={setFilters} />}
 
+      <p className="fb-titre">Filtrer par</p>
+
       <Select value={toSel(filters.stage)} onValueChange={(v) => setKey('stage')(fromSel(v))}>
         <SelectTrigger className="fb-select" aria-label="Filtrer par étape">
           <SelectValue />
@@ -220,6 +245,31 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
           <SelectItem value={ALL}>Toutes les étapes</SelectItem>
           {PIPELINE_STAGES.map((k) => (
             <SelectItem key={k} value={k}>{STAGE_LABELS[k] ?? k}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={toSel(filters.owner)} onValueChange={(v) => setKey('owner')(fromSel(v))}>
+        <SelectTrigger className="fb-select" aria-label="Filtrer par responsable">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Tous les responsables</SelectItem>
+          <SelectItem value={SANS_RESPONSABLE}>Sans responsable</SelectItem>
+          {owners.map(o => (
+            <SelectItem key={o} value={o}>{o}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+
+      <Select value={toSel(filters.canal)} onValueChange={(v) => setKey('canal')(fromSel(v))}>
+        <SelectTrigger className="fb-select" aria-label="Filtrer par canal">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>Tous les canaux</SelectItem>
+          {canalOptions.map(({ value, label }) => (
+            <SelectItem key={value} value={value}>{label}</SelectItem>
           ))}
         </SelectContent>
       </Select>
@@ -239,17 +289,31 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
         </SelectContent>
       </Select>
 
-      <Select value={toSel(filters.canal)} onValueChange={(v) => setKey('canal')(fromSel(v))}>
-        <SelectTrigger className="fb-select" aria-label="Filtrer par canal">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Tous les canaux</SelectItem>
-          {canalOptions.map(({ value, label }) => (
-            <SelectItem key={value} value={value}>{label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Combobox
+        className="fb-ville"
+        aria-label="Filtrer par ville"
+        placeholder="Toutes les villes"
+        searchPlaceholder="Chercher une ville…"
+        emptyText="Aucune ville"
+        options={villes}
+        value={filters.ville || null}
+        onChange={(v) => setKey('ville')(v ?? '')}
+      />
+
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="fb-plus"
+        aria-expanded={plusOuvert}
+        onClick={() => setPlusChoisi(!plusOuvert)}
+      >
+        {plusOuvert ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
+        Plus de filtres
+      </Button>
+      {plusOuvert && (
+        <div className="fb-panel-plus">
+          {panelPlus}
 
       <Select
         value={toSel(filters.contact_preference)}
@@ -262,18 +326,6 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
           <SelectItem value={ALL}>Toute préférence de contact</SelectItem>
           <SelectItem value="phone_ok">☎ Rappel demandé</SelectItem>
           <SelectItem value="whatsapp_only">WhatsApp uniquement</SelectItem>
-        </SelectContent>
-      </Select>
-
-      <Select value={toSel(filters.owner)} onValueChange={(v) => setKey('owner')(fromSel(v))}>
-        <SelectTrigger className="fb-select" aria-label="Filtrer par responsable">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Tous les responsables</SelectItem>
-          {owners.map(o => (
-            <SelectItem key={o} value={o}>{o}</SelectItem>
-          ))}
         </SelectContent>
       </Select>
 
@@ -353,6 +405,8 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
           { value: 'seuls', label: 'Archivés' },
         ]}
       />
+        </div>
+      )}
 
       {isDirty && (
         <Button

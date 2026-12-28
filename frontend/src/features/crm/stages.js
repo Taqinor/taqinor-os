@@ -258,6 +258,8 @@ export const EMPTY_FILTERS = {
   priorite: '',
   tag: '',
   stage: '', // étape du funnel ('' = toutes)
+  // L5F-166 — ville, comparée sans accent ni majuscule.
+  ville: '',
   type_installation: '', // résidentiel/commercial/industriel/agricole ('' = tous)
   // LB24 — 'aujourdhui' (relance_date === aujourd'hui) ajouté au trio
   // existant (bandeau KPI « Dû aujourd'hui », blueprint D5) : jamais une 2e
@@ -334,7 +336,7 @@ export function neufChiffresTel(q) {
 
 // Sans accents ni majuscules ; traits d'union, apostrophes et espaces répétés
 // valent une espace (« Kénitra » = « kenitra », « Fatima-Zahra » = « fatima zahra »).
-const texteNormalise = (v) => (v ?? '')
+export const texteNormalise = (v) => (v ?? '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
@@ -408,6 +410,7 @@ export function filterLeads(leads, filters, { myUsername, groupeUrgence } = {}) 
   const weekEnd = endOfWeekLocalISO()
   return (leads ?? []).filter((l) => {
     if (f.canal && l.canal !== f.canal) return false
+    if (f.ville && texteNormalise(l.ville) !== texteNormalise(f.ville)) return false
     if (f.owner === SANS_RESPONSABLE) {
       if (l.owner_nom || l.owner) return false
     } else if (f.owner && (l.owner_nom ?? '') !== f.owner) return false
