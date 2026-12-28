@@ -10,6 +10,7 @@ import { useConfirmDialog } from '../../../../ui/confirm'
 // jamais le commit différé qui perd l'écriture au démontage d'un board.
 import { mutateWithUndo } from '../../../../lib/mutateWithUndo'
 import { CONVERSION_STAGE } from '../../../../features/crm/stages'
+import annulerEtape from '../../../../features/crm/signesListe/annulerEtape'
 
 /* EZ14 — champs éditables en place qui gagnent l'undo, et leur genre au
    REGISTRE FERMÉ (lib/mutateWithUndo.js). Un champ absent d'ici s'enregistre
@@ -64,11 +65,22 @@ export default function useGestesTableau({ onInlineSave, onRefetch }) {
     // ERR-W33-INLINE-STAGE — les marqueurs de la cellule Stade (`confirmeRecul`,
     // `parcRaison`) vont jusqu'au PATCH, et l'annulation porte `undo` : sans lui
     // le serveur refuse le mouvement inverse. Mêmes exclusions que le glisser du
-    // kanban (LeadsPage `changeStage`) : un parcage et une entrée ou sortie de
-    // « Signé » ne s'annulent pas par un simple PATCH d'étape.
-    if (champ === 'stage' && (opts.parcRaison
-        || valeur === CONVERSION_STAGE || precedent === CONVERSION_STAGE)) {
+    // kanban (LeadsPage `changeStage`) : une entrée ou sortie de « Signé » ne
+    // s'annule pas par un simple PATCH d'étape.
+    if (champ === 'stage' && (valeur === CONVERSION_STAGE || precedent === CONVERSION_STAGE)) {
       return onInlineSave(lead, champ, valeur, opts)
+    }
+    // L5F-274 — Froid : `undo` rend l'étape et la raison d'avant. Un refus du
+    // passage remonte à la cellule, sans « Annuler ».
+    if (champ === 'stage' && opts.parcRaison) {
+      const reponse = await onInlineSave(lead, champ, valeur, opts)
+      annulerEtape({
+        de: precedent,
+        vers: valeur,
+        onUndo: () => onInlineSave(lead, champ, precedent, { undo: true })
+          .catch(() => toastError('Annulation impossible — vérifiez votre connexion.')),
+      })
+      return reponse
     }
     await mutateWithUndo({
       kind: conf.kind,
