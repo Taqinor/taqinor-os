@@ -714,3 +714,19 @@
   box-shadow: var(--ombre-carte);
   color: var(--texte-2);
 }
+
+/* « Voir les N suivantes » : un lien en pied de colonne (souris seulement). */
+.kb-voir-suivantes {
+  align-self: flex-start;
+  min-height: 24px;
+  margin: auto 8px 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.kb-voir-suivantes:hover { text-decoration: underline; }
+.kb-voir-suivantes:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

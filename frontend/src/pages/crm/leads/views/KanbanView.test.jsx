@@ -719,33 +719,53 @@ describe('KanbanView — plafond d’affichage', () => {
   const cartes = () => colonneEtape().querySelectorAll('[data-lead-id]')
   const totalAffiche = () => colonneEtape().querySelector('.kb-col-money').textContent
 
-  it('40 cartes montées, compteur et montant réels, puis le reste au clic sans rien relire', () => {
+  it('cinq cartes montrées, compteur et montant réels, « Voir les N suivantes » montre le reste sans rien relire', () => {
     const reseau = vi.spyOn(globalThis, 'fetch')
-    render(<KanbanView leads={fiches(81)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('81')
-    expect(colonneEtape().getAttribute('aria-label')).toContain('81 leads')
-    expect(totalAffiche().startsWith(formatMAD(81000))).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (41 restants)' }))
-    expect(cartes()).toHaveLength(80)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (1 restant)' }))
-    expect(cartes()).toHaveLength(81)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(5)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('31')
+    expect(colonneEtape().getAttribute('aria-label')).toContain('31 leads')
+    expect(totalAffiche().startsWith(formatMAD(31000))).toBe(true)
+    // N = le nombre de la colonne moins les cartes montrées.
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
+    expect(cartes()).toHaveLength(31)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(reseau).not.toHaveBeenCalled()
     reseau.mockRestore()
-  }, 60000)
+  })
 
-  it('à 40 fiches, aucun bouton', () => {
-    render(<KanbanView leads={fiches(40)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+  it('à 5 fiches aucun bouton ; à 6, « Voir la suivante »', () => {
+    const { unmount } = render(<KanbanView leads={fiches(5)} users={[]} />)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
+    unmount()
+    render(<KanbanView leads={fiches(6)} users={[]} />)
+    expect(screen.getByRole('button', { name: 'Voir la suivante' })).toBeTruthy()
+  })
+
+  it('fenêtre basse : quatre cartes, N suit', () => {
+    window.matchMedia = (query) => ({
+      matches: query === '(max-height: 800px)',
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Voir les 27 suivantes' })).toBeTruthy()
+  })
+
+  it.each(['recent', 'urgence'])('les retards d’abord dans la colonne (tri %s)', (tri) => {
+    const liste = fiches(8).map((l, i) => (i >= 6 ? { ...l, touche_en_retard: true } : l))
+    render(<KanbanView leads={liste} users={[]} tri={tri} />)
+    const montres = [...cartes()].map((c) => c.getAttribute('data-lead-id'))
+    expect(montres.slice(0, 2).sort()).toEqual(['106', '107'])
   })
 
   it('ordre fondateur 2026-08-01 : au doigt tout est monté, sans bouton ni sélecteur d’étape', () => {
     mockMatchMedia(true)
     render(<KanbanView leads={fiches(41)} users={[]} />)
     expect(cartes()).toHaveLength(41)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
   }, 60000)
 
