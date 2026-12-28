@@ -180,6 +180,15 @@ describe('LeadCard — trois lignes, rien de plus', () => {
     expect(carte()).toHaveAttribute('data-rot', 'danger')
   })
 
+  it('le liseré de stagnation dit depuis combien de jours, à la souris et au lecteur d’écran', () => {
+    monter(pleine({ stage_since_days: 60 }))
+    const lisere = screen.getByRole('img', { name: 'Stagne depuis 60 j dans cette étape' })
+    expect(lisere).toHaveAttribute('title', lisere.getAttribute('aria-label'))
+    cleanup()
+    monter(pleine({ stage_since_days: 1 }))
+    expect(screen.queryByRole('img', { name: /Stagne/ })).toBeNull()
+  })
+
   it.each(['Ville Inventée', 'Rappeler'])('un clic sur « %s » ouvre la fiche', async (texte) => {
     const user = userEvent.setup()
     const r = rappels()

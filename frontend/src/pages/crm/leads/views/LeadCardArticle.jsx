@@ -12,15 +12,17 @@ import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import LeadCardTete from './LeadCardTete'
 import LeadCardQuoi from './LeadCardQuoi'
 import { devisExpireAMarquer, etatDevisCarte } from './carteLead'
+import { nbsp } from '../../../../lib/format'
 
 export default function LeadCardArticle({ actionEnPlus, ...vue }) {
   const {
-    lead, onOpen, classes, rot, tel, wa, nomComplet, armCallNudge, lieu, users,
+    lead, onOpen, classes, rot, ageJours, tel, wa, nomComplet, armCallNudge, lieu, users,
     onReassign, moi, nudgeVisible, dismissNudge, perdu,
   } = vue
   const responsable = users.find((u) => String(u.id) === String(lead.owner))?.username
     ?? lead.owner_nom
   const devis = etatDevisCarte(lead)
+  const stagne = rot === 'danger' ? nbsp(`Stagne depuis ${ageJours} j dans cette étape`) : null
   return (
     <>
       <article
@@ -29,6 +31,9 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
         onClick={onOpen ? () => onOpen(lead) : undefined}
       >
         <LeadCardTete {...vue} />
+
+        {/* Posé sur le liseré rouge : il lui donne ses mots. */}
+        {stagne && <span className="kb-card-stagne" role="img" title={stagne} aria-label={stagne} />}
 
         {/* L2 — où et quoi : ville, type, puissance souhaitée. Les liens d'appel
             vivent sur cette ligne : par-dessus au survol (rien ne bouge), en

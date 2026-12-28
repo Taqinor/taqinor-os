@@ -94,6 +94,15 @@
   color: var(--texte-2, var(--muted-foreground));
 }
 
+/* Zone de survol du liseré de stagnation : plus large que ses 3 px. */
+.kb-card--lead .kb-card-stagne {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+}
+
 /* ---- L2 ---- */
 .kb-card--lead .kb-card-value {
   position: relative;
