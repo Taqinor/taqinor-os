@@ -520,6 +520,19 @@ describe('EtapeSchema — sous-écran « Schéma électrique » (ACAL1301)', () 
     expect(screen.queryByTestId('csch-bloc-batterie')).toBeNull()
   })
 
+  // ACAL1806 (Q2) — la maquette dit à quoi sert chaque organe ; son calibre servi reste au survol et dans le schéma détaillé.
+  it('ACAL1806 — coffrets : le rôle de l’organe comme la maquette, le calibre servi au survol', async () => {
+    servir()
+    const options = exempleContrat('ventes', 'schema_electrique').schema_electrique.options
+    calepinageApi.calepinages.schemaUnifilaire.mockResolvedValue({ data: { ...sld(), schema_electrique: structuredClone(options.sans_batterie) } })
+    rendre()
+    const blocs = await screen.findByTestId('csch-blocs')
+    const ecrits = [...blocs.querySelectorAll('text')].map((n) => n.textContent)
+    for (const mot of ['protège de la foudre', 'coupe les panneaux', 'calibre : note de calcul']) expect(ecrits.join(' ')).toContain(mot)
+    expect(ecrits.join(' ')).not.toMatch(/kA|1000 V DC/)
+    expect([...blocs.querySelectorAll('title')].map((n) => n.textContent)).toContain('Sectionneur : 1000 V DC · 32 A')
+  })
+
   // ACAL1831 — sections et longueurs de câble (mm² · m) : `schema_electrique.liaisons` les sert par côté (null quand aucun
   // cheminement n'est tracé, `core/electrique/schema_electrique.py::_liaison`). Servies : écrites ; absentes : dit en clair.
   it('ACAL1831 — liaisons non servies : le panneau dit que sections et longueurs ne sont pas calculées et ouvre « Cheminement & câbles »', async () => {
