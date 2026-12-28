@@ -1482,6 +1482,28 @@ describe('RelanceEtapeRow — la saisie « Fait » se retrouve après fermeture 
     expect(screen.getByLabelText('Frein principal (obligatoire)')).toHaveValue('prix')
     expect(screen.getByRole('checkbox', { name: /ne parle que darija/ })).toBeChecked()
   })
+
+  it('stockage refusé par le navigateur : la saisie reste à l’écran et l’envoi part', async () => {
+    const refus = () => { throw new DOMException('refusé', 'SecurityError') }
+    const espions = ['getItem', 'setItem', 'removeItem']
+      .map((nom) => vi.spyOn(Storage.prototype, nom).mockImplementation(refus))
+    const avis = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const onFait = vi.fn(() => Promise.resolve({}))
+      monterLigne(onFait)
+      fireEvent.click(bouton(/^Fait$/))
+      cliquerDans('Plus tard…', 'À rappeler le…')
+      fireEvent.change(screen.getByLabelText('Rappeler le'), { target: { value: '2027-02-25' } })
+      expect(screen.getByLabelText('Rappeler le')).toHaveValue('2027-02-25')
+      fireEvent.click(bouton('Confirmer'))
+      await waitFor(() => expect(onFait).toHaveBeenCalledWith(ETAPE_APPEL.id,
+        expect.objectContaining({ outcome: 'rappel', rappel_le: '2027-02-25' })))
+      for (const espion of espions) expect(espion).toHaveBeenCalled()
+    } finally {
+      espions.forEach((espion) => espion.mockRestore())
+      avis.mockRestore()
+    }
+  })
 })
 
 describe('L5S-228 RelanceEtapeRow — le retard sans badge de statut (file du jour)', () => {
