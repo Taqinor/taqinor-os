@@ -216,11 +216,9 @@ def _nom_du_memo(memo):
 def _liens_du_memo():
     """``(clé, modèle, champ)`` de ce qui cite un mémo sans lui appartenir
     (réserve, justification d'une ligne de consommation)."""
-    from .models import VoiceMemo
-    # ``related_name='+'`` : ces liens sont cachés, ``related_objects`` les tait.
-    for rel in VoiceMemo._meta.get_fields(include_hidden=True):
-        if rel.auto_created and rel.is_relation and not rel.concrete:
-            yield f'{rel.related_model._meta.label_lower}.{rel.field.name}', rel.related_model, rel.field.name
+    from .models import ConsommationLigne, Reserve
+    return (('installations.consommationligne.justification_memo', ConsommationLigne, 'justification_memo'),
+            ('installations.reserve.memo', Reserve, 'memo'))
 
 
 def retirer_memo(memo, user):
