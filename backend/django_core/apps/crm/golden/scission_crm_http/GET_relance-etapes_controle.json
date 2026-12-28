@@ -21,8 +21,13 @@
     "nom": "golden-http-resp"
    }
   ],
+  "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
   "exceptions": {
    "en_retard": {
+    "lignes": [],
+    "total": 0
+   },
+   "mises_au_froid": {
     "lignes": [],
     "total": 0
    },
@@ -171,6 +176,7 @@
    "nouveaux": 3,
    "plus_longue_attente_heures": 0.0
   },
+  "raison": null,
   "resultats": {
    "devis_acceptes": 0,
    "devis_envoyes": 0,

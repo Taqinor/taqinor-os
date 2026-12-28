@@ -1,0 +1,25 @@
+{
+ "appel": "ECR role commercial-sans-pii action de masse",
+ "compte": "commercial-sans-pii",
+ "corps": {
+  "ok": true,
+  "skipped": [],
+  "total": 1,
+  "unchanged": 0,
+  "updated": 1
+ },
+ "journal": [
+  {
+   "body": null,
+   "bulk": true,
+   "field": "priorite",
+   "kind": "modification",
+   "lead": "lead#9",
+   "new_value": "Haute",
+   "old_value": "Normale",
+   "outcome": "",
+   "user": "user#5"
+  }
+ ],
+ "statut": 200
+}

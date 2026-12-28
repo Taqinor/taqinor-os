@@ -293,6 +293,12 @@
    "nom": "exemple",
    "read_only": true,
    "required": false
+  },
+  {
+   "classe": "SerializerMethodField",
+   "nom": "annulation",
+   "read_only": true,
+   "required": false
   }
  ]
 }

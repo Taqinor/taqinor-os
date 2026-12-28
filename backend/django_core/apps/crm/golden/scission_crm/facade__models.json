@@ -62,7 +62,6 @@
   "SoftDeleteModel": "SoftDeleteModel",
   "SoumissionLeadPartenaire": "SoumissionLeadPartenaire",
   "TenantModel": "TenantModel",
-  "TerritoireCommercial": "TerritoireCommercial",
   "VisiteExterne": "VisiteExterne",
   "WebsiteLeadPayload": "WebsiteLeadPayload",
   "_default_booking_expiry": "_default_booking_expiry",

@@ -10,8 +10,75 @@ from .cadence_selectors import (
     _mediane,
 )
 import logging
+import re
 
 logger = logging.getLogger(__name__)
+
+#: L5F-062 — un numéro tapé : chiffres et séparateurs usuels, « + » en tête.
+_FORME_NUMERO = re.compile(r'\+?[\d\s().\-/]+')
+#: Un numéro marocain normalisé (``normalize_phone``) compte 9 chiffres.
+_CHIFFRES_NUMERO = 9
+
+
+def _q_texte(terme, champs):
+    """L5F-061 — ``terme`` dans l'un des ``champs``, tel quel ou accents
+    retirés des deux côtés par la table de ``core.recherche_fts``."""
+    from django.db.models import Q
+    from django.db.models.lookups import IContains
+
+    from core.recherche_fts import _texte_normalise, sans_accents
+
+    simple = sans_accents(terme)
+    condition = Q()
+    for champ in champs:
+        condition |= (Q(**{f'{champ}__icontains': terme})
+                      | Q(IContains(_texte_normalise(champ), simple)))
+    return condition
+
+
+def _cle_numero_cherche(texte):
+    """L5F-062 — la clé normalisée de ``texte`` s'il s'écrit comme un numéro,
+    sinon ``''`` (tronquée comme les colonnes ``*_normalise``)."""
+    if not _FORME_NUMERO.fullmatch(texte):
+        return ''
+    return normalize_phone_key(texte)[:20]
+
+
+def _q_numero(cle):
+    """L5F-062 — téléphone OU WhatsApp. Numéro complet : contenu dans la
+    colonne (indicatif étranger devant, second numéro derrière). Plus court :
+    égalité seulement, jamais un morceau de numéro."""
+    from django.db.models import Q
+
+    if not cle:
+        return Q()
+    mode = 'contains' if len(cle) >= _CHIFFRES_NUMERO else 'exact'
+    return (Q(**{f'phone_normalise__{mode}': cle})
+            | Q(**{f'whatsapp_normalise__{mode}': cle}))
+
+
+def q_recherche_leads(termes, champs):
+    """Lot S19 — la condition de ``?search=`` sur les leads : chaque terme doit
+    se trouver dans l'un des ``champs`` (tous les ordres du nom conviennent).
+
+    ``champs`` = ceux que l'appelant a le DROIT de chercher : sans
+    ``telephone`` (rôle privé de ``client_pii_voir``), aucune colonne de numéro
+    n'est lue, ni en entier ni en partie. Ne borne ni société ni portée :
+    c'est le queryset filtré qui les porte."""
+    numeros = 'telephone' in champs
+    phrase = ' '.join(termes)
+    cle = _cle_numero_cherche(phrase) if numeros else ''
+    if len(cle) >= _CHIFFRES_NUMERO:
+        # Un numéro entier se cherche d'un bloc : ses paires prises une à une
+        # ramèneraient les numéros qui ont les mêmes dans un autre ordre.
+        return _q_texte(phrase, champs) | _q_numero(cle)
+    condition = None
+    for terme in termes:
+        un_terme = _q_texte(terme, champs)
+        if numeros:
+            un_terme |= _q_numero(_cle_numero_cherche(terme))
+        condition = un_terme if condition is None else condition & un_terme
+    return condition | _q_numero(cle)
 
 
 def normalize_phone_key(value):
@@ -91,6 +158,9 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
     lead_sla_hours``, si non fourni). ``now`` est injectable (tests
     déterministes) ; ``seuil_heures=0`` (SLA désactivé) renvoie un queryset
     vide — comportement identique au filtre existant. Lecture seule.
+
+    L5F-019 — un lead perdu ou « ne plus contacter » n'attend personne : il
+    est écarté, comme dans ``escalader_premier_contact``.
     """
     from django.utils import timezone as _timezone
     import datetime as _dt
@@ -111,6 +181,8 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
         stage='NEW',
         first_contacted_at__isnull=True,
         date_creation__lte=cutoff,
+        perdu=False,
+        ne_plus_contacter=False,
     ).order_by('date_creation')
 
 

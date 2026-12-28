@@ -293,7 +293,7 @@ def _file_whatsapp_en_masse(company, user, leads, params, skip, skipped):
     from apps.ventes.utils.whatsapp import build_wa_url
 
     from .cadence_messages import _crochets_a_completer, numero_joignable, refus_rendu_whatsapp
-    from .serializers import pii_masquee_pour
+    from .serializers_communs import pii_masquee_pour
     template_id = params.get('template_id')
     body_tpl = params.get('body') or ''
     tpl = None

@@ -439,7 +439,7 @@ class CIQ410PanneauPro(SimpleTestCase):
         (clés fermées du sérialiseur) et servies seulement quand la réponse
         qui les rend utiles est donnée ; celles qui changent la courbe passent
         avant les autres."""
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         from core.conflit_etat import ConflitEtat
 
         for categorie, cle in (('boulangerie', 'heures_cuisson'),
