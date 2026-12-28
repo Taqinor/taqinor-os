@@ -491,6 +491,9 @@ span.cs-action__forme::before { content: none; }
 .cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 60px; padding: 3px 0; }
 /* Un trait fin entre deux lignes, sans cadre. */
 .cs-file__cadre ul > li.cs-ligne::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; border-bottom: 1px solid var(--filet-fort); }
+/* « Annuler » d'une étape traitée appartient à sa ligne : le trait passe sous lui, pas entre eux. */
+.cs-file__cadre ul > li.cs-ligne:has(+ li.cs-ligne-suite)::after { content: none; }
+.cs-file__cadre ul > li.cs-ligne-suite { justify-content: flex-end; margin: 0 8px; padding: 0 0 6px; list-style: none; border-bottom: 1px solid var(--filet-fort); }
 .cs-ligne__rond { display: none; }
 .cs-ligne__texte { min-width: 0; }
 /* L'heure qui ne tient pas à côté du nom descend d'un rang et la phrase se range à sa gauche : pas de rang perdu. */

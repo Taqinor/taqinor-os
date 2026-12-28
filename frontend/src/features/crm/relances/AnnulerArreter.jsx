@@ -51,7 +51,7 @@ export function AnnulerArreterControl({ etape, onAnnuler, onArreter }) {
   }
 
   return (
-    <li className="flex flex-wrap items-center gap-1.5 pb-1 pl-1" data-testid="cad50-controls">
+    <li className="cs-ligne-suite flex flex-wrap items-center gap-1.5 pb-1 pl-1" data-testid="cad50-controls">
       {annulable && (
         <Button type="button" size="sm" variant="outline" disabled={busy} onClick={annuler}>
           Annuler
