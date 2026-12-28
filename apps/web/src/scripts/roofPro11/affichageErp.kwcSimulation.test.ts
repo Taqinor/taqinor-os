@@ -2,7 +2,7 @@
 // Le cas vu à l'écran : « 19,17 kWc · 17 971 kWh/an · simulation » alors que 17 971 kWh est le P50 d'une pose de 11,36 kWc.
 import { describe, expect, it, vi } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
+import { ECONOMIE_A_LA_MISE_A_JOUR_DU_DEVIS, ETAT_DEVIS_A_METTRE_A_JOUR, SOURCE_SIMULATION, peindreBande, texteEconomie, couvertureServie, phraseTiennent, ombreServie, p50ADate, p50DuPan, peindreTotalProduction, phraseTaillesDuChiffrage, productionServie, productionSansServie, raisonSansValeur, texteTotalProduction, chiffrageDeLaPose, plansPoses, VALEURS_HORS_LIGNE, VALEURS_RECALCUL_EN_COURS, VALEURS_RELECTURE_IMPOSSIBLE } from './affichageErp';
 import { fmtMad } from './dom';
 import { rectRing } from './harnaisAtelier';
 import { montagePlat } from './montageOptimiseur.testutil';
@@ -90,6 +90,22 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       (deuxPans.ctx.areas as unknown[]).push({ ...(deuxPans.ctx.areas as object[])[0], id: 'autre' });
       createOptimizer(deuxPans.ctx, deuxPans.deps as never).liveResolveFlat();
       expect(doc.getElementById('rp9-reco-prod')?.textContent).toBe(`${fr(8300)} kWh/an · simulation`);
+      // E1 — la conception du site est d'une autre taille que la zone. La somme des zones vaut le Total au kWh près ; un pan sans P50
+      // servi, ou une simulation périmée, se dit : ni « — » muet, ni chiffre d'un autre calcul. Sans réponse du serveur : « — ».
+      const carteDe = (simulation: object | null) => {
+        const m = montagePlat(rectRing(10, 7), { chiffrage: { kwc: { valeur: kwcCarte + 3, etat: 'servi' }, ...(simulation ? { simulation } : {}) }, rendementPvgis: null }, 8);
+        m.ctx.areas.push({ ...m.ctx.areas[0], id: 'autre' } as never);
+        createOptimizer(m.ctx, m.deps as never).liveResolveFlat();
+        return doc.getElementById('rp9-reco-prod')?.textContent;
+      };
+      const site = { a_jour: true, p50_kwh: 12100.4, kwc: kwcCarte + 3 };
+      const pans = [{ cle: ctx.activeAreaId, kwc: kwcCarte, p50_kwh: 8300.3 }, { cle: 'autre', kwc: 3, p50_kwh: 3800.1 }];
+      expect(carteDe({ ...site, pans })).toBe(`${fr(8300)} kWh/an · simulation`);
+      const total = texteTotalProduction(1, kwcCarte + 3, true, { simulation: site } as never);
+      expect(total).toBe(`${fr(12100)} kWh/an · simulation`);
+      expect(Math.abs(pans.reduce((n, p) => n + Math.round(p50DuPan({ simulation: { ...site, pans } } as never, p.cle, p.kwc) ?? NaN), 0) - 12100)).toBeLessThanOrEqual(1);
+      for (const sim of [{ a_jour: false }, { ...site, pans: [pans[1]] }]) expect(carteDe(sim)).toBe('—simulation à refaire');
+      expect(carteDe(null)).toBe('—');
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
       expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
