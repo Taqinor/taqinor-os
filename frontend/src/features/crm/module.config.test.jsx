@@ -1,7 +1,11 @@
 import { Suspense } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, renderHook, screen, cleanup } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
 import { estAutoriseEntree } from '../../router/moduleGating'
+import { useActiveApp } from '../../lib/apps/ActiveAppContext'
 
 // VX22 — les deux écrans lead sont remplacés par des doublures identifiables :
 // le test monte le composant que CHAQUE route désigne réellement et lit ce qui
@@ -197,5 +201,51 @@ describe('crm — module.config (T4-X8-016 : route et menu lisent la même règl
     }
     // … et /crm/leads, gardé par crm_voir côté serveur, lui reste refusé.
     expect(estAutoriseEntree(config.routes.find((r) => r.path === '/crm/leads'), 'normal', ['crm_creer'])).toBe(false)
+  })
+})
+
+/* L5F-291 — « Attribution des leads » et « Cockpit d’équipe » suivent les deux booléens de `/auth/me/`
+   (gardés tels quels dans `auth.user`) : `false` cache, `true` montre, clé absente (serveur plus ancien
+   pendant un déploiement) montre. On lit le menu que la coquille reçoit (`useActiveApp`). */
+describe('crm — menu : les pages d’équipe suivent le profil servi (L5F-291)', () => {
+  const PAGES = [
+    ['/crm/attribution', 'attribution_leads_visible'],
+    ['/crm/cockpit-equipe', 'cockpit_equipe_visible'],
+  ]
+  const COMPTES = [
+    ['administrateur', 'admin', ['crm_voir', 'roles_gerer']],
+    ['responsable', 'responsable', ['crm_voir']],
+    ['commercial', 'normal', ['crm_voir', 'crm_modifier']],
+    ['compte historique sans rôle', 'normal', []],
+  ]
+
+  function menu(role, permissions, user) {
+    const auth = { role, role_nom: null, permissions, user, modulesDesactives: [] }
+    const store = configureStore({ reducer: { auth: (state = auth) => state } })
+    const wrapper = ({ children }) => (
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/crm/leads']}>{children}</MemoryRouter>
+      </Provider>
+    )
+    return renderHook(() => useActiveApp(), { wrapper }).result.current.items.map((i) => i.to)
+  }
+
+  describe.each(COMPTES)('%s', (_nom, role, permissions) => {
+    it.each(PAGES)('%s : présente si true, absente si false, présente sans la clé', (chemin, cle) => {
+      expect(menu(role, permissions, { [cle]: true })).toContain(chemin)
+      expect(menu(role, permissions, { [cle]: false })).not.toContain(chemin)
+      expect(menu(role, permissions, {})).toContain(chemin)
+    })
+  })
+
+  it('chaque clé ne règle que sa page : les autres entrées du CRM ne bougent pas', () => {
+    const avant = menu('normal', ['crm_voir'], {})
+    for (const [chemin, cle] of PAGES) {
+      expect(menu('normal', ['crm_voir'], { [cle]: false }), cle)
+        .toEqual(avant.filter((to) => to !== chemin))
+    }
+    expect(menu('normal', ['crm_voir'], {
+      cockpit_equipe_visible: false, attribution_leads_visible: false,
+    })).toEqual(avant.filter((to) => !PAGES.some(([chemin]) => chemin === to)))
   })
 })

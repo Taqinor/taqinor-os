@@ -149,12 +149,16 @@ function isItemVisible(item, role, permissions, roleNom) {
 /**
  * appNavItems — items de menu d'une app, dans l'ordre de son `module.config`,
  * filtrés par rôle/permission. PURE (testable sans React).
+ * L5F-291 — une entrée `cleProfil` porte en plus la clé booléenne de `/auth/me/`
+ * qui dit si sa page a un contenu pour ce compte. Seul `false` cache : une clé
+ * absente (serveur plus ancien pendant un déploiement) laisse l'entrée.
  */
-export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS, roleNom = null) {
+export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS, roleNom = null, profil = null) {
   if (!config) return []
   const declared = config.nav?.items ?? []
   const orphans = ORPHAN_NAV_ITEMS[config.key] ?? []
-  return [...declared, ...orphans].filter((it) => isItemVisible(it, role, permissions, roleNom))
+  return [...declared, ...orphans].filter((it) => profil?.[it.cleProfil] !== false
+    && isItemVisible(it, role, permissions, roleNom))
 }
 
 /* ODY29 — `useActiveApp` a plusieurs consommateurs montés en même temps
@@ -234,6 +238,7 @@ export function useActiveApp() {
   // ODY29 — la mémoire de reprise est propre à l'utilisateur : deux comptes qui
   // se succèdent sur le même poste ne reprennent jamais la session de l'autre.
   const userId = useSelector((s) => s.auth.user?.id)
+  const profil = useSelector((s) => s.auth.user)
 
   const app = useMemo(() => {
     const key = resolveAppKey(ROUTE_INDEX, pathname)
@@ -244,8 +249,8 @@ export function useActiveApp() {
     // serait la 2e source d'apps interdite) — coquille neutre.
     if (!trouvee) return null
     const config = moduleConfigs.find((c) => c.key === key)
-    return { ...trouvee, items: appNavItems(config, role, permissions, roleNom) }
-  }, [pathname, apps, role, permissions, roleNom])
+    return { ...trouvee, items: appNavItems(config, role, permissions, roleNom, profil) }
+  }, [pathname, apps, role, permissions, roleNom, profil])
 
   const appKey = app?.key
   const appLabel = app?.label
