@@ -644,6 +644,8 @@ def _perimee(version, lu=_NON_LU):
 
     try:
         actuelle = _empreinte_des_entrees(version, lu)
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour le filet (D-ENF22-BLE001)
         logging.getLogger(__name__).warning('ADEV140 : empreinte des entrées illisible (conception #%s)',
                                             version.pk, exc_info=True)
