@@ -1,6 +1,6 @@
 """COCKPIT-CONTRÔLE (30/09/2026) — L'ORACLE du bloc « Contrôle du suivi ».
 
-Ordre fondateur (Reda, 30/09/2026) : « … to make reading the data and if the commercial did
+Ordre fondateur (30/09/2026) : « … to make reading the data and if the commercial did
 everything as she should … and test at the end ». Le bloc ne vaut que s'il DIT VRAI : ce
 module recalcule, À PARTIR DES LIGNES DE LA BASE et des seules règles écrites dans le contrat
 (``contract_samples/controle_suivi.json``, ``notes``), ce que ``GET relance-etapes/controle/``
