@@ -778,6 +778,16 @@ class TestL5F278SlaBreachResume(TestCase):
             self.assertEqual(resp.status_code, 400, (suffixe, resp.content))
             self.assertIn('limit', resp.json())
 
+    def test_limit_ignore_sans_resume(self):
+        """L'appel d'avant L5F-278 ignorait ``limit`` : il le reste."""
+        self._leads(3)
+        temoin = self._lire(self.URL)
+        for suffixe in ('?limit=500', '?limit=0', '?limit=abc',
+                        '?limit=3&limit=4'):
+            resp = make_api(self.direction).get(self.URL + suffixe)
+            self.assertEqual(resp.status_code, 200, (suffixe, resp.content))
+            self.assertEqual(resp.json(), temoin, suffixe)
+
     def test_seuil_desactive(self):
         self._leads(3)
         self.profil.lead_sla_hours = 0

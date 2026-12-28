@@ -616,8 +616,9 @@ class LeadIntakeActionsMixin:
         parameters=[
             sd.param('resume', description=(
                 '1 = résumé : nombre, tous les ids, premières lignes.')),
-            sd.param_entier_ou_vide(
-                'limit', 'Lignes du résumé (1 à 100, défaut 10).', minimum=1)],
+            sd.param_entier_borne(
+                'limit', 1, 100,
+                'Lignes du résumé (défaut 10) ; lu seulement avec resume=1.')],
         responses=inline_serializer('CrmLeadSlaBreach', {
             'count': serializers.IntegerField(),
             'sla_hours': serializers.IntegerField(),
@@ -640,7 +641,9 @@ class LeadIntakeActionsMixin:
         from .selectors import leads_sla_depasse
         company = request.user.company
         resume = texte_param(request, 'resume') == '1'
-        limite = _limite_resume_sla(request)
+        # ``limit`` n'est lu (et refusé hors bornes) qu'en résumé : l'appel
+        # d'avant L5F-278 l'ignorait, il le reste.
+        limite = _limite_resume_sla(request) if resume else None
         sla = get_sla_hours(company)
         if sla == 0:
             if resume:

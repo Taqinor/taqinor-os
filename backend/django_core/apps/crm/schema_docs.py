@@ -106,6 +106,15 @@ def param_entier_ou_vide(nom, description=None, minimum=None):
         OpenApiParameter.QUERY, required=False, description=description)
 
 
+def param_entier_borne(nom, mini, maxi, description):
+    """Paramètre entier BORNÉ facultatif (vide = défaut) : hors bornes, le
+    serveur répond 400 nommant le paramètre."""
+    return OpenApiParameter(
+        nom, {'anyOf': [{'type': 'integer', 'minimum': mini, 'maximum': maxi},
+                        {'type': 'string', 'maxLength': 0}]},
+        OpenApiParameter.QUERY, required=False, description=description)
+
+
 def param_texte_sans_nul(nom, description=None):
     """Paramètre de requête TEXTE sans caractère nul (Postgres le refuse dans
     tout littéral : le serveur répond 400 — le schéma ne le génère plus)."""
