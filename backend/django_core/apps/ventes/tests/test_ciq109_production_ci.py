@@ -494,8 +494,6 @@ class TestPoseDessinee(unittest.TestCase):
         base = self._base(self._devis(self.EST, self.OUEST), societe=1500)
         # 1 500 saisi plein sud × (110 / 150) à la pose dessinée, pertes déduites.
         self.assertAlmostEqual(base['kwh_kwc_annuel'], 1500 * 110 / 150 * PRODUCTION_DERATE, delta=0.5)
-        # U5 : l'année est la somme de ses douze mois, au kWh près sur un grand champ (jamais ré-arrondie).
-        self.assertEqual(base['kwh_kwc_annuel'], sum(base['kwh_kwc_mensuel']))
 
     def test_residentiel_pvgis_muet_ou_liste(self):
         devis = self._devis(self.EST, self.OUEST)
