@@ -471,11 +471,12 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__chiffres { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
-.cs-equipe { display: grid; gap: 8px; padding: 16px; }
-.cs-equipe__titre { margin: 0; font-size: var(--t-14); font-weight: 600; }
+.cs-equipe { display: grid; gap: 12px; padding: 20px 24px; }
+.cs-equipe__note { margin: 0; color: var(--texte-2); font-size: var(--t-13); }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cs-equipe li { display: flex; align-items: center; gap: 8px; }
-.cs-equipe a { color: var(--texte-2); text-decoration: underline; }
+.cs-equipe__retards { margin-left: auto; font-size: var(--t-13); font-weight: 600; }
+.cs-equipe__retards--aucun { color: var(--texte-2); font-weight: 400; }
 
 /* La règle tactile de l'ERP (`button { min-height: 44px }`) étirait les cases en rectangles hauts : la case
    garde sa taille, la cible de 44 px est son libellé. */

@@ -1339,6 +1339,17 @@ describe('ControleSuiviPanel — détail repliable (replié par défaut, mémori
     expect(screen.queryByTestId('controle-chiffre-sans-suite')).not.toBeInTheDocument()
   })
 
+  it('redit à la pièce Équipe chaque personne avec ses retards servis, sans lecture de plus', async () => {
+    const onCommerciaux = vi.fn()
+    render(<MemoryRouter><ControleSuiviPanel onCommerciaux={onCommerciaux} /></MemoryRouter>)
+    await attendreVerdict()
+    const attendu = CONTROLE.commerciaux.map((c) => ({
+      ...c, retards: CONTROLE.par_commercial.find((p) => p.id === c.id)?.en_retard_actuel,
+    }))
+    expect(onCommerciaux).toHaveBeenLastCalledWith(attendu, { segment: null, perime: false })
+    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
+  })
+
   it('la requête part au montage même replié (période par défaut), et déplier ne la relance pas', async () => {
     monter({ detail: null })
     await attendreVerdict()

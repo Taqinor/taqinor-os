@@ -108,7 +108,6 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         // fautif disparaîtrait avec son message d'erreur.
         if (Array.isArray(r?.data?.commerciaux)) {
           setCommerciaux(r.data.commerciaux)
-          onCommerciaux?.(r.data.commerciaux)  // L5S-134 — la pièce Équipe voisine
         }
       })
       .catch((err) => {
@@ -134,7 +133,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
         if (nomme) setDetailOuvert(true)
       })
     return () => { active = false }
-  }, [cle, jours, ownerId, segment, onCommerciaux])
+  }, [cle, jours, ownerId, segment])
 
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat
@@ -146,12 +145,25 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
   const resume = panne ? 'Indisponible' : servi
   useEffect(() => { onResume?.(resume) }, [resume, onResume])
 
-  const changerPeriode = (v) => { setJours(v) }
-  const changerCommercial = (v) => { setOwnerId(v) }
-  const changerSegment = (v) => { setSegment(v) }
   // AGR543 — le titre dit le segment SERVI (écho du serveur), jamais le choix
   // local seul : un refus ou une réponse en retard ne ment pas sur le filtre.
   const segmentServi = donneesSegment(resultat.donnees)
+
+  // La pièce Équipe voisine : la même réponse, aucune lecture de plus. Retards = les étapes en
+  // retard MAINTENANT servies par personne (`par_commercial`), dans l'ordre de `commerciaux`
+  // (aucun classement) ; absents pour `hors_role`. Elle apprend aussi le segment et la panne.
+  useEffect(() => {
+    if (!donnees) return
+    const par = donnees.raison === 'hors_role' ? [] : (donnees.par_commercial ?? [])
+    onCommerciaux?.(
+      commerciaux.map((c) => ({ ...c, retards: par.find((p) => p.id === c.id)?.en_retard_actuel })),
+      { segment: segmentServi ? libelleSegment(segmentServi) : null, perime: panne },
+    )
+  }, [commerciaux, donnees, segmentServi, panne, onCommerciaux])
+
+  const changerPeriode = (v) => { setJours(v) }
+  const changerCommercial = (v) => { setOwnerId(v) }
+  const changerSegment = (v) => { setSegment(v) }
   const basculerDetail = () => {
     const suivant = !detailOuvert
     setDetailOuvert(suivant)

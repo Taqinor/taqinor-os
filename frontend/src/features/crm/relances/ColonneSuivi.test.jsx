@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
-import DispositionSuivi from './ColonneSuivi'
+import DispositionSuivi, { EquipeSuivi } from './ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
@@ -132,6 +132,31 @@ function Liste() {
     </>
   )
 }
+
+describe('EquipeSuivi', () => {
+  const rendreEquipe = (props) => render(<MemoryRouter><EquipeSuivi {...props} /></MemoryRouter>)
+
+  it('par personne, les retards servis ; « à l’heure » à zéro ; rien quand le chiffre n’est pas servi', () => {
+    rendreEquipe({
+      commerciaux: [
+        { id: 1, nom: 'Personne A', retards: 4 }, { id: 2, nom: 'Personne B', retards: 1 },
+        { id: 3, nom: 'Personne C', retards: 0 }, { id: 4, nom: 'Personne D' },
+      ],
+    })
+    const [a, b, c, d] = screen.getAllByRole('listitem')
+    expect(a).toHaveTextContent('Personne A4 retards')
+    expect(b).toHaveTextContent('Personne B1 retard')
+    expect(c).toHaveTextContent('Personne Cà l’heure')
+    expect(d).not.toHaveTextContent(/retard|heure/)
+    expect(screen.getByRole('link', { name: 'Ouvrir le cockpit d’équipe' }))
+      .toHaveAttribute('href', '/crm/cockpit-equipe')
+  })
+
+  it('dit le segment servi et que les chiffres ne sont pas à jour', () => {
+    rendreEquipe({ commerciaux: [{ id: 1, nom: 'Personne A', retards: 2 }], segment: 'Industriel', perime: true })
+    expect(screen.getByText('Segment : Industriel · Pas à jour')).toBeInTheDocument()
+  })
+})
 
 describe('FileSuivi — filtres et tranches', () => {
   const pastilles = () => screen.getByRole('group', { name: 'Filtrer par type' })

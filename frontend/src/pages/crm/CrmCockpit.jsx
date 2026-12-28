@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
 import { Users, UserPlus, Map as MapIcon } from 'lucide-react'
@@ -206,7 +206,8 @@ export default function CrmCockpit({ configCoque } = {}) {
   // L5S-211 — ce que la file a lu, redit au bandeau de la coque.
   const [lecture, setLecture] = useState({ faites: null, total: null, lueA: null })
   // L5S-134 — les commerciaux servis au contrôle, redits à la pièce Équipe.
-  const [commerciaux, setCommerciaux] = useState([])
+  const [equipe, setEquipe] = useState({ lignes: [] })
+  const redireEquipe = useCallback((lignes, info) => setEquipe({ lignes, ...info }), [])
   const [resumeControle, setResumeControle] = useState(null)
 
   // VX55 — annule les requêtes en vol au démontage (même patron que
@@ -259,13 +260,15 @@ export default function CrmCockpit({ configCoque } = {}) {
               <div data-testid="cockpit-controle-suivi">
                 <ControleSuiviPanel
                   rafraichir={versionFile + versionPrise}
-                  onCommerciaux={setCommerciaux} onResume={setResumeControle}
+                  onCommerciaux={redireEquipe} onResume={setResumeControle}
                 />
               </div>
             )}
-            equipe={commerciaux.length > 0 ? <EquipeSuivi commerciaux={commerciaux} /> : null}
+            equipe={equipe.lignes.length > 0
+              ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} />
+              : null}
             resumeControle={resumeControle}
-            resumeEquipe={`${commerciaux.length} ${commerciaux.length > 1 ? 'personnes' : 'personne'}`}
+            resumeEquipe={`${equipe.lignes.length} ${equipe.lignes.length > 1 ? 'personnes' : 'personne'}`}
           />
         )}
       />

@@ -53,20 +53,35 @@ function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
   }
 }
 
-/** La pièce Équipe : les commerciaux que le contrôle du suivi sert déjà. */
-export function EquipeSuivi({ commerciaux }) {
+/** La pièce Équipe : les commerciaux que le contrôle du suivi sert déjà, chacun avec ses
+ *  retards quand ils sont servis (absents : rien, jamais un zéro supposé). */
+export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
   return (
     <div className="cs-equipe">
-      <h2 className="cs-equipe__titre">Équipe</h2>
+      <div className="cs-carte__tete">
+        <h2 className="cs-carte__titre">Équipe</h2>
+        <Link to="/crm/cockpit-equipe" className="cs-carte__lien focus-ring">
+          Ouvrir{' '}<span className="sr-only">le cockpit d’équipe</span>
+        </Link>
+      </div>
+      {(segment || perime) && (
+        <p className="cs-equipe__note">
+          {[segment && `Segment : ${segment}`, perime && 'Pas à jour'].filter(Boolean).join(' · ')}
+        </p>
+      )}
       <ul>
         {commerciaux.map((c) => (
           <li key={c.id}>
             <RondPersonne nom={c.nom} taille={28} decoratif />
             <bdi>{c.nom}</bdi>
+            {typeof c.retards === 'number' && (
+              <span className={c.retards ? 'cs-equipe__retards' : 'cs-equipe__retards cs-equipe__retards--aucun'}>
+                {c.retards ? `${c.retards} ${c.retards > 1 ? 'retards' : 'retard'}` : 'à l’heure'}
+              </span>
+            )}
           </li>
         ))}
       </ul>
-      <Link to="/crm/cockpit-equipe">Cockpit d’équipe</Link>
     </div>
   )
 }
