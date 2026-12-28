@@ -1011,7 +1011,7 @@ def rouvrir_touches_arretees(lead, user, *, motif, depuis):
         statut=RelanceEtape.Statut.A_FAIRE, note='', traite_le=None)
     journal_systeme(
         company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
-        body=f'Arrêt annulé ({motif}) : {len(rouvertes)} touche(s) remise(s) à faire.')
+        body=f'Arrêt annulé ({motif}) : {len(rouvertes)} étape(s) remise(s) à faire.')
     _recaler_file(lead, user)
     return rouvertes
 
