@@ -98,18 +98,26 @@ describe('LeadsPage — barre d\'actions en masse', () => {
     }]]))
   })
 
-  it('la barre flotte dans son enveloppe, exporte la sélection et « Désélectionner » la ferme', async () => {
+  it('la barre de sélection prend la place des filtres, exporte, et « Annuler » les rend', async () => {
     crmApi.exportLeadsXlsx.mockRejectedValue(new Error('hors ligne'))
+    const vues = () => screen.queryByRole('radiogroup', { name: 'Changer de vue' })
     await ouvrirListeEtCocher('Alpha', 'Bravo')
-    expect(barreMasse().closest('.lp-bulk-float')).not.toBeNull()
+    expect(vues()).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Autres listes/ })).toBeNull()
     expect(barreMasse()).toHaveTextContent('2 sélectionnés')
 
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Exporter Excel' }))
     await waitFor(() => expect(crmApi.exportLeadsXlsx.mock.calls).toEqual([[[1, 2]]]))
 
-    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Désélectionner' }))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Annuler' }))
     expect(barreMasse()).toBeNull()
+    expect(vues()).not.toBeNull()
     expect(coche('Alpha')).not.toBeChecked()
+
+    await userEvent.click(coche('Alpha'))
+    expect(vues()).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    expect(vues()).not.toBeNull()
   })
 
   it('Échap ferme la barre, et ses écouteurs clavier sont tous retirés', async () => {

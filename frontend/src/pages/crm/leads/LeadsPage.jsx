@@ -410,6 +410,7 @@ export default function LeadsPage() {
         boardFullscreen={boardFullscreen} toggleBoardFullscreen={toggleBoardFullscreen}
         exportFiltered={exportFiltered} view={view} setView={setView} dragModeOffert={dragModeOffert}
         dragMode={dragMode} setDragMode={setDragMode} openNew={openNew} facets={facets}
+        selection={visibleSelected.size > 0}
       />
 
       <BarreMasse

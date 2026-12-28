@@ -13,8 +13,8 @@
 @import "./styles/deploy/01-base.css";
 @import "./styles/deploy/02-coquille.css";
 /* TCH41 — Tâches : base portée des maquettes + une feuille par zone d'écrans (tout sous `.tch`).
-   Placé ICI, jamais en fin de fichier : les gardes LB40 (dernière déclaration `.lp-bulk-float`) et
-   EDC (tout ce qui suit le premier bloc EDC est contrôlé) lisent la fin de la feuille résolue. */
+   Placé ICI, jamais en fin de fichier : la garde
+   EDC (tout ce qui suit le premier bloc EDC est contrôlé) lit la fin de la feuille résolue. */
 @import "./styles/taches/base.css";
 @import "./styles/taches/coeur.css";
 @import "./styles/taches/saisie.css";

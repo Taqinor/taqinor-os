@@ -201,13 +201,13 @@ test('LB34: la page leads redessinée (KPI + kanban + barre flottante + menu •
   // Cockpit + board redessinés (KPI, ViewSwitcher, colonnes/chevrons/zones de scroll).
   await assertNoSeriousA11yViolations(page, { include: '.lp-page' })
 
-  // Barre bulk FLOTTANTE : révélée en cochant une carte (la case existe dans le
+  // Barre de sélection : révélée en cochant une carte (la case existe dans le
   // DOM en `opacity:0` jusqu'au survol/sélection → `force` sans dépendre du hover).
   await page.locator('.kb-card-check').first().check({ force: true })
-  await expect(page.locator('.lp-bulk-float')).toBeVisible()
-  await assertNoSeriousA11yViolations(page, { include: '.lp-bulk-float' })
+  await expect(page.locator('.lp-selection')).toBeVisible()
+  await assertNoSeriousA11yViolations(page, { include: '.lp-selection' })
   await page.keyboard.press('Escape') // vide la sélection → referme la barre
-  await expect(page.locator('.lp-bulk-float')).toHaveCount(0)
+  await expect(page.locator('.lp-selection')).toHaveCount(0)
 
   // Menu ••• ouvert (DropdownMenu Radix, portalé sur <body>).
   await page.getByRole('button', { name: 'Autres actions de la liste' }).click()

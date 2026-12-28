@@ -97,7 +97,7 @@ export default function BarreLeads({
   voletFiltres, kpiPool, currentUser, menuPlus, setMenuPlus, doublonsCount, setShowExpressModal,
   setShowDoublons, setShowImport, canExport, exportFiltered, boardFullscreen, toggleBoardFullscreen,
   view, setView, dragModeOffert,
-  dragMode, setDragMode, openNew, facets,
+  dragMode, setDragMode, openNew, facets, selection,
 }) {
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
   const [rechercheHote, setRechercheHote] = useState(null)
@@ -256,7 +256,7 @@ export default function BarreLeads({
             {barreFiltres}
             <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
           </div>
-          <div className="lp-vues-tel">
+          <div className="lp-vues-tel" hidden={selection}>
             {rangee({ cles: ['a_traiter', 'retard', 'jour'], mesLeads: false })}
           </div>
         </>
@@ -273,7 +273,7 @@ export default function BarreLeads({
               <Button onClick={openNew}>+ Nouveau lead</Button>
             </div>
           </div>
-          <div className="lp-controlbar lp-vues" ref={refBarre}>
+          <div className="lp-controlbar lp-vues" ref={refBarre} hidden={selection}>
             {rangee({ enTrop })}
             {autresListes}
             {/* Total du pipeline, discret (masqué sous 1600px). */}
@@ -290,7 +290,7 @@ export default function BarreLeads({
       {/* LB52 — rangée facettes CONDITIONNELLE (Twenty ViewBarDetails /
           Linear) : hors DOM à 0 facette — le chrome au repos = UNE rangée. */}
       {!isMobile && facets.length > 0 && (
-        <div className="lp-facet-row">
+        <div className="lp-facet-row" hidden={selection}>
           {facets.map((f) => (
             <FacetteFiltre key={f.key} facette={f}
               onRetirer={() => setFilters((prev) => ({ ...prev, [f.key]: EMPTY_FILTERS[f.key] }))} />
@@ -316,12 +316,10 @@ export function BarreMasse({
 }) {
   return (
     <>
-      {/* LB25 — barre bulk FLOTTANTE (blueprint D5) : l'ancienne barre inline
-          poussait le layout à chaque sélection (le board sautait de
-          hauteur) ; MÊME composant BulkActionBar (toutes les actions +
-          BulkDestructiveConfirm conservées), seul le conteneur change. */}
+      {/* La barre de sélection prend la place des filtres (BarreLeads les
+          masque) : dans le flux, elle ne recouvre aucune ligne. */}
       {visibleSelected.size > 0 && (
-        <div className="lp-bulk-float">
+        <div className="lp-selection">
           <BulkActionBar
             count={visibleSelected.size}
             ids={['kanban', 'liste', 'prevision'].includes(view) ? visibleSelected : undefined}

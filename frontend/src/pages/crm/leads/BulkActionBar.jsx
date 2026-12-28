@@ -150,8 +150,8 @@ export default function BulkActionBar({
           </DropdownMenuContent>
         </DropdownMenu>}
         <Button type="button" size="sm" variant="ghost" className="bulk-bar-clear"
-                onClick={onClear} disabled={busy}>
-          <X /> Désélectionner
+                onClick={onClear}>
+          <X /> Annuler
         </Button>
       </div>
 

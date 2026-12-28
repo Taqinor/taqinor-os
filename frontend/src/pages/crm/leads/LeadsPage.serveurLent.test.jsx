@@ -148,6 +148,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       .getByRole('radio', { name: 'Tous' }))
     await userEvent.keyboard('{Escape}')
   }
+  // La barre de sélection tient la place des filtres : Échap les rend.
+  const rendreLesFiltres = () => userEvent.keyboard('{Escape}')
   const versBouton = (nom) => () => userEvent.click(bouton(nom))
 
   it.each([
@@ -163,6 +165,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     portes = { fiche: porte(), liste: porte() }
     await masse(geste)
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
+    await rendreLesFiltres()
     await changerDeListe()
     await waitFor(() => expect(crmApi.getLeads.mock.lastCall[0].archived).toBe(demande))
 
@@ -186,6 +189,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       throw { response: { status: 500 } }
     })
     await masse('Archiver')
+    await rendreLesFiltres()
     await versBouton('Voir les leads archivés')()
     await waitFor(() => expect(nomLie('Bravo')).toBeNull())
     const avant = crmApi.getLeads.mock.calls.length
@@ -303,6 +307,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
     it('au kanban : les compteurs disent un lead dans chaque étape', async () => {
       await enMassePuisRefus(async () => {
+        await rendreLesFiltres()
         await versKanban()
         await waitFor(() => expect(compte(PREMIERE)).toBe('2'))
         await act(async () => {

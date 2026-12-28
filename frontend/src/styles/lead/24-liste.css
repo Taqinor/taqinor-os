@@ -640,7 +640,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
       44 px. Borné à la vue Liste et à ses barres ; les cases à cocher gardent
       leur dessin (leur zone est déjà agrandie par `::after`). ── */
 @media (pointer: coarse) {
-  .lp-page:has(.lv-view) :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-view-area, .lp-bulk-float)
+  .lp-page:has(.lv-view) :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-view-area, .lp-selection)
     button:not([role="checkbox"], .lv-lead-name) {
     min-width: 44px;
     min-height: 44px;
