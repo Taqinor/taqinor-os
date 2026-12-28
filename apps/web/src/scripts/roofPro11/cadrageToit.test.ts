@@ -10,7 +10,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, chapeauCheminee, creteDuSolPx, cretesDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
+import { avantToit, chapeauCheminee, creteDuSolPx, cretesDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs, voisinDansLeDecor } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -987,6 +987,17 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(pose.visible).toBe(false);
     montrerPosesVues(scene, new THREE.Vector3(0, 40, 12)); // vu du nord
     expect(pose.visible).toBe(true);
+  });
+  it('L94 (Q2) — un arbre voisin ne flotte plus dans le ciel de la vue client de l’ERP : son ombre seule reste ; atelier et lien de confiance inchangés', () => {
+    const vu = (opts: object, jeu: 'atelier' | 'presentation') => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 12), new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.55 }));
+      m.castShadow = true;
+      voisinDansLeDecor(m, opts as never, jeu);
+      return [(m.material as THREE.Material).colorWrite, m.visible && m.castShadow];
+    };
+    expect(vu({}, 'presentation')).toEqual([false, true]);
+    expect(vu({}, 'atelier')).toEqual([true, true]);
+    expect(vu({ presentationClient: true }, 'presentation')).toEqual([true, true]);
   });
   it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
     const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
