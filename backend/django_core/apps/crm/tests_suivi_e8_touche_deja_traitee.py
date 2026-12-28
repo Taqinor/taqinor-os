@@ -320,6 +320,11 @@ class RefusAnnulerTests(_MotsServis):
     def _refus(self, etape):
         resp = self._post(etape, 'annuler')
         self.assertEqual(resp.status_code, 409, resp.data)
+        self.servis += resp.data['erreurs'].items()
+
+    def setUp(self):
+        super().setUp()
+        self.servis = []
 
     def test_les_refus_de_letape_et_de_la_fiche(self):
         _, etapes = self._lead()
@@ -336,6 +341,23 @@ class RefusAnnulerTests(_MotsServis):
             Lead.objects.filter(pk=lead.pk).update(**champs)
             self._refus(etape)
             self._lectures(lead)
+        rien, date, lead = 'statut', 'traite_le', 'lead'
+        # L5S-238 — les phrases EN ENTIER (celles-ci et les quatre suivantes).
+        self.assertEqual(self.servis, [
+            (rien, "Cette étape n'a pas été traitée par quelqu'un : il n'y a "
+                   'rien à annuler.'),
+            (date, "Cette étape ne porte pas d'horodatage de traitement : son "
+                   'annulation ne peut pas être bornée aux 24 h.'),
+            (date, "Passé 24 h, une étape traitée ne s'annule plus. Relancez "
+                   'le suivi depuis la fiche.'),
+            (lead, "Ce lead est archivé : restaurez-le avant d'annuler une "
+                   'étape de son suivi.'),
+            (lead, "Ce lead est marqué perdu : rouvrez-le avant d'annuler une "
+                   'étape de son suivi.'),
+            (lead, 'Ce lead est marqué « Ne plus contacter » : décochez la '
+                   "case sur la fiche avant d'annuler une étape de son suivi."),
+            (lead, 'Ce lead est signé : les étapes de son suivi ne se '
+                   'rouvrent plus.')])
 
     def test_les_refus_des_effets(self):
         lead, etapes = self._lead()
@@ -367,6 +389,17 @@ class RefusAnnulerTests(_MotsServis):
         Lead.objects.filter(pk=bougee.pk).update(stage=stages.QUOTE_SENT)
         self._refus(etape)  # étape du lead changée depuis
         self._lectures(lead, nee, devis, bougee)
+        self.assertEqual(self.servis, [
+            ('statut', 'Cette étape a clôturé le suivi : le dossier est parti '
+                       'au froid. Relancez le suivi depuis la fiche plutôt que '
+                       'cette annulation.'),
+            ('statut', "L'étape programmée par ce geste a déjà été traitée : "
+                       "annuler celui-ci n'est plus possible."),
+            ('statut', "Cette étape a acté l'envoi du devis (le lead est passé "
+                       f'« {stages.STAGE_LABELS[stages.QUOTE_SENT]} ») : cet '
+                       'effet ne se défait pas ici.'),
+            ('lead', "L'étape du lead a changé depuis : l'avance produite par "
+                     'cette étape ne peut plus être défaite.')])
 
 
 class RefusGestesTests(_MotsServis):
