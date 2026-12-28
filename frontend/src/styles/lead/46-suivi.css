@@ -76,7 +76,7 @@
 }
 .cs-jauge b { color: var(--texte-1); }
 button.cs-jauge { cursor: pointer; }
-button.cs-jauge:hover { background: var(--surface-3); }
+@media (hover: hover) { button.cs-jauge:hover { background: var(--surface-3); } }
 .cs-jauge__piste {
   display: block;
   width: 150px;
@@ -127,13 +127,16 @@ button.cs-jauge:hover { background: var(--surface-3); }
   text-decoration: none;
   cursor: pointer;
 }
-.cs-rail__tuile:hover { background: var(--surface-3); }
-.cs-rail__tuile[aria-current='page'],
-.cs-rail__tuile[aria-current='page']:hover {
+@media (hover: hover) { .cs-rail__tuile:hover { background: var(--surface-3); } }
+.cs-rail__tuile[aria-current='page'] {
   background: var(--nuit);
   color: var(--nuit-texte);
   font-weight: 600;
   box-shadow: var(--actif-ombre);
+}
+/* Sous la souris, la tuile courante garde ses couleurs. */
+@media (hover: hover) {
+  .cs-rail__tuile[aria-current='page']:hover { background: var(--nuit); color: var(--nuit-texte); font-weight: 600; box-shadow: var(--actif-ombre); }
 }
 .cs-rail__tuile[data-courant='oui'] { color: var(--texte-1); font-weight: 600; text-decoration: underline; }
 .cs-rail__tuile:focus-visible,
@@ -161,7 +164,7 @@ button.cs-jauge:hover { background: var(--surface-3); }
   font-size: var(--t-14);
   text-decoration: none;
 }
-.cs-rail__lien:hover { background: var(--surface-3); }
+@media (hover: hover) { .cs-rail__lien:hover { background: var(--surface-3); } }
 .cs-rail__lien[aria-current='page'] { background: var(--surface-2); font-weight: 600; }
 .cs-rail__sortie { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--filet); }
 
@@ -204,7 +207,7 @@ button.cs-jauge:hover { background: var(--surface-3); }
   white-space: nowrap;
   cursor: pointer;
 }
-.cs-filtre:hover { background: var(--surface-3); }
+@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } }
 .cs-filtre:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-filtre__compte { color: var(--texte-3); }
 .cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
@@ -319,7 +322,7 @@ button.cs-jauge:hover { background: var(--surface-3); }
   background: var(--nuit-texte);
   opacity: 0.1;
 }
-.cs-action__geste:hover::before { opacity: 0.18; }
+@media (hover: hover) { .cs-action__geste:hover::before { opacity: 0.18; } }
 .cs-action__geste:disabled { opacity: 0.6; cursor: default; }
 .cs-action__geste:focus-visible,
 .cs-action__chiffres:focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
@@ -526,7 +529,8 @@ span.cs-action__forme::before { content: none; }
 .cs-ligne__rang { grid-template-columns: minmax(0, 1fr) auto; }
 .cs-ligne__gestes { display: grid; grid-template-columns: 104px 96px 96px 72px 32px; gap: 2px; align-items: center; }
 .cs-geste { display: inline-flex; min-height: 36px; align-items: center; gap: 6px; padding: 0 8px; border-radius: var(--r-bouton); font-size: var(--t-13); line-height: 16px; color: var(--texte-2); text-align: left; }
-.cs-geste:hover, .cs-geste[aria-expanded="true"] { color: var(--texte-1); text-decoration: underline; text-underline-offset: 5px; }
+@media (hover: hover) { .cs-geste:hover { color: var(--texte-1); text-decoration: underline; text-underline-offset: 5px; } }
+.cs-geste[aria-expanded="true"] { color: var(--texte-1); text-decoration: underline; text-underline-offset: 5px; }
 .cs-geste:disabled { opacity: .5; }
 .cs-geste--un { min-height: 40px; justify-content: center; margin-right: 4px; background: var(--surface-3); color: var(--texte-1); font-weight: 600; }
 .cs-geste--wa { background: var(--wa-fond); }
@@ -535,13 +539,13 @@ span.cs-action__forme::before { content: none; }
 .cs-plus__bouton { width: 32px; justify-content: center; padding: 0; }
 .cs-plus__menu { position: absolute; right: 0; top: 100%; z-index: 20; display: flex; min-width: 220px; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px; border-radius: var(--r-tuile); background: var(--surface); box-shadow: inset 0 0 0 1px var(--filet-fort), var(--ombre-menu); color: var(--texte-1); }
 .cs-plus__menu > button { min-height: 36px; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); text-align: left; }
-.cs-plus__menu > button:hover { background: var(--surface-3); }
+@media (hover: hover) { .cs-plus__menu > button:hover { background: var(--surface-3); } }
 .cs-plus__menu hr { border: 0; border-top: 1px solid var(--filet); }
 /* « Arrêter le suivi », dernière entrée : même alignement et même texte que les autres, en couleur de danger. */
 .cs-plus__menu ul { margin: 0; padding: 0; list-style: none; }
 .cs-file .cs-plus__menu [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
 .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
-.cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); }
+@media (hover: hover) { .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
