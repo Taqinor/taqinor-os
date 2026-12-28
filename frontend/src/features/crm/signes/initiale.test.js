@@ -46,7 +46,9 @@ describe('initiale — deux lettres', () => {
     ['Client-Test', 'CT'],
     ['Client.Test', 'CT'],
     ['Client', 'C'],
-    ['client test', 'C'],
+    // Aucun mot à majuscule : les deux premiers mots.
+    ['client test', 'CT'],
+    // Une parenthèse n'est pas un nom.
     ['Omar (Démonstration)', 'O'],
     ['عميل تجريبي', 'ع'],
     ['', ''],
