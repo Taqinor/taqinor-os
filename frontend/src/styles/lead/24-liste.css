@@ -183,6 +183,68 @@
 .lv-etat-plus::before { border-color: var(--texte-3); }
 .lv-etat-rien { color: var(--or-texte); }
 
+/* L5F-171 — géométrie de la maquette : lignes de 38 px à la souris et 44 px au
+   doigt, filets légers arrêtés avant la case, survol sans rien qui bouge. Au
+   téléphone le tableau devient des cartes : ces règles n'y touchent pas. */
+@media (min-width: 769px) {
+  .lv-wrap .lv-table thead th {
+    height: 38px;
+    padding: 0 10px;
+    overflow: hidden;
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--filet-fort);
+    background: var(--surface);
+    color: var(--texte-3);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    text-overflow: ellipsis;
+  }
+  .lv-wrap .lv-table tbody td {
+    height: 38px;
+    padding: 0 10px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--filet);
+    line-height: 20px;
+    text-overflow: ellipsis;
+  }
+  .lv-wrap .lv-table tbody tr:last-child td { border-bottom: 0; }
+  .lv-wrap .lv-table thead th.lv-check-col,
+  .lv-wrap .lv-table tbody td.lv-check-col {
+    padding: 0 4px 0 8px;
+    border-bottom-color: transparent;
+    text-overflow: clip;
+  }
+  .lv-table tbody tr.lv-row { transition: background-color 0.12s; }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+  .lv-wrap .lv-table tbody td { height: 44px; }
+}
+@media (min-width: 769px) and (hover: hover) {
+  .lv-table tbody tr.lv-row:where(:not(.lv-row-perdu, .lv-row-archived, .lv-row-selected)):hover,
+  .lv-table tbody tr.lv-row:where(:not(.lv-row-perdu, .lv-row-archived, .lv-row-selected)):hover td.lv-sticky-name {
+    background: color-mix(in srgb, var(--fond) 55%, var(--surface));
+  }
+}
+/* La case, le nom et le numéro se cliquent sur 24 px au moins. */
+.lv-wrap .lv-check-col button {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  border-color: var(--contour-champ);
+  border-radius: 5px;
+}
+.lv-check-col button::after { content: ''; position: absolute; inset: -4px; }
+.lv-wrap .lv-table .lv-lead-name { min-height: 24px; color: var(--texte-1); font-weight: 600; }
+.lv-tel > a:first-child { display: inline-flex; align-items: center; min-height: 24px; }
+.lv-wrap .lv-table td.lv-dte .ie-cell { font-weight: 600; }
+.lv-wrap .lv-table td.lv-dte .ie-cell:has(.ie-placeholder) { font-weight: 400; }
+/* 1366 de large : « Suivi par » n'a que le rond, la place va aux autres. */
+@media (min-width: 769px) and (max-width: 1400px) {
+  .lv-table col[data-col='owner'] { width: 80px !important; }
+}
+
 /* ── Priorité (2 étoiles) ── */
 .lv-stars {
   font-size: var(--t-14, 0.95rem);

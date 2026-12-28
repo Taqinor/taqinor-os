@@ -354,7 +354,7 @@ export default function ListView({
             rendus (le navigateur aligne colgroup positionnellement). */}
         <colgroup>
           {onToggleSelect && <col style={{ width: 36 }} />}
-          {visibleColumns.map((c) => <col key={c.id} style={{ width: c.width }} />)}
+          {visibleColumns.map((c) => <col key={c.id} data-col={c.id} style={{ width: c.width }} />)}
         </colgroup>
         <EnteteTableau
           theadRef={theadRef}

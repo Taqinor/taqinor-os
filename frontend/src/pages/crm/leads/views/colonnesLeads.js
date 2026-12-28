@@ -21,42 +21,42 @@ const PRIO_RANK = { haute: 0, normale: 1, basse: 2 }
 // `titre` : nom complet au survol ; `classeEntete` : classe du <th>.
 export const LIST_COLUMNS = [
   {
-    id: 'lead', header: 'Nom', width: 176, hideable: false,
+    id: 'lead', header: 'Nom', width: 168, hideable: false,
     classeEntete: 'lv-sticky-name', Cellule: CelluleLead,
     tri: (a, b) => fullName(a).localeCompare(fullName(b), 'fr'),
   },
   {
-    id: 'ville', header: 'Ville', width: 88, classeEntete: 'm-hide',
+    id: 'ville', header: 'Ville', width: 78, classeEntete: 'm-hide',
     texte: ({ lead }) => lead.ville || '—',
     tri: (a, b) => (a.ville ?? '').localeCompare(b.ville ?? '', 'fr'),
   },
   {
-    id: 'stage', header: 'Étape', width: 136, hideable: false, Cellule: CelluleStade,
+    id: 'stage', header: 'Étape', width: 144, hideable: false, Cellule: CelluleStade,
     tri: (a, b) =>
       PIPELINE_STAGES.indexOf(a.stage) - PIPELINE_STAGES.indexOf(b.stage),
   },
   {
-    id: 'next_activity', header: 'Prochaine action', width: 172, classeEntete: 'm-hide',
+    id: 'next_activity', header: 'Prochaine action', width: 192, classeEntete: 'm-hide',
     Cellule: CelluleProchaineActivite, tri: comparerProchaineAction,
   },
   {
-    id: 'telephone', header: 'Téléphone', width: 150, classeEntete: 'm-hide',
+    id: 'telephone', header: 'Téléphone', width: 146, classeEntete: 'm-hide',
     Cellule: CelluleTelephone,
     tri: (a, b) =>
       (a.telephone ?? '').localeCompare(b.telephone ?? '', 'fr'),
   },
   {
-    id: 'owner', header: 'Suivi par', width: 96, classeEntete: 'm-hide',
+    id: 'owner', header: 'Suivi par', width: 130, classeEntete: 'm-hide',
     Cellule: CelluleResponsable,
     tri: (a, b) =>
       (a.owner_nom ?? '').localeCompare(b.owner_nom ?? '', 'fr'),
   },
   {
     id: 'facture', header: 'Hiver, MAD', titre: "Facture d'hiver, en MAD par mois",
-    width: 92, classeEntete: 'm-hide lv-dte', Cellule: CelluleFacture,
+    width: 86, classeEntete: 'm-hide lv-dte', Cellule: CelluleFacture,
   },
   {
-    id: 'dernier_contact', header: 'Dernier contact', width: 112,
+    id: 'dernier_contact', header: 'Dernier contact', width: 108,
     classeEntete: 'm-hide lv-dte', Cellule: CelluleDernierContact,
   },
   {
