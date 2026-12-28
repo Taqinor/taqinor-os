@@ -96,6 +96,7 @@
   line-height: 16px;
   color: var(--texte-3, var(--muted-foreground));
 }
+.kb-card--lead .kb-card-value:has(> .sg-oppose) { flex-wrap: wrap; }
 .kb-card--lead .kb-card-lieu {
   flex: 1 1 auto;
   min-width: 0;

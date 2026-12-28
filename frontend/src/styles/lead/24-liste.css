@@ -438,6 +438,11 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   line-height: 16px;
   white-space: nowrap;
 }
+/* Les mots ne prennent jamais la place du nom ni de la ville : dans le tableau
+   ils passent sous le nom, sur la ligne du téléphone à la ligne suivante. */
+.lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose) { flex-wrap: wrap; row-gap: 0; }
+.lv-wrap .lv-table .lv-lead-cell > .sg-oppose { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
+.lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose) { flex-wrap: wrap; }
 .sg-rond {
   display: inline-flex;
   flex: none;
