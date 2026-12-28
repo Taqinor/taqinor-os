@@ -567,7 +567,7 @@ function AtelierToiture({
 
   // T4-X2-006 — la production SIMULÉE fraîche de la pose (relue après chaque enregistrement et tant que la simulation
   // automatique tourne) : le Total de la vue Expert la lit quand aucune conception ne la chiffre à cette taille.
-  const { p50: p50Simulation, duree: dureeSimulation, kwc: kwcSimulation, ombres: ombresSimulation, resultat: resultatSimulation } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
+  const { p50: p50Simulation, duree: dureeSimulation, kwc: kwcSimulation, ombres: ombresSimulation, resultat: resultatSimulation, aEnregistrer } = useSimulationEtDuree(estCalepinage ? calepinageId : null, enregistreLe)
   // ACAL83 — UNE fonction relit design-context après chaque enregistrement
   // réussi : `contexte` (geometrie, avertissements, modifiable, cible) n'était
   // posé qu'au boot, si bien que la note « calepinage automatique — à
@@ -611,12 +611,12 @@ function AtelierToiture({
         couverture: part.source === 'simulation' ? part.taux : null, consommation: consommationFraiche(resultatSimulation),
         conceptionDite: part.source === 'conception' && part.taux != null, repondu: resultatSimulation != null,
         // Lot 69 (ACAL853) — la production du RAPPORT (P50) remplace celle de la conception seulement si la simulation est complète.
-        productionDuRapport: etatSimulation(resultatSimulation).complet, pans: pansFrais(resultatSimulation) })
+        productionDuRapport: etatSimulation(resultatSimulation).complet, pans: pansFrais(resultatSimulation), aEnregistrer })
       // Lot 55 — « recalcul en cours » n'est dit par l'outil que si une relecture est VRAIMENT en cours (`relectureEnCours`).
       builderApi.current?.majChiffrage?.(bloc && relectureEnCours ? { ...bloc, relecture: 'en_cours' } : bloc,
         cibleActive.source === 'devis' ? (cibleActive.panneaux ?? null) : null)
     }
-  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, resultatSimulation, relectureEnCours])
+  }, [contexte, builderReady, estCalepinage, p50Simulation, dureeSimulation, kwcSimulation, ombresSimulation, resultatSimulation, relectureEnCours, aEnregistrer])
 
   // ACAL87 — capture (asynchrone : lue APRÈS un rendu réel, null si l'image est
   // entièrement transparente) puis téléversement de l'aperçu. Rend le message à

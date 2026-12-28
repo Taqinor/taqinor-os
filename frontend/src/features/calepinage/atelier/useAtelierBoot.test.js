@@ -648,10 +648,15 @@ describe('T4-X2-006 — la production simulée fraîche de la pose (useSimulatio
     act(() => publierPoseModifiee(2023, true))
     expect(result.current.p50).toBeNull()
     expect(result.current.duree).toBeNull()
+    // F2 — la cause part au constructeur : la carte du pan dit « enregistrez pour recalculer », pas « — ».
+    const { chiffrageAvecSimulation } = await import('./simulationFraiche')
+    const bloc = chiffrageAvecSimulation({}, result.current.p50, null, null, null, { repondu: result.current.resultat != null, aEnregistrer: result.current.aEnregistrer })
+    expect(bloc.simulation).toEqual({ a_jour: false, a_enregistrer: true })
     act(() => publierPoseModifiee(9999, false)) // un autre calepinage ne rend rien
     expect(result.current.p50).toBeNull()
     act(() => publierPoseModifiee('2023', false))
     expect(result.current.p50).toBe(servi.production.total.p50_kwh)
+    expect(result.current.aEnregistrer).toBeFalsy()
     // ACAL2034 — le taux d'ombres proches SERVI (celui de Résultats) suit la même fraîcheur : pose modifiée ⇒ aucun.
     const { publierResultat } = await import('./simulationFraiche')
     const postes = [{ poste: 'ombres_proches', statut: 'compte', perte_pct: 4.7 }]

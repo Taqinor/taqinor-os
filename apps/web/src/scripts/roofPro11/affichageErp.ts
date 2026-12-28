@@ -383,11 +383,13 @@ export function p50DuPan(chiffrage: ChiffrageAtelier | null | undefined, id: str
 /** E1 (ACAL853) — la case « Production » de la carte du pan ouvert quand le site en porte plusieurs : le P50 servi de CE pan ; à
  *  défaut `repli` (la conception servie, ou sa raison). Un `repli` muet (« — », la conception est celle du site, pas du pan) dit
  *  « simulation à refaire » dès que `resultat/` a répondu sans chiffre pour cette pose (périmée, pan changé) — jamais un calcul
- *  local. `simulation` absente : rien n'a répondu, « — » reste. */
-export function texteProductionDuPan(chiffrage: ChiffrageAtelier | null | undefined, id: string | null | undefined, kwc: number | null, repli: string): string {
-  const p50 = p50DuPan(chiffrage, id, kwc);
+ *  local. `simulation` absente : rien n'a répondu, « — » reste. F2 — pose non enregistrée : « enregistrez pour recalculer », avec un
+ *  pan (`plusieurs` faux) comme avec plusieurs. */
+export function texteProductionDuPan(chiffrage: ChiffrageAtelier | null | undefined, id: string | null | undefined, kwc: number | null, repli: string, plusieurs = true): string {
+  const p50 = plusieurs ? p50DuPan(chiffrage, id, kwc) : null;
   if (p50 != null) return `${fmt(Math.round(p50))} kWh/an · simulation`;
-  return repli === '—' && chiffrage?.simulation && !estPompage(chiffrage) ? 'simulation à refaire' : repli;
+  if (repli !== '—' || !chiffrage?.simulation || estPompage(chiffrage)) return repli;
+  return chiffrage.simulation.a_enregistrer === true ? 'enregistrez pour recalculer' : plusieurs ? 'simulation à refaire' : repli;
 }
 
 /** Le P50 de la simulation À JOUR (`chiffrage.simulation`, fourni par la page hôte), sinon `null`. Lot 25 — le P50 est celui

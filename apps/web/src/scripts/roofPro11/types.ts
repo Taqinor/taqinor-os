@@ -55,6 +55,8 @@ export interface ChiffrageAtelier {
 export interface SimulationRelayee {
   /** Vrai : la simulation est fraîche (simulée, non périmée, P50 servi) pour la pose enregistrée. */
   a_jour?: boolean;
+  /** Vrai : la pose à l'écran n'est pas enregistrée, donc jamais simulée. */
+  a_enregistrer?: boolean;
   p50_kwh?: number | null;
   /** La puissance de la pose simulée (`pose.kwc`) : les valeurs ne se lisent qu'à côté de CETTE puissance. */
   kwc?: number | null;

@@ -92,9 +92,9 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       expect(doc.getElementById('rp9-reco-prod')?.textContent).toBe(`${fr(8300)} kWh/an · simulation`);
       // E1 — la conception du site est d'une autre taille que la zone. La somme des zones vaut le Total au kWh près ; un pan sans P50
       // servi, ou une simulation périmée, se dit : ni « — » muet, ni chiffre d'un autre calcul. Sans réponse du serveur : « — ».
-      const carteDe = (simulation: object | null) => {
+      const carteDe = (simulation: object | null, seul = false) => {
         const m = montagePlat(rectRing(10, 7), { chiffrage: { kwc: { valeur: kwcCarte + 3, etat: 'servi' }, ...(simulation ? { simulation } : {}) }, rendementPvgis: null }, 8);
-        m.ctx.areas.push({ ...m.ctx.areas[0], id: 'autre' } as never);
+        if (!seul) m.ctx.areas.push({ ...m.ctx.areas[0], id: 'autre' } as never);
         createOptimizer(m.ctx, m.deps as never).liveResolveFlat();
         return doc.getElementById('rp9-reco-prod')?.textContent;
       };
@@ -106,6 +106,9 @@ describe('lot 56 — la vraie cause d’une production absente', () => {
       expect(Math.abs(pans.reduce((n, p) => n + Math.round(p50DuPan({ simulation: { ...site, pans } } as never, p.cle, p.kwc) ?? NaN), 0) - 12100)).toBeLessThanOrEqual(1);
       for (const sim of [{ a_jour: false }, { ...site, pans: [pans[1]] }]) expect(carteDe(sim)).toBe('—simulation à refaire');
       expect(carteDe(null)).toBe('—');
+      // F2 — retouche non enregistrée : la carte le dit, avec un pan comme avec plusieurs, jamais « — » muet.
+      for (const seul of [false, true]) expect(carteDe({ a_jour: false, a_enregistrer: true }, seul)).toBe('—enregistrez pour recalculer');
+      expect(carteDe({ a_jour: false }, true)).toBe('—');
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, texteTotalProduction(5000, 5.68, true, echec(SANS_FACTURE)));
       expect(tiretEtNote(doc.getElementById('tot'))).toEqual(attendu); // le Total
       peindreTotalProduction(doc.getElementById('tot') as HTMLElement, `${(5000).toLocaleString('fr-FR')} kWh/an`);
