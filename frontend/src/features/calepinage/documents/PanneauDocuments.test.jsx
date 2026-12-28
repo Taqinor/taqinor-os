@@ -53,7 +53,6 @@ vi.mock('../commun/useExplications', async (original) => {
   const vrai = await original()
   return { ...vrai, default: () => { const lu = vrai.default(); return registre.force ?? lu } }
 })
-import premierePagePdf from './premierePagePdf'
 vi.mock('./premierePagePdf', () => ({ default: vi.fn(() => Promise.resolve('data:image/png;base64,AAAA')) }))
 
 import calepinageApi from '../../../api/calepinageApi'
@@ -1074,7 +1073,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(cartes.map((c) => c.dataset.document)).toEqual(['plan_pose', 'schema', 'note_calcul', 'rapport_etude', 'dxf'])
     for (const cle of ['plan_pose', 'note_calcul', 'dxf']) {
       expect(screen.getByTestId(`cal-docs-telecharger-${cle}`)).toBeDisabled()
-      expect(screen.getByTestId(`cal-docs-motif-${cle}`)).toHaveTextContent('n’a pas pu être lue')
+      expect(screen.getByTestId(`cal-docs-motif-${cle}`)).toHaveTextContent(/^Liste non lue : rechargez la page\.$/)
     }
   })
 
@@ -1095,13 +1094,13 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
     const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
-    expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
+    expect(await screen.findByText(/version enregistrée le 23\/11 à 11:18\./)).toBeTruthy()
     rerender(
       <MemoryRouter>
         <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
+    expect(await screen.findByText(/version enregistrée le 23\/11 à 12:40\./)).toBeTruthy()
     expect(screen.queryByText(/11:18/)).toBeNull()
   })
 
@@ -1234,9 +1233,8 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
     const img = feuille.querySelector('img')
     expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA')
-    Object.defineProperties(img, { naturalWidth: { value: 1190 }, naturalHeight: { value: 842 } }); fireEvent.load(img) // B74 : page couchée
-    expect([colonne.querySelector('.cdoc-apercu').dataset.sens, within(colonne).getByTestId('cal-docs-colonne-legende').textContent]).toEqual(['couche', 'Aperçu de la première page'])
-    cleanup(); premierePagePdf.mockResolvedValueOnce({ image: 'data:image/png;base64,BBBB', pages: 2 }); monter(); expect(await screen.findByText('Aperçu des deux premières pages')).toBeTruthy(); expect(screen.getByRole('img', { name: /^Deux premières pages/ })).toHaveAttribute('src', 'data:image/png;base64,BBBB'); cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500')); calepinageApi.calepinages.telechargerSortie.mockClear()
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent(/^Aperçu de la première page$/)
+    cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500')); calepinageApi.calepinages.telechargerSortie.mockClear()
     monter()
     const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
     expect(await within(colonne2).findByText('La première page n’a pas pu être lue. « Aperçu » relance sa préparation.')).toBeInTheDocument() // L93 : le modèle ne passe plus pour l'aperçu
@@ -1314,7 +1312,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.queryByText(/Faits à partir de la version enregistrée/)).toBeNull()
     unmount()
     monter({ enregistreLe: '2026-11-22T14:41:00Z' })
-    expect(await screen.findByText(/Faits à partir de la version enregistrée à 14:41\./)).toBeTruthy()
+    expect(await screen.findByText(/Faits à partir de la version enregistrée le 22\/11 à 14:41\./)).toBeTruthy()
   })
 
   it('télécharger passe par les helpers existants, mêmes options et mêmes textes d’erreur', async () => {

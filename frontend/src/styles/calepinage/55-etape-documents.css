@@ -49,7 +49,7 @@
 .cdoc-badge {
   display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 3px 11px; border-radius: 14px;
   font-size: 12px; font-weight: 600;
-  background: color-mix(in srgb, var(--cal-production) 38%, var(--cal-surface)); color: var(--cal-surveiller-texte);
+  background: var(--cal-badge-fond); color: var(--cal-surveiller-texte);
 }
 .cdoc-badge[data-ton='ok'] { background: color-mix(in srgb, var(--cal-ok) 14%, var(--cal-surface)); color: var(--cal-ok); }
 .cdoc-groupes {
@@ -182,9 +182,6 @@
   flex: 1 1 auto; min-height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
   background: var(--cal-surface-2);
 }
-/* Lot 90 (B74) — page COUCHÉE : la carte prend la hauteur de la page, au lieu d'un cadre debout entre deux bandes vides. */
-.cdoc-apercu[data-sens='couche'] { flex: 0 0 auto; }
-.cdoc-apercu[data-sens='couche'] > .cdoc-apercu-feuille { min-height: 0; padding: 8px 0; }
 .cdoc-apercu-feuille[data-disponible='non'] .cdoc-vignette { opacity: 0.55; }
 .cdoc-feuille-reelle {
   position: relative; display: block; width: 304px; aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;
@@ -201,7 +198,7 @@
 .cdoc-apercu-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 15px; }
 .cdoc-apercu-sous { font-size: 12px; color: var(--cal-texte-2); }
 .cdoc-apercu-actions { display: flex; gap: 8px; }
-.cdoc-apercu-actions > .cdoc-bouton { flex: 1; justify-content: center; }
+.cdoc-apercu-actions > .cdoc-bouton { flex: 1; justify-content: center; height: 46px; }
 
 /* Rejeu lot 40 — une grille aux rangées ÉGALES (1fr, jamais sous leur contenu : aucun texte coupé) : en colonne flex
    chaque carte gardait sa hauteur de texte plus une part égale du reste (132/148/143 px au lieu d'une seule hauteur). */
@@ -283,7 +280,7 @@
 .cdoc-bouton:disabled { opacity: 0.5; cursor: not-allowed; }
 .cdoc-bouton:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .cdoc-info {
-  display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.5; flex: none;
+  display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; font-size: 13px; line-height: 1.5; flex: none; color: var(--cal-info-texte);
   background: color-mix(in srgb, var(--cal-lien) 9%, var(--cal-surface)); border-radius: var(--cal-rayon-piece);
 }
 .cdoc-info > svg { flex: none; margin-top: 1px; color: var(--cal-lien); }

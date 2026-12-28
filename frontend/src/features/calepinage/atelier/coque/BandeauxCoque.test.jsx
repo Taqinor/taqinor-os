@@ -1764,3 +1764,33 @@ describe('L93 (ACAL1833) — la bande à l’étape Résultats', () => {
     } finally { style.remove() }
   })
 })
+
+describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt quand une ligne du haut s’en va', () => {
+  it.each(['1', '0'])('toucher la carte (data-expert=%s) : 33 px perdus en haut sont rendus en marge ; toucher le rail rend la place', (expert) => {
+    const [avantRO, avantMQ] = [globalThis.ResizeObserver, window.matchMedia]
+    const rappels = []
+    globalThis.ResizeObserver = class { constructor(f) { rappels.push(f) } observe() {} unobserve() {} disconnect() {} }
+    window.matchMedia = (q) => ({ matches: q === '(max-width: 639px)', addEventListener() {}, removeEventListener() {} })
+    try {
+      const { container } = render(
+        <div className="cal-coque" data-expert={expert}><BandeauAlertes><p>Calcul en cours</p></BandeauAlertes>
+          <div className="cal-coque-corps"><nav /><div id="rp9-studio-scene"><canvas /><button id="rp9-undo-point" hidden /></div></div></div>)
+      const corps = container.querySelector('.cal-coque-corps')
+      let haut = 308
+      corps.getBoundingClientRect = () => ({ top: haut + (parseFloat(corps.style.marginTop) || 0) })
+      const bouge = (px) => { haut = px; rappels.forEach((f) => f([])); return corps.style.marginTop }
+      expect(bouge(275), 'personne ne touche la carte : rien n’est tenu').toBe('')
+      bouge(308)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      if (expert === '0') { // Guidé : au premier coin les alertes se taisent exprès, la carte prend leur place, puis ne bouge plus
+        expect(bouge(182)).toBe('')
+        container.querySelector('#rp9-undo-point').hidden = false
+        expect([bouge(182), bouge(149)]).toEqual(['', '33px'])
+        bouge(308)
+      }
+      expect([bouge(275), bouge(222), bouge(308), bouge(320), bouge(308)]).toEqual(['33px', '86px', '', '', '12px'])
+      fireEvent.pointerDown(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('')
+    } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})

@@ -226,6 +226,8 @@ const libelleBouton = (controle, etape) => {
 
 /* ACAL1725 — au-delà de ce nombre de signes le détail est coupé à deux lignes et se déplie. */
 const DETAIL_LONG = 90
+// L93 (ACAL1725) — à côté du bouton (236 px) un détail de plus de quatre lignes : il passe SOUS le titre et le bouton, sur la largeur de la ligne.
+const DETAIL_DESSOUS = 150
 
 /* ACAL1725 — le repli d'un texte long : coupé à deux lignes (classe `classe`), un bouton le déplie puis « Réduire » le replie
    (`aria-expanded`). Un texte court n'a pas de bouton : aucun contrôle de plus. */
@@ -308,7 +310,8 @@ function Ligne({ controle, onRegler }) {
   const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
   return (
-    <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne">
+    <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne"
+      data-detail={String(valeurAffichee(controle) ?? '').length > DETAIL_DESSOUS ? 'dessous' : undefined}>
       <Pastille etat={controle.etat} />
       <span className="cdoc-ligne-texte">
         <span className="cdoc-ligne-titre">{controle.libelle}</span>
