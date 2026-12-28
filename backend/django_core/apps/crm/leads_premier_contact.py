@@ -42,12 +42,16 @@ def marquer_premier_contact(lead, *, when=None) -> bool:
 FENETRE_PREMIER_CONTACT_ANNULE = timedelta(minutes=2)
 
 
-def _lignes_deja_annulees(activites):
-    """Les lignes de clôture qu'une annulation ANTÉRIEURE a défaites.
+def _lignes_deja_annulees(activites, cloture_pk=None):
+    """Les lignes de clôture qu'une annulation a défaites.
 
     L'annulation n'efface pas la ligne « Touche « X » » (elle en vide l'issue)
     et écrit une note système « Annulation par … : touche « X » ». Chaque note
-    défait la dernière ligne de cette touche encore debout."""
+    défait UNE ligne de cette touche encore debout. Deux touches peuvent
+    porter le même libellé (second cycle après un réveil) : la note défait
+    alors d'abord la ligne que l'on sait annulée (``cloture_pk``, ou une ligne
+    à l'issue vidée), jamais une ligne encore porteuse de son issue tant
+    qu'une telle ligne existe."""
     debout, annulees = [], set()
     for activite in activites:
         corps = activite.body or ''
@@ -57,12 +61,17 @@ def _lignes_deja_annulees(activites):
             continue
         if not corps.startswith('Annulation par '):
             continue
-        for ligne in reversed(debout):
-            prefixe = ligne.body.split(' »', 1)[0] + ' »'
-            if f' : touche {prefixe[len("Touche "):]} (' in corps:
-                annulees.add(ligne.pk)
-                debout.remove(ligne)
-                break
+        candidates = [
+            ligne for ligne in reversed(debout)
+            if f' : touche {ligne.body.split(" »", 1)[0][len("Touche "):]} » ('
+            in corps]
+        if not candidates:
+            continue
+        defaite = next(
+            (ligne for ligne in candidates
+             if ligne.pk == cloture_pk or not ligne.outcome), candidates[0])
+        annulees.add(defaite.pk)
+        debout.remove(defaite)
     return annulees
 
 
@@ -75,7 +84,7 @@ def _autre_contact(lead, cloture_pk) -> bool:
 
     activites = list(LeadActivity.objects.filter(
         company=lead.company_id, lead=lead).order_by('pk'))
-    ecartees = _lignes_deja_annulees(activites) | {cloture_pk}
+    ecartees = _lignes_deja_annulees(activites, cloture_pk) | {cloture_pk}
     return any(
         activite.user_id is not None
         and activite.kind in _CONTACT_KINDS
