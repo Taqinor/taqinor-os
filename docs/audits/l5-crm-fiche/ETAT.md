@@ -1,5 +1,36 @@
 # L5 CRM partie 1 — fiche du lead et liste des leads — ÉTAT
 
+## REPRENDRE ICI (28/12/2026, 21:40 UTC — arrêt sur consigne de Reda, quota de la semaine à 99 %)
+
+Consigne de Reda (28/12, 21:32 UTC) : plus aucune nouvelle tâche, tout sauvegarder, fusionner le plus possible, une seule et dernière PR par session.
+
+**Fusionné dans `main`** : 9 PR (1771, 1772, 1773, 1777, 1789, 1803, 1805, 1806, 1809). Les 8 premières sont en ligne (déploiement du 28/12 à 17:51 UTC) ; la 1809 (rangement serveur, rien de visible) attend un déploiement.
+
+**Compteur** : 100 tâches cochées sur 304 (`TACHES.md`).
+
+**Dernière PR, en cours d'ouverture par la session cloud « file écran »** : branche `l5-crm-fiche/groupe-final` = la liste des leads + le groupe serveur 04 (`l5-crm-fiche/serveur-groupe-04`, 67459ec97b : L5F-296, correctif de L5F-292) + la PR 1810 du suivi. Fusion automatique demandée à l'ouverture.
+- Relue par deux relecteurs neufs (liste : `verdict-pr-liste.md` ; mise au Froid : `verdict-serveur-s45.md`, dans `C:/dev/taqinor-pile-revue/preuves-crm-fiche/`), corrections faites.
+- NON FAIT : l'essai de la liste sur l'ERP d'essai (1440 et 390 × 844, clair et sombre, à côté de la maquette). À faire AVANT de déployer la liste, ou tout de suite après : les parcours Playwright adaptés n'ont jamais tourné contre un vrai serveur.
+- Après la fusion : vérifier chaque tâche annoncée contre son « fini quand » avant de cocher ; prévenir la session calepinage (elle seule déploie) et la session suivi (elle branche `leads_premier_contact.retirer_premier_contact_annule`, et lit `selectors.libelle_raison_froid`).
+
+**Branches sauvées, sans PR** (toutes sous `l5-crm-fiche/`) :
+- `s48-dernier-contact-et-409` (898a69164b) : L5F-298 côté serveur et L5F-302 ; fini, pas relu ; touche `apps/visites/selectors_delais.py`, accord de l'unité visites à obtenir.
+- `s49-compteurs-et-libelles` (8d9d372fb8) : L5F-299 côté serveur et L5F-301 ; fini, pas relu ; trois gardes rouges (route sans écran, deux fichiers neufs sans ligne de plan).
+- `e-291-menu` (3d9b3fec4c) : L5F-291, menu par équipe ; pas relu ; à refaire sur `main` après la PR 1810 (même fichier `module.config.jsx`).
+- `s30b-nom-facture` (03adbbccfd), `s15b-extractions` (7beb9c9f51) : anciens, à reprendre sur `main` à jour.
+- `reprise-notes` : note de la session serveur (`reprise/gel-a-blanc-suivi-3b.md`) : le gel à blanc sur le rameau du suivi `suivi/groupe3b-formes` (6394e25d0a) change six captures et 12 valeurs de `motif` (le suivi en annonçait 7 : à confronter). Le commit de régénération se pose sur la tête finale du suivi, rameau `golden-suivi-3b`, à la reprise.
+- Pas commencés à l'écran : L5F-274 (« Annuler » après Froid), L5F-297 (note du report), L5F-294 (devis retenu), et TOUS les écrans de la fiche.
+
+**Questions ouvertes pour Reda** (outil de question, recommandation en premier) :
+1. Thème sombre : l'écran du suivi reste clair, la liste devient sombre ; deux écrans voisins. Montrer les deux captures.
+2. Analyse des objections (publicité) : une mise au Froid à la main « Trop cher » ou « Budget » compte désormais comme objection de prix (comme celles du moteur). Accepté par l'orchestrateur ; l'exclure serait une ligne chez l'unité acquisition.
+3. L5F-300 : la raison de score « Lead récent » (+7 sur une fiche de 9 jours), règle lue dans `apps/crm/scoring.py:227-256`.
+
+**Restes écrits en tâches le 28/12** : L5F-303 (33 px de trop sur l'en-tête de la vue « Par étape ») et L5F-304 (test de densité au doigt, carte de 181 px) : rouges attendus en nocturne. L5F-292 reste ouverte tant que le suivi n'a pas branché la fonction ; L5F-277 manque la sortie des 20 passages ; L5F-050 partielle (`resume_associe`).
+
+**Prochain pas** : l'essai de la liste, puis les écrans de la FICHE (captures côte à côte avec la maquette, accord de Reda avant le code).
+
+
 ## Mise à jour du 27/12, soir
 
 **La maquette VERSION 5 est approuvée par le fondateur le 27/12/2026 (« Oui, passe aux tâches »).** Le cahier `TACHES.md` est remis à jour dessus : 86 lots, 270 tâches (avant : 74 et 247). Tâches neuves : L5F-248 à L5F-270.
