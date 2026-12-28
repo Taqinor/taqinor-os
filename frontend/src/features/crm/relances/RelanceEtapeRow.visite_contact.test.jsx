@@ -20,6 +20,9 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import { PARCOURS } from './parcours'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 const ETAPE_CONTACT = exempleContrat('crm', 'relance_etape_v2').results[0]
 const [ETAPE_GENERIQUE] = exempleContrat('crm', 'relance_etape_v2', 'exemple_generique').results
 

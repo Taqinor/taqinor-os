@@ -16,10 +16,13 @@ import PanneauEtape from './PanneauEtape'
 import { publierLecturePret } from '../../commun/lecturePretAEnvoyer'
 import { readFileSync } from 'node:fs'
 import BarreEnregistrement from '../BarreEnregistrement'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import calepinageApi from '../../../../api/calepinageApi'
 import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
+import BarreProjet from './BarreProjet'
+import BoutonDevis from '../../BoutonDevis'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -27,6 +30,7 @@ import BandeauxAtelier from '../BandeauxAtelier'
 import { partSelonLaSimulation } from './etapes/panneaux/sources'
 import { Indicateur } from './primitives'
 
+const FEUILLE_BANDE = () => readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/50-coque-atelier.css`, 'utf8')
 const relances = []
 const MOTIF = 'Zone 1 : le module « Module 715 W » ne figure plus dans le catalogue de la société — rechargez le catalogue, ou choisissez un module de la liste.'
 
@@ -1696,5 +1700,67 @@ describe('ACAL1807 — au téléphone, le brouillon reste entier, les AUTRES ale
     expect(bloc).toContain('min-height: 44px')
     expect(bloc).toContain("[data-repli='brouillon']")
     expect(bloc).toContain("[data-repli='cote']")
+  })
+})
+
+describe('L93 — les gestes du devis lié, dits sans ambiguïté', () => {
+  it('devis accepté, directeur : « Réviser » et « Passer outre » sont deux boutons séparés, d’aspects différents', () => {
+    const onReviser = vi.fn(); const onPasserOutre = vi.fn()
+    const lie = { ...exempleContrat('calepinage', 'calepinage_design_context').calepinage.devis_lie, id: 7, statut: 'accepte', conception_franchissable: true }
+    render(<BandeauDevisLie contexte={{ calepinage: { devis_lie: lie }, revision_possible: true, permissions: { peut_modifier: true } }}
+      onReviser={onReviser} onPasserOutre={onPasserOutre} />)
+    const [sur, risque, ...autres] = screen.getAllByRole('button')
+    expect(autres).toEqual([])
+    expect([sur.textContent, risque.textContent]).toEqual(['Réviser (nouvelle version)', 'Passer outre : resynchroniser le devis accepté'])
+    expect(sur.parentElement).toHaveClass('flex', 'gap-6')
+    for (const b of [sur, risque]) expect(b).toHaveClass('border', 'px-3')
+    expect(sur).toHaveClass('bg-primary')
+    expect(risque).not.toHaveClass('bg-primary')
+    fireEvent.click(risque)
+    expect([onReviser.mock.calls.length, onPasserOutre.mock.calls.length]).toEqual([0, 1])
+  })
+
+  it('bouton de l’étape désactivé (variante à choisir) : celui du bandeau l’est aussi, avec la même raison ; démonté, il redevient actif', () => {
+    const detail = { ...exempleContrat('calepinage', 'calepinage_detail'), variantes: { total: 2, retenue_id: null } }
+    const page = (avecEtape) => (
+      <MemoryRouter initialEntries={[`/calepinage/${detail.id}`]}>
+        <Routes><Route path="/calepinage/:id" element={<>
+          <BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Pose" libelleDevis="Resynchroniser le devis" onDevis={vi.fn()} onExpert={vi.fn()} />
+          {avecEtape && <BoutonDevis calepinageId={detail.id} detail={detail} />}
+        </>} /></Routes>
+      </MemoryRouter>)
+    const { rerender } = render(page(true))
+    const [haut, bas] = [screen.getByTestId('cal-generer-devis-haut'), screen.getByTestId('cal-resynchroniser-devis')]
+    expect([haut.disabled, bas.disabled]).toEqual([true, true])
+    expect(haut.title).toBe(bas.dataset.motif)
+    expect(within(haut.closest('header')).getByRole('status')).toHaveTextContent('Choisissez d’abord une variante retenue.')
+    rerender(page(false))
+    expect(haut.disabled).toBe(false)
+  })
+})
+
+describe('L93 (ACAL1833) — la bande à l’étape Résultats', () => {
+  it('panneau absent du catalogue dit par deux alertes : repliée, celle qui porte le geste reste seule, sur une ligne de 40 px ; dépliée, tout se lit', async () => {
+    const style = document.createElement('style')
+    style.textContent = FEUILLE_BANDE()
+    document.head.appendChild(style)
+    try {
+      render(
+        <div className="cal-coque" data-etape="resultats">
+          <p id="rp9-pan-module-erreur" data-code="module-absent" data-ton="a-regler">{MOTIF}</p>
+          <BandeauAlertes>
+            <div role="alert" data-testid="refus"><p>Produit 1273 introuvable dans le catalogue.</p></div>
+            <div role="alert" data-testid="onduleur"><p>Onduleur : produit 88 introuvable dans le catalogue.</p></div>
+          </BandeauAlertes>
+        </div>)
+      const module = await screen.findByTestId('cal-a-regler-module')
+      await waitFor(() => expect(screen.getByTestId('refus')).toHaveAttribute('data-doublon'))
+      expect(getComputedStyle(screen.getByTestId('refus')).display).toBe('none')
+      expect(screen.getByTestId('onduleur')).not.toHaveAttribute('data-doublon')
+      expect(getComputedStyle(module).minHeight).toBe('40px')
+      expect(getComputedStyle(module.querySelectorAll('p')[1]).whiteSpace).toBe('nowrap')
+      fireEvent.click(screen.getByRole('button', { name: 'En savoir plus' }))
+      await waitFor(() => expect(screen.getByTestId('refus')).not.toHaveAttribute('data-doublon'))
+    } finally { style.remove() }
   })
 })

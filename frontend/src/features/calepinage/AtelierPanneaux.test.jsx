@@ -836,7 +836,7 @@ describe('ACAL1293 — étape Toit guidée de la coque', () => {
   const PLAFOND_MAQUETTE = { toit: 35, panneaux: 26 }
   const BARRE_RAIL_CARTE = ['Calepinages', 'Guidé', 'Expert', 'Générer le devis', 'Toit', 'Panneaux', 'Électrique', 'Résultats',
     'Documents', 'Avancé', 'Zoomer', 'Dézoomer', 'Plein écran', 'Remettre le nord en haut']
-  const MAQUETTE_TOIT = [...BARRE_RAIL_CARTE, 'Sélectionner', 'Ajouter un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler',
+  const MAQUETTE_TOIT = [...BARRE_RAIL_CARTE, 'Sélectionner', 'Tracer un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler',
     'Rétablir', 'Plan', '3D', "Soleil : 21 juin, 14 h 30. Changer l'heure", ...PANNEAU_MAQUETTE]
   const MAQUETTE_PANNEAUX = [...BARRE_RAIL_CARTE, 'Lire la journée', 'Hiver', 'Été', 'Module', 'Couvrir la facture',
     'Le plus de panneaux', 'Portrait', 'Paysage', 'Au mieux', 'Retirer ces 2 panneaux', 'Garder', 'Raccorder les panneaux']

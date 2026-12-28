@@ -167,7 +167,11 @@ class TestProposalPayloadModes(TestCase):
         # 29/10/2026 (#1146) — les empreintes sha256 du payload (``empreinte_contenu``,
         # hex de 64 caractères qui dépend de la date du jour) peuvent contenir
         # « 9999 » par hasard : on les neutralise avant de chercher le prix d'achat.
+        # 28/12/2026 — même hasard pour le jeton du lien ``/proposition/…`` que
+        # ce test crée (un uuid) : on retire CE jeton, exactement, rien d'autre.
         blob = re.sub(r'[0-9a-f]{64}', '<sha256>', json.dumps(p))
+        for jeton in ShareLink.objects.filter(devis=devis).values_list('token', flat=True):
+            blob = blob.replace(jeton, '<jeton>')
         self.assertNotIn('prix_achat', blob)
         self.assertNotIn('9999', blob)
 

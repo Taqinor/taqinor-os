@@ -99,7 +99,7 @@ function preparerDevisEnEdition() {
 describe('PV23bis — « Concevoir en 3D » travaille sur le devis, pas sur un lead déconnecté', () => {
   it('le bouton apparaît même sans repère GPS et retombe en mode lead quand le devis n\'est pas encore valide', async () => {
     const lead = { id: 200, nom: 'Bennani', prenom: 'Yasmine' } // pas de roof_point
-    crmApi.getLeads.mockResolvedValue({ data: [lead] })
+    crmApi.getLead.mockResolvedValue({ data: lead })
     crmApi.getClients.mockResolvedValue({ data: [] })
     stockApi.getProduits.mockResolvedValue({ data: PRODUITS_MAIGRES })
 

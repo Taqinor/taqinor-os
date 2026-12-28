@@ -1238,11 +1238,13 @@ def juger_simulations_calepinage(company_id=None, portee=None):
     actives, pour les écritures en masse qui n'émettent aucun signal. Rend le nombre de verdicts changés."""
     from authentication.selectors import active_companies
 
-    from .services.jugement_simulation import juger_apres_ecriture, liberer
+    from .services.jugement_simulation import juger_apres_ecriture, liberer, societes_de_la_nuit
 
     portee = dict(portee or {})
     societes = active_companies()
     if company_id is not None:
         liberer(company_id, portee)
         societes = societes.filter(pk=company_id)
+    else:
+        societes = societes_de_la_nuit(societes)
     return sum(juger_apres_ecriture(company, **portee) for company in societes)

@@ -1240,6 +1240,22 @@ describe('ACAL1714 — ouvrir un onglet en Expert défile jusqu’à son panneau
     }
   })
 
+  // Lot 93 (M9) — « Toit », « Panneaux »… en Expert ouvraient la colonne 12 700 px plus bas, au milieu des outils.
+  it('M9 — une ÉTAPE choisie se lit depuis son début : la colonne remonte, rien n’est amené plus bas', async () => {
+    const corps = document.body.appendChild(document.createElement('div'))
+    corps.className = 'cal-panneau-etape-corps'
+    corps.scrollTop = 900
+    render(
+      <MemoryRouter initialEntries={[{ pathname: `/calepinage/${ID}`, search: '?onglet=production&mode=expert', state: { etapeChoisie: true } }]}>
+        <Routes><Route path="/calepinage/:id" element={<Rail />} /></Routes>
+      </MemoryRouter>, { container: corps },
+    )
+    const panneau = await panneauOuvert()
+    await waitFor(() => expect(corps.scrollTop).toBe(0))
+    expect(amenes.some((a) => a.el === panneau)).toBe(false)
+    corps.remove()
+  })
+
   it('arrivée par `?onglet=` (navigation après « Créer les variantes ») : le panneau est amené dans la vue', async () => {
     rendreRail('?onglet=variantes&mode=expert')
     const panneau = await panneauOuvert()
@@ -1388,7 +1404,7 @@ describe('ACAL1803 — les traits de progression de la coque lisent le parcours 
     )
     const traits = await screen.findByTestId('cal-progression-etapes', {}, { timeout: DELAI_PANNEAU })
     await waitFor(() => expect([...traits.children].map((t) => t.getAttribute('data-etat')))
-      .toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir']))
+      .toEqual(['passe', 'actif', 'a-venir', 'a-venir', 'a-venir']))
   }, 60_000)
 })
 

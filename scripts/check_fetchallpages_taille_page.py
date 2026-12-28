@@ -69,7 +69,6 @@ EXCEPTIONS: dict = {
     'frontend/src/features/parametres/CustomObjectRecordsPage.jsx': ('2026-10-26', RAISON, 1),
     'frontend/src/features/parametres/useStatutConfig.js': ('2026-10-26', RAISON, 1),
     'frontend/src/features/uxviews/useServerSavedViews.js': ('2026-10-26', RAISON, 1),
-    'frontend/src/features/ventes/quote/hooks/usePersistanceDevis.js': ('2026-10-26', RAISON, 2),
     'frontend/src/pages/admin/RolesManagement.jsx': ('2026-10-26', RAISON, 1),
     'frontend/src/pages/crm/WebsiteLeadPayloadsPage.jsx': ('2026-10-26', RAISON, 1),
     'frontend/src/pages/parametres/toutesLesPages.js': ('2026-10-26', RAISON, 1),

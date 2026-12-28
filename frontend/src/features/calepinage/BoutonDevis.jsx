@@ -37,7 +37,7 @@ import { usePoseModifiee, useSimulationPerimee } from './atelier/simulationFraic
 import useEstDirecteurSansStore from './useEstDirecteurSansStore'
 import {
   abonnerIssuesDevis, afficherCadreTaille, annoncerDevisGenere, cleIssueDevis, epoqueIssuesDevis, lireIssueDevis,
-  poserIssueDevis,
+  cleVerrouDevis, poserIssueDevis,
 } from './atelier/contexteAtelier'
 import { compte } from '@roofpro/accord'
 
@@ -721,6 +721,19 @@ function BoutonDevisCalepinageRendu({
   const bloquantsConnus = usePointsBloquantLeDevis(calepinageId)
   const bloqueAvant = !peutDeroger && bloquantsConnus?.length > 0 ? bloquantsConnus : null
   const desactive = occupe || varianteManquante || !atelierPret || aucuneCochee || refusConnu != null || bloqueAvant != null
+  // Lot 93 (Q1) — la raison d'un bouton désactivé pour de bon, lue par le bouton du haut : son clic l'annonce au lieu de ne rien faire.
+  const motifDesactive = !desactive || occupe ? undefined
+    : varianteManquante ? 'Choisissez d’abord une variante retenue.'
+      : aucuneCochee ? 'Cochez au moins une surface.'
+        : refusConnu ?? (bloqueAvant ? `Devis bloqué : ${bloqueAvant[0].libelle ?? 'un point à régler'}.` : undefined)
+
+  // L93 — le bouton du bandeau se désactive avec celui-ci (un geste en cours a déjà son propre état occupé, commun aux deux).
+  const verrouille = desactive && !occupe
+  useEffect(() => {
+    const cle = cleVerrouDevis(calepinageId)
+    poserIssueDevis(cle, verrouille ? { motif: motifDesactive ?? null } : null)
+    return () => poserIssueDevis(cle, null)
+  }, [calepinageId, verrouille, motifDesactive])
 
   const executer = async (appel, { messageServeur, attente = false, geste = 'generer' } = {}) => {
     if (enCours) return
@@ -1297,7 +1310,7 @@ function BoutonDevisCalepinageRendu({
           type="button"
           onClick={() => apercevoir()}
           disabled={desactive}
-          data-testid="cal-resynchroniser-devis"
+          data-testid="cal-resynchroniser-devis" data-motif={motifDesactive}
           aria-busy={occupe || undefined}
           className={classeDuBouton}
         >
@@ -1314,7 +1327,7 @@ function BoutonDevisCalepinageRendu({
           type="button"
           onClick={() => generer()}
           disabled={desactive}
-          data-testid="cal-generer-devis"
+          data-testid="cal-generer-devis" data-motif={motifDesactive}
           aria-busy={occupe || undefined}
           className={classeDuBouton}
         >

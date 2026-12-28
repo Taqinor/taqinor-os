@@ -28,7 +28,7 @@ import { mentionSimulation } from '../../production/chiffresServis'
 import { BandeauAlertes } from './BandeauxCoque'
 import { LienDevisAgricole } from '../../commun/OutilPosePompage'
 import BarreProjet from './BarreProjet'
-import { refusConnuDuDetail } from '../../refusDevis'
+import { MOTIF_SANS_PANNEAU, refusConnuDuDetail } from '../../refusDevis'
 import { usePoseVivante } from './etapes/panneaux/constructeur'
 import { documentServiVide, estObjet, useCalepinageAuSol, useDocumentADeQuoiPoser, useToitDansOutil } from './etapes/EtapeToit.helpers'
 import { ecartDePanneaux, sousTitrePose } from './projet'
@@ -259,24 +259,30 @@ function boutonDevisVisible() {
 /** Lot 69 (v2-reserves) — la durée MAX pendant laquelle un clic du haut attend la fin de la lecture de la fiche : au-delà, le
     clic en attente est abandonné (jamais un « Générer le devis » parti seul bien plus tard, sans que rien ait dit qu'il attendait). */
 export const ATTENTE_LECTURE_MAX_MS = 30000
+/** Q1 — ce que dit le bandeau quand un clic du haut n'a rien lancé et que l'étape n'en donne pas la raison. */
+const MOTIF_DEVIS_PAS_PARTI = 'Le devis n’est pas parti : le bouton de l’étape Documents n’est pas encore disponible. Réessayez.'
+const MOTIF_BOUTON_ABSENT = 'Le devis n’est pas parti : l’étape Documents ne le propose pas pour ce calepinage.'
 
 /** ACAL2078 — le bouton du haut, cliqué hors de l'étape Documents : on attend que le vrai bouton y soit monté et ACTIF, puis on le
-    clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé, on lui
-    donne le focus (il dit lui-même pourquoi) au lieu de rien lancer. Lot 69 — pendant la lecture de la fiche (`data-lecture`), l'attente
+    clique UNE fois (même route que le bloc). `etat.minuterie` garde un seul lancement en attente ; s'il reste désactivé ou absent, on
+    l'amène à l'écran et le bandeau ANNONCE pourquoi rien n'est parti (Q1 : le focus d'un bouton désactivé ne faisait rien). Lot 69 — pendant la lecture de la fiche (`data-lecture`), l'attente
     est BORNÉE (`ATTENTE_LECTURE_MAX_MS`), s'arrête dès que la lecture échoue (`etat.echec`) et se DIT (`etat.signaler(true)`). */
 function cliquerBoutonDevisQuandPret(etat, essais = 30, debut = Date.now()) {
   const bouton = boutonDevisVisible()
   if (bouton && !bouton.disabled) { etat.minuterie = null; etat.signaler?.(false); bouton.click(); return }
   const enLecture = bouton?.dataset.lecture === 'oui'
   const abandon = enLecture && (etat.echec === true || Date.now() - debut >= ATTENTE_LECTURE_MAX_MS)
-  if (!abandon && (essais > 0 || enLecture)) {
+  // Q1 — une raison dite et stable (une demi-seconde après l'arrivée du bouton) ne s'attend pas trois secondes.
+  const motif = bouton?.dataset.motif
+  if (!abandon && !(motif && Date.now() - debut >= 500) && (essais > 0 || enLecture)) {
     etat.signaler?.(enLecture)
     etat.minuterie = window.setTimeout(() => cliquerBoutonDevisQuandPret(etat, essais - 1, debut), 100)
     return
   }
   etat.minuterie = null
   etat.signaler?.(false)
-  bouton?.focus()
+  bouton?.scrollIntoView?.({ block: 'center' })
+  etat.annoncer?.(motif || (bouton ? MOTIF_DEVIS_PAS_PARTI : MOTIF_BOUTON_ABSENT))
 }
 
 /* ACAL1292 — les réglages de tracé (puces du constructeur, masquées en Guidé) : chaque bouton CLIQUE le contrôle d'origine et en
@@ -538,7 +544,10 @@ export default function CoqueAtelier({
   // Lot 23 / O-1 (rejeu R85) — document enregistré à 0 panneau, 5 posés d'eux-mêmes au rechargement : la scène était prise
   // pour référence et la barre disait « ✓ Enregistré ». La pose à l'écran (document du constructeur) est comparée au compte
   // du document que le serveur a relu après l'enregistrement : un écart est une modification non enregistrée.
-  const ecartAuServi = documentLisible && detailServi.panneaux != null && poseLue != null && poseLue.panneaux !== detailServi.panneaux
+  // L93 — jamais enregistré de pose : le compte servi est `null`, pas 0 ; le refus « Aucun panneau posé » vaut alors zéro (126 panneaux
+  // à l'écran, et la barre refusait le devis au lieu de proposer l'enregistrement).
+  const panneauxServis = detailServi.panneaux ?? (detailServi.refusDevis === MOTIF_SANS_PANNEAU ? 0 : null)
+  const ecartAuServi = documentLisible && panneauxServis != null && poseLue != null && poseLue.panneaux !== panneauxServis
   // « Enregistré » ne se dit que sur la relecture du serveur, jamais sur la seule fin de la requête.
   const enregistrementVrai = enregistrement && {
     ...enregistrement,
@@ -563,11 +572,13 @@ export default function CoqueAtelier({
     () => lireIssueDevis(cleIssueDevis(calepinageId, 'attente-simulation')) === true, () => false)
   const lancementDevis = useRef({ minuterie: null })
   const [attenteLecture, setAttenteLecture] = useState(false) // Lot 69 — un clic attend la lecture de la fiche : le haut le DIT
-  useEffect(() => { lancementDevis.current.signaler = setAttenteLecture }, [])
+  const [motifClic, setMotifClic] = useState(null) // Q1 — pourquoi le dernier clic du haut n'a rien lancé
+  useEffect(() => { Object.assign(lancementDevis.current, { signaler: setAttenteLecture, annoncer: setMotifClic }) }, [])
   const lectureEnEchec = detailServi.echec
   useEffect(() => { lancementDevis.current.echec = lectureEnEchec }, [lectureEnEchec])
   const onDevis = () => {
     if (devisEnCours) return
+    setMotifClic(null)
     const bouton = boutonDevisVisible()
     if (bouton && !bouton.disabled) {
       // Le bouton est déjà là : ce clic lance LA génération — un lancement encore en attente (clic précédent) est annulé, sinon il la doublerait.
@@ -640,7 +651,7 @@ export default function CoqueAtelier({
         data-presentation={presentation ? '1' : undefined}>
         <BarreProjet cache={!!presentation} retour={retour} titre={titre} expert={expert} onExpert={basculerExpert}
           sousTitre={sousTitrePose(resultatServi, poseVivante, { pompage: estAtelierPompage(ecranProps.contexte), panneauxDevis }) || sousTitre} onEcart={onEcart}
-          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} onDevis={devisPossible && !devisInconnu ? onDevis : null}
+          libelleDevis={libelleDevis} devisAJour={sceneModifiee ? null : devisAJour} refusDevis={sceneModifiee ? null : detailServi.refusDevis} devisEnCours={devisEnCours} attenteSimulation={attenteSimulation} attenteLecture={attenteLecture} motifClic={cleEtape === 'documents' ? motifClic : null} onDevis={devisPossible && !devisInconnu ? onDevis : null}
           devisFige={devisFige}
           lienDevis={estAtelierPompage(ecranProps.contexte) && (
             <LienDevisAgricole contexte={ecranProps.contexte} data-testid="cal-generer-devis-haut" style={undefined}
@@ -693,7 +704,7 @@ export default function CoqueAtelier({
             cache={(pleine && !avance) || !!presentation} refCorps={setNoeudPanneau} refPied={setNoeudPiedPanneau}
             pied={piedParDefaut} tiroir={tiroir} deplie={deplie} onDeplier={setDeplie} refControle={setNoeudControle} aRegler={aReglerTiroir}
             resume={resumeTiroir}
-            etats={parcours.etats} replie={replie} onReplier={presentation ? null : setReplie}>
+            replie={replie} onReplier={presentation ? null : setReplie}>
             {/* J1 — présentation : l'écran d'étape n'est pas monté (il ne tient aucun nœud `rp9-*`, il les LIT) — sa
                 caméra d'entrée (« Plan » à l'étape Toit) ne remet jamais la vue client de dessus. */}
             {carteVisible && !presentation && ecranMonte}

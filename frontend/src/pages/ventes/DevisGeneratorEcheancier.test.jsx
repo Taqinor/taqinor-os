@@ -334,7 +334,8 @@ describe('CIQ226 — conditions demandées par le client', () => {
   it('échéancier organisme financeur 10/90 ⇒ projection exacte (forme du contrat)', () => {
     let etat = null
     render(<HarnaisConditions onEtat={(e) => { etat = e }} />)
-    fireEvent.change(screen.getByLabelText('Organisme financeur'), { target: { value: '218' } })
+    fireEvent.click(document.getElementById('gen-cond-tiersPayeur'))
+    fireEvent.click(screen.getByRole('option', { name: 'Organisme financeur exemple' }))
     fireEvent.change(screen.getByLabelText('Acompte client (%)'), { target: { value: '10' } })
     fireEvent.click(screen.getByTestId('btn-echeancier-financeur'))
     expect(saisieVersEcheancier(etat.saisie)).toEqual([

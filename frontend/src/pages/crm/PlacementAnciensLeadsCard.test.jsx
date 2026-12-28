@@ -121,7 +121,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Appliquer' })).not.toBeDisabled())
 
     // Le choix du volume (décision fondateur 07/09/2026) est proposé à UN lot
-    // par défaut — jamais les 270 d'un coup dans la file de Meryem.
+    // par défaut — jamais les 270 d'un coup dans la file de la commerciale.
     expect(screen.getByLabelText('Nombre à placer')).toHaveValue(40)
 
     fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }))
@@ -168,7 +168,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Appliquer' })).not.toBeDisabled())
 
-    // Meryem/Reda choisit 50 : un lot plein de 40, puis un lot de 10 —
+    // Le responsable choisit 50 : un lot plein de 40, puis un lot de 10 —
     // jamais un 3ᵉ lot même s'il reste 220 leads côté serveur.
     fireEvent.change(screen.getByLabelText('Nombre à placer'), { target: { value: '50' } })
     fireEvent.click(screen.getByRole('button', { name: 'Appliquer' }))
@@ -237,11 +237,15 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('se tait aussi quand la lecture échoue', async () => {
-    crmApi.getListeFroide.mockRejectedValue(new Error('network'))
-    const { container } = render(<ListeFroideCard />)
-    await waitFor(() => expect(crmApi.getListeFroide).toHaveBeenCalled())
-    expect(container).toBeEmptyDOMElement()
+  it('quand la lecture échoue, le dit, et « Réessayer » affiche la carte', async () => {
+    crmApi.getListeFroide.mockRejectedValueOnce(new Error('network'))
+    crmApi.getListeFroide.mockResolvedValue({ data: exempleContrat('crm', 'liste_froide', 'exemple_apercu') })
+    render(<ListeFroideCard />)
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('La liste froide n’a pas pu être chargée.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('liste-froide-vivier')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('dit le vivier et les appels ouverts avec les chiffres du serveur', async () => {

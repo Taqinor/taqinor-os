@@ -1364,6 +1364,12 @@ describe('ACAL891 — Remplir et la limite de modules', () => {
     expect(reel.limiteModules()).toBe(mesure);
     expect(reel.refusLimiteModules(mesure, reel.limiteModules())).toBeNull();
     expect(reel.refusLimiteModules(mesure + 1, reel.limiteModules())).not.toBeNull();
+    // F5 (ACAL890) — le fichier est daté et sa limite est BIEN la plus grande taille mesurée sous le seuil, pas un nombre retouché.
+    const fichier = (await import('../../../../../frontend/e2e/calepinage-perf.limite.json')).default;
+    expect(fichier.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(fichier.commit).toMatch(/^[0-9a-f]{7,40}$/);
+    for (const taille of [2000, 5000, 10000]) expect(fichier.mesures.find((m) => m.modules === taille)?.passes_ms.length, `${taille} modules mesurés`).toBeGreaterThan(0);
+    expect(mesure).toBe(Math.max(...fichier.mesures.filter((m) => m.inp_ms <= fichier.seuil_ms).map((m) => m.modules)));
   });
   it('sous la limite, ou limite absente ⇒ inchangé (rempli)', () => {
     expect(remplir(5).posés).toBe(3);

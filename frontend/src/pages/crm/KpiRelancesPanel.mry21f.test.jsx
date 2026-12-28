@@ -89,9 +89,13 @@ describe('MRY29 KpiRelancesPanel', () => {
     expect(await screen.findByText('% touchés < — min')).toBeInTheDocument()
   })
 
-  it('indisponible : ne casse pas l\'écran sur un échec réseau', async () => {
-    crmApi.getKpiPremierContact.mockRejectedValue(new Error('boom'))
+  it('échec réseau : le panneau le dit et « Réessayer » affiche les chiffres', async () => {
+    crmApi.getKpiPremierContact.mockRejectedValueOnce(new Error('boom'))
     render(<KpiRelancesPanel />)
-    expect(await screen.findByText(/Indisponible pour le moment/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Les chiffres de premier contact et de cadences n’ont pas pu être chargés.')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Médiane (min ouvrées)')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

@@ -505,6 +505,12 @@ def conception_retenue_du_devis_id(devis_id, company):
     return lire(devis_id, company)
 
 
+def devis_est_signe(devis):
+    """Relais de ``ventes.selectors_calepinage.devis_est_signe``."""
+    from apps.ventes.selectors_calepinage import devis_est_signe as lire
+    return lire(devis)
+
+
 def devis_lu_par_pk(devis_id):
     """Relais de ``ventes.selectors_calepinage.devis_lu_par_pk``."""
     from apps.ventes.selectors_calepinage import devis_lu_par_pk as lire

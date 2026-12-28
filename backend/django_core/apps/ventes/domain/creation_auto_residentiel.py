@@ -318,7 +318,7 @@ SUPPOSITIONS_RESIDENTIEL = {
     'occupation_jour': ('suppose_presence', "Présence en journée supposée (profil « présent ») : "
                         "renseignez « Présence en journée » sur la fiche."),
     'facture_ete': ('suppose_ete_egal_hiver', "Facture d'été supposée égale à celle d'hiver : renseignez "
-                    "« Facture été » (et « Été différent ») sur la fiche."),
+                    "« Facture Été » (et « Été différent ») sur la fiche."),
     'conso_mensuelle_kwh': ('suppose_kwh_depuis_facture', "Consommation estimée à partir de la facture en "
                             "dirhams (barème ONEE) : renseignez « Consommation mensuelle (kWh) » sur la fiche."),
     'inclinaison_deg': ('suppose_30_plein_sud', "Production calculée à {angle}° plein sud (supposé) : "

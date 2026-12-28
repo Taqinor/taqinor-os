@@ -42,8 +42,10 @@ from core import cache as cache_societe
 from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import pose_simulee_perimee
-from .fraicheur import NATURE_SIMULATION_NON_VERIFIEE, nature_de_la_simulation
-from .jugement_simulation import cle_du_jugement, jugee_perimee, ranger_nature
+from .fraicheur import (
+    NATURE_SIMULATION_A_JOUR, NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation,
+)
+from .jugement_simulation import cle_du_jugement, nature_jugee, ranger_nature
 from .valeurs import nombre
 
 #: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
@@ -246,9 +248,10 @@ def _autre_version(calepinage):
 
 
 def _perimee_sans_jugement(calepinage):
-    """Lot 73 (E2) — la ligne est déjà périmée par sa POSE (autre toit, pose modifiée, autre kWc)
-    ou par la version du calcul : ses parties ne sont pas comparées."""
-    if _autre_version(calepinage) or _autre_toit(calepinage) or pose_simulee_perimee(
+    """Lot 73 (E2) — la POSE rangée ne se lit plus comme celle du document (autre toit, pose modifiée, autre kWc).
+    Trois valeurs comparées, pas l'empreinte : un indice, que le verdict « à jour » rangé pour ce même contenu lève
+    (lot 93, G1 — un résultat ancien ou arrondi autrement restait « périmé » ici, à jour une fois ouvert)."""
+    if _autre_toit(calepinage) or pose_simulee_perimee(
             getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
         return True
     simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
@@ -334,14 +337,24 @@ def ranger_jugement(calepinage, servi):
     ranger_nature(calepinage, servi['production_nature'])
 
 
-def _jugee_perimee(calepinage):
-    """Vrai quand le dernier verdict rangé (``services/jugement_simulation``) dit CETTE simulation périmée."""
+def _nature_jugee(calepinage):
+    """Le dernier verdict rangé (``services/jugement_simulation``) sur CETTE simulation ; ``None`` sans verdict."""
     empreinte = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
     jugement = getattr(calepinage, 'jugement_simulation', None)
-    return bool(empreinte) and jugement is not None and jugee_perimee(jugement, cle_du_jugement(
+    return None if not empreinte or jugement is None else nature_jugee(jugement, cle_du_jugement(
         empreinte, getattr(calepinage, _ATTR_CALCULE_LE, None), layout_hash=calepinage.layout_hash,
         entree=getattr(calepinage, _ATTR_ENTREE, None), raccordement=getattr(calepinage, _ATTR_RACCORDEMENT, None),
         pertes=calepinage.pertes))
+
+
+def _contredite(calepinage):
+    """Ce qui est rangé contredit-il la simulation ? La version du calcul, puis le verdict de l'empreinte entière (le
+    même que ``GET resultat/``) ; sans verdict sur ce contenu, la pose (:func:`_perimee_sans_jugement`). Un verdict
+    « à jour » ne couvre pas les saisies et réglages changés après lui : leurs parties sont toujours comparées."""
+    jugee = _nature_jugee(calepinage)
+    if _autre_version(calepinage) or (jugee != NATURE_SIMULATION_A_JOUR and _perimee_sans_jugement(calepinage)):
+        return True
+    return not _simulation_a_jour(calepinage) or jugee == NATURE_SIMULATION_PERIMEE
 
 
 def production_servie(calepinage):
@@ -366,8 +379,7 @@ def production_servie(calepinage):
         nombre(getattr(calepinage, nom, None)) is not None for nom in (_ATTR_P50, _ATTR_PERIODE))
     nature = nature_de_la_simulation(energie=energie, contredite=(
         (energie or bool(getattr(calepinage, _ATTR_HASH_SIMULATION, None)))
-        and (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
-             or _jugee_perimee(calepinage))))
+        and _contredite(calepinage)))
     resultat = (int(round(p50)) if p50 is not None and nature == NATURE_SIMULATION_NON_VERIFIEE else None, nature)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)

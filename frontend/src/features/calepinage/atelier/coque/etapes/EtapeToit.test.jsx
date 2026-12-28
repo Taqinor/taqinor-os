@@ -628,7 +628,7 @@ describe('Étape Toit — sur la carte', () => {
 
   // ACAL1808 (reprise B2) — la bulle « Nouveau pan » lit le pointeur : au doigt, le geste réel et ce qui annule vraiment.
   describe.each([
-    ['au doigt', true, 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Ajouter un pan ».'],
+    ['au doigt', true, 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Tracer un pan ».'],
     ['à la souris', false, 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.'],
   ])('bulle « Nouveau pan » %s', (_nom, tactile, attendu) => {
     it('dit le geste de ce pointeur', async () => {
@@ -636,7 +636,7 @@ describe('Étape Toit — sur la carte', () => {
       window.matchMedia = () => ({ matches: tactile, addEventListener() {}, removeEventListener() {} })
       try {
         rendre({}, (hote) => { scriptZones(hote) })
-        fireEvent.click(within(within(surCarte).getByRole('toolbar')).getByRole('button', { name: 'Ajouter un pan' }))
+        fireEvent.click(within(within(surCarte).getByRole('toolbar')).getByRole('button', { name: 'Tracer un pan' }))
         await waitFor(() => expect(within(surCarte).getByText('Nouveau pan')).toBeInTheDocument())
         const texte = within(surCarte).getByText('Nouveau pan').parentElement.textContent
         expect(texte).toContain(attendu)
@@ -654,10 +654,10 @@ describe('Étape Toit — sur la carte', () => {
 
   it('barre d’outils : 4 outils | annuler · rétablir | Plan · 3D, dans l’ordre de la maquette', () => {
     rendre()
-    const barre = within(surCarte).getByRole('toolbar', { name: 'Outils du plan' })
+    const barre = within(surCarte).getByRole('toolbar', { name: 'Outils de dessin' })
     expect(barre).toHaveAttribute('data-testid', 'cal-barre-outils-carte')
     expect(within(barre).getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent))
-      .toEqual(['Sélectionner', 'Ajouter un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler', 'Rétablir', 'Plan', '3D'])
+      .toEqual(['Sélectionner', 'Tracer un pan', 'Ajouter un obstacle', 'Mesurer', 'Annuler', 'Rétablir', 'Plan', '3D'])
     expect(within(barre).getByRole('button', { name: 'Sélectionner' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(barre).getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-pressed', 'true')
     expect(within(barre).getByRole('button', { name: 'Rétablir' })).toBeDisabled()
@@ -678,7 +678,7 @@ describe('Étape Toit — sur la carte', () => {
     document.head.appendChild(style)
     try {
       rendre()
-      const barre = within(surCarte).getByRole('toolbar', { name: 'Outils du plan' })
+      const barre = within(surCarte).getByRole('toolbar', { name: 'Outils de dessin' })
       const ordre = (el) => Number(getComputedStyle(el).order || 0)
       const vue = within(barre).getByRole('group', { name: 'Vue' })
       const filets = [...barre.querySelectorAll('.cal-barre-outils-separateur')]
@@ -692,7 +692,7 @@ describe('Étape Toit — sur la carte', () => {
 
   it('P89-3 — outils fermés : dessiner est inactif avec sa raison ; sélectionner, mesurer et changer de vue restent ouverts', () => {
     rendre({ outilsFermes: true }, (h) => { h.querySelector('#rp9-layout-undo').disabled = false })
-    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Ajouter un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
+    expect(within(surCarte).getAllByRole('button').filter((b) => b.disabled && /^Lecture seule/.test(b.title)).map((b) => b.getAttribute('aria-label'))).toEqual(['Tracer un pan', 'Ajouter un obstacle', 'Annuler', 'Rétablir'])
   })
   it('chaque outil clique le VRAI contrôle du constructeur', async () => {
     rendre()
@@ -702,7 +702,7 @@ describe('Étape Toit — sur la carte', () => {
     const zone = espion('rp9-add-area')
     const mesure = espion('rp9-mesure-distance')
     fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un obstacle' }))
-    fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un pan' }))
+    fireEvent.click(within(barre).getByRole('button', { name: 'Tracer un pan' }))
     fireEvent.click(within(barre).getByRole('button', { name: 'Mesurer' }))
     expect([obstacle, zone, mesure].map((f) => f.mock.calls.length)).toEqual([1, 1, 1])
     // Pendant un tracé, « Annuler » retire le dernier point ; sinon l'historique de pose.
@@ -904,16 +904,16 @@ function scriptZones(hote) {
   return { etat, fermerZone2: () => { etat.zones[1].aTracer = false; ajouter.disabled = false; peindre() } }
 }
 
-describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais destructif)', () => {
+describe('Étape Toit — « Tracer un pan » sur un toit existant (jamais destructif)', () => {
   it('le bouton dit ce qu’il fait ; pendant l’ajout la puce et les cotes gardent le toit ; Échap retire la zone vide', async () => {
     let script
     rendre({}, (hote) => { script = scriptZones(hote) })
     const barre = within(surCarte).getByRole('toolbar')
     const puce = () => [...within(surCarte).getByTestId('cal-sur-carte-resume').querySelectorAll('.cal-indicateur')].map((n) => n.textContent)
     await waitFor(() => expect(puce()).toEqual(['Surface du toit54 m²', 'Pans1', 'Besoin d\'après la facture≈ 6,93 kWc']))
-    fireEvent.click(within(barre).getByRole('button', { name: 'Ajouter un pan' }))
+    fireEvent.click(within(barre).getByRole('button', { name: 'Tracer un pan' }))
     expect(script.etat.zones.map((z) => z.id)).toEqual(['area-1', 'area-2'])
-    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Ajouter un pan' })).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Tracer un pan' })).toHaveAttribute('aria-pressed', 'true'))
     expect(within(surCarte).getByText('Nouveau pan')).toBeInTheDocument()
     expect(puce()).toEqual(['Surface du toit54 m²', 'Pans1', 'Besoin d\'après la facture≈ 6,93 kWc'])
     expect(screen.getByLabelText('Longueur')).toHaveValue('12,4')
@@ -921,7 +921,7 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(script.etat.zones.map((z) => z.id)).toEqual(['area-1'])
     expect(script.etat.active).toBe('area-1')
-    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Ajouter un pan' })).toHaveAttribute('aria-pressed', 'false'))
+    await waitFor(() => expect(within(barre).getByRole('button', { name: 'Tracer un pan' })).toHaveAttribute('aria-pressed', 'false'))
     expect(within(surCarte).queryByText('Nouveau pan')).toBeNull()
   })
 
@@ -929,11 +929,11 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
     rendre({}, (hote) => { hote.querySelector('#rp9-add-area').disabled = true }) // aucun toit fermé
     const barre = within(surCarte).getByRole('toolbar')
     expect(within(barre).getByRole('button', { name: 'Tracer un contour' })).toBeInTheDocument()
-    expect(within(barre).queryByRole('button', { name: 'Ajouter un pan' })).toBeNull()
+    expect(within(barre).queryByRole('button', { name: 'Tracer un pan' })).toBeNull()
     cleanup(); document.body.innerHTML = ''
     let script
     rendre({}, (hote) => { script = scriptZones(hote) }) // un toit enregistré
-    const bouton = () => within(surCarte).getByRole('button', { name: 'Ajouter un pan' })
+    const bouton = () => within(surCarte).getByRole('button', { name: 'Tracer un pan' })
     fireEvent.click(bouton())
     await waitFor(() => expect(bouton()).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -945,7 +945,7 @@ describe('Étape Toit — « Ajouter un pan » sur un toit existant (jamais dest
   it('re-cliquer annule aussi ; un contour fermé termine l’ajout et garde le nouveau pan', async () => {
     let script
     rendre({}, (hote) => { script = scriptZones(hote) })
-    const bouton = () => within(surCarte).getByRole('button', { name: 'Ajouter un pan' })
+    const bouton = () => within(surCarte).getByRole('button', { name: 'Tracer un pan' })
     fireEvent.click(bouton())
     await waitFor(() => expect(bouton()).toHaveAttribute('aria-pressed', 'true'))
     fireEvent.click(bouton())
@@ -1044,24 +1044,24 @@ describe('ACAL1803 — tête et pied du panneau d’étape (maquettes v2)', () =
   })
   afterEach(() => { style.remove(); cleanup() })
 
-  it('le panneau d’étape rend cinq traits, l’actif au rang de l’étape, les faits lus du parcours', async () => {
+  it('le panneau d’étape rend cinq traits, l’actif au rang de l’étape, les faits avant lui dorés', async () => {
     const { default: PanneauEtape } = await import('../PanneauEtape')
     const { BoutonOr } = await import('../primitives')
     render(
       <div className="rp9-host cal-coque">
-        <PanneauEtape numero={2} total={5} titre="Les panneaux" etats={{ toit: 'fait', panneaux: 'en_cours' }}
+        <PanneauEtape numero={2} total={5} titre="Les panneaux"
           pied={<BoutonOr plein fleche>Raccorder les panneaux</BoutonOr>} />
       </div>,
     )
     const traits = [...screen.getByTestId('cal-progression-etapes').children]
-    expect(traits.map((t) => t.getAttribute('data-etat'))).toEqual(['fait', 'actif', 'a-venir', 'a-venir', 'a-venir'])
+    expect(traits.map((t) => t.getAttribute('data-etat'))).toEqual(['passe', 'actif', 'a-venir', 'a-venir', 'a-venir'])
     expect(screen.getByTestId('cal-progression-etapes')).toHaveAttribute('aria-hidden', 'true')
     const cs = (el) => getComputedStyle(el)
-    // ACAL2003 — seul le trait de l'étape COURANTE est doré ; les faites sont neutres soutenues, les autres claires.
-    expect(cs(traits[0]).background).toContain('--cal-progression-faite')
+    // L93 (ACAL1835) — dorés jusqu'à l'étape affichée (maquettes v2), clairs ensuite.
+    expect(cs(traits[0]).background).toContain('--cal-action')
     expect(cs(traits[1]).background).toContain('--cal-action')
     expect(cs(traits[2]).background).toContain('--cal-progression-a-venir')
-    expect(traits.map((t) => cs(t).background.includes('--cal-action'))).toEqual([false, true, false, false, false])
+    expect(traits.map((t) => cs(t).background.includes('--cal-action'))).toEqual([true, true, false, false, false])
     expect(cs(traits[0]).height).toBe('4px')
     const rang = screen.getByText('Étape 2 sur 5')
     expect(cs(rang).fontSize).toBe('0.75rem')
@@ -1077,18 +1077,15 @@ describe('ACAL1803 — tête et pied du panneau d’étape (maquettes v2)', () =
     expect(cs(bouton).boxShadow).toBe('var(--cal-action-ombre)')
   })
 
-  it('ACAL2003 — aux cinq étapes, un seul trait est doré : celui de l’étape courante', async () => {
+  it('L93 (ACAL1835, ACAL2003) — aux cinq étapes : dorés jusqu’à l’étape courante, jamais au-delà', async () => {
     const { default: PanneauEtape } = await import('../PanneauEtape')
-    const { ETAPES } = await import('../../parcoursGuide')
-    const etats = Object.fromEntries(ETAPES.map((e) => [e.cle, 'fait']))
     for (let n = 1; n <= 5; n += 1) {
       const { unmount } = render(
-        <div className="rp9-host cal-coque"><PanneauEtape numero={n} total={5} titre="x" etats={etats} /></div>,
+        <div className="rp9-host cal-coque"><PanneauEtape numero={n} total={5} titre="x" /></div>,
       )
       const dores = [...screen.getByTestId('cal-progression-etapes').children]
         .map((t) => getComputedStyle(t).background.includes('--cal-action'))
-      expect(dores.filter(Boolean)).toHaveLength(1)
-      expect(dores[n - 1]).toBe(true)
+      expect(dores).toEqual([1, 2, 3, 4, 5].map((k) => k <= n))
       unmount()
     }
   })
@@ -1255,6 +1252,8 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     document.head.insertBefore(panneaux, responsive)
     try {
       await rendreCarte()
+      document.querySelector('.cal-coque').dataset.etape = 'electrique' // L93 — la maquette Électrique montre aussi la boussole
+      expect([cs(document.getElementById('rp9-compass')).display, cs(document.getElementById('rp9-compass')).width]).toEqual(['block', '44px'])
       document.querySelector('.cal-coque').dataset.etape = 'panneaux'
       const enveloppe = document.querySelector('[data-testid="rp9-map-wrap"]')
       enveloppe.setAttribute('data-plein-ecran', '1')

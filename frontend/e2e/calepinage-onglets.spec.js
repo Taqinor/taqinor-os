@@ -27,6 +27,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testSessionFraiche as test, uniq, gotoLeads, createLead } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const API = '/api/django/calepinage'
@@ -177,7 +178,7 @@ test('CALX387: le lien profond /calepinage/:id/<cle> ouvre le MÊME panneau que 
   // ACAL407 — la route profonde REDIRIGE (remplacement) vers `?onglet=<cle>`.
   await expect(page).toHaveURL(new RegExp(`/calepinage/${calepinageId}\\?onglet=${cle}`))
   // Coque (22/11) : le formulaire de pente vit dans le rail d'onglets du mode expert (en guidé, l'étape Toit a sa carte).
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
+  await passerEnExpert(page)
   await expect(page.getByTestId('cal-pente')).toBeVisible()
 
   // Puis l'onglet, cliqué depuis le rail, mène au MÊME panneau — même clé

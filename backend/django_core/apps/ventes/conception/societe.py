@@ -62,21 +62,15 @@ OBJETS_DE_REFUS = {
 }
 
 
-#: Décision du fondateur du 27/12/2026 (« Selon la case ») — la facture se dit comme le champ que la commerciale a sous
-#: les yeux, selon la case « L'été est différent de l'hiver ? » du lead (``SectionEnergie.jsx``).
-FACTURE_SELON_LA_CASE = {False: 'Facture mensuelle (MAD/mois)', True: 'Facture Hiver (MAD/mois)'}
-
-
-def objet_du_refus(champ, ete_differente=False):
-    """Lot 42 (R42-3) — l'objet d'un refus en mots (:data:`OBJETS_DE_REFUS`, sinon le libellé de la
-    colonne dans l'historique du lead) ; ``None`` quand rien ne le dit en français : l'écran se tait
+def objet_du_refus(champ, lead=None):
+    """Lot 42 (R42-3) — l'objet d'un refus en mots (:data:`OBJETS_DE_REFUS`, sinon le nom du champ tel que la fiche de
+    ``lead`` l'affiche, L5F-198) ; ``None`` quand rien ne le dit en français : l'écran se tait
     alors plutôt que d'afficher un nom technique."""
     from apps.crm.selectors import libelle_champ_lead
 
     if not champ:
         return None
-    libelle = (FACTURE_SELON_LA_CASE[bool(ete_differente)] if champ == 'facture_hiver'
-               else OBJETS_DE_REFUS.get(champ) or libelle_champ_lead(champ))
+    libelle = OBJETS_DE_REFUS.get(champ) or libelle_champ_lead(champ, lead)
     return libelle if champ in OBJETS_DE_REFUS or not libelle else 'le champ « %s » de la fiche du lead' % libelle
 
 
