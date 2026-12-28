@@ -4,7 +4,8 @@
  "groupe": "ACAL",
  "verdict": "PASS",
  "couvre": [
-  "ACAL1809"
+  "ACAL1809",
+  "ACAL1219"
  ],
  "couvre_avec_ecart": [],
  "etapes": [
@@ -12,6 +13,28 @@
    "id": "L93.1809",
    "taches": [
     "ACAL1809"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/audits/acceptation/ACAL/2026-12-28-25cf6bcdc.md",
+   "oracles": {
+    "1": "NA",
+    "2": "NA",
+    "3": "NA",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "NA",
+    "9": "NA",
+    "10": "NA"
+   }
+  },
+  {
+   "id": "L93.1219",
+   "taches": [
+    "ACAL1219"
    ],
    "verdict": "PASS",
    "base_verdict": null,
