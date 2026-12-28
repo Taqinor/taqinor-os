@@ -1198,3 +1198,172 @@ class TestCockpitEquipe(TestCase):
         self.assertFalse(corps.get('required', False))  # {} reste un PATCH conforme
         regle = corps['content']['application/json']['schema']['allOf'][1]
         self.assertIn('anyOf', regle['allOf'][0])
+
+
+class TestPagesEquipeVisibles(TestCase):
+    """L5F-291 — le menu ne montre « Cockpit d'équipe » et « Attribution des
+    leads » qu'aux comptes pour qui la page a un contenu. Chaque ligne compare
+    le booléen servi à la réponse RÉELLE de la page."""
+
+    CRM = ['crm_voir', 'crm_modifier']
+
+    def setUp(self):
+        from apps.parametres.models import CompanyProfile
+        from apps.roles.models import Departement
+        self.company = make_company('pages-equipe')
+        self.voisine = make_company('pages-equipe-voisine')
+        self.deserte = make_company('pages-equipe-deserte')
+        for societe in (self.company, self.voisine, self.deserte):
+            CompanyProfile.objects.create(company=societe)
+        self.chef = self._compte('chef')
+        self.tete = self._compte('tete')
+        self.membre = self._compte('membre')
+        self.preneur = self._compte('preneur')
+        dep = Departement.objects.create(
+            company=self.company, nom='Commercial', responsable=self.tete)
+        self.nord = self._equipe('Nord', responsable=self.chef, departement=dep)
+        self.nord.membres.set([self.membre])
+        self.libre = self._equipe('Libre', file_a_prendre=True)
+        self.libre.membres.set([self.preneur])
+        self.api = APIClient()
+
+    def _compte(self, nom, company='pages', perms=None, **champs):
+        from apps.roles.models import Role
+        company = self.company if company == 'pages' else company
+        role = Role.objects.create(
+            company=company or self.company, nom=f'Rôle {nom}',
+            permissions=self.CRM if perms is None else perms)
+        return User.objects.create_user(
+            username=f'pev-{nom}', password='x', company=company,
+            **{'role': role, **champs})
+
+    def _equipe(self, nom, company=None, **champs):
+        return EquipeCommerciale.objects.create(
+            company=company or self.company, nom=nom, **champs)
+
+    def _attente(self, equipe, nom, **champs):
+        """Lead garé chez le responsable de ``equipe``, encore à décider."""
+        import datetime
+        from django.utils import timezone
+        from apps.crm.models import Lead
+        from apps.crm.models_clients import AttributionEnAttente
+        lead = Lead.objects.create(company=equipe.company, nom=nom,
+                                   owner=equipe.responsable)
+        Lead.objects.filter(pk=lead.pk).update(
+            owner=equipe.responsable, **champs)
+        AttributionEnAttente.objects.filter(lead=lead).delete()
+        return AttributionEnAttente.objects.create(
+            company=equipe.company, lead=lead, equipe=equipe,
+            echeance=timezone.now() + datetime.timedelta(days=1))
+
+    def _pages(self, user):
+        """(cockpit, attribution) : la page rend-elle un contenu ? Les mêmes
+        états vides que l'écran : cockpit sans ``equipe`` ; attribution sans
+        ``equipe`` ni ``equipes_reglables``."""
+        self.api.force_authenticate(User.objects.get(pk=user.pk))
+        cockpit = self.api.get('/api/django/crm/cockpit-equipe/')
+        file = self.api.get('/api/django/crm/dispatch/')
+        self.assertEqual(cockpit.status_code, file.status_code)
+        if cockpit.status_code == 403:
+            return False, False
+        self.assertEqual(cockpit.status_code, 200, cockpit.content)
+        cockpit, file = cockpit.json(), file.json()
+        return (cockpit['equipe'] is not None,
+                file['equipe'] is not None or bool(file['equipes_reglables']))
+
+    def _visibles(self, user):
+        from apps.crm.selectors import pages_equipe_visibles
+        servi = pages_equipe_visibles(User.objects.get(pk=user.pk))
+        self.assertEqual(list(servi),
+                         ['cockpit_equipe_visible', 'attribution_leads_visible'])
+        for valeur in servi.values():
+            self.assertIs(type(valeur), bool)
+        return tuple(servi.values())
+
+    def test_table_de_verite_par_role(self):
+        inactif = self._compte('chef-inactive')
+        equipe = self._equipe('Archivée', responsable=inactif, actif=False,
+                              file_a_prendre=True)
+        ancien = self._compte('membre-inactive')
+        equipe.membres.set([ancien])
+        etranger = self._compte('etranger', company=self.voisine)
+        # Rattachement fautif : responsable et membre d'une équipe d'ailleurs.
+        ailleurs = self._equipe('Ailleurs', responsable=etranger,
+                                file_a_prendre=True)
+        ailleurs.membres.set([etranger])
+        admin = ['roles_gerer', *self.CRM]
+        table = (
+            ('administrateur', self._compte('admin', perms=admin), True, True),
+            ('administrateur hérité', self._compte(
+                'admin-herite', role=None, role_legacy='admin'), True, True),
+            ('administrateur, société sans équipe', self._compte(
+                'admin-desert', company=self.deserte, perms=admin), False, False),
+            ('responsable', self.chef, True, True),
+            ('tête du département', self.tete, True, True),
+            ('membre « À prendre »', self.preneur, False, True),
+            ('membre sans « À prendre »', self.membre, False, False),
+            ('commercial sans équipe', self._compte('seul'), False, False),
+            ('sans crm_voir ni équipe', self._compte(
+                'rh', perms=['users_voir']), False, False),
+            ('sans société', self._compte('orphelin', company=None),
+             False, False),
+            ('super-utilisateur sans société', self._compte(
+                'racine', company=None, is_superuser=True), False, False),
+            ('compte du portail', self._compte(
+                'portail', portee='client'), False, False),
+            ('responsable, équipe inactive', inactif, False, False),
+            ('membre « À prendre », équipe inactive', ancien, False, False),
+            ("équipe d'une autre société", etranger, False, False),
+        )
+        for nom, user, cockpit, attribution in table:
+            with self.subTest(nom):
+                attendu = (cockpit, attribution)
+                self.assertEqual(self._pages(user), attendu, 'page')
+                self.assertEqual(self._visibles(user), attendu, 'menu')
+
+    def test_equipe_archivee_avec_un_lead_encore_a_decider(self):
+        """La file garde les leads d'une équipe archivée : la page a donc un
+        contenu tant qu'un lead y attend VRAIMENT."""
+        chef = self._compte('chef-archive')
+        equipe = self._equipe('Fermée', responsable=chef, actif=False)
+        attente = self._attente(equipe, 'Prospect fermé', perdu=True)
+        self.assertEqual(self._pages(chef), (False, False))
+        self.assertEqual(self._visibles(chef), (False, False))
+        type(attente.lead).objects.filter(pk=attente.lead_id).update(perdu=False)
+        self.assertEqual(self._pages(chef), (False, True))
+        self.assertEqual(self._visibles(chef), (False, True))
+
+    def test_sans_crm_voir_le_menu_ne_montre_rien(self):
+        """Seul écart voulu avec les pages : elles s'ouvrent à tout compte
+        interne et ne lisent pas ``crm_voir`` ; le menu, si."""
+        sans = self._compte('chef-sans-crm', perms=['users_voir'])
+        self._equipe('Sud', responsable=sans)
+        herite = self._compte('preneur-herite', role=None)
+        self.libre.membres.add(herite)
+        self.assertEqual(self._pages(sans), (True, True))
+        self.assertEqual(self._visibles(sans), (False, False))
+        self.assertEqual(self._pages(herite), (False, True))
+        self.assertEqual(self._visibles(herite), (False, False))
+
+    def test_anonyme_ou_absent_sans_lever(self):
+        from django.contrib.auth.models import AnonymousUser
+        from apps.crm.selectors import pages_equipe_visibles
+        faux = {'cockpit_equipe_visible': False,
+                'attribution_leads_visible': False}
+        self.assertEqual(pages_equipe_visibles(AnonymousUser()), faux)
+        self.assertEqual(pages_equipe_visibles(None), faux)
+
+    def test_deux_requetes_au_plus_quel_que_soit_le_nombre(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        from apps.crm.selectors import pages_equipe_visibles
+        chef = self._compte('chef-archives')
+        for i in range(4):
+            equipe = self._equipe(f'Close {i}', responsable=chef, actif=False)
+            self._attente(equipe, f'Prospect clos {i}', perdu=True)
+        for compte in (chef, self.chef, self.tete, self.preneur, self.membre):
+            user = User.objects.select_related('role').get(pk=compte.pk)
+            with self.subTest(user.username), \
+                    CaptureQueriesContext(connection) as requetes:
+                pages_equipe_visibles(user)
+            self.assertLessEqual(len(requetes), 2, requetes.captured_queries)
