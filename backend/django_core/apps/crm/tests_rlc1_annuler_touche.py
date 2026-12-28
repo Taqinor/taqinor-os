@@ -14,8 +14,11 @@ pas ». Ce fichier prouve les trois moitiés de la réponse :
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework import serializers
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -31,6 +34,7 @@ from apps.crm.cadence_touche import (
 )
 from apps.crm.cadence_plan import initialiser_plan_relance
 from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
+from apps.crm.serializers_cadence import RelanceEtapeSerializer
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -69,6 +73,18 @@ class _Base(TestCase):
         api.credentials(HTTP_AUTHORIZATION=(
             f'Bearer {AccessToken.for_user(user or self.acteur)}'))
         return api
+
+    def _ligne(self, etape):
+        """L5S-058 — le champ servi pour cette touche, lu dans la liste de
+        toutes les touches de sa fiche."""
+        lignes = RelanceEtapeSerializer(
+            RelanceEtape.objects.filter(lead_id=etape.lead_id)
+            .select_related('lead'), many=True).data
+        return next(x for x in lignes if x['id'] == etape.pk)['annulation']
+
+    def _assert_ligne_refuse(self, etape, message):
+        self.assertEqual(self._ligne(etape), {
+            'possible': False, 'motif': message, 'jusqu_a': None})
 
     def _ouvertes(self):
         return self.lead.relance_etapes.filter(
@@ -165,6 +181,7 @@ class ToucheNeeDeLIssueTests(_Base):
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(list(resp.data['erreurs']), ['statut'])
         self.assertIn('a déjà été traitée', resp.data['erreurs']['statut'])
+        self._assert_ligne_refuse(etape, resp.data['erreurs']['statut'])
         etape.refresh_from_db()
         self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
 
@@ -257,6 +274,7 @@ class RefusMotiveTests(_Base):
             format='json')
         self.assertEqual(resp.status_code, 409, resp.data)
         self.assertEqual(resp.data['erreurs'], {champ: message})
+        self._assert_ligne_refuse(etape, message)
 
     def _faite(self, outcome='non_joint'):
         etape = self.etapes[0]
@@ -411,6 +429,54 @@ class RefusMotiveTests(_Base):
         self._assert_409(envoi, 'statut', capture.exception.message)
         envoi.refresh_from_db()
         self.assertEqual(envoi.statut, RelanceEtape.Statut.FAIT)
+
+
+class LigneAnnulationTests(_Base):
+    """L5S-058 — la ligne dit d'avance ce que fera « Annuler »."""
+
+    slug = 'rlc1-ligne'
+
+    def test_la_ligne_annonce_lannulation_possible_et_son_terme(self):
+        etape = self.etapes[0]
+        resp = self._api().post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+            {'outcome': 'joint'}, format='json')
+
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape.refresh_from_db()
+        attendu = {
+            'possible': True, 'motif': '',
+            'jusqu_a': serializers.DateTimeField().to_representation(
+                etape.traite_le + datetime.timedelta(
+                    hours=ANNULATION_TOUCHE_HEURES))}
+        self.assertEqual(resp.data['annulation'], attendu)
+        self.assertEqual(self._ligne(etape), attendu)
+
+    def _fiches_traitees(self, nombre):
+        for i in range(nombre):
+            lead = Lead.objects.create(
+                company=self.company, nom=f'Essai suivi {i:03d}',
+                owner=self.acteur)
+            etape = initialiser_plan_relance(
+                lead, self.acteur, depart=self.depart, cadence='contact')[0]
+            marquer_etape_relance(
+                etape, self.acteur, RelanceEtape.Statut.FAIT,
+                outcome='non_joint')
+
+    def _requetes(self):
+        etapes = list(RelanceEtape.objects.filter(
+            company=self.company, statut=RelanceEtape.Statut.FAIT,
+        ).select_related('lead', 'lead__owner', 'devis', 'traite_par'))
+        with CaptureQueriesContext(connection) as capture:
+            lignes = RelanceEtapeSerializer(etapes, many=True).data
+        self.assertTrue(all(x['annulation']['possible'] for x in lignes))
+        return len(lignes), len(capture)
+
+    def test_vingt_lignes_traitees_ne_coutent_pas_une_requete_de_plus(self):
+        self._fiches_traitees(1)
+        une, requetes = self._requetes()
+        self._fiches_traitees(19)
+        self.assertEqual((une, *self._requetes()), (1, 20, requetes))
 
 
 class ApiAnnulerTests(_Base):
