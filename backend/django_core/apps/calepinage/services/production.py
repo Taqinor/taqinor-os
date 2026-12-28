@@ -42,7 +42,8 @@ from __future__ import annotations
 from .valeurs import nombre as _nombre
 
 __all__ = ['cle_de_pan', 'numeros_des_modules', 'cle_de_module',
-           'cles_des_pans', 'cles_des_modules']
+           'cles_des_pans', 'cles_des_modules', 'pans_de_meme_nom',
+           'avec_noms_distincts']
 
 
 # ── ACAL265 (C-ACAL-051) — LA clé STABLE d'un pan et d'un module ───────────
@@ -160,3 +161,32 @@ def _pans_du_layout(layout):
         'azimut_deg': _nombre(pan.get('azimut_deg')),
         'inclinaison_deg': _nombre(pan.get('inclinaison_deg')),
     } for pan, cle in zip(pans_du_document(layout), cles_des_pans(layout))]
+
+
+def pans_de_meme_nom(layout):
+    """Lot 93, F1 — les pans et surfaces de pose qui partagent leur nom avec un autre du même document."""
+    pans = _pans_du_layout(layout)
+    noms = [pan['pan'] for pan in pans]
+    return [pan for pan in pans if noms.count(pan['pan']) > 1]
+
+
+def avec_noms_distincts(layout):
+    """Lot 93, F1 — le document dont chaque pan porte un nom à lui (« Zone 1 », « Zone 1 (2) »), dans l'ordre
+    du document. La simulation et les chaînes rangent leurs séries par ce nom : à nom égal, le dernier pan écrasait
+    les autres. Sans nom en double : le document reçu, le même objet. Le document enregistré n'est jamais modifié."""
+    if not pans_de_meme_nom(layout):
+        return layout
+    noms = [pan['pan'] for pan in _pans_du_layout(layout)]
+    vus, distincts = set(), []
+    for nom in noms:
+        candidat, rang = nom, 1
+        while candidat in vus or (rang > 1 and candidat in noms):
+            rang += 1
+            candidat = '%s (%d)' % (nom, rang)
+        vus.add(candidat)
+        distincts.append(candidat)
+    suivant = iter(distincts)
+    cle_zones = next((cle for cle in ('zones', 'areas', 'pans') if layout.get(cle)), 'zones')
+    return dict(layout, **{
+        cle: [dict(element, label=next(suivant)) if isinstance(element, dict) else element for element in layout[cle]]
+        for cle in (cle_zones, 'poseSurfaces') if isinstance(layout.get(cle), list)})

@@ -21,7 +21,7 @@ from authentication.models import Company
 
 from apps.crm.models import Lead, MotifPerte
 from apps.crm.selectors import attribution_lead_rows
-from apps.crm.views import _DEFAULT_MOTIFS_PERTE, seed_motifs_perte
+from apps.crm.referentiels_views import _DEFAULT_MOTIFS_PERTE, seed_motifs_perte
 
 User = get_user_model()
 

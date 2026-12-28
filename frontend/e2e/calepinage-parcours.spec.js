@@ -35,6 +35,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { testSessionFraiche as test, uniq, gotoLeads, createLead, openLead, closeLeadModal, sondeCarte, API_DJANGO, lireJson, assurerSessionPage, poserToitParApi, repondreEnModifiant, listeDe, telephoneMobileUnique } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 import { poserBanc } from './calepinage-maquettes.banc'
 
 const API = '/api/django/calepinage'
@@ -331,9 +332,7 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
 
   // Coque (22/11) : les contrôles du constructeur (`#rp9-snap-angle`, `#rp9-obs-*`, `#rp9-results`, rangées sous
   // la carte) sont ceux du mode EXPERT (« Avancé » en guidé est une feuille à part, sans eux).
-  if (!(await page.getByTestId('cal-mode-expert').isChecked())) {
-    await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  }
+  if (!(await page.getByTestId('cal-mode-expert').isChecked())) await passerEnExpert(page)
 
   // ── 1. LA CARTE ──────────────────────────────────────────────────────────
   const map = page.locator('#rp9-map')
@@ -344,8 +343,9 @@ test('CALX130: angles droits, sommet inséré, obstacle polygonal, cible d’opt
   // sont) : la carte est amenée au zoom 20, centre inchangé, vue de dessus, par la sonde (même que ACAL440). ──
   await expect.poll(() => page.evaluate(() => Boolean(window.__carte440?.())), { timeout: 60_000 }).toBe(true)
   await page.evaluate(() => window.__carte440().jumpTo({ zoom: 20, pitch: 0, bearing: 0 }))
-  await expect.poll(() => page.evaluate(() => {
+  await expect.poll(() => page.evaluate(() => { // un recadrage de l'ouverture peut suivre le saut : il est alors refait
     const m = window.__carte440()
+    if (!m.isMoving() && Math.abs(m.getZoom() - 20) >= 0.01) m.jumpTo({ zoom: 20, pitch: 0, bearing: 0 })
     return !m.isMoving() && Math.abs(m.getZoom() - 20) < 0.01
   }), { timeout: 30_000 }).toBe(true)
   // La coque se met en page en plusieurs temps (bandeau, feuille, rangées) : on ne mesure la carte qu'une fois
@@ -916,7 +916,9 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     })
   })
 
-  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+  const mesure = (p) => p.getByTestId('cal-etape-documents-ecran').evaluate(async (el) => {
+    // L93 — l'écran PEINT : une lecture prise entre un rendu et son image voyait une rangée que la mesure de place retire avant de peindre.
+    await new Promise((f) => requestAnimationFrame(() => requestAnimationFrame(f)))
     const cadre = el.closest('.cal-coque-plein')
     const pied = el.querySelector('.cdoc-pret > .cdoc-pied')
     const lignes = [...el.querySelectorAll('.cdoc-pret [data-testid^="cal-pret-ligne-"]')].filter((l) => l.offsetParent)
@@ -971,6 +973,26 @@ test('Rejeu 20: Prêt à envoyer ? — 0 px de défilement avec six points et un
     expect(m.tronques, `${nom} : titre(s) ou note tronqués`).toEqual([])
     expect(m.detailsTronques, `${nom} : aucun détail tronqué`).toEqual([])
   }
+  // L94 (T1, T4) — sept points dont deux bloquants, devis lié, bandeau et fenêtre courte (cadre de 680 px) : la carte se resserre, aucun point ni bouton ne sort de vue.
+  const sept = new Map([...CONTROLES_R20.filter((x) => x.etat === 'a_regler').map((x) => x.code), 'ecart_pvgis']
+    .map((code) => [code, ['ombrage_chiffre', 'materiel_designe'].includes(code) ? 'bloquant' : 'a_regler']))
+  await context.route(/\/calepinage\/calepinages\/\d+\/pret-a-envoyer\//, (route) => route.fulfill({
+    json: { calepinage: Number(id), etape: null, pret: false, nombre_bloquants: 2, nombre_a_regler: 7, controles: CONTROLES_R20.map((x) => ({ ...x, etat: sept.get(x.code) ?? 'ok' })) },
+  }))
+  await ouvrir(page, { fondDeRepli: true })
+  await page.setViewportSize({ width: 1440, height: 844 })
+  let serree
+  await expect.poll(async () => {
+    serree = await page.getByTestId('cal-etape-documents-ecran').evaluate((el) => {
+      const colonne = el.querySelector('.cdoc-colonne')
+      const pied = el.querySelector('.cdoc-pret > .cdoc-pied').getBoundingClientRect().top
+      const boites = [...el.querySelectorAll('.cdoc-ligne:not([data-etat="ok"])')].map((l) => l.getBoundingClientRect())
+      const boutons = [...el.querySelectorAll('.cdoc-ligne .cdoc-regler')].map((l) => l.getBoundingClientRect())
+      return { points: boites.length, defilement: Math.max(0, colonne.scrollHeight - colonne.clientHeight), caches: boites.filter((b) => b.bottom > pied + 1).length,
+        colles: boutons.slice(1).filter((b, i) => b.top - boutons[i].bottom < 6).length }
+    })
+    return serree
+  }, { message: 'sept points, cadre de 680 px' }).toEqual({ points: 7, defilement: 0, caches: 0, colles: 0 })
   // Une lecture relayée (`route.fetch`) encore en vol à la fermeture ne doit pas rougir le test.
   for (const p of context.pages()) await p.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
@@ -1035,6 +1057,20 @@ test('Lot 90: Documents, devis lié et question de la batterie — aucun point s
     .map((s) => el.querySelector(s).getBoundingClientRect().width))
   ;[580, 320, 386].forEach((px, i) => expect(Math.abs(colonnes[i] - px), `colonnes ${colonnes.map(Math.round).join(' / ')}`).toBeLessThanOrEqual(4))
   await expect.poll(async () => (await mesure()).cartesCoupees, { message: 'carte(s) de document coupée(s) par le bas du cadre' }).toEqual([])
+  // L93 (ACAL1834) — vignettes de 66 × 89 même avec un avis, téléchargement centré dans la hauteur de sa carte.
+  const boites = await page.locator('.cdoc-carte').evaluateAll((l) => l.map((c) => {
+    const [k, v, t] = [c, c.querySelector('.cdoc-vignette'), c.querySelector('.cdoc-icone')].map((n) => n.getBoundingClientRect())
+    return { vignette: [Math.round(v.width), Math.round(v.height)], decentrage: Math.round(Math.abs((t.top + t.bottom) - (k.top + k.bottom)) / 2) }
+  }))
+  // L93 (ACAL1307, ACAL1726) — aucun point bloquant : la pièce dit « Prêt · PDF », en vert ; les titres de groupe ont la police du texte.
+  await expect(page.getByTestId('cal-docs-pastille-plan_pose')).toHaveText('Prêt · PDF')
+  await expect(page.getByTestId('cal-docs-pastille-plan_pose')).toHaveAttribute('data-ton', 'pret')
+  await expect(page.locator('.cdoc-cartes').getByText(/À régler avant l’envoi/)).toHaveCount(0)
+  expect(await page.locator('.cdoc-groupe-titre').first().evaluate((n) => getComputedStyle(n).fontFamily)).toContain('Hanken Grotesk')
+  expect(await page.locator('.cdoc-groupe-titre').first().evaluate((n) => getComputedStyle(n).fontFamily)).not.toContain('Archivo')
+  // … et la phrase du pied garde la hauteur de son texte (1 041 px : elle repoussait la question du matériel hors de l'écran).
+  expect(await page.locator('.cdoc-pied-texte > .cdoc-note').evaluate((n) => n.getBoundingClientRect().height)).toBeLessThanOrEqual(60)
+  for (const b of boites) expect(b, JSON.stringify(boites)).toEqual({ vignette: [66, 89], decentrage: 0 })
   const m = await mesure()
   expect(m.couverts, 'point(s) à régler sous le pied collé').toEqual([])
   expect(m.actionEnVue, 'le bouton du devis reste en vue').toBe(true)
@@ -1129,6 +1165,160 @@ test('Lot 90: vue client — aucune étiquette ni repère d’atelier sur la car
   await expect(page.getByTestId('client-repli-2d')).toHaveCount(0, { timeout: 60_000 }) // la 3D est montrée
   await expect.poll(async () => (await visibles()).restes, { message: 'calque(s) d’atelier visibles par le client' }).toEqual([])
   for (const piece of ['client-ciel', 'client-decor-soleil', 'client-decor-arbre-gauche']) await expect(page.getByTestId(piece)).toBeVisible()
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// L92M (M1, M2, M4) — « Montrer au client » quand le navigateur retire puis rend la carte graphique (iPhone) : la maison revient, à toute
+// étape du chargement ; jamais rendue, l'échec est DIT avec « Réessayer », lisible en entier (ni sous la barre du soleil, ni sous les chiffres).
+test('L92M: vue client — contexte graphique perdu : la maison revient, sinon le message est lisible', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(240_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L92M'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L92M') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l92m', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  const toile = page.locator('#rp9-map canvas')
+  const perdre = (rendre) => toile.evaluate(async (c, revient) => {
+    const perte = c.getContext('webgl2').getExtension('WEBGL_lose_context')
+    const perdu = new Promise((dit) => { c.addEventListener('webglcontextlost', () => requestAnimationFrame(() => requestAnimationFrame(dit)), { once: true }) })
+    perte.loseContext()
+    await perdu
+    if (revient) perte.restoreContext()
+  }, rendre)
+  await page.setViewportSize({ width: 390, height: 844 })
+  // Quatre moments du chargement, chacun attendu par ce qui le définit : la toile, le style, la couche de la maison, la vue prête.
+  const couche = (id) => page.waitForFunction((c) => Boolean(window.__carte440?.()?.getLayer?.(c)), id, { timeout: 60_000 })
+  const moments = {
+    'toile posée': async () => {},
+    'style chargé': () => page.waitForFunction(() => Boolean(window.__carte440?.()?.isStyleLoaded?.()), null, { timeout: 60_000 }),
+    'couche de la maison ajoutée': () => couche('rp9-3d'),
+    'vue prête': () => expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 }),
+  }
+  for (const [moment, atteint] of Object.entries(moments)) {
+    await page.goto(`/calepinage/${id}/client`)
+    await toile.waitFor({ state: 'attached', timeout: 60_000 })
+    await atteint()
+    await perdre(true)
+    await expect(page.getByTestId('client-aide-geste'), `perte, ${moment}`).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => toile.evaluate((c) => {
+      const gl = c.getContext('webgl2')
+      return [Boolean(window.__carte440().getLayer('rp9-3d')), gl.isContextLost(), gl.drawingBufferWidth >= c.clientWidth]
+    }), { message: `perte, ${moment} : la maison est peinte à la taille de l’écran`, timeout: 20_000 }).toEqual([true, false, true])
+  }
+  for (const [width, height] of [[1440, 900], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    await page.goto(`/calepinage/${id}/client`)
+    await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
+    await perdre(false)
+    const attente = page.getByTestId('client-attente-sol')
+    await expect(attente).toBeVisible()
+    expect(Math.round((await attente.boundingBox()).width), 'les collines de l’attente vont d’un bord à l’autre').toBe(width)
+    const avis = page.getByTestId('client-3d-retard')
+    await expect(avis).toBeVisible({ timeout: 30_000 })
+    const a = await avis.boundingBox()
+    for (const autre of ['client-soleil', 'client-tuiles', 'client-plan']) {
+      const b = await page.getByTestId(autre).boundingBox()
+      const dehors = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+      expect(dehors, `${width} px : le message ne touche pas ${autre} ${JSON.stringify([a, b])}`).toBe(true)
+    }
+    await avis.getByRole('button', { name: 'Réessayer' }).click()
+    await expect(page.getByTestId('client-aide-geste'), 'Réessayer rend la maison').toBeVisible({ timeout: 60_000 })
+  }
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// L94 (Q1, ACAL1839) — au téléphone, la maison manquait à 9 ouvertures sur 26, sans message. Vingt ouvertures, vingt maisons : jugées sur les
+// PIXELS de l'écran (murs et toit : rouge > vert > bleu), pas sur ce que l'écran dit. Une ouverture sur deux reçoit l'erreur qui figeait la
+// carte : un écouteur qui lève pendant un mouvement de caméra (un calque réglé pendant que le style est remplacé).
+test('L94: vue client au téléphone — vingt ouvertures, la maison dessinée vingt fois', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(600_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L94 Q1'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L94 Q1') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l94', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('l94-erreur') !== '1') return
+    const guet = setInterval(() => {
+      const carte = window.__carte440?.()
+      if (!carte?.once) return
+      clearInterval(guet)
+      carte.once('move', () => { throw new Error('L94 : Style is not done loading.') })
+    }, 5)
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const partMaison = async () => {
+    const image = (await page.screenshot({ clip: { x: 0, y: 112, width: 390, height: 300 }, scale: 'css' })).toString('base64')
+    return page.evaluate(async (b64) => {
+      const img = new Image()
+      img.src = `data:image/png;base64,${b64}`
+      await img.decode()
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }).getContext('2d')
+      c.drawImage(img, 0, 0)
+      const d = c.getImageData(0, 0, img.width, img.height).data
+      let n = 0
+      for (let i = 0; i < d.length; i += 4) if (d[i] > d[i + 1] + 35 && d[i + 1] > d[i + 2] + 15 && d[i] > 120 && d[i] < 235) n += 1
+      return Math.round((1000 * n) / (d.length / 4)) / 10
+    }, image)
+  }
+  const bilan = []
+  await page.goto('/calepinage')
+  for (let n = 0; n < 20; n += 1) {
+    await page.evaluate((v) => sessionStorage.setItem('l94-erreur', v), String(n % 2))
+    await page.goto(`/calepinage/${id}/client`)
+    const dite = await page.getByTestId('client-aide-geste').waitFor({ timeout: 25_000 }).then(() => true, () => false)
+    bilan.push(dite ? await partMaison() : `absente ${JSON.stringify(await page.evaluate(() => window.__calSceneGl?.journal ?? null))}`)
+  }
+  console.log(`[L94 Q1] part de la maison à l’écran, en % : ${JSON.stringify(bilan)}`)
+  test.info().annotations.push({ type: 'mesure', description: JSON.stringify(bilan) })
+  expect(bilan.filter((p) => !(p > 3)), 'ouvertures sans maison').toEqual([])
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
+// L93 (H8) — sous WebKit, la vue client restait vide 7 à 14 s. Mesure image par image, de l'ouverture à la maison : l'attente de la
+// maquette (ciel, silhouette, « La vue 3D se prépare… ») tient tout ce temps, sans trou. Les durées sont écrites au rapport du test.
+test('L93: vue client — de l’ouverture à la maison, l’attente est montrée sans trou, et sa durée est mesurée', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(180_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L93 H8'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L93 H8') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l93', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.addInitScript(() => {
+    const vu = (t) => { const e = document.querySelector(`[data-testid="${t}"]`); return Boolean(e?.getBoundingClientRect().height) }
+    const m = window.__l93 = { etapes: {}, trou: 0 }
+    let avant = 0
+    const note = (nom, vrai) => { if (vrai && m.etapes[nom] == null) m.etapes[nom] = Math.round(performance.now()) }
+    const image = () => {
+      const t = performance.now(); const attente = vu('client-attente-sol'); const maison = vu('client-aide-geste')
+      note('attente', attente); note('toile', document.querySelector('#rp9-map canvas')); note('style', window.__carte440?.()?.isStyleLoaded?.())
+      note('couche maison', window.__carte440?.()?.getStyle?.() && window.__carte440().getLayer('rp9-3d')); note('maison', maison)
+      if (m.etapes.attente != null && m.etapes.maison == null && !attente) m.trou += t - avant
+      avant = t
+      if (m.etapes.maison == null) requestAnimationFrame(image)
+    }
+    requestAnimationFrame(image)
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/calepinage/${id}/client`)
+  await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 90_000 })
+  const { etapes, trou } = await page.evaluate(() => window.__l93)
+  test.info().annotations.push({ type: 'mesure', description: `ms depuis l’ouverture : ${JSON.stringify(etapes)} ; trou ${Math.round(trou)} ms` })
+  console.log(`[L93 H8] ${JSON.stringify(etapes)} trou ${Math.round(trou)} ms`)
+  expect(etapes.attente, 'l’attente paraît avant la maison').toBeLessThan(etapes.maison)
+  expect(Math.round(trou), 'ms sans attente ni maison').toBe(0)
   await page.unrouteAll({ behavior: 'ignoreErrors' })
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })

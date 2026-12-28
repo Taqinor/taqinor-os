@@ -201,6 +201,8 @@ def bloc_frais(devis):
         return bloc
     try:
         return bloc if bloc['empreinte'] == empreinte(devis) else None
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — une lecture ne casse jamais une page (D-ENF22-BLE001)
         logger.warning('empreinte écrêtage illisible sur %s',
                        getattr(devis, 'reference', '?'), exc_info=True)

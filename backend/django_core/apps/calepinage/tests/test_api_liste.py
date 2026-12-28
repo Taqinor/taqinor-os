@@ -1679,7 +1679,12 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
                                     devis=devis('DEV-202612-6903', 'brouillon'))
         self.pret = fait('Prêt', layout_hash='b' * 64)
         Calepinage.objects.filter(pk=self.pret.pk).update(
-            dernier_verdict={'a_regler': 2, 'bloquants': 0, 'empreinte': 'b' * 64})
+            dernier_verdict={'a_regler': 0, 'bloquants': 0, 'empreinte': 'b' * 64})
+        # J2 (lot 93) — « Prêt à envoyer » et « 2 points à régler » sur la même carte : la maquette Liste v2 garde
+        # le point sur un brouillon, et « Prêt à envoyer ? » n'est prêt qu'à zéro point.
+        self.a_regler = fait('À régler', layout_hash='e' * 64)
+        Calepinage.objects.filter(pk=self.a_regler.pk).update(
+            dernier_verdict={'a_regler': 2, 'bloquants': 0, 'empreinte': 'e' * 64})
         self.bloque = fait('Bloquant', layout_hash='c' * 64)
         Calepinage.objects.filter(pk=self.bloque.pk).update(
             dernier_verdict={'a_regler': 0, 'bloquants': 1, 'empreinte': 'c' * 64})
@@ -1700,7 +1705,7 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
         self.assertEqual(self._titres(etape_commerciale='pret_a_envoyer'), {'Prêt'})
         self.assertEqual(
             self._titres(etape_commerciale='brouillon'),
-            {'Brouillon simple', 'Devis encore brouillon', 'Bloquant', 'Verdict périmé'})
+            {'Brouillon simple', 'Devis encore brouillon', 'Bloquant', 'Verdict périmé', 'À régler'})
 
     def test_la_cle_est_servie_sur_chaque_ligne_comme_le_filtre(self):
         reponse = self.api.get(URL)
@@ -1708,7 +1713,7 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
         self.assertEqual(etapes, {
             'Brouillon simple': 'brouillon', 'Signé': 'signe', 'Envoyé': 'devis_envoye',
             'Devis encore brouillon': 'brouillon', 'Prêt': 'pret_a_envoyer',
-            'Bloquant': 'brouillon', 'Verdict périmé': 'brouillon'})
+            'Bloquant': 'brouillon', 'Verdict périmé': 'brouillon', 'À régler': 'brouillon'})
 
     def test_etape_inconnue_refusee_400_en_nommant_le_champ(self):
         reponse = self.api.get(URL, {'etape_commerciale': 'livre'})
@@ -1718,10 +1723,10 @@ class EtapeCommercialeListeTest(BaseApiCalepinage):
     def test_les_effectifs_ignorent_le_filtre_d_etape_et_la_societe_voisine(self):
         reponse = self.api.get(URL, {'etape_commerciale': 'signe'})
         self.assertEqual(reponse.data['compteurs_etape'], {
-            'tous': 7, 'brouillon': 4, 'pret_a_envoyer': 1, 'devis_envoye': 1, 'signe': 1})
+            'tous': 8, 'brouillon': 5, 'pret_a_envoyer': 1, 'devis_envoye': 1, 'signe': 1})
 
     def test_l_ancien_filtre_de_statut_repond_toujours(self):
-        self.assertEqual(len(self._titres(statut='brouillon')), 7)
+        self.assertEqual(len(self._titres(statut='brouillon')), 8)
         self.assertEqual(self._titres(statut='valide'), set())
 
 
@@ -1846,8 +1851,39 @@ class FraicheurListeEtResultatTest(BaseApiCalepinage):
         from unittest import mock
 
         pk = self._dossier(p50_kwh=10106.4)
-        with mock.patch('apps.calepinage.services.lecture_liste.cache_societe.set') as rangement:
-            servi = self.api.get(f'{URL}{pk}/resultat/').data['production_nature']
-        verdicts = [appel.args[2] for appel in rangement.call_args_list
-                    if str(appel.args[1]).startswith('calepinage.liste.jugement:')]
-        self.assertEqual(verdicts, [{'nature': servi}])
+        servi = self.api.get(f'{URL}{pk}/resultat/').data['production_nature']
+        self.assertEqual(Calepinage.objects.get(pk=pk).jugement_simulation['nature'], servi)
+        with mock.patch.object(type(Calepinage.objects.all()), 'update') as ecriture:
+            self.api.get(f'{URL}{pk}/resultat/')
+        self.assertEqual(ecriture.call_count, 0)  # relire ne réécrit rien
+
+    def test_lot92_un_dossier_sans_fin_ne_tient_pas_la_tache(self):
+        """Lot 92 — le jugement d'un dossier qui ne finit jamais (ses lectures avalent toute ``Exception``) est
+        abandonné au bout de la borne ; les dossiers suivants sont jugés, l'alarme est retirée."""
+        import signal
+        from unittest import mock
+
+        from apps.calepinage.services import jugement_simulation as jugement
+
+        sans_fin, sain = self._dossier(p50_kwh=10106.4), self._dossier(p50_kwh=9000.0)
+        Calepinage.objects.filter(pk__in=(sans_fin, sain)).update(jugement_simulation=None)
+        du_jour = jugement._nature_du_jour
+
+        def lire(calepinage):
+            if calepinage.pk != sans_fin:
+                return du_jour(calepinage)
+            self.assertTrue(0 < signal.getitimer(signal.ITIMER_REAL)[0] <= jugement.DUREE_MAX_DOSSIER_S)
+            try:
+                signal.raise_signal(signal.SIGALRM)  # la borne échoit, sans attendre
+            except Exception:  # noqa: BLE001 — comme les lectures traversées
+                pass
+            return 'simulation_a_jour'
+
+        avant = signal.getsignal(signal.SIGALRM)
+        with mock.patch.object(jugement, '_nature_du_jour', side_effect=lire), \
+                self.assertLogs(jugement.logger, 'ERROR') as dits:
+            jugement.juger(self.company)
+        self.assertIn('#%s non jugée' % sans_fin, dits.output[0])
+        self.assertIsNone(Calepinage.objects.get(pk=sans_fin).jugement_simulation)
+        self.assertEqual(Calepinage.objects.get(pk=sain).jugement_simulation['nature'], 'simulation_a_jour')
+        self.assertEqual((signal.getsignal(signal.SIGALRM), signal.getitimer(signal.ITIMER_REAL)[0]), (avant, 0.0))

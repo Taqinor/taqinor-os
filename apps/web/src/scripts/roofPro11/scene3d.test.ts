@@ -861,7 +861,7 @@ describe('ACAL1839 — jeu « présentation » : maison à murs clairs, toit col
     expect(atelier.tex.colorSpace).not.toBe(THREE.SRGBColorSpace);
   });
   it('murs clairs, toit tuile en pente et béton à plat ; l’atelier garde ses matériaux de travail', () => {
-    expect(teintesBatiment('presentation', true)).toEqual({ mur: TEINTES_PRESENTATION.mur, pignon: TEINTES_PRESENTATION.pignon, dalle: TEINTES_PRESENTATION.tuile });
+    expect(teintesBatiment('presentation', true)).toEqual({ mur: TEINTES_PRESENTATION.mur, pignon: TEINTES_PRESENTATION.pignon, dalle: TEINTES_PRESENTATION.tuile, dalleBas: TEINTES_PRESENTATION.tuileBas });
     expect(teintesBatiment('presentation', false)?.dalle).toBe(TEINTES_PRESENTATION.beton);
     expect(teintesBatiment('atelier', true)).toBeNull();
   });
@@ -1300,7 +1300,7 @@ describe('ACAL435 : cibleVue', () => {
     expect(cibleVue('dessus', 150)).toEqual({ pitch: 0, bearing: 0 });
     expect(cibleVue('sud', 150)).toEqual({ pitch: 58, bearing: 0 });
     expect(cibleVue('trois-quarts', 150)).toEqual({ pitch: 58, bearing: 45 });
-    expect(cibleVue('face-panneaux', 150)).toEqual({ pitch: 58, bearing: 330 });
+    expect([cibleVue('face-panneaux', 150), cibleVue('client', 180), cibleVue('client', 90)]).toEqual([{ pitch: 58, bearing: 330 }, { pitch: 68, bearing: 328 }, { pitch: 68, bearing: 238 }]); // client : ACAL1314 (maquette v2)
     expect(cibleVue('face-panneaux', 0).bearing).toBe(180);
     expect(cibleVue('face-panneaux', 200).bearing).toBe(20);
     const jumpTo = vi.fn();
@@ -1897,7 +1897,7 @@ describe('ACAL2069 — aucun volume qui projette ne monte à moins de 0,10 m sou
     const ecarts = ecartsSousDalle(r);
     expect(ecarts.length).toBeGreaterThan(0); // la mesure voit bien des volumes projetants au contour des deux dalles
     const pire = ecarts.reduce((a, b) => (b.ecart < a.ecart ? b : a));
-    expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (RETRAIT_OMBRE_MURS_M)
+    expect(pire.ecart, pire.nom).toBeGreaterThanOrEqual(0.1 - 1e-6); // comme les murs (retraitOmbreMurs)
     // « la 3D garde ses ombres » : chaque jupe (double face) a son porteur d'ombre, invisible, qui monte jusqu'à 0,10 m sous la dalle
     const jupes = maillages(r).filter((m) => m.children.some((c: { name: string }) => c.name === 'ombre-jupe')); // reconnue à son porteur, pas à son `side`
     expect(jupes).toHaveLength(2);

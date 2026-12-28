@@ -15,12 +15,12 @@ annuelle déjà enregistrée, effectifs par statut.
   calcul, ou (:func:`_simulation_a_jour`) une saisie électrique, des pertes ou un réglage de la société
   changés depuis le calcul — empreintes par partie comparées, JAMAIS une conception recomposée.
   ``production_nature`` dit ce que la valeur est (:func:`production_servie`).
-* CE QUE LA LISTE NE JUGE PAS, parce qu'il faudrait recomposer la conception de chaque ligne : un
+* CE QUE LA LISTE NE RECALCULE PAS, parce qu'il faudrait recomposer la conception de chaque ligne : un
   matériel qui serait retenu AUTREMENT aujourd'hui (catalogue, fiche technique, lead, brouillon ou
-  onduleur du devis lié), le site et sa météo, la facture du lead. Un P50 que rien de rangé ne
-  contredit n'est donc JAMAIS dit « à jour » : il est ``simulation_non_verifiee`` et servi avec la
-  date de son calcul (``production_calculee_le``). L'ouverture du dossier (``GET resultat/``, empreinte
-  complète) juge ; son verdict est rangé (:func:`ranger_jugement`) et la liste le répète.
+  onduleur du devis lié), le site et sa météo, la facture du lead. Ce verdict-là est rendu quand l'une de
+  ces choses est ÉCRITE et rangé sur la ligne (D-ACAL-395, ``services/jugement_simulation``) : la liste le
+  lit. Un P50 que rien ne contredit est ``simulation_non_verifiee``, servi avec la date de son calcul
+  (``production_calculee_le``), jamais dit « à jour » : seule l'ouverture du dossier juge à l'instant.
 * ``compteurs_statut`` / ``compteurs_etape`` — les calepinages visibles, comptés par statut
   DÉRIVÉ et par étape commerciale en UNE requête groupée (mêmes annotations que les filtres
   ``?statut=`` et ``?etape_commerciale=``).
@@ -42,7 +42,10 @@ from core import cache as cache_societe
 from ..selectors import ETAPES_COMMERCIALES, annoter_etape_commerciale
 from .approbation import annoter_statut_derive
 from .comparaison import pose_simulee_perimee
-from .fraicheur import NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation
+from .fraicheur import (
+    NATURE_SIMULATION_A_JOUR, NATURE_SIMULATION_NON_VERIFIEE, NATURE_SIMULATION_PERIMEE, nature_de_la_simulation,
+)
+from .jugement_simulation import cle_du_jugement, nature_jugee, ranger_nature
 from .valeurs import nombre
 
 #: Le nom que la liste des calepinages donne à chaque filtre (CalepinageList.jsx) :
@@ -80,10 +83,6 @@ COLONNES_LOURDES = (
 #: Durée du résumé d'une ligne (:func:`_cle_du_resume`). Ce n'est PAS elle qui le tient à jour : sa
 #: clé porte tout ce dont il dépend. Elle borne seulement la place prise et un changement de code.
 DUREE_RESUME_S = 24 * 3600
-
-#: Durée du verdict rendu à l'ouverture du dossier (:func:`ranger_jugement`). Passé ce délai, la ligne
-#: redevient « non vérifiée » avec sa date : on perd une information, jamais on n'en affirme une fausse.
-DUREE_JUGEMENT_S = 90 * 24 * 3600
 
 
 def annoter(queryset):
@@ -249,9 +248,10 @@ def _autre_version(calepinage):
 
 
 def _perimee_sans_jugement(calepinage):
-    """Lot 73 (E2) — la ligne est déjà périmée par sa POSE (autre toit, pose modifiée, autre kWc)
-    ou par la version du calcul : ses parties ne sont pas comparées."""
-    if _autre_version(calepinage) or _autre_toit(calepinage) or pose_simulee_perimee(
+    """Lot 73 (E2) — la POSE rangée ne se lit plus comme celle du document (autre toit, pose modifiée, autre kWc).
+    Trois valeurs comparées, pas l'empreinte : un indice, que le verdict « à jour » rangé pour ce même contenu lève
+    (lot 93, G1 — un résultat ancien ou arrondi autrement restait « périmé » ici, à jour une fois ouvert)."""
+    if _autre_toit(calepinage) or pose_simulee_perimee(
             getattr(calepinage, _ATTR_EMPREINTE_POSE, None), getattr(calepinage, 'layout_hash', None)):
         return True
     simule, carte = _kwc_simule(calepinage), kwc_pose(calepinage)
@@ -331,41 +331,30 @@ def ranger_les_resumes(lignes):
                 'peremption': peremption, 'apercu': apercu_toit(ligne)}, DUREE_RESUME_S)
 
 
-def _cle_du_jugement(pk, empreinte, calcule_le):
-    """La clé du verdict : la simulation jugée (son empreinte ET son instant). Une nouvelle simulation,
-    même aux mêmes entrées, n'hérite d'aucun verdict : rien à invalider."""
-    return 'calepinage.liste.jugement:%s:%s' % (
-        pk, hashlib.sha256(repr((str(empreinte), str(calcule_le or ''))).encode('utf-8')).hexdigest())
-
-
 def ranger_jugement(calepinage, servi):
-    """Range le verdict de l'empreinte ENTIÈRE que ``GET resultat/`` sert : la ``production_nature`` de
-    ``servi`` (``fraicheur.avec_nature``), telle quelle, jamais jugée une seconde fois. Sans simulation
-    empreintée, rien n'a été jugé : rien n'est rangé. Best-effort (cache par société), aucune requête SQL."""
-    from .electrique import CLE_SIMULATION
-
-    resultat = calepinage.resultat if isinstance(calepinage.resultat, dict) else {}
-    en_tete = resultat.get(CLE_SIMULATION)
-    if not isinstance(en_tete, dict) or not en_tete.get('hash_entree'):
-        return
-    cache_societe.set(
-        calepinage.company_id, _cle_du_jugement(calepinage.pk, en_tete['hash_entree'], en_tete.get('calcule_le')),
-        {'nature': servi['production_nature']}, DUREE_JUGEMENT_S)
+    """Range le verdict de l'empreinte ENTIÈRE que ``GET resultat/`` sert : la ``production_nature`` de ``servi``
+    (``fraicheur.avec_nature``), telle quelle, jamais jugée une seconde fois (``jugement_simulation.ranger_nature``)."""
+    ranger_nature(calepinage, servi['production_nature'])
 
 
-def _jugee_perimee(calepinage):
-    """Vrai quand la dernière ouverture du dossier a dit CETTE simulation périmée. Un verdict « à jour »
-    ne vaut que pour l'instant où il a été rendu (le catalogue ou le lead ont pu changer depuis) : il lève un
-    ancien « périmée », il ne rend jamais la ligne « à jour »."""
+def _nature_jugee(calepinage):
+    """Le dernier verdict rangé (``services/jugement_simulation``) sur CETTE simulation ; ``None`` sans verdict."""
     empreinte = getattr(calepinage, _ATTR_HASH_SIMULATION, None)
-    societe, pk = getattr(calepinage, 'company_id', None), getattr(calepinage, 'pk', None)
-    if not empreinte or societe is None or pk is None:
-        return False
-    juge = cache_societe.get(
-        societe, _cle_du_jugement(pk, empreinte, getattr(calepinage, _ATTR_CALCULE_LE, None)))
-    # ``perimee`` : la forme d'avant R104-3, encore en cache jusqu'à :data:`DUREE_JUGEMENT_S`.
-    return isinstance(juge, dict) and (juge.get('nature') == NATURE_SIMULATION_PERIMEE
-                                       or juge.get('perimee') is True)
+    jugement = getattr(calepinage, 'jugement_simulation', None)
+    return None if not empreinte or jugement is None else nature_jugee(jugement, cle_du_jugement(
+        empreinte, getattr(calepinage, _ATTR_CALCULE_LE, None), layout_hash=calepinage.layout_hash,
+        entree=getattr(calepinage, _ATTR_ENTREE, None), raccordement=getattr(calepinage, _ATTR_RACCORDEMENT, None),
+        pertes=calepinage.pertes))
+
+
+def _contredite(calepinage):
+    """Ce qui est rangé contredit-il la simulation ? La version du calcul, puis le verdict de l'empreinte entière (le
+    même que ``GET resultat/``) ; sans verdict sur ce contenu, la pose (:func:`_perimee_sans_jugement`). Un verdict
+    « à jour » ne couvre pas les saisies et réglages changés après lui : leurs parties sont toujours comparées."""
+    jugee = _nature_jugee(calepinage)
+    if _autre_version(calepinage) or (jugee != NATURE_SIMULATION_A_JOUR and _perimee_sans_jugement(calepinage)):
+        return True
+    return not _simulation_a_jour(calepinage) or jugee == NATURE_SIMULATION_PERIMEE
 
 
 def production_servie(calepinage):
@@ -390,8 +379,7 @@ def production_servie(calepinage):
         nombre(getattr(calepinage, nom, None)) is not None for nom in (_ATTR_P50, _ATTR_PERIODE))
     nature = nature_de_la_simulation(energie=energie, contredite=(
         (energie or bool(getattr(calepinage, _ATTR_HASH_SIMULATION, None)))
-        and (_perimee_sans_jugement(calepinage) or not _simulation_a_jour(calepinage)
-             or _jugee_perimee(calepinage))))
+        and _contredite(calepinage)))
     resultat = (int(round(p50)) if p50 is not None and nature == NATURE_SIMULATION_NON_VERIFIEE else None, nature)
     try:
         setattr(calepinage, _ATTR_PRODUCTION, resultat)
@@ -414,7 +402,12 @@ def nature_rangee(porteur):
         return None
     if hasattr(porteur, 'calepinage_id'):
         return NATURE_SIMULATION_NON_VERIFIEE
-    ligne = type(porteur).objects.filter(company_id=porteur.company_id, pk=porteur.pk).first()
+    return nature_de_la_carte(porteur)
+
+
+def nature_de_la_carte(calepinage):
+    """La nature que la LISTE dit de ``calepinage``, relu comme une ligne de la page ; ``None`` s'il n'y est plus."""
+    ligne = type(calepinage).objects.filter(company_id=calepinage.company_id, pk=calepinage.pk).first()
     if ligne is None:
         return None
     _poser_les_extraits({ligne.pk: ligne}, ligne.company)

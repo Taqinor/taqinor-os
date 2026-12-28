@@ -6,6 +6,7 @@
    Forme lue : contrat `calepinage_apercu_devis.json` (`options[{libelle, module, onduleur, onduleur_nombre, onduleur_note, onduleur_refuse, onduleur_raison}]`, `ecarts[{message}]`, `refus`). */
 import { useCallback, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { insecable } from '../atelier/contexteAtelier'
 import calepinageApi from '../../../api/calepinageApi'
 import { EmplacementApercuDevis } from './emplacementApercuDevis'
 
@@ -54,7 +55,8 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
       {donnees.source === 'brouillon_existant' && donnees.reference && (
         <p data-zone="apercu-brouillon-existant">{`Un devis brouillon existe déjà (${donnees.reference}) : le bouton l’ouvre.`}</p>
       )}
-      <p className="font-semibold">Le devis portera :</p>
+      {/* Lot 91 (P2) — sur la ligne du matériel : la rangée du titre seul est rendue à la liste des contrôles. */}
+      <p className="font-semibold float-left mr-1">Le devis portera :</p>
       <ul>
         {options.map((o) => (
           <li key={o.option ?? 'unique'}>
@@ -67,17 +69,17 @@ export default function ApercuMaterielDevis({ calepinageId, signature = '', surf
             {o.onduleur_note && (
               <span role={o.onduleur_refuse ? 'alert' : 'status'} data-zone="apercu-onduleur-note"
                 data-refuse={o.onduleur_refuse ? '1' : '0'} className={o.onduleur_refuse ? 'block text-destructive' : 'block'}>
-                {o.onduleur_note}
+                {insecable(o.onduleur_note)}
               </span>
             )}
             {/* Rejeu 29 (d) — pourquoi ce calibre (triphasé plus gros que la pose) : la phrase servie, la même que
                 l'étape Électrique dit à côté de son onduleur (une seule source serveur). */}
-            {o.onduleur_raison && <span role="status" data-zone="apercu-onduleur-raison" className="block">{o.onduleur_raison}</span>}
+            {o.onduleur_raison && <span role="status" data-zone="apercu-onduleur-raison" className="block">{insecable(o.onduleur_raison)}</span>}
           </li>
         ))}
       </ul>
       {(donnees.ecarts ?? []).map((e) => (
-        <p key={e.champ} role="status" data-zone="apercu-ecart">{e.message}</p>
+        <p key={e.champ} role="status" data-zone="apercu-ecart">{insecable(e.message)}</p>
       ))}
     </div>
   )

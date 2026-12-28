@@ -1,13 +1,13 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import (
-    LeadViewSet,
-    assignable_users,
-    LeadTagViewSet, MotifPerteViewSet, CanalViewSet,
-    SavedViewViewSet,
-    SiteProfileViewSet,
-    WebsiteLeadPayloadViewSet,
-)
+from .views import LeadViewSet
+# L5F-037 — référentiels (Paramètres → CRM).
+from .referentiels_views import (
+    CanalViewSet, LeadTagViewSet, MotifPerteViewSet, assignable_users)
+# L5F-038 — site web et profils site/énergie.
+from .site_views import SiteProfileViewSet, WebsiteLeadPayloadViewSet
+# L5F-039 — vues enregistrées par compte.
+from .vues_views import SavedViewViewSet
 # SPL74 — cadence de relance (cockpit des relances + modèles de message).
 from .cadence_views import (
     MessageTemplateViewSet, RelanceEtapeViewSet)
@@ -87,8 +87,6 @@ router.register(r'partenaires', PartenaireViewSet)
 # ``SoumissionLeadPartenaire``/``CommissionPartenaire`` restent en base mais
 # n'ont PAS de route ici — hors périmètre du correctif CI courant (compta
 # était leur seule maison ; aucun test actif ne les requiert).
-# WIR81 — ``crm.TerritoireCommercial`` (FG236, legacy) N'EST pas monté ici
-# non plus, pour la même raison ; reste conservé pour la FK à venir NTDST11.
 # NTCRM4 — Catégories de forecast (commit/best-case/pipeline/omis).
 router.register(r'forecast-entries', ForecastEntryViewSet)
 # NTCRM10 — Plan de compte (Account Planning).

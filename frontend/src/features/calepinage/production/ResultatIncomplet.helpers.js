@@ -1,4 +1,5 @@
 import { estSansSource } from '../reglages/profilDepart'
+import { conceptionRefuseeServie, refusDeCetteFiche } from './refusPublie'
 
 /* T4-B4-003 — LA source unique des nombres de l'écran (R3-06 : celui du serveur). Toutes les phrases la lisent :
    - `pertes`        : pertes manquantes = la longueur du socle servi `socle_manquant` (L62A-G2-05 : le nombre de la
@@ -70,4 +71,17 @@ export function compteDuResultat(aRenseigner, socle = null) {
     reglagesVides: societe.length,
     remplissables: societe.filter((l) => !estSansSource(l.cle)).map((l) => l.cle),
   }
+}
+
+/** Le panneau dont la fiche est à compléter : celui de la ligne servie, sinon celui que le parcours nomme (`fiche_panneau`). */
+export function produitDuPanneau(ligne, parcours) {
+  return ligne.cible?.produit_id
+    ?? (parcours?.manque || []).find((m) => m.code === 'fiche_panneau')?.cible?.produit_id
+}
+
+/** L93 (ACAL1833, dossier 981) — le refus de la conception n'est que la fiche de panneau absente, que chaque rangée de la liste
+ *  dit déjà avec son geste : l'encadré ne la redit pas. */
+export function refusDejaDansLaListe(data, parcours) {
+  const ligne = (data?.cascade?.a_renseigner?.lignes ?? []).find((l) => l?.nature === 'fiche_panneau')
+  return Boolean(ligne) && refusDeCetteFiche(conceptionRefuseeServie(data)?.motif, produitDuPanneau(ligne, parcours))
 }

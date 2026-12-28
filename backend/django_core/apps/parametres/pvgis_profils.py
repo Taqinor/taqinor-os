@@ -118,6 +118,7 @@ import contextvars
 import datetime
 import json
 import logging
+import threading
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -832,6 +833,18 @@ def _point_hors_table(ville, lat, lon, forme):
 #: rangée ne dépend donc jamais du cache ni du réseau ; la clé est PHYSIQUE (un
 #: point, un plan), elle ne mélange jamais deux lieux.
 _SERIES_RANGEES = {}
+#: Lot 92, U1 — au-delà, la plus ancienne sort : un processus qui vit longtemps ne grossit plus avec les études relues.
+#: Une étude range ses quatre séries juste avant de les lire : elles sont toujours parmi les dernières.
+SERIES_RANGEES_MAX = 2000
+_VERROU_SERIES = threading.Lock()
+
+
+def _retenir_serie(cle, valeur):
+    with _VERROU_SERIES:
+        _SERIES_RANGEES.pop(cle, None)
+        _SERIES_RANGEES[cle] = valeur
+        while len(_SERIES_RANGEES) > SERIES_RANGEES_MAX:
+            del _SERIES_RANGEES[next(iter(_SERIES_RANGEES))]
 
 
 def _cle_rangee(angle, coords, quoi):
@@ -846,13 +859,13 @@ def ranger_series(series):
         if not isinstance(bloc, dict) or not bloc.get('point'):
             continue
         if quoi == 'mensuel':
-            _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], quoi)] = (
-                list(bloc['valeurs']), bloc['source'])
+            _retenir_serie(_cle_rangee(series['angle_deg'], bloc['point'], quoi),
+                           (list(bloc['valeurs']), bloc['source']))
             continue
         for mois in SAISON_MOIS_PVGIS.values():
             if bloc.get(str(mois)):
-                _SERIES_RANGEES[_cle_rangee(series['angle_deg'], bloc['point'], mois)] = (
-                    list(bloc[str(mois)]), bloc['source'])
+                _retenir_serie(_cle_rangee(series['angle_deg'], bloc['point'], mois),
+                               (list(bloc[str(mois)]), bloc['source']))
 
 
 def _productible_hors_table(ville, lat, lon, angle):

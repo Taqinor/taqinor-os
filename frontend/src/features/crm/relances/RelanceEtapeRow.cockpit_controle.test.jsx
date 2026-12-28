@@ -266,4 +266,55 @@ describe('GEL — appeler, revenir, noter l’issue', () => {
     cliquer('Confirmer')
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledWith(APPEL.id, { outcome: 'joint' }))
   })
+
+  // Le SECOND bouton d'appel, dans le panneau « Fait » : il ne passe pas par le
+  // panneau d'appel, il enregistre et compose tout de suite, la note gardée.
+  const CLE_NOTE = `taqinor.relance.brouillon.${APPEL.id}`
+  const ouvrirFaitAvecNote = (texte) => {
+    cliquer(/^Appeler$/)
+    cliquer(/Saisir l’issue/)
+    fireEvent.change(screen.getByPlaceholderText('Note (optionnelle)'), { target: { value: texte } })
+  }
+
+  it('« Appeler (note gardée) » enregistre par appelerRelanceEtape, garde la note, puis compose', () => {
+    const { onFait } = monterAvecGestes()
+    ouvrirFaitAvecNote('Rappeler après 18 h')
+    rienDEcrit()
+    cliquer(/Appeler \(note gardée\)/)
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledTimes(1)
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledWith(APPEL.id)
+    expect(lieu.href).toBe(LIEN)
+    expect(JSON.parse(window.sessionStorage.getItem(CLE_NOTE)))
+      .toEqual({ note: 'Rappeler après 18 h', parAppel: true })
+    expect(onFait).not.toHaveBeenCalled()
+    rienDEcrit(['appelerRelanceEtape'])
+  })
+
+  it('constat : au retour du téléphone, page restée ouverte, rien ne se passe tout seul', () => {
+    const { onFait } = monterAvecGestes()
+    cliquer(/^Appeler$/)
+    cliquer(/Composer le numéro/)
+    // Le navigateur rend la main : l'onglet redevient visible et reprend le focus.
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+    window.dispatchEvent(new Event('pageshow'))
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledTimes(1)
+    expect(bascule()).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByPlaceholderText('Note (optionnelle)')).not.toBeInTheDocument()
+    expect(onFait).not.toHaveBeenCalled()
+    rienDEcrit(['appelerRelanceEtape'])
+  })
+
+  it('au retour du téléphone, page rechargée : le panneau « Fait » et la note reviennent, sans nouvel appel', () => {
+    monterAvecGestes()
+    ouvrirFaitAvecNote('Rappeler après 18 h')
+    cliquer(/Appeler \(note gardée\)/)
+    cleanup()
+    const { onFait } = monterAvecGestes()
+    expect(screen.getByPlaceholderText('Note (optionnelle)')).toHaveValue('Rappeler après 18 h')
+    expect(crmApi.appelerRelanceEtape).toHaveBeenCalledTimes(1)
+    expect(lieu.href).toBe(LIEN)
+    expect(onFait).not.toHaveBeenCalled()
+    rienDEcrit(['appelerRelanceEtape'])
+  })
 })

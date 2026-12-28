@@ -236,6 +236,8 @@ class IntentionDevis:
     cible: object = None
     scenario: str = ''
     layout: object = None
+    #: Lot 92, U4 — la pose que le devis porte déjà, lue pour sa SEULE fixation (D-ACAL-39) : rien n'en est écrit.
+    pose_portee: object = None
     exact: bool = False
     taux_tva: Decimal = Decimal('20')
     remise_globale: Decimal = Decimal('0')
@@ -444,7 +446,8 @@ def intention_de_composition(intention, cible, *, avertissements=None,
         # RSIZ2/3/5 — un devis recomposé aux règles d'origine (< 3) garde ses
         # règles, comme ses cartes de taille (``contexte_sonde_du_devis``).
         regles_2710=regles_au_moins(devis, REGLES_CORRIGEES_2710),
-        modules_affleurants=_affleurants_au_niveau(devis, getattr(intention, 'layout', None)),
+        modules_affleurants=(_affleurants_au_niveau(devis, getattr(intention, 'layout', None))
+                             or _affleurants_de_la_pose_portee(devis, getattr(intention, 'pose_portee', None))),
         # ADEV156 (D-ACAL-80) — le froid du site du lead ; un devis envoyé garde −5 °C.
         froid=froid_du_lead(intention.lead, devis),
         panneau_prefere_id=getattr(cible, 'panneau_prefere_id', None),  # D-ACAL-169
@@ -459,6 +462,20 @@ def _affleurants_au_niveau(devis, layout):
     from apps.ventes.domain.regles_calcul import REGLES_POSE_REELLE_2111
 
     return modules_affleurants(layout) if regles_au_moins(devis, REGLES_POSE_REELLE_2111) else 0
+
+
+def _affleurants_de_la_pose_portee(devis, pose):
+    """Lot 92, U4 (D-ACAL-39) — les modules affleurants de la pose d'un devis RECOMPOSÉ sur la conception du lead, dont
+    le compte peut différer de cette pose : un toit entièrement affleurant le reste à tout compte (que des kits)."""
+    from apps.ventes.domain.geometrie import pans_du_document, pans_vendus
+
+    affleurants = _affleurants_au_niveau(devis, pose)
+    entier = affleurants and all(p.get('affleurant') for p in pans_vendus(pans_du_document(pose)) if p['modules'])
+    return TOUS_AFFLEURANTS if entier else affleurants
+
+
+#: Plus que tout devis : la composition borne les affleurants aux panneaux de chaque option.
+TOUS_AFFLEURANTS = 10 ** 6
 
 
 def ecrire_lignes(devis, composition, *, company, avertissements=None):
@@ -746,10 +763,11 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
     # CI rouge du 25/11 (brouillon C&I recomposé par le moteur : structure « 1 lot » réécrite à
     # 162) — la règle des sœurs est celle de la composition RÉSIDENTIELLE ; un devis commercial,
     # industriel ou agricole porte les quantités que SON moteur a composées.
-    if (getattr(devis, 'mode_installation', None) or 'residentiel') != 'residentiel':
-        return
     avant = _panneaux_par_variante(devis.lignes.all(), devis)
     apres = _panneaux_par_variante(lignes_in, devis)
+    if (getattr(devis, 'mode_installation', None) or 'residentiel') != 'residentiel':
+        _dire_les_soeurs_restees(devis, lignes_in, avant, apres, avertissements)
+        return
     affleurants = _affleurants_au_niveau(devis, getattr(devis, 'roof_layout', None))
     for variante, nb in apres.items():
         if variante not in avant or avant[variante] == nb or nb <= 0:
@@ -765,6 +783,25 @@ def _soeurs_suivent_panneaux_retouches(devis, lignes_in, avertissements=None):
                 avertissements.append(
                     f'« {s.get("designation") or "Ligne"} » : quantité saisie à la main '
                     f'({s.get("quantite")}) gardée pour {nb} panneaux.')
+
+
+def _dire_les_soeurs_restees(devis, lignes_in, avant, apres, avertissements):
+    """Lot 92, U4 — hors résidentiel rien n'est réécrit, mais une structure ou des socles comptés AU PANNEAU (12 et 24
+    pour 12 panneaux) qui restent quand le vendeur passe à 16 sont dits ; « 1 lot » n'est pas compté au panneau."""
+    if avertissements is None:
+        return
+    hier = {(li.designation, li.variante or ''): _entier_lisible(li.quantite) for li in devis.lignes.all()}
+    for spec in lignes_in:
+        if not isinstance(spec, dict) or (spec.get('type_ligne') or 'produit') != 'produit' or spec.get('optionnelle'):
+            continue
+        variante, categorie = spec.get('variante') or '', _categorie_soeur(spec, devis)
+        ancien, nouveau, quantite = avant.get(variante), apres.get(variante), _entier_lisible(spec.get('quantite'))
+        au_panneau = ancien and quantite.isdigit() and int(quantite) and int(quantite) % ancien == 0
+        if (categorie in ('structure', 'socle') and au_panneau and nouveau and nouveau != ancien
+                and hier.get((spec.get('designation'), variante)) == quantite):
+            avertissements.append(
+                '« %s » : la quantité reste à %s alors que les panneaux passent de %d à %d, à vérifier.' % (
+                    spec['designation'], quantite, ancien, nouveau))
 
 
 def ecrire_etude_params(devis, intention, composition):

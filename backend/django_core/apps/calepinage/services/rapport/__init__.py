@@ -1100,7 +1100,7 @@ def rendre_rapport(calepinage, *, company=None, **options):
     La publication ``GET resultat/`` (lue par plusieurs sections et par le
     schéma) n'est calculée qu'UNE fois par rapport, puis relâchée.
     """
-    from ..electrique import une_publication_par_lecture
+    from ..publication_unique import une_publication_par_lecture
 
     with une_publication_par_lecture():
         return _octets_du_rapport(calepinage, company=company, **options)

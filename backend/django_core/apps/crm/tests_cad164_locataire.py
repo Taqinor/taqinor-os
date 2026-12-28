@@ -6,6 +6,7 @@ liée ; le refus de communiquer le propriétaire clôt avec le motif
 « Locataire ». Aucune valeur d'énumération neuve. Contrat partagé :
 ``apps/crm/contract_samples/lead_locataire.json``.
 """
+import datetime
 import json
 from pathlib import Path
 
@@ -16,12 +17,14 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_messages
 from apps.crm import cadence_reponses
 from apps.crm.leads_intake import (
     create_lead_from_evenement_marketing, create_lead_from_livechat)
 from apps.crm.models import Lead, LeadActivity, MotifPerte, RelanceEtape
+from apps.visites import services as visites_services
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -29,6 +32,28 @@ User = get_user_model()
 CONTRAT = json.loads(
     (Path(__file__).resolve().parent / 'contract_samples'
      / 'lead_locataire.json').read_text(encoding='utf-8'))
+
+GEL_PARITE = datetime.datetime(2026, 9, 23, 10, 0, tzinfo=horaires.CASABLANCA)
+VISITE_PARITE = datetime.date(2026, 9, 28)
+#: (écrite par l'acteur, kind, champ, ancienne, nouvelle, corps) — figé sur le
+#: code d'avant la réunion.
+ACTIVITES_PARITE = [
+    (True, 'modification', 'perdu', 'Non', 'Oui', ''),
+    (True, 'modification', 'motif_perte', '—', 'Locataire', ''),
+    (False, 'note', '', '', '',
+     'Cadence toutes cadences arrêtée (2 touche(s)) : Locataire.'),
+    (True, 'modification', 'visite_prevue_le', '2026-09-28', '—', ''),
+    (False, 'note', '', '', '',
+     'Rendez-vous de visite du 28/09/2026 annulé (le technicien est prévenu) : '
+     'dossier perdu (Locataire).'),
+]
+#: (ordre, libellé, note, sans auteur) des étapes annulées.
+ETAPES_PARITE = [
+    (1, 'Appel 1', 'visite planifiée', True),
+    (2, 'Appel 2', 'visite planifiée', True),
+    (90, 'Confirmer la visite (veille)', 'Locataire', True),
+    (91, 'Débrief visite — rappeler le client', 'Locataire', True),
+]
 
 
 class LocatairePurTests(SimpleTestCase):
@@ -282,3 +307,67 @@ class LocataireApiTests(TestCase):
         proprietaire = Lead.objects.get(pk=resp.data['lead_proprietaire']['id'])
         self.assertEqual(proprietaire.telephone, telephone)
         self.assertEqual(len(proprietaire.phone_normalise), 20)
+
+
+class PariteCloreEnPerduTests(TestCase):
+    """L5S-035 — « Perdu — Locataire » et ``marquer_lead_perdu`` laissent les
+    mêmes activités et les mêmes étapes annulées."""
+
+    def setUp(self):
+        gel = frozen(GEL_PARITE)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = Company.objects.create(
+            nom='CAD164 parité', slug='cad164-parite')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        MotifPerte.objects.create(company=self.company, nom='Locataire')
+        self.acteur = User.objects.create_user(
+            username='cad164-parite', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _fiche(self, numero):
+        lead = Lead.objects.create(
+            company=self.company, nom=f'Essai suivi {numero}',
+            stage=stages.CONTACTED, owner=self.acteur,
+            telephone=f'+21260000016{numero}',
+            ownership=Lead.Ownership.LOCATAIRE)
+        for ordre in (1, 2):
+            RelanceEtape.objects.create(
+                company=self.company, lead=lead, cadence='contact',
+                ordre=ordre, canal=RelanceEtape.Canal.APPEL,
+                libelle=f'Appel {ordre}', due_at=GEL_PARITE,
+                due_date=GEL_PARITE.date())
+        _visite, erreurs = visites_services.planifier_visite(
+            lead, self.acteur, VISITE_PARITE, commercial=self.acteur)
+        self.assertEqual(erreurs, {})
+        lead.refresh_from_db()
+        return lead
+
+    def _trace(self, lead, geste):
+        deja = list(lead.activites.values_list('pk', flat=True))
+        self.assertTrue(geste(lead))
+        activites = [
+            (a.user_id == self.acteur.pk, a.kind, a.field or '',
+             a.old_value or '', a.new_value or '', a.body or '')
+            for a in lead.activites.exclude(pk__in=deja).order_by('pk')]
+        etapes = sorted(
+            (e.ordre, e.libelle, e.note, e.traite_par_id is None)
+            for e in lead.relance_etapes.filter(
+                statut=RelanceEtape.Statut.ANNULEE))
+        lead.refresh_from_db()
+        return activites, etapes, (lead.perdu, lead.motif_perte)
+
+    def test_les_deux_chemins_laissent_les_memes_traces(self):
+        locataire = self._trace(
+            self._fiche(1),
+            lambda lead: cadence_reponses.clore_locataire_sans_proprietaire(
+                lead, self.acteur))
+        perdu = self._trace(
+            self._fiche(2),
+            lambda lead: cadence_reponses.marquer_lead_perdu(
+                lead, self.acteur, 'Locataire'))
+        self.assertEqual(locataire, perdu)
+        activites, etapes, fiche = locataire
+        self.assertEqual(fiche, (True, 'Locataire'))
+        self.assertEqual(activites, ACTIVITES_PARITE)
+        self.assertEqual(etapes, ETAPES_PARITE)

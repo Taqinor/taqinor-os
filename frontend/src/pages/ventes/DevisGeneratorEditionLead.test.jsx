@@ -292,7 +292,9 @@ describe('AGR420 — le pompage se pré-remplit des seules entrées du lead', ()
   it('un champ déjà saisi par le vendeur n\'est pas écrasé par le lead', async () => {
     let livrer
     crmApi.getLeads.mockResolvedValue({ data: [dansListe(LEAD_POMPAGE)] })
-    crmApi.getLead.mockReturnValue(new Promise((resolu) => { livrer = resolu }))
+    // Le lead d'arrivée est appliqué ; la relecture de ses entrées de pompage tarde.
+    crmApi.getLead.mockResolvedValueOnce({ data: dansListe(LEAD_POMPAGE) })
+      .mockReturnValue(new Promise((resolu) => { livrer = resolu }))
     renderLead(LEAD_POMPAGE.id)
     const hmt = await waitFor(() => {
       const el = document.getElementById('gen-hmt')

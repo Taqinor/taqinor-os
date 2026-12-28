@@ -12,6 +12,7 @@ import {
 } from '../../ui/charts'
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
+import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
 
 /* ============================================================================
    SUIVI-ÉQUIPE (fondateur, 29/10/2026) — bloc « Vue d'équipe » de l'écran
@@ -40,11 +41,6 @@ import { cn } from '../../lib/cn'
    un tableau équivalent sous le graphique).
    ========================================================================== */
 
-const PERIODES = [
-  { value: 7, label: '7 jours' },
-  { value: 14, label: '14 jours' },
-  { value: 30, label: '30 jours' },
-]
 const PERIODE_DEFAUT = 14
 
 // Les séries de la barre par commercial, dans l'ORDRE depuis la base. Les
@@ -138,10 +134,10 @@ function BarresCommerciaux({ lignes, ownerChoisi, onChoisirOwner }) {
             </button>
             <div
               role="img" className="flex h-5 items-center"
-              aria-label={`${l.nom} : ${du} touche(s) jugée(s) — ${resume}`}
+              aria-label={`${l.nom} : ${du} étape(s) jugée(s) — ${resume}`}
             >
               {du === 0 ? (
-                <span className="text-xs text-muted-foreground">aucune touche jugée</span>
+                <span className="text-xs text-muted-foreground">aucune étape jugée</span>
               ) : (
                 <div
                   className="flex h-full gap-[2px] overflow-hidden rounded"
@@ -202,7 +198,7 @@ function ChroniqueJours({ jours, periode }) {
   const axisTick = { fontSize: 11, fill: CHART_TOKENS.axis }
   return (
     <ChartFrame
-      label={`Touches dues jour par jour sur ${periode} jours`}
+      label={`Étapes dues jour par jour sur ${periode} jours`}
       columns={COLONNES_JOUR} rows={lignes} getRowKey={(r) => r.date}
     >
       <ResponsiveContainer width="100%" height={180}>
@@ -276,12 +272,12 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
             <Users className="h-4 w-4" aria-hidden="true" /> Vue d&apos;équipe
           </CardTitle>
           <CardDescription>
-            Touches dues sur la période, par commercial — retard compté en jours ouvrés,
+            Étapes dues sur la période, par commercial — retard compté en jours ouvrés,
             absences déclarées excusées, annulations du moteur exclues.
           </CardDescription>
         </div>
         <Segmented
-          size="sm" options={PERIODES} value={jours} onChange={setJours}
+          size="sm" options={PERIODES_SUIVI} value={jours} onChange={setJours}
           aria-label="Période de la vue d'équipe"
         />
       </CardHeader>
@@ -300,7 +296,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner }) {
               <Tuile
                 testId="equipe-tuile-retard" label="En retard maintenant"
                 valeur={tiret(retardTotal)} alerte={(retardTotal ?? 0) > 0}
-                hint="touches ouvertes, 1 jour ouvré ou plus"
+                hint="étapes ouvertes, 1 jour ouvré ou plus"
               />
               <Tuile
                 testId="equipe-tuile-a-temps" label="À temps"

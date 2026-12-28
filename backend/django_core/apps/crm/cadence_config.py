@@ -211,8 +211,3 @@ def cles_actives(company_id, cadence):
     if not lignes:
         return frozenset(e['cle'] for e in CADENCES_DEFAUT.get(cadence, []))
     return frozenset(cle for cle, actif in lignes if actif and cle)
-
-
-def _palier_actif(cle, actives):
-    """Un palier optionnel est-il à poser ? (Un pilier l'est toujours.)"""
-    return cle not in CLES_PALIERS or cle in actives

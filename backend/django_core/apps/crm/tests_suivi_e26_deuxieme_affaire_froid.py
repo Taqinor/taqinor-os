@@ -29,7 +29,7 @@ from apps.crm import cadence_reperes
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import CLE_DEVIS, q_etape
 from apps.crm.models import Lead, RelanceEtape
-from apps.crm.views import _DEFAULT_TAGS
+from apps.crm.referentiels_views import _DEFAULT_TAGS
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 

@@ -30,6 +30,7 @@ from apps.crm.cadence_plan import (
     calculer_echeances_cadence,
     cloturer_cadence,
     initialiser_plan_relance,
+    nombre_reveils_permis,
 )
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CadenceRelanceEtape
@@ -544,3 +545,83 @@ class GabaritsReveilTests(_Base):
             self.lead, self.acteur, depart=LUNDI, cadence='reveil')
         self.assertEqual(self._cles_reveil(),
                          ['appel_reveil_sans_devis', 'reveil_a3'])
+
+
+class GelDesFinsTests(_Base):
+    """L5S-012 — gel des chemins qui FERMENT un suivi ou rangent au Froid :
+    étape ouverte restante, étape de la fiche, raison écrite à l'historique."""
+    slug = 'mry11-gel-fins'
+
+    def _etat(self):
+        self.lead.refresh_from_db()
+        ouvertes = self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE).count()
+        return ouvertes, self.lead.stage
+
+    def test_fin_de_plan(self):
+        """Fiche jamais jointe : 0 étape, Froid, raison écrite (parcage)."""
+        self._epuiser('contact')
+        self.assertEqual(self._etat(), (0, stages.COLD))
+        self.assertTrue(self.lead.activites.filter(
+            field='parc_raison', new_value='Injoignable').exists())
+
+    def test_reveils_sans_reponse(self):
+        """0 étape, Froid, raison écrite (note de fin des réveils)."""
+        from apps.crm.cadence_filet import NOTE_FIN_DES_REVEILS
+        self._deja_joint()
+        for etape in _materialiser_tout(
+                self.lead, self.acteur, depart=LUNDI, cadence='reveil'):
+            etape.refresh_from_db()
+            marquer_etape_relance(etape, self.acteur, RelanceEtape.Statut.FAIT,
+                                  outcome='non_joint')
+        self.assertEqual(self._etat(), (0, stages.COLD))
+        self.assertTrue(self.lead.activites.filter(
+            body=NOTE_FIN_DES_REVEILS).exists())
+
+    def test_ancien_dossier_place_en_dormant(self):
+        """Jamais chiffré : 0 étape, Froid. La seule raison écrite est
+        l'étiquette ; aucune raison de parcage (``parc_raison``) n'est posée.
+        ``_placer_un`` est le chemin réel autour de ``_placer_dormant``."""
+        from apps.crm.cadence_placement import _placer_un
+        self.lead.stage = stages.CONTACTED
+        self.lead.save(update_fields=['stage'])
+        entree = {'lead': self.lead, 'code': 'dormant_jamais_chiffre',
+                  'cadence': 'reveil', 'depart': LUNDI, 'devis': None,
+                  'historique': False, 'prochaine_touche': ''}
+        _placer_un(entree, user=self.acteur, maintenant=LUNDI)
+        self.assertEqual(self._etat(), (0, stages.COLD))
+        self.assertTrue(self.lead.activites.filter(
+            field='tags', new_value='Jamais chiffré').exists())
+        self.assertFalse(self.lead.parc_raison)
+        self.assertTrue(self.lead.activites.filter(
+            body__startswith='Placé au Froid, sans réveil').exists())
+
+
+class NombreReveilsPermisTests(_Base):
+    """L5S-012 — ``nombre_reveils_permis`` : ``None`` = tous, ``0`` = aucun."""
+    slug = 'mry11-nombre-reveils'
+
+    def test_fiche_jamais_jointe(self):
+        self.assertEqual(nombre_reveils_permis(self.lead), 0)
+
+    def test_fiche_jointe(self):
+        self._deja_joint()
+        self.assertIsNone(nombre_reveils_permis(self.lead))
+
+    def test_fiche_chiffree(self):
+        from decimal import Decimal
+
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+        client = Client.objects.create(
+            company=self.company, nom='Essai suivi 003',
+            email=f'{self.slug}@example.com')
+        Devis.objects.create(
+            company=self.company, reference=f'DV-{self.slug}', client=client,
+            lead=self.lead, statut='envoye', taux_tva=Decimal('20.00'),
+            date_envoi=LUNDI)
+        self.assertIsNone(nombre_reveils_permis(self.lead))
+
+    def test_grosse_facture_declaree(self):
+        self.lead.facture_hiver = 2000
+        self.assertEqual(nombre_reveils_permis(self.lead), 1)

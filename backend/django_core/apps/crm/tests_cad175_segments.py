@@ -191,7 +191,8 @@ class CIQ410PanneauPro(SimpleTestCase):
     """CIQ410 (D-CIQ-7) — les cinq étapes du premier appel pro."""
 
     def test_garde_parametree_toute_colonne_pro_a_une_question_pro(self):
-        for colonne in panneau.CHAMPS_ORAUX_PRO:
+        for colonne in [c for _e, champs in panneau.ETAPES_PRO
+                        for c in champs]:
             for segment in ('commercial', 'industriel'):
                 with self.subTest(colonne=colonne, segment=segment):
                     lead = Lead(nom='P', type_installation=segment,
@@ -438,7 +439,7 @@ class CIQ410PanneauPro(SimpleTestCase):
         (clés fermées du sérialiseur) et servies seulement quand la réponse
         qui les rend utiles est donnée ; celles qui changent la courbe passent
         avant les autres."""
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         from core.conflit_etat import ConflitEtat
 
         for categorie, cle in (('boulangerie', 'heures_cuisson'),

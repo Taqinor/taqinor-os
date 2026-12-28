@@ -9,6 +9,7 @@ import { useT } from '../../i18n'
 import { fetchClients, fetchLeads } from '../../features/crm/store/crmSlice'
 import { formatDate, formatNumber } from '../../lib/format'
 import crmApi from '../../api/crmApi'
+import BlocPanne from '../../features/crm/relances/BlocPanne'
 import CrmInsightsPanel from './leads/CrmInsightsPanel'
 import DormantAccountsWidget from './DormantAccountsWidget'
 import PortfolioWidget from './dashboard/PortfolioWidget'
@@ -114,21 +115,33 @@ function TuileChaine({ cle, titre, data, dateChamp, limite, navigate }) {
   )
 }
 
-/** « Où en est la chaîne » — au-dessus de la file du jour. Erreur réseau : le
- *  panneau se TAIT (`null`), jamais un cockpit cassé par un widget en plus. */
+/** « Où en est la chaîne » — au-dessus de la file du jour. Une lecture ratée se
+ *  dit et se relance à la place des tuiles ; un droit refusé (403) n'est pas une
+ *  panne : le panneau reste absent. */
 function ChaineCommercialePanel({ navigate }) {
   const [donnees, setDonnees] = useState(null)
   const [erreur, setErreur] = useState(false)
+  const [tentative, setTentative] = useState(0)
 
   useEffect(() => {
     let active = true
     crmApi.getChaineCommerciale()
-      .then((r) => { if (active) setDonnees(r.data) })
-      .catch(() => { if (active) setErreur(true) })
+      .then((r) => { if (active) { setDonnees(r.data); setErreur(false) } })
+      .catch((e) => { if (active) setErreur(e?.response?.status !== 403) })
     return () => { active = false }
-  }, [])
+  }, [tentative])
 
-  if (erreur || !donnees) return null
+  if (erreur) {
+    return (
+      <div>
+        <h2 className="mb-2 text-sm font-semibold text-foreground">Où en est la chaîne</h2>
+        <BlocPanne onReessayer={() => setTentative((n) => n + 1)}>
+          La chaîne commerciale n’a pas pu être chargée.
+        </BlocPanne>
+      </div>
+    )
+  }
+  if (!donnees) return null
 
   return (
     <div data-testid="chaine-commerciale-panel">
@@ -143,6 +156,35 @@ function ChaineCommercialePanel({ navigate }) {
       </div>
     </div>
   )
+}
+
+/* L5S-224 — un compteur n'est connu qu'une fois SA lecture terminée : avant,
+   la tranche est vide ou partielle (les leads arrivent page par page). */
+const EN_ATTENTE = { clients: 'attente', leads: 'attente' }
+
+const COMPTEUR_INCONNU = {
+  attente: { signe: '…', texte: 'chargement en cours' },
+  echec: { signe: '—', texte: 'indisponible' },
+}
+
+function valeurCompteur(etat, nombre) {
+  const inconnu = COMPTEUR_INCONNU[etat]
+  if (!inconnu) return formatNumber(nombre)
+  return (
+    <>
+      <span aria-hidden="true">{inconnu.signe}</span>
+      <span className="sr-only">{inconnu.texte}</span>
+    </>
+  )
+}
+
+function phrasePanne({ clients, leads }) {
+  if (clients === 'echec' && leads === 'echec') {
+    return 'Les nombres de clients et de leads actifs n’ont pas pu être chargés.'
+  }
+  if (clients === 'echec') return 'Le nombre de clients n’a pas pu être chargé.'
+  if (leads === 'echec') return 'Le nombre de leads actifs n’a pas pu être chargé.'
+  return null
 }
 
 export default function CrmCockpit() {
@@ -162,11 +204,24 @@ export default function CrmCockpit() {
   // VX55 — annule les requêtes en vol au démontage (même patron que
   // ClientList/LeadsPage) : une réponse tardive ne doit jamais écraser
   // l'état d'un autre écran après navigation.
+  const [etats, setEtats] = useState(EN_ATTENTE)
+  const [tentative, setTentative] = useState(0)
   useEffect(() => {
+    let active = true
     const tc = dispatch(fetchClients())
     const tl = dispatch(fetchLeads())
-    return () => { tc?.abort?.(); tl?.abort?.() }
-  }, [dispatch])
+    // `unwrap` : la fin et l'échec de la lecture lancée ICI, pas le drapeau
+    // `loading` de la tranche (partagé avec d'autres requêtes).
+    const suivre = (cle, tache) => {
+      const poser = (etat) => { if (active) setEtats((e) => ({ ...e, [cle]: etat })) }
+      Promise.resolve(tache?.unwrap?.()).then(() => poser('connu'), () => poser('echec'))
+    }
+    suivre('clients', tc)
+    suivre('leads', tl)
+    return () => { active = false; tc?.abort?.(); tl?.abort?.() }
+  }, [dispatch, tentative])
+  const panne = phrasePanne(etats)
+  const reessayer = () => { setEtats(EN_ATTENTE); setTentative((n) => n + 1) }
 
   // Compteurs légers, dérivés des mêmes champs que Dashboard.jsx
   // (`leadsChauds`) : is_archived/perdu, jamais un statut de pipeline
@@ -174,10 +229,10 @@ export default function CrmCockpit() {
   const stats = useMemo(() => {
     const leadsActifs = (leads ?? []).filter((l) => l && !l.is_archived && !l.perdu).length
     return [
-      { label: 'Clients', value: formatNumber((clients ?? []).length), to: '/crm' },
-      { label: 'Leads actifs', value: formatNumber(leadsActifs), to: '/crm/leads' },
+      { label: 'Clients', value: valeurCompteur(etats.clients, (clients ?? []).length), to: '/crm' },
+      { label: 'Leads actifs', value: valeurCompteur(etats.leads, leadsActifs), to: '/crm/leads' },
     ]
-  }, [clients, leads])
+  }, [clients, leads, etats])
 
   return (
     <div className="page">
@@ -200,6 +255,12 @@ export default function CrmCockpit() {
         )}
         kpiSlot={<ChiffresCockpit stats={stats} onOpen={navigate} colonnes="grid-cols-2" testId="crm-cockpit-stats" />}
       />
+
+      {panne && (
+        <div className="mt-4" data-testid="cockpit-compteurs-panne">
+          <BlocPanne onReessayer={reessayer}>{panne}</BlocPanne>
+        </div>
+      )}
 
       {/* COCKPIT-CONTRÔLE passe 2 (fondateur, 30/09/2026) — UNE seule page, le MÊME
           ordre pour tous les rôles (aucune branche par rôle : la commerciale voit

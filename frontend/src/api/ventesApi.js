@@ -167,7 +167,9 @@ const ventesApi = {
   // R5A-N1 — la révision recompose les lignes de la V2 : plus de 20 s sous charge ; avec le délai par défaut le navigateur
   // coupait la requête (« La révision a échoué ») alors que le serveur créait la version. Même borne que replace-lines.
   // ACAL1439 — `suppressErrorToast` : son seul appelant (`reviserEtOuvrir`) dit chaque refus lui-même, sans second toast.
-  reviserDevis: (id, corps) => api.post(`/ventes/devis/${id}/reviser/`, corps, { timeout: 120000, suppressErrorToast: true }),
+  // Lot 93 (P5) — `idempotencyKey` : la même demande renvoyée rend la réponse déjà faite, avec ce qui a changé.
+  reviserDevis: (id, corps, { idempotencyKey } = {}) => api.post(`/ventes/devis/${id}/reviser/`, corps, { timeout: 120000,
+    suppressErrorToast: true, ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}) }),
   // PV20 — TOUT ce que l'écran de conception 3D doit savoir d'un devis, en UN
   // SEUL appel : identité + statut, géométrie déjà enregistrée (roof_layout /
   // pin / contour), cible vendue (panneaux, kWc, scénario), disponibilité de la
@@ -234,7 +236,10 @@ const ventesApi = {
   // demande d'avis a été VUE par le(s) supérieur(s) notifié(s) ci-dessus.
   superiorContactStatus: (id) => api.get(`/ventes/devis/${id}/superior-contact-status/`),
   // QJ15 — Variantes : créer 2–3 copies dimensionnées pour comparaison côte-à-côte.
-  dupliquerVariante: (id, payload = {}) => api.post(`/ventes/devis/${id}/dupliquer-variante/`, payload),
+  // L92K-4 — trois devis composés d'un coup : 37 à 98 s mesurés. L'écran attend autant que le serveur (gunicorn
+  // `--timeout 120`) ; à 20 s il abandonnait, l'utilisateur recliquait et obtenait deux jeux de variantes.
+  dupliquerVariante: (id, payload = {}) =>
+    api.post(`/ventes/devis/${id}/dupliquer-variante/`, payload, { timeout: 120000 }),
   // QJ15 — Lister les variantes liées à ce devis (même version_parent).
   getVariantes: (id) => api.get(`/ventes/devis/${id}/variantes/`),
   // GAMMES — crée la SŒUR « gamme » de ce devis (même mécanique de variantes :

@@ -18,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from authentication.models import Company
+from core.conflit_etat import ConflitEtat
 
 from decimal import Decimal
 
@@ -27,6 +28,7 @@ from apps.crm.cadence_messages import (
     GabaritNonAssignable,
     message_pour_etape,
     _verifier_gabarit_assignable,
+    garde_rendu_whatsapp,
 )
 from apps.parametres.models import CompanyProfile
 from apps.ventes.models import Devis
@@ -90,14 +92,16 @@ class MessagePourEtapeAvisGoogleTests(TestCase):
             template_cle='avis_google')
         return acteur, etape
 
-    def test_sans_lien_google_la_phrase_est_omise_pas_un_blanc(self):
+    def test_sans_lien_google_le_message_nest_pas_propose(self):
         company = _company('cad71-rendu-vide', lien_avis_google='')
         acteur, etape = self._lead_et_touche(company)
         rendu = message_pour_etape(etape, user=acteur)
         self.assertIn('lien_google', rendu['placeholders_manquants'])
-        self.assertNotIn('{lien_google}', rendu['message'])
-        self.assertNotIn(' :  .', rendu['message'])
-        self.assertNotIn(' : .', rendu['message'])
+        self.assertIn('lien de la fiche Google', rendu['placeholders_manquants'])
+        self.assertEqual(rendu['message'], '')
+        self.assertIsNone(rendu['wa_url'])
+        with self.assertRaisesMessage(ConflitEtat, 'lien de la fiche Google'):
+            garde_rendu_whatsapp(etape)
 
     def test_avec_lien_google_cest_ce_lien_qui_est_rendu(self):
         lien = 'https://g.page/r/exemple-taqinor/review'

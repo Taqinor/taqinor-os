@@ -6,7 +6,7 @@ import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?worker'
 
 if (!pdfjsLib.GlobalWorkerOptions.workerPort) pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker()
 
-/** `blob` (octets du PDF servi) → URL de données PNG de la page 1, large de `largeur` px CSS (rendu net ×2). */
+/** `blob` (octets du PDF servi) → URL de données PNG de la page 1 SEULE, large de `largeur` px CSS (rendu net ×2). */
 export default async function premierePagePdf(blob, largeur = 304) {
   const data = new Uint8Array(await blob.arrayBuffer())
   const pdf = await pdfjsLib.getDocument({ data }).promise

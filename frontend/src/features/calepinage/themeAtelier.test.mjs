@@ -201,7 +201,7 @@ test('lot 40 : « N à régler » du rail sur une ligne, sans pastille devant (m
     .replace(/\/\*[\s\S]*?\*\//g, ''))
   const decl = feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler').map((r) => declarations(r.corps))
   assert.ok(decl.some((d) => d['white-space'] === 'nowrap'), 'white-space: nowrap attendu')
-  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0)
+  assert.equal(feuille.filter((r) => r.sel === '.cal-coque .cal-rail-a-regler::before').length, 0); assert.ok(feuille.some((r) => r.sel === ".cal-coque .cal-rail-etape:not([aria-current='step']):has(.cal-rail-a-regler:not([data-lecture]))::after" && r.corps.includes("content: '!'")) || feuille.some((r) => r.sel.endsWith(".cal-rail-etape:not([aria-current='step']):has(.cal-rail-a-regler:not([data-lecture]))::after") && r.corps.includes("content: '!'"))) // lot 91 (P2) : la pastille « ! » de Documents.dc.html
 })
 
 /* ACAL1280 / D-ACAL-233 — la maquette v2 (Main.dc.html, ToitSombre.dc.html) met la tuile du rail en Hanken Grotesk 12 px, pas en
@@ -519,21 +519,27 @@ test('lot 67 : « Prêt à envoyer ? » montre tous ses points, la liste ne rét
 // ne se compactait pas à cette hauteur (carte à 22/20 px de marge, lignes à régler à 52 px mini, pied à 14 px). Les
 // règles de densité d'une fenêtre ≤ 960 px de haut sont figées ici ; la mesure (cadre = contenu) se prend à l'écran.
 // Mutant : retirer le bloc ou rendre sa hauteur mini aux lignes à régler ⇒ échec.
+test('L93 (ACAL1302) : « Mois par mois », air au-dessus du tracé seulement quand la zone a la hauteur de la maquette', () => {
+  const corps = regles(feuille('calepinage/54-etape-resultats.css')).filter((r) => r.sel.includes(".cal-res-milieu .cal-res-graphe")).map((r) => declarations(r.corps)).find((d) => d.padding)
+  assert.deepEqual([corps['min-height'], corps['grid-template-columns'], corps.padding], ['150px', '35px minmax(0, 1fr)', 'clamp(0px, 100cqh - 647px, 29px) 5px 0 0'])
+})
+
 test('ACAL1725 (lot 50) : sous 960 px de haut, la carte des contrôles se compacte pour tenir dans le cadre sans défiler', () => {
   const dense = blocMedia(feuille('calepinage/56-coque-responsive.css'), '@media (min-width: 1301px) and (max-height: 960px)')
   const decl = (sel) => declarations(dense.find((r) => r.sel === sel)?.corps ?? '')
   assert.equal(decl('.cdoc-ecran .cdoc-pret').gap, '5px')
-  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 20px 14px')
+  assert.equal(decl('.cdoc-ecran .cdoc-pret').padding, '14px 24px 14px')
   assert.equal(decl('.cdoc-ecran .cdoc-groupes').gap, '4px')
   const aRegler = dense.find((r) => r.sel.includes("[data-etat='a_regler']"))
   assert.ok(aRegler, 'règle des lignes à régler')
-  assert.equal(declarations(aRegler.corps)['min-height'], '0')
+  assert.deepEqual([declarations(aRegler.corps)['min-height'], declarations(aRegler.corps)['padding-block']], ['0', '0'])
+  assert.deepEqual([decl(".cdoc-ecran .cdoc-pret[data-aere='oui'] .cdoc-ligne:is([data-etat='a_regler'], [data-etat='bloquant'])")['min-height'], decl(".cdoc-ecran .cdoc-pret[data-aere='oui']")['padding-block']], ['69px', '22px']) // L93 : l'air de la maquette, trois points au plus
   assert.equal(decl('.cdoc-ecran .cdoc-pied')['padding-top'], '8px')
   // Rejeu 19 : « Tout voir » et les plis des groupes sans point se resserrent, sans rien couper de plus
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-plus')['min-height'], '0')
   assert.equal(decl('.cdoc-ecran .cdoc-ligne-texte').gap, '0')
   assert.equal(decl('.cdoc-ecran .cdoc-groupe-replie > summary')['min-height'], '30px')
-  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte (14 px)
+  // Rejeu 20 : le pied collé ne descend jamais plus bas que la marge basse de la carte
   const pied = decl('.cdoc-ecran .cdoc-pret > .cdoc-pied')
   assert.equal(pied['margin-bottom'], '-14px')
   assert.equal(pied['padding-bottom'], '14px')
@@ -984,32 +990,12 @@ test('ACAL1907 : « Localiser » mesure 44 px et ne s’étire pas à la hauteur
   assert.equal(declarations(r.corps)['align-self'], 'center')
 })
 
-/* ACAL1986 — la barre de progression du panneau d'étape : l'or (`--cal-action`) marque l'étape COURANTE seule ; les étapes
-   faites sont d'un neutre SOUTENU, les à-venir plus clairs, en clair comme en sombre. Les VALEURS des jetons sont lues
-   (un nom de jeton ne dit rien de sa couleur). Mutants : `--cal-progression-faite` = l'or ; = la valeur d'« à venir ». */
-const composantes = (v) => {
-  const n = String(v).replace(/rgba?\(|\)/g, '').replace(/[,/]/g, ' ').trim().split(/\s+/).map(Number)
-  return { r: n[0], g: n[1], b: n[2], a: n.length > 3 ? n[3] : 1 }
-}
-const luminance = ({ r, g, b }) => 0.2126 * r + 0.7152 * g + 0.0722 * b
-const neutre = ({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b) < 16
-test('ACAL1986 : « fait » = neutre soutenu, « à venir » plus clair, jamais l’or ; clair et sombre', () => {
-  const clair = blocDe(RACINES)
-  const sombre = blocDe(RACINES.map((r) => `.dark ${r}`))
-  const [fC, avC, orC] = [clair['--cal-progression-faite'], clair['--cal-progression-a-venir'], clair['--cal-action']].map(composantes)
-  assert.ok(neutre(fC), `fait (clair) doit être un neutre : ${JSON.stringify(fC)}`)
-  assert.notDeepEqual(fC, orC, 'fait (clair) ≠ l’or')
-  assert.ok(luminance(fC) < luminance(avC), 'clair : le fait est plus soutenu (plus sombre) que l’à-venir')
-  const [fS, avS] = [sombre['--cal-progression-faite'], sombre['--cal-progression-a-venir']].map(composantes)
-  assert.ok(neutre(fS), `fait (sombre) doit être un blanc translucide neutre : ${JSON.stringify(fS)}`)
-  assert.ok(fS.a > avS.a, 'sombre : le fait est plus opaque que l’à-venir')
-  assert.ok(fS.a < 1 && !(fS.r === 226 && fS.g === 181), 'sombre : pas l’or')
-  // Les règles de la barre : l'actif porte l'or, le fait le jeton « fait », les autres « à venir ».
+/* ACAL1986 / L93 — la barre de progression du panneau d'étape : l'or jusqu'à l'étape affichée (maquettes v2), clair au-delà. */
+test('L93 (ACAL1835) : progression dorée jusqu’à l’étape affichée, claire au-delà', () => {
   const sheet = regles(feuille('calepinage/50-coque-atelier.css'))
   const bg = (sel) => valeursFeuille(sheet.map((r) => `${r.sel}{${r.corps}}`).join('\n'), sel).background
   assert.equal(bg('.cal-coque .cal-progression-etapes > span'), 'var(--cal-progression-a-venir)')
-  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='fait']"), 'var(--cal-progression-faite)')
-  assert.equal(bg(".cal-coque .cal-progression-etapes > span[data-etat='actif']"), 'var(--cal-action)')
+  assert.equal(bg(".cal-coque .cal-progression-etapes > span:is([data-etat='passe'], [data-etat='actif'])"), 'var(--cal-action)')
 })
 
 /* ACAL1804 — « sombre rgba(12,19,53,.82) » : le fond des pièces posées sur la carte (`--cal-flottante-dense`) vaut
@@ -1198,7 +1184,7 @@ test('R41-2 : la colonne « Du soleil au réseau » ne descend jamais sous la la
   const pistes = poste['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const gap = px(poste.gap)
   const rangee = pistes.reduce((s, p) => s + (px(p) || 0), 0) + gap * (pistes.length - 1)
-  assert.equal(rangee, 282)
+  assert.equal(rangee, 228) // lot 92 : le nom du poste à 146 px, la maquette v2
   const [, droite] = valeursFeuille(src, '.cal-res-milieu')['grid-template-columns'].split(/\s+(?![^(]*\))/)
   const min = px(/^minmax\((\d+px),/.exec(droite)?.[1])
   assert.ok(min >= rangee + 2 * 24 + 15, `colonne de droite : ${droite}`)

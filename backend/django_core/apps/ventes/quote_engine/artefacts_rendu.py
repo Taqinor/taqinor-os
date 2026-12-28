@@ -177,32 +177,47 @@ SCHEMA_ELECTRIQUE_LARGEUR_PX = 680
 SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX = 400
 
 
-def _schema_electrique_svg(devis, data, opts) -> str:
-    """SCHEL-B4 — le schéma électrique de l'option rangée (même option que la
-    planche d'hier), dans la langue du document (fr / en / ar). '' en cas
+def _schema_electrique(devis, data, opts) -> dict:
+    """``{electrical_design, sld_svg}`` (K1 : la liste compte les organes du dessin).
+
+    SCHEL-B4 — le schéma électrique de l'option rangée (même option que la
+    planche d'hier), dans la langue du document (fr / en / ar). ``{}`` en cas
     d'échec : l'annexe retombe alors sur la planche d'hier, jamais sur un PDF
     cassé. Aucun montant (règle #4 — le noyau n'en connaît aucun)."""
     try:
-        from apps.ventes.electrical_service import rendre_schema_electrique_du_devis
+        from apps.ventes.annexe_schema import annexe_du_devis
         langue = (data.get("langue_sortie") or (opts or {}).get("langue_sortie")
                   or "fr")
-        return rendre_schema_electrique_du_devis(
+        return annexe_du_devis(
             devis, langue=str(langue).strip().lower()[:2],
             largeur_px=SCHEMA_ELECTRIQUE_LARGEUR_PX,
-            hauteur_max_px=SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX) or ""
+            hauteur_max_px=SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX)
     except Exception:  # noqa: BLE001 — un schéma absent ne casse jamais un devis (D-ENF22-BLE001)
         logger.warning("SCHEL-B4: schéma électrique indisponible pour le devis %s",
                        getattr(devis, "pk", None))
-        return ""
+        return {}
+
+
+def _planche_a_la_largeur(svg):
+    """K1 (lot 93) — la planche détaillée, plus large que la page (elle élargissait toute l'annexe, liste comprise),
+    ramenée à la colonne : même dessin à l'échelle (``viewBox`` intact). Un devis signé avant garde la sienne."""
+    taille = re.search(r'<svg\b[^>]*?\swidth="([\d.]+)[a-z]*"\s+height="([\d.]+)[a-z]*"', svg or "")
+    if not taille or "viewBox" not in svg:
+        return svg
+    largeur, hauteur = float(taille[1]), float(taille[2])
+    echelle = min(1.0, SCHEMA_ELECTRIQUE_LARGEUR_PX / largeur, SCHEMA_ELECTRIQUE_HAUTEUR_MAX_PX / hauteur)
+    if echelle == 1.0:
+        return svg
+    return _SVG_TAILLE_RE.sub(r'\1 width="%d" height="%d"' % (largeur * echelle, hauteur * echelle), svg, count=1)
 
 
 def _annexes_par_option(devis, data, opts) -> list:
     """D-ACAL-166 — ``[{option, electrical_design, sld_svg}]`` des options dont
-    la conception est RANGÉE (``electrical_service.annexes_par_option``), ``[]``
+    la conception est RANGÉE (``annexe_schema.annexes_par_option``), ``[]``
     hors devis à deux options rangées ou en cas d'échec (l'annexe d'une page,
     jamais un PDF cassé). Aucun montant (règle #4)."""
     try:
-        from apps.ventes.electrical_service import annexes_par_option
+        from apps.ventes.annexe_schema import annexes_par_option
         langue = (data.get("langue_sortie") or (opts or {}).get("langue_sortie")
                   or "fr")
         return annexes_par_option(devis, langue=str(langue).strip().lower()[:2],
@@ -403,8 +418,13 @@ def ajouter_artefacts_rendu(data, devis, opts, pdf_options, layout_stale,
         from apps.ventes.domain.regles_calcul import drapeaux_schema_electrique
         _drapeaux_schema = drapeaux_schema_electrique(devis)
         data.update(_drapeaux_schema)
-        data["sld_svg"] = ((_schema_electrique_svg(devis, data, opts)
-                            if _drapeaux_schema else "") or _sld_svg(devis))
+        _annexe = _schema_electrique(devis, data, opts) if _drapeaux_schema else {}
+        if _annexe.get("sld_svg"):
+            data.update(_annexe)
+        else:
+            data["sld_svg"] = _sld_svg(devis)
+            if _drapeaux_schema:
+                data["sld_svg"] = _planche_a_la_largeur(data["sld_svg"])
         # D-ACAL-166 — devis à deux options dont les DEUX conceptions sont
         # rangées (D-ACAL-158) : une page d'annexe par option. Sans l'entrée
         # rangée à l'envoi, aucune clé nouvelle : annexe d'aujourd'hui.

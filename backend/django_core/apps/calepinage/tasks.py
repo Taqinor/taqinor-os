@@ -1229,3 +1229,36 @@ def _poursuivre_balayage(job, calepinage, corps, nature, resultat, tour, emprein
         manque['motif'] = motif_final
         return None
     return {'statut': 'suite', 'calepinage': calepinage.pk, 'tour': tour + 1}
+
+
+@shared_task(name='calepinage.juger_simulations', soft_time_limit=1500, time_limit=1800)
+def juger_simulations_calepinage(company_id=None, portee=None):
+    """ACAL2173 (D-ACAL-395) — range le verdict « à jour » ou « périmée » des simulations de ``portee`` (un lead, un
+    devis, un calepinage, sinon la société) après une écriture. Sans société (chaque nuit) : toutes les sociétés
+    actives, pour les écritures en masse qui n'émettent aucun signal. Une passe coupée par sa durée remet en file le
+    reste de son tour, et la nuit les sociétés qu'elle n'a pas commencées. Rend le nombre de verdicts changés."""
+    from authentication.selectors import active_companies
+
+    from .services.jugement_simulation import (
+        PasseCoupee, juger_apres_ecriture, juger_les_autres, liberer, societes_de_la_nuit,
+    )
+
+    portee = dict(portee or {})
+    societes = active_companies()
+    if company_id is not None:
+        liberer(company_id, portee)
+        societes = societes.filter(pk=company_id)
+    else:
+        societes = societes_de_la_nuit(societes)
+    commencees, changees = set(), 0
+    for company in societes:
+        commencees.add(company.pk)
+        try:
+            changees += juger_apres_ecriture(company, **portee)
+        except PasseCoupee as coupee:
+            logger.info('calepinage.juger_simulations : société %s, %s', company.pk, coupee)
+            changees += len(coupee.changees)
+            if company_id is None:  # plus le temps : chaque société non commencée a sa propre passe
+                juger_les_autres(active_companies(), sauf=commencees)
+            break
+    return changees

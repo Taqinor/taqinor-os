@@ -7,8 +7,9 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
-import { cpus, loadavg } from 'node:os'
+import { cpus } from 'node:os'
 import { testSessionFraiche as test, API_DJANGO, assurerSessionPage, lireJson, uniq, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
+import { suivreCharge } from './chargeBanc'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const CAL = `${API_DJANGO}/calepinage`
@@ -65,7 +66,10 @@ test.beforeEach(async ({ page, context }) => {
 
 // ACAL1347 — la charge du banc est écrite AVEC chaque mesure (charge moyenne sur 1 min rapportée aux cœurs) : une
 // pire interaction au-dessus du plafond sur un poste chargé se lit comme telle, jamais comme un verdict sur le code.
-const chargeBanc = () => `banc : charge ${loadavg()[0].toFixed(2)} sur ${cpus().length} cœurs`
+const lireCharge = suivreCharge()
+const chargeBanc = () => lireCharge().texte
+// K3 — sur un poste dont la charge est inconnue, une durée ne tranche rien : le cas saute en le disant. La CI juge toujours.
+const jugerSiChargeConnue = (quoi) => test.skip(!process.env.CI && !lireCharge().connue, `${quoi} — mesure consignée, non jugée (${chargeBanc()})`)
 
 function consigner(nom, valeur, cible) {
   const ligne = `${nom} = ${valeur} ms (${cible} ; ${chargeBanc()})`
@@ -225,10 +229,11 @@ test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le 
   const pire = mediane(mesures)
   consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')})`, pire,
     `plafond ${PLAFOND} ms, ${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'} de vitals.js`)
+  jugerSiChargeConnue(`${pire} ms pour ${NB} modules`)
   expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
   // ACAL1758 — la limite MESURÉE (calepinage-perf.limite.json) : un glissé plus lent qu'elle échoue en la nommant.
   const tracee = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.find((m) => m.modules === NB) : null
-  if (tracee) expect(pire, `${NB} modules : médiane ${pire} ms (${mesures.join(', ')}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
+  if (tracee) expect(pire, `${NB} modules : médiane ${pire} ms (${mesures.join(', ')} ; ${chargeBanc()}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
     .toBeLessThanOrEqual(tracee.limite_ms)
 })
 
@@ -253,6 +258,7 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
   const trace = ECRIRE ? null : JSON.parse(readFileSync(LIMITE, 'utf8'))
   await carteRefusee(context)
   const mesures = []
+  const chargeAvant = chargeBanc()
   for (const nb of TAILLES) {
     if (!ECRIRE && !trace?.mesures.some((m) => m.modules === nb)) continue // taille jamais tracée : rien à comparer
     const id = (await calepinageA500(page.request, nb)).id
@@ -262,23 +268,27 @@ test('ACAL890: trois tailles (2 000, 5 000, 10 000 modules) — limite mesurée'
     consigner(`Atelier ${nb} modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${passes.join(' / ')})`, pire, `seuil ${PLAFOND} ms`)
     mesures.push({ modules: nb, passes_ms: passes, inp_ms: pire, limite_ms: ECRIRE ? Math.ceil(pire * (1 + marge / 100)) : undefined })
     const tracee = trace?.mesures.find((m) => m.modules === nb)
-    if (tracee) expect(pire, `${nb} modules : médiane ${pire} ms (${passes.join(', ')}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
+    if (tracee) jugerSiChargeConnue(`${pire} ms pour ${nb} modules, limite ${tracee.limite_ms} ms`)
+    if (tracee) expect(pire, `${nb} modules : médiane ${pire} ms (${passes.join(', ')} ; ${chargeBanc()}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)
       .toBeLessThanOrEqual(tracee.limite_ms)
   }
   if (!ECRIRE) return
   // Lot 90 — les autres tailles déjà tracées (500, ACAL440) et les mesures locales restent : l'écriture ne remplace que les siennes.
   const avant = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')) : {}
   const toutes = [...(avant.mesures ?? []).filter((m) => !TAILLES.includes(m.modules)), ...mesures].sort((a, b) => a.modules - b.modules)
-  const sous = toutes.filter((m) => m.inp_ms <= PLAFOND).map((m) => m.modules)
+  // La limite publiée se juge au seuil de la CI, où la spec la rejoue, quel que soit le poste qui mesure.
+  const sous = toutes.filter((m) => m.inp_ms <= INP_MAUVAIS).map((m) => m.modules)
   writeFileSync(LIMITE, `${JSON.stringify({
     date: new Date().toISOString().slice(0, 10),
     commit: execSync('git rev-parse --short HEAD', { cwd: here }).toString().trim(),
-    seuil_ms: PLAFOND,
-    seuil_source: `vitals.js INP[${process.env.CI ? 1 : 0}] (${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'})`,
+    seuil_ms: INP_MAUVAIS,
+    seuil_source: 'vitals.js INP[1] (CI = seuil mauvais)',
     marge_pct: marge,
+    // Où la mesure a été prise : une limite lue sans son banc passerait pour celle du runner de CI.
+    banc: { lieu: process.env.CAL_PERF_BANC || (process.env.GITHUB_ACTIONS ? 'runner GitHub' : 'non précisé'), coeurs: cpus().length, avant: chargeAvant, apres: chargeBanc(), tailles: TAILLES },
     mesures: toutes,
     limite_modules: sous.length ? Math.max(...sous) : null,
-    limite_source: `mesures : la plus grande taille sous ${PLAFOND} ms`,
+    limite_source: `mesures : la plus grande taille sous ${INP_MAUVAIS} ms`,
     ...(avant.note_500 || avant.note ? { note_500: avant.note_500 ?? avant.note } : {}),
     ...(avant.mesures_locales_sans_gpu ? { mesures_locales_sans_gpu: avant.mesures_locales_sans_gpu } : {}),
   }, null, 2)}\n`)

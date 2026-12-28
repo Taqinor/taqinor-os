@@ -40,6 +40,7 @@ from decimal import Decimal
 from django.test import SimpleTestCase
 
 from apps.ventes import conceptions_options as co
+from apps.ventes import annexe_schema
 from apps.ventes import electrical_service as es
 
 
@@ -290,18 +291,18 @@ class SchemaElectriqueParOptionTest(SimpleTestCase):
         planche d'hier), batterie dessinée ; aucune étude ⇒ aucun schéma."""
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
-        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
+        svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
         self.assertIn('data-schema="electrique"', svg)
         self.assertIn("Deye", svg)
         self.assertIn("Batterie", svg)
         self.assertNotIn("Huawei", svg)
-        self.assertIn("Battery", es.rendre_schema_electrique_du_devis(devis, langue="en"))
+        self.assertIn("Battery", annexe_schema.rendre_schema_electrique_du_devis(devis, langue="en"))
         sans_etude = _FauxDevis(lignes=[
             _FausseLigne("Panneau PV 710 Wc", 14, produit=_panneau()),
             _FausseLigne("Onduleur réseau 15kW triphasé", 1,
                          produit=_FauxProduit("Onduleur réseau Huawei 15kW")),
         ], roof_layout=_roof(14))
-        self.assertEqual(es.rendre_schema_electrique_du_devis(sans_etude), "")
+        self.assertEqual(annexe_schema.rendre_schema_electrique_du_devis(sans_etude), "")
 
     def test_pompage_sans_onduleur_aucun_document(self):
         devis = _FauxDevis(lignes=[
@@ -441,16 +442,33 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
             self.assertEqual(public["options"]["avec_batterie"]["reseau"]["titre"], "Compteur SRM")
             # Annexe PDF d'un devis ouvert : le schéma EN BLOCS du calepinage
             # (fondateur 02/12/2026), l'ATS sous son nom court de l'écran.
-            svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
+            svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680)
             self.assertIn('data-dessin="blocs"', svg)
             self.assertIn("Inverseur ATS", svg)
             self.assertIn("bascule automatique", svg)
             self.assertIn("Compteur SRM", svg)
             self.assertNotIn("Compteur ONEE", svg)
-            en = es.rendre_schema_electrique_du_devis(devis, langue="en")
+            en = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="en")
             self.assertIn("SRM meter", en)
             # Nom court du jumeau web, coupé sur deux lignes par le dessin.
             self.assertIn("ATS transfer", en)
+
+    def test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin(self):
+        """K1 (fiche ACAL2060) — le dessin montrait quatre organes côté réseau, dont l'ATS ; la liste de la même page
+        en annonçait trois, sans ATS."""
+        from core.electrique.schema_electrique import TITRE_ATS
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        range_ = [dict(ligne) for ligne in devis.electrical_design["bom"]]
+        annexe = annexe_schema.annexe_du_devis(devis, langue="fr", largeur_px=680)
+        self.assertIn("Inverseur ATS", annexe["sld_svg"])
+        bom = annexe["electrical_design"]["bom"]
+        self.assertEqual([li["quantite"] for li in bom if li["designation"] == TITRE_ATS], [1])
+        self.assertEqual(len(bom), len(range_) + 1)
+        coffret = next(li for li in bom if li["designation"].startswith("ARM1"))
+        dessines = len(self._clefs(es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]))
+        self.assertIn("%d organe(s) AC" % dessines, coffret["spec"])
+        self.assertEqual(devis.electrical_design["bom"], range_)  # la conception rangée n'est pas réécrite
 
     def test_devis_ouvert_sans_batterie_aucun_ats(self):
         devis = _FauxDevis(lignes=[
@@ -461,7 +479,8 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         sans = es.schema_electrique_du_devis(devis)["options"]["sans_batterie"]
         self.assertNotIn("ats", self._clefs(sans))
         self.assertEqual(sans["reseau"]["titre"], "Compteur SRM")
-        self.assertNotIn("ATS", es.rendre_schema_electrique_du_devis(devis))
+        self.assertNotIn("ATS", annexe_schema.rendre_schema_electrique_du_devis(devis))
+        self.assertIs(annexe_schema.annexe_du_devis(devis)["electrical_design"], devis.electrical_design)
 
     def test_devis_envoye_le_1er_decembre_non_signe_prend_l_ats_et_le_compteur_srm(self):
         import datetime
@@ -474,7 +493,7 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         self.assertNotIn("ats", self._clefs(options["sans_batterie"]))
         for doc in options.values():
             self.assertEqual(doc["reseau"]["titre"], "Compteur SRM")
-        svg = es.rendre_schema_electrique_du_devis(devis)
+        svg = annexe_schema.rendre_schema_electrique_du_devis(devis)
         self.assertIn("Compteur SRM", svg)
         self.assertNotIn("Compteur ONEE", svg)
 
@@ -490,13 +509,13 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         for doc in options.values():
             self.assertNotIn("ats", self._clefs(doc))
             self.assertEqual(doc["reseau"]["titre"], "Compteur ONEE")
-        svg = es.rendre_schema_electrique_du_devis(devis)
+        svg = annexe_schema.rendre_schema_electrique_du_devis(devis)
         self.assertIn("Compteur ONEE", svg)
         self.assertNotIn("ATS", svg)
         # Le document est celui que rend le composeur sans les options de dessin.
         with mock.patch.object(es, "_options_de_dessin", return_value={}):
             self.assertEqual(es.schema_electrique_du_devis(devis)["options"], options)
-            self.assertEqual(es.rendre_schema_electrique_du_devis(devis), svg)
+            self.assertEqual(annexe_schema.rendre_schema_electrique_du_devis(devis), svg)
 
 
 class AnnexeSchemaEnBlocsTest(SimpleTestCase):
@@ -509,8 +528,8 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         import re
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
-        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
-                                                   hauteur_max_px=400)
+        svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                              hauteur_max_px=400)
         self.assertIn('data-dessin="blocs"', svg)
         self.assertIn('data-schema="electrique"', svg)
         largeur, hauteur = (float(v) for v in re.search(
@@ -529,13 +548,13 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         doc = es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]
         attendu = rendre_schema_electrique_svg(doc, "fr", 680)
-        svg = es.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
-                                                   hauteur_max_px=400)
+        svg = annexe_schema.rendre_schema_electrique_du_devis(devis, langue="fr", largeur_px=680,
+                                                              hauteur_max_px=400)
         self.assertEqual(svg, attendu)
         self.assertNotIn("data-dessin", svg)
         # Non signé (D-ACAL-194) : le même envoi reçoit le schéma en blocs.
         devis.signature = None
-        self.assertIn('data-dessin="blocs"', es.rendre_schema_electrique_du_devis(
+        self.assertIn('data-dessin="blocs"', annexe_schema.rendre_schema_electrique_du_devis(
             devis, langue="fr", largeur_px=680, hauteur_max_px=400))
 
     def test_annexes_par_option_suivent_la_meme_porte(self):
@@ -547,17 +566,17 @@ class AnnexeSchemaEnBlocsTest(SimpleTestCase):
         devis.date_envoi = datetime.datetime(2026, 12, 2, 9, 0)      # envoyé le jour de la règle
         devis.regles_calcul = 14  # envoyé avant le go : reste au 14 (migration 0165)
         co.figer_conceptions_des_options(devis)
-        ouvertes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        ouvertes = annexe_schema.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
         self.assertEqual(len(ouvertes), 2)
         for entree in ouvertes:
             self.assertIn('data-dessin="blocs"', entree["sld_svg"])
         devis.date_envoi = datetime.datetime(2026, 12, 1, 18, 0)     # envoyé la veille
         devis.signature = None                                       # non signé : blocs (D-ACAL-194)
-        for entree in es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400):
+        for entree in annexe_schema.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400):
             self.assertIn('data-dessin="blocs"', entree["sld_svg"])
         devis.signature = object()                                   # signé avant le retrait
         documents = es.schema_electrique_du_devis(devis)["options"]
-        anciennes = es.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
+        anciennes = annexe_schema.annexes_par_option(devis, langue="fr", largeur_px=680, hauteur_max_px=400)
         self.assertEqual(len(anciennes), 2)
         for entree in anciennes:
             self.assertEqual(entree["sld_svg"],
@@ -643,7 +662,7 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
         doc = es.schema_electrique_du_devis(devis, avec_calepinage=False)["options"]["sans_batterie"]
         a, b, c = self._avec_calepinage(self._plan(dict(doc, onduleurs=doc["onduleurs"])))
         with a, b, c:
-            self.assertEqual(es.rendre_schema_electrique_du_devis(devis), "")
+            self.assertEqual(annexe_schema.rendre_schema_electrique_du_devis(devis), "")
             documents = {"sans_batterie": dict(doc), "avec_batterie": None}
             es._chaines_du_calepinage(devis, documents)
         self.assertEqual(documents["sans_batterie"]["source"], "lignes_devis")
@@ -677,7 +696,7 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
         design, empreinte = devis.electrical_design, devis.electrical_design_hash
-        avant, annexe = copy.deepcopy(design), es.rendre_schema_electrique_du_devis(devis)
+        avant, annexe = copy.deepcopy(design), annexe_schema.rendre_schema_electrique_du_devis(devis)
         devis.statut, devis.clauses_appliquees = "envoye", []
         figees = co.figer_conceptions_des_options(devis)
         self.assertEqual(set(figees), {"sans_batterie"})            # « avec » = electrical_design
@@ -696,7 +715,7 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
         self.assertEqual(avec["batterie"]["unites"], 1)
         for doc in (sans, avec):
             self.assertEqual(doc["cote_reseau"], {"etat": "calcule", "motif": None})
-        self.assertEqual(es.rendre_schema_electrique_du_devis(devis), annexe)
+        self.assertEqual(annexe_schema.rendre_schema_electrique_du_devis(devis), annexe)
         # Correction sans changement d'entrée : la conception rangée est gardée telle quelle.
         rangee = devis.clauses_appliquees[0]["options"]["sans_batterie"]
         self.assertIs(co.figer_conceptions_des_options(devis, garder=True)["sans_batterie"], rangee)
@@ -764,18 +783,21 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
         devis = _devis_deux_options_servables()
         es.build_electrical_design(devis)
         devis.statut, devis.clauses_appliquees = "envoye", []
-        self.assertEqual(es.annexes_par_option(devis), [])            # envoyé avant la règle
+        self.assertEqual(annexe_schema.annexes_par_option(devis), [])            # envoyé avant la règle
         co.figer_conceptions_des_options(devis)
-        sans, avec = es.annexes_par_option(devis, langue="fr", largeur_px=680)
+        sans, avec = annexe_schema.annexes_par_option(devis, langue="fr", largeur_px=680)
         self.assertEqual((sans["option"], avec["option"]), ("sans_batterie", "avec_batterie"))
-        self.assertIs(avec["electrical_design"], devis.electrical_design)
+        # K1 (lot 93) — la même conception, avec la ligne de l'ATS dessiné au-dessus ; la rangée n'est pas touchée.
+        self.assertEqual(len(avec["electrical_design"]["bom"]), len(devis.electrical_design["bom"]) + 1)
+        self.assertEqual({k: v for k, v in avec["electrical_design"].items() if k != "bom"},
+                         {k: v for k, v in devis.electrical_design.items() if k != "bom"})
         self.assertIs(sans["electrical_design"], co._conceptions_figees(devis)["sans_batterie"]["design"])
         self.assertIn("Huawei", sans["sld_svg"])
         self.assertNotIn("Batterie", sans["sld_svg"])
         self.assertIn("Deye", avec["sld_svg"])
         self.assertIn("Batterie", avec["sld_svg"])
         devis.statut = "brouillon"
-        self.assertEqual(es.annexes_par_option(devis), [])
+        self.assertEqual(annexe_schema.annexes_par_option(devis), [])
 
     def test_d_acal_158_option_a_un_autre_nombre_de_panneaux_non_rangee(self):
         """Revue D-ACAL-158 (2) — 30 panneaux posés au toit, l'option « sans » en

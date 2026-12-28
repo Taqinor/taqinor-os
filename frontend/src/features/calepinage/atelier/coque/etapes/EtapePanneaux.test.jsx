@@ -264,7 +264,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const zone = () => document.querySelector('[data-zone="depart-hors-defaut"]')
     await waitFor(() => expect(zone()?.textContent).toBe(servi.module_de_depart.explication))
     // ACAL1835 — dite SOUS les cartes de taille, jamais entre le choix du panneau et elles.
-    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })); try { rendre(); await waitFor(() => expect([zone()?.tagName, zone()?.querySelector('summary').textContent, zone()?.querySelector('p').textContent]).toEqual(['DETAILS', 'Panneau par défaut non retenu : pourquoi ?', servi.module_de_depart.explication])) } finally { vi.unstubAllGlobals() } // L93 (ACAL1835) : tablette, une ligne
   })
 
   it('D-ACAL-169 (rejeu 2) — le départ est le panneau par défaut (explication nulle) : aucune ligne', async () => {
@@ -1373,15 +1373,16 @@ describe('étape Panneaux — sur la carte', () => {
   it.each([
     ['0.97', '1', 'accès solaire 97 %plein soleil 100 %', true],
     ['0.93', '0.93', 'tous les panneaux : accès solaire 93 %', false],
-  ])('ACAL2088 — légende chiffrée, plage %s → %s', (accesMin, accesMax, texte, rampeEntiere) => {
-    choisirPaletteAcces('atelier')
+    ['0.9', '1', 'OmbragéAccès solaire des panneaux : de 90 % à 100 %Plein soleil', true, true], // lot 91 (P1) — Tablette.dc.html
+  ])('ACAL2088 — légende chiffrée, plage %s → %s', (accesMin, accesMax, texte, rampeEntiere, tablette = false) => {
+    choisirPaletteAcces('atelier'); if (tablette) vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
     monterConstructeur({ carte: true })
     Object.assign(document.getElementById('rp9-heatmap-toggle').dataset, { accesMin, accesMax })
     // La pose enregistrée sert d'autres valeurs : la plage publiée (celle qui teinte) l'emporte.
     rendre({ builderApi: { serializeLayout: () => ({ zones: [{ geometry: { panels: [{}, {}], solarAccess: { values: [0.2, 0.4] } } }] }) } })
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     expect(bloc).toHaveTextContent(texte)
-    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(31, 59, 115) 0%')).toBe(rampeEntiere)
+    expect(bloc.querySelector('.cal-pan-degrade').style.background.includes('rgb(0, 34, 78) 0%')).toBe(rampeEntiere); vi.unstubAllGlobals()
   })
 
   it('ACAL1501 — puce : la production servie avant simulation se dit « estimation, hors ombres proches », celle d’une simulation complète « simulation »', async () => {
@@ -1423,13 +1424,13 @@ describe('étape Panneaux — sur la carte', () => {
   })
 
   it('puce : production PUBLIÉE fraîche et complète → le libellé de l’étape Résultats, jamais « estimation »', async () => {
-    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524 }, // Rejeu 24 — la part de Résultats
+    servir({ resultat: { simule: true, simulation_perimee: false, autoconsommation: { taux_couverture: 0.524, energie: { production_kwh: 52695, consommation_kwh: 40000 } }, // Rejeu 24 — la part de Résultats
       production: { total: { p50_kwh: 52695, kwc: 25.56, complete: true } }, pose: { total_modules: 36, kwc: 25.56 } } })
-    monterConstructeur({ panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
+    monterConstructeur({ besoin: '400', lePlus: true, tiennent: 36, panneaux: '36 × 710 W', kwc: '25,56 kWc', prod: '39 255 kWh/an', cover: '590 %' })
     rendre()
     const puce = within(noeudCarte).getByTestId('cal-sur-carte-resume')
     await waitFor(() => expect(puce).toHaveTextContent('Production la première année'))
-    for (const t of ['52 695 kWh', '36', '25,56 kWc']) expect(puce).toHaveTextContent(t)
+    for (const [ou, t] of [[puce, '52 695 kWh'], [puce, '36'], [puce, '25,56 kWc'], [screen.getByTestId('cal-panneaux-option-max'), /^Le plus de panneauxdépasse la consommation36 panneaux · 25,56 kWc$/]]) expect(ou).toHaveTextContent(t) // L93 (ACAL1835) : la phrase de la maquette
     expect(puce).not.toHaveTextContent('39 255') // l'estimation du navigateur n'est plus dite à côté
     expect(puce).toHaveTextContent('De la consommation52 %') // ACAL2028 : LE chiffre de la tuile des Résultats, jamais 590 %
     expect(puce).not.toHaveTextContent('estimation')
@@ -1824,12 +1825,11 @@ describe('étape Panneaux — sur la carte', () => {
     rendre()
     const bloc = within(noeudCarte).getByTestId('cal-carte-soleil')
     const titre = within(bloc).getByRole('button', { name: 'Ensoleillement de chaque panneau' })
-    expect(bloc).toHaveTextContent('Ombragé')
-    expect(bloc).toHaveTextContent('Plein soleil')
+    for (const mot of ['Ombragé', 'Plein soleil']) expect(bloc).toHaveTextContent(mot)
     // la rampe de la maquette (palette « atelier » posée par l'écran), lue de la MÊME fonction que la carte
     const fond = bloc.querySelector('.cal-pan-degrade').style.background
-    expect(fond).toContain('rgb(31, 59, 115) 0%')
-    expect(fond).toContain('rgb(245, 158, 11) 100%')
+    expect(fond).toContain('rgb(0, 34, 78) 0%')
+    expect(fond).toContain('rgb(254, 232, 56) 100%')
     expect(bloc).not.toHaveTextContent('Touchez le titre')
     fireEvent.click(titre)
     expect(carte).toHaveBeenCalledTimes(1)

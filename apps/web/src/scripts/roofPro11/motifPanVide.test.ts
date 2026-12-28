@@ -417,3 +417,41 @@ describe('ACAL2164 — la carte de variante et les notes de pose à un seul pann
     expect([motPanneaux(1), motPanneaux(2), motPoses(1), motPoses(0), motPoses(2)]).toEqual(['panneau', 'panneaux', 'posé', 'posé', 'posés']);
   });
 });
+
+// L92M (M6) — le même pan 3 × 1,5 m en TOIT EN PENTE : l'écran disait « seuls 0 tiennent en pente (toit ou obstacles) » sans nommer
+// le retrait. Même phrase que le toit plat, avec les mètres vus du ciel ; un pan qui porte des panneaux n'a aucun motif.
+describe('L92M (M6) — toit en pente sans panneau : la note nomme le retrait en cause', () => {
+  const resoudre = (l: number, p: number, retrait: number, besoin = 6) => {
+    const g = globalThis as unknown as { document?: Document };
+    const avant = g.document;
+    g.document = new JSDOM('<!doctype html><body><p id="rp9-need-note"></p><p id="rp9-pitched-note"></p><p id="rp9-reco-why"></p></body>').window.document;
+    semerMotifsDepuisDocument({});
+    try {
+      const { ctx, deps } = montagePlat(rectRing(l, p), { chiffrage: null, rendementPvgis: null }, besoin);
+      Object.assign(ctx, { roofType: 'pitched', pitchDeg: 20, facingAzimuthDeg: 180, pitchedYieldCache: new Map(), pitchedLocks: { margin: 'keep' } });
+      const retraits = { lateralM: retrait, extremityM: retrait, parapetM: retrait, jointM: 0 };
+      createOptimizer(ctx, { ...deps, setbacksOf: () => retraits } as unknown as Parameters<typeof createOptimizer>[1]).liveResolvePitched();
+      const doc: Record<string, unknown> = { zones: [{ id: 'z1', geometry: { count: 0 } }] };
+      ecrireMotifsDansDocument(doc);
+      const lire = (id: string) => g.document!.getElementById(id)!.textContent ?? '';
+      return { note: lire('rp9-need-note'), notePan: lire('rp9-pitched-note'), carte: lire('rp9-reco-why'), motif: (doc.motifsPansVides as Record<string, { code: string }> | undefined)?.z1 };
+    } finally { g.document = avant; semerMotifsDepuisDocument({}); }
+  };
+  const PHRASE = /Aucun module : le retrait de rive \(0,80 m de chaque côté\) ne laisse que 0,00 m sur 1,50 m de large, et le panneau en demande au moins 1,22 m \(son petit côté, vu du ciel\)/;
+  it('retrait 0,80 m : les deux notes disent la même cause, notée au document quand un besoin est fixé', () => {
+    const avec = resoudre(3, 1.5, 0.8);
+    expect(avec.note).toMatch(PHRASE);
+    expect(avec.notePan).toMatch(PHRASE);
+    expect(avec.motif?.code).toBe('retrait_rive');
+    const sans = resoudre(3, 1.5, 0.8, 0);
+    expect(sans.note).toMatch(PHRASE);
+    expect(sans.motif).toBeUndefined();
+  });
+  it('un pan 10 × 8 m porte des panneaux : aucune cause dite ni notée', () => {
+    const plein = resoudre(10, 8, 0.8);
+    expect(plein.note + plein.notePan).not.toContain('Aucun module');
+    expect(plein.motif).toBeUndefined();
+    // M5 — sans PVGIS, la carte nomme la table de secours, jamais « table committée » (mot de développeur).
+    expect(plein.carte).toContain('(production estimée · table de secours — PVGIS indisponible)');
+  });
+});

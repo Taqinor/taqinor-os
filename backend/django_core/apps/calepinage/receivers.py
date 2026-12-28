@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import logging
 
+from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from core.events import (
@@ -30,6 +31,7 @@ from core.events import (
     lead_trace_toit_recu, revision_abandonnee,
 )
 
+from .services.jugement_simulation import programmer_jugement
 from .services.versions import (
     LIBELLE_VERSION_ENVOYEE as _LIBELLE_VERSION_ENVOYEE,
 )
@@ -247,3 +249,55 @@ def reprise_du_trace_au_renvoi(sender, lead=None, company=None, **kwargs):
     échouer le webhook.
     """
     reprise_du_trace_public(sender, lead=lead, company=company, **kwargs)
+
+
+# ── ACAL2173 (D-ACAL-395) — ce qui peut changer le matériel d'une simulation, donc son verdict ──────────────────
+# Des noms (« app.Modele »), jamais un import : la frontière entre applications tient. Le jugement part après la
+# validation, hors de la requête ; un ``update()`` en masse n'émet aucun signal : la passe de nuit le rattrape.
+def _societes_du_catalogue(objet):
+    """La société du produit ; un produit sans société (catalogue commun) concerne toutes celles qui simulent."""
+    from .models import Calepinage
+
+    if objet.company_id:
+        return [objet.company_id]
+    return list(Calepinage.objects.order_by().values_list('company_id', flat=True).distinct())
+
+
+def _rejuger_apres_un_produit(sender, instance, raw=False, **kwargs):
+    if not raw:
+        for societe in _societes_du_catalogue(instance):
+            programmer_jugement(societe, si_catalogue_change=True)
+
+
+def _rejuger_apres_un_reglage_du_catalogue(sender, instance, raw=False, **kwargs):
+    if not raw:
+        for societe in _societes_du_catalogue(instance):
+            programmer_jugement(societe)
+
+
+def _rejuger_apres_un_lead(sender, instance, raw=False, **kwargs):
+    if not raw:
+        programmer_jugement(instance.company_id, lead_id=instance.pk)
+
+
+def _rejuger_apres_un_devis(sender, instance, raw=False, **kwargs):
+    if not raw:
+        programmer_jugement(instance.company_id, devis_id=instance.pk)
+
+
+def _rejuger_apres_une_conception(sender, instance, raw=False, **kwargs):
+    porteur = {'lead_id': instance.lead_id} if instance.lead_id else {'calepinage_id': instance.calepinage_id}
+    if not raw and any(porteur.values()):
+        programmer_jugement(instance.company_id, **porteur)
+
+
+for _abonne, _emetteurs in ((_rejuger_apres_un_produit, ('stock.Produit',)),
+                            (_rejuger_apres_un_reglage_du_catalogue,
+                             ('stock.FicheTechnique', 'ventes.ParametresGammes')),
+                            (_rejuger_apres_un_lead, ('crm.Lead',)),
+                            (_rejuger_apres_un_devis, ('ventes.Devis',)),
+                            (_rejuger_apres_une_conception, ('ventes.ConceptionLead',))):
+    for _emetteur in _emetteurs:
+        post_save.connect(_abonne, sender=_emetteur, dispatch_uid='calepinage_rejuger:%s' % _emetteur)
+        if _emetteur.startswith('stock.'):
+            post_delete.connect(_abonne, sender=_emetteur, dispatch_uid='calepinage_rejuger_retrait:%s' % _emetteur)
