@@ -438,3 +438,48 @@ def coords_depuis_adresse(adresse, ville=''):
             lat, lng = coords
             return (Decimal(str(lat)), Decimal(str(lng)), 'ville')
     return None
+
+
+#: Emprise Maroc + Sahara (bornes comprises) : latitude, puis longitude.
+EMPRISE_MAROC_LAT = (20.0, 36.5)
+EMPRISE_MAROC_LNG = (-17.5, -0.9)
+
+
+def dans_emprise_maroc(lat, lng):
+    """Le point tombe-t-il dans l'emprise Maroc + Sahara ?"""
+    return (EMPRISE_MAROC_LAT[0] <= lat <= EMPRISE_MAROC_LAT[1]
+            and EMPRISE_MAROC_LNG[0] <= lng <= EMPRISE_MAROC_LNG[1])
+
+
+def villes_proches_du_repere(data, ville, resultat):
+    """VREF — ``(position, proches, gps_hors_zone)`` de l'écran-carte : GPS
+    fourni, sinon coordonnées de la ville reconnue, sinon géocodage."""
+    from apps.parametres.villes_resolution import villes_proches
+
+    position = None
+    proches = []
+    gps_hors_zone = False
+    try:
+        lat = float(data.get('gps_lat'))
+        lng = float(data.get('gps_lng'))
+        # Garde de PLAUSIBILITÉ (incident 08/09 : un GPS de test à
+        # 19.59/-30.61 — plein Atlantique — rendait « Bir Ghandouz,
+        # 1 466 km » comme ville la plus proche). Hors de l'emprise
+        # Maroc + Sahara, le repère est IGNORÉ et signalé — jamais
+        # une liste de villes calculée depuis un point absurde.
+        if dans_emprise_maroc(lat, lng):
+            position = (lat, lng)
+        elif -90 <= lat <= 90 and -180 <= lng <= 180:
+            gps_hors_zone = True
+    except (TypeError, ValueError):
+        position = None
+    if position is None and resultat['coords']:
+        position = (float(resultat['coords'][0]),
+                    float(resultat['coords'][1]))
+    if position is None and ville:
+        geo = coords_depuis_adresse(ville)
+        if geo:
+            position = (float(geo[0]), float(geo[1]))
+    if position:
+        proches = villes_proches(position[0], position[1])
+    return position, proches, gps_hors_zone

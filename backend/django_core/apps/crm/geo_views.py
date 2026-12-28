@@ -98,8 +98,9 @@ class LeadGeoMixin:
         sinon du géocodage de la ville tapée (Nominatim, repli gazetier).
         ``statut`` ∈ exacte/corrigee/ambigue/inconnue ; ``proches`` liste
         les villes ERP triées par distance (vide sans position)."""
-        from apps.parametres.villes_resolution import (
-            resoudre_ville, villes_proches)
+        from apps.parametres.villes_resolution import resoudre_ville
+
+        from .geolocalisation import villes_proches_du_repere
         ville = corps_lu(request, CORPS_VILLE_STATUT).get('ville', '').strip()
         resultat = resoudre_ville(ville)
         position = None
@@ -108,30 +109,8 @@ class LeadGeoMixin:
         # ``proches: true`` = l'écran-carte (dialogue) ; le simple contrôle
         # de statut (débouncé à la frappe) reste PUR — aucun géocodage réseau.
         if booleen_param(request.data, 'proches', nul_refuse=True):
-            try:
-                lat = float(request.data.get('gps_lat'))
-                lng = float(request.data.get('gps_lng'))
-                # Garde de PLAUSIBILITÉ (incident 08/09 : un GPS de test à
-                # 19.59/-30.61 — plein Atlantique — rendait « Bir Ghandouz,
-                # 1 466 km » comme ville la plus proche). Hors de l'emprise
-                # Maroc + Sahara, le repère est IGNORÉ et signalé — jamais
-                # une liste de villes calculée depuis un point absurde.
-                if 20.0 <= lat <= 36.5 and -17.5 <= lng <= -0.9:
-                    position = (lat, lng)
-                elif -90 <= lat <= 90 and -180 <= lng <= 180:
-                    gps_hors_zone = True
-            except (TypeError, ValueError):
-                position = None
-            if position is None and resultat['coords']:
-                position = (float(resultat['coords'][0]),
-                            float(resultat['coords'][1]))
-            if position is None and ville:
-                from .geolocalisation import coords_depuis_adresse
-                geo = coords_depuis_adresse(ville)
-                if geo:
-                    position = (float(geo[0]), float(geo[1]))
-            if position:
-                proches = villes_proches(position[0], position[1])
+            position, proches, gps_hors_zone = villes_proches_du_repere(
+                request.data, ville, resultat)
         return Response({
             'statut': resultat['statut'],
             'ville_canonique': resultat['ville'],
