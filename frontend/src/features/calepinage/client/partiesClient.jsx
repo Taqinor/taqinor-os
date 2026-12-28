@@ -140,7 +140,7 @@ export function PuceProjet({ titre, sousTitre }) {
 function Mentions({ tuiles, ville, sansDevis = false }) {
   const miseAJour = tuiles.find((t) => t.cle === 'miseajour')
   const kwh = tuiles.find((t) => t.cle === 'kwh')
-  // ACAL1314 — sans devis lié, « Les montants figurent dans le devis » renvoyait à un devis qui n'existe pas.
+  // ACAL1314 — sans devis lié (ou pas encore trouvé : rien n'est affirmé pendant la recherche, L93), « Les montants figurent dans le devis » renvoyait à un devis qui n'existe pas.
   const montants = sansDevis ? '' : ' Les montants figurent dans le devis.'
   const lieu = ville ? ` à ${ville}` : ''
   return (

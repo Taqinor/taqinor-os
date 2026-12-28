@@ -3022,13 +3022,13 @@
   background: var(--color-encre);
   color: var(--app-tile-glyph);
   overflow: hidden;
-  box-shadow: 0 16px 36px color-mix(in srgb, var(--color-encre) 30%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--app-tile-glyph) 9%, transparent);
+  box-shadow: 0 16px 36px color-mix(in srgb, var(--color-encre) 30%, transparent);
 }
 .cal-client-nuit::before {
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 88% 0%, color-mix(in srgb, var(--cal-action) 24%, transparent), transparent 58%);
+  background: radial-gradient(70% 70% at 94% 0%, color-mix(in srgb, var(--cal-action) 30%, transparent), color-mix(in srgb, var(--cal-action) 4%, transparent) 60%, transparent);
   pointer-events: none;
 }
 .cal-client-nuit > * { position: relative; }
@@ -3048,7 +3048,7 @@
   font-weight: 600;
 }
 .cal-client-pilule i { width: 6px; height: 6px; border-radius: 3px; background: var(--cal-action); }
-.cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); line-height: 1.3; color: var(--cal-bulle-texte); }
+.cal-client-marine-unite { margin-top: 6px; font: 500 0.9375rem var(--font-brand); line-height: 1.3; color: var(--cal-nuit-libelle); }
 .cal-client-marine-filet { height: 1px; margin: 12px 0; border: 0; background: color-mix(in srgb, var(--app-tile-glyph) 12%, transparent); }
 /* ACAL1837 / ACAL1838 — deux moitiés ; un libellé long (« …, sans la batterie du devis ») élargit sa colonne : deux lignes, pas trois. */
 .cal-client-marine-grille { display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(calc(50% - 7px), max-content); gap: 14px; }
@@ -3056,8 +3056,8 @@
 .cal-client-marine-valeur { font: 700 1.875rem/1 var(--cal-police-titre, var(--font-display)); letter-spacing: -0.02em; white-space: nowrap; }
 /* Une valeur en mots (« calcul en cours ») passe à la ligne : jamais tronquée à 390 px. */
 .cal-client-marine-valeur-texte { white-space: normal; font-size: 1.25rem; line-height: 1.15; }
-.cal-client-marine-valeur small { font: 500 1rem var(--font-brand); line-height: 1; letter-spacing: 0; color: var(--cal-bulle-texte); }
-.cal-client-marine-libelle { font-size: 0.875rem; line-height: 1.3; color: var(--cal-bulle-texte); }
+.cal-client-marine-valeur small { font: 500 1rem var(--font-brand); line-height: 1; letter-spacing: 0; color: var(--cal-nuit-libelle); }
+.cal-client-marine-libelle { font-size: 0.875rem; line-height: 1.3; color: var(--cal-nuit-libelle); }
 /* L92M (ACAL1837) — une mention seule garde les deux lignes de la maquette : la feuille ne glisse pas (haut à y 426). */
 .cal-client-nuit + .cal-client-mention:last-child { min-height: 3em; }
 .cal-client-mention { margin: 0; padding: 0 4px; font-size: 0.75rem; line-height: 1.5; color: var(--cal-texte-2); }
@@ -3100,8 +3100,9 @@
     backdrop-filter: var(--cal-flou);
     box-shadow: 0 22px 54px color-mix(in srgb, var(--color-encre) 36%, transparent);
   }
+  .cal-client-nuit::before { content: none; } /* L93 — Presentation : carte unie */
   .cal-client-marine-tete { display: contents; }
-  .cal-client-marine-sur { order: 0; font-size: 0.875rem; line-height: 1.3; font-weight: 500; color: var(--cal-bulle-texte); }
+  .cal-client-marine-sur { order: 0; font-size: 0.875rem; line-height: 1.3; font-weight: 500; color: var(--cal-nuit-libelle); }
   .cal-client-marine-gros { order: 1; margin-top: 4px; font-size: 4.5rem; letter-spacing: -0.03em; }
   .cal-client-marine-unite { order: 2; margin-top: 6px; font-size: 1.125rem; }
   .cal-client-pilule { order: 3; align-self: flex-start; height: 26px; margin-top: 14px; padding: 0 11px; border-radius: 13px; }
@@ -3112,7 +3113,7 @@
   .cal-client-marine-valeur-texte { font-size: 1.25rem; }
   .cal-client-marine-valeur small { font-size: 1.25rem; }
   .cal-client-marine-mentions { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
-  .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-bulle-texte); }
+  .cal-client-nuit .cal-client-mention { padding: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--cal-nuit-mention); }
   .cal-client-soleil-reperes { display: flex; justify-content: space-between; margin-top: 10px; font-size: 0.75rem; color: var(--cal-texte-3); }
   .cal-client-soleil-reperes span[data-courant] { font-weight: 700; color: var(--cal-texte-1); }
 }

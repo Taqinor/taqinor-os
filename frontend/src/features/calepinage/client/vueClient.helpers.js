@@ -382,7 +382,8 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
       || (contexte ? `Calepinage ${id}` : ''),
     ville,
     // J1 — l'orientation seulement si elle est certaine (face servie de chaque pan), jamais le nom d'un pan.
-    sousTitre: [ville, ok ? orientationToit(document) : ''].filter(Boolean).join(' · '),
+    // L93 — avec la ville seulement une fois le contexte lu : « pan sud » seul, sans nom ni ville, ne disait rien.
+    sousTitre: [ville, ok && contexte ? orientationToit(document) : ''].filter(Boolean).join(' · '),
     reessayer,
   }
 }

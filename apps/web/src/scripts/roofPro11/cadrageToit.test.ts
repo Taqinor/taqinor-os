@@ -174,6 +174,15 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     expect(v.y0).toBeGreaterThanOrEqual(112); // le faîtage n'est pas sous la pastille
     }
   });
+  it.each([[1440, 900, 400, 0.66], [390, 450, 0, 0.84]])('L93 (ACAL1838) — `largeurMax` : un bâtiment long à %i × %i ne dépasse pas sa part de la largeur libre', (l, h, droite, max) => {
+    const { map, boite } = carteInclinee(l, h);
+    const pan = rect(-7.62, 33.59, 40, 9);
+    cadrerToit(map, { ...sources([pan]), volume: () => pan.map(([lng, lat]) => [lng, lat, 6] as const) },
+      { zoomMax: 22, part: 0.9, cielPx: droite ? 110 : 0, largeurMax: max, margesPx: { haut: 100, gauche: 0, droite, bas: 104 } });
+    const v = boite(pan, 6);
+    expect((v.x1 - v.x0) / (l - droite)).toBeLessThanOrEqual(max + 0.005);
+    expect((v.x1 - v.x0) / (l - droite)).toBeGreaterThanOrEqual(max - 0.05);
+  });
   it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
     const { map, boite } = carteInclinee(1440, 900);
     cadrerToit(map, avecHauteur(9.4), { zoomMax: 22, part: 0.95, cielPx: 0, margesPx: { haut: 0, gauche: 0, droite: 0, bas: 0 } });

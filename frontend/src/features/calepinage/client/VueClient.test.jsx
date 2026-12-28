@@ -411,7 +411,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84 }),
+      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, largeurMax: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
@@ -510,6 +510,19 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(clicEte).toHaveBeenCalledTimes(1))
+  })
+
+  it('L93 (ACAL1837) — « 21 juin · 12 h » et « Été » dès l’ouverture, avant que la 3D soit prête', async () => {
+    api.layout.mockResolvedValue({ data: {
+      roof_layout: { zones: [ZONE], activeAreaId: 'z1', scene: { sunDay: 355, sunHour: 12 } }, empreinte_document: 'e',
+    } })
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation: vi.fn(() => true), cadrerToit: vi.fn(() => true) }) // jamais prête
+    rendre({ webgl: true })
+    const barre = await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
+    expect(barre).toHaveTextContent('21 juin · 12 h')
+    expect(within(barre).getByRole('button', { name: 'Été' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(barre).getByRole('button', { name: 'Hiver' })) // un geste rend la main au vrai état
+    expect(barre).not.toHaveTextContent('21 juin')
   })
 
   it('J1 — un instant CHOISI par le commercial est gardé (aucun Été posé d’office)', async () => {
@@ -1436,6 +1449,20 @@ describe('ACAL1837 — la mention des montants sans kWh servi', () => {
     render(<TuilesClient tuiles={[{ cle: 'kwh', valeur: '9 000', libelle: 'kWh la première année', nature: 'simulation' }]} ville="" />)
     expect(screen.queryByTestId('client-mention-montants')).toBeNull()
     expect(screen.getAllByText(/Les montants figurent dans le devis/)).toHaveLength(1)
+  })
+})
+
+describe('L93 — « Les montants figurent dans le devis » seulement une fois le devis trouvé', () => {
+  it('pendant la recherche du devis : rien n’est affirmé ; devis trouvé : la phrase ; aucun devis : jamais', async () => {
+    let repondre
+    api.designContext.mockReturnValue(new Promise((r) => { repondre = r }))
+    const servi = contexteAvec(CHIFFRAGE)
+    rendre()
+    await waitFor(() => expect(screen.getByTestId('client-lien-raison-courte')).toHaveTextContent('Recherche du devis…'))
+    await screen.findByTestId('client-tuiles')
+    expect(document.body.textContent).not.toContain('montants figurent dans le devis')
+    await act(async () => { repondre(servi) })
+    expect(await screen.findByText(/Les montants figurent dans le devis\./)).toBeInTheDocument()
   })
 })
 
