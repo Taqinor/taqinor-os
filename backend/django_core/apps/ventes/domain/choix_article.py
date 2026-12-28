@@ -153,7 +153,7 @@ def ecart_avec_onduleur(devis, calepinage, pose, a_jour, dit):
     if (getattr(devis, 'statut', None) != 'brouillon' or a_jour is None
             or getattr(devis, 'mode_installation', None) == 'agricole'):
         return dit
-    from apps.calepinage.services.publication_unique import une_publication_par_dossier
+    from apps.ventes.conception.porte_calepinage import une_publication_par_dossier
 
     with une_publication_par_dossier():
         juge = _onduleur_juge(devis, calepinage, pose)
