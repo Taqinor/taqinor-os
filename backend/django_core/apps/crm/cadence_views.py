@@ -326,7 +326,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         courte = file_suivi.reponse_courte(request, lead_id, owner)
-        if courte is not None:
+        if courte:
             return Response(courte)
         exemples, qs = self.touches_listees(lead_id, owner)
         complete, rangee = request.query_params.get('scope') == 'all', None
