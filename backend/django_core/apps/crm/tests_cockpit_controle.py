@@ -1826,6 +1826,43 @@ class RefusTests(_Base):
         self.assertEqual(resp.data['owner'], self.acteur.pk)
 
 
+class SchemaDuControleTests(_Base):
+    """Le schéma servi dit exactement ce que la route accepte (api-fuzz)."""
+
+    def _parametres(self):
+        from django.urls import include, path
+        from drf_spectacular.generators import SchemaGenerator
+
+        from apps.crm import urls as crm_urls
+
+        schema = SchemaGenerator(patterns=[
+            path('api/django/crm/', include(crm_urls)),
+        ]).get_schema(request=None, public=True)
+        operation = schema['paths'][URL]['get']
+        return {p['name']: p['schema'] for p in operation['parameters']}
+
+    def test_les_bornes_publiees_sont_celles_de_la_vue(self):
+        from .controle_listes import LISTES
+
+        publies = self._parametres()
+        entier = publies['page']['anyOf'][0]
+        self.assertEqual(
+            (entier['type'], entier['minimum'], entier['maximum']),
+            ('integer', 1, 10 ** 18 - 1))
+        self.assertEqual(sorted(publies['jours']['enum']), [7, 14, 30])
+        self.assertEqual(publies['owner']['minimum'], 1)
+        self.assertEqual(sorted(publies['liste']['enum']), sorted(LISTES))
+
+    def test_la_vue_refuse_ce_que_le_schema_exclut(self):
+        for page in ('0', '-1', str(10 ** 18)):
+            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
+            self.assertEqual(resp.status_code, 400, page)
+            self.assertIn('page', resp.data['erreurs'], page)
+        for page in ('1', str(10 ** 18 - 1), ''):
+            resp = self.api.get(URL, {'liste': 'en_retard', 'page': page})
+            self.assertEqual(resp.status_code, 200, page)
+
+
 class ListeDerriereLeNombreTests(_Base):
     """L5S-068 — ``?liste=<clé>`` rend les lignes d'un nombre, 50 à la fois."""
 

@@ -28,7 +28,7 @@ from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
 from . import file_suivi
 from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
-from .controle_listes import LISTES
+from .controle_listes import LISTES, MESSAGE_PAGE
 from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
@@ -534,7 +534,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
     @extend_schema(parameters=[sd.param('jours', OpenApiTypes.INT, enum=[7, 14, 30]), sd.P_OWNER_ID,
                                sd.param('segment', enum=[*SEGMENTS_ADMIS]),
                                sd.param('liste', enum=[*LISTES]),
-                               sd.param('page', OpenApiTypes.INT)],
+                               sd.param_entier_borne('page', 1, 10 ** 18 - 1, MESSAGE_PAGE)],
                    responses=inline_serializer('CrmControleSuivi', {
                        'periode_jours': serializers.IntegerField(),
                        'owner': serializers.IntegerField(allow_null=True),
