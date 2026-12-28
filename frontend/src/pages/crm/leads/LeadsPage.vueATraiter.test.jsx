@@ -1,7 +1,7 @@
 /* Nouveau fichier car : aucun test ne montait la page sur sa vue d'ouverture
    « À traiter » pour y demander des leads qu'elle masque (les parcours existants
    passent par `?view=liste`, sans vue d'urgence). */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
@@ -408,5 +408,20 @@ describe('« Exporter » envoie les leads que l’écran courant annonce', () =>
     await userEvent.click(await screen.findByRole('menuitem', { name: /^Exporter/ }))
     await waitFor(() => expect(crmApi.exportLeadsXlsx).toHaveBeenCalledTimes(1))
     expect([...crmApi.exportLeadsXlsx.mock.calls[0][0]].sort()).toEqual(ids)
+  })
+})
+
+describe('la date du bandeau est celle du Maroc', () => {
+  afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs() })
+
+  it('poste à l’heure de Kiribati, déjà le lendemain : le bandeau reste au 28 décembre', async () => {
+    vi.stubEnv('TZ', 'Pacific/Kiritimati')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-28T13:00:00Z'))
+    expect(new Date().getDate()).toBe(29)
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: '/crm/leads?view=liste' })
+    await montre('Alpha')
+    expect(document.querySelector('.lp-bandeau-date')).toHaveTextContent('Lundi 28 décembre')
   })
 })

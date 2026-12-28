@@ -21,14 +21,15 @@ import {
   LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
+import { dateDuJourMaroc } from '../../../lib/dateLocale'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
 import BulkActionBar from './BulkActionBar'
 
-// « Mercredi 30 décembre » : la date du jour, écrite dans le bandeau.
+// « Mercredi 30 décembre » : le jour du Maroc (celui des groupes d'urgence).
 function dateDuJour() {
-  const texte = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const texte = dateDuJourMaroc().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
   return texte.charAt(0).toUpperCase() + texte.slice(1)
 }
 
