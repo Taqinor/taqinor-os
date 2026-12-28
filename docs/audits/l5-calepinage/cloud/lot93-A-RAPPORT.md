@@ -128,6 +128,7 @@ La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-
 
 ## Tests
 
+- **E2 :** les sept modules qui touchent la mise à jour d'un devis et la version suivante, 313 sur 313. **E1 :** 113 sur 113 à l'étape Documents.
 - **Signés, Z6 et D5 :** `test_acal_ecart_devis` 74 sur 74, `test_chiffrage_conception` 33 sur 33, `test_calx46_calepinage_du_devis` 30 sur 30, `test_selector_calepinage` 15 sur 15, `test_apdf_options_relayees` 8 sur 8. Chaque test neuf est rouge sans son correctif.
 - `CarteConceptionDuLeadTest` (ACAL2147) passe de `test_acal_ecart_devis.py`, arrivé au mur des 2 000 lignes, à `test_acal_cible_lead.py`, sans changement.
 - **L93F-15 :** `test_conception_lead` 219 sur 219 et `test_pv78_conception_lead` 76 sur 76.
