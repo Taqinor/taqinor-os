@@ -68,7 +68,10 @@ function catalogue(etape, type, props) {
   const nonJoint = reponses.find((r) => r.outcome === 'non_joint')
   const groupe = organiserReponses(reponses).find((it) => it.cle === 'pas_joint')
   const repondu = reponses.find((r) => r.outcome === 'joint')
-  const classer = reponses.find((r) => r.motif_perte)
+  // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
+  const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
+  // Sur `decider_suite`, classer EST le premier geste de la tâche : offert une seule fois.
+  const classer = reponses.find((r) => r.motif_perte && !(estTache(type) && r === reponses[0]))
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
   const verrou = props.enAvance && !estTache(type)
@@ -81,7 +84,7 @@ function catalogue(etape, type, props) {
     tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
     pasjoint: groupe && !verrou ? { libelle: groupe.label, chemin: [groupe.label] }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
-    sansreponse: nonJoint ? issue(nonJoint.label, nonJoint) : null,
+    sansreponse: sansReponse ? issue(sansReponse.label, sansReponse) : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
     classer: classer ? issue(classer.label, classer) : null,
     reporter: { libelle: table.reporter },
