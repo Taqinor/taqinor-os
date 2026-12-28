@@ -1,0 +1,57 @@
+// Le rond aux initiales : fond pâle, couleur stable par personne, qui ne veut rien dire.
+import { initials } from '../../../ui/Avatar'
+
+// Fond puis texte. Ni le rouge du retard, ni le vert de « gagné ».
+const TEINTES = [
+  ['#e7ecfb', '#22347a'],
+  ['#fbeede', '#7a4a12'],
+  ['#f6e6ef', '#7a2452'],
+  ['#e6f1f6', '#1d5266'],
+  ['#efeaf9', '#48307e'],
+]
+
+function teinteDe(nom) {
+  const [fond, texte] = TEINTES[[...nom].reduce((somme, c) => somme + c.charCodeAt(0), 0) % TEINTES.length]
+  return { background: fond, color: texte }
+}
+
+/**
+ * @param {string} nom    nom complet : initiales, couleur, survol
+ * @param {number} [taille] diamètre en px (24, 26, 28 ou 40 dans la maquette)
+ * @param {boolean} [muet]  vrai quand le nom est déjà écrit à côté
+ */
+export default function RondPersonne({ nom, taille = 28, muet = false }) {
+  const texte = String(nom ?? '').trim()
+  const acces = muet ? { 'aria-hidden': true } : { role: 'img', 'aria-label': texte || 'Sans nom' }
+  return (
+    <span
+      className="sg-rond"
+      style={{ ...teinteDe(texte), width: taille, height: taille, fontSize: taille >= 40 ? 16 : 12 }}
+      title={texte || undefined}
+      {...acces}
+    >
+      {initials(texte) || '?'}
+    </span>
+  )
+}
+
+/**
+ * Le responsable d'un lead : « moi » en bleu nuit et lettres or, les autres en pâle.
+ * @param {string} [nom] responsable du lead (`owner_nom`)
+ * @param {string} [moi] identifiant du compte connecté, dans la même forme
+ */
+export function Responsable({ nom, moi, taille = 24 }) {
+  if (!nom) return <span className="sg-resp">Sans responsable</span>
+  return (
+    <span className="sg-resp" title={nom}>
+      <span
+        aria-hidden="true"
+        className={`sg-rond ${moi && nom === moi ? 'sg-rond-moi' : 'sg-rond-autre'}`}
+        style={{ width: taille, height: taille, fontSize: 12 }}
+      >
+        {initials(nom) || '?'}
+      </span>
+      <span className="sg-resp-nom">{nom}</span>
+    </span>
+  )
+}

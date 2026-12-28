@@ -228,3 +228,105 @@
   }
 }
 
+
+/* ── Signes communs de la maquette (features/crm/signes/). Les variables viennent
+      de `.crm-jetons`, à poser sur l'écran qui les montre. ── */
+.sg-jr {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 7px;
+  font-size: var(--t-12);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: var(--retard-fond);
+  color: var(--retard-texte);
+}
+table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
+.sg-jr-fort { background: var(--retard-fort-fond); color: var(--retard-fort-texte); }
+.sg-rond {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-family: var(--police-titre);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(12, 19, 53, 0.06);
+}
+.sg-rond-moi { background: var(--nuit); color: var(--or); }
+.sg-rond-autre { background: #eceef5; color: #3f4a6e; }
+.sg-resp {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+/* 1366 de large : le rond seul dans le tableau ; le nom reste lu et au survol. */
+@media (max-width: 1400px) {
+  td .sg-resp-nom {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.sg-et { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
+.sg-et-traits { display: inline-flex; gap: 2px; }
+.sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
+.sg-et-traits u.sg-et-plein { background: var(--nuit); }
+.sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
+/* Message « Annuler » (annulerEtape.js). La liste basse-centre ne sert qu'à lui. */
+[data-sonner-toaster] [data-sonner-toast].sg-annule {
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  min-height: 44px;
+  padding: 0 6px 0 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--nuit);
+  color: var(--nuit-texte);
+  font-family: var(--police);
+  font-size: var(--t-13);
+  font-weight: 400;
+  box-shadow: 0 12px 32px rgba(12, 19, 53, 0.24);
+}
+.sg-annule [data-icon] { display: none; }
+[data-sonner-toaster] .sg-annule [data-button] {
+  flex: none;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--nuit-texte);
+  font: 600 var(--t-13) var(--police);
+  cursor: pointer;
+}
+[data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 24px; }
+@media (max-height: 800px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
+}
+/* Au téléphone, au-dessus de la barre du pouce. */
+@media (max-width: 640px) {
+  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
+  [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
+}
