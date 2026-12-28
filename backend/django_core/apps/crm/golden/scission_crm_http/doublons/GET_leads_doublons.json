@@ -1,0 +1,99 @@
+{
+ "appel": "GET leads doublons",
+ "corps": [
+  {
+   "match_keys": [
+    "telephone",
+    "email"
+   ],
+   "members": [
+    {
+     "completeness": 6,
+     "date_creation": "<masque>",
+     "email": "foyer.invente@example.test",
+     "id": "lead#1",
+     "is_archived": false,
+     "nb_activites": 0,
+     "nb_devis": 0,
+     "nom": "Prospect Jumeau",
+     "prenom": "Alpha",
+     "societe": "Atelier Inventé",
+     "stage": "NEW",
+     "telephone": "+212660000101",
+     "ville": "Casablanca"
+    },
+    {
+     "completeness": 4,
+     "date_creation": "<masque>",
+     "email": "foyer.invente@example.test",
+     "id": "lead#2",
+     "is_archived": false,
+     "nb_activites": 1,
+     "nb_devis": 1,
+     "nom": "Prospect Jumeau Bis",
+     "prenom": null,
+     "societe": null,
+     "stage": "CONTACTED",
+     "telephone": "0660 00 01 01",
+     "ville": "Rabat"
+    }
+   ],
+   "merge_preview": {
+    "activites": 1,
+    "champs_combles": [],
+    "devis": 1,
+    "fiches_archivees": 1,
+    "relances": 1,
+    "stage_apres_fusion": "CONTACTED"
+   },
+   "suggested_survivor_id": "lead#1"
+  },
+  {
+   "match_keys": [
+    "nom"
+   ],
+   "members": [
+    {
+     "completeness": 2,
+     "date_creation": "<masque>",
+     "email": null,
+     "id": "lead#4",
+     "is_archived": false,
+     "nb_activites": 0,
+     "nb_devis": 0,
+     "nom": "Prospect Homonyme",
+     "prenom": null,
+     "societe": null,
+     "stage": "NEW",
+     "telephone": "+212660000201",
+     "ville": null
+    },
+    {
+     "completeness": 2,
+     "date_creation": "<masque>",
+     "email": null,
+     "id": "lead#5",
+     "is_archived": false,
+     "nb_activites": 0,
+     "nb_devis": 0,
+     "nom": "Prospect Homonyme",
+     "prenom": null,
+     "societe": null,
+     "stage": "FOLLOW_UP",
+     "telephone": "+212660000202",
+     "ville": null
+    }
+   ],
+   "merge_preview": {
+    "activites": 0,
+    "champs_combles": [],
+    "devis": 0,
+    "fiches_archivees": 1,
+    "relances": 0,
+    "stage_apres_fusion": "FOLLOW_UP"
+   },
+   "suggested_survivor_id": "lead#4"
+  }
+ ],
+ "statut": 200
+}
