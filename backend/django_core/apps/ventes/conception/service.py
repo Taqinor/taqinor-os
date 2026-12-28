@@ -335,7 +335,7 @@ def _pose_lue_une_fois():
 
 @_pose_lue_une_fois()
 def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, saisies=None, imposes=None,
-                      investissement=None, devis=None):
+                      investissement=None, devis=None, deux_options=False):
     """ADEV137/ADEV152 — la sortie du moteur (contrat, clés ``CLES_SORTIE``)
     pour des valeurs TAPÉES et non enregistrées, SANS AUCUNE ÉCRITURE : le
     porteur (lead, ou calepinage sans lead) est copié en mémoire, ses colonnes
@@ -346,7 +346,9 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     illisible. E7d (M1) : ``investissement`` = ``{option: MAD TTC de vente}`` des
     lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
     MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
-    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé."""
+    production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé.
+    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options : « sans » y garde les
+    journées types de son document (D-ACAL-416 : plus tard)."""
     import copy
 
     from django.core.exceptions import ValidationError
@@ -396,6 +398,7 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
         try:
             resultat = calculer_conception(copie, company, imposes=composition, investissement=prix,
                                            calepinage_id=pk, souple=souple, pour_l_ecran=True,
+                                           deux_options=deux_options,
                                            devis_ouvert=devis if lu is not None and pk is None else None)
         except SimulationEnCours:
             if nomme:

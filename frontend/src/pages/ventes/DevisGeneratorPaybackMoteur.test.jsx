@@ -346,9 +346,28 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(simulation()).not.toContain('7935')
     expect(container.querySelector('[data-testid="etude-horaire-dimensionnement"]')).toBeNull()
     expect(simulation()).toMatch(/calculencours…/i)
+    // L93K-4 — les deux colonnes d'un même devis : « sans » garde les journées types de son document.
+    expect(ventesApi.apercuConception.mock.calls.map(([c]) => c).filter((c) => c.imposes.nb_panneaux)
+      .every((c) => c.deux_options === true)).toBe(true)
     await act(async () => { repondre() })
     await waitFor(() => expect(simulation()).toContain('7736'), { timeout: 5000 })
     expect(simulation()).not.toContain('7935')
+  }, 20000)
+
+  it('L93K-4 — devis « sans batterie » seul : l’économie de son document (5 814), jamais celle de la conception à deux options (5 550)', async () => {
+    const chiffree = (eco) => ({ ...APERCU.valeurs.sans, nb_panneaux: { ...APERCU.valeurs.sans.nb_panneaux, valeur: 8 },
+      module_produit: { valeur: PANNEAU.id }, onduleur_produit: { valeur: ONDULEUR.id },  // les produits des lignes : rien d'autre n'impose
+      economies_annuelles: { ...APERCU.valeurs.sans.economies_annuelles, valeur: eco } })
+    ventesApi.getDevisById.mockResolvedValue(devisAuCompteRange(8))
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({ data: { ...APERCU, livrabilite: null,
+      valeurs: corps?.imposes?.nb_panneaux ? { sans: chiffree(5814) } : { sans: chiffree(5550), avec: chiffree(7935) } } }))
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '800' } }) })
+    const simulation = () => container.querySelector('#gen-sec-simulation').textContent.replace(/\s/g, '')
+    await waitFor(() => expect(simulation()).toContain('5814'), { timeout: 5000 })
+    expect(simulation()).not.toContain('5550')
+    expect(ventesApi.apercuConception.mock.calls.some(([c]) => 'deux_options' in c)).toBe(false)
   }, 20000)
 
   it('L93F-21 — la version rangée (8 panneaux) se tait pendant l’appel ; le refus de l’option batterie est dit, pas le délai de l’autre', async () => {

@@ -111,6 +111,9 @@ export function concordeAvecLesLignes(conception, composition) {
   if (!conception || conception.etat !== 'complet' || !composition) return true
   const valeurs = conception.valeurs || {}
   if (composition.deux && !(valeurs.sans && valeurs.avec)) return false
+  // L93K-4 — un devis « sans batterie » seul lit la simulation heure par heure du calepinage (D-ACAL-324) ; dans une
+  // conception à deux options, « sans » garde les journées types : 5 550 à l'éditeur, 5 814 au PDF.
+  if (!composition.deux && composition.sans && valeurs.avec) return false
   const memes = (table, lignes) => !lignes
     || (valeur(table, 'nb_panneaux') === lignes.nb_panneaux
       && (!lignes.panneau_produit_id || valeur(table, 'module_produit') === lignes.panneau_produit_id)
@@ -238,7 +241,7 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   // Imposé : la composition des LIGNES (compte, panneau, onduleur, batterie), une option
   // par aperçu ; « Les deux » : deux aperçus, réunis par `reunirOptions`.
   const libre = apercu.libre?.cle === cleLibre ? apercu.libre.donnees : null
-  const imposer = (lignes) => (lignes ? { ...corpsEffectif, imposes: { ...corpsEffectif.imposes, ...lignes } } : null)
+  const imposer = (lignes) => (lignes ? { ...corpsEffectif, ...(composition.deux ? { deux_options: true } : {}), imposes: { ...corpsEffectif.imposes, ...lignes } } : null)
   const premiere = composition?.sans || composition?.avec
   const impose = corpsEffectif && premiere && libre && !concordeAvecLesLignes(libre, composition)
     ? [imposer(premiere), composition.deux && composition.sans ? imposer(composition.avec) : null].filter(Boolean)
