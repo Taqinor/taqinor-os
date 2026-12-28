@@ -1078,3 +1078,92 @@ class ActiviteDuDevisTests(_Base):
                 fin = None if jours is None else self._fin(jours)
                 texte = fs._phrase_du_devis(lecture, fin, rouvert, GEL.date())
                 self.assertLessEqual(len(texte), 90, texte)
+
+
+class PagesDeLaFileTests(_Base):
+    """L5S-074 — ``?limite=50&curseur=`` : la file par pages, à la demande."""
+
+    def _get(self, **params):
+        return self.api.get(URL, {'scope': 'all', **params})
+
+    def _semer(self, total, fiches=8):
+        """``total`` étapes sur ``fiches`` fiches, avec des égalités d'heure
+        (le curseur départage jusqu'à l'identifiant)."""
+        leads = [self.lead] + [self._lead() for _ in range(fiches - 1)]
+        for rang, lead in enumerate(leads[1:], 1):
+            Lead.objects.filter(pk=lead.pk).update(score=rang % 4 * 20)
+        canaux = ('appel', 'whatsapp', 'email')
+        for rang in range(total):
+            quand = _a(-(rang % 3), 9 + rang % 2)
+            self._etape(quand, lead=leads[rang % fiches],
+                        canal=canaux[rang % 3])
+
+    def _pages(self, entre_deux=None, **params):
+        curseur, pages = '', []
+        while curseur is not None:
+            resp = self._get(limite=50, curseur=curseur, **params)
+            self.assertEqual(resp.status_code, 200, resp.data)
+            pages.append(resp.data)
+            curseur = resp.data['curseur_suivant']
+            if entre_deux and len(pages) == 1:
+                entre_deux(resp.data)
+        return pages
+
+    def test_393_etapes_huit_pages_sans_doublon_ni_oubli(self):
+        self._semer(393)
+        entiere = self._get().data
+        attendus = [ligne['id'] for ligne in entiere['results']]
+        self.assertEqual(len(attendus), 393)
+
+        def traiter(premiere):
+            # La DERNIÈRE ligne servie (celle que le curseur désigne) et une
+            # autre de la même page sont traitées avant la page suivante.
+            RelanceEtape.objects.filter(pk__in=[
+                premiere['results'][-1]['id'], premiere['results'][3]['id'],
+            ]).update(statut=RelanceEtape.Statut.FAIT)
+
+        pages = self._pages(traiter)
+        self.assertEqual([len(p['results']) for p in pages], [50] * 7 + [43])
+        servis = [ligne['id'] for p in pages for ligne in p['results']]
+        self.assertEqual(servis, attendus)
+        self.assertEqual(pages[0]['count'], 393)
+        self.assertEqual(pages[1]['count'], 391)
+        self.assertEqual(pages[0]['results'], entiere['results'][:50])
+        self.assertEqual(pages[0]['file'], entiere['file'])
+
+    def test_les_requetes_sont_les_memes_pour_50_et_393(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._get(limite=50)
+            return len(ctx.captured_queries)
+
+        self._semer(50)
+        pour_50 = mesurer()
+        self._semer(343)
+        self.assertEqual(mesurer(), pour_50)
+
+    def test_le_canal_se_choisit_avant_la_coupe_et_les_comptes_restent(self):
+        self._semer(160)
+        entiere = self._get().data
+        pages = self._pages(canal='message')
+        servis = [ligne['id'] for p in pages for ligne in p['results']]
+        self.assertEqual(servis, [
+            ligne['id'] for ligne in entiere['results']
+            if ligne['canal'] == 'whatsapp'])
+        self.assertEqual(len(pages[0]['results']), 50)
+        self.assertEqual(pages[0]['count'], 160)
+        self.assertEqual(pages[0]['file'], entiere['file'])
+
+    def test_sans_limite_la_reponse_est_celle_d_aujourd_hui(self):
+        self._semer(5)
+        nue = self._get()
+        self.assertNotIn('curseur_suivant', nue.data)
+        self.assertEqual(self._get(curseur='xx', canal='').content,
+                         nue.content)
+
+    def test_un_parametre_illisible_est_refuse_en_le_nommant(self):
+        for nom, valeur in (('limite', 'beaucoup'), ('curseur', 'pas-un'),
+                            ('canal', 'pigeon')):
+            resp = self._get(**{'limite': 50, nom: valeur})
+            self.assertEqual(resp.status_code, 400, nom)
+            self.assertIn(nom, resp.data)

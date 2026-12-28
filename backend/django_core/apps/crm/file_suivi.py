@@ -6,8 +6,10 @@ sont chargés EN LOT, une fois pour toute la file (``annoter_reponses`` puis
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import datetime
+import json
 import re
 from dataclasses import dataclass
 
@@ -19,7 +21,7 @@ from rest_framework import serializers
 
 from core.dates import aujourd_hui_local
 
-from . import cadence_absence, horaires, stages
+from . import cadence_absence, horaires, schema_docs as sd, stages
 from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
@@ -27,6 +29,7 @@ from .controle_suivi import (
     jours_de_retard_par_etape, retard_ouvre_des_fiches,
 )
 from .models import LeadActivity, RelanceEtape
+from .params_requete import entier_param
 from .suite_touche import est_tache, type_etape
 
 CLIENT_ATTEND = 'client_attend'
@@ -647,17 +650,101 @@ def montants_par_etape(company, etapes):
             for e in etapes}
 
 
-def lire_la_file(qs, serialiser, company, maintenant):
-    """``(lignes servies, (rangées, calendrier))`` de la file ``qs``. Le
-    retard est celui déjà jugé par le sérialiseur (``overdue``)."""
+# ── L5S-074 — la file par pages, à la demande ──────────────────────────────
+
+#: Au plus ce nombre de lignes par page.
+PAGE_MAXI = 200
+
+#: Les paramètres facultatifs de la file, publiés au schéma.
+PARAMETRES = [
+    sd.param_entier_ou_vide('limite', 'Lignes par page (scope=all).'),
+    sd.param('curseur', description='Le curseur_suivant de la page reçue.'),
+    sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
+]
+
+
+def _cle_de_rang(groupe, etape):
+    """La place de ``etape`` dans la file, en nombres : l'ordre de ``ranger``
+    et de ``trier_file_du_jour``, relisible même quand l'étape qui la porte a
+    été traitée entre deux pages."""
+    quand = ((etape.due_date or datetime.date.max).toordinal(),
+             int(etape.due_at is None),
+             etape.due_at.timestamp() if etape.due_at else 0)
+    if groupe == ARRIVEES:
+        place = (etape.lead.date_origine.timestamp(),)
+    elif groupe in _PAR_ANCIENNETE:
+        place = quand
+    else:
+        score = etape.lead.score
+        place = (*quand, etape.cad83_priorite_rang, int(score is None),
+                 -(score or 0), etape.ordre)
+    return (list(TITRES).index(groupe), *place, etape.pk)
+
+
+def _ecrire_curseur(paire):
+    brut = json.dumps(_cle_de_rang(*paire)).encode()
+    return base64.urlsafe_b64encode(brut).decode()
+
+
+def _lire_curseur(brut):
+    """La clé portée par ``curseur`` ; ``None`` pour la première page."""
+    if not brut:
+        return None
+    try:
+        cle = json.loads(base64.urlsafe_b64decode(brut.encode()))
+        if (isinstance(cle, list) and cle
+                and all(isinstance(v, (int, float)) for v in cle)):
+            return tuple(cle)
+    except ValueError:
+        pass
+    raise serializers.ValidationError({'curseur': 'Curseur illisible.'})
+
+
+def _coupe_demandee(request):
+    """``(limite, curseur lu, canal)`` de la requête, validés."""
+    limite = entier_param(request, 'limite', mini=1, maxi=PAGE_MAXI)
+    apres = None if limite is None else _lire_curseur(
+        request.query_params.get('curseur'))
+    canal = request.query_params.get('canal') or None
+    if canal and canal not in CANAUX:
+        raise serializers.ValidationError(
+            {'canal': f"Valeurs admises : {', '.join(CANAUX)}."})
+    return limite, apres, canal
+
+
+def lire_la_file(qs, serialiser, request, exemples):
+    """``(réponse, (rangées, calendrier))`` de la file ``qs``. Les rangées et
+    ``count`` sont ceux de la file ENTIÈRE ; ``canal`` puis ``limite`` ne
+    coupent que les lignes servies. Sans page, le retard est celui déjà jugé
+    par le sérialiseur (``overdue``) ; par pages, seules les lignes de la page
+    sont sérialisées."""
+    limite, apres, canal = _coupe_demandee(request)
+    company, maintenant = request.user.company, timezone.now()
     etapes = list(annoter_reponses(qs))
-    serie = serialiser(etapes, many=True)
-    lignes = {ligne['id']: ligne for ligne in serie.data}
     calendrier = _Calendrier(company, maintenant)
+    lignes, deja_lu = {}, {}
+    if limite is None:
+        serie = serialiser(etapes, many=True)
+        lignes = {ligne['id']: ligne for ligne in serie.data}
+        deja_lu = {
+            'lectures': serie.context.get(_LECTURES),
+            'en_retard': [pk for pk, li in lignes.items() if li['overdue']]}
     faits = lire_faits(
-        etapes, company, maintenant, calendrier=calendrier,
-        lectures=serie.context.get(_LECTURES),
-        en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
+        etapes, company, maintenant, calendrier=calendrier, **deja_lu)
     rangees = ranger(etapes, faits, maintenant)
-    return ([{**lignes[e.pk], 'groupe': g, 'promis_le': _promis_le(e)}
-             for g, e in rangees], (rangees, calendrier))
+    voulues = [(g, e) for g, e in rangees if canal in (None, _canal(e))]
+    suite = None
+    if limite is not None:
+        if apres:
+            voulues = [p for p in voulues if _cle_de_rang(*p) > apres]
+        if len(voulues) > limite:
+            voulues = voulues[:limite]
+            suite = _ecrire_curseur(voulues[-1])
+        lignes = {ligne['id']: ligne for ligne in serialiser(
+            [e for _g, e in voulues], many=True).data}
+    reponse = {'count': len(rangees), 'results': ([] if apres else exemples) + [
+        {**lignes[e.pk], 'groupe': g, 'promis_le': _promis_le(e)}
+        for g, e in voulues]}
+    if limite is not None:
+        reponse['curseur_suivant'] = suite
+    return reponse, (rangees, calendrier)

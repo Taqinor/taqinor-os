@@ -9,7 +9,6 @@ l'inverse).
 """
 import logging
 
-from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
@@ -233,7 +232,7 @@ def _prochaine_touche_publique(etape):
 # ── RELANCE FOUNDATION — file « Relances du jour » + actions Fait/Sauter ────
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
-                                                   sd.P_SCOPE], responses=sd.OBJ))
+                                                   sd.P_SCOPE, *file_suivi.PARAMETRES], responses=sd.OBJ))
 class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
                           viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
@@ -330,11 +329,11 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         exemples, qs = self.touches_listees(lead_id, owner)
         complete, rangee = request.query_params.get('scope') == 'all', None
         if complete and lead_id is None:
-            lignes, rangee = file_suivi.lire_la_file(
-                qs, self.get_serializer, request.user.company, timezone.now())
+            payload, rangee = file_suivi.lire_la_file(
+                qs, self.get_serializer, request, exemples)
         else:
             lignes = self.get_serializer(qs, many=True).data
-        payload = {'count': len(lignes), 'results': exemples + lignes}
+            payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
             # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se
@@ -342,7 +341,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
             with fermee():
                 payload['file'] = file_du_cockpit(
                     request.user.company, request.user, owner=owner,
-                    maintenant=len(lignes) if rangee else None)
+                    maintenant=payload['count'] if rangee else None)
                 if complete:
                     file_suivi.completer(
                         payload['file'], rangee, request, owner)

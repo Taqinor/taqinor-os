@@ -1168,5 +1168,15 @@
         ]
       }
     }
+  },
+  "ajout_l5s074_pages": {
+    "pourquoi": "Servir la file par pages, à la demande : sans `limite`, la réponse reste celle d'avant.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all&limite=50&curseur=<curseur_suivant>&canal=<appel|message|tache|email>",
+    "regle": "`count` et le bloc `file` sont ceux de la file entière ; `canal` choisit les lignes avant la coupe ; `limite` (1 à 200) coupe ; `curseur_suivant` vaut null à la dernière page. `curseur` et `limite` ne valent qu'avec `scope=all` sans `lead`. Un paramètre illisible est refusé (400) en le nommant.",
+    "exemple": {
+      "count": 393,
+      "results": [],
+      "curseur_suivant": "WzIsIDczOTgzNCwgMCwgMTc5ODYxNzYwMC4wLCAxMl0="
+    }
   }
 }
