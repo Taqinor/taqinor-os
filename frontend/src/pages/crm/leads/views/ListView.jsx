@@ -467,8 +467,9 @@ export default function ListView({
                       {collapsedGroups.has(g.key) ? '▸' : '▾'}
                     </span>
                     <StatusPill status={g.key} label={g.label} />
-                    <span className="lv-group-count">{g.count}</span>
-                    <span className="lv-group-total">{formatMAD(g.totalDevis)}</span>
+                    {/* Liste lue en partie : ni nombre ni montant. */}
+                    {exact && <span className="lv-group-count">{g.count}</span>}
+                    {exact && <span className="lv-group-total">{formatMAD(g.totalDevis)}</span>}
                   </button>
                 </td>
               </tr>

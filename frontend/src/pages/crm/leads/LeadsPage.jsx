@@ -403,7 +403,6 @@ export default function LeadsPage() {
     <div
       className={`page lp-page crm-jetons${boardFullscreen ? ' lp-page--fullscreen' : ''}`}
       data-view={view}
-      data-nombres={complet ? undefined : 'inconnus'}
     >
       <NombresExacts.Provider value={complet}>
       <BarreLeads

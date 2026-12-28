@@ -384,10 +384,6 @@
   .vs-group button { padding: 0 9px; gap: 6px; }
 }
 
-/* Liste pas entièrement lue : les titres de groupe d'étape du tableau ne
-   montrent ni nombre ni total (un nombre est exact ou n'est pas affiché). */
-.lp-page[data-nombres='inconnus'] :is(.lv-group-count, .lv-group-total) { display: none; }
-
 /* ── L5F-180 : au téléphone, « Leads » et le menu sur la première ligne, le
       champ de recherche et « Filtres » sur la seconde. Texte de 16 px : en
       dessous, l'iPhone grossit la page au toucher. ── */

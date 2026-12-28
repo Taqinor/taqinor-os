@@ -24,6 +24,7 @@ vi.mock('../../../../api/crmApi', () => ({ default: {} }))
 import crmApi from '../../../../api/crmApi'
 
 import ListView from './ListView'
+import { NombresExacts } from '../nombresExacts'
 import { comparerProchaineAction, prochaineActionListe } from './prochaineActionListe'
 import { toggleAll, toggleId } from '../../../../features/crm/bulk'
 import { polyfillResizeObserver } from '../../../../test/selectNatif'
@@ -69,13 +70,15 @@ const TROIS = () => [
 const SESSION = { role: 'admin', permissions: [], user: { id: 1 } }
 const magasin = () => configureStore({ reducer: { crm: crmReducer, auth: (etat = SESSION) => etat } })
 
-function rendre(leads = TROIS(), props = {}) {
+function rendre(leads = TROIS(), props = {}, exact = true) {
   const store = magasin()
   const arbre = (fiches, proprietes) => (
     <Provider store={store}>
       <ThemeProvider>
         <MemoryRouter>
-          <ConfirmProvider><ListView leads={fiches} onRefetch={vi.fn()} {...proprietes} /></ConfirmProvider>
+          <NombresExacts.Provider value={exact}>
+            <ConfirmProvider><ListView leads={fiches} onRefetch={vi.fn()} {...proprietes} /></ConfirmProvider>
+          </NombresExacts.Provider>
         </MemoryRouter>
       </ThemeProvider>
     </Provider>
@@ -448,6 +451,15 @@ describe('ListView — groupes : tri, montant et stockage', () => {
     lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000' }] }),
     lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500' }] }),
   ]
+
+  it('liste lue en partie : le titre de groupe n’écrit ni nombre ni montant', async () => {
+    const user = userEvent.setup()
+    rendre(MEME_ETAPE(), {}, false)
+    await user.click(screen.getByText('Par étape'))
+    const groupe = table().querySelector('tr.lv-group')
+    expect(groupe.textContent).not.toContain('MAD')
+    expect(groupe.querySelector('.lv-group-count')).toBeNull()
+  })
 
   it('le tri actif s’applique dans le groupe, dont la rangée affiche le montant', async () => {
     const user = userEvent.setup()
