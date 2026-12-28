@@ -11,7 +11,7 @@ import { scoreTooltip } from './scoreTooltip'
 // de hex locaux.
 const SCORE_COLORS = {
   Chaud: { bg: 'var(--score-chaud-bg)', color: 'var(--score-chaud-fg)', border: 'var(--score-chaud-border)' },
-  Tiede: { bg: 'var(--score-tiede-bg)', color: 'var(--score-tiede-fg)', border: 'var(--score-tiede-border)' },
+  'Tiède': { bg: 'var(--score-tiede-bg)', color: 'var(--score-tiede-fg)', border: 'var(--score-tiede-border)' },
   Froid: { bg: 'var(--score-froid-bg)', color: 'var(--score-froid-fg)', border: 'var(--score-froid-border)' },
 }
 
@@ -28,7 +28,7 @@ const ScoreBadge = forwardRef(function ScoreBadge({ lead, asTrigger = false, ...
   const label = lead?.score_label ?? null
   const hasScore = !(score === null && label === null)
   const s = score ?? 0
-  const lbl = label ?? (s >= 70 ? 'Chaud' : s >= 45 ? 'Tiede' : 'Froid')
+  const lbl = label ?? (s >= 70 ? 'Chaud' : s >= 45 ? 'Tiède' : 'Froid')
   const c = SCORE_COLORS[lbl] ?? SCORE_COLORS.Froid
   const className = hasScore ? 'lv-score-badge' : 'lv-muted'
   const style = hasScore ? { background: c.bg, color: c.color, border: `1px solid ${c.border}` } : undefined

@@ -42,7 +42,7 @@ test('VX95/EZ14 : restaurer un lead offre l’undo dont l’inverse est archiveL
 test('LeadsPage.runBulk : archive/unarchive en masse déclenchent toastWithUndo avec action inverse sur le même lot', () => {
   const start = LEADS_PAGE.indexOf('const runBulk =')
   assert.ok(start > 0)
-  const block = LEADS_PAGE.slice(start, start + 1200)
+  const block = LEADS_PAGE.slice(start, start + 2400)
   assert.match(block, /toastWithUndo\(/)
   assert.match(block, /reverse = action === 'archive' \? 'unarchive' : 'archive'/)
   assert.match(block, /bulkLeads\(\{ ids, action: reverse \}\)/)
