@@ -38,7 +38,7 @@ import { ongletParCle } from '../atelier/onglets'
 import { premierOngletEtape } from '../atelier/parcoursGuide'
 import { publierResultat } from '../atelier/resultatPartage'
 import {
-  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, groupeDuControle, rangerControles, valeurAffichee,
+  ETAPE_DU_CODE, MESSAGE_ECHEC, MESSAGE_LENT, etatPret, groupeDuControle, rangerControles, valeurAffichee,
 } from './PretAEnvoyer.helpers'
 
 const pret = exempleContrat('calepinage', 'calepinage_pret_a_envoyer', 'exemple')
@@ -131,7 +131,7 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
         <PretAEnvoyer testIdCompte="compte" calepinageId={108} filtre="electrique" court />
       </MemoryRouter>,
     )
-    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler \(électrique\)$/) // B44 : le compte dit sa portée
+    expect(await screen.findByTestId('compte')).toHaveTextContent(/^6 points à régler, dont 1 bloquant \(électrique\)$/) // B44 : le compte dit sa portée ; lot 93 (Q2) : et sa part bloquante
     await waitFor(() => expect(screen.getByTestId('cal-etape-electrique')).toHaveTextContent('6 à régler'))
     // Décision fondateur 15/12 : UN seul compte visible (« 6 à régler ») ; le détail se déplie sans second compte.
     const resume = screen.getByTestId('cal-pret-bons').querySelector('summary')
@@ -152,6 +152,14 @@ describe('PretAEnvoyer — ordre des listes (H3)', () => {
     const ligneDossier = await screen.findByTestId('cal-pret-ligne-verdict_electrique')
     expect(ligneDossier.textContent.split('Bloquant : 2 points du dossier')).toHaveLength(2)
     expect(ligneDossier).not.toHaveTextContent('Bloquant : 2 Bloquant')
+  })
+
+  it('Q2 (ACAL935) — une seule phrase pour les deux comptes : « 4 points à régler, dont 1 bloquant »', () => {
+    const c = (...etats) => etats.map((etat) => ({ etat }))
+    expect(etatPret(c('bloquant', 'a_regler', 'a_regler', 'a_regler', 'ok')).texte).toBe('4 points à régler, dont 1 bloquant')
+    expect(etatPret(c('bloquant', 'bloquant', 'a_regler')).texte).toBe('3 points à régler, dont 2 bloquants')
+    expect(etatPret(c('bloquant')).texte).toBe('1 point à régler, bloquant')
+    expect(etatPret(c('a_regler', 'a_regler', 'ok')).texte).toBe('2 points à régler')
   })
 
   it('R6-N3 — valeurAffichee : singulier, autre état ou autre contrôle laissés tels que servis', () => {

@@ -722,9 +722,10 @@ function Groupes({
         {!compte && (
           <div className="cdoc-pret-etat">
             <Anneau bons={bons} total={avecVerdict.length} />
-            <span className="cdoc-badge" data-ton={etat.ton}>
+            <span className="cdoc-badge" data-ton={etat.ton} title={avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}>
               <Pastille etat={etat.ton === 'non_calcule' ? 'info' : etat.ton} taille={16} />
-              {avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}
+              {/* Q2 — « …, dont N bloquants » prend la place de la portée, gardée en info-bulle : la pastille reste à droite du titre. */}
+              {tous.some((c) => c.etat === 'bloquant') ? etat.texte : avecPortee(etat.texte, PORTEE_TOUTES_ETAPES)}
             </span>
           </div>
         )}
