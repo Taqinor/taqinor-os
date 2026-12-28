@@ -452,6 +452,23 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
             # Nom court du jumeau web, coupé sur deux lignes par le dessin.
             self.assertIn("ATS transfer", en)
 
+    def test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin(self):
+        """K1 (fiche ACAL2060) — le dessin montrait quatre organes côté réseau, dont l'ATS ; la liste de la même page
+        en annonçait trois, sans ATS."""
+        from core.electrique.schema_electrique import TITRE_ATS
+        devis = _devis_deux_options_servables()
+        es.build_electrical_design(devis)
+        range_ = [dict(ligne) for ligne in devis.electrical_design["bom"]]
+        annexe = es.annexe_du_devis(devis, langue="fr", largeur_px=680)
+        self.assertIn("Inverseur ATS", annexe["sld_svg"])
+        bom = annexe["electrical_design"]["bom"]
+        self.assertEqual([li["quantite"] for li in bom if li["designation"] == TITRE_ATS], [1])
+        self.assertEqual(len(bom), len(range_) + 1)
+        coffret = next(li for li in bom if li["designation"].startswith("ARM1"))
+        dessines = len(self._clefs(es.schema_electrique_du_devis(devis)["options"]["avec_batterie"]))
+        self.assertIn("%d organe(s) AC" % dessines, coffret["spec"])
+        self.assertEqual(devis.electrical_design["bom"], range_)  # la conception rangée n'est pas réécrite
+
     def test_devis_ouvert_sans_batterie_aucun_ats(self):
         devis = _FauxDevis(lignes=[
             _FausseLigne("Panneau PV 710 Wc", 14, produit=_panneau()),
@@ -462,6 +479,7 @@ class SchemaAtsEtCompteurSrmTest(SimpleTestCase):
         self.assertNotIn("ats", self._clefs(sans))
         self.assertEqual(sans["reseau"]["titre"], "Compteur SRM")
         self.assertNotIn("ATS", es.rendre_schema_electrique_du_devis(devis))
+        self.assertIs(es.annexe_du_devis(devis)["electrical_design"], devis.electrical_design)
 
     def test_devis_envoye_le_1er_decembre_non_signe_prend_l_ats_et_le_compteur_srm(self):
         import datetime
@@ -768,7 +786,10 @@ class RevueSchemaElectriqueTest(SimpleTestCase):
         co.figer_conceptions_des_options(devis)
         sans, avec = es.annexes_par_option(devis, langue="fr", largeur_px=680)
         self.assertEqual((sans["option"], avec["option"]), ("sans_batterie", "avec_batterie"))
-        self.assertIs(avec["electrical_design"], devis.electrical_design)
+        # K1 (lot 93) — la même conception, avec la ligne de l'ATS dessiné au-dessus ; la rangée n'est pas touchée.
+        self.assertEqual(len(avec["electrical_design"]["bom"]), len(devis.electrical_design["bom"]) + 1)
+        self.assertEqual({k: v for k, v in avec["electrical_design"].items() if k != "bom"},
+                         {k: v for k, v in devis.electrical_design.items() if k != "bom"})
         self.assertIs(sans["electrical_design"], co._conceptions_figees(devis)["sans_batterie"]["design"])
         self.assertIn("Huawei", sans["sld_svg"])
         self.assertNotIn("Batterie", sans["sld_svg"])

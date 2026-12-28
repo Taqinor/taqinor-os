@@ -810,6 +810,23 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
                     mock.patch.object(RC, '_signe_electroniquement_avant_retrait', return_value=False):
                 self.assertEqual(RC.drapeau_page_accord_d_avant(objet), attendu)
 
+    def test_lot93_la_planche_plus_large_que_la_page_est_ramenee_a_la_colonne(self):
+        """K1 (fiche ACAL2060) — 876 points de dessin pour une page de 595 : toute l'annexe était élargie et coupée.
+        Un devis signé avant le retrait garde sa planche, octet pour octet."""
+        from apps.ventes.quote_engine import artefacts_rendu
+        large = '<svg viewBox="0 0 1168 600" width="1168" height="600"><g/></svg>'
+        opts = {'include_calepinage': False, 'include_annexe_technique': True}
+        ouvert = self._devis(statut='brouillon')
+        signe = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0), signe=True)
+        for devis, attendu in ((ouvert, '<svg viewBox="0 0 1168 600" width="680" height="349"><g/></svg>'),
+                               (signe, large)):
+            devis.electrical_design, devis.roof_image = {'materiel': {'nb_modules': 1}}, None
+            data = {}
+            with mock.patch.object(artefacts_rendu, '_sld_svg', return_value=large), \
+                    mock.patch.object(artefacts_rendu, '_schema_electrique', return_value={}):
+                artefacts_rendu.ajouter_artefacts_rendu(data, devis, opts, {}, False, [])
+            self.assertEqual(data['sld_svg'], attendu)
+
     def test_l_annexe_d_un_devis_signe_avant_garde_la_planche_d_hier(self):
         from apps.ventes.quote_engine import artefacts_rendu
         ferme = self._devis(envoi=datetime.datetime(2026, 11, 20, 9, 0), signe=True)
@@ -818,8 +835,8 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         data = {}
         opts = {'include_calepinage': False, 'include_annexe_technique': True}
         with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
-                mock.patch.object(artefacts_rendu, '_schema_electrique_svg',
-                                  return_value='<svg>neuf</svg>') as neuf:
+                mock.patch.object(artefacts_rendu, '_schema_electrique',
+                                  return_value={'sld_svg': '<svg>neuf</svg>'}) as neuf:
             artefacts_rendu.ajouter_artefacts_rendu(data, ferme, opts, {}, False, [])
         self.assertEqual(data['sld_svg'], '<svg>hier</svg>')
         self.assertNotIn('schema_electrique_annexe', data)
@@ -830,8 +847,8 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
             ouvert.electrical_design, ouvert.roof_image = ferme.electrical_design, None
             data = {}
             with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
-                    mock.patch.object(artefacts_rendu, '_schema_electrique_svg',
-                                      return_value='<svg>neuf</svg>'):
+                    mock.patch.object(artefacts_rendu, '_schema_electrique',
+                                      return_value={'sld_svg': '<svg>neuf</svg>'}):
                 artefacts_rendu.ajouter_artefacts_rendu(data, ouvert, opts, {}, False, [])
             self.assertEqual(data['sld_svg'], '<svg>neuf</svg>')
             self.assertTrue(data['schema_electrique_annexe'])
@@ -859,7 +876,8 @@ class SchemaElectriqueNouveauxRendusTests(SimpleTestCase):
         def annexe(d):
             data = {}
             with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
-                    mock.patch.object(artefacts_rendu, '_schema_electrique_svg', return_value='<svg>neuf</svg>'):
+                    mock.patch.object(artefacts_rendu, '_schema_electrique',
+                                      return_value={'sld_svg': '<svg>neuf</svg>'}):
                 artefacts_rendu.ajouter_artefacts_rendu(
                     data, d, {'include_calepinage': False, 'include_annexe_technique': True}, {}, False, [])
             return data['sld_svg']
@@ -1002,7 +1020,8 @@ class AnnexeParOptionTests(SimpleTestCase):
             for retour in ([], self._options()):
                 data = {}
                 with mock.patch.object(artefacts_rendu, '_sld_svg', return_value='<svg>hier</svg>'), \
-                        mock.patch.object(artefacts_rendu, '_schema_electrique_svg', return_value='<svg>neuf</svg>'), \
+                        mock.patch.object(artefacts_rendu, '_schema_electrique',
+                                          return_value={'sld_svg': '<svg>neuf</svg>'}), \
                         mock.patch('apps.ventes.electrical_service.annexes_par_option', return_value=retour):
                     artefacts_rendu.ajouter_artefacts_rendu(data, devis, opts, {}, False, [])
                 self.assertEqual('annexes_options' in data, servi and bool(retour), (statut, retour))
