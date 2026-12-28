@@ -554,9 +554,9 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     // Horloge simulée, mais sur le jour réel : l'onglet du jour filtre par date.
     const jour = new Date().toISOString().slice(0, 10)
     const reussie = new Date(`${jour}T09:42:00Z`)
-    const heureReussie = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit',
-    }).format(reussie).replace(':', ' h ')
+    // Attendue écrite, pas calculée par `Intl` « Africa/Casablanca » : une base de fuseaux ancienne
+    // rend UTC+1, alors que l'écran dit l'heure GMT du Maroc depuis le 20/09/2026 (`fuseauMaroc`).
+    const heureReussie = '09 h 42'
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(reussie)
     crmApi.whatsappRelanceEtape.mockResolvedValue({ data: { ...MESSAGE } })
