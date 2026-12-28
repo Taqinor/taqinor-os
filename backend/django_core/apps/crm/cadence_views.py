@@ -327,9 +327,9 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        complete, rangees = request.query_params.get('scope') == 'all', None
+        complete, rangee = request.query_params.get('scope') == 'all', None
         if complete and lead_id is None:
-            lignes, rangees = file_suivi.lire_la_file(
+            lignes, rangee = file_suivi.lire_la_file(
                 qs, self.get_serializer, request.user.company, timezone.now())
         else:
             lignes = self.get_serializer(qs, many=True).data
@@ -343,7 +343,7 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
                     request.user.company, request.user, owner=owner)
                 if complete:
                     file_suivi.completer(
-                        payload['file'], rangees, request, owner)
+                        payload['file'], rangee, request, owner)
         return Response(payload)
 
     @extend_schema(parameters=[sd.param('date_debut', OpenApiTypes.DATE, required=True),

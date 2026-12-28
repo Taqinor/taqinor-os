@@ -763,3 +763,53 @@ class GroupesServisTests(_Base):
         self.assertEqual(mesurer(40), peu)
         # Budget SS01 (L5S-004 : 20 puis 21), tenu à 3 près.
         self.assertLessEqual(peu, 21 + 3)
+
+
+#: Lundi 05/10/2026, 10 h — la semaine qui suit l'horloge figée.
+LUNDI = datetime.datetime(2026, 10, 5, 10, 0, tzinfo=horaires.CASABLANCA)
+
+
+class ArriveesDuWeekEndTests(_Base):
+    """L5S-064 — le lundi montre les demandes arrivées depuis vendredi soir."""
+
+    def _arrivee(self, quand):
+        lead = self._lead()
+        Lead.objects.filter(pk=lead.pk).update(date_creation=quand)
+        return self._etape(_a(5), lead=lead).pk
+
+    def _a_l_heure(self, instant):
+        api = APIClient()
+        with frozen(instant):
+            api.credentials(HTTP_AUTHORIZATION=(
+                f'Bearer {AccessToken.for_user(self.acteur)}'))
+            resp = api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        groupes = {g['cle']: g['compte'] for g in resp.data['file']['groupes']}
+        return groupes.get(fs.ARRIVEES), [
+            ligne['id'] for ligne in resp.data['results']
+            if ligne['groupe'] == fs.ARRIVEES]
+
+    def test_lundi_le_groupe_est_la_la_plus_ancienne_d_abord(self):
+        dimanche = self._arrivee(_a(4, 11))        # dimanche 04/10
+        vendredi_soir = self._arrivee(_a(2, 21))   # vendredi 02/10, 21 h
+        self._arrivee(_a(2, 15))                   # vendredi, ouvert
+        self._arrivee(_a(5, 9, 30))                # lundi, ouvert
+        self.assertEqual(
+            self._a_l_heure(LUNDI), (2, [vendredi_soir, dimanche]))
+
+    def test_mardi_le_groupe_est_absent(self):
+        self._arrivee(_a(4, 11))
+        self.assertEqual(
+            self._a_l_heure(LUNDI + datetime.timedelta(days=1)), (None, []))
+
+    def test_lundi_ferie_il_parait_le_mardi(self):
+        from apps.notifications.models import Holiday
+
+        Holiday.objects.create(
+            company=self.company, date=LUNDI.date(), nom='Férié essai',
+            recurrent_annuel=False)
+        arrivee = self._arrivee(_a(5, 11))         # lundi férié
+        self.assertEqual(self._a_l_heure(LUNDI), (None, []))
+        self.assertEqual(
+            self._a_l_heure(LUNDI + datetime.timedelta(days=1)),
+            (1, [arrivee]))

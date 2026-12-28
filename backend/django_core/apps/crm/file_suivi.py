@@ -57,7 +57,8 @@ _DANS_LA_PHRASE = {
 CANAUX = ('appel', 'message', 'tache', 'email')
 
 JOURS_OUVRES_SERVIS = 10
-#: Fenêtre de calendrier lue d'un coup : assez pour dix jours ouvrés.
+#: Calendrier lu d'un coup : le week-end écoulé, et dix jours ouvrés devant.
+_AVANT = datetime.timedelta(days=14)
 _HORIZON = datetime.timedelta(days=60)
 
 
@@ -150,7 +151,8 @@ def _devis_rouverts(etapes):
     return frozenset(rouverts)
 
 
-def lire_faits(etapes, company, maintenant, *, en_retard=None):
+def lire_faits(etapes, company, maintenant, *, en_retard=None,
+               calendrier=None):
     """Les faits de ``etapes`` (lues par ``annoter_reponses``), en lot.
     ``en_retard`` : les identifiants déjà jugés par l'appelant."""
     jour = aujourd_hui_local(maintenant)
@@ -161,6 +163,8 @@ def lire_faits(etapes, company, maintenant, *, en_retard=None):
         reponses=frozenset(
             e.pk for e in etapes if e.reponse_le and not e.reponse_suivie),
         devis_rouverts=_devis_rouverts(etapes),
+        arrivees=_arrivees(
+            etapes, calendrier or _Calendrier(company, maintenant)),
         en_retard=frozenset(en_retard))
 
 
@@ -178,6 +182,8 @@ def ranger(etapes, faits, maintenant):
 
     def cle(paire):
         groupe, etape = paire
+        if groupe == ARRIVEES:
+            return (rang[groupe], etape.lead.date_origine, etape.pk)
         if groupe in _PAR_ANCIENNETE:
             return (rang[groupe], anciennete(etape), etape.pk)
         return (rang[groupe],)
@@ -198,53 +204,104 @@ def _ordre_phrase(presents):
     return f"D'abord {', puis '.join(dits)}."
 
 
-@contextlib.contextmanager
-def _calendrier(company, debut, fin):
-    """Les jours ouvrés de ``[debut, fin]`` lus EN UNE FOIS et posés dans le
-    cache de ``horaires`` : ``fenetre_du_jour`` ne relit plus chaque jour."""
-    from apps.notifications.calendar_utils import jours_ouvres_entre
+class _Calendrier:
+    """Les jours ouvrés et les fermetures autour d'aujourd'hui, lus UNE FOIS
+    par requête et posés dans le cache de ``horaires``."""
 
-    ouvres = jours_ouvres_entre(company, debut, fin)
-    with horaires.cache_local():
-        cache = horaires._CACHE.get()
-        for rang in range((fin - debut).days + 1):
-            jour = debut + datetime.timedelta(days=rang)
-            cache[('ouvre', company.pk, jour)] = jour in ouvres
-        yield
+    def __init__(self, company, maintenant):
+        from apps.notifications.calendar_utils import jours_ouvres_entre
+
+        self.company = company
+        self.jour = aujourd_hui_local(maintenant)
+        self.debut = self.jour - _AVANT
+        self.fin = self.jour + _HORIZON
+        ouvres = jours_ouvres_entre(company, self.debut, self.fin)
+        self._fermetures = cadence_absence.couverture(
+            company, self.debut, self.fin, utilisateurs=())
+        self._cache = {
+            ('ouvre', company.pk, self.debut + datetime.timedelta(days=rang)):
+            self.debut + datetime.timedelta(days=rang) in ouvres
+            for rang in range((self.fin - self.debut).days + 1)}
+
+    @contextlib.contextmanager
+    def _horaires(self):
+        jeton = horaires._CACHE.set(self._cache)
+        try:
+            yield
+        finally:
+            horaires._CACHE.reset(jeton)
+
+    def fenetre(self, jour, canal='appel'):
+        """``fenetre_du_jour``, ``None`` aussi un jour de fermeture."""
+        if self._fermetures.couvre(None, jour):
+            return None
+        with self._horaires():
+            return horaires.fenetre_du_jour(jour, self.company, canal=canal)
+
+    def instant(self, jour, heure):
+        with self._horaires():
+            fuseau = horaires.fuseau(self.company)
+        return datetime.datetime.combine(jour, heure, tzinfo=fuseau)
+
+
+def fenetre_des_arrivees(calendrier):
+    """``(fermeture du vendredi, ouverture du jour)`` quand aujourd'hui est le
+    PREMIER jour ouvré de la semaine (le lundi, ou le suivant si le lundi est
+    fermé) ; sinon ``None``."""
+    jour = calendrier.jour
+    lundi = jour - datetime.timedelta(days=jour.weekday())
+    avant = [lundi + datetime.timedelta(days=i) for i in range(jour.weekday())]
+    ouverture = calendrier.fenetre(jour)
+    if ouverture is None or any(calendrier.fenetre(d) for d in avant):
+        return None
+    veille = lundi - datetime.timedelta(days=3)
+    while veille > calendrier.debut and calendrier.fenetre(veille) is None:
+        veille -= datetime.timedelta(days=1)
+    fermeture = calendrier.fenetre(veille)
+    if fermeture is None:
+        return None
+    return (calendrier.instant(veille, fermeture[1]),
+            calendrier.instant(jour, ouverture[0]))
+
+
+def _arrivees(etapes, calendrier):
+    """Les étapes des fiches créées pendant que la société était fermée."""
+    fenetre = fenetre_des_arrivees(calendrier) if etapes else None
+    if fenetre is None:
+        return frozenset()
+    debut, fin = fenetre
+    return frozenset(
+        e.pk for e in etapes if debut <= e.lead.date_origine < fin)
 
 
 def _heure(valeur):
     return f'{valeur:%H:%M}'
 
 
-def _fenetre(jour, company, canal):
-    debut, fin, pause = horaires.fenetre_du_jour(jour, company, canal=canal)
+def _fenetre_servie(fenetre):
+    debut, fin, pause = fenetre
     return {'debut': _heure(debut), 'fin': _heure(fin),
             'pause': ({'debut': _heure(pause[0]), 'fin': _heure(pause[1])}
                       if pause else None)}
 
 
-def jours_ouvres(company, maintenant):
+def jours_ouvres(calendrier):
     """Les dix prochains jours ouvrés (aujourd'hui compris) et leurs fenêtres
     d'appel et de message ; ni férié ni fermeture de la société."""
-    jour = aujourd_hui_local(maintenant)
-    fin = jour + _HORIZON
-    fermetures = cadence_absence.couverture(company, jour, fin,
-                                            utilisateurs=())
-    servis = []
-    with _calendrier(company, jour, fin):
-        while jour <= fin and len(servis) < JOURS_OUVRES_SERVIS:
-            if (not fermetures.couvre(None, jour)
-                    and horaires.fenetre_du_jour(jour, company)):
-                servis.append({
-                    'date': jour.isoformat(),
-                    'appel': _fenetre(jour, company, 'appel'),
-                    'message': _fenetre(jour, company, 'whatsapp')})
-            jour += datetime.timedelta(days=1)
+    jour, servis = calendrier.jour, []
+    while jour <= calendrier.fin and len(servis) < JOURS_OUVRES_SERVIS:
+        appel = calendrier.fenetre(jour)
+        if appel:
+            servis.append({
+                'date': jour.isoformat(),
+                'appel': _fenetre_servie(appel),
+                'message': _fenetre_servie(
+                    calendrier.fenetre(jour, 'whatsapp'))})
+        jour += datetime.timedelta(days=1)
     return servis
 
 
-def bloc_des_groupes(rangees, company, maintenant):
+def bloc_des_groupes(rangees, calendrier):
     """Ce que le bloc ``file`` ajoute pour les ``rangees`` de la file."""
     comptes = dict.fromkeys(TITRES, 0)
     canaux = dict.fromkeys(CANAUX, 0)
@@ -257,39 +314,42 @@ def bloc_des_groupes(rangees, company, maintenant):
                     for cle in presents],
         'canaux': canaux,
         'ordre_phrase': _ordre_phrase(presents),
-        'jours_ouvres': jours_ouvres(company, maintenant),
+        'jours_ouvres': jours_ouvres(calendrier),
     }
 
 
 def ranger_la_file_entiere(qs, company, maintenant):
-    """``[(groupe, étape)]`` de la file ``qs`` quand ses lignes ne sont pas
-    servies (la frise d'une fiche porte quand même le bloc ``file``)."""
+    """``([(groupe, étape)], calendrier)`` de la file ``qs`` quand ses lignes
+    ne sont pas servies (la frise d'une fiche porte quand même le bloc)."""
     etapes = list(annoter_reponses(qs))
-    return ranger(
-        etapes, lire_faits(etapes, company, maintenant), maintenant)
+    calendrier = _Calendrier(company, maintenant)
+    faits = lire_faits(etapes, company, maintenant, calendrier=calendrier)
+    return ranger(etapes, faits, maintenant), calendrier
 
 
-def completer(file, rangees, request, owner):
+def completer(file, rangee, request, owner):
     """Ajoute au bloc ``file`` les groupes de la file de l'appelant ;
-    ``rangees`` à ``None`` : la liste servie n'était pas la file."""
+    ``rangee`` à ``None`` : la liste servie n'était pas la file."""
     from .cadence_selectors import relance_etapes_dues
 
-    company, maintenant = request.user.company, timezone.now()
-    if rangees is None:
-        rangees = ranger_la_file_entiere(relance_etapes_dues(
+    if rangee is None:
+        company = request.user.company
+        rangee = ranger_la_file_entiere(relance_etapes_dues(
             company, request.user, scope='all', owner=owner),
-            company, maintenant)
-    file.update(bloc_des_groupes(rangees, company, maintenant))
+            company, timezone.now())
+    file.update(bloc_des_groupes(*rangee))
 
 
 def lire_la_file(qs, serialiser, company, maintenant):
-    """``(lignes servies, [(groupe, étape)])`` de la file ``qs``, rangées. Le
+    """``(lignes servies, (rangées, calendrier))`` de la file ``qs``. Le
     retard est celui déjà jugé par le sérialiseur (``overdue``)."""
     etapes = list(annoter_reponses(qs))
     lignes = {ligne['id']: ligne
               for ligne in serialiser(etapes, many=True).data}
+    calendrier = _Calendrier(company, maintenant)
     faits = lire_faits(
-        etapes, company, maintenant,
+        etapes, company, maintenant, calendrier=calendrier,
         en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
     rangees = ranger(etapes, faits, maintenant)
-    return [{**lignes[e.pk], 'groupe': g} for g, e in rangees], rangees
+    return ([{**lignes[e.pk], 'groupe': g} for g, e in rangees],
+            (rangees, calendrier))
