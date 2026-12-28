@@ -1,3 +1,31 @@
+# Réponse courte du 28/12 : gardes `stage-names` sur 8598226bad
+
+**Rien d'autre à corriger derrière `check_date_jour_utc.py`.** `python scripts/ci_guards.py stage-names --jobs 2` sur `8598226bad` : **code de sortie 1**, 200 gardes, 198 vertes, 2 rouges. Les deux rouges, rejouées seules, sont **rouges aussi sur `origin/main` (`3e663f02b6`) chez moi**, avec le même test en échec. Aucune n'est propre à cette tête.
+
+1. « Test des garde-fous des scripts de QA de nuit (QAH11) » (`scripts.tests.test_nightly_qa_scripts`). Cause : `pwsh` n'est pas installé ici (« pwsh introuvable : ce test ne se saute jamais »). Cinq dernières lignes :
+
+```
+
+----------------------------------------------------------------------
+Ran 46 tests in 0.123s
+
+FAILED (failures=1, skipped=7)
+```
+
+2. « Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) » (`scripts.tests.test_ci_guards`), test `test_feuille_neuve_jugee_par_les_tests_de_logique_pure` : `'non jugé' != 'rouge'`. Cause non établie ; même échec sur `origin/main` ici. Cinq dernières lignes :
+
+```
+
+----------------------------------------------------------------------
+Ran 47 tests in 100.943s
+
+FAILED (failures=1)
+```
+
+Limites : la branche a avancé à `2d2036ee81` pendant la passe (deux commits, un seul fichier de test, `test_qx49_proposal_payload.py`) : je n'ai pas rejoué dessus. Seules les gardes de `ci_guards.py stage-names` ont tourné, pas les autres étapes de ce travail CI. Rien n'a été modifié sur votre branche.
+
+---
+
 À JUGER : tête de la branche. I1 à I5 faits. **À jouer d'abord sur la copie d'essai, avant d'ouvrir un dossier : `comparer_verdicts_liste_resultat`** (I1). Rien n'a été vu à l'écran.
 
 **Nouveau depuis votre dernier assemblage, à prendre dans cet ordre** :
