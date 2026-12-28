@@ -46,6 +46,10 @@ from core.test_utils import AssertQueryBudgetMixin
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm.cadence_filet import cloturer_reveils_sans_reponse
+from apps.crm.cadence_reperes import (
+    RAISON_FROID_REVEILS, journaliser_mise_au_froid,
+)
 from apps.crm import cadence_absence
 from apps.crm import controle_suivi as cs
 from apps.crm import horaires, stages, cadence_plan
@@ -614,7 +618,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [26, 26])
+        self.assertEqual(comptes, [27, 27])
 
 
 class FormeTests(_Base):
@@ -652,6 +656,8 @@ class FormeTests(_Base):
         self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))   # hors délai
         self._lead(parc_etat='standby', parc_raison='plus_tard_date',
                    parc_jusqu_au=_jour(-9))                   # Standby échu
+        journaliser_mise_au_froid(                            # mise au Froid
+            self._lead(stage=stages.COLD), RAISON_FROID_REVEILS)
 
     def test_la_forme_est_celle_du_contrat(self):
         self._scenario()
@@ -1322,7 +1328,7 @@ class VolumeTests(_Base):
              for nom, liste in controle['exceptions'].items()},
             {'en_retard': 12, 'taches_en_attente': 12, 'reports': 24,
              'sans_prochaine_etape': 12, 'standby_echus': 0,
-             'premier_contact_hors_delai': 12})
+             'premier_contact_hors_delai': 12, 'mises_au_froid': 0})
         self.assertEqual(controle['verdict']['du'], 12 * 4)
         # `par_commercial` est lu sur les mêmes données (aucune requête de
         # plus) et `en_retard_actuel` est le VRAI nombre, non plafonné à 10.
@@ -1331,6 +1337,53 @@ class VolumeTests(_Base):
             (ligne['id'], ligne['du'], ligne['en_retard_actuel'],
              ligne['aujourdhui']), (self.acteur.pk, 12 * 4, 12, 12))
         self.assertEqual(avec_douze, avec_deux)
+
+
+class MisesAuFroidTests(_Base):
+    """L5S-056 — la liste « mises au Froid » des sept derniers jours."""
+
+    def _froid(self, il_y_a, **champs):
+        lead = self._lead(stage=stages.COLD, **champs)
+        note = journaliser_mise_au_froid(lead, RAISON_FROID_REVEILS)
+        LeadActivity.objects.filter(pk=note.pk).update(
+            created_at=_a(_jour(-il_y_a)))
+        return lead
+
+    def _liste(self, **kw):
+        return self._controle(**kw)['exceptions']['mises_au_froid']
+
+    def test_le_dernier_reveil_met_la_fiche_dans_la_liste(self):
+        lead = self._lead()
+        self._fait(lead, _jour(-1), cadence='reveil')
+        self.assertTrue(cloturer_reveils_sans_reponse(lead, self.acteur))
+        liste = self._liste()
+        self.assertEqual(liste['total'], 1)
+        [ligne] = liste['lignes']
+        self.assertEqual(
+            (ligne['lead'], ligne['date'], ligne['raison']),
+            (lead.pk, _jour(0).isoformat(), RAISON_FROID_REVEILS))
+
+    def test_sept_jours_et_pas_huit(self):
+        dedans = self._froid(6)
+        self._froid(7)
+        self._froid(8)
+        self.assertEqual(
+            [ligne['lead'] for ligne in self._liste()['lignes']], [dedans.pk])
+
+    def test_une_fiche_sortie_du_froid_quitte_la_liste(self):
+        lead = self._froid(1)
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.CONTACTED)
+        self.assertEqual(self._liste()['total'], 0)
+
+    def test_une_autre_societe_ne_voit_rien(self):
+        self._froid(1)
+        autre = Company.objects.create(
+            nom=f'Cockpit autre {self.n}', slug=f'cockpit-autre-{self.n}')
+        voisin = User.objects.create_user(
+            username=f'ctl-{self.n}-voisin', password='x',
+            role_legacy='responsable', company=autre)
+        controle = cs.controle_suivi(autre, voisin)
+        self.assertEqual(controle['exceptions']['mises_au_froid']['total'], 0)
 
 
 # ═══════════════════════════════════════════════════════════════════════════

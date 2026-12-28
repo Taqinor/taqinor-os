@@ -28,6 +28,7 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.core import mail
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -40,6 +41,7 @@ from apps.crm import horaires, stages
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import annuler_touche_relance, AnnulationToucheRefusee
 from apps.crm.cadence_reponses import MOTIF_NE_PLUS_CONTACTER
+from apps.crm.cadence_reperes import QUESTION_PRIX_LIBELLE
 from apps.crm.tests_fiche_exemple import SocleExemple
 from apps.parametres.models import CompanyProfile
 
@@ -407,3 +409,50 @@ class VeilleSurLaFicheExempleTests(SocleExemple):
         self.assertEqual(
             sorted(ouvertes.values_list('cadence', flat=True)),
             ['reveil', 'reveil'])
+
+
+class GestesSurLaFicheExempleTests(SocleExemple):
+    """L5S-237 — « Question de prix » et « Rappel convenu » montrent sur la
+    fiche d'exemple le même parcours que sur une vraie fiche : l'étape
+    suivante et la note, sans aucun envoi."""
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        super().setUp()
+        self.creer()
+
+    def _fait(self, corps, **touche):
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(**touche)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/fait/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(mail.outbox, [])
+
+    def _ouverte_et_note(self, debut_note):
+        ouverte = RelanceEtape.objects.get(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE)
+        note = LeadActivity.objects.get(
+            lead=self.lead, kind=LeadActivity.Kind.NOTE,
+            body__startswith=debut_note)
+        self.assertIsNone(note.user)
+        return ouverte
+
+    def test_question_de_prix_pose_l_appel_et_la_note(self):
+        self._fait({'reponse': 'question_prix'}, cadence='apres_devis')
+
+        ouverte = self._ouverte_et_note('Suivi de proposition en pause')
+        self.assertEqual(ouverte.libelle, QUESTION_PRIX_LIBELLE)
+
+    def test_rappel_convenu_pose_l_appel_a_la_date_et_la_note(self):
+        jour = MERCREDI.date() + datetime.timedelta(days=5)
+
+        self._fait({'outcome': 'rappel', 'rappel_le': jour.isoformat()},
+                   cadence='contact', ordre=99)
+
+        ouverte = self._ouverte_et_note('Créneau convenu avec le client')
+        self.assertEqual(
+            (ouverte.cle, ouverte.due_date),
+            (cadence_config.CLE_RAPPEL_CONVENU, jour))
