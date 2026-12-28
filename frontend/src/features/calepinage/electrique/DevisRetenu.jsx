@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import calepinageApi from '../../../api/calepinageApi'
+import { insecable } from '../atelier/contexteAtelier'
 
 /* ACAL1952 — le matériel électrique que le devis lié a RETENU (`devis_retenu`, servi par `entree-electrique/`) : ce qui
    sert le calcul quand rien n'est saisi, et les écarts d'une saisie contraire — des informations, la saisie reste
@@ -17,7 +18,7 @@ export default function DevisRetenu({ retenu, testId = 'acal149-devis-retenu', c
       {/* Lot 90 — `repris` faux : le calcul n'a pas pris l'onduleur du devis ; on dit ce que le devis porte, jamais « repris ». */}
       <p>{`${repris ? 'Repris du devis' : 'Au devis'} ${retenu.reference} (option ${option})${morceaux.length ? ` : ${morceaux.join(' · ')}` : ''}.`}</p>
       {(retenu.ecarts ?? []).map((ecart) => (
-        <p key={ecart} className={classeEcart}>{`Écart avec le devis — ${ecart}`}</p>
+        <p key={ecart} className={classeEcart}>{insecable(`Écart avec le devis — ${ecart}`)}</p>
       ))}
     </div>
   )
@@ -37,5 +38,5 @@ export function EcartOnduleurDuDevis({ id, entree }) {
     return () => { vivant = false }
   }, [id, entree])
   if (lu.entree !== entree || !lu.message) return null
-  return <p role="status" data-testid="p102-onduleur-ecart-devis" className="cel-devis-retenu">{`Écart avec le devis — ${lu.message}`}</p>
+  return <p role="status" data-testid="p102-onduleur-ecart-devis" className="cel-devis-retenu">{insecable(`Écart avec le devis — ${lu.message}`)}</p>
 }
