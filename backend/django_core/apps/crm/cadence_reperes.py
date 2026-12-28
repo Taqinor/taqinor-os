@@ -21,7 +21,7 @@ from .cadence_config import (
 )
 from .leads_doublons import _strip_accents
 from .models import LeadActivity, RelanceEtape
-from .activity import creer_activite
+from .activity import creer_activite, journal_systeme
 
 
 def ordre_prochaine_touche():
@@ -269,8 +269,33 @@ _CLOTURE_PLAFOND = {
 #: SUIVI E19 — le motif écrit sur une étape de filet annulée parce que le
 #: dossier part au parking Froid (``cloturer_cadence``).
 MOTIF_PARQUE_AU_FROID = 'dossier parqué au Froid'
+#: L5S-229 — le motif écrit par l'arrêt au changement d'étape vers Froid.
+MOTIF_PASSE_EN_FROID = 'lead passé en froid'
 #: ACVI37 — le rendez-vous remplace la prise de contact (lu par la clôture E18).
 MOTIF_VISITE_PLANIFIEE = 'visite planifiée'
+
+
+#: L5S-055 — toute mise au Froid de nos chemins laisse UNE ligne système
+#: marquée : ``field`` = ``CHAMP_MISE_AU_FROID`` (posé par le serveur seul),
+#: ``new_value`` = la raison, courte et stable. Lue par ``controle_listes``.
+CHAMP_MISE_AU_FROID = 'mise_au_froid'
+RAISONS_FROID_CADENCE = {
+    'contact': 'prise de contact sans réponse',
+    'apres_devis': 'devis sans suite',
+    'deuxieme_affaire': 'deuxième affaire sans réponse',
+}
+RAISON_FROID_REVEILS = 'réveils sans réponse'
+RAISON_FROID_DORMANT = 'ancien dossier placé en dormant'
+RAISON_FROID_PLUS_TARD = 'troisième « plus tard » du client'
+
+
+def journaliser_mise_au_froid(lead, raison, body=''):
+    """L5S-055 — L'écriture unique de la raison d'une mise au Froid. ``body`` :
+    la phrase du chemin qui écrivait déjà sa ligne (jamais une seconde)."""
+    return journal_systeme(
+        company=lead.company, lead=lead, kind=LeadActivity.Kind.NOTE,
+        field=CHAMP_MISE_AU_FROID, new_value=raison,
+        body=body or f'Mise au Froid : {raison}.')
 
 
 #: MRY34 — libellé du FILET « client joint » : l'étape unique posée quand une

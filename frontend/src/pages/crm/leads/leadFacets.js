@@ -4,8 +4,9 @@
 // patron Twenty ViewBarDetails/Linear) et le panneau Filtres mobile
 // (FilterBar). Zéro React — testable `node --test`.
 // Exclues : `q` (déjà dans l'input), `mesLeads` et `contact_preference`
-// quand c'est le mode « ☎ Rappels » (portés par les QuickFilterChips), et
-// `score` 'chaud' (chip « Chauds »).
+// quand c'est le mode « ☎ Rappels » (portés par les QuickFilterChips).
+// `score` a sa facette pour les deux choix du panneau (L5F-276), même quand
+// 'chaud' est aussi porté par la puce « Chauds ».
 import {
   EMPTY_FILTERS, PRIORITE_LABELS, STAGE_LABELS, TYPE_INSTALLATION_LABELS,
 } from '../../../features/crm/stages'
@@ -29,6 +30,7 @@ export function buildLeadFacets(filters, canalOptions = []) {
   // « Cette semaine » (panneau) mérite une facette.
   if (filters.relance === 'semaine') facets.push({ key: 'relance', dim: 'Relance', label: RELANCE_LABELS.semaine })
   if (filters.perdus !== EMPTY_FILTERS.perdus) facets.push({ key: 'perdus', dim: 'Perdus', label: filters.perdus === 'avec' ? 'Avec' : filters.perdus === 'sans' ? 'Sans' : 'Seuls' })
+  if (filters.score) facets.push({ key: 'score', dim: 'Score', label: filters.score === 'chaud' ? 'Chaud' : 'Froid' })
   if ((filters.archived ?? 'actifs') !== EMPTY_FILTERS.archived) facets.push({ key: 'archived', dim: 'Archivés', label: filters.archived === 'tous' ? 'Inclus' : 'Seuls' })
   return facets
 }

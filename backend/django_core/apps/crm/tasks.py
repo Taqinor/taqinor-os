@@ -302,6 +302,8 @@ def reancrer_relances_demo(today=None, rng=None):
     import datetime
     import random
 
+    from django.db.models import F
+
     from apps.crm.models import Lead
     from core.dates import aujourd_hui_local
 
@@ -312,7 +314,8 @@ def reancrer_relances_demo(today=None, rng=None):
         company__est_demo=True, perdu=False, relance_date__lt=today)
     for pk in list(qs.values_list('pk', flat=True)):
         Lead.objects.filter(pk=pk).update(
-            relance_date=today + datetime.timedelta(days=rng.randint(1, 5)))
+            relance_date=today + datetime.timedelta(days=rng.randint(1, 5)),
+            lock_version=F('lock_version') + 1)
         n += 1
     return n
 

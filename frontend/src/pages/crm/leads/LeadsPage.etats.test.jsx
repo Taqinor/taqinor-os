@@ -454,9 +454,11 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(lectures()).toBe(avant + 1))
   })
 
-  it('fusionner des doublons relit la liste', async () => {
+  it('fusionner des doublons relit la liste : les devis changent de lead', async () => {
     crmApi.getDoublons.mockResolvedValue({
-      data: [{ members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'] }],
+      data: [{
+        members: [fiche(1, 'Alpha'), fiche(2, 'Bravo')], reasons: ['telephone'], suggested_survivor_id: 1,
+      }],
     })
     const avant = await liste()
     await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
@@ -465,6 +467,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
     await waitFor(() => expect(lectures()).toBe(avant + 1))
+    expect(crmApi.getLead).not.toHaveBeenCalled()
   })
 
   it('importer un fichier relit la liste', async () => {

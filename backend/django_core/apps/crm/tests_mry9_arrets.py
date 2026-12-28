@@ -553,10 +553,9 @@ class GelDesArretsTests(TestCase):
             self.lead.relance_etapes.filter(cadence='apres_devis').exists())
         self.assertFalse(self._ecrit('panne'))
 
-    def test_constat_devis_envoye_panne_pendant_la_planification(self):
-        """Constat : la panne survient après l'arrêt de la prise de contact.
-        0 étape ouverte ; l'historique dit « devis envoyé » mais rien sur
-        l'absence de suivi."""
+    def test_devis_envoye_panne_pendant_la_planification(self):
+        """L5S-051 — la panne survient après l'arrêt de la prise de contact :
+        « Décider la suite » est posée ; la panne ne s'écrit qu'au journal."""
         from unittest import mock
         self._contact()
         with mock.patch(
@@ -564,6 +563,42 @@ class GelDesArretsTests(TestCase):
                 side_effect=RuntimeError('panne')), \
                 self.assertLogs('apps.crm', level='WARNING'):
             self._envoyer(self._devis())
-        self.assertEqual(self._etat(), (0, stages.QUOTE_SENT))
+        self.assertEqual(self._etat(), (1, stages.QUOTE_SENT))
+        self.assertEqual(self._cles_ouvertes(), ['decider_suite'])
         self.assertTrue(self._ecrit('devis envoyé'))
         self.assertFalse(self._ecrit('panne'))
+
+    def _cles_ouvertes(self):
+        return [e.cle for e in self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE)]
+
+    def _archiver_puis_restaurer(self):
+        from apps.crm.fiche_bulk import archiver_lead
+        from apps.crm.fiche_ecritures import restaurer_lead
+        self.lead.refresh_from_db()
+        archiver_lead(self.lead, self.acteur)
+        self.assertEqual(self._cles_ouvertes(), [])
+        restaurer_lead(self.lead, self.acteur)
+        return self._cles_ouvertes()
+
+    def test_archive_puis_restauree_garde_une_etape_dans_les_trois_cas(self):
+        """L5S-052 — prise de contact, suivi de devis, fiche sans plan."""
+        for cas, preparer in (
+                ('sans plan', lambda: None),
+                ('prise de contact', self._contact),
+                ('suivi de devis', lambda: self._envoyer(self._devis()))):
+            with self.subTest(cas=cas):
+                preparer()
+                self.assertEqual(len(self._archiver_puis_restaurer()), 1)
+
+    def test_archive_puis_restauree_ne_rend_rien_a_une_fiche_hors_suivi(self):
+        """L5S-052 — Froid, signée, « ne plus contacter »."""
+        for champs in ({'stage': stages.COLD}, {'stage': stages.SIGNED},
+                       {'ne_plus_contacter': True}):
+            with self.subTest(champs=champs):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    stage=stages.NEW, ne_plus_contacter=False)
+                self.lead.refresh_from_db()
+                self._contact()
+                Lead.objects.filter(pk=self.lead.pk).update(**champs)
+                self.assertEqual(self._archiver_puis_restaurer(), [])

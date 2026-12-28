@@ -103,7 +103,7 @@
 - frontend/src/api/crmApi.js :: getComptesDormants -> /api/django/crm/clients/dormants
     count:nombre, results:inconnu, seuil:inconnu
 - frontend/src/api/crmApi.js :: getControleSuivi -> /api/django/crm/relance-etapes/controle
-    cohorte_hebdo:inconnu, commerciaux:inconnu, exceptions:inconnu, jours:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
+    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
 - frontend/src/api/crmApi.js :: getDispatch -> /api/django/crm/dispatch
     en_attente:inconnu, equipe:inconnu, equipes_reglables:inconnu, leads:inconnu, membres:inconnu
 - frontend/src/api/crmApi.js :: getEquipesStatistiques -> /api/django/crm/equipes/statistiques
@@ -135,7 +135,7 @@
 - frontend/src/api/crmApi.js :: getRelances -> /api/django/crm/leads/relances
     count:nombre, results:inconnu
 - frontend/src/api/crmApi.js :: getSlaBreach -> /api/django/crm/leads/sla-breach
-    count:nombre, results:inconnu, sla_hours:inconnu
+    count:nombre, ids:inconnu, results:inconnu, sla_hours:inconnu
 - frontend/src/api/crmApi.js :: journaliserMessageVisiteOuvert -> /api/django/crm/leads/<>/message-visite/ouvert
     cle:inconnu, etape:inconnu, journalise:booleen, langue:inconnu
 - frontend/src/api/crmApi.js :: mintQuestionnaireLien -> /api/django/crm/leads/<>/questionnaire-lien

@@ -9,11 +9,10 @@ import { memo, useCallback, useMemo, useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  formatMAD, isPerdu, latestDevisTotal, CONVERSION_STAGE,
+  formatMAD, isPerdu, estOppose, latestDevisTotal, CONVERSION_STAGE,
 } from '../../../../features/crm/stages'
 import {
-  buildKanbanAnnouncements,
-  kanbanScreenReaderInstructions,
+  buildKanbanAnnouncements, leadKeyboardOptions, leadScreenReaderInstructions, toucheCarteLead,
 } from '../../../../features/kanban/kanbanA11y'
 import { usePanScroll } from '../../../../features/kanban/usePanScroll'
 import { useOptimisticSave } from '../../../../hooks/useOptimisticSave'
@@ -58,9 +57,23 @@ function dateDansMois(dateStr, key) {
   return `${key}-${String(Math.min(jour, dernierJour)).padStart(2, '0')}`
 }
 
-// Un lead est « ouvert » pour la prévision : ni perdu, ni déjà converti
+// Un lead est « ouvert » pour la prévision tant qu'il n'est pas converti
 // (SIGNED = couche funnel, règle #2 — jamais recodé en dur ici).
-const isOpenLead = (lead) => !isPerdu(lead) && lead?.stage !== CONVERSION_STAGE
+const isOpenLead = (lead) => lead?.stage !== CONVERSION_STAGE
+
+// Perdus et opposés n'arrivent ici que si la liste les demande (`filterLeads`) :
+// montrés grisés, comptés dans aucun total (mêmes chiffres avec et sans eux).
+const horsTotaux = (lead) => isPerdu(lead) || estOppose(lead)
+
+function totauxColonne(leads, probas) {
+  const comptes = leads.filter((l) => !horsTotaux(l))
+  return {
+    count: comptes.length,
+    totalBrut: comptes.reduce((s, l) => s + latestDevisTotal(l), 0),
+    totalPondere: probas && comptes.reduce(
+      (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0),
+  }
+}
 
 // Les N prochains mois (clé triable) à partir d'aujourd'hui, pour que les
 // colonnes proches existent même sans lead dedans (repère visuel constant).
@@ -94,17 +107,10 @@ function groupByMonth(leads, probas) {
   const monthKeys = [...byMonth.keys()].sort()
   const columns = monthKeys.map((key) => {
     const inMonth = byMonth.get(key)
-    const totalBrut = inMonth.reduce((s, l) => s + latestDevisTotal(l), 0)
-    const totalPondere = probas && inMonth.reduce(
-      (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0)
-    return { key, label: monthLabel(key), leads: inMonth, totalBrut, totalPondere }
+    return { key, label: monthLabel(key), leads: inMonth, ...totauxColonne(inMonth, probas) }
   })
-  const undatedTotalBrut = undated.reduce((s, l) => s + latestDevisTotal(l), 0)
-  const undatedTotalPondere = probas && undated.reduce(
-    (s, l) => s + ponderer(probas, l.stage, latestDevisTotal(l)), 0)
   columns.push({
-    key: UNDATED_KEY, label: 'Non daté', leads: undated,
-    totalBrut: undatedTotalBrut, totalPondere: undatedTotalPondere,
+    key: UNDATED_KEY, label: 'Non daté', leads: undated, ...totauxColonne(undated, probas),
   })
   return columns
 }
@@ -181,7 +187,7 @@ const DraggableCard = memo(function DraggableCard({
   lead, busy, onOpen, onAutoQuote, users, onReassign, onPlanifierRelance, onMarkPerdu,
   monthOptions, onCommitDate,
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({
     id: lead.id,
     data: { lead },
     disabled: busy,
@@ -189,13 +195,18 @@ const DraggableCard = memo(function DraggableCard({
   return (
     <div
       ref={setNodeRef}
-      className={isDragging ? 'kb-drag-wrap kb-drag-source' : 'kb-drag-wrap'}
+      className={[
+        'kb-drag-wrap',
+        isDragging && 'kb-drag-source',
+        horsTotaux(lead) && 'fv-ecarte',
+      ].filter(Boolean).join(' ')}
     >
       {/* LB35 — `data-lead-id` sur le MÊME nœud que `{...listeners}
           {...attributes}` (celui qui porte réellement `tabIndex`/`role` via
           dnd-kit) : c'est lui que `handleDragEnd` refocalise après un
           déplacement réussi, exactement comme LB12 côté KanbanView. */}
-      <div data-lead-id={lead.id} {...listeners} {...attributes}>
+      <div ref={setActivatorNodeRef} data-lead-id={lead.id} {...listeners} {...attributes}
+        onKeyDown={toucheCarteLead(listeners, { enGlisser: isDragging, ouvrir: onOpen && (() => onOpen(lead)) })}>
         <LeadCard lead={lead} busy={busy} onOpen={onOpen} onAutoQuote={onAutoQuote}
                   users={users} onReassign={onReassign}
                   onPlanifierRelance={onPlanifierRelance} onMarkPerdu={onMarkPerdu} />
@@ -220,7 +231,7 @@ function MonthColumn({ col, children }) {
       <header className="kb-col-header">
         <div className="kb-col-title-row">
           <span className="kb-col-title">{col.label}</span>
-          <span className="kb-col-count">{col.leads.length}</span>
+          <span className="kb-col-count">{col.count}</span>
         </div>
         {col.totalBrut > 0 && (
           <span className="kb-col-money">{formatMAD(col.totalBrut)}</span>
@@ -262,7 +273,7 @@ export default function ForecastView({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, leadKeyboardOptions),
   )
   // LB35 — drag-to-pan sur l'espace vide du board (motif LB11 réutilisé TEL
   // QUEL, `features/kanban/usePanScroll.js`) : callback-ref à poser sur
@@ -361,7 +372,7 @@ export default function ForecastView({
   const handleDragCancel = () => setActiveLead(null)
 
   // LB28 — EmptyState global sur les leads OUVERTS (et non le tableau brut
-  // `leads` reçu, qui peut contenir des perdus/signés) : couvre à la fois
+  // `leads` reçu, qui peut contenir des signés) : couvre à la fois
   // « 0 lead du tout » et « tous filtrés/fermés » (recon2-03 #9 gap connu —
   // ForecastView ne recevait jusqu'ici AUCUN empty state, même vide elle
   // affichait 7 colonnes texte).
@@ -381,7 +392,7 @@ export default function ForecastView({
       sensors={sensors}
       accessibility={{
         announcements,
-        screenReaderInstructions: kanbanScreenReaderInstructions,
+        screenReaderInstructions: leadScreenReaderInstructions,
       }}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}

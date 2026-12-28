@@ -21,13 +21,15 @@ import BadgeParcage from '../../../../features/crm/workspace/BadgeParcage'
 import { catalogueCiBloque, raisonCatalogueCi } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
 import {
-  CANAL_LABELS,
+  COLD_STAGE,
   CONTACTED_STAGE,
+  CONVERSION_STAGE,
   FOLLOW_UP_STAGE,
   NEW_STAGE,
   PIPELINE_STAGES,
   QUOTE_SENT_STAGE,
   RAISON_WHATSAPP_OPPOSE,
+  STAGE_LABELS,
   TYPE_INSTALLATION_LABELS,
   estOppose,
   formatMAD,
@@ -53,9 +55,11 @@ import ScoreBadge from '../../../../features/crm/ScoreBadge'
 import CallLogPopover, { useCallEndedNudge } from '../../../../features/crm/CallLogPopover'
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent,
 } from '../../../../ui'
 // LB15 — flux « Marquer perdu » partagé (fin de la triplication carte/liste).
 import PerduPopover from '../PerduPopover'
+import useCanaux from '../../../../features/crm/useCanaux'
 import { ecrireStockage } from '../../../../lib/stockageBestEffort.js'
 
 // GESTES PURS (retour fondateur 2026-08-01, « make the sweep the most pleasant
@@ -155,6 +159,14 @@ const prochaineAction = (lead) => {
   return null
 }
 
+// « Déplacer vers… » : l'étape d'aujourd'hui est dite « en cours » ; les points
+// de suspension annoncent les étapes qui ouvrent d'abord une fenêtre.
+const libelleDeplacement = (etape, courante) => {
+  if (etape === courante) return `${STAGE_LABELS[etape]} (en cours)`
+  const fenetre = etape === CONVERSION_STAGE || etape === COLD_STAGE
+  return fenetre ? `${STAGE_LABELS[etape]}…` : STAGE_LABELS[etape]
+}
+
 // Nombre de tags rendus « en clair » avant le repli « +N » (blueprint D3).
 const TAGS_VISIBLE = 2
 
@@ -222,6 +234,8 @@ function LeadCard({
   // câblée, ce qui est le cas du kanban/prévision aujourd'hui). Primitive/
   // callback stable — n'affecte pas la sonde mémo LB6.
   onArchive,
+  // « Déplacer vers… » (câblé par le kanban seul, droit de modifier requis).
+  onDeplacer,
   // LB13 — quand une sélection est active ailleurs sur le board, la checkbox
   // reste visible sur TOUTES les cartes (comportement D3 : on ne cherche pas
   // la case au survol pendant qu'on constitue une sélection).
@@ -241,7 +255,7 @@ function LeadCard({
   // société n'est rendue que si elle n'est pas déjà le nom affiché (cas d'un
   // lead sans nom de contact : `nomComplet` vaut alors déjà la société).
   const societeLabel = lead.societe && lead.societe !== nomComplet ? lead.societe : null
-  const canal = CANAL_LABELS[lead.canal]
+  const canal = useCanaux().noms[lead.canal]
   const typeLabel = TYPE_INSTALLATION_LABELS[lead.type_installation] || null
   // Devis le plus récent (le serializer trie du plus récent au plus ancien).
   const dernierDevisExpire = lead.devis?.[0]?.statut === 'expire'
@@ -414,6 +428,27 @@ function LeadCard({
                   <DropdownMenuItem onSelect={() => { relanceChoisie.current = true; onPlanifierRelance(lead) }}>
                     Planifier une relance
                   </DropdownMenuItem>
+                )}
+                {onDeplacer && (
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger disabled={busy}>Déplacer vers…</DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                    >
+                      {PIPELINE_STAGES.map((etape) => (
+                        <DropdownMenuItem
+                          key={etape}
+                          disabled={etape === lead.stage}
+                          // Différé d'un frame, comme « Marquer perdu » : le menu
+                          // se referme avant que la question s'ouvre.
+                          onSelect={() => requestAnimationFrame(() => onDeplacer(lead, etape))}
+                        >
+                          {libelleDeplacement(etape, lead.stage)}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                 )}
                 {onAutoQuote && devisAutoOk && (
                   <DropdownMenuItem onSelect={() => onAutoQuote(lead)}>

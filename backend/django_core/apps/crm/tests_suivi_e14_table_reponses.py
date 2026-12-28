@@ -755,3 +755,93 @@ class TableDesEffetsTests(_Effets):
         self.assertEqual({ligne['corps']['reponse']
                           for ligne in _EFFETS_REPONDRE},
                          set(cadence_reponses.REPONSES_TOUCHE))
+
+
+# ── L5S-053 — un appel « fait » porte toujours une issue ────────────────────
+
+#: Les appels de filet ou de visite auxquels l'écran n'offre aucune réponse
+#: sans issue (jusqu'ici acceptés vides, parce que leur cadence).
+_FILETS_A_ISSUE = ('appel_apres_reponse', 'dernier_appel', 'rappel_convenu',
+                   'infos_devis', 'planifier', 'confirmation', 'debrief')
+
+
+class AppelFermeAvecIssueTests(_Effets):
+    """Un test par chemin qui ferme (ou ne ferme pas) une étape d'appel."""
+
+    def _appel_de_filet(self, cle):
+        if cle in CADENCE_DE_LA_CLE:
+            return self._touche(
+                {'cadence': 'generique', 'cle': cle, 'canal': 'appel'})
+        # Étape du moteur hors gabarit (``infos_devis``) : posée par sa clé.
+        lead, etape = self._touche({'cadence': 'generique', 'ordre': 1})
+        etape.cle = cle
+        etape.save(update_fields=['cle'])
+        return lead, etape
+
+    def _post(self, etape, action, corps=None):
+        return self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps or {}, format='json')
+
+    def _assert_close_avec(self, etape, issue):
+        etape.refresh_from_db()
+        self.assertEqual((etape.statut, etape.outcome),
+                         (RelanceEtape.Statut.FAIT, issue))
+
+    def _assert_refusee_sans_issue(self, etape, resp):
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(resp.data['erreurs'],
+                         {'outcome': MESSAGE_ISSUE_APPEL_OBLIGATOIRE})
+        etape.refresh_from_db()
+        self.assertEqual(etape.statut, _A_FAIRE)
+
+    def test_fait_sans_issue_refuse_sur_un_appel_de_filet_ou_de_visite(self):
+        for cle in _FILETS_A_ISSUE:
+            with self.subTest(cle=cle):
+                _lead, etape = self._appel_de_filet(cle)
+                self._assert_refusee_sans_issue(
+                    etape, self._post(etape, 'fait'))
+
+    def test_un_appel_declare_sans_issue_est_refuse(self):
+        for spec in (_MSG, _DEVIS):
+            with self.subTest(spec=spec):
+                _lead, etape = self._touche(spec)
+                self._assert_refusee_sans_issue(etape, self._post(
+                    etape, 'fait', {'canal_reel': 'appel'}))
+
+    def test_chaque_reponse_du_client_deduit_une_issue(self):
+        for cle, spec in cadence_reponses.REPONSES_TOUCHE.items():
+            with self.subTest(reponse=cle):
+                self.assertIn(spec['outcome'], _ISSUES)
+
+    def test_la_piece_recue_ferme_l_appel_joint(self):
+        _lead, etape = self._appel_de_filet('infos_devis')
+        resp = self._post(etape, 'piece-recue', {'type_piece': 'facture'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self._assert_close_avec(etape, 'joint')
+
+    def test_la_visite_planifiee_ferme_l_appel_visite_acceptee(self):
+        lead, etape = self._touche(_APPEL)
+        resp = self.api.post(
+            f'/api/django/crm/leads/{lead.pk}/visites/planifier/',
+            {'date_prevue': '2026-09-28', 'etape': etape.pk}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self._assert_close_avec(etape, 'visite_acceptee')
+
+    def test_reporter_ne_ferme_rien_puis_la_reponse_porte_l_issue(self):
+        _lead, etape = self._touche(_APPEL)
+        resp = self._post(etape, 'reporter', _RAPPEL)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape.refresh_from_db()
+        self.assertEqual((etape.statut, etape.outcome), (_A_FAIRE, ''))
+        self._assert_refusee_sans_issue(etape, self._post(etape, 'fait'))
+        resp = self._post(etape, 'fait', {'reponse': 'ne_plus_contacter'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self._assert_close_avec(etape, 'refuse')
+
+    def test_composer_puis_quitter_laisse_l_appel_a_faire(self):
+        lead, etape = self._touche(_APPEL)
+        avant = self._photo(lead)
+        resp = self._post(etape, 'appel-compose')
+        self.assertEqual(resp.status_code, 204)
+        self.assertEqual(self._photo(lead), avant)

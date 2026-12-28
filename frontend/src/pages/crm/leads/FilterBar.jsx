@@ -43,7 +43,7 @@ const isAllCleared = (f) => Object.keys(EMPTY_FILTERS).every((k) => f[k] === EMP
 // chips Mes leads/Rappels ET `panelTop` (le bandeau KPI passé par LeadsPage)
 // déménagent EN TÊTE du panneau « Filtres ». VX223/224 (« chips toujours
 // visibles ») SUPPLANTÉS par cette instruction fondateur explicite.
-export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null }) {
+export default function FilterBar({ filters, setFilters, leads, mobile = false, panelTop = null, volet = null }) {
   // LB23 — recherche débouncée (blueprint D5/I7) : l'input reste un état
   // LOCAL (frappe instantanée, jamais bloquée) qui ne pousse `setFilters`
   // qu'après 250ms de pause — combiné à LB6 (viewProps mémoïsé), une frappe
@@ -118,7 +118,9 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
     setFilters(EMPTY_FILTERS)
   }
 
-  const [open, setOpen] = useState(false)
+  // La page pilote l'ouverture du panneau (Retour du téléphone) ; seul, le composant la garde.
+  const voletLocal = useState(false)
+  const [open, setOpen] = volet ?? voletLocal
   // Mobile : la recherche est une icône qui déplie l'input pleine largeur
   // (patron Odoo SearchBarToggler) — jamais une ligne permanente.
   const [searchOpen, setSearchOpen] = useState(false)
@@ -280,6 +282,19 @@ export default function FilterBar({ filters, setFilters, leads, mobile = false, 
           ))}
         </SelectContent>
       </Select>
+
+      {/* L5F-276 — score : même clé `score` que la puce « Chauds », un seul
+          choix ; re-choisir le choix actif l'enlève. */}
+      <Segmented
+        size="sm"
+        aria-label="Filtre score"
+        value={filters.score}
+        onChange={(v) => setKey('score')(v === filters.score ? EMPTY_FILTERS.score : v)}
+        options={[
+          { value: 'chaud', label: 'Score chaud' },
+          { value: 'froid', label: 'Score froid' },
+        ]}
+      />
 
       {/* LB24 — le Segmented relance gagne « Aujourd'hui » (miroir de la
           tuile KPI « Dû aujourd'hui », même clé de filtre — un seul état de

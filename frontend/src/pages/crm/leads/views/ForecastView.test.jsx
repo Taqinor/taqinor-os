@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor, within, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import ForecastView from './ForecastView'
 import {
-  formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
+  filterLeads, formatMAD, COLD_STAGE, NEW_STAGE, QUOTE_SENT_STAGE, SIGNED_STAGE,
 } from '../../../../features/crm/stages'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contrat from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
@@ -23,7 +24,12 @@ import { resetProbabilitesEtape } from '../useProbabilitesEtape'
    node:test structurel) pour garder ce test concentré sur le groupement. */
 
 vi.mock('./LeadCard', () => ({
-  default: ({ lead }) => <div data-testid={`lead-${lead.id}`}>{lead.nom}</div>,
+  // `champ` : un champ de saisie dans la carte, comme la fenêtre « Marquer perdu ».
+  default: ({ lead }) => (
+    <div data-testid={`lead-${lead.id}`}>
+      {lead.nom}{lead.champ && <input aria-label="Motif" />}
+    </div>
+  ),
 }))
 
 const sonde = vi.hoisted(() => ({ active: false, appels: 0 }))
@@ -73,7 +79,7 @@ const leads = [
 
 describe('ForecastView (XSAL15)', () => {
   it('groupe les leads OUVERTS par mois (exclut perdu + déjà signé)', () => {
-    render(<ForecastView leads={leads} users={[]} />)
+    render(<ForecastView leads={filterLeads(leads, {})} users={[]} />)
     // Le lead ouvert daté ce mois-ci doit apparaître.
     expect(screen.getByText('Ouvert daté')).toBeInTheDocument()
     // Le lead perdu et le lead déjà signé ne doivent PAS apparaître.
@@ -111,10 +117,10 @@ describe('ForecastView (XSAL15)', () => {
     // avant LB28, ForecastView affichait quand même 7 colonnes vides.
     render(
       <ForecastView
-        leads={[
+        leads={filterLeads([
           { id: 10, nom: 'Perdu', stage: COLD_STAGE, perdu: true, date_cloture_prevue: null, devis: [] },
           { id: 11, nom: 'Signé', stage: SIGNED_STAGE, perdu: false, date_cloture_prevue: null, devis: [] },
-        ]}
+        ], {})}
         users={[]}
       />,
     )
@@ -166,6 +172,57 @@ describe('ForecastView (XSAL15)', () => {
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
       expect.objectContaining({ id: 20 }), 'date_cloture_prevue', attendu,
     ))
+  })
+})
+
+/* « Voir les perdus » : la vue reçoit la liste déjà filtrée par `filterLeads`. */
+describe('ForecastView — voir les perdus', () => {
+  const fiche = (id, nom, over = {}) => ({
+    id, nom, stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate,
+    devis: [{ total_ttc: '10000' }], ...over,
+  })
+  const portefeuille = [
+    fiche(31, 'Actif'),
+    fiche(32, 'Parti', { perdu: true, devis: [{ total_ttc: '50000' }] }),
+    fiche(33, 'Muet', { ne_plus_contacter: true, devis: [{ total_ttc: '7000' }] }),
+    fiche(34, 'Parti sans date', { perdu: true, date_cloture_prevue: null }),
+  ]
+  const vue = (perdus) => render(
+    <ForecastView leads={filterLeads(portefeuille, { perdus })} users={[]} />)
+  const totaux = () => [...document.querySelectorAll('section.fv-col header')]
+    .map((h) => h.textContent)
+  const grise = (nom) => screen.getByText(nom, { selector: '[data-testid^="lead-"]' })
+    .closest('.kb-drag-wrap').classList.contains('fv-ecarte')
+
+  it('avec l’option, les perdus apparaissent grisés ; les actifs non', () => {
+    vue('avec')
+    expect([grise('Parti'), grise('Parti sans date'), grise('Muet')]).toEqual([true, true, true])
+    expect(grise('Actif')).toBe(false)
+  })
+
+  it('sans l’option, aucun perdu', () => {
+    vue('sans')
+    expect(screen.queryByText('Parti')).toBeNull()
+    expect(screen.queryByText('Parti sans date')).toBeNull()
+    expect(screen.getByText('Actif')).toBeInTheDocument()
+  })
+
+  it('nombres, bruts et pondérés identiques avec et sans l’option', async () => {
+    reportingApi.getProbabilitesEtape.mockResolvedValue({ data: contrat.exemple })
+    vue('sans')
+    await waitFor(() => expect(totaux()[0]).toContain(`Prév. ${formatMAD(4000)}`))
+    const sans = totaux()
+    cleanup()
+    vue('avec')
+    await waitFor(() => expect(totaux()[0]).toContain('Prév.'))
+    expect(totaux()).toEqual(sans)
+  })
+
+  it('« seulement les perdus » les montre, sans aucun total', () => {
+    vue('seuls')
+    expect(screen.getByText('Parti')).toBeInTheDocument()
+    expect([...document.querySelectorAll('.kb-col-count')].every((c) => c.textContent === '0')).toBe(true)
+    expect(document.querySelector('.kb-col-money')).toBeNull()
   })
 })
 
@@ -385,5 +442,28 @@ describe('ForecastView — déplacer une carte', () => {
     fireEvent.pointerMove(board, { ...base, clientX: 240 })
     fireEvent.pointerUp(board, { ...base, clientX: 240 })
     expect(defile).toBe(160)
+  })
+})
+
+describe('ForecastView — le glisser clavier ne part que de la carte elle-même', () => {
+  const fiche = {
+    id: 81, nom: 'Delta', stage: QUOTE_SENT_STAGE, devis: [], date_cloture_prevue: thisMonthDate,
+  }
+
+  it('Entrée sur la carte ouvre la fiche, sans saisir la carte', async () => {
+    const onOpenLead = vi.fn()
+    render(<ForecastView leads={[fiche]} users={[]} onOpenLead={onOpenLead} />)
+    act(() => { poignee('Delta').focus() })
+    await userEvent.keyboard('{Enter}')
+    expect(onOpenLead).toHaveBeenCalledWith(fiche)
+    expect(document.body.textContent).not.toContain('Carte Delta saisie.')
+  })
+
+  it('l’espace tapé dans un champ de la carte s’écrit', async () => {
+    render(<ForecastView leads={[{ ...fiche, champ: true }]} users={[]} />)
+    const champ = screen.getByLabelText('Motif')
+    await userEvent.type(champ, 'Trop cher')
+    expect(champ).toHaveValue('Trop cher')
+    expect(document.body.textContent).not.toContain('Carte Delta saisie.')
   })
 })

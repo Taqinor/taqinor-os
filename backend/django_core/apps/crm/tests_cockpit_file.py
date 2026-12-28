@@ -23,11 +23,14 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
+from core.models import ModuleToggle
 from testkit.time import frozen
 
 from apps.crm import horaires, stages, cadence_reperes
@@ -40,8 +43,11 @@ from apps.crm.cadence_config import (
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import relance_etapes_dues
 from apps.crm.views import LeadViewSet
+from apps.onboarding.models import PriseEnMainAccord
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import Cadence, barreau_par_defaut
+from apps.roles.models import Role
+from apps.roles.permissions_registre import SCOPE_SELF
 
 User = get_user_model()
 
@@ -504,3 +510,83 @@ class BlocFileTests(_Base):
         self.assertEqual(self._get(scope='all')['file'], {
             'maintenant': 3, 'demain': 1, 'semaine': 2,
             'traitees_aujourdhui': 1})
+
+
+class BlocFileDUneFicheTests(_Base):
+    """L5S-222 — ``?lead=<id>&scope=all`` porte le bloc ``file`` de la file."""
+
+    def _get(self, **params):
+        resp = self.api.get(URL, params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_derniere_etape_sautee_la_suivante_nait_demain(self):
+        autre = self._lead()
+        self._etape(_a(0, 9), lead=autre)
+        etape = self._etape(_a(0, 16))
+        avant = self._get(lead=self.lead.pk, scope='all')['file']
+        self.assertEqual((avant['maintenant'], avant['demain']), (2, 0))
+        resp = self.api.post(f'{URL}{etape.pk}/sauter/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        fiche = self._get(lead=self.lead.pk, scope='all')
+        entiere = self._get(scope='all')
+        self.assertEqual(fiche['file'], entiere['file'])
+        self.assertEqual(
+            (fiche['file']['maintenant'], fiche['file']['demain']), (1, 1))
+        seule = self._get(lead=self.lead.pk)
+        self.assertNotIn('file', seule)
+        self.assertEqual(
+            (fiche['count'], fiche['results']),
+            (seule['count'], seule['results']))
+        self.assertEqual(
+            {ligne['lead'] for ligne in fiche['results']}, {self.lead.pk})
+
+    def test_une_fiche_hors_portee_ne_rend_que_la_file_de_l_appelant(self):
+        collegue = User.objects.create_user(
+            username=f'cockpit-file-cache-{self.n}', password='x',
+            role_legacy='normal', company=self.company)
+        moi = User.objects.create_user(
+            username=f'cockpit-file-moi-{self.n}', password='x',
+            role=Role.objects.create(
+                company=self.company, nom=f'Commercial {self.n}',
+                permissions=['crm_voir', SCOPE_SELF]),
+            company=self.company)
+        cachee = self._lead(owner=collegue)
+        self._etape(_a(0), lead=cachee)
+        self._etape(_a(0), lead=self._lead(owner=moi))
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(moi)}')
+        data = self._get(lead=cachee.pk, scope='all')
+        self.assertEqual((data['count'], data['results']), (0, []))
+        self.assertEqual(data['file'], self._get(scope='all')['file'])
+        self.assertEqual(data['file']['maintenant'], 1)
+
+    def test_la_fiche_d_exemple_ouverte_ne_se_compte_pas(self):
+        ModuleToggle.objects.update_or_create(
+            company=self.company, module='prise_en_main',
+            defaults={'actif': True})
+        self.acteur.phone_number = '+212600000001'
+        self.acteur.save(update_fields=['phone_number'])
+        PriseEnMainAccord.objects.create(
+            company=self.company, user=self.acteur, accorde=True,
+            accorde_le=GEL - datetime.timedelta(days=1))
+        resp = self.api.post('/api/django/crm/fiche-exemple/')
+        self.assertEqual(resp.status_code, 201, resp.data)
+        exemple = resp.data['fiche']['lead']
+        self._etape(_a(0))
+        data = self._get(lead=exemple, scope='all')
+        self.assertGreater(data['count'], 0)
+        self.assertEqual(data['file'], self._get(scope='all')['file'])
+        self.assertEqual(data['file']['maintenant'], 1)
+
+    def test_autant_de_requetes_a_1_et_200_fiches_dans_la_file(self):
+        self._etape(_a(0))
+        params = {'lead': self.lead.pk, 'scope': 'all'}
+        self._get(**params)  # échauffement
+        with CaptureQueriesContext(connection) as une:
+            self.assertEqual(self._get(**params)['file']['maintenant'], 1)
+        for _ in range(199):
+            self._etape(_a(0), lead=self._lead())
+        with CaptureQueriesContext(connection) as deux_cents:
+            self.assertEqual(self._get(**params)['file']['maintenant'], 200)
+        self.assertEqual(len(deux_cents), len(une))
