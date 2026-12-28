@@ -296,6 +296,7 @@ class Oracle:
             },
             'verdict': {
                 'niveau': niveau, **verdict,
+                'comptes': self._comptes(debut, du_commercial),
                 'a_temps_pct': _pct(verdict['a_temps'], verdict['du']),
                 'precedent_a_temps_pct': _pct(
                     sum(1 for j in precedente if j == 'a_temps'),
@@ -332,6 +333,33 @@ class Oracle:
             'resultats': self._resultats(ids_des_leads, debut, debut_instant),
             'commerciaux': self._commerciaux(debut),
         }
+
+    def _comptes(self, debut, du_commercial):
+        """L5S-067 — chaque étape a UN sort ; une ouverte déjà reportée compte
+        si son échéance d'origine ou courante tombe sur la période, une retirée
+        si son retrait y est daté."""
+        comptes = dict.fromkeys(('faites', 'tentees_sans_joindre', 'reportees',
+                                 'sautees', 'retirees', 'ouvertes'), 0)
+        for etape in self.etapes:
+            if not du_commercial(etape):
+                continue
+            dans = debut <= etape.due_date <= self.today
+            if etape.statut == RelanceEtape.Statut.ANNULEE:
+                retrait = etape.traite_le and _local(etape.traite_le)
+                comptes['retirees'] += bool(retrait and retrait >= debut)
+            elif etape.statut == RelanceEtape.Statut.FAIT:
+                sort = ('tentees_sans_joindre' if etape.outcome == 'non_joint'
+                        else 'faites')
+                comptes[sort] += dans
+            elif etape.statut == RelanceEtape.Statut.SAUTEE:
+                comptes['sautees'] += dans
+            elif etape.nb_reports:
+                origine = etape.due_initial_at
+                comptes['reportees'] += dans or bool(
+                    origine and debut <= _local(origine) <= self.today)
+            else:
+                comptes['ouvertes'] += dans
+        return {'total': sum(comptes.values()), **comptes}
 
     def _delai_premier_contact(self):
         from apps.crm.leads_premier_contact import lead_sla_hours

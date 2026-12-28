@@ -533,6 +533,25 @@ def _reports(company, portee_ids):
     })) for etape in etapes]
 
 
+def _separer_les_retirees(etapes):
+    """``(dues, retirees)`` : les étapes retirées (``annulee``) à part."""
+    from .models import RelanceEtape
+
+    annulee = RelanceEtape.Statut.ANNULEE
+    return ([e for e in etapes if e.statut != annulee],
+            [e for e in etapes if e.statut == annulee])
+
+
+def _reportees_de_la_periode(reports, debut, today, owner):
+    """L5S-067 — les lignes des étapes ouvertes REPORTÉES de la période : leur
+    échéance d'origine ou leur échéance courante y tombe."""
+    fenetre = debut.isoformat(), today.isoformat()
+    return [ligne for proprietaire, ligne in reports
+            if (owner is None or proprietaire == owner)
+            and any(jour and fenetre[0] <= jour <= fenetre[1]
+                    for jour in (ligne['due_initial'], ligne['due_date']))]
+
+
 #: CADV27 (D-CADV-4) — au-delà, un Standby daté dépassé est une exception.
 STANDBY_ECHU_JOURS = 2
 
@@ -939,6 +958,8 @@ def controle_vide(raison):
     """Le contrôle sans aucune ligne ni aucun nom, qui DIT pourquoi (``raison``) :
     la forme d'``exemple_vide``, neuve à chaque appel. Aucune société n'est lue :
     ``premier_contact_heures`` et ``delai_heures`` restent ``None``."""
+    from . import controle_listes
+
     return {
         'periode_jours': JOURS_DEFAUT, 'owner': None, 'segment': None,
         'commerciaux': [],
@@ -947,7 +968,9 @@ def controle_vide(raison):
                    'reports_min': REPORTS_MIN, 'premier_contact_heures': None},
         'verdict': {'niveau': NIVEAU_VIDE, 'du': 0, A_TEMPS: 0, EN_RETARD: 0,
                     SAUTEES: 0, OUVERT: 0, 'reportees': 0, 'a_temps_pct': None,
-                    'precedent_a_temps_pct': None},
+                    'precedent_a_temps_pct': None,
+                    'comptes': controle_listes.comptes(
+                        controle_listes.etapes_par_sort((), (), ()))},
         'jours': [], 'par_commercial': [],
         'exceptions': {
             'en_retard': {'total': 0, 'lignes': []},
@@ -992,6 +1015,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     en découlent ; aucune règle de mesure ne change. Servi en écho.
     ``maintenant`` (instant aware) est injectable pour les tests ; le JOUR est
     celui d'Africa/Casablanca."""
+    from django.db.models import Q
     from django.utils import timezone
 
     from apps.notifications.calendar_utils import jours_ouvres_entre
@@ -1018,15 +1042,19 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
 
     with horaires.cache_local():
         # Les étapes dues sur les DEUX périodes (courante et précédente),
-        # annulations du moteur exclues du dénominateur.
-        dues = list(
+        # annulations du moteur exclues du dénominateur ; et, dans la MÊME
+        # requête, les étapes retirées pendant la période (L5S-067).
+        annulee = Q(statut=RelanceEtape.Statut.ANNULEE)
+        lues = list(
             RelanceEtape.objects
-            .filter(company=company, lead_id__in=portee_ids,
-                    due_date__gte=debut_precedent, due_date__lte=today)
-            .exclude(statut=RelanceEtape.Statut.ANNULEE)
+            .filter(company=company, lead_id__in=portee_ids)
+            .filter((Q(due_date__gte=debut_precedent, due_date__lte=today)
+                     & ~annulee)
+                    | (annulee & Q(traite_le__gte=_debut_du_jour(debut))))
             .only('id', 'lead', 'statut', 'due_date', 'due_at',
                   'traite_le', 'created_at', 'cadence_depart', 'cle',
                   'libelle', 'cadence', 'canal', 'outcome', 'nb_reports'))
+        dues, retirees = _separer_les_retirees(lues)
         etapes_echues = list(
             RelanceEtape.objects
             .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
@@ -1067,6 +1095,12 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                            or proprietaire.get(e.lead_id) == owner)]
         cases, en_retard_du_jour, verdict, par_type = _mesure_de_la_periode(
             periode, today, absences, proprietaire, ouvres)
+        verdict['comptes'] = controle_listes.comptes(
+            controle_listes.etapes_par_sort(
+                periode,
+                [e for e in retirees
+                 if owner is None or proprietaire.get(e.lead_id) == owner],
+                _reportees_de_la_periode(reports, debut, today, owner)))
 
         exceptions = {
             'en_retard': _liste(en_retard, owner),
@@ -1165,6 +1199,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             'reportees': verdict['reportees'],
             'a_temps_pct': _pct(verdict[A_TEMPS], verdict['du']),
             'precedent_a_temps_pct': precedent_pct,
+            'comptes': verdict['comptes'],
         },
         'jours': frise,
         'par_commercial': par_commercial,

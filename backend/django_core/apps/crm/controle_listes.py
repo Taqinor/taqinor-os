@@ -111,3 +111,39 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
                                    -(paire[1]['depuis_jours'] or 0),
                                    paire[1]['lead']))
     return lignes
+
+
+#: L5S-067 — les comptes disjoints de ``verdict.comptes`` (une étape, un sort).
+SORTS = ('faites', 'tentees_sans_joindre', 'reportees', 'sautees', 'retirees',
+         'ouvertes')
+
+
+def _sort_de(etape):
+    """Le sort d'une étape de la période, ou ``None`` : une étape ouverte déjà
+    reportée se compte avec les ``reportees`` (leur propre fenêtre)."""
+    if etape.statut == RelanceEtape.Statut.FAIT:
+        return ('tentees_sans_joindre' if etape.outcome == 'non_joint'
+                else 'faites')
+    if etape.statut == RelanceEtape.Statut.SAUTEE:
+        return 'sautees'
+    return None if etape.nb_reports else 'ouvertes'
+
+
+def etapes_par_sort(periode, retirees, reportees):
+    """``{sort: [id d'étape]}`` — ``periode`` : les étapes dues de la période
+    (retraits exclus) ; ``retirees`` : celles retirées pendant la période ;
+    ``reportees`` : les lignes des étapes reportées de la période."""
+    sorts = {sort: [] for sort in SORTS}
+    for etape in periode:
+        sort = _sort_de(etape)
+        if sort:
+            sorts[sort].append(etape.pk)
+    sorts['retirees'] = [etape.pk for etape in retirees]
+    sorts['reportees'] = [ligne['etape'] for ligne in reportees]
+    return sorts
+
+
+def comptes(sorts):
+    """``verdict.comptes`` : les six nombres, et leur somme ``total``."""
+    nombres = {sort: len(ids) for sort, ids in sorts.items()}
+    return {'total': sum(nombres.values()), **nombres}
