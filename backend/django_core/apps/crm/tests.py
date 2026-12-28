@@ -9,7 +9,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from authentication.models import Company
 from apps.crm.tasks import reancrer_relances_demo
-from apps.crm.models import Client, Lead
+from apps.crm.models import Client, Lead, LeadActivity
+from apps.crm.selectors import libelle_champ_lead
 from apps.crm import stages
 
 User = get_user_model()
@@ -1427,3 +1428,107 @@ class HistoriqueNomCompletTests(__import__("django.test", fromlist=["x"]).Simple
         from apps.crm.serializers import nom_affichable_responsable
         self.assertEqual(nom_affichable_responsable(self._user()), 'Meryem Alaoui')
         self.assertIsNone(nom_affichable_responsable(None))
+
+
+class TestLeadVersionDepassee(TestCase):
+    """L5F-279 — le 409 d'un PATCH sur une version dépassée (refus NTPLT17,
+    déjà en place) NOMME les champs envoyés qui diffèrent de la fiche."""
+
+    def setUp(self):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, SCOPE_SELF)
+        self.company = make_company('l5f279-co', 'L5F279 Solaire')
+        self.autre = make_company('l5f279-autre', 'L5F279 Voisine')
+        self.resp = User.objects.create_user(
+            username='l5f279-resp', password='x', role_legacy='responsable',
+            company=self.company)
+        sans_pii = Role.objects.create(
+            company=self.company, nom='Sans PII', permissions=[
+                p for p in COMMERCIAL_PERMISSIONS if p != 'client_pii_voir'])
+        self.masque = User.objects.create_user(
+            username='l5f279-masque', password='x', company=self.company,
+            role=sans_pii)
+        borne = Role.objects.create(
+            company=self.company, nom='Portée propre',
+            permissions=list(COMMERCIAL_PERMISSIONS) + [SCOPE_SELF])
+        self.borne = User.objects.create_user(
+            username='l5f279-borne', password='x', company=self.company,
+            role=borne)
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Verrou', ville='Oujda',
+            telephone='+212662000111', owner=self.masque)
+        self.url = f'/api/django/crm/leads/{self.lead.pk}/'
+
+    def _api(self, user=None):
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(user or self.resp)}'))
+        return api
+
+    def test_second_onglet_refuse_et_champs_nommes(self):
+        premier, second = self._api(), self._api()
+        v1 = premier.get(self.url).data['lock_version']
+        v2 = second.get(self.url).data['lock_version']
+        self.assertEqual(v1, v2)
+        r = premier.patch(
+            self.url, {'ville': 'Rabat', 'lock_version': v1}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        lignes = LeadActivity.objects.filter(lead=self.lead).count()
+        r = second.patch(
+            self.url, {'ville': 'Fès', 'nom': 'Verrou', 'lock_version': v2},
+            format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertEqual(
+            LeadActivity.objects.filter(lead=self.lead).count(), lignes)
+        # ``nom`` est envoyé à sa valeur actuelle : il n'est pas listé.
+        self.assertEqual(r.json()['champs_changes'], [{
+            'champ': 'ville', 'libelle': libelle_champ_lead('ville'),
+            'valeur_actuelle': 'Rabat'}])
+
+    def test_sans_version_accepte_et_la_version_monte(self):
+        api = self._api()
+        v0 = api.get(self.url).data['lock_version']
+        r = api.patch(self.url, {'ville': 'Rabat'}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.ville, 'Rabat')
+        self.assertGreater(self.lead.lock_version, v0)
+        # La version rendue est celle de la base (l'écran la renvoie telle
+        # quelle), y compris après un changement d'étape et ses effets.
+        r = api.patch(self.url, {'stage': stages.CONTACTED}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(r.data['lock_version'], self.lead.lock_version)
+
+    def test_compte_sans_pii_valeur_masquee(self):
+        v0 = self.lead.lock_version
+        self.lead.telephone = '+212662000222'
+        self.lead.save()
+        api = self._api(self.masque)
+        rendus = []
+        # Une supposition juste et une fausse donnent la même réponse.
+        for essai in ('+212662000222', '+212662000333'):
+            r = api.patch(
+                self.url, {'telephone': essai, 'lock_version': v0},
+                format='json')
+            self.assertEqual(r.status_code, 409, r.data)
+            self.assertNotIn('662000222', r.content.decode())
+            rendus.append(r.json()['champs_changes'])
+        self.assertEqual(rendus[0], rendus[1])
+        self.assertEqual(rendus[0], [{
+            'champ': 'telephone', 'libelle': libelle_champ_lead('telephone'),
+            'valeur_actuelle': None}])
+
+    def test_hors_societe_ou_hors_portee_404_jamais_409(self):
+        etranger = Lead.objects.create(company=self.autre, nom='Ailleurs')
+        etranger.save()
+        corps = {'ville': 'Fès', 'lock_version': 0}
+        r = self._api().patch(
+            f'/api/django/crm/leads/{etranger.pk}/', corps, format='json')
+        self.assertEqual(r.status_code, 404, r.data)
+        self.lead.save()
+        r = self._api(self.borne).patch(self.url, corps, format='json')
+        self.assertEqual(r.status_code, 404, r.data)
