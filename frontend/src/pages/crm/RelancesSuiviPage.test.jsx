@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ouvrirLigne, lignesDeLaFile, ouvrirLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesSuiviHarness'
 import { authSuivi, isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
 import { screen, cleanup, waitFor, fireEvent, act } from '@testing-library/react'
@@ -83,7 +84,7 @@ describe('RelancesSuiviPage (MRY31)', () => {
     // réel d'exécution) — la seule façon de tester le regroupement/les
     // badges sans dépendre de la date du jour où la CI tourne.
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+    await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(2))
 
     // `resume` vient TEL QUEL du serveur (jamais recompté écran) : 1/0/1/0.
     expect(screen.getByText(/À faire\s*:\s*1/)).toBeInTheDocument()
@@ -102,6 +103,7 @@ describe('RelancesSuiviPage (MRY31)', () => {
     // La touche « fait » (id 412 du contrat) affiche l'auteur du marquage.
     // Le badge complet (« Fait · HH:MM · auteur ») : le seul nom de l'auteur
     // apparaît AUSSI dans la puce responsable de chaque ligne.
+    await ouvrirLaFile()
     expect(screen.getByText(new RegExp(`^Fait · \\d{2}:\\d{2} · ${ETAPES[0].traite_par_nom}$`))).toBeInTheDocument()
   })
 
@@ -126,6 +128,7 @@ describe('RelancesSuiviPage (MRY31)', () => {
     // lisent plus seulement : même règle que le cockpit (CADX). Sur une touche
     // du protocole à venir : Appeler / WhatsApp / Reporter ouverts, « Fait »
     // caché jusqu'à l'échéance (ou jusqu'au geste réellement fait).
+    await ouvrirLaFile()
     await waitFor(() => expect(screen.queryAllByRole('button', { name: /Appeler/ }).length).toBeGreaterThan(0))
     expect(screen.queryAllByRole('button', { name: /Reporter/ }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: /^Fait$/ })).not.toBeInTheDocument()
@@ -207,6 +210,7 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
   async function monterEtOuvrir(geste) {
     mount()
     expect(await screen.findAllByTestId('relance-etape-row')).toHaveLength(1)
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: geste }))
   }
   const confirmer = () => fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -298,7 +302,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
       </MemoryRouter>,
     )
   }
-  const lignesVisibles = () => screen.queryAllByTestId('relance-etape-row')
+  const lignesVisibles = () => lignesDeLaFile(screen.queryAllByTestId('relance-etape-row'))
   const caseStatut = (name) => screen.getByRole('checkbox', { name })
 
   it('cocher « Faites » ne garde que les touches faites et écrit ?statut=fait ; les compteurs restent ceux du serveur', async () => {
@@ -307,6 +311,7 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(lignesVisibles()).toHaveLength(2))
     fireEvent.click(caseStatut('Faites'))
     await waitFor(() => expect(lignesVisibles()).toHaveLength(1))
+    await ouvrirLaFile()
     expect(screen.getByText(new RegExp(`^Fait · \\d{2}:\\d{2} · ${ETAPES[0].traite_par_nom}$`))).toBeInTheDocument()
     expect(screen.getByTestId('sonde-url').textContent).toBe('?statut=fait')
     // `resume` vient TEL QUEL du serveur, quel que soit le filtre d'écran…
@@ -514,6 +519,7 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     // La touche a été FUSIONNÉE depuis la réponse : le panneau « Fait » dit
     // désormais que le message a été ouvert (RLC3) au lieu de demander la
     // confirmation « message non ouvert ».
+    await ouvrirLaFile()
     fireEvent.click(await screen.findByRole('button', { name: /Fait/ }))
     expect(await screen.findByTestId('rappel-message-ouvert'))
       .toHaveTextContent(/Message ouvert à \d{2}:\d{2} depuis l/)
@@ -552,14 +558,14 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
       .toHaveTextContent(/Liste non rafraîchie/)
     expect(screen.getByTestId('suivi-pas-a-jour'))
       .toHaveTextContent(`Les étapes affichées sont à jour à ${heureReussie} ;`)
-    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+    expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(1)
     expect(screen.queryByText('Les étapes de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
 
     // « Réessayer » relit la période EN PLACE ; au succès, l'avis disparaît.
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(2))
     await waitFor(() => expect(screen.queryByTestId('suivi-pas-a-jour')).not.toBeInTheDocument())
-    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+    expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(1)
   })
 
   it('un chargement de NOUVELLE fenêtre en échec reste une erreur, et « Réessayer » la recharge', async () => {
@@ -753,7 +759,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     try {
       mount()
       await screen.findByRole('complementary', { name: 'Ma prise en main' })
-      const [exemple, vraie] = screen.getAllByTestId('relance-etape-row')
+      const [exemple, vraie] = lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
       const bouton = within(exemple).getByRole('button', { name: 'WhatsApp' })
       expect(bouton).toHaveAttribute('data-aide', 'geste-envoyer-whatsapp')
       // Jamais un vrai client : sa ligne ne porte aucun repère.
@@ -801,6 +807,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     mount()
     await screen.findByRole('complementary', { name: 'Ma prise en main' })
     expect(lectures()).toHaveLength(1)
+    await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /Sauter/ })[0])
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(lectures()).toHaveLength(2))
@@ -854,7 +861,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(document.querySelector(`[data-aide="${suivant.ancre}"]`)).toBeNull()
     fireEvent.click(within(prise).getByRole('link', { name: suivant.titre }))
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/ouvertures/', { cle: suivant.cle }, { suppressErrorToast: true })
-    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(3)
+    expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(3)
     fireEvent.click(within(prise).getByRole('button', { name: 'Plus tard' }))
     expect(post).toHaveBeenCalledWith('/onboarding/prise-en-main/plus-tard/', undefined, { suppressErrorToast: true })
   })
@@ -867,6 +874,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
       .filter((n) => /(^| )(bg-primary|bg-\[#e2b54a\])( |$)/.test(n.className))
     await waitFor(() => expect(dores()).toHaveLength(1))
     expect(prise).toContainElement(dores()[0])
+    await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /Sauter/ })[0])
     expect(dores()).toEqual([screen.getByRole('button', { name: 'Confirmer' })])
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
@@ -933,7 +941,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Oui, la retirer' }))
     expect(await screen.findByText('Votre fiche d’exemple est retirée')).toBeInTheDocument()
     expect(suppression).toHaveBeenCalledWith('/crm/fiche-exemple/', { suppressErrorToast: true })
-    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+    await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(2))
     suppression.mockRestore()
   })
 })
@@ -966,12 +974,19 @@ const FUTURE = {
 }
 const TOUTES = [APPEL_J, MESSAGE_J, TACHE_J, FAITE, FUTURE]
 
-const rangee = (etape) => screen.getAllByTestId('relance-etape-row')
-  .find((r) => r.textContent.includes(etape.lead_nom))
-const controles = (etape) => rangee(etape).closest('li').nextElementSibling
+const rangee = (etape) => ouvrirLigne(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
+  .find((r) => r.textContent.includes(etape.lead_nom)))
+// « Arrêter » est rangé sous « ⋯ » ; une étape close garde ses contrôles sous la ligne.
+const controles = (etape) => {
+  const li = rangee(etape)
+  const plus = li.querySelector('.cs-plus__bouton')
+  if (!plus) return li.nextElementSibling
+  if (plus.getAttribute('aria-expanded') === 'false') fireEvent.click(plus)
+  return li.querySelector('.cs-plus__menu')
+}
 const cliquer = (etape, nom) => fireEvent.click(within(rangee(etape)).getByRole('button', { name: nom }))
 const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
-const gestes = (etape) => within(rangee(etape)).getAllByRole('button')
+const gestes = (etape) => within(rangee(etape).querySelector('[data-dessous]')).queryAllByRole('button')
   .filter((b) => !b.textContent.includes(etape.lead_nom))
   .map((b) => b.textContent.trim())
 const lecturesPeriode = () => crmApi.getRelanceEtapesSuivi.mock.calls.length
@@ -1286,6 +1301,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
 
   it('un « Reporter » ouvert garde sa date quand le jour change', async () => {
     await ouvrirLaSemaineLeQuatorze()
+    await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-01-20' } })
     const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
@@ -1328,6 +1344,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
 
   it('onglet par défaut, relecture du nouveau jour réussie : les lignes restent jusqu’à elle, un « Reporter » ouvert garde sa date', async () => {
     const avant = await ouvrirLeJourParDefaut()
+    await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-09-20' } })
     const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
@@ -1338,7 +1355,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(lectures + 1))
     await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
     // Pendant la relecture : mêmes lignes, même saisie.
-    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(avant.length)
+    expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(avant.length)
     expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-09-20')
     // Le serveur sert le nouveau jour : l'étape de la veille, encore à faire, est en retard.
     const reponse = reponseContrat('crm', 'relance_etapes_suivi')
@@ -1371,6 +1388,7 @@ describe('RelancesSuiviPage — l’année s’écrit quand ce n’est pas l’a
     expect(await screen.findByRole('heading', { level: 3, name: 'lundi 28 décembre 2026' }))
       .toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 3, name: 'lundi 4 janvier' })).toBeInTheDocument()
+    await ouvrirLaFile()
     expect(screen.getByTitle('Prévue à l\'origine le 21/12/2026')).toBeInTheDocument()
     expect(screen.getByTitle('Prévue à l\'origine le 02/01')).toBeInTheDocument()
   })
@@ -1395,6 +1413,7 @@ describe('RelancesSuiviPage — la langue enregistrée depuis le message', () =>
     })
     mount()
     await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    await ouvrirLaFile()
     const avant = screen.getByTestId('badge-langue').textContent
     cliquer(touche, 'WhatsApp')
     await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
@@ -1439,7 +1458,7 @@ describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de reta
     })
     mount()
     activerOnglet('7 derniers jours')
-    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+    await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(2))
 
     const jours = screen.getAllByRole('heading', { level: 3, name: /^jeudi /i })
     expect(jours.map((h) => h.textContent)).toEqual(['jeudi 26 novembre 2026', 'jeudi 24 décembre'])
@@ -1457,7 +1476,7 @@ describe('RelancesSuiviPage — aucun appel réseau réel', () => {
     try {
       mount()
       activerOnglet('7 derniers jours')
-      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2))
+      await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(2))
       // axios n'envoie qu'après ses intercepteurs : on laisse ce tour passer.
       await act(() => new Promise((resolve) => { setTimeout(resolve, 50) }))
       expect(envoi).not.toHaveBeenCalled()

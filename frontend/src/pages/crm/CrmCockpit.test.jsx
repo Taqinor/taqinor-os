@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ouvrirLaFile, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
   render, screen, cleanup, waitFor, within, fireEvent,
 } from '@testing-library/react'
@@ -324,7 +325,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     vi.spyOn(crmApi, 'marquerRelanceEtapeSautee').mockResolvedValue({ data: { statut: 'sautee' } })
     await monterEtAttendre('responsable')
     expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
-    const sautable = screen.getAllByTestId('relance-etape-row')
+    await ouvrirLaFile()
+    const sautable = lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
       .find((ligne) => within(ligne).queryByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(sautable).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(sautable).getByRole('button', { name: 'Confirmer' }))

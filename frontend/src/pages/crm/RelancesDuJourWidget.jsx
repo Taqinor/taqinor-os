@@ -419,8 +419,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
                       // CAD152 — une réponse écrite sur la fiche depuis le panneau
                       // d'appel : le score servi a changé, la file est relue en place.
                       onLeadEcrit={() => charger()}
+                      // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
+                      pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                     />
-                    {!etape.exemple && <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                   </Fragment>
                 ))}
               </ul>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
+import { ouvrirLigne, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
@@ -174,7 +175,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
     mount()
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(filtreRadio('Tout (1)')).toBeInTheDocument())
@@ -291,7 +292,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     mount({ onChange })
     await attendreListe()
     expect(onChange).not.toHaveBeenCalled()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
@@ -308,7 +309,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     })
     mount({ onChange })
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
@@ -321,7 +322,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
     mount()
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(filtreRadio('Tout (1)')).toBeInTheDocument())
@@ -336,13 +337,13 @@ const MESSAGE_JOIGNABLE = { ...MESSAGE, lead_telephone: FAUX_NUMERO, lead_whatsa
 const APERCU = exempleContrat('crm', 'relance_etape_message')
 const CORPS_SANS_OUVERTURE = 'Marquée faite sans ouverture du message depuis l’ERP.'
 
-const ligne = (etape) => screen.getAllByTestId('relance-etape-row')
-  .find((r) => r.textContent.includes(etape.lead_nom))
+const ligne = (etape) => ouvrirLigne(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
+  .find((r) => r.textContent.includes(etape.lead_nom)))
 const bouton = (etape, nom) => within(ligne(etape)).getByRole('button', { name: nom })
 const cliquer = (etape, nom) => fireEvent.click(bouton(etape, nom))
 const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
 /** Les gestes d'une ligne : tous ses boutons, hors le nom du lead. */
-const gestes = (etape) => within(ligne(etape)).getAllByRole('button')
+const gestes = (etape) => within(ligne(etape).querySelector('[data-dessous]')).getAllByRole('button')
   .filter((b) => !b.textContent.includes(etape.lead_nom))
   .map((b) => b.textContent.trim())
 
@@ -492,7 +493,8 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
 
   it('« Arrêter la cadence » envoie le lead et le motif', async () => {
     await ouvrirFile()
-    const bloc = ligne(APPEL).closest('li').nextElementSibling
+    const bloc = ligne(APPEL).closest('li')
+    fireEvent.click(within(bloc).getByRole('button', { name: /^Plus de gestes pour/ }))
     fireEvent.click(within(bloc).getByRole('button', { name: 'Arrêter le suivi' }))
     fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
     fireEvent.click(within(bloc).getByRole('button', { name: 'Confirmer' }))

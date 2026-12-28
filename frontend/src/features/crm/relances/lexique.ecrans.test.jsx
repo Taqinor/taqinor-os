@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ouvrirLaFile } from './ouvrirLigne.testutil'
 import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
@@ -84,7 +85,7 @@ describe('lexique du suivi — les écrans', () => {
     const file = async () => {
       cleanup()
       dans(<RelancesDuJourWidget />)
-      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+      await ouvrirLaFile()
     }
     await file()
     fireEvent.click(within(await screen.findByTestId('cad99-cadences-echues')).getByRole('button'))
@@ -95,6 +96,8 @@ describe('lexique du suivi — les écrans', () => {
       sansMotInterdit(`panneau ${geste}`)
     }
     await file()
+    fireEvent.click(premier(/^Plus de gestes pour/))
+    sansMotInterdit('menu de la ligne')
     fireEvent.click(premier('Arrêter le suivi'))
     expect(screen.getByTestId('cad50-arreter-motif')).toBeInTheDocument()
     sansMotInterdit('arrêt du suivi')

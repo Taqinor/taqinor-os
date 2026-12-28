@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { ouvrirLigne } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
 import { screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { exempleContrat } from '../../test/fixtures/contractSamples'
@@ -50,7 +51,7 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
 
   it('« Visite acceptée » confirmée → la fenêtre de planification est à l’écran, rien n’est encore envoyé', async () => {
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     await ouvrirPlanificationVisite()
     expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
     // La date saisie : UNE requête de planification, qui porte la touche
@@ -66,7 +67,7 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
 
   it('« Visite acceptée » puis « Date pas encore fixée » → la réponse part seule (le serveur pose « Planifier la visite »)', async () => {
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Visite acceptée' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -80,7 +81,7 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
       data: { count: 1, results: [{ ...APPEL, due_date: jourCasa(1), overdue: false }] },
     })
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     // « Fait » nu reste caché (CAD44 : on ne coche pas un geste non fait)…
     expect(screen.queryByRole('button', { name: /^Fait$/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Appeler/ }))
@@ -103,7 +104,7 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
     }
     crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [devis] } })
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     expect(screen.queryByTestId('panneau-script-appel')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Sauter/ })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
@@ -137,13 +138,13 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
 
   async function ouvrirReporter() {
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: jourCasa(1) } })
   }
   async function ouvrirSauter() {
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
   }
   const confirmer = () => fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -158,7 +159,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
       APPEL.id, { rappel_le: jourCasa(1), rappel_heure: '09:00' })
     // Rien n'est refermé « comme réussi » : ni le panneau, ni la ligne.
     expect(screen.getByLabelText('Reporter au')).toHaveValue(jourCasa(1))
-    expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     // Le bouton redevient cliquable (le parent remet `busyId` à null).
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmer' })).not.toBeDisabled())
@@ -171,7 +172,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('suite-sauter')).toBeInTheDocument()
-    expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     // La touche n'a pas été traitée : rien à « Annuler ».
     expect(screen.queryByTestId('cad50-annuler-liste')).not.toBeInTheDocument()
@@ -181,7 +182,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
   it('« Fait » refusé (400 erreurs.etape) : même traitement — message sous le geste, pas de toast générique en plus', async () => {
     crmApi.marquerRelanceEtapeFait.mockRejectedValueOnce(refus400({ etape: DEJA_TRAITEE }))
     mount()
-    await waitFor(() => expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument())
+    ouvrirLigne(await screen.findByTestId('relance-etape-row'))
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     confirmer()
@@ -212,7 +213,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent('Pas de connexion au serveur')
     expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.')
-    expect(screen.getByTestId('relance-etape-row')).toBeInTheDocument()
+    expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
   })
 
   it('« Reporter » : une 500 garde son toast (F2) ET la phrase claire sous le geste', async () => {

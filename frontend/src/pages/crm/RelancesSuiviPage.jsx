@@ -679,12 +679,18 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                           onVisiteChanged={() => rafraichirLead(etape.lead)}
                           onPieceRecue={() => rafraichirLead(etape.lead)}
                           onLeadEcrit={() => rafraichirLead(etape.lead)}
+                          // L5S-139 — sur une étape à faire, « Arrêter » est rangé sous « ⋯ ».
+                          pied={!etape.exemple && etape.statut === 'a_faire' ? (
+                            <AnnulerArreterControl
+                              etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
+                            />
+                          ) : null}
                         />
                         {etape.exemple ? (
                           exemple.fiche?.lead === etape.lead && (
                             <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
                           )
-                        ) : (
+                        ) : etape.statut !== 'a_faire' && (
                           <AnnulerArreterControl
                             etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
                           />

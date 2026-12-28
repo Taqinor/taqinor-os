@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
+import { ouvrirLaFile, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import { mount } from '../../test/relancesWidgetHarness'
 import { screen, cleanup, waitFor, fireEvent, render, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -68,6 +69,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.getByText(ETAPES[1].lead_nom)).toBeInTheDocument()
     // COCKPIT-CONTRÔLE F3 — le badge de tête dit la FAMILLE du type lue dans
     // la table du parcours (PREMIERE = contact_appel, ETAPES[1] = suivi_message).
+    await ouvrirLaFile()
     expect(screen.getByText(famille('contact_appel'))).toBeInTheDocument()
     expect(screen.getByText(famille('suivi_message'))).toBeInTheDocument()
     // Badge canal.
@@ -84,6 +86,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
     await waitFor(() => expect(crmApi.getRelanceEtapeMessage).toHaveBeenCalledWith(PREMIERE.id))
     expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
@@ -100,6 +103,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
     crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
+    await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Fait$/ })[0])
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -118,17 +122,18 @@ describe('RelancesDuJourWidget (MRY14)', () => {
         reponseContrat('crm', 'relance_etape_v2'))
       mount()
       await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+      await ouvrirLaFile()
       vi.setSystemTime(new Date('2026-09-15T10:15:00Z'))
       crmApi.getRelanceEtapesDues.mockRejectedValueOnce(new Error('réseau'))
       fireEvent.click(screen.getAllByRole('button', { name: /^Fait$/ })[0])
       fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
       fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
-      await waitFor(() => expect(screen.getAllByTestId('relance-etape-row'))
+      await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row')))
         .toHaveLength(ETAPES.length - 1))
       const avis = await screen.findByTestId('file-pas-a-jour', {}, { timeout: 3000 })
       expect(avis).toHaveTextContent('Liste à jour à 10 h 42.')
       expect(avis).toHaveTextContent('Pas à jour')
-      expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(ETAPES.length - 1)
+      expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(ETAPES.length - 1)
       expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
@@ -138,6 +143,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('le mini-formulaire Fait envoie l\'issue choisie', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     // QJ-QUESTIONS — la réponse en langage clair porte l'issue serveur.
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
@@ -153,6 +159,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('F1 — Reporter envoie {rappel_le, rappel_heure} (forme sûre ancrée Casablanca, jamais un due_at fuseau-navigateur)', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.change(screen.getByLabelText('Heure'), { target: { value: '11:00' } })
@@ -165,6 +172,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('F1 — Reporter sans heure saisie retombe sur 09:00 (jamais un due_at calculé côté écran)', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -175,6 +183,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('Sauter ouvre une note optionnelle puis confirme', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     const textarea = screen.getByPlaceholderText(/Note \(optionnelle\)/)
     fireEvent.change(textarea, { target: { value: 'Client en congé' } })
@@ -190,6 +199,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('Sauter → Annuler referme la note sans appeler l\'API', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(crmApi.marquerRelanceEtapeSautee).not.toHaveBeenCalled()
@@ -200,13 +210,14 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     crmApi.marquerRelanceEtapeSautee.mockRejectedValueOnce(new Error('boom'))
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
     await waitFor(() => expect(toastError).toHaveBeenCalledWith('Action impossible pour le moment.'))
     // La ligne n'a PAS été retirée (retirer() jamais appelé sur l'échec) et
     // redevient cliquable (busyId remis à null) — jamais un état bloqué.
-    expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument()
+    expect(screen.getAllByText(PREMIERE.lead_nom).length).toBeGreaterThan(0)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmer' })).not.toBeDisabled())
   })
 
@@ -248,6 +259,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledWith({ scope: 'tomorrow' }))
     // Les trois gestes d'avance sont présents…
     expect(screen.getByRole('button', { name: /Appeler/ })).toBeInTheDocument()
+    await ouvrirLaFile()
     expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Reporter/ })).toBeInTheDocument()
     // … « Fait » est absent : on ne coche pas un geste qui n'a pas eu lieu.
@@ -259,6 +271,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   it('CAD44 — une ligne d’aujourd’hui garde « Fait » (le verrou ne vise que l’avenir)', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
+    await ouvrirLaFile()
     expect(screen.getAllByRole('button', { name: /^Fait$/ }).length).toBeGreaterThan(0)
     expect(screen.queryByTestId('touche-en-avance')).not.toBeInTheDocument()
   })
@@ -414,6 +427,8 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
     expect(screen.getByRole('button', { name: /^Tout\s*1$/ })).toBeInTheDocument()
+    // « Arrêter » est sous « ⋯ » ; la ligne d'exemple n'en a pas.
+    screen.getAllByRole('button', { name: /^Plus de gestes pour/ }).forEach((b) => fireEvent.click(b))
     expect(screen.getAllByText(/Arrêter le suivi/)).toHaveLength(1)
   })
 })
@@ -452,6 +467,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
 
   it('constat : après « Fait », la file entière est relue 1 fois (2 lectures en tout)', async () => {
     await monterFile()
+    await ouvrirLaFile()
     fait()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1))
     expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
@@ -459,6 +475,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
 
   it('constat : après « Sauter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
     await monterFile()
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledTimes(1))
@@ -467,6 +484,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
 
   it('constat : après « Reporter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
     await monterFile()
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
@@ -477,6 +495,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
   it('constat : après « Ouvrir WhatsApp », la file entière est relue 1 fois (2 lectures en tout)', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
     await monterFile()
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
     expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
@@ -489,6 +508,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     // Le banc commun ne sert pas cette route : on la pose pour ce seul test.
     crmApi.annulerRelanceEtape = vi.fn().mockResolvedValue({ data: {} })
     await monterFile()
+    await ouvrirLaFile()
     fait()
     await waitFor(() => expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument())
     await laisserRelire()
@@ -522,6 +542,7 @@ describe('RelancesDuJourWidget — le jour lu autour de minuit à Casablanca', (
     })
     mount()
     await waitFor(() => expect(screen.getByText('Client Test du lendemain')).toBeInTheDocument())
+    await ouvrirLaFile()
     const marques = screen.getAllByTestId('touche-en-avance')
     expect(marques).toHaveLength(1)
     expect(marques[0].closest('[data-testid="relance-etape-row"]'))
@@ -554,6 +575,7 @@ describe('RelancesDuJourWidget — une réponse qui n’est pas celle de la dern
   it('la relecture d’après un geste demande le segment affiché, pas celui du geste', async () => {
     mount()
     await screen.findByText(PREMIERE.lead_nom)
+    await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
