@@ -1,4 +1,147 @@
-À JUGER : tête de la branche. **J1 est corrigé au serveur, sur le cas exact de votre fiche.** J2, K1, K3 et P1 faits ; K2, K4 et K5 répondus plus bas. Aucun écran n'a été ouvert.
+À JUGER : tête de la branche. **Points R1 à R5 faits. Aucun chiffre client ne change, aucune ligne du plan n'est touchée.** Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
+
+| Commit | Quoi |
+|---|---|
+| `2f5dbf3d2f` | R1 : deux tests, pour les clauses d'ACAL2024 et ACAL2025 qui n'en avaient pas |
+| `5e08c83dcc`, `524edc6cca` | R5 : la commande `lister_devis_options_sous_la_pose` (les deux ensemble) |
+
+**Trois choses à savoir :**
+
+1. **Mon tableau I5 était faux sur ACAL2147 et ACAL2148, et le plan aussi.** J'écrivais « pas de code », le plan écrit « RIEN n'est construit ». Les deux sont construites depuis le lot 69, pour les brouillons.
+2. **ACAL2148 : une clause n'est pas tenue à la lettre.** Le devis garde son propre calcul de batterie quand le calepinage n'en a pas simulé. Il le dit, mais « ne simule plus de son côté » est faux dans ce cas.
+3. **ACAL2060 : je propose le devis 882, pas la copie 1014**, pour la preuve avec batterie (R3).
+
+## R1 : ce qu'un test prouve, clause par clause
+
+Cinq tâches retenues. Les autres lignes ouvertes sont des recettes, des planches jugées à l'écran, ou des tests de bout en bout (cloud B ou la CI). ACAL1720 est notée « sans objet » (D-ACAL-361) : rien à prouver.
+
+Les deux tests ajoutés étaient verts dès l'écriture : ils prouvent du code existant, ils n'ont pas eu de rouge préalable.
+
+**ACAL2025** (`calepinage/tests/test_acal_design_context_devis.py`)
+
+| Clause | Test | Sortie |
+|---|---|---|
+| Cible et matériel servis sans lire les lignes du devis | `test_cible_et_materiel_sans_lire_les_lignes_du_devis` | OK |
+| Liste exacte des lecteurs du devis retenu | `test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache` | OK |
+| Exception D-ACAL-362 | `test_lot90_l_onduleur_de_la_conception_ne_lit_pas_le_devis_lie` | OK |
+| Changer la quantité du devis (35 → 21) ne bouge que l'écart | `test_lot94_changer_la_quantite_du_devis_ne_bouge_ni_la_cible_ni_le_materiel` (nouveau) | OK |
+
+Votre relecteur F l'a jugée cochable, sous réserve de ces tests verts en CI.
+
+**ACAL2024** (`calepinage/tests/test_conso_couv_auto.py`, sauf mention)
+
+| Clause | Test | Sortie |
+|---|---|---|
+| Les taux d'un lead viennent de la conception rangée | `test_le_lead_lit_l_option_retenue_de_la_conception`, `test_avec_batterie_les_taux_restent_ceux_de_la_conception_et_le_disent`, `test_acal2024_simulation_sans_consommation_le_service_lit_les_taux_de_la_conception` | OK |
+| Sauf résidentiel sans batterie, simulation à jour | `test_sans_batterie_le_bloc_publie_les_taux_de_la_simulation_et_le_dit` | OK |
+| La tuile dit la part couverte et sa définition | `EtapeResultats.test.jsx`, cas « D-ACAL-324 / T4-X9-008 » | OK |
+| Le verdict de batterie n'appelle pas le bilan | `test_calx188_batterie.py::test_acal793_faits_de_deux_jours_connus` | OK |
+| Le bilan n'a que ses deux appelants permis | `test_lot94_le_bilan_propre_n_a_que_deux_appelants` (nouveau) | OK |
+| Le plus petit nombre de panneaux se lit dans la simulation rangée | `test_acal2024_le_plus_petit_nombre_se_lit_dans_la_simulation_rangee` | OK |
+
+Même verdict du relecteur F : cochable, sous réserve de la CI.
+
+**ACAL935, ACAL853, ACAL890**
+
+| Tâche et clause | Test | Sortie | Ce qui reste |
+|---|---|---|---|
+| 935 : « À compléter : N points », au cadre et au résumé | `BoutonDevis.test.jsx` et `AffectationChaines.test.jsx`, cas « ACAL935 » | OK | rien par test ; votre relecteur A l'a jugée cochable |
+| 853 : un tracé de 182 modules, même nombre sur les deux cartes, puis la somme de deux pans | `apps/web/tests/estimatorRuntimePro10Pro11.test.ts`, « runtime ACAL853 » | OK | la preuve en direct |
+| 853 : les fonctions de calcul derrière | `panStats.test.ts`, `affichageErp.kwcSimulation.test.ts` | OK | |
+| 890 : la limite est lue d'un fichier daté, pas tapée | `layoutEditor.test.ts`, « la limite du produit est lue du fichier de mesure daté » : 5 000 modules, fichier du 27/12/2026 | 109 sur 109 | un passage de `calepinage-perf.spec.js -g ACAL890` sur un poste au repos |
+
+Pour 853, les coordonnées de T1-S1-005 n'ont jamais été archivées : le test prend un rectangle qui donne aussi 182 modules.
+
+## R2 : ACAL2147 et ACAL2148
+
+**ACAL2147, la production du rapport d'étude partout**
+
+| Clause | Aujourd'hui | Test |
+|---|---|---|
+| Un brouillon lit la production du rapport, même incomplète, et le dit | prouvé | `test_acal_ombrage_etude_devis…test_acal2147_brouillon_incomplet_lit_la_production_du_rapport` |
+| Un devis envoyé, accepté ou refusé ne bouge pas | prouvé | `…test_acal2147_signe_accepte_envoye_ne_bougent_pas` |
+| Les lecteurs de la page client reçoivent la même base | prouvé | `…test_acal999_les_lecteurs_publics_passent_la_base_au_moteur` |
+| La liste des devis se tire sans rien écrire | prouvé | `test_acal_ecart_devis…test_lot69_liste_des_devis_deux_productions_lecture_seule` |
+| Même nombre à la fiche, au devis, au PDF et à Résultats | **non prouvé de bout en bout** : chaque lecteur est testé, pas les quatre ensemble | écran |
+| Liste montrée au fondateur | non prouvable par test | |
+
+**ACAL2148, une seule simulation de batterie** (`ventes/tests/test_etude_horaire.py::BatterieCalculUniqueTest`)
+
+| Clause | Aujourd'hui | Test |
+|---|---|---|
+| Le devis lit le bilan du calepinage, au kWh près | prouvé | `test_trois_cas_le_devis_lit_le_bilan_entier_du_calepinage` |
+| Même taux au devis et au calepinage | prouvé | `test_taux_d_autoconsommation_avec_egal_a_celui_du_calepinage` |
+| Envoyé et signé figés | prouvé | `test_portes_brouillon_vivant_envoye_range_signe_fige` |
+| « Le moteur du devis ne simule plus de son côté » | **non tenu à la lettre** : sans simulation de batterie au calepinage, le devis garde son calcul et le motif devient une ligne à régler | `test_repli_jamais_muet_motif_juste_et_ligne_a_regler` |
+| La liste se tire sans rien écrire (`lister_devis_batterie_unique`) | prouvé | `test_commande_de_controle_lecture_seule` |
+| Liste montrée au fondateur | non prouvable par test | |
+
+**Question ouverte d'ACAL2148** : quand le calepinage n'a pas simulé de batterie, le devis garde-t-il son calcul en le disant (ma recommandation), ou n'affiche-t-il aucun chiffre « avec batterie » ?
+
+Au plan, les deux constats « RIEN n'est construit » sont à remplacer par « construit au lot 69, brouillons seulement ; reste la liste à montrer et l'écran ».
+
+## R3 : ACAL2060, ligne réécrite complète
+
+La question de `RETRAIT_COUPURES_LE` est tranchée : D-ACAL-389, « garder le 6 décembre », à condition qu'aucune signature ne tombe entre cette date et la mise en ligne. Ce recomptage sur la vraie base est à vous : `acal_dryrun_coupures_signature` le donne en lecture seule.
+
+> - [ ] ACAL2060 — **Retirer les coupures 4 (schéma électrique de l'annexe) et 7 (ATS, « Compteur SRM ») à l'instant RÉEL de mise en service enregistré par l'ERP ; fini quand (1) le retrait lit un instant posé une seule fois par le premier processus serveur qui sert ce code, (2) aucune date de retrait n'est écrite dans le code pour ces deux coupures, (3) l'annexe d'un devis envoyé non signé porte le dessin actuel et celle d'un devis signé électroniquement avant l'instant garde l'ancien, (4) la question de `RETRAIT_COUPURES_LE` est tranchée dans `docs/audits/decisions.yml`** : Constat : D-ACAL-220 (06/12/2026) ; code livré au lot 22 (`selectors_deploiement.instant_retrait_coupures`, lu par `regles_calcul.schema_electrique_ouvert` et `schema_ats_srm_ouvert`), la constante provisoire `RETRAIT_COUPURES_LOT21_LE` n'existe plus. D-ACAL-389 (27/12/2026) : `RETRAIT_COUPURES_LE` garde le 6 décembre. K1 (28/12/2026) : l'annexe ouverte tient dans la page et sa liste compte les organes du dessin. Given l'instant posé When l'annexe technique est rendue Then un devis envoyé non signé porte le schéma en blocs, « Compteur SRM » et, avec batterie, l'« Inverseur ATS » au dessin et dans la liste ; un devis signé électroniquement avant l'instant garde l'ancien dessin, « Compteur ONEE », sans ATS. Persistance : relire ⇒ identique, l'instant n'est jamais réécrit. Tests : (1) `test_regles_calcul_nouveaux_rendus.py::InstantRetraitCoupuresTests` ; (2) et (3) `test_regles_calcul_rendu_origine.py::test_annexe_avant_et_apres_la_pose_de_l_instant_reel` (instant non posé, puis posé), `test_pv81_proposition_sld.py::test_l_annexe_d_un_devis_signe_garde_le_dessin_signe` ; K1 `test_l_choix_avec_sld.py::test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin`, `test_regles_calcul_rendu_origine.py::test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne`. Preuve en direct : PA2.3, sur la copie d'essai et le code servi, trois PDF générés par `POST /api/django/ventes/devis/<id>/generer-pdf/` avec `{"include_annexe_technique": true}`, puis téléchargés, page d'annexe lue en image : devis 642 (envoyé, sans batterie) ⇒ « Compteur SRM », pas d'ATS ; devis 882 (envoyé, deux options) ⇒ « Compteur SRM », et pour l'option avec batterie « Inverseur ATS » au dessin, une ligne ATS dans la liste, 4 organes côté réseau, aucune ligne coupée ; devis 607 (signé le 26/11, une batterie) ⇒ ancien dessin, « Compteur ONEE », pas d'ATS. L'état d'avant l'instant ne se rejoue pas en direct : il est prouvé par test. Hors périmètre : la page d'annexe coupée du devis signé 607 (rendu signé inchangé) ; les coupures 3, 11, 12 et 13 ; `RETRAIT_COUPURES_LE`. Files: `backend/django_core/apps/ventes/domain/regles_calcul.py`, `backend/django_core/apps/ventes/selectors_deploiement.py`, `backend/django_core/apps/ventes/quote_engine/artefacts_rendu.py`, `backend/django_core/apps/ventes/annexe_schema.py`, `backend/django_core/apps/ventes/tests/test_regles_calcul_rendu_origine.py`, `backend/django_core/apps/ventes/tests/test_regles_calcul_nouveaux_rendus.py` (SCHEMA) (@atomique: calepinage, devis, moteur) (@lane: transverse/coupures-instant-reel) (@model: opus)
+
+**Avant de jouer** : générer remplace le PDF enregistré du devis sur la copie d'essai. Le relecteur D avait votre accord pour 607 et 642 ; **882 le demande aussi**. L'annexe de 642 et celle de 607 ont été lues par lui avant K1 ; celle de 882 ne l'a jamais été, seulement sa copie 1014.
+
+Tests de cette ligne, avec ceux des coupures : `Ran 207 tests` … `OK` (hors `test_l_choix_avec_sld`, vert dans la passe K1).
+
+## R4 : les rouges d'installation
+
+Rejoués sur `origin/main` propre (`7364782d45`) : `Ran 68 tests` … `FAILED (failures=4, errors=2)`. Les six sont donc rouges sans mon travail.
+
+| Test | Raison | Preuve |
+|---|---|---|
+| `test_acal_liste_forme…test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` | ma base trie en C.UTF-8, la CI en en_US.UTF-8 | vert sur une base triée à l'anglaise |
+| `test_acal_supprimer_fichier_toiture…test_supprime_l_objet_depose` | mon faux stockage ignorait la suppression | vert une fois corrigé |
+| `test_acal_empreinte_imprimee.MigrationRecalculTest` (2) | mes réglages coupent les migrations (`NodeNotFoundError … 0018_acal40_empreinte_imprimee`) | verts une fois les migrations rendues visibles : `Ran 8 tests` … `OK` |
+| `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` | une seule image de graphique diffère, l'étude « production et consommation » | **cause exacte non trouvée** |
+| `test_split_devis_solar…test_empreintes_html_identiques` | seuls les trois rendus résidentiels diffèrent ; commercial et industriel identiques | **cause exacte non trouvée** |
+
+Pour le graphique : mêmes dimensions (1306 × 406), même longueur de page (62 616), même nombre de pages ; seuls des pixels changent. Les versions de matplotlib, numpy et Pillow sont celles exigées, et couper les instructions AVX n'y change rien. Aucune image de référence n'a été régénérée.
+
+`test_ligne_client_seul_porte_reference_image…`, signalé plus bas, est un septième, dû aux numéros à cinq chiffres de ma base réutilisée.
+
+## R5 : la liste pour le fondateur
+
+```bash
+python manage.py lister_devis_options_sous_la_pose --company-id <id> > devis_sous_la_pose.csv
+```
+
+| Colonne | Se lit |
+|---|---|
+| `panneaux_sans`, `panneaux_avec`, `panneaux_poses` | ce que chaque option chiffre, et la pose |
+| `manque_sans`, `manque_avec` | panneaux de moins que la pose |
+| `deux_options`, `quantite_saisie` | pourquoi la mise à jour ne corrige pas |
+| `mise_a_jour`, `motif` | « refusée » ou « possible », et la phrase servie |
+
+Les lignes à deux options « refusée » sont celles que la question du fondateur concerne. Les autres colonnes identifient le devis : société, numéro, référence, date, marché, calepinage.
+
+- **Rien n'est écrit** : lecture seule imposée à la base, une écriture tentée est refusée et dite. Rien en file, pas d'appel météo, ni nom de client ni prix.
+- **Non lus** : devis de pompage (leur nombre est donné à la fin), devis liés seulement à une variante.
+- **Pas encore lancée** sur des données réelles : deux tests (`test_acal_multi_pans.py::ListeDesOptionsSousLaPoseTest`), `Ran 21 tests` … `OK`.
+
+## Tests de cette liste
+
+| Passe | Résultat |
+|---|---|
+| R1, preuves existantes | `Ran 128 tests` … `OK` |
+| R1, avec les deux nouveaux tests | `Ran 95 tests` … `OK` |
+| R1, écran | 383 passés (3 fichiers) ; `apps/web` ACAL853 10 passés ; `layoutEditor` 109 passés |
+| R2 | `Ran 423 tests` … `OK` |
+| R3 | `Ran 207 tests` … `OK` |
+| R5 | `Ran 21 tests` … `OK` |
+| Gardes de la racine | vertes sur `524edc6cca` |
+
+---
+
+## Listes J, K et P (déjà prises au lot 94)
+
+**J1 est corrigé au serveur, sur le cas exact de votre fiche.** J2, K1, K3 et P1 faits ; K2, K4 et K5 répondus plus bas. Aucun écran n'a été ouvert.
 
 **Pour le lot 94, à prendre dans cet ordre** :
 
@@ -213,14 +356,14 @@ Dans `docs/plans/PLAN_AUDIT_CALEPINAGE.md`, à la suite d'ACAL2177. ACAL2179 est
 
 ### I5 : tâches encore ouvertes, ce qu'un test seul peut prouver
 
-**Aucune tâche serveur ouverte ne peut être cochée sur un test seul aujourd'hui.**
+**Aucune tâche serveur ouverte ne peut être cochée sur un test seul aujourd'hui.** Tableau incomplet : ACAL853, 890, 935, 2024 et 2025 y manquaient, voir R1 en tête.
 
 | Tâche | Ce qu'un test prouve déjà | Ce qui manque |
 |---|---|---|
 | ACAL2173 | aucune lecture de liste ne met un calcul en file, nombre de requêtes borné, péremption jugée sans composer de devis | la page de 50 lignes sous 5 s sur la pile de revue, et les 67 |
 | ACAL2149 | la commande liste les devis sans rien écrire (`test_acal_ecart_devis.py`) | la liste montrée à Reda : le « fini quand » le demande |
 | ACAL1917 | la part servie à une taille donnée (`test_conso_couv_auto.py`) | le rejeu à l'écran, au retour de PVGIS |
-| ACAL2147, ACAL2148 | rien, pas de code | attendent la liste d'ACAL2149 |
+| ACAL2147, ACAL2148 | **corrigé le 28/12 : construites au lot 69, voir R2 en tête** | la liste montrée au fondateur, et l'écran |
 | ACAL464 | rien, pas de code | deux champs de fiche module à créer dans le stock |
 
 ACAL1346, 1347, 1426, 2170 et 2181 se prouvent par un test de bout en bout, côté écran : c'est pour cloud B ou la CI. ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028 et 2029 sont des recettes en direct : aucun test ne les remplace. ACAL487 attend sa page hôte et ACAL1286 se joue sur la pile.
