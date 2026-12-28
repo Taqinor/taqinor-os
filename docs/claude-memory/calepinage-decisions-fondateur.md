@@ -260,7 +260,7 @@ Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fonda
 Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
 - Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte.
 - ACAL1951 fermée comme remplacée par ACAL2012 et ACAL2025 (D-ACAL-397), sans preuve à l'écran.
-- Test utilisateur abandonné pour ACAL1806 et ACAL1839 (D-ACAL-398) ; leurs autres clauses restent dues.
+- Test utilisateur abandonné pour ACAL1806 et ACAL1839 (D-ACAL-398) ; leurs autres clauses restent dues. Étendu à ACAL1726 et ACAL1834 à 1838 par l'orchestrateur, à confirmer.
 - Tablette 1180 × 820 : les boutons secondaires de l'étape Toit vont dans « Plus » (D-ACAL-328, confirmée).
 - Carte « Couvrir la facture » (D-ACAL-393, confirmée) : après un enregistrement, le % attend la simulation et l'écran le dit ; jamais d'estimation.
 - Révision qui retire une ligne en double (D-ACAL-399) : le montant est annoncé après la création du brouillon ; rien à construire.
