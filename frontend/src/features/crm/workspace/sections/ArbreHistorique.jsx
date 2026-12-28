@@ -29,6 +29,7 @@ import { useContext } from 'react'
 import { ReactReduxContext } from 'react-redux'
 import { dayLabel } from '../../../../components/ChatterTimeline'
 import { entreeArbre } from './arbreEntree'
+import NonCharge from '../NonCharge'
 import { fuseauSociete } from '../../../../lib/dateLocale'
 
 // Heure d'une entrée DANS LE FUSEAU DE LA SOCIÉTÉ (défaut Africa/Casablanca, comme useCompanyTimeZone et comme la
@@ -41,7 +42,9 @@ const heureCourte = (iso, timeZone = FUSEAU_DEFAUT) => {
   return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: fuseauSociete(d, timeZone) })
 }
 
-export default function ArbreHistorique({ historique, chatterRecent }) {
+export default function ArbreHistorique({
+  historique, chatterRecent, nonLu, onReessayer,
+}) {
   const redux = useContext(ReactReduxContext)
   const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
   // Même précédence que TimelineTab (LW30/LW41) : `historique` (rafraîchi par
@@ -76,8 +79,9 @@ export default function ArbreHistorique({ historique, chatterRecent }) {
           <span className="lw-arbre-compte">{lignes.length}</span>
         )}
       </div>
+      {nonLu && <NonCharge quoi="journal" onReessayer={onReessayer} />}
       {lignes.length === 0 ? (
-        <p className="gen-hint">Aucun échange enregistré pour l'instant.</p>
+        !nonLu && <p className="gen-hint">Aucun échange enregistré pour l'instant.</p>
       ) : (
         <div className="lw-arbre-defile">
           {groupes.map((g) => (

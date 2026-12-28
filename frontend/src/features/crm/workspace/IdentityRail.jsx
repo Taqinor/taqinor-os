@@ -26,7 +26,7 @@ import ScoreBadge from '../ScoreBadge'
 import StageControl from './StageControl'
 // QJR654 — libellés de statut devis : la table unique de devisStatuts.js.
 import { STATUT_DEVIS_LABELS as STATUT_DEVIS } from '../../ventes/devisStatuts'
-import { CANAL_LABELS, RAISON_WHATSAPP_OPPOSE, latestDevisTotal, formatMAD } from '../stages'
+import { CANAL_LABELS, RAISON_WHATSAPP_OPPOSE, latestDevisTotal, devisRetenu, formatMAD } from '../stages'
 import { getField, leadOppose } from './draftCore'
 import { releveEauRequis } from './missingFields'
 import BadgeParcage from './BadgeParcage'
@@ -399,7 +399,8 @@ export default function IdentityRail({ state, onAction, users = [], archiveBusy 
   // ZÉRO nouvel appel réseau : tout sort du payload lead DÉJÀ chargé
   // (`devis[]` et `chatter_recent` sont embarqués par le GET détail, LW30).
   // Jamais `prix_achat` ni marge : le total TTC client, rien d'autre (règle #4).
-  const dernierDevis = (Array.isArray(server.devis) ? server.devis : [])[0] ?? null
+  // Statut et référence viennent du MÊME devis que le montant.
+  const dernierDevis = devisRetenu(server)
   const montantEstime = latestDevisTotal(server)
   const canal = getField(state, 'canal')
   const canalLabel = canal ? (CANAL_LABELS[canal] ?? canal) : null
