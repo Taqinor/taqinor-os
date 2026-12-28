@@ -94,6 +94,19 @@ describe('RondPersonne', () => {
     expect(container.firstChild.textContent).toBe(attendu)
   })
 
+  it('compte arrêté : rond grisé, « compte inactif » dit en plus du nom', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete />)
+    const rond = screen.getByRole('img', { name: 'Salma Fictive, compte inactif' })
+    expect(rond).toHaveClass('sg-rond-arrete')
+    expect(rond).toHaveAttribute('title', 'Salma Fictive, compte inactif')
+    expect(rond.style.background).toBe('')
+  })
+
+  it('compte arrêté et nom écrit à côté : « compte inactif » reste dit', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete muet />)
+    expect(screen.getByRole('img', { name: 'compte inactif' })).toHaveClass('sg-rond-arrete')
+  })
+
   it('se tait quand le nom est déjà écrit à côté', () => {
     const { container } = render(<RondPersonne nom="Salma Fictive" muet />)
     expect(container.firstChild).toHaveAttribute('aria-hidden', 'true')

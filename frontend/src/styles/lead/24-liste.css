@@ -280,3 +280,4 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
     clip-path: inset(50%);
   }
 }
+.sg-rond-arrete { background: var(--surface-2); color: var(--texte-2); }

@@ -21,15 +21,19 @@ function teinteDe(nom) {
  * @param {number} [taille] diamètre en px (24, 26, 28 ou 40 dans la maquette)
  * @param {boolean} [muet]  vrai quand le nom est déjà écrit à côté
  * @param {1|2} [lettres]   nombre d'initiales affichées
+ * @param {boolean} [arrete] compte inactif : rond grisé, et c'est dit même quand `muet`
  */
-export default function RondPersonne({ nom, taille = 28, muet = false, lettres = 2 }) {
+export default function RondPersonne({ nom, taille = 28, muet = false, lettres = 2, arrete = false }) {
   const texte = String(nom ?? '').trim()
-  const acces = muet ? { 'aria-hidden': true } : { role: 'img', 'aria-label': texte || 'Sans nom' }
+  const inactif = arrete && texte !== ''
+  const libelle = inactif ? `${texte}, compte inactif` : texte || 'Sans nom'
+  let acces = { role: 'img', 'aria-label': libelle }
+  if (muet) acces = inactif ? { role: 'img', 'aria-label': 'compte inactif' } : { 'aria-hidden': true }
   return (
     <span
-      className="sg-rond"
-      style={{ ...teinteDe(texte), width: taille, height: taille, fontSize: taille >= 40 ? 16 : 12 }}
-      title={texte || undefined}
+      className={`sg-rond${inactif ? ' sg-rond-arrete' : ''}`}
+      style={{ ...(inactif ? null : teinteDe(texte)), width: taille, height: taille, fontSize: taille >= 40 ? 16 : 12 }}
+      title={inactif ? libelle : texte || undefined}
       {...acces}
     >
       {initiale(texte, lettres) || '?'}
