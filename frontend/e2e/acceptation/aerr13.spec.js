@@ -237,7 +237,7 @@ etape('PF-AERR100-leads-relecture-ratee', ['AERR100'], async ({ page, suivi, tes
   const ligneB = lignes.filter({ hasText: `AERR100 B ${m}` })
   await p.goto(`/crm/leads?view=liste&q=${m}`)
   await expect(lignes, 'les 3 leads sont listés').toHaveCount(3, { timeout: 60_000 })
-  await ligneB.locator('button.lv-lead-name').click()
+  await ligneB.locator('.lv-lead-name').click()
   const fiche = p.getByRole('dialog').filter({ has: p.getByRole('heading', { name: new RegExp(`AERR100 B ${m}`) }) })
   await expect(fiche, 'la fiche du 2e lead est ouverte').toBeVisible({ timeout: 60_000 })
   // Panne : la relecture de la liste (GET /crm/leads/?page=…) répond 500 — coupée AVANT tout geste.

@@ -72,8 +72,9 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads', 'createLead']) crmApi[nom].mockReset()
   })
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
+  const nomLie = (nom) => screen.queryByRole('link', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
-  const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
+  const ligne = (nom) => screen.getByText(nom, { selector: 'tr a' }).closest('tr')
   const reposer = (ms = 60) => act(() => new Promise((resolve) => { setTimeout(resolve, ms) }))
   const etapeAuTableau = async (vers) => {
     await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
@@ -168,10 +169,10 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await portes.fiche.ouvrir()
     await reposer()
     await portes.liste.ouvrir()
-    await waitFor(() => expect(bouton('Alpha')).not.toBeNull())
+    await waitFor(() => expect(nomLie('Alpha')).not.toBeNull())
     await reposer()
-    expect(bouton('Alpha')).not.toBeNull()
-    expect(Boolean(bouton('Bravo'))).toBe(demande === 'all')
+    expect(nomLie('Alpha')).not.toBeNull()
+    expect(Boolean(nomLie('Bravo'))).toBe(demande === 'all')
   })
 
   it('relecture en échec après un changement de liste : la liste demandée, déjà à jour, n\'est pas relue', async () => {
@@ -186,14 +187,14 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
     await masse('Archiver')
     await versBouton('Voir les leads archivés')()
-    await waitFor(() => expect(bouton('Bravo')).toBeNull())
+    await waitFor(() => expect(nomLie('Bravo')).toBeNull())
     const avant = crmApi.getLeads.mock.calls.length
     await portes.fiche.ouvrir()
     await reposer()
     expect(crmApi.getLeads.mock.calls).toHaveLength(avant)
     expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
-    expect(bouton('Bravo')).toBeNull()
-    expect(bouton('Alpha')).not.toBeNull()
+    expect(nomLie('Bravo')).toBeNull()
+    expect(nomLie('Alpha')).not.toBeNull()
   })
 
   it('une relecture partie avant un changement d\'étape ne l\'efface pas', async () => {
@@ -433,7 +434,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
     it('vue « Archivés » : l\'absorbé y apparaît', async () => {
       await fusionner(VUE_LISTE_ + '&archived=seuls', () => attendreLead('Zoulou'), lead(223, 'Zoulou', { is_archived: true }))
-      expect(bouton('Bravo')).not.toBeNull()
+      expect(nomLie('Bravo')).not.toBeNull()
     })
   })
 })

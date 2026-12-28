@@ -143,7 +143,7 @@ const rechercheAppliquee = (q) => waitFor(() =>
 const boutons = (nom) => screen.queryAllByRole('button', { name: nom })
 // Le bloc d'un état vide : le parent de sa phrase.
 const blocVide = async (phrase) => within((await voir(phrase)).parentElement)
-const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
+const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
 const COACH = 'Créez votre premier lead ou importez votre liste pour démarrer le pipeline.'
 const FILTRE_A_ZERO = 'Aucun lead ne correspond à ces filtres.'
 
@@ -323,7 +323,7 @@ describe('LeadsPage — une frappe ne redessine pas les cartes', () => {
 
   it('liste : la recherche s\'applique sans redessiner une seule ligne', async () => {
     ouvrir('?view=liste')
-    await screen.findByRole('button', { name: 'Alpha' }, LONG)
+    await screen.findByRole('link', { name: 'Alpha' }, LONG)
     await new Promise((fini) => setTimeout(fini, 400))
     const avant = rendus.lignes
     expect(avant).toBeGreaterThan(0)
@@ -359,7 +359,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
   async function liste(leads = DEUX) {
     servir(leads)
     ouvrir('?view=liste')
-    await screen.findByRole('button', { name: leads[0].nom }, LONG)
+    await screen.findByRole('link', { name: leads[0].nom }, LONG)
     return lectures()
   }
   // Une case éditable de la ligne : on l'ouvre, on choisit, la sortie enregistre.
@@ -505,7 +505,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
   it('enregistrer une fiche existante met la liste à jour sans la relire', async () => {
     crmApi.getLead.mockResolvedValue({ data: fiche(1, 'Alpha') })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const ouverte = await screen.findByRole('dialog', {}, LONG)
     const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
     await userEvent.type(montant, '1000')

@@ -216,7 +216,7 @@ describe('LeadsPage — sélection élaguée par le filtre', () => {
       : Promise.resolve({ data: TROIS[id - 1] })))
     await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Archiver' }))
 
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Bravo' })).toBeNull())
     await waitFor(() => expect(barreMasse()).toHaveTextContent('2 sélectionnés'))
   })
 })
@@ -231,8 +231,8 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
   const changer = (id, plus) => fiches.set(id, { ...fiches.get(id), ...plus })
   const pages = () => crmApi.getLeads.mock.calls.length
   const lus = () => crmApi.getLead.mock.calls.map(([id]) => id)
-  const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
-  const rangee = (nom) => screen.queryByRole('button', { name: nom })
+  const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
+  const rangee = (nom) => screen.queryByRole('link', { name: nom })
   // La file des toasts est globale : les cas précédents y laissent les leurs.
   const annulerDe = (message) =>
     within(screen.getAllByText(message)[0].closest('li')).getByRole('button', { name: 'Annuler' })
@@ -427,7 +427,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     monter({ url: VUE_LISTE_ })
     await attendreLead('Alpha')
     const avant = pages()
-    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
     await userEvent.click(await within(fiche).findByRole('button', { name: 'Examiner' }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner ici/ }))
@@ -569,7 +569,7 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     crmApi.archiverLead.mockImplementation(async () => poser({ is_archived: true }))
     monter({ url: VUE_LISTE_ + '&archived=tous' })
     await attendreLead('Alpha')
-    const rangee = () => screen.getByRole('button', { name: 'Alpha' }).closest('tr')
+    const rangee = () => screen.getByRole('link', { name: 'Alpha' }).closest('tr')
 
     await userEvent.click(within(rangee()).getByRole('button', { name: 'Restaurer' }))
     await waitFor(() => expect(crmApi.restaurerLead.mock.calls).toEqual([[1]]))
@@ -720,13 +720,13 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     crmApi.archiverLead.mockImplementation(async () => poser({ is_archived: true }))
     monter({ url: VUE_LISTE_ + '&archived=tous' })
     await attendreLead('Alpha')
-    await userEvent.click(within(screen.getByRole('button', { name: 'Alpha' }).closest('tr'))
+    await userEvent.click(within(screen.getByRole('link', { name: 'Alpha' }).closest('tr'))
       .getByRole('button', { name: geste }))
     if (!archive) {
       await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: geste }))
     }
     await annulerPuisRelire(message, crmApi[inverse])
-    const rangee = screen.getByRole('button', { name: RELU }).closest('tr')
+    const rangee = screen.getByRole('link', { name: RELU }).closest('tr')
     expect(await within(rangee).findByRole('button', { name: geste })).toBeInTheDocument()
   })
 

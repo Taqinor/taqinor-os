@@ -277,7 +277,7 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     fireEvent.click(screen.getByRole('button', { name: /Filtres/, hidden: true }))
     await pause(1500)
     expect(router.state.location.search).toBe('?view=liste&score=chaud')
-    await userEvent.click(screen.getByRole('button', { name: 'Bravo' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Bravo' }))
     await screen.findByRole('dialog')
     // L'étape de la fiche se pose après le rendu : on l'attend, sans délai fixe.
     await waitFor(() => expect(etapeOuverte(router)).toBe(true), { timeout: 5000 })

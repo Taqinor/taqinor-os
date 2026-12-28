@@ -96,14 +96,14 @@ describe('LeadsPage — adresse et session', () => {
     })
     // L5F-164 — une première ouverture porte « À traiter » et son tri.
     expect([...params().keys()].sort()).toEqual(['q', 'score', 'tri', 'view', 'vue'])
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull())
 
     // Retour sur la page par le menu : adresse nue, la session rend filtre et vue.
     cleanup()
     monter()
     await attendreLead('Bravo')
     expect(recherche()).toHaveValue('Brav')
-    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull()
     await waitFor(() => {
       expect(params().get('q')).toBe('Brav')
       expect(params().get('view')).toBe('liste')
@@ -141,12 +141,12 @@ describe('LeadsPage — adresse et session', () => {
     await attendreLead('Alpha')
     // Archivés pas chargés : aucun nombre inventé, seule la raison connue.
     expect(screen.getByText('Fiches masquées : Froid')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Bravo' })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: 'Tout montrer' }))
     await attendreLead('Bravo')
     await userEvent.click(screen.getByRole('button', { name: 'Revenir à ma vue' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Bravo' })).toBeNull())
     await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
   })
 
@@ -156,7 +156,7 @@ describe('LeadsPage — adresse et session', () => {
     monter({ url: '/crm/leads?q=Bravo&view=liste' })
     await attendreLead('Bravo')
     expect(recherche()).toHaveValue('Bravo')
-    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull()
   })
 
   it('rôle Commercial (palier « normal ») : « Mes leads » actif d\'office et écrit dans l\'adresse', async () => {
@@ -205,7 +205,7 @@ describe('LeadsPage — adresse et session', () => {
 // Gestes de la page : chacun vérifie l'appel à `crmApi` ET le texte affiché.
 describe('LeadsPage — gestes', () => {
   const VUE_LISTE = '/crm/leads?view=liste'
-  const ligne = (nom) => screen.getByRole('button', { name: nom }).closest('tr')
+  const ligne = (nom) => screen.getByRole('link', { name: nom }).closest('tr')
   const barre = () => screen.getByRole('region', { name: 'Actions en masse' })
 
   // La file des toasts est globale : on vise le « Annuler » du message voulu.
@@ -223,7 +223,7 @@ describe('LeadsPage — gestes', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(crmApi.getLead).not.toHaveBeenCalled()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Alpha' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
 
     const fiche = await screen.findByRole('dialog', {}, { timeout: 10000 })
     expect(within(fiche).getByRole('button', { name: 'Fermer' })).toBeInTheDocument()
@@ -247,7 +247,7 @@ describe('LeadsPage — gestes', () => {
 
     expect(await screen.findByText('Lead archivé.')).toBeInTheDocument()
     expect(crmApi.archiverLead.mock.calls).toEqual([[1]])
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull())
 
     await userEvent.click(annulerDe('Lead archivé.'))
     await waitFor(() => expect(crmApi.restaurerLead.mock.calls).toEqual([[1]]))
@@ -292,7 +292,7 @@ describe('LeadsPage — gestes', () => {
 
     expect(await screen.findByRole('button', { name: 'Autres listes : Chauds du jour' })).toBeInTheDocument()
     await waitFor(() => expect(chip(/^À traiter/)).toHaveAccessibleName('À traiter 1'))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull())
     await waitFor(() => expect(params().get('score')).toBe('chaud'))
   })
 
@@ -304,7 +304,7 @@ describe('LeadsPage — gestes', () => {
     expect(await screen.findByRole('button', { name: 'Autres listes : Chauds du jour' },
       { timeout: 10000 })).toBeInTheDocument()
     expect(await attendreLead('Bravo')).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull())
   })
 
   it('vue enregistrée : « Enregistrer la vue actuelle… » envoie les filtres et la vue, puis la liste', async () => {
@@ -382,7 +382,7 @@ describe('LeadsPage — marquer perdu depuis la carte, la ligne et la prévision
   async function depuisLigne() {
     monter({ url: `${VUE_LISTE_}&perdus=avec` })
     await attendreLead('Alpha')
-    const rangee = screen.getByRole('button', { name: 'Alpha' }).closest('tr')
+    const rangee = screen.getByRole('link', { name: 'Alpha' }).closest('tr')
     await userEvent.click(within(rangee).getByRole('button', { name: 'Marquer perdu' }))
   }
 
@@ -613,7 +613,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
       return Promise.resolve({ data: vues[1] })
     })
     monter()
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull(),
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull(),
       { timeout: 10000 })
     await attendreLead('Bravo')
 
@@ -629,7 +629,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Autres listes/ }))
     expect(await screen.findByRole('menuitem', { name: /Ma vue/ })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
-    expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Alpha' })).toBeInTheDocument()
   })
 
   it('l\'adresse est écrite 300 ms après le dernier changement, en remplacement d\'historique', async () => {
@@ -945,7 +945,7 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
 
     await userEvent.click(vue('Liste'))
     await attendreLead('Bravo')
-    expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Alpha' })).toBeNull()
 
     await userEvent.click(screen.getByRole('button', { name: /^Autres vues/ }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Prévision' }))

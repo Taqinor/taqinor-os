@@ -71,6 +71,26 @@ function LiensContact({ lead, armCallNudgeFor, taille = 'size-3.5', iconeAppel =
   )
 }
 
+// Le nom est un vrai lien vers la fiche : clic du milieu ou Ctrl + clic
+// l'ouvrent dans un onglet ; un clic simple l'ouvre par-dessus la liste.
+function NomLead({ lead, onOpenLead, children }) {
+  return (
+    <a
+      className="lv-lead-name"
+      href={`/crm/leads/${lead.id}`}
+      draggable={false}
+      onClick={(e) => {
+        e.stopPropagation()
+        if (e.ctrlKey || e.metaKey || e.shiftKey) return
+        e.preventDefault()
+        onOpenLead(lead)
+      }}
+    >
+      {children}
+    </a>
+  )
+}
+
 // APX5 — LA VUE LA PLUS DENSE : UNE ligne par lead. La cellule Lead
 // empilait jusqu'à 3 lignes (nom / société / icônes de contact, +1 si
 // archivé) → 33-65 px par ligne. Elle devient une rangée : nom · société
@@ -87,18 +107,10 @@ export function CelluleLead({ lead, perdu, onOpenLead, armCallNudgeFor }) {
       <div className="lv-nom">
       <RondPersonne nom={fullName(lead)} taille={26} muet />
       <div className="lv-lead-cell">
-        {/* LB21 — le nom devient un vrai élément interactif sémantique
-            (blueprint D4) : un <button> dédié, découvrable au clavier/AT
-            indépendamment du reste de la ligne (stopPropagation évite le
-            double déclenchement via le onClick de <tr>). */}
-        <button
-          type="button"
-          className="lv-lead-name"
-          onClick={(e) => { e.stopPropagation(); onOpenLead(lead) }}
-        >
+        <NomLead lead={lead} onOpenLead={onOpenLead}>
           {fullName(lead) || '—'}
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
-        </button>
+        </NomLead>
         {lead.societe ? (
           <span className="lv-lead-societe" title={lead.societe}>{lead.societe}</span>
         ) : null}
@@ -507,12 +519,11 @@ function ContenuTelephone({ ligne, checked, onToggleSelect, menu }) {
         )}
       </span>
       <div className="lv-tl-texte">
-        <button type="button" className="lv-lead-name"
-                onClick={(e) => { e.stopPropagation(); onOpenLead(lead) }}>
+        <NomLead lead={lead} onOpenLead={onOpenLead}>
           {nom || '—'}
           {perdu && <span className="lv-badge-perdu">Perdu</span>}
           {lead.is_archived && <span className="lv-lead-archived-by">Archivé</span>}
-        </button>
+        </NomLead>
         <Quoi lead={lead} />
         <div className="lv-tl-ou">
           {lead.ville && <span className="lv-tl-ville">{lead.ville}</span>}

@@ -68,7 +68,7 @@ export function monter({ role = 'responsable', url = '/crm/leads', permissions =
 }
 
 // Le premier montage à froid de la page dépasse la seconde par défaut.
-export const attendreLead = (nom) => screen.findByRole('button', { name: nom }, { timeout: 10000 })
+export const attendreLead = (nom) => screen.findByRole('link', { name: nom }, { timeout: 10000 })
 export const attendreCarte = (nom) => screen.findByText(nom, {}, { timeout: 10000 })
 
 export const VUE_LISTE_ = '/crm/leads?view=liste'

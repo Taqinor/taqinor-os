@@ -221,11 +221,8 @@
   color: var(--texte-1, var(--cat-navy));
 }
 
-/* LB21 — le nom (.lv-lead-name) est un <button> depuis le refit clavier
-   (élément interactif sémantique, blueprint D4) : reset des styles natifs
-   de bouton par-dessus la règle existante ci-dessus (5357) — APPEND-ONLY,
-   cette règle ne la modifie pas, elle ajoute les propriétés qu'un <button>
-   pose par défaut et qu'un <span> n'avait jamais eues. */
+/* Le nom (.lv-lead-name) est un lien vers la fiche : ni soulignement ni décor
+   de lien, et le curseur du clic. */
 .lv-lead-name {
   background: none;
   border: none;
@@ -233,6 +230,7 @@
   margin: 0;
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 .lv-lead-name:focus-visible {

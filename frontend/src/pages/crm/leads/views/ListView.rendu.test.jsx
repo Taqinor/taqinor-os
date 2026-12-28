@@ -174,7 +174,7 @@ describe('ListView — tri par clic sur l’en-tête', () => {
     ])
     await user.click(within(entete('Prochaine action')).getByRole('button'))
     expect(noms()).toEqual(['Tard', 'Passe', 'Rien'])
-    const ligneDe = (nom) => lignes().find((r) => within(r).queryByRole('button', { name: nom }))
+    const ligneDe = (nom) => lignes().find((r) => within(r).queryByRole('link', { name: nom }))
     expect(ligneDe('Tard')).toHaveTextContent('En retard')
     // Une date passée que le serveur ne dit pas en retard n'est pas un retard.
     expect(ligneDe('Passe')).not.toHaveTextContent('En retard')
@@ -755,10 +755,10 @@ describe('ListView — ligne au clavier', () => {
     expect(espace.defaultPrevented).toBe(true)
   })
 
-  it('le nom est un bouton qui ouvre la fiche une seule fois, à la souris comme au clavier', async () => {
+  it('le nom est un lien qui ouvre la fiche une seule fois, à la souris comme au clavier', async () => {
     const user = userEvent.setup()
     const { onOpenLead } = monterUne()
-    const nom = screen.getByRole('button', { name: 'Delta' })
+    const nom = screen.getByRole('link', { name: 'Delta' })
     await user.click(nom)
     expect(onOpenLead).toHaveBeenCalledTimes(1)
     nom.focus()
@@ -854,6 +854,37 @@ describe('ListView — garde d’étape sur la cellule Stade', () => {
   })
 })
 
+describe('ListView — le nom est un lien vers la fiche', () => {
+  const auTelephone = () => vi.stubGlobal('matchMedia', (requete) => ({
+    matches: true, media: requete, addEventListener() {}, removeEventListener() {},
+  }))
+  afterEach(() => vi.unstubAllGlobals())
+
+  it.each([['au bureau', () => {}], ['au téléphone', auTelephone]])(
+    '%s : clic simple = ouverture rapide, clic modifié ou du milieu = onglet', (_ou, poser) => {
+      poser()
+      const onOpenLead = vi.fn()
+      rendre([lead(1, { nom: 'Delta' })], { onOpenLead })
+      const lien = screen.getByRole('link', { name: 'Delta' })
+      expect(lien).toHaveAttribute('href', '/crm/leads/1')
+
+      const simple = createEvent.click(lien)
+      fireEvent(lien, simple)
+      expect(simple.defaultPrevented).toBe(true)
+      expect(onOpenLead).toHaveBeenCalledTimes(1)
+
+      for (const touche of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
+        const clic = createEvent.click(lien, touche)
+        fireEvent(lien, clic)
+        expect(clic.defaultPrevented).toBe(false)
+      }
+      const milieu = new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 })
+      fireEvent(lien, milieu)
+      expect(milieu.defaultPrevented).toBe(false)
+      expect(onOpenLead).toHaveBeenCalledTimes(1)
+    })
+})
+
 describe('ListView — appeler depuis la cellule Lead', () => {
   const NUMERO = '06 00 00 00 09'
 
@@ -877,7 +908,7 @@ describe('ListView — appeler depuis la cellule Lead', () => {
 
   it('sans numéro, aucun lien de contact', () => {
     rendre([lead(1)])
-    expect(within(lignes()[0]).queryByRole('link')).toBeNull()
+    expect(within(lignes()[0]).queryByRole('link', { name: /Appeler|WhatsApp/ })).toBeNull()
   })
 })
 
@@ -894,7 +925,7 @@ describe('ListView — canal ajouté dans les Paramètres', () => {
     toutMontrer()
     rendre([lead(1, { nom: 'Ajoute', canal: 'zone_pilote' }), lead(2, { nom: 'Ancien', canal: CANAL })])
     await waitFor(() => expect(
-      cellule(lignes().find((r) => within(r).queryByRole('button', { name: 'Ajoute' })), 'Canal'),
+      cellule(lignes().find((r) => within(r).queryByRole('link', { name: 'Ajoute' })), 'Canal'),
     ).toHaveTextContent('Zone pilote'))
 
     fireEvent.click(within(entete('Canal')).getByRole('button'))
