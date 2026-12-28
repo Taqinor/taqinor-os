@@ -10819,3 +10819,36 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Attendre PVGIS »)"
     taches: [ACAL700]
+  - id: D-ACAL-409
+    question: "ACAL1307 (étape Documents) : les cinq cartes ont chacune « Aperçu » et « Télécharger » ; le DXF n'a pas d'aperçu, l'écran dit « Pas d'aperçu : un fichier DXF s'ouvre dans un logiciel de dessin ». Que fait-on ?"
+    options:
+      - cle: construire_apercu
+        texte: "Construire un aperçu du DXF : la clause reste (les cinq pièces, DXF compris) ; l'aperçu est une image du même tracé que le fichier téléchargé, sans bibliothèque payante"
+      - cle: sans_apercu
+        texte: "Garder le DXF sans aperçu et corriger le texte de la tâche"
+    reponse: construire_apercu
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Construire un aperçu du DXF »)"
+    taches: [ACAL1307]
+  - id: D-ACAL-410
+    question: "ACAL1834 (« Jumeaux : la liste de documents du mode Expert : même cartes ») : aujourd'hui l'Expert garde son panneau d'origine. Que fait-on ?"
+    options:
+      - cle: memes_cartes
+        texte: "Mêmes cartes en Expert : le mode Expert affiche les mêmes cartes que le mode Guidé, sans rien perdre de ce que l'Expert permet"
+      - cle: panneau_origine
+        texte: "L'Expert garde son panneau d'origine et la clause est corrigée"
+    reponse: memes_cartes
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Mêmes cartes en Expert »)"
+    taches: [ACAL1834]
+  - id: D-ACAL-411
+    question: "ACAL1314 : sans devis lié, la tâche dit que le bouton « Envoyer le lien » n'est pas proposé ; l'écran le montre inactif avec « Aucun devis lié » (D-ACAL-191). Corrige-t-on le texte de la tâche ?"
+    options:
+      - cle: bouton_grise
+        texte: "Oui, bouton grisé : sans devis lié, le bouton est inactif et dit « Aucun devis lié »"
+      - cle: bouton_absent
+        texte: "Non : sans devis lié, le bouton n'est pas proposé"
+    reponse: bouton_grise
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, bouton grisé »)"
+    taches: [ACAL1314]
