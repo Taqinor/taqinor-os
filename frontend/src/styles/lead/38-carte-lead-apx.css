@@ -20,7 +20,9 @@
 }
 .kb-card--lead:not(.kb-card-perdu) { border-color: transparent; }
 /* Le board des leads ne souleve pas sa carte au survol. */
-.lp-page[data-view] .kb-card--lead:hover { transform: none; }
+@media (hover: hover) {
+  .lp-page[data-view] .kb-card--lead:hover { transform: none; }
+}
 @media (max-height: 800px) {
   .kb-card--lead { padding: 10px 12px; }
 }

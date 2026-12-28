@@ -728,5 +728,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.kb-voir-suivantes:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .kb-voir-suivantes:hover { text-decoration: underline; }
+}
 .kb-voir-suivantes:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

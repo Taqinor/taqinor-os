@@ -7,6 +7,7 @@
 // VX187/LB6 — memo() : chaque frappe dans la recherche/un filtre re-rendait
 // TOUTES les cartes visibles. Ne tient que si les callbacks parents sont
 // stables (useCallback sur onOpenLead/onAutoQuote/changeStage/… dans LeadsPage).
+import { formatNumber } from '../../../../lib/format'
 import { useState, useRef, memo } from 'react'
 import { catalogueCiBloque } from '../../../../features/crm/workspace/devisTabLogique'
 import { releveEauRequis } from '../../../../features/crm/workspace/missingFields'
@@ -70,7 +71,7 @@ function LeadCard({
   const lieu = [
     lead.ville,
     TYPE_INSTALLATION_LABELS[lead.type_installation],
-    kwc > 0 ? `${kwc.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} kWc` : null,
+    kwc > 0 ? `${formatNumber(kwc, { maxDecimals: 2 })} kWc` : null,
     lead.societe && lead.societe !== nomComplet ? lead.societe : null,
   ].filter(Boolean).join(' · ')
 
