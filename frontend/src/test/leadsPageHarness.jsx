@@ -13,7 +13,9 @@ import LeadsPage from '../pages/crm/leads/LeadsPage'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { Toaster } from '../ui/Toaster'
+import userEvent from '@testing-library/user-event'
 import { mockMatchMedia } from './matchMedia'
+import { installerShimsJsdom } from './shimsEcran'
 import { exempleContrat } from './fixtures/contractSamples'
 
 // La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
@@ -73,6 +75,22 @@ export const VUE_LISTE_ = '/crm/leads?view=liste'
 export const barreMasse = () => screen.queryByRole('region', { name: 'Actions en masse' })
 export const coche = (nom) => screen.getByRole('checkbox', { name: `Sélectionner ${nom}` })
 export const colonne = (etape) => screen.getByLabelText(new RegExp(`^Étape ${STAGE_LABELS[etape]} — `))
+
+export const menuCarte = async (nom) => {
+  await userEvent.click(await screen.findByRole(
+    'button', { name: `Actions du lead ${nom}` }, { timeout: 10000 }))
+}
+export const servir = (...leads) => crmApi.getLeads.mockResolvedValue({
+  data: { ...LISTE, count: leads.length, results: leads, next: null },
+})
+
+export async function ouvrirListeEtCocher(...noms) {
+  installerShimsJsdom({ pointerCapture: true })
+  const rendu = monter({ url: VUE_LISTE_ })
+  await attendreLead(noms[0])
+  for (const nom of noms) await userEvent.click(coche(nom))
+  return rendu
+}
 
 export function installerCadreLeadsPage() {
   beforeEach(() => {
