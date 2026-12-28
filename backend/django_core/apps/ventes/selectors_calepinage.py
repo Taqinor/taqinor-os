@@ -202,7 +202,19 @@ def calepinage_visible_pour(user, company, calepinage_id):
     return calepinages_visibles(user).filter(pk=calepinage_id, company=company).first()
 
 
-def calepinage_du_devis(devis, company=None):
+def productions_du_rendu(devis, affiche, data):
+    """L93F-16 — ``{'sans': kWh, 'avec': kWh}`` (deux options) ou ``{'unique': kWh}`` : la production annuelle que le
+    PDF de ce devis imprime, lue sur ``data`` (``build_quote_data``), jamais recalculée. ``None`` sans rendu, en
+    pompage, ou quand rien n'est chiffré."""
+    if not data or getattr(devis, 'mode_installation', None) == 'agricole':
+        return None
+    cles = {'sans': 'prod_kwh_sans', 'avec': 'prod_kwh_avec'} if affiche.get('nb_options') == 2 else {
+        'unique': 'prod_kwh'}
+    lues = {option: data.get(cle) for option, cle in cles.items()}
+    return {option: round(float(kwh)) for option, kwh in lues.items()} if all(lues.values()) else None
+
+
+def calepinage_du_devis(devis, company=None, *, productions=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
     Le lien inverse n'existait pas : la fiche devis ne savait pas qu'un calepinage la pilote, alors que c'est lui
@@ -244,6 +256,7 @@ def calepinage_du_devis(devis, company=None):
         'non_reprise': _non_reprise(devis, calepinage) if a_jour is False and devis.statut != 'brouillon' else None,
         'articles': articles_en_ecart(devis, calepinage) if a_jour is False else [],  # P98-03 : devis / calepinage
         'origine_batterie': origine_de_l_option_avec(devis),  # ACAL2148 : le devis garde son calcul et le dit
+        'productions': productions,  # L93F-16 : la production du PDF, où l'écran Résultats envoie la lire
     }
 
 

@@ -610,8 +610,9 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     def get_calepinage(self, obj):
         if self.parent is not None:
             return None
-        from .selectors import calepinage_du_devis
-        return calepinage_du_devis(obj)
+        from .selectors_calepinage import calepinage_du_devis, productions_du_rendu
+        return calepinage_du_devis(obj, productions=productions_du_rendu(
+            obj, self._display(obj), getattr(obj, '_display_data_cache', None)))
 
     def _peremption_layout(self, obj):
         """DÉTAIL seulement : en LISTE, les deux clés valent ``null``.
