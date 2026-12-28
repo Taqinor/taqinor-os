@@ -72,6 +72,20 @@
 | Conseil à x 614 | voulu : mieux centré |
 | Dessin de la maison, cheminée | ACAL1839 |
 
+### « Expert » cliqué pendant le chargement (CALX387, file de fusion)
+- **Tests : corrigé** (`27d361f4d6`). Aide commune `frontend/e2e/calepinage-bandeau.js::passerEnExpert` : elle attend le motif du devis dans le bandeau, clique, vérifie `data-expert="1"`. Posée dans `calepinage-onglets.spec.js` et `calepinage-mesures-hauteurs.spec.js` (« Lot 69 (b) »). Rejeu : `--repeat-each=5`, 5 passés (7,7 à 9,2 s) ; « Lot 69 (b) » passé une fois.
+- **Autres clics « Expert » : non exposés.** Sur trois ouvertures de dossiers avec panneaux (1280 et 1440), le bouton ne bouge pas : aucun motif n'arrive. Une exception, corrigée aussi : CALX130 (`calepinage-parcours.spec.js`) clique sur un dossier vide ; il est sauté en CI, sans carte servie, et n'est pas rejoué ici.
+- **Produit : non corrigé, pour le lot 94.** Le défaut est réel : dossier sans panneau, « Expert » passe de x = 1189 à 935 à 1440 de large, environ 0,2 s après son apparition (1280 : 1029, 775, puis 891). Mettre la phrase avant « Guidé | Expert » fixerait le bouton, mais elle quitterait le bouton du devis qu'elle explique (R41-12, figé par `BarreProjet.test.jsx`) ; réserver sa place laisserait un vide de 254 px que la maquette n'a pas. À trancher : phrase à gauche, ou phrase montrée seulement au clic ou au survol.
+
+### ACAL401 (point 3)
+**Cause : défaut du produit.** Sur un dossier sans cible, « on pose ce qui tient » : 126 panneaux étaient dessinés, mais « − » restait grisé (`optimizer.ts` ne regardait que la cible, à zéro) et « + » repartait de zéro, donc laissait un seul panneau. Corrigé : les deux partent du nombre posé (`besoinRouvert.ts::departDuPas`) ; un devis lié sans ligne panneau et la page publique ne changent pas. Tests : « ACAL401 — pose enregistrée sans cible », deux cas dans `userJourneyPro11.suite.test.ts`, rouges avant. Rejoué à l'écran : 126 → 125 panneaux, 89,46 → 88,75 kWc. La fin de l'étape (« P50 … (simulation) ») reste rouge ici : la source météo est refusée.
+
+### Décision à poser à Reda (H6) : « Dans la plage habituelle »
+La maquette Résultats met ce repère vert à côté du chiffre de production ; aucune plage n'est servie aujourd'hui.
+1. **Garder le repère, avec une source.** Le serveur fournit une plage de production par kWc et par ville, avec sa source ; l'écran dit « Dans la plage habituelle » ou « Hors de la plage habituelle », et la source au survol.
+2. **Retirer le repère.** L'écran montre le chiffre et sa provenance, comme maintenant ; la maquette est amendée.
+**Recommandation : 2.** Le chiffre vient déjà d'une simulation sur la météo du lieu ; un voyant vert de plus rassure sans rien vérifier.
+
 ### ACAL1314 (H3) et L93C-2 (H4)
 | Écart | Réponse |
 |---|---|
@@ -294,7 +308,7 @@ Premier passage : 27 étapes, 6 vertes, 21 rouges. Après correction des specs, 
 | PA2.5-ACAL402 | **verte ici** |
 | PA2.5-ACAL424 | réseau : tuiles OpenStreetMap refusées |
 | PA2.5-ACAL421 | « Conception automatique » masquée ; dépend aussi d'Overpass, refusé ici |
-| PA2.5-ACAL401 | ROUGE : le « − » des panneaux reste inactif (`optimizer.ts:641`). Cause de fond non établie |
+| PA2.5-ACAL401 | « − » corrigé et rejoué (voir « ACAL401 »). Reste rouge : la simulation, source météo refusée ici |
 | PA2.5-ACAL425 | spec corrigée (`d82ecccb92`) : son glissé ne saisissait pas le panneau |
 | P5.1+P6.2+P8.1 | `rapport-etude.pdf` répond 409. Cause non établie |
 | P5.5 | « Affiner ma consommation » absent de l'atelier. Cause non établie |
