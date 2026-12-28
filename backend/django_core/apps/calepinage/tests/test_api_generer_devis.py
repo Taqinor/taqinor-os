@@ -1958,7 +1958,7 @@ class LongueurDeCableAuDevisTest(BaseApiCalepinage):
                 type(ligne).objects.filter(pk=ligne.pk).update(quantite=10)
                 Devis.objects.filter(pk=devis.pk).update(statut='envoye')
                 self.assertIs(verdicts()[0]['a_jour'], True)
-                # L93F-7 (D-ACAL-402) — et sa quantité tapée refuse la mise à jour comme un brouillon : aucune version 2.
+                # L93F-7 (D-ACAL-402) — sa quantité tapée refuse la mise à jour comme au brouillon : aucune version 2.
                 type(ligne).objects.filter(pk=ligne.pk).update(quantite_manuelle=True)
                 avant, combien, apercu = self._ecrit(devis), Devis.objects.count(), self._apercu()
                 refus = self._confirmer(apercu['jeton'])
