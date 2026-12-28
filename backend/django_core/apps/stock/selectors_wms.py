@@ -496,7 +496,7 @@ def tracabilite_produit(company, *, lot=None, serie=None, lecteur=None):
     numéro est inconnu dans cette société (l'appelant renvoie 404).
     LECTURE SEULE. Le chantier que ``lecteur`` ne lit pas n'est pas nommé.
     """
-    from .droits_gestes import chantiers_lus, lit_le_chantier
+    from .droits_gestes import chantier_montre, chantiers_lus
     from .models import LigneReceptionFournisseur, LotEntrepot
     from .models_wms import LignePicking, UniteLogistiqueLigne
 
@@ -597,9 +597,7 @@ def tracabilite_produit(company, *, lot=None, serie=None, lecteur=None):
         equipement = equipement_scoped_by_serial(company, serie)
         if equipement is not None:
             trouve = True
-            installation = equipement.installation
-            if not lit_le_chantier(company, lecteur, installation):
-                installation = None
+            installation = chantier_montre(company, lecteur, equipement.installation)
             client_nom = ''
             if installation is not None and installation.client_id:
                 client = installation.client

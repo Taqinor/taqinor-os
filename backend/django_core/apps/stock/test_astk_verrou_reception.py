@@ -11,10 +11,16 @@ Run :
     python manage.py test apps.stock.test_astk_verrou_reception -v 2
 """
 import itertools
+from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
+from unittest import mock
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.db import DatabaseError
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.stock.models import (
     BonCommandeFournisseur, Fournisseur, MouvementStock, Produit,
@@ -30,7 +36,9 @@ User = get_user_model()
 _seq = itertools.count(1)
 
 
-class VerrouReceptionTests(TestCase):
+class _Commandes(TestCase):
+    """Une société, un article, des commandes et leurs réceptions."""
+
     def setUp(self):
         n = next(_seq)
         self.n = n
@@ -65,6 +73,8 @@ class VerrouReceptionTests(TestCase):
             ligne_commande=ligne_cmd, produit=self.produit, quantite=quantite)
         return rec
 
+
+class VerrouReceptionTests(_Commandes):
     def test_annulation_brouillon_perimee_apres_confirmation_409(self):
         """AAPV11 — l'annulation de brouillon rejouée sur une instance lue
         AVANT la confirmation : refus (409), réception confirmée, stock 10 ;
@@ -163,3 +173,48 @@ class VerrouReceptionTests(TestCase):
         self.assertEqual(self.produit.quantite_stock, 7)
         self.assertEqual(MouvementStock.objects.filter(
             produit=self.produit, reference=retour.reference).count(), 1)
+
+
+class ReceptionsSansProvisionTests(_Commandes):
+    """ASTK353 — la commande compte les provisions perdues, sans rien écrire."""
+
+    def setUp(self):
+        super().setUp()
+        self.receptions = []
+        for _ in range(3):
+            bc, ligne = self._bcf(10)
+            self.receptions.append(confirm_reception_fournisseur(self._reception(bc, ligne, 5), self.user))
+
+    def _dire(self):
+        sortie = StringIO()
+        call_command('lister_receptions_sans_provision', stdout=sortie)
+        return sortie.getvalue()
+
+    def test_liste_la_provision_perdue_et_ne_repare_rien(self):
+        self.assertIn('Total : 0 réception(s) sans provision', self._dire())
+        perdue = self.receptions[1]
+        perdue.installations_gr_ir.all().delete()
+        for _ in range(2):  # relancée : la même liste, rien n'a été écrit
+            dit = self._dire()
+            self.assertIn(f'{self.company.pk} ; {perdue.reference} ; ', dit)
+            self.assertIn(f'{perdue.bon_commande.reference} ; 500.00 ; non facturée ; à regarder', dit)
+            self.assertIn('Total : 1 réception(s) sans provision', dit)
+            self.assertNotIn(f'{self.receptions[0].reference} ;', dit)
+            self.assertNotIn('Fournisseur ASTK49', dit)
+        self.assertFalse(perdue.installations_gr_ir.exists())
+
+    def test_une_reception_d_avant_les_provisions_est_dite_a_part(self):
+        ancienne = self.receptions[0]
+        ancienne.installations_gr_ir.all().delete()
+        ReceptionFournisseur.objects.filter(pk=ancienne.pk).update(date_creation=timezone.now() - timedelta(days=400))
+        self.assertIn('avant les provisions', self._dire())
+
+    def test_la_base_refuse_toute_ecriture_pendant_la_commande(self):
+        from apps.stock.management.commands import lister_receptions_sans_provision as module
+
+        def ecrire(_commande):
+            Fournisseur.objects.create(company=self.company, nom='Écrit')
+
+        with mock.patch.object(module.Command, '_lister', ecrire), self.assertRaisesMessage(DatabaseError, 'read-only'):
+            self._dire()
+        self.assertFalse(Fournisseur.objects.filter(nom='Écrit').exists())

@@ -35,7 +35,7 @@ from ..serializers import ProduitSerializer, PrixFournisseurSerializer
 from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProduitMixin, PeutSupprimerStock,
                            PeutVoirPrixAchat, cache_montants_achat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
-from ..droits_gestes import lit_le_chantier
+from ..droits_gestes import chantier_montre
 from ..droits_magasin import PeutSortirDuStock
 from ..rebut_produit import rebuter_le_produit
 from authentication.permissions import (
@@ -1684,8 +1684,9 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         if prefix == labels.SYSTEME_PREFIX:
             # Import paresseux : résolution en LECTURE SEULE, jamais d'écriture.
             from apps.installations.selectors import installation_scoped
-            inst = installation_scoped(request.user.company, obj_id)
-            if inst is None or not lit_le_chantier(request.user.company, request.user, inst):
+            inst = chantier_montre(
+                request.user.company, request.user, installation_scoped(request.user.company, obj_id))
+            if inst is None:
                 return Response(
                     {'detail': 'Système installé introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
@@ -1709,9 +1710,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 return Response(
                     {'detail': 'Intervention introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
-            inst = itv.installation
-            if not lit_le_chantier(request.user.company, request.user, inst):
-                inst = None
+            inst = chantier_montre(request.user.company, request.user, itv.installation)
             client_nom = (getattr(inst.client, 'nom', '')
                           if inst and inst.client_id else '')
             return Response({
@@ -1736,11 +1735,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                     {'detail': 'Équipement introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
             produit_nom = equip.produit.nom if equip.produit_id else '—'
-            client_nom = ''
-            if (equip.installation_id and equip.installation.client_id
-                    and lit_le_chantier(request.user.company, request.user, equip.installation)):
-                c = equip.installation.client
-                client_nom = f'{c.nom} {c.prenom or ""}'.strip()
+            c = getattr(chantier_montre(request.user.company, request.user, equip.installation), 'client', None)
+            client_nom = f'{c.nom} {c.prenom or ""}'.strip() if c else ''
             nb_tickets_ouverts = equip.tickets.filter(
                 statut__in=Ticket.OPEN_STATUTS, annule=False).count()
             return Response({
@@ -1766,9 +1762,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 return Response(
                     {'detail': 'Colis introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
-            inst = colis.installation
-            if not lit_le_chantier(request.user.company, request.user, inst):
-                inst = None
+            inst = chantier_montre(request.user.company, request.user, colis.installation)
             client_nom = (getattr(inst.client, 'nom', '')
                           if inst and inst.client_id else '')
             return Response({

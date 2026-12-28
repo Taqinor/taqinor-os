@@ -1256,10 +1256,8 @@ def trace_serie(company, *, numero_serie=None, numero_lot=None, lecteur=None):
         equipement = equipement_scoped_by_serial(company, numero_serie)
         if equipement is not None:
             found = True
-            from .droits_gestes import lit_le_chantier
-            installation = equipement.installation
-            if not lit_le_chantier(company, lecteur, installation):
-                installation = None
+            from .droits_gestes import chantier_montre
+            installation = chantier_montre(company, lecteur, equipement.installation)
             client_nom = ''
             if installation is not None and installation.client_id:
                 c = installation.client

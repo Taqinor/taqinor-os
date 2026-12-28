@@ -12,9 +12,10 @@ from decimal import Decimal
 
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
+from django.db.models import Min
 from django.utils import timezone
 
-from apps.installations.models_gr_ir import ReceptionNonFacturee
+from apps.stock.models import FactureFournisseur, ReceptionFournisseur
 
 
 class Command(BaseCommand):
@@ -27,19 +28,15 @@ class Command(BaseCommand):
             self._lister()
 
     def _lister(self):
-        receptions = ReceptionNonFacturee._meta.get_field('reception').related_model
-        factures = ReceptionNonFacturee._meta.get_field('facture').related_model
-        provisions = ReceptionNonFacturee.objects.filter(reception__isnull=False)
-        # Par société : la provision automatique la plus ancienne. Avant elle, l'absence est normale.
-        premieres = {}
-        for company_id, le in provisions.order_by('date_creation').values_list(
-                'company_id', 'date_creation'):
-            premieres.setdefault(company_id, le)
+        # Par société : la provision la plus ancienne. Avant elle, l'absence est normale.
+        premieres = dict(ReceptionFournisseur.objects.filter(installations_gr_ir__isnull=False).order_by()
+                         .values_list('company_id').annotate(Min('installations_gr_ir__date_creation')))
         manquantes = list(
-            receptions.objects.filter(statut='confirme', bon_commande__isnull=False)
-            .exclude(pk__in=provisions.values('reception_id'))
+            ReceptionFournisseur.objects.filter(
+                statut=ReceptionFournisseur.Statut.CONFIRME, bon_commande__isnull=False,
+                installations_gr_ir__isnull=True)
             .select_related('bon_commande').prefetch_related('lignes__ligne_commande').order_by('company_id', 'pk'))
-        facturees = set(factures.objects.filter(
+        facturees = set(FactureFournisseur.objects.filter(
             bon_commande_id__in={r.bon_commande_id for r in manquantes}).values_list('bon_commande_id', flat=True))
         total, vides, montants = 0, 0, defaultdict(Decimal)
         self.stdout.write('LECTURE SEULE : rien n’est écrit ni réparé.')

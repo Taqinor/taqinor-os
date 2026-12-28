@@ -30,9 +30,9 @@ def chantiers_lus(company, lecteur, ids):
     return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
 
 
-def lit_le_chantier(company, lecteur, chantier):
-    """``lecteur`` peut-il lire le nom de ``chantier`` ? Sans chantier ou sans lecteur : oui."""
-    return chantier is None or bool(chantiers_lus(company, lecteur, [chantier.pk]))
+def chantier_montre(company, lecteur, chantier):
+    """``chantier`` si ``lecteur`` peut le lire (sans lecteur : toujours), sinon ``None``."""
+    return chantier if chantier is not None and chantiers_lus(company, lecteur, [chantier.pk]) else None
 
 
 def autres_chantiers(n):
