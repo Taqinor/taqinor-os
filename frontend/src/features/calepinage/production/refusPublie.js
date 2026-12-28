@@ -123,3 +123,15 @@ export function useConceptionRefusee(calepinageId) {
   const cle = calepinageId == null ? null : String(calepinageId)
   return useSyncExternalStore(abonner, () => (cle ? parCalepinage.get(cle) ?? null : null), () => null)
 }
+
+/* L93 (ACAL1833, dossier 984) — le refus du moteur (« Produit 1273 introuvable dans le catalogue… ») et la désignation servie de la
+   conception (« … (« fiche produit #1273 ») n'est pas chiffré : il n'est pas au catalogue… ») disent la même fiche absente : la
+   phrase se dit une fois, dans l'alerte. Seule une phrase d'ABSENCE qui cite la même fiche est retirée. */
+const RE_FICHE_ABSENTE = /introuvable|pas au catalogue/i
+const fiche = (phrase) => (RE_FICHE_ABSENTE.test(phrase ?? '') ? /produit (?:n° ?|#)?(\d+)/i.exec(phrase)?.[1] ?? null : null)
+
+/** Les phrases qui ne redisent pas la fiche absente déjà dite par le refus de la conception (`motif`). */
+export function sansLaFicheDuRefus(phrases, motif) {
+  const refusee = fiche(motif)
+  return refusee === null ? phrases : phrases.filter((phrase) => fiche(phrase) !== refusee)
+}
