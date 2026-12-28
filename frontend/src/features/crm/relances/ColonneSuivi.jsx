@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
+import { formatPhoneMA } from '../../../lib/format'
 import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
@@ -9,8 +10,8 @@ import { familleCanal } from './parcours'
 
 /* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
    « Prochaine action » (elle suit la ligne marquée), puis les pièces Contrôle et Équipe. Étroite : le
-   contrôle et l'équipe tiennent en une ligne chacun au-dessus de la file. La file garde sa clé d'une
-   disposition à l'autre : la ligne marquée et la saisie en cours restent. */
+   contrôle reste au-dessus de la file, l'équipe passe dessous, tous deux à découvert. La file garde sa clé
+   d'une disposition à l'autre : la ligne marquée et la saisie en cours restent. */
 const LARGE = '(min-width: 1280px)'
 
 function abonner(rappel) {
@@ -21,6 +22,9 @@ function abonner(rappel) {
 const estLarge = () => Boolean(window.matchMedia?.(LARGE).matches)
 
 const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message: 'Écrire à', appel: 'Rappeler' }
+
+// Un numéro marocain à indicatif se lit comme on le compose (« 06 … ») ; `tel:` garde le numéro servi.
+const numeroLisible = (numero) => formatPhoneMA(String(numero).replace(/^\s*(\+|00)?212[\s-]*0?/, '0'))
 
 /* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Le seul geste réemployable sans
    nouvel appel est l'ouverture du message (`onOuvrirMessage`, le même que le bouton de la ligne) :
@@ -39,7 +43,7 @@ function actionDeLigne(etape, onOuvrirMessage) {
   return {
     titre: <>{VERBES[genre]} <bdi>{etape.lead_nom}</bdi></>,
     raison: etape.libelle || null,
-    numero: numero && !etape.lead_pii_masquee ? { affiche: numero, tel: numero } : null,
+    numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero } : null,
     retard: etape.overdue ? { signe: 'regler', texte: 'En retard' } : null,
     nePlusContacter: Boolean(etape.lead_ne_plus_contacter),
     gestePrincipal: genre === 'message' ? whatsapp : null,
@@ -65,24 +69,18 @@ export function EquipeSuivi({ commerciaux }) {
   )
 }
 
-function Repli({ titre, children }) {
-  if (!children) return null
-  return (
-    <Piece as="details" className="cs-repli">
-      <summary>{titre}</summary>
-      {children}
-    </Piece>
-  )
-}
+const aFaire = (liste) => liste.filter((e) => !e.statut || e.statut === 'a_faire')
 
 export default function DispositionSuivi({
-  file, lignes = [], chargement = false, onOuvrirMessage, avant = null, controle = null, equipe = null,
+  file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
+  avant = null, controle = null, equipe = null,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const [marque, setMarque] = useState(null)
   const cadre = useRef(null)
-  const ouvertes = lignes.filter((e) => !e.statut || e.statut === 'a_faire')
-  const suivie = ouvertes.find((e) => e.id === marque) ?? ouvertes[0] ?? null
+  // La ligne marquée est une ligne dessinée ; sinon la première à faire de la file ENTIÈRE : un filtre
+  // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
+  const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
   const rang = large && suivie ? lignes.indexOf(suivie) : -1
   const poserCadre = useCallback((noeud) => { cadre.current = noeud }, [])
 
@@ -97,23 +95,25 @@ export default function DispositionSuivi({
   const piece = (
     <FileSuivi key="file" lignes={lignes} onMarquer={setMarque} cadre={poserCadre}>{file}</FileSuivi>
   )
+  const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
     <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'}>
       {large ? [
         piece,
         <div key="colonne" className="cs-colonne">
           {avant}
-          <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage)} chargement={chargement} />
-          {controle && <Piece as="div" className="cs-bloc">{controle}</Piece>}
-          {equipe && <Piece as="div" className="cs-bloc">{equipe}</Piece>}
+          {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
+          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage)} chargement={chargement} />}
+          {bloc(controle)}
+          {bloc(equipe)}
         </div>,
       ] : [
-        <div key="replis" className="cs-replis">
+        <div key="avant" className="cs-autour">
           {avant}
-          <Repli titre="Contrôle">{controle}</Repli>
-          <Repli titre="Équipe">{equipe}</Repli>
+          {bloc(controle)}
         </div>,
         piece,
+        equipe && <div key="apres" className="cs-autour">{bloc(equipe)}</div>,
       ]}
     </div>
   )

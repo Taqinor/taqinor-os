@@ -6,7 +6,7 @@ import DispositionSuivi from './ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
-   étroite, contrôle et équipe tiennent en une ligne au-dessus de la file. */
+   étroite, le contrôle reste au-dessus de la file et l’équipe passe dessous, à découvert. */
 const LIGNES = [
   { id: 1, lead_nom: 'Client Un', libelle: 'Appel de suivi', canal: 'appel', lead_telephone: '+212 500 000 001', overdue: true, statut: 'a_faire' },
   { id: 2, lead_nom: 'Client Deux', libelle: 'Message après devis', canal: 'whatsapp', lead_whatsapp: '+212 500 000 002', statut: 'a_faire' },
@@ -67,13 +67,37 @@ describe('DispositionSuivi', () => {
     expect(within(colonne()).getByText('Équipe servie')).toBeInTheDocument()
   })
 
-  it('étroite : pas de colonne, contrôle et équipe repliés au-dessus de la file', () => {
+  it('étroite : pas de colonne ni de repli, le contrôle au-dessus de la file et l’équipe dessous', () => {
     monter({ large: false, controle: <p>Contrôle servi</p>, equipe: <p>Équipe servie</p> })
     expect(colonne()).toBeNull()
-    const replis = [...document.querySelectorAll('details.cs-repli')]
-    expect(replis.map((d) => [d.querySelector('summary').textContent, d.open]))
-      .toEqual([['Contrôle', false], ['Équipe', false]])
-    expect(document.querySelector('.cs-suivi').lastElementChild).toHaveClass('cs-file')
+    expect(document.querySelector('details')).toBeNull()
+    const [haut, piece, bas] = document.querySelector('.cs-suivi').children
+    expect(within(haut).getByText('Contrôle servi')).toBeVisible()
+    expect(piece).toHaveClass('cs-file')
+    expect(within(bas).getByText('Équipe servie')).toBeVisible()
+  })
+
+  it('large : une liste filtrée vide garde la prochaine action de la file entière', () => {
+    monter({ large: true, lignes: [], entiere: LIGNES })
+    expect(within(colonne()).getByRole('heading', { name: 'Rappeler Client Un' })).toBeInTheDocument()
+    expect(within(colonne()).queryByText('Rien de prévu')).not.toBeInTheDocument()
+  })
+
+  it('large : une file jamais lue ne dit pas « Rien de prévu »', () => {
+    monter({ large: true, lignes: [], illisible: true })
+    expect(within(colonne()).queryByText('Rien de prévu')).not.toBeInTheDocument()
+  })
+
+  it('large : le numéro se lit à la marocaine, le lien d’appel garde le numéro servi', () => {
+    window.matchMedia = matchMediaDorigine
+    mockMatchMedia(true)
+    render(
+      <MemoryRouter>
+        <DispositionSuivi file={file} lignes={LIGNES} onOuvrirMessage={vi.fn()} />
+      </MemoryRouter>,
+    )
+    const lien = within(colonne()).getByRole('link', { name: /05 00 00 00 01/ })
+    expect(lien.getAttribute('href').replace(/\s|%20/g, '')).toBe('tel:+212500000001')
   })
 
   it('la file dit en pied ce qu’elle sait', () => {

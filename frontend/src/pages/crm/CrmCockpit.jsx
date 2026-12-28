@@ -248,11 +248,12 @@ export default function CrmCockpit({ configCoque } = {}) {
           seule page, le même ordre pour tous les rôles. */}
       <RelancesDuJourWidget
         onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
-        onLecture={setLecture}
-        habiller={({ carte, lignes, chargement, ouvrirMessage }) => (
+        onLecture={setLecture} enCoque={Boolean(configCoque)}
+        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage }) => (
           <DispositionSuivi
             file={<div data-testid="cockpit-file">{carte}</div>}
-            lignes={lignes} chargement={chargement} onOuvrirMessage={ouvrirMessage}
+            lignes={lignes} entiere={entiere} illisible={illisible}
+            chargement={chargement} onOuvrirMessage={ouvrirMessage}
             controle={(
               <div data-testid="cockpit-controle-suivi">
                 <ControleSuiviPanel rafraichir={versionFile + versionPrise} onCommerciaux={setCommerciaux} />

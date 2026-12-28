@@ -492,7 +492,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   }, [donnees, onglet, today, statutsCoches])
 
   // L5S-136 — filtre par type et tranche de 50, sur la liste affichée : l'ordre et les jours restent.
-  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(`${onglet}|${statutsCoches}`)
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(`${onglet}|${[...statutsCoches].sort().join(',')}`)
   const chargees = groupes.flatMap(([, liste]) => liste)
   const retenues = chargees.filter(garde)
   const montrees = new Set(retenues.slice(0, limite))
@@ -534,6 +534,9 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     <div className="page">
       <DispositionSuivi
         lignes={loading || erreur ? [] : groupesMontres.flatMap(([, liste]) => liste)}
+        // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
+        entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
+        illisible={Boolean(erreur)}
         chargement={loading} onOuvrirMessage={setMessageEtape}
         avant={carte ? (
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}

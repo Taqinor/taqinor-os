@@ -260,7 +260,7 @@ function Progression({ file }) {
   )
 }
 
-export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller } = {}) {
+export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
@@ -290,33 +290,50 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
 
   const toutes = etapes.filter(garde)
   const visibles = toutes.slice(0, limite)
+  const illisible = error && !perimee
+
+  // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
+  // bandeau dit déjà l'avancement : la jauge ne reste que pour les lecteurs d'écran.
+  const restantes = file?.[SCOPES.find((s) => s.value === scope)?.cle]
+  const titre = enCoque && Number.isInteger(restantes) && !illisible
+    ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire`
+    : "À faire aujourd'hui"
+  const porte = (
+    <>
+      <Link to="/crm/relances" className="text-xs font-medium text-primary hover:underline">
+        Voir le suivi
+      </Link>
+      {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}
+      <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
+    </>
+  )
+  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
 
   const carte = (
     <Card data-testid="relances-du-jour-widget">
-      <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <div>
           <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4" /> À faire aujourd&apos;hui
+            <CalendarClock className="h-4 w-4" /> {titre}
           </CardTitle>
-          <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>
+          {!enCoque && <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>}
         </div>
         {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
             tous statuts, filtre Responsable) — ce widget reste volontairement
             limité à la file d'action. */}
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <Link to="/crm/relances" className="text-xs font-medium text-primary hover:underline">
-            Voir le suivi
-          </Link>
-          {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}
-          <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
-        </div>
+        {enCoque
+          ? !loading && !illisible && etapes.length > 0 && <div className="cs-file__filtres">{filtres}</div>
+          : <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>}
       </CardHeader>
       <CardContent>
-        <Segmented
-          className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Période de la file"
-          options={optionsScope} value={scope} onChange={setScope}
-        />
-        <Progression file={file} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
+            options={optionsScope} value={scope} onChange={setScope}
+          />
+          {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
+        </div>
+        {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
         <CadencesEchues navigate={navigate} />
@@ -372,7 +389,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           </div>
         ) : (
           <>
-            <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
+            {!enCoque && filtres}
             {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
@@ -427,6 +444,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
 
   // L5S-134 — le cockpit pose la file dans sa disposition (colonne de droite) ; seul, le widget se dessine tel quel.
   return habiller
-    ? habiller({ carte, lignes: loading ? [] : visibles, chargement: loading, ouvrirMessage: setMessageEtape })
+    ? habiller({
+      carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
+      chargement: loading, ouvrirMessage: setMessageEtape,
+    })
     : carte
 }

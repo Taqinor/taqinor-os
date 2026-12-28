@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import crmApi from '../../api/crmApi'
+import { lirePriseEnMain } from '../../features/onboarding/priseEnMain/priseEnMainApi'
 import config from '../../features/crm/module.config'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 import { mockMatchMedia } from '../../test/matchMedia'
 import CrmCockpit from './CrmCockpit'
 import RelancesSuiviPage from './RelancesSuiviPage'
@@ -29,6 +30,12 @@ vi.mock('./DormantAccountsWidget', () => ({ default: () => null }))
 vi.mock('./dashboard/PortfolioWidget', () => ({ default: () => null }))
 vi.mock('./RelancesEquipePanel', () => ({ default: () => null }))
 vi.mock('./MesureCadencePanel', () => ({ default: () => null }))
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async (importOriginal) => ({
+  ...(await importOriginal()),
+  lirePriseEnMain: vi.fn(() => Promise.resolve(null)),
+}))
+vi.mock('../../features/onboarding/priseEnMain/PanneauAide', () => ({ default: () => <p>Panneau d’aide</p> }))
+vi.mock('../../features/onboarding/priseEnMain/AidePosee', () => ({ default: () => null }))
 
 const DUES = reponseContrat('crm', 'relance_etape_v2')
 const matchMediaDorigine = window.matchMedia
@@ -103,5 +110,83 @@ describe('L5S-211 — le suivi dans sa coque', () => {
     expect(await screen.findByText(/À jour, /)).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(document.querySelector('.cs-bandeau__titre')).toHaveTextContent(titre)
+  })
+})
+
+// Bureau large : deux colonnes, et pas un téléphone.
+const grandEcran = () => {
+  window.matchMedia = (query) => ({
+    matches: query === '(min-width: 1280px)', media: query,
+    addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+  })
+}
+const colonne = () => document.querySelector('.cs-colonne')
+
+function soixanteRelances() {
+  const { data } = reponseContrat('crm', 'relance_etapes_suivi')
+  const jour = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date())
+  const results = Array.from({ length: 60 }, (_, i) => ({
+    ...data.results[0], id: 1000 + i, lead: 2000 + i, lead_nom: `Client ${i}`, statut: 'a_faire',
+    due_date: jour, canal: 'appel', est_tache: false, exemple: false,
+  }))
+  return { data: { ...data, results } }
+}
+
+describe('le suivi dans sa coque — titres, file et aide', () => {
+  it.each([
+    ['/crm/cockpit', CrmCockpit, 'Relances'],
+    ['/crm/relances', RelancesSuiviPage, 'Suivi des relances'],
+    ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
+  ])('%s : la tuile active porte le titre du bandeau', (chemin, Page, titre) => {
+    monter(Page, chemin)
+    const menu = screen.getByRole('navigation', { name: 'Menu du CRM' })
+    const courantes = within(menu).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(courantes.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([[titre, chemin]])
+    expect(document.querySelector('.cs-bandeau__titre').textContent).toBe(titre)
+  })
+
+  it.each([
+    ['/crm/cockpit', CrmCockpit, 'getRelanceEtapesDues'],
+    ['/crm/relances', RelancesSuiviPage, 'getRelanceEtapesSuivi'],
+  ])('%s : première lecture en échec, rien n’est annoncé « Rien de prévu »', async (chemin, Page, lecture) => {
+    grandEcran()
+    crmApi[lecture].mockRejectedValue({ response: { status: 500 } })
+    monter(Page, chemin)
+    expect(await screen.findByRole('button', { name: /réessayer/i })).toBeInTheDocument()
+    expect(within(colonne()).queryByText('Rien de prévu')).not.toBeInTheDocument()
+  })
+
+  it('un filtre de statut qui ne retient rien garde la prochaine action', async () => {
+    grandEcran()
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    expect(await within(colonne()).findByRole('heading', { name: /^Rappeler Client/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Faites' }))
+    expect(screen.queryAllByTestId('relance-etape-row')).toHaveLength(0)
+    expect(within(colonne()).getByRole('heading', { name: /^Rappeler Client/ })).toBeInTheDocument()
+  })
+
+  it('cocher un statut après « Voir les suivantes » revient à 50 lignes', async () => {
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue(soixanteRelances())
+    monter(RelancesSuiviPage, '/crm/relances')
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir les 10 suivantes' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(60)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'À faire' }))
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(50)
+  }, 20000)
+
+  it.each(ECRANS)('%s : le bandeau garde « ? Aide » de la prise en main', async (chemin, Page) => {
+    lirePriseEnMain.mockResolvedValue(exempleContrat('onboarding', 'prise_en_main_moi'))
+    monter(Page, chemin)
+    const bouton = await within(document.querySelector('.cs-bandeau')).findByRole('button', { name: '? Aide' })
+    fireEvent.click(bouton)
+    expect(await screen.findByText('Panneau d’aide')).toBeInTheDocument()
+    lirePriseEnMain.mockResolvedValue(null)
+  })
+
+  it('/crm/cockpit-equipe, sans garde de route, refuse dans la page un compte non admis', async () => {
+    crmApi.getCockpitEquipe.mockRejectedValue({ response: { status: 403 } })
+    monter(CockpitEquipePage, '/crm/cockpit-equipe')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Vous n’avez pas accès au cockpit d’équipe.')
   })
 })
