@@ -34,18 +34,16 @@ def _motif(company, lecteur, mots):
         rf'(?<![\w-])(?:chantier\s+)?(?:RETOUR-)?(?:{references})(?!\w|-\w)', re.IGNORECASE) if references else None
 
 
-def _taire(valeur, cites, tus, motif, moi):
+def _taire(valeur, cites, tus, motif):
     if isinstance(valeur, dict):
-        if moi is not None and valeur.get('created_by') == moi:
-            return valeur  # ce que le lecteur a écrit lui-même
         caches = {nom for cle, noms in cites.items() if valeur.get(cle) in tus for nom in (cle, *noms)}
-        return {cle: None if cle in caches else _taire(v, cites, tus, motif, moi) for cle, v in valeur.items()}
+        return {cle: None if cle in caches else _taire(v, cites, tus, motif) for cle, v in valeur.items()}
     if isinstance(valeur, str):
         if motif is None or not motif.search(valeur):
             return valeur
         return None if motif.fullmatch(valeur) else motif.sub(autres_chantiers(1), valeur)
     if isinstance(valeur, (list, tuple)):
-        return [_taire(v, cites, tus, motif, moi) for v in valeur]
+        return [_taire(v, cites, tus, motif) for v in valeur]
     return valeur
 
 
@@ -59,7 +57,7 @@ def taire(company, lecteur, donnees, cites=None):
     _parcourir(donnees, cites, ids, mots)
     tus = ids - chantiers_lus(company, lecteur, ids) if ids else set()
     motif = _motif(company, lecteur, mots)
-    return _taire(donnees, cites, tus, motif, lecteur.pk) if tus or motif else donnees
+    return _taire(donnees, cites, tus, motif) if tus or motif else donnees
 
 
 class ChantiersDesAutresTus:
@@ -76,3 +74,16 @@ class ChantiersDesAutresTus:
                 and self.tait_les_chantiers(user)):
             response.data = taire(user.company, user, response.data, self.chantiers_cites)
         return super().finalize_response(request, response, *args, **kwargs)
+
+    def get_serializer(self, *args, **kwargs):
+        """Une valeur tue renvoyée telle quelle est remplacée par la vraie :
+        modifier une ligne n'efface pas ce que le lecteur n'a pas pu lire."""
+        user, corps = self.request.user, kwargs.get('data')
+        instance = args[0] if args else kwargs.get('instance')
+        if instance is not None and isinstance(corps, dict) and self.tait_les_chantiers(user):
+            reel = dict(super().get_serializer(instance).data)
+            tu = taire(user.company, user, reel, self.chantiers_cites)
+            kwargs['data'] = {
+                champ: reel[champ] if champ in reel and tu[champ] != reel[champ] and valeur == tu[champ] else valeur
+                for champ, valeur in corps.items()}
+        return super().get_serializer(*args, **kwargs)

@@ -665,3 +665,39 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
             self.assertEqual(reponse.status_code, 200, route)
             self.assertNotIn(self.REF, reponse.content.decode(), route)
         self.assertIsNone(api.get('/api/django/installations/colis/').data['results'][0]['installation'])
+
+    def test_un_refus_ecrit_par_un_autre_sur_sa_demande_ne_le_nomme_pas(self):
+        from apps.installations.models import DemandeTransfert
+        DemandeTransfert.objects.create(
+            company=self.company, reference='DT-2', produit=self.produit, quantite=1, created_by=self.youssef,
+            source=self.depot, destination=self.camionnette, motif_refus=f'Réservé pour {self.REF}')
+        api = APIClient()
+        api.force_authenticate(self.youssef)
+        [demande] = api.get('/api/django/installations/demandes-transfert/').data['results']
+        self.assertEqual(demande['motif_refus'], 'Réservé pour un autre chantier')
+
+    def test_renvoyer_une_valeur_tue_n_efface_pas_la_vraie(self):
+        from apps.installations.models import DemandeTransfert, SerieEntrepot
+        serie = SerieEntrepot.objects.get(company=self.company, numero_serie='SN-1')
+        demande = DemandeTransfert.objects.create(
+            company=self.company, reference='DT-3', produit=self.produit, quantite=1,
+            source=self.depot, destination=self.camionnette, motif=f'Pour {self.REF}')
+        # Un compte qui écrit au registre sans lire tous les chantiers.
+        role = Role.objects.create(company=self.company, nom='Écrit borné', permissions=[
+            *dict(CANONICAL_SYSTEM_ROLES)['Technicien'], 'stock_modifier'])
+        self.youssef.role, self.youssef.role_legacy = role, 'responsable'
+        self.youssef.save()
+        api = APIClient()
+        api.force_authenticate(self.youssef)
+        for chemin, champ, lien in ((f'series-entrepot/{serie.pk}/', 'installation', serie),
+                                    (f'demandes-transfert/{demande.pk}/', 'motif', demande)):
+            url = f'/api/django/installations/{chemin}'
+            lu = api.get(url).data[champ]
+            avant = getattr(lien, champ)
+            self.assertNotEqual(lu, avant)
+            reponse = api.patch(url, {champ: lu}, format='json')
+            self.assertEqual(reponse.status_code, 200, reponse.content)
+            lien.refresh_from_db()
+            self.assertEqual(getattr(lien, champ), avant, chemin)
+        self.assertEqual(api.patch(f'/api/django/installations/demandes-transfert/{demande.pk}/',
+                                   {'motif': 'Neuf'}, format='json').data['motif'], 'Neuf')

@@ -23,10 +23,12 @@ d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un
 Confirmations simultanées d'une réception (plus d'interblocage), chantier d'un autre masqué dans les numéros de série, téléphone importé
 en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Le 28/12 : la même
 fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, scan, mouvements, transferts, rappels, commandes), une seule règle. Preuve :
-`docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
+`docs/audits/acceptation/ASTK/2026-12-28-ac47ef8fa.md`, `docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
 - **Production non lue** (28/12, session cloud sans accès au serveur) : des provisions de réception ont pu se perdre en silence avant ASTK347. Après le
   déploiement, sur le serveur, dans `/opt/taqinor-os` : `docker compose exec -T django_core python manage.py lister_receptions_sans_provision`
   (lecture seule, tenue par la base). Rien n'est réparé : la réparation se décide sur cette liste (D37).
+- Chantiers, hors du Stock : `interventions/overage-review` et `planning-camionnettes` donnent la référence d'un chantier à un technicien non affecté (vu par le relecteur, non corrigé).
+- Un nom de client écrit à la main dans une note, sans la référence du chantier, reste lisible.
 - Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
   carte, donc un bouton, par article (le même PDF).
 
