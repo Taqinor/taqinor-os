@@ -10663,8 +10663,8 @@ decisions:
         texte: "Oui : il reste dû avant toute coche"
     reponse: renoncer
     date: "2026-12-28"
-    source: "fondateur, 28/12/2026 (« Y renoncer », outil de question), transmise par la session de l'orchestrateur"
-    taches: [ACAL1806, ACAL1839]
+    source: "fondateur, 28/12/2026 (« Y renoncer », outil de question), transmise par la session de l'orchestrateur ; étendue à ACAL1726 et ACAL1834 à ACAL1838, qui portent la même clause : lecture de l'orchestrateur, à confirmer par le fondateur au prochain bilan"
+    taches: [ACAL1726, ACAL1806, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838, ACAL1839]
   - id: D-ACAL-399
     question: "Révision d'un devis qui retire une ligne en double : le nouveau montant est-il annoncé avant ou après la création du brouillon ?"
     options:
