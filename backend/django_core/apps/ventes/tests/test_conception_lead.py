@@ -4289,8 +4289,8 @@ class BrouillonsSuiventLaConceptionTests(_emprunt(RelanceConceptionTests, '_rela
         raisons = [n['raison'] for n in corps['non_appliquees'] if n['champ'] == 'composition']
         self.assertEqual(raisons, [
             'La conception du lead porte le devis de 5 à 7 panneaux (champ modifié : Facture mensuelle (MAD/mois)).',
-            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture mensuelle (MAD/mois)) "
-            ': corrigez la cause ci-dessus puis cliquez de nouveau « Mettre à jour ».',
+            "La conception du lead n'a pas pu être entièrement appliquée (champ modifié : Facture mensuelle "
+            '(MAD/mois)) : corrigez la cause ci-dessus puis cliquez de nouveau « Mettre à jour ».',
             'Autre avertissement.'])
         self.assertFalse([r for r in raisons if 'calepinage' in r or '3D' in r])
 

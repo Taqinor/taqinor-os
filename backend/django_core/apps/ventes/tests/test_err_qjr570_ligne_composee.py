@@ -1147,7 +1147,7 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 devis, bilan = self._reviser_avec('res_batterie_avec', {rails: {}},
                                                   (kit, 'Installation', 'Structures acier'), **etat)
                 self.assertEqual([n['raison'] for n in bilan['non_appliquees'] if 'faire double' in n['raison']],
-                                 ['Rails de montage : gardée, à vérifier : peut faire double avec « Structures acier »'])
+                                 ['%s : gardée, à vérifier : peut faire double avec « Structures acier »' % rails])
                 transaction.set_rollback(True)
 
     def test_lot93_une_structure_en_remplace_une_autre(self):
