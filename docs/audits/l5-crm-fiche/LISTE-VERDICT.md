@@ -3,15 +3,17 @@
 Maquette : `docs/audits/l5-crm-fiche/maquette/maquette.html` (branche `claude/loving-mclaren-fe7288`).
 Méthode : l'écran construit est monté sur des données inventées (API simulée) et capturé à la taille de la
 maquette, à côté d'elle. Échelle : FIDÈLE, PROCHE, ÉLOIGNÉ, ABSENT. Aucun écran n'a été vu sur un vrai
-serveur ni sur un vrai téléphone.
+serveur ni sur un vrai téléphone. Images côte à côte : `captures-liste/` (détail dans son `LISEZ-MOI.md`).
 
 | Écran | Taille | Verdict | Ce qui diffère encore |
 |---|---|---|---|
-| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). Pour loger « Actions » : noms longs et villes coupés, « Suivi par » réduit aux initiales. À l'ordinateur, au repos, seul « × » se voit : « Devis auto », « Archiver » et « ⋯ » apparaissent au survol de la ligne ou au clavier (règle commune `.calm-list`, `styles/deploy/03-ui-base.css`, inchangée). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. |
+| Liste en tableau | 1440 × 900 | PROCHE | Coque de l'ERP et colonne « Actions » (voulus). Pour loger « Actions » : noms longs et villes coupés, « Suivi par » réduit aux initiales. À l'ordinateur, au repos, seul « × » se voit : « Devis auto », « Archiver » et « ⋯ » apparaissent au survol de la ligne ou au clavier (règle commune `.calm-list`, `styles/deploy/03-ui-base.css`, inchangée). « Ctrl K » et « Tout est à jour · 08:41 » ne sont pas posés. Le pied garde « Grouper » et « Colonnes ». Le nombre de fiches masquées et le nombre de jours de retard attendent le serveur. Sur un rappel dépassé, la date fait couper l'action (tableau et téléphone). |
 | Rangée de vues | 1440 × 900 | PROCHE | Les nombres ne s'affichent que si la liste est lue en entier. Une seule ligne, rien de coupé à 1440 et 1366, menu ouvert ou réduit (mesuré sur 8 états de filtres). Ce qui manque de place passe dans « Autres listes » : « Plus tard », « Mes leads » et « Archivés » menu ouvert, « Archivés » menu réduit ; la liste active reste dans la rangée. La maquette n'a pas de bouton « Archivés » dans la rangée. |
-| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP). Le retard est un triangle sans nombre de jours. « Aujourd'hui » s'écrit sans point bleu et peut passer à la ligne. |
+| Par étape (kanban) | 1440 × 900 | PROCHE | Voir les mesures ci-dessous. Colonnes plus étroites (menu de l'ERP) : des lignes passent à la ligne ou sont abrégées. Le nombre de jours de retard s'affiche quand le serveur le sert ; un rappel dépassé garde sa date. « Aujourd'hui » s'écrit sans point bleu et peut passer à la ligne. |
 | Liste au téléphone | 390 × 844 | PROCHE | 4 leads entiers au lieu de 8 : en-tête de l'ERP, barre d'onglets, bouton flottant « Nouveau lead » et lignes de 93 px. |
 | Barre de sélection | 1440 × 900 | PROCHE | Elle remplace les filtres. À 390 elle tient sur deux lignes (104 px au lieu de 141) : compte et « Annuler », puis Responsable, Étape, Archiver et « ⋯ », qui contient Exporter Excel et les autres gestes. La maquette ne montre pas de sélection. |
+| Panneau de filtres | 1440 × 900 | PROCHE | La maquette liste des rubriques à sous-menus ; le construit montre cinq champs et « Plus de filtres ». |
+| Création courte | 1440 × 900 | ÉLOIGNÉ | La maquette n'a que l'entrée « Saisie express » de son menu « ⋯ », pas de formulaire : rien à comparer. |
 
 ## Mesures dans la coque actuelle de l'ERP
 

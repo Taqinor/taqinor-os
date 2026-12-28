@@ -1,0 +1,33 @@
+# Liste des leads : captures « maquette à gauche, écran construit à droite »
+
+Données inventées des deux côtés (celles de la maquette à gauche, un jeu fictif du même genre à droite).
+L'écran construit est monté avec une API simulée, sans préférence de colonnes enregistrée, pas sur un vrai
+serveur ni sur un vrai téléphone. Images en double densité.
+
+| Image | Ce qu'elle montre | Verdict |
+|---|---|---|
+| `01-tableau-1440.png` | Le tableau à 1440 × 900, deuxième ligne survolée pour montrer les gestes. | PROCHE |
+| `02-rangee-de-vues.png` | Gros plan de la rangée de vues. | PROCHE |
+| `03-par-etape-1440.png` | « Par étape » à 1440 × 900 : « Devis expiré », liseré rouge des cartes qui stagnent, rappel dépassé avec sa date. | PROCHE |
+| `04-telephone-390.png` | La liste au téléphone, 390 × 844. | PROCHE |
+| `05-barre-de-selection.png` | Trois lignes cochées. La maquette n'a pas cet état : à gauche, son tableau sans coche. | PROCHE (le tableau seul est comparable) |
+| `06-panneau-de-filtres.png` | Le panneau « Filtres » ouvert. | PROCHE |
+| `07-creation-courte.png` | La création courte (« Saisie express »). La maquette n'a pas ce formulaire : à gauche, son menu « ⋯ » qui porte l'entrée. | ÉLOIGNÉ (rien à quoi comparer le formulaire) |
+| `08-effacer-les-filtres.png` | Construit seulement : étape « Contacté » et recherche « Exemple » posées sous « À traiter », puis après « Effacer les filtres » : filtre et recherche effacés, on reste sur « À traiter ». | sans maquette |
+
+## Écarts VOULUS (décisions du fondateur)
+
+- Le menu et le bandeau de l'ERP sont gardés (au téléphone : en-tête et barre d'onglets).
+- La colonne « Actions » est affichée par défaut (au repos à l'ordinateur, seule la croix se voit).
+- La marque « Devis expiré » est gardée sur la carte.
+
+## Écarts restants
+
+- Tableau : noms et villes coupés pour loger « Actions », « Suivi par » réduit aux initiales, 14 lignes entières au lieu de 17.
+- Tableau et téléphone : sur un rappel dépassé, la date prend la place et l'action est coupée (« Rapp… »).
+- Tableau : « Dernier contact » reste un tiret (la liste ne sert aucune date), le pied garde « Grouper », les fiches masquées n'ont pas de nombre.
+- En-tête : ni « Ctrl K » ni « Tout est à jour ».
+- Rangée de vues : « Plus tard » et « Mes leads » passent dans « Autres listes ».
+- Par étape : 3 ou 4 cartes entières par colonne au lieu de 5 ; des lignes passent à la ligne ou sont abrégées ; « Aujourd'hui » sans point bleu.
+- Téléphone : 4 leads entiers au lieu de 8 ; « × » et « ⋯ » sous WhatsApp et Appeler ; bouton flottant « Nouveau lead ».
+- Filtres : la maquette liste des rubriques à sous-menus, le construit montre cinq champs et « Plus de filtres ».
