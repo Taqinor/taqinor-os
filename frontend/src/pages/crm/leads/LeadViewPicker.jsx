@@ -18,7 +18,7 @@ import { toastSuccess, toastError } from '../../../lib/toast'
 // deleteSavedView/buildShareUrl).
 export default function LeadViewPicker({
   activeName, count, savedViews,
-  onApply, onSave, onMove, onDelete, buildShareUrl,
+  onApply, onSave, onMove, onDelete, buildShareUrl, onOpenChange, erreurLecture,
 }) {
   const copyLink = async (v) => {
     if (!buildShareUrl) return
@@ -30,8 +30,11 @@ export default function LeadViewPicker({
     }
   }
 
+  // L5F-108 — liste jamais lue : le nombre n'est pas connu (`null`), on n'en affiche aucun.
+  const compteConnu = count != null
+
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
@@ -39,14 +42,20 @@ export default function LeadViewPicker({
           className="lvp-trigger"
           // le nom lu porte aussi le compteur affiché ; l'espace en tête du compteur sépare les deux textes pour le
           // lecteur (sinon « Pipeline143 », un seul mot pour axe-core 4.14) et n'est pas rendu (début de ligne)
-          aria-label={`Vues — vue active : ${activeName} ${count}`}
+          aria-label={`Vues — vue active : ${activeName}${compteConnu ? ` ${count}` : ''}`}
         >
           <span className="lvp-name">{activeName}</span>
-          <span className="count-badge">{` ${count}`}</span>
+          {compteConnu && <span className="count-badge">{` ${count}`}</span>}
           <ChevronDown aria-hidden="true" className="lvp-chevron" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="lvp-menu">
+        {/* L5F-110 — « pas lue » n'est pas « aucune vue ». */}
+        {erreurLecture && savedViews.length === 0 && (
+          <p className="px-2 py-1 text-sm text-destructive" role="status" data-testid="vues-illisibles">
+            Vos vues enregistrées n’ont pas pu être lues.
+          </p>
+        )}
         {savedViews.map((v, i) => (
           <div key={v.name} className="lvp-row">
             <DropdownMenuItem className="lvp-apply" onSelect={() => onApply(v)}>

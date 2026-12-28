@@ -1,0 +1,78 @@
+/* L5F-271 — jetons du CRM (fiche et liste des leads, suivi) : les variables de
+   docs/audits/l5-crm-commun/jetons-maquette.css, posées sur la seule classe
+   `.crm-jetons`. Aucune autre règle ici : tant qu'aucun écran ne porte la classe,
+   rien ne change. Le test jetons-crm.test.mjs compare chaque nom et chaque valeur. */
+.crm-jetons {
+  /* Fonds et surfaces */
+  --fond: #f5f4f0;            /* papier chaud, fond de page */
+  --surface: #ffffff;         /* pièces flottantes */
+  --surface-2: #ebe9e2;       /* pistes, colonnes, fonds de champ */
+  --surface-3: #f5f4f0;       /* fond de champ dans une pièce blanche */
+  --a-venir: #e3e0d6;         /* trait d'étape pas encore atteinte */
+
+  /* Texte : trois niveaux, tous à 4,5:1 au moins sur blanc */
+  --texte-1: #0c1335;
+  --texte-2: #4a5072;
+  --texte-3: #656b8c;            /* jamais sur --surface-2 (4,28:1) : y mettre --texte-2 */
+  --filet: rgba(12, 19, 53, 0.07);
+  --filet-fort: rgba(12, 19, 53, 0.14);
+  --contour-champ: #8a8fa8;   /* contour d'un champ : 3:1 au moins */
+
+  /* Bleu nuit : l'actif. Or : l'action suivante, une seule par écran */
+  --nuit: #0c1335;
+  --nuit-texte: #ffffff;
+  --nuit-detail: #c7cce3;
+  --panneau-nuit: #0c1335;     /* panneau « Prochaine action » ; en thème sombre : #1a2350 (jamais l'inversion claire) */
+  --or: #e2b54a;
+  --or-trait: #c99a2b;
+  --or-texte: #7a5c0c;            /* bon partout, 5,14:1 au plus bas (l'ancien #8a6a12 : 4,16 sur --surface-2) */
+  --or-haut: #efc968;             /* bouton or : linear-gradient(180deg, var(--or-haut), var(--or)), texte --nuit, jamais blanc */
+  --panneau-lumiere: radial-gradient(130% 150% at 100% 0, rgba(226, 181, 74, 0.10), rgba(226, 181, 74, 0) 55%), linear-gradient(165deg, #172152, #0c1335 58%);
+  --actif-ombre: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 10px -2px rgba(12, 19, 53, 0.32);
+  --action-ombre: 0 0 0 1px rgba(143, 106, 14, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 6px 16px -4px rgba(201, 154, 43, 0.5);
+  /* L'or ne veut dire que deux choses : « à faire maintenant » et « note épinglée ». */
+
+  /* Couleurs de sens, toujours avec un mot ou un signe */
+  --ok: #1e7a57;              /* fait, gagné (signe plein) */
+  --ok-texte: #186a4a;        /* texte, obligatoire sur --surface-2 */
+  --ok-fond: #e6f3ec;
+  --regler: #c2410c;          /* en retard, à régler (signe plein ; jamais en texte sur --surface-2) */
+  --retard-fond: #fdf1ec;  --retard-texte: #9a330a;            /* pastille « 7 j », 1 à 4 jours */
+  --retard-fort-fond: #fbdccf;  --retard-fort-texte: #8a2d08;  /* dès 5 jours OUVRÉS, même seuil que le « vieux retard » du suivi (à valider par le fondateur) */
+  --jour-fond: #eaf0fd;       /* aujourd'hui */
+  --wa: #13713a;  --wa-fond: #e4f4ea;  --wa-nuit: #7fe0a5;     /* WhatsApp : sur clair, fond pâle, sur bleu nuit */
+  --surveiller-fond: #fbf6e6; /* à surveiller, manque */
+  --surveiller-filet: #efdfae;
+  --surveiller-texte: #5b4a12;
+  --lien: #1f4fd8;            /* lien, aujourd'hui */
+  /* Un signe d'état seulement quand il y a quelque chose à dire : pas de point sur chaque ligne.
+     Retard dans une liste : pastille + titre de groupe « En retard · N », jamais une ligne orange entière. */
+
+  /* Relief : la lumière, pas les traits */
+  /* Trois couches : liseré très léger, ombre proche, ombre lointaine (une seule lointaine par niveau) */
+  --ombre-carte: 0 0 0 1px rgba(12, 19, 53, 0.05), 0 1px 2px rgba(12, 19, 53, 0.06), 0 3px 8px -2px rgba(12, 19, 53, 0.06);
+  --ombre-posee: 0 0 0 1px rgba(12, 19, 53, 0.035), 0 1px 2px rgba(12, 19, 53, 0.05), 0 10px 28px -6px rgba(12, 19, 53, 0.09);
+  --ombre-menu: 0 0 0 1px rgba(12, 19, 53, 0.06), 0 2px 6px rgba(12, 19, 53, 0.06), 0 18px 48px -8px rgba(12, 19, 53, 0.22);
+
+  /* Rayons */
+  --r-puce: 10px;
+  --r-bouton: 11px;
+  --r-tuile: 14px;
+  --r-entete: 16px;
+  --r-panneau: 20px;
+  --r-carte: 22px;
+
+  /* Polices : Archivo pour titres et chiffres, Hanken Grotesk pour l'interface */
+  --police-titre: 'Archivo', 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --police: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  /* Échelle : 12 légendes, 13 étiquettes, 14 texte, 16 saisies, 18 titre de carte, 24 titre d'étape */
+  --t-12: 12px; --t-13: 13px; --t-14: 14px; --t-16: 16px; --t-18: 18px; --t-20: 20px; --t-24: 24px;
+  /* 20 : nom de la personne, chiffre clé. Graisses : 400 et 600 seulement (700 dans les seuls ronds à initiales). */
+
+  /* Coque */
+  --marge: 16px;
+  --bandeau: 56px;
+  --rail: 76px;
+  --cible: 44px;              /* au doigt ; 24 px au moins à la souris */
+  --bouton-action: 52px;
+}

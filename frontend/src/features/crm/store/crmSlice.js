@@ -1,7 +1,7 @@
 import { createSlice, createAsyncThunk, createAction } from '@reduxjs/toolkit'
 import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
-import { createCancellableThunk, dedupeInFlight } from '../../../lib/thunkHelpers'
+import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
@@ -41,6 +41,22 @@ function avecLesCreesLocaux(state, liste) {
     (l) => state.leadsCreatedDuringFetch.includes(l.id) && !presents.has(l.id),
   )
   return crees.length ? [...crees, ...liste] : liste
+}
+
+// L5F-105 — relecture de la MÊME liste : la page fusionne dans ce qui est
+// affiché (mise à jour sur place, nouveaux en tête pour la 1re page, en queue
+// pour les suivantes). Un lead absent ne part qu'au `fulfilled` (lecture
+// complète) : une page qui échoue laisse la liste entière (L5F-106).
+function fusionnerPage(state, results, first) {
+  const position = new Map(state.leads.map((l, i) => [l.id, i]))
+  const nouveaux = []
+  for (const lead of results) {
+    const i = position.get(lead.id)
+    if (i === undefined) nouveaux.push(lead)
+    else state.leads[i] = lead
+  }
+  if (first) state.leads.unshift(...nouveaux)
+  else state.leads.push(...nouveaux)
 }
 
 // VX54 — la page 1 DRF (PAGE_SIZE=100) ne renvoyait que les 100 premiers
@@ -123,7 +139,11 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
         ),
       },
     ),
-  thunkAPI.signal),
+  thunkAPI.signal).catch((err) => {
+    if (isCancelledError(err)) throw err
+    // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
+    return thunkAPI.rejectWithValue(err.response?.data ?? err.message, { status: err.response?.status ?? null })
+  }),
 )
 
 export const createLead = createAsyncThunk('crm/createLead', async (data, { rejectWithValue }) => {
@@ -190,6 +210,7 @@ const crmSlice = createSlice({
     // AERR100 — erreur PROPRE à fetchLeads (fetchClients garde `error`) : un
     // rejet tardif d'un autre écran ne démonte plus la liste des leads.
     leadsError: null,
+    leadsErrorStatus: null,
     selectedClient: null,
     // VX164 — requestId (RTK) de la DERNIÈRE update dispatchée, par id — deux
     // maps séparées (clients/leads sont des tables distinctes, leurs ids
@@ -202,6 +223,10 @@ const crmSlice = createSlice({
     // dispatché) est ignoré — fin du flicker de retour où un refetch lent
     // remplaçait `state.leads` au complet avec un snapshot périmé.
     fetchLeadsRequestId: null,
+    // L5F-105 — paramètres serveur (« archivés ») du fetch en cours, et ceux
+    // de la liste actuellement en mémoire : différents = liste neuve.
+    fetchLeadsParams: null,
+    leadsParams: null,
     // ALEA21 — fetchLeads en vol + modifications/créations locales faites
     // pendant ce vol (réinitialisées à chaque `fetchLeads.pending`).
     fetchLeadsInFlight: false,
@@ -248,28 +273,31 @@ const crmSlice = createSlice({
       .addCase(fetchLeads.pending, (state, action) => {
         state.leadsLoading = true
         state.leadsError = null
+        state.leadsErrorStatus = null
         state.fetchLeadsRequestId = action.meta.requestId
+        state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
       })
-      // PERF-CRM — une page arrive (flux progressif) : la PREMIÈRE remplace
-      // et lève le squelette, les suivantes s'ajoutent (dédup par id). Même
-      // garde anti-obsolescence LB7 que le fulfilled ; le fulfilled final
-      // repose ensuite le tableau COMPLET dans l'ordre des pages.
+      // PERF-CRM — une page arrive (flux progressif) et la 1re lève le
+      // squelette. 1re page d'une liste NEUVE (autres paramètres serveur) : elle
+      // remplace. Sinon la page fusionne (dédup par id). Même garde
+      // anti-obsolescence LB7 que le fulfilled ; le fulfilled final repose
+      // ensuite le tableau COMPLET dans l'ordre des pages.
       .addCase(leadsChunkReceived, (state, action) => {
         const { requestId, results, first } = action.payload ?? {}
         if (requestId !== state.fetchLeadsRequestId) return
         if (!Array.isArray(results)) return
         if (first) {
           state.leadsLoading = false
-          state.leads = avecLesCreesLocaux(state, surLesLocaux(state, results))
-          return
+          if (state.leadsParams !== state.fetchLeadsParams) {
+            state.leadsParams = state.fetchLeadsParams
+            state.leads = avecLesCreesLocaux(state, surLesLocaux(state, results))
+            return
+          }
         }
-        const dejaLa = new Set(state.leads.map((l) => l.id))
-        for (const lead of surLesLocaux(state, results)) {
-          if (!dejaLa.has(lead.id)) state.leads.push(lead)
-        }
+        fusionnerPage(state, surLesLocaux(state, results), first)
       })
       .addCase(fetchLeads.fulfilled, (state, action) => {
         state.leadsLoading = false
@@ -279,6 +307,7 @@ const crmSlice = createSlice({
         if (action.meta.requestId !== state.fetchLeadsRequestId) return
         const liste = action.payload.results ?? action.payload
         state.leads = avecLesCreesLocaux(state, surLesLocaux(state, liste))
+        state.leadsParams = state.fetchLeadsParams
         state.fetchLeadsInFlight = false
         state.leadsEditedDuringFetch = {}
         state.leadsCreatedDuringFetch = []
@@ -289,6 +318,7 @@ const crmSlice = createSlice({
         state.leadsLoading = false
         state.fetchLeadsInFlight = false
         state.leadsError = action.payload
+        state.leadsErrorStatus = action.meta.status ?? null
       })
       .addCase(createLead.fulfilled, (state, action) => {
         state.leads.unshift(action.payload)

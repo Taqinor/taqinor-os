@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique } from '../helpers.js'
+import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique, STAGE_LABELS } from '../helpers.js'
 
 const etape = groupe('AERR', ['AERR4', 'AERR100', 'AERR102'])
 fermerDjangoApresTout()
@@ -257,11 +257,11 @@ etape('PF-AERR100-leads-relecture-ratee', ['AERR100'], async ({ page, suivi, tes
   await expect(ligneB, 'la ligne du lead porte la ville enregistrée').toContainText(ville, { timeout: 15_000 })
   expect(relectures.n, `aucune relecture de toute la liste après l'autosauvegarde : ${relectures.urls.join(', ')}`).toBe(0)
   await expect(avis, 'aucune relecture ⇒ aucun avis').toHaveCount(0)
-  // 2) Geste qui relit la liste : changement d'étape au clavier (« 2 » → Contacté) ⇒ relecture en 500.
-  await fiche.getByRole('heading', { name: new RegExp(`AERR100 B ${m}`) }).click()
+  // 2) Geste qui relit la liste : changement d'étape par le menu « Changer l'étape » (→ Contacté) ⇒ relecture en 500.
   const patchEtape = p.waitForResponse((r) => r.url().endsWith(`/crm/leads/${ids[1]}/`) && r.request().method() === 'PATCH'
     && (r.request().postData() || '').includes('CONTACTED'), T)
-  await p.keyboard.press('2')
+  await fiche.getByTitle("Changer l'étape du lead").click()
+  await p.getByRole('menuitem', { name: new RegExp(STAGE_LABELS.CONTACTED) }).click()
   expect((await patchEtape).status(), 'changement d\'étape enregistré').toBe(200)
   await expect(avis, 'avis « Liste pas à jour »').toBeVisible({ timeout: 30_000 })
   await expect(avis).toContainText('Liste pas à jour')

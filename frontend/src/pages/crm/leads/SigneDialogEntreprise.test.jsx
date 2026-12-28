@@ -3,17 +3,33 @@
 // contrat partagé `acceptation_entreprise.json` ; résidentiel inchangé.
 //
 // Run : npx vitest run src/pages/crm/leads/SigneDialogEntreprise.test.jsx
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import process from 'node:process'
 
 vi.mock('../../../api/ventesApi', async (importOriginal) =>
   (await import('../../../test/etendreApi')).etendreApi(importOriginal, {
     getDevis: vi.fn(),
     accepterDevis: vi.fn(() => Promise.resolve({ data: {} })),
+    getProposalPdf: vi.fn(),
   }))
+// Le canvas PDF.js n'existe pas en jsdom : on observe le blob qui lui est remis.
+vi.mock('../../../features/ventes/PdfCanvas', () => ({
+  default: ({ blob }) => <div data-testid="pdf-canvas">{blob.type}</div>,
+}))
+// La fête est rendue par un hôte global : seul l'ANNONCE au bus est sous test.
+vi.mock('../../../ui/dealSignedBus', async (importOriginal) => ({
+  ...(await importOriginal()),
+  annoncerAffaireSignee: vi.fn(),
+  effacerAffaireSignee: vi.fn(),
+}))
 
 import SigneDialog from './SigneDialog'
 import ventesApi from '../../../api/ventesApi'
+import { annoncerAffaireSignee } from '../../../ui/dealSignedBus'
+import { proposalParams } from '../../../features/ventes/previewPdf'
+import { formatMAD } from '../../../lib/format'
+import { optionsDetail } from './signeOptions.js'
 import { exempleContrat, documentContrat } from '../../../test/fixtures/contractSamples'
 
 const ERP = exempleContrat('ventes', 'acceptation_entreprise', 'exemple_erp').corps
@@ -129,5 +145,151 @@ describe('SigneDialog — VNT80 : vente active existante', () => {
     expect(alerte).toHaveTextContent(refus.detail)
     expect(screen.getByRole('link', { name: `Ouvrir ${refus.vente_active.reference}` }))
       .toHaveAttribute('href', `/ventes/devis?devis=${refus.vente_active.id}`)
+  })
+})
+
+// Devis à deux options : panneaux à 10 %, onduleur et batterie à 20 %.
+const LIGNES_DEUX_OPTIONS = [
+  { designation: 'Panneau 710W', quantite: '10', prix_unitaire: '1000', remise: '0', taux_tva: '10' },
+  { designation: 'Onduleur hybride', quantite: '1', prix_unitaire: '5000', remise: '0', taux_tva: '20' },
+  { designation: 'Batterie LiFePO4', quantite: '1', prix_unitaire: '8000', remise: '0', taux_tva: '20' },
+]
+const DEUX_OPTIONS = {
+  ...devis('residentiel'), nb_options: 2, taux_tva: '20', remise_globale: '0',
+  lignes: LIGNES_DEUX_OPTIONS,
+}
+
+async function ouvrirAvec(record, props = {}) {
+  ventesApi.getDevis.mockResolvedValue({ data: { results: [record] } })
+  const rendu = render(<SigneDialog lead={{ id: 5, nom: 'Exemple', prenom: 'Karim' }}
+                                    onClose={() => {}} onConfirmed={() => {}} {...props} />)
+  await screen.findByLabelText('Devis accepté')
+  return rendu
+}
+
+describe('SigneDialog — aperçu PDF du devis choisi', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('« Aperçu » demande la proposition canonique et la dessine ; recliquer la masque', async () => {
+    ventesApi.getProposalPdf.mockResolvedValue({ data: new Uint8Array([37, 80, 68, 70]) })
+    await ouvrirAvec(devis('residentiel'))
+    expect(ventesApi.getProposalPdf).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Aperçu/ }))
+    expect(await screen.findByTestId('pdf-canvas')).toHaveTextContent('application/pdf')
+    expect(ventesApi.getProposalPdf).toHaveBeenCalledWith(77, proposalParams('full', false))
+    fireEvent.click(screen.getByRole('button', { name: /Masquer l'aperçu/ }))
+    expect(screen.queryByTestId('pdf-canvas')).toBeNull()
+  })
+})
+
+describe('SigneDialog — détail par option', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('chaque radio porte le kWc et le total TTC de SON option', async () => {
+    await ouvrirAvec(DEUX_OPTIONS)
+    const texte = (nom) => screen.getByRole('radio', { name: nom }).closest('label')
+      .textContent.replace(/\s/g, ' ')
+    const mad = (n) => formatMAD(n, { decimals: 0 }).replace(/\s/g, ' ')
+    expect(texte(/Sans batterie/)).toContain(`≈ 7.1 kWc · ${mad(17000)}`)
+    expect(texte(/Avec batterie/)).toContain(`≈ 7.1 kWc · ${mad(26600)}`)
+  })
+})
+
+describe('SigneDialog — « affaire signée » dès le clic', () => {
+  beforeEach(() => { vi.clearAllMocks() })
+
+  it('annonce la victoire (chiffres réels) au bus avant la réponse serveur, sans la rendre dans le dialogue', async () => {
+    let repondre
+    ventesApi.accepterDevis.mockReturnValueOnce(new Promise((ok) => { repondre = ok }))
+    const onConfirmed = vi.fn()
+    const onAccepted = vi.fn()
+    await ouvrirAvec(DEUX_OPTIONS, { onConfirmed, onAccepted })
+    fireEvent.click(screen.getByRole('radio', { name: /Sans batterie/ }))
+    confirmer()
+    await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
+    expect(annoncerAffaireSignee).toHaveBeenCalledWith(
+      { reference: 'DEV-SIGNE-77', montantTtc: 17000, kwc: 7.1 })
+    expect(ventesApi.accepterDevis.mock.calls[0])
+      .toEqual([77, expect.objectContaining({ option: 'sans_batterie' })])
+    const [annonce] = annoncerAffaireSignee.mock.invocationCallOrder
+    const [ferme] = onConfirmed.mock.invocationCallOrder
+    expect(annonce).toBeLessThan(ferme)
+    expect(ferme).toBeLessThan(ventesApi.accepterDevis.mock.invocationCallOrder[0])
+    expect(onAccepted).not.toHaveBeenCalled()
+    expect(screen.queryByRole('button', { name: /Continuer/ })).toBeNull()
+    repondre({ data: {} })
+    await waitFor(() => expect(onAccepted).toHaveBeenCalledTimes(1))
+  })
+})
+
+// LW5 — la date civile est LOCALE : à 23h30 UTC, un fuseau UTC+1 est déjà le lendemain.
+describe('SigneDialog — date d\'acceptation en jour civil local', () => {
+  const fuseau = process.env.TZ
+  beforeEach(() => {
+    vi.clearAllMocks()
+    process.env.TZ = 'Etc/GMT-1'
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-07-18T23:30:00.000Z'))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    if (fuseau === undefined) delete process.env.TZ
+    else process.env.TZ = fuseau
+  })
+
+  it('le champ date vaut le jour LOCAL et ce jour n\'est pas « dans le futur »', async () => {
+    const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await ouvrirAvec(devis('residentiel'))
+    expect(screen.getByLabelText("Date d'acceptation")).toHaveValue('2026-07-19')
+    confirmer()
+    await waitFor(() => expect(ventesApi.accepterDevis).toHaveBeenCalledTimes(1))
+    expect(ventesApi.accepterDevis.mock.calls[0][1].date).toBe('2026-07-19')
+    expect(demande).not.toHaveBeenCalled()
+  })
+
+  it('le lendemain local demande confirmation ; « non » n\'enregistre rien', async () => {
+    const demande = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await ouvrirAvec(devis('residentiel'))
+    fireEvent.change(screen.getByLabelText("Date d'acceptation"), { target: { value: '2026-07-20' } })
+    confirmer()
+    await waitFor(() => expect(demande).toHaveBeenCalledTimes(1))
+    expect(ventesApi.accepterDevis).not.toHaveBeenCalled()
+  })
+})
+
+describe('optionsDetail — totaux et kWc par option (module pur)', () => {
+  const base = { taux_tva: '20', remise_globale: '0', lignes: LIGNES_DEUX_OPTIONS }
+
+  it('sans batterie exclut la ligne batterie ; kWc estimé (≈ 0,71 kWc par panneau)', () => {
+    const d = optionsDetail(base)
+    expect(Math.round(d.avec_batterie.ttc)).toBe(26600)
+    expect(Math.round(d.sans_batterie.ttc)).toBe(17000)
+    expect(d.avec_batterie.kwc).toBe(7.1)
+  })
+
+  it('remise globale sur les deux options, au palier inférieur de 100', () => {
+    expect(optionsDetail({ ...base, remise_globale: '10' }).avec_batterie.ttc).toBe(23900)
+  })
+
+  it('ADVS3 (D-ADVS-4) : un TTC à moins d\'1 MAD sous la centaine remonte, au niveau 11 seulement', () => {
+    const lignes = [
+      { designation: 'Panneau', quantite: '3', prix_unitaire: '833.33', remise: '0' },
+      { designation: 'Batterie', quantite: '1', prix_unitaire: '833.33', remise: '0' },
+    ]
+    const det = (regles_calcul) => optionsDetail({ taux_tva: '20', regles_calcul, lignes })
+    expect(det(11).sans_batterie.ttc).toBe(3000)
+    expect(det(11).avec_batterie.ttc).toBe(4000)
+    expect(det(10).sans_batterie.ttc).toBe(2900)
+    expect(det(10).avec_batterie.ttc).toBe(3900)
+  })
+
+  it('null sans lignes ; pas de kWc sans panneaux', () => {
+    expect(optionsDetail({ lignes: [] })).toBeNull()
+    const d = optionsDetail({
+      taux_tva: '20', remise_globale: '0',
+      lignes: [{ designation: 'Pompe', quantite: '1', prix_unitaire: '5000', remise: '0', taux_tva: '20' }],
+    })
+    expect(d.avec_batterie.kwc).toBeNull()
   })
 })
