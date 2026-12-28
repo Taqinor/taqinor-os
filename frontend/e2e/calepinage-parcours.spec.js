@@ -1212,6 +1212,45 @@ test('L92M: vue client — contexte graphique perdu : la maison revient, sinon l
   await context.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
+// L93 (H8) — sous WebKit, la vue client restait vide 7 à 14 s. Mesure image par image, de l'ouverture à la maison : l'attente de la
+// maquette (ciel, silhouette, « La vue 3D se prépare… ») tient tout ce temps, sans trou. Les durées sont écrites au rapport du test.
+test('L93: vue client — de l’ouverture à la maison, l’attente est montrée sans trou, et sa durée est mesurée', { tag: '@webkit' }, async ({ page, context }) => {
+  test.setTimeout(180_000)
+  const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, { data: { nom: uniq('L93 H8'), ville: 'Casablanca' } }), 'lead')
+  const { id } = await lireJson(await page.request.post(`${API_DJANGO}/calepinage/calepinages/`, { data: { lead: lead.id, nom: uniq('L93 H8') } }), 'calepinage')
+  await poserToitParApi(page.request, id)
+  await context.route(/\/calepinage\/calepinages\/\d+\/design-context\//, (route) => repondreEnModifiant(route, (corps) => {
+    corps.carte = { ...(corps.carte || {}), available: true, maptilerKey: 'cle-factice-l93', mapboxToken: null }
+  }))
+  await context.route(/https:\/\/api\.maptiler\.com\//, (route) => route.fulfill({ status: 403, contentType: 'application/json', body: '{"message":"Invalid key"}' }))
+  await page.addInitScript(sondeCarte)
+  await page.addInitScript(() => {
+    const vu = (t) => { const e = document.querySelector(`[data-testid="${t}"]`); return Boolean(e?.getBoundingClientRect().height) }
+    const m = window.__l93 = { etapes: {}, trou: 0 }
+    let avant = 0
+    const note = (nom, vrai) => { if (vrai && m.etapes[nom] == null) m.etapes[nom] = Math.round(performance.now()) }
+    const image = () => {
+      const t = performance.now(); const attente = vu('client-attente-sol'); const maison = vu('client-aide-geste')
+      note('attente', attente); note('toile', document.querySelector('#rp9-map canvas')); note('style', window.__carte440?.()?.isStyleLoaded?.())
+      note('couche maison', window.__carte440?.()?.getStyle?.() && window.__carte440().getLayer('rp9-3d')); note('maison', maison)
+      if (m.etapes.attente != null && m.etapes.maison == null && !attente) m.trou += t - avant
+      avant = t
+      if (m.etapes.maison == null) requestAnimationFrame(image)
+    }
+    requestAnimationFrame(image)
+  })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(`/calepinage/${id}/client`)
+  await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 90_000 })
+  const { etapes, trou } = await page.evaluate(() => window.__l93)
+  test.info().annotations.push({ type: 'mesure', description: `ms depuis l’ouverture : ${JSON.stringify(etapes)} ; trou ${Math.round(trou)} ms` })
+  console.log(`[L93 H8] ${JSON.stringify(etapes)} trou ${Math.round(trou)} ms`)
+  expect(etapes.attente, 'l’attente paraît avant la maison').toBeLessThan(etapes.maison)
+  expect(Math.round(trou), 'ms sans attente ni maison').toBe(0)
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
+  await context.unrouteAll({ behavior: 'ignoreErrors' })
+})
+
 // Lot 52 (ACAL1725, téléphone court) — « Prêt à envoyer ? » avec QUINZE contrôles dont DOUZE à régler (≥ 9) : à 1440 × 900 la carte
 // ne tient plus (≈ 46 px par point déplié). Lot 67 : la liste ne rétrécit plus, c'est la COLONNE des contrôles qui défile (la page,
 // `.cal-coque-plein`, ne défile pas) ; le pied (devis) ne masque jamais la
