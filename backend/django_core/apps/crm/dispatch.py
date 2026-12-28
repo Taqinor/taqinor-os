@@ -23,7 +23,7 @@ import logging
 import unicodedata
 
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -306,6 +306,13 @@ def peut_regler(user, equipe):
                 and departement.responsable_id == user.pk)
 
 
+def pilote(user, equipe):
+    """``user`` règle cette équipe ACTIVE. Condition UNIQUE du cockpit
+    d'équipe, des ``equipes_reglables`` de l'Attribution et du menu
+    (``selectors.pages_equipe_visibles``, L5F-291)."""
+    return equipe.actif and peut_regler(user, equipe)
+
+
 def exiger_ecriture_equipe(user, equipe, refus):
     """ADRG15 (D-ADRG-6) — porte d'ÉCRITURE de la règle d'équipe :
     ``peut_regler`` (403 ``refus``) ET le droit ``crm_modifier`` ; les
@@ -332,7 +339,7 @@ def equipes_reglables(user):
         is_active=True, company_id=user.company_id,
     ).order_by('first_name', 'username', 'id')
     equipes = (EquipeCommerciale.objects
-               .filter(company_id=user.company_id, actif=True)
+               .filter(company_id=user.company_id)
                .select_related('departement')
                .prefetch_related(Prefetch('membres', queryset=actifs,
                                           to_attr='membres_actifs'))
@@ -341,7 +348,7 @@ def equipes_reglables(user):
         {'id': m.pk, 'nom': nom_affiche(m),
          'est_responsable': m.pk == e.responsable_id}
         for m in _choix_equipe(e, e.membres_actifs)]}
-        for e in equipes if peut_regler(user, e)]
+        for e in equipes if pilote(user, e)]
 
 
 def permanences_equipe(user, equipe_id):
@@ -738,27 +745,32 @@ def _ligne_membre(user, plafond, responsable_id=None):
     }
 
 
-def file_attente(user):
-    """La file du responsable (contrat ``dispatch_leads.json``) : leads en
-    attente des équipes qu'il dirige (Direction/Admin : toutes), du plus
-    ancien au plus récent, et les membres ACTIFS de l'équipe affichée."""
-    vide = {'equipe': None, 'en_attente': 0, 'leads': [], 'membres': [],
-            'equipes_reglables': equipes_reglables(user)}
-    if not user.company_id:
-        return vide
-    # Équipes archivées comprises : la tâche attribue aussi leurs leads.
-    equipes = EquipeCommerciale.objects.filter(company_id=user.company_id)
-    if not _peut_tout_voir(user):
-        equipes = equipes.filter(
-            Q(responsable=user)
-            | Q(actif=True, file_a_prendre=True, membres=user)).distinct()
-    equipes = list(equipes)
+def equipes_de_la_societe(user):
+    """Toutes les équipes de la société, archivées comprises, par nom, avec
+    ``est_membre`` (``user`` en fait partie) : une requête."""
+    if not getattr(user, 'company_id', None):
+        return []
+    return list(EquipeCommerciale.objects
+                .filter(company_id=user.company_id)
+                .select_related('departement')
+                .annotate(est_membre=Exists(EquipeCommerciale.objects.filter(
+                    pk=OuterRef('pk'), membres=user)))
+                .order_by('nom', 'id'))
+
+
+def _file_affichee(user, equipes):
+    """``(équipe, attentes)`` que la file montre à ``user`` parmi ``equipes``
+    (``equipes_de_la_societe``), ``(None, [])`` si elle n'a rien à montrer.
+    Équipes archivées comprises : la tâche attribue aussi leurs leads."""
+    equipes = [e for e in equipes if _peut_tout_voir(user)
+               or e.responsable_id == user.pk
+               or (e.actif and e.file_a_prendre and e.est_membre)]
     if not equipes:
-        return vide
-    attentes = list(AttributionEnAttente.objects.filter(
+        return None, []
+    attentes = [a for a in AttributionEnAttente.objects.filter(
         company_id=user.company_id, equipe__in=equipes,
-    ).select_related('lead', 'proposee', 'company').order_by('created_at', 'id'))
-    attentes = [a for a in attentes if not _deja_decide(a)]
+    ).select_related('lead', 'proposee', 'company', 'equipe')
+        .order_by('created_at', 'id') if not _deja_decide(a)]
     confirmees = [e for e in equipes
                   if (e.confirmation_responsable or e.file_a_prendre) and e.actif]
     # Une équipe à la fois : ses leads ET ses membres (revue Fable 27/10 —
@@ -767,8 +779,28 @@ def file_attente(user):
         (e for e in confirmees if e.recoit_leads),
         confirmees[0] if confirmees else None)
     if affichee is None:
+        return None, []
+    return affichee, [a for a in attentes if a.equipe_id == affichee.pk]
+
+
+def attribution_a_un_contenu(user, equipes):
+    """La page « Attribution des leads » montre quelque chose à ``user`` : des
+    réglages (``equipes_reglables``) ou une équipe dans la file."""
+    return (any(pilote(user, e) for e in equipes)
+            or _file_affichee(user, equipes)[0] is not None)
+
+
+def file_attente(user):
+    """La file du responsable (contrat ``dispatch_leads.json``) : leads en
+    attente des équipes qu'il dirige (Direction/Admin : toutes), du plus
+    ancien au plus récent, et les membres ACTIFS de l'équipe affichée."""
+    vide = {'equipe': None, 'en_attente': 0, 'leads': [], 'membres': [],
+            'equipes_reglables': equipes_reglables(user)}
+    if not user.company_id:
         return vide
-    attentes = [a for a in attentes if a.equipe_id == affichee.pk]
+    affichee, attentes = _file_affichee(user, equipes_de_la_societe(user))
+    if affichee is None:
+        return vide
     maintenant = timezone.now()
     from .serializers_communs import (  # ALEC35 : sans client_pii_voir ⇒ null
         masquer_pii_dict,

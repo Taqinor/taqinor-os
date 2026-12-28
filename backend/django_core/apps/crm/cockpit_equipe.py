@@ -57,15 +57,15 @@ VIDE = {'equipes_accessibles': [], 'equipe': None, 'periode': None,
 
 # ── Accès ────────────────────────────────────────────────────────────────────
 def equipes_pilotees(user):
-    """Équipes ACTIVES de la société que ``user`` pilote (``peut_regler``),
-    par nom."""
+    """Équipes de la société que ``user`` pilote (``dispatch.pilote`` : actives
+    et ``peut_regler``), par nom."""
     if not getattr(user, 'company_id', None):
         return []
     equipes = (EquipeCommerciale.objects
-               .filter(company_id=user.company_id, actif=True)
+               .filter(company_id=user.company_id)
                .select_related('company', 'departement', 'responsable')
                .order_by('nom', 'id'))
-    return [e for e in equipes if dispatch.peut_regler(user, e)]
+    return [e for e in equipes if dispatch.pilote(user, e)]
 
 
 def peut_fixer_objectif(user, owner_id):

@@ -337,3 +337,23 @@ def derniers_contacts_par_lead(company, lead_ids):
         kind__in=(genres.APPEL, genres.WHATSAPP, genres.EMAIL),
     ).exclude(kind=genres.APPEL, outcome='non_joint').order_by()
         .values_list('lead_id').annotate(d=Max('created_at')))
+
+
+def pages_equipe_visibles(user):
+    """L5F-291 — les pages d'équipe qui ont un contenu pour ``user`` (le menu
+    ne montre que celles-là), avec les conditions des pages elles-mêmes :
+    ``dispatch.pilote`` (cockpit d'équipe) et
+    ``dispatch.attribution_a_un_contenu`` (attribution des leads). Tout est
+    faux pour un compte anonyme, du portail, sans société ou sans ``crm_voir``.
+    Deux requêtes au maximum."""
+    from core.permissions import _user_has_or_legacy
+    from . import dispatch
+    equipes = []
+    if (_user_has_or_legacy(user, 'crm_voir')
+            and getattr(user, 'portee', 'interne') == 'interne'):
+        equipes = dispatch.equipes_de_la_societe(user)
+    return {
+        'cockpit_equipe_visible': any(dispatch.pilote(user, e) for e in equipes),
+        'attribution_leads_visible': bool(equipes) and (
+            dispatch.attribution_a_un_contenu(user, equipes)),
+    }
