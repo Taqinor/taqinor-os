@@ -67,6 +67,14 @@ function devisRouvert(lead) {
   }
 }
 
+// L93F-21 — le même devis, au nombre de panneaux de la conception rangée (sinon ses chiffres sont ceux d'une autre taille).
+function devisAuCompteRange(compte = RANGEE.valeurs.sans.nb_panneaux.valeur) {
+  const devis = devisRouvert(RANGEE.lead)
+  const [panneau, ...autres] = devis.data.lignes
+  devis.data.lignes = [{ ...panneau, quantite: String(compte) }, ...autres]
+  return devis
+}
+
 // E7d — un onduleur hybride et une batterie du catalogue (option « avec » des lignes).
 const HYBRIDE = { id: 103, nom: 'Onduleur hybride Deye 5kW Monophasé', prix_vente: 14000, tva: 20, is_archived: false }
 const BATTERIE = { id: 104, nom: 'Batterie Dyness 5 kWh', prix_vente: 16000, tva: 20, is_archived: false }
@@ -341,6 +349,40 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await act(async () => { repondre() })
     await waitFor(() => expect(simulation()).toContain('7736'), { timeout: 5000 })
     expect(simulation()).not.toContain('7935')
+  }, 20000)
+
+  it('L93F-21 — la version rangée (8 panneaux) se tait pendant l’appel ; le refus de l’option batterie est dit, pas le délai de l’autre', async () => {
+    const chiffree = (nb, eco) => ({ ...APERCU.valeurs.sans, nb_panneaux: { ...APERCU.valeurs.sans.nb_panneaux, valeur: nb },
+      economies_annuelles: { ...APERCU.valeurs.sans.economies_annuelles, valeur: eco } })
+    const libre = { ...APERCU, livrabilite: null, valeurs: { sans: chiffree(8, 5814), avec: chiffree(8, 7935) } }
+    const lignes = (id, produit, quantite, variante) => ({ ...ligneProduit({
+      id, produit, quantite, prix_unitaire: '1200.00', taux_tva: '20.00', ordre: id }), variante })
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.etude_params = { scenario: 'Les deux' }
+    devis.data.lignes = [lignes(1, PANNEAU, '8', 'sans'), lignes(2, PANNEAU, '5', 'avec'), lignes(3, ONDULEUR, '1', 'sans'),
+      lignes(4, HYBRIDE, '1', 'avec'), lignes(5, BATTERIE, '1', 'avec')]
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: { ...RANGEE, livrabilite: null, valeurs: libre.valeurs } })
+    const motif = 'Aucune batterie disponible (ou sans prix) dans le catalogue.'
+    let repondre = null
+    const premier = new Promise((resolve) => { repondre = resolve })
+    ventesApi.apercuConception.mockImplementation((corps) => {
+      const nb = corps?.imposes?.nb_panneaux
+      if (!nb) return premier.then(() => ({ data: libre }))
+      if (nb === 5) return Promise.resolve({ data: { etat: 'refus', refus: { message: motif } } })
+      return new Promise((_, rejeter) => { setTimeout(() => rejeter(Object.assign(new Error('timeout'), { code: 'ECONNABORTED' })), 50) })
+    })
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '800' } }) })
+    await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
+    const simulation = () => container.querySelector('#gen-sec-simulation').textContent
+    expect(simulation().replace(/\s/g, '')).not.toContain('7935')
+    expect(simulation()).toMatch(/calcul en cours…/i)
+    await act(async () => { repondre() })
+    await waitFor(() => expect(simulation()).toContain(motif), { timeout: 5000 })
+    await act(async () => { await new Promise((r) => { setTimeout(r, 120) }) })
+    expect(simulation()).toContain(motif)
+    expect(simulation()).not.toContain('met plus de temps que prévu')
   }, 20000)
 
   it('paybacks du tableau et de la falaise : étiquetés « du moteur », au dixième', async () => {
@@ -677,6 +719,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
   // serveur (400 nommant un champ) ou « Aperçu indisponible — Réessayer » (5xx, réseau) ;
   // les cartes ne retombent JAMAIS sur la version rangée comme si elle était à jour.
   it('aperçu en échec : la phrase du serveur, jamais les chiffres rangés ; Réessayer relance', async () => {
+    ventesApi.getDevisById.mockResolvedValue(devisAuCompteRange())
     ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
     const detail = '« facture_hiver » : valeur illisible.'
     ventesApi.apercuConception.mockRejectedValue({ response: { status: 400, data: { detail, champ: 'facture_hiver' } } })
@@ -702,6 +745,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
   }, 30000)
 
   it('aperçu hors délai : les derniers chiffres restent, « pas à jour » avec l’heure et « Réessayer » ; réussite : mention retirée', async () => {
+    ventesApi.getDevisById.mockResolvedValue(devisAuCompteRange(APERCU.valeurs.sans.nb_panneaux.valeur))
     ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
     ventesApi.apercuConception.mockResolvedValue({ data: APERCU })
     const { container } = renderEdition()
@@ -722,6 +766,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
   }, 30000)
 
   it('aperçu hors délai : « Recalculer » ne compose rien avec l’ancienne taille ; réponse fraîche : la nouvelle', async () => {
+    ventesApi.getDevisById.mockResolvedValue(devisAuCompteRange(APERCU.valeurs.sans.nb_panneaux.valeur))
     const avecTaille = (panneaux, kwc) => ({ ...APERCU, blocs: { ...APERCU.blocs,
       dimensionnement: { ...APERCU.blocs.dimensionnement, recommandation: { panneaux, kwc } } } })
     ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
