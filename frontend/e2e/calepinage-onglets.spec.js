@@ -352,9 +352,10 @@ test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres
   await expect(toile).toBeAttached({ timeout: 60_000 })
   await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
   const avant = await taille()
-  // Une feuille plus haute (celle de 751 : une mention de plus sur deux lignes) arrive après la carte : elle monte par-dessus.
+  // Une feuille plus haute arrive après la carte : elle monte par-dessus. La feuille réserve 320 px, sa place libre absorbe une partie de
+  // l'ajout (160 px la montaient de 105 px ici, de 39 px ailleurs) : 400 px la mènent toujours à sa hauteur la plus grande.
   const haut = (await feuille.boundingBox()).y
-  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:160px;margin:0'; f.append(p) })
+  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:400px;margin:0'; f.append(p) })
   await expect.poll(async () => (await feuille.boundingBox()).y).toBeLessThan(haut - 60)
   await page.evaluate(() => new Promise((fini) => { let n = 0; const image = () => (++n > 40 ? fini() : requestAnimationFrame(image)); image() })) // la carte suit sa boîte en une image
   expect(await taille()).toBe(avant)
