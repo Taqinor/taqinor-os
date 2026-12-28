@@ -27,7 +27,7 @@ publier une division par un forfait.
 """
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from apps.ventes.public import payload_economie
 from apps.ventes.quote_engine import bareme
@@ -209,3 +209,38 @@ class M10EstimationMasqueLeGrapheTests(SimpleTestCase):
 
     def test_sans_facture_la_serie_reste_vide(self):
         self.assertEqual(self._serie(None), [])
+
+
+class RecalageJamaisAuPdfTests(TestCase):
+    """ACAL1219 (D-AMOT-12, 26/11/2026) — le recalage de la facture déclarée (« 900 MAD retenus 831,61 MAD ») est dit à
+    l'écran seulement : le document du même devis est identique avec et sans le drapeau, une page comme premium."""
+
+    def _documents(self, detail):
+        from apps.ventes.quote_engine import generate_devis_premium as moteur
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        from ._quote_engine_common import DEUX_OPTIONS
+        from .test_cj2b_graphe_mensuel import bloc_horaire
+        self.devis.etude_params = {
+            'scenario': DEUX_OPTIONS, 'factures_hiver_ete': {'hiver_mad': 900, 'ete_mad': None},
+            'etude_horaire': dict(bloc_horaire(kwc=7.70, factures_avant=[900] * 12),
+                                  detail_consommation=detail)}
+        self.devis.save(update_fields=['etude_params'])
+        data = build_quote_data(self.devis)
+        return (render.build_html(renderer._augment(dict(data))),
+                moteur.render_html_for(dict(data, pdf_mode='onepage')))
+
+    def test_le_document_n_imprime_rien_du_recalage(self):
+        from ._quote_engine_common import make_client, make_company, make_devis, make_user
+        from .test_cj2b_graphe_mensuel import AncrageParLeBlocHoraireTests
+        company = make_company()
+        self.devis = make_devis(company, make_user(company), make_client(company), AncrageParLeBlocHoraireTests.LIGNES,
+                                reference='DEV-ACAL1219')
+        saut = bareme.kwh_depuis_facture_mad(900.0)['montant_dans_un_saut']
+        detail = {'methode': 'inversion_bareme_tranches'}
+        avec = self._documents(dict(detail, montants_dans_un_saut=[saut]))
+        self.assertEqual(avec, self._documents(detail))
+        self.assertIn('c1-bill', avec[0])  # le document montre bien la facture : l'égalité n'est pas celle de deux vides
+        for html in avec:
+            self.assertNotRegex(html, r'831[,.]61')
