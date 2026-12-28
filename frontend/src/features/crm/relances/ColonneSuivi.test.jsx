@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi, { EquipeSuivi } from './ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
+import PastilleFiltre from './PastilleFiltre'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
    étroite, le contrôle reste au-dessus de la file et l’équipe passe dessous, à découvert. */
@@ -182,5 +183,22 @@ describe('FileSuivi — filtres et tranches', () => {
     expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['201'])
     fireEvent.click(within(pastilles()).getByRole('button', { name: /^Tout/ }))
     expect(screen.getAllByRole('listitem')).toHaveLength(50)
+  })
+})
+
+describe('Pastille de filtre', () => {
+  it('le compte est à côté du mot, le choix est annoncé, le clic remonte', () => {
+    const choisir = vi.fn()
+    render(<PastilleFiltre actif compte={0} onClick={choisir}>Appels</PastilleFiltre>)
+    const bouton = screen.getByRole('button', { name: /Appels/ })
+    expect(bouton).toHaveTextContent('Appels0')
+    expect(bouton).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(bouton)
+    expect(choisir).toHaveBeenCalledTimes(1)
+  })
+
+  it('sans compte servi, aucun chiffre ; non choisie par défaut', () => {
+    render(<PastilleFiltre>Tout</PastilleFiltre>)
+    expect(screen.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

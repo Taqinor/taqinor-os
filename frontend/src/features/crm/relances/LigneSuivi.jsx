@@ -1,7 +1,7 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
-import SigneEtat from '../signes/SigneEtat'
+import SigneEtat from './SigneEtat'
 import RondPersonne from '../signes/RondPersonne'
 import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon } from './brouillonTouche'
 import RelanceEtapeRow from './RelanceEtapeRow'

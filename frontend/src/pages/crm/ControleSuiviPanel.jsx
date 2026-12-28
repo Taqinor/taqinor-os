@@ -44,7 +44,7 @@ import {
   Exceptions, DetailParEtape, PremierContactEtResultats, CommentLire, Squelette, SqueletteDetail,
 } from '../../features/crm/relances/controle/DetailControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
-import SigneEtat from '../../features/crm/signes/SigneEtat'
+import SigneEtat from '../../features/crm/relances/SigneEtat'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 
 const PERIODE_DEFAUT = 14

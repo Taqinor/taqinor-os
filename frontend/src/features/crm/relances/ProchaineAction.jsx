@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Copy, Check } from 'lucide-react'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import PastilleRetard from '../signes/PastilleRetard'
-import SigneEtat from '../signes/SigneEtat'
+import SigneEtat from './SigneEtat'
 
 /* L5S-208 — bloc « Prochaine action » (maquette du suivi), partagé avec la fiche
    du lead. Il n'appelle aucune API et ne calcule rien : tout vient de l'appelant,
