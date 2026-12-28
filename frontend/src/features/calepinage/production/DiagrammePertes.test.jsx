@@ -957,6 +957,14 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^1 valeur vide$/)
     expect(screen.getByTestId('acal700-liste')).not.toHaveTextContent('et 1 autre')
     expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)
+    // L94 (V1, dossiers 752 et 907) — la raison enregistrée et le geste qui la lève, sur la ligne et dans les deux blocs absents.
+    cleanup()
+    const muette = { etape: 'thermique', libelle: 'Échauffement des modules', motif_omission: 'La météo ne donne pas la température de l\'air (relancez la simulation ou déposez un fichier météo) : perte thermique non calculée. Champ manquant : « serie_horaire.gi_w_m2 et serie_horaire.t2m_c ».' }
+    render(<MemoryRouter><ResultatIncomplet calepinageId={7} onVoirEtapes={() => {}}
+      data={{ production, cascade: { ...BORNE.cascade, etapes: [muette], a_renseigner: { ...a, lignes: [faible] } } }} /></MemoryRouter>)
+    expect(screen.getByTestId('acal700-autres').textContent).toBe('1Chaleur des panneauxLa météo ne donne pas la température de l\'air (relancez la simulation ou déposez un fichier météo).Déposer un fichier météo')
+    expect(screen.getAllByRole('link', { name: 'Déposer un fichier météo' }).map((l) => l.getAttribute('href'))).toEqual(Array(3).fill('/calepinage/7?onglet=series&champ=cal-series-depot-fichier'))
+    expect(screen.getByTestId('acal1833-compteur')).toHaveTextContent(/^1 à régler$/)
   })
 
   it('ACAL1305 — « N étapes sur M » seulement si `etapes_comptees` ET `etapes_a_compter` sont servis', () => {

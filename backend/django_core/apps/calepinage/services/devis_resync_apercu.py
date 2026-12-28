@@ -114,4 +114,7 @@ def apercu_resynchronisation(calepinage, *, user=None, devis_id=None, surfaces_c
         from .ecart_devis import refus_choix_article  # la porte de ventes (cliquet des imports croisés)
 
         reponse['refus_confirmation'] = refus_choix_article(articles)
+    # J1 — une quantité tapée à la main contredit la pose : la confirmation refuse, l'aperçu le dit avant.
+    compte = reponse.pop('refus_de_compte', None)
+    reponse['refus_confirmation'] = reponse['refus_confirmation'] or compte
     return reponse if lit_les_devis else _caviarder(reponse)

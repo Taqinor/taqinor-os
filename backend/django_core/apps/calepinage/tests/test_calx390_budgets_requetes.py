@@ -265,7 +265,7 @@ class BudgetsRequetesCalepinageEnBaseTest(
     def test_le_count_de_la_page_vient_des_effectifs_sans_count_de_plus(self):
         self._semer_liste(3)
         Calepinage.objects.filter(pk=Calepinage.objects.order_by('pk').first().pk).update(
-            devis=None, dernier_verdict={'bloquants': 0, 'empreinte': 'a' * 64})
+            devis=None, dernier_verdict={'a_regler': 0, 'bloquants': 0, 'empreinte': 'a' * 64})
         for suffixe, attendu in (('', 3), ('?statut=brouillon', 3), ('?statut=valide', 0),
                                  ('?etape_commerciale=pret_a_envoyer', 1),
                                  ('?statut=brouillon&etape_commerciale=brouillon', 2)):
@@ -1539,7 +1539,8 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                     raise jugement.DossierTropLong()
                 return 'a_jour'
 
-            with mock.patch.object(jugement, '_nature_du_jour', nature):
+            with mock.patch.object(jugement, '_nature_du_jour', nature), \
+                    mock.patch.object(juger_simulations_calepinage, 'apply_async'):  # la suite en file s'est perdue
                 try:
                     juger_simulations_calepinage(**options)
                 except SoftTimeLimitExceeded:
@@ -1556,6 +1557,55 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(nuit(1, portee={'calepinage_id': a}, **seule), [a])
         self.assertEqual(nuit(3, **seule), [d, e, a])
         self.assertEqual(nuit(3, **seule), [b, c, d])
+
+    def test_lot93_une_passe_coupee_finit_son_tour_sans_attendre_la_nuit(self):
+        """Lot 93, I1 (ACAL2173) — une passe coupée par sa durée remet en file le RESTE de son tour, et lui seul :
+        avant, les dossiers non atteints gardaient leur ancien verdict jusqu'à l'écriture ou la nuit suivante. Les
+        sociétés que la nuit n'a pas commencées partent aussi. Une passe qui n'avance pas ne se relance pas."""
+        from celery.exceptions import SoftTimeLimitExceeded
+
+        from apps.calepinage.services import jugement_simulation as jugement
+        from apps.calepinage.tasks import juger_simulations_calepinage
+        from testkit.factories import CompanyFactory
+
+        def semer(company, nombre):
+            client = Client.objects.create(company=company, nom='I1')
+            pks = [Calepinage.objects.create(company=company, client=client, titre='I1 %d' % rang).pk
+                   for rang in range(nombre)]
+            Calepinage.objects.filter(pk__in=pks).update(resultat={'simulation': {'hash_entree': 'i1'}})
+            return pks
+
+        def tout_jouer(duree, **options):
+            """La passe et ses suites, chacune coupée après ``duree`` dossiers : ``(tâches, dossiers vus)``."""
+            vus, en_file, tours = [], [options], []
+            while en_file and len(tours) < 20:
+                kwargs, faits = en_file.pop(0), []
+
+                def nature(calepinage, faits=faits):
+                    if len(faits) >= duree:
+                        raise SoftTimeLimitExceeded()
+                    faits.append(calepinage.pk)
+                    return 'a_jour'
+
+                with mock.patch.object(jugement, '_nature_du_jour', nature), mock.patch.object(
+                        juger_simulations_calepinage, 'apply_async',
+                        side_effect=lambda kwargs=None, **_: en_file.append(kwargs)):
+                    juger_simulations_calepinage(**kwargs)
+                tours.append(kwargs)
+                vus += faits
+            return tours, vus
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        a, b, c, d, e = semer(self.company, 5)
+        seule = {'company_id': self.company.pk}
+        tours, vus = tout_jouer(2, **seule)
+        self.assertEqual((len(tours), vus), (3, [a, b, c, d, e]))  # un tour, chaque dossier une fois
+        self.assertEqual(tours[1], dict(seule, portee={'reste': 3}))
+        self.assertEqual(len(tout_jouer(0, **seule)[0]), 1)
+        f, g = semer(CompanyFactory(), 2)
+        tours, vus = tout_jouer(2)
+        self.assertEqual(sorted(vus), [a, b, c, d, e, f, g])
 
     def test_lot93_la_reprise_ne_met_rien_en_file_et_n_ecrit_que_le_verdict(self):
         """Lot 93 (ACAL2173) — ``juger_simulations_rangees`` : à blanc, aucune écriture en base ; ``--appliquer``
@@ -1598,6 +1648,60 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             self.assertEqual(sql.split(' WHERE ')[0].count('" = '), 1)
         self.assertEqual(jouer('--appliquer'), (['societe,calepinage,verdict_range,verdict_du_jour',
                                                  'total : 3 simulation(s) lue(s), 0 verdict(s) rangé(s)'], []))
+
+    def test_lot93_la_commande_nomme_le_champ_qui_separe_la_liste_du_dossier(self):
+        """Lot 93, I1 (ACAL2173) — ``comparer_verdicts_liste_resultat`` : seuls les dossiers en désaccord, les deux
+        verdicts, le jugement que la liste relit et la partie de l'empreinte qui a changé. Aucune écriture, aucune
+        tâche ; ``--ids`` borne la lecture ; un dossier ouvert ensuite n'est plus en désaccord."""
+        import csv
+        from io import StringIO
+
+        from django.core.management import CommandError, call_command
+
+        from apps.calepinage.services import simulation
+
+        produits = _catalogue_composable(self.company, 'i1')
+        accord, _lead = self._ligne_simulee_du_jour('i1a', produits)
+        jamais, _lead = self._ligne_simulee_du_jour('i1b', produits)
+        jugee, _lead = self._ligne_simulee_du_jour('i1c', produits)
+        Calepinage.objects.filter(pk=jamais).update(jugement_simulation=None)
+        for pk in (jamais, jugee):  # le matériel d'aujourd'hui n'est plus celui du calcul ; aucun signal n'est parti
+            resultat = Calepinage.objects.get(pk=pk).resultat
+            resultat['simulation']['parties']['materiel'] = 'autre'
+            Calepinage.objects.filter(pk=pk).update(resultat=resultat)
+        vrai = simulation.empreinte_et_parties
+
+        def empreinte(calepinage, **lecture):
+            du_jour, parties = vrai(calepinage, **lecture)
+            return ('autre' if calepinage.pk in (jamais, jugee) else du_jour), parties
+
+        def jouer(**options):
+            sortie, fin = StringIO(), StringIO()
+            with CaptureQueriesContext(connection) as capture, \
+                    mock.patch.object(simulation, 'empreinte_et_parties', empreinte), \
+                    mock.patch('celery.app.task.Task.apply_async') as en_file:
+                call_command('comparer_verdicts_liste_resultat', company_id=self.company.pk, stdout=sortie, stderr=fin,
+                             **options)
+            en_file.assert_not_called()
+            self.assertFalse([q['sql'] for q in capture.captured_queries
+                              if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))])
+            lues = csv.DictReader(StringIO(sortie.getvalue()))
+            return {int(ligne['calepinage']): ligne for ligne in lues}, fin.getvalue()
+
+        lignes, fin = jouer()
+        self.assertEqual(set(lignes), {jamais, jugee})
+        self.assertIn('3 simulation(s) lue(s), 2 désaccord(s), 0 erreur(s)', fin)
+        for pk, range_ in ((jamais, 'jamais jugée'), (jugee, 'simulation_a_jour')):
+            self.assertEqual((lignes[pk]['verdict_liste'], lignes[pk]['verdict_resultat'], lignes[pk]['jugement_range'],
+                              lignes[pk]['champs_differents']),
+                             ('simulation_non_verifiee', 'simulation_perimee', range_, 'materiel'))
+            self.assertIn('périmée', lignes[pk]['motif'])
+        self.assertEqual(set(jouer(ids=str(accord))[0]), set())
+        with mock.patch.object(simulation, 'empreinte_et_parties', empreinte):
+            self.assertTrue(self._ouvrir_le_dossier(jamais))
+        self.assertEqual(set(jouer()[0]), {jugee})
+        with self.assertRaises(CommandError):
+            call_command('comparer_verdicts_liste_resultat', company_id=self.company.pk, ids='x')
 
     def test_la_passe_de_nuit_juge_ce_qu_une_ecriture_en_masse_a_change(self):
         from apps.calepinage.tasks import juger_simulations_calepinage

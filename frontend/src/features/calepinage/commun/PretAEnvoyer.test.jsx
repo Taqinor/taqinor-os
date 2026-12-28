@@ -27,6 +27,7 @@ vi.mock('../../../api/calepinageApi', () => ({
 vi.mock('../documents/premierePagePdf', () => ({ default: async () => 'data:image/png;base64,CCCC' }))
 import calepinageApi from '../../../api/calepinageApi'
 import { phraseSansTrou } from './phraseServie'
+import { insecable } from '../atelier/contexteAtelier'
 import PretAEnvoyer from './PretAEnvoyer'
 import GroupesPretAEnvoyer, { RefusReplie } from './GroupesPretAEnvoyer'
 import { libelleEtat } from '../electrique/etatVerdict'
@@ -1728,5 +1729,20 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
     const controles = Array.from({ length: n }, (_, i) => ({ code: `c${i}`, libelle: `Contrôle ${i}`, etat: 'a_regler', valeur_texte: '', cible: { etape: 'toit', onglet: 'pente', champ: '' } }))
     render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'toit', libelle: 'Toit', controles }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
     expect(screen.getByTestId('cal-pret-a-envoyer').dataset.aere).toBe(attendu)
+  })
+  it('un détail de plus de quatre lignes passe sous le titre ; un court reste à côté du bouton', () => {
+    const c = (code, valeur_texte) => ({ code, libelle: code, etat: 'a_regler', valeur_texte, cible: { etape: 'electrique', onglet: 'schema', champ: '' } })
+    render(<MemoryRouter><GroupesPretAEnvoyer groupes={[{ cle: 'electrique', libelle: 'Électrique', controles: [c('long', 'mot '.repeat(40)), c('court', 'À recalculer')] }]} testIdCompte="compte" onRegler={() => {}} /></MemoryRouter>)
+    expect([screen.getByTestId('cal-pret-ligne-long').dataset.detail, screen.getByTestId('cal-pret-ligne-court').dataset.detail]).toEqual(['dessous', undefined])
+  })
+  it('vignettes « Plan de pose » et « Schéma » : la seconde chaîne a sa couleur, plus le gris', () => {
+    for (const vignette of ['plan_pose', 'schema']) {
+      const { container, unmount } = render(<MemoryRouter><ColonneDocuments calepinageId={9203} cartes={[{ ...CARTE, vignette }]} enCoursDe={() => false} erreursDe={() => []} onTelecharger={() => {}} onApercu={() => {}} /></MemoryRouter>)
+      expect(container.querySelector('.cdoc-carte svg [fill="var(--cal-vignette-chaine-2)"]'), vignette).not.toBeNull()
+      unmount()
+    }
+  })
+  it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
+    expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')
   })
 })

@@ -77,6 +77,18 @@ function libelleRemplir(compte) {
 /** La page Démarrage rapide, avec CES réglages seuls cochés : elle annonce le même nombre. */
 const lienDemarrage = (compte) => `/calepinage/reglages/demarrage-rapide?reglages=${compte.remplissables.join(',')}`
 
+/* L94 (V1, ACAL700) — la perte qui manque sans aucun champ à remplir ici : la raison ENREGISTRÉE par le serveur (son dernier
+   membre de phrase « : perte … non calculée » redirait le nom de la ligne), et le geste quand c'est la météo qui est muette. */
+function causeDeLEtape(calepinageId, etape) {
+  const servi = etape?.motif_lisible || etape?.motif_omission || ''
+  if (!servi) return null
+  const meteo = /serie_horaire\.|fichier météo/.test(`${servi} ${etape.motif_omission ?? ''}`)
+  return {
+    raison: servi.replace(/ Champ manquant : .*$/, '').replace(/ : (la )?perte [^:]*non calculée\.?\s*$/, '.'),
+    geste: meteo ? { to: lienManque(calepinageId, { onglet: 'series', champ: 'cal-series-depot-fichier' }), libelle: 'Déposer un fichier météo' } : null,
+  }
+}
+
 /* L62A-G2-05 — le mot de « Prêt à envoyer ? » et du rapport, pour la ligne « et N autres » ; le nombre est celui du socle servi. */
 const manquantes = (n) => `${n > 1 ? 'pertes manquantes' : 'perte manquante'}`
 /* M0 (fondateur, 27/12) — la phrase de la maquette (`ResultatsIncomplet.dc.html`, l. 84), mot pour mot. */
@@ -327,12 +339,13 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   // ACAL1652 — une ligne par champ, même si deux étapes le demandent ; ceux du socle d'abord, puis les facultatifs.
   const { comptes: champs, facultatifs } = champsDuResultat(aRenseigner, socle)
   // Lot 90 (B26) — les pastilles nomment les pertes COMPTÉES : celles de la liste, puis celles sans ligne ici ; jamais une facultative.
-  const sansLigne = pertesSansLigne(aRenseigner, socle)
-    .map((nom) => nomDePerte((data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom)?.etape ?? nom, nom).nom)
+  const etapesSansLigne = pertesSansLigne(aRenseigner, socle).map((nom) => (data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom) ?? { etape: nom, libelle: nom })
+  const sansLigne = etapesSansLigne.map((e) => nomDePerte(e.etape, e.libelle).nom)
+  const causeSeule = etapesSansLigne.length === 1 ? causeDeLEtape(calepinageId, etapesSansLigne[0]) : null
   const pastilles = [...champs.map((l) => nomCourtDePerte(l.etape, l.libelle)), ...sansLigne].slice(0, MAX_PASTILLES)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
   const compte = { ...compteDuResultat(aRenseigner, socle),
-    geste: champs[0] ? gesteDeLaLigne(calepinageId, champs[0], parcours, sansOnduleurDesigne(parcours) && ETAPES_ONDULEUR.has(champs[0].etape), articleRetire) : null }
+    geste: champs[0] ? gesteDeLaLigne(calepinageId, champs[0], parcours, sansOnduleurDesigne(parcours) && ETAPES_ONDULEUR.has(champs[0].etape), articleRetire) : causeSeule?.geste ?? null }
   const { autres, reglagesVides: societe } = compte
   // L92M (M8) — une seule perte hors de la liste : son NOM (« et 1 autre » en première rangée ne suivait rien).
   const seule = autres === 1 && sansLigne.length === 1 ? sansLigne[0] : null
@@ -396,7 +409,8 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               <span className="cal-res-sourdine cal-resinc-compteur" data-testid="acal1833-compteur">
                 {societe === champs.length && societe === compte.pertes
                   ? `${societe} ${societe > 1 ? 'réglages vides' : 'réglage vide'}`
-                  : (champs.length === 0 || champs.length === compte.pertes) && champs.every((l) => !l.motif) ? `${compte.pertes} valeur${compte.pertes > 1 ? 's vides' : ' vide'}`
+                  : seule && causeSeule && champs.length === 0 ? '1 à régler'
+                    : (champs.length === 0 || champs.length === compte.pertes) && champs.every((l) => !l.motif) ? `${compte.pertes} valeur${compte.pertes > 1 ? 's vides' : ' vide'}`
                     : `${compte.pertes} à renseigner`}
               </span>
             </div>
@@ -408,12 +422,14 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">{seule ?? (champs.length === 0 ? `${autres} ${manquantes(autres)}` : `et ${autres} ${autres > 1 ? 'autres' : 'autre'}`)}</span>
                     <span className="cal-resinc-raison">
-                      {seule ? 'Perte manquante, dans le détail du calcul'
+                      {seule ? causeSeule?.raison ?? 'Perte manquante, dans le détail du calcul'
                         : champs.length === 0 ? `Dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`
                           : `${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}
                     </span>
                   </span>
-                  {onVoirEtapes && (
+                  {seule && causeSeule?.geste ? (
+                    <Link to={causeSeule.geste.to} className="cal-resinc-bouton" data-testid="acal700-renseigner">{causeSeule.geste.libelle}</Link>
+                  ) : onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
                   )}
                 </li>

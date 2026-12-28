@@ -226,12 +226,14 @@ const libelleBouton = (controle, etape) => {
 
 /* ACAL1725 — au-delà de ce nombre de signes le détail est coupé à deux lignes et se déplie. */
 const DETAIL_LONG = 90
+// L93 (ACAL1725) — à côté du bouton (236 px) un détail de plus de quatre lignes : il passe SOUS le titre et le bouton, sur la largeur de la ligne.
+const DETAIL_DESSOUS = 150
 
 /* ACAL1725 — le repli d'un texte long : coupé à deux lignes (classe `classe`), un bouton le déplie puis « Réduire » le replie
    (`aria-expanded`). Un texte court n'a pas de bouton : aucun contrôle de plus. */
 function DetailRepli({ texte, classe, classeBouton, testId, libelle = 'Tout voir', paragraphe = false, ...reste }) {
   const [deplie, setDeplie] = useState(false)
-  const attributs = { className: classe, 'data-ouvert': deplie ? 'oui' : 'non', ...reste }
+  const attributs = { className: classe, title: String(texte ?? '').length > DETAIL_LONG ? texte : undefined, 'data-ouvert': deplie ? 'oui' : 'non', ...reste }
   return (
     <>
       {paragraphe ? <p {...attributs}>{texte}</p> : <span {...attributs}>{texte}</span>}
@@ -308,7 +310,8 @@ function Ligne({ controle, onRegler }) {
   const aRegler = (controle.etat === 'a_regler' || controle.etat === 'bloquant') && Boolean(cible?.onglet || cible?.lead)
   const etape = libelleEtape(cible)
   return (
-    <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne">
+    <li data-testid={`cal-pret-ligne-${controle.code}`} data-etat={controle.etat} className="cdoc-ligne"
+      data-detail={String(valeurAffichee(controle) ?? '').length > DETAIL_DESSOUS ? 'dessous' : undefined}>
       <Pastille etat={controle.etat} />
       <span className="cdoc-ligne-texte">
         <span className="cdoc-ligne-titre">{controle.libelle}</span>
@@ -638,10 +641,17 @@ const MONTRES_AU_PLUS = 10
 // L93 (ACAL1725) — les lignes aérées de la maquette (69 px) tant que les points à régler sont peu nombreux ; au-delà la carte reste serrée et ne défile pas.
 const POINTS_AERES = 3
 const RANGEE_BONNE = 53
+/* L94 (T1, ACAL1725) — aucun bon montré et la carte déborde encore (bandeau, refus du devis, détails longs) : elle se resserre, un palier
+   après l'autre — les groupes repliés sur une rangée, puis « Le devis portera » sur une ligne, puis les détails sur une ligne (entiers en
+   info-bulle). Un point à régler ne passe jamais hors de vue. Le cadre qui regagne de la hauteur, ou d'autres contrôles : on repart de zéro. */
+const PALIERS = 3
+const AMPLE = { n: 0, serre: 0, cadre: 0 }
 function usePlaceLibre(ref, dependance) {
-  const [place, setPlace] = useState(0)
+  const [place, setPlace] = useState(AMPLE)
+  const relire = useRef(null)
   useLayoutEffect(() => {
     let plafond = MONTRES_AU_PLUS // baisse dès qu'une rangée a fait déborder la carte : elle n'est pas reproposée (aucun va-et-vient)
+    let depuisLeDebut = true
     const liste = ref.current
     const pied = liste?.parentElement?.querySelector('.cdoc-pied')
     if (!liste || !pied) return undefined
@@ -652,20 +662,29 @@ function usePlaceLibre(ref, dependance) {
       const dessous = cadre ? Math.max(0, cadre.getBoundingClientRect().bottom - liste.parentElement.getBoundingClientRect().bottom) : 0
       const page = liste.closest('.cal-coque-plein') // au-dessus de 960 px de haut, ou sur une colonne, c'est elle qui défile
       const depasse = Math.max(cadre ? cadre.scrollHeight - cadre.clientHeight : 0, page ? page.scrollHeight - page.clientHeight : 0)
-      setPlace((n) => {
-        if (depasse > 1 && n === 0) return 0
-        if (depasse > 1) { plafond = Math.min(plafond, Math.max(0, n - Math.ceil(depasse / RANGEE_BONNE))); return plafond }
-        return Math.max(Math.min(plafond, n), Math.min(plafond, n + Math.max(0, Math.floor((libre + dessous) / RANGEE_BONNE))))
+      const haut = cadre?.clientHeight ?? 0
+      setPlace((avant) => {
+        const { n, serre } = avant
+        if (serre > 0 && (depuisLeDebut || haut > avant.cadre + 1)) return AMPLE
+        if (depasse > 1 && n === 0) return serre < PALIERS ? { n: 0, serre: serre + 1, cadre: haut } : avant
+        if (depasse > 1) { plafond = Math.min(plafond, Math.max(0, n - Math.ceil(depasse / RANGEE_BONNE))); return { ...AMPLE, n: plafond } }
+        if (serre > 0) return avant
+        const suite = Math.max(Math.min(plafond, n), Math.min(plafond, n + Math.max(0, Math.floor((libre + dessous) / RANGEE_BONNE))))
+        return suite === n ? avant : { ...AMPLE, n: suite }
       })
+      depuisLeDebut = false
     }
+    relire.current = mesurer
     mesurer()
     // Rendu AVANT l'image suivante : la rangée en trop n'est jamais peinte par-dessus le pied.
     const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(() => flushSync(mesurer)) : null
     // La carte aussi : « Le devis portera » arrive après la liste et peut la faire déborder.
     // L93 : le pied aussi — la carte garde sa hauteur quand « Devis lié » arrive, et une rangée restait 36 px sous le pied collé.
     for (const n of [liste.closest('.cdoc-colonne'), liste.parentElement, liste, pied]) if (n) observeur?.observe(n)
-    return () => observeur?.disconnect()
+    return () => { relire.current = null; observeur?.disconnect() }
   }, [ref, dependance])
+  // Un palier qui ne change aucune hauteur (rien de replié) n'éveille pas l'observateur : la place est relue après chacun.
+  useLayoutEffect(() => { if (place.serre) relire.current?.() }, [place.serre])
   return place
 }
 
@@ -694,7 +713,7 @@ function Groupes({
 }) {
   const liste = useRef(null)
   const sansPuissance = useSurfaceSansPuissance(useContext(CalepinageDeLaListe))
-  const place = usePlaceLibre(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
+  const { n: place, serre } = usePlaceLibre(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
@@ -713,7 +732,7 @@ function Groupes({
   const points = tous.filter(pointVisible).length
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret"
-      data-aere={points <= POINTS_AERES ? 'oui' : undefined}>
+      data-aere={points <= POINTS_AERES && !serre ? 'oui' : undefined} data-serre={serre || undefined}>
       <div className="cdoc-pret-tete">
         <div className="cdoc-pret-titres">
           <h2 id="cdoc-pret-titre" className="cdoc-titre">Prêt à envoyer ?</h2>
