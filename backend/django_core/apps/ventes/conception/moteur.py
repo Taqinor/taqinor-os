@@ -25,7 +25,8 @@ logger = logging.getLogger(__name__)
 #: (forme rangée changée : toute conception rangée est périmée et refaite par le filet).
 #: D-ACAL-324 : sans batterie, le bilan de la simulation à jour remplace la journée moyenne (idem).
 #: Lot 69 (AGEN12) : la batterie d'une taille imposée change (conceptions rangées à recalculer).
-VERSION_MOTEUR = 'moteur-unique-5'
+#: L93F-22 : la batterie simulée au calepinage est lue comme au devis (idem).
+VERSION_MOTEUR = 'moteur-unique-6'
 CODE_LOCALISATION = 'localisation_inconnue'
 MESSAGE_LOCALISATION = 'Ville inconnue du moteur : renseigner la ville ou le point GPS du lead.'
 #: Lot 69 (ville-inconnue) — une ville tapée qu'aucune table ne situe.
@@ -505,14 +506,16 @@ def _base_de_la_pose(resultat, devis, company):
     resultat.productible_pose = servi
     devis.productible_pose_moteur = servi
     # D-ACAL-324 — sans batterie, l'étude lit aussi le BILAN de cette simulation (ou dit pourquoi non).
-    from apps.ventes.horaire.bilan_sans_batterie import ATTRIBUT_BILAN
-    from apps.ventes.selectors_calepinage import bilan_sans_batterie_de_la_pose
-    try:
-        bilan = bilan_sans_batterie_de_la_pose(calepinage_id, company)
-    except Exception:  # noqa: BLE001 — la journée moyenne reste, et c'est dit (D-ENF22-BLE001)
-        logger.warning('Bilan sans batterie de la pose non lu (moteur unique)', exc_info=True)
-        bilan = None
-    setattr(devis, ATTRIBUT_BILAN, bilan)
+    # L93F-22 — avec batterie aussi : l'économie de la conception est celle que le devis lira.
+    from apps.ventes.horaire import batterie_servie, bilan_sans_batterie
+    from apps.ventes.selectors_calepinage import bilan_de_la_pose
+    for lecteur, batterie in ((bilan_sans_batterie, False), (batterie_servie, True)):
+        try:
+            bilan = bilan_de_la_pose(calepinage_id, company, batterie=batterie)
+        except Exception:  # noqa: BLE001 — le calcul du devis reste (D-ENF22-BLE001)
+            logger.warning('Bilan de la pose non lu (moteur unique, batterie : %s)', batterie, exc_info=True)
+            bilan = None
+        setattr(devis, lecteur.ATTRIBUT_BILAN, bilan)
 
 
 def sans_cles_interdites(noeud):

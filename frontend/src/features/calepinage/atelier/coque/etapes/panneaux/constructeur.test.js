@@ -264,6 +264,14 @@ describe('R26-5 — la phrase des deux tailles de la bande Panneaux : le total d
     expect(phraseTaillesDeLaBande(figures, siteLu(), conception(20), phraseTaillesDuChiffrage))
       .toBe('Production et économie calculées pour la conception du lead : 20,00 kWc — votre pose en compte 17,75 kWc.')
   })
+  it('L93F-11 — 39 panneaux de 715 W sur deux pentes : 27,89 kWc comme l’en-tête, aucun écart d’arrondi', () => {
+    for (let n = 1; n < 39; n += 1) {
+      const pan = (id, count) => ({ id, vertices: [[0, 0], [1, 0], [1, 1]], geometry: { count, kwc: (count * 715) / 1000 } })
+      const { result } = renderHook(() => usePoseVivante(true, { serializeLayout: () => ({ zones: [pan('a', n), pan('b', 39 - n)] }) }))
+      expect(result.current).toEqual({ panneaux: 39, kwc: '27,89 kWc' })
+      expect(phraseTaillesDeLaBande(figures, result.current, conception(27.885), phraseTaillesDuChiffrage)).toBeNull()
+    }
+  })
   it('conception inconnue : aucune phrase (jamais celle du pan) ; un seul pan, le site : la phrase du constructeur reste', () => {
     expect(phraseTaillesDeLaBande(figures, siteLu(), null, phraseTaillesDuChiffrage)).toBeNull()
     expect(phraseTaillesDeLaBande(figures, { panneaux: 7, kwc: '4,97 kWc' }, conception(17.75), phraseTaillesDuChiffrage)).toBe(PHRASE_DU_PAN)

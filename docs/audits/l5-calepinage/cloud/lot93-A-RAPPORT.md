@@ -1,4 +1,42 @@
-À JUGER : tête de la branche. **Un devis signé garde à la réimpression ce qu'il imprimait. Z1 à Z6, D1, D4 et D5 sont faits ; D2 et D3 étaient déjà livrés par l'autre session cloud.** **E1 et E2 sont faits.** Il ne me reste rien de ta liste. Aucune base réelle lue ; E1 est mesuré dans Chromium hors de l'ERP, à rejouer chez toi.
+À JUGER : tête de la branche. **G1, G2 et G4 sont corrigés, G3 était déjà réglé par `19c23eb43e`.** H1 et H2 suivent. Aucune base réelle lue ; rien n'est rejoué dans l'ERP d'essai, tout est à rejouer chez toi.
+
+## G1 à G4 (relecture sur `2936514677`)
+
+| Point | Déjà réglé après `2936514677` ? | Origine | Commit |
+|---|---|---|---|
+| G1, L93F-22 : 8 167 au devis, 7 935 ailleurs | non | ANTÉRIEUR (D-ACAL-324 n'a traité que le cas sans batterie) | `2837a7554f` |
+| G2, L93F-21 : tuile de l'éditeur | non (`b515097dec` était déjà dans la tête relue, et incomplet) | ANTÉRIEUR | `98c85469fc` |
+| G3 : « le devis garde son propre calcul » | **oui, `19c23eb43e`** | ANTÉRIEUR | aucun |
+| G4, L93F-11 : 27,88 / 27,89 kWc | non | ANTÉRIEUR | `e31127e5b3` |
+
+### G1 : le juste est 8 167, celui du devis et du PDF
+- **Pourquoi deux chiffres :** le devis lit la simulation de batterie du calepinage (D-ACAL-403). La conception du lead, elle, calcule sur un devis en mémoire, jamais enregistré, et la lecture de la batterie écartait tout devis non enregistré. Or la carte du lead, Résultats et la tuile de l'éditeur lisent cette conception.
+- **Correction :** la conception lit la même simulation, par la même fonction. Une simulation avec batterie rangée après coup fait relire la conception une fois, comme sans batterie.
+- **« Rien à changer » :** la réponse était vraie, le devis était juste. C'est l'écart annoncé par Résultats qui était faux ; il n'a plus de cause.
+- **Aucun chiffre client ne change** (PDF, page client, devis envoyés ou signés) : seuls bougent les écrans de l'équipe.
+- **À savoir au déploiement :** la version du moteur passe à `moteur-unique-6`. Les conceptions déjà rangées seront donc recalculées à leur prochaine lecture, comme aux changements précédents.
+- **À rejouer :** 1029 / 1288, batterie simulée : 8 167 et 6,8 ans aux quatre endroits.
+
+### G2 : la tuile « avec batterie »
+Deux causes. Pendant le premier appel, l'écran montrait la conception rangée du lead (8 panneaux) sans la comparer aux lignes. Et les deux options sont demandées ensemble : le délai dépassé de l'une effaçait le refus de l'autre.
+- Tant que la taille vendue n'est pas chiffrée : « calcul en cours… » sur l'économie aussi.
+- Dès qu'une option est refusée : « Aucune batterie disponible (ou sans prix) dans le catalogue… », sans attendre l'autre.
+- Je n'ai pas cherché pourquoi l'autre appel dépasse le délai dans l'ERP d'essai.
+
+### G3 : les mots exacts, pour le rejeu
+« Option avec batterie : l’économie vient du calcul du devis, pas d’une simulation de batterie au calepinage. » Quand une simulation existe mais n'a pas pu être lue, le motif est entre parenthèses avant le point, par exemple « (la production du calepinage diffère de celle que l’étude du devis affiche : mettre à jour le devis depuis le calepinage) ».
+- **Fiche du devis** (`/ventes/devis/<id>`), bloc du calepinage : `calepinage-origine-batterie`.
+- **Éditeur**, bloc du calepinage : `cal-devis-origine-batterie`.
+- Absente quand la simulation est lue, sans batterie, hors résidentiel, ou sans calepinage lié. Jamais côté client.
+
+### G4 : 27,89 kWc partout
+La somme de deux pentes (21,45 + 6,435) donnait 27,884999… Elle se compte maintenant au watt, comme au serveur. Le test joue les 38 partages possibles de 39 panneaux ; la phrase d'écart disparaît.
+
+### Trouvé en route : une requête de trop, INTRODUITE par `36d6954a51` (L93F-18, à moi)
+`test_conception_a_jour_aucun_noyau_appele` : 450 requêtes pour un plafond strict de 450 (449 sur `main`), donc rouge en intégration continue. Le rendu relisait des lignes déjà chargées. Corrigé par `2557a986ed`, plafond inchangé.
+
+### ACAL2147 : la commande de lecture
+`docker compose exec django_core python manage.py lister_devis_deux_options_bloc_perime` (option `--company ID`).
 
 ## E1 (ACAL1726, L93H-2) : la page 1 du rapport d'étude, entière (`007f2a0a00`) — ANTÉRIEUR
 
