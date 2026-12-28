@@ -1111,6 +1111,13 @@ def devis_est_signe(devis):
                for marque in ('consentement_explicite', 'consent_esign'))
 
 
+def garde_ce_qui_est_signe(devis):
+    """Relais de l'UNIQUE porte « un devis signé ne change jamais » (``horaire.etude_du_rendu``) pour le calepinage :
+    accepté, avec ou sans signature électronique (:func:`devis_est_signe` n'est que la signature en ligne)."""
+    from apps.ventes.horaire.etude_du_rendu import garde_ce_qui_est_signe as lire
+    return lire(devis)
+
+
 #: ACAL2055 — jour où le niveau « pose réelle » a été déclaré (D-ACAL-36, 21/11/2026).
 NIVEAU_POSE_REELLE_DECLARE_LE = (2026, 11, 21)
 

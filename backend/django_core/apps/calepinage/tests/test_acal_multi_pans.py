@@ -513,3 +513,69 @@ class ListeDesOptionsSousLaPoseTest(BaseApiCalepinage):
         self.assertIn('écriture en base refusée', lignes[0]['motif'])
         self.assertEqual((lignes[1]['panneaux_poses'], lignes[1]['motif']), ('23', ''))
         self.assertIn('1 en erreur', fin)
+
+
+class ListeDuChaudDeLaPoseTest(BaseApiCalepinage):
+    """J1-a — ``lister_calepinages_chaud_de_pose`` : les calepinages « conformes » que la température de la pose
+    réelle met en alerte ; lecture seule, par société."""
+
+    AIR = {'temperature_min_c': 5.0, 'temperature_max_c': 35.0, 'base': 'essai'}
+    TABLE = {'simulation': {'thermique_par_pose': {'source': 'texte', 'reference': 'essai', 'valeur': {
+        'dos_isole': {'uc_w_m2k': 15.0, 'uv_w_m3sk': 0.0, 'source': 'texte', 'reference': 'essai'},
+        'pose_libre': {'uc_w_m2k': 29.0, 'uv_w_m3sk': 0.0, 'source': 'texte', 'reference': 'essai'}}}}}
+
+    def _calepinage(self, pose, flush, **champs):
+        zone = _zone(1, pose)
+        zone['geometry'].pop('family', None)
+        zone['geometry']['flush'] = flush
+        return Calepinage.objects.create(**{'company': self.company, 'client': self.client_a,
+                                            'roof_layout': _layout(zone), **champs})
+
+    def _lister(self, air):
+        from apps.calepinage.services import electrique as E
+        from .test_calx5_simulation import MATERIEL
+
+        materiel = copy.deepcopy(MATERIEL)
+        materiel['module'].update(vmp_v=40.40, voc_v=48.3, noct_c=45.0, pmax_wc=710.0, temp_coeff_pmax_pct_c=-0.29)
+        materiel['onduleur'].update(mppt_v_min=140.0, mppt_v_max=980.0, n_mppt=2, v_max_abs=1100.0)
+        sortie, fin = io.StringIO(), io.StringIO()
+        ancien = E.enregistrer_fournisseur_temperatures(lambda lat, lon: air and dict(air))
+        try:
+            with mock.patch('celery.app.task.Task.apply_async') as tache, \
+                    mock.patch.object(E, 'resoudre_materiel', return_value=materiel), \
+                    mock.patch.object(E, 'parametres_societe', return_value=self.TABLE), \
+                    mock.patch('urllib.request.urlopen', side_effect=AssertionError('aucun appel réseau')), \
+                    CaptureQueriesContext(connection) as requetes:
+                call_command('lister_calepinages_chaud_de_pose', company_id=self.company.pk, stdout=sortie, stderr=fin)
+        finally:
+            E.enregistrer_fournisseur_temperatures(ancien)
+        tache.assert_not_called()
+        self.assertEqual([q['sql'] for q in requetes.captured_queries
+                          if (q['sql'] or 'refusée').split(None, 1)[0].upper() in ('INSERT', 'UPDATE', 'DELETE')], [])
+        self.assertNotIn(self.client_a.nom, sortie.getvalue() + fin.getvalue())
+        return list(csv.DictReader(io.StringIO(sortie.getvalue()))), fin.getvalue()
+
+    def test_liste_la_seule_pose_a_plat_trop_courte(self):
+        devis = Devis.objects.create(company=self.company, client=self.client_a, statut='envoye',
+                                     reference='DEV-202612-8999')
+        touche = self._calepinage(4, True, devis=devis)
+        self._calepinage(4, False)  # sur châssis : conforme avant comme après
+        self._calepinage(8, True)  # à plat, chaîne assez longue
+        self._calepinage(4, True, devis=Devis.objects.create(  # signé : la règle neuve ne le touche pas
+            company=self.company, client=self.client_a, statut='accepte', reference='DEV-202612-8998'))
+        lignes, fin = self._lister(self.AIR)
+        self.assertEqual(lignes, [{
+            'societe': str(self.company.pk), 'calepinage': str(touche.pk), 'devis': str(devis.pk),
+            'reference': 'DEV-202612-8999', 'statut_devis': 'envoye', 'pose': 'à plat sur la couverture',
+            'panneaux_par_chaine': '4', 'temperature_avant_c': '66.2', 'temperature_apres_c': '101.7',
+            'tension_avant_v': '142.3', 'tension_apres_v': '125.7', 'plancher_onduleur_v': '140.0',
+            'demarrage_v': lignes[0]['demarrage_v'], 'seuil_franchi': lignes[0]['seuil_franchi'],
+            'autre_defaut': lignes[0]['autre_defaut'], 'motif': ''}])
+        self.assertIn('plage de travail', lignes[0]['seuil_franchi'])
+        self.assertIn('4 calepinage(s) lu(s), 1 passe(nt) en alerte, 0 non jugé(s)', fin)
+
+    def test_sans_meteo_le_calepinage_est_compte_non_juge(self):
+        self._calepinage(4, True)
+        lignes, fin = self._lister(None)
+        self.assertEqual(lignes, [])
+        self.assertIn('1 calepinage(s) lu(s), 0 passe(nt) en alerte, 1 non jugé(s)', fin)

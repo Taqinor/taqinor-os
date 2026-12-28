@@ -58,7 +58,7 @@ from . import (agregation_electrique as _agregation_electrique,  # ACAL1623 (rev
                batterie_declaration as _batterie_declaration,  # ACAL786
                hors_reseau_declaration as _hors_reseau_declaration,  # ACAL790
                pret_a_envoyer as _pret_a_envoyer, produits_de_page as _produits_de_page,  # H5 — une_fois_par_lecture
-               simulation_auto as _simulation_auto,  # ACAL1987
+               simulation_auto as _simulation_auto, chaud_de_pose as _chaud_de_pose,  # ACAL1987, J1-a
                suppositions as _suppositions,  # ACAL980
                temperatures_tmy as _temperatures_tmy)  # Lot 22 — MENTION_CHAUD_SUPPOSE
 from .regle_chaine_publiee import _regle_chaine_publiee, specs_module_de_regle  # ACAL645 — extraite
@@ -153,11 +153,9 @@ class TemperaturesInvalides(ValueError):
 class TemperaturesSite:
     """Les deux températures de dimensionnement ET leur provenance.
 
-    ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` est vide
-    quand la source est établie et porte ``MENTION_NON_SOURCEE`` sinon : c'est
-    elle que la note de calcul et le résultat publient à côté du verdict.
-    Cas mélangé (froid du fichier météo, chaud de repli faute de NOCT sur la
-    fiche) : ``temperatures_tmy.MENTION_CHAUD_SUPPOSE``, qui ne prétend pas le froid inconnu.
+    ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` : vide quand la source est établie, sinon
+    ``MENTION_NON_SOURCEE``, publiée à côté du verdict ; cas mélangé (chaud de repli faute de NOCT) :
+    ``temperatures_tmy.MENTION_CHAUD_SUPPOSE``.
     """
 
     froid_c: float
@@ -165,6 +163,8 @@ class TemperaturesSite:
     source: Optional[str] = None
     mention: str = ''
     detail: str = ''
+    ambiante_max_c: Optional[float] = None  # J1-a : l'air le plus chaud de l'année type
+    chauds_par_pan: tuple = ()  # J1-a : ``((pan, °C), …)`` de la pose réelle (``chaud_de_pose``)
 
     @property
     def sourcees(self):
@@ -333,10 +333,10 @@ def temperatures_site(*, pin=None, saisie=None, fournisseur=None,
         if cellule is not None:
             chaud, formule = cellule
             return TemperaturesSite(
-                froid_c=froid, chaud_c=chaud, source=SOURCE_TMY_NOCT,
+                froid_c=froid, chaud_c=chaud, source=SOURCE_TMY_NOCT, ambiante_max_c=ambiante,
                 detail='%s ; %s' % (detail, formule))
         return TemperaturesSite(
-            froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY,
+            froid_c=froid, chaud_c=TEMP_CHAUD_DEFAUT_C, source=SOURCE_TMY, ambiante_max_c=ambiante,
             mention=_temperatures_tmy.MENTION_CHAUD_SUPPOSE,
             detail="%s ; chaud : repli du noyau électrique (%.1f °C de "
                    "cellule) — la fiche module ne publie pas la température "
@@ -1370,10 +1370,10 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     """
     from .chaines import concevoir_par_pan, tolerance_orientation_societe
 
+    reglages = parametres_societe(calepinage) if reglages is None else reglages
     donnees, document, materiel, sans_fiche = _entrees_de_simulation(
         calepinage, entree=entree, layout=layout, materiel=materiel)
-    # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une
-    # température de CELLULE.
+    # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une température de CELLULE.
     temperatures = temperatures_pour_calepinage(
         calepinage, saisie=donnees, module_specs=materiel.get('module'))
     conception = concevoir_par_pan(
@@ -1389,10 +1389,11 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         tensions_organes_dc=_produits_de_page.tensions_organes_dc(
             getattr(calepinage, 'company', None), materiel['onduleur']),
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
-        tolerance_orientation_deg=tolerance_orientation_societe(
-            parametres_societe(calepinage) if reglages is None else reglages),
+        tolerance_orientation_deg=tolerance_orientation_societe(reglages),
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
+    conception = _chaud_de_pose.juger_a_la_pose(
+        conception, document, materiel, reglages, getattr(calepinage, 'devis', None))
     return (_nommer_module_pose(conception, materiel, document), materiel, donnees, document)
 
 
@@ -3757,7 +3758,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
 
     voc_max = max(c.voc_froid_v for c in chaines)
     vmp_froid_max = max(c.vmp_froid_v for c in chaines)
-    vmp_chaud_min = min(c.vmp_chaud_v for c in chaines)
+    vmp_chaud_min, temperatures_chaud, chaud_c = _chaud_de_pose.a_chaud(conception)  # J1-a : la pose réelle
     imp_par_mppt = {}
     isc_par_mppt = {}
     for chaine in chaines:
@@ -3810,8 +3811,7 @@ def _verdicts_electriques(conception, optimiseur_specs=None,
                  'Vmp à chaud au-dessus du bas de la plage MPPT',
                  vmp_chaud_min, onduleur.mppt_v_min, 'au-dessus',
                  bloquant=False, unite='V',
-                 temperatures=conception.temperatures,
-                 temperature_c=conception.entree.temp_chaud_c),
+                 temperatures=temperatures_chaud, temperature_c=chaud_c),
     ]
 
     # Courant d'entrée : DEUX bornes de fiche, et la ligne de partage n'est
