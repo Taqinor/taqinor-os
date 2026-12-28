@@ -247,7 +247,7 @@ def _autre_version(calepinage):
             and version != VERSION_SIMULATION)
 
 
-def _pose_contredite(calepinage):
+def _perimee_sans_jugement(calepinage):
     """Lot 73 (E2) — la POSE rangée ne se lit plus comme celle du document (autre toit, pose modifiée, autre kWc).
     Trois valeurs comparées, pas l'empreinte : un indice, que le verdict « à jour » rangé pour ce même contenu lève
     (lot 93, G1 — un résultat ancien ou arrondi autrement restait « périmé » ici, à jour une fois ouvert)."""
@@ -349,10 +349,10 @@ def _nature_jugee(calepinage):
 
 def _contredite(calepinage):
     """Ce qui est rangé contredit-il la simulation ? La version du calcul, puis le verdict de l'empreinte entière (le
-    même que ``GET resultat/``) ; sans verdict sur ce contenu, la pose rangée (:func:`_pose_contredite`). Un verdict
+    même que ``GET resultat/``) ; sans verdict sur ce contenu, la pose (:func:`_perimee_sans_jugement`). Un verdict
     « à jour » ne couvre pas les saisies et réglages changés après lui : leurs parties sont toujours comparées."""
     jugee = _nature_jugee(calepinage)
-    if _autre_version(calepinage) or (jugee != NATURE_SIMULATION_A_JOUR and _pose_contredite(calepinage)):
+    if _autre_version(calepinage) or (jugee != NATURE_SIMULATION_A_JOUR and _perimee_sans_jugement(calepinage)):
         return True
     return not _simulation_a_jour(calepinage) or jugee == NATURE_SIMULATION_PERIMEE
 
