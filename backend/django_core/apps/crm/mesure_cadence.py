@@ -60,13 +60,6 @@ CHAMP_ISSUE = 'outcome'
 JOURS_MESURE_DEFAUT = 90
 
 
-def _colonne_issue_disponible():
-    """``True`` quand ``RelanceEtape`` porte la colonne d'issue de CAD118."""
-    from .models import RelanceEtape
-    return any(champ.name == CHAMP_ISSUE
-               for champ in RelanceEtape._meta.get_fields())
-
-
 def _issues_par_touche(touches, company):
     """``{id de touche: issue}`` pour un lot de touches closes, lu sur la
     colonne d'issue de CAD118, en UNE requête."""
@@ -758,16 +751,14 @@ def mesure_cadence(company, *, jours=JOURS_MESURE_DEFAUT):
     """Les mesures de CAD87 (+ CAD178), en une seule lecture (forme du
     contrat).
 
-    ``source_issue`` dit d'où vient l'issue de chaque touche — ``colonne``
-    quand CAD118 est en place, ``appariement_2min`` tant qu'il faut la
-    retrouver dans le chatter. Un chiffre dont on ne sait pas comment il est
-    fabriqué n'est pas un chiffre.
+    ``source_issue`` dit d'où vient l'issue de chaque touche : ``colonne``,
+    celle de CAD118. Un chiffre dont on ne sait pas comment il est fabriqué
+    n'est pas un chiffre.
     """
     jours = int(jours)
     return {
         'jours': jours,
-        'source_issue': ('colonne' if _colonne_issue_disponible()
-                         else 'appariement_2min'),
+        'source_issue': 'colonne',
         'taux_joint_par_creneau': taux_joint_par_creneau(
             company, jours=jours),
         'signatures_par_touches_consommees': signatures_par_touches_consommees(
