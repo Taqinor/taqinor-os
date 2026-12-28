@@ -208,7 +208,7 @@ describe('CAD16 RelanceEtapeRow — le dernier réveil annonce la fin', () => {
     expect(suite).toHaveTextContent(
       'C’était le dernier réveil : plus aucune relance n’est programmée, le dossier reste au Froid.')
     expect(suite).not.toHaveTextContent(/réveil suivant/)
-    expect(suite).not.toHaveTextContent(/touche suivante est programmée/)
+    expect(suite).not.toHaveTextContent(/étape suivante est programmée/)
   })
 
   // SUIVI E17 (30/09/2026) — la date choisie sur le dernier réveil n'est plus perdue : la
@@ -380,14 +380,14 @@ describe('CAD47 RelanceEtapeRow — « Sauter » dit ce qu’il fait', () => {
     ouvrirSauter(ETAPE_APPEL)
     expect(ETAPE_APPEL.suites.sauter).toEqual(['touche_suivante'])
     expect(screen.getByTestId('suite-sauter')).toHaveTextContent(
-      'La cadence continue : sa touche suivante est programmée à son délai prévu.')
+      'Le suivi continue : son étape suivante est programmée à son délai prévu.')
   })
 
   it('sur le DERNIER réveil, le panneau dit la vérité : plus aucune relance', () => {
     const [dernier] = exempleContrat('crm', 'relance_etape_v2', 'exemple_dernier_reveil').results
     ouvrirSauter(dernier)
     expect(screen.getByTestId('suite-sauter')).toHaveTextContent(/dernier réveil/)
-    expect(screen.getByTestId('suite-sauter')).not.toHaveTextContent(/La cadence continue/)
+    expect(screen.getByTestId('suite-sauter')).not.toHaveTextContent(/Le suivi continue/)
   })
 })
 
