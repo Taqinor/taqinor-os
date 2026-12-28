@@ -1044,8 +1044,8 @@ def journal_relance(company, user, lead_id):
         lignes.append({
             'quand': etape.traite_le,
             'type': nature,
-            'titre': (f'Touche « {libelle} » ({etape.get_canal_display()}, '
-                      f'cadence {etape.cadence}) '
+            'titre': (f'Étape « {libelle} » ({etape.get_canal_display()}, '
+                      f'suivi {etape.cadence}) '
                       + ('faite' if nature == 'touche_faite'
                          else 'sautée' if nature == 'touche_sautee'
                          else 'retirée du plan')),
@@ -1144,17 +1144,17 @@ def _journal_phrase(etat):
 
     morceaux = [f'Étape {etat["stage_libelle"]}']
     if etat['cadence_active']:
-        morceaux.append(f'cadence « {etat["cadence_active"]} » active')
+        morceaux.append(f'suivi « {etat["cadence_active"]} » actif')
     prochaine = etat['prochaine_touche']
     if prochaine:
         quand = prochaine['due_at']
         moment = (f'{quand.astimezone(horaires.CASABLANCA):%d/%m à %H:%M}'
                   if quand else f'{prochaine["due_date"]:%d/%m}')
         morceaux.append(
-            f'prochaine touche « {prochaine["libelle"]} » le {moment}'
+            f'prochaine étape « {prochaine["libelle"]} » le {moment}'
             + (' (en retard)' if prochaine['en_retard'] else ''))
     else:
-        morceaux.append('aucune touche ouverte')
+        morceaux.append('aucune étape ouverte')
     echange = etat['dernier_echange']
     if echange:
         quand = echange['quand'].astimezone(horaires.CASABLANCA)

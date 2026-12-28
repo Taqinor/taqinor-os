@@ -13,19 +13,19 @@
     "par_etape": [
       {
         "code": "contact_complete",
-        "libelle": "Contact — depuis la première touche (Message d'identité)",
+        "libelle": "Contact — depuis la première étape (Message d'identité)",
         "cadence": "contact",
         "nombre": 20
       },
       {
         "code": "contact_positionne",
-        "libelle": "Contact — positionné selon l'ancienneté, touches passées sautées",
+        "libelle": "Contact — positionné selon l'ancienneté, étapes passées sautées",
         "cadence": "contact",
         "nombre": 12
       },
       {
         "code": "apres_devis_positionne",
-        "libelle": "Après devis — positionné depuis l'envoi, touches passées sautées",
+        "libelle": "Après devis — positionné depuis l'envoi, étapes passées sautées",
         "cadence": "apres_devis",
         "nombre": 30
       },

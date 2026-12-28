@@ -27,7 +27,7 @@ def _libelle_lead(lead):
 def _libelle_touche(etape):
     """« Aziz Benali — Relance J+1 (WhatsApp, prévue le 14/11/2026) »."""
     nom = _nom_complet(etape.lead.prenom, etape.lead.nom)
-    titre = (etape.libelle or '').strip() or f'Touche n° {etape.ordre}'
+    titre = (etape.libelle or '').strip() or f'Étape n° {etape.ordre}'
     detail = f'{etape.get_canal_display()}, prévue le {formater_date(etape.due_date)}'
     return f'{nom} — {titre} ({detail})' if nom else f'{titre} ({detail})'
 

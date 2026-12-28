@@ -692,7 +692,9 @@ def garde_rendu_whatsapp(etape, *, cle=None, rendu=None):
 
     refus = refus_rendu_whatsapp(etape.lead, etape=etape, cle=cle)
     if refus:
-        raise ConflitEtat(f'Message refusé : {refus}.')
+        # L5S-273 — le motif reste une clé ailleurs ; la phrase dit « étape ».
+        dit = {'touche annulée': 'étape annulée'}.get(refus, refus)
+        raise ConflitEtat(f'Message refusé : {dit}.')
     try:  # L5S-040 — le réglage qui manque est nommé, jamais « numéro invalide »
         _verifier_gabarit_assignable(etape.lead.company, cle or etape.template_cle)
     except GabaritNonAssignable as exc:

@@ -566,7 +566,7 @@ _GARDES_CADENCE_TRACEES = frozenset({'sans_numero', 'doublon',
 #: existe déjà (MRY30, « Placer les anciens leads » : il pose le plan depuis
 #: une ancre rétrodatée et annule les touches déjà passées).
 SUITE_DEJA_CONTACTE = (
-    'démarrez le protocole à la touche 3 (le rappel du jour même) depuis '
+    'démarrez le protocole à l’étape 3 (le rappel du jour même) depuis '
     '« Placer les anciens leads »')
 
 
@@ -599,8 +599,8 @@ def _garde_cadence_contact(lead):
             # aucune source.
             return ('miroir',
                     'lead du miroir Odoo antérieur à la mise en service de '
-                    'la synchronisation — la cadence automatique ne part pas '
-                    'sur le rattrapage historique ; lancez-la depuis '
+                    'la synchronisation — le suivi automatique ne démarre pas '
+                    'sur le rattrapage historique ; lancez-le depuis '
                     '« Placer les anciens leads » si ce dossier doit être '
                     'suivi')
     if lead.stage != stages.NEW or lead.first_contacted_at is not None:
@@ -633,15 +633,15 @@ def _garde_cadence_contact(lead):
     # contact, six appels sur quatorze jours sur quelqu'un qui a déjà acheté.
     if doublons and all(d.stage == stages.SIGNED for d in doublons):
         return ('deuxieme_affaire',
-                'client déjà signé qui revient — cadence courte « deuxième '
+                'client déjà signé qui revient — suivi court « deuxième '
                 'affaire », jamais le protocole contact')
     if doublons:
         refs = ', '.join(f'#{d.pk}' for d in doublons[:3])
         return ('doublon',
-                f'doublon possible de {refs} — fusionner ou lancer la '
-                'cadence à la main')
+                f'doublon possible de {refs} — fusionner ou lancer le '
+                'suivi à la main')
     if lead.relance_etapes.filter(cadence='contact').exists():
-        return ('deja_en_place', 'cadence de contact déjà en place')
+        return ('deja_en_place', 'suivi de prise de contact déjà en place')
     return None
 
 

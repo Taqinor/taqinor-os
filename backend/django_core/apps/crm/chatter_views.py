@@ -35,7 +35,7 @@ class ReportToucheEchoue(APIException):
     (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
     réponse le dit explicitement (jamais un 200 sur un état divergent)."""
     status_code = 500
-    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
+    default_detail = ('Le report de la prochaine étape a échoué : rien n’a '
                       'été enregistré. Réessayez.')
     default_code = 'report_touche_echoue'
 

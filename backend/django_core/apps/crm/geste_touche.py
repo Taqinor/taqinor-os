@@ -167,7 +167,7 @@ def controler_perdu_junk(etape, statut, outcome, perdu_junk):
     if statut != RelanceEtape.Statut.FAIT or outcome != 'non_joint':
         return None, Refus(
             status.HTTP_400_BAD_REQUEST, 'perdu_junk',
-            '« Marquer perdu (junk) » ne vaut qu’avec une touche '
+            '« Marquer perdu (junk) » ne vaut qu’avec une étape '
             'faite « Numéro invalide » ou « A bloqué ».')
     motif_junk = motif_junk_valide(etape.company, perdu_junk)
     if motif_junk is None:

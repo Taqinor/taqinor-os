@@ -138,7 +138,7 @@ def _motif_de_refus(lead, *, maintenant=None):
     # Ne jamais empiler une touche sur une touche encore ouverte : le dormant
     # a déjà quelque chose à l’écran de la commerciale.
     if touches.filter(statut=RelanceEtape.Statut.A_FAIRE).exists():
-        return ('Une touche est encore ouverte sur ce dormant : rien ne '
+        return ('Une étape est encore ouverte sur ce dormant : rien ne '
                 's’empile par-dessus.')
     # « pour les dormants qui retombent HORS de cette fenêtre » : celui dont
     # le réveil J60 est déjà tombé en pleine saison a eu son message au bon

@@ -317,12 +317,12 @@ def _apercu_remplacement_cadence(lead, cadence, *, devis=None):
 def _message_remplacement_cadence(apercu):
     """CAD51 — la phrase qui NOMME ce qui sera arrêté (écran + refus 409)."""
     libelles = apercu['cadences_arretees_libelles']
-    arretees = ('la cadence ' if len(libelles) == 1 else 'les cadences ') \
+    arretees = ('le suivi ' if len(libelles) == 1 else 'les suivis ') \
         + ', '.join(f'« {x} »' for x in libelles)
     n = apercu['touches_ouvertes']
-    perte = ('1 touche ouverte sera annulée' if n == 1
-             else f'{n} touches ouvertes seront annulées')
-    return (f'Relancer la cadence « {apercu["cadence_libelle"]} » arrête '
+    perte = ('1 étape ouverte sera annulée' if n == 1
+             else f'{n} étapes ouvertes seront annulées')
+    return (f'Relancer le suivi « {apercu["cadence_libelle"]} » arrête '
             f'{arretees} en cours : {perte}. '
             "Confirmez, avec un motif d'arrêt.")
 
@@ -418,9 +418,9 @@ def _arbitrer_les_cadences(lead, user, cadence, devis, exiger_confirmation,
         c for c in actives if _PRIORITE_CADENCE.get(c, 1) >= prio)
     if bloquantes:
         raise CadenceActiveConflit(
-            'Une seule cadence à la fois : la cadence '
-            f'« {bloquantes[0]} » est déjà active sur ce lead — '
-            'arrêtez-la d’abord (« Arrêter la cadence »).')
+            'Un seul suivi à la fois : le suivi '
+            f'« {_libelle_cadence(bloquantes[0])} » est déjà actif sur ce '
+            'lead — arrêtez-le d’abord depuis la fiche.')
     motif_humain = (motif_remplacement or '').strip()
     if exiger_confirmation and not motif_humain:
         # CAD51 — jamais un arrêt silencieux depuis la fiche : on refuse
@@ -432,10 +432,10 @@ def _arbitrer_les_cadences(lead, user, cadence, devis, exiger_confirmation,
     if motif_humain:
         # CAD51 — l'arrêt confirmé est un arrêt NORMAL : même fonction,
         # le motif de l'humain en tête, le remplacement nommé à la suite.
-        motif = (f'{motif_humain} (remplacée par la cadence '
+        motif = (f'{motif_humain} (remplacée par le suivi '
                  f'« {_libelle_cadence(cadence)} »)')
     else:
-        motif = f'remplacée par la cadence « {cadence} »'
+        motif = f'remplacée par le suivi « {cadence} »'
     arreter_cadence(lead, user=user, motif=motif, cadences=actives)
 
 
