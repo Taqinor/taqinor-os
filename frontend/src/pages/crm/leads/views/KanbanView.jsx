@@ -226,7 +226,7 @@ export default function KanbanView({
   onToggleSelect,
   onPlanifierRelance,
   onMarkPerdu,
-  // ACVI73 — réponse de `sla-breach` ({ sla_hours, results }), portée par LeadsPage.
+  // ACVI73 — résumé `sla-breach` ({ sla_hours, ids, … }), porté par LeadsPage.
   sla,
   // LB9 — coach d'état vide à DEUX paliers, même idiome que ChartsView
   // (totalLeads/onClearFilters déjà câblés là-bas sur `leads.length`/
@@ -317,7 +317,7 @@ export default function KanbanView({
   }, [pointerCoarse])
   const columns = useMemo(() => groupLeadsByStage(leads, tri), [leads, tri])
   const slaHours = sla?.sla_hours ?? 0
-  const slaIds = useMemo(() => new Set((sla?.results ?? []).map((l) => l.id)), [sla])
+  const slaIds = useMemo(() => new Set(sla?.ids ?? []), [sla])
   const [activeLead, setActiveLead] = useState(null)
 
   // LB10 — repli de colonne PERSISTÉ (localStorage, features/kanban/

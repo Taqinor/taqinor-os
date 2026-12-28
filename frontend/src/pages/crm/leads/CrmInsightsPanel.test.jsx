@@ -39,6 +39,7 @@ vi.mock('../../../api/crmApi', () => ({
       data: {
         sla_hours: 24,
         count: 2,
+        ids: [5, 6],
         results: [
           { id: 5, nom: 'Alami', date_creation: '2026-06-25T10:00:00Z' },
           { id: 6, nom: 'Bennani', date_creation: '2026-06-26T10:00:00Z' },
@@ -49,6 +50,7 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 import crmApi from '../../../api/crmApi'
+import { exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import CrmInsightsPanel, { resetInsightsCache } from './CrmInsightsPanel'
 
 beforeEach(() => { resetInsightsCache() })
@@ -126,5 +128,51 @@ describe('CrmInsightsPanel — LB30 cache session TTL 60s', () => {
     await waitFor(() => expect(crmApi.getObjectifsAttainment).toHaveBeenCalledTimes(2))
     expect(crmApi.getRoiSources).toHaveBeenCalledTimes(2)
     expect(crmApi.getSlaBreach).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('CrmInsightsPanel — retards lus dans le résumé (count + premières lignes)', () => {
+  // La forme vient du contrat serveur ; seuls le nombre et les lignes varient.
+  const resume = (count, nbLignes) => {
+    const [ligne] = exempleContrat('crm', 'lead_sla_resume').results
+    return Promise.resolve({
+      data: {
+        ...exempleContrat('crm', 'lead_sla_resume'),
+        count,
+        ids: Array.from({ length: count }, (_, i) => i + 1),
+        results: Array.from({ length: nbLignes }, (_, i) => (
+          { ...ligne, id: i + 1, nom: `Prospect ${i + 1}` })),
+      },
+    })
+  }
+
+  it('948 retards, 10 lignes servies : « … et 938 autre(s). »', async () => {
+    crmApi.getSlaBreach.mockImplementationOnce(() => resume(948, 10))
+    renderWithStore(<CrmInsightsPanel />)
+    await waitFor(() => expect(screen.getByText('… et 938 autre(s).')).toBeInTheDocument())
+    expect(screen.getByText('948')).toBeInTheDocument()
+    expect(screen.getAllByText(/^Prospect \d+$/)).toHaveLength(10)
+  })
+
+  it('autant de retards que de lignes : pas de « et N autre(s) »', async () => {
+    crmApi.getSlaBreach.mockImplementationOnce(() => resume(10, 10))
+    renderWithStore(<CrmInsightsPanel />)
+    await waitFor(() => expect(screen.getByText('Prospect 10')).toBeInTheDocument())
+    expect(screen.queryByText(/autre\(s\)/)).not.toBeInTheDocument()
+  })
+
+  it('aucun retard : message vide, ni pastille ni « et N autre(s) »', async () => {
+    crmApi.getSlaBreach.mockImplementationOnce(() => resume(0, 0))
+    renderWithStore(<CrmInsightsPanel />)
+    await waitFor(() =>
+      expect(screen.getByText('Aucun lead en retard de premier contact.')).toBeInTheDocument())
+    expect(screen.queryByText(/autre\(s\)/)).not.toBeInTheDocument()
+  })
+
+  it('délai désactivé (contrat vide) : message dédié', async () => {
+    crmApi.getSlaBreach.mockResolvedValueOnce(
+      reponseContrat('crm', 'lead_sla_resume', 'exemple_vide'))
+    renderWithStore(<CrmInsightsPanel />)
+    await waitFor(() => expect(screen.getByText(/SLA désactivé/)).toBeInTheDocument())
   })
 })

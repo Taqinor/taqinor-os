@@ -11,6 +11,7 @@ import reportingApi from '../../../../api/reportingApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
 import { mockMatchMedia } from '../../../../test/matchMedia'
 import paquet from '../../../../../package.json'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -131,6 +132,32 @@ describe('LeadCard — minuteur premier contact, colonne NEW seulement (QX31)', 
 
   it("aucun minuteur hors de l'étape NEW", () => {
     const { container } = monter(lead({ stage: QUOTE_SENT, date_creation: ilYa(12) }))
+    expect(container.querySelector('.kb-sla')).toBeNull()
+  })
+})
+
+describe('Kanban — liseré des retards lu dans le résumé', () => {
+  it('marque les 30 leads de `ids`, pas seulement les 10 lignes servies', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 31 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const ids = leads.slice(0, 30).map((l) => l.id)
+    const sla = {
+      ...exempleContrat('crm', 'lead_sla_resume'),
+      count: ids.length,
+      ids,
+      results: leads.slice(0, 10).map(({ id, nom, date_creation }) => ({ id, nom, date_creation })),
+    }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    expect(container.querySelectorAll('.kb-sla')).toHaveLength(31)
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(30)
+  })
+
+  it('délai désactivé (contrat vide) : aucune carte marquée', () => {
+    const { container } = render(<KanbanView
+      leads={[lead({ stage: NEW_STAGE, date_creation: new Date(Date.now() - 48 * 3600000).toISOString() })]}
+      users={[]} sla={exempleContrat('crm', 'lead_sla_resume', 'exemple_vide')} />)
+    expect(container.querySelector('.kb-card')).not.toBeNull()
     expect(container.querySelector('.kb-sla')).toBeNull()
   })
 })
