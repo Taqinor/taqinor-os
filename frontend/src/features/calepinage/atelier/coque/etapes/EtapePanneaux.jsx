@@ -586,7 +586,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
           <span className="cal-pan-option-ligne" data-zone="cible-en-calcul">calcul en cours</span>
         )}
       </button>}
-      {!sansFacture && ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" />}
+      {!sansFacture && ligneFacture && !partCommune && <PartOmise part={partFacture} cote="facture" replie={tablette} />}
       {!sansFacture && ligneFacture && <PartNonLue part={partFacture} cote="facture" />}
       {posee && <p className="cal-pan-note" data-zone="pose-posee">{posee}</p>}
       {besoin?.auto && <p className="cal-pan-note" data-zone="taille-auto" role="status">{besoin.note}</p>}
@@ -650,7 +650,7 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>
-      {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} />}
+      {ligneMax && <PartOmise part={partMax} cote={partCommune ? 'commune' : 'max'} commune={partCommune} replie={tablette} />}
       {ligneMax && <PartNonLue part={partMax} cote="max" />}
       {/* Lane E9 — la conception a été recalculée depuis l'ouverture : la carte le DIT, jamais en silence.
           ACAL1835 — SOUS les deux cartes de taille : au-dessus, elle poussait « Le plus de panneaux » sous le pied. */}
@@ -818,9 +818,17 @@ function AvisOmbresNonComptees({ manque }) {
 /** F28-3 — la part omise d'une carte de taille : UNE phrase claire sous la carte (une carte est un bouton : la phrase vit à
     côté, jamais dedans), jamais un tiret vide ni une raison repliée. Rien quand la part est lue. Même raison pour les deux
     cartes (`commune`) : dite une seule fois. */
-function PartOmise({ part, cote, commune = false }) {
+function PartOmise({ part, cote, commune = false, replie = false }) {
   if (!part?.motif) return null
   const phrase = commune ? `Les deux cartes : ${part.motif.charAt(0).toLowerCase()}${part.motif.slice(1)}` : part.motif
+  // L93J (ACAL1835) — tablette : jusqu'à sept lignes collées sous la carte ; une seule, la phrase entière au toucher.
+  if (replie && phrase.length > 48) {
+    return (
+      <details className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">
+        <summary>Part de la consommation non calculée : pourquoi ?</summary><p>{phrase}</p>
+      </details>
+    )
+  }
   return <p className="cal-pan-part-omise" data-testid={`cal-panneaux-part-omise-${cote}`} data-zone="part-omise">{phrase}</p>
 }
 

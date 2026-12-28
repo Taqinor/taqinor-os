@@ -10913,3 +10913,38 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse du 28/12/2026 (« Aligner les nouveaux et les brouillons », outil de question)"
     taches: []
+  - id: D-ACAL-417
+    question: "« Envoyer le lien » de l'écran client du téléphone : la tâche dit qu'il partage le lien de proposition existant, « sans nouveau lien ». Constat : quand le devis n'a encore aucun lien, le bouton en crée un. Que doit-il faire ?"
+    options:
+      - cle: creer_le_lien
+        texte: "Créer le lien, comme aujourd'hui : le bouton crée le lien de proposition du devis s'il n'existe pas (le même que « Copier le lien » de la liste des devis), jamais un second lien ; créer ce lien fait passer le devis à « envoyé », comme partout ailleurs"
+      - cle: inactif_sans_lien
+        texte: "Bouton inactif sans lien"
+      - cle: creer_apres_confirmation
+        texte: "Créer après confirmation"
+    reponse: creer_le_lien
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Créer le lien, comme aujourd'hui », outil de question)"
+    taches: [ACAL1314]
+  - id: D-ACAL-418
+    question: "ACAL1307 : une clause du 22/11 dit que `PanneauDocuments.jsx` (891 lignes ce jour-là) « ne grossit pas ». Il en fait 1 301 aujourd'hui (1 320 à la base du lot). Comment traiter cette clause ?"
+    options:
+      - cle: estimation
+        texte: "Estimation, comme les lignes nettes : pour toute la campagne, une clause « tel fichier ne grossit pas » s'écrit en réserve avec les chiffres mesurés et ne bloque plus une coche ; le contrôle automatique de la forme du code reste le garde-fou"
+      - cle: decouper
+        texte: "Découper le fichier"
+    reponse: estimation
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Estimation, comme les lignes nettes », outil de question)"
+    taches: [ACAL1307]
+  - id: D-ACAL-419
+    question: "La maquette et la tâche prévoient une pilule « ● Estimation » sur la carte de production de l'écran client ; l'écran dit « Simulation à jour » une fois la simulation faite. Quel mot le client doit-il voir ?"
+    options:
+      - cle: estimation_maquette
+        texte: "« Estimation », comme la maquette : correction de code due ; ACAL1837 reste non cochée d'ici là"
+      - cle: simulation_a_jour
+        texte: "Garder « Simulation à jour »"
+    reponse: estimation_maquette
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« « Estimation », comme la maquette », outil de question)"
+    taches: [ACAL1837]
