@@ -513,15 +513,15 @@ def refus_reponse_touche(etape, cle):
     if spec is None:
         return f'Réponse inconnue : « {cle} ».'
     if etape.statut != RelanceEtape.Statut.A_FAIRE:
-        return ('Cette touche est déjà traitée : la réponse du client se '
-                'saisit sur une touche encore à faire.')
+        return ('Cette étape est déjà traitée : la réponse du client se '
+                'saisit sur une étape encore à faire.')
     libelle = spec['libelle']
     cadences = spec.get('cadences')
     if cadences is not None and etape.cadence not in cadences:
         if tuple(cadences) == ('apres_devis',):
-            return (f'« {libelle} » ne vaut que sur une touche du suivi de '
+            return (f'« {libelle} » ne vaut que sur une étape du suivi de '
                     'proposition (après envoi du devis).')
-        return (f'« {libelle} » ne vaut pas sur une touche de la cadence '
+        return (f'« {libelle} » ne vaut pas sur une étape du suivi '
                 f'« {etape.cadence} ».')
     # SUIVI-PARCOURS (30/09/2026) — une réponse peut ne valoir que sur
     # certaines ÉTAPES (reconnues par leur CLÉ, jamais leur libellé) ou sur
@@ -538,12 +538,12 @@ def refus_reponse_touche(etape, cle):
     canaux = spec.get('canaux')
     if canaux is not None and etape.canal not in canaux:
         noms = ' ou '.join(RelanceEtape.Canal(c).label for c in canaux)
-        return (f'« {libelle} » ne vaut que sur une touche écrite ({noms}) : '
+        return (f'« {libelle} » ne vaut que sur une étape écrite ({noms}) : '
                 'sur un appel, choisissez « Client joint ».')
     # SUIVI E16 — une réponse réservée aux touches du PROTOCOLE : une étape
     # posée par le moteur (geste de visite, étape de filet) a sa CLÉ.
     if spec.get('barreaux_seulement') and cle_de(etape):
-        return (f'« {libelle} » ne vaut que sur une touche du protocole '
+        return (f'« {libelle} » ne vaut que sur une étape du protocole '
                 '(prise de contact, suivi de proposition, réveil).')
     return None
 
@@ -733,8 +733,8 @@ def _veille_simple(lead, user, cible, quand, *, journaliser=True, note=''):
             kind=LeadActivity.Kind.NOTE,
             body=(PREFIXE_NOTE_VEILLE
                   + f'jusqu’au {deplacee.due_date:%d/%m/%Y} à '
-                  'la demande du client — la cadence reprendra à la touche '
-                  f'« {libelle} », aucune touche ne part d’ici là.'
+                  'la demande du client — le suivi reprendra à l’étape '
+                  f'« {libelle} », aucune étape ne part d’ici là.'
                   + (f' Note : {note}' if note else '')))
     return deplacee
 
@@ -789,8 +789,8 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
             kind=LeadActivity.Kind.NOTE,
             body=(PREFIXE_NOTE_VEILLE
                   + f'demandée jusqu’au {jour:%d/%m/%Y} : plus '
-                  f'd’un mois d’attente, la cadence « {cible.cadence} » est '
-                  f'arrêtée et {suite}.'
+                  f'd’un mois d’attente, le suivi « {cible.cadence} » est '
+                  f'arrêté et {suite}.'
                   + (f' Note : {note}' if note else '')))
     return reveil
 
@@ -833,14 +833,14 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
         suite = 'troisième « plus tard » hors du trimestre : dossier rangé au Froid'
     elif reprise is not None and reprise.pk == etape.pk:
         suite = (f'dossier en veille jusqu’au {reprise.due_date:%d/%m/%Y}, '
-                 'reprise à cette même touche — aucun barreau consommé')
+                 'reprise à cette même étape — aucun barreau consommé')
     elif reprise is not None:
-        suite = (f'plus d’un mois d’attente : la cadence est arrêtée et un '
+        suite = (f'plus d’un mois d’attente : le suivi est arrêté et un '
                  f'réveil est daté du {reprise.due_date:%d/%m/%Y}')
     else:
-        suite = (f'veille demandée jusqu’au {jour_convenu:%d/%m/%Y}, aucune touche à '
+        suite = (f'veille demandée jusqu’au {jour_convenu:%d/%m/%Y}, aucune étape à '
                  'reprendre')
-    corps = (f'Réponse du client sur la touche « {libelle} » : « '
+    corps = (f'Réponse du client sur l’étape « {libelle} » : « '
              f'{spec["note"]} » — {suite}.')
     if body:
         corps += f' {body}'
@@ -1012,18 +1012,18 @@ def repondre_attente_accord(etape, user, quand, *, raison=None, note='',
     jour = quand.astimezone(horaires.CASABLANCA).date()
     if reprise is not None and reprise.pk == etape.pk:
         suite = (f'dossier en veille jusqu’au {reprise.due_date:%d/%m/%Y}, '
-                 'reprise à cette même touche — aucun barreau consommé')
+                 'reprise à cette même étape — aucun barreau consommé')
     elif reprise is not None:
-        suite = (f'plus d’un mois d’attente : la cadence est arrêtée et un '
+        suite = (f'plus d’un mois d’attente : le suivi est arrêté et un '
                  f'réveil est daté du {reprise.due_date:%d/%m/%Y}')
         # CIQ508 — la première touche du réveil daté dit POURQUOI on rappelle
         # (le script `reveil_a1` ne parle plus de « nouveau », CIQ501).
         reprise.note = f'Rappel convenu — {raison_libelle}'
         reprise.save(update_fields=['note'])
     else:
-        suite = (f'veille demandée jusqu’au {jour:%d/%m/%Y}, aucune touche à '
+        suite = (f'veille demandée jusqu’au {jour:%d/%m/%Y}, aucune étape à '
                  'reprendre')
-    corps = (f'Réponse du client sur la touche « {libelle} » : « '
+    corps = (f'Réponse du client sur l’étape « {libelle} » : « '
              f"En attente d'un accord — {raison_libelle} — rappel le "
              f'{jour:%d/%m} » — étiquette « {etiquette} » posée, {suite}.')
     if body:
@@ -1489,8 +1489,8 @@ def refus_piece_recue(etape, type_piece):
     """CAD101 — ``(champ, message)`` si le geste ne vaut pas, sinon ``None``.
     Le message NOMME le champ tel que l'écran l'affiche."""
     if etape.statut != RelanceEtape.Statut.A_FAIRE:
-        return ('etape', '« Pièce reçue » : cette touche est déjà traitée — '
-                'le geste se fait sur une touche encore à faire.')
+        return ('etape', '« Pièce reçue » : cette étape est déjà traitée — '
+                'le geste se fait sur une étape encore à faire.')
     # Audit des cadences (17/11/2026) — un dossier signé ne repart pas vers le
     # devis : refus d'ÉTAT (409, comme une touche déjà traitée).
     if getattr(etape.lead, 'stage', None) == stages.SIGNED:

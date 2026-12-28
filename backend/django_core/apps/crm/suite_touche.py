@@ -1025,7 +1025,7 @@ def _ce_que_la_cloture_trace(cle, etape, lecteur):
 def conditions_de_parcage(etape, *, ordres=None, lecteur=None):
     """D-CADV22-PROMESSE (Reda, 02/11/2026) — ``{cle: phrase}`` pour chaque
     réponse de la DERNIÈRE touche qui n'atteindrait pas la mise au Froid :
-    « 3 appels sur 5 tracés », « Aucune touche tracée ». Vide sinon.
+    « 3 appels sur 5 tracés », « Aucune étape tracée ». Vide sinon.
 
     La règle est celle du parcage (``fiche_funnel.manque_au_parcage``), lue APRÈS
     la clôture que la réponse ferait ; aucune écriture, aucune requête hors d'une
@@ -1067,7 +1067,7 @@ def conditions_de_parcage(etape, *, ordres=None, lecteur=None):
         conditions[cle] = (
             f'{trouves} appel{"s" if trouves > 1 else ""} sur {requis} '
             f'tracé{"s" if trouves > 1 else ""}' if requis
-            else 'Aucune touche tracée')
+            else 'Aucune étape tracée')
     return conditions
 
 

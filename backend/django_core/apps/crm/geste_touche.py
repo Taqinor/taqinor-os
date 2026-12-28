@@ -737,7 +737,7 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
         # sont les données enregistrées qui s'y opposent → 409, et le
         # geste entier est annulé (``_geste_atomique``), plus un 500.
         raise ConflitEtat({'erreurs': {champ: (
-            '« Reporter au » : ce report repousserait les touches '
+            '« Reporter au » : ce report repousserait les étapes '
             'suivantes au-delà de l’an 9999 — choisissez une date '
             'plus proche.')}})
 

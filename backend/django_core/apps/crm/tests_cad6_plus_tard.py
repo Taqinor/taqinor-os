@@ -162,7 +162,7 @@ class PlusTardTests(_Base):
             lead=self.lead, kind=LeadActivity.Kind.APPEL)
         self.assertEqual(ligne.outcome, 'rappel')
         self.assertIn('Plus tard — pas maintenant', ligne.body)
-        self.assertIn('reprise à cette même touche', ligne.body)
+        self.assertIn('reprise à cette même étape', ligne.body)
         self.assertIn('Après les travaux de la cuisine', ligne.body)
 
     def test_la_date_convenue_est_obligatoire_et_nommee(self):

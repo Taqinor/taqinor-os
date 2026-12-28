@@ -1163,7 +1163,7 @@ class PariteFroidRefuseTests(PariteBase):
     def test_deuxieme_affaire_aucune_touche(self):
         suites, conditions = self._codes('deuxieme_appel', 0)
         self.assertEqual(suites[st.CLE_SAUTER], [st.ETAPE_APPEL_AVANT_FROID])
-        self.assertEqual(conditions, {st.CLE_SAUTER: 'Aucune touche tracée'})
+        self.assertEqual(conditions, {st.CLE_SAUTER: 'Aucune étape tracée'})
         # L'appel fait est une touche : celle-là parque.
         self.assertEqual(suites['non_joint'], [st.DERNIERE_FROID_REVEILS])
         self.appels_traces = 0

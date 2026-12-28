@@ -89,7 +89,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -198,7 +198,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -306,7 +306,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -379,7 +379,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -486,7 +486,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -585,7 +585,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -688,7 +688,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -794,7 +794,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -941,7 +941,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {
@@ -1052,7 +1052,7 @@
         "exemple": false,
         "annulation": {
           "possible": false,
-          "motif": "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+          "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
           "jusqu_a": null
         },
         "phrase": {

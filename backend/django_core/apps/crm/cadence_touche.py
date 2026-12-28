@@ -112,7 +112,7 @@ def reprendre_cadence_apres_reouverture(lead, user, *, origine=''):
             company=lead.company, lead=lead,
             kind=LeadActivity.Kind.NOTE,
             body=('Dossier rouvert' + (f' ({origine})' if origine else '')
-                  + ' — cadence de reprise posée.'))
+                  + ' — suivi de reprise posé.'))
     return etapes
 
 
@@ -253,7 +253,7 @@ def marquer_etape_relance(etape, user, statut, note='', outcome='',
     # est un RANG dans la cadence et non plus un délai en jours (la touche 2
     # de la prise de contact tombe à J0 + 3 minutes, pas à J+2).
     corps = (f'{prefixe_activite_touche(etape)} '
-             f'({canal_affiche}, cadence '
+             f'({canal_affiche}, suivi '
              f'{etape.cadence}) marquée {verbe}.')
     # CAD44 — une touche faite AVANT son échéance le dit dans le journal (sa
     # date réelle est `traite_le`) ; ce n'est pas une faute d'adhérence.
@@ -576,12 +576,12 @@ def _defaire_avance_funnel(lead, user, mouvements, *, debut, fin, cloture):
         field='stage', field_label='Étape',
         old_value=stages.STAGE_LABELS.get(ancien, ancien),
         new_value=stages.STAGE_LABELS.get(cible, cible),
-        body='annulation de touche — avance automatique défaite')
+        body='annulation d’un geste — avance automatique défaite')
     return ancien, cible
 
 
 _PHRASE_RIEN_A_ANNULER = (
-    "Cette touche n'a pas été traitée par quelqu'un : il n'y a rien "
+    "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien "
     'à annuler.')
 
 
@@ -638,14 +638,14 @@ def _motif_de_la_touche(etape):
         return 'statut', _PHRASE_RIEN_A_ANNULER
     if etape.traite_le is None:
         return 'traite_le', (
-            "Cette touche ne porte pas d'horodatage de traitement : son "
+            "Cette étape ne porte pas d'horodatage de traitement : son "
             "annulation ne peut pas être bornée aux "
             f'{ANNULATION_TOUCHE_HEURES} h.')
     if (timezone.now() - etape.traite_le
             > datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)):
         return 'traite_le', (
-            f'Passé {ANNULATION_TOUCHE_HEURES} h, une touche traitée ne '
-            "s'annule plus. Relancez la cadence depuis la fiche.")
+            f'Passé {ANNULATION_TOUCHE_HEURES} h, une étape traitée ne '
+            "s'annule plus. Relancez le suivi depuis la fiche.")
     return None
 
 
@@ -653,12 +653,12 @@ def _motif_du_lead(lead):
     """Les refus qui tiennent à l'état de la fiche."""
     if lead.is_archived:
         return 'lead', (
-            'Ce lead est archivé : restaurez-le avant d\'annuler une touche '
-            'de son plan.')
+            'Ce lead est archivé : restaurez-le avant d\'annuler une étape '
+            'de son suivi.')
     if lead.perdu:
         return 'lead', (
             'Ce lead est marqué perdu : rouvrez-le avant d\'annuler une '
-            'touche de son plan.')
+            'étape de son suivi.')
     if lead.ne_plus_contacter:
         # CAD5 — rouvrir des touches sur un client qui a demandé qu'on ne le
         # contacte plus violerait la garde dure (loi 09-08 art. 9 al. 2).
@@ -666,10 +666,10 @@ def _motif_du_lead(lead):
         # retour arrière de touche.
         return 'lead', (
             'Ce lead est marqué « Ne plus contacter » : décochez la case sur '
-            'la fiche avant d\'annuler une touche de son plan.')
+            'la fiche avant d\'annuler une étape de son suivi.')
     if lead.stage == stages.SIGNED:
         return 'lead', (
-            'Ce lead est signé : les touches de son plan ne se rouvrent plus.')
+            'Ce lead est signé : les étapes de son suivi ne se rouvrent plus.')
     return None
 
 
@@ -681,17 +681,17 @@ def _motif_des_effets(lead, effets):
     if (effets.reveil_ne()
             or any(_stage_depuis_libelle(m.new_value) == stages.COLD for m in mouvements)):
         return 'statut', (
-            'Cette touche a clôturé la cadence : le dossier est parti au '
-            'froid. Utilisez « Relancer la cadence » sur la '
-            'fiche plutôt que cette annulation.')
+            'Cette étape a clôturé le suivi : le dossier est parti au '
+            'froid. Relancez le suivi depuis la fiche plutôt que cette '
+            'annulation.')
     if effets.nee_traitee():
         return 'statut', (
-            "L'étape programmée par cette touche a déjà été traitée : "
-            "annuler celle-ci n'est plus possible.")
+            "L'étape programmée par ce geste a déjà été traitée : "
+            "annuler celui-ci n'est plus possible.")
     if any(_stage_depuis_libelle(m.new_value) == stages.QUOTE_SENT
            for m in mouvements):
         return 'statut', (
-            "Cette touche a acté l'envoi du devis (le lead est passé « "
+            "Cette étape a acté l'envoi du devis (le lead est passé « "
             f'{stages.STAGE_LABELS[stages.QUOTE_SENT]} ») : cet effet ne se '
             'défait pas ici.')
     if mouvements:
@@ -699,7 +699,7 @@ def _motif_des_effets(lead, effets):
         if arrivee is not None and lead.stage != arrivee:
             return 'lead', (
                 "L'étape du lead a changé depuis : l'avance produite par "
-                'cette touche ne peut plus être défaite.')
+                'cette étape ne peut plus être défaite.')
     return None
 
 
@@ -789,16 +789,16 @@ def annuler_touche_relance(etape, user):
         # JAMAIS un prénom en dur : l'auteur vient de la variable `user`.
         qui = nom_affiche(user) or 'système'
         morceaux = [
-            f'Annulation par {qui} : touche « {libelle} » '
-            f'({etape.get_canal_display()}, cadence {etape.cadence}) remise '
+            f'Annulation par {qui} : étape « {libelle} » '
+            f'({etape.get_canal_display()}, suivi {etape.cadence}) remise '
             f'à faire au {etape.due_date:%d/%m/%Y}.']
         if restaurees:
             morceaux.append(
-                f'{restaurees} touche(s) remise(s) à faire '
-                "(arrêt de cadence défait).")
+                f'{restaurees} étape(s) remise(s) à faire '
+                "(arrêt du suivi défait).")
         if supprimees:
             morceaux.append(
-                'Étape(s) programmée(s) par cette touche retirée(s) : '
+                'Étape(s) programmée(s) par ce geste retirée(s) : '
                 + ', '.join(f'« {s} »' for s in supprimees) + '.')
         if mouvement_defait:
             ancien, cible = mouvement_defait
