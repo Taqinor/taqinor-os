@@ -547,7 +547,9 @@ class R27FactureCorrigeeApresLaSimulationTest(
         reponse = self._api(user).get('/api/django/ventes/conception/%d/' % lead.pk)
         self.assertEqual(reponse.status_code, 200, reponse.data)
         tables = {option: table for option, table in reponse.data['valeurs'].items() if 'payback' in table}
-        self.assertTrue(tables, reponse.data)
+        # L93F-14 — ce devis ne vend que l'option « avec » : aucun retour pour l'autre (hier : son prix sans batterie).
+        self.assertIsNone(tables.pop('sans')['payback']['valeur'])
+        self.assertEqual(list(tables), ['avec'], reponse.data)
         return reponse.data, tables
 
     @staticmethod
