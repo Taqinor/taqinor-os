@@ -1,5 +1,22 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## ACAL2181 : `BarreProjet.test.jsx`, bloc « CALX387 … », inchangé et vert
+
+Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `frontend` :
+`npx vitest run src/features/calepinage/atelier/coque/BarreProjet.test.jsx --reporter=verbose` (code de sortie 0)
+
+```
+ ✓ src/features/calepinage/atelier/coque/BarreProjet.test.jsx > BarreProjet — R26-6 : le bandeau ne déborde jamais > CALX387 : un motif au repos ne chasse pas Guidé | Expert > au bureau (plancher posé) : aucun menu « Plus », « Expert » reste dans le bandeau 18ms
+ ✓ src/features/calepinage/atelier/coque/BarreProjet.test.jsx > BarreProjet — R26-6 : le bandeau ne déborde jamais > CALX387 : un motif au repos ne chasse pas Guidé | Expert > sans plancher (sous 1 024 px) : le repli est celui d’avant 22ms
+
+ Test Files  1 passed (1)
+      Tests  117 passed (117)
+   Start at  14:58:35
+   Duration  8.20s (transform 3.40s, setup 105ms, import 2.54s, tests 4.95s, environment 488ms)
+```
+
+117 tests : 117 verts, 0 rouge. **Inchangé** : le bloc « CALX387 : un motif au repos ne chasse pas Guidé | Expert » (36 lignes) est identique à celui de la base commune avec `main` (`diff` vide). Le reste du fichier a changé dans `fc2a5cbf69` et `570ca11416`.
+
 **Fait à cette poussée : Q6 (en entier).** Déjà poussés : Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
