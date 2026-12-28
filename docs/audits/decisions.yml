@@ -8197,7 +8197,7 @@ decisions:
         texte: "Garder les deux"
     reponse: rapport_d_etude
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2147 : 75a725afe6), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2147, ACAL2149]
   - id: D-ACAL-311
     question: "Option « avec batterie » : un seul calcul ou deux ?"
@@ -8208,7 +8208,7 @@ decisions:
         texte: "Garder le calcul du moteur du devis en plus"
     reponse: un_seul_calcul
     date: "2026-12-21"
-    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres, rien construit : seule la commande de liste en lecture seule existe"
+    source: "fondateur (Reda), campagne arrêtée au lot 68 (20/12/2026), six réponses inscrites le 21/12/2026 dans `docs/claude-memory/calepinage-decisions-fondateur.md` ; change des chiffres ; construit depuis au lot 69 (ACAL2148 : 8b8a4a01a4 et suite), pour les brouillons ; la liste reste à montrer au fondateur"
     taches: [ACAL2148, ACAL2149]
   - id: D-ACAL-312
     question: "Panneau et onduleur incompatibles : que fait la génération du devis ?"
@@ -8397,8 +8397,8 @@ decisions:
         texte: "Le plafond est relevé"
     reponse: replier_derriere_plus
     date: "2026-12-23"
-    source: "décision prise par l'orchestrateur en l'absence du fondateur (23/12/2026, lot 73), à confirmer, réversible ; code : frontend, atelier/coque/BarreProjet.jsx, etapes/EtapePanneaux.jsx, useTablette.js ; commit c9648f8255"
-    taches: []
+    source: "prise par l'orchestrateur le 23/12/2026 (lot 73), CONFIRMÉE par le fondateur le 28/12/2026 (« Oui, voulu », outil de question, transmise par la session de l'orchestrateur) : à la tablette 1180 × 820, les boutons secondaires de l'étape Toit vont dans « Plus » ; code : frontend, atelier/coque/BarreProjet.jsx, etapes/EtapePanneaux.jsx, useTablette.js ; commit c9648f8255"
+    taches: [ACAL1809]
   - id: D-ACAL-329
     question: "Niveau de rendu des documents à la livraison (production à 2, le niveau 3 jamais livré) : quel niveau ?"
     options:
@@ -10500,6 +10500,50 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, message du 27/12/2026 (« Tick at Déposé »)"
     taches: []
+  - id: D-CHL5-100
+    question: "Qui peut retirer une photo de la fiche d'un chantier (vers la corbeille) ?"
+    options:
+      - cle: directeur_admin
+        texte: "Le Directeur et l'Administrateur seulement"
+      - cle: avec_responsable
+        texte: "Le Responsable aussi"
+    reponse: directeur_admin
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep Directeur + Admin (Recommended) »)"
+    taches: []
+  - id: D-CHL5-101
+    question: "La photo libre d'une intervention et le mémo vocal sont-ils détruits ou mis à la corbeille ?"
+    options:
+      - cle: corbeille
+        texte: "Les deux partent à la corbeille, rien n'est détruit"
+      - cle: destruction
+        texte: "Ils restent réellement supprimés"
+    reponse: corbeille
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Send both to the trash (Recommended) »)"
+    taches: []
+  - id: D-CHL5-102
+    question: "Admin Ventes peut-il gérer la fiche d'un chantier ?"
+    options:
+      - cle: lecture
+        texte: "Non, lecture seule"
+      - cle: gestion
+        texte: "Oui, comme le Responsable"
+    reponse: lecture
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Keep read-only (Recommended) »)"
+    taches: []
+  - id: D-CHL5-103
+    question: "Comment fermer les quatre tâches non jouables sur la pile de revue (ACHT1921, ACHT1932, ACHT1940, ACHT2025) ?"
+    options:
+      - cle: prod_apres_deploy
+        texte: "Lecture seule sur l'ERP réel après le deploy du fondateur"
+      - cle: ouvertes
+        texte: "Les laisser ouvertes"
+    reponse: prod_apres_deploy
+    date: "2026-12-27"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 27/12/2026 (« Check on prod after deploy (Recommended) »)"
+    taches: []
   - id: D-ACAL-384
     question: "Les 12 barres mensuelles d'un devis résidentiel dont la pose n'est pas simulée"
     options:
@@ -10608,7 +10652,7 @@ decisions:
         texte: "Non : un pourcentage est exigé à chaque étape"
     reponse: accepter
     date: "2026-12-27"
-    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente ») ; aucun code changé"
+    source: "fondateur, réponse directe à la session cloud A du 27/12/2026 (« Accepter cette attente »), confirmée le 28/12/2026 (« Accepter l'attente », outil de question, transmise par la session de l'orchestrateur) : l'écran dit l'attente, jamais d'estimation ; aucun code changé"
     taches: [ACAL1917]
   - id: D-ACAL-394
     question: "Pompage sans aucun pan dessiné, fiche du lead avec une autre pente : sur quel plan calculer le m³/jour ? (précise D-ACAL-390)"
@@ -10632,3 +10676,58 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, 27/12/2026 (« Juger chaque ligne »), transmise par la session de l'orchestrateur ; renverse D-ACAL-365 sur ce point"
     taches: [ACAL2173]
+  - id: D-ACAL-396
+    question: "ACAL2024, ACAL1612 et ACAL2025 : leurs textes sont périmés, faut-il les réécrire comme proposé au rapport du lot 93 ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : les réécritures du rapport remplacent les textes ; aucune tâche n'est cochée, elles sont jugées à l'écran sur le nouveau texte"
+      - cle: garder
+        texte: "Non : les textes d'origine restent"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur ; la preuve en direct sans numéro de dossier (faite pour ACAL2025) étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, à confirmer par le fondateur"
+    taches: [ACAL1612, ACAL2024, ACAL2025]
+  - id: D-ACAL-397
+    question: "ACAL1951, remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) : comment la fermer ?"
+    options:
+      - cle: fermer_remplacee
+        texte: "La fermer comme remplacée, sans la dire prouvée à l'écran"
+      - cle: garder_ouverte
+        texte: "La garder ouverte jusqu'à une preuve à l'écran"
+    reponse: fermer_remplacee
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« La fermer comme remplacée », outil de question), transmise par la session de l'orchestrateur ; précise D-ACAL-255 ; forme : « BLOCKED: sans objet », comme ASAV72, sans coche"
+    taches: [ACAL1951]
+  - id: D-ACAL-398
+    question: "ACAL1806 et ACAL1839 : le test utilisateur de la partie 2 est-il encore exigé ?"
+    options:
+      - cle: renoncer
+        texte: "Non : la clause est retirée, les deux tâches restent ouvertes pour leurs autres clauses"
+      - cle: exiger
+        texte: "Oui : il reste dû avant toute coche"
+    reponse: renoncer
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Y renoncer », outil de question), transmise par la session de l'orchestrateur ; étendue à ACAL1726 et ACAL1834 à ACAL1838, qui portent la même clause : lecture de l'orchestrateur, à confirmer par le fondateur au prochain bilan"
+    taches: [ACAL1726, ACAL1806, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838, ACAL1839]
+  - id: D-ACAL-399
+    question: "Révision d'un devis qui retire une ligne en double : le nouveau montant est-il annoncé avant ou après la création du brouillon ?"
+    options:
+      - cle: apres_creation
+        texte: "Après, comme aujourd'hui : la fenêtre annonce le montant une fois le brouillon créé"
+      - cle: avant_creation
+        texte: "Avant : le montant est annoncé, puis le brouillon est créé"
+    reponse: apres_creation
+    date: "2026-12-28"
+    source: "fondateur, 28/12/2026 (« Garder ainsi », outil de question), transmise par la session de l'orchestrateur ; rien à construire"
+    taches: []
+  - id: D-ACAL-400
+    question: "Tâches d'écran « à la maquette » (ACAL1833 à ACAL1838, ACAL1307, ACAL1726) : quel verdict permet de les cocher ?"
+    options:
+      - cle: attendre_fidele
+        texte: "FIDÈLE seulement ; la branche « OU écarts listés et chiffrés » de leur texte ne suffit plus"
+      - cle: ecarts_listes
+        texte: "FIDÈLE, ou des écarts listés et chiffrés"
+    reponse: attendre_fidele
+    date: "2026-12-27"
+    source: "fondateur, 27/12/2026 (« Attendre fidèle », outil de question), transmise par la session de l'orchestrateur ; les huit lignes du plan ne sont pas réécrites, cette décision prime sur leur texte"
+    taches: [ACAL1307, ACAL1726, ACAL1833, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838]

@@ -609,15 +609,9 @@ describe('lexique du suivi — aucun mot interne à l’écran', () => {
     expect(fautifs(libellesDuParcours())).toEqual(CONSTAT_PARCOURS)
   })
 
-  it('les phrases de suite_phrases.json : constat', () => {
-    // Liste fermée : elle échoue si elle grossit ou si une entrée est corrigée.
-    const CONSTAT_PHRASES = [
-      'derniere_froid_reveils', 'etape_devis_modifie', 'etape_rappel_convenu_a_la_date',
-      'journal_sans_effet', 'suite_si_plus_rien_ouvert', 'touche_suivante',
-      'touche_suivante_a_la_date', 'veille_meme_touche',
-    ]
+  it('les phrases de suite_phrases.json n’emploient aucun mot interne', () => {
     const codes = Object.keys(PHRASES.effets)
-      .filter((code) => emploieMotInterdit(PHRASES.effets[code])).sort()
-    expect(codes).toEqual(CONSTAT_PHRASES)
+    expect(codes.length).toBeGreaterThan(8)
+    expect(codes.filter((code) => emploieMotInterdit(PHRASES.effets[code]))).toEqual([])
   })
 })

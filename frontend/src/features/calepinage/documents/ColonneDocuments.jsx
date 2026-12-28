@@ -1,14 +1,13 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link, useInRouterContext, useNavigate, useSearchParams } from 'react-router-dom'
-import { Download, Info } from 'lucide-react'
+import { ArrowDownToLine, Info } from 'lucide-react'
 import { formaterHeureBrouillon } from '../atelier/contexteAtelier'
 import usePeutGenererDevis from '../usePeutGenererDevis'
 import { DELAI_PREPARATION_LONGUE_MS, MINUTES_DE_DELAI } from './telechargement'
 import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
-import { CARTE_PAR_DEFAUT } from './cartesGuide'
+import { avisLuDansLApercu, CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
-import { useModeExpert } from '../atelier/modeExpert'
 import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
@@ -133,23 +132,32 @@ function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
   return etat
 }
 
-export function AvisDeCarte({ carte }) {
+/** L93 (ACAL1834) — sur la carte du Guidé, un avis qui a son geste (facteur CO₂, « Affecter les chaînes », « Choisir le
+    module… ») ou sa mention (conception en recalcul) tient sur UNE ligne : ce geste ou cette mention. La phrase servie reste lue par un lecteur d'écran, en info-bulle, et s'écrit entière dans la
+    colonne d'aperçu quand la carte est ouverte. */
+export function AvisDeCarte({ carte, court = false }) {
   return (
     <>
-      {carte?.avis ? (
+      {court && avisLuDansLApercu(carte) ? (
+        <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`} title={carte.avis}>
+          <span className="sr-only">{carte.avis} </span>
+          <LienDAvis lien={carte.avisLien} testId={`cal-docs-avis-lien-${carte.cle}`} />
+          {carte.mention ? <span data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</span> : null}
+        </p>
+      ) : carte?.avis ? (
         <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`}>
           {carte.avis} <LienDAvis lien={carte.avisLien} testId={`cal-docs-avis-lien-${carte.cle}`} />
         </p>
       ) : null}
       <AffecterSiRoutee carte={carte} />
-      {carte?.mention ? (
+      {carte?.mention && !(court && carte.avis) ? (
         <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
       ) : null}
     </>
   )
 }
 
-function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFond, erreurs, onChoisir, onTelecharger }) {
+function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreurs, onChoisir, onTelecharger }) {
   const { disponible } = carte
   // Lot 69 — une préparation qui dure : au-delà du délai, la carte le dit et propose de relancer (pièces `documents/` seulement).
   const [longue, setLongue] = useState(false)
@@ -160,7 +168,6 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
     return () => { clearTimeout(minuterie); setLongue(false) }
   }, [preparation])
   const etat = etatSelonLesControles(etatDeLaCarte(carte), controles)
-  const destinataire = publicDeLaPiece(carte.livre || carte.code, publics) // D107-9 — le public de ce que la carte LIVRE
   return (
     <article data-testid="cal-docs-carte" data-document={carte.cle} data-disponible={disponible ? 'oui' : 'non'}
       data-choisie={choisie ? 'oui' : 'non'} className="cdoc-carte">
@@ -171,22 +178,14 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
         </button>
         <p className="cdoc-carte-description">
           {insecable(carte.description)}
-          {destinataire ? <> <span className="cdoc-carte-public" data-testid={`cal-docs-public-${carte.cle}`}>{insecable(destinataire)}.</span></> : null}
         </p>
         <div className="cdoc-carte-etat">
-          <span className="cdoc-pastille" data-ton={etat.ton} data-testid={`cal-docs-pastille-${carte.cle}`}>
+          <span className="cdoc-pastille" data-ton={etat.ton} data-point={etat.point ? 'oui' : undefined} data-testid={`cal-docs-pastille-${carte.cle}`}>
             <span className="cdoc-pastille-point" aria-hidden="true" />
-            {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>{etat.texte}</GesteLever> : etat.texte}
+            {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>À régler<span className="sr-only"> avant l’envoi</span>{` : ${etat.point.libelle}`}</GesteLever> : etat.texte}
           </span>
-          {carte.livre ? (
-            // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
-            <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
-              data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
-              Plan de câblage
-            </button>
-          ) : null}
         </div>
-        <AvisDeCarte carte={carte} />
+        <AvisDeCarte carte={carte} court />
         {etat.echec ? (
           <>
             <p className="cdoc-carte-motif" role="alert">{etat.echec.message}</p>
@@ -219,7 +218,7 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
       <button type="button" className="cdoc-icone" disabled={!disponible || enCours} aria-busy={enCours || undefined}
         aria-label={`Télécharger : ${carte.titre}`} title="Télécharger"
         data-testid={`cal-docs-telecharger-${carte.cle}`} onClick={() => onTelecharger(carte)}>
-        <Download size={20} aria-hidden="true" />
+        <ArrowDownToLine size={20} aria-hidden="true" />
       </button>
     </article>
   )
@@ -228,7 +227,6 @@ function Carte({ calepinageId, carte, publics, controles, choisie, enCours, enFo
 export default function ColonneDocuments({
   calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics,
 }) {
-  const [expert, basculerExpert] = useModeExpert()
   const lecture = useEtatLecturePret(calepinageId)
   const colonne = useLectureDeLaColonne(calepinageId)
   const lus = usePointsBloquants(calepinageId)
@@ -257,12 +255,6 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
-        {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. B74 : en tête, les cinq cartes
-            se partagent toute la hauteur, comme la maquette. */}
-        {!expert && cartes.length > 0 && (
-          <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)} className="cdoc-sous cdoc-lien focus-ring"
-            title="Voir les autres documents, classés par destinataire (mode Expert)">Voir les autres (Expert)</button>
-        )}
         {devisEnvoye}
       </div>
       {cartes.length === 0 ? (
@@ -273,10 +265,11 @@ export default function ColonneDocuments({
       ) : (
         <div className="cdoc-docs-corps">
           <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
-            onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} />
+            onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} avisEntier={avisLuDansLApercu(choisie)}
+            destinataire={publicDeLaPiece(choisie.livre || choisie.code, publics) /* D107-9 — le public de ce que la carte LIVRE */} />
           <div className="cdoc-cartes">
             {cartes.map((carte) => (
-              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} publics={publics} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
+              <Carte key={carte.cle} calepinageId={calepinageId} carte={carte} controles={controles} choisie={carte.cle === choisie.cle} enCours={enCoursDe(carte)} enFond={enFondDe(carte)}
                 erreurs={erreursDe(carte)} onChoisir={setCleChoisie} onTelecharger={onTelecharger} />
             ))}
           </div>

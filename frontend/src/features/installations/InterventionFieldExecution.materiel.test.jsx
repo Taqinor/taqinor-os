@@ -249,8 +249,8 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
         detail: 'Intervention terminée : indiquez le motif de la suppression.' } } })
       .mockResolvedValueOnce({ data: null })
     render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
-    await user.click(await screen.findByTitle('Supprimer la photo'))
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await user.click(await screen.findByTitle('Mettre la photo à la corbeille'))
+    await user.click(await screen.findByRole('button', { name: 'Mettre à la corbeille' }))
     expect(await screen.findByText(
       'Intervention terminée : indiquez le motif de la suppression.')).toBeInTheDocument()
     await user.type(screen.getByLabelText('Motif de la suppression'), 'Doublon')
@@ -265,7 +265,7 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     const image = { id: 22, url: 'http://x/t.jpg', filename: 't.jpg', mime: 'image/jpeg', created_at: null }
     api.getPhotos.mockResolvedValue({ data: { groupes: {}, autres: [{ cle: 'vieux', photos: [son] }], sans_creneau: [son, image], obligatoires_manquants: [] } })
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    expect(await screen.findByRole('button', { name: 'Supprimer la photo t.jpg' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Mettre la photo t.jpg à la corbeille' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /m\.wav/ })).toBeNull()
   })
 
@@ -273,12 +273,12 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
     api.getPhotos.mockResolvedValue({ data: { groupes: {}, obligatoires_manquants: [], autres: [{ cle: 'chantier_nettoye', libelle: 'chantier_nettoye',
       photos: [{ id: 23, url: 'http://x/n.jpg', filename: 'n.jpg', mime: 'image/jpeg', created_at: null, peut_supprimer: true }] }] } })
     render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter></ConfirmProvider>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la photo n.jpg' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Mettre la photo n.jpg à la corbeille' }))
     expect(await screen.findByText(/Chantier nettoyé/)).toBeInTheDocument()
     expect(screen.queryByText(/chantier_nettoye/)).toBeNull()
   })
 
-  it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Supprimer » supprime et le dit', async () => {
+  it('la corbeille demande d’abord ; « Garder » ne supprime rien, « Mettre à la corbeille » le fait et le dit', async () => {
     const user = userEvent.setup()
     const native = vi.spyOn(window, 'confirm')
     const onChanged = vi.fn()
@@ -289,17 +289,17 @@ describe('PhotosPanel — suppression avec motif (ACHT117)', () => {
         { id: 9, url: 'http://x/p.jpg', filename: 'p.jpg', created_at: '2026-12-25T08:12:00Z' }] }] },
       autres: [], obligatoires_manquants: [] } })
     render(<ConfirmProvider><MemoryRouter><PhotosPanel intervention={{ id: 11 }} onChanged={onChanged} /></MemoryRouter></ConfirmProvider>)
-    await user.click(await screen.findByTitle('Supprimer la photo'))
-    expect(await screen.findByText(/^Photo « Toit » du 25\/12\/2026/)).toBeInTheDocument()
+    await user.click(await screen.findByTitle('Mettre la photo à la corbeille'))
+    expect(await screen.findByText(/^Photo « Toit » du 25\/12\/2026.*Elle part à la corbeille : elle peut être restaurée pendant 30 jours/)).toBeInTheDocument()
     expect(api.supprimerPhoto).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Garder' }))
-    await waitFor(() => expect(screen.queryByText('Supprimer cette photo ?')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByText('Mettre cette photo à la corbeille ?')).not.toBeInTheDocument())
     expect(api.supprimerPhoto).not.toHaveBeenCalled()
-    await user.click(screen.getByTitle('Supprimer la photo'))
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await user.click(screen.getByTitle('Mettre la photo à la corbeille'))
+    await user.click(await screen.findByRole('button', { name: 'Mettre à la corbeille' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
     expect(api.supprimerPhoto.mock.calls).toEqual([[11, 9, '']])
-    expect(toasts.success).toHaveBeenCalledWith('Photo supprimée.')
+    expect(toasts.success).toHaveBeenCalledWith('Photo mise à la corbeille.')
     expect(native).not.toHaveBeenCalled()
     native.mockRestore()
   })
@@ -828,7 +828,7 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
     // Tour 2 — chaque photo UNE fois, donc une seule corbeille par photo.
     for (const n of ['p1.jpg', 'p2.jpg']) {
       expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
-      expect(screen.getAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: `Mettre la photo ${n} à la corbeille` })).toHaveLength(1)
     }
   })
 
@@ -841,7 +841,7 @@ describe('PhotosPanel — verdict P4 n°1 (G4)', () => {
     // Toutes se voient ; seules la permise et celle sans drapeau (ancienne réponse) se suppriment.
     for (const [n, corbeilles] of [['p1.jpg', 0], ['p2.jpg', 0], ['p3.jpg', 1], ['p4.jpg', 1]]) {
       expect(await screen.findAllByRole('button', { name: `Voir la photo ${n}` })).toHaveLength(1)
-      expect(screen.queryAllByRole('button', { name: `Supprimer la photo ${n}` })).toHaveLength(corbeilles)
+      expect(screen.queryAllByRole('button', { name: `Mettre la photo ${n} à la corbeille` })).toHaveLength(corbeilles)
     }
   })
 })
@@ -857,17 +857,17 @@ describe('D-CHL5-96 — photo portée par un PV signé', () => {
 
   it('l’équipe : bouton éteint, la raison écrite ; la photo libre garde sa corbeille', async () => {
     ouvrir(false)
-    const bouton = await screen.findByRole('button', { name: 'Supprimer la photo r.jpg' })
+    const bouton = await screen.findByRole('button', { name: 'Mettre la photo r.jpg à la corbeille' })
     expect(bouton).toBeDisabled()
     expect(bouton).toHaveAccessibleDescription(RAISON)
     expect(screen.getAllByText(RAISON)).toHaveLength(1)
-    expect(screen.getByRole('button', { name: 'Supprimer la photo l.jpg' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Mettre la photo l.jpg à la corbeille' })).toBeEnabled()
   })
 
   it('le Directeur : bouton actif, la fenêtre dit la corbeille, jamais l’effacement', async () => {
     ouvrir(true)
-    await userEvent.click(await screen.findByRole('button', { name: 'Supprimer la photo r.jpg' }))
-    expect(await screen.findByText(/Elle ira à la corbeille/)).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Mettre la photo r.jpg à la corbeille' }))
+    expect(await screen.findByText(/Elle part à la corbeille/)).toBeInTheDocument()
     expect(screen.queryByText(/effacée définitivement/)).toBeNull()
     expect(screen.queryByText(RAISON)).toBeNull()
   })
@@ -967,7 +967,7 @@ describe('PhotosPanel — P410-02 / P410-03', () => {
     api.getPhotos.mockResolvedValue(photos)
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(<MemoryRouter><PhotosPanel intervention={{ id: 11 }} /></MemoryRouter>)
-    await user.click(await screen.findByRole('button', { name: 'Supprimer la photo p.jpg' }))
+    await user.click(await screen.findByRole('button', { name: 'Mettre la photo p.jpg à la corbeille' }))
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(confirm.mock.calls[0][0]).toContain('« Toit » de Rachid Tazi : p.jpg')
     expect(api.supprimerPhoto).not.toHaveBeenCalled()

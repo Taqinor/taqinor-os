@@ -1149,7 +1149,7 @@ describe('ToitureDesign — PV21 / ACAL37 : enregistrer la conception', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Réviser (nouvelle version)' }))
     await waitFor(() => expect(ventesApi.reviserDevis)
-      .toHaveBeenCalledWith(String(DEVIS_ID)))
+      .toHaveBeenCalledWith(String(DEVIS_ID), undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     expect(navigateMock).toHaveBeenCalledWith('/ventes/devis/777/design')
   })
 

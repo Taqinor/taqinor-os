@@ -15,6 +15,7 @@ export interface MesuresPanVide {
   largeurPanM: number; retraitM: number | null; coteCourtM: number; coteLongM: number;
   aireM2: number; surfacePosableM2: number; candidats: number; seuil: number | null; ecartes: number;
   anneauVide?: boolean; // ACAL1966 — l'anneau posable est vide (la largeur citée est alors celle du pan)
+  vuDuCiel?: boolean; // L92M (M6) — pan en pente : cotes du contour et du module mesurées vues du ciel
   retraitsAretesM?: number[]; // ACAL1966 — retraits d'arête appliqués (m, par rang), lus seulement si l'anneau est vide
 }
 
@@ -88,7 +89,7 @@ export function autreSensDe(pack: { portrait: PanelGrid; landscape: PanelGrid },
 const decimales = (a: number, b: number): number => (fr(a) === fr(b) ? 3 : 2);
 function demandeDuModule(m: MesuresPanVide, utile: number): string {
   const d = decimales(utile, m.coteCourtM);
-  const demande = `, et le panneau en demande au moins ${fr(m.coteCourtM, d)} m (son petit côté)`;
+  const demande = `, et le panneau en demande au moins ${fr(m.coteCourtM, d)} m (son petit côté${m.vuDuCiel ? ', vu du ciel' : ''})`;
   if (m.largeurPanM < m.coteCourtM) return `${demande} ; même sans retrait ce pan est trop étroit : il faudrait un panneau plus étroit`;
   const max = Math.floor(((m.largeurPanM - m.coteCourtM) / 2) * 100) / 100;
   return `${demande} ; sur cette largeur le retrait ne doit pas dépasser ${fr(max)} m, ou il faut un panneau plus étroit`;
@@ -162,6 +163,25 @@ export function motifPenteNord(nordique: boolean, poses: number, besoin: number,
     mesures: { azimutDeg: azimut, penteDeg: pente } };
 }
 
+/** L92M (M6) — les mesures d'un pan EN PENTE vide : le contour, la largeur utile et le module sont vus du ciel (le petit côté
+ *  s'y raccourcit avec la pente : le moins qu'il lui faille, dans le meilleur des sens) — un retrait n'est jamais accusé à tort. */
+export function mesurerPenteVide(pack: PackResult, retraitM: number, module: Panel2Module, contour: readonly LngLat[],
+  retraitsParAreteM?: Readonly<Record<number, number>>): MesuresPanVide {
+  const vu = { ...module, courtM: module.courtM * Math.cos((pack.tiltDeg * Math.PI) / 180) };
+  return { ...mesurerPanVide(pack, pack.best, retraitM, vu, null, contourPanENU(contour), retraitsParAreteM), coteLongM: module.longM, vuDuCiel: true };
+}
+
+/** L92M (M6) — la cause d'un pan en pente vide : tourné au nord (ACAL1970), sinon MESURÉE comme en toit plat dès que rien n'y tient
+ *  (le retrait et ses mètres, les obstacles, le module). `range` part au document (besoin fixé seulement, ACAL549) ; `montre` est dite. */
+export function motifsEnPente(panId: string | null | undefined, o: { nordique: boolean; poses: number; tient: number; besoin: number;
+  azimutDeg: number; penteDeg: number; mesures: () => MesuresPanVide }): { range: MotifPanVide | null; montre: MotifPanVide | null } {
+  const nord = (besoin: number) => motifPenteNord(o.nordique, o.poses, besoin, o.azimutDeg, o.penteDeg);
+  const mesure = !o.nordique && o.poses === 0 && o.tient === 0 && posesTenues() === 0 ? causeDuPanVide(o.mesures()) : null;
+  const vide = mesure && (mesure.code !== 'inconnue' || estTraceTropGrand(mesure)) ? mesure : null;
+  const range = noterMotifPanVide(panId, nord(o.besoin) ?? (o.besoin > 0 && !estTraceTropGrand(vide) ? vide : null), vide);
+  return { range, montre: range ?? vide ?? nord(1) }; // R1 — la cause dite même sans besoin
+}
+
 /** ACAL1504 — la note du besoin SANS besoin fixé (« Indiquez votre facture… », devis sans cible) : dès que 0 module
  *  tient, la cause MESURÉE du pan passe avant la consigne — dimensionner un besoin ne posera rien sur ce pan. */
 export function noteSansBesoin(consigne: string, tiennent: number, motif: MotifPanVide | null | undefined): string {
@@ -173,10 +193,10 @@ export function noteSansBesoin(consigne: string, tiennent: number, motif: MotifP
  *  (`syncNeedControl`) comme par la note du pan : les deux écrivent la même valeur. */
 export const tiennentSurPan = (fitCount: number, nordique: boolean): number => (nordique ? posesTenues() : fitCount); // pan ouest : la pose tenue, jamais 0 sous une pose
 
-/** La phrase « Panneaux qui tiennent : N. » de la note du pan en pente ; à 0 sur un pan nord, elle dit la raison en clair
- *  (le message du motif du pan, le même que la note du besoin), sinon la raison générale. */
+/** La phrase « Panneaux qui tiennent : N. » de la note du pan en pente ; à 0, elle dit la raison en clair (le message du motif du
+ *  pan, le même que la note du besoin) ; sur un pan nord sans motif, la raison générale. */
 export function phrasePanneauxTiennent(tiennent: number, nordique: boolean, motif: MotifPanVide | null, lieu = ''): string {
-  if (!nordique || tiennent > 0) return `Panneaux qui tiennent${lieu} : ${tiennent}.`;
+  if (tiennent > 0 || (!nordique && !motif)) return `Panneaux qui tiennent${lieu} : ${tiennent}.`;
   return `Panneaux qui tiennent${lieu} : 0 — ${motif?.message ?? 'pan orienté au nord : aucune pose proposée'}.`;
 }
 

@@ -43,9 +43,9 @@ export const MOTIF_SANS_TOIT = 'Créez d’abord le toit'
 const ALERTE_REFUS = 'Tracé trop grand (plus de 10 hectares) : zoomez sur le toit, effacez-le et retracez-le.'
 const ALERTE_ECHELLE = 'Le tracé semble à la mauvaise échelle : une surface si grande ne tient aucune rangée. Effacez-le et retracez le toit de près.'
 // ACAL1808 — le geste réel au doigt : un toucher pose un coin, toucher le premier coin ferme (le moteur de tracé, `apps/web`),
-// et l'ajout s'annule en retouchant « Ajouter un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
+// et l'ajout s'annule en retouchant « Tracer un pan » (pas de touche Échap). Le frontend ne partage aucun module avec `apps/web` : une seule fonction ici.
 const astuceAjout = () => (auDoigt()
-  ? 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Ajouter un pan ».'
+  ? 'Touchez la carte pour poser chaque coin du pan, puis touchez le premier coin pour le fermer. Pour annuler, touchez de nouveau « Tracer un pan ».'
   : 'Cliquez sur la carte pour poser chaque coin du pan, double-cliquez pour le fermer. Échap annule l’ajout.')
 const DUREE_BULLE_MS = 8000
 
@@ -441,7 +441,7 @@ function useVuePlanALEntree(builderApi) {
 }
 
 /** La barre d'outils flottante (bas, centrée) : 4 outils | annuler · rétablir | Plan · 3D. Le 2ᵉ outil dit ce
-    qu'il fait : « Tracer un contour » sans toit (le tracé au clic est actif), « Ajouter un pan » avec un toit. */
+    qu'il fait : « Tracer un contour » sans toit (le tracé au clic est actif), « Tracer un pan » avec un toit. */
 function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false, raison }) {
   const [vueChoisie, setVueChoisie] = useState('plan')
   const vueToucheeRef = useVuePlanALEntree(builderApi)
@@ -455,12 +455,12 @@ function BarreOutils({ outils, builderApi, relire, ajout, onAjout, ferme = false
   const avecToit = outils.ferme || Boolean(ajout)
   // P89-3 — en lecture seule (`ferme`, dit par `raison`), regarder, mesurer et changer de vue restent ouverts.
   return (
-    <CarteFlottante role="toolbar" aria-label="Outils du plan" className="cal-barre-outils-carte"
+    <CarteFlottante role="toolbar" aria-label="Outils de dessin" className="cal-barre-outils-carte"
       data-testid="cal-barre-outils-carte">
       <Outil nom="selection" libelle="Sélectionner" presse={modeLibre && outils.ferme} onClick={geste('selection')} />
       {avecToit ? (
-        <Outil nom="trace" libelle="Ajouter un pan" presse={Boolean(ajout)} onClick={onAjout} desactive={ferme}
-          titre={raison ?? (ajout ? 'Annuler l’ajout du pan (Échap)' : 'Ajouter un pan : tracer un nouveau contour')} />
+        <Outil nom="trace" libelle="Tracer un pan" presse={Boolean(ajout)} onClick={onAjout} desactive={ferme}
+          titre={raison ?? (ajout ? 'Annuler l’ajout du pan (Échap)' : 'Tracer un pan : tracer un nouveau contour')} />
       ) : (
         <Outil nom="trace" libelle="Tracer un contour" presse={modeLibre} onClick={geste('trace')} desactive={ferme} titre={raison} />
       )}
@@ -536,7 +536,7 @@ function BlocSoleil({ soleil }) {
   )
 }
 
-/** « Ajouter un pan » et son annulation (re-clic ou Échap) : la zone vide ouverte est retirée, le pan d'avant
+/** « Tracer un pan » et son annulation (re-clic ou Échap) : la zone vide ouverte est retirée, le pan d'avant
     redevient actif. Pendant l'ajout, la puce (table des pans) et les cotes gardent le toit d'avant. */
 function useAjoutPan(etat, relire) {
   const [ajout, setAjout] = useState(null)

@@ -148,6 +148,14 @@
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > p.cal-pan-puce-phrase { display: block; flex: 1 0 100%; }
 /* Lot 90 (B60) — tablette : le « ? » qui dit d'où viennent les chiffres, sur leur rangée ; déplié, il prend la sienne. */
 .rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > details.cal-pan-puce-sources:not([open]) { flex: 0 0 44px; padding: 0; }
+/* L93 (ACAL1835) — bande de la maquette (439) : le « ? » se pose sous le dernier libellé, à côté de sa valeur, sans prendre de
+   largeur ; une valeur longue ou en toutes lettres garde sa place, et le « ? » la sienne à droite. */
+.rp9-host.cal-coque .cal-coque-sur-carte .cal-pan-puce > .cal-indicateur:not(.cal-pan-puce-long, :has(.cal-valeur-texte)) + details.cal-pan-puce-sources:not([open]) {
+  position: relative; flex: 0 0 0; width: 0; height: 44px; min-width: 0;
+}
+.cal-coque .cal-pan-puce > .cal-indicateur:not(.cal-pan-puce-long, :has(.cal-valeur-texte)) + .cal-pan-puce-sources:not([open]) > summary {
+  position: absolute; top: 0; right: 0; box-sizing: border-box; align-items: flex-end; justify-content: flex-end; padding: 0 6px 3px 0;
+}
 .cal-coque .cal-pan-puce-sources > summary[data-avis] > span[aria-hidden] {
   width: 24px; line-height: 24px; border-radius: 50%; text-align: center; background: var(--cal-or, var(--primary)); color: var(--cal-marine, var(--primary-foreground));
 }
@@ -165,7 +173,7 @@
   color: var(--cal-texte-2); white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
 }
 .cal-coque .cal-pan-puce .cal-indicateur + .cal-indicateur::before {
-  content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 1px; background: var(--cal-filet-fort);
+  content: ''; position: absolute; left: 0; top: calc(50% - 15px); height: 30px; width: 1px; background: var(--cal-filet-fort);
 }
 /* Interlignes de la maquette : libellé 12/16, valeur 20/22. */
 .cal-coque .cal-pan-puce .cal-indicateur-libelle { line-height: 16px; }
@@ -215,8 +223,8 @@
 .cal-coque .cal-pan-curseur-tete > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Curseur d'heure de la maquette : piste 6 px remplie d'or jusqu'au bouton, bouton 16 px d'or liseré de la surface. */
 .cal-coque .cal-pan-heure {
-  -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -19px 0; padding: 19px 0; border-radius: 3px;
-  background: linear-gradient(to right, var(--cal-action), color-mix(in srgb, var(--cal-action) 72%, var(--cal-or-trait)) var(--cal-pan-rempli, 0%), var(--cal-surface-2) var(--cal-pan-rempli, 0%));
+  -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: -19px 0; padding: 19px 0; border-radius: 3px / 22px; /* 22 = 19 de marge + 3 : la piste peinte garde ses bouts ronds */
+  background: linear-gradient(to right, var(--cal-action), color-mix(in srgb, var(--cal-action) 72%, var(--cal-or-trait)) var(--cal-pan-rempli, 0%), var(--cal-pan-reste, var(--cal-surface-2)) var(--cal-pan-rempli, 0%));
   background-clip: content-box; /* APRÈS le raccourci `background`, qui le remettrait à border-box */
 }
 .cal-coque .cal-pan-heure:disabled { opacity: 0.6; }
@@ -236,8 +244,9 @@
 /* La ligne d'état du constructeur (bas gauche de la carte) se range au-dessus de la légende (28 + 56 + 12 px). */
 .cal-coque[data-etape='panneaux'] .cal-coque-statut { bottom: 96px; }
 
-/* ACAL1445 / ACAL1829 — boussole du constructeur : sous la pile de zoom, comme sur l'étape Toit (même dessin). */
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass {
+/* ACAL1445 / ACAL1829 — boussole du constructeur : sous la pile de zoom, comme sur l'étape Toit (même dessin).
+   L93 (ACAL1806) — la maquette Électrique la montre aussi, à la même place. */
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass {
   display: block;
   top: calc(var(--cal-libre-haut, 88px) + 148px);
   right: calc(var(--cal-libre-droite, 0px) + 16px);
@@ -250,10 +259,10 @@
   backdrop-filter: blur(16px);
   box-shadow: var(--cal-ombre-flottante);
 }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow { padding: 0; }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow > span { display: none; }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::before,
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::after {
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow { padding: 0; }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow > span { display: none; }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::before,
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -263,8 +272,8 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M7 0l7 18H0z' fill='black'/%3E%3C/svg%3E") center / 8px 9px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M7 0l7 18H0z' fill='black'/%3E%3C/svg%3E") center / 8px 9px no-repeat;
 }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::before { top: 13px; background: var(--cal-refus); }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::after { bottom: 13px; background: var(--cal-texte-3); transform: rotate(180deg); }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::before { top: 13px; background: var(--cal-refus); }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::after { bottom: 13px; background: var(--cal-texte-3); transform: rotate(180deg); }
 
 /* Mode guidé : la pose du constructeur (« Recommandation », « Personnaliser la disposition ») reste montée
    mais se range sous « Avancé » ; l'écran de l'étape la remplace. */

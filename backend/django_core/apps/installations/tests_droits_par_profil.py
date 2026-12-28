@@ -86,6 +86,8 @@ class RefusNommeLeGesteTests(SimpleTestCase):
                 ('Photo ajoutée — chantier_nettoye.', 'Photo ajoutée — Chantier nettoyé.'),
                 ('Photo supprimée — zone_onduleur_avant — par Hamza Chef',
                  'Photo supprimée — Emplacement onduleur (avant) — par Hamza Chef'),
+                ('Photo mise à la corbeille — zone_onduleur_avant — par Hamza Chef',
+                 'Photo mise à la corbeille — Emplacement onduleur (avant) — par Hamza Chef'),
                 ('Photo ajoutée.', 'Photo ajoutée.'), ('Une note de chantier_nettoye', 'Une note de chantier_nettoye')):
             self.assertEqual(champ.to_representation(ecrit), lu)
         self.assertIsNone(InterventionActivitySerializer().fields['user_nom'].to_representation(None))

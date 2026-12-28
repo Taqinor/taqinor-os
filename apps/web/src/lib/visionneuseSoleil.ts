@@ -8,7 +8,7 @@
  * valeur d'accès hors [0 ; 1] écarte son pan (jamais bornée en silence). Les valeurs sont celles ENREGISTRÉES
  * par le calepinage : rien n'est recalculé ici.
  */
-import { couleurAccesActive } from './shadingEngine';
+import { barreAcces } from './shadingEngine';
 import { DEG2M_GEO } from './geo';
 import type { RoofLayout } from './proposition';
 import type { EnvironmentObject, EnvironmentKind } from '../scripts/roofPro11/environment';
@@ -160,11 +160,5 @@ export function bornesCarte(layout: RoofLayout, zoomInitial: number, margeM = 15
   return { bornes: [[Math.min(...lngs) - dLng, s - dLat], [Math.max(...lngs) + dLng, n + dLat]], zoomMin: Math.max(0, zoomInitial - 2) };
 }
 
-/** Le dégradé de la légende : les couleurs MÊMES que la teinte (palette « atelier »), aux arrêts de sa rampe. */
-export function degradeLegende(): string {
-  const arrets = [0, 0.3, 0.5, 0.72, 1].map((a) => {
-    const c = couleurAccesActive(a, 'atelier');
-    return `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}) ${Math.round(a * 100)}%`;
-  });
-  return `linear-gradient(90deg, ${arrets.join(', ')})`;
-}
+/** La barre de la légende : les couleurs MÊMES que la teinte (palette « atelier »). */
+export const degradeLegende = (): string => barreAcces('atelier');

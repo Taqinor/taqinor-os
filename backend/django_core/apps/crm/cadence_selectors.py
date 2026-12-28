@@ -1555,7 +1555,7 @@ def cadences_echues_a_clore(company, user, *, jours, today=None, limit=200):
 
     lignes = []
     vus = set()
-    for etape in qs.order_by('due_date', 'lead_id', 'ordre')[:limite * 4]:
+    for etape in qs.order_by('due_date', 'lead_id', 'ordre', 'pk')[:limite * 4]:
         # Un lead peut porter plusieurs touches ouvertes (deux plans) : on ne
         # le propose qu'UNE fois, sur son retard le plus ancien.
         if etape.lead_id in vus:
@@ -1659,6 +1659,7 @@ def trier_file_du_jour(qs):
         'cad83_priorite_rang',
         F('lead__score').desc(nulls_last=True),
         'ordre',
+        'pk',  # L5S-240 — départage unique : même ordre à chaque lecture
     )
 
 

@@ -59,6 +59,12 @@ export function renderGeneratorPage(DevisGenerator, {
 }) {
   crmApi.getClients.mockResolvedValue({ data: [] })
   crmApi.getLeads.mockResolvedValue({ data: leads })
+  // `?lead=` est lu par son id : les leads donnés ici, sinon ce que le test a posé.
+  const pose = crmApi.getLead?.getMockImplementation?.()
+  crmApi.getLead?.mockImplementation?.((id) => {
+    const lead = leads.find((l) => String(l.id) === String(id))
+    return lead ? Promise.resolve({ data: lead }) : (pose?.(id) ?? Promise.resolve({ data: null }))
+  })
   stockApi.getProduits.mockResolvedValue({ data: produits })
   return render(
     <Provider store={store}>

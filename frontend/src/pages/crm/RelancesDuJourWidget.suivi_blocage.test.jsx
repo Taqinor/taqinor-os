@@ -32,6 +32,9 @@ import crmApi from '../../api/crmApi'
 import { toastError } from '../../lib/toast'
 import { ouvrirPlanificationVisite } from '../../test/parcoursVisiteAcceptee'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 const jourCasa = (decalage) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date(Date.now() + decalage * 24 * 3600 * 1000))

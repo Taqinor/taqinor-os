@@ -151,13 +151,12 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     expect(screen.getAllByText('Aucun dossier.')).toHaveLength(3)
   })
 
-  it('erreur réseau : le panneau se tait — jamais un cockpit cassé', async () => {
+  it('erreur réseau : la chaîne le dit, le reste du cockpit tient', async () => {
     vi.spyOn(crmApi, 'getChaineCommerciale').mockRejectedValue(new Error('network'))
     mount()
     expect(screen.getByRole('heading', { name: 'CRM' })).toBeInTheDocument()
-    await waitFor(() => expect(crmApi.getChaineCommerciale).toHaveBeenCalled())
+    expect(await screen.findByText('La chaîne commerciale n’a pas pu être chargée.')).toBeInTheDocument()
     expect(screen.queryByTestId('chaine-commerciale-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('Où en est la chaîne')).not.toBeInTheDocument()
   })
 })
 
@@ -304,8 +303,8 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
 })
 
 /* Ce qui se voit quand UN chargement du cockpit échoue : chaque appel rejette à son
-   tour, tous les autres répondent l'exemple du contrat (ou une liste vide). « constat »
-   = la panne ne dit rien à l'écran. */
+   tour, tous les autres répondent l'exemple du contrat (ou une liste vide). Une panne
+   nomme ce qui manque et se relance ; « constat » = la panne ne dit rien à l'écran. */
 describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
   const INDISPONIBLE = 'Indisponible pour le moment.'
   const panne = () => Promise.reject(new Error('panne de test'))
@@ -349,13 +348,23 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     expect(controle.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
   })
 
-  it('constat : file du jour en panne : elle dit « Indisponible » sans « Réessayer »', async () => {
+  /** La panne se lit dans un bloc d'alerte ; « Réessayer » relance ce chargement. */
+  async function relancer(message, methode, reponse) {
+    const bloc = (await screen.findByText(message)).closest('[role="alert"]')
+    expect(bloc).not.toBeNull()
+    crmApi[methode].mockResolvedValue(reponse)
+    fireEvent.click(within(bloc).getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(screen.queryByText(message)).not.toBeInTheDocument())
+  }
+
+  it('file du jour en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getRelanceEtapesDues.mockImplementation(panne)
     mount()
     await attendreLesBlocs('file')
+    await relancer('La file du jour n’a pas pu être chargée.', 'getRelanceEtapesDues',
+      reponseContrat('crm', 'relance_etape_v2'))
     const file = within(screen.getByTestId('cockpit-file'))
-    expect(await file.findByText(INDISPONIBLE)).toBeInTheDocument()
-    expect(file.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    expect(await file.findAllByTestId('relance-etape-row')).not.toHaveLength(0)
   })
 
   it('constat : cadences échues en panne : la ligne « à clore » disparaît sans rien dire', async () => {
@@ -366,32 +375,46 @@ describe('CrmCockpit — ce qui se voit quand un chargement échoue', () => {
     expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
   })
 
-  it('constat : chaîne commerciale en panne : le panneau disparaît sans rien dire', async () => {
+  it('chaîne commerciale en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getChaineCommerciale.mockImplementation(panne)
     mount()
     await attendreLesBlocs('chaine')
-    expect(screen.queryByTestId('chaine-commerciale-panel')).not.toBeInTheDocument()
-    expect(screen.queryByText('Où en est la chaîne')).not.toBeInTheDocument()
-    expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
+    await relancer('La chaîne commerciale n’a pas pu être chargée.', 'getChaineCommerciale',
+      reponseContrat('crm', 'chaine_commerciale'))
+    expect(await screen.findByTestId('chaine-commerciale-panel')).toBeInTheDocument()
   })
 
   it.each(['getKpiPremierContact', 'getKpiCadences'])(
-    '%s en panne : la carte « Premier contact & cadences » entière dit « Indisponible »',
+    '%s en panne : la carte « Premier contact & cadences » le dit et « Réessayer » la recharge',
     async (methode) => {
       crmApi[methode].mockImplementation(panne)
       mount()
       await attendreLesBlocs()
+      await relancer('Les chiffres de premier contact et de cadences n’ont pas pu être chargés.',
+        methode, reponseContrat('crm', methode === 'getKpiCadences' ? 'kpi_cadences' : 'kpi_premier_contact'))
       const carte = within(screen.getByTestId('kpi-relances-panel'))
-      expect(await carte.findByText(INDISPONIBLE)).toBeInTheDocument()
+      expect(await carte.findByText('Cadences complètes')).toBeInTheDocument()
     },
   )
 
-  it('constat : liste froide en panne : la carte disparaît sans rien dire', async () => {
+  it('liste froide en panne : elle le dit et « Réessayer » la recharge', async () => {
     crmApi.getListeFroide.mockImplementation(panne)
     mount()
     await attendreLesBlocs('froide')
-    expect(screen.queryByTestId('liste-froide-card')).not.toBeInTheDocument()
-    expect(screen.queryByText(INDISPONIBLE)).not.toBeInTheDocument()
+    await relancer('La liste froide n’a pas pu être chargée.', 'getListeFroide',
+      reponseContrat('crm', 'liste_froide'))
+    expect(await screen.findByTestId('liste-froide-vivier')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['getChaineCommerciale', 'chaine', 'chaine-commerciale-panel'],
+    ['getListeFroide', 'froide', 'liste-froide-card'],
+  ])('%s refusé (403) : un droit manquant n’est pas une panne, le bloc reste absent', async (methode, nom, testid) => {
+    crmApi[methode].mockRejectedValue(Object.assign(new Error('refus'), { response: { status: 403 } }))
+    mount()
+    await attendreLesBlocs(nom)
+    expect(screen.queryByTestId(testid)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
   })
 
   it('la liste froide, quand elle répond, se range avant les comptes dormants', async () => {

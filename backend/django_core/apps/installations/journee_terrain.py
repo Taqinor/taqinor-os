@@ -62,9 +62,10 @@ def _photos(company, interventions):
     from apps.records.models import Attachment
     from .field_services import _slot_of_attachment
     from .models import Intervention
+    from .pieces_retirees import sans_pieces_retirees
     ct = ContentType.objects.get_for_model(Intervention)
     nb, creneaux = defaultdict(int), defaultdict(set)
-    for att in (Attachment.objects
+    for att in (sans_pieces_retirees(Attachment.objects)
                 .filter(company=company, content_type=ct,
                         object_id__in=[i.pk for i in interventions])
                 .only('object_id', 'filename', 'mime')):

@@ -6,7 +6,7 @@
 // Run : npx vitest run src/pages/ventes/DevisGenerator.agnrFacturesLead.test.jsx
 import { describe, it, expect, vi } from 'vitest'
 import { cycleEcran } from '../../test/cycleEcran'
-import { act, fireEvent, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 
 import { DATE_FIGEE, LEAD, CLIENT, monter, attendreStable, autoRemplirAvecPanneaux, DEVIS_ENVOYE_LES_DEUX, DEVIS_REGISTRE } from './DevisGeneratorGoldenHarnais'
 import { DEFAULT_MONTHLY_BILLS } from '../../features/ventes/solar'
@@ -26,8 +26,10 @@ const hiver = () => document.getElementById('gen-hiver')?.value
 const mois = () => [...document.querySelectorAll('.gen-monthly-grid input')].map((i) => Number(i.value))
 const taper = async (el, v) => { await act(async () => { fireEvent.change(el, { target: { value: v } }) }) }
 const choisirLead = async (id) => {
-  const natif = document.getElementById('gen-lead')?.parentElement?.querySelector('select')
-  await taper(natif, String(id))
+  await act(async () => { fireEvent.click(document.getElementById('gen-lead')) })
+  const nom = id === LEAD_A.id ? 'Alami A' : 'Bennis B'
+  const option = await screen.findByRole('option', { name: new RegExp(nom) })
+  await act(async () => { fireEvent.click(option) })
 }
 
 describe('AGNR17 — factures et pré-remplissages', () => {

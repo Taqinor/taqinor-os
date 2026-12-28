@@ -329,7 +329,7 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     monterResponsable()
     const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', EQUIPE[0])
     await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
-    expect(await within(boite).findByText(refus.vers[0])).toBeInTheDocument()
+    expect(await within(boite).findByText(`« Collègue » : ${refus.vers[0]}`)).toBeInTheDocument()
     expect(screen.getByTestId('delegation-dialog')).toBeInTheDocument()
   })
 

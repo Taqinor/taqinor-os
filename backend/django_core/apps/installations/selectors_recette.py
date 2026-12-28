@@ -309,7 +309,8 @@ def photo_chantier_nettoye(installation):
     from apps.records.models import Attachment
     from .field_services import CRENEAU_CHANTIER_NETTOYE, encode_slot_filename, url_photo
     from .models import Intervention
-    piece = (Attachment.objects
+    from .pieces_retirees import sans_pieces_retirees
+    piece = (sans_pieces_retirees(Attachment.objects)
              .filter(content_type=ContentType.objects.get_for_model(Intervention),
                      object_id__in=installation.interventions.actives().values('pk'),
                      company=installation.company, mime__startswith='image/',

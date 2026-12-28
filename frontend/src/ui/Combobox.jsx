@@ -44,6 +44,7 @@ export const Combobox = forwardRef(function Combobox(
   const [asyncOpts, setAsyncOpts] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [essai, setEssai] = useState(0) // « Réessayer » relance la même recherche
   const inputRef = useRef(null)
   const listRef = useRef(null)
   const reqIdRef = useRef(0)
@@ -61,13 +62,13 @@ export const Combobox = forwardRef(function Combobox(
         const res = await onSearch(query)
         if (reqIdRef.current === reqId) { setAsyncOpts(res || []); setCursor(0) }
       } catch (e) {
-        if (reqIdRef.current === reqId) { setError(e); setAsyncOpts([]) }
+        if (reqIdRef.current === reqId) setError(e) // la liste déjà affichée reste
       } finally {
         if (reqIdRef.current === reqId) setLoading(false)
       }
     }, 200)
     return () => clearTimeout(t)
-  }, [open, query, onSearch])
+  }, [open, query, onSearch, essai])
 
   // Liste filtrée : statique (filtrée localement) ou asynchrone.
   const filtered = useMemo(() => {
@@ -86,7 +87,10 @@ export const Combobox = forwardRef(function Combobox(
   // VX128 — id de l'option active suivant le curseur clavier, posé sur
   // `aria-activedescendant` du champ de recherche : NVDA/VoiceOver annoncent
   // enfin l'option survolée en parcourant la liste (0 occurrence avant).
-  const activeOptId = filtered[cursor] ? `${listId}-opt-${cursor}` : undefined
+  // Tant que la recherche est en vol, `filtered` est encore la réponse PRÉCÉDENTE, que l'écran ne montre plus : aucune option
+  // courante, donc ni Entrée ni Tab ne choisissent.
+  const courante = loading ? null : filtered[cursor]
+  const activeOptId = courante ? `${listId}-opt-${cursor}` : undefined
 
   useEffect(() => {
     if (open) requestAnimationFrame(() => inputRef.current?.focus())
@@ -112,15 +116,14 @@ export const Combobox = forwardRef(function Combobox(
       setCursor((c) => Math.max(c - 1, 0))
     } else if (e.key === 'Enter') {
       e.preventDefault()
-      pick(filtered[cursor])
+      pick(courante)
     } else if (e.key === 'Escape') {
       setOpen(false)
     } else if (e.key === 'Tab' && !e.shiftKey) {
       // VX238(b) — Tab sélectionne l'option courante SANS bloquer la
       // tabulation (pas de preventDefault) : le focus continue naturellement
       // vers le champ suivant au lieu de blur à vide en perdant la recherche.
-      const opt = filtered[cursor]
-      if (opt && !opt.disabled) pick(opt)
+      pick(courante)
     }
   }
 
@@ -187,12 +190,17 @@ export const Combobox = forwardRef(function Combobox(
               <div role="alert" className="flex items-center justify-center gap-2 px-2 py-6 text-center text-sm text-destructive">
                 <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                 <span>{(error && error.message) || errorText}</span>
+                {onSearch && (
+                  <button type="button" className="font-medium underline" onClick={() => setEssai((n) => n + 1)}>
+                    Réessayer
+                  </button>
+                )}
               </div>
             )}
             {!loading && !error && filtered.length === 0 && (
               <div className="py-6 text-center text-sm text-muted-foreground">{emptyText}</div>
             )}
-            {!loading && !error && filtered.map((opt, i) => {
+            {!loading && filtered.map((opt, i) => {
               const isSel = String(opt.value) === String(value)
               const isCur = i === cursor
               return (

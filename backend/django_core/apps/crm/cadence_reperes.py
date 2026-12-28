@@ -26,11 +26,12 @@ from .activity import creer_activite, journal_systeme
 
 def ordre_prochaine_touche():
     """L5S-025 — l'ordre « prochaine étape », écrit UNE fois : l'heure d'abord
-    (les lignes sans heure EN DERNIER), puis le jour, puis ``ordre``.
+    (les lignes sans heure EN DERNIER), puis le jour, puis ``ordre`` ; ``pk``
+    départage les égalités (L5S-240 : même ordre à chaque lecture).
 
     À déplier dans ``order_by`` ; les filtres et exclusions restent propres à
     chaque appelant."""
-    return (F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
+    return (F('due_at').asc(nulls_last=True), 'due_date', 'ordre', 'pk')
 
 
 def _lead_premier_argument(lead, *args, **kwargs):

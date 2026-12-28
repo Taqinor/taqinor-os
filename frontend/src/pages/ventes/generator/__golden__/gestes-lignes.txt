@@ -186,7 +186,6 @@ Caution : plafond
 Référence de commande du client
 Organisme financeur
 — aucun —
-Client Golden
 Acompte client (%)
 Échéancier organisme financeur
 Texte pour le client (imprimé sur le devis)
@@ -261,25 +260,13 @@ gen-cond-cautionNature=
 gen-cond-cautionMontant=
 gen-cond-cautionPlafond=
 gen-cond-referenceCommande=
-gen-cond-tiersPayeur=
 gen-cond-acompte-financeur=
-#56=
+#55=
 == APPELS ==
 {
-  "crmApi.getClients": [
+  "crmApi.getClient": [
     [
-      {
-        "page": 1,
-        "page_size": 50
-      }
-    ]
-  ],
-  "crmApi.getLeads": [
-    [
-      {
-        "page": 1,
-        "page_size": 50
-      }
+      "9"
     ]
   ],
   "stockApi.getProduits": [

@@ -219,6 +219,19 @@ class RoutesChargeesAuDemarrageTests(SimpleTestCase):
                 self.assertRaises(ImportError):
             wsgi.charger_routes()
 
+    def test_lot93_la_memoire_du_maitre_reste_partagee(self):
+        """Les moteurs PDF chargés avant le fork, puis tout sorti des visites du ramasse-miettes."""
+        import gc
+        import sys
+
+        from erp_agentique import wsgi
+        self.addCleanup(gc.unfreeze)
+        gc.unfreeze()
+        wsgi.partager_la_memoire()
+        self.assertGreater(gc.get_freeze_count(), 100_000)
+        for module in wsgi.MOTEURS_PDF:
+            self.assertIn(module, sys.modules)
+
 
 class StorageDiskCheckTests(TestCase):
     """ADCG94 — la sonde ``storage`` mesure le disque qui porte les données."""
