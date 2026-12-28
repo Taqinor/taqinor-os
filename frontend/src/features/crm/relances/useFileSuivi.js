@@ -5,6 +5,9 @@ import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
  *  gestes qui écrivent. L'affichage reste dans `RelancesDuJourWidget.jsx`. */
+// Une demande est périmée dès qu'elle est abandonnée ou qu'une autre est partie.
+function estPerimee(d, derniere) { return !d.active || d.numero !== derniere.current }
+
 export default function useFileSuivi({ onChange, rafraichir }) {
   // COCKPIT-CONTRÔLE — un geste réussi de la file change ce que dit le « Contrôle du
   // suivi » voisin (un retard traité, un premier contact posé…) : la page le relit.
@@ -33,11 +36,9 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // différée (après un geste) demande le segment AFFICHÉ au moment où elle part.
   const demande = useRef(0)
   const segment = useRef(scope)
-  // Une demande est périmée dès qu'elle est abandonnée ou qu'une autre est partie.
-  const estPerimee = (d) => !d.active || d.numero !== demande.current
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
-    const perimee = estPerimee.bind(null, laDemande)
+    const perimee = estPerimee.bind(null, laDemande, demande)
     const demandee = segment.current
     crmApi.getRelanceEtapesDues({ scope: demandee })
       .then((r) => {
