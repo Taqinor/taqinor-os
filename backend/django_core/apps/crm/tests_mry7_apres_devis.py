@@ -16,6 +16,7 @@ Ce fichier verrouille aussi les trois nuances du basculement :
 """
 import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -133,6 +134,42 @@ class BasculementTests(_Base):
             taux_tva=Decimal('20.00'), date_envoi=ENVOI)
         self._envoyer(orphelin)  # ne doit pas lever
         self.assertEqual(self._touches('apres_devis').count(), 0)
+
+
+class PanneDeLaPlanificationTests(_Base):
+    """L5S-051 — un devis envoyé dont le suivi n'a pas pu naître garde une
+    suite."""
+    slug = 'mry7-panne'
+
+    def _envoyer_en_panne(self, devis):
+        with mock.patch(
+                'apps.crm.receivers_cadence.initialiser_plan_relance',
+                side_effect=RuntimeError('panne')), \
+                self.assertLogs('apps.crm', level='WARNING'):
+            self._envoyer(devis)
+
+    def _ouvertes(self):
+        return list(self.lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE))
+
+    def test_la_panne_laisse_une_seule_etape_et_le_devis_envoye(self):
+        initialiser_plan_relance(
+            self.lead, self.acteur, depart=ENVOI, cadence='contact')
+        devis = self._devis('DEV-MRY7-0020')
+        self._envoyer_en_panne(devis)
+        devis.refresh_from_db()
+        self.assertEqual(devis.statut, 'envoye')
+        self.assertEqual([e.libelle for e in self._ouvertes()], [LIB_REFUS])
+        self._envoyer_en_panne(devis)
+        self.assertEqual([e.libelle for e in self._ouvertes()], [LIB_REFUS])
+
+    def test_le_renvoi_apres_la_panne_ne_double_pas(self):
+        devis = self._devis('DEV-MRY7-0021')
+        self._envoyer_en_panne(devis)
+        self._envoyer(devis)
+        # Le suivi de proposition seul : l'étape de rattrapage est close.
+        self.assertEqual(
+            {e.cadence for e in self._ouvertes()}, {'apres_devis'})
 
 
 class DimancheFamilleTests(_Base):
