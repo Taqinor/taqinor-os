@@ -109,7 +109,6 @@ class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
         HTML prêt WeasyPrint, sur le patron des étiquettes FG85/XMFG7."""
         from django.http import HttpResponse as HR
 
-        from apps.stock.droits_gestes import chantier_montre
         from apps.stock.labels import colis_token, render_labels_html
 
         colis = self.get_object()
@@ -119,8 +118,7 @@ class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
             f'{ligne.designation or (ligne.produit.nom if ligne.produit_id else "?")}'
             for ligne in lignes
         ) or 'Colis vide'
-        montre = chantier_montre(request.user.company, request.user, colis.installation)
-        chantier = montre.reference if montre else ''
+        chantier = colis.installation.reference if colis.installation_id else ''
         sous_titre = f'{chantier} — {contenu}' if chantier else contenu
         items = [{
             'token': colis_token(colis.id),

@@ -1,19 +1,23 @@
 """Le chantier d'un autre ne se lit dans aucune réponse (ASTK348, ASTK352).
 
-UNE règle, celle des gestes (``droits_gestes.chantiers_lisibles``), appliquée à
-la sortie de toutes les vues du Stock et des Chantiers (``RouteurQuiTait``) : les
+UNE règle, celle des gestes (``droits_gestes.chantiers_vus``), appliquée à
+la sortie de toutes les vues du Stock, des Achats et des Chantiers (``RouteurQuiTait``) : les
 identifiants de chantier et ce qui les nomme à côté, et toute référence de chantier
 écrite dans un texte, même saisie à la main (note, motif, référence).
 """
 import re
+from functools import lru_cache
 
+from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 
-from .droits_gestes import autres_chantiers, chantiers_lisibles, chantiers_lus
+from .droits_gestes import autres_chantiers, chantiers_lus, chantiers_vus
 from .droits_magasin import gere_le_magasin
 
 #: Les clés qui désignent un chantier, puis celles qui, à côté, disent lequel c'est.
-CITES = ('installation', 'installation_id', 'chantier', 'chantier_id', 'chantier_origine', 'chantier_livraison')
+LIENS = ('installation', 'chantier', 'chantier_origine', 'chantier_livraison')
+CITES = (*LIENS, 'installation_id', 'chantier_id')
 NOMMENT = ('installation_nom', 'installation_reference', 'chantier_nom', 'chantier_reference',
            'chantier_origine_reference', 'client', 'client_id', 'client_nom', 'ticket',
            'adresse', 'gps_lat', 'gps_lng')
@@ -34,7 +38,7 @@ def _parcourir(valeur, ids, mots):
 
 def _motif(company, lecteur, mots):
     """L'expression qui reconnaît les références non lues parmi ``mots``."""
-    lisibles = chantiers_lisibles(company, lecteur)
+    lisibles = chantiers_vus(company, lecteur)
     caches = lisibles.model.objects.filter(company=company, reference__in=mots).exclude(
         pk__in=lisibles.order_by().values('pk')).values_list('reference', flat=True) if mots else ()
     references = '|'.join(re.escape(r) for r in sorted(caches, key=len, reverse=True))
@@ -69,17 +73,32 @@ def taire(company, lecteur, donnees):
 
 
 class ChantiersDesAutresTus:
-    """En tête d'une vue : ses réponses passent par :func:`taire`. Une vue peut
-    lever la règle pour un compte avec ``lit_tous_les_chantiers(user)``."""
+    """En tête d'une vue : ses réponses passent par :func:`taire` ; le fichier d'un
+    chantier non lu répond 404. Une vue peut lever la règle
+    pour un compte avec ``lit_tous_les_chantiers(user)``."""
 
     def _tait(self, user):
         leve = getattr(self, 'lit_tous_les_chantiers', None)
         return bool(getattr(user, 'company_id', None)) and not gere_le_magasin(user) and not (leve and leve(user))
 
+    def get_object(self):
+        self._objet = super().get_object()
+        return self._objet
+
+    def _fichier_d_un_autre(self, user):
+        """L'objet dont la vue rend le fichier est-il d'un chantier non lu ?"""
+        objet = getattr(self, '_objet', None)
+        ids = {getattr(objet, f'{cle}_id', None) for cle in LIENS} - {None}
+        return bool(ids - chantiers_lus(user.company, user, ids)) if ids else False
+
     def finalize_response(self, request, response, *args, **kwargs):
         user = getattr(request, 'user', None)
-        if getattr(response, 'data', None) is not None and self._tait(user):
-            response.data = taire(user.company, user, response.data)
+        if self._tait(user):
+            if getattr(response, 'data', None) is not None:
+                response.data = taire(user.company, user, response.data)
+            elif not isinstance(response, Response) and self._fichier_d_un_autre(user):
+                # Un PDF ou une étiquette ne se masque pas : il ne se donne pas.
+                response = Response({'detail': 'Introuvable.'}, status=status.HTTP_404_NOT_FOUND)
         return super().finalize_response(request, response, *args, **kwargs)
 
     def get_serializer(self, *args, **kwargs):
@@ -96,11 +115,16 @@ class ChantiersDesAutresTus:
         return super().get_serializer(*args, **kwargs)
 
 
+@lru_cache(maxsize=None)
+def vue_qui_tait(viewset):
+    """``viewset`` avec la règle en tête : une seule classe, même servie par deux routeurs."""
+    return type(viewset.__name__, (ChantiersDesAutresTus, viewset), {
+        '__module__': viewset.__module__, '__doc__': viewset.__doc__, '__qualname__': viewset.__qualname__})
+
+
 class RouteurQuiTait(DefaultRouter):
-    """Le routeur du Stock et des Chantiers : toute vue enregistrée, présente ou
+    """Le routeur du Stock, des Achats et des Chantiers : toute vue enregistrée, présente ou
     à venir, suit la règle sans avoir à la redire."""
 
     def register(self, prefix, viewset, basename=None):
-        vue = type(viewset.__name__, (ChantiersDesAutresTus, viewset), {
-            '__module__': viewset.__module__, '__doc__': viewset.__doc__, '__qualname__': viewset.__qualname__})
-        super().register(prefix, vue, basename)
+        super().register(prefix, vue_qui_tait(viewset), basename)

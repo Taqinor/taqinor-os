@@ -22,11 +22,25 @@ def chantiers_lisibles(company, user):
     return chantiers if gere_le_magasin(user) else chantiers_du_compte(chantiers, user)
 
 
+def chantiers_vus(company, user):
+    """Les chantiers qu'une réponse peut nommer à ce compte : ceux du magasin, et
+    pour un Commercial ceux de ses ventes, qu'il lit déjà dans les Chantiers.
+    Un droit de lire seulement : les gestes suivent ``chantiers_lisibles``."""
+    from apps.installations.permissions import lit_seulement_l_etat
+    from apps.installations.selectors import scoper_chantiers_etat
+    lisibles = chantiers_lisibles(company, user)
+    if gere_le_magasin(user) or not lit_seulement_l_etat(user):
+        return lisibles
+    tous = lisibles.model.objects.filter(company=company)
+    return tous.filter(Q(pk__in=lisibles.order_by().values('pk'))
+                       | Q(pk__in=scoper_chantiers_etat(tous, user).order_by().values('pk')))
+
+
 def chantiers_lus(company, lecteur, ids):
     """Parmi ``ids``, ceux qu'un refus peut nommer à ``lecteur`` (sans lecteur : tous)."""
     if lecteur is None:
         return set(ids)
-    return set(chantiers_lisibles(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
+    return set(chantiers_vus(company, lecteur).filter(pk__in=list(ids)).values_list('pk', flat=True))
 
 
 def chantier_montre(company, lecteur, chantier):

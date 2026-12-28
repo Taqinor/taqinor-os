@@ -22,7 +22,7 @@ from rest_framework.test import APIClient
 
 from apps.crm.models import Client
 from apps.installations.models import (
-    ConsommationLigne, Installation, Intervention, MaterielConsommation)
+    Colis, ConsommationLigne, Installation, Intervention, Livraison, MaterielConsommation, OrdreAssemblage)
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock.models import EmplacementStock, Produit
@@ -143,6 +143,17 @@ class ChantierDUnAutreTests(TestCase):
         [prevue] = plan['camionnettes'][0]['interventions']
         self.assertEqual((prevue['chantier_id'], prevue['chantier_reference']), (None, None))
         self.assertEqual(plan['totaux']['nb_interventions'], 1)  # la charge reste comptée
+
+    def test_un_fichier_d_un_autre_chantier_ne_se_donne_pas(self):
+        """Un PDF ne se lit pas dans la sonde : bon de livraison, étiquettes."""
+        lies = [self.faits[modele] for modele in (Livraison, Colis, OrdreAssemblage)]
+        chemins = [f'{BASE}/{famille}/{objet.pk}/{fichier}/' for (famille, fichier), objet in zip((
+            ('livraisons', 'bon-livraison'), ('colis', 'etiquette'), ('ordres-assemblage', 'etiquette')), lies)]
+        for compte, attendu in ((self.technicien, 404), (self.collegue, 200), (self.directeur, 200)):
+            compte.role_legacy = 'responsable'  # la garde du bon de livraison
+            api = APIClient()
+            api.force_authenticate(compte)
+            self.assertEqual([api.get(chemin).status_code for chemin in chemins], [attendu] * 3, compte.username)
 
     def test_le_technicien_affecte_et_le_directeur_le_lisent_encore(self):
         for compte in (self.collegue, self.directeur):

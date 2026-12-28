@@ -1571,14 +1571,13 @@ def affecter_reception_cross_dock(*, reception, user=None, lignes=None,
 # NTWMS17 — Rappel produit (recall) : impact immédiat stock + chantiers
 # ═══════════════════════════════════════════════════════════════════════════
 
-def impact_rappel(alerte, lecteur=None):
+def impact_rappel(alerte):
     """Portée COMPLÈTE d'un rappel : ce qui reste en casier, ce qui est parti.
 
     Réutilise la traçabilité NTWMS16 (``tracabilite_produit``) lot par lot —
     aucun deuxième algorithme de traçabilité. Renvoie
     ``{produit, lots, stock_restant, casiers, chantiers, colis}`` ; les
-    chantiers/colis sont dédupliqués. LECTURE SEULE. Le chantier que
-    ``lecteur`` ne lit pas n'y est pas.
+    chantiers/colis sont dédupliqués. LECTURE SEULE.
     """
     from .models import LotEntrepot
     from .selectors_wms import localisation_casiers, tracabilite_produit
@@ -1607,7 +1606,7 @@ def impact_rappel(alerte, lecteur=None):
     lots, chantiers, colis = [], {}, {}
     stock_restant = 0
     for numero in numeros:
-        chaine = tracabilite_produit(company, lot=numero, lecteur=lecteur)
+        chaine = tracabilite_produit(company, lot=numero)
         if chaine is None:
             continue
         restant = chaine['stock'].get('quantite_restante') or 0

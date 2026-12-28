@@ -898,7 +898,7 @@ class AlerteRappelViewSet(CompanyScopedModelViewSet):
         """Portée du rappel : stock encore en casier + chantiers/colis
         déjà servis. LECTURE SEULE."""
         from ..services import impact_rappel
-        return Response(impact_rappel(self.get_object(), lecteur=request.user))
+        return Response(impact_rappel(self.get_object()))
 
     @extend_schema(request=None, responses=AlerteRappelSerializer)
     @action(detail=True, methods=['post'], url_path='cloturer')

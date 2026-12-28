@@ -612,11 +612,16 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
         [bcf] = json.loads(lues['bons-commande-fournisseur/'])['results']
         self.assertEqual((bcf['chantier_origine'], bcf['chantier_livraison'], bcf['note']),
                          (None, None, 'Besoin matériel — un autre chantier'))
+        api = APIClient()  # le miroir des Achats sert les mêmes vues : même règle
+        api.force_authenticate(self.youssef)
+        self.assertEqual(api.get('/api/django/achats/bons-commande-fournisseur/').data['results'][0], bcf)
         [rma] = json.loads(lues['retours-client/'])['results']
         self.assertEqual((rma['client'], rma['client_nom'], rma['chantier'], rma['motif']),
                          (None, None, None, 'Rendu par un autre chantier.'))
         [vague] = json.loads(lues['vagues-picking/'])['results']
         self.assertIsNone(vague['lignes'][0]['installation'])
+        [impact] = [json.loads(texte) for route, texte in lues.items() if route.endswith('/impact/')]
+        self.assertEqual([c['chantier_reference'] for c in impact['chantiers']], [None])  # compté, pas nommé
         [picking] = [a for a in json.loads(lues['produits/tracabilite/?lot=LOT-1'])['aval'] if a['type'] == 'picking']
         self.assertEqual((picking['chantier_id'], picking['chantier_reference']), (None, None))
 
@@ -660,7 +665,8 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
             source=self.depot, destination=self.camionnette)
         api = APIClient()
         api.force_authenticate(self.youssef)
-        for route in ('colis/', f'colis/{colis.pk}/etiquette/', 'demandes-transfert/'):
+        self.assertEqual(api.get(f'/api/django/installations/colis/{colis.pk}/etiquette/').status_code, 404)
+        for route in ('colis/', 'demandes-transfert/'):
             reponse = api.get(f'/api/django/installations/{route}')
             self.assertEqual(reponse.status_code, 200, route)
             self.assertNotIn(self.REF, reponse.content.decode(), route)
