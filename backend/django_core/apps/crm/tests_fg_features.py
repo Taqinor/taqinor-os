@@ -8,6 +8,7 @@ from authentication.models import Company
 # CRX26 — la file de relance raisonne en date MAROCAINE : un test qui
 # poserait une échéance en date UTC rougirait une heure par nuit.
 from core.dates import aujourd_hui_local
+from apps.crm import stages
 from apps.crm.models import Client, Lead, LeadActivity, MessageTemplate
 
 User = get_user_model()
@@ -626,3 +627,164 @@ class TestL5F020SlaBreachPerdusOpposes(TestCase):
         self.assertEqual(
             self._lire(self.direction),
             (2, {self.vivant.pk, self.du_collegue.pk}))
+
+
+class TestL5F278SlaBreachResume(TestCase):
+    """L5F-278 — ``sla-breach?resume=1`` : le nombre, tous les ids et les
+    premières lignes, sans charger les fiches. L'appel sans paramètre est
+    inchangé."""
+
+    URL = '/api/django/crm/leads/sla-breach/'
+    RESUME = URL + '?resume=1'
+
+    def setUp(self):
+        from apps.parametres.models import CompanyProfile
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import COMMERCIAL_PERMISSIONS
+
+        self.company = make_company('l5f278-co', 'L5F278 Co')
+        self.profil = CompanyProfile.objects.create(
+            company=self.company, lead_sla_hours=24)
+        role = Role.objects.create(
+            company=self.company, nom='Commercial',
+            permissions=list(COMMERCIAL_PERMISSIONS))
+        sans_pii = Role.objects.create(
+            company=self.company, nom='Commercial sans coordonnées',
+            permissions=[p for p in COMMERCIAL_PERMISSIONS
+                         if p != 'client_pii_voir'])
+        self.commercial, self.masque = [
+            User.objects.create_user(
+                username=nom, password='x', company=self.company, role=r)
+            for nom, r in (('l5f278-com', role), ('l5f278-masque', sans_pii))]
+        self.direction = make_user(self.company, 'l5f278-dir', role='admin')
+        self.n = 0
+
+    def _leads(self, nombre, owner=None, company=None):
+        import datetime
+        from django.utils import timezone
+
+        crees = []
+        for _ in range(nombre):
+            self.n += 1
+            lead = Lead.objects.create(
+                company=company or self.company, nom=f'Prospect {self.n:03d}',
+                prenom='Exemple', telephone=f'0600{self.n:06d}',
+                stage=stages.NEW)
+            # Les premiers créés sont les plus RÉCENTS : l'ordre attendu est
+            # l'inverse de celui des identifiants.
+            Lead.objects.filter(pk=lead.pk).update(
+                owner=owner or self.commercial, stage=stages.NEW,
+                first_contacted_at=None,
+                date_creation=timezone.now() - datetime.timedelta(
+                    hours=48, minutes=self.n))
+            crees.append(lead.pk)
+        return crees
+
+    def _lire(self, url, user=None):
+        resp = make_api(user or self.direction).get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return resp.json()
+
+    def _mesurer(self, url):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        api = make_api(self.direction)
+        with CaptureQueriesContext(connection) as ctx:
+            resp = api.get(url)
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return len(ctx.captured_queries), len(resp.content)
+
+    def test_budget_requetes_et_taille(self):
+        self._leads(5)
+        self._mesurer(self.RESUME)  # caches de processus chauds
+        resume_5 = self._mesurer(self.RESUME)
+        entier_5 = self._mesurer(self.URL)
+        self._leads(55)
+        resume_60 = self._mesurer(self.RESUME)
+        entier_60 = self._mesurer(self.URL)
+        mesures = (
+            f'(requêtes, octets) — résumé 5 leads {resume_5}, 60 leads '
+            f'{resume_60} ; appel entier 5 leads {entier_5}, 60 leads '
+            f'{entier_60}')
+        self.assertEqual(resume_5[0], resume_60[0], mesures)
+        self.assertLessEqual(resume_60[0], 12, mesures)
+        self.assertLess(resume_60[1], 20 * 1024, mesures)
+        self.assertGreater(entier_60[1], 5 * entier_5[1], mesures)
+
+    def test_egal_a_l_appel_entier(self):
+        self._leads(14)
+        entier = self._lire(self.URL)
+        resume = self._lire(self.RESUME)
+        self.assertEqual(set(resume), {'count', 'sla_hours', 'ids', 'results'})
+        self.assertEqual(
+            (resume['count'], resume['sla_hours']),
+            (entier['count'], entier['sla_hours']))
+        self.assertEqual(
+            resume['ids'], [ligne['id'] for ligne in entier['results']])
+        self.assertEqual(resume['results'], [
+            {cle: ligne[cle] for cle in ('id', 'nom', 'date_creation')}
+            for ligne in entier['results'][:10]])
+
+    def test_meme_date_departagee_par_identifiant(self):
+        ids = self._leads(4)
+        date = Lead.objects.get(pk=ids[0]).date_creation
+        Lead.objects.filter(pk__in=ids).update(date_creation=date)
+        self.assertEqual(self._lire(self.RESUME)['ids'], sorted(ids))
+        self.assertEqual(
+            [ligne['id'] for ligne in self._lire(self.URL)['results']],
+            sorted(ids))
+
+    def test_portee_societe_et_compte_sans_coordonnees(self):
+        miens = self._leads(2, owner=self.commercial)
+        masques = self._leads(2, owner=self.masque)
+        autre = make_company('l5f278-autre', 'L5F278 Autre')
+        etrangers = self._leads(
+            2, company=autre,
+            owner=make_user(autre, 'l5f278-etranger', role='admin'))
+        self.assertEqual(
+            set(self._lire(self.RESUME, self.commercial)['ids']), set(miens))
+        direction = set(self._lire(self.RESUME)['ids'])
+        self.assertEqual(direction, set(miens) | set(masques))
+        self.assertFalse(direction & set(etrangers))
+
+        entier = self._lire(self.URL, self.masque)
+        self.assertTrue(entier['results'])
+        self.assertIsNone(entier['results'][0]['telephone'])
+        self.assertEqual(
+            self._lire(self.RESUME, self.masque)['results'],
+            [{cle: ligne[cle] for cle in ('id', 'nom', 'date_creation')}
+             for ligne in entier['results']])
+
+    def test_filtres_stage_et_source(self):
+        ids = self._leads(3)
+        Lead.objects.filter(pk=ids[0]).update(source='l5f278-import')
+        self.assertEqual(
+            self._lire(self.RESUME + '&source=l5f278-import')['ids'], [ids[0]])
+        self.assertEqual(
+            self._lire(f'{self.RESUME}&stage={stages.CONTACTED}')['ids'], [])
+
+    def test_limit(self):
+        self._leads(105)
+        for suffixe, attendu in (
+                ('', 10), ('&limit=', 10), ('&limit=1', 1), ('&limit=3', 3),
+                ('&limit=100', 100)):
+            resume = self._lire(self.RESUME + suffixe)
+            self.assertEqual(len(resume['results']), attendu, suffixe)
+            self.assertEqual((resume['count'], len(resume['ids'])), (105, 105))
+        for suffixe in ('&limit=0', '&limit=101', '&limit=abc',
+                        '&limit=3&limit=4'):
+            resp = make_api(self.direction).get(self.RESUME + suffixe)
+            self.assertEqual(resp.status_code, 400, (suffixe, resp.content))
+            self.assertIn('limit', resp.json())
+
+    def test_seuil_desactive(self):
+        self._leads(3)
+        self.profil.lead_sla_hours = 0
+        self.profil.save()
+        self.assertEqual(
+            self._lire(self.URL),
+            {'sla_hours': 0, 'count': 0, 'results': []})
+        self.assertEqual(
+            self._lire(self.RESUME),
+            {'count': 0, 'sla_hours': 0, 'ids': [], 'results': []})
