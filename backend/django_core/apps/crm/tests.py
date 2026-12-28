@@ -1,5 +1,7 @@
 """Tests for the CRM Lead/Opportunity model and API."""
 import datetime
+from unittest import expectedFailure
+
 from django.conf import settings
 from django.utils import timezone
 from django.test import TestCase
@@ -1340,6 +1342,34 @@ class ReancrerRelancesDemoTest(TestCase):
         reancrer_relances_demo(today=self.today)
         self.assertEqual(reancrer_relances_demo(today=self.today), 0)
 
+    def test_relance_reancree_depasse_la_version_lue(self):
+        """L5F-282 — la fiche lue avant la tâche ne remet pas en silence
+        l'ancienne date de relance."""
+        lead = self.leads_demo[0]
+        user = User.objects.create_user(
+            username='l5f282-demo', password='x', role_legacy='responsable',
+            company=self.demo)
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        url = f'/api/django/crm/leads/{lead.pk}/'
+        vue = api.get(url).data['lock_version']
+        reancrer_relances_demo(today=self.today)
+        lead.refresh_from_db()
+        ancree = lead.relance_date
+        voulue = self.today + datetime.timedelta(days=9)
+        corps = {'relance_date': voulue.isoformat(), 'lock_version': vue}
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, ancree)
+        corps['lock_version'] = api.get(url).data['lock_version']
+        r = api.patch(url, corps, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        lead.refresh_from_db()
+        self.assertEqual(lead.relance_date, voulue)
+
     def test_beat_et_route_declares(self):
         from erp_agentique.celery import app
         taches = {v['task'] for v in app.conf.beat_schedule.values()}
@@ -1532,3 +1562,26 @@ class TestLeadVersionDepassee(TestCase):
         self.lead.save()
         r = self._api(self.borne).patch(self.url, corps, format='json')
         self.assertEqual(r.status_code, 404, r.data)
+
+    @expectedFailure
+    def test_copie_perimee_ne_reecrit_pas_une_version_deja_servie(self):
+        """L5F-282, DÉFAUT CONNU du verrou commun
+        (``core.champs_plateforme.VerrouOptimisteMixin.save``) : la version est
+        calculée depuis la copie EN MÉMOIRE (``self.lock_version + 1``). Deux
+        copies lues à la version v écrivent toutes deux v+1 : l'écran qui a lu
+        v+1 entre les deux enregistre par-dessus la seconde écriture sans
+        refus. Retirer ``expectedFailure`` quand ``save()`` incrémentera en
+        base."""
+        api = self._api()
+        premiere = Lead.objects.get(pk=self.lead.pk)
+        seconde = Lead.objects.get(pk=self.lead.pk)
+        premiere.nom = 'Verrou bis'
+        premiere.save(update_fields=['nom'])
+        vue = api.get(self.url).data['lock_version']
+        seconde.ville = 'Rabat'
+        seconde.save(update_fields=['ville'])
+        r = api.patch(
+            self.url, {'ville': 'Fès', 'lock_version': vue}, format='json')
+        self.assertEqual(r.status_code, 409, r.data)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.ville, 'Rabat')

@@ -324,6 +324,27 @@ class TestDispatchLeads(TestCase):
         attente = AttributionEnAttente.objects.get(lead=self.lead)
         self.assertLess(attente.echeance, avant)
 
+    def test_changement_de_responsable_depasse_la_version_lue(self):
+        # L5F-282 : la fiche lue avant le changement ne peut plus écraser le
+        # nouveau responsable en silence.
+        self.auth_as(self.admin)
+        fiche = f'/api/django/crm/leads/{self.lead.pk}/'
+        vue = self.api.get(fiche).data['lock_version']
+        r = self.api.patch(f'/api/django/crm/equipes/{self.equipe.pk}/',
+                           {'responsable': self.autre_chef.pk}, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        corps = {'owner': self.m2.pk, 'lock_version': vue}
+        r = self.api.patch(fiche, corps, format='json')
+        self.assertEqual(r.status_code, 409, r.content)
+        self.assertEqual(r.json()['code'], 'conflit_version')
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.owner_id, self.autre_chef.pk)
+        corps['lock_version'] = self.api.get(fiche).data['lock_version']
+        r = self.api.patch(fiche, corps, format='json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.owner_id, self.m2.pk)
+
     def test_la_permanence_du_moment_est_proposee_en_premier(self):
         # CADV104 : permanence samedi 14/11/2026 matin = Sara (m1), dimanche
         # 15/11 après-midi = le responsable ; sans permanence : règles puis
