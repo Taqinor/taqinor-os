@@ -21,6 +21,10 @@ serveur ni sur un vrai téléphone. Images en double densité.
 - La colonne « Actions » est affichée par défaut (au repos à l'ordinateur, seule la croix se voit).
 - La marque « Devis expiré » est gardée sur la carte.
 
+## Nombres des vues pendant une recherche
+
+Image 08 : sous une recherche, les vues ne montrent volontairement aucun nombre, parce que la recherche suspend la vue choisie et porte sur toute la liste : un nombre par vue ne serait pas celui qu'on obtient en cliquant (rien à corriger).
+
 ## Écarts restants
 
 - Tableau : noms et villes coupés pour loger « Actions », « Suivi par » réduit aux initiales, 14 lignes entières au lieu de 17.
