@@ -185,6 +185,10 @@ def _lignes_d_etapes(company, ids, debut):
     """Les lignes d'une page d'étapes, par échéance — UNE requête."""
     from .controle_suivi import _ligne_etape
 
+    # Au-delà de la dernière ligne : rien à lire, et un décalage géant
+    # déborderait ``OFFSET`` (``bigint``).
+    if debut >= len(ids):
+        return []
     etapes = (RelanceEtape.objects.filter(company=company, pk__in=ids)
               .select_related('lead', 'lead__owner')
               .order_by('due_date', 'due_at', 'pk'))

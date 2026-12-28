@@ -1889,6 +1889,26 @@ class ListeDerriereLeNombreTests(_Base):
         self.assertEqual(set(bloc['lignes'][0]), set(attendu['lignes'][0]))
         self.assertEqual(len(bloc['lignes']), cl.PAR_PAGE)
 
+    def test_page_enorme_vide_et_page_invalide_400(self):
+        """Au-delà de la dernière page : 200 sans ligne, pour les deux sortes
+        de liste, comme juste après la fin ; une page illisible reste un 400."""
+        lead = self._lead()
+        self._fait(lead, _jour(-4))
+        self._etape(lead, _jour(-2))
+        for cle in ('faites', 'en_retard'):
+            for page in (2, 999999999999999999):
+                with self.subTest(cle=cle, page=page):
+                    resp = self.api.get(URL, {'liste': cle, 'page': page})
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    self.assertEqual(resp.data['liste']['lignes'], [])
+                    self.assertEqual(resp.data['liste']['total'], 1)
+            for page in ('0', '-1', 'abc', '9' * 19):
+                with self.subTest(cle=cle, page=page):
+                    resp = self.api.get(URL, {'liste': cle, 'page': page})
+                    self.assertEqual(resp.status_code, 400, resp.data)
+                    self.assertEqual(
+                        resp.data['erreurs'], {'page': cl.MESSAGE_PAGE})
+
     def test_cle_ou_page_inconnue_400_qui_la_nomme(self):
         resp = self.api.get(URL, {'liste': 'inventee'})
         self.assertEqual(resp.status_code, 400, resp.data)
