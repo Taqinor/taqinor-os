@@ -15,6 +15,7 @@ import { billToAnnualKwh, viderCacheRecouvrement } from '../../lib/estimatorBrai
 import { type LngLat } from '../../lib/roof';
 import { type Ctx } from './context';
 import { rectRing } from './harnaisAtelier';
+import { oublierLesToits } from '../../lib/memoireDuToit'; // L94 (Q6)
 import { WGS84_RADIUS } from '../../lib/geo';
 import { PERIMETER_SETBACK_M, uniformSetbacks } from '../../lib/roofPro2'; // demande croisée (balayage)
 // Lot 64 — espion de l'appel COÛTEUX : sur le chemin du pavage, `ringBBox` n'est appelé que par la grille 110 × 110 de
@@ -71,6 +72,7 @@ function puces(): HTMLButtonElement[] {
 }
 
 beforeEach(() => {
+  oublierLesToits();
   monterDom();
   poserChoixOptimisation(null); // état module partagé : aucun objectif saisi
 });
@@ -322,7 +324,7 @@ describe('ACAL1902 / ACAL1752 — un clic sur une ligne pose exactement ce que l
   it.each(cas)('lot 64 — $nom : balayage identique cache vidé puis cache plein', ({ toit, retraits, debord, obstacles, degagements }) => {
     const balayer = () => fineGridMatrixV6(toit.map((p) => [p[0], p[1]] as LngLat), LAT, FACTURE, obstacles.map((o) => o.map((p) => [p[0], p[1]] as LngLat)),
       { yieldFn: () => null, overhangM: debord, obstructionClearancesM: degagements, setbacksM: retraits, optimisation: null });
-    viderCacheRecouvrement();
+    viderCacheRecouvrement(); oublierLesToits();
     const deZero = balayer();
     expect(balayer()).toEqual(deZero);
   });
@@ -615,7 +617,7 @@ describe('Lot 65 — le pré-test par boîte englobante ne change aucun chiffre 
     { nom: 'Zone 1 : 24 × 14 m, 30 obstacles dégagés à 0,3 m', toit: ZONE1.vertices, retraits: undefined, debord: 0, obstacles: ZONE1.anneaux, degagements: ZONE1.anneaux.map(() => 0.3) },
   ])('$nom : moins de tests exacts, balayage identique avec et sans pré-test', ({ toit, retraits, debord, obstacles, degagements }) => {
     const balayer = (sansPreTest: boolean) => {
-      Object.assign(grilles, { distances: 0, sansPreTest });
+      oublierLesToits(); Object.assign(grilles, { distances: 0, sansPreTest });
       try {
         const r = fineGridMatrixV6(toit, LAT, FACTURE, obstacles, { yieldFn: () => null, overhangM: debord, obstructionClearancesM: degagements, setbacksM: retraits, optimisation: null });
         return { r, distances: grilles.distances };
@@ -675,4 +677,50 @@ describe('« Recommandé » ne contredit jamais la pose automatique', () => {
     expect(visibles()).toBe(1);
     expect(document.querySelector<HTMLElement>('.rp9-reco-absente')!.hidden).toBe(true);
   }, 120000);
+});
+
+// L94 (Q6) — sur 200 × 200 m, comparer les poses figeait l'écran près de trente secondes : le même balayage, joué deux fois d'un seul tenant.
+describe('L94 (Q6) — un grand toit : la comparaison rend la main, mêmes chiffres', () => {
+  const GRAND = rect(40, 30);
+  const monter = (vertices: LngLat[]) => {
+    const ctx = Object.assign(makeCtx(), { matrixResult: null, vertices });
+    const apresBalayage = vi.fn();
+    const m = createMatrix(ctx, { renderConfig: () => {}, monthlyBill: () => FACTURE, obstructionRings: () => [], apresBalayage });
+    return { ctx, m, apresBalayage };
+  };
+  const corps = () => document.getElementById('rp9-compare')!;
+
+  it('dit « en cours » sans tableau périmé, puis rend le tableau du calcul d’un seul tenant', async () => {
+    const { ctx, m, apresBalayage } = monter(GRAND);
+    m.recomputeMatrix();
+    expect(ctx.matrixResult).toBeNull();
+    expect(corps().textContent).toBe('Comparaison des poses en cours…');
+    expect(document.getElementById('rp9-compare-wrap')!.hidden).toBe(false);
+    await vi.waitFor(() => expect(apresBalayage).toHaveBeenCalledTimes(1), { timeout: 60_000 });
+    oublierLesToits(); // l'oracle repave tout, d'un seul tenant
+    const neuf = fineGridMatrixV6(GRAND, LAT, FACTURE, []);
+    expect(ctx.matrixResult!.rows.map((r) => [r.label, r.margin, r.fitCount])).toEqual(neuf.rows.map((r) => [r.label, r.margin, r.fitCount]));
+    expect(corps().querySelectorAll('tr').length).toBeGreaterThan(5);
+  }, 90_000);
+
+  it('un contour changé entre deux tranches abandonne l’ancien balayage', async () => {
+    const { ctx, m, apresBalayage } = monter(rect(40, 31));
+    m.recomputeMatrix();
+    ctx.vertices = rect(10, 10);
+    m.recomputeMatrix();
+    const petit = ctx.matrixResult;
+    expect(petit).not.toBeNull(); // un petit toit reste immédiat
+    await new Promise((suite) => { setTimeout(suite, 300); });
+    expect(ctx.matrixResult).toBe(petit);
+    expect(apresBalayage).not.toHaveBeenCalled();
+  }, 60_000);
+
+  it('le même toit recalculé ne pave rien une seconde fois', () => {
+    const ring = rect(12, 13);
+    const premier = fineGridMatrixV6(ring, LAT, FACTURE, []);
+    grilles.contours.length = 0;
+    grilles.distances = 0;
+    expect(fineGridMatrixV6(ring, LAT, FACTURE, [])).toEqual(premier);
+    expect([grilles.contours.length, grilles.distances]).toEqual([0, 0]);
+  });
 });
