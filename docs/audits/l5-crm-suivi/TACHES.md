@@ -2098,3 +2098,36 @@ PR inverse 066 et 067 et annonce « 26/27 requêtes » alors que les tests disen
   `page` (`jours`, `owner` contre des valeurs écrites, `liste` presque tautologique, `segment` absent).
   **Fini quand** : un test d'isolation à deux sociétés et deux portées par liste, un budget de requêtes par page, et
   le test du schéma tire ses bornes de la vue pour les cinq paramètres.
+
+## 28/12 : relecteur neuf de la refonte de la file (PR 1810, tête 5a77256ce6)
+
+Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (groupe 5) :
+
+- [ ] **L5S-279** (COMPORTEMENT, écran) `/crm/cockpit-equipe` ouvert par un compte que le serveur refuse (403) affiche
+  « Vous ne dirigez aucune équipe commerciale. » au lieu du refus. Le serveur (`crm/dispatch_views.py:261-268`,
+  `IsAnyRole`, décision dans `crm/cockpit_equipe.py::cockpit`) sert un responsable d'équipe même sans droit de lecture
+  du CRM : on NE pose donc PAS la garde de route (la fiche a retiré sa L5F-303). **Fini quand** : l'écran distingue
+  « refusé » (403, phrase qui dit qui peut voir la page) de « aucune équipe dirigée » (`equipe: null`), test pour
+  chacun ; essayé sur l'ERP d'essai avec un compte sans droit.
+- [ ] **L5S-280** (écran) Ligne d'une relance faite : « Annuler » flotte sous un grand vide, la rangée des gestes
+  restant réservée (vu à 390 px). **Fini quand** : la ligne faite n'a plus de rangée vide, capture à 390 et 1440.
+- [ ] **L5S-281** (écran) Bande vide d'environ 477 px sous le contenu de `/crm/relances` à 1440 et 1920.
+  **Fini quand** : mesure au navigateur, plus de vide sous la dernière section, captures.
+- [ ] **L5S-282** (accessibilité) Après « Reporter » puis « Annuler » du panneau, le focus est perdu.
+  **Fini quand** : le focus revient au bouton « Reporter », test.
+- [ ] **L5S-283** (contraste) Trois textes sous 4,5 : « Voir le suivi » (1,89), pourcentages du cockpit d'équipe
+  (3,03), « Segment non renseigné… » du script d'appel (2,75). **Fini quand** : au moins 4,5 mesuré, et le test de
+  contraste de la coque les couvre. (Les deux premiers partent dans la poussée de correction de la PR 1810.)
+- [ ] **L5S-284** (libellé) Le même geste s'appelle « Passer » dans le menu et « Sauter » dans la ligne.
+  **Fini quand** : un seul mot, celui de la maquette, partout ; test du lexique.
+- [ ] **L5S-285** (écran, téléphone) Bande de filtres : « Tâches » tranché, « E-mails » hors écran, aucun indice de
+  défilement. **Fini quand** : un indice visible de défilement ou une bande qui tient, capture à 390.
+- [ ] **L5S-286** (MAQUETTE, restes de la refonte) Section « Fait aujourd'hui » ; Contrôle et Équipe au-dessus de la
+  file en disposition étroite ; les trois gestes de « Prochaine action » ; ligne ouverte en bleu nuit ; rail à quatre
+  entrées (Relances, Contrôle, Équipe, Leads) avec l'écran « Contrôle », aujourd'hui absent (notre entrée « Suivi
+  des relances » mène à une seconde file) ; cockpit d'équipe non refait (titres collés au bord, tableaux coupés à
+  390, titre en double). **Fini quand** : chaque point jugé FIDÈLE contre la maquette à 1440, 1279 et 390 par un
+  relecteur neuf, captures côte à côte.
+- [ ] **L5S-287** (processus) Contrôles d'avant ouverture d'une PR écran : `node --test "src/**/*.test.mjs"` complet
+  (4 540 tests), que ni vitest ni les gardes du dépôt ne jouent ; la PR 1810 a ouvert rouge faute de l'avoir joué.
+  **Fini quand** : la commande est dans la liste des contrôles de la session écran et citée dans chaque corps de PR.
