@@ -33,7 +33,7 @@ côté du numéro est retirée tant que « Actions » est affichée ; le numéro
 
 ## Où se retrouve ce qui a quitté la carte
 
-Rien n'a été remis : c'est à faire trancher. « Colonne masquée » = à ajouter par « Colonnes » ; au téléphone les
+**DÉCISION du fondateur (28/12)** : la carte « Par étape » reste comme la maquette, sans score, étiquettes, montant ni ancienneté. Ce n'est plus une perte à trancher ; « Devis expiré » reste (décision antérieure). Le code n'en affichait déjà plus aucun : rien n'a été retiré. Le tableau ci-dessous dit où les retrouver. « Colonne masquée » = à ajouter par « Colonnes » ; au téléphone les
 colonnes ne s'affichent pas (`views/LigneLead.jsx:513`). Chemins sous `frontend/src/` ; `views/` =
 `pages/crm/leads/views/`, `workspace/` = `features/crm/workspace/`.
 

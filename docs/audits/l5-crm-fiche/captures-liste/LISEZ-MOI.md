@@ -20,6 +20,10 @@ serveur ni sur un vrai téléphone. Images en double densité.
 - Le menu et le bandeau de l'ERP sont gardés (au téléphone : en-tête et barre d'onglets).
 - La colonne « Actions » est affichée par défaut (au repos à l'ordinateur, seule la croix se voit).
 - La marque « Devis expiré » est gardée sur la carte.
+- (28/12) Au téléphone, une seule ligne de gestes : WhatsApp, Appeler et « ⋯ » ; « Marquer perdu » (la croix) est dans le menu « ⋯ », avec « Annuler » sur son formulaire. À l'ordinateur, la colonne « Actions » ne change pas.
+- (28/12) « Dernier contact » n'est plus affichée d'emblée (le serveur ne sert pas la date) ; « Colonnes » permet de l'ajouter et un choix déjà enregistré qui la montre est gardé.
+- (28/12) La carte « Par étape » reste sans score, étiquettes, montant ni ancienneté, comme la maquette.
+- (28/12) La « Saisie express » est gardée telle quelle ; elle sera redessinée avec la fiche.
 
 ## Nombres des vues pendant une recherche
 
