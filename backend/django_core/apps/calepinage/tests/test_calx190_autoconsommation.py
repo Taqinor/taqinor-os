@@ -688,9 +688,10 @@ class MotifSansCourbeAcal1655Test(SimpleTestCase):
 
 
 class MemeValeurDesDeuxCotesTest(SimpleTestCase):
-    """ACAL2147 / ACAL2148 (D-ACAL-310, 311, 324) — vingt dossiers RÉSIDENTIELS fabriqués (de 4 à 60 panneaux, cinq puissances de
-    module, un sur deux avec batterie) : chaque valeur que le calepinage publie et que le devis relit est la même des
-    deux côtés, avec les VRAIS calculs (blocs du calepinage, contrat du productible, étude horaire, barème)."""
+    """ACAL2147 / ACAL2148 (D-ACAL-310, 311, 324) — vingt dossiers RÉSIDENTIELS fabriqués (de 4 à 60 panneaux,
+    cinq puissances de module, un sur deux avec batterie) : chaque valeur que le calepinage publie et que le devis
+    relit est la même des deux côtés, avec les VRAIS calculs (blocs du calepinage, contrat du productible, étude
+    horaire, barème)."""
 
     MODULES_WC = (550, 585, 620, 710, 715)
     #: Écart admis : des sommes de valeurs rangées (0,15 kWh relevé sur l'énergie soutirée d'une année), et un taux
