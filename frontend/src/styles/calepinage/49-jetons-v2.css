@@ -51,8 +51,8 @@
   --cal-lien: rgb(31 79 216);
   --cal-info-texte: rgb(36 48 107);
   --cal-badge-fond: rgb(243 227 168);
-  --cal-vignette-chaine-1: rgb(47 95 240);
-  --cal-vignette-chaine-2: rgb(139 76 240);
+  --cal-vignette-chaine-1: rgb(36 130 214);
+  --cal-vignette-chaine-2: rgb(232 125 33);
   --cal-ok: rgb(30 122 87);
   /* ACAL1828 — ToitSombre.dc.html : tuiles/champs, bouton à contour, étiquette « À confirmer », filet du panneau (clair = valeurs d'avant) */
   --cal-tuile-fond: var(--cal-surface);

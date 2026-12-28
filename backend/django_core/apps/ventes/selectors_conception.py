@@ -232,6 +232,9 @@ MOTIF_PAYBACK_SANS_DEVIS = 'retour sur investissement : après un premier devis'
 MOTIF_PAYBACK_AUTRE_TAILLE = ('retour sur investissement non chiffré : le devis %s porte %d panneaux, '
                               'la conception %d (%s batterie)')
 
+#: L93F-14 — le devis de référence ne vend pas cette option : aucun prix, donc aucun retour.
+MOTIF_PAYBACK_OPTION_NON_VENDUE = 'retour sur investissement non chiffré : le devis %s ne vend pas l’option %s batterie'
+
 
 def _devis_de_reference(version):
     """Le devis de RÉFÉRENCE du lead pour le payback : le brouillon ou devis actif qui pointe
@@ -249,6 +252,18 @@ def _devis_de_reference(version):
     return (actifs.filter(conception_source__version=version.version).order_by('-pk').first()
             or actifs.filter(statut__in=(Devis.Statut.ENVOYE, Devis.Statut.ACCEPTE, Devis.Statut.BROUILLON))
             .order_by(brouillon_apres, '-pk').first())
+
+
+def _vend_l_option(devis, option, lignes):
+    """L93F-14 — le devis vend-il cette option ? Deux options : les deux ; une seule : « avec » quand ses lignes
+    portent une batterie, sinon « sans ». Les lignes sont déjà lues."""
+    from .domain.role_ligne import role_de_ligne
+    from .utils.options import deux_options_declarees
+    if deux_options_declarees(devis, lignes=lignes):
+        return True
+    batterie = any(role_de_ligne(li, getattr(li.produit, 'nom', '') or li.designation, devis=devis) == 'batterie'
+                   for li in lignes if li.type_ligne == 'produit')
+    return batterie == (option == 'avec')
 
 
 def _lignes_par_option(devis, options, lignes):
@@ -306,6 +321,9 @@ def _payback_servi(version, valeurs):
     motif, motifs = None, {}  # rejeu 22 : un motif PAR option (sa colonne), jamais celui de l'autre
     for option, table in servies.items():
         if 'payback' not in table:
+            continue
+        if len(servies) > 1 and not _vend_l_option(devis, option, lignes):  # L93F-14
+            motif = motifs[option] = MOTIF_PAYBACK_OPTION_NON_VENDUE % (devis.reference, option)
             continue
         de_l_option, portees = decoupees[option]
         # ACAL2029 — un devis d'une AUTRE taille que l'option (pose non souveraine, brouillon retouché) :

@@ -282,8 +282,12 @@ export function useConceptionEcran({ leadId, corps, composition = null }) {
   const echec = Boolean(cle) && Boolean(apercu.erreur) && apercu.cleErreur === cle
   const retard = echec && Boolean(apercu.delai)
   const refuse = echec && !retard
+  const conception = refuse ? null : (apercu.donnees ?? servie)
   return {
-    conception: refuse ? null : (apercu.donnees ?? servie), servie, chargement: apercu.chargement,
+    conception, servie, chargement: apercu.chargement,
+    // L93F-18 — la réponse affichée porte d'autres panneaux que les lignes, celle des lignes n'est pas encore là :
+    // ses économies sont celles d'une taille que le devis ne vend pas (7 935 pour 8 panneaux, l'option en vend 5).
+    autreTaille: Boolean(impose) && apercu.cle !== cle && !concordeAvecLesLignes(conception, composition),
     apercuServi: !refuse && Boolean(cle) && Boolean(apercu.donnees),
     perimee: retard && (apercu.donnees ?? servie) ? { heure: apercu.donnees ? apercu.luA : null } : null,
     delai: retard,

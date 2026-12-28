@@ -1328,11 +1328,12 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     simulation lisent du dossier — l'entrée enregistrée, le document, le matériel résolu par
     le sélecteur du stock (fiche de chaque module de pan comprise). Aucune conception n'est
     construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`."""
-    donnees = dict(entree_stockee(calepinage))
-    if entree:
-        donnees.update(entree)
-    document = layout if layout is not None else getattr(
-        calepinage, 'roof_layout', None)
+    from .production import avec_noms_distincts
+
+    donnees = {**entree_stockee(calepinage), **(entree or {})}
+    # Lot 93, F1 — un nom par pan : les séries et les chaînes sont rangées par ce nom.
+    document = avec_noms_distincts(layout if layout is not None else getattr(
+        calepinage, 'roof_layout', None))
     if materiel is None:
         materiel = resoudre_materiel(getattr(calepinage, 'company', None),
                                      donnees, calepinage=calepinage)

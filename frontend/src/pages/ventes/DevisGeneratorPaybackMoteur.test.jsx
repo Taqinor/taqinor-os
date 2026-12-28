@@ -151,8 +151,8 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
       { timeout: 5000 })
     await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
     expect(ventesApi.apercuConception.mock.calls.every(([c]) => !('investissement' in c))).toBe(true)
-    const roi = container.querySelector('[data-figure="payback_ans"]')
-    expect(roi?.textContent || container.textContent).toContain('après enregistrement')
+    await waitFor(() => expect(container.querySelector('[data-figure="payback_ans"]')?.textContent || container.textContent)
+      .toContain('après enregistrement'), { timeout: 5000 })
   }, 20000)
 
   // ACAL1204 — aucune ligne panneau ⇒ aucun retour chiffré (« à chiffrer ») ; un panneau ⇒ le retour servi revient.
@@ -223,6 +223,7 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     await waitFor(() => expect(ventesApi.apercuConception).toHaveBeenCalled(), { timeout: 5000 })
     const corps = ventesApi.apercuConception.mock.calls.at(-1)[0]
     expect(corps).toMatchObject({ lead: null, calepinage: null, entrees: { facture_hiver: '1400', type_installation: 'residentiel' } })
+    ventesApi.apercuConception.mockResolvedValue({ data: APERCU })  // puis l'aperçu à la composition des lignes
     await act(async () => { repondre({ data: APERCU }) })
     await waitFor(() => expect(container.querySelector('[data-testid="bandeau-modele-conception"]')).not.toBeNull(),
       { timeout: 5000 })
@@ -308,6 +309,40 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
   // Revue de l'écran (25/11) — trois paybacks « avec batterie » sur un même onglet : la
   // carte (ce devis, ses lignes), le tableau et la falaise (taille, batterie et prix du
   // MOTEUR). Chacun dit pour quoi il est calculé ; un seul arrondi (dixième, virgule).
+  it('L93F-18 — l’option vend 5 panneaux, l’aperçu libre en chiffre 8 : « calcul en cours… », jamais l’économie de 8', async () => {
+    const chiffree = (table, nb, eco) => ({ ...table, nb_panneaux: { ...table.nb_panneaux, valeur: nb },
+      economies_annuelles: { ...table.economies_annuelles, valeur: eco } })
+    const reponse = (valeurs) => ({ ...APERCU, livrabilite: null, valeurs })
+    const libre = reponse({ sans: chiffree(APERCU.valeurs.sans, 8, 5814), avec: chiffree(APERCU.valeurs.sans, 8, 7935) })
+    const lignes = (id, produit, quantite, variante) => ({ ...ligneProduit({
+      id, produit, quantite, prix_unitaire: '1200.00', taux_tva: '20.00', ordre: id }), variante })
+    const devis = devisRouvert(RANGEE.lead)
+    devis.data.etude_params = { scenario: 'Les deux' }
+    devis.data.lignes = [lignes(1, PANNEAU, '8', 'sans'), lignes(2, PANNEAU, '5', 'avec'), lignes(3, ONDULEUR, '1', 'sans'),
+      lignes(4, HYBRIDE, '1', 'avec'), lignes(5, BATTERIE, '1', 'avec')]
+    ventesApi.getDevisById.mockResolvedValue(devis)
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    let repondre = null
+    const attente = new Promise((resolve) => { repondre = resolve })
+    ventesApi.apercuConception.mockImplementation((corps) => {
+      const nb = corps?.imposes?.nb_panneaux
+      if (!nb) return Promise.resolve({ data: libre })
+      return attente.then(() => ({ data: reponse(nb === 5 ? { avec: chiffree(APERCU.valeurs.sans, 5, 7736) }
+        : { sans: chiffree(APERCU.valeurs.sans, 8, 5538) }) }))
+    })
+    const { container } = renderEdition()
+    await act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value: '800' } }) })
+    await waitFor(() => expect(ventesApi.apercuConception.mock.calls.some(([c]) => c?.imposes?.nb_panneaux === 5)).toBe(true),
+      { timeout: 5000 })
+    const simulation = () => container.querySelector('#gen-sec-simulation').textContent.replace(/\s/g, '')
+    expect(simulation()).not.toContain('7935')
+    expect(container.querySelector('[data-testid="etude-horaire-dimensionnement"]')).toBeNull()
+    expect(simulation()).toMatch(/calculencours…/i)
+    await act(async () => { repondre() })
+    await waitFor(() => expect(simulation()).toContain('7736'), { timeout: 5000 })
+    expect(simulation()).not.toContain('7935')
+  }, 20000)
+
   it('paybacks du tableau et de la falaise : étiquetés « du moteur », au dixième', async () => {
     const ligne = { panneaux: 8, kwc: 4.4, onduleur: 'Onduleur hybride', ratio_onduleur_kwc: 1.1,
       regle_80_pct_respectee: true, taux_autoconso_sans: 0.5, couverture_sans: 0.4, economie_sans_mad: 5000,
