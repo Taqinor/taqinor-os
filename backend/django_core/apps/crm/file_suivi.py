@@ -595,6 +595,34 @@ def phrases_par_etape(contexte, etapes):
     return phrases
 
 
+# ── L5S-072 — le montant du devis, à qui peut le voir ───────────────────────
+
+
+def peut_voir_le_montant(request):
+    """Le droit ``ventes_voir`` (compte sans rôle fin : responsable et
+    administrateur, comme ailleurs)."""
+    from authentication.permissions import HasPermissionOrLegacy
+
+    return bool(request is not None and HasPermissionOrLegacy(
+        'ventes_voir')().has_permission(request, None))
+
+
+def montants_par_etape(company, etapes):
+    """``{pk: {ttc, options} | None}`` du devis parti chez le client, lu en lot
+    par ``ventes.selectors.montants_devis``. ``options`` reste ``None`` : ventes
+    ne sert pas encore en lot les montants d'un devis à deux options."""
+    from apps.ventes.selectors import montants_devis
+
+    partis = {
+        e.pk: e.devis_id for e in etapes
+        if e.devis_id and e.devis.statut != 'brouillon'}
+    montants = montants_devis(set(partis.values()), company)
+    lus = {pk: montants.get(devis_id) for pk, devis_id in partis.items()}
+    return {e.pk: ({'ttc': f"{lus[e.pk]['ttc']:.2f}", 'options': None}
+                   if lus.get(e.pk) else None)
+            for e in etapes}
+
+
 def lire_la_file(qs, serialiser, company, maintenant):
     """``(lignes servies, (rangées, calendrier))`` de la file ``qs``. Le
     retard est celui déjà jugé par le sérialiseur (``overdue``)."""

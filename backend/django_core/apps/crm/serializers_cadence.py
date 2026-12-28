@@ -129,6 +129,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     annulation = serializers.SerializerMethodField()
     # L5S-070 (contrat `relance_etape_v2`, additif) — pourquoi cette ligne.
     phrase = serializers.SerializerMethodField()
+    # L5S-072 (contrat `relance_etape_v2`, additif) — le montant du devis ;
+    # la clé est ABSENTE sans le droit ``ventes_voir``.
+    devis_montant = serializers.SerializerMethodField()
 
     class Meta:
         model = RelanceEtape
@@ -177,6 +180,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'annulation',
             # L5S-070 — additif (contrat `relance_etape_v2.json`).
             'phrase',
+            # L5S-072 — additif (contrat `relance_etape_v2.json`).
+            'devis_montant',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -207,6 +212,33 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         return self._lu_par_etape(
             '_l5s070_phrases', obj,
             partial(file_suivi.phrases_par_etape, self.context))
+
+    def _voit_le_montant(self):
+        memo = self.context
+        if '_l5s072_droit' not in memo:
+            memo['_l5s072_droit'] = file_suivi.peut_voir_le_montant(
+                memo.get('request'))
+        return memo['_l5s072_droit']
+
+    @extend_schema_field(inline_serializer('RelanceEtapeDevisMontant', {
+        'ttc': serializers.DecimalField(max_digits=14, decimal_places=2),
+        'options': serializers.JSONField(allow_null=True),
+    }, required=False, allow_null=True))
+    def get_devis_montant(self, obj):
+        """L5S-072 — ``file_suivi.montants_par_etape``."""
+        if not self._voit_le_montant():
+            return None
+        return self._lu_par_etape(
+            '_l5s072_montants', obj, partial(
+                file_suivi.montants_par_etape,
+                self.context['request'].user.company))
+
+    def to_representation(self, instance):
+        donnees = super().to_representation(instance)
+        # Sans requête (rendu interne) la clé reste, à ``null``.
+        if self.context.get('request') and not self._voit_le_montant():
+            donnees.pop('devis_montant', None)
+        return donnees
 
     def get_lead_nom(self, obj) -> str:
         return nom_affichable_lead(obj.lead)

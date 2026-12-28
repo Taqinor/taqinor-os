@@ -67,6 +67,10 @@
     "phrase": {
       "code": "note",
       "texte": "Note : « Pièce reçue — facture »"
+    },
+    "devis_montant": {
+      "ttc": "78500.00",
+      "options": null
     }
   },
   "notes": {
