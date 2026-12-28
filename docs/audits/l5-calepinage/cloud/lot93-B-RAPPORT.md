@@ -1,5 +1,14 @@
 # Lot 93 — cloud B (écran) — rapport
 
+## ROUGES CI CORRIGÉS : `3e59653af3` + `664a6fdb63` (rejeux 19 et 20), `9c67d5c6de` (`map.once`). Tête à prendre : `664a6fdb63`
+
+1. **`calepinage-parcours.spec.js` entier, sur `3e59653af3` : 10 verts, 5 rouges** : CAL221 (l. 168), CALX130 (349), CALX386 (635), ACAL987 (797), ACAL1641 (1524). Les cinq sont rouges aussi sur `27d361f4d6` (dernier commit commun avec la PR), même pile. Mon témoin est `27d361f4d6`, PAS `dc87928015`, que je n'ai pas rejoué. Quatre échouent sur la même erreur dans les deux cas ; ACAL987 a 24 lignes au lieu de 20 (l'écart n'est pas étudié). CALX130 s'arrêtait plus tôt sur ma tête : course du test avec le recadrage d'ouverture (zoom 12 après le saut à 20), corrigée dans `55bfcc296a` (test seul) ; elle échoue maintenant à `#rp9-finish`, comme le témoin. Elle est sautée quand le serveur ne publie aucune clé de carte.
+2. **Rejeux 19 et 20 : 3 passages sur 3 verts** (6 sur 6), et verts dans le fichier entier. Cause : mon `7703506ec7` (28/12, 03 h 27) donnait 69 px à CHAQUE ligne à régler. Reproduit à l'identique avant correction (-62 et -149,1). L'air de la maquette ne vaut plus que pour trois points au plus ; au-delà, les cotes d'avant. Aucun seuil de ces rejeux touché.
+3. **`apps/web`, suite entière sur `3e59653af3` : 11 768 verts, 2 rouges sur 11 770** (`seo-dist`, `seo-pages`), `userJourneyPro11` vert. Les deux rouges venaient de mon `dist` local, qui contenait l'article de blog en brouillon ; après `npm run build` propre, ces fichiers et `userJourneyPro11` : 204 sur 204. Pour `map.once` : corrigé dans le PRODUIT (`on('remove')` au lieu de `once`, une ligne), déjà poussé avant ta demande ; la doublure n'est donc pas nécessaire et n'a pas été ajoutée.
+4. **Front : eslint 0 erreur (`55bfcc296a`), tests node 4807 verts, 0 rouge (`664a6fdb63`).** La suite vitest entière TOURNE encore : aucun compte à donner, « PRÊT À JUGER » n'est pas écrit.
+5. **Mon erreur : `3e59653af3` est parti avec une garde rouge** (`themeAtelier.test.mjs`, « ACAL1725 (lot 50) ») ; j'avais lu le résultat d'un contrôle précédent. `664a6fdb63` remet dans ce test les cotes serrées d'avant `7703506ec7` et y ajoute celles de l'air. Ne prends pas `3e59653af3` seul.
+6. **R42-8 et ACAL2143 : verts chez moi**, 126 sur 126 sur `664a6fdb63`, depuis la racine comme depuis `frontend/`. Ce sont deux tests qui chargent un paquet à l'exécution (`lightningcss`, `jsdom`) : regarde d'abord si ton arbre d'assemblage a son `node_modules` complet. Hypothèse, non vérifiée sur ton poste ; envoie-moi le message d'erreur si ce n'est pas ça.
+
 **PRÊT À REJOUER : ACAL1833, ACAL1834, ACAL1307, ACAL1726, ACAL1835, ACAL1312, ACAL1836, ACAL1837, ACAL1838, ACAL1302, ACAL1314** (points 0 à 6, H1 à H8).
 
 « PRÊT À JUGER » n'est PAS encore écrit : la suite entière + lint n'ont pas fini sur cette tête (dernière complète : `82ed627df2`).
