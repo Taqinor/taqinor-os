@@ -1465,9 +1465,9 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual(liste(), servie)  # ouvrir n'apprend plus rien à la liste
 
     def test_lot93_la_reprise_ne_met_rien_en_file_et_n_ecrit_que_le_verdict(self):
-        """Lot 93 (ACAL2173) — ``juger_simulations_rangees`` : à blanc, aucune écriture en base ; ``--appliquer`` n'écrit
-        que la colonne du verdict, sans signal. Ni l'une ni l'autre ne met une tâche en file, même pour un lead dont la
-        conception n'a jamais été calculée ou est à refaire. Rejouée, elle n'écrit plus rien."""
+        """Lot 93 (ACAL2173) — ``juger_simulations_rangees`` : à blanc, aucune écriture en base ; ``--appliquer``
+        n'écrit que la colonne du verdict, sans signal. Ni l'une ni l'autre ne met une tâche en file, même pour un
+        lead dont la conception n'a jamais été calculée ou est à refaire. Rejouée, elle n'écrit plus rien."""
         from io import StringIO
 
         from django.core.management import call_command

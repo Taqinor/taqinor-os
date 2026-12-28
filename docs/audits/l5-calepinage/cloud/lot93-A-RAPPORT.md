@@ -1,4 +1,4 @@
-À JUGER 1cf4c9037f : code du produit identique à 10591a2fdb, sauf la fusion de `dev-lot92` (fd4bf41085) et l'image du PDF annulée. Suites entières ventes et calepinage en cours, pas encore vertes (voir « Contrôle »)
+À JUGER de la tête de branche : code du produit identique à 10591a2fdb, sauf la fusion de `dev-lot92` (fd4bf41085) et l'image du PDF annulée. Suites entières ventes et calepinage en cours, pas encore vertes (voir « Contrôle »)
 
 **À reprendre dans le lot 92 tout de suite : 8bb6753349 puis c164a9f685** (deux fois une ligne dans `settings/base.py`). Le seul rouge de la CI de `dev-lot92` (fcdc136b47, run 52182104667, tests serveur, part 2) est `test_all_beat_schedule_tasks_are_routed_to_scheduled_or_interactive` : ma tâche de nuit `calepinage.juger_simulations` (ACAL2173) n'avait pas de file attribuée. Après correctif : `core.tests.test_celery_task_routes`, Ran 7 tests, OK.
 

@@ -1151,8 +1151,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 transaction.set_rollback(True)
 
     def test_lot93_le_devis_envoye_ou_signe_reste_tel_quel_quand_sa_revision_retire_une_ligne(self):
-        """Lot 93, P2 — la ligne en double ne part QUE de la nouvelle version, un brouillon : le devis envoyé, et le devis
-        signé, gardent chaque ligne, prix, total, statut et date. Le bilan dit le prix retiré et les deux totaux."""
+        """Lot 93, P2 — la ligne en double ne part QUE de la nouvelle version, un brouillon : le devis envoyé, et le
+        devis signé, gardent chaque ligne, prix, total, statut et date. Le bilan dit le prix retiré et les totaux."""
         from unittest import mock
 
         from django.db import transaction
@@ -1167,8 +1167,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         def photo(pk):
             devis = Devis.objects.get(pk=pk)
             return ({'statut': devis.statut, 'total_ht': devis.total_ht, 'total_ttc': devis.total_ttc,
-                     **Devis.objects.filter(pk=pk).values('date_envoi', 'date_acceptation', 'etude_params', 'roof_layout',
-                                                          'remise_globale').get()},
+                     **Devis.objects.filter(pk=pk).values('date_envoi', 'date_acceptation', 'etude_params',
+                                                          'roof_layout', 'remise_globale').get()},
                     list(LigneDevis.objects.filter(devis_id=pk).order_by('pk').values()))
 
         for statut in ('envoye', 'accepte'):
