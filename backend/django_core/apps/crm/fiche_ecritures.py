@@ -10,6 +10,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 
+from core.conflit_etat import ConflitEtat
 from core.dates import aujourd_hui_local
 
 from .cadence_plan import sync_relance_activity
@@ -703,3 +704,93 @@ def transmettre_resume_associe(lead, request, devis, phone):
              f'(proposition {devis.reference}).')
     return Response({'wa_url': build_wa_url(phone, message),
                      'phone': phone, 'message': message})
+
+
+def lead_valider_perdu(serializer, attrs):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : motif de perte."""
+    # MRY22 — MOTIF DE PERTE OBLIGATOIRE. « Perdu sans raison » est la
+    # ligne qui ne sert à personne : elle sort le lead du pipeline sans
+    # rien apprendre, et le KPI « perdus avec motif » (MRY21) ne peut plus
+    # rien dire. Un motif déjà posé sur l'instance suffit (on ne redemande
+    # pas un motif à qui ne fait que re-cocher la case).
+    if attrs.get('perdu') is True:
+        motif = (attrs.get('motif_perte')
+                 or getattr(serializer.instance, 'motif_perte', None) or '')
+        if not str(motif).strip():
+            # ÉTAT (motif déjà posé sur l'instance ?) : 409, le schéma ne
+            # peut pas le dire. ``useLeadDraft`` lit 400 et 409 pareil.
+            raise ConflitEtat(
+                {'motif_perte': ['Motif de perte obligatoire.']})
+
+
+def lead_valider_etape(serializer, attrs, *, undo, confirme_recul):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : changement d'étape."""
+    # Garde funnel côté serveur (aligné sur la règle bulk _bulk_stage_allowed):
+    # en MISE À JOUR, un lead perdu ne change pas d'étape, et un recul dans
+    # l'entonnoir doit être EXPLICITEMENT assumé (Froid = parking, jamais
+    # une régression : _bulk_stage_allowed l'autorise déjà des deux côtés).
+    if serializer.instance is not None and 'stage' in attrs:
+        from .fiche_funnel import _bulk_stage_allowed
+        current = serializer.instance.stage
+        target = attrs['stage']
+        if target != current:
+            # Verrou du lead perdu : il PRÉCÈDE toute échappatoire — ni
+            # ``undo`` ni ``confirme_recul`` ne le déverrouillent.
+            if serializer.instance.perdu:
+                raise ConflitEtat(
+                    {'stage': ['Lead perdu — étape non modifiable.']})
+            if not _bulk_stage_allowed(current, target):
+                # DEUX échappatoires, et deux seulement :
+                # LB39 — l'annulation, validée serveur, du dernier
+                # changement d'étape de ce lead (le toast « Annuler » de
+                # VX95 PATCHait en arrière et se prenait un 400
+                # systématique — l'undo était mort en production) ;
+                # ordre fondateur 2026-08-01 — la confirmation humaine
+                # explicite d'un recul volontaire (le client a montré une
+                # boîte nommant le lead et les deux étapes). Sans l'un des
+                # deux, un recul nu reste un 400 : le refus par défaut est
+                # inchangé, c'est la seule manière d'empêcher un
+                # glisser-déposer maladroit de défaire un pipeline.
+                if not (confirme_recul
+                        or (undo and serializer._undo_of_last_stage_change(current, target))):
+                    raise ConflitEtat(
+                        {'stage': ["On ne recule pas une étape."]})
+            # ACVI9 — le Froid passe par ``parquer_lead`` (voir ``update``),
+            # raison exigée ; annuler un mouvement ne parque pas.
+            from . import stages as stage_mod
+            if target == stage_mod.COLD and not (
+                    undo and serializer._undo_of_last_stage_change(current, target)):
+                from .fiche_funnel import refus_mise_au_froid
+                raison = (serializer.initial_data or {}).get('parc_raison')
+                refus = refus_mise_au_froid(serializer.instance, raison)
+                if refus:
+                    raise ConflitEtat({'parc_raison': [refus]})
+                serializer._parc_raison = raison
+            # L5F-274 — annuler un passage au Froid rend aussi le parcage
+            # d'avant (voir ``update``) ; une sortie ordinaire le garde.
+            serializer._froid_annule = (
+                undo and current == stage_mod.COLD
+                and serializer._undo_of_last_stage_change(current, target))
+
+
+def lead_valider_gps(serializer, attrs):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : GPS jamais écrasé à vide."""
+    # ORDRE FONDATEUR (24/08/2026) — le GPS ne doit JAMAIS être écrasé ni
+    # supplanté par l'adresse. Le Lead Workspace (LW9, draftCore.js) ne
+    # PATCH déjà que les clés réellement modifiées (dirty keys) — éditer
+    # l'adresse seule n'envoie donc jamais gps_lat/gps_lng. Ce garde est
+    # une DÉFENSE EN PROFONDEUR pour tout AUTRE appelant (import, script,
+    # futur écran) : une mise à jour qui n'apporte pas de nouvelles
+    # coordonnées EXPLICITES (vide/nulle) ne doit jamais effacer un GPS
+    # déjà posé sur ce lead.
+    # 08/09/2026 (relevé fondateur) — la garde bloquait AUSSI l'humain :
+    # impossible d'EFFACER un GPS depuis le formulaire alors qu'on peut
+    # le MODIFIER. L'écran envoie ``effacer_gps: true`` quand
+    # l'utilisateur vide explicitement les champs : ce geste-là passe ;
+    # tout autre appelant (import, script, webhook) reste protégé.
+    effacer_gps = bool((serializer.initial_data or {}).get('effacer_gps'))
+    if serializer.instance is not None and not effacer_gps:
+        for gps_field in ('gps_lat', 'gps_lng'):
+            if (gps_field in attrs and attrs[gps_field] in (None, '')
+                    and getattr(serializer.instance, gps_field) is not None):
+                attrs.pop(gps_field)
