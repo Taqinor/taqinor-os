@@ -14,6 +14,7 @@ from django.db.models import (
     DateTimeField, Exists, ExpressionWrapper, F, OuterRef, Q, Subquery, Value,
 )
 from django.utils import timezone
+from rest_framework import serializers
 
 from core.dates import aujourd_hui_local
 
@@ -79,6 +80,25 @@ def est_un_rappel_promis(etape):
         etape.rappel_convenu_le and etape.due_at
         and etape.due_at.astimezone(horaires.CASABLANCA).date()
         == etape.rappel_convenu_le)
+
+
+def _promis_le(etape):
+    """L'heure du rappel promis, au format de ``due_at`` ; sinon ``None``."""
+    if not est_un_rappel_promis(etape):
+        return None
+    return serializers.DateTimeField().to_representation(etape.due_at)
+
+
+def _prochain_rappel_promis(rangees, maintenant):
+    """L'heure du premier rappel promis PAS ENCORE dû (``None`` s'il n'y en a
+    pas) : à cette heure-là, l'écran sait qu'un rappel promis est dû."""
+    a_venir = [
+        e.due_at for _g, e in rangees
+        if est_un_rappel_promis(e) and not heure_passee(e, maintenant)
+        and _peut_attendre(e.lead)]
+    if not a_venir:
+        return None
+    return serializers.DateTimeField().to_representation(min(a_venir))
 
 
 def _peut_attendre(lead):
@@ -212,6 +232,7 @@ class _Calendrier:
         from apps.notifications.calendar_utils import jours_ouvres_entre
 
         self.company = company
+        self.maintenant = maintenant
         self.jour = aujourd_hui_local(maintenant)
         self.debut = self.jour - _AVANT
         self.fin = self.jour + _HORIZON
@@ -315,6 +336,8 @@ def bloc_des_groupes(rangees, calendrier):
         'canaux': canaux,
         'ordre_phrase': _ordre_phrase(presents),
         'jours_ouvres': jours_ouvres(calendrier),
+        'prochain_rappel_promis_a': _prochain_rappel_promis(
+            rangees, calendrier.maintenant),
     }
 
 
@@ -351,5 +374,5 @@ def lire_la_file(qs, serialiser, company, maintenant):
         etapes, company, maintenant, calendrier=calendrier,
         en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
     rangees = ranger(etapes, faits, maintenant)
-    return ([{**lignes[e.pk], 'groupe': g} for g, e in rangees],
-            (rangees, calendrier))
+    return ([{**lignes[e.pk], 'groupe': g, 'promis_le': _promis_le(e)}
+             for g, e in rangees], (rangees, calendrier))

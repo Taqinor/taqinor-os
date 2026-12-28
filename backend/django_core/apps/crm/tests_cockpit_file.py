@@ -813,3 +813,37 @@ class ArriveesDuWeekEndTests(_Base):
         self.assertEqual(
             self._a_l_heure(LUNDI + datetime.timedelta(days=1)),
             (1, [arrivee]))
+
+
+class RappelPromisDuTests(_Base):
+    """L5S-065 — le serveur dit quand un rappel promis devient dû."""
+
+    def _lire(self, due_at, **champs):
+        etape = self._etape(
+            due_at, cadence='apres_devis', rappel_convenu_le=GEL.date(),
+            **champs)
+        resp = self.api.get(URL, {'scope': 'all'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        ligne = next(
+            li for li in resp.data['results'] if li['id'] == etape.pk)
+        return ligne, resp.data['file']['prochain_rappel_promis_a']
+
+    def test_une_minute_avant_il_est_annonce(self):
+        ligne, prochain = self._lire(_a(0, 10, 1))
+        self.assertEqual(ligne['groupe'], fs.AUJOURDHUI)
+        self.assertEqual(ligne['promis_le'], ligne['due_at'])
+        self.assertEqual(prochain, ligne['due_at'])
+
+    def test_une_minute_apres_le_client_nous_attend(self):
+        ligne, prochain = self._lire(_a(0, 9, 59))
+        self.assertEqual(ligne['groupe'], fs.CLIENT_ATTEND)
+        self.assertEqual(ligne['promis_le'], ligne['due_at'])
+        self.assertIsNone(prochain)
+
+    def test_sans_rappel_convenu_rien_n_est_promis(self):
+        etape = self._etape(_a(0, 10, 1), cadence='apres_devis')
+        resp = self.api.get(URL, {'scope': 'all'})
+        ligne = next(
+            li for li in resp.data['results'] if li['id'] == etape.pk)
+        self.assertIsNone(ligne['promis_le'])
+        self.assertIsNone(resp.data['file']['prochain_rappel_promis_a'])

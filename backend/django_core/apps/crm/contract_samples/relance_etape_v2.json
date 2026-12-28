@@ -1062,9 +1062,9 @@
   "ajout_l5s063_groupes_de_la_file": {
     "pourquoi": "L5S-063 — la file servie dit ses groupes, leurs comptes et l'ordre suivi : l'écran ne les recalcule jamais.",
     "requete": "GET /api/django/crm/relance-etapes/?scope=all",
-    "regle": "Chaque ligne de la file porte `groupe` (les lignes de la fiche d'exemple et la frise `?lead=` ne le portent pas). Les groupes vides ne sont pas servis ; la somme des `compte` et la somme des `canaux` valent chacune `count` (hors fiche d'exemple). Une visite se compte avec les tâches.",
+    "regle": "Chaque ligne de la file porte `groupe` (les lignes de la fiche d'exemple et la frise `?lead=` ne le portent pas). Les groupes vides ne sont pas servis ; la somme des `compte` et la somme des `canaux` valent chacune `count` (hors fiche d'exemple). Une visite se compte avec les tâches. L5S-065 : `promis_le` est l'heure d'un rappel fixé avec le client (sinon null) ; `file.prochain_rappel_promis_a` est la première heure promise pas encore atteinte (sinon null).",
     "exemple": {
-      "ligne": {"groupe": "en_retard"},
+      "ligne": {"groupe": "en_retard", "promis_le": null},
       "file": {
         "groupes": [
           {"cle": "client_attend", "titre": "Le client nous attend", "compte": 1},
@@ -1072,6 +1072,7 @@
           {"cle": "aujourd_hui", "titre": "Aujourd'hui", "compte": 6}
         ],
         "canaux": {"appel": 6, "message": 3, "tache": 2, "email": 0},
+        "prochain_rappel_promis_a": "2026-10-02T16:00:00+01:00",
         "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
         "jours_ouvres": [
           {
