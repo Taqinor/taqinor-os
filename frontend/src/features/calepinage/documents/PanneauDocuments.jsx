@@ -1177,6 +1177,7 @@ function PanneauDocumentsDuCalepinage({
       schemaUnifilaire: data?.schema_unifilaire ?? null, // P94-06
       co2Omis: data?.co2_omis ?? null, // D-ACAL-374
       planEnPoints: inventaireSorties?.plan_pose_en_points === true,
+      sortiesEnLecture: !inventaireSorties && !erreurSorties,
     })
   const carteDxf = chainesServies === null ? null : (cartes.find((c) => c.cle === 'dxf') ?? null)
 

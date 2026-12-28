@@ -1753,6 +1753,22 @@ describe('L93 (ACAL1834) — la première page arrive tard ; la ligne à régler
     expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeEnabled()
     expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent('leurs dimensions ne sont pas enregistrées')
   })
+  it('ACAL1726 : l’inventaire du plan de pose pas encore lu, l’aperçu attend le plan de pose, jamais le schéma à sa place', () => {
+    const schema = { code: 'plan_cablage', format: 'pdf', disponible: true }
+    monterCartes(cartesGuide([schema], undefined, { sortiesEnLecture: true }))
+    expect(screen.getByTestId('cal-docs-colonne-apercu').dataset.document).toBe('plan_pose')
+    expect(screen.getByTestId('cal-docs-pastille-plan_pose')).toHaveTextContent('Lecture en cours')
+    expect(screen.getByTestId('cal-docs-telecharger-plan_pose')).toBeDisabled()
+    expect(screen.getByTestId('cal-docs-telecharger-schema')).toBeEnabled()
+  })
+  it('ACAL1726 : les vignettes ont les deux couleurs de chaîne du plan imprimé (bleu, orange)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const lire = (f) => readFileSync(`${globalThis.process.cwd()}/${f}`, 'utf8')
+    const palette = lire('../backend/django_core/core/electrique/schema.py').split('PALETTE_CHAINES = (')[1].match(/rgb\([^)]*\)/g)
+    const jetons = [...lire('src/styles/calepinage/49-jetons-v2.css').matchAll(/--cal-vignette-chaine-\d: (rgb\([^)]*\))/g)].map((m) => m[1])
+    const rgb = (c) => c.match(/\d+/g).join(' ')
+    expect(jetons.slice(0, 2).map(rgb)).toEqual(palette.slice(0, 2).map(rgb))
+  })
   it('N5 : le guillemet fermant ne passe jamais seul à la ligne', () => {
     expect(insecable('Le devis passe en « avec batterie » : à relire')).toBe('Le devis passe en «\u00a0avec batterie\u00a0»\u00a0: à relire')
   })

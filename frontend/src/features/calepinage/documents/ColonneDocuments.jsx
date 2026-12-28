@@ -38,6 +38,7 @@ function Erreurs({ erreurs }) {
 
 /** L'état de la pièce, en un mot : le format quand elle est prête, ce qui manque (libellé SERVI) sinon. */
 function etatDeLaCarte(carte) {
+  if (carte.enLecture) return { ton: 'manque', texte: 'Lecture en cours' }
   if (carte.disponible && (carte.aAffecter || carte.reglage)) return { ton: 'manque', texte: `Sans chaînes · ${String(carte.entree?.format || 'DXF').toUpperCase()}` }
   if (carte.disponible && carte.enPoints) return { ton: 'manque', texte: 'Panneaux non dessinés · PDF' }
   if (carte.disponible) return { ton: 'pret', texte: `Prêt · ${String(carte.entree?.format || 'PDF').toUpperCase()}` }

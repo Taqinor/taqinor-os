@@ -91,7 +91,7 @@ export function attendLeCalcul(entree) {
 
 export function cartesGuide(documents, sorties, {
   sortiesIllisibles = false, chainesDansLeDxf: chaines = false, enRecalcul = false, causeSansChaine = null,
-  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null, co2Omis = null, planEnPoints = false,
+  motifSansChaine = null, simulationEnCours = false, schemaDessine = false, schemaUnifilaire = null, co2Omis = null, planEnPoints = false, sortiesEnLecture = false,
 } = {}) {
   // UN seul signal « en recalcul » : le flag de `resultat/` OU la cause servie par `sorties/` (relue avec les cartes) ;
   // la mention « Provisoire » et l'avis du DXF ne peuvent plus diverger (ACAL2155).
@@ -101,6 +101,11 @@ export function cartesGuide(documents, sorties, {
     const liste = carte.source === 'document' ? documents : sorties
     if (carte.source !== 'document' && sortiesIllisibles && !Array.isArray(liste)) {
       return [{ ...carte, entree: null, disponible: false, motif: MOTIF_SORTIES_ILLISIBLES, apercu: null }]
+    }
+    // ACAL1726 — `sorties/` pas encore lu (`documents/` arrive environ 1 s avant) : ses cartes sont déjà là, en attente ; sans
+    // elles, l'aperçu montrait le « Schéma électrique » avant le plan de pose.
+    if (carte.source !== 'document' && sortiesEnLecture && !Array.isArray(liste)) {
+      return [{ ...carte, entree: null, disponible: false, motif: '', apercu: null, enLecture: true }]
     }
     const entree = (liste || []).find((e) => e.code === carte.code)
     if (!entree) return []
