@@ -84,6 +84,13 @@ const ROLES_CRM = ['normal', 'responsable', 'admin']
 const LECTURE_CRM = { roles: ROLES_CRM, perm: 'crm_voir', permRepliPalier: REPLI_ROLES }
 const LECTURE_MODULE_CRM = { roles: ROLES_CRM, permModule: 'crm', permRepliPalier: REPLI_ROLES }
 
+/* L5S-211 — les trois écrans du suivi : plein écran au bureau (`plein: 'bureau'`, CadreBureau), mise en
+   page de l'ERP au téléphone. La page reçoit le menu du module pour monter sa coque (elle ne peut pas
+   importer ce fichier : cycle). */
+const enCoque = (Page) => function EcranSuivi() {
+  return createElement(Page, { configCoque: config })
+}
+
 const config = {
   key: 'crm',
   order: 40,
@@ -139,7 +146,7 @@ const config = {
   },
   routes: [
     // ODY15 — cockpit CRM (porte d'entrée de l'app).
-    { path: '/crm/cockpit', component: CrmCockpit, ...LECTURE_CRM },
+    { path: '/crm/cockpit', component: enCoque(CrmCockpit), plein: 'bureau', ...LECTURE_CRM },
     { path: '/crm', component: ClientList },
     { path: '/crm/leads', component: LeadsPage, ...LECTURE_CRM },
     // VX22 — page dédiée : deep-link partageable, F5 recharge via crmApi.getLead.
@@ -159,11 +166,11 @@ const config = {
     // NTCRM24 — leaderboard des défis d'équipe.
     { path: '/crm/defis', component: DefisPage, ...LECTURE_MODULE_CRM },
     // MRY31 — suivi des relances par jour.
-    { path: '/crm/relances', component: RelancesSuiviPage, ...LECTURE_CRM },
+    { path: '/crm/relances', component: enCoque(RelancesSuiviPage), plein: 'bureau', ...LECTURE_CRM },
     // VIS1 — Visiteurs & alertes (anti-fraude anonyme/appareil équipe).
     { path: '/crm/visiteurs', component: VisiteursPage },
     { path: '/crm/attribution', component: AttributionLeadsPage },
-    { path: '/crm/cockpit-equipe', component: CockpitEquipePage },
+    { path: '/crm/cockpit-equipe', component: enCoque(CockpitEquipePage), plein: 'bureau' },
     // VTA8 — les 4 routes `/crm/visites*` sont parties dans l'app Visites
     // (`/visites`, `/visites/toutes`, `/visites/revue`, `/visites/:id[/calage]`).
   ],
