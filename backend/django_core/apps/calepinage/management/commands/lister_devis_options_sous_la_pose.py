@@ -71,7 +71,8 @@ class Command(BaseCommand):
         lies = calepinages_actifs(company).filter(devis__company=company, devis__statut='brouillon',
                                                   devis__is_active=True)
         with connection.execute_wrapper(garde):
-            for calepinage_id, devis_id in lies.order_by('devis_id', '-created_at', '-pk').values_list('pk', 'devis_id'):
+            lies = lies.order_by('devis_id', '-created_at', '-pk')  # le calepinage du devis : le plus récent
+            for calepinage_id, devis_id in lies.values_list('pk', 'devis_id'):
                 if devis_id in vus:
                     continue
                 vus.add(devis_id)

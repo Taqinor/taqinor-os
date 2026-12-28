@@ -2005,9 +2005,3 @@ def conception_du_devis(devis_pk, company):
     """La conception liée au devis, lue chez le calepinage (porte de lecture de ``ventes``)."""
     from apps.calepinage import selectors
     return selectors.conception_du_devis(devis_pk, company)
-
-
-def options_sous_la_pose(devis, layout):
-    """R5 — voir ``domain.compte_de_la_pose.options_sous_la_pose``. Lecture seule."""
-    from apps.ventes.domain.compte_de_la_pose import options_sous_la_pose as lire
-    return lire(devis, layout)
