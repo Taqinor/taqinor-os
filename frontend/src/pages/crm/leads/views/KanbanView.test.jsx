@@ -993,6 +993,21 @@ describe('KanbanView — liste lue en partie', () => {
     expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
   })
+
+  it('une colonne sans carte ne se dit jamais vide : elle dit que la lecture continue', () => {
+    render(partielle(<KanbanView leads={[{ id: 1, nom: 'Seul', stage: NEW_STAGE, devis: [] }]} users={[]} totalLeads={1} />))
+    expect(screen.queryByText('Déposer un lead ici')).toBeNull()
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    // Aucun nombre ni « en retard » affirmé sur une liste lue en partie.
+    expect(document.querySelector('.kb-col-count')).toBeNull()
+    expect(document.querySelector('.kb-col-retard')).toBeNull()
+  })
+
+  it('liste entièrement lue : la colonne vide redevient une cible de dépôt', () => {
+    render(<KanbanView leads={[{ id: 1, nom: 'Seul', stage: NEW_STAGE, devis: [] }]} users={[]} totalLeads={1} />)
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Lecture en cours…')).toBeNull()
+  })
 })
 
 describe('KanbanView — un rappel manuel dépassé est un retard', () => {

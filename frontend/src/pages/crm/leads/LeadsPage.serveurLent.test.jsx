@@ -443,3 +443,44 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
   })
 })
+
+/* Essai du 28/12 sur 1 579 leads : pendant que les pages suivantes arrivent, « Par étape » se disait vide
+   (« Déposer un lead ici ») dans des colonnes qui avaient des leads. Tant que la lecture dure, l'écran n'affirme rien. */
+describe('LeadsPage — la liste se lit page après page : rien n’est affirmé avant la fin', () => {
+  const [, SECONDE] = PIPELINE_STAGES
+  let ouvrirSuite
+  beforeEach(() => {
+    installerShimsJsdom({ pointerCapture: true })
+    const suite = new Promise((resolve) => { ouvrirSuite = resolve })
+    crmApi.getLeads.mockImplementation(async ({ page }) => {
+      if (page === 1) {
+        return { data: { ...LISTE, count: 2, next: 'suite', results: [lead(1, 'Premier Exemple', { stage: PREMIERE })] } }
+      }
+      await suite
+      return { data: { ...LISTE, count: 2, next: null, results: [lead(2, 'Second Exemple', { stage: SECONDE })] } }
+    })
+  })
+
+  it('« Par étape » : ni colonne vide ni nombre tant que la suite n’est pas lue, et l’état de lecture est écrit', async () => {
+    monter({ url: '/crm/leads?view=kanban' })
+    await attendreCarte('Premier Exemple')
+    expect(screen.queryByText('Déposer un lead ici')).toBeNull()
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Lecture des leads en cours/)).toBeInTheDocument()
+    expect(document.querySelector('.kb-col-count')).toBeNull()
+    await act(async () => { ouvrirSuite() })
+    await attendreCarte('Second Exemple')
+    await waitFor(() => expect(screen.queryByText(/Lecture des leads en cours/)).toBeNull())
+    expect(screen.queryByText('Lecture en cours…')).toBeNull()
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+  })
+
+  it('tableau : l’état de lecture est écrit tant que la suite n’est pas lue', async () => {
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Premier Exemple')
+    expect(screen.getByText(/Lecture des leads en cours/)).toBeInTheDocument()
+    await act(async () => { ouvrirSuite() })
+    await attendreLead('Second Exemple')
+    await waitFor(() => expect(screen.queryByText(/Lecture des leads en cours/)).toBeNull())
+  })
+})

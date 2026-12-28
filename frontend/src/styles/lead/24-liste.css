@@ -703,3 +703,13 @@
   [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
   [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
 }
+
+/* La liste se lit page après page : la phrase qui le dit, au-dessus de la vue. */
+.lp-lecture {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: var(--t-13, 0.8rem);
+  color: var(--texte-2, var(--muted-foreground));
+}

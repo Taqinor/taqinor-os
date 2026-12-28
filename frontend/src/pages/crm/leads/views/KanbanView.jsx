@@ -215,7 +215,8 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
            unique) : le tabindex clavier a déménagé sur .kb-board. */
         <div className="kb-col-body">
           {col.count === 0 ? (
-            <div className="kb-col-empty">Déposer un lead ici</div>
+            /* Liste lue en partie : une colonne sans carte ne se dit pas vide. */
+            <div className="kb-col-empty">{exact ? 'Déposer un lead ici' : 'Lecture en cours…'}</div>
           ) : (
             children
           )}
