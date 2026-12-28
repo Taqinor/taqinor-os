@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur, noteHorsLigne } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -155,7 +155,7 @@ describe('Relevé de visite — la maquette, dans son ordre', () => {
     rendre()
     expect(await screen.findByTestId('releve-hors-ligne')).toHaveTextContent('Hors ligne')
     await waitFor(() => expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 photos gardées sur cet appareil. Elles partiront dès le retour du réseau.'))
+      .toHaveTextContent('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.'))
     // Lot 64 (B62-G4-F2, ACAL1313 c7) — la note vit HORS du corps qui défile, juste au-dessus du pied : visible sans défiler.
     const note = screen.getByTestId('releve-note-hors-ligne')
     expect(note.closest('.cal-tel-corps')).toBeNull()
@@ -1233,7 +1233,7 @@ describe('T4-U4-020..023 — ce qui est tapé n’est jamais perdu, l’écran d
     taper('releve-longueur', '9,5')
     taper('releve-largeur', '6,2')
     expect(screen.getByTestId('releve-note-hors-ligne'))
-      .toHaveTextContent('2 mesures gardées sur cet appareil : elles s’enregistrent avec « Terminer le relevé ».')
+      .toHaveTextContent('2 mesures gardées sur ce téléphone : elles s’enregistrent avec « Terminer le relevé ».')
     cleanup()
     rendre()
     await screen.findByTestId('releve-projet')
@@ -1568,15 +1568,24 @@ describe('ACAL1319 / D-ACAL-68 — « Terminer le relevé » enregistre puis rev
   })
 
   it('une photo refusée : on RESTE et l’écran le dit', async () => {
-    file.deposerOuMettreEnFile.mockRejectedValue(new Error('Fichier illisible'))
+    file.deposerOuMettreEnFile.mockRejectedValue(new DOMException('The I/O read operation failed.', 'NotReadableError'))
     rendre()
     await screen.findByTestId('releve-projet')
     await waitFor(() => expect(api.releve).toHaveBeenCalled())
     await deposerPhoto('oblique')
-    await screen.findByTestId('releve-photos-erreur')
+    // L93 (ACAL1836) — le texte brut du navigateur (en anglais sur iPhone) ne s'affiche jamais.
+    expect(await screen.findByTestId('releve-photos-erreur')).toHaveTextContent('La photo n’a pas pu être gardée sur ce téléphone : reprenez-la, ou choisissez-en une autre.')
+    expect(document.body).not.toHaveTextContent('The I/O read operation failed.')
     fireEvent.click(screen.getByTestId('releve-terminer'))
     await waitFor(() => expect(screen.getByTestId('releve-message')).toHaveTextContent('Une photo a été refusée'))
     expect(allerA).not.toHaveBeenCalled()
+  })
+
+  it('L93 (ACAL1836) : photos et mesures en UNE phrase ; « Elles partiront » seulement une fois le relevé en file', () => {
+    expect(noteHorsLigne(2, false, true, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
+    expect(noteHorsLigne(2, false, false, 1)).toBe('2 photos et 1 mesure gardées sur ce téléphone. « Terminer le relevé » enregistre la mesure.')
+    expect(noteHorsLigne(2, false)).toBe('2 photos gardées sur ce téléphone. Elles partiront dès le retour du réseau.')
+    expect(noteHorsLigne(1, true, false, 3)).toBe('1 photo et 3 mesures gardées sur ce téléphone. « Terminer le relevé » enregistre les mesures.')
   })
 
   it('Lot 22 — une photo refusée avec un champ nommé : le texte du serveur, jamais le nom du champ', async () => {

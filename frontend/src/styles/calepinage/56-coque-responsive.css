@@ -2399,7 +2399,7 @@
   color: var(--cal-texte-1);
 }
 .cal-tel-cote small { margin-left: 3px; font-size: inherit; font-weight: 500; color: var(--cal-texte-2); }
-.cal-tel-cote-longueur { top: 86px; left: 50%; transform: translateX(-50%); }
+.cal-tel-cote-longueur { top: 88px; left: calc(50% - 4px); transform: translateX(-50%); }
 .cal-tel-cote-largeur { right: 48px; top: 138px; }
 
 /* ── En-tête : une pièce flottante (366 × 58 à 390), jamais une barre pleine ── */
@@ -2452,6 +2452,8 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+
+.cal-tel-pastille[data-hors-ligne] { background: var(--cal-hors-ligne-fond); color: var(--cal-hors-ligne-texte); }
 
 /* ── La feuille du bas : poignée, corps défilant, réponse, pied ───────────── */
 .cal-tel-feuille {
@@ -2531,6 +2533,9 @@
   font-size: 0.75rem;
   font-weight: 500;
 }
+.cal-tel-tuile-etiquette[data-une-ligne] { white-space: nowrap; }
+.cal-tel-tuile-envoi { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: color-mix(in oklch, var(--color-encre) 80%, transparent); color: var(--app-tile-glyph); }
+.cal-tel-tuile-envoi svg { width: 14px; height: 14px; }
 .cal-tel-tuile-vide {
   height: 64px;
   display: flex;
