@@ -244,8 +244,9 @@
 /* La ligne d'état du constructeur (bas gauche de la carte) se range au-dessus de la légende (28 + 56 + 12 px). */
 .cal-coque[data-etape='panneaux'] .cal-coque-statut { bottom: 96px; }
 
-/* ACAL1445 / ACAL1829 — boussole du constructeur : sous la pile de zoom, comme sur l'étape Toit (même dessin). */
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass {
+/* ACAL1445 / ACAL1829 — boussole du constructeur : sous la pile de zoom, comme sur l'étape Toit (même dessin).
+   L93 (ACAL1806) — la maquette Électrique la montre aussi, à la même place. */
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass {
   display: block;
   top: calc(var(--cal-libre-haut, 88px) + 148px);
   right: calc(var(--cal-libre-droite, 0px) + 16px);
@@ -258,10 +259,10 @@
   backdrop-filter: blur(16px);
   box-shadow: var(--cal-ombre-flottante);
 }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow { padding: 0; }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow > span { display: none; }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::before,
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::after {
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow { padding: 0; }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow > span { display: none; }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::before,
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -271,8 +272,8 @@
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M7 0l7 18H0z' fill='black'/%3E%3C/svg%3E") center / 8px 9px no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M7 0l7 18H0z' fill='black'/%3E%3C/svg%3E") center / 8px 9px no-repeat;
 }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::before { top: 13px; background: var(--cal-refus); }
-.cal-coque[data-avance='0'][data-etape='panneaux'] #rp9-compass .rp9-compass-arrow::after { bottom: 13px; background: var(--cal-texte-3); transform: rotate(180deg); }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::before { top: 13px; background: var(--cal-refus); }
+.cal-coque[data-avance='0']:is([data-etape='panneaux'], [data-etape='electrique']) #rp9-compass .rp9-compass-arrow::after { bottom: 13px; background: var(--cal-texte-3); transform: rotate(180deg); }
 
 /* Mode guidé : la pose du constructeur (« Recommandation », « Personnaliser la disposition ») reste montée
    mais se range sous « Avancé » ; l'écran de l'étape la remplace. */

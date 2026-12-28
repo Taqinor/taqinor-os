@@ -1252,6 +1252,8 @@ describe('ACAL1904 — carte d’adresse sans toit', () => {
     document.head.insertBefore(panneaux, responsive)
     try {
       await rendreCarte()
+      document.querySelector('.cal-coque').dataset.etape = 'electrique' // L93 — la maquette Électrique montre aussi la boussole
+      expect([cs(document.getElementById('rp9-compass')).display, cs(document.getElementById('rp9-compass')).width]).toEqual(['block', '44px'])
       document.querySelector('.cal-coque').dataset.etape = 'panneaux'
       const enveloppe = document.querySelector('[data-testid="rp9-map-wrap"]')
       enveloppe.setAttribute('data-plein-ecran', '1')
