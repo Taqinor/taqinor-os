@@ -68,3 +68,16 @@ test('le trait entre les lignes de la file atteint Lc 15 sur la pièce, clair et
     assert.ok(mesure >= 15, `${theme} : Lc ${mesure.toFixed(1)}`)
   }
 })
+
+// Au téléphone, les périodes tiennent sur deux rangées : libellés entiers, aucun défilement de côté.
+test('au téléphone, les périodes sont en deux colonnes, sans défilement et à la cible du doigt', () => {
+  const telephone = SUIVI.slice(SUIVI.indexOf('@media (max-width: 767px) {\n  .cs-suivi-tete'))
+  const liste = /\.cs-suivi-onglets \[role='tablist'\] \{([^}]*)\}/.exec(telephone)
+  assert.ok(liste, 'la rangée des périodes a sa règle au téléphone')
+  assert.match(liste[1], /display: grid;/)
+  assert.match(liste[1], /grid-template-columns: repeat\(2, /)
+  assert.match(liste[1], /overflow: visible;/)
+  assert.match(liste[1], /height: auto;/)
+  assert.match(telephone, /\.cs-suivi-onglets \[role='tab'\] \{[^}]*min-height: var\(--cible\);/)
+  assert.doesNotMatch(telephone, /\[aria-controls='suivi-liste'\]\) \{ height: var\(--cible\)/)
+})
