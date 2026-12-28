@@ -1036,6 +1036,21 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()
   })
 
+  it('L93J (ACAL1835) — tablette : une seule ligne sous les cartes, la phrase entière au toucher', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      constructeur()
+      const cible = cibleServie('exemple_cible_couverture_omise')
+      const motif = cible.cible_factures.couverture_pct.motif
+      ouvrir(cible, Promise.resolve({ data: { ...couvertureServie('exemple_couverture_omise'), motif } }))
+      const commune = await screen.findByTestId('cal-panneaux-part-omise-commune')
+      expect(commune.tagName).toBe('DETAILS')
+      expect(commune).not.toHaveAttribute('open')
+      expect(commune.querySelector('summary')).toHaveTextContent(/^Part de la consommation non calculée : pourquoi \?$/)
+      expect(commune.querySelector('p').textContent.toLowerCase()).toContain(motif.toLowerCase())
+    } finally { vi.unstubAllGlobals() }
+  })
+
   // ACAL1917 (rejeu) — rechargée pendant la simulation, ou simulation en attente d'un matériel : le serveur omet la part
   // (« aucune simulation à jour : lancez la simulation »). Les cartes disent l'état réel : la simulation tourne, ou ce
   // qu'elle attend (phrase servie `simulation_automatique.manquants[].motif`) ; jamais « lancez » pendant qu'elle tourne.

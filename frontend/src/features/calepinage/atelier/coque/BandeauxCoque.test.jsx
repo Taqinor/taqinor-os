@@ -1942,6 +1942,7 @@ describe('L94 (W4, L93G-24) — en Expert, le toit se cadre entre les boutons de
     expect(monter('1')).toEqual({ gauche: 168 - 108 + 8, droite: 1024 - 962 + 8 })
     expect(monter('0')).toEqual({ gauche: 0, droite: 0 })
     expect(monter('1', 390)).toEqual({ gauche: 0, droite: 0 })
+    expect(monter('1', 756).gauche, 'carte de 756 px, fenêtre de 1280').toBe(68)
   })
 })
 
