@@ -150,7 +150,7 @@ class TemperaturesInvalides(ValueError):
 
 
 @dataclass(frozen=True)
-class TemperaturesSite:
+class TemperaturesSite(_chaud_de_pose.ChaleurDeLaPose):
     """Les deux températures de dimensionnement ET leur provenance.
 
     ``source`` vaut ``'saisie'``, ``'tmy'`` ou ``None``. ``mention`` : vide quand la source est établie, sinon
@@ -163,8 +163,6 @@ class TemperaturesSite:
     source: Optional[str] = None
     mention: str = ''
     detail: str = ''
-    ambiante_max_c: Optional[float] = None  # J1-a : l'air le plus chaud de l'année type
-    chauds_par_pan: tuple = ()  # J1-a : ``((pan, °C), …)`` de la pose réelle (``chaud_de_pose``)
 
     @property
     def sourcees(self):
@@ -1370,7 +1368,6 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
     """
     from .chaines import concevoir_par_pan, tolerance_orientation_societe
 
-    reglages = parametres_societe(calepinage) if reglages is None else reglages
     donnees, document, materiel, sans_fiche = _entrees_de_simulation(
         calepinage, entree=entree, layout=layout, materiel=materiel)
     # ACAL164 — la fiche module (``noct_c``) fait du chaud TMY une température de CELLULE.
@@ -1389,12 +1386,13 @@ def conception_du_calepinage(calepinage, *, entree=None, layout=None,
         tensions_organes_dc=_produits_de_page.tensions_organes_dc(
             getattr(calepinage, 'company', None), materiel['onduleur']),
         # ACAL650 — tolérance d'orientation SAISIE (sourcée) ou None.
-        tolerance_orientation_deg=tolerance_orientation_societe(reglages),
+        tolerance_orientation_deg=tolerance_orientation_societe(
+            reglages := parametres_societe(calepinage) if reglages is None else reglages),
         **options_de_la_conception(_options_entree(donnees), calepinage, donnees, document),  # ACAL2013, E5 M4
         **_options_batterie(calepinage, donnees, materiel))
-    conception = _chaud_de_pose.juger_a_la_pose(
-        conception, document, materiel, reglages, getattr(calepinage, 'devis', None))
-    return (_nommer_module_pose(conception, materiel, document), materiel, donnees, document)
+    return (_nommer_module_pose(_chaud_de_pose.juger_a_la_pose(  # D-ACAL-414
+        conception, document, materiel, reglages, getattr(calepinage, 'devis', None)), materiel, document),
+            materiel, donnees, document)
 
 
 def _nommer_module_pose(conception, materiel, document):

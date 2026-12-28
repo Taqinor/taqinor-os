@@ -12,7 +12,8 @@ est celle de l'installateur : elle reste telle quelle. Sans année type, rien n'
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
+from typing import Optional
 
 from .valeurs import nombre as _nombre
 
@@ -20,6 +21,14 @@ from .valeurs import nombre as _nombre
 SOURCE_TMY_POSE = 'TMY + pose réelle'
 #: Les contrôles du noyau qui lisent la tension à chaud d'une chaîne posée.
 CODES_A_CHAUD = ('CH_VMP_CHAUD_SOUS_MPPT', 'CH_VMP_CHAUD_SOUS_DEMARRAGE')
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChaleurDeLaPose:
+    """Ce que ``electrique.TemperaturesSite`` porte de plus pour juger une chaîne à la pose réelle."""
+
+    ambiante_max_c: Optional[float] = None  #: l'air le plus chaud de l'année type du site
+    chauds_par_pan: tuple = ()  #: ``((libellé de pan, °C de cellule), …)`` ; vide : la température du site
 
 
 def _chaud_du_pan(pan, document, fiche, reglages_simulation, ambiante_c):
@@ -89,7 +98,7 @@ def juger_a_la_pose(conception, document, materiel, reglages, devis=None):
     sont rejugés par les mêmes fonctions. Elle-même quand rien n'est à dériver (température saisie, pas d'année
     type, aucune chaîne) ou que la pose rend la température déjà employée ; le calepinage d'un ``devis`` SIGNÉ garde
     le jugement avec lequel il a été signé."""
-    from apps.ventes.selectors_calepinage import garde_ce_qui_est_signe
+    from apps.ventes.selectors_conception import garde_ce_qui_est_signe
     from core.electrique.chaines import _verdicts_tension
     from core.electrique.types import STATUTS_ALERTANTS, libelles
 
