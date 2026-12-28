@@ -1,22 +1,92 @@
-À JUGER : tête de la branche. **Deux tests de votre assemblage (`e3f864c21b`) sont rouges par ma faute, corrigés par `6919a8fe4d` et `a1f40f1f2d`.** Suites entières ventes et calepinage finies sur `369fa48f20` : 22 558 tests, 9 rouges, dont ces deux ; les sept autres sont propres à mon installation ou déjà rouges sur `main` (voir « Contrôle »)
+À JUGER : tête de la branche. I1 à I5 faits. **À jouer d'abord sur la copie d'essai, avant d'ouvrir un dossier : `comparer_verdicts_liste_resultat`** (I1). Rien n'a été vu à l'écran.
 
 **Nouveau depuis votre dernier assemblage, à prendre dans cet ordre** :
 
 | Commit | Quoi |
 |---|---|
-| `e5aca9ed46` | essai en double d'ACAL1219 retiré |
-| `f2f4ca5eb1` | G1, ACAL2173 |
-| `fdc8acfd76` | G2, ACAL1612 |
-| `e940cd4f39` | ACAL890, essai complété |
-| **`6919a8fe4d`** | **empreinte du code de rendu refigée** : corrige `test_le_code_de_rendu_ne_change_pas_sans_la_version`, rouge depuis `a752ba67c8` (palette morte retirée). Le document imprimé ne change pas, la version reste 15 |
-| `440b40edd2` | **indispensable avec G1** : la fonction citée par ACAL2173 garde son nom, sinon la garde des ancres est rouge |
-| `f89d507728` | G6, ACAL2024 |
-| `36c85e1923`, `4d7d25d7c3` | G4 et G5, essai puis texte du plan |
-| **`a1f40f1f2d`** | **imports croisés** : corrige `test_aucune_hausse` (47 fichiers pour un plafond de 46), rouge depuis la commande `compter_pans_meme_nom` (`1a9c7827a2`) |
+| `d25400d528` | I1, ACAL2173 : la commande de lecture seule |
+| `a79d957978` | I1, ACAL2173 : une passe de jugement coupée finit son tour |
+| `cbeb2621bb` | I4 : tâche ACAL2181 au plan, documents seulement |
 
-**À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom. Rejoués sans eux sur `e3f864c21b` : aucun conflit, 141 tests verts pour les neuf premières lignes, 18 pour la dernière appliquée seule.
+**À laisser dehors** : `7dd43470e3` et `369fa48f20`, le correctif des pans de même nom (inchangé).
 
-**À jouer en production dès la fusion, avant de décider** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
+**À jouer en production dès la fusion, avant de décider du correctif des pans** : `python manage.py compter_pans_meme_nom --company-id <id> > pans_meme_nom.csv`. Lecture seule. Elle interroge PVGIS pour les seuls dossiers touchés.
+
+## I1 à I5
+
+### I1, ACAL2173 : un défaut trouvé et corrigé, pas encore prouvé sur les 67
+
+**La commande** :
+
+```bash
+python manage.py comparer_verdicts_liste_resultat --company-id <id> > verdicts.csv
+```
+
+- `--ids 515,503,488` limite la lecture à ces dossiers. Une ligne CSV par dossier en désaccord ; la dernière ligne, sur la sortie d'erreur, donne le total et le dossier où la dernière passe s'est arrêtée (gardé 30 jours au plus dans le cache).
+- Colonnes : verdict de la liste, verdict de `resultat/`, verdict rangé, partie de l'empreinte qui a changé (pose, matériel, réglages…), version rangée et version du jour, date du calcul, motif dit par le dossier ouvert.
+- **À jouer avant d'ouvrir les dossiers** : l'ouverture range le bon verdict et efface le désaccord. Les 67 déjà ouverts par le relecteur ne ressortiront donc pas ; il faut une copie fraîche.
+- Rien n'est écrit (toute écriture est refusée pendant la lecture), rien ne part en file, la météo n'est pas appelée.
+- **Champ demandé et absent** : la date du verdict rangé. Elle n'est pas enregistrée en base. La colonne `jugement_range` dit à la place « jamais jugée », « jugée sur un autre contenu », ou le verdict rangé sur ce contenu.
+
+**Le défaut corrigé (`a79d957978`).** Une passe de jugement arrêtée par sa durée maximale ne se relançait pas. Les dossiers non atteints gardaient leur ancien verdict jusqu'à l'écriture ou la nuit suivante. Elle remet maintenant en file le reste de son tour, et lui seul ; la nuit, les sociétés non commencées partent aussi. Une passe qui n'avance d'aucun dossier ne se relance pas.
+
+- Ce défaut expliquerait vos 67, tous de numéro ≤ 515 : une passe reprise après 515, puis coupée avant de revenir au début. **Je ne l'ai pas prouvé sur ces dossiers, je ne les ai pas.**
+- Écarté à la lecture du code : la passe et l'ouverture lisent la même conception rangée ; seule la mention « conception périmée » diffère, et elle n'entre pas dans l'empreinte.
+
+**Comment lire la sortie** :
+
+| `jugement_range` | Ce que cela veut dire |
+|---|---|
+| « jamais jugée » ou « jugée sur un autre contenu » | la passe n'est pas arrivée jusque-là : c'est le défaut corrigé, ou un dossier sauté (plus de 30 s, ou en erreur : le journal dit « non jugée ») |
+| `simulation_a_jour` | jugée à jour, puis changée sans signal. `champs_differents` dit quoi. Le correctif ne couvre pas ce cas avant la passe suivante : envoyez-moi ces lignes |
+
+**Tests** (`test_calx390_budgets_requetes.py`) : `test_lot93_la_commande_nomme_le_champ_qui_separe_la_liste_du_dossier` et `test_lot93_une_passe_coupee_finit_son_tour_sans_attendre_la_nuit`, ce dernier rouge avant le correctif. Le test des deux nuits coupées (N1) a été ajusté : il suppose maintenant la suite en file perdue. 113 tests verts avec `test_moteur_async` et `test_imports_croises_ventes`. Les suites entières n'ont pas été rejouées depuis.
+
+### I2 : les sept rouges restants
+
+« Nuit du 27/12 » : passage « Release verify (full suite) » 52091236786 sur `main`, travail `backend-full`. Il a été annulé avant sa fin, mais les tests cités y ont été joués. « CI du lot 92 » : passage 52200431153, branche `dev-lot92`.
+
+| Test | Verdict | Preuve ou raison |
+|---|---|---|
+| `test_quote_engine_snapshot…test_full_format_three_pages` | **rouge sur `main` aussi** | FAIL dans la nuit du 27/12, et dans celle du 26/12 (passage 51928766203) |
+| `test_split_devis_solar…test_empreintes_html_identiques` | propre à l'installation | vert dans la CI du lot 92 ; rouge ici sur `main` aussi. Cause précise non cherchée |
+| `test_acal_liste_forme…test_tri_titre_suit_le_nom_affiche_sans_casse_ni_accents` | propre à l'installation | vert dans la nuit du 27/12 ; l'ordre alphabétique de ma base diffère |
+| `test_acal_empreinte_imprimee…test_devis_sans_document_suit_son_calepinage` | propre à l'installation | vert dans la nuit du 27/12 ; mes migrations sont désactivées (`NodeNotFoundError`) |
+| `test_acal_empreinte_imprimee…test_migration_recalcule_et_reverse` | propre à l'installation | même raison, même preuve |
+| `test_acal_supprimer_fichier_toiture…test_supprime_l_objet_depose` | propre à l'installation | vert dans la CI du lot 92 ; mon faux stockage répond sans supprimer |
+| `test_moteur_golden_legacy…test_render_html_for_identique_au_golden` | **non tranché** | rouge ici sur `main` aussi, donc pas de ce lot. Je ne l'ai trouvé ni dans la nuit du 27/12 ni dans la CI du lot 92 : étiqueté `pdf`, il est inscrit dans `scripts/exceptions_permanentes.yml`. L'écart porte sur un seul cas, `etude_production_unique` (page de l'étude, dont le graphe est comparé pixel par pixel) : police locale possible, non vérifié |
+
+### I3 : la garde rouge, cause trouvée
+
+Garde « Tests runner de gardes + inverse branchement (ADEP12/21) (ADEP21) », commande `python -m unittest scripts.tests.test_ci_guards -v`. Test : `TestControleBranche.test_feuille_neuve_jugee_par_les_tests_de_logique_pure`.
+
+```
+AssertionError: 'non jugé' != 'rouge'
+Joué : 1 fichiers changés, 2 gardes, 2 fichiers de test frontend.
+NON JUGÉ (1) : node:test interrompu (code 1, node-test.log)
+```
+
+- **Cause** : `scripts/controle_branche.py` (`CAS_NODE`, l. 74) attend l'attribut `file="…"` dans le rapport junit de node. Le node installé ici, v22.24.0, ne l'écrit pas : constaté sur un test échoué fait exprès. Aucun rouge n'est alors reconnu.
+- **Dans la CI** : ce test est vert (passage 52213787227, `stage-names`). Propre à l'installation, rien à corriger pour ce lot.
+- **À savoir** : sur un poste au même node, le contrôle local dit « non jugé » au lieu de « rouge » pour un test node:test cassé. Il ne dit jamais « vert ». Je n'y ai pas touché.
+
+### I4 : ACAL2181 inscrite
+
+Dans `docs/plans/PLAN_AUDIT_CALEPINAGE.md`, à la suite d'ACAL2177. ACAL2179 est libre aussi, mais ACAL2180 est déjà cité par un test (`lectureUnique.test.jsx`) sans tâche au plan : j'ai pris le numéro d'après. Le test rouge demandé est un test de bout en bout, car jsdom ne mesure aucune position. Gardes du plan vertes.
+
+### I5 : tâches encore ouvertes, ce qu'un test seul peut prouver
+
+**Aucune tâche serveur ouverte ne peut être cochée sur un test seul aujourd'hui.**
+
+| Tâche | Ce qu'un test prouve déjà | Ce qui manque |
+|---|---|---|
+| ACAL2173 | aucune lecture de liste ne met un calcul en file, nombre de requêtes borné, péremption jugée sans composer de devis | la page de 50 lignes sous 5 s sur la pile de revue, et les 67 |
+| ACAL2149 | la commande liste les devis sans rien écrire (`test_acal_ecart_devis.py`) | la liste montrée à Reda : le « fini quand » le demande |
+| ACAL1917 | la part servie à une taille donnée (`test_conso_couv_auto.py`) | le rejeu à l'écran, au retour de PVGIS |
+| ACAL2147, ACAL2148 | rien, pas de code | attendent la liste d'ACAL2149 |
+| ACAL464 | rien, pas de code | deux champs de fiche module à créer dans le stock |
+
+ACAL1346, 1347, 1426, 2170 et 2181 se prouvent par un test de bout en bout, côté écran : c'est pour cloud B ou la CI. ACAL351, 490, 1031, 1254, 1327, 1449, 1554, 1673, 1757, 1841, 1975, 2028 et 2029 sont des recettes en direct : aucun test ne les remplace. ACAL487 attend sa page hôte et ACAL1286 se joue sur la pile.
 
 # Lot 93, cloud A (serveur) : rapport
 
@@ -40,7 +110,7 @@ Branche `lot93/cloud-a-serveur`, avec `lot92/correctif-recursion` fusionnée. Au
 - **Test** : `test_calx390_budgets_requetes.py::…test_lot93_liste_et_resultat_rendent_le_meme_verdict`. Six dossiers ouverts puis relus dans la liste : intact, autre kWc, autre nombre de panneaux, autre empreinte de pose, autre version, autre empreinte ; puis deux écritures après le verdict. Rouge d'abord sur deux des trois comparaisons (panneaux, empreinte de pose). Le cas « autre kWc » était déjà vert dans l'essai : il ne prouve pas le défaut.
 - **Limite** : la fiche ne dit pas laquelle des trois valeurs diffère sur vos 8 dossiers, et je n'ai pas ces dossiers. À revoir à l'écran sur 743 et 907.
 
-**Les 67 périmés dits bons : cause non trouvée, une hypothèse.** Ils portent tous un numéro ≤ 515. La commande commence par le plus petit numéro ; interrompue, elle aurait laissé les plus GRANDS. La passe en file, elle, reprend après le dernier dossier vu : c'est ce qu'on verrait si elle en était à 515 du tour précédent et n'avait pas fini le nouveau quand la liste a été lue. Une ligne jamais jugée dit « non vérifiée » avec sa date, jamais « à jour ».
+**Les 67 périmés dits bons : voir I1 en tête, qui remplace ce paragraphe.** Ils portent tous un numéro ≤ 515. La commande commence par le plus petit numéro ; interrompue, elle aurait laissé les plus GRANDS. La passe en file, elle, reprend après le dernier dossier vu : c'est ce qu'on verrait si elle en était à 515 du tour précédent et n'avait pas fini le nouveau quand la liste a été lue. Une ligne jamais jugée dit « non vérifiée » avec sa date, jamais « à jour ».
 
 À faire pour trancher, sur la copie : relancer `juger_simulations_rangees --company-id <id>` sans `--appliquer`. Elle doit annoncer 0 verdict à ranger. Si elle en liste, ou si son journal dit « non jugée », envoyez-moi ces numéros.
 
