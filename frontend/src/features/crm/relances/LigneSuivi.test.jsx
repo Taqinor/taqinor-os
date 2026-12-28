@@ -1,7 +1,9 @@
 // Nouveau fichier car : la ligne de la file est un composant neuf, sans essai existant.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { mockMatchMedia } from '../../../test/matchMedia'
+import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
 
 const ETAPE = {
@@ -46,5 +48,64 @@ describe('LigneSuivi — la ligne au repos', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
+  })
+})
+
+/* L5S-212 — la ligne marquée dans la disposition : un seul doré à l'écran. */
+const DEUX = [ETAPE, { ...ETAPE, id: 2, lead: 11, lead_nom: 'Client Deux' }]
+const matchMediaDorigine = window.matchMedia
+const monterDisposition = (large) => {
+  if (large) mockMatchMedia(true)
+  return render(
+    <MemoryRouter>
+      <DispositionSuivi
+        lignes={DEUX} onOuvrirMessage={vi.fn()}
+        file={<ul>{DEUX.map((e) => <LigneSuivi key={e.id} etape={e} {...gestes} />)}</ul>}
+      />
+    </MemoryRouter>,
+  )
+}
+const racine = () => document.querySelector('.cs-suivi')
+const marquees = () => [...document.querySelectorAll('[aria-current="true"]')]
+const phrase = (i) => document.querySelector(`[data-ligne="${i}"] .cs-ligne__phrase`)
+const dores = () => document.querySelectorAll('.cs-action__principal--dore')
+
+describe('LigneSuivi — la ligne marquée', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+
+  it('large : marquée à sa place, le doré est dans « Prochaine action » et « Appeler » ouvre la ligne', async () => {
+    monterDisposition(true)
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['1'])
+    expect(document.querySelector('[data-ligne]').dataset.ligne).toBe('1')
+    expect(dores()).toHaveLength(1)
+    fireEvent.click(dores()[0])
+    await waitFor(() => expect(phrase(1)).toHaveAttribute('aria-expanded', 'true'))
+    expect(document.querySelector('[data-ligne="1"] [data-dessous]')).not.toBeNull()
+    expect(dores()).toHaveLength(0)
+  })
+
+  it('large : une ligne ouverte éteint le doré, qui revient quand elle se referme', () => {
+    monterDisposition(true)
+    fireEvent.click(phrase(2))
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['2'])
+    expect(dores()).toHaveLength(0)
+    expect(racine()).not.toHaveAttribute('data-dore')
+    fireEvent.click(phrase(2))
+    expect(dores()).toHaveLength(1)
+    expect(racine()).toHaveAttribute('data-dore', 'oui')
+  })
+
+  it('étroite : la ligne marquée porte le doré à sa place, sans colonne', () => {
+    monterDisposition(false)
+    expect(racine()).toHaveAttribute('data-disposition', 'etroite')
+    expect(racine()).toHaveAttribute('data-dore', 'oui')
+    expect(marquees().map((l) => l.dataset.ligne)).toEqual(['1'])
+    expect(dores()).toHaveLength(0)
+  })
+
+  it('étroite : un panneau ouvert éteint le doré de la carte', () => {
+    monterDisposition(false)
+    fireEvent.click(phrase(1))
+    expect(racine()).not.toHaveAttribute('data-dore')
   })
 })

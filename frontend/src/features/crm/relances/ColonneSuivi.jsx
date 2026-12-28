@@ -1,13 +1,14 @@
-import { lignesDuCadre } from './marqueSuivi'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { MarqueSuivi, lignesDuCadre } from './marqueSuivi'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle } from 'lucide-react'
+import { MessageCircle, Phone } from 'lucide-react'
 import { formatPhoneMA } from '../../../lib/format'
 import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
 import ProchaineAction from './ProchaineAction'
 import { familleCanal } from './parcours'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 
 /* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
    « Prochaine action » (elle suit la ligne marquée), puis les pièces Contrôle et Équipe. Étroite : le
@@ -27,10 +28,10 @@ const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message:
 // Un numéro marocain à indicatif se lit comme on le compose (« 06 … ») ; `tel:` garde le numéro servi.
 const numeroLisible = (numero) => formatPhoneMA(String(numero).replace(/^\s*(\+|00)?212[\s-]*0?/, '0'))
 
-/* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Le seul geste réemployable sans
-   nouvel appel est l'ouverture du message (`onOuvrirMessage`, le même que le bouton de la ligne) :
-   « Appeler » ouvre un panneau interne à la ligne, il reste donc sur elle. */
-function actionDeLigne(etape, onOuvrirMessage) {
+/* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Aucun appel d'API de plus :
+   le message s'ouvre comme depuis la ligne (`onOuvrirMessage`), et « Appeler » demande à la ligne
+   d'ouvrir SON panneau d'appel (`onAppeler`, absent quand la ligne n'est pas dessinée). */
+function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
   if (!etape) return { titre: null }
   const genre = (etape.est_tache && 'tache') || (etape.canal === 'email' && 'email')
     || familleCanal(etape.canal)
@@ -47,7 +48,11 @@ function actionDeLigne(etape, onOuvrirMessage) {
     numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero } : null,
     retard: etape.overdue ? { signe: 'regler', texte: 'En retard' } : null,
     nePlusContacter: Boolean(etape.lead_ne_plus_contacter),
-    gestePrincipal: genre === 'message' ? whatsapp : null,
+    gestePrincipal: (genre === 'message' && whatsapp && { ...whatsapp, dore })
+      || (genre === 'appel' && onAppeler && etape.lead_telephone ? {
+        code: 'appeler', libelle: 'Appeler', onClick: onAppeler, dore,
+        icone: <Phone size={18} strokeWidth={2} aria-hidden="true" focusable="false" />,
+      } : null),
     gestesSecondaires: genre === 'appel' && whatsapp ? [whatsapp] : [],
   }
 }
@@ -82,29 +87,54 @@ export default function DispositionSuivi({
   // La ligne marquée est une ligne dessinée ; sinon la première à faire de la file ENTIÈRE : un filtre
   // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
   const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
-  const rang = large && suivie ? lignes.indexOf(suivie) : -1
+  const rang = suivie ? lignes.indexOf(suivie) : -1
   const poserCadre = useCallback((noeud) => { cadre.current = noeud }, [])
 
-  // La ligne suivie est signalée à l'écran (la ligne elle-même ne change pas, SE13 la refera).
+  // Un seul doré à l'écran : il s'éteint dès qu'une ligne est ouverte (son panneau a le sien, un
+  // appel compris) ou que la carte de prise en main montre le sien.
+  const [ouvertes, setOuvertes] = useState(0)
+  const carteDoree = useCarteDoree()
+  const dore = !carteDoree && ouvertes === 0
+  const [appels] = useState(() => new Map())
+  const liaison = useMemo(() => ({
+    inscrire: (id, appeler) => {
+      appels.set(id, appeler)
+      return () => appels.delete(id)
+    },
+    ouverte: () => {
+      setOuvertes((n) => n + 1)
+      return () => setOuvertes((n) => n - 1)
+    },
+  }), [appels])
+  const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
+
+  // La ligne suivie est marquée à sa place, dans les deux dispositions.
   useEffect(() => {
     if (cadre.current) lignesDuCadre(cadre.current).forEach((ligne, i) => {
-      if (i === rang) ligne.setAttribute('data-marquee', 'oui')
-      else ligne.removeAttribute('data-marquee')
+      if (i === rang) {
+        ligne.setAttribute('data-marquee', 'oui')
+        ligne.setAttribute('aria-current', 'true')
+      } else {
+        ligne.removeAttribute('data-marquee')
+        ligne.removeAttribute('aria-current')
+      }
     })
   })
 
   const piece = (
-    <FileSuivi key="file" lignes={lignes} onMarquer={setMarque} cadre={poserCadre}>{file}</FileSuivi>
+    <MarqueSuivi.Provider key="file" value={liaison}>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre}>{file}</FileSuivi>
+    </MarqueSuivi.Provider>
   )
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
   return (
-    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'}>
+    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined}>
       {large ? [
         piece,
         <div key="colonne" className="cs-colonne">
           {avant}
           {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
-          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage)} chargement={chargement} />}
+          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore)} chargement={chargement} />}
           {bloc(controle)}
           {bloc(equipe)}
         </div>,

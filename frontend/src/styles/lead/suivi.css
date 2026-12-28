@@ -417,7 +417,20 @@ span.cs-action__forme::before { content: none; }
 .cs-file__cadre > [class*='shadow-card'],
 .cs-file__cadre [data-testid='cockpit-file'] > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; }
 .cs-file__cadre .page { max-width: none; padding: 0; }
-.cs-file__cadre li[data-marquee] { outline: 2px solid var(--texte-1); outline-offset: -2px; }
+/* L5S-212 — la ligne marquée, à sa place. Large : fond papier, premier geste blanc, aucun cadre (le
+   doré est dans « Prochaine action »). Étroite : la carte bleu nuit, qui porte le doré. */
+.cs-suivi[data-disposition='large'] .cs-file__cadre li[data-marquee] { background: var(--surface-3); }
+.cs-suivi[data-disposition='large'] .cs-file__cadre li[data-marquee] .cs-geste--un { background: var(--surface); }
+.cs-file__cadre ul > li.cs-ligne[data-marquee]::after,
+.cs-file__cadre ul > li.cs-ligne:has(+ li[data-marquee])::after { border-bottom-color: transparent; }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-tuile); background: var(--panneau-lumiere), var(--panneau-nuit); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--panneau-filet); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--nuit); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit); }
 .cs-file__pied {
   position: relative;
   display: flex;

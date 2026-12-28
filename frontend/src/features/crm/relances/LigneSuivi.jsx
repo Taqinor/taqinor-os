@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from '../signes/SigneEtat'
@@ -7,6 +7,7 @@ import { heureDue, heureTraite, lireBrouillon } from './brouillonTouche'
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
+import { MarqueSuivi } from './marqueSuivi'
 import { CANAL_LABELS } from './libellesSuivi'
 import { LEXIQUE } from './lexique'
 import {
@@ -133,6 +134,14 @@ export default function LigneSuivi(props) {
     else if (code === 'passer') ouvrir([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
     else ouvrir(['Fait', ...offre[code].chemin])
   }
+
+  // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
+  const disposition = useContext(MarqueSuivi)
+  useEffect(() => (ouvert ? disposition?.ouverte() : undefined), [ouvert, disposition])
+  useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
+    if (ouvert) setSuite([offre.appeler.libelle])
+    else faire('appeler')
+  }) : undefined))
 
   return (
     <li className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}>

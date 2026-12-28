@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 
-/* SE13 — ce que la disposition dit à une ligne de la file : laquelle est marquée, si le panneau
-   « Prochaine action » est à l'écran, et l'appel qu'il demande à la ligne d'ouvrir. */
+/* SE13 — ce qu'une ligne de la file dit à la disposition : qu'elle est ouverte (le doré s'éteint
+   ailleurs), et comment « Prochaine action » lui demande son appel. `null` hors disposition. */
 export const MarqueSuivi = createContext(null)
 
 export const LIGNE = '[data-testid="relance-etape-row"]'
