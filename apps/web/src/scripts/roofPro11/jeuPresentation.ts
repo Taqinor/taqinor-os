@@ -177,6 +177,35 @@ export function creteDuSolPx(toile: { bottom: number; height: number }, sol: { t
 }
 const SANS_CRETE_PX = 1e6;
 
+/** L94 (T2) — la crête RÉELLE de la colline du fond, d'un bord à l'autre de la scène (`CRETES` relevés, px depuis le bas du dessin). Une seule
+ *  hauteur, la plus basse, effaçait l'ombre jusqu'à 77 px sous le pied du mur : la maison semblait flotter. Sans tracé lisible : `defaut`. */
+export const CRETES = 17;
+export function cretesDuSolPx(toile: { left: number; width: number; bottom: number; height: number }, crete: { x: number; y: number }[], hauteurPx: number, defaut: number): number[] {
+  const dedans = [...crete].sort((a, b) => a.x - b.x);
+  if (dedans.length < 2 || !(toile.width > 0) || !(toile.height > 0)) return Array.from({ length: CRETES }, () => defaut);
+  return Array.from({ length: CRETES }, (_, i) => {
+    const x = toile.left + (toile.width * i) / (CRETES - 1);
+    const k = Math.min(dedans.length - 1, Math.max(1, dedans.findIndex((p) => p.x >= x) === -1 ? dedans.length - 1 : dedans.findIndex((p) => p.x >= x)));
+    const [a, b] = [dedans[k - 1], dedans[k]];
+    const t = b.x > a.x ? Math.min(1, Math.max(0, (x - a.x) / (b.x - a.x))) : 0;
+    return ((toile.bottom - (a.y + (b.y - a.y) * t)) * hauteurPx) / toile.height;
+  });
+}
+/** Les points d'écran de la crête dessinée (la partie du tracé d'avant sa première droite verticale), ou rien. */
+function pointsDeLaCrete(doc: Document): { x: number; y: number }[] {
+  const trace = [...doc.querySelectorAll<SVGPathElement>('.cal-client-decor-colline')].find((p) => p.getBoundingClientRect().width > 0);
+  const m = trace?.getScreenCTM?.();
+  if (!trace || !m || !trace.getPointAtLength) return [];
+  const largeur = trace.getBBox().width;
+  const pts: { x: number; y: number }[] = [];
+  for (let d = 0; d <= trace.getTotalLength(); d += largeur / 60) {
+    const p = trace.getPointAtLength(d);
+    pts.push({ x: p.x * m.a + m.e, y: p.y * m.d + m.f });
+    if (p.x >= largeur - 0.5) break;
+  }
+  return pts;
+}
+
 /** Enveloppe convexe (sens direct) d'un nuage de points. */
 function enveloppe(points: readonly Pt[]): Pt[] {
   const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -234,17 +263,30 @@ export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[], 
       const [p, q] = [1 + r * n + i, 1 + r * n + ((i + 1) % n)];
       return [p, p + n, q, q, p + n, q + n];
     }))]);
-    const crete = { value: SANS_CRETE_PX };
+    const crete = { value: Array.from({ length: CRETES }, () => SANS_CRETE_PX) };
+    const largeur = { value: 1 };
+    let mesuree = '';
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     mat.onBeforeCompile = (s) => {
       s.uniforms.uCrete = crete;
-      s.fragmentShader = `uniform float uCrete;\n${s.fragmentShader}`.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a *= 1.0 - smoothstep(uCrete * 0.8, uCrete, gl_FragCoord.y);');
+      s.uniforms.uLargeur = largeur;
+      s.fragmentShader = `uniform float uCrete[${CRETES}];\nuniform float uLargeur;\n${s.fragmentShader}`.replace('#include <dithering_fragment>', `#include <dithering_fragment>
+float place = clamp(gl_FragCoord.x / uLargeur, 0.0, 0.9999) * ${(CRETES - 1).toFixed(1)};
+int rang = int(place);
+float cretier = uCrete[${CRETES - 1}];
+for (int i = 0; i < ${CRETES - 1}; i++) if (i == rang) cretier = mix(uCrete[i], uCrete[i + 1], fract(place));
+gl_FragColor.a *= 1.0 - smoothstep(cretier * 0.95, cretier, gl_FragCoord.y);`);
     };
     const mesh = new THREE.Mesh(geo, mat);
     mesh.name = 'ombre-au-pied';
     mesh.onBeforeRender = (rendu) => { // ACAL1837 — une ombre ne sort pas du sol : elle s'arrête à la crête dessinée derrière la maison
       const toile = rendu.domElement;
-      crete.value = creteDuSolPx(toile.getBoundingClientRect(), toile.ownerDocument.querySelector('.cal-client-decor-sol')?.getBoundingClientRect(), toile.height);
+      const [cadre, sol] = [toile.getBoundingClientRect(), toile.ownerDocument.querySelector('.cal-client-decor-sol')?.getBoundingClientRect()];
+      const cle = [cadre.left, cadre.width, cadre.bottom, cadre.height, toile.width, toile.height, sol?.top, sol?.height].join();
+      if (cle === mesuree) return; // relevée une fois par taille d'écran
+      mesuree = cle;
+      largeur.value = toile.width;
+      crete.value = cretesDuSolPx(cadre, sol ? pointsDeLaCrete(toile.ownerDocument) : [], toile.height, creteDuSolPx(cadre, sol, toile.height));
     };
     return mesh;
   });
@@ -252,11 +294,13 @@ export function ombreAuPied(jeu: JeuPanneau, rings: readonly (readonly Pt[])[], 
 
 /** ACAL1838 — nuance une surface montrée au client, sommet par sommet (dégradé du toit, pignon plus sombre que la façade) : la couleur ET
  *  la lueur propre du matériau suivent la nuance. */
-export function nuancer(mesh: THREE.Mesh, nuance: (x: number, y: number, normale: Pt) => THREE.Color): void {
+export function nuancer(mesh: THREE.Mesh, nuance: (x: number, y: number, normale: Pt, hauteur: number) => THREE.Color): void {
   const geo = mesh.geometry;
   const [pos, nor] = [geo.attributes.position as THREE.BufferAttribute, geo.attributes.normal as THREE.BufferAttribute];
   const c = new Float32Array(pos.count * 3);
-  for (let i = 0; i < pos.count; i++) nuance(pos.getX(i), pos.getY(i), [nor.getX(i), nor.getY(i)]).toArray(c, 3 * i);
+  geo.computeBoundingBox();
+  const [bas, haut] = geo.type === 'ExtrudeGeometry' ? [geo.boundingBox!.min.z, geo.boundingBox!.max.z] : [0, 0]; // le mur seul ; le pignon au-dessus garde la teinte du haut
+  for (let i = 0; i < pos.count; i++) nuance(pos.getX(i), pos.getY(i), [nor.getX(i), nor.getY(i)], haut > bas ? (pos.getZ(i) - bas) / (haut - bas) : 1).toArray(c, 3 * i);
   geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
   const mat = mesh.material as THREE.MeshStandardMaterial;
   mat.vertexColors = true;
@@ -279,11 +323,14 @@ export function degradeDuToit(ring: readonly Pt[], azimutDeg: number, teintes: {
   return (x, y) => haut.clone().lerp(bas, Math.min(1, Math.max(0, axes.reduce((t, a, k) => t + (x * a[0] + y * a[1] - bornes[k][0]) / ((bornes[k][1] - bornes[k][0]) || 1), 0) / 2)));
 }
 
-/** ACAL1838 — la nuance d'un mur : celle du pignon quand il longe la pente du toit, la façade sinon. */
-export function nuanceDesMurs(azimutDeg: number, teintes: { mur: number; pignon: number }): (x: number, y: number, normale: Pt) => THREE.Color {
+/** ACAL1838 — la nuance d'un mur : celle du pignon quand il longe la pente du toit, la façade sinon. L94 (T2) — les deux s'assombrissent vers
+ *  le pied, dans le rapport de la maquette (façade rgb(234,225,207) en haut, rgb(224,213,190) en bas). */
+export function nuanceDesMurs(azimutDeg: number, teintes: { mur: number; pignon: number }): (x: number, y: number, normale: Pt, hauteur?: number) => THREE.Color {
   const az = azimutDeg * DEG2RAD;
+  const pied = rapportTeintes(0xe0d5be, 0xeae1cf);
   const [facade, pignon] = [new THREE.Color(1, 1, 1), rapportTeintes(teintes.pignon, teintes.mur)];
-  return (_x, _y, n) => (Math.abs(n[0] * Math.sin(az) + n[1] * Math.cos(az)) < Math.hypot(n[0], n[1]) * 0.7 ? pignon : facade).clone();
+  return (_x, _y, n, h = 1) => (Math.abs(n[0] * Math.sin(az) + n[1] * Math.cos(az)) < Math.hypot(n[0], n[1]) * 0.7 ? pignon : facade).clone()
+    .multiply(pied.clone().lerp(new THREE.Color(1, 1, 1), h));
 }
 
 /** ACAL1838 — les panneaux d'un pan en pente ne se montrent au client que du côté où ils se voient : par-dessous, seuls leur chant et leurs
@@ -294,11 +341,13 @@ export function marquerPoseEnPente(objets: readonly THREE.Object3D[], plan: { po
   for (const o of objets) if ((o as THREE.InstancedMesh).isInstancedMesh && !o.userData.poseEnPente) o.userData.poseEnPente = { point: plan.point, normale };
 }
 
+/** L94 (T2) — vu presque par la tranche (moins de 5° au-dessus du pan), un panneau n'est qu'un filet et des tirets noirs au faîtage. */
+const SINUS_RASANT = Math.sin(5 * DEG2RAD);
 /** Avant chaque image : l'œil est-il au-dessus du pan (panneaux montrés) ou dessous (cachés) ? */
 export function montrerPosesVues(scene: THREE.Object3D | null, oeil: THREE.Vector3): void {
   for (const o of scene?.children ?? []) {
     const pose = o.userData.poseEnPente as { point: THREE.Vector3; normale: THREE.Vector3 } | undefined;
-    if (pose) o.visible = oeil.clone().sub(pose.point).dot(pose.normale) > 0;
+    if (pose) o.visible = oeil.clone().sub(pose.point).normalize().dot(pose.normale) > SINUS_RASANT;
   }
 }
 

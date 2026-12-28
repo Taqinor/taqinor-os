@@ -23,6 +23,7 @@ vi.mock('../../ui', async (importActual) => (await import('./ProduitForm.testHel
 vi.mock('../../api/stockApi', async () => (await import('./ProduitForm.testHelpers.jsx')).stockApiMock)
 
 import ProduitForm from './ProduitForm.jsx'
+import { idChampFiche } from './pvondFicheTechnique.js'
 import { getFichesTechniques, createFicheTechnique, updateFicheTechnique, updateProduitApi, wrapper, resetFicheMocks } from './ProduitForm.testHelpers.jsx'
 
 const PRODUIT = {
@@ -32,9 +33,9 @@ const PRODUIT = {
   specs_solaire: undefined,
 }
 
-function renderEdit(over = {}) {
+function renderEdit(over = {}, props = {}) {
   return render(
-    <ProduitForm produit={{ ...PRODUIT, ...over }} onClose={() => {}} onSaved={() => {}} />,
+    <ProduitForm produit={{ ...PRODUIT, ...over }} onClose={() => {}} onSaved={() => {}} {...props} />,
     { wrapper },
   )
 }
@@ -89,6 +90,16 @@ describe('CALX355 — bloc MODULE', () => {
     expect(payload.noct_c).toBeNull()
     expect(payload.tolerance_pmax_max_pct).toBeNull()
     expect(payload.rendement_par_irradiance).toBeNull()
+  })
+
+  it('L94 (V2) — « Renseigner » le rendement selon l’éclairement : la fiche s’ouvre sur le bloc de la courbe, curseur dedans', async () => {
+    const vue = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = vi.fn()
+    renderEdit({}, { champInitial: idChampFiche('rendement_par_irradiance') })
+    const ajouter = await screen.findByRole('button', { name: 'Ajouter un point — Courbe rendement / irradiance' })
+    await waitFor(() => expect(ajouter).toHaveFocus())
+    expect(Element.prototype.scrollIntoView.mock.contexts).toContain(ajouter)
+    Element.prototype.scrollIntoView = vue
   })
 
   it('la courbe se saisit point par point et part en nombres', async () => {

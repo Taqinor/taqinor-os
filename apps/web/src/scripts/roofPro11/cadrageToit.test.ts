@@ -10,7 +10,7 @@ import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
-import { avantToit, chapeauCheminee, creteDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
+import { avantToit, chapeauCheminee, creteDuSolPx, cretesDuSolPx, degradeDuToit, hauteurMurClient, jupePorteOmbre, marquerPoseEnPente, montrerPosesVues, nuanceDesMurs, ombreAuPied, retraitOmbreMurs } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -950,7 +950,11 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(creteDuSolPx(toile, null, 860)).toBe(1e6);
     const s = { uniforms: {} as Record<string, unknown>, fragmentShader: 'void main() {\n#include <dithering_fragment>\n}' };
     (ombre.material as { onBeforeCompile(p: unknown, r: unknown): void }).onBeforeCompile(s, null);
-    expect([Object.keys(s.uniforms), s.fragmentShader.includes('smoothstep(uCrete * 0.8, uCrete, gl_FragCoord.y)')]).toEqual([['uCrete'], true]);
+    expect([Object.keys(s.uniforms), s.fragmentShader.includes('smoothstep(cretier * 0.95, cretier, gl_FragCoord.y)')]).toEqual([['uCrete', 'uLargeur'], true]);
+    // L94 (T2, dossier 853) — la crête suit la colline : sous la bosse de gauche l'ombre va jusqu'au pied du mur, au lieu de s'arrêter à la plus basse.
+    const cretes = cretesDuSolPx({ left: 0, width: 400, bottom: 430, height: 430 }, [{ x: 0, y: 320 }, { x: 100, y: 280 }, { x: 200, y: 280 }, { x: 400, y: 330 }], 860, 250);
+    expect([cretes[0], cretes[4], cretes[8], cretes[12], cretes[16]]).toEqual([220, 300, 300, 250, 200]);
+    expect(cretesDuSolPx({ left: 0, width: 400, bottom: 430, height: 430 }, [], 860, 250)[7]).toBe(250);
   });
   it('ACAL1839 — le volume qui porte l’ombre des murs passe sous l’avant-toit (14 cm) au client ; l’atelier garde ses 10 cm', () => {
     const porte = (opts: { productionAtelier?: unknown; presentationClient?: boolean }, jeu: 'atelier' | 'presentation') => jupePorteOmbre(opts, jeu);
@@ -965,6 +969,7 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     expect(toit(10, 0).r).toBeLessThan(toit(5, 3).r); // à l’égout, à droite : la plus sombre
     const mur = nuanceDesMurs(180, { mur: 0xc0c0c0, pignon: 0x606060 });
     expect([mur(0, 0, [0, -1]).r, mur(0, 0, [1, 0]).r < 0.5]).toEqual([1, true]); // façade à l’égout, pignon à l’est
+    expect([mur(0, 0, [0, -1], 1).r, mur(0, 0, [0, -1], 0).r < 0.95]).toEqual([1, true]); // L94 (T2) — plus sombre au pied
     const chapeau = chapeauCheminee({ type: 'cheminee', widthM: 0.8, lengthM: 0.6 }, 1.2)!;
     const { width, depth } = (chapeau.geometry as THREE.BoxGeometry).parameters;
     expect([width > 0.8, chapeau.position.z + depth / 2 < 0.61]).toEqual([true, true]);
@@ -978,6 +983,8 @@ describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
     marquerPoseEnPente(scene.children, { point: new THREE.Vector3(0, 6, 5), azimutDeg: 0, penteDeg: 22 }); // pan tourné vers le nord
     montrerPosesVues(scene, new THREE.Vector3(0, -30, 12)); // vu du sud
     expect([pose.visible, mur.visible]).toEqual([false, true]);
+    montrerPosesVues(scene, new THREE.Vector3(0, -30, 5 + 36 * Math.tan((24 * Math.PI) / 180))); // L94 (T2) — 2° au-dessus du pan : par la tranche
+    expect(pose.visible).toBe(false);
     montrerPosesVues(scene, new THREE.Vector3(0, 40, 12)); // vu du nord
     expect(pose.visible).toBe(true);
   });
