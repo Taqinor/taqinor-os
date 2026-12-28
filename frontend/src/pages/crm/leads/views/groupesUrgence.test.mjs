@@ -18,6 +18,7 @@ process.env.TZ = 'Africa/Casablanca'
 
 const { GROUPES_URGENCE, estATraiter, groupeUrgence, grouperParUrgence, titreGroupe } = await import('./groupesUrgence.js')
 const { toucheEnRetard } = await import('./carteLead.js')
+const { sectionsUrgence } = await import('./sectionsUrgence.js')
 // L5F-163 à 165 — les vues de la liste et leurs nombres lisent les mêmes groupes.
 const {
   LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtrerLeads, filtresDeListe, filtresDeVue,
@@ -264,4 +265,23 @@ test('rangée de vues : quand la place manque, les dernières sortent, jamais la
   assert.deepEqual(sorties(active, 420), ['plus_tard'])
   // Rien à mesurer (jsdom, barre masquée) : tout reste.
   assert.deepEqual(sorties(rangee, 0), [])
+})
+
+// Les perdus (lead 4) sont déjà écartés par le filtre « Perdu » par défaut.
+test('« Hors « À traiter » » : Froid, Signé, perdus, archivés ; jamais dans une vue d’urgence', () => {
+  const tous = [
+    lead({ id: 1 }),
+    lead({ id: 2, stage: COLD_STAGE }),
+    lead({ id: 3, stage: SIGNED_STAGE }),
+    lead({ id: 4, perdu: true }),
+    lead({ id: 5, is_archived: true }),
+  ]
+  const autres = (vue) => sectionsUrgence(
+    filtrerLeads(tous, { ...EMPTY_FILTERS, archived: 'tous', tri: 'urgence', vue }),
+  )?.find((s) => s.cle === 'autres')
+  assert.deepEqual(autres('').leads.map((l) => l.id), [2, 3, 5])
+  assert.equal(autres('').titre, 'Hors « À traiter » · 3')
+  for (const vue of ['a_traiter', ...GROUPES_URGENCE.map((g) => g.cle)]) {
+    assert.equal(autres(vue), undefined, vue)
+  }
 })

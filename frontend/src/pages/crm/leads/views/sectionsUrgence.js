@@ -27,10 +27,12 @@ export function sectionsUrgence(leads) {
   const { groupes, horsATraiter, total } = grouperParUrgence(leads)
   if (!total) return null
   const sections = groupes.filter((g) => g.nombre)
+  // Froid, Signé, perdus et archivés : jamais dans une vue d'urgence, qui les
+  // a déjà écartés ; visibles seulement dans une liste qui les montre.
   if (horsATraiter.length) {
     sections.push({
       cle: 'autres',
-      titre: `Autres · ${horsATraiter.length}`,
+      titre: `Hors « À traiter » · ${horsATraiter.length}`,
       nombre: horsATraiter.length,
       leads: horsATraiter,
     })

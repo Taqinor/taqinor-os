@@ -960,7 +960,7 @@ describe('ListView — « À traiter » sous quatre titres', () => {
 
   it('les fiches hors « À traiter » passent après, sous leur propre titre', () => {
     rendre([lead(1, { is_archived: true }), lead(2)])
-    expect(titres()).toEqual(['Rien de prévu · 1', 'Autres · 1'])
+    expect(titres()).toEqual(['Rien de prévu · 1', 'Hors « À traiter » · 1'])
     cleanup()
     rendre([lead(1, { is_archived: true })])
     expect(titres()).toEqual([])
