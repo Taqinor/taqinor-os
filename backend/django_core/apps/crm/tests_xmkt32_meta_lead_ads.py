@@ -891,7 +891,7 @@ class ReponsesMetaWebhookTests(TestCase):
     @mock.patch('apps.crm.webhooks.fetch_meta_lead_data')
     def test_lecture_question_reponse_dans_l_ordre(self, fetch_mock):
         from apps.crm.reponses_meta import reponses_meta_du_lead
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         fetch_mock.return_value = _reponse_graph()
         self._post(_notification_payload(leadgen_id='8101'))
         lead = Lead.objects.get(company=self.company, external_id='8101')

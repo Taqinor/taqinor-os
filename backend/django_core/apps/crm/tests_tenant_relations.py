@@ -29,7 +29,8 @@ from .models import (
     Apporteur, Client, DealEnregistre, EquipeCommerciale, ForecastEntry, Lead,
     ObjectifCommercial, PlanCompte, RevueCompte, SalleVente,
 )
-from .serializers import LeadSerializer, _CompanyScopedUniqueValidator
+from .serializers_lead import LeadSerializer
+from .serializers_communs import _CompanyScopedUniqueValidator
 from .serializers_clients import (
     ClientSerializer, DealEnregistreSerializer, EquipeCommercialeSerializer,
     ForecastEntrySerializer, ObjectifCommercialSerializer, PlanCompteSerializer,

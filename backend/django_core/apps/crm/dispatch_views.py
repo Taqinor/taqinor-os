@@ -32,7 +32,7 @@ from .champs_api import MAPPING_STRICT_COMPLET, BooleenStrict
 from .models import Lead
 from .models_clients import ObjectifCommercial, PermanenceEquipe, RegleAttribution
 from .params_requete import corps_objet, entier_param
-from .serializers import _CompanyScopedRelationsMixin
+from .serializers_communs import _CompanyScopedRelationsMixin
 
 
 def _sans_doublons(valeurs):

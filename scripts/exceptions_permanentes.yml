@@ -269,6 +269,11 @@ safe_migrations:
     - "backend/django_core/apps/scm/migrations/0008_scm_unicite_abc_politique.py"
     - "backend/django_core/apps/statuspage/migrations/0005_enf18_uptimebucket_systeme_unique.py"
     - "backend/django_core/apps/ventes/migrations/0120_qjr647_retrait_rooflayout.py"
+    # REVUE 27/12/2026 (L5F-075) — retrait de TerritoireCommercial décidé par le
+    # fondateur le 27/12/2026 (question posée et confirmée) : modèle sans lecteur ni
+    # clé étrangère entrante ; la migration ne contient que DeleteModel. Table
+    # comptée à 0 ligne en production le 27/12/2026, à recompter juste avant la fusion.
+    - "backend/django_core/apps/crm/migrations/0168_retire_territoirecommercial.py"
 
 tenant_exempt_models:
   raison: modèles globaux/inter-sociétés PAR CONCEPTION, sans société propriétaire (check_company_fk.py)

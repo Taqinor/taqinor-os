@@ -34,7 +34,7 @@ class RegleDuContrat(SimpleTestCase):
                          CONTRAT['notes']['libelles'])
 
     def test_le_message_de_refus_est_celui_du_contrat(self):
-        from apps.crm.serializers import LeadSerializer
+        from apps.crm.serializers_lead import LeadSerializer
         self.assertEqual(
             [LeadSerializer.MESSAGE_DATE_SUBVENTION],
             CONTRAT['exemple_refus']['dossier_subvention_le'])
