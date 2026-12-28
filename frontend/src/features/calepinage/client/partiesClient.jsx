@@ -192,7 +192,7 @@ function Chiffre({ tuile }) {
 
 /**
  * ACAL1837 — LA CARTE BLEU NUIT (maquette TelephoneClient : 358 × 178 r22) : la production en grand (46 px ; 72 px au
- * bureau) avec sa pilule (lot 23 : le mot de l'atelier, `tuile.etiquette` — « Simulation à jour » ou « Conception »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
+ * bureau) avec sa pilule (`tuile.etiquette` — « Estimation », « Estimation de la pose »), puis les autres chiffres SERVIS (panneaux, couverture ou puissance) ; une
  * donnée non servie est omise, jamais fabriquée. Au bureau, le sur-titre et les mentions entrent dans la carte.
  */
 export function TuilesClient({ tuiles, ville, bureau = false, sansDevis = false }) {
