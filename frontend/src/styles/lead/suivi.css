@@ -326,6 +326,9 @@ button.cs-jauge:hover { background: var(--surface-3); }
   text-decoration: none;
   unicode-bidi: isolate;
 }
+.cs-action__chiffres--barre { text-decoration: line-through; }
+.cs-action__a-corriger { color: var(--retard-fort-fond); font-size: var(--t-13); font-weight: 600; }
+.cs-action__interdit { margin: 8px 0 0; color: var(--retard-fort-fond); font-weight: 600; }
 .cs-action__bas { margin-top: 18px; }
 .cs-action__bas:empty { display: none; }
 .cs-action__refus { margin: 0 0 8px; color: var(--retard-fort-fond); font-weight: 600; }
@@ -385,6 +388,15 @@ button.cs-jauge:hover { background: var(--surface-3); }
   gap: 8px;
 }
 .cs-action__principal + .cs-action__suite { margin-top: 8px; }
+
+/* Chargement : les rangées du bloc plein, à leurs hauteurs. */
+.cs-action__forme { display: block; border-radius: var(--r-puce); background: var(--nuit-texte); opacity: 0.1; }
+.cs-action__titre > .cs-action__forme { width: 72%; height: 28px; }
+.cs-action__raison > .cs-action__forme { width: 58%; height: 20px; }
+.cs-action__numero > .cs-action__forme { width: 46%; height: 28px; }
+div.cs-action__principal.cs-action__forme { border-radius: var(--r-tuile); }
+span.cs-action__geste.cs-action__forme { background: var(--nuit-texte); }
+span.cs-action__forme::before { content: none; }
 
 @media (max-width: 767px) {
   .cs-action__numero,

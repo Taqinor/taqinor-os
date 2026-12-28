@@ -143,6 +143,85 @@ describe('Prochaine action : le bloc et ses propriétés', () => {
   })
 })
 
+describe('Prochaine action : les états', () => {
+  const APPELS = [
+    geste('appeler', 'Appeler'),
+    geste('whatsapp', 'WhatsApp'),
+    geste('email', 'Écrire l’e-mail'),
+    { code: 'autre', libelle: 'Composer', href: 'tel:+212600000001' },
+    { code: 'autre2', libelle: 'Discuter', href: 'https://wa.me/212600000001' },
+    { code: 'autre3', libelle: 'Texto', href: 'sms:+212600000001' },
+    { code: 'autre4', libelle: 'Courriel', href: 'mailto:client@example.com' },
+  ]
+
+  it('rien de prévu : sans titre, le bloc le dit et ne porte aucun bouton', () => {
+    render(<ProchaineAction />)
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('Rien de prévu')
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each(APPELS)('ne plus contacter : « $libelle » est retiré, en principal comme en secondaire', (contact) => {
+    const { container } = rendre({ nePlusContacter: true, gestePrincipal: contact, gestesSecondaires: [contact, geste('classer', 'Classer')] })
+    expect(screen.queryByText(contact.libelle)).toBeNull()
+    expect(container.querySelector('a')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Classer' })).toBeInTheDocument()
+    expect(screen.getByText('Ne plus contacter')).toBeInTheDocument()
+  })
+
+  it.each([true, false])('ne plus contacter (toucher : %s) : le numéro reste écrit, sans lien ni « Copier »', (toucher) => {
+    mockMatchMedia(toucher)
+    userEvent.setup()
+    rendre({ nePlusContacter: true, numero: NUMERO })
+    expect(screen.getByText(NUMERO.affiche)).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it.each([
+    geste('appeler', 'Appeler'),
+    { code: 'whatsapp', libelle: 'WhatsApp', href: 'https://wa.me/212600000001' },
+  ])('enregistrement en cours : « $libelle » est bloqué et annoncé occupé', (principal) => {
+    rendre({ gestePrincipal: { ...principal, occupe: true } })
+    const bouton = screen.getByRole('button', { name: principal.libelle })
+    expect(bouton).toBeDisabled()
+    expect(bouton).toHaveAttribute('aria-busy', 'true')
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it.each([
+    ['le bouton', { gestePrincipal: geste('appeler', 'Appeler') }],
+    ['le panneau de l’appelant', { children: <button type="button">Appeler</button> }],
+  ])('un refus est écrit avant %s', (_nom, props) => {
+    rendre({ refus: 'Enregistrement refusé : réessayez.', ...props })
+    const refus = screen.getByRole('alert')
+    expect(refus).toHaveTextContent('Enregistrement refusé : réessayez.')
+    const bouton = screen.getByRole('button', { name: 'Appeler' })
+    expect(refus.compareDocumentPosition(bouton)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it.each([true, false])('numéro à corriger (toucher : %s) : barré et dit, sans lien ni « Copier »', (toucher) => {
+    mockMatchMedia(toucher)
+    userEvent.setup()
+    rendre({ numero: { ...NUMERO, aCorriger: true } })
+    expect(screen.getByText(NUMERO.affiche)).toHaveClass('cs-action__chiffres--barre')
+    expect(screen.getByText('numéro à corriger')).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('chargement : les rangées du bloc plein, annoncé, rien d’écrit ni de cliquable', () => {
+    const { container } = rendre({ chargement: true, raison: 'Phrase', numero: NUMERO, gestePrincipal: geste('appeler', 'Appeler') })
+    expect(bloc(container)).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement')
+    for (const rangee of ['titre', 'raison', 'numero', 'principal', 'suite']) {
+      expect(container.querySelector(`.cs-action__${rangee}`)).not.toBeNull()
+    }
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.queryByText('Phrase')).toBeNull()
+    expect(screen.queryByText(NUMERO.affiche)).toBeNull()
+  })
+})
+
 describe('Prochaine action : lisibilité', () => {
   const jetons = readFileSync(resolve(process.cwd(), 'src/styles/lead/00-jetons-crm.css'), 'utf8')
     .replace(/\/\*[\s\S]*?\*\//g, '')
