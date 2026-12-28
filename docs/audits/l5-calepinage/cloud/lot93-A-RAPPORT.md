@@ -1,3 +1,5 @@
+**J1 : FAIT et poussé (`af7330a908`), côté serveur, sur le cas exact de la fiche (10 sans batterie, 12 avec, 23 posés). Non vu à l'écran. J2 : `100cfb9382`. P1 (ACAL1612) : `dfe3f875bf`. K3 : `5af8edb5e9`. K1 en fin de test, K2, K4 et K5 au rapport complet qui suit.**
+
 # Réponse courte du 28/12 : gardes `stage-names` sur 8598226bad
 
 **Rien d'autre à corriger derrière `check_date_jour_utc.py`.** `python scripts/ci_guards.py stage-names --jobs 2` sur `8598226bad` : **code de sortie 1**, 200 gardes, 198 vertes, 2 rouges. Les deux rouges, rejouées seules, sont **rouges aussi sur `origin/main` (`3e663f02b6`) chez moi**, avec le même test en échec. Aucune n'est propre à cette tête.
