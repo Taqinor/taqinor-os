@@ -1796,7 +1796,7 @@ Mesures prises au navigateur sur `/crm/cockpit`, `/crm/relances`, `/crm/cockpit-
 - [ ] **L5S-223** Le cockpit télécharge TOUS les leads et TOUS les clients pour afficher deux compteurs (`leads/?page=1..13+&page_size=50`, environ 340 ko par page ; `clients/?page=1..3&page_size=200`), première page en 12 à 13 s.
   À faire : `CrmCockpit.jsx` lit deux nombres servis par le serveur, plus aucune liste paginée. Si la route de comptage manque côté leads ou clients : demande à la session « fiche ».
   Fini quand : à l'ouverture du cockpit, aucune requête `leads/?page=` ni `clients/?page=` ; les deux compteurs affichés en moins de 2 s sur l'ERP d'essai (médiane de trois mesures). Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-224** Pendant ce chargement les compteurs affichent des nombres faux : « CLIENTS 0 / LEADS ACTIFS 0 » pendant une dizaine de secondes, puis un nombre partiel (« 500 » lu à mi-chargement).
+- [x] **L5S-224** Pendant ce chargement les compteurs affichent des nombres faux : « CLIENTS 0 / LEADS ACTIFS 0 » pendant une dizaine de secondes, puis un nombre partiel (« 500 » lu à mi-chargement).
   Fini quand : tant que le nombre n'est pas connu, la tuile montre un état d'attente, jamais 0 ni un total partiel ; en échec, un message qui le dit. Preuve : test écran (réponse retardée, réponse en échec).
 - [ ] **L5S-225** `leads/sla-breach/` rend 6,4 Mo en 10,4 s (948 fiches entières) pour une carte qui montre un nombre et quelques noms ; la carte reste sur « Chargement… » pendant ce temps.
   Fichiers : `leads_views.py`, `leads_selectors.py` = session « fiche » → DEMANDE à lui écrire (un total + les N premières lignes réduites au nom, à la date et à l'identifiant). Côté suivi : la carte du cockpit lit la forme réduite.
@@ -1869,7 +1869,7 @@ Code servi `c3e8de203`, compte Directeur, 1024 px de large, aucun geste enregist
 
 Relecteur neuf (opus, lecture du journal du run 52236799649 et du code de main) : PAS de fuite entre sociétés (filtre société posé sur toutes les requêtes de la route), c'est un ordre de liste non fixé. Défaut ancien (21/09/2026), révélé par le test `DeuxSocietesTests` arrivé avec la PR 1799. Test non rejoué par le relecteur.
 
-- [ ] **L5S-240** (COMPORTEMENT, URGENT, en tête du prochain groupe serveur) Deux relances à égalité (même échéance, même rang, même score, même ordre) changent de place d'un chargement à l'autre : le tri de la file finit sur `ordre`, sans départage unique.
+- [x] **L5S-240** (COMPORTEMENT, URGENT, en tête du prochain groupe serveur) Deux relances à égalité (même échéance, même rang, même score, même ordre) changent de place d'un chargement à l'autre : le tri de la file finit sur `ordre`, sans départage unique.
   À faire : ajouter `pk` en dernier critère dans `cadence_selectors.py:1653` (`trier_file_du_jour`) et `:854` (`relance_etapes_periode`, route `suivi/`). Regarder les trois autres tris sans départage : `cadence_reperes.py:33` (`ordre_prochaine_touche`, choisit LA prochaine étape d'un lead), `cadence_selectors.py:1550`, `exemple_views.py:95`. Ne pas trier les réponses dans le test.
   Fini quand : un test neuf pose deux étapes à égalité totale et lit l'ordre par identifiant sur `relance-etapes/?scope=all` et sur `suivi/` ; `tests_cockpit_gardes` vert dix fois de suite. Preuve : tests serveur + rejeu répété.
 
@@ -1879,16 +1879,16 @@ Relecteur neuf (opus, lecture du code fusionné ; tests de la PR non rejoués pa
 12 tâches TENUES et cochées (L5S-120 à 123, 126 à 129, 131 à 133, 230) ; L5S-130, 231 et 232 restent ouvertes.
 Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport : `relecture-1800.md` (dossier de travail).
 
-- [ ] **L5S-241** (RÉGRESSION de L5S-130, URGENT, en tête du prochain groupe écran) Onglet « Aujourd'hui + retard » : quand le jour change (page restée ouverte après minuit), les étapes de la veille non faites disparaissent de l'écran avant la relecture (`pages/crm/RelancesSuiviPage.jsx:125-128`, `visiblesPourOnglet`). Si la relecture échoue, l'écran dit « à jour à … » avec zéro ligne ; un « Reporter » ouvert perd sa date. Avant la PR 1800 les lignes restaient.
+- [x] **L5S-241** (RÉGRESSION de L5S-130, URGENT, en tête du prochain groupe écran) Onglet « Aujourd'hui + retard » : quand le jour change (page restée ouverte après minuit), les étapes de la veille non faites disparaissent de l'écran avant la relecture (`pages/crm/RelancesSuiviPage.jsx:125-128`, `visiblesPourOnglet`). Si la relecture échoue, l'écran dit « à jour à … » avec zéro ligne ; un « Reporter » ouvert perd sa date. Avant la PR 1800 les lignes restaient.
   À faire : filtrer avec le jour des données servies jusqu'à la lecture réussie du nouveau jour.
   Fini quand : deux tests sur l'onglet PAR DÉFAUT (minuit passé + relecture réussie ; minuit passé + relecture en échec) montrent que les lignes en retard restent et qu'un panneau ouvert garde sa saisie. Preuve : tests écran qui échouent sans le correctif.
-- [ ] **L5S-242** (finit L5S-231) Prénoms restants dans les tests : `relances/PlanifierVisiteModal.test.jsx` (8 lignes, dès la l. 19), `pages/crm/ControleSuiviPanel.test.jsx:583,602,647`, `pages/crm/CrmCockpit.test.jsx:132`, `pages/crm/CockpitEquipePage.test.jsx:33,38`. Ajouter la garde qui manque.
+- [x] **L5S-242** (finit L5S-231) Prénoms restants dans les tests : `relances/PlanifierVisiteModal.test.jsx` (8 lignes, dès la l. 19), `pages/crm/ControleSuiviPanel.test.jsx:583,602,647`, `pages/crm/CrmCockpit.test.jsx:132`, `pages/crm/CockpitEquipePage.test.jsx:33,38`. Ajouter la garde qui manque.
   Fini quand : une garde cherche les prénoms connus dans les deux dossiers du suivi, tests compris, et ne rend rien. Preuve : garde.
 - [ ] **L5S-243** (DÉFAUT ancien, hors PR 1800) `pages/crm/RelancesDuJourWidget.jsx:188` (`CadencesEchues`) vide la liste « à clore » sur une lecture ratée, sans rien dire.
   Fini quand : sur une lecture ratée la liste reste et le bloc de panne s'affiche avec « Réessayer ». Preuve : test écran « panne ».
-- [ ] **L5S-244** (écart au texte de L5S-129) Le brouillon de « Fait » est écrit par `sessionStorage` en direct, pas par `src/lib/safeStorage.js` comme demandé.
+- [x] **L5S-244** (écart au texte de L5S-129) Le brouillon de « Fait » est écrit par `sessionStorage` en direct, pas par `src/lib/safeStorage.js` comme demandé.
   Fini quand : le brouillon passe par `safeStorage.js` (ou la tâche dit pourquoi non), un test couvre le stockage refusé par le navigateur. Preuve : test écran.
-- [ ] **L5S-245** (trouvé en corrigeant le test instable de minuit, 28/12) Pendant les tests de `pages/crm/RelancesSuiviPage.test.jsx`, un composant enfant de la page appelle le réseau pour de bon au lieu d'une réponse simulée (d'où une minuterie de 20 s de l'outillage).
+- [x] **L5S-245** (trouvé en corrigeant le test instable de minuit, 28/12) Pendant les tests de `pages/crm/RelancesSuiviPage.test.jsx`, un composant enfant de la page appelle le réseau pour de bon au lieu d'une réponse simulée (d'où une minuterie de 20 s de l'outillage).
   Fini quand : le composant est nommé, sa réponse est simulée dans le montage commun du test, et un test échoue si une requête non simulée part. Preuve : test écran.
 
 
@@ -1951,3 +1951,32 @@ une vraie équipe, les gestes du responsable à 390 px.
 - [ ] **L5S-256** (À CONFIRMER) « Leads actifs » du cockpit a mis environ 62 s à s'afficher pour le responsable, peu
   après un redémarrage de l'ERP d'essai. **Fini quand** : mesuré trois fois à froid et à chaud sur l'ERP d'essai ;
   au-delà de 5 s à chaud, une tâche de correction est écrite (liée à L5S-225).
+
+## 28/12 : PR 1802 fusionnée (49721e5151) et relue
+
+Relecteur neuf (opus), code de main lu, correctifs retirés un par un dans un arbre temporaire pour voir les tests
+rougir (224, 228 mention unique, 241, 244, 245 : rouges sans le correctif). Tests écran rejoués sur ce poste : 1578
+passés, 3 échoués sur 1581, aucun des trois dans le périmètre de la PR (deux écarts d'heure liés à la base de fuseaux
+de Node du poste, un dépassement de délai sous charge). Tests serveur non rejoués. Jugée aussi sur l'ERP d'essai en
+Directeur avant fusion (239, 228, 224 vus). Cochées : L5S-224, 242, 244 (la raison du « pourquoi non » est dans
+`brouillonTouche.js:94`), 245, 240 (code lu, tests verts en CI par la PR 1798), 241. Restent ouvertes : L5S-239
+(→ L5S-253), L5S-228 (le nombre de jours ouvrés manque, `EnteteEtape.jsx:90`, attend le champ du serveur), L5S-243.
+
+- [ ] **L5S-257** (preuve aveugle de L5S-243) `RelancesDuJourWidget.cad99.test.jsx:90` relit un nœud saisi AVANT la
+  panne : le défaut d'origine remis, le test reste vert. **Fini quand** : le test relit le bloc après la panne
+  (`screen.getByTestId('cad99-cadences-echues')`) et rougit quand on retire le correctif ; alors L5S-243 se coche.
+- [ ] **L5S-258** (jumeau de L5S-240 à l'écran) `fusionSuivi.js::comparerLignes` s'arrête à `ordre`, sans
+  l'identifiant : après un geste sur la première de deux étapes à égalité, l'écran rend [2, 1]. **Fini quand** : le
+  départage par identifiant est le même qu'au serveur ; test écran sur deux étapes à égalité, rouge avant.
+- [ ] **L5S-259** (complète L5S-253) « touche » encore affiché à deux endroits de plus : `appelGuidance.js:698`
+  (« Touche à venir… », via `IssuesAppel.jsx:29`) et `cadence_temps.py:462` (« Numéro fixe : touche envoyée par
+  e-mail », via `EnteteEtape.jsx:51`) ; `parcours_suivi.json:38,42` et `appelGuidance.js:691` sont ceux de L5S-253.
+  `lexique.ecrans.test.jsx` ne lit ni le panneau d'appel ni les réponses de « Fait ». **Fini quand** : ces phrases
+  disent « étape », le test du lexique lit le panneau d'appel, les réponses de « Fait » et la table du parcours, et
+  un test serveur garde les phrases servies par `cadence_temps.py`.
+- [ ] **L5S-260** (DEMANDE à la session fiche si le fichier est le sien, à vérifier dans ownership.yml)
+  `PlanifierVisiteModal.jsx:144` vide la liste des techniciens sans rien dire quand la lecture échoue. **Fini
+  quand** : la liste reste, un message dit la panne, « Réessayer » relit ; test écran « panne ».
+- [ ] **L5S-261** (test fragile, ancien) `RelancesSuiviPage.test.jsx:554` attend 10 h 42 et reçoit 09 h 42 sur un
+  poste dont Node porte la base de fuseaux 2025b (Maroc en GMT) : le test dépend de la base du poste. **Fini quand** :
+  le test fixe son fuseau ou compare à l'heure calculée par la même fonction, et passe sur les deux bases.
