@@ -103,10 +103,10 @@ def _lignes_en_trop(g, page_html):
     """MESURE : combien de lignes de la liste retirer pour que le contenu finisse au-dessus du pied (0 : il tient ;
     ``None`` : rien de mesurable). Composée sur une page très haute : WeasyPrint jette ce qui dépasse le bas."""
     try:
-        from weasyprint import HTML
+        from core.pdf import composer_html
         haute = "@page{size:210mm %dmm;margin:0}.page{height:%dmm !important}" % ((_HAUTEUR_DE_MESURE_MM,) * 2)
-        doc = HTML(string="<html %s><head><style>%s%s</style></head><body>%s</body></html>" % (
-            g._attributs_langue_html(), g.CSS, haute, page_html)).render()
+        doc = composer_html("<html %s><head><style>%s%s</style></head><body>%s</body></html>" % (
+            g._attributs_langue_html(), g.CSS, haute, page_html))
         blocs = [b for b in _boites(doc.pages[0]._page_box) if b.element_tag == "div"]
         page = next(b for b in blocs if (b.element.get("class") or "") == "page")
         corps, pied = page.children[-2:]
