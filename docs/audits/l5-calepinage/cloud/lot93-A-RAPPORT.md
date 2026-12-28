@@ -1,4 +1,127 @@
-À JUGER : tête de la branche. **Points R1 à R5 faits. Aucun chiffre client ne change, aucune ligne du plan n'est touchée.** Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
+À JUGER : tête de la branche. **Liste S faite (S1 à S4). UN CHIFFRE CLIENT CHANGE** (S3) : la production annuelle de certains devis en brouillon, d'un kilowattheure environ. Aucune ligne du plan n'est touchée. Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
+
+| Commit | Quoi |
+|---|---|
+| `03e55d3f29`, `c034577363` | S2, ACAL1254 : deux sociétés, quatre rôles, lien de partage, plan du technicien |
+| `4cc9590d38` | S3, ACAL2147 : la preuve de bout en bout, et l'écart d'arrondi qu'elle a trouvé |
+
+**Le chiffre client qui change (S3)**
+
+| | Résultats, liste, rapport d'étude | Fiche du devis, PDF, page client |
+|---|---|---|
+| Avant | 15 606 kWh | **15 607 kWh** |
+| Après | 15 606 kWh | **15 606 kWh** |
+
+- **Qui est touché :** les devis résidentiels en brouillon, sans consommation connue, dont la pose est simulée. L'écart valait au plus 0,05 kWh par kWc installé, plus l'arrondi final. Les économies qui en découlent bougent d'autant.
+- **Qui ne l'est pas :** un devis envoyé garde la production rangée à son envoi. Avec une consommation connue, le devis lisait déjà les douze mois exacts.
+- **Effet de bord attendu (lu dans le code, pas joué) :** l'étude rangée des brouillons à pose simulée, avec consommation, sera recalculée une fois, parce que son empreinte contient ce nombre. Le résultat ne doit pas changer : il se calcule sur les douze mois.
+
+## S1 : les dix tâches que personne n'avait regardées
+
+Aucune des dix n'est du code serveur à construire. « Couverte » veut dire : la tâche fille est cochée et un procès-verbal d'acceptation PASS la cite. Compté sur le plan de `origin/lot94/fiches-relecteurs`.
+
+| Tâche | Classement |
+|---|---|
+| ACAL2012 | **Rien à faire** : déjà cochée, couverte par le procès-verbal `2026-12-06-702c2e3f5`. |
+| ACAL1951 | **Bloquée, à clore comme remplacée** : la ligne dit « sans objet, ne pas construire » (D-ACAL-255, D-ACAL-397). ACAL2012 et ACAL2025 la remplacent. |
+| ACAL1554 | **Déjà construite.** Ses 54 filles sont cochées, les 50 qui demandent une preuve en direct sont couvertes. Manque : une capture par écran à côté de la maquette v2, avec le verdict d'un relecteur neuf. |
+| ACAL1449 | **Déjà construite.** 48 filles sur 49, toutes couvertes. Manque ACAL1426 : les images de référence, produites par le workflow manuel `calepinage-visuel-images.yml`. |
+| ACAL1254 | **Déjà construite.** 71 filles sur 72, 62 preuves sur 62. Les essais (1) et (2) sont prouvés par test (S2). Manquent : le rejeu au téléphone (F1-027, F1-030, R6-05, gestes au doigt), l'iPhone réel (ACAL1271, geste de Reda) et ACAL1253, **bloquée par PVGIS**. |
+| ACAL490 | **Déjà construite.** 97 filles sur 98, 75 preuves sur 75. Manque la relecture d'ACAL384, puis des **gestes de Reda** : déploiement, 30 minutes sur l'appareil, cinq jours d'usage. |
+| ACAL1031 | **Déjà construite.** 465 filles sur 471, 366 preuves sur 366. Restent ouvertes 487 (**page publique**), 700, 853, 890, 935 et 1026, plus les mesures K1 à K15 à écrire. |
+| ACAL1327 | **Déjà construite en grande partie.** 64 filles sur 72, 54 preuves sur 54. Restent 1286, 1287, 1302, 1307, 1312, 1314, 1346 et 1347, et un verdict FIDÈLE par écran (rejeu à l'écran). |
+| ACAL351 | **Déjà construite**, mais c'est la plus grosse preuve manquante. Ses 348 filles sont cochées ; sur 301 preuves en direct, 16 sont couvertes et 285 sont dans la dette gelée. Manque le rejeu à l'écran des scénarios S-A à S-H ; ceux qui demandent une simulation neuve sont **bloqués par PVGIS**. |
+| ACAL1287 | **Déjà construite** (`54596fad9c`, `bfc8979349`). Manque : `acal10.spec.js` et `acal.spec.js` verts sur la pile de revue. Cloud B les a joués le 28/12 ; il reste des rouges dus au réseau de sa machine, et deux sans cause établie : `rapport-etude.pdf` en 409, et « Affiner ma consommation » absent. |
+
+Aucune question nouvelle pour le fondateur dans ces dix lignes.
+
+## S2 : ACAL1254, clause par clause
+
+| Clause | Test | Sortie |
+|---|---|---|
+| (1) Une société B n'ouvre aucun dossier de A : dossiers de calepinage, leads, devis, avec quatre rôles, sur toutes les routes à identifiant et toutes les méthodes | `test_acal_oracle_inter_societes.py::test_aucun_role_de_b_n_atteint_un_dossier_de_a` | OK |
+| (1) Le lien de partage de A s'ouvre avec son seul jeton | même fichier, `test_le_lien_de_partage_de_a_se_lit_par_son_seul_jeton` | OK |
+| (2) Le technicien affecté lit le plan ; non affecté ou d'une autre société : 404 | `tests_cal245_bloc_calepinage.py::PlanPoseRouteTest`, trois tests existants | OK |
+| (2) Son plan ne dit ni prix ni marge | même classe, `test_acal1254_le_plan_dessine_ne_dit_ni_prix_ni_marge_au_technicien` | OK |
+
+- **« Jamais 403 » n'est pas tenu à la lettre.** Un rôle sans le droit reçoit 403. Mais il reçoit le même 403 pour un numéro qui n'existe pas : rien n'est révélé. Le test accepte ce cas et refuse tout autre écart.
+- **Ma première version du test ne prouvait rien** (`03e55d3f29`) : elle visait toujours le numéro 1, qui n'existe pas. Je l'ai vu en ouvrant exprès une route à toutes les sociétés, et le test restait vert. Corrigé dans `c034577363` : la même brèche le fait tomber (4 écarts), et un témoin vérifie que A ouvre bien ses dossiers.
+- Ces tests portent sur du code déjà en place : ils n'ont pas eu de rouge préalable, hors cette contre-épreuve.
+
+## S3 : ACAL2147, le même nombre partout
+
+`calepinage/tests/test_acal_ecart_devis.py::test_acal2147_le_meme_nombre_a_la_fiche_au_devis_au_pdf_a_la_page_et_a_resultats`, joué avec une simulation complète, puis incomplète (le cas de D-ACAL-310).
+
+| Endroit lu | Avant | Après |
+|---|---|---|
+| Résultats (`GET resultat/`) | 15 606 | 15 606 |
+| Liste des calepinages | 15 606 | 15 606 |
+| Rapport d'étude (texte) | 15 606 | 15 606 |
+| Fiche du devis, les deux options | 15 607 | 15 606 |
+| Données du PDF, les deux options | 15 607 | 15 606 |
+| Texte du PDF (la page HTML dont il est tiré) | 15 607 | 15 606 |
+| Page client, après l'envoi | 15 607 | 15 606 |
+
+- **Cause :** le calepinage donnait au devis sa production par kWc arrondie au dixième (1 156,9), que le devis remultipliait par 13,49 kWc. ACAL2029 avait retiré cet arrondi des douze mois, pas de l'année. Le contrat partagé écrit déjà « P50 ÷ kWc », sans arrondi.
+- **Rouge avant** (`15607 != 15606`, dans les deux cas), **vert après**.
+- **Deux assertions existantes alignées** : elles figeaient l'arrondi (`test_acal_ombrage_servi.py`, `test_acal_ombrage_etude_devis.py`).
+- **Pas couvert par ce test :** la carte « Conception » du lead (`test_conception_lead.py` la vérifie contre l'étude, pas contre le rapport), et les devis commerciaux et agricoles.
+
+ACAL890 : rien fait, comme demandé.
+
+## S4 : les deux rouges de rendu avec graphique
+
+Rejoués seuls sur `main` (`7364782d45`), sans aucun de mes commits : rouges tous les deux. Je n'ai régénéré aucune image et je n'ai pas trouvé la cause ; je ne sais pas s'ils sont rouges en CI.
+
+**1.** `apps.ventes.tests.test_moteur_golden_legacy.MoteurGoldenLegacyTests.test_render_html_for_identique_au_golden`
+
+```text
+  File "backend/django_core/apps/ventes/tests/test_moteur_golden_legacy.py", line 395, in test_render_html_for_identique_au_golden
+    self.assertEqual(ecarts, {}, 'HTML de render_html_for changé '
+AssertionError: {'etude_production_unique': {'segments_differents': [3]}} != {}
+- {'etude_production_unique': {'segments_differents': [3]}}
++ {} : HTML de render_html_for changé (segment 0 = en-tête/CSS)
+
+----------------------------------------------------------------------
+Ran 3 tests in 6.980s
+
+FAILED (failures=1)
+```
+
+Le segment 3 est l'image du graphique de l'étude : mêmes dimensions, pixels différents.
+
+**2.** `apps.ventes.tests.test_split_devis_solar.RenduHtmlSolarTests.test_empreintes_html_identiques`
+
+```text
+-  'residentiel_long': '4720b8662437a3e0f928743ff9f2a04d7a12a8e34e5827b2ec6b9c27542d9016',
+-  'residentiel_sans': 'c04026ed198ff6210cbed9a28d1a41d0e26f892bf2c85ba45e99b27cafc615db'}
++  'residentiel_deux': 'a35defa9977a19b33f31528d68f571a2bca8f401b6119537ccf3b29326b5179f',
++  'residentiel_long': 'ca7c0cc418f7c6899a7e2f38117ef9ed3947cc629044045fa204da7e60e8e8f1',
++  'residentiel_sans': '263c1642594fb253f147bd2f6b6939c96d0993b2d8e594e34183bfe1eb395fee'}
+
+----------------------------------------------------------------------
+Ran 5 tests in 2.638s
+
+FAILED (failures=1)
+```
+
+Seules les trois empreintes résidentielles diffèrent.
+
+## Tests joués
+
+| Série | Sortie |
+|---|---|
+| `test_acal_oracle_inter_societes` et `tests_cal245_bloc_calepinage` | `Ran 40 tests` OK ; le test des rôles rejoué seul après sa correction : OK |
+| 12 modules voisins de S3 (écart, contrats, resynchronisation, cohérence, budget de requêtes, étude copiée) | `Ran 462 tests` : 2 rouges, les deux assertions d'arrondi, alignées ensuite |
+| 9 modules voisins de S3 (dont ces deux-là, conception du lead, chiffrage, paliers, C&I, exemples chiffrés, pompage) | `Ran 566 tests` OK |
+
+La suite complète n'a pas été jouée ici : à la CI de la juger.
+
+---
+
+## Liste R (déjà prise)
+
+**Points R1 à R5 faits. Aucun chiffre client ne change, aucune ligne du plan n'est touchée.** Aucun écran n'a été ouvert, aucune base réelle n'a été lue.
 
 | Commit | Quoi |
 |---|---|
