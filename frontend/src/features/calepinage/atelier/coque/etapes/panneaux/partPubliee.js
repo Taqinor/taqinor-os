@@ -46,5 +46,11 @@ export function partSimuleeALaTaille(resultat, chiffrage, kwc, carte = {}) {
   if (valeur === '—') return { texte: null, motif: court === 'autre taille' ? motif : phrasePartOmise(motif) }
   // ACAL1917 (rejeu) — la même forme que l'autre carte (`partServie`, « ≈ ») : deux cartes côte à côte ne disent jamais leur
   // part de deux façons ; le chiffre reste celui de Résultats.
-  return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `≈ ${valeur} de la consommation` }
+  const energie = resultat.autoconsommation?.energie
+  const depasse = energie?.consommation_kwh > 0 && energie.production_kwh > energie.consommation_kwh
+  return { pct: Math.round(partDeLaSimulation(resultat.autoconsommation) * 100), texte: `≈ ${valeur} de la consommation`, depasse }
 }
+
+/** L93 (ACAL1835, Tablette.dc.html) — la mention de « Le plus de panneaux » : « dépasse la consommation » quand la simulation de CETTE
+    pose produit plus qu'elle ne consomme sur l'année (deux énergies du même bilan servi) ; sinon la part. */
+export const mentionDuPlus = (part) => (part?.depasse ? 'dépasse la consommation' : part?.texte ?? null)

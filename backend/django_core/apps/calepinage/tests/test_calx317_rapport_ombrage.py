@@ -380,18 +380,13 @@ class LegendeAccesSolaireTest(unittest.TestCase):
                     return rapport_ombrage.html_carte_de_chaleur(
                         FauxCalepinage())
 
-    def test_stops_du_serveur_egaux_au_contrat(self):
-        stops = [{'acces': acces, 'rgb255': list(rgb)}
-                 for acces, rgb in rapport_ombrage.STOPS_LEGENDE]
-        self.assertEqual(stops, self._contrat()['exemple']['stops_atelier'])
-
     def test_le_contrat_ne_dit_plus_que_le_rapport_imprime_une_rampe(self):
         """ACAL2161 : le rapport n'imprime plus de rampe ; le « pourquoi » du
-        contrat le dit, et dit que STOPS_LEGENDE n'est pas lue en production."""
+        contrat le dit, et le serveur ne garde aucune palette."""
         pourquoi = self._contrat()['pourquoi']
         self.assertNotIn('celle que le rapport imprime', pourquoi)
         self.assertIn("n'imprime plus aucune rampe", pourquoi)
-        self.assertIn("n'est lue en production", pourquoi)
+        self.assertNotIn('stops_atelier', self._contrat()['exemple'])
 
     def test_une_seule_echelle_celle_imprimee_dans_l_image(self):
         """ACAL2161 : l'image déposée porte déjà sa rampe, peinte par l'outil

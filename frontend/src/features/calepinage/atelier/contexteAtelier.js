@@ -507,6 +507,9 @@ export function poserIssueDevis(cle, valeur, { calepinageId = null, epoque = nul
   issuesDevis.set(cle, valeur)
   abonnesIssuesDevis.forEach((f) => f())
 }
+/* L93 — le bouton du devis de l'ÉTAPE désactivé hors geste (`{ motif }`), publié par `BoutonDevis` tant qu'il est monté : celui du
+   bandeau prend le même état (853 : actif en haut, grisé en bas). */
+export const cleVerrouDevis = (calepinageId) => cleIssueDevis(calepinageId, 'verrou-bouton')
 /* Revue ACAL1738 — le cadre « Confirmer et générer » AFFICHÉ (409 `confirmation_taille`) et son motif structuré
    servi par le serveur (`facture_absente` : son `refus` EST `cible.refus`, `services/devis.py::_garde_taille`). Le
    bandeau de l'atelier (`acal-cible-estimee`) se tait tant que ce cadre dit la même consigne : elle est dite une fois. */

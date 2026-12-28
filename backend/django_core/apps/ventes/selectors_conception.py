@@ -218,8 +218,8 @@ def _forme(version, suivi_des_devis=True, peremption=True, payback=True):
     if isinstance(forme.get('refus'), dict):  # lot 42 (R42-3) : l'objet du refus en mots, jamais le nom du champ
         from .conception.societe import objet_du_refus
         champ = forme['refus'].get('champ')
-        ete = champ == 'facture_hiver' and getattr(version.lead, 'ete_differente', False)
-        forme['refus'] = dict(forme['refus'], objet=objet_du_refus(champ, ete),
+        forme['refus'] = dict(forme['refus'],
+                              objet=objet_du_refus(champ, version.lead if champ == 'facture_hiver' else None),
                               message=redire(forme['refus'].get('message')))
     forme['suppositions'] = [dict(s, message=redire(s['message'])) if isinstance(s, dict) and s.get('message')
                              else s for s in forme.get('suppositions') or []]
@@ -644,6 +644,8 @@ def _perimee(version, lu=_NON_LU):
 
     try:
         actuelle = _empreinte_des_entrees(version, lu)
+    except RecursionError:
+        raise  # lot 93 (R2) : une boucle se voit, elle ne se relance pas
     except Exception:  # noqa: BLE001 — une lecture ne tombe jamais pour le filet (D-ENF22-BLE001)
         logging.getLogger(__name__).warning('ADEV140 : empreinte des entrées illisible (conception #%s)',
                                             version.pk, exc_info=True)

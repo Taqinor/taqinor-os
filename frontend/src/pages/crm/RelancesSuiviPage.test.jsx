@@ -41,6 +41,7 @@ import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusion
 import RelancesEquipePanel from './RelancesEquipePanel'
 import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
+import { suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
 // L5S-245 — la carte « prise en main » lit `api` en direct, hors du mock de `crmApi` :
 // réponse neutre (non accordée, aucune fiche d'exemple), aucun réseau réel.
@@ -1235,7 +1236,15 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     await vi.advanceTimersByTimeAsync(61_000)
     await waitFor(() => expect(dernierJourDemande()).toBe('2026-01-15'))
     unmount()
-    expect(vi.getTimerCount()).toBe(0)
+    // La minuterie de minuit est annulée au démontage : un jour entier passe, aucune
+    // lecture ne part. (On ne compte pas TOUTES les minuteries : jsdom et la
+    // bibliothèque de test en posent, qui ne sont pas à l'écran.)
+    const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
+    const relire = vi.fn()
+    suivreLeJour(relire)() // la page rend ce même nettoyage à React
+    await vi.advanceTimersByTimeAsync(25 * 3_600_000)
+    expect(relire).not.toHaveBeenCalled()
+    expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(lectures)
   })
 
   it('au retour sur l’onglet le lendemain, la liste du nouveau jour est relue', async () => {
@@ -1290,6 +1299,53 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-01-20')
     await act(async () => { servir(reponseContrat('crm', 'relance_etapes_suivi')) })
     expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-01-20')
+  })
+
+  // L5S-241 — l'onglet PAR DÉFAUT filtre à l'écran (« aujourd'hui ou en retard ») :
+  // la veille non faite ne doit pas disparaître avant la lecture du nouveau jour.
+  async function ouvrirLeJourParDefaut() {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-09-07T10:00:00Z'))
+    mount()
+    await waitFor(() => expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0))
+    return screen.getAllByTestId('relance-etape-row')
+  }
+  function passerAuHuit() {
+    vi.setSystemTime(new Date('2026-09-08T08:00:00Z'))
+    fireEvent(document, new Event('visibilitychange'))
+  }
+
+  it('onglet par défaut, relecture du nouveau jour en échec : les lignes de la veille restent', async () => {
+    const avant = await ouvrirLeJourParDefaut()
+    crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('panne'))
+    passerAuHuit()
+
+    expect(await screen.findByTestId('suivi-pas-a-jour')).toHaveTextContent('à jour à')
+    const apres = screen.getAllByTestId('relance-etape-row')
+    expect(apres).toHaveLength(avant.length)
+    apres.forEach((ligne, i) => expect(ligne).toBe(avant[i]))
+  })
+
+  it('onglet par défaut, relecture du nouveau jour réussie : les lignes restent jusqu’à elle, un « Reporter » ouvert garde sa date', async () => {
+    const avant = await ouvrirLeJourParDefaut()
+    fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-09-20' } })
+    const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
+    let servir
+    crmApi.getRelanceEtapesSuivi.mockReturnValueOnce(new Promise((resolve) => { servir = resolve }))
+    passerAuHuit()
+
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(lectures + 1))
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0) }) })
+    // Pendant la relecture : mêmes lignes, même saisie.
+    expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(avant.length)
+    expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-09-20')
+    // Le serveur sert le nouveau jour : l'étape de la veille, encore à faire, est en retard.
+    const reponse = reponseContrat('crm', 'relance_etapes_suivi')
+    reponse.data.results = reponse.data.results.map((e) => (e.statut === 'a_faire' ? { ...e, overdue: true } : e))
+    await act(async () => { servir(reponse) })
+    expect(screen.getAllByTestId('relance-etape-row').length).toBeGreaterThan(0)
+    expect(screen.getByLabelText('Reporter au')).toHaveValue('2026-09-20')
   })
 })
 

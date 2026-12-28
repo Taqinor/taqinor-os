@@ -8,6 +8,7 @@ import { DEG2M, DEG2RAD, OBSTACLE_BOX_H_M } from './constants';
 import { contourDegagement, COUCHE_DEGAGEMENT } from './obstacleDegagement'; // W2
 import { PENTE_HAUTEURS_PLEINES_DEG } from './oeilCamera'; // ACAL2069
 import { CALQUE_COTE_OBSTACLE } from './cotesAretes'; // ACAL2143
+import { eclatPresentation } from './jeuPresentation';
 import { ECART_ETIQUETTES_PX, NOM_COTE_BOITE } from './etiquettesEcran'; // Lot 52
 export { obstaclesSurLeToit, pansDuToit } from './obstacleHorsToit'; // ACAL2143 — hors du toit : aucun volume
 
@@ -77,7 +78,7 @@ function poserPointille(dalles: readonly THREE.Mesh[], b: THREE.Object3D, h: num
 export function boiteObstacle(o: { widthM: number; lengthM: number; heightM?: number | null }, p: PoseObstacle): THREE.Mesh {
   const h = o.heightM ?? OBSTACLE_BOX_H_M;
   const geo = new THREE.BoxGeometry(o.widthM, o.lengthM, h);
-  const mat = new THREE.MeshStandardMaterial({ color: p.teinte, metalness: 0.1, roughness: 0.7, transparent: true, opacity: p.opacite, depthWrite: false });
+  const mat = new THREE.MeshStandardMaterial({ color: p.teinte, metalness: 0.1, roughness: 0.7, transparent: true, opacity: p.opacite, depthWrite: false, ...(p.opacite >= 1 ? eclatPresentation(p.teinte) : {}) }); // ACAL1314 — la cheminée du client n'est pas noire à l'ombre
   const mesh = new THREE.Mesh(geo, mat);
   const d = p.dessusDalleM;
   const dalle = typeof d === 'function'

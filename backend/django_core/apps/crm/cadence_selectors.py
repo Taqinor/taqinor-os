@@ -849,9 +849,12 @@ def relance_etapes_periode(company, user, *, date_debut, date_fin, owner=None,
 
     # Tri de LECTURE (le jour d'abord), et non le tri d'urgence de la file du
     # jour : l'écran groupe par journée. `due_at` départage à la minute, les
-    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée.
+    # lignes d'avant MRY5 (sans heure) EN DERNIER de leur journée. ``pk`` en
+    # dernier : deux étapes de même jour, même heure et même rang (deux fiches)
+    # sortaient dans un ordre que la base ne garantit pas d'une lecture à
+    # l'autre (L5S-044 : la même liste, relue, changeait d'ordre).
     etapes = qs.order_by(
-        'due_date', F('due_at').asc(nulls_last=True), 'ordre')
+        'due_date', F('due_at').asc(nulls_last=True), 'ordre', 'pk')
     return etapes, resume
 
 
@@ -1547,7 +1550,7 @@ def cadences_echues_a_clore(company, user, *, jours, today=None, limit=200):
 
     lignes = []
     vus = set()
-    for etape in qs.order_by('due_date', 'lead_id', 'ordre')[:limite * 4]:
+    for etape in qs.order_by('due_date', 'lead_id', 'ordre', 'pk')[:limite * 4]:
         # Un lead peut porter plusieurs touches ouvertes (deux plans) : on ne
         # le propose qu'UNE fois, sur son retard le plus ancien.
         if etape.lead_id in vus:
@@ -1651,6 +1654,7 @@ def trier_file_du_jour(qs):
         'cad83_priorite_rang',
         F('lead__score').desc(nulls_last=True),
         'ordre',
+        'pk',  # L5S-240 — départage unique : même ordre à chaque lecture
     )
 
 

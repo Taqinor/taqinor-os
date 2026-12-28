@@ -982,6 +982,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
     constructeur(dom)
     const resultat = contrat('calepinage_resultat', 'exemple')
     Object.assign(resultat.pose, pose)
+    resultat.autoconsommation.energie.consommation_kwh = resultat.autoconsommation.energie.production_kwh // ACAL1835 : au-delà, la carte dit « dépasse la consommation »
     const cartes = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture', 8.64) }), resultat)
     await waitFor(() => expect(cartes[carte]).toHaveTextContent(attendu))
     expect(cartes[carte].textContent.split('≈')).toHaveLength(2) // une seule part, à la forme de l'autre carte
@@ -995,6 +996,7 @@ describe('Étape Panneaux — la part de la consommation servie des deux cartes 
   it('F28-3 — carte au nombre de panneaux posés, kWc du document différent : la part de Résultats', async () => {
     constructeur({ besoin: '12', panneaux: '12 × 710 W', kwc: '8,52 kWc', cover: '40 %', tiennent: 12 })
     const resultat = contrat('calepinage_resultat', 'exemple')
+    resultat.autoconsommation.energie.consommation_kwh = resultat.autoconsommation.energie.production_kwh // ACAL1835 : au-delà, la carte dit « dépasse la consommation »
     const { max } = ouvrir(cibleServie('exemple'), Promise.resolve({ data: couvertureServie('exemple_couverture_omise', 8.52) }), resultat)
     await waitFor(() => expect(max).toHaveTextContent(`≈ 71 % de la consommation${resultat.pose.total_modules} panneaux · 8,52 kWc`))
     expect(screen.queryByTestId('cal-panneaux-part-omise-max')).toBeNull()

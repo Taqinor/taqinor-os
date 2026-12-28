@@ -132,13 +132,13 @@ describe('Étape Résultats — résultat complet (maquette Resultats)', () => {
     expect(tuiles).not.toHaveTextContent('0 %')
   })
 
-  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, la phrase et le geste servis à côté', async () => {
+  it('P94-02 — batterie du devis lié non simulée : la jauge garde sa part, un mot à côté, la phrase et le geste servis derrière « Pourquoi ce chiffre ? »', async () => {
     const servie = exempleContrat('calepinage', 'calepinage_resultat', 'batterie_du_devis_non_simulee')
     servir({ ...COMPLET(), batterie_du_devis_non_simulee: servie })
     rendre()
     const conso = (await screen.findByTestId('cal-resultats-tuiles')).querySelector('[data-tuile="couverture"]')
     expect(conso.querySelector('.cal-res-tuile-valeur').textContent.replace(/\s/g, ' ')).toBe('71 %')
-    expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`)
+    expect(conso).toHaveTextContent('Batterie du devis non comptée'); fireEvent.click(within(conso).getByRole('button', { name: 'Pourquoi ce chiffre ?' })); expect(conso).toHaveTextContent(`${servie.phrase} ${servie.geste}`) // L93 : derrière le « ? », tuile de 212 px
   })
 
   it('ACAL1631 — consommation absente sans motif servi : « — » et la phrase de repli de la tuile jumelle', async () => {
@@ -612,11 +612,11 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
   it('carte « au plus » et « Pour un résultat complet » côte à côte, sans tuiles ni pied', async () => {
     const base = COMPLET()
     const borne = exempleContrat('calepinage', 'calepinage_simulation', 'exemple_borne_haute')
-    servir({ ...base, production: borne.production, simulation: borne.simulation, cascade: borne.cascade })
+    servir({ ...base, panneaux_non_raccordes: { phrase: '2 panneaux posés ne sont raccordés à aucun onduleur.' }, production: { ...borne.production, hors_chaine: { modules: 2 } }, simulation: borne.simulation, cascade: borne.cascade })
     rendre()
     const bloc = await screen.findByTestId('acal700-incomplet')
     const haut = bloc.querySelector('.cal-resinc-haut')
-    expect(haut.children).toHaveLength(2)
+    expect([haut.children.length, document.querySelector('[data-zone="etape-resultats"]').firstElementChild === bloc]).toEqual([2, true]) // L92M (ACAL1833) — les colonnes OUVRENT l'étape
     expect(haut.children[0]).toHaveTextContent('Production la première année · au plus')
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
     expect(within(bloc).getAllByText('Renseigner').length).toBeGreaterThan(0)
@@ -1385,7 +1385,7 @@ describe('Étape Résultats — production retenue par le devis (ACAL1956)', () 
       expect(zone()).toHaveAttribute('data-chiffre', 'deux')
       expect(zone()).toHaveTextContent('Le devis envoyé n’est pas modifié')
       fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
-      await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(PROD().devis))
+      await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(PROD().devis, undefined, expect.objectContaining({ idempotencyKey: expect.any(String) })))
       expect(ventesApi.reviserDevis).toHaveBeenCalledTimes(1)
     })
 
@@ -1487,7 +1487,7 @@ describe('Étape Résultats — la conception, et l’écart avec le devis envoy
     expect(zone()).toHaveTextContent('Le devis envoyé n’est pas modifié')
     fireEvent.click(screen.getByRole('button', { name: 'Réviser le devis' }))
     // T4-X5-011 — la V2 née de ce bouton est composée sur la conception courante du lead.
-    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }))
+    await waitFor(() => expect(ventesApi.reviserDevis).toHaveBeenCalledWith(bloc.devis_envoye.devis, { sur_la_conception: true }, expect.objectContaining({ idempotencyKey: expect.any(String) })))
     // ACAL2035 (rejeu 24) — l'atelier du brouillon reçoit la version créée, qu'il dit (BandeauxCoque.test.jsx).
     await waitFor(() => expect(JSON.parse(screen.getByTestId('lieu').dataset.etat)).toEqual({ versionCreee: { id: 99, reference: 'DEV-V2', version: 2 } }))
   })
@@ -2358,12 +2358,12 @@ describe('O-1 — « Enregistré » seulement pour la pose que le serveur a enre
     )
   }
 
-  it('document servi sans panneau, 5 panneaux à l’écran : « Modifications non enregistrées », jamais « ✓ Enregistré »', async () => {
-    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), layout_nb_panneaux: 0 }, 5)
+  it.each([0, null])('document servi sans panneau (compte %s), 5 à l’écran : « Modifications non enregistrées », ni « ✓ Enregistré » ni « Aucun panneau posé »', async (compte) => {
+    monter({ ...exempleContrat('calepinage', 'calepinage_detail', 'exemple'), devis_refus_connu: null, surfaces_chiffrables: [], layout_nb_panneaux: compte }, 5)
     await waitFor(() => expect(calepinageApi.calepinages.get).toHaveBeenCalled())
     await waitFor(() => expect(screen.getByTestId('cal-enregistrer-calepinage')).toHaveTextContent('Modifications non enregistrées'))
     expect(screen.getByTestId('cal-enregistrer-calepinage')).not.toHaveTextContent('Enregistré')
-    expect(screen.getByRole('button', { name: 'Enregistrer le calepinage' })).toBeInTheDocument()
+    expect([screen.queryByTestId('cal-devis-refus-connu-haut'), screen.getByRole('button', { name: 'Enregistrer le calepinage' }).disabled]).toEqual([null, false])
   })
 
   it('la pose à l’écran est celle du document servi : « ✓ Enregistré »', async () => {

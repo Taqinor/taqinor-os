@@ -42,6 +42,11 @@ export function nomDePerte(etape, libelleServi = '') {
   return { nom: clair, technique: libelleServi && libelleServi !== clair ? libelleServi : '' }
 }
 
+/** ACAL1833 — le nom court des pastilles de la carte bleu nuit (maquette ResultatsIncomplet : « Poussière »,
+    « Vieillissement ») ; toute autre perte garde son nom entier. */
+const NOMS_COURTS = { salissure: 'Poussière', lid: 'Vieillissement' }
+export const nomCourtDePerte = (etape, libelleServi = '') => NOMS_COURTS[etape] ?? nomDePerte(etape, libelleServi).nom
+
 /* « Pour un résultat complet » AVANT toute simulation : le serveur sert `parcours.manque[]` (code, message,
    cible, nombre) ; le message est une phrase d'ingénieur (normes, « OMIS »…). UNE table, clé = `code` de
    `parcours_guide.MOTIFS`, donne le titre simple, une ligne claire et le mot du bouton ; la phrase servie

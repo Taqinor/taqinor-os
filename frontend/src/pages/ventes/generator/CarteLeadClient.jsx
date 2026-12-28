@@ -3,18 +3,19 @@
 // QJR580), téléphone, bandeau du client résolu, raccourci conception 3D
 // (PV23bis), sélecteur client recherché (QC1) et création rapide (QG3).
 // Props nommées une par une, jamais de spread.
-import { Button, Card, CardContent, Input, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui'
+import { Button, Card, CardContent, Input, Label } from '../../../ui'
 import { GenCardHeader } from './CarteMetrique'
 import { Plus, User } from 'lucide-react'
 import { Combobox } from '../../../ui/Combobox'
 import AlertesDevisAuto from '../../crm/leads/AlertesDevisAuto'
 import { formatNumber, toNumber } from '../../../lib/format'
 import ChampVilleSansLead from './ChampVilleSansLead'
+import { optionClient, optionLead } from './hooks/useFichesLeadClient'
 
 export default function CarteLeadClient({
   clients, saving, errors, editId, editDevis, leadId, clientId, setClientQuickCreateOpen,
   leadsListe, selectedLead, resolvedClientLabel, applyLead, applyClient, selectedClient,
-  onSearchClient, ouvrirConception3D, fHiver, champVille,
+  onSearchClient, onSearchLead, ouvrirConception3D, fHiver, champVille,
 }) {
   // ACAL1324 (rejeu 22) — la facture tapée sur le devis prime : le bandeau ne dit plus « remplies depuis le lead » quand elle en diffère.
   const factureDuDevisDiffere = toNumber(selectedLead?.facture_hiver) != null && toNumber(fHiver) != null
@@ -50,26 +51,18 @@ export default function CarteLeadClient({
                 </>
               ) : (<>
               <Label htmlFor="gen-lead" required>Lead (point de départ)</Label>
-              {/* CI #752 — aucune option n'a la valeur '' : un '' ne vient que
-                  du <select> natif caché du Select quand la valeur posée
-                  n'est pas ENCORE dans ses options (lead d'un devis rouvert
-                  relu après coup, hors première page de `leads`). Il vidait
-                  le lead ; il est ignoré. */}
-              <Select value={leadId ? String(leadId) : undefined}
-                      onValueChange={(v) => { if (v) applyLead(v) }}>
-                <SelectTrigger id="gen-lead" invalid={!!errors.client}>
-                  <SelectValue placeholder="— Sélectionner un lead —" />
-                </SelectTrigger>
-                <SelectContent>
-                  {leadsListe.map(l => (
-                    <SelectItem key={l.id} value={String(l.id)}>
-                      {l.nom}{l.prenom ? ` ${l.prenom}` : ''}
-                      {l.societe ? ` (${l.societe})` : ''}
-                      {l.facture_hiver ? ` — ${Math.round(parseFloat(l.facture_hiver))} MAD/mois` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Combobox
+                id="gen-lead"
+                options={leadsListe.map(optionLead)}
+                value={leadId ? String(leadId) : null}
+                onSearch={onSearchLead}
+                onChange={(v) => { if (v) applyLead(v) }}
+                clearable={false}
+                invalid={!!errors.client}
+                placeholder="— Sélectionner un lead —"
+                searchPlaceholder="Nom, société, téléphone…"
+                emptyText="Aucun lead trouvé"
+              />
               </>)}
               {errors.client && <p className="text-xs text-destructive">{errors.client}</p>}
             </div>
@@ -135,16 +128,10 @@ export default function CarteLeadClient({
                 <Label htmlFor="gen-client">…ou choisir un client directement (sans lead)</Label>
                 <div className="flex gap-2">
                   <div className="flex-1">
-                    {/* QC1 — sélecteur client en Combobox recherché sur les
-                        données propres (endpoint /search/, filtré aux clients
-                        — un devis a besoin d'un id client réel). Les options
-                        déjà chargées servent de repli/affichage immédiat. */}
+                    {/* QC1, lot 93 — cherché au serveur dans la liste des clients. */}
                     <Combobox
                       id="gen-client"
-                      options={clients.map(c => ({
-                        value: String(c.id),
-                        label: `${c.nom}${c.prenom ? ` ${c.prenom}` : ''}`,
-                      }))}
+                      options={clients.map(optionClient)}
                       value={clientId ? String(clientId) : null}
                       onSearch={onSearchClient}
                       onChange={(v) => applyClient(v)}

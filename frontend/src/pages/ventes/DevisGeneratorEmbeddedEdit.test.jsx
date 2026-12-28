@@ -70,7 +70,7 @@ describe('QJR525 — Édition complète embarquée : le lead n\'est pas ré-appl
     )
     await waitFor(() => expect(ventesApi.getDevisById).toHaveBeenCalledWith(42))
     // Le lead ET le catalogue sont chargés (conditions de l'effet d'arrivée).
-    await waitFor(() => expect(crmApi.getLeads).toHaveBeenCalled())
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(7))
     await waitFor(() => expect(stockApi.getProduits).toHaveBeenCalled())
     const bouton = await screen.findByRole('button', { name: /Enregistrer les modifications/ })
     await userEvent.click(bouton)

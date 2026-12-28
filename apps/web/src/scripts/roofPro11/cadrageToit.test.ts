@@ -2,12 +2,14 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { apiCamera, cadrerToit, type CarteCadrable } from './cadrageToit';
+import { apiCamera, cadrerToit, sceneDessinee, sceneReprise, type CarteCadrable } from './cadrageToit';
+import { DELAI_RESTAURATION_GL_MS, noterSceneDessinee } from './repriseContexteGl';
 import { zoomToFitRing, type LngLat } from '../../lib/roof';
 import { PITCH_VIEW } from './constants';
 import * as THREE from 'three';
 import { creerPoignees3d } from './poigneesSommets3d';
 import { poserPresentation } from './presentationCarte';
+import { avantToit, hauteurMurClient, ombreAuPied } from './jeuPresentation';
 import { cibleFermetureToit, PART_FERMETURE_ATELIER, ZOOM_MAX_CARTE_ATELIER } from './vueFermetureToit'; // ACAL1422
 import { margesCarte } from './zoneLibre'; // ACAL551 (reprise)
 
@@ -164,13 +166,34 @@ describe('ACAL1839 — cadrage du VOLUME en vue inclinée (vue client, atelier)'
     for (const [H, bas] of [[844, 496], [450, 26], [387, 26]]) {
     const { map, boite } = carteInclinee(390, H);
     const src = { ...sources(pans), volume: () => [...pans.flat().map(([lng, lat]) => [lng, lat, h] as const), ...ailleurs] };
-    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
+    cadrerToit(map, src, { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.82, largeurMax: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas } });
     const v = boite(pans.flat(), h);
     expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
     expect((v.x1 - v.x0) / 390).toBeLessThanOrEqual(0.95);
     expect(v.x0).toBeGreaterThan(0); expect(v.x1).toBeLessThan(390);
     expect(v.y0).toBeGreaterThanOrEqual(112); // le faîtage n'est pas sous la pastille
     }
+  });
+  it('L93 (ACAL1314) — au téléphone, une maison à murs hauts garde son pied au-dessus de la feuille : la largeur cède de 84 à 82 %', () => {
+    const pieds = [0.84, 0.82].map((largeurMin) => {
+      const { map, boite } = carteInclinee(390, 450);
+      const pan = rect(-7.62, 33.59, 12.4, 8.6);
+      cadrerToit(map, { ...sources([pan]), volume: () => pan.map(([lng, lat]) => [lng, lat, 7] as const) },
+        { zoomMax: 22, part: 0.8, cielPx: 0, largeurMin, largeurMax: 0.84, margesPx: { haut: 112, gauche: 0, droite: 0, bas: 26 } });
+      const v = boite(pan, 7);
+      expect((v.x1 - v.x0) / 390).toBeGreaterThanOrEqual(0.8);
+      return v.y1;
+    });
+    expect(pieds[1]).toBeLessThan(pieds[0]);
+  });
+  it.each([[1440, 900, 400, 0.66], [390, 450, 0, 0.84]])('L93 (ACAL1838) — `largeurMax` : un bâtiment long à %i × %i ne dépasse pas sa part de la largeur libre', (l, h, droite, max) => {
+    const { map, boite } = carteInclinee(l, h);
+    const pan = rect(-7.62, 33.59, 40, 9);
+    cadrerToit(map, { ...sources([pan]), volume: () => pan.map(([lng, lat]) => [lng, lat, 6] as const) },
+      { zoomMax: 22, part: 0.9, cielPx: droite ? 110 : 0, largeurMax: max, margesPx: { haut: 100, gauche: 0, droite, bas: 104 } });
+    const v = boite(pan, 6);
+    expect((v.x1 - v.x0) / (l - droite)).toBeLessThanOrEqual(max + 0.005);
+    expect((v.x1 - v.x0) / (l - droite)).toBeGreaterThanOrEqual(max - 0.05);
   });
   it('lot 69 — bureau inchangé : la part reste plafonnée à 0,8', () => {
     const { map, boite } = carteInclinee(1440, 900);
@@ -838,6 +861,48 @@ describe('modePresentation — vue client tenue de trois quarts (J1)', () => {
       vi.useRealTimers();
     }
   });
+  it('L92L-2 — sur un téléphone, un glissé d’un bord à l’autre fait au moins un demi-tour, la maison est recadrée au lever, et le navigateur ne prend pas le geste', () => {
+    vi.useFakeTimers();
+    try {
+      const c = carteCamera();
+      const style = { touchAction: 'pan-x pan-y' };
+      Object.assign(c.map, { project: () => ({ x: 0, y: 0 }) });
+      const conteneur = Object.assign(c.map.getCanvasContainer(), { clientWidth: 390, style });
+      Object.assign(c.map, { getCanvasContainer: () => conteneur });
+      const volume = () => toit.flatMap(([lng, lat]): [number, number, number][] => [[lng, lat, 3]]);
+      const api = apiCamera(c.map, { ...sources(), volume }, true);
+      const caps: number[] = [];
+      api.modePresentation(true, { vue: 'trois-quarts', cadrage: { zoomMax: 22 }, surCap: (cap) => caps.push(cap) });
+      vi.runAllTimers();
+      expect(style.touchAction).toBe('none');
+      expect(caps).toEqual([45]); // le cap de l’ouverture
+      const centre = [c.cam.lng, c.cam.lat, c.cam.zoom];
+      for (let tour = 1; tour <= 3; tour++) {
+        const avant = c.cam.bearing;
+        const poses = c.map.jumpTo.mock.calls.length;
+        c.dom.pointerdown({ pointerId: 1, button: 0, clientX: 370 });
+        for (let x = 360; x >= 20; x -= 10) c.dom.pointermove({ pointerId: 1, clientX: x });
+        const glisse = c.map.jumpTo.mock.calls.length;
+        c.dom.pointerup({ pointerId: 1 });
+        expect(c.cam.bearing - avant).toBeGreaterThanOrEqual(180);
+        expect(glisse - poses).toBe(35);
+        expect(c.map.jumpTo.mock.calls.length).toBeGreaterThan(glisse); // recadrée
+        expect([c.cam.lng, c.cam.lat].every((v, i) => Math.abs(v - centre[i]) < 3e-5)).toBe(true); // ≈ 3 m : elle n’est jamais partie
+      }
+      expect(caps.at(-1)).toBeCloseTo(c.cam.bearing, 6);
+      // Le client a zoomé lui-même (molette) : son zoom est gardé, plus aucun recadrage.
+      c.dom.wheel({});
+      c.dom.pointerdown({ pointerId: 1, button: 0, clientX: 100 });
+      c.dom.pointermove({ pointerId: 1, clientX: 120 });
+      const n = c.map.jumpTo.mock.calls.length;
+      c.dom.pointerup({ pointerId: 1 });
+      expect(c.map.jumpTo.mock.calls.length).toBe(n);
+      api.modePresentation(false);
+      expect(style.touchAction).toBe('pan-x pan-y');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('la toile est nommée en français et sort de l\'ordre de tabulation ; ses attributs sont rendus à la sortie', () => {
     const c = carteCamera();
     const api = apiCamera(c.map, sources(), true);
@@ -845,5 +910,111 @@ describe('modePresentation — vue client tenue de trois quarts (J1)', () => {
     expect(c.attrs).toMatchObject({ 'aria-label': 'Vue 3D de la maison', role: 'img', tabindex: '-1' });
     api.modePresentation(false);
     expect(c.attrs).toMatchObject({ 'aria-label': 'Map', role: 'region', tabindex: '0' });
+  });
+});
+
+describe('ACAL1314 — la silhouette de la maison montrée au client', () => {
+  it('hauteur de DESSIN : un seul niveau au client ; une hauteur saisie, un voisin dessiné ou l’atelier la gardent', () => {
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', false)).toBe(3);
+    expect(hauteurMurClient({ hauteurM: 6.4, origine: 'saisie' }, 'presentation', false)).toBe(6.4);
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'presentation', true)).toBe(6);
+    expect(hauteurMurClient({ hauteurM: 6, origine: 'dessin' }, 'atelier', false)).toBe(6);
+    // L92M (ACAL1838) — l'ombre au pied : la vue client seule, plus large que la maison de 1,4 m, au sol, jamais une ombre portée.
+    const carre = [[0, 0], [10, 0], [10, 8], [0, 8]] as const;
+    expect(ombreAuPied('atelier', [carre])).toEqual([]);
+    const [ombre] = ombreAuPied('presentation', [carre]);
+    ombre.geometry.computeBoundingBox();
+    const b = ombre.geometry.boundingBox!;
+    expect([b.min.x, b.max.x, b.min.y, b.max.y, b.max.z].map((v) => Math.round(v * 100) / 100)).toEqual([-1.8, 11.8, -1.8, 9.8, 0.02]);
+    const teinte = ombre.geometry.getAttribute('color');
+    expect([teinte.getW(0), teinte.getW(4)].map((v) => Math.round(v * 100) / 100)).toEqual([0.42, 0]); // pleine au mur, nulle au bord
+    expect(ombre.castShadow || ombre.receiveShadow).toBe(false);
+  });
+  it('l’avant-toit dépasse à l’égout et aux rampants, jamais au faîtage ni sur une arête partagée ; rien dans l’atelier', () => {
+    const pan: [number, number][] = [[0, 0], [10, 0], [10, 6], [0, 6]]; // égout au sud, faîtage au nord
+    const plan = { azimutDeg: 180, penteDeg: 20, dessus: (_x: number, y: number) => 3 + y * Math.tan(Math.PI / 9) };
+    const boite = (voisins: [number, number][][]) => {
+      const m = avantToit(pan, plan, voisins, { dalle: 0xb8714f })!;
+      m.geometry.computeBoundingBox();
+      const b = m.geometry.boundingBox!;
+      return [b.min.x, b.min.y, b.max.x, b.max.y].map((v) => Math.round(v * 100) / 100 + 0);
+    };
+    expect(boite([])).toEqual([-0.4, -0.4, 10.4, 5.94]);
+    expect(boite([[[10, 0], [20, 0], [20, 6], [10, 6]]])).toEqual([-0.4, -0.4, 10, 5.94]); // un pan accolé à l’est
+    expect(avantToit(pan, plan, [], null)).toBeNull();
+    // ACAL1839 — aucun décalage selon la pente vue : il tirait le pan arrière devant le faîtage, en tirets sombres.
+    expect(avantToit(pan, plan, [], { dalle: 0xb8714f })!.material).toMatchObject({ polygonOffsetFactor: 0, polygonOffsetUnits: -8 });
+  });
+});
+
+describe('L92M (M1) — le contexte graphique perdu puis rendu : la maison revient, ou l’échec est dit', () => {
+  // Comme MapLibre : la perte détruit le style ; au retour il revient SANS la couche personnalisée.
+  function atelierPerdable() {
+    const c = carteCamera();
+    const couches = new Set<string>();
+    const map = Object.assign(c.map as unknown as Record<string, unknown>, {
+      _maxCanvasSize: [4096, 4096], getLayer: (id: string) => couches.has(id) || undefined, isStyleLoaded: () => true, triggerRepaint: vi.fn(),
+      addLayer: vi.fn((k: { id: string; onAdd: () => void }) => { couches.add(k.id); k.onAdd(); }),
+    });
+    const renderScene = vi.fn();
+    const scene = sceneReprise(map as never, { customLayer: { id: 'rp9-3d', onAdd: vi.fn() }, renderScene });
+    (map.addLayer as (k: unknown) => void)(scene.customLayer);
+    const api = apiCamera(c.map, { anneaux: () => [rect(-7.6, 33.6, 12, 8)], azimut: () => 180, trace: () => false, dessinee: () => sceneDessinee(map) }, true);
+    const etats: string[] = [];
+    const prete = vi.fn();
+    api.modePresentation(true, { vue: 'client', cadrage: {}, surPrete: prete, surScene: (e) => etats.push(e) } as never);
+    const perdre = () => { couches.clear(); c.fire('webglcontextlost'); };
+    return { ...c, map, scene, renderScene, etats, prete, perdre, peindre: () => noterSceneDessinee(map, true) };
+  }
+  it('la vue n’est « prête » qu’une fois la maison peinte ; après une perte, la couche est reposée et le dernier rendu rejoué', () => {
+    vi.useFakeTimers();
+    try {
+      const a = atelierPerdable();
+      (a.scene.renderScene as (...x: unknown[]) => void)('doc', 12);
+      vi.advanceTimersByTime(1500);
+      expect(a.prete).not.toHaveBeenCalled(); // cadrée, mais rien de peint : jamais un pré vide montré comme prêt
+      a.peindre();
+      a.fire('idle'); // MapLibre : la carte au repos après l'image peinte
+      vi.advanceTimersByTime(1);
+      expect(a.prete).toHaveBeenCalledTimes(1);
+      a.perdre();
+      expect(a.etats).toEqual(['perdue']);
+      a.fire('webglcontextrestored');
+      expect((a.map.addLayer as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(2);
+      expect(a.renderScene.mock.calls).toEqual([['doc', 12], ['doc', 12]]);
+      a.peindre();
+      vi.advanceTimersByTime(3 * DELAI_RESTAURATION_GL_MS);
+      expect(a.etats).toEqual(['perdue', 'rendue']);
+    } finally { vi.useRealTimers(); }
+  });
+  it('un contexte jamais rendu, ou rendu sans que rien ne se peigne : l’échec est dit', () => {
+    vi.useFakeTimers();
+    try {
+      const jamais = atelierPerdable();
+      jamais.perdre();
+      vi.advanceTimersByTime(DELAI_RESTAURATION_GL_MS);
+      expect(jamais.etats).toEqual(['perdue', 'echec']);
+      const muet = atelierPerdable();
+      muet.perdre();
+      muet.fire('webglcontextrestored');
+      vi.advanceTimersByTime(2 * DELAI_RESTAURATION_GL_MS);
+      expect(muet.etats).toEqual(['perdue', 'echec']);
+    } finally { vi.useRealTimers(); }
+  });
+  it('une surface revenue à 1 px (limite lue à 0 pendant la perte) ne compte pas comme une image : limite et taille rendues', () => {
+    vi.useFakeTimers();
+    try {
+      const a = atelierPerdable();
+      a.map._maxCanvasSize = [0, 0];
+      a.map.resize.mockClear();
+      const gl = { canvas: { clientWidth: 390 }, drawingBufferWidth: 1, isContextLost: () => false };
+      noterSceneDessinee(a.map, true, gl as never);
+      expect(sceneDessinee(a.map)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(a.map._maxCanvasSize).toEqual([4096, 4096]);
+      expect(a.map.resize).toHaveBeenCalled();
+      noterSceneDessinee(a.map, true, { ...gl, drawingBufferWidth: 390 } as never);
+      expect(sceneDessinee(a.map)).toBe(true);
+    } finally { vi.useRealTimers(); }
   });
 });

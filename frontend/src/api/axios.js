@@ -213,7 +213,11 @@ api.interceptors.response.use(
     // rien : ils datent eux-mêmes leurs données gardées, et le message couvrait l'arrêt en cours. Une écriture se dit.
     const lectureDeFondTerrain = !error.response && (originalRequest.method || 'get') === 'get'
       && globalThis.location?.pathname?.startsWith('/ma-journee')
-    if (!originalRequest.suppressErrorToast && !lectureDeFondTerrain && !axios.isCancel?.(error)) {
+    // L93 — l'écran montré au client (`/calepinage/<id>/client`) : une lecture ratée n'y lève JAMAIS d'avis technique ;
+    // l'écran montre son attente et relit seul. Un geste (envoyer le lien) se dit toujours.
+    const lectureDevantClient = (originalRequest.method || 'get') === 'get'
+      && /^\/calepinage\/[^/]+\/client\/?$/.test(globalThis.location?.pathname ?? '')
+    if (!originalRequest.suppressErrorToast && !lectureDeFondTerrain && !lectureDevantClient && !axios.isCancel?.(error)) {
       // VX55 — un timeout (ECONNABORTED, `timeout: 20000` ci-dessus) est
       // distinct d'une annulation volontaire (AbortController, cf. thunks
       // {signal}) : celle-ci ne doit PAS toaster (l'écran a changé/démonté),
