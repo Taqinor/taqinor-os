@@ -356,6 +356,6 @@ test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres
   const haut = (await feuille.boundingBox()).y
   await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:160px;margin:0'; f.append(p) })
   await expect.poll(async () => (await feuille.boundingBox()).y).toBeLessThan(haut - 60)
-  await page.waitForTimeout(500)
+  await page.evaluate(() => new Promise((fini) => { let n = 0; const image = () => (++n > 40 ? fini() : requestAnimationFrame(image)); image() })) // la carte suit sa boîte en une image
   expect(await taille()).toBe(avant)
 })
