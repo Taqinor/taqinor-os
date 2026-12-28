@@ -68,3 +68,39 @@ rouvraient des décisions déjà prises).
 - Promis à la session fiche (son lot S25 l'attend) : `retard_max_par_lead(lead_ids, company, today) -> dict[int, int]`
   dans `crm/cadence_selectors.py` (une requête groupée, jours ouvrés, congés retirés, fiche sans retard absente du
   dictionnaire). À AJOUTER au cahier avec le lot SS09.
+
+## Point de reprise du 28/12/2026, 21 h 45 UTC (arrêt demandé : quota de la semaine presque épuisé)
+
+**Sur main, non déployées** : PR 1807 (54c3bb6782, écran groupe 4) et PR 1808 (6a781f1fb5, serveur groupe 3a), relues
+après fusion. Déployées le 28/12 à 17 h 51 UTC : PR 1802 et 1804.
+
+**PR 1810, la refonte de la file en plein écran** (`suivi/groupe-ecran-3b`, tête 6cc79d87bd) : ouverte, 15 contrôles
+verts, SANS fusion automatique. Il manque UNE chose avant `gh pr merge 1810 --auto --merge` : mon jugement sur l'ERP
+d'essai de cette tête (demander le tour au calepinage, `livrer.sh origin/suivi/groupe-ecran-3b`, juger en thème
+clair ET sombre à 1440, 1279 et 390 : file, ligne ouverte, cockpit, cockpit d'équipe). Déjà jugé : la tête
+16e5c95354 par moi (clair bon, sombre bloquant, corrigé depuis), la tête 5a77256ce6 par un relecteur neuf de la
+session écran (aucun défaut bloquant, mais pas sur l'ERP d'essai). La fiche a relu ses trois fichiers (« relu »).
+Réserve : 35 couleurs de la coque claire en `rgb()` contournent l'intention du test de la fiche
+(`LeadCardFeuilleStyle.test.mjs`) : à passer en jetons quand `design/tokens.css` exposera les valeurs claires.
+La PR de la fiche (liste + son serveur 04) fusionnera la 1810.
+
+**Serveur 3b : pas de PR.** Formes sur `suivi/groupe3b-formes` (6394e25d0a). Le reste devait être sauvegardé sur
+`suivi/groupe3b` (ordre donné à 21 h 33 ; tête NON confirmée à l'heure où j'écris : lire la session serveur
+`session_011QAencTPhg2GG8rAVFcLyy`). Annoncé fait, non relu par moi : L5S-070, 071, 073, 074, 075, 076, 202, 203,
+262 (champ), 266, 268, 269, 238 ; partiel : 267 ; en cours : 271, 273, 274, 275, 277, 278 ; sorti : 072
+(`devis_montant`, demander à ventes un sélecteur « montant TTC seul » qui ne cite pas `etude_params`) ; à part : 276.
+ÉCART À LEVER avant toute PR : le gel à blanc de la fiche sur 6394e25d0a trouve 12 valeurs de `motif` changées au
+lieu des 7 annoncées ; obtenir les deux listes et les confronter. La fiche posera alors son commit de régénération
+sur `l5-crm-fiche/golden-suivi-3b`.
+
+**Écran, groupe 5** : rien de commencé ; tâches L5S-279 à 287 ; L5S-265 attend la ligne `note` de `crmApi.js` (fiche).
+
+**Après la fusion du serveur 04 de la fiche** : brancher `retirer_premier_contact_annule` dans notre « Annuler »
+(L5S-264) et servir `libelle_raison_froid` (L5S-270).
+
+**Questions ouvertes pour Reda** : ses 9 fiches (compte D) vont-elles aussi au compte A ; puis-je régénérer moi-même
+les fichiers de gel de la fiche qui photographient nos routes ; un collègue peut-il annuler le geste d'une autre
+commerciale (L5S-268 fige l'état actuel) ; thème sombre : notre coque reste claire, la liste de la fiche suit le
+thème.
+
+**Cahier** : 287 tâches, 105 cochées. Rien n'est en ligne tant que le calepinage ou Reda n'a pas déployé.
