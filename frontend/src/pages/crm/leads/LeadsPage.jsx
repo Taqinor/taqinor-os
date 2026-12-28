@@ -452,6 +452,9 @@ export default function LeadsPage() {
             {...viewProps}
             sla={slaBreach}
             totalLeads={leads.length}
+            poolHorsListe={kpiPool}
+            filtres={filters}
+            moi={currentUser?.username}
             onClearFilters={() => setFilters(EMPTY_FILTERS)}
             /* MB6 — en mobile le bouton flottant plus bas EST l'action de
                creation canonique (fixe, toujours atteignable au-dessus de la

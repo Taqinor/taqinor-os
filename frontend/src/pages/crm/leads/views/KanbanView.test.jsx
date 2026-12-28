@@ -5,7 +5,9 @@ import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
-import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, formatMAD } from '../../../../features/crm/stages'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, SIGNED_STAGE, formatMAD,
+  EMPTY_FILTERS } from '../../../../features/crm/stages'
+import { compterVues, filtrerLeads } from '../vuesLeads'
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
@@ -570,7 +572,7 @@ describe('KanbanView — en-tête, repli et clavier', () => {
     render(<KanbanView leads={[lead({ id: 42, nom: 'Hotel', devis: [{ total_ttc: '100000' }],
       next_activity: { due_date: '2020-01-01', summary: 'Relancer' } })]} users={[]} />)
     const entete = colonne(QUOTE_SENT).querySelector('header')
-    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-money num'])
+    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-retard', 'kb-col-money num'])
     expect([...entete.firstElementChild.children].map((n) => n.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN'])
   })
 
@@ -870,5 +872,56 @@ describe('KanbanView — « Déplacer vers… » dans le menu ⋯ de la carte', 
     await userEvent.click(actions())
     await screen.findByRole('menu')
     expect(screen.queryByRole('menuitem', { name: 'Déplacer vers…' })).toBeNull()
+  })
+})
+
+describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste » (L5F-175)', () => {
+  afterEach(() => { localStorage.clear() })
+  const actives = PIPELINE_STAGES.filter((s) => s !== SIGNED_STAGE && s !== COLD_STAGE)
+  const enRetard = { touche_en_retard: true }
+  const pool = [
+    lead({ id: 1, nom: 'Alpha', stage: actives[0], ...enRetard }),
+    lead({ id: 2, nom: 'Bravo', stage: actives[0] }),
+    lead({ id: 3, nom: 'Charlie', stage: actives[1], next_activity: { state: 'overdue', due_date: '2020-01-01' } }),
+    lead({ id: 4, nom: 'Delta', stage: actives[3], ...enRetard }),
+    lead({ id: 5, nom: 'Echo', stage: SIGNED_STAGE, ...enRetard }),
+    lead({ id: 6, nom: 'Foxtrot', stage: COLD_STAGE }),
+  ]
+  const aTraiter = { ...EMPTY_FILTERS, vue: 'a_traiter' }
+  const monterVue = (filtres = aTraiter) => render(
+    <KanbanView leads={filtrerLeads(pool, filtres, {})} users={[]}
+      poolHorsListe={pool} filtres={filtres} onToggleSelect={vi.fn()} />,
+  )
+  const region = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
+  const nombre = (noeud) => Number.parseInt(noeud.textContent, 10)
+
+  it('les quatre colonnes totalisent « À traiter » et leurs retards la vue « En retard »', () => {
+    monterVue()
+    const compte = compterVues(pool, EMPTY_FILTERS, { complet: true })
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-count')), 0))
+      .toBe(compte.a_traiter)
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-retard')), 0))
+      .toBe(compte.retard)
+  })
+
+  it('une bande compte ses fiches hors de la liste, s’ouvre d’un clic, sans case à cocher, et se referme', () => {
+    monterVue()
+    const bande = region(SIGNED_STAGE)
+    expect(bande.querySelector('.kb-col-count').textContent).toBe('1')
+    expect(bande.querySelector('article')).toBeNull()
+    const libelle = STAGE_LABELS[SIGNED_STAGE]
+    fireEvent.click(screen.getByRole('button', { name: `${libelle}, hors de cette liste, ouvrir` }))
+    expect(within(region(SIGNED_STAGE)).getByText('Echo')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-check-hit')).toBeNull()
+    expect(region(actives[0]).querySelector('.kb-check-hit')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    expect(region(SIGNED_STAGE).querySelector('article')).toBeNull()
+  })
+
+  it('liste entière (sans vue d’urgence) : six colonnes, aucune bande', () => {
+    monterVue(EMPTY_FILTERS)
+    expect(screen.queryByRole('button', { name: /hors de cette liste/ })).toBeNull()
+    expect(within(region(COLD_STAGE)).getByText('Foxtrot')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-col-retard')).toBeNull()
   })
 })

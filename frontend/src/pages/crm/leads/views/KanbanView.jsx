@@ -1,12 +1,12 @@
-// Vue kanban des leads CRM, façon Odoo : 6 colonnes canoniques (stages.js,
-// miroir de STAGES.py — jamais de liste d'étapes en dur ici), glisser-déposer
+// Vue kanban des leads CRM : une colonne par étape active et une bande étroite
+// pour « Signé » et « Froid » (étapes lues dans stages.js), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
-import { ChevronDown, LayoutGrid, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
-  formatMAD, groupLeadsByStage, PIPELINE_STAGES, STAGE_LABELS,
+  COLD_STAGE, formatMAD, groupLeadsByStage, SIGNED_STAGE, STAGE_LABELS,
 } from '../../../../features/crm/stages'
 import {
   buildKanbanAnnouncements,
@@ -29,6 +29,12 @@ import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import EtatVideVueLeads from './EtatVideVueLeads'
 import BoutonChargerPlus from './BoutonChargerPlus'
 import { useDeplacementKanban } from './useDeplacementKanban'
+import { groupeUrgence } from './groupesUrgence'
+import { filtrerLeads } from '../vuesLeads'
+
+// Ces deux étapes n'ont pas de retard, et une vue d'urgence (`filtres.vue`) les
+// laisse hors de la liste : elles sont alors une bande étroite.
+const HORS_URGENCE = [SIGNED_STAGE, COLD_STAGE]
 
 // VX135 — dropAnimation dnd-kit par défaut désalignée des tokens de
 // mouvement de l'app ; alignée --motion-*/--ease-out (tokens.css). Sous
@@ -129,7 +135,8 @@ export const RENDER_CAP = 40
    parce que là 6 colonnes sont visibles EN MÊME TEMPS — le mur de nœuds y est
    réel, alors que le pager mobile n'en montre qu'une. */
 
-// Colonne d'étape : zone droppable, accent couleur, compteur, total devis.
+// Colonne d'étape : zone droppable, compteur, retards, total devis. Une bande
+// (`bande`) repliée reste une zone de dépôt, comme toute colonne repliée.
 // LB9 — région nommée (axe/lecteur d'écran atteignent chaque colonne par son
 // libellé + compteur) ; en-têtes déjà épinglés hors du corps scrollant depuis
 // LB2 (P0 fondateur), aucune retouche nécessaire pour ça ici.
@@ -139,7 +146,7 @@ export const RENDER_CAP = 40
 // cartes (`children`) ne sont même pas montées — mais le `<section>` garde
 // EXACTEMENT le même `ref={setNodeRef}`/`id: col.key` qu'en dépliée : elle
 // reste une zone droppable à part entière (surbrillance `kb-over` incluse).
-function StageColumn({ col, collapsed, onToggleCollapse, children }) {
+function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
   // Prévisionnel pondéré : total devis × probabilité SERVIE de l'étape (AANA67).
   const probas = useProbabilitesEtape()
@@ -150,8 +157,36 @@ function StageColumn({ col, collapsed, onToggleCollapse, children }) {
   const sectionClassName = [
     'kb-col',
     isOver && 'kb-over',
-    collapsed && 'kb-col-collapsed',
+    collapsed && !bande && 'kb-col-collapsed',
+    collapsed && bande && 'kb-col-bande',
   ].filter(Boolean).join(' ')
+  // « N en retard » : la règle de la vue « En retard », comptée sur la colonne.
+  const enRetard = HORS_URGENCE.includes(col.key)
+    ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
+  if (collapsed && bande) {
+    const libelle = `${col.label}, hors de cette liste, ouvrir`
+    return (
+      <section
+        ref={setNodeRef}
+        aria-label={`Étape ${col.label} — ${col.count} lead${col.count === 1 ? '' : 's'}`}
+        className={sectionClassName}
+      >
+        <button
+          type="button"
+          className="kb-col-bande-btn"
+          aria-expanded="false"
+          aria-label={libelle}
+          aria-describedby={`kb-bande-${col.key}`}
+          title={libelle}
+          onClick={onToggleCollapse}
+        >
+          <span className="kb-col-title">{col.label}</span>
+          <span className="kb-col-count" id={`kb-bande-${col.key}`}>{col.count}</span>
+          <span className="kb-col-bande-fleche" aria-hidden="true"><ChevronRight size={16} /></span>
+        </button>
+      </section>
+    )
+  }
   return (
     <section
       ref={setNodeRef}
@@ -177,6 +212,7 @@ function StageColumn({ col, collapsed, onToggleCollapse, children }) {
           {!collapsed && <span className="kb-col-title">{col.label}</span>}
           <span className="kb-col-count">{col.count}</span>
         </div>
+        {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
         {/* LB9 — une SEULE rangée « total MAD · Prév. pondéré » (au lieu de
             deux lignes empilées) ; le tooltip explique la pondération
             la table SERVIE (useProbabilitesEtape — jamais une table locale).
@@ -244,6 +280,12 @@ export default function KanbanView({
   // comportement au desktop et perd seulement le drag tactile.
   dragMode = false,
   onExitDragMode,
+  // Les bandes comptent les fiches que la vue courante masque : tous les leads
+  // chargés, les filtres (sans la vue) et le compte connecté. Absents, les
+  // bandes lisent `leads`.
+  poolHorsListe,
+  filtres,
+  moi,
 }) {
   // VX135 — préférence reduced-motion lue en JS : le tilt (transform statique
   // posé par dnd-kit/CSS) et le dropAnimation (JS pur) échappent tous deux au
@@ -309,7 +351,18 @@ export default function KanbanView({
     return () => el.removeEventListener('scrollend', onSettle)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- boardRef est un ref stable (D-ENF22)
   }, [pointerCoarse])
-  const columns = useMemo(() => groupLeadsByStage(leads, tri), [leads, tri])
+  const enUrgence = Boolean(filtres?.vue)
+  const columns = useMemo(() => {
+    const colonnes = groupLeadsByStage(leads, tri)
+    if (!enUrgence || !poolHorsListe) return colonnes
+    const sansVue = filtrerLeads(poolHorsListe, { ...filtres, vue: '' }, { myUsername: moi })
+    const horsVue = groupLeadsByStage(sansVue, tri)
+    return colonnes.map((col, i) => (HORS_URGENCE.includes(col.key) ? horsVue[i] : col))
+  }, [leads, tri, enUrgence, poolHorsListe, filtres, moi])
+  const estBande = (cle) => enUrgence && HORS_URGENCE.includes(cle)
+  const dansLaListe = useMemo(() => new Set((leads ?? []).map((l) => l.id)), [leads])
+  // Une bande est fermée à chaque visite : son ouverture n'est pas gardée.
+  const [bandes, setBandes] = useState({})
   const slaHours = sla?.sla_hours ?? 0
   const slaIds = useMemo(() => new Set((sla?.results ?? []).map((l) => l.id)), [sla])
 
@@ -365,14 +418,14 @@ export default function KanbanView({
 
   // VX192 — annonces FR : id de lead → nom, id de colonne → libellé d'étape.
   const announcements = useMemo(() => {
-    const byId = new Map((leads ?? []).map((l) => [l.id, l]))
+    const byId = new Map(columns.flatMap((c) => c.leads).map((l) => [l.id, l]))
     const labelFor = (id) => {
       if (STAGE_LABELS[id]) return STAGE_LABELS[id]
       const l = byId.get(id)
       return l?.nom || `#${id}`
     }
     return buildKanbanAnnouncements(labelFor)
-  }, [leads])
+  }, [columns])
 
   // VX147 — « 0 lead » unifié sur `EmptyState` (calqué sur ChartsView, la
   // seule vue déjà correcte) au lieu de 6 colonnes vides en texte brut.
@@ -447,8 +500,11 @@ export default function KanbanView({
           <StageColumn
             key={col.key}
             col={col}
-            collapsed={collapsedStages.has(col.key)}
-            onToggleCollapse={() => toggleCollapsed(col.key)}
+            bande={estBande(col.key)}
+            collapsed={estBande(col.key) ? !bandes[col.key] : collapsedStages.has(col.key)}
+            onToggleCollapse={() => (estBande(col.key)
+              ? setBandes((prev) => ({ ...prev, [col.key]: !prev[col.key] }))
+              : toggleCollapsed(col.key))}
           >
             {/* APX9 — plafond de RENDU au DESKTOP : on ne monte que les N
                 premières cartes, le reste attend « Charger plus ». Les données
@@ -476,7 +532,9 @@ export default function KanbanView({
                       onReassign={onReassign ? reassignAvecUndo : undefined}
                       selected={selected.has(lead.id)}
                       selectionActive={selected.size > 0}
-                      onToggleSelect={onToggleSelect}
+                      // Une fiche hors de la liste ne se coche pas : la barre
+                      // en masse n'agit que sur ce que la liste montre.
+                      onToggleSelect={dansLaListe.has(lead.id) ? onToggleSelect : undefined}
                       onPlanifierRelance={onPlanifierRelance}
                       onMarkPerdu={onMarkPerdu}
                       onDeplacer={onChangeStage ? deplacerDepuisMenu : undefined}
