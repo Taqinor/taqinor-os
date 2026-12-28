@@ -1293,7 +1293,7 @@ export function initRoofToolPro8(optsHote: InitOptions | CaptureOptions): void {
   const matrix = createMatrix(ctx, {
     renderConfig: (o) => optimizer.renderConfig(o),
     monthlyBill: () => monthlyBill(),
-    obstructionRings, obstructionClearances, setbacksOf, // demande croisée — retraits/dégagements du balayage, comme buildMatrix
+    obstructionRings, obstructionClearances, setbacksOf, apresBalayage: () => { renderMatrixOptimumCard(); optimizer.renderVariantCards(); }, // demande croisée — retraits/dégagements du balayage, comme buildMatrix ; L94 (Q6)
   });
   const paintComparison = matrix.paintComparison;
   const renderMatrixRow = matrix.renderMatrixRow;

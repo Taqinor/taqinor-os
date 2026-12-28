@@ -1,6 +1,23 @@
 # Lot 93 — cloud B (écran) — rapport
 
-**Faits à cette poussée : Y1 (ACAL1286), Y2 (ACAL1287) et la première part de Q6.** Déjà poussés : X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
+## ACAL2181 : `BarreProjet.test.jsx`, bloc « CALX387 … », inchangé et vert
+
+Sha testé : `973545ce8c` (arbre propre, tête poussée). Commande, depuis `frontend` :
+`npx vitest run src/features/calepinage/atelier/coque/BarreProjet.test.jsx --reporter=verbose` (code de sortie 0)
+
+```
+ ✓ src/features/calepinage/atelier/coque/BarreProjet.test.jsx > BarreProjet — R26-6 : le bandeau ne déborde jamais > CALX387 : un motif au repos ne chasse pas Guidé | Expert > au bureau (plancher posé) : aucun menu « Plus », « Expert » reste dans le bandeau 18ms
+ ✓ src/features/calepinage/atelier/coque/BarreProjet.test.jsx > BarreProjet — R26-6 : le bandeau ne déborde jamais > CALX387 : un motif au repos ne chasse pas Guidé | Expert > sans plancher (sous 1 024 px) : le repli est celui d’avant 22ms
+
+ Test Files  1 passed (1)
+      Tests  117 passed (117)
+   Start at  14:58:35
+   Duration  8.20s (transform 3.40s, setup 105ms, import 2.54s, tests 4.95s, environment 488ms)
+```
+
+117 tests : 117 verts, 0 rouge. **Inchangé** : le bloc « CALX387 : un motif au repos ne chasse pas Guidé | Expert » (36 lignes) est identique à celui de la base commune avec `main` (`diff` vide). Le reste du fichier a changé dans `fc2a5cbf69` et `570ca11416`.
+
+**Fait à cette poussée : Q6 (en entier).** Déjà poussés : Y1, Y2, X1, X2, Q2, Q3, M1, M5, T4, T5. Ne prends pas `8bbe5e813c` seul : il portait 3 tests rouges, corrigés par `0343938ecd`.
 
 **À l'étape Documents**, reçue par l'autre session : `939024d87d` y touche déjà, dans la feuille 56 (bandeau sur une ligne, place de l'avis « Le serveur met plus de temps… »). Je n'y touche plus ; à garder ou à remplacer. T6 lui revient.
 
@@ -33,9 +50,18 @@ ACAL401 : « panneaux et kWc changent en moins de 2 s » a échoué une fois au 
 - P5.5 : la redevance du compteur n'a pas de route. Réglage posé une fois par l'orchestrateur sur la société d'essai.
 - P5.1+P6.2+P8.1 : la simulation. `simuler/` par l'API suffit dès que PVGIS répond ; sinon, la commande de la spec.
 
-## Q6, première part
+## Q6 : la page ne se fige plus sur 200 × 200 m
 
-Le pavage d'un grand pan est plus rapide, mêmes poses : 200 × 200 m, 7,4 s puis 3,9 s ; 100 × 100, 2,3 puis 1,7 s. Six toits comparés, empreintes identiques ; une garde fige les poses relevées sur l'ancien calcul. **L'écran se fige encore** : la suite (ne plus refaire deux fois le même calcul, rendre la main entre deux poses) est en cours.
+Dossier d'essai local de 200 × 200 m, ouverture, profileur allumé (il alourdit un peu) :
+
+| | Avant | Après |
+|---|---|---|
+| Plus long moment où l'écran ne répond pas | 28 à 31 s | 2,4 s, une fois (premier rendu), puis moins de 0,3 s |
+
+- **Trois causes, trois remèdes.** Le pavage d'un grand pan est plus rapide ; la comparaison des poses était calculée deux fois (estimée, puis affinée) et ne pave plus qu'une fois ; au-delà de 1 000 m², elle se fait par tranches de 16 ms et l'écran reste utilisable. Pendant ce temps le tableau dit « Comparaison des poses en cours… », et l'optimum d'un autre contour n'est jamais montré. Sur ce toit, 8 s entre ce message et le tableau (mode Expert).
+- **Mêmes poses.** Six toits (dont un en L et un de 12 382 panneaux) : tableaux identiques à l'octet avant et après. Solveur : 252 combinaisons de toit, d'obstacles, de verrous et de réglages, résultats identiques.
+- Tests : `matrix.test.ts`, « L94 (Q6) » (mêmes chiffres, contour changé entre deux tranches, rien de pavé deux fois) ; deux tests du lot 65 vident maintenant la mémoire avant chaque mesure, sinon ils compareraient 0 à 0.
+- **Non mesuré** : un geste (sommet déplacé, réglage changé) sur ce même toit ; il passe par le même chemin. 2,4 s restent au-dessus des 500 ms d'ACAL890, sur un toit de 12 000 panneaux (la limite dite est 5 000).
 
 ## X1 et X2, maison absente sous WebKit (L93G-26) : corrigé selon la cause du relecteur, à rejouer sous WebKit
 
@@ -94,7 +120,7 @@ Les quatre étaient des défauts du PRODUIT, aucun test existant n'a été ajust
 | **X1, X2** maison absente sous WebKit | fait, à rejouer sous WebKit : voir en tête |
 | **Y1** (ACAL1286) | fait, voir en tête |
 | **Y2** (ACAL1287) | fait, 28 verts sur 28, voir en tête |
-| **Q6** | première part faite, suite en cours |
+| **Q6** | fait |
 | M2, M3, M6 | à faire (T6 : autre session) |
 
 ### Q1 — cause
