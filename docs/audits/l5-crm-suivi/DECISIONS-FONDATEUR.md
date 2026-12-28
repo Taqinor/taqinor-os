@@ -20,6 +20,7 @@ Réponses données avec l'outil de question, après la maquette redessinée (« 
 | D-SUIVI-14 | (28/12) Fiches des comptes B, C, D vers le compte A | Liste à blanc maintenant, en lecture seule sur la production ; rien n'est modifié avant qu'il l'ait vue. |
 | D-SUIVI-15 | (28/12) Qui compte comme recrue (script d'appel entier) ? | Tout compte commercial créé depuis moins de quatre semaines ; il passe ensuite tout seul à la forme courte. Les raisons de « Froid » et les motifs de « Perdue » restent ceux de la maquette, sans objection de sa part. |
 | D-SUIVI-16 | (28/12) Cadre des trois écrans du suivi (file, cockpit, cockpit d'équipe), alors que la fiche et la liste gardent le menu et le bandeau de l'ERP (décision du même jour, 12:45 UTC, à la session fiche) | Plein écran comme la maquette : les trois écrans du suivi prennent leur propre rail et leur propre bandeau au bureau, comme le calepinage. La fiche et la liste gardent le cadre de l'ERP. Le fondateur a choisi en connaissant l'écart de comportement entre les deux. |
+| D-SUIVI-17 | (28/12, soir) Les 9 fiches vivantes du compte D (le fondateur) font-elles partie des fiches confiées au compte A, avec les 60 des comptes B et C ? | « Oui, les 9 aussi ». La liste à confier compte donc 69 fiches (chiffres de la liste à blanc du 28/12, à relire juste avant le geste). Rien n'est modifié en production par cette réponse : le geste reste la tâche L5S-214. |
 
 Les choix de `maquette/CHOIX-PRIS.md` sur les raisons de « Froid », les motifs de « Perdue » et la recrue sont tranchés par D-SUIVI-15 (28/12).
 

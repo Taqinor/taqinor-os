@@ -141,3 +141,7 @@ Non déployée : 1807, 1808 et 1810 attendent le déploiement du calepinage (pr�
 commerciale ; aucune migration). À FAIRE à la reprise : relecture après fusion de la 1810 par un relecteur neuf
 (opus), puis cocher ses tâches prouvées (SE30, SE31, SE12, SE13, L5S-251 et les retouches) : AUCUNE n'est cochée ;
 mesurer le coût (`cout_session.py`, depuis le worktree).
+
+**Réponse de Reda (28/12, soir)** : « Oui, les 9 aussi » → D-SUIVI-17 : les 9 fiches du compte D vont aussi au compte A
+(69 fiches avec les 60 de B et C). Question 1 close. Rien fait en production : rejouer la liste à blanc en lecture
+seule juste avant le geste (L5S-214), la lui montrer si elle a changé. Restent ouvertes : questions 2, 3 et 4.
