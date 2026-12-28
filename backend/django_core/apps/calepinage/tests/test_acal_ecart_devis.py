@@ -651,6 +651,7 @@ class EcartDevisTest(BaseApiCalepinage):
         from apps.calepinage.services import electrique, publication_unique
         from apps.ventes import selectors_calepinage
         from apps.ventes.domain import ecretage_onduleur
+        from apps.ventes.domain.choix_article import ecart_avec_onduleur
 
         calepinage = self._calepinage()
         for modele, pk in ((Calepinage, calepinage.pk), (Devis, self.devis.pk)):
@@ -679,7 +680,19 @@ class EcartDevisTest(BaseApiCalepinage):
             premiere, seconde = page(), page()
             with mock.patch.object(publication_unique, 'une_publication_par_dossier', contextlib.nullcontext):
                 sans_memoire = page()
+            # Le cas du vérificateur (lot 92, « 30 calculs ») : la lecture elle-même, hors de la page.
+            directs = []
+            for memoire in (publication_unique.une_publication_par_dossier, contextlib.nullcontext):
+                lectures.clear()
+                with mock.patch.object(publication_unique, 'une_publication_par_dossier', memoire):
+                    phrase = ecart_avec_onduleur(Devis.objects.get(pk=self.devis.pk),
+                                                 Calepinage.objects.get(pk=calepinage.pk), LAYOUT, True, None)
+                directs.append((phrase, len(lectures)))
         self.assertIn('écrête 3,5 %', premiere[0])
+        self.assertIn('écrête 3,5 %', directs[0][0])
+        self.assertEqual(directs[0][0], directs[1][0])
+        self.assertLessEqual(directs[0][1], 3)
+        self.assertGreater(directs[1][1], 3)
         self.assertLessEqual(premiere[1], 3)
         self.assertEqual(seconde, premiere)  # recalculé : rien n'est gardé d'une lecture à l'autre
         self.assertGreater(sans_memoire[1], 3)
