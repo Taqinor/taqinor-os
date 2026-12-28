@@ -500,6 +500,31 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     vi.spyOn(window, 'open').mockReturnValue(null)
   })
 
+  it('deux étapes à égalité (jour, heure, rang) : un geste sur la première ne les échange pas', async () => {
+    const premiere = { ...touche(), id: 782, lead: 1, lead_nom: 'Client Test A' }
+    const seconde = { ...touche(), id: 783, lead: 2, lead_nom: 'Client Test B' }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: {
+        results: [premiere, seconde],
+        resume: { a_faire: 2, en_retard: 0, fait: 0, sautee: 0, annulee: 0 },
+      },
+    })
+    const ouverte = { ...premiere, message_ouvert_le: new Date().toISOString() }
+    crmApi.whatsappRelanceEtape.mockResolvedValue({ data: { ...MESSAGE, etape: ouverte } })
+    mount()
+    const noms = () => screen.getAllByTestId('relance-etape-row')
+      .map((r) => r.textContent.match(/Client Test [AB]/)?.[0])
+    await screen.findAllByTestId('relance-etape-row')
+    expect(noms()).toEqual(['Client Test A', 'Client Test B'])
+
+    fireEvent.click(within(screen.getAllByTestId('relance-etape-row')[0])
+      .getByRole('button', { name: /WhatsApp/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
+    await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(noms()).toEqual(['Client Test A', 'Client Test B'])
+  })
+
   it('ouvrir WhatsApp ne relit AUCUNE liste : la touche à jour vient de la réponse du POST', async () => {
     const ouverte = { ...touche(), message_ouvert_le: new Date().toISOString() }
     crmApi.whatsappRelanceEtape.mockResolvedValue({ data: { ...MESSAGE, etape: ouverte } })
@@ -529,9 +554,9 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     // Horloge simulée, mais sur le jour réel : l'onglet du jour filtre par date.
     const jour = new Date().toISOString().slice(0, 10)
     const reussie = new Date(`${jour}T09:42:00Z`)
-    const heureReussie = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit',
-    }).format(reussie).replace(':', ' h ')
+    // Attendue écrite, pas calculée par `Intl` « Africa/Casablanca » : une base de fuseaux ancienne
+    // rend UTC+1, alors que l'écran dit l'heure GMT du Maroc depuis le 20/09/2026 (`fuseauMaroc`).
+    const heureReussie = '09 h 42'
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(reussie)
     crmApi.whatsappRelanceEtape.mockResolvedValue({ data: { ...MESSAGE } })
