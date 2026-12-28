@@ -1503,7 +1503,7 @@ describe('PanneauProduction — résultat incomplet (ACAL700)', () => {
     expect(segments).toHaveLength(a.etapes_a_compter)
     expect(segments.filter((x) => x.dataset.fait === 'oui')).toHaveLength(a.etapes_comptees)
     expect([...within(bloc).getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(
-      ['Poussière sur les panneaux', 'Écarts entre panneaux', 'Vieillissement de la première année'])
+      ['Poussière', 'Écarts entre panneaux', 'Vieillissement'])
     expect(within(bloc).getByTestId('acal1833-absent-indice')).toHaveTextContent('À renseigner')
     expect(within(bloc).getByTestId('acal1833-absent-annees')).toHaveTextContent('À renseigner')
     expect(within(bloc).getByTestId('acal1833-compteur')).toHaveTextContent('réglage')

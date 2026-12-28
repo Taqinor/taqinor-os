@@ -616,7 +616,7 @@ describe('Étape Résultats — résultat incomplet (maquette ResultatsIncomplet
     rendre()
     const bloc = await screen.findByTestId('acal700-incomplet')
     const haut = bloc.querySelector('.cal-resinc-haut')
-    expect(haut.children).toHaveLength(2)
+    expect([haut.children.length, document.querySelector('[data-zone="etape-resultats"]').firstElementChild === bloc]).toEqual([2, true]) // L92M (ACAL1833) — les colonnes OUVRENT l'étape
     expect(haut.children[0]).toHaveTextContent('Production la première année · au plus')
     expect(haut.children[1]).toHaveTextContent('Pour un résultat complet')
     expect(within(bloc).getAllByText('Renseigner').length).toBeGreaterThan(0)

@@ -3,7 +3,7 @@ import { Icone } from '../atelier/coque/primitives'
 import { lienManque, lienEtape, estOnduleurNonDesigne } from './lienManque'
 import { BandeauBorneHaute } from './BandeauProvenanceProduction'
 import { estIncomplet, periodeMeteo } from './BandeauProvenanceProduction.helpers'
-import { nomDePerte } from './nomsPertes'
+import { nomCourtDePerte, nomDePerte } from './nomsPertes'
 import { kwh } from './ResultatHeros.helpers'
 import { GrosChiffre } from './TuilesResultat'
 import { champsDuResultat, compteDuResultat, pertesSansLigne, socleServi } from './ResultatIncomplet.helpers'
@@ -310,10 +310,12 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
   // Lot 90 (B26) — les pastilles nomment les pertes COMPTÉES : celles de la liste, puis celles sans ligne ici ; jamais une facultative.
   const sansLigne = pertesSansLigne(aRenseigner, socle)
     .map((nom) => nomDePerte((data?.cascade?.etapes ?? []).find((e) => e?.libelle === nom)?.etape ?? nom, nom).nom)
-  const pastilles = [...champs.map((l) => nomDePerte(l.etape, l.libelle).nom), ...sansLigne].slice(0, MAX_PASTILLES)
+  const pastilles = [...champs.map((l) => nomCourtDePerte(l.etape, l.libelle)), ...sansLigne].slice(0, MAX_PASTILLES)
   // Le compte annoncé (« N pertes ») égale les lignes listées, sinon « et K autres » avec « Voir les étapes ».
   const compte = compteDuResultat(aRenseigner, socle)
   const { autres, reglagesVides: societe } = compte
+  // L92M (M8) — une seule perte hors de la liste : son NOM (« et 1 autre » en première rangée ne suivait rien).
+  const seule = autres === 1 && sansLigne.length === 1 ? sansLigne[0] : null
   const sansOnduleur = sansOnduleurDesigne(parcours)
   const ligneDuChamp = (ligne, rang) => {
     const designer = sansOnduleur && ETAPES_ONDULEUR.has(ligne.etape)
@@ -379,9 +381,14 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               {champs.map((ligne, i) => ligneDuChamp(ligne, i + 1))}
               {autres > 0 && (
                 <li className="cal-resinc-ligne cal-resinc-autres" data-testid="acal700-autres">
+                  {seule && <span className="cal-resinc-rang" aria-hidden="true">{champs.length + 1}</span>}
                   <span className="cal-resinc-texte">
-                    <span className="cal-resinc-nom">{`et ${autres} ${autres > 1 ? 'autres' : 'autre'}`}</span>
-                    <span className="cal-resinc-raison">{`${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}</span>
+                    <span className="cal-resinc-nom">{seule ?? (champs.length === 0 ? `${autres} ${manquantes(autres)}` : `et ${autres} ${autres > 1 ? 'autres' : 'autre'}`)}</span>
+                    <span className="cal-resinc-raison">
+                      {seule ? 'Perte manquante, dans le détail du calcul'
+                        : champs.length === 0 ? `Dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`
+                          : `${manquantes(autres)}, dans le détail du calcul${sansLigne.length ? ` : ${sansLigne.join(', ')}` : ''}`}
+                    </span>
                   </span>
                   {onVoirEtapes && (
                     <button type="button" className="cal-resinc-bouton" onClick={() => voirLesEtapes(onVoirEtapes)}>Voir les étapes</button>
@@ -390,7 +397,7 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
               )}
               {facultatifs.length > 0 && (
                 // L62A-G2-05 — hors du socle servi : listées pour être renseignées, jamais comptées dans le nombre.
-                <li className="cal-resinc-ligne cal-resinc-autres">
+                <li className="cal-resinc-ligne cal-resinc-autres cal-resinc-facultatives">
                   <span className="cal-resinc-texte">
                     <span className="cal-resinc-nom">Facultatives</span>
                     <span className="cal-resinc-raison">Le résultat est complet sans elles.</span>

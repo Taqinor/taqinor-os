@@ -915,7 +915,7 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     expect(new Set(nombres)).toEqual(new Set(['7']))
   })
 
-  it('B26 — « 1 perte manquante » : la pastille et « et 1 autre » la nomment ; la facultative n’est jamais une pastille', () => {
+  it('B26 / L92M (M8) — « 1 perte manquante » : sa rangée porte son NOM et le rang 1, jamais « et 1 autre » ; la facultative n’est jamais une pastille', () => {
     const a = BORNE.cascade.a_renseigner
     const faible = { ...a.lignes[0], etape: 'niveau_irradiance', libelle: 'Bas éclairement', cle: 'niveau_irradiance' }
     const production = { ...BORNE.production, total: { ...BORNE.production.total, socle_manquant: ['Échauffement des modules'] } }
@@ -924,7 +924,8 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
       data={{ production, cascade: { ...BORNE.cascade, etapes, a_renseigner: { ...a, lignes: [faible] } } }} /></MemoryRouter>)
     expect(screen.getByTestId('acal700-plafond')).toHaveTextContent("C'est un plafond : 1 perte n'est pas encore comptée. Le chiffre réel sera plus bas.")
     expect([...screen.getByTestId('acal1833-manques').children].map((n) => n.textContent)).toEqual(['Chaleur des panneaux'])
-    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('et 1 autreperte manquante, dans le détail du calcul : Chaleur des panneaux')
+    expect(screen.getByTestId('acal700-autres')).toHaveTextContent('1Chaleur des panneauxPerte manquante, dans le détail du calculVoir les étapes')
+    expect(screen.getByTestId('acal700-liste')).not.toHaveTextContent('et 1 autre')
     expect(screen.getByTestId('acal700-liste')).toHaveTextContent(/Facultatives.*Lumière faible/)
   })
 
