@@ -244,7 +244,7 @@ class SerializerCalepinageTest(TestCase):
         """L93F-16 — Résultats envoie sur le devis « pour voir sa production » : la fiche la sert, celle du rendu, une
         par option ; rien en pompage ni sans rendu."""
         from apps.stock.models import Produit
-        from apps.ventes.selectors_calepinage import productions_du_rendu
+        from apps.ventes.horaire.etude_du_rendu import productions_du_rendu
 
         Calepinage.objects.create(company=self.company, client=self.client_a, devis=self.devis,
                                   titre='Villa Anfa', layout_hash='a' * 64)

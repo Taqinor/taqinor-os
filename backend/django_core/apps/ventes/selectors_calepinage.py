@@ -202,18 +202,6 @@ def calepinage_visible_pour(user, company, calepinage_id):
     return calepinages_visibles(user).filter(pk=calepinage_id, company=company).first()
 
 
-def productions_du_rendu(devis, affiche, data):
-    """L93F-16 — ``{'sans': kWh, 'avec': kWh}`` (deux options) ou ``{'unique': kWh}`` : la production annuelle que le
-    PDF de ce devis imprime, lue sur ``data`` (``build_quote_data``), jamais recalculée. ``None`` sans rendu, en
-    pompage, ou quand rien n'est chiffré."""
-    if not data or getattr(devis, 'mode_installation', None) == 'agricole':
-        return None
-    cles = {'sans': 'prod_kwh_sans', 'avec': 'prod_kwh_avec'} if affiche.get('nb_options') == 2 else {
-        'unique': 'prod_kwh'}
-    lues = {option: data.get(cle) for option, cle in cles.items()}
-    return {option: round(float(kwh)) for option, kwh in lues.items()} if all(lues.values()) else None
-
-
 def calepinage_du_devis(devis, company=None, *, productions=None):
     """CAL28 — le calepinage qui PILOTE ce devis, ou ``None``.
 
@@ -229,8 +217,7 @@ def calepinage_du_devis(devis, company=None, *, productions=None):
     (inconnu), jamais ``False`` — on ne déclare pas « périmé » ce qu'on n'a pas
     mesuré.
     """
-    from apps.calepinage.selectors import calepinage_du_devis as _lire
-    from apps.calepinage.selectors import reference_calepinage
+    from apps.calepinage.selectors import calepinage_du_devis as _lire, reference_calepinage
     from .domain.choix_article import articles_en_ecart, ecart_avec_onduleur
     from .horaire.batterie_servie import origine_de_l_option_avec
 

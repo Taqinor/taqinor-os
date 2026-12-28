@@ -610,7 +610,8 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
     def get_calepinage(self, obj):
         if self.parent is not None:
             return None
-        from .selectors_calepinage import calepinage_du_devis, productions_du_rendu
+        from .horaire.etude_du_rendu import productions_du_rendu
+        from .selectors import calepinage_du_devis
         return calepinage_du_devis(obj, productions=productions_du_rendu(
             obj, self._display(obj), getattr(obj, '_display_data_cache', None)))
 
