@@ -288,3 +288,51 @@ class LeadCompteursFiltresTests(_BaseCompteurs):
         resp = _api(self.direction).get(self.URL, {'owner': 'abc'})
         self.assertEqual(resp.status_code, 400)
         self.assertIn('owner', str(resp.data))
+
+
+class LeadCompteursPorteeEtBornesTests(_BaseCompteurs):
+    """L5F-299 — même portée que la liste pour chaque rôle, et paramètres
+    entiers bornés (400 nommant le champ, jamais un nombre faux)."""
+
+    def setUp(self):
+        super().setUp()
+        self._semer(30)
+        self._semer(9, company=self.autre, debut=100)
+
+    def test_total_egale_la_liste_pour_chaque_role(self):
+        for user in (self.direction, self.commercial, self.collegue):
+            for archived in ('', 'all', 'only'):
+                with self.subTest(user=user.username, archived=archived):
+                    liste = _api(user).get(
+                        LEADS_URL, {'archived': archived, 'page_size': 200})
+                    self.assertEqual(liste.status_code, 200)
+                    self.assertEqual(
+                        self._lire(user, archived=archived)['total'],
+                        liste.data['count'])
+
+    def test_entier_hors_bornes_refuse_en_nommant_le_champ(self):
+        for nom in ('owner', 'entite'):
+            for valeur in ('0', '-1', str(2 ** 63), '9' * 5000, 'abc', '2.5'):
+                with self.subTest(nom=nom, valeur=valeur[:25]):
+                    resp = _api(self.direction).get(self.URL, {nom: valeur})
+                    self.assertEqual(resp.status_code, 400)
+                    self.assertIn(nom, str(resp.data))
+
+    def test_parametre_repete_refuse(self):
+        for nom in ('owner', 'entite', 'canal', 'type_installation', 'ville',
+                    'archived', 'stage', 'source'):
+            with self.subTest(nom=nom):
+                resp = _api(self.direction).get(
+                    f'{self.URL}?{nom}=1&{nom}=2')
+                self.assertEqual(resp.status_code, 400)
+                self.assertIn(nom, str(resp.data))
+
+    def test_valeur_vide_et_pagination_sans_effet(self):
+        """La route n'est pas paginée : ``page`` / ``limit`` ne sont pas ses
+        paramètres, ils ne changent aucun nombre (``page=0`` du fuzz)."""
+        attendu = self._lire(self.direction)
+        for params in ({'owner': '', 'entite': ''}, {'page': 0},
+                       {'limit': 0}, {'page': -1}, {'limit': 'abc'}):
+            with self.subTest(**params):
+                self.assertEqual(
+                    self._lire(self.direction, **params), attendu)
