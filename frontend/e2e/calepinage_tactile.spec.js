@@ -14,23 +14,9 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, gotoLeads, createLead, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
+import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, sondeCarte, repondreEnModifiant } from './helpers'
 
 test.use({ viewport: { width: 820, height: 1180 }, hasTouch: true })
-
-/** Le lead vient d'être créé par `createLead` (nom connu, pas d'id) : on retrouve
- *  son id via l'API (recherche par nom, `search_fields` inclut `nom` — apps/crm/
- *  views.py `LeadViewSet.search_fields`) pour naviguer directement sur
- *  `/devis-design/:id` (le builder 3D en mode lead), sans dépendre d'un lien UI
- *  qui pourrait changer d'écran d'origine. */
-async function leadIdByName(page, name) {
-  const res = await page.request.get(`/api/django/crm/leads/?search=${encodeURIComponent(name)}&page_size=1`)
-  expect(res.ok(), `GET /crm/leads/?search= (${res.status()})`).toBeTruthy()
-  const body = await res.json()
-  const rows = Array.isArray(body) ? body : body.results
-  expect(rows?.length, `lead "${name}" introuvable via l'API`).toBeGreaterThan(0)
-  return rows[0].id
-}
 
 // ACAL1346 — rejoué en portrait (820 × 1180) ET en paysage (1180 × 820), la taille du constat.
 for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820 }]) {
@@ -41,16 +27,15 @@ for (const viewport of [{ width: 820, height: 1180 }, { width: 1180, height: 820
 }
 
 async function parcoursCal107({ page }) {
-  await gotoLeads(page)
-  // Facture + ville ancrent le besoin/GPS (sans ça le devis auto — et donc le
-  // builder — refuse de dimensionner, cf. commentaire de `createLead`).
-  const name = await createLead(page, { nom: uniq('Tactile CAL107'), facture: 650, ville: 'Casablanca' })
-  const leadId = await leadIdByName(page, name)
-  // ACAL1346 — sans point de site la carte s'ouvre au niveau du pays (le géocodage de la ville passe par le fournisseur de
-  // cartes, injoignable ici) : trois taps à 160 px y tracent des milliers de km², l'atelier refuse le contour et aucun
-  // obstacle n'y est posé. On donne au lead son point de site, comme `calepinageVide({ site: true })` plus bas.
-  const posePoint = await page.request.patch(`${API_DJANGO}/crm/leads/${leadId}/`, { data: { gps_lat: '33.573100', gps_lng: '-7.589800' } })
-  expect(posePoint.ok(), `PATCH /crm/leads/${leadId}/ (${posePoint.status()})`).toBeTruthy()
+  // Facture + ville ancrent le besoin (sans elles le builder refuse de dimensionner). Le point de site : sans lui la carte s'ouvre au
+  // niveau du pays, trois taps à 160 px y tracent des milliers de km² et l'atelier refuse le contour.
+  // L94 — le lead se crée par l'API, comme dans `calepinageVide` : la fenêtre « Nouveau lead » n'est pas ce que ce scénario prouve, et
+  // un serveur d'essai lent la gardait ouverte plus de 15 s (rouge 1 fois sur 3).
+  const { id: leadId } = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+    ...T120,
+    data: { nom: uniq('Tactile CAL107'), ville: 'Casablanca', telephone: telephoneMobileUnique(), type_installation: 'residentiel', facture_hiver: '650',
+      gps_lat: '33.573100', gps_lng: '-7.589800' },
+  }), 'lead')
 
   // ACAL1346 — en mode lead, la clé de carte vient de `GET /ventes/roof-config/` (`useAtelierBoot.js::boot`), pas du
   // design-context : sans clé le constructeur ne boote pas. Même fond de repli que `carteRefusee` (clé factice, imagerie
