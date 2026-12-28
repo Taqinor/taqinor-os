@@ -1,4 +1,64 @@
-À JUGER : tête de la branche. **Réponse sur l'étude commerciale (un panneau de trop), devis envoyés et signés :**
+À JUGER : tête de la branche. **Le commercial est retiré ; Z1, Z2 et la moitié L93F-14 de Z3 sont corrigés ; D1 et D4 sont faits.** Gardes vertes. Aucune base réelle lue, aucun essai sur un vrai écran.
+
+## CHIFFRES CLIENT QUI CHANGENT
+
+| Constat | Qui | Avant | Après |
+|---|---|---|---|
+| **L93F-18** (Z1) | Brouillon à deux tailles, lu entre l'enregistrement et la fin du recalcul (environ 30 s) | économie de repli : 4 575 MAD/an relevés par le relecteur, 8 599 à mon rejeu | celle de la taille vendue : 7 632 à mon rejeu, identique avant et après |
+| **L93F-18** | Devis **déjà envoyé** dont l'étude décrit une autre puissance que ses lignes | données servies à l'équipe : économie de repli (4 962 relevés) | **aucune économie ni aucun retour** pour cette option |
+| **L93F-18**, même devis | **PDF réimprimé** | je n'ai pas isolé le cas où il imprimait le repli ; celui du relecteur n'imprimait rien | aucune économie, **pour aucune des deux options** (le PDF retire ce bloc d'un seul tenant) |
+| **L93F-18**, même devis | **Page du client** | au rejeu, elle ne montrait déjà ni économie annuelle ni retour | rien ; les douze mois de l'option ne partent plus non plus |
+| **L93F-19** (Z2) | PDF et page d'un devis à deux tailles dont la production vient du calepinage, **y compris déjà envoyé, à la réimpression** | un seul nombre pour « 8 · 5 panneaux » : 5 581 kWh | **10 289 · 5 581 kWh** |
+
+**Rien n'est réécrit dans un devis envoyé ou signé.** Un devis signé garde aussi son économie au rendu ; la production de Z2 change en revanche sur tout devis réimprimé, signé compris : **à trancher par toi si un signé doit en être exclu.**
+
+**Commande de lecture pour la production**, transaction en lecture seule, rien en file, aucun nom de client :
+
+```bash
+python manage.py lister_devis_deux_options_bloc_perime
+```
+
+## Commits, et origine de chaque défaut
+
+| Commit | Point | Origine |
+|---|---|---|
+| `dfb8a0b21e` | ACAL2147 : retrait du commercial | sans objet |
+| `46bda95c1f` **et** `b623f7e280` | ACAL2147 : la partie résidentielle seule. Prends les deux : le premier a une ligne trop longue, corrigée dans le second | sans objet |
+| `36d6954a51`, `277a44dbd1` | L93F-18, serveur. À prendre ensemble : le premier dépasse deux murs de taille | **ANTÉRIEUR** |
+| `b515097dec` | L93F-18, écran : la tuile et le tableau disent « calcul en cours… » tant que l'aperçu décrit une autre taille | **ANTÉRIEUR** |
+| `12127561d4` | L93F-19 | **ANTÉRIEUR** |
+| `8a55ce4706`, `bab1ceaa18` | L93F-14 : la carte du lead ne donne ni prix ni retour à une option que le devis ne vend pas, et dit pourquoi. À prendre ensemble (test au mur) | **ANTÉRIEUR** |
+| `5065835e53`, `ad979c299d` | D1, ACAL1834 : le plan de pose dessine les panneaux d'un ancien calepinage ; la carte n'est plus « Prête » quand il n'a que des points | sans objet |
+| `f71a401a75` | D4, ACAL1726 : l'aperçu attend le plan de pose ; vignettes aux couleurs de chaîne du plan imprimé | sans objet |
+
+« ANTÉRIEUR » : le verdict de l'enquête indépendante, et les lignes en cause sont déjà sur `origin/main`.
+
+**La cause de Z1, établie en rejouant :** l'enregistrement écrit les lignes, puis refait les études hors transaction. Entre les deux, l'étude décrit encore l'installation d'avant, et le moteur servait un forfait à sa place. Un devis envoyé à ce moment gardait l'étude périmée. Le rendu d'un brouillon refait maintenant le calcul en mémoire, et l'envoi le range.
+
+**Preuve :** `test_acal_ecart_devis.py::test_l93f18_une_seule_economie_par_option_stable_et_identique_partout` lit la tuile, le tableau, les données servies, le PDF et la page du client. Les tests `l93f18`, `l93f19` et `l93f14` sont rouges sans leur correctif et verts avec.
+
+## La partie commerciale est mise de côté
+
+La note est dans `etude-ci-parquee.md`. **La branche `lot95/etude-ci-panneau-de-trop` n'est PAS poussée** : ma session ne peut pousser que sur `lot93/cloud-a-serveur` sans l'accord de Reda. Rien n'est perdu, les trois commits sont dans l'historique de cette branche.
+
+## Tests
+
+- **Serveur, 2 824 tests liés au devis et au calepinage : 2 822 passent.** Les deux échecs viennent de `test_acal_liste_forme.py`. Le tri par titre échoue aussi sur `main` ici. L'autre attend un numéro à quatre chiffres, et ma base d'essai en est à 12148 ; il passe sur `main` avec une base plus neuve.
+- Cette passe a tourné avant `277a44dbd1` ; les 340 tests les plus proches sont repassés après, tous verts.
+- **Écran devis :** 1 941 verts sur 1 943 ; les deux rouges venaient de mon changement et de tests trop pressés, corrigés, et leur fichier repasse en entier (29 sur 29). **Calepinage :** 4 585 verts avant ces points.
+- `check_forme_code --base origin/main` : vert sur `bab1ceaa18`, comme les autres gardes de la racine.
+
+## À savoir
+
+- **D1 :** le plan de pose d'un dossier déjà envoyé ou signé, réimprimé, montre des rectangles au lieu de points. Le dessin seul change. Non vérifié sur 772, 752 et 981, absents ici.
+- **D4 :** la maquette dessine la deuxième chaîne en violet. J'ai gardé la palette du plan imprimé (bleu, orange) ; passer au violet serait une décision à part.
+- **Reste à faire, dans l'ordre :** L93F-13, Z4, Z5, Z6, puis D2, D3, D5.
+
+---
+
+## Ancienne tête : étude commerciale (retirée depuis, voir plus haut)
+
+**Réponse sur l'étude commerciale (un panneau de trop), devis envoyés et signés :**
 
 1. **Réimprimer le PDF, ouvrir la fiche ou la page client relit l'étude rangée**, sans repasser par le calcul, pour un devis envoyé comme pour un devis accepté : le chiffre reçu par le client ne bouge pas. Preuve : `test_ciq119_rafraichir_ci.py::test_u5_un_devis_parti_relit_son_etude_rangee_sans_repasser_par_le_calcul`, où l'étude rangée porte exprès 75 613 et où le moteur est interdit d'appel.
 2. **Seul un geste d'édition repasse par ce calcul** (corriger sur place un devis envoyé, le réviser en V2) : il refait l'étude, et prendra donc le bon nombre de panneaux. C'était déjà le cas avant ce changement pour tout calcul de l'étude.
@@ -27,7 +87,7 @@ Ran 70 tests in 21.391s — OK                                      (test_acal_e
 GARDES VERTES                                                     (f59145ee29, les sept gardes, flake8, lint-imports)
 ```
 
-**Les chiffres client qui changent (U5)**
+**Les chiffres client qui changeaient (U5). Les lignes « commercial » sont retirées par `dfb8a0b21e`.**
 
 | Devis en brouillon | Chiffre | Avant | Après |
 |---|---|---|---|
