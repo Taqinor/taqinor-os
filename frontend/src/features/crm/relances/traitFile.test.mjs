@@ -36,6 +36,8 @@ const jetons = (theme) => Object.fromEntries(blocs(CODE)
   .flatMap((r) => variables(r.declarations)))
 
 function rvba(valeur) {
+  const moderne = /^rgb\((\d+) (\d+) (\d+)\)$/.exec(valeur)
+  if (moderne) return [Number(moderne[1]), Number(moderne[2]), Number(moderne[3]), 1]
   const hexa = /^#([0-9a-f]{6})$/i.exec(valeur)
   if (hexa) return [0, 2, 4].map((i) => parseInt(hexa[1].slice(i, i + 2), 16)).concat(1)
   const fonction = /^rgba?\(([^)]+)\)$/.exec(valeur)
@@ -83,6 +85,24 @@ const CLAIR = lesVariables(SOCLE, (s) => s === ':root')
 const SOMBRE = lesVariables(SOCLE, (s) => s === '.dark')
 const COQUE = lesVariables(SUIVI, (s) => s.startsWith(':root.dark') && s.includes('.cs-coque'))
 
+// Les couleurs primitives (`--color-*`) ne basculent pas : celles du socle (`@theme`), et le blanc
+// que Tailwind fournit.
+const TAILWIND = readFileSync(join(STYLES, '..', '..', '..', 'node_modules', 'tailwindcss', 'theme.css'), 'utf8')
+const PRIMITIVES = {
+  '--color-white': /--color-white:\s*(#[0-9a-f]+);/i.exec(TAILWIND)[1].replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3'),
+  ...Object.fromEntries([...SOCLE.matchAll(/(--color-[\w-]+):\s*(oklch\([^)]*\))\s*;/g)].map(([, nom, v]) => [nom, v])),
+}
+
+// La valeur FINALE d'un jeton : un renvoi à une primitive ou une couleur opaque devient un hexa,
+// quelle que soit la notation ; le reste (ombres, mélanges, renvois sémantiques) se compare tel quel.
+function finale(valeur) {
+  if (valeur === undefined) return valeur
+  const primitive = /^var\((--color-[\w-]+)\)$/.exec(valeur)
+  const directe = primitive ? PRIMITIVES[primitive[1]] : valeur
+  if (!/^(#[0-9a-f]{6}|rgb\(\d+ \d+ \d+\)|oklch\([^)]*\))$/i.test(directe ?? '')) return valeur
+  return `#${couleur({ v: directe }, 'v').slice(0, 3).map((c) => Math.round(c).toString(16).padStart(2, '0')).join('')}`
+}
+
 // Ce que `.dark` change, directement ou par un `var()` ; les jetons `--tch-*` et `--ao-*` sont ceux
 // d'autres écrans.
 function basculent() {
@@ -96,18 +116,24 @@ function basculent() {
   return [...noms].filter((nom) => !/^--(tch|ao)-/.test(nom))
 }
 
+test('les primitives employées par la coque ne basculent pas en sombre', () => {
+  const employees = Object.values(COQUE).flatMap((v) => [...v.matchAll(/var\((--color-[\w-]+)\)/g)].map(([, nom]) => nom))
+  assert.ok(employees.length > 0)
+  assert.deepEqual(employees.filter((nom) => !PRIMITIVES[nom] || nom in SOMBRE), [])
+})
+
 test('en sombre, la coque du suivi rend aux jetons du socle leur valeur claire', () => {
   const tous = new Set([...basculent(), ...Object.keys(COQUE)])
-  const ecarts = [...tous].filter((nom) => COQUE[nom] !== CLAIR[nom])
+  const ecarts = [...tous].filter((nom) => finale(COQUE[nom]) !== finale(CLAIR[nom]))
   assert.deepEqual(ecarts, [], 'jetons restés sombres ou recopiés de travers')
   const crm = jetons('clair')
   for (const [nom, valeur] of Object.entries(COQUE)) {
-    if (nom in crm) assert.equal(valeur, crm[nom], `${nom} écraserait le jeton du CRM`)
+    if (nom in crm) assert.equal(finale(valeur), finale(crm[nom]), `${nom} écraserait le jeton du CRM`)
   }
   const auDoigt = (css, choisir) => lesVariables([...css.matchAll(/@media \(pointer: coarse\)\s*\{((?:[^{}]*\{[^{}]*\})*)/g)]
     .map(([, dedans]) => dedans).join(''), choisir)['--muted-foreground']
-  assert.equal(auDoigt(SUIVI, (s) => s.includes('.dark') && s.includes('.cs-coque')),
-    auDoigt(SOCLE, (s) => s === ':root:not(.dark)'), 'texte secondaire au doigt')
+  assert.equal(finale(auDoigt(SUIVI, (s) => s.includes('.dark') && s.includes('.cs-coque'))),
+    finale(auDoigt(SOCLE, (s) => s === ':root:not(.dark)')), 'texte secondaire au doigt')
 })
 
 // Couleur opaque d'un jeton, `var()` suivis ; `.dark` écrit ses surfaces en OKLCH.
@@ -136,7 +162,7 @@ function contraste(a, b) {
 }
 
 test('en sombre, noms et textes secondaires de la coque gardent 4,5 de contraste sur leurs fonds', () => {
-  const vus = { ...CLAIR, ...SOMBRE, ...COQUE, ...jetons('sombre') }
+  const vus = { ...PRIMITIVES, ...CLAIR, ...SOMBRE, ...COQUE, ...jetons('sombre') }
   const faibles = []
   for (const texte of ['--texte-1', '--texte-2', '--foreground', '--muted-foreground']) {
     for (const fond of ['--fond', '--surface', '--background', '--card', '--popover']) {
