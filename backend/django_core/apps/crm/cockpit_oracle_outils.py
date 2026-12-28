@@ -307,6 +307,7 @@ class Oracle:
             'reports': reports,
             'reports_plusieurs_fois': plusieurs_fois,
             'sans_prochaine_etape': sans_etape,
+            'proprietaires': self.proprio,
             'standby_echus': standby_echus,
             'mises_au_froid': mises_au_froid,
             'premier_contact_hors_delai': [(pk, heures)
@@ -372,18 +373,35 @@ class Oracle:
                 pk, _local(note.created_at).isoformat(), note.new_value)))
         return [ligne for _quand, _pk, ligne in sorted(trouves)]
 
+    def _range_avec_raison(self, lead, motivees):
+        if lead.parc_etat == 'standby' and lead.parc_raison:
+            return True
+        return lead.stage == stages.COLD and bool(
+            lead.parc_raison or lead.pk in motivees)
+
+    def _reste_d_import(self, lead, pris):
+        return (lead.source == Lead.Source.ODOO_IMPORT_TEST
+                and lead.stage != stages.SIGNED
+                and (lead.owner_id is None or lead.pk in pris))
+
     def _sans_prochaine_etape(self, owner):
         """``[(lead, jours calendaires depuis sa dernière étape close, étape du funnel)]``,
-        le plus ancien d'abord."""
+        le plus ancien d'abord, les fiches jamais placées à la fin."""
         par_lead = {}
         for etape in self.etapes:
             par_lead.setdefault(etape.lead_id, []).append(etape)
+        motivees = set(LeadActivity.objects.filter(
+            company=self.company, field='mise_au_froid', new_value__gt='',
+        ).values_list('lead_id', flat=True))
+        # Un import pris par la liste froide : une étape « liste_froide ».
+        pris = {etape.lead_id for etape in self.etapes
+                if etape.cle == 'liste_froide'}
         trouves = []
         for pk, lead in self.leads.items():
             etapes = par_lead.get(pk) or []
-            if (lead.perdu or lead.ne_plus_contacter
-                    or lead.stage in (stages.SIGNED, stages.COLD)
-                    or not etapes
+            if (lead.perdu or lead.ne_plus_contacter or lead.stage == stages.SIGNED
+                    or self._range_avec_raison(lead, motivees)
+                    or self._reste_d_import(lead, pris)
                     or any(e.statut == RelanceEtape.Statut.A_FAIRE for e in etapes)
                     or (owner is not None and lead.owner_id != owner)):
                 continue
@@ -493,6 +511,10 @@ def ecarts(attendu, servi):
                  exceptions[cle]['total'])
         verifier(f'exceptions.{cle}.lignes', attendu[cle][:LIGNES_MAX],
                  lignes(cle, champs))
+    verifier('exceptions.sans_prochaine_etape.sans_responsable',
+             sum(1 for pk, _jours, _stage in attendu['sans_prochaine_etape']
+                 if attendu['proprietaires'][pk] is None),
+             exceptions['sans_prochaine_etape']['sans_responsable'])
     verifier('exceptions.reports.total', len(attendu['reports']),
              exceptions['reports']['total'])
     verifier('exceptions.reports.plusieurs_fois', attendu['reports_plusieurs_fois'],

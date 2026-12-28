@@ -4,7 +4,7 @@
 import datetime
 
 from .cadence_reperes import CHAMP_MISE_AU_FROID
-from .models import LeadActivity
+from .models import LeadActivity, RelanceEtape
 from . import horaires, stages
 
 #: Fenêtre de la liste des mises au Froid, aujourd'hui compris (jours
@@ -37,3 +37,77 @@ def mises_au_froid(company, portee_ids, today):
         'date': note.created_at.astimezone(horaires.CASABLANCA).date().isoformat(),
         'raison': note.new_value,
     }) for note in dernieres.values()]
+
+
+def _ranges_avec_raison(company):
+    """Vrai pour une fiche rangée avec sa raison écrite : au Froid (journal de
+    mise au Froid, L5S-055, ou ``parc_raison``), ou en Standby — parquée
+    jusqu'à une date, et listée par ``standby_echus`` quand elle est passée."""
+    from django.db.models import Exists, OuterRef, Q
+
+    note = LeadActivity.objects.filter(
+        company=company, lead_id=OuterRef('pk'), field=CHAMP_MISE_AU_FROID,
+        new_value__gt='')
+    froid = Q(stage=stages.COLD) & (Q(Exists(note)) | Q(parc_raison__gt=''))
+    return froid | Q(parc_etat='standby', parc_raison__gt='')
+
+
+def _restes_d_import(responsables):
+    """``liste_froide._q_restes_odoo`` pour chaque responsable de la portée :
+    la réponse ne dépend pas de qui lit."""
+    from .liste_froide import _q_restes_odoo
+
+    restes = _q_restes_odoo(None)
+    for pk in sorted(responsables):
+        restes |= _q_restes_odoo(pk)
+    return restes
+
+
+def sans_prochaine_etape(company, portee, proprietaire, today):
+    """L5S-066 — ``[(owner_id, ligne)]`` de TOUTES les fiches sans suite : sans
+    aucune étape ouverte, qu'elles en aient déjà eu une ou jamais. Écartées :
+    perdues, « ne plus contacter », Signé, Froid avec raison, Standby, restes
+    d'import.
+    Une fiche en retard a une étape ouverte : elle n'y est pas. UNE requête.
+
+    ``derniere_etape_le`` / ``depuis_jours`` (jours calendaires) sont nuls pour
+    une fiche jamais placée ; le plus ancien d'abord, les inconnus à la fin."""
+    from django.db.models import Exists, OuterRef, Subquery
+
+    from .serializers import nom_affichable_lead, nom_affichable_responsable
+
+    etapes = RelanceEtape.objects.filter(company=company,
+                                         lead_id=OuterRef('pk'))
+    derniere = (etapes.filter(traite_le__isnull=False)
+                .order_by('-traite_le').values('traite_le')[:1])
+    leads = (portee
+             .filter(perdu=False, ne_plus_contacter=False)
+             .exclude(stage=stages.SIGNED)
+             .exclude(_ranges_avec_raison(company))
+             .exclude(_restes_d_import(set(proprietaire.values()) - {None}))
+             .annotate(_une_ouverte=Exists(etapes.filter(
+                           statut=RelanceEtape.Statut.A_FAIRE)),
+                       _derniere_etape=Subquery(derniere))
+             .filter(_une_ouverte=False)
+             # La portée d'un rôle restreint est un `DISTINCT` : on ne lit
+             # que les colonnes servies.
+             .select_related('owner')
+             .only('id', 'nom', 'prenom', 'stage', 'owner',
+                   'owner__username', 'owner__first_name',
+                   'owner__last_name'))
+    lignes = []
+    for lead in leads:
+        clos = lead._derniere_etape
+        jour = clos.astimezone(horaires.CASABLANCA).date() if clos else None
+        lignes.append((lead.owner_id, {
+            'lead': lead.pk,
+            'lead_nom': nom_affichable_lead(lead),
+            'owner_nom': nom_affichable_responsable(lead.owner),
+            'stage': lead.stage,
+            'derniere_etape_le': jour.isoformat() if jour else None,
+            'depuis_jours': (today - jour).days if jour else None,
+        }))
+    lignes.sort(key=lambda paire: (paire[1]['depuis_jours'] is None,
+                                   -(paire[1]['depuis_jours'] or 0),
+                                   paire[1]['lead']))
+    return lignes

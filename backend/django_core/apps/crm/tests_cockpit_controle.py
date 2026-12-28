@@ -48,7 +48,8 @@ from testkit.time import frozen
 
 from apps.crm.cadence_filet import cloturer_reveils_sans_reponse
 from apps.crm.cadence_reperes import (
-    RAISON_FROID_REVEILS, journaliser_mise_au_froid,
+    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_REVEILS,
+    journaliser_mise_au_froid,
 )
 from apps.crm import cadence_absence
 from apps.crm import controle_suivi as cs
@@ -1053,21 +1054,23 @@ class ExceptionsTests(_Base):
         self._fait(sorti, _jour(-3), heure=16)
         plus_ancien = self._lead()
         self._fait(plus_ancien, _jour(-8))
-        self._lead()                                   # jamais placé
+        jamais_place = self._lead()
         suivi = self._lead()
         self._fait(suivi, _jour(-3))
         self._suivi(suivi)
         for champs in ({'perdu': True, 'motif_perte': 'Prix'},
                        {'ne_plus_contacter': True},
-                       {'stage': stages.SIGNED}, {'stage': stages.COLD},
+                       {'stage': stages.SIGNED},
+                       {'stage': stages.COLD, 'parc_raison': 'plus_tard_date'},
                        {'is_archived': True}):
             clos = self._lead(**champs)
             self._fait(clos, _jour(-3))
         liste = self._controle()['exceptions']['sans_prochaine_etape']
-        self.assertEqual(liste['total'], 2)
-        # Tri par `depuis_jours` décroissant : le plus ancien d'abord.
+        self.assertEqual(liste['total'], 3)
+        # Tri par `depuis_jours` décroissant : le plus ancien d'abord, la
+        # fiche jamais placée (aucun âge) à la fin.
         self.assertEqual([ligne['lead'] for ligne in liste['lignes']],
-                         [plus_ancien.pk, sorti.pk])
+                         [plus_ancien.pk, sorti.pk, jamais_place.pk])
         ligne = liste['lignes'][1]
         self.assertEqual(ligne['owner_nom'], self.acteur.username)
         self.assertEqual(ligne['stage'], stages.CONTACTED)
@@ -1075,12 +1078,83 @@ class ExceptionsTests(_Base):
         self.assertEqual(ligne['depuis_jours'], 3)
         self.assertEqual(liste['lignes'][0]['depuis_jours'], 8)
 
-    def test_un_lead_jamais_place_n_est_pas_sans_prochaine_etape(self):
-        self._lead()
-        self._lead(stage=stages.NEW)
+    def test_un_lead_jamais_place_est_sans_prochaine_etape(self):
+        sans_personne = self._lead(stage=stages.NEW)
+        Lead.objects.filter(pk=sans_personne.pk).update(owner=None)
+        a_moi = self._lead()
+        liste = self._controle()['exceptions']['sans_prochaine_etape']
+        self.assertEqual((liste['total'], liste['sans_responsable']), (2, 1))
         self.assertEqual(
-            self._controle()['exceptions']['sans_prochaine_etape'],
-            {'total': 0, 'lignes': []})
+            {ligne['lead']: (ligne['derniere_etape_le'], ligne['depuis_jours'])
+             for ligne in liste['lignes']},
+            {sans_personne.pk: (None, None), a_moi.pk: (None, None)})
+        siennes = self._controle(owner=self.acteur.pk)['exceptions'][
+            'sans_prochaine_etape']
+        self.assertEqual(
+            (siennes['total'], siennes['sans_responsable']), (1, 0))
+
+    def _jeu_sans_suite(self):
+        """Le jeu fixé de L5S-066 : ``(attendues, ecartees)``."""
+        importe = {'source': Lead.Source.ODOO_IMPORT_TEST}
+        orphelin = self._lead(**importe)
+        Lead.objects.filter(pk=orphelin.pk).update(owner=None)
+        pris = self._lead(**importe)
+        self._fait(pris, _jour(-3), cle=CLE_LISTE_FROIDE)
+        froid_note = self._lead(stage=stages.COLD)
+        journaliser_mise_au_froid(froid_note, RAISON_FROID_DORMANT)
+        en_retard = self._lead()
+        self._etape(en_retard, _jour(-4))
+        parquee = self._standby(_jour(10))
+        ecartees = [orphelin, pris, froid_note, en_retard, parquee] + [
+            self._lead(**champs) for champs in (
+                {'perdu': True, 'motif_perte': 'Prix'},
+                {'ne_plus_contacter': True}, {'stage': stages.SIGNED},
+                {'stage': stages.COLD, 'parc_raison': 'plus_tard_date'},
+                {'is_archived': True})]
+        clos = self._lead()
+        self._fait(clos, _jour(-3))
+        attendues = [clos, self._lead(), self._lead(stage=stages.COLD),
+                     self._lead(**importe)]     # suivi hors liste froide
+        return attendues, ecartees
+
+    def _sans_suite_en_sql(self):
+        leads = Lead._meta.db_table
+        etapes = RelanceEtape._meta.db_table
+        journal = LeadActivity._meta.db_table
+        with connection.cursor() as curseur:
+            curseur.execute(
+                f"""SELECT l.id FROM {leads} l
+                WHERE l.company_id = %(societe)s AND NOT l.is_archived
+                  AND NOT l.perdu AND NOT l.ne_plus_contacter
+                  AND l.stage <> %(signe)s
+                  AND NOT (l.stage = %(froid)s AND (
+                    COALESCE(l.parc_raison, '') <> '' OR EXISTS (
+                      SELECT 1 FROM {journal} a WHERE a.lead_id = l.id
+                        AND a.field = 'mise_au_froid'
+                        AND COALESCE(a.new_value, '') <> '')))
+                  AND NOT (COALESCE(l.parc_etat, '') = 'standby'
+                    AND COALESCE(l.parc_raison, '') <> '')
+                  AND NOT (l.source = %(odoo)s AND (
+                    l.owner_id IS NULL OR EXISTS (
+                      SELECT 1 FROM {etapes} p WHERE p.lead_id = l.id
+                        AND p.cle = 'liste_froide')))
+                  AND NOT EXISTS (
+                    SELECT 1 FROM {etapes} e WHERE e.lead_id = l.id
+                      AND e.statut = 'a_faire')""",
+                {'societe': self.company.pk, 'signe': stages.SIGNED,
+                 'froid': stages.COLD,
+                 'odoo': Lead.Source.ODOO_IMPORT_TEST.value})
+            return {ligne[0] for ligne in curseur.fetchall()}
+
+    def test_la_liste_complete_des_fiches_sans_suite(self):
+        attendues, ecartees = self._jeu_sans_suite()
+        liste = self._controle()['exceptions']['sans_prochaine_etape']
+        en_sql = self._sans_suite_en_sql()
+        self.assertEqual(liste['total'], len(en_sql))
+        servies = {ligne['lead'] for ligne in liste['lignes']}
+        self.assertEqual(servies, en_sql)
+        self.assertEqual(servies, {lead.pk for lead in attendues})
+        self.assertFalse(servies & {lead.pk for lead in ecartees})
 
     def test_premier_contact_hors_delai(self):
         attend = self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))
@@ -1327,7 +1401,8 @@ class VolumeTests(_Base):
             {nom: liste['total']
              for nom, liste in controle['exceptions'].items()},
             {'en_retard': 12, 'taches_en_attente': 12, 'reports': 24,
-             'sans_prochaine_etape': 12, 'standby_echus': 0,
+             # L5S-066 — les fiches « Nouveau » jamais placées en sont aussi.
+             'sans_prochaine_etape': 24, 'standby_echus': 0,
              'premier_contact_hors_delai': 12, 'mises_au_froid': 0})
         self.assertEqual(controle['verdict']['du'], 12 * 4)
         # `par_commercial` est lu sur les mêmes données (aucune requête de

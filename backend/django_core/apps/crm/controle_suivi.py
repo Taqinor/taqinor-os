@@ -533,60 +533,6 @@ def _reports(company, portee_ids):
     })) for etape in etapes]
 
 
-def _sans_prochaine_etape(company, portee, today):
-    """Dossiers ACTIFS (ni archivés, ni perdus, ni « ne plus contacter », ni
-    Signé, ni Froid — clés de ``STAGES.py``) qui ont DÉJÀ eu une étape et
-    n'en ont plus aucune d'ouverte. Un ancien lead jamais placé reste
-    l'affaire de la carte « Anciens leads à placer ».
-
-    Ligne (contrat, ``exemple_alerte``) : ``stage`` (clé de ``STAGES.py``),
-    ``derniere_etape_le`` (jour Casablanca de la clôture de sa dernière
-    étape) et ``depuis_jours`` (jours calendaires écoulés depuis) ; triée par
-    ``depuis_jours`` décroissant — le plus ancien d'abord."""
-    from django.db.models import Exists, OuterRef, Subquery
-
-    from . import stages
-    from .models import RelanceEtape
-    from .serializers import nom_affichable_lead, nom_affichable_responsable
-
-    etapes = RelanceEtape.objects.filter(company=company,
-                                         lead_id=OuterRef('pk'))
-    derniere = (etapes.filter(traite_le__isnull=False)
-                .order_by('-traite_le').values('traite_le')[:1])
-    leads = (portee
-             .filter(perdu=False, ne_plus_contacter=False)
-             .exclude(stage__in=[stages.SIGNED, stages.COLD])
-             .annotate(_a_eu_une_etape=Exists(etapes),
-                       _une_ouverte=Exists(etapes.filter(
-                           statut=RelanceEtape.Statut.A_FAIRE)),
-                       _derniere_etape=Subquery(derniere))
-             .filter(_a_eu_une_etape=True, _une_ouverte=False)
-             # La portée d'un rôle restreint est un `DISTINCT` : on ne lit
-             # que les colonnes servies.
-             .select_related('owner')
-             .only('id', 'nom', 'prenom', 'stage', 'owner',
-                   'owner__username', 'owner__first_name',
-                   'owner__last_name'))
-    lignes = []
-    for lead in leads:
-        derniere_le = lead._derniere_etape
-        jour = _jour_local(derniere_le) if derniere_le else None
-        lignes.append((lead.owner_id, {
-            'lead': lead.pk,
-            'lead_nom': nom_affichable_lead(lead),
-            'owner_nom': nom_affichable_responsable(lead.owner),
-            'stage': lead.stage,
-            'derniere_etape_le': jour.isoformat() if jour else None,
-            'depuis_jours': (today - jour).days if jour else None,
-        }))
-    # Le plus ancien d'abord ; une étape jamais horodatée (aucune clôture
-    # connue) en dernier, jamais un âge inventé.
-    lignes.sort(key=lambda paire: (paire[1]['depuis_jours'] is None,
-                                   -(paire[1]['depuis_jours'] or 0),
-                                   paire[1]['lead']))
-    return lignes
-
-
 #: CADV27 (D-CADV-4) — au-delà, un Standby daté dépassé est une exception.
 STANDBY_ECHU_JOURS = 2
 
@@ -1007,7 +953,8 @@ def controle_vide(raison):
             'en_retard': {'total': 0, 'lignes': []},
             'taches_en_attente': {'total': 0, 'lignes': []},
             'reports': {'total': 0, 'plusieurs_fois': 0, 'lignes': []},
-            'sans_prochaine_etape': {'total': 0, 'lignes': []},
+            'sans_prochaine_etape': {
+                'total': 0, 'sans_responsable': 0, 'lignes': []},
             'standby_echus': {'total': 0, 'lignes': []},
             'premier_contact_hors_delai': {'total': 0, 'lignes': []},
             'mises_au_froid': {'total': 0, 'lignes': []}},
@@ -1107,7 +1054,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         en_retard = _en_retard(etapes_echues, today, absences, ouvres)
         taches = _taches_en_attente(taches_anciennes, today, absences, ouvres)
         reports = _reports(company, portee_ids)
-        sans_etape = _sans_prochaine_etape(company, portee, today)
+        sans_etape = controle_listes.sans_prochaine_etape(
+            company, portee, proprietaire, today)
         hors_delai = _premier_contact_hors_delai(
             candidats, company, maintenant, sla, ouvres)
 
@@ -1127,7 +1075,10 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             # combien l'ont été `REPORTS_MIN` fois ou plus (sur TOUTE la liste
             # du commercial lu, pas sur les seules lignes servies).
             'reports': _liste_reports(reports, owner),
-            'sans_prochaine_etape': _liste(sans_etape, owner),
+            'sans_prochaine_etape': {
+                **_liste(sans_etape, owner),
+                'sans_responsable': sum(
+                    owner is None and p is None for p, _l in sans_etape)},
             'premier_contact_hors_delai': _liste(hors_delai, owner),
             'standby_echus': _liste(
                 _standby_echus(standby, today, absences, ouvres), owner),
