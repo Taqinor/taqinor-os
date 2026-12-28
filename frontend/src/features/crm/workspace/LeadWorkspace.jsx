@@ -16,6 +16,7 @@ import {
   SkeletonAvatar, SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
+import useNoteStable from './useNoteStable'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
@@ -255,6 +256,9 @@ export default function LeadWorkspace({
   // boîte ouverte ne la contient pas (satellite posé par-dessus — incident
   // 02/10/2026, voir dialogueParDessus).
   const rootRef = useRef(null)
+  // Au téléphone la note est sous les sections : elle tient sa place à l'écran.
+  const [corps, setCorps] = useState(null)
+  useNoteStable(corps, isMobile, leadId)
   // Historique du lead — relu à l'ouverture (`chatter_recent` n'est que le premier rendu), au retour au premier plan, à
   // intervalle calme et à l'arrivée d'une notification de CE lead (useHistoriqueLead) ; `refreshHistorique` reste le geste
   // des actions de l'utilisateur (note, appel, épingle).
@@ -945,7 +949,7 @@ export default function LeadWorkspace({
             </div>
           )}
         >
-          <div className="lw-body lw-body--edit">
+          <div className="lw-body lw-body--edit" ref={setCorps}>
             {isMobile && bandeauExemple}
             <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
               onFusion={() => { if (variant !== 'page') onSaved?.() }} />
