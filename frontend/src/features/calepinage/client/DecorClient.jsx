@@ -37,8 +37,11 @@ export function SolDecor({ testid }) {
           <stop offset="1" className="cal-client-decor-sol-bas" />
         </linearGradient>
       </defs>
-      <path className="cal-client-decor-colline" d="M0 20c60-18 130-22 200-12s120 10 190-4V160H0z" />
-      <path d="M0 48c80-14 170-12 250-2s100 8 140-6V160H0z" fill={`url(#cal-decor-${testid})`} />
+      <path className="cal-client-decor-colline cal-client-decor-tel" d="M0 20c60-18 130-22 200-12s120 10 190-4V160H0z" />
+      <path className="cal-client-decor-tel" d="M0 48c80-14 170-12 250-2s100 8 140-6V160H0z" fill={`url(#cal-decor-${testid})`} />
+      {/* L93 — les crêtes de la maquette Presentation (1440 × 900), ramenées à ce cadre : le bureau n'étire pas celles du téléphone. */}
+      <path className="cal-client-decor-colline cal-client-decor-bureau" d="M0 11.85c43.33 -24.69 89.38 -31.60 140.83 -19.75c51.46 11.85 89.38 14.81 140.83 0.00c51.46 -14.81 75.83 -14.81 108.33 -4.94V160H0z" />
+      <path className="cal-client-decor-bureau" d="M0 36.54c54.17 -17.78 113.75 -14.81 173.33 -3.95c59.58 10.86 113.75 11.85 216.67 -7.90V160H0z" fill={`url(#cal-decor-${testid})`} />
     </svg>
   )
 }

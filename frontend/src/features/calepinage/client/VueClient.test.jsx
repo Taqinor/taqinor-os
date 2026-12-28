@@ -430,7 +430,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     const modePresentation = vi.fn((actif, vue) => { if (actif) prete = vue.surPrete; return actif })
     const cadrerToit = vi.fn(() => Boolean(screen.queryByTestId('client-aide-geste')))
     reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit })
-    const { unmount } = rendre({ webgl: true })
+    rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
       vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.82, largeurMax: 0.84 }),
@@ -455,6 +455,26 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     // (112 px), plus un ciel forfaitaire de 150 px qui la tassait : la maison grandit sans passer sous l'aide.
     vi.spyOn(screen.getByTestId('client-aide-geste'), 'getBoundingClientRect').mockReturnValue(boite(80, 16, 241, 32))
     expect(cadrage.margesPx).toEqual({ haut: 112, gauche: 0, droite: 0, bas: 459 })
+  })
+
+  it('L93 (ACAL1838) — au bureau, la maison se centre à 612 sur 1440 comme la maquette : 184 px gardés à gauche, 400 à droite', async () => {
+    const boite = (top, left, width, height) => ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top })
+    const modePresentation = vi.fn(() => true)
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit: vi.fn(() => true) })
+    auBureau(); rendre({ webgl: true })
+    await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
+    await waitFor(() => expect(modePresentation.mock.calls.at(-1)[1]?.cadrage.largeurMax).toBe(0.77))
+    vi.spyOn(document.getElementById('rp9-map'), 'getBoundingClientRect').mockReturnValue(boite(0, 0, 1440, 900))
+    vi.spyOn(screen.getByTestId('client-tuiles'), 'getBoundingClientRect').mockReturnValue(boite(196, 1040, 372, 380))
+    const { gauche, droite } = modePresentation.mock.calls.at(-1)[1].cadrage.margesPx
+    expect([Math.round(gauche), droite]).toEqual([184, 400])
+  })
+
+  it('H6 — le décor de la maquette est derrière la carte, dans la scène ; rendu à la sortie', async () => {
+    const modePresentation = vi.fn((actif, vue) => { if (actif) queueMicrotask(vue.surPrete); return actif })
+    reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation, cadrerToit: vi.fn(() => true) })
+    const { unmount } = rendre({ webgl: true })
+    await screen.findByTestId('client-aide-geste', {}, ATTENTE_ATELIER)
     expect(screen.queryByTestId('client-repli-2d')).toBeNull()
     // Le décor de la maquette (ciel, soleil et halo, collines, arbres) est DERRIÈRE la carte, dans la scène même — pas sur les pièces.
     const ciel = screen.getByTestId('client-ciel')
@@ -1563,6 +1583,7 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       + '<div class="cal-client-soleil-curseur"><span class="cal-client-soleil-quand"></span></div>'
       + '<div class="cal-client-soleil-piste"><input class="cal-pan-heure"></div><div class="cal-segmente"></div></div>'
       + '<div class="cal-client-nuit"><hr class="cal-client-marine-filet"><div class="cal-client-marine-grille"></div>'
+      + '<svg class="cal-client-decor-sol"><path class="cal-client-decor-tel"/><path class="cal-client-decor-bureau"/></svg><span class="cal-client-pastille cal-client-geste"></span>'
       + '<span class="cal-client-marine-unite"></span><span class="cal-client-marine-valeur"><small></small></span>'
       + '<div class="cal-client-marine-mentions"></div></div><span class="cal-client-mention"></span></div>'
     document.body.appendChild(hote)
@@ -1596,6 +1617,16 @@ describe('ACAL1837 / ACAL1838 — vue client : les règles qui portent les cotes
       // À 360 px et plus : la carte d’avant.
       expect(base('.cal-client-soleil-curseur', 'grid-column')).toBe('2')
       expect(base('.cal-client-soleil .cal-segmente', 'grid-row')).toBe('1 / span 2')
+    } finally { sortir() }
+  })
+
+  it('L93 — ordinateur : les crêtes de la maquette (jamais celles du téléphone, ni coupées), le conseil à x 600 sur 1440', async () => {
+    const { base, bureau, sortir } = await monter()
+    try {
+      expect([base('.cal-client-decor-bureau', 'display'), bureau('.cal-client-decor-bureau', 'display'), bureau('.cal-client-decor-tel', 'display')])
+        .toEqual(['none', 'inline', 'none'])
+      expect(bureau('.cal-client-decor-sol', 'overflow')).toBe('visible')
+      expect(bureau('.cal-client-geste', 'left')).toBe('41.667%')
     } finally { sortir() }
   })
 

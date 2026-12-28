@@ -31,7 +31,7 @@ import DecorClient from './DecorClient'
     après l'ouverture), pour que la maison entière tienne dans cette zone, avec de l'air, jamais sous une carte.
     Lot 64 (B62-G4-F1) — l'aide « Glissez un doigt » en est : le haut de la zone est son bas MESURÉ, plus un forfait. */
 const PIECES_CLIENT = '[data-testid="client-projet"], [data-testid="client-aide-geste"], [data-testid="client-soleil"], [data-testid="client-tuiles"], [data-testid="cal-vue-client"], [data-testid="client-envoyer-lien"]'
-function margesClient(doc = document) {
+function margesClient(bureau, doc = document) {
   const carte = doc.getElementById('rp9-map')?.getBoundingClientRect()
   const m = { haut: 0, gauche: 0, droite: 0, bas: 0 }
   if (!carte?.width || !carte.height) return m
@@ -42,6 +42,8 @@ function margesClient(doc = document) {
     else if (r.left > carte.left + 0.5 * carte.width && r.top < carte.top + 0.7 * carte.height) m.droite = Math.max(m.droite, carte.right - r.left)
     else if (r.bottom < carte.top + 0.35 * carte.height) m.haut = Math.max(m.haut, r.bottom - carte.top)
   }
+  // L93 (ACAL1838) — la maquette Presentation centre la maison à 612 sur 1440, pas au milieu des 1040 px libres : 184 px gardés à gauche.
+  if (bureau && m.droite) m.gauche = Math.max(m.gauche, 0.1278 * carte.width)
   return m
 }
 
@@ -51,10 +53,10 @@ function margesClient(doc = document) {
     un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas).
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
     une maison haute descend derrière la feuille du bas, son toit reste entier.
-    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,62 du libre, débord du toit en plus).
+    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette (0,77 du libre, débord du toit en plus).
     ACAL1314 — au téléphone, entre 84 et 82 % de la largeur, une maison à murs hauts rétrécit pour montrer son pied au-dessus de la feuille. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.62 } : { largeurMin: 0.82, largeurMax: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.77 } : { largeurMin: 0.82, largeurMax: 0.84 }), get margesPx() { return margesClient(bureau) },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]

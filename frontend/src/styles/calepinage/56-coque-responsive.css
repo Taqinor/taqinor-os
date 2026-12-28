@@ -2896,6 +2896,7 @@
 .cal-client-decor-sol-haut { stop-color: var(--cal-sol-haut); }
 .cal-client-decor-sol-bas { stop-color: var(--cal-sol-bas); }
 /* ACAL1314 — au téléphone la maquette n'a qu'UN arbre, à droite (couronne de 60 px sur 390) ; au bureau les deux de `Presentation`. */
+.cal-client-decor-bureau { display: none; }
 .cal-client-decor-arbre { position: absolute; bottom: 9%; display: block; height: auto; }
 .cal-client-decor-arbre-gauche { display: none; left: 2.4%; width: clamp(140px, 13.7%, 200px); }
 .cal-client-decor-arbre-droit { left: 83%; width: 20.5%; }
@@ -3104,6 +3105,10 @@
   .cal-client-decor-soleil { --cal-soleil-haut: 16.7%; left: var(--cal-soleil-x, 75.7%); }
   .cal-client-decor-arbre-gauche { display: block; bottom: 16%; }
   .cal-client-decor-arbre-droit { left: 67.8%; bottom: 19.5%; width: 9.65%; }
+  /* L93 — collines et arbres aux cotes de la maquette Presentation : crêtes à 600 et 650, couronnes à 610 et 622 sur 900 (tronc court). */
+  .cal-client-decor-sol { overflow: visible; } .cal-client-decor-tel { display: none; } .cal-client-decor-bureau { display: inline; }
+  .cal-client-decor-arbre { overflow: visible; } .cal-client-decor-arbre circle { cy: 60.9px; } .cal-client-decor-arbre .cal-client-decor-tronc { x: 36.7px; width: 6.6px; }
+  .cal-client-decor-arbre-gauche .cal-client-decor-ombre { cx: 47.3px; cy: 114.4px; rx: 38.9px; ry: 8.9px; } .cal-client-decor-arbre-droit .cal-client-decor-ombre { cx: 36.5px; cy: 115.5px; rx: 40px; ry: 9.2px; }
   .cal-tel:not(.cal-tel-releve) { position: relative; }
   .cal-tel:not(.cal-tel-releve) .cal-client-scene { position: absolute; inset: 0; height: auto; }
   .cal-client-pastille { bottom: 132px; }
@@ -3190,7 +3195,7 @@
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-titre { font-size: 1.125rem; }
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-puce-ligne { font-size: 0.8125rem; }
   .cal-coque .cal-client-pastille.cal-client-geste {
-    top: 34px; left: 50%; transform: translateX(-50%); height: 36px; gap: 8px; padding: 0 14px; border-radius: 18px; font-size: 0.8125rem;
+    top: 34px; left: 41.667%; height: 36px; gap: 8px; padding: 0 14px; border-radius: 18px; font-size: 0.8125rem;
   }
   /* La carte héros, à droite : 372 de large, le chiffre à 72 px. */
   :is(.cal-coque[data-presentation='1'], .cal-tel:not(.cal-tel-releve)) .cal-client-marine-bloc {
