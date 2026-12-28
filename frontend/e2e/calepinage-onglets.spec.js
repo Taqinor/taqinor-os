@@ -302,6 +302,13 @@ test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => 
   await page.route(`**${API}/calepinages/${pose}/design-context/`, (route) => repondreEnModifiant(route, (corps) => ({
     ...corps, calepinage: { ...corps.calepinage, devis_lie: { id: 1, reference: 'DEV-ACAL2181', statut: 'brouillon', version: 1 } },
   })))
+  // L93J-3 (3987c22dfc) — quand la liste lue ne demande rien, le bouton dit « Devis à jour ». Ce devis est simulé : la liste le demande donc
+  // aussi, sinon le libellé dépendait de laquelle des deux lectures arrivait la première.
+  await page.route(`**${API}/calepinages/${pose}/pret-a-envoyer/**`, (route) => repondreEnModifiant(route, (corps) => ({
+    ...corps, nombre_a_regler: (corps.nombre_a_regler ?? 0) + 1, controles: [...corps.controles.filter((c) => c.code !== 'conception_perimee'),
+      { code: 'conception_perimee', libelle: 'Conception du devis', etat: 'a_regler', valeur_texte: 'Le devis ne porte pas cette pose', cause: '', geste: 'Resynchroniser le devis',
+        cible: { etape: 'documents', onglet: 'documents', champ: '' }, seuil_source: null, points: [] }],
+  })))
   for (const largeur of [1440, 1280]) {
     await page.setViewportSize({ width: largeur, height: 900 })
     for (const [id, signe] of [[vide, 'cal-devis-refus-connu-haut'], [pose, 'Resynchroniser le devis']]) {
