@@ -16,7 +16,7 @@ import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 import {
   LISTE, lead, LEADS, PERMISSIONS, monter, attendreLead, attendreCarte,
   VUE_LISTE_, barreMasse, coche, colonne, installerCadreLeadsPage,
-  menuCarte, servir, ouvrirListeEtCocher,
+  menuCarte, servir, ouvrirListeEtCocher, suivreEcouteursClavier,
 } from '../../../test/leadsPageHarness'
 import { dnd } from '../../../test/dndCapte'
 
@@ -113,16 +113,7 @@ describe('LeadsPage — barre d\'actions en masse', () => {
   })
 
   it('Échap ferme la barre, et ses écouteurs clavier sont tous retirés', async () => {
-    const actifs = new Set()
-    const { addEventListener, removeEventListener } = window
-    const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
-      if (type === 'keydown') actifs.add(fn)
-      addEventListener.call(window, type, fn, opts)
-    })
-    const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
-      if (type === 'keydown') actifs.delete(fn)
-      removeEventListener.call(window, type, fn, opts)
-    })
+    const { actifs, rendre } = suivreEcouteursClavier()
     try {
       const { unmount } = await ouvrirListeEtCocher('Alpha')
       fireEvent.keyDown(document.body, { key: 'Enter' })
@@ -134,8 +125,7 @@ describe('LeadsPage — barre d\'actions en masse', () => {
       unmount()
       expect(actifs.size).toBe(0)
     } finally {
-      poser.mockRestore()
-      oter.mockRestore()
+      rendre()
     }
   })
 

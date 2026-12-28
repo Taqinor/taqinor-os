@@ -106,3 +106,19 @@ export function installerCadreLeadsPage() {
     localStorage.clear()
   })
 }
+
+// Les écouteurs clavier posés sur `window` et pas encore retirés ; `rendre` remet les vraies méthodes.
+export function suivreEcouteursClavier() {
+  const actifs = new Set()
+  const { addEventListener, removeEventListener } = window
+  const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
+    if (type === 'keydown') actifs.add(fn)
+    addEventListener.call(window, type, fn, opts)
+  })
+  const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
+    if (type === 'keydown') actifs.delete(fn)
+    removeEventListener.call(window, type, fn, opts)
+  })
+  const rendre = () => { poser.mockRestore(); oter.mockRestore() }
+  return { actifs, rendre }
+}

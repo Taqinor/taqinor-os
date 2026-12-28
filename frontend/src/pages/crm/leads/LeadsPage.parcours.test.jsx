@@ -26,7 +26,7 @@ import {
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
 import {
   LISTE, lead, LEADS, PERMISSIONS, params, monter, attendreLead, attendreCarte,
-  VUE_LISTE_, colonne, installerCadreLeadsPage,
+  VUE_LISTE_, colonne, installerCadreLeadsPage, suivreEcouteursClavier,
   menuCarte, servir, 
 } from '../../../test/leadsPageHarness'
 
@@ -780,16 +780,7 @@ describe('LeadsPage — habillage du board', () => {
   })
 
   it('Échap sort du plein écran ; son écouteur n\'existe que dans ce mode', async () => {
-    const actifs = new Set()
-    const { addEventListener, removeEventListener } = window
-    const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
-      if (type === 'keydown') actifs.add(fn)
-      addEventListener.call(window, type, fn, opts)
-    })
-    const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
-      if (type === 'keydown') actifs.delete(fn)
-      removeEventListener.call(window, type, fn, opts)
-    })
+    const { actifs, rendre } = suivreEcouteursClavier()
     try {
       monter()
       await attendreCarte('Alpha')
@@ -804,8 +795,7 @@ describe('LeadsPage — habillage du board', () => {
       expect(localStorage.getItem(PLEIN)).toBe('0')
       expect(actifs.size).toBe(auRepos)
     } finally {
-      poser.mockRestore()
-      oter.mockRestore()
+      rendre()
     }
   })
 
