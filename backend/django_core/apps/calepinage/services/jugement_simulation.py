@@ -28,7 +28,7 @@ import threading
 from celery.exceptions import SoftTimeLimitExceeded
 from django.db import transaction
 
-from .fraicheur import NATURE_SIMULATION_PERIMEE, avec_nature
+from .fraicheur import avec_nature
 
 logger = logging.getLogger(__name__)
 
@@ -107,11 +107,10 @@ def ranger_nature(calepinage, nature):
     return True
 
 
-def jugee_perimee(jugement, cle):
-    """La colonne dit-elle « périmée » pour ce que ``cle`` désigne ? Un verdict « à jour » ne rend jamais la ligne
-    « à jour » : il lève seulement un ancien « périmée »."""
-    return (isinstance(jugement, dict) and jugement.get('cle') == cle
-            and jugement.get('nature') == NATURE_SIMULATION_PERIMEE)
+def nature_jugee(jugement, cle):
+    """La nature que la colonne porte pour ce que ``cle`` désigne, ``None`` sans verdict sur ce contenu. Un verdict
+    « à jour » ne rend jamais la ligne « à jour » : il lève un ancien « périmée » et un doute sur la pose rangée."""
+    return jugement.get('nature') if isinstance(jugement, dict) and jugement.get('cle') == cle else None
 
 
 def _nature_du_jour(calepinage):
