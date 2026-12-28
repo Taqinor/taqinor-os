@@ -738,21 +738,18 @@ def file_du_cockpit(company, user, *, owner=None, today=None):
         lead_id__in=leads_visibles(user, company).values('id'))
     if owner:
         faites = faites.filter(lead__owner_id=owner)
-    file = {
-        'maintenant': relance_etapes_dues(
-            company, user, scope='all', owner=owner, today=today).count(),
-        'demain': relance_etapes_dues(
-            company, user, scope='tomorrow', owner=owner,
-            today=today).count(),
-        'semaine': relance_etapes_dues(
-            company, user, scope='week', owner=owner, today=today).count(),
-        'traitees_aujourdhui': faites.count(),
-    }
+    maintenant, demain, semaine = (
+        relance_etapes_dues(
+            company, user, scope=scope, owner=owner, today=today).count()
+        for scope in ('all', 'tomorrow', 'week'))
+    traitees = faites.count()
     # L5S-069 — « 7 faites, 5 restantes » et le compte de demain : les mêmes
     # comptes, sous les noms que l'écran dit (une note n'est pas une étape).
-    file.update(faites_aujourdhui=file['traitees_aujourdhui'],
-                restantes=file['maintenant'], suite_demain=file['demain'])
-    return file
+    return {
+        'maintenant': maintenant, 'demain': demain, 'semaine': semaine,
+        'traitees_aujourdhui': traitees, 'faites_aujourdhui': traitees,
+        'restantes': maintenant, 'suite_demain': demain,
+    }
 
 
 #: MRY30 — le statut VIRTUEL du suivi : « en retard » n'existe pas en base
