@@ -14,9 +14,11 @@ octet-identiques hors l'id cité — même clé de champ, même texte, même cod
 Run :
     python manage.py test apps.calepinage.tests.test_acal_oracle_inter_societes -v2
 """
+import re
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -24,9 +26,10 @@ from rest_framework_simplejwt.tokens import AccessToken
 from apps.calepinage.models import Calepinage
 from apps.crm.models import Client, Lead
 from apps.roles.models import Role
-from apps.roles.permissions_registre import DIRECTEUR_PERMISSIONS
+from apps.roles.permissions_registre import (
+    COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS, TECHNICIEN_PERMISSIONS)
 from apps.stock.models import Produit
-from apps.ventes.models import Devis
+from apps.ventes.models import Devis, ShareLink
 from authentication.models import Company
 
 User = get_user_model()
@@ -229,3 +232,94 @@ class OracleInterSocietesTest(TestCase):
                         self.produit_voisin.pk, statut=404)
         self.assertEqual(_champs(r.data), ['module_produit'])
         self.assertEqual(self._instantane(), avant)
+
+
+def _routes_a_objet(prefixe):
+    """``(chemin avec « {pk} », méthodes)`` de chaque route à identifiant sous ``prefixe``,
+    lues au routeur : une route ajoutée demain est jugée sans toucher à ce test."""
+    from django.urls import get_resolver
+
+    def feuilles(motifs, avant=''):
+        for motif in motifs:
+            chemin = avant + str(motif.pattern)
+            if hasattr(motif, 'url_patterns'):
+                yield from feuilles(motif.url_patterns, chemin)
+            else:
+                yield chemin, getattr(motif.callback, 'actions', None)
+    for chemin, actions in feuilles(get_resolver().url_patterns):
+        brut = chemin.replace('^', '').replace('$', '').replace('\\', '')
+        if not actions or not brut.startswith(prefixe) or 'format' in brut or '(?P<pk>' not in brut:
+            continue
+        brut = brut.replace('(?P<pk>[^/.]+)', '{pk}')
+        yield '/' + re.sub(r'\(\?P<\w+>[^)]*\)', '1', brut), sorted(m for m in actions if m != 'head')
+
+
+class DeuxSocietesQuatreRolesTest(TestCase):
+    """ACAL1254, essai (1) — aucun rôle de la société B n'atteint un calepinage, un lead ou un
+    devis de la société A, par aucune route ni méthode : 404, ou le refus de droit que ce rôle
+    reçoit aussi pour un dossier qui n'existe pas. Les listes de B n'en montrent aucun."""
+
+    LISTES = ('/api/django/calepinage/calepinages/', '/api/django/crm/leads/', '/api/django/ventes/devis/')
+
+    def setUp(self):
+        self.a = Company.objects.create(nom='ACAL1254 A', slug='acal1254-a')
+        self.b = Company.objects.create(nom='ACAL1254 B', slug='acal1254-b')
+        lead = Lead.objects.create(company=self.a, nom='Lead 1254 A')
+        client = Client.objects.create(company=self.a, nom='Client 1254 A')
+        devis = Devis.objects.create(company=self.a, client=client, lead=lead, reference='DEV-ACAL1254-A')
+        cal = Calepinage.objects.create(company=self.a, lead_id=lead.pk, devis=devis, titre='Villa 1254 A')
+        self.objets = dict(zip(self.LISTES, (cal.pk, lead.pk, devis.pk)))
+
+    def _api(self, societe, nom, permissions):
+        role = Role.objects.create(company=societe, nom=nom, permissions=list(permissions))
+        user = User.objects.create_user(username=f'acal1254_{societe.pk}_{role.pk}', password='x',
+                                        company=societe, role=role)
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def test_aucun_role_de_b_n_atteint_un_dossier_de_a(self):
+        ecarts, joues = [], 0
+        for nom, permissions in (('Directeur', DIRECTEUR_PERMISSIONS), ('Commercial', COMMERCIAL_PERMISSIONS),
+                                 ('Commercial responsable', COMMERCIAL_RESP_PERMISSIONS),
+                                 ('Technicien', TECHNICIEN_PERMISSIONS)):
+            api = self._api(self.b, nom, permissions)
+            for liste, pk in self.objets.items():
+                servie = api.get(liste)
+                if servie.status_code == 200:
+                    self.assertEqual(servie.data['count'] if 'count' in servie.data else len(servie.data), 0, liste)
+                else:
+                    self.assertEqual((nom, servie.status_code), ('Technicien', 403), liste)
+                for chemin, methodes in _routes_a_objet(liste[1:]):
+                    for methode in methodes:
+                        joues += 1
+                        vu = self._statut(api, methode, chemin, pk)
+                        # Un refus autre que 404 n'est admis que s'il ne dit rien du dossier de A.
+                        if vu != 404 and (vu != 403 or self._statut(api, methode, chemin, ABSENT) != 403):
+                            ecarts.append((nom, methode, chemin, vu))
+        self.assertEqual(ecarts, [])
+        self.assertGreater(joues, 1000)  # la liste des routes n'est jamais vide par accident
+
+    def test_le_lien_de_partage_de_a_se_lit_par_son_seul_jeton(self):
+        """Sans compte comme avec un compte de B : la même proposition ; un jeton voisin ⇒ 404."""
+        devis_id = self.objets[self.LISTES[2]]
+        lignes = Devis.objects.get(pk=devis_id).lignes
+        for nom, quantite in (('Panneau 550W', 10), ('Onduleur réseau 5kW Monophasé', 1)):
+            produit = Produit.objects.create(company=self.a, nom=nom, sku=f'ACAL1254-{quantite}', quantite_stock=50,
+                                             prix_achat=Decimal('1'), prix_vente=Decimal('1000'))
+            lignes.create(produit=produit, designation=nom, quantite=Decimal(quantite), prix_unitaire=Decimal('1000'))
+        Devis.objects.filter(pk=devis_id).update(statut='envoye')
+        lien = ShareLink.objects.create(company=self.a, devis_id=devis_id)
+        url = '/api/django/public/proposal/{}/data/'
+        for api in (APIClient(), self._api(self.b, 'Directeur', DIRECTEUR_PERMISSIONS)):
+            servie = api.get(url.format(lien.token))
+            self.assertEqual(servie.status_code, 200, servie.data)
+            self.assertIn('DEV-ACAL1254-A', str(servie.data))
+            self.assertEqual(api.get(url.format(f'{lien.token}x')).status_code, 404)
+
+    @staticmethod
+    def _statut(api, methode, chemin, pk):
+        with transaction.atomic():
+            statut = getattr(api, methode)(chemin.format(pk=pk), {}, format='json').status_code
+            transaction.set_rollback(True)
+        return statut
