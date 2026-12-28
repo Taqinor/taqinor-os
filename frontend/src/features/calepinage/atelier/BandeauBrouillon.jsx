@@ -57,11 +57,11 @@ export default function BandeauBrouillon({ brouillon, nom = '', onReprendre, onE
         <button type="button" onClick={onReprendre} data-testid="cal-brouillon-reprendre"
           className="cal-brouillon-bouton inline-flex items-center gap-2 border border-brass-400 px-5 py-3 text-base font-bold text-primary-text">
           {/* Téléphone (cycle 108) — la date du brouillon se lit dans le titre du bandeau, jamais sur le bouton. */}
-          Reprendre {long(perime ? 'mon brouillon sur la nouvelle version' : 'le brouillon')}
+          <span>Reprendre {long(perime ? 'mon brouillon sur la nouvelle version' : 'le brouillon')}</span>
         </button>
         <button type="button" onClick={onEffacer} data-testid="cal-brouillon-ignorer"
           className="cal-brouillon-bouton inline-flex items-center gap-2 px-3 py-2 text-sm font-semibold text-muted-foreground sm:px-5 sm:py-3 sm:text-base">
-          Effacer {long('ce brouillon')}
+          <span>Effacer {long('ce brouillon')}</span>
         </button>
       </div>
     </div>

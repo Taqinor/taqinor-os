@@ -285,12 +285,13 @@ p.cal-res-sourdine > .cal-res-lien { margin-block: -13px; }
 .cal-resinc-colonne { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .cal-resinc-plafond { min-height: 340px; padding: 26px 28px 24px; gap: 0; }
 .cal-resinc-plafond-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 26px; box-sizing: border-box; padding: 0 10px;
-  border-radius: 13px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
+.cal-resinc-pilule-plafond { display: inline-flex; align-items: center; gap: 6px; height: 28px; box-sizing: border-box; padding: 0 10px;
+  border-radius: 14px; font-size: 12px; font-weight: 600; color: var(--color-brass-200);
   background: color-mix(in oklch, var(--cal-action) 16%, transparent);
   border: 1px solid color-mix(in oklch, var(--cal-action) 40%, transparent); }
-.cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: center; height: 58px; margin-top: 10px; }
-.cal-resinc-plafond .cal-gros-n { line-height: 58px; }
+.cal-resinc-plafond .cal-res-tuile-valeur { display: flex; align-items: flex-start; height: 58px; margin-top: 10px; }
+.cal-resinc-plafond .cal-gros-n { line-height: 58px; letter-spacing: -0.025em; }
+.cal-resinc-plafond .cal-gros-sep { width: 0.16em; vertical-align: top; } /* sinon sa boîte, posée sur la ligne de base, descend tout le chiffre de 10 px */
 .cal-resinc-phrase { font-size: 14px; line-height: 1.5; margin: 14px 0 0; max-width: 430px; color: var(--color-lune); }
 .cal-resinc-progres { margin-top: auto; padding-top: 16px; }
 .cal-resinc-progres-tete { display: flex; align-items: baseline; justify-content: space-between; }
