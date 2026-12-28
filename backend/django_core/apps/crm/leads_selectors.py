@@ -186,6 +186,21 @@ def leads_sla_depasse(company, now=None, seuil_heures=None):
     ).order_by('date_creation')
 
 
+def resume_leads_sla(qs, limite):
+    """L5F-278 — ``(ids, lignes)`` d'un queryset de leads hors délai déjà
+    filtré et trié : tous les ids, et ``{id, nom, date_creation}`` pour les
+    ``limite`` premiers. Une seule requête, aucune fiche chargée ; ``nom`` et
+    ``date_creation`` sortent comme dans ``LeadSerializer``."""
+    from rest_framework.serializers import DateTimeField
+
+    lus = list(qs.select_related(None).prefetch_related(None).values_list(
+        'pk', 'nom', 'date_creation'))
+    formater = DateTimeField().to_representation
+    lignes = [{'id': pk, 'nom': nom, 'date_creation': formater(cree)}
+              for pk, nom, cree in lus[:limite]]
+    return [pk for pk, _, _ in lus], lignes
+
+
 # QW4 — Rappels demandés (contact_preference=phone_ok) non actionnés ─────────
 
 #: N2 — la fenêtre sur laquelle court le SLA d'un RAPPEL demandé : un rappel

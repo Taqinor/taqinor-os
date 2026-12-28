@@ -1623,7 +1623,7 @@ class ForecastEntry(TenantModel):
         related_name='forecast_entry')
     categorie = models.CharField(
         max_length=12, choices=Categorie.choices, default=Categorie.PIPELINE)
-    # Vide = repli sur le devis actif le plus récent du lead, sinon
+    # Vide = repli sur le devis retenu du lead, sinon
     # `Lead.montant_estime` (voir la propriété `montant_effectif`).
     montant_prevu = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True,
@@ -1645,14 +1645,14 @@ class ForecastEntry(TenantModel):
     @property
     def montant_effectif(self):
         """Montant retenu pour l'agrégation forecast : ``montant_prevu`` posé
-        explicitement, sinon le devis ACTIF le plus récent du lead, sinon
-        ``Lead.montant_estime`` (XSAL7), sinon zéro."""
+        explicitement, sinon le devis RETENU du lead (L5F-284,
+        ``devis_retenu``), sinon ``Lead.montant_estime`` (XSAL7), sinon zéro."""
         from decimal import Decimal
         if self.montant_prevu is not None:
             return self.montant_prevu
         try:
-            devis = self.lead.devis.filter(is_active=True).order_by(
-                '-date_creation').first()
+            from .devis_retenu import devis_retenu_du_lead
+            devis = devis_retenu_du_lead(self.lead)
             if devis is not None:
                 return devis.total_ttc
         except Exception:

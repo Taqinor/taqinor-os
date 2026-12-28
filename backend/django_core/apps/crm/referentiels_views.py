@@ -1,6 +1,7 @@
 """Référentiels du CRM (Paramètres → CRM) : étiquettes, motifs de perte et
 canaux, avec leurs valeurs de départ et leurs fonctions de renommage (L5F-037)
 et liste des employés assignables (L5F-040), venus de ``views.py``."""
+from django.db.models import F
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.parsers import JSONParser
@@ -193,7 +194,8 @@ def _renommer_motif_sur_leads(company, ancien, nouveau, user):
                                     motif_perte__iexact=ancien):
         activity.log_bulk_change(lead, user, 'motif_perte',
                                  lead.motif_perte, nouveau)
-        Lead.objects.filter(pk=lead.pk).update(motif_perte=nouveau)
+        Lead.objects.filter(pk=lead.pk).update(
+            motif_perte=nouveau, lock_version=F('lock_version') + 1)
 
 
 def _renommer_tag_sur_leads(company, ancien, nouveau, user):
@@ -212,7 +214,8 @@ def _renommer_tag_sur_leads(company, ancien, nouveau, user):
                     for j in jetons if j]
         valeur = ', '.join(nouveaux)[:500]
         activity.log_bulk_change(lead, user, 'tags', lead.tags, valeur)
-        Lead.objects.filter(pk=lead.pk).update(tags=valeur)
+        Lead.objects.filter(pk=lead.pk).update(
+            tags=valeur, lock_version=F('lock_version') + 1)
 
 
 def seed_motifs_perte(company):

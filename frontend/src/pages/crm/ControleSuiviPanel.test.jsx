@@ -100,6 +100,18 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     expect(screen.getByRole('heading', { name: /Contrôle du suivi/ })).toBeInTheDocument()
   })
 
+  it.each([
+    ['une portée réduite', verdictAvec({ du: 3 })],
+    ['une portée large', verdictAvec({ du: 393 })],
+  ])('l’en-tête ne promet pas les mêmes chiffres à tous : %s', async (_portee, verdict) => {
+    crmApi.getControleSuivi.mockResolvedValue(variante({ verdict }))
+    monter()
+    await attendreVerdict()
+    expect(screen.getByTestId('controle-suivi-panel'))
+      .toHaveTextContent('Les chiffres portent sur les dossiers que votre compte peut voir.')
+    expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
+  })
+
   it('`rafraichir` (la file voisine vient d’écrire) relit le serveur, même période, même commercial', async () => {
     window.localStorage.setItem(CLE_DETAIL, JSON.stringify(true))
     const bloc = (n) => (

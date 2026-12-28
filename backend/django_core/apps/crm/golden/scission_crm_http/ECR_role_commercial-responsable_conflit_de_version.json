@@ -299,6 +299,13 @@
    "whatsapp_normalise": "662000007",
    "whatsapp_opt_in": null
   },
+  "champs_changes": [
+   {
+    "champ": "ville",
+    "libelle": "Ville",
+    "valeur_actuelle": "Rabat"
+   }
+  ],
   "code": "conflit_version",
   "detail": "Cet enregistrement a été modifié par quelqu'un d'autre depuis son ouverture. Rechargez-le avant d'enregistrer.",
   "error": {
