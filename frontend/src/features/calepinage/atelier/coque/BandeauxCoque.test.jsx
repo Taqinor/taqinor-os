@@ -22,7 +22,7 @@ import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 import BarreProjet from './BarreProjet'
-import BoutonDevis from '../../BoutonDevis'
+import BoutonDevis, { ApercuResync } from '../../BoutonDevis'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -1792,5 +1792,16 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
       fireEvent.pointerDown(container.querySelector('nav'))
       expect(corps.style.marginTop).toBe('')
     } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L93F-7 (ACAL935) — devis envoyé à quantité tapée : le refus se lit seul, sans annoncer de version', () => {
+  it('le refus nomme « Quantité », aucun bouton « Créer la version »', () => {
+    const detail = 'Ce devis chiffre 10 panneaux, le calepinage en pose 12 : corrigez le champ « Quantité ».'
+    const apercu = { statut: 'envoye', reference: 'DEV-1', version_creee: null, changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } }
+    render(<MemoryRouter><ApercuResync apercu={apercu} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('Devis DEV-1 — Ce devis a déjà été envoyé : il ne change pas, et aucune version ne sera créée.')
+    expect(screen.getByTestId('cal-devis-resync-refus')).toHaveTextContent('« Quantité »')
+    expect(screen.queryByTestId('cal-devis-resync-confirmer')).toBeNull()
   })
 })
