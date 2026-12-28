@@ -716,6 +716,11 @@ def _coupe_demandee(request):
     return limite, apres, canal
 
 
+def ligne_servie(ligne, groupe, etape):
+    """La ligne sérialisée, telle que la file la sert."""
+    return {**ligne, 'groupe': groupe, 'promis_le': _promis_le(etape)}
+
+
 def lire_la_file(qs, serialiser, request, exemples):
     """``(réponse, (rangées, calendrier))`` de la file ``qs``. Les rangées et
     ``count`` sont ceux de la file ENTIÈRE ; ``canal`` puis ``limite`` ne
@@ -747,8 +752,7 @@ def lire_la_file(qs, serialiser, request, exemples):
         lignes = {ligne['id']: ligne for ligne in serialiser(
             [e for _g, e in voulues], many=True).data}
     reponse = {'count': len(rangees), 'results': ([] if apres else exemples) + [
-        {**lignes[e.pk], 'groupe': g, 'promis_le': _promis_le(e)}
-        for g, e in voulues]}
+        ligne_servie(lignes[e.pk], g, e) for g, e in voulues]}
     if limite is not None:
         reponse['curseur_suivant'] = suite
     return reponse, (rangees, calendrier)

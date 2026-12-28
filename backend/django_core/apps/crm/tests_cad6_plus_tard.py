@@ -199,7 +199,7 @@ class ContratPartageTests(_Base):
         resp = self._plus_tard()
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche'}, attendu)
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
         # La prochaine touche annoncée EST la même, à la date convenue.
         self.assertEqual(resp.data['prochaine_touche']['due_date'],
                          DATE_CONVENUE)

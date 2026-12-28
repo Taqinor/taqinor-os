@@ -1205,5 +1205,31 @@
         }
       ]
     }
+  },
+  "ajout_l5s075_fiche_rendue": {
+    "pourquoi": "Après un geste, l'écran met la file à jour sans la relire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|annuler|piece-recue>/?owner=<id facultatif>",
+    "regle": "La réponse d'un geste réussi porte `file` pour la SEULE fiche touchée : retirer `lignes_retirees` (identifiants d'étape), puis insérer chaque `lignes_ajoutees[].ligne`, dans l'ordre reçu, juste après la ligne `apres` (null : en tête) : on obtient la liste de `?scope=all`. `comptes` = `count` plus le bloc `file` de cette liste. `file` est absent d'un refus, et si sa lecture échoue (le geste reste acquis : relire la file).",
+    "exemple": {
+      "file": {
+        "lignes_retirees": [
+          418
+        ],
+        "lignes_ajoutees": [
+          {
+            "apres": 402,
+            "ligne": {
+              "id": 431,
+              "lead": 1490,
+              "groupe": "des_maintenant",
+              "promis_le": null
+            }
+          }
+        ],
+        "comptes": {
+          "count": 12
+        }
+      }
+    }
   }
 }

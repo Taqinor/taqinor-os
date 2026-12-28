@@ -32,7 +32,7 @@ from .controle_suivi import SEGMENTS_ADMIS
 from core.exemple_ouverture import fermee, lead_ouvert
 from .exemple_views import ExempleDansLeSuivi
 from .geste_touche import (
-    _parse_rappel, appliquer_report, controler_echeance, controler_fait,
+    FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
     controler_reponse, executer_fait, executer_reponse, refus_deja_traitee,
     refus_mode_report,
@@ -233,8 +233,8 @@ def _prochaine_touche_publique(etape):
 @extend_schema_view(list=extend_schema(parameters=[sd.param_entier_ou_vide('lead', 'Identifiant du lead.'),
                                                    sd.param_entier_ou_vide('owner', 'Identifiant du responsable.'),
                                                    sd.P_SCOPE, *file_suivi.PARAMETRES], responses=sd.OBJ))
-class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixins.ListModelMixin,
-                          viewsets.GenericViewSet):
+class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin,
+                          mixins.ListModelMixin, viewsets.GenericViewSet):
     """Étapes de plan de relance structuré (``RelanceEtape``). AUCUNE création/
     édition brute exposée : les étapes sont matérialisées UNIQUEMENT par
     ``LeadViewSet.initialiser_relance`` (jamais un POST/PUT client direct) —

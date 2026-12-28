@@ -73,9 +73,15 @@
     "devis_montant": {
       "ttc": "78500.00",
       "options": null
+    },
+    "file": {
+      "lignes_retirees": [418],
+      "lignes_ajoutees": [],
+      "comptes": {"count": 12}
     }
   },
   "notes": {
+    "file": "L5S-075 — le bloc décrit par `ajout_l5s075_fiche_rendue` de `relance_etape_v2` (`comptes` abrégé ici).",
     "corps": "multipart (avec fichier) ou JSON : `type_piece` (`facture` | `adresse` | `localisation`, OBLIGATOIRE), `fichier` (facultatif), `note` (facultative).",
     "erreurs": "400 `{\"erreurs\": {champ: message}}` — `type_piece` (pièce inconnue ou absente), `etape` (touche déjà traitée), `fichier` (pièce jointe refusée par le magasin) : le message NOMME le champ.",
     "permissions": "`IsResponsableOrAdmin` (le geste ÉCRIT).",
