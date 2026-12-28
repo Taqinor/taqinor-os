@@ -1980,3 +1980,15 @@ Directeur avant fusion (239, 228, 224 vus). Cochées : L5S-224, 242, 244 (la rai
 - [ ] **L5S-261** (test fragile, ancien) `RelancesSuiviPage.test.jsx:554` attend 10 h 42 et reçoit 09 h 42 sur un
   poste dont Node porte la base de fuseaux 2025b (Maroc en GMT) : le test dépend de la base du poste. **Fini quand** :
   le test fixe son fuseau ou compare à l'heure calculée par la même fonction, et passe sur les deux bases.
+
+## 28/12 : retard en jours ouvrés, un seul nom et une seule règle pour les deux sessions CRM
+
+- [ ] **L5S-262** (lot SS23, PR serveur 3 ; convenu avec la session fiche) Servir `jours_ouvres_retard` : (a) sur
+  chaque étape (`RelanceEtapeSerializer` : relance-etapes, suivi, file du cockpit) ; (b) par un sélecteur
+  `jours_ouvres_retard_par_lead(leads)` que le sérialiseur de liste de la fiche appellera (voie A : la fiche branche
+  l'appelant dans son lot, après notre PR). Règle (choix de la session suivi, non tranché par le fondateur) : jours
+  ouvrés de la société, congés du responsable déduits (`_jours_comptes`), depuis la plus ancienne échéance dépassée de
+  la fiche, étape ouverte OU date de relance manuelle passée ; 0 si rien n'est dépassé. Les mesures du contrôle
+  restent sur les seules étapes. **Fini quand** : tests serveur (étape échue, rappel manuel seul, les deux, congé,
+  week-end, autre société) ; budget : deux requêtes pour une page de 50 leads, zéro par ligne ; la pastille « N j » de
+  la ligne du suivi lit ce champ (L5S-228 se coche alors).
