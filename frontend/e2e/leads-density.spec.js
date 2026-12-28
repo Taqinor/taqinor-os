@@ -62,7 +62,7 @@ const PX = 4
 // captures-liste/LISEZ-MOI.md). Maquette : docs/audits/l5-crm-fiche/maquette/
 // maquette.html (branche claude/loving-mclaren-fe7288), colonnes mises à la
 // largeur de l'écran (204 px, menu de l'ERP gardé). Les titres des tests gardent
-// leurs anciens nombres (7+, 5+) : les planchers en vigueur sont ceux-ci.
+// planchers en vigueur (les titres des tests les disent).
 //
 // Carte la plus haute de la maquette à 1440×900 (nom sur trois lignes, ville sur
 // deux, action et devis) ; la tolérance PX s'y ajoute.
@@ -70,6 +70,12 @@ const CARTE_MAX = 160
 // Cartes par colonne : hauteur offerte dans la coque de l'ERP divisée par la
 // carte la plus haute de la maquette à la même taille de fenêtre (160 px à
 // 1440×900, 152 px à 1280×720, gouttière de 8 px).
+// Chrome vertical de la vue « Par étape » dans la maquette seule (sans coque
+// de l'ERP), à 1440×900 : 261 px.
+const CHROME_MAQUETTE = 261
+// En-tête de l'ERP gardé autour de la maquette (décision du 28/12) : 52 px de
+// hauteur minimale + 1 px de filet (`.header`, styles/deploy/02-coquille.css).
+const ENTETE_ERP = 53
 const CARTES_MIN_1440 = 3
 const CARTES_MIN_1280 = 2
 // Liste compacte : une ligne à un rang fait 34 px (styles/lead/24-liste.css,
@@ -175,7 +181,7 @@ async function mesurerKanban(page) {
 test.describe('APX8 — densité, viewport de référence 1440×900', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('le board kanban tient 7+ cartes par étape, avec un chrome repris', async ({ page }, info) => {
+  test('le board kanban tient au moins 3 cartes par étape, avec un chrome borné', async ({ page }, info) => {
     await ouvrirLeads(page, 'kanban')
     const m = await mesurerKanban(page)
 
@@ -192,6 +198,8 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     // (b) LA promesse du fondateur : « on voit beaucoup de leads d'un coup ».
     expect(m.capacite, 'cartes visibles par étape en 1440×900').toBeGreaterThanOrEqual(CARTES_MIN_1440)
 
+    // Plafond CALCULÉ, pas mesuré (décision du 28/12 : la coque de l'ERP est
+    // gardée autour de l'écran de la maquette) : CHROME_MAQUETTE + ENTETE_ERP.
     // (c) Le chrome vertical (tout ce qui n'est PAS de la carte) : 286 px
     //     mesurés avant APX3, ~228 px après. C'est un TRIPWIRE anti-retour en
     //     arrière, pas la cible : la hauteur de la rangée de contrôles et celle
@@ -202,8 +210,8 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     //     c'est (b) : la capacité, qui dépend du chrome ET de la carte.
     const chrome = Math.round(m.premiereCarteY + (900 - m.basBoard))
     noter(info, 'chrome vertical (px)', chrome)
-    expect(chrome, 'le chrome vertical du board ne revient jamais à ses 286 px d’avant')
-      .toBeLessThan(286)
+    expect(chrome, 'le chrome vertical du board : celui de la maquette plus l’en-tête de l’ERP')
+      .toBeLessThanOrEqual(CHROME_MAQUETTE + ENTETE_ERP + PX)
   })
 
   test('les 6 étapes du funnel tiennent d’un regard en plein écran', async ({ page }) => {
@@ -350,7 +358,7 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
 test.describe('APX8 — plancher CI 1280×720', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
 
-  test('5+ cartes par étape même sur le viewport le plus court', async ({ page }, info) => {
+  test('au moins 2 cartes par étape même sur le viewport le plus court', async ({ page }, info) => {
     await ouvrirLeads(page, 'kanban')
     const m = await mesurerKanban(page)
     noter(info, '1280×720 — carte au repos (px)', m.carteMax)
