@@ -201,15 +201,22 @@ export const latestDevisTotal = (lead) => {
 
 export const formatMAD = (n) => sharedFormatMAD(n, { decimals: 0 })
 
-// Tri des leads — ordre fondateur 2026-09-01 : le DÉFAUT est « Plus récent »
-// (le dernier lead arrivé en haut) ; priorité et score deviennent des OPTIONS
-// de tri choisies par l'utilisateur (avant : priorité haute imposée en tête
-// de colonne kanban, même sur un lead ancien).
+// Tri des leads — L5F-164 : la page s'ouvre sur « La plus urgente d'abord »
+// (useFiltresLeads, à la première ouverture seulement). Un tri absent ou
+// inconnu reste « Le plus récent », ordre des vues déjà enregistrées.
 const PRIO_ORDER = { haute: 0, normale: 1, basse: 2 }
 const byDateDesc = (a, b) =>
   new Date(b.date_creation ?? 0) - new Date(a.date_creation ?? 0)
+const nomAffiche = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
 export const LEAD_SORTERS = {
+  // L'ordre d'urgence est posé en amont (pages/crm/leads/vuesLeads.js, par
+  // grouperParUrgence) : ici on garde l'ordre reçu.
+  urgence: () => 0,
   recent: byDateDesc,
+  // La plus grosse facture d'hiver d'abord ; sans facture, à la fin.
+  facture: (a, b) =>
+    (Number(b.facture_hiver) || 0) - (Number(a.facture_hiver) || 0) || byDateDesc(a, b),
+  nom: (a, b) => nomAffiche(a).localeCompare(nomAffiche(b), 'fr') || byDateDesc(a, b),
   ancien: (a, b) => -byDateDesc(a, b),
   priorite: (a, b) =>
     (PRIO_ORDER[a.priorite] ?? 1) - (PRIO_ORDER[b.priorite] ?? 1) ||
@@ -218,7 +225,10 @@ export const LEAD_SORTERS = {
   score: (a, b) => (b.score ?? 0) - (a.score ?? 0) || byDateDesc(a, b),
 }
 export const TRI_OPTIONS = [
-  { value: 'recent', label: 'Plus récent d’abord' },
+  { value: 'urgence', label: 'La plus urgente d’abord' },
+  { value: 'recent', label: 'Le plus récent d’abord' },
+  { value: 'facture', label: 'Facture d’hiver' },
+  { value: 'nom', label: 'Nom' },
   { value: 'ancien', label: 'Plus ancien d’abord' },
   { value: 'priorite', label: 'Priorité haute d’abord' },
   { value: 'score', label: 'Score (chauds d’abord)' },

@@ -90,7 +90,13 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     // déjà fait par l'utilisateur (y compris désactivé) n'est JAMAIS écrasé.
     let hasPersisted = false
     try { hasPersisted = sessionStorage.getItem(FILTERS_KEY) != null } catch { console.warn('LeadsPage (onKey) : échec ignoré (dégradé)') }
-    return (!hasPersisted && roleTier === 'normal') ? { ...loaded, mesLeads: true } : loaded
+    const initiaux = (!hasPersisted && roleTier === 'normal') ? { ...loaded, mesLeads: true } : loaded
+    // L5F-164 — première ouverture seulement : « À traiter », la plus urgente
+    // d'abord. Une adresse, une session ou (plus bas) la vue rang 1 gardent le
+    // leur ; les liens d'équipe ouvrent la liste entière d'une personne.
+    const neuf = !initSource.url && !initSource.session
+      && !searchParams.has('owner') && !searchParams.has('equipe')
+    return neuf ? { ...initiaux, vue: 'a_traiter', tri: 'urgence' } : initiaux
   })
   useEffect(() => {
     try {

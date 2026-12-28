@@ -3,7 +3,7 @@
 import {
   COLD_STAGE, EMPTY_FILTERS, SANS_RESPONSABLE, SIGNED_STAGE, filterLeads,
 } from '../../../features/crm/stages'
-import { GROUPES_URGENCE, groupeUrgence } from './views/groupesUrgence'
+import { GROUPES_URGENCE, groupeUrgence, grouperParUrgence } from './views/groupesUrgence'
 
 export const VUES_URGENCE = [{ cle: 'a_traiter', libelle: 'À traiter' }, ...GROUPES_URGENCE]
 
@@ -16,9 +16,18 @@ export const LISTES = [
   { cle: 'archives', libelle: 'Archivés', filtres: { archived: 'seuls' } },
 ]
 
-export const filtrerLeads = (leads, filters, options) => (
+const retenir = (leads, filters, options) => (
   filterLeads(leads, filters, { ...options, groupeUrgence })
 )
+
+/** Les leads des filtres, dans l'ordre d'urgence quand c'est le tri choisi
+    (les autres tris sont appliqués par les vues). */
+export function filtrerLeads(leads, filters, options) {
+  const retenus = retenir(leads, filters, options)
+  if (filters.tri !== 'urgence') return retenus
+  const { groupes, horsATraiter } = grouperParUrgence(retenus)
+  return [...groupes.flatMap((g) => g.leads), ...horsATraiter]
+}
 
 /** La liste de « Autres listes » que montrent ces filtres, ou undefined. */
 export const listeActive = (filters) => (filters.vue ? undefined : LISTES.find(
@@ -62,7 +71,7 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   const comptes = {}
   if (!complet) return comptes
   const charges = filters.archived ?? 'actifs'
-  const compter = (f) => filtrerLeads(leads, f, { myUsername }).length
+  const compter = (f) => retenir(leads, f, { myUsername }).length
   if (couvre(charges, 'actifs')) {
     for (const { cle } of VUES_URGENCE) comptes[cle] = compter(filtresDeVue(filters, cle))
     comptes.mesLeads = compter({ ...filtresDeVue(filters, 'a_traiter'), mesLeads: true })

@@ -81,3 +81,17 @@ test('quitter une liste pour une vue retire ce que la liste avait posé', () => 
   const f = filtresDeVue(filtresDeListe({ ...EMPTY_FILTERS, q: 'x' }, 'froid'), 'retard')
   assert.deepEqual(f, { ...EMPTY_FILTERS, q: 'x', vue: 'retard' })
 })
+
+test('L5F-164 : le tri « urgence » rend les retards, puis aujourd’hui, rien de prévu, plus tard, puis le reste', () => {
+  const L = (id, champs) => ({ id, stage: NEW_STAGE, date_creation: '2026-01-01', ...champs })
+  const leads = [
+    L(1, { stage: COLD_STAGE }),
+    L(2, { relance_date: '2026-06-20' }),
+    L(3, {}),
+    L(4, { relance_date: '2026-06-12' }),
+    L(5, { relance_date: '2026-06-01', touche_en_retard: true }),
+  ]
+  const ordre = (tri) => filtrerLeads(leads, { ...EMPTY_FILTERS, tri }).map((l) => l.id)
+  assert.deepEqual(ordre('urgence'), [5, 4, 3, 2, 1])
+  assert.deepEqual(ordre('recent'), [1, 2, 3, 4, 5])
+})

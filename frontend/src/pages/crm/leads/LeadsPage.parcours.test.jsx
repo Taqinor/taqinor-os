@@ -86,7 +86,8 @@ describe('LeadsPage — adresse et session', () => {
       expect(params().get('score')).toBe('chaud')
       expect(params().get('view')).toBe('liste')
     })
-    expect([...params().keys()].sort()).toEqual(['q', 'score', 'view'])
+    // L5F-164 — une première ouverture porte « À traiter » et son tri.
+    expect([...params().keys()].sort()).toEqual(['q', 'score', 'tri', 'view', 'vue'])
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Alpha' })).toBeNull())
 
     // Retour sur la page par le menu : adresse nue, la session rend filtre et vue.
@@ -101,6 +102,29 @@ describe('LeadsPage — adresse et session', () => {
     })
     await ouvrirRapides()
     expect(chip(/^Chauds/)).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('L5F-164 : une première ouverture montre « À traiter », la plus urgente d\'abord', async () => {
+    monter()
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+    expect(params().get('tri')).toBe('urgence')
+  })
+
+  it.each([
+    ['un tri déjà en session', () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ tri: 'score' })), '/crm/leads', 'score'],
+    ['un tri dans la vue enregistrée de rang 1', () => crmApi.listSavedViews.mockResolvedValue({
+      data: [{ id: 8, rank: 0, name: 'Ma vue', payload: { filters: { tri: 'ancien' }, view: 'kanban' } }],
+    }), '/crm/leads', 'ancien'],
+    ['une adresse déjà partagée, sans tri', () => {}, '/crm/leads?q=a', null],
+    ['une adresse d\'équipe', () => {}, '/crm/leads?owner=7', null],
+  ])('L5F-164 : %s n\'est pas écrasé', async (_, preparer, url, tri) => {
+    preparer()
+    monter({ url })
+    await waitFor(() => expect(crmApi.listSavedViews).toHaveBeenCalled())
+    // L'adresse se réécrit après 300 ms : on attend qu'elle soit posée.
+    await new Promise((fin) => setTimeout(fin, 600))
+    expect(params().get('tri')).toBe(tri)
+    expect(params().get('vue')).toBeNull()
   })
 
   it('une adresse collée, sans session, rend le même écran et l\'emporte sur la session', async () => {
@@ -1541,6 +1565,8 @@ describe('LeadsPage — « Annuler » après un geste', () => {
   ])('%s : aucun « Annuler », le lead est relu et la carte suit le serveur', async (
     _, depuis, vers, message, confirmer,
   ) => {
+    // L5F-164 — « À traiter » cache Froid et Signé : la liste entière ici.
+    sessionStorage.setItem('taqinor.leads.filters', JSON.stringify(EMPTY_FILTERS))
     crmApi.updateLead.mockImplementation(async (id, corps) => {
       const reponse = poser({ stage: corps.stage })
       poser({ nom: RELU })
@@ -2007,7 +2033,8 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     await userEvent.type(await screen.findByLabelText('Nom de la vue enregistrée'), 'Ma vue froide')
     await userEvent.click(screen.getByRole('button', { name: 'Valider' }))
     await waitFor(() => expect(crmApi.createSavedView).toHaveBeenCalled())
-    expect(vues[0].payload.filters).toEqual({ ...EMPTY_FILTERS, score: 'froid' })
+    expect(vues[0].payload.filters)
+      .toEqual({ ...EMPTY_FILTERS, vue: 'a_traiter', tri: 'urgence', score: 'froid' })
 
     cleanup()
     sessionStorage.clear()

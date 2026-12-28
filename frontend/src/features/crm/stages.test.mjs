@@ -77,8 +77,10 @@ test('groupLeadsByStage : défaut « recent » DANS chaque colonne ; « priorite
 })
 
 test('« tri » est un ORDRE, pas un filtre : défaut « recent », ignoré par filterLeads, options complètes', () => {
+  // Le neutre reste « recent » (vues et adresses d'avant) ; l'ouverture pose « urgence ».
   assert.equal(EMPTY_FILTERS.tri, 'recent')
-  assert.deepEqual(TRI_OPTIONS.map((o) => o.value), ['recent', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(TRI_OPTIONS.map((o) => o.value),
+    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   for (const { value } of TRI_OPTIONS) {
     assert.ok(LEAD_SORTERS[value], `comparateur manquant pour ${value}`)
   }
@@ -591,9 +593,13 @@ test('L5F-085 : clé « tentatives » — 7plus', () => {
 })
 
 test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
-  assert.deepEqual(Object.keys(LEAD_SORTERS), ['recent', 'ancien', 'priorite', 'score'])
+  assert.deepEqual(Object.keys(LEAD_SORTERS),
+    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   assert.deepEqual(TRI_OPTIONS, [
-    { value: 'recent', label: 'Plus récent d’abord' },
+    { value: 'urgence', label: 'La plus urgente d’abord' },
+    { value: 'recent', label: 'Le plus récent d’abord' },
+    { value: 'facture', label: 'Facture d’hiver' },
+    { value: 'nom', label: 'Nom' },
     { value: 'ancien', label: 'Plus ancien d’abord' },
     { value: 'priorite', label: 'Priorité haute d’abord' },
     { value: 'score', label: 'Score (chauds d’abord)' },
@@ -602,6 +608,17 @@ test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas so
   const sortie = sortLeads(entree)
   assert.deepEqual(sortie.map((l) => l.id), [2, 1])
   assert.deepEqual(entree.map((l) => l.id), [1, 2])
+})
+
+test('L5F-164 : tris « Facture d’hiver » (sans facture à la fin), « Nom », et « urgence » qui garde l’ordre reçu', () => {
+  const leads = [
+    F(1, { nom: 'Zed', facture_hiver: null }),
+    F(2, { nom: 'Émile', facture_hiver: '900.00' }),
+    F(3, { nom: 'Ali', facture_hiver: '1500' }),
+  ]
+  assert.deepEqual(sortLeads(leads, 'facture').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'nom').map((l) => l.id), [3, 2, 1])
+  assert.deepEqual(sortLeads(leads, 'urgence').map((l) => l.id), [1, 2, 3])
 })
 
 // ── Le montant de devis lu d'un lead ────────────────────────────────────────
