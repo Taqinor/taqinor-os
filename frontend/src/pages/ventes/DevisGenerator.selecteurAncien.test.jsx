@@ -42,7 +42,7 @@ const avecServeurPagine = ({ crmApi }) => {
 describe('ALEA40 — sélecteurs client et lead au-delà des 50 plus récents', () => {
   it('le lead le plus ancien (hors page 1) est proposé dans le sélecteur', async () => {
     const vue = await monter('/ventes/devis/nouveau', { avant: avecServeurPagine })
-    await waitFor(() => expect(vue.crmApi.getLeads).toHaveBeenCalledWith({ page: 2, page_size: 200 }))
+    await waitFor(() => expect(vue.crmApi.getLeads).toHaveBeenCalledWith({ page: 2, page_size: 50 }))
     await attendreStable(vue.container, act)
     const natif = document.getElementById('gen-lead')?.parentElement?.querySelector('select')
     expect(natif, 'select natif du sélecteur de lead').toBeTruthy()
@@ -53,8 +53,35 @@ describe('ALEA40 — sélecteurs client et lead au-delà des 50 plus récents', 
 
   it('?client=<le plus ancien> est résolu (adresse affichée)', async () => {
     const vue = await monter('/ventes/devis/nouveau?client=1', { avant: avecServeurPagine })
-    await waitFor(() => expect(vue.crmApi.getClients).toHaveBeenCalledWith({ page: 2, page_size: 200 }))
+    await waitFor(() => expect(vue.crmApi.getClients).toHaveBeenCalledWith({ page: 2, page_size: 50 }))
     await attendreStable(vue.container, act)
     expect(document.getElementById('gen-adresse')?.value).toBe('Adresse 1')
+  }, 60000)
+
+  it('Lot 92 — tout le portefeuille par pages de 50, trois lectures à la fois au plus, rien de perdu', async () => {
+    const beaucoup = (n, nom) => Array.from({ length: n }, (_, k) => ({ id: n - k, nom: `${nom}${n - k}`, prenom: '', societe: '', adresse: '', telephone: '' }))
+    const [leads, clients] = [beaucoup(420, 'Lead'), beaucoup(310, 'Client')]
+    let enVol = 0
+    let pic = 0
+    const suivre = (servir) => async (params) => {
+      expect(params.page_size).toBe(50)
+      enVol += 1
+      pic = Math.max(pic, enVol)
+      await Promise.resolve()
+      await Promise.resolve()
+      enVol -= 1
+      return servir(params)
+    }
+    const vue = await monter('/ventes/devis/nouveau', { avant: ({ crmApi }) => {
+      crmApi.getLeads.mockImplementation(suivre(paginer(leads)))
+      crmApi.getClients.mockImplementation(suivre(paginer(clients)))
+    } })
+    await waitFor(() => expect(vue.crmApi.getClients).toHaveBeenCalledTimes(7))
+    await attendreStable(vue.container, act)
+    expect(vue.crmApi.getLeads).toHaveBeenCalledTimes(9)
+    expect(pic).toBeLessThanOrEqual(3)
+    const natif = document.getElementById('gen-lead')?.parentElement?.querySelector('select')
+    const valeurs = new Set([...natif.querySelectorAll('option')].map((o) => o.value))
+    expect(leads.filter((l) => !valeurs.has(String(l.id)))).toEqual([])
   }, 60000)
 })

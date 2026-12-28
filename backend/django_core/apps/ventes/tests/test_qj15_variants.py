@@ -489,6 +489,17 @@ class VarianteEntiereTest(TestCase):
         self.assertEqual([(q, v) for _n, q, v in lignes],
                          [(8, 'sans'), (21, 'avec'), (8, 'sans'), (21, 'avec'), (3, '')])
 
+    def test_lot92_une_ligne_commune_suit_l_option_dont_elle_sert_les_panneaux(self):
+        """Critique du lot 91 — 12 et 14 panneaux, 14 kits communs, × 0,8 : 10 et 11 panneaux vendaient 12 kits (le
+        rapport de la petite option). Un kit au compte de la petite option la suit toujours."""
+        self.produits['kit'] = make_produit(self.company, 'Kit de fixation toiture inclinée', 'QJ15E-kit', '720')
+        for kits, attendu in ((14, 11), (12, 10)):
+            with self.subTest(kits=kits):
+                source = self._devis([('panneau', '12', 'sans'), ('panneau', '14', 'avec'), ('kit', str(kits), ''),
+                                      ('socle', str(2 * kits), '')])
+                _copie, lignes = self._variante(source, 0.8)
+                self.assertEqual([q for _n, q, _v in lignes], [10, 11, attendu, 2 * attendu])
+
     def test_hors_residentiel_aucune_fraction_d_article(self):
         source = self._devis(self.KIT, mode_installation='commercial')
         _copie, lignes = self._variante(source, 0.8)

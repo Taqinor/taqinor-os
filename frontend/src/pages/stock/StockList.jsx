@@ -36,6 +36,7 @@ import { validateTransfert, totalVentile, quantiteEmplacement, produitDansEmplac
 import { normalizeCode, isValidCode, resolveTarget } from '../../features/stock/labels'
 import BarcodeScanner from '../../features/pwa/BarcodeScanner'
 import { toastError, toastSuccess, toastWithUndo } from '../../lib/toast'
+import { idChampFiche } from './pvondFicheTechnique.js'
 import { openPdfInGesture } from '../../utils/pdfBlob'
 import { downloadBlobInGesture } from '../../utils/downloadBlob'
 import { useCanCreateProduit, useHasPermission, useIsAdmin, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
@@ -1078,11 +1079,26 @@ export default function StockList() {
   // R42-11 — `/stock?produit=<id>` (« Compléter la fiche … » du calepinage) ouvre LA fiche de ce produit, une fois,
   // dès qu'il est chargé : l'édition si le rôle écrit, la fiche en lecture sinon. Un id inconnu laisse la liste.
   // (Mise à jour pendant le rendu, gardée par `ficheDemandee` : une seule fois, sans effet en cascade.)
+  // L92K-5 — `&champ=<clé de fiche>` pose le curseur sur ce champ. L'article est aussi lu SEUL : sa fiche n'attend plus
+  // tout le catalogue ; introuvable (archivé, supprimé), l'écran le dit au lieu de montrer la liste sans un mot.
   const [ficheDemandee, setFicheDemandee] = useState(() => Number(searchParams.get('produit')) || null)
-  const produitDemande = ficheDemandee ? produits.find((x) => x.id === ficheDemandee) : null
+  const [champDemande] = useState(() => idChampFiche(searchParams.get('champ')))
+  const [produitLu, setProduitLu] = useState(null)
+  const [articleIntrouvable, setArticleIntrouvable] = useState(false)
+  useEffect(() => {
+    if (!ficheDemandee) return undefined
+    let actif = true
+    Promise.resolve(stockApi.getProduit(ficheDemandee)).then(
+      (r) => { if (actif && r?.data?.id === ficheDemandee) setProduitLu(r.data) },
+      (err) => { if (actif && err?.response?.status === 404) setArticleIntrouvable(true) },
+    )
+    return () => { actif = false }
+  }, [ficheDemandee])
+  const produitDemande = ficheDemandee
+    ? (produits.find((x) => x.id === ficheDemandee) ?? (produitLu?.id === ficheDemandee ? produitLu : null)) : null
   if (produitDemande) {
     setFicheDemandee(null)
-    if (canWrite) { setEditProduit(produitDemande); setChampInitial(null); setShowForm(true) } else setDetailProduit(produitDemande)
+    if (canWrite) { setEditProduit(produitDemande); setChampInitial(champDemande); setShowForm(true) } else setDetailProduit(produitDemande)
   }
 
   const handleDelete = async (p) => {
@@ -1177,8 +1193,8 @@ export default function StockList() {
     { id: 'delete', label: 'Supprimer', icon: Trash2, destructive: true, onClick: () => setConfirmDelete(p) },
   ]
 
-  // Squelette de chargement de premier rendu (avant données).
-  if (loading && actifs.length === 0) {
+  // Squelette de chargement de premier rendu (avant données) — L92K-5 : une fiche déjà ouverte (`?produit=`) reste ouverte.
+  if (loading && actifs.length === 0 && !showForm) {
     return (
       <div className="ui-root flex flex-col gap-4 px-4 py-5 sm:px-5">
         <Skeleton className="h-8 w-56" />
@@ -1193,7 +1209,7 @@ export default function StockList() {
   const reessayer = (
     <Button type="button" size="sm" variant="outline" onClick={() => dispatch(fetchProduits())}>Réessayer</Button>
   )
-  if (error && produits.length === 0) {
+  if (error && produits.length === 0 && !showForm) {
     return (
       <div className="ui-root px-4 py-5 sm:px-5">
         <EmptyState icon={AlertTriangle} title="Erreur de chargement" action={reessayer}
@@ -1458,6 +1474,12 @@ export default function StockList() {
         <ValorisationModal onClose={() => setShowValorisation(false)} />
       )}
 
+      {articleIntrouvable && ficheDemandee && (
+        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
+          L’article demandé n’est plus au catalogue : il est archivé ou supprimé. Choisissez un autre article, ou demandez
+          à un administrateur de le désarchiver.
+        </p>
+      )}
       {archiveNotif && (
         <div className="flex items-center gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-foreground">
           <Package className="size-4 text-warning" />

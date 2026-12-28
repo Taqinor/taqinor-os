@@ -170,6 +170,7 @@
 /* Interlignes de la maquette : libellé 12/16, valeur 20/22. */
 .cal-coque .cal-pan-puce .cal-indicateur-libelle { line-height: 16px; }
 .cal-coque .cal-pan-puce .cal-indicateur-valeur { line-height: 22px; }
+.cal-coque .cal-pan-puce .cal-indicateur-valeur .cal-unite { line-height: 1; } /* lot 92 : une unité poussait la case à 25 px, « 12 » restait 2 px plus bas */
 /* Une valeur en toutes lettres (« au prochain enregistrement ») revient à la ligne entre les mots, jamais coupée dans un mot. */
 .cal-coque .cal-pan-puce .cal-valeur-texte { display: inline-block; white-space: normal; overflow-wrap: normal; font-size: 0.875rem; line-height: 1.25; }
 .cal-coque .cal-coque-sur-carte > div.cal-carte-soleil { position: absolute; inset: 0; pointer-events: none; }

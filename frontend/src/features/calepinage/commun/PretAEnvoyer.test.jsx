@@ -722,6 +722,22 @@ describe('PretAEnvoyer par étape — quinze contrôles sans défilement interne
     expect(groupes.style.maxHeight).toBe('')
   })
 
+  it('lot 91 (P2) — place libre au-dessus du pied : les contrôles bons s’y montrent, un par étape, sans dépasser la place', async () => {
+    const boite = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function boite() {
+      const haut = this.classList.contains('cdoc-pied') ? 330 : 0 // liste jusqu'à y 0, pied à y 330 : 318 px libres, six rangées
+      return { top: haut, bottom: this.classList.contains('cdoc-pied') ? 400 : 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: haut }
+    })
+    try {
+      calepinageApi.calepinages.pretAEnvoyer.mockResolvedValue(servi(quinze()))
+      monter({ calepinageId: 391, groupes: true })
+      const toit = await screen.findByTestId('cal-pret-groupe-toit')
+      await waitFor(() => expect(toit.isConnected && screen.getByTestId('cal-pret-groupe-toit').tagName).not.toBe('DETAILS'))
+      const ouvertes = [...screen.getByTestId('cal-pret-groupes').querySelectorAll('.cdoc-ligne')]
+      expect(ouvertes).toHaveLength(10) // les six points et quatre bons : dix, comme la maquette
+      expect(ouvertes.filter((n) => n.dataset.etat === 'ok')).toHaveLength(4)
+    } finally { boite.mockRestore() }
+  })
+
   // ACAL1193 — la mesure de l'étape Documents (spec `mesurerEtapeOuverte`, Chromium) comptait les « ? » des plis
   // FERMÉS (21 sur 45 relevés sur la pile) : un pli fermé ne monte aucune commande ; un clic sur son titre les
   // montre toutes (rien d'introuvable, un geste de plus).

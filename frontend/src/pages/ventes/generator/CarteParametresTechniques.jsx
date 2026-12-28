@@ -332,8 +332,9 @@ export default function CarteParametresTechniques({
           <div className="mt-3 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
                data-testid="pompage-auto-rempli">
             Auto-remplissage effectué (kit calculé par le serveur) —
-            {' '}champ PV <strong>{apercuPompage.donnees.champ?.kwc ?? '—'} kWc</strong>
-            {' '}({apercuPompage.donnees.champ?.nb_panneaux ?? '—'} panneaux).
+            {' '}champ PV <strong>{pompageAutoFilled.panel_watt
+              ? Number((pompageAutoFilled.panneaux * pompageAutoFilled.panel_watt / 1000).toFixed(2)) : '—'} kWc</strong>
+            {' '}({pompageAutoFilled.panneaux ?? '—'} panneaux).
           </div>
         )}
       </CardContent>

@@ -342,7 +342,8 @@ const estPoint = (c) => c.etat === 'a_regler' || c.etat === 'bloquant'
    reste aussi à l'écran ; elle renvoie à « Matériel électrique désigné », seul point compté (le compte reste servi). */
 const CHAINES = new Set(['tension_froid', 'tension_chaud', 'courant_entree'])
 // Lot 69 — « Désigné, conception en recalcul » (`materiel_designe` en `info`) reste à l'écran : ni vert, ni point à régler.
-const estVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
+const AUCUN = new Set()
+const pointVisible = (c) => estPoint(c) || (c.code === 'compatibilite_equipements' && c.etat === 'info')
   || (c.code === 'materiel_designe' && c.etat === 'info')
   || (CHAINES.has(c.code) && c.etat === 'info' && Boolean(c.cause)) || Boolean(inviteAAffecter(c))
 
@@ -378,9 +379,10 @@ function Repliable({ titre, controles, onRegler, className = '', ...props }) {
   )
 }
 
-function Groupe({ groupe, onRegler, serre = false }) {
+function Groupe({ groupe, onRegler, serre = false, montres = AUCUN }) {
   const rangees = rangerControles(groupe.controles)
   const testid = `cal-pret-groupe-${groupe.cle}`
+  const estVisible = (c) => pointVisible(c) || montres.has(c.code)
   if (!rangees.some(estVisible)) {
     return <Repliable titre={groupe.libelle} controles={rangees} onRegler={onRegler} className="cdoc-groupe" data-testid={testid} />
   }
@@ -628,6 +630,51 @@ function useRangeesEntieres(ref, dependance) {
   }, [ref, dependance])
 }
 
+/* Lot 91 (P2, ACAL1834) — la maquette liste dix contrôles, les bons compris ; ici ils sont une vingtaine, repliés. Les bons se montrent
+   dans la place LIBRE entre la liste et le pied (carte qui descend au bas du cadre), un par étape puis un deuxième : jamais de quoi
+   pousser « Générer le devis ». Sans place (beaucoup de points à régler, téléphone) : rien ne change. */
+const MONTRES_AU_PLUS = 10
+const RANGEE_BONNE = 53
+function usePlaceLibre(ref, dependance) {
+  const [place, setPlace] = useState(0)
+  useLayoutEffect(() => {
+    let plafond = MONTRES_AU_PLUS // baisse dès qu'une rangée a fait déborder la carte : elle n'est pas reproposée (aucun va-et-vient)
+    const liste = ref.current
+    const pied = liste?.parentElement?.querySelector('.cdoc-pied')
+    if (!liste || !pied) return undefined
+    const mesurer = () => {
+      const libre = pied.getBoundingClientRect().top - liste.getBoundingClientRect().bottom
+        - (liste.parentElement.querySelector('.cdoc-apercu-devis')?.getBoundingClientRect().height ?? 0) - 12
+      const cadre = liste.closest('.cdoc-colonne')
+      const dessous = cadre ? Math.max(0, cadre.getBoundingClientRect().bottom - liste.parentElement.getBoundingClientRect().bottom) : 0
+      const page = liste.closest('.cal-coque-plein') // au-dessus de 960 px de haut, ou sur une colonne, c'est elle qui défile
+      const depasse = Math.max(cadre ? cadre.scrollHeight - cadre.clientHeight : 0, page ? page.scrollHeight - page.clientHeight : 0)
+      setPlace((n) => {
+        if (depasse > 1 && n === 0) return 0
+        if (depasse > 1) { plafond = Math.min(plafond, Math.max(0, n - Math.ceil(depasse / RANGEE_BONNE))); return plafond }
+        return Math.max(Math.min(plafond, n), Math.min(plafond, n + Math.max(0, Math.floor((libre + dessous) / RANGEE_BONNE))))
+      })
+    }
+    mesurer()
+    const observeur = typeof ResizeObserver === 'function' ? new ResizeObserver(mesurer) : null
+    // La carte aussi : « Le devis portera » arrive après la liste et peut la faire déborder.
+    for (const n of [liste.closest('.cdoc-colonne'), liste.parentElement, liste]) if (n) observeur?.observe(n)
+    return () => observeur?.disconnect()
+  }, [ref, dependance])
+  return place
+}
+
+function bonsAMontrer(groupes, place) {
+  const points = groupes.flatMap((g) => g.controles).filter(pointVisible).length
+  const reste = groupes.map((g) => g.controles.filter((c) => c.etat === 'ok').map((c) => c.code))
+  const montres = new Set()
+  const but = Math.min(place, MONTRES_AU_PLUS - points)
+  while (montres.size < but && reste.some((r) => r.length)) {
+    reste.forEach((r) => { if (r.length && montres.size < but) montres.add(r.shift()) })
+  }
+  return montres
+}
+
 export default function GroupesPretAEnvoyer({ calepinageId = null, ...props }) {
   return (
     <CalepinageDeLaListe.Provider value={calepinageId}>
@@ -642,6 +689,7 @@ function Groupes({
 }) {
   const liste = useRef(null)
   const sansPuissance = useSurfaceSansPuissance(useContext(CalepinageDeLaListe))
+  const place = usePlaceLibre(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   useRangeesEntieres(liste, `${court}|${attente}|${groupes?.map((g) => g.controles.map((c) => `${c.code}${c.etat}`).join()).join('/')}`)
   // Lot 22 (compte-pose-vivante) — `compte` ('en_cours' | 'a_relire' | 'non_relu') : le compte lu date d'une autre pose ;
   // aucun nombre ('non_relu' : la relecture a échoué, « Réessayer la lecture » est offert).
@@ -658,6 +706,7 @@ function Groupes({
   const bons = avecVerdict.filter((c) => c.etat === 'ok').length
   const etat = etatPret(tous)
   const message = messagePied(tous, sansPuissance)
+  const montres = bonsAMontrer(ranges, place)
   return (
     <section data-testid="cal-pret-a-envoyer" aria-labelledby="cdoc-pret-titre" className="cdoc-pret">
       <div className="cdoc-pret-tete">
@@ -681,7 +730,7 @@ function Groupes({
       </div>
       {avis}
       <div ref={liste} className="cdoc-groupes" data-testid="cal-pret-groupes">
-        {ranges.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} />)}
+        {ranges.map((g) => <Groupe key={g.cle} groupe={g} onRegler={onRegler} serre={tous.length > 10} montres={montres} />)}
       </div>
       <PiedAvecApercu pied={pied} toujours>
         <div className="cdoc-pied-texte">

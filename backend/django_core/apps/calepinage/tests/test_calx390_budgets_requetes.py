@@ -46,6 +46,8 @@ from django.db.models import BigIntegerField, F, Func, Sum
 from django.test.utils import CaptureQueriesContext
 
 from apps.calepinage.models import Calepinage, CalepinageVersion
+from apps.calepinage.services.fraicheur import NATURE_SIMULATION_PERIMEE
+from apps.calepinage.services.jugement_simulation import ranger_nature
 from apps.calepinage.services.variantes import creer_variante
 from apps.calepinage.views.calepinages import CalepinageViewSet
 from apps.crm.models import Client, Lead
@@ -311,6 +313,8 @@ class BudgetsRequetesCalepinageEnBaseTest(
 
         for _ in range(7):
             semer_file_simulee(self, un_sur_deux)
+        fraiche = next(ligne for ligne in _lire_liste(self)[0] if ligne['production_kwh_an'])['id']
+        self.assertTrue(ranger_nature(Calepinage.objects.get(pk=fraiche), NATURE_SIMULATION_PERIMEE))
         cache.clear()
         with mock.patch.object(Task, 'apply_async') as file_, mock.patch.object(Celery, 'send_task') as envoi, \
                 mock.patch.object(devis_apercu, '_apercu_complet', wraps=devis_apercu._apercu_complet) as apercu, \
@@ -324,6 +328,8 @@ class BudgetsRequetesCalepinageEnBaseTest(
         self.assertEqual(sum(1 for ligne in lignes if ligne['devis']), 25)
         natures = {ligne['production_nature'] for ligne in lignes}
         self.assertEqual(natures, {None, 'simulation_non_verifiee', 'simulation_perimee'})
+        jugee = next(ligne for ligne in lignes if ligne['id'] == fraiche)  # verdict rangé, lu avec la ligne
+        self.assertEqual((jugee['production_nature'], jugee['production_kwh_an']), ('simulation_perimee', None))
         self.assertEqual([espion.call_count for espion in (file_, envoi, apercu, composition)], [0, 0, 0, 0])
         self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0])
 
@@ -871,11 +877,11 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
                 'raccordement': {'resultat': {**origine.resultat, CLE_SAISIE: {'cos_phi': 0.95}}}}.items():
             with self.subTest(nom):
                 Calepinage.objects.filter(pk=pk).update(**change)
-                self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
+                self.assertEqual(nature(), NATURE_SIMULATION_PERIMEE)
                 Calepinage.objects.filter(pk=pk).update(resultat=origine.resultat, pertes=origine.pertes)
                 self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_NON_VERIFIEE)
         with mock.patch('apps.calepinage.services.electrique.parametres_societe', side_effect=reglages_changes):
-            self.assertEqual(nature(), lecture_liste.NATURE_SIMULATION_PERIMEE)
+            self.assertEqual(nature(), NATURE_SIMULATION_PERIMEE)
 
     def test_a4_la_ligne_perimee_par_la_pose_n_est_pas_jugee(self):
         """Lot 73 (E2) — une ligne déjà périmée par sa POSE (empreinte de pose rangée qui n'est plus celle du
@@ -895,7 +901,7 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         natures = {ligne['id']: ligne['production_nature'] for ligne in lignes}
         self.assertEqual([natures[pk] for pk in frais],
                          [lecture_liste.NATURE_SIMULATION_NON_VERIFIEE] * (len(frais) - 1)
-                         + [lecture_liste.NATURE_SIMULATION_PERIMEE])
+                         + [NATURE_SIMULATION_PERIMEE])
 
     def _produits_reels(self, company, etiquette):
         """Un module et un onduleur RÉELS (produit + fiche technique) de ``company`` : ``{rôle: pk}``."""
@@ -1139,9 +1145,10 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         self.assertEqual((changee['production_nature'], changee['production_kwh_an']), ('simulation_perimee', None))
 
     def test_a21_la_liste_repete_le_verdict_rendu_a_l_ouverture_du_dossier(self):
-        """La liste ne voit pas une fiche technique changée : elle sert le P50 non vérifié avec sa date. Le dossier
-        ouvert (``GET resultat/``, le vrai) dit la simulation périmée : la liste le répète, sans requête de plus,
-        pour CETTE simulation, dans CETTE société ; la fiche revenue et le dossier rouvert lèvent le verdict, une
+        """Fiche technique changée en masse (``update()``, aucun signal) : jusqu'à la passe de nuit la liste sert le
+        P50 non vérifié avec sa date. Le dossier ouvert (``GET resultat/``, le vrai) dit la simulation périmée : la
+        liste le répète, sans requête de plus, pour CETTE simulation, dans CETTE société ; la fiche revenue et le
+        dossier rouvert lèvent le verdict, une
         nouvelle simulation n'en hérite pas, et une variante évaluée ne range rien."""
         from unittest.mock import patch
 
@@ -1217,26 +1224,60 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
         ranger_la_simulation_du_jour(pk)
         return self._ouvrir_le_dossier(pk)
 
-    def _non_verifiee_puis_perimee(self, pk):
-        """La liste ne voit pas le changement et ne le cache pas : P50 rangé, « non vérifiée », daté, rien de
-        composé. Le dossier ouvert dit « périmée » : la liste le répète, sans P50 ni date."""
-        from apps.calepinage.services import devis_apercu
-        from apps.calepinage.services.electrique import CLE_SIMULATION
+    def _ecrire(self, ecriture):
+        """Une écriture de production et le jugement qu'elle met en file, joué sur place. Rend les tâches parties."""
+        from apps.calepinage.tasks import juger_simulations_calepinage
 
-        def carte():
-            with mock.patch.object(devis_apercu, '_apercu_complet') as compose:
-                lignes, _capture = _lire_liste(self)
-            self.assertEqual(compose.call_count, 0)
-            ligne = next(ligne for ligne in lignes if ligne['id'] == pk)
-            return tuple(ligne[cle] for cle in ('production_nature', 'production_kwh_an', 'production_calculee_le'))
+        parties = []
+
+        def partir(kwargs=None, **_options):
+            parties.append(kwargs)
+            juger_simulations_calepinage(**kwargs)
+
+        with mock.patch.object(juger_simulations_calepinage, 'apply_async', side_effect=partir), \
+                self.captureOnCommitCallbacks(execute=True):
+            ecriture()
+        return parties
+
+    def _carte(self, pk):
+        """``(nature, P50, date)`` de la ligne : la lecture ne compose rien et ne met rien en file."""
+        from apps.calepinage.services import devis_apercu
+        from apps.calepinage.tasks import juger_simulations_calepinage
+
+        with mock.patch.object(devis_apercu, '_apercu_complet') as compose, \
+                mock.patch.object(juger_simulations_calepinage, 'apply_async') as jugement, \
+                mock.patch('apps.ventes.conception.receivers.mettre_en_file') as relance:
+            lignes, capture = _lire_liste(self)
+        self.assertEqual((compose.call_count, jugement.call_count, relance.call_count), (0, 0, 0))
+        self.assertLessEqual(len(capture.captured_queries), budget_du_manifeste(LISTE)[0])
+        ligne = next(ligne for ligne in lignes if ligne['id'] == pk)
+        return tuple(ligne[cle] for cle in ('production_nature', 'production_kwh_an', 'production_calculee_le'))
+
+    def _perimee_des_l_ecriture(self, pk, ecriture):
+        """D-ACAL-395 — avant : P50 rangé et daté. Après l'écriture, sans ouvrir le dossier : la ligne dit
+        « périmée », sans P50 ni date, et c'est le verdict que l'ouverture rend. Mutant : jugement non rangé."""
+        from apps.calepinage.services import lecture_liste
+        from apps.calepinage.services.electrique import CLE_SIMULATION
 
         resultat = Calepinage.objects.get(pk=pk).resultat
         calcule_le = resultat[CLE_SIMULATION]['calcule_le']
         self.assertTrue(calcule_le)
-        self.assertEqual(carte(), ('simulation_non_verifiee',
-                                   int(round(resultat['production']['total']['p50_kwh'])), calcule_le))
+        avant = ('simulation_non_verifiee', int(round(resultat['production']['total']['p50_kwh'])), calcule_le)
+        self.assertEqual(self._carte(pk), avant)
+        self.assertTrue(self._ecrire(ecriture), 'aucun jugement mis en file')
+        self.assertEqual(self._carte(pk), ('simulation_perimee', None, None))
+        with mock.patch.object(lecture_liste, '_jugee_perimee', return_value=False):
+            self.assertEqual(self._carte(pk), avant)
         self.assertTrue(self._ouvrir_le_dossier(pk))
-        self.assertEqual(carte(), ('simulation_perimee', None, None))
+        self.assertEqual(self._carte(pk), ('simulation_perimee', None, None))
+
+    @staticmethod
+    def _enregistrer(modele, filtre, **valeurs):
+        """L'écriture d'un écran : ``save()`` (et son signal), pas ``update()``."""
+        objet = modele.objects.get(**filtre)
+        for nom, valeur in valeurs.items():
+            setattr(objet, nom, valeur)
+        objet.save()
 
     def test_a6_onduleur_repris_d_une_variante_la_ligne_reste_non_verifiee_et_datee(self):
         """Le marqueur « onduleur repris » ne change pas la saisie électrique que la liste compare : elle ne juge
@@ -1263,22 +1304,26 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
             resultat = Calepinage.objects.get(pk=pk).resultat
             resultat[CLE_ONDULEUR_REPRIS] = {'onduleur_produit': 7, 'provenance': 'original'}
             Calepinage.objects.filter(pk=pk).update(resultat=resultat)
-            self._non_verifiee_puis_perimee(pk)
+            self.assertEqual(self._carte(pk)[0], 'simulation_non_verifiee')
+            self.assertTrue(self._ouvrir_le_dossier(pk))
+            self.assertEqual(self._carte(pk), ('simulation_perimee', None, None))
 
-    def test_a16_onduleur_archive_au_catalogue_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_a16_onduleur_archive_au_catalogue_la_ligne_se_dit_perimee(self):
         from apps.stock.models import Produit
 
         produits = _catalogue_composable(self.company, 'a16')
         pk, _lead = self._ligne_simulee_du_jour('a16', produits)
-        Produit.objects.filter(pk=produits['onduleur']).update(is_archived=True)
-        self._non_verifiee_puis_perimee(pk)
+        self._perimee_des_l_ecriture(
+            pk, lambda: self._enregistrer(Produit, {'pk': produits['onduleur']}, is_archived=True))
 
-    def test_a18_lead_passe_en_triphase_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_a18_lead_passe_en_triphase_la_ligne_se_dit_perimee(self):
+        from apps.crm.models import Lead
+
         pk, lead = self._ligne_simulee_du_jour('a18')
-        lead.update(raccordement='triphase')
-        self._non_verifiee_puis_perimee(pk)
+        self._perimee_des_l_ecriture(
+            pk, lambda: self._enregistrer(Lead, {'pk': lead.get().pk}, raccordement='triphase'))
 
-    def test_batterie_videe_du_stock_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_batterie_videe_du_stock_la_ligne_se_dit_perimee(self):
         """Une batterie à 0 en stock sort du vivier (``ventes.domain.catalogue._batterie_en_stock``) : le devis à
         deux options, réseau et hybride, n'en garde qu'une et l'onduleur retenu change (composition doublée, elle
         lit le vrai stock)."""
@@ -1298,31 +1343,104 @@ class LignesLuesUneFoisTest(AssertQueryBudgetMixin, BaseApiCalepinage):
 
         with mock.patch.object(devis_apercu, '_apercu_complet', side_effect=composer):
             pk, _lead = self._ligne_simulee_du_jour('stock', produits)
-            Produit.objects.filter(pk=batterie.pk).update(quantite_stock=0)
-            self._non_verifiee_puis_perimee(pk)
+            self._perimee_des_l_ecriture(
+                pk, lambda: self._enregistrer(Produit, {'pk': batterie.pk}, quantite_stock=0))
 
-    def test_lead_a_la_corbeille_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_lead_a_la_corbeille_la_ligne_se_dit_perimee(self):
         """Un lead à la corbeille ne se compose plus : l'onduleur du devis disparaît du matériel jugé."""
         pk, lead = self._ligne_simulee_du_jour('corbeille')
-        lead.update(is_deleted=True)
-        self._non_verifiee_puis_perimee(pk)
+        self._perimee_des_l_ecriture(pk, lead.get().soft_delete)
 
-    def test_catalogue_change_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_catalogue_change_la_ligne_se_dit_perimee(self):
         """L'onduleur retenu perd son prix de vente : la composition RÉELLE ne le propose plus."""
         from apps.stock.models import Produit
 
         produits = _catalogue_composable(self.company, 'cat')
         pk, _lead = self._ligne_simulee_du_jour('cat', produits)
-        Produit.objects.filter(pk=produits['onduleur']).update(prix_vente=Decimal('0'))
-        self._non_verifiee_puis_perimee(pk)
+        self._perimee_des_l_ecriture(
+            pk, lambda: self._enregistrer(Produit, {'pk': produits['onduleur']}, prix_vente=Decimal('0')))
 
-    def test_materiel_change_sur_la_fiche_la_ligne_reste_non_verifiee_et_datee(self):
+    def test_materiel_change_sur_la_fiche_la_ligne_se_dit_perimee(self):
         from apps.stock.models import FicheTechnique
 
         produits = _catalogue_composable(self.company, 'fiche')
         pk, _lead = self._ligne_simulee_du_jour('fiche', produits)
-        FicheTechnique.objects.filter(produit_id=produits['onduleur']).update(ond_rendement_euro_pct=Decimal('91'))
-        self._non_verifiee_puis_perimee(pk)
+        self._perimee_des_l_ecriture(pk, lambda: self._enregistrer(
+            FicheTechnique, {'produit_id': produits['onduleur']}, ond_rendement_euro_pct=Decimal('91')))
+
+    def test_onduleur_inchange_la_ligne_garde_son_p50_et_un_mouvement_de_stock_ne_rejuge_rien(self):
+        from apps.calepinage.services import jugement_simulation
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'meme')
+        pk, _lead = self._ligne_simulee_du_jour('meme', produits)
+        avant = self._carte(pk)
+        self.assertTrue(self._ecrire(
+            lambda: self._enregistrer(Produit, {'pk': produits['tri']}, prix_vente=Decimal('15000'))))
+        self.assertEqual((self._carte(pk), self._ouvrir_le_dossier(pk)), (avant, False))
+        with mock.patch.object(jugement_simulation, 'juger', wraps=jugement_simulation.juger) as juge:
+            self._ecrire(lambda: self._enregistrer(Produit, {'pk': produits['tri']}, quantite_stock=99))
+            self.assertEqual(juge.call_count, 0)
+        # l'onduleur archivé puis revenu : le verdict suit dans les deux sens
+        self._ecrire(lambda: self._enregistrer(Produit, {'pk': produits['onduleur']}, is_archived=True))
+        self.assertEqual(self._carte(pk)[0], 'simulation_perimee')
+        self._ecrire(lambda: self._enregistrer(Produit, {'pk': produits['onduleur']}, is_archived=False))
+        self.assertEqual(self._carte(pk), avant)
+
+    def test_sans_simulation_ni_pour_une_autre_societe_rien_n_est_juge(self):
+        from apps.calepinage.services import jugement_simulation
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'nu')
+        ailleurs = _catalogue_composable(self.autre, 'autre')
+        pk, _lead = self._ligne_simulee_du_jour('nu', produits)
+        self.assertEqual(self._ecrire(
+            lambda: self._enregistrer(Produit, {'pk': ailleurs['onduleur']}, is_archived=True)), [])
+        self.assertEqual(list(jugement_simulation.simulees(self.autre, calepinage_id=pk)), [])
+        Calepinage.objects.filter(pk=pk).update(resultat={}, jugement_simulation=None)
+        self._ecrire(lambda: self._enregistrer(Produit, {'pk': produits['onduleur']}, is_archived=True))
+        self.assertIsNone(Calepinage.objects.get(pk=pk).jugement_simulation)
+        self.assertEqual(self._carte(pk), (None, None, None))
+
+    def test_la_reprise_est_a_blanc_par_defaut_puis_idempotente(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'reprise')
+        pk, _lead = self._ligne_simulee_du_jour('reprise', produits)
+        Produit.objects.filter(pk=produits['onduleur']).update(is_archived=True)  # en masse : aucun signal
+        Calepinage.objects.filter(pk=pk).update(jugement_simulation=None)
+        avant = _valeurs(Calepinage.objects.get(pk=pk))
+
+        def jouer(*options):
+            sortie = StringIO()
+            call_command('juger_simulations_rangees', '--company-id', str(self.company.pk), *options, stdout=sortie)
+            return sortie.getvalue()
+
+        ligne = '%s,%s,jamais jugée,simulation_perimee' % (self.company.pk, pk)
+        self.assertIn(ligne, jouer())
+        self.assertEqual(_valeurs(Calepinage.objects.get(pk=pk)), avant)
+        self.assertEqual(self._carte(pk)[0], 'simulation_non_verifiee')
+        self.assertIn(ligne, jouer('--appliquer'))
+        self.assertEqual(self._carte(pk)[0], 'simulation_perimee')
+        self.assertIn('0 verdict(s)', jouer('--appliquer'))
+        apres = _valeurs(Calepinage.objects.get(pk=pk))
+        apres['jugement_simulation'] = avant['jugement_simulation']
+        self.assertEqual(apres, avant)  # ni résultat, ni date, ni version
+
+    def test_la_passe_de_nuit_juge_ce_qu_une_ecriture_en_masse_a_change(self):
+        from apps.calepinage.tasks import juger_simulations_calepinage
+        from apps.stock.models import Produit
+
+        produits = _catalogue_composable(self.company, 'nuit')
+        pk, _lead = self._ligne_simulee_du_jour('nuit', produits)
+        Produit.objects.filter(pk=produits['onduleur']).update(is_archived=True)
+        self.assertEqual(juger_simulations_calepinage(), 1)
+        self.assertEqual(self._carte(pk)[0], 'simulation_perimee')
+        self.assertEqual(juger_simulations_calepinage(), 0)
 
     def test_b_les_lectures_rendent_les_valeurs_de_l_appel_sans_memo(self):
         from apps.calepinage.selectors import calepinage_detail, lignes_lues_une_fois, resultat_servi

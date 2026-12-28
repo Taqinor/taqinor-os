@@ -29,6 +29,7 @@ vi.mock('../../api/ventesApi', async () => (await import('../../test/mocksApiDev
 import crmApi from '../../api/crmApi'
 import stockApi from '../../api/stockApi'
 import ventesApi from '../../api/ventesApi'
+import { toast } from '../../ui/confirm'
 import DevisGenerator from './DevisGenerator'
 import { bancEdition, devisResidentielRouvert } from './devisGenerator.testHelpers.jsx'
 
@@ -110,6 +111,25 @@ describe('QJR549 — verrou optimiste de l’Édition complète', () => {
     expect(screen.queryByTestId('devis-verrou-banner')).toBeNull()
     expect(screen.queryByTestId('erreur-enregistrement')).toBeNull()
   }, 20000)
+
+  // Lot 92 (P5) — 1er envoi mort (502) : le serveur garde sa réservation plusieurs minutes. L'attente est DITE, puis retirée.
+  it('409 « en cours » qui dure : l’écran dit qu’il attend, et retire la phrase quand la réponse arrive', async () => {
+    const info = vi.spyOn(toast, 'info').mockImplementation(() => {})
+    const retirer = vi.spyOn(toast, 'dismiss').mockImplementation(() => {})
+    const rouvert = devisRouvert('exemple_brouillon')
+    ventesApi.getDevisById.mockResolvedValue(rouvert)
+    const EN_COURS = Object.assign(new Error('409'), { response: { status: 409, data: { code: 'idempotency_en_cours', detail: 'En cours.' } } })
+    ventesApi.replaceLignesDevis.mockRejectedValueOnce(EN_COURS).mockRejectedValueOnce(EN_COURS).mockRejectedValueOnce(EN_COURS)
+      .mockResolvedValueOnce({ data: { updated_at: '2026-09-30T10:00:00+01:00' } })
+    renderEdition(rouvert.data.id)
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(77))
+    await userEvent.click(await screen.findByRole('button', { name: /Enregistrer les modifications/ }))
+    await waitFor(() => expect(info).toHaveBeenCalledWith(expect.stringMatching(/encore en train de traiter.*Gardez cette page ouverte/), expect.anything()), { timeout: 10000 })
+    expect(info).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(ventesApi.replaceLignesDevis).toHaveBeenCalledTimes(4), { timeout: 10000 })
+    await waitFor(() => expect(retirer).toHaveBeenCalledWith(info.mock.calls[0][1].id))
+    info.mockRestore(); retirer.mockRestore()
+  }, 25000)
 
   it('après une écriture de l’écran (taille appliquée), la sauvegarde envoie le NOUVEAU jeton', async () => {
     const rouvert = devisRouvert('exemple_brouillon')

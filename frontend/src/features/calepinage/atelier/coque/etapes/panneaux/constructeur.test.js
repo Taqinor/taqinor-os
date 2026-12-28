@@ -281,7 +281,7 @@ describe('R26-4 — lireConstructeur().soleil.carte : la légende suit la teinte
 
   it('pressée et teinte posée : allumée ; pressée sans teinte posée : éteinte ; non pressée : éteinte', () => {
     expect(carte(true, 'oui')).toEqual({ active: true })
-    expect(carte(true, 'non')).toEqual({ active: false })
+    expect(carte(true, 'non')).toEqual({ active: false, demandee: true }) // lot 91 (P1) — demandée, pas encore teintée
     expect(carte(false, 'oui')).toEqual({ active: false })
   })
 })

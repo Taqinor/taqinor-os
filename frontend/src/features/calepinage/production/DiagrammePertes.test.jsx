@@ -863,17 +863,31 @@ describe('Résultats — carte « Du soleil au réseau » et barre de progressio
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
     expect(screen.getByTestId('acal700-ligne'))
       .toHaveTextContent('Absent de la fiche du panneau : Coefficient de température de Pmax (%/°C)')
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=42&champ=temp_coeff_pmax_pct_c')
     cleanup()
     // Le produit servi sur la ligne elle-même passe avant celui du parcours.
     aRenseigner.lignes = [{ ...ligne, cible: { ...ligne.cible, produit_id: 7 } }]
     monter({ manque: [{ code: 'fiche_panneau', cible: { produit_id: 42 } }] })
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7')
+    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock?produit=7&champ=temp_coeff_pmax_pct_c')
     cleanup()
     aRenseigner.lignes = [ligne]
-    // Le parcours ne nomme aucun panneau : le catalogue, jamais un onglet sans le champ.
+    // L92K-5 — aucun panneau connu : pas de fiche à ouvrir, le geste est de choisir le panneau (jamais `/stock` nu, qui
+    // ouvrait le premier article venu, une batterie).
     monter(null)
-    expect(screen.getByRole('link', { name: 'Renseigner' })).toHaveAttribute('href', '/stock')
+    expect(screen.queryByRole('link', { name: 'Renseigner' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'Choisir le panneau' }).getAttribute('href')).toMatch(/^\/calepinage\/1\?/)
+  })
+
+  it('ACAL700 — la phrase du plafond s’accorde : « 1 perte n’est pas… », « 2 pertes ne sont pas… »', () => {
+    const phrase = (socle) => {
+      const vue = render(<MemoryRouter><ResultatIncomplet calepinageId={1} data={{
+        production: { ...BORNE.production, total: { ...BORNE.production.total, socle_manquant: socle } }, cascade: BORNE.cascade }} /></MemoryRouter>)
+      const texte = screen.getByTestId('acal700-plafond').textContent
+      vue.unmount()
+      return texte
+    }
+    expect(phrase(['salissure'])).toBe("C'est un plafond : 1 perte n'est pas encore comptée. Le chiffre réel sera plus bas.")
+    expect(phrase(['salissure', 'lid'])).toBe("C'est un plafond : 2 pertes ne sont pas encore comptées. Le chiffre réel sera plus bas.")
   })
 
   /* L62A-G2-05 — le banc lisait 19 (« C'est un plafond »), 8 (« à renseigner ») et 7 (rapport, « Prêt à envoyer ? »)
