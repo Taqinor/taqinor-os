@@ -10852,3 +10852,64 @@ decisions:
     date: "2026-12-28"
     source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, bouton grisé »)"
     taches: [ACAL1314]
+  - id: D-ACAL-412
+    question: "Chaque tâche d'écran porte une ligne du type « Code net : lignes nettes attendues ≤ 120 ». C'était une estimation écrite avant le travail. Le vrai travail a souvent demandé plus (ACAL1726 : 149 à 389 lignes selon ce qu'on compte ; ACAL1837 : 415 pour 60 prévues). Comment traiter cette ligne ?"
+    options:
+      - cle: estimation
+        texte: "C'est une estimation : pour toute la campagne calepinage, pour toute tâche ACAL portant cette clause, « lignes nettes attendues ≤ N » ne bloque plus une coche ; le dépassement est écrit en réserve de la coche avec le chiffre mesuré ; le reste de « Code net » (réutiliser tel fichier, une seule définition) reste exigé"
+      - cle: bloquant
+        texte: "Bloquant, réduire le code"
+      - cle: cas_par_cas
+        texte: "Au cas par cas"
+    reponse: estimation
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« C'est une estimation », outil de question)"
+    taches: [ACAL1726, ACAL1837]
+  - id: D-ACAL-413
+    question: "ACAL1837 demande que chaque écart avec la maquette soit « mesuré des deux côtés » (tailles de texte, rayons, couleurs, nombre de commandes). Le relecteur a jugé l'écran FIDÈLE à l'œil, sans tout mesurer. Que fait-on pour les tâches de ce type ?"
+    options:
+      - cle: mesurer
+        texte: "Mesurer, comme écrit : un verdict FIDÈLE à l'œil ne remplace pas le relevé chiffré quand la tâche le demande"
+      - cle: verdict_suffit
+        texte: "Le verdict FIDÈLE suffit"
+    reponse: mesurer
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Mesurer, comme écrit », outil de question)"
+    taches: [ACAL1837]
+  - id: D-ACAL-414
+    question: "Contrôle « tension des chaînes par forte chaleur » : la règle suppose des panneaux ventilés (66 °C). La simulation suppose des panneaux posés à plat sur le toit (environ 100 °C, D-ACAL-84). Sur un cas reproduit (4 panneaux en série, onduleur qui démarre à 140 V), la règle dit « conforme » pendant que la simulation perd 39,9 % de la production. La règle doit-elle juger à la température de la pose réelle ?"
+    options:
+      - cle: pose_reelle
+        texte: "Oui, pose réelle : la règle `vmp_hot_over_mppt_min` juge à la même température que la simulation ; avant la mise en production, une liste en lecture seule des dossiers aujourd'hui « conformes » qui passeraient en alerte est montrée au fondateur ; un devis signé ne change jamais"
+      - cle: garder_66
+        texte: "Non, garder 66 °C"
+      - cle: alerte_sans_bloquer
+        texte: "Alerte sans bloquer"
+    reponse: pose_reelle
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Oui, pose réelle », outil de question)"
+    taches: []
+  - id: D-ACAL-415
+    question: "La simulation compte zéro production pour toute heure où la tension est trop basse pour l'onduleur ; un onduleur réel continue souvent à produire, un peu moins bien. On garde ce calcul prudent ?"
+    options:
+      - cle: calcul_prudent
+        texte: "Garder le calcul prudent : aucun changement du moteur"
+      - cle: modeliser_fin
+        texte: "Modéliser plus finement"
+    reponse: calcul_prudent
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Garder le calcul prudent », outil de question)"
+    taches: []
+  - id: D-ACAL-416
+    question: "Devis résidentiel à deux options : la colonne « sans batterie » se calcule sur douze journées types (5 538 MAD/an sur l'exemple), alors qu'un devis sans aucune batterie se calcule heure par heure (5 814, +5 %). Aligner ferait baisser le gain affiché de la batterie de 2 198 à 1 922 MAD/an. Que fait-on ?"
+    options:
+      - cle: aligner_nouveaux_brouillons
+        texte: "Aligner les nouveaux et les brouillons : la colonne « sans batterie » suit la méthode heure par heure pour les nouveaux devis et les brouillons ; envoyés et signés gardent leurs chiffres ; à construire dans un lot suivant, pas dans le lot 95"
+      - cle: aligner_aussi_envoyes
+        texte: "Aligner aussi les envoyés"
+      - cle: ne_rien_changer
+        texte: "Ne rien changer"
+    reponse: aligner_nouveaux_brouillons
+    date: "2026-12-28"
+    source: "fondateur, réponse du 28/12/2026 (« Aligner les nouveaux et les brouillons », outil de question)"
+    taches: []

@@ -37,6 +37,7 @@
   "calepinages.apercuDocument": [
     {
       "config": {
+        "0": "x",
         "params": {
           "code": 3,
           "k": 1

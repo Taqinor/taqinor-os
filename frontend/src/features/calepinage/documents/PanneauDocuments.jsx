@@ -19,6 +19,7 @@ import { deposerCarteDeChaleur, svgTexteEnPng } from './deposerImage'
 import { attendLeCalcul, cartesGuide, chainesDansLeDxf, LIEN_REGLAGE_CO2 } from './cartesGuide'
 import { ecouterResultat, relireResultatPartage } from '../atelier/simulationFraiche'
 import ColonneDocuments, { LienDAvis } from './ColonneDocuments'
+import { cleRemise, codesSurCarte, erreursDeLaLigne, estRemettable } from './lignesExpert'
 import { grouperParPublic, publicDeLaPiece } from './publicDesPieces'
 import { sourceDeLApercu } from './apercuDxf'
 import Attente from './Attente'
@@ -282,7 +283,7 @@ function PublicDeLaPiece({ code, publics }) {
     historique). ACAL223 : sélecteur de langue (cartes `langues` à deux
     entrées), Remettre (versionne), Aperçu HTML, DXF, méthode POST. */
 function CarteDocument({
-  entree, calepinageId, enCours, enFond, onTelecharger, erreurs,
+  entree, surCarte, calepinageId, enCours, enFond, onTelecharger, erreurs,
   langue, onLangue, onRemettre, enRemise, onApercu, onAutreFormat, resultatPost, retourRemise, publics,
 }) {
   const estPost = entree.methode === 'POST'
@@ -299,20 +300,14 @@ function CarteDocument({
           <PublicDeLaPiece code={entree.code} publics={publics} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!entree.disponible}
-            loading={enCours}
-            onClick={onTelecharger}
-            data-testid={`cal-doc-bouton-${entree.code}`}
-          >
+          {!surCarte && <Button size="sm" variant="outline" disabled={!entree.disponible} loading={enCours}
+            onClick={onTelecharger} data-testid={`cal-doc-bouton-${entree.code}`}>
             {estPost ? 'Composer' : 'Télécharger'}
-          </Button>
-          {enCours && (
+          </Button>}
+          {enCours && !surCarte && (
             <Attente texte={enFond ? TEXTE_ATTENTE_FOND : TEXTE_ATTENTE} className="w-full text-xs text-muted-foreground" data-testid="acal769-attente" />
           )}
-          {entree.apercu && (
+          {entree.apercu && !surCarte && (
             <Button
               size="sm"
               variant="outline"
@@ -369,12 +364,9 @@ function CarteDocument({
       )}
       {!entree.disponible && (
         <>
-          <p
-            className="mt-2 text-xs text-muted-foreground"
-            data-testid={`cal-doc-motif-${entree.code}`}
-          >
+          {!surCarte && <p className="mt-2 text-xs text-muted-foreground" data-testid={`cal-doc-motif-${entree.code}`}>
             {entree.motif_indisponible}
-          </p>
+          </p>}
           <ListeManque manque={entree.manque} calepinageId={calepinageId} code={entree.code} />
         </>
       )}
@@ -559,24 +551,18 @@ function SectionImages({
   )
 }
 
-/** ACAL228 — les cinq PDF du registre de remise (`REGISTRE_REMISE`,
-    `views/remise_document.py`) proposent « Remettre » ; les autres sorties
-    se téléchargent seulement. */
-const SORTIES_REMETTABLES = new Set([
-  'planche_pdf', 'plan_pose_pdf', 'plan_toiture_pdf', 'plan_masse_pdf', 'note_calcul_pdf',
-])
-
 /** ACAL228 — la seconde section « Plans et exports » : l'inventaire
     `sorties/` (CALX19), DISTINCT de `documents/` (D-ACAL-20). Chaque entrée
     servie est affichée telle quelle (libellé, format, motif) ; l'`endpoint`
     vient de l'entrée, jamais reconstruit. */
 function SectionSorties({
-  sorties = [], documents = [], rendreDocument, publics,
+  sorties: servies = [], documents = [], rendreDocument, publics, surCartes,
   enCours, enRemise, erreurs, resultatPack, onTelecharger, onRemettre, onApercu, retoursRemise,
 }) {
   const [expert] = useModeExpert()
-  if (!sorties.length && !documents.length) return null
-  const dxf = sorties.find((s) => s.code === 'dxf' && s.endpoint?.includes('export.dxf/'))
+  if (!servies.length && !documents.length) return null
+  const sorties = servies.filter((s) => !surCartes.has(s.code) || estRemettable(s))
+  const dxf = servies.find((s) => s.code === 'dxf' && s.endpoint?.includes('export.dxf/'))
   const avecKml = expert && Boolean(dxf)
   // D107-9 — UNE liste, groupée par public : documents et sorties d'un même destinataire côte à côte.
   const groupes = grouperParPublic(
@@ -600,7 +586,7 @@ function SectionSorties({
                 {!rendu3d && (
                   <div className="flex flex-wrap items-center gap-2">
                     {/* ACAL1534 — « Aperçu » des pièces PDF (le même appel que ACAL1193, jamais un second chemin). */}
-                    {sortie.format === 'pdf' && !pack && onApercu && (
+                    {sortie.format === 'pdf' && !pack && onApercu && !surCartes.has(sortie.code) && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -612,7 +598,7 @@ function SectionSorties({
                       </Button>
                     )}
                     {/* Composer ÉCRIT le dossier ; télécharger ne fait que lire. */}
-                    <ZoneSelon ecrit={pack}>
+                    {!surCartes.has(sortie.code) && <ZoneSelon ecrit={pack}>
                     <Button
                       size="sm"
                       variant="outline"
@@ -623,8 +609,8 @@ function SectionSorties({
                     >
                       {pack ? 'Composer le dossier technique' : 'Télécharger'}
                     </Button>
-                    </ZoneSelon>
-                    {sortie.disponible && SORTIES_REMETTABLES.has(sortie.code) && (
+                    </ZoneSelon>}
+                    {estRemettable(sortie) && (
                       <ZoneEcriture>
                       <Button
                         size="sm"
@@ -648,11 +634,11 @@ function SectionSorties({
                   {sortie.motif_indisponible}
                 </p>
               )}
-              {enCours === sortie.code && (
+              {enCours === sortie.code && !surCartes.has(sortie.code) && (
                 <Attente texte={TEXTE_ATTENTE} className="mt-1 text-xs text-muted-foreground" data-testid="acal769-attente" />
               )}
               {pack && <ResultatPost resultat={resultatPack} />}
-              <ErreursSortie erreurs={erreurs[sortie.code]} />
+              <ErreursSortie erreurs={erreursDeLaLigne(erreurs, sortie.code, surCartes)} />
               <RetourRemise retour={retoursRemise?.[sortie.code]} code={sortie.code} />
             </div>
           )
@@ -903,11 +889,11 @@ function PanneauDocumentsDuCalepinage({
     setErreurs((precedent) => ({ ...precedent, [code]: null }))
     try {
       const reponse = await calepinageApi.calepinages.apercuDocument(
-        id, code, { langue: langueDe(entree) })
+        id, code, { langue: langueDe(entree) }, OPTIONS_TELECHARGEMENT)
       const url = URL.createObjectURL(new Blob([reponse.data], { type: 'text/html' }))
       window.open(url, '_blank', 'noopener')
     } catch (erreur) {
-      const details = await erreurDeTelechargement(erreur)
+      const details = await erreurDeTelechargement(erreur, { delai: true })
       setErreurs((precedent) => ({ ...precedent, [code]: details }))
     }
   }
@@ -954,7 +940,7 @@ function PanneauDocumentsDuCalepinage({
   async function remettre(code) {
     const entree = parCode.get(code)
     if (!entree) return
-    setErreurs((precedent) => ({ ...precedent, [code]: null }))
+    setErreurs((precedent) => ({ ...precedent, [cleRemise(code)]: null }))
     setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemise(code)
     try {
@@ -965,7 +951,7 @@ function PanneauDocumentsDuCalepinage({
     } catch (erreur) {
       setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
       const details = await erreurDeTelechargement(erreur, { delai: true })
-      setErreurs((precedent) => ({ ...precedent, [code]: details }))
+      setErreurs((precedent) => ({ ...precedent, [cleRemise(code)]: details }))
     } finally {
       setEnRemise(null)
     }
@@ -1026,7 +1012,7 @@ function PanneauDocumentsDuCalepinage({
 
   async function remettreSortie(sortie) {
     const code = sortie.code
-    setErreursSorties((precedent) => ({ ...precedent, [code]: null }))
+    setErreursSorties((precedent) => ({ ...precedent, [cleRemise(code)]: null }))
     setRetoursRemise((precedent) => ({ ...precedent, [code]: REMISE_EN_COURS }))
     setEnRemiseSortie(code)
     try {
@@ -1036,7 +1022,7 @@ function PanneauDocumentsDuCalepinage({
     } catch (erreur) {
       setRetoursRemise((precedent) => ({ ...precedent, [code]: null }))
       const details = await erreurDeTelechargement(erreur, { delai: true })
-      setErreursSorties((precedent) => ({ ...precedent, [code]: details }))
+      setErreursSorties((precedent) => ({ ...precedent, [cleRemise(code)]: details }))
     } finally {
       setEnRemiseSortie(null)
     }
@@ -1170,6 +1156,7 @@ function PanneauDocumentsDuCalepinage({
       sortiesEnLecture: !inventaireSorties && !erreurSorties,
     }).map((c) => (c.source === 'document' && c.entree ? { ...c, langue: langueDe(c.entree) } : c))
 
+  const surCartes = codesSurCarte(cartes) // ce que la carte fait déjà ne se répète pas dans le panneau
   const vueExpert = (
     <Card className="flex flex-col gap-3 p-4" data-testid="cal-doc-panneau">
       <h2 className="text-base font-semibold">Toutes les pièces : langues, remises et versions</h2>
@@ -1192,6 +1179,7 @@ function PanneauDocumentsDuCalepinage({
       {/* ACAL228 — les inventaires `documents/` et `sorties/` en une liste, groupée par public (D107-9). */}
       <SectionSorties
         sorties={inventaireSorties?.sorties}
+        surCartes={surCartes}
         publics={data?.publics}
         documents={documents}
         rendreDocument={(entree) => (
@@ -1203,7 +1191,8 @@ function PanneauDocumentsDuCalepinage({
               enCours={Boolean(enCours[entree.code])}
               enFond={enCours[entree.code] === 'fond'}
               onTelecharger={() => telecharger(entree.code)}
-              erreurs={erreurs[entree.code]}
+              surCarte={surCartes.has(entree.code)}
+              erreurs={erreursDeLaLigne(erreurs, entree.code, surCartes)}
               langue={langueDe(entree)}
               onLangue={(l) => setLangues((precedent) => ({ ...precedent, [entree.code]: l }))}
               onRemettre={() => remettre(entree.code)}
@@ -1270,7 +1259,7 @@ function PanneauDocumentsDuCalepinage({
       }}
       // ACAL1726 — la première page réelle d'une pièce à aperçu HTML : le MÊME appel que « Aperçu », lu sans erreur affichée.
       chargerHtml={(c) => calepinageApi.calepinages
-        .apercuDocument(id, c.code, { langue: langueDe(c.entree) }).then((r) => r.data)}
+        .apercuDocument(id, c.code, { langue: langueDe(c.entree) }, OPTIONS_TELECHARGEMENT).then((r) => r.data)}
       // ACAL1726 — la première page du VRAI PDF d'une pièce de `sorties/` : les mêmes octets que « Télécharger » ;
       // R52 — le schéma aussi (les octets de `sldPdf`, ceux de son « Télécharger ») : un refus du serveur laisse le
       // modèle de page, sans erreur à l'écran (l'aperçu n'est qu'un coup d'œil).

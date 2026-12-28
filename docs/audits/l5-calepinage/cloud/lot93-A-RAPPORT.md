@@ -1,4 +1,141 @@
-À JUGER : tête de la branche. **H1, H2, G1, G2 et G4 sont faits ; G3 était déjà réglé par `19c23eb43e`.** Il ne me reste rien de ta liste. Aucune base réelle lue ; H1 et H2 sont vus dans Chromium avec les échantillons de contrat, pas dans l'ERP d'essai : tout est à rejouer chez toi.
+À JUGER : tête de la branche. **K1, K2, K3 corrigés ; K4 et K5 répondus ; J1 et J3 sont des questions pour Reda, avec leurs chiffres ; J2 fait.** Aucune base réelle lue : tout est à rejouer chez toi.
+
+**Aucun chiffre servi à un client ne change** (PDF, page client, devis envoyés ou signés) : K1 et K3 ne touchent que des écrans de l'équipe, K2 fait le même calcul une fois au lieu de trois.
+
+## ACAL1726 : les trois points à lever
+
+| Point | Résultat |
+|---|---|
+| 1. Mutant de la pastille | **Levé.** 8 échecs sans la pastille, 113 verts une fois remise |
+| 2. Libellés figés de Documents | **28 sur 29, état de la maquette atteint. Pas levé ici :** il manque « Enregistré à », faute de clé de carte sur cette machine. À rejouer chez toi |
+| 3. « La première page n'a pas pu être lue » | **Cause trouvée et corrigée** (`ce40a67799`) : lecture coupée à 20 s. ANTÉRIEUR au lot 93 |
+
+**1. Sorties brutes** (`PanneauDocuments.test.jsx`, pastille de la carte retirée de `ColonneDocuments.jsx`) :
+```
+× ACAL942 : un enregistrement relit `documents/` — la liste reste affichée pendant la relecture, puis la carte se met à jour
+× Rejeu 16 : le devis généré (annoncerDevisGenere) relit `documents/` — « Il manque … » devient « Prêt · PDF » sans remontage
+× ACAL1726 : chaque carte porte sa pastille « Prêt · PDF » ou « Il manque : … » (le libellé servi)
+× N2 : la carte « Schéma électrique » d’un pompage est « sans objet », jamais « Il manque » ni un bouton de téléchargement actif
+× une simulation PÉRIMÉE se dit « à relancer », jamais « sans objet » ; un autre motif sans manque : « Pas encore prête »
+× ACAL2154 — carte DXF sans chaîne : pastille d’avertissement (pas « Prêt » vert) et bouton « Affecter les chaînes » vers l’affectation
+× ACAL1834 — mode Expert : les MÊMES cartes que l’écran guidé, au même état, et la première page suit la langue choisie en Expert
+× schéma que l’export refuserait : pas « Prêt », la raison servie, aucun téléchargement
+TestingLibraryElementError: Unable to find an element by: [data-testid="cal-docs-pastille-plan_pose"]
+Tests  8 failed | 105 passed (113)
+--- code remis ---
+Test Files  1 passed (1)
+     Tests  113 passed (113)
+```
+
+**2. Sortie brute du banc**, simulation terminée, 1440 × 900 :
+```
+✘ ACAL1806: Documents : planche maquette v2 | réel écrite, libellés fixes (1.5m)
+  Écran « Documents » : libellé(s) fixe(s) de la maquette v2 absent(s) de l'écran réel
+  + Array [ "Enregistré à" ]
+etat_atteint: True ; libelles_attendus: 29 ; trouvés: 28
+```
+- Sans carte, l'atelier ne lit jamais la scène ; `BarreEnregistrement.jsx` garde alors un bouton éteint et n'écrit jamais « Enregistré ». Ce n'est pas l'étape Documents : l'aperçu du DXF et les cartes en Expert n'ont fait perdre aucun libellé.
+- **Attention à ce banc :** quand la simulation du banc n'aboutit pas, il sort vert sans avoir jugé les libellés. Mes trois premiers passages étaient de ce genre. Un vert ne vaut que si la légende dit « État atteint ».
+- Pour l'atteindre, j'ai dû choisir le mode météo et la fenêtre d'années de la société d'essai, que la base neuve n'a pas.
+
+**3. La première page du rapport**
+- L'aperçu du rapport est fabriqué pendant la requête. C'était la seule pièce soumise à la coupure générale de 20 s ; les PDF ont 2 minutes. Coupée, la lecture est dite « n'a pas pu être lue », comme un refus.
+- **Ce n'est pas le rendu simultané :** 1, 4 puis 8 rendus à la fois du même rapport répondent tous correctement, de plus en plus lentement (0,6 s, 2 s, 4 s ici ; 4,6 s au tout premier).
+- Correction : la première page et « Aperçu » ont maintenant les 2 minutes des autres pièces. Pendant l'attente, l'écran dit que la page se prépare. Test rouge avant, vert après.
+- **Pas prouvé :** que tes deux échecs venaient bien de là, faute de la trace réseau. C'est la cause compatible avec un serveur lent et six relectures réussies ensuite. À rejouer sur 752 et 853, serveur chargé.
+
+## K1 à K5 (relecture sur `67c1e7b0d`)
+
+| Point | Cause | Origine | Commit | Preuve |
+|---|---|---|---|---|
+| K1, L93J-1 : « Aucune batterie disponible » | l'option SANS batterie réclamait une batterie | ANTÉRIEUR (`fe129081cf`, lot 61) | `1e207035c0` | rouge avant avec ta phrase exacte ; les 76 tests du fichier verts après ; `test_conception_lead` : 219 tests verts |
+| K2, L93J-2 : tailles non chargées | la même simulation publiée trois fois par requête | ANTÉRIEUR | `e1b3d6b829` | 3 calculs avant, 1 après ; 38 tests du fichier verts, et 168 de `test_offres_tailles` |
+| K3, L93F-13 : bouton « Resynchroniser » pour rien | le bouton gardait le verdict lu à l'ouverture, la liste était relue | ANTÉRIEUR | `3987c22dfc` | test rouge avant, vert après ; en-tête et bas de page |
+| K4, L93F-20 : « Calcul en cours… » | attente bornée, voir plus bas | sans objet | aucun | lu dans le code, et un test existant sur le délai dépassé |
+| K5, D-ACAL-403 dans l'éditeur | la clause dit « sur le devis » : la fiche suffit | sans objet | aucun | clause relue |
+
+### K1 : la batterie n'était pas introuvable
+- L'éditeur demande deux calculs quand les tailles diffèrent, un par option. Celui de l'option sans batterie impose l'onduleur réseau de sa ligne. Le serveur l'élargissait aux deux options, puis cherchait une batterie pour cet onduleur réseau, qui n'en accepte aucune : d'où la phrase. Ni le catalogue, ni le prix, ni la batterie du devis n'étaient en cause.
+- L'option suit maintenant l'onduleur imposé : réseau, donc sans batterie ; hybride, donc avec.
+- **À rejouer :** devis 1033, onglet Simulation : 7 736 MAD/an et 6,1 ans, comme au PDF.
+
+### K2 : où passe le temps
+- Mesuré ici sur un petit dossier : 1,08 s sur 1,35 s partait dans la publication du calepinage, faite trois fois. Après : une fois, 152 requêtes au lieu de 348, 1,05 s au total.
+- **Je n'ai pas reproduit les 37 à 41 s.** Le gain chez toi dépend du dossier : à mesurer. Aucun délai n'a été monté.
+- **À rejouer :** devis 1033, 1034 et 1021, serveur au repos, en notant la durée de la réponse des tailles.
+
+### K3 : « Devis à jour » au lieu de l'invitation
+- Un brouillon s'affiche « Devis à jour », avec un lien discret pour resynchroniser, dès que le serveur le dit ou que la liste « Prêt à envoyer ? », lue en entier et à jour, ne demande rien.
+- Le bouton reste si un point est à régler, si la liste est à relire, si la pose vient d'être retouchée, ou si le devis est envoyé.
+- **À rejouer :** dossier 1256, en haut et en bas ; puis retoucher la pose : le bouton revient.
+
+### K4 : ce qui borne « Calcul en cours… »
+- Chaque calcul est coupé à 60 s, après une demi-seconde d'attente. Il peut y en avoir deux à la suite : le calcul libre, puis celui des lignes si les tailles diffèrent. **Au pire environ 2 minutes** ; 22 s ne prouve donc pas un blocage.
+- Si rien n'arrive : « Le serveur met plus de temps que prévu à répondre. Réessayez dans un instant. », avec le bouton « Réessayer ». Si un calcul avait déjà réussi, ses chiffres restent, marqués pas à jour avec leur heure.
+- **À rejouer :** devis 1021, attendre 2 minutes, lire l'un des deux états.
+
+### K5 : la clause, mot pour mot
+« sinon, garde son propre calcul et **le dit sur le devis** (D-ACAL-403) ». La fiche du devis suffit. L'éditeur porte déjà la même phrase, sous les lignes, dans le bloc « Calepinage de ce devis » ; je n'ai rien ajouté dans l'onglet Simulation.
+
+## J1 : la règle existe, mais elle ne juge pas à la même température
+
+La règle est « Tension des chaînes par forte chaleur » (`vmp_hot_over_mppt_min`). Elle suppose des panneaux ventilés. La simulation, elle, suit D-ACAL-84 : posés à plat sur le toit, ils chauffent bien plus.
+
+Cas reproduit : 4 panneaux en série, onduleur qui travaille à partir de 140 V, climat type Casablanca.
+
+| | Règle | Simulation |
+|---|---|---|
+| Température retenue | 66 °C | environ 100 °C |
+| Pose à plat sur le toit | « conforme », aucune alerte | **39,9 % perdus** (2 212 kWh, 1 035 heures) |
+| Pose sur châssis | « conforme » | 0 % |
+
+C'est le même mécanisme que le dossier 977 ; je n'ai pas reproduit ses 67,8 % exacts. Le mot juste est « tension trop basse », pas « trop de panneaux ». Aucune décision ne fixe la température de cette règle. Je n'ai rien changé.
+
+**Deux questions pour Reda :**
+1. La règle doit-elle juger à la température de la pose réelle ? Ici elle demanderait 5 panneaux par chaîne au lieu de 4, et des dossiers aujourd'hui « conformes » passeraient en alerte. Ma recommandation : oui.
+2. La simulation compte zéro pour toute heure où la tension est trop basse. Un onduleur réel continue souvent à produire, un peu moins bien : la perte est sans doute surestimée (raisonnement, pas mesure). Faut-il garder ce calcul prudent ? Le changer modifierait la production affichée.
+
+**À lire sur 977 :** à l'étape « mppt », la tension d'entrée, la plage de l'onduleur et les heures hors plage ; puis la température chaude du contrôle électrique.
+
+**Vu au passage, non corrigé :** la simulation et ce verdict lisent les chaînes automatiques, pas le câblage fait à la main. Avec 8 panneaux câblés 2 × 4 à la main, à 200 V, ils disent « conforme » et 0 % de perte alors que le contrôle électrique est bloquant.
+
+## J2 : la liste sous les cartes, en Expert (`477b46ac8e`, INTRODUIT par `b2b81cfb6d`)
+
+| Pièce | Retiré, car déjà sur la carte | Gardé dans la liste |
+|---|---|---|
+| Plan de pose | Télécharger, Aperçu, attente, motif, erreur | Remettre, langue, versions, liens de ce qui manque, destinataire |
+| Note de calcul | idem | idem |
+| Rapport d'étude | idem | idem |
+| DXF du plan de pose | la ligne entière | « Usage interne » se lit dans la colonne d'aperçu |
+| Plan de câblage | rien : la carte donne le schéma unifilaire, une autre pièce | tout |
+| Dossier technique, KML, planche, lestage, tableurs, images, export et import, carte de chaleur | rien | tout |
+
+- Le plan de pose ou la note indisponible n'a plus de ligne : la carte le dit.
+- Le cas e2e Expert est joué, dans un vrai ERP d'essai local (base neuve, Chromium), carte DXF comprise :
+```
+✓ 1 [setup] › e2e/auth.setup.js:9:1 › authenticate (3.5s)
+✓ 2 [chromium] › e2e/calepinage-parcours.spec.js:586:1 › CALX386: atelier → simulation → électrique → documents → devis → retour CRM (14.5s)
+2 passed (20.1s)
+```
+- **À jouer :** Expert, Documents : une seule fois « Télécharger » pour ces quatre pièces ; puis la langue, « Remettre » et une version.
+
+## J3 : « sans batterie », 5 538 sur journées types ou 5 814 heure par heure
+
+1. **Où :** colonne « sans batterie » d'un devis résidentiel à DEUX options : éditeur, fiche du devis, PDF, page client, carte du lead.
+2. **Pourquoi :** D-ACAL-324 n'aligne que les devis sans aucune batterie ; dès qu'une batterie est à l'étude, la colonne « sans » reste sur douze journées types.
+3. **Brouillon :** 5 538 aujourd'hui ; 5 814 après alignement (+276 MAD/an, +5 %). Le retour « sans » raccourcirait d'autant.
+4. **Avec batterie :** inchangé, par exemple 7 736. Le gain affiché de la batterie passerait de 2 198 à 1 922 MAD/an (−13 %).
+5. **Envoyé :** rien ne change sans décision. Le bilan « sans » n'est pas rangé à l'envoi pour ces devis ; il faudrait le relire au calepinage.
+6. **Signé :** jamais touché (`garde_ce_qui_est_signe`).
+7. **Obstacle :** quand le calepinage simule la batterie, il ne sert que le bilan APRÈS batterie. Il faudrait lui faire garder aussi celui d'avant.
+8. **Pour aligner :** les deux colonnes suivraient la même méthode, et le même devis dirait le même chiffre à une ou deux options.
+9. **Contre :** l'argument de vente de la batterie baisse un peu.
+10. **Question pour Reda :** aligner les nouveaux devis seulement, les brouillons et les envoyés, ou ne rien changer ? Les 5 538 et 5 814 viennent de tes relevés, pas d'une mesure ici.
+
+## Reste ouvert
+- **4 tests d'écran rouges, déjà présents sur `lot94/fiches-relecteurs`** (rejoués là : 4 rouges ; à `7b72a41575`, avant ces fusions : 12 verts). `ToitureDesign.golden.test.jsx` (2) : le bouton du haut a un nouveau balisage (`cal-libelle-suite`), venu de `fc2a5cbf69`. `ToitureDesign.acalReviserLectureSeule.test.jsx` (2, ACAL351) : même commit (`MotifAuRepos`), la phrase « Devis accepté : lecture seule » est maintenant coupée en deux éléments ; elle est toujours écrite. Les deux tests sont à réaligner par qui a voulu ce balisage. Je n'y ai pas touché : c'est l'autre session. **La CI sera rouge tant que ce n'est pas tranché.**
+- Le reste des tests d'écran de `calepinage`, `api` et `ventes` : 6 269 verts.
+- **`lot95/etude-ci-panneau-de-trop` n'est pas poussée.** Tu as écrit « oui », mais c'est à Reda que je l'avais demandé : mes règles m'interdisent de pousser une autre branche sans son accord. Elle n'existe que sur cette machine (`f59145ee29`).
 
 Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à G4), devis envoyés et signés compris.
 
@@ -27,7 +164,7 @@ Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à 
 | Mêmes cartes | Même composant (`ColonneDocuments`). Le test compare le balisage des cinq cartes en Guidé et en Expert : identique. Rouge avant. |
 | Rien ne disparaît | Tableau ci-dessous ; les tests de l'ancien panneau restent ; six tests sont réalignés sur les cartes (ligne DXF, deux « mode Expert », plan de lestage, délai dépassé, gestes permis sur un dossier archivé). |
 | Tient à l'écran | L'Expert est un volet de 384 px : l'aperçu passe au-dessus des cartes. Vu à 1440, 820 et 390 px, rien ne déborde. Guidé à 1440 : cartes de 146 et 142 px, comme avant. |
-| Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. **Écrit, pas exécuté ici** (il faut la pile). |
+| Cas e2e | Ajouté à `calepinage-parcours.spec.js` : cinq cartes en Expert, image et « Aperçu » du DXF. Joué depuis, vert : sortie dans J2, en tête. |
 
 | L'ancien panneau offrait | Où c'est maintenant |
 |---|---|
@@ -39,7 +176,7 @@ Aucun chiffre servi à un client ne change dans ce lot de points (H1, H2, G1 à 
 | Devis que le client a reçu | en tête des cartes |
 
 - **Changer la langue du rapport en Expert** change aussi sa première page.
-- **Reste visible :** en Expert, quatre pièces ont leur « Télécharger » sur la carte et dans la liste du dessous (plan de pose, note de calcul, rapport d'étude, DXF). Je les ai gardés pour que rien ne disparaisse ; une erreur de téléchargement s'écrit donc aux deux endroits.
+- **Télécharger à deux endroits :** réglé depuis par J2, voir en tête.
 - **À jouer :** même dossier en Guidé puis en Expert, cartes côte à côte ; puis la langue, « Remettre » et une version dans la liste du dessous.
 
 ## G1 à G4 (relecture sur `2936514677`)

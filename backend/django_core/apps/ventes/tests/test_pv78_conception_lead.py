@@ -1870,20 +1870,20 @@ class RecommandationSuivieOuChoisieTests(*_fabriques_de_la_pose(), TestCase):
             self.assertEqual(reponse.status_code, 200, reponse.content[:400])
             return reponse.json()
 
-        roles = {}
-        for ligne in Devis.objects.get(pk=self.devis.pk).lignes.select_related('produit'):
-            if ligne.type_ligne == 'produit' and (ligne.variante or '') in ('', 'avec'):
-                roles.setdefault(role_de_ligne(ligne, '') or '', ligne)
+        roles, lignes = {}, Devis.objects.get(pk=self.devis.pk).lignes.filter(type_ligne='produit')
+        reseau = next(li for li in lignes if role_de_ligne(li, '') == 'onduleur_reseau')
+        for ligne in lignes.exclude(variante='sans'):
+            roles.setdefault(role_de_ligne(ligne, '') or '', ligne)
         panneaux = int(roles['panneau'].quantite)
         rendu = apercu(self.calepinage.pk, {})
         if rendu['valeurs']['avec']['nb_panneaux']['valeur'] != panneaux:
-            rendu = apercu(None, {
-                'nb_panneaux': panneaux, 'panneau_produit_id': roles['panneau'].produit_id,
-                'onduleur_produit_id': roles['onduleur_hybride'].produit_id,
-                'batterie_produit_id': roles['batterie'].produit_id})
-        verdict = rendu['livrabilite'] or {}
-        sans = verdict['option'] == 'sans' if verdict.get('option') else (
-            (verdict.get('avec') or {}).get('livrable') is False)
+            module = {'nb_panneaux': panneaux, 'panneau_produit_id': roles['panneau'].produit_id}
+            rendu = apercu(None, {**module, 'onduleur_produit_id': roles['onduleur_hybride'].produit_id,
+                                  'batterie_produit_id': roles['batterie'].produit_id})
+            sans = apercu(None, {**module, 'onduleur_produit_id': reseau.produit_id})  # L93J-1 : l'autre option
+            self.assertEqual((sans['etat'], list(sans['valeurs'])), ('complet', ['sans']), sans.get('refus'))
+        dit = rendu['livrabilite'] or {}
+        sans = dit['option'] == 'sans' if dit.get('option') else (dit.get('avec') or {}).get('livrable') is False
         return self.SANS if sans else self.AVEC
 
     def test_majeur1i_l_ecran_et_le_document_disent_la_meme_option_a_toute_taille(self):

@@ -2267,7 +2267,7 @@ describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation 
   })
 
   it('pas à jour (absent), ou devis envoyé : le bouton « Resynchroniser le devis » d’avant, sans état « à jour »', () => {
-    rendre({ detail: BROUILLON })
+    rendre({ calepinageId: 4109, detail: BROUILLON }) // liste jamais lue
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toHaveTextContent('Resynchroniser le devis')
     cleanup()
