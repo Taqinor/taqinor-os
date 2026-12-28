@@ -87,3 +87,26 @@ def exiger_le_compte(devis, layout, *, confirme, libre=False):
         erreur = SyncLayoutError(refus['detail'], code=CODE_QUANTITE)
         erreur.passe_outre = {'detail': refus['detail'], 'code': CODE_QUANTITE}
         raise erreur
+
+
+def options_sous_la_pose(devis, layout):
+    """R5 — le BROUILLON dont une option chiffre moins de panneaux que ``layout`` n'en pose : ``{'poses', 'sans',
+    'avec', 'deux_options', 'saisie', 'refuse'}``, ``None`` sinon. Une option sans panneau n'est pas une option.
+    ``refuse`` : la mise à jour confirmée le refuserait (:func:`refus_de_compte`). Le pompage n'est pas concerné."""
+    if getattr(devis, 'statut', None) != 'brouillon' or getattr(devis, 'mode_installation', None) == 'agricole':
+        return None
+    from apps.ventes.quote_engine.builder import _compte_du_layout
+
+    from .catalogue import _is_panel
+    from .dimensionnement_devis import comptes_panneaux_valides
+    from .lignes import _classe_ligne, _lignes_produit
+
+    poses = _compte_du_layout(layout)
+    sans, avec = (max(comptes_panneaux_valides(devis, option), default=0) for option in ('sans', 'avec'))
+    if not any(0 < compte < poses for compte in (sans, avec)):
+        return None
+    lignes = [li for li in _lignes_produit(devis) if _classe_ligne(li, _is_panel)]
+    return {'poses': poses, 'sans': sans, 'avec': avec,
+            'deux_options': any(getattr(li, 'variante', '') for li in lignes),
+            'saisie': any(getattr(li, 'quantite_manuelle', False) for li in lignes),
+            'refuse': refus_de_compte(devis, layout) is not None}
