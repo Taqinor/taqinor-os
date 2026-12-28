@@ -1540,24 +1540,6 @@ MOTIF_CONSO_INCONNUE = ("consommation inconnue : renseignez la facture du lead "
                         "avant de lire le TRI et le retour")
 
 
-def _chiffres_ci(data):
-    """ACAL2147 — ``(production, économie TTC)`` que le document commercial ou industriel imprime (l'étude horaire
-    rangée), ou ``None`` hors C&I et sans étude : ``prod_kwh`` et ``eco_*_ann`` y sont ceux du tarif simplifié
-    (production de la ville), qu'aucun document C&I n'imprime. L'investissement du flux est TTC : l'économie aussi."""
-    from .quote_engine.ci.synthese import chiffres_cles, synthese_ci
-    from .quote_engine.figures import MODES_CI
-
-    if str(data.get('mode_installation') or '').strip().lower() not in MODES_CI:
-        return None
-    chiffres = chiffres_cles(synthese_ci(data) or {})
-    if not chiffres.get('production_kwh_an'):
-        return None
-    ttc = chiffres.get('economie_annuelle_ttc_mad')
-    if ttc is None and chiffres.get('base_economie') == 'TTC':
-        ttc = chiffres.get('economie_annuelle_mad')
-    return chiffres['production_kwh_an'], ttc
-
-
 def _donnees_du_devis(devis):
     """``(entrées du flux, hypothèse d'option, omissions)`` lues sur le devis."""
     from .quote_engine.builder import build_quote_data
@@ -1573,10 +1555,6 @@ def _donnees_du_devis(devis):
     option = 'avec' if data.get('scenario') == _SCENARIO_AVEC else 'sans'
     totaux = data.get(f'totaux_{option}') or {}
     economie = data.get('eco_a_ann' if option == 'avec' else 'eco_s_ann')
-    production = data.get(f'prod_kwh_{option}') or data.get('prod_kwh')
-    chiffres_ci = _chiffres_ci(data)
-    if chiffres_ci:
-        production, economie = chiffres_ci
     estimation = ' — estimation' if data.get('savings_estimated') else ''
     moteur = f"devis {reference}"
 
@@ -1598,7 +1576,7 @@ def _donnees_du_devis(devis):
             economie, f"économie annuelle de l'option retenue "
                       f"(moteur de devis{estimation})"),
         'production_annee1_kwh': lu(
-            production, "production annuelle (moteur de devis)"),
+            data.get('prod_kwh'), "production annuelle (moteur de devis)"),
     }
     # AMOT54 — la provision de remplacement de l'onduleur du document (prix réel
     # de la ligne, année 12) est portée au flux : même cumul que le PDF.
@@ -1609,7 +1587,7 @@ def _donnees_du_devis(devis):
     # ACAL976 (D-ACAL-40) — consommation du lead inconnue : l'économie du moteur
     # n'est qu'une estimation forfaitaire ⇒ ni économie, ni TRI, ni retour. Les
     # DEUX clés sont exigées : une clé absente n'est pas une estimation.
-    if not chiffres_ci and data.get('savings_model') == 'estimation' and data.get('conso_annuelle_kwh') is None:
+    if data.get('savings_model') == 'estimation' and data.get('conso_annuelle_kwh') is None:
         entrees['economie_annee1_mad'] = None
         omissions.append(_omission('economie_annee1_mad', MOTIF_CONSO_INCONNUE))
     if cout_onduleur and annee_onduleur:

@@ -508,23 +508,6 @@ def pages_et_debordements(pdf_bytes):
     return n, debords
 
 
-class Acal2147SansProductionTests(SimpleTestCase):
-
-    def test_acal2147_le_document_agricole_n_imprime_aucune_production(self):
-        """ACAL2147 — la ligne ne vise pas l'agricole : son document dit des m³, jamais une production en kWh, qui
-        pourrait contredire le rapport d'étude (``figures.production_imprimee`` : ``None``)."""
-        import re
-
-        from apps.ventes.quote_engine.agricole.pages import build_html
-        from apps.ventes.quote_engine.figures import production_imprimee
-
-        data = data_complete()
-        texte = re.sub('(?s)<style.*?</style>|<[^>]+>', ' ', build_html(renderer._augment(dict(data))))
-        self.assertIn('m³', texte)
-        self.assertNotRegex(texte, r'(?i)[kM]Wh')
-        self.assertIsNone(production_imprimee(dict(data, mode_installation='agricole', prod_kwh=15606)))
-
-
 @tag('pdf')
 class Agr310PdfReelTests(SimpleTestCase):
 
