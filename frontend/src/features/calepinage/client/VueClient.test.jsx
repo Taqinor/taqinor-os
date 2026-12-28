@@ -424,7 +424,7 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
     const { unmount } = rendre({ webgl: true })
     await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
     await waitFor(() => expect(modePresentation).toHaveBeenCalledWith(true, expect.objectContaining({
-      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.84, largeurMax: 0.84 }),
+      vue: 'client', cadrage: expect.objectContaining({ zoomMax: 22, part: 0.8, cielPx: 0, largeurMin: 0.805, largeurMax: 0.84 }),
     })))
     // ACAL1839 — la zone libre est MESURÉE à chaque cadrage : au téléphone, le corps couvre le bas de la carte.
     const cadrage = modePresentation.mock.calls[0][1].cadrage
