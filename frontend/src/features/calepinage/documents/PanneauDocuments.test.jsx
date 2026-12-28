@@ -1253,9 +1253,9 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await utilisateur.click(screen.getByRole('button', { name: 'Rapport d’étude' }))
     const reelle = await screen.findByTestId('cal-docs-colonne-feuille-reelle')
     const cadre = reelle.querySelector('iframe')
-    const [regle] = cadre.getAttribute('srcdoc').match(/> (\.page-de-garde ~ \*) \{ display: none/) // L93H-2 : la garde seule, comme la page 1 du PDF
-    expect([...new DOMParser().parseFromString(cadre.getAttribute('srcdoc'), 'text/html').querySelectorAll(regle.slice(2, 20))].map((e) => e.textContent)).toEqual(['Sommaire'])
-    const feuille = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8') })); const largeur = [...feuille.sheet.cssRules].find((x) => x.selectorText === '.cdoc-feuille-reelle').style.getPropertyValue('width'); feuille.remove(); expect(largeur).toContain('100cqh')
+    const servi = new DOMParser().parseFromString(cadre.getAttribute('srcdoc'), 'text/html'), page = [servi.querySelector('style'), ...servi.body.children]; document.body.append(...page) // L93H-2 : la garde seule, comme la page 1 du PDF
+    expect(page.slice(1).map((e) => getComputedStyle(e).display)).toEqual(['block', 'none']); page.forEach((e) => e.remove())
+    expect(readFileSync('src/styles/calepinage/55-etape-documents.css', 'utf8')).toContain('width: min(304px, calc(100cqh / 1.414))') // la feuille suit la hauteur du cadre
     expect(cadre.getAttribute('sandbox')).toBe('') // aucun script du document servi ne s'exécute
     expect(screen.getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Aperçu de la première page')
     expect(calepinageApi.calepinages.apercuDocument).toHaveBeenCalledWith(1, 'rapport_etude', { langue: expect.any(String) })
