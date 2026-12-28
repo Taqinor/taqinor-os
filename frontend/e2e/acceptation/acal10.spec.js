@@ -423,7 +423,7 @@ etape('PA2.5-ACAL402-studio-1440', ['ACAL402'], async ({ page, context, suivi })
     expect(insp.x, 'deux colonnes : inspecteur à droite de la carte').toBeGreaterThanOrEqual(scene.x + scene.width - 1)
     const carte0 = await page.locator('#rp9-map').boundingBox()
     // Régler un contrôle EN BAS de l'inspecteur : le dernier champ/bouton actif de l'inspecteur.
-    const dernier = page.locator('#rp9-studio-inspecteur').locator('input:visible:enabled, select:visible:enabled').last()
+    const dernier = page.locator('#rp9-studio-inspecteur').locator('.cal-panneau-etape-corps').locator('input:visible:enabled, select:visible:enabled, button:visible:enabled').last()
     await dernier.scrollIntoViewIfNeeded()
     const nom = await dernier.evaluate((el) => `${el.tagName.toLowerCase()}#${el.id || el.getAttribute('data-testid') || el.name || '?'}`)
     await dernier.focus()
@@ -833,7 +833,21 @@ const lignesRepere = (page) => page.evaluate(() => {
 
 /** Maintient B saisi et le glisse vers A pixel par pixel ; s'arrête au premier repère (ou à `jusqua`, ou presque sur A). */
 async function glisserVersVoisin(page, { jusqua = null, capturer = false } = {}) {
-  const [a, b] = await panneauxEcran(page)
+  // Les deux panneaux au milieu de la carte : à 1200 px, la recherche et la date de l'image recouvraient B, le geste ne touchait
+  // jamais la carte et « aucun repère » ne disait rien de l'aimantation.
+  let a, b
+  await expect.poll(async () => {
+    await centrerCarte(page)
+    const [pa, pb] = await panneauxEcran(page)
+    await page.evaluate(([x, y]) => {
+      const carte = window.__carteAtelier()
+      const cadre = carte.getCanvas().getBoundingClientRect()
+      carte.jumpTo({ center: carte.unproject([x - cadre.left, y - cadre.top]), zoom: 20.5 })
+    }, [(pa.px.x + pb.px.x) / 2, (pa.px.y + pb.px.y) / 2])
+    await attendreCarteImmobile(page)
+    ;[a, b] = await panneauxEcran(page)
+    return page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e?.tagName === 'CANVAS' ? 'CANVAS' : `${e?.tagName} ${e?.id} ${e?.className}` }, b.px)
+  }, { message: 'la carte est sous le curseur, au centre de B', timeout: 30_000 }).toBe('CANVAS')
   await page.mouse.move(b.px.x, b.px.y)
   await page.mouse.down()
   const pas = a.px.x < b.px.x ? -1 : 1

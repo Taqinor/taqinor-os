@@ -57,7 +57,7 @@
   display: flex; flex: none; overflow-y: visible; flex-direction: column; gap: 10px;
 }
 .cdoc-groupe { display: flex; flex-direction: column; gap: 5px; }
-.cdoc-groupe-titre { margin: 0; font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }
+.cdoc-groupe-titre { margin: 0; font-family: var(--cal-police-texte, var(--font-brand)); font-size: 12px; font-weight: 600; color: var(--cal-texte-3); }
 /* ACAL1725 — un groupe sans point à régler : une ligne « Électrique — 4 bons » qui se déplie (cible tactile 44 px). */
 .cdoc-groupe-replie > summary {
   display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 4px; cursor: pointer; list-style: none;

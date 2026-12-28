@@ -66,7 +66,7 @@ export function Segmente({ libelle, options, valeur, onChange, grand = false, cl
   return (
     <div role="group" aria-label={libelle} className={`cal-segmente${grand ? ' cal-segmente-grand' : ''} ${className}`}>
       {options.map((o) => (
-        <button key={o.valeur} type="button" aria-pressed={o.valeur === valeur} disabled={!!raison} title={raison ?? undefined}
+        <button key={o.valeur} type="button" aria-pressed={o.valeur === valeur} disabled={!!raison} title={raison ?? o.titre}
           onClick={() => onChange?.(o.valeur)}>
           {o.libelle}
         </button>

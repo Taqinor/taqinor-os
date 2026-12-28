@@ -696,7 +696,7 @@
       },
       {
         "libelle": "dépasse la consommation",
-        "raison": "Dépend des données : l’écran écrit la part servie (« ≈ 53 % de la consommation ») ; aucune donnée servie ne dit qu’elle est dépassée."
+        "raison": "Dépend des données : écrit quand la pose simulée produit plus que la consommation servie ; sinon la part (« ≈ 53 % de la consommation »)."
       },
       {
         "libelle": "Production · estimation",

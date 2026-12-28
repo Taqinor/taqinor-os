@@ -74,7 +74,7 @@ export function planDessus(document, moteur = null) {
   const tous = [...pans.flat(), ...modules.flat()]
   const xs = tous.map((p) => p.x)
   const ys = tous.map((p) => p.y)
-  return { pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
+  return { origine: zones[0].vertices[0], pans, modules, motifs, sansModules: !moteur, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) }
 }
 
 /** Le nombre de panneaux POSÉS dans le document enregistré, ou `null` : les pans du toit (centres des modules) ET les surfaces de
@@ -92,7 +92,8 @@ const DIRECTIONS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'o
 
 /** J1 — l'orientation du toit, SEULEMENT si elle est certaine : la face SERVIE de chaque pan tracé
     (`geometry.azimuthDeg`, 0 = nord, 180 = sud — la face lue par `#rp9-facing-value`) ; un seul pan → « pan sud »,
-    tous les pans dans la même direction → « orienté sud » ; une face manquante ou deux directions → rien. */
+    tous les pans dans la même direction → « orienté sud » ; deux directions, ou une face manquante : le seul nombre de
+    pans tracés, « 2 pans » (L93, ACAL1837) ; un seul pan sans face → rien. */
 export function orientationToit(document) {
   const zones = zonesTracees(document)
   if (!zones.length) return ''
@@ -101,7 +102,7 @@ export function orientationToit(document) {
     if (z?.geometry?.azimuthDeg == null || !Number.isFinite(az)) return null
     return DIRECTIONS[Math.round((((az % 360) + 360) % 360) / 45) % 8]
   })
-  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return ''
+  if (directions.some((d) => d === null) || new Set(directions).size !== 1) return zones.length > 1 ? `${zones.length} pans` : ''
   return zones.length === 1 ? `pan ${directions[0]}` : `orienté ${directions[0]}`
 }
 
@@ -381,7 +382,8 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
       || (contexte ? `Calepinage ${id}` : ''),
     ville,
     // J1 — l'orientation seulement si elle est certaine (face servie de chaque pan), jamais le nom d'un pan.
-    sousTitre: [ville, ok ? orientationToit(document) : ''].filter(Boolean).join(' · '),
+    // L93 — avec la ville seulement une fois le contexte lu : « pan sud » seul, sans nom ni ville, ne disait rien.
+    sousTitre: [ville, ok && contexte ? orientationToit(document) : ''].filter(Boolean).join(' · '),
     reessayer,
   }
 }

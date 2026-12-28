@@ -12,6 +12,9 @@
      * Photos → les photos de site (genres de `PhotoSite.Genre` : drone / oblique / sol)
        par `fileEnvoiPhotos.deposerOuMettreEnFile` (la file hors ligne existante).
    ========================================================================== */
+import { useEffect, useState } from 'react'
+import api from '../../../api/axios'
+import calepinageApi from '../../../api/calepinageApi'
 import { formatNumber } from '../../../lib/format'
 import { identiteCarte, villeDe } from '../CalepinageList.helpers'
 
@@ -345,3 +348,49 @@ export function noteHorsLigne(enAttente, enLigne, releveEnFile = false, mesures 
 
 /** Degrés à l'entier pour l'affichage (« 24° ») ; la valeur stockée reste exacte. */
 export const degres = (v) => `${Math.round(Number(v))}°`
+
+/* L93 (ACAL1836) — la vue du ciel sous le contour, comme la maquette Telephone : les tuiles satellite du fournisseur de l'étape Toit
+   (MapTiler, même clé servie par `ventes/roof-config/`), calées par les coordonnées du toit. Elles couvrent la carte autour du
+   plan : quatre tuiles au plus, jamais au-delà du zoom 19. */
+const TOUR_DE_TERRE_M = 40075016.686
+const ZOOM_MAX = 19
+export function tuilesDuCiel(plan, cle) {
+  const [lng, lat] = plan?.origine ?? []
+  if (!cle || !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lat) > 80) return null
+  const cote = 2.2 * (Math.max(plan.maxX - plan.minX, plan.maxY - plan.minY) + 4)
+  const parTour = TOUR_DE_TERRE_M * Math.cos((lat * Math.PI) / 180)
+  const z = Math.min(ZOOM_MAX, Math.floor(Math.log2(parTour / cote)))
+  const n = 2 ** z
+  const repere = creerRepere({ origine_lnglat: plan.origine, ordre: ORDRE_LNGLAT })
+  const coin = (x, y) => lngLatVersMetres(repere, [(x / n) * 360 - 180, (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI], ORDRE_LNGLAT)
+  const [cx, cy] = [(plan.minX + plan.maxX) / 2, (plan.minY + plan.maxY) / 2]
+  const rad = (lat * Math.PI) / 180
+  // Le centre du plan en tuiles (décimal) : l'origine, puis les mètres rapportés à la largeur d'une tuile.
+  const x0 = ((lng + 180) / 360) * n + (cx * n) / parTour
+  const y0 = ((1 - Math.asinh(Math.tan(rad)) / Math.PI) / 2) * n - (cy * n) / parTour
+  const demi = (cote / 2) * (n / parTour)
+  const tuiles = []
+  for (let x = Math.floor(x0 - demi); x <= Math.floor(x0 + demi); x += 1) {
+    for (let y = Math.floor(y0 - demi); y <= Math.floor(y0 + demi); y += 1) {
+      const [hg, bd] = [coin(x, y), coin(x + 1, y + 1)]
+      tuiles.push({ url: `https://api.maptiler.com/tiles/satellite-v2/${z}/${x}/${y}.jpg?key=${encodeURIComponent(cle)}`, x: hg.x, y: hg.y, largeur: bd.x - hg.x, hauteur: hg.y - bd.y })
+    }
+  }
+  return tuiles
+}
+
+/** Les tuiles à poser, ou `null` : hors ligne, sans clé, une tuile en échec, ou une société qui a choisi un autre fournisseur (le schéma reste). */
+export function useVueDuCiel(plan, enLigne) {
+  const [cle, setCle] = useState(null)
+  const voulue = Boolean(plan?.origine) && enLigne
+  useEffect(() => {
+    if (!voulue) return undefined
+    let vivant = true
+    Promise.all([api.get('/ventes/roof-config/'), Promise.resolve().then(() => calepinageApi.parametres.get()).catch(() => null)]).then(([config, reglages]) => {
+      const choisi = reglages?.data?.imagerie?.fournisseur_imagerie
+      if (vivant && config?.data?.available && (!choisi || choisi === 'maptiler')) setCle(config.data.maptilerKey || null)
+    }).catch(() => {}) // sans clé : le schéma reste
+    return () => { vivant = false }
+  }, [voulue])
+  return { tuiles: voulue ? tuilesDuCiel(plan, cle) : null, perdre: () => setCle(null) }
+}

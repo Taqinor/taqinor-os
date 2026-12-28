@@ -76,6 +76,9 @@
   --cal-bulle-filet: transparent;
   --cal-bulle-titre: rgb(255 255 255);
   --cal-bulle-texte: rgb(213 217 234);
+  /* Texte des cartes bleu nuit (Presentation, TelephoneClient, Resultats) : libellés, puis mentions ; la carte est sombre dans les deux thèmes. */
+  --cal-nuit-libelle: rgb(199 204 227);
+  --cal-nuit-mention: rgb(164 171 203);
   --cal-ombre-posee: 0 8px 24px rgba(12, 19, 53, 0.07), 0 1px 2px rgba(12, 19, 53, 0.06);
   --cal-ombre-flottante: 0 10px 34px rgba(12, 19, 53, 0.16), 0 1px 3px rgba(12, 19, 53, 0.08);
   --cal-ombre-outils: 0 16px 40px rgba(12, 19, 53, 0.24), 0 2px 6px rgba(12, 19, 53, 0.08);

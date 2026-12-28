@@ -8,7 +8,6 @@ import ApercuDocument from './ApercuDocument'
 import Vignette from './Vignettes'
 import { avisLuDansLApercu, CARTE_PAR_DEFAUT } from './cartesGuide'
 import { publicDeLaPiece } from './publicDesPieces'
-import { useModeExpert } from '../atelier/modeExpert'
 import Attente from './Attente'
 import { PARAM_ONGLET } from '../atelier/onglets'
 import { PARAM_CHAMP } from '../atelier/ouvrirChamp'
@@ -185,13 +184,6 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
             <span className="cdoc-pastille-point" aria-hidden="true" />
             {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>{etat.texte}</GesteLever> : etat.texte}
           </span>
-          {carte.livre ? (
-            // ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, reste à côté.
-            <button type="button" className="cdoc-carte-lien" disabled={!disponible || !carte.entree?.disponible || enCours}
-              data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
-              Plan de câblage
-            </button>
-          ) : null}
         </div>
         <AvisDeCarte carte={carte} court />
         {etat.echec ? (
@@ -235,7 +227,6 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
 export default function ColonneDocuments({
   calepinageId = null, cartes, enregistreLe = null, enCoursDe, enFondDe = () => false, apercuEnVolDe = () => false, erreursDe, onTelecharger, onApercu, chargerHtml = null, chargerPdf = null, devisEnvoye = null, publics,
 }) {
-  const [expert, basculerExpert] = useModeExpert()
   const lecture = useEtatLecturePret(calepinageId)
   const colonne = useLectureDeLaColonne(calepinageId)
   const lus = usePointsBloquants(calepinageId)
@@ -264,12 +255,6 @@ export default function ColonneDocuments({
       <div className="cdoc-docs-tete">
         <h2 id="cdoc-docs-titre" className="cdoc-titre">Documents du projet</h2>
         {heure ? <span className="cdoc-sous">{`Faits à partir de la version enregistrée à ${heure}.`}</span> : null}
-        {/* D107-9 — le Guidé ne montre que cinq pièces : il dit où sont les autres et y mène. B74 : en tête, les cinq cartes
-            se partagent toute la hauteur, comme la maquette. */}
-        {!expert && cartes.length > 0 && (
-          <button type="button" data-testid="cal-docs-vers-expert" onClick={() => basculerExpert(true)} className="cdoc-sous cdoc-lien focus-ring"
-            title="Voir les autres documents, classés par destinataire (mode Expert)">Voir les autres (Expert)</button>
-        )}
         {devisEnvoye}
       </div>
       {cartes.length === 0 ? (

@@ -20,7 +20,7 @@ import { jourMois, ligneModule } from './panneaux/formats'
 import { useCibleFactures, useCouvertureALaTaille } from './panneaux/lectures'
 import ValeurUnite from './panneaux/ValeurUnite'
 import { PHRASE_SIMULATION_EN_COURS, PHRASE_SIMULATION_NON_SUIVIE, declarerSource, ecouterResultat, relireResultatPartage, useRelectureTantQueSimulation, usePoseModifiee } from '../../simulationFraiche' // Lot 23 / O-2, O-7
-import { partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
+import { mentionDuPlus, partDeLaPosePubliee, partSimuleeALaTaille } from './panneaux/partPubliee' // Rejeu 24 (ACAL2028), lot 60
 import { fmtKwc, modulesServis, partNonLue, partSelonLaSimulation, partServie, productionPubliee, productionSelonLaSimulation, publieePourLaPose, simulationARefaire, simulationIncomplete } from './panneaux/sources'
 import { SIMULATION_A_REFAIRE, phraseSimulationARefaire } from '../../../production/BandeauProvenanceProduction.helpers' // T4-X2-002
 import { partDeLaConceptionDite } from '../../../production/chiffresServis' // Lot 23 — la même lecture que la vue client
@@ -634,11 +634,11 @@ function CombienDePanneaux({ calepinageId, etat, servi, lectureSeule, raisonLect
         disabled={lectureSeule || !besoin} title={raisonLecture ?? undefined} onClick={choisirLePlus} data-testid="cal-panneaux-option-max">
         <span className="cal-pan-option-tete cal-pan-option-tete-part">
           <span className="cal-pan-option-nom">Le plus de panneaux</span>
-          {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
+          {ligneMax && partMax?.texte && !tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         </span>
         {ligneMax && <span className="cal-pan-option-ligne"><Ligne texte={ligneMax} /></span>}
         {/* Tablette.dc.html : la mention sous les chiffres (à 1 440, à droite du titre). */}
-        {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{partMax.texte}</span>}
+        {ligneMax && partMax?.texte && tablette && <span className="cal-pan-option-part">{mentionDuPlus(partMax)}</span>}
         {maxEnCalcul && <span className="cal-pan-option-ligne" data-zone="max-en-calcul">calcul en cours</span>}
         {motifMaxSansChiffre && <span className="cal-pan-option-ligne" data-zone="max-sans-chiffre">{motifMaxSansChiffre}</span>}
       </button>

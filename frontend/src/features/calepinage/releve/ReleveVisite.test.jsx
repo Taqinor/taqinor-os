@@ -23,6 +23,8 @@ const api = {
   enregistrerReleve: vi.fn(), corrigerReleve: vi.fn(), supprimerReleve: vi.fn(),
   enregistrerSectionLayout: vi.fn(), appliquerCoteReleve: vi.fn(),
 }
+const carte = vi.fn(() => Promise.reject(new Error('sans carte')))
+vi.mock('../../../api/axios', () => ({ default: { get: (...a) => carte(...a) } }))
 vi.mock('../../../api/calepinageApi', () => ({
   default: { calepinages: new Proxy({}, { get: (_, nom) => (...a) => api[nom](...a) }) },
 }))
@@ -58,6 +60,7 @@ const { TYPES_BINAIRES_VIDES_A_LA_DECONNEXION, emitAuthLogout } = await import('
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
 const { default: ReleveVisite } = await import('./ReleveVisite')
+const { tuilesDuCiel } = await import('./releveTelephone')
 const { default: PanneauReleve } = await import('../atelier/PanneauReleve')
 
 let enLigne = true
@@ -826,6 +829,39 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
   }
   const avecToit = (vertices) => api.layout.mockResolvedValue({
     data: { roof_layout: { zones: [{ ...ZONE, id: 'z1', vertices }] }, empreinte_document: 'emp-1' },
+  })
+
+  it('L93 (ACAL1836) — la vue du ciel passe sous le contour doré, calée sur le toit ; une tuile perdue rend le schéma', async () => {
+    carte.mockResolvedValue({ data: { available: true, maptilerKey: 'cle-essai' } })
+    avecToit(rectangle())
+    rendre()
+    const plan = () => within(screen.getByTestId('releve-carte-toit')).getByTestId('client-plan')
+    await waitFor(() => expect(plan().querySelectorAll('image').length).toBeGreaterThan(0))
+    expect(carte).toHaveBeenCalledWith('/ventes/roof-config/')
+    const images = [...plan().querySelectorAll('image')]
+    expect(images.length).toBeLessThanOrEqual(4)
+    expect(images[0].getAttribute('href')).toMatch(/^https:\/\/api\.maptiler\.com\/tiles\/satellite-v2\/19\/\d+\/\d+\.jpg\?key=cle-essai$/)
+    expect(plan().querySelectorAll('.cal-client-poignee')).toHaveLength(4)
+    expect(screen.getByTestId('releve-credit-carte')).toHaveTextContent('© MapTiler © OpenStreetMap')
+    fireEvent.error(images[0])
+    await waitFor(() => expect(plan().querySelector('image')).toBeNull())
+    expect(screen.queryByTestId('releve-credit-carte')).toBeNull()
+    carte.mockRejectedValue(new Error('sans carte'))
+  })
+
+  it('L93 (ACAL1836) — les tuiles se posent à leurs coordonnées : le coin du toit tombe au même endroit que son pixel de tuile', () => {
+    const sommet = rectangle()[0]
+    const plan = { origine: sommet, minX: 0, maxX: 12.4, minY: 0, maxY: 8.6 }
+    const tuiles = tuilesDuCiel(plan, 'k')
+    const n = 2 ** 19
+    const [xt, yt] = [((sommet[0] + 180) / 360) * n, ((1 - Math.asinh(Math.tan((sommet[1] * Math.PI) / 180)) / Math.PI) / 2) * n]
+    const dessous = tuiles.find((t) => t.url.includes(`/19/${Math.floor(xt)}/${Math.floor(yt)}.jpg`))
+    expect(dessous.x + (xt % 1) * dessous.largeur).toBeCloseTo(0, 1) // l'origine du plan, en mètres
+    expect(dessous.y - (yt % 1) * dessous.hauteur).toBeCloseTo(0, 1)
+    // tout le plan et son tour sont couverts
+    expect(Math.min(...tuiles.map((t) => t.x))).toBeLessThan(-10)
+    expect(Math.max(...tuiles.map((t) => t.x + t.largeur))).toBeGreaterThan(22)
+    expect(tuilesDuCiel(plan, null)).toBeNull()
   })
 
   it('un toit rectangle déjà créé préremplit Longueur et Largeur, DITES « reprises du toit » ; jamais envoyées comme mesures (T4-X8-001)', async () => {

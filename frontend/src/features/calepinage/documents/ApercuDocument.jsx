@@ -81,8 +81,15 @@ export default function ApercuDocument({ carte, enCours, apercuEnVol = false, on
             <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-legende">
               {image && page.pages > 1 ? 'Aperçu des deux premières pages' : html || image ? 'Aperçu de la première page' : 'Modèle de page de ce document'}
             </span>
-            {/* D107-9 — à qui la pièce s'adresse ; L93 : ici et non sur chaque carte (la maquette n'y a que titre, phrase et état). */}
-            {destinataire ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+            {/* D107-9 — à qui la pièce s'adresse, quand son titre ne le dit pas déjà (« Plan de pose pour l'équipe »). */}
+            {destinataire && !/pour l.équipe/i.test(carte.titre) ? <span className="cdoc-apercu-sous" data-testid={`cal-docs-public-${carte.cle}`}>{destinataire}</span> : null}
+            {/* ACAL1723 — la carte livre le schéma ; le plan de câblage (modules teintés), même pièce qu'en Expert, se prend ici (L93). */}
+            {carte.livre ? (
+              <button type="button" className="cdoc-carte-lien" disabled={!carte.disponible || !carte.entree?.disponible || enCours}
+                data-testid={`cal-docs-plan-cablage-${carte.cle}`} onClick={() => onTelecharger({ ...carte, livre: undefined })}>
+                Plan de câblage
+              </button>
+            ) : null}
             {avisEntier ? <span className="cdoc-apercu-sous">{carte.avis}</span> : null}
             {carte.sansApercu
               ? <span className="cdoc-apercu-sous" data-testid="cal-docs-colonne-sans-apercu">{carte.sansApercu}</span> : null}

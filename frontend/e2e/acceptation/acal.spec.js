@@ -98,6 +98,10 @@ async function ecrireLayout(request, id, roofLayout) {
   }), 'écriture du layout')
 }
 
+/** Un pan fermé autour de l'épingle A : le plus petit document qui ouvre les étapes après le Toit. */
+const TOIT = { version: 2, pin: A, activeAreaId: 'z1', zones: [{ id: 'z1', label: 'Pan sud', roofType: 'pitched', pitchDeg: 15,
+  facingAzimuthDeg: 180, facingManual: true, vertices: R.map(({ lat, lng }) => [lng, lat]) }] }
+
 async function lireParametres(request) {
   return lireJson(await request.get(`${CAL}/parametres/`, T), 'réglages calepinage')
 }
@@ -256,6 +260,7 @@ etape('P6.1', ['ACAL279'], async ({ page, suivi }) => {
   // RETENUE — seul le feu vert (et le verdict électrique) le peut : c'est lui qui est joué.
   const lead = await creerLead(page.request, 'ACC CAL Retenir')
   const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   await lireJson(await page.request.post(`${CAL}/calepinages/${cal.id}/variantes/`, {
     ...T, data: { nom: uniq('ACC Variante'), parametres: {} },
   }), 'variante')
@@ -284,6 +289,7 @@ etape('P6.3', ['ACAL279'], async ({ page, suivi }) => {
   // `error` rendue telle quelle (« Objects are not valid as a React child »).
   const lead = await creerLead(page.request, 'ACC CAL Approbation')
   const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   const reel = await page.request.post(`${CAL}/calepinages/999999999/approbation/`, {
     ...T, data: { decision: 'approuve', motif: '' },
   })
@@ -314,6 +320,7 @@ etape('P6.3-devis', ['ACAL279'], async ({ page, suivi }) => {
   // sans appeler le serveur (constaté au rejeu du 29/10).
   const lead = await creerLead(page.request, 'ACC CAL Approbation devis')
   const cal = await creerCalepinage(page.request, lead.id)
+  await ecrireLayout(page.request, cal.id, TOIT) // lot 69 : sans toit, l'atelier renvoie toute adresse au Toit
   const ctx = await lireJson(await page.request.get(`${CAL}/calepinages/${cal.id}/design-context/`, T), 'design-context')
   if (!ctx.carte?.available) {
     nonJouable('Générer le devis enregistre d’abord la conception du constructeur 3D, qui ne boote pas sans clé '

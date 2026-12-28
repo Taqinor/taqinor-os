@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Icone, Segmente } from '../atelier/coque/primitives'
 import { gestes, useConstructeur } from '../atelier/coque/etapes/panneaux/constructeur'
@@ -50,9 +50,10 @@ function margesClient(doc = document) {
     puce et l'aide « Glissez un doigt » MESURÉES, sur 80 % de la scène qui reste. Caméra seule. Lot 64 (B62-G4-F1, 390 × 844) :
     un ciel forfaitaire de 150 px, sous l'aide qui finit à 112, tassait la maison à 116 × 135 px (10 % du canvas).
     Lot 90 (B23) — au téléphone la maison prend au moins 80 % de la largeur (maquette TelephoneClient : 341 px sur 390) :
-    une maison haute descend derrière la feuille du bas, son toit reste entier. */
+    une maison haute descend derrière la feuille du bas, son toit reste entier.
+    L93 (ACAL1838) — `largeurMax` : une maison à deux pans, large et basse, prenait 910 px au bureau pour 682 sur la maquette. */
 const cadrageClient = (bureau) => ({
-  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? {} : { largeurMin: 0.84 }), get margesPx() { return margesClient() },
+  zoomMax: 22, part: bureau ? 0.9 : 0.8, cielPx: bureau ? 110 : 0, ...(bureau ? { largeurMax: 0.66 } : { largeurMin: 0.84, largeurMax: 0.84 }), get margesPx() { return margesClient() },
 })
 
 const SAISONS = [{ valeur: 'winter', libelle: 'Hiver' }, { valeur: 'summer', libelle: 'Été' }]
@@ -97,27 +98,38 @@ function useSaisonReelle(saison, date) {
   return saison ?? (date && vue.date === date ? vue.saison : null)
 }
 
-/** J1 — l'ouverture : été à midi, sauf instant choisi par le commercial (gardé), une fois, la 3D prête. */
+/** J1 — l'ouverture : été à midi, sauf instant choisi par le commercial (gardé), une fois, la 3D prête.
+ *  L93 (ACAL1837) — vrai tant que cet été n'est pas encore posé : la barre le dit dès l'ouverture, au lieu de montrer
+ *  l'instant par défaut du constructeur (« 21 décembre ») pendant tout le chargement. */
 function useEteAMidi(pret, doc) {
   const fait = useRef(false)
+  const [pose, setPose] = useState(false)
   useEffect(() => {
     if (!pret || fait.current || doc.etat !== 'ok') return
     fait.current = true
+    setPose(true) // la barre relit alors le vrai état
     if (instantSoleilChoisi(doc.document)) return
     gestes.saison('summer')
     gestes.heure(12)
   }, [pret, doc])
+  return !pose && !(doc.etat === 'ok' && instantSoleilChoisi(doc.document))
 }
 
 /** ACAL1838 — les repères de la barre du soleil du bureau : de la borne basse à la borne haute SERVIES par le curseur du constructeur. */
 const reperes = (min, max) => [0, 1, 2, 3, 4].map((i) => Math.round(min + ((max - min) * i) / 4))
 
-function LecteurSoleil({ bureau = false }) {
+/** L'instant que `useEteAMidi` va poser, tel que la barre le montre en attendant (l'année n'est pas affichée). */
+const OUVERTURE_ETE = { heure: 12, date: '2028-06-21', saison: 'summer' }
+
+function LecteurSoleil({ bureau = false, enOuverture = false }) {
   const [etat, rafraichir] = useConstructeur()
-  const { heure, date, saison, lecture, min, max } = etat.soleil
+  const [touche, setTouche] = useState(false)
+  useLayoutEffect(() => { if (!enOuverture) rafraichir() }, [enOuverture, rafraichir])
+  const { lecture, min, max, ...vrai } = etat.soleil
+  const { heure, date, saison } = enOuverture && !touche && vrai.heure != null ? OUVERTURE_ETE : vrai
   const saisonReelle = useSaisonReelle(saison, date)
   if (heure == null) return null
-  const g = (geste) => (...a) => { geste(...a); rafraichir() }
+  const g = (geste) => (...a) => { geste(...a); setTouche(true); rafraichir() }
   const quand = [jourMois(date), `${heure} h`].filter(Boolean).join(' · ')
   const rempli = max > min ? ((Number(heure) - min) / (max - min)) * 100 : 0
   return (
@@ -181,7 +193,7 @@ export default function HabillageClient({
   const { pret, tourne, cap, perdue } = useVueTroisQuarts(builderApi, essai, bureau)
   const enRetard = useTroisDEnRetard(pret, essai)
   const retard = enRetard || perdue
-  useEteAMidi(pret, donnees.doc)
+  const enOuverture = useEteAMidi(pret, donnees.doc)
   useHorsVueClientInerte(noeudScene)
   // Le contexte déjà servi à l'atelier remonte à la vue client (puce) : aucune seconde lecture de design-context.
   useEffect(() => { if (contexte) onContexte?.(contexte) }, [contexte, onContexte])
@@ -218,10 +230,10 @@ export default function HabillageClient({
         noeudScene,
       )}
       <div className="cal-client-corps" data-testid="cal-vue-client" data-vue-client="">
-        <LecteurSoleil bureau={bureau} />
+        <LecteurSoleil bureau={bureau} enOuverture={enOuverture} />
         {donnees.moteurEchec && <AvisMoteurEchec />}
         <TuilesClient tuiles={tuiles} ville={donnees.ville} bureau={bureau}
-          sansDevis={!!contexte?.calepinage && contexte.calepinage.devis_lie == null} />
+          sansDevis={contexte?.calepinage?.devis_lie == null} />
       </div>
       <PiedClient id={calepinageId} contexte={contexte} />
     </>
