@@ -1,5 +1,5 @@
 import { MarqueSuivi, PieceRepliee, lignesDuCadre, numeroLisible } from './marqueSuivi'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
 import RondPersonne from '../signes/RondPersonne'
@@ -56,10 +56,12 @@ function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
 /** La pièce Équipe : les commerciaux que le contrôle du suivi sert déjà, chacun avec ses
  *  retards quand ils sont servis (absents : rien, jamais un zéro supposé). */
 export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
+  // Repliée, la barre porte déjà le titre : celui-ci reste lu, pas montré une seconde fois.
+  const repliee = useContext(PieceRepliee)
   return (
     <div className="cs-equipe">
       <div className="cs-carte__tete">
-        <h2 className="cs-carte__titre">Équipe</h2>
+        <h2 className={repliee ? 'sr-only' : 'cs-carte__titre'}>Équipe</h2>
         <Link to="/crm/cockpit-equipe" className="cs-carte__lien focus-ring">
           Ouvrir{' '}<span className="sr-only">le cockpit d’équipe</span>
         </Link>
@@ -98,7 +100,7 @@ function Replie({ titre, resume, children }) {
         {resume && <span className="cs-replie__resume">{resume}</span>}
         <ChevronDown className="size-4" aria-hidden="true" />
       </button>
-      <div id={id} hidden={!ouvert}><PieceRepliee.Provider value>{children}</PieceRepliee.Provider></div>
+      <div id={id} role="region" aria-label={titre} hidden={!ouvert}><PieceRepliee.Provider value>{children}</PieceRepliee.Provider></div>
     </Piece>
   )
 }

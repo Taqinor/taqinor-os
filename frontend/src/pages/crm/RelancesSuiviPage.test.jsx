@@ -40,6 +40,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import RelancesSuiviPage from './RelancesSuiviPage'
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import RelancesEquipePanel from './RelancesEquipePanel'
+import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 import api from '../../api/axios'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import { suivreLeJour } from '../../features/crm/relances/datesSuivi'
@@ -442,6 +443,11 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
   })
   afterEach(() => {
     crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
+  })
+
+  it('repliée sous la barre « Équipe », son titre n’est plus écrit une seconde fois', () => {
+    render(<PieceRepliee.Provider value><RelancesEquipePanel owner="" /></PieceRepliee.Provider>)
+    expect(screen.getByRole('heading', { name: /Vue d'équipe/ })).toHaveClass('sr-only')
   })
 
   it('appelle le contrôle sur 14 jours par défaut sans owner, puis avec la période choisie et le responsable reçu', async () => {

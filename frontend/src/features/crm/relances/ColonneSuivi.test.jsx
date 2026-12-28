@@ -159,6 +159,19 @@ describe('EquipeSuivi', () => {
   })
 })
 
+describe('Pièce repliée — un seul titre à l’écran', () => {
+  it('étroite : le titre visible est celui de la barre ; celui de la pièce reste son nom accessible', () => {
+    monter({ large: false, equipe: <EquipeSuivi commerciaux={[{ id: 1, nom: 'Personne A' }]} /> })
+    fireEvent.click(screen.getByRole('button', { name: 'Équipe' }))
+    expect(screen.getByRole('heading', { name: 'Équipe' })).toHaveClass('sr-only')
+  })
+
+  it('large : la pièce de la colonne garde son titre visible', () => {
+    monter({ large: true, equipe: <EquipeSuivi commerciaux={[{ id: 1, nom: 'Personne A' }]} /> })
+    expect(screen.getByRole('heading', { name: 'Équipe' })).not.toHaveClass('sr-only')
+  })
+})
+
 describe('FileSuivi — filtres et tranches', () => {
   const pastilles = () => screen.getByRole('group', { name: 'Filtrer par type' })
   const textes = () => within(pastilles()).getAllByRole('button').map((b) => b.textContent)
