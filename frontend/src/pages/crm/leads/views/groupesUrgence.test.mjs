@@ -17,7 +17,7 @@ register(`data:text/javascript,${encodeURIComponent(`
 process.env.TZ = 'Africa/Casablanca'
 
 const { GROUPES_URGENCE, estATraiter, groupeUrgence, grouperParUrgence, titreGroupe } = await import('./groupesUrgence.js')
-const { isEnRetard } = await import('./carteLead.js')
+const { toucheEnRetard } = await import('./carteLead.js')
 const { COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE, NEW_STAGE } = await import('../../../../features/crm/stages.js')
 
 // Vendredi 12 juin 2026, 10 h au Maroc (UTC+1 à cette date).
@@ -55,20 +55,20 @@ test('chaque lead est dans un groupe et un seul ; la somme des quatre = « À tr
   for (const g of groupes) assert.equal(g.nombre, g.leads.length)
   // Ce que la carte dit en retard n'est jamais rangé ailleurs.
   for (const l of tous.filter(estATraiter)) {
-    if (!l.perdu && l.relance_date && isEnRetard(l.relance_date)) assert.equal(groupeUrgence(l), 'retard')
+    if (toucheEnRetard(l)) assert.equal(groupeUrgence(l), 'retard')
   }
 })
 
-test('Froid, Signé et archivé sont hors de « À traiter », même en retard', () => {
-  for (const hors of [{ stage: COLD_STAGE }, { stage: SIGNED_STAGE }, { is_archived: true }]) {
-    const l = lead({ relance_date: '2026-06-01', ...hors })
+test('Froid, Signé, perdu et archivé sont hors de « À traiter », même en retard', () => {
+  for (const hors of [{ stage: COLD_STAGE }, { stage: SIGNED_STAGE }, { perdu: true }, { is_archived: true }]) {
+    const l = lead({ touche_en_retard: true, ...hors })
     assert.equal(estATraiter(l), false)
     assert.equal(groupeUrgence(l), null)
   }
 })
 
 test('date de relance : passée, du jour, à venir, absente', () => {
-  assert.equal(groupeUrgence(lead({ relance_date: '2026-06-11' })), 'retard')
+  assert.equal(groupeUrgence(lead({ relance_date: '2026-06-11' })), 'jour')
   assert.equal(groupeUrgence(lead({ relance_date: '2026-06-12' })), 'jour')
   assert.equal(groupeUrgence(lead({ relance_date: '2026-06-13' })), 'plus')
   assert.equal(groupeUrgence(lead({})), 'rien')
@@ -80,8 +80,13 @@ test('une échéance passée que le serveur ne dit pas en retard va sous « Aujo
   const touche = { prochaine_touche_at: '2026-06-12T09:00:00Z', touche_en_retard: false }
   assert.equal(groupeUrgence(lead(touche)), 'jour')
   assert.equal(groupeUrgence(lead({ ...touche, touche_en_retard: true })), 'retard')
-  // Avec la date de relance du vendredi, la carte dit « Relance en retard » : elle l'emporte.
-  assert.equal(groupeUrgence(lead({ ...touche, relance_date: '2026-06-12' })), 'retard')
+  // La date de relance du vendredi, lue le dimanche, ne fait pas un retard.
+  assert.equal(groupeUrgence(lead({ ...touche, relance_date: '2026-06-12' })), 'jour')
+})
+
+test('le nombre de jours ouvrés servi prime sur le drapeau', () => {
+  assert.equal(groupeUrgence(lead({ jours_ouvres_retard: 2 })), 'retard')
+  assert.equal(groupeUrgence(lead({ jours_ouvres_retard: 0, touche_en_retard: true })), 'rien')
 })
 
 test('activité planifiée : même état que la carte', () => {
@@ -89,10 +94,6 @@ test('activité planifiée : même état que la carte', () => {
   assert.equal(groupeUrgence(activite('overdue', '2026-06-10')), 'retard')
   assert.equal(groupeUrgence(activite('today', '2026-06-12')), 'jour')
   assert.equal(groupeUrgence(activite('upcoming', '2026-06-20')), 'plus')
-})
-
-test('un perdu n’est jamais en retard', () => {
-  assert.equal(groupeUrgence(lead({ perdu: true, relance_date: '2026-06-01', touche_en_retard: true })), 'rien')
 })
 
 test('minuit au Maroc : la touche change de jour à minuit marocain, pas UTC', () => {
@@ -108,18 +109,20 @@ test('minuit au Maroc : la touche change de jour à minuit marocain, pas UTC', (
   process.env.TZ = 'Africa/Casablanca'
 })
 
-test('minuit : la relance du jour passe en retard au changement de jour', () => {
-  const l = lead({ relance_date: '2026-06-12' })
+test('minuit : la relance de demain devient celle du jour, sans passer en retard', () => {
+  const l = lead({ relance_date: '2026-06-13' })
   figer('2026-06-12T22:59:00Z')
-  assert.equal(groupeUrgence(l), 'jour')
+  assert.equal(groupeUrgence(l), 'plus')
   figer('2026-06-12T23:00:00Z')
-  assert.equal(groupeUrgence(l), 'retard')
+  assert.equal(groupeUrgence(l), 'jour')
+  figer('2026-06-14T12:00:00Z')
+  assert.equal(groupeUrgence(l), 'jour')
 })
 
 test('dans un groupe, la plus urgente d’abord', () => {
   const { groupes } = grouperParUrgence([
-    lead({ id: 'retard-recent', relance_date: '2026-06-11' }),
-    lead({ id: 'retard-ancien', relance_date: '2026-06-02' }),
+    lead({ id: 'retard-recent', relance_date: '2026-06-11', touche_en_retard: true }),
+    lead({ id: 'retard-ancien', relance_date: '2026-06-02', touche_en_retard: true }),
     lead({ id: 'jour-15h', prochaine_touche_at: '2026-06-12T14:00:00Z' }),
     lead({ id: 'jour-sans-heure', relance_date: '2026-06-12' }),
     lead({ id: 'jour-11h', prochaine_touche_at: '2026-06-12T10:00:00Z' }),

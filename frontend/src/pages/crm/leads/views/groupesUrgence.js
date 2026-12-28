@@ -1,13 +1,13 @@
 // L5F-255 — les quatre groupes d'urgence de « À traiter ». Règle PURE, sans JSX :
 // titres, vues et colonnes la lisent ici, nulle part ailleurs.
 //
-// « En retard » est le retard que la carte lead montre en rouge : `relance_date`
-// passée (`isEnRetard`, jamais sur un perdu), verdict serveur `touche_en_retard`,
-// ou activité planifiée `overdue`. Aucun jour ouvré n'est calculé à l'écran.
-// Une échéance passée que rien de tout cela ne dit en retard va sous « Aujourd'hui ».
+// « En retard » est ce que le SERVEUR dit : la touche (`toucheEnRetard`, la
+// fonction que lit la carte) ou l'activité planifiée `next_activity.state`
+// = `overdue`. Une date passée que le serveur ne dit pas en retard va sous
+// « Aujourd'hui ». « Aujourd'hui » est le jour du Maroc.
 import { COLD_STAGE, SIGNED_STAGE, isPerdu, sortLeads } from '../../../../features/crm/stages'
 import { fuseauMaroc, heureMaroc, todayLocalIso } from '../../../../lib/dateLocale'
-import { isEnRetard } from './carteLead'
+import { toucheEnRetard } from './carteLead'
 
 // Dans l'ordre de l'écran.
 export const GROUPES_URGENCE = [
@@ -17,9 +17,11 @@ export const GROUPES_URGENCE = [
   { cle: 'plus', libelle: 'Plus tard' },
 ]
 
-/** Vrai si le lead fait partie de « À traiter » : ni Froid, ni Signé, ni archivé. */
+/** Vrai si le lead fait partie de « À traiter » : ni Froid, ni Signé, ni perdu,
+    ni archivé. */
 export const estATraiter = (lead) => (
-  !lead.is_archived && lead.stage !== COLD_STAGE && lead.stage !== SIGNED_STAGE
+  !lead.is_archived && !isPerdu(lead) &&
+  lead.stage !== COLD_STAGE && lead.stage !== SIGNED_STAGE
 )
 
 // Échéances du lead en « AAAA-MM-JJ » ou « AAAA-MM-JJ HH:MM » (heure du Maroc),
@@ -34,16 +36,12 @@ function echeances(lead) {
 }
 
 const estEnRetard = (lead) => (
-  (!!lead.relance_date && isEnRetard(lead.relance_date)) ||
-  !!lead.touche_en_retard ||
-  lead.next_activity?.state === 'overdue'
+  toucheEnRetard(lead) || lead.next_activity?.state === 'overdue'
 )
 
 /** La clé du groupe du lead, ou null s'il est hors de « À traiter ». */
 export function groupeUrgence(lead) {
   if (!estATraiter(lead)) return null
-  // Un perdu n'est jamais en retard et n'a plus rien à faire.
-  if (isPerdu(lead)) return 'rien'
   if (estEnRetard(lead)) return 'retard'
   const [prochaine] = echeances(lead)
   if (!prochaine) return 'rien'

@@ -11,7 +11,7 @@ import ExternalLink from '../../../../ui/ExternalLink'
 import ScoreBadge from '../../../../features/crm/ScoreBadge'
 // VX87 — nudge post-appel « Appel terminé — noter le résultat ? ».
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
-import { heureToucheFr } from './carteLead'
+import { heureToucheFr, toucheEnRetard } from './carteLead'
 import LeadCardTete from './LeadCardTete'
 import LeadCardRevele from './LeadCardRevele'
 
@@ -69,19 +69,18 @@ export default function LeadCardArticle({ actionEnPlus, ...vue }) {
               <ScoreBadge lead={lead} />
             </span>
             {/* MRY16 — badge de la prochaine touche de cadence (crm.RelanceEtape,
-                MRY5) : heure Casablanca, rouge si `touche_en_retard`. Distinct
-                de la ligne d'action « Relance en retard » ci-dessous (qui lit
-                `relance_date`, le rappel manuel unique) — condition à sa
+                MRY5) : heure Casablanca, rouge selon `toucheEnRetard`, comme la
+                ligne d'action « Relance en retard » — condition à sa
                 présence (`prochaine_touche_at`), donc silencieux pour un lead
                 sans cadence active. */}
             {lead.prochaine_touche_at && (
               <span
-                className={`kb-card-touche-micro${lead.touche_en_retard ? ' kb-card-touche-micro--retard' : ''}`}
-                title={nbsp(lead.touche_en_retard
+                className={`kb-card-touche-micro${toucheEnRetard(lead) ? ' kb-card-touche-micro--retard' : ''}`}
+                title={nbsp(toucheEnRetard(lead)
                   ? 'Touche de relance en retard'
                   : 'Prochaine touche de relance')}
                 aria-label={nbsp(
-                  `${lead.touche_en_retard ? 'Touche en retard' : 'Prochaine touche'} — ${heureToucheFr(lead.prochaine_touche_at)}`,
+                  `${toucheEnRetard(lead) ? 'Touche en retard' : 'Prochaine touche'} — ${heureToucheFr(lead.prochaine_touche_at)}`,
                 )}
               >
                 {heureToucheFr(lead.prochaine_touche_at)}

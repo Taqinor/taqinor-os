@@ -11,7 +11,7 @@ import {
 // Les seuils sont indexés sur l'ORDRE de PIPELINE_STAGES (jamais une clé
 // d'étape en dur) — renommer une étape reste impossible sans passer par stages.js.
 import { rottingLevel, thresholdsForIndex } from '../../../../features/crm/workspace/rotting'
-import { fuseauMaroc } from '../../../../lib/dateLocale'
+import { fuseauMaroc, todayLocalIso } from '../../../../lib/dateLocale'
 
 export const formatDateFr = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR')
@@ -19,7 +19,7 @@ export const formatDateFr = (iso) =>
 // F5/MRY16 — vrai si `iso` tombe le même JOUR qu'aujourd'hui, en Casablanca
 // (jamais le fuseau du navigateur — même motif que heureToucheFr ci-dessous).
 // `en-CA` formate nativement en AAAA-MM-JJ : deux jours se comparent alors
-// par simple égalité de chaîne (même patron que isEnRetard plus bas).
+// par simple égalité de chaîne (même patron que jourPasse plus bas).
 export const estAujourdhuiCasa = (iso) => {
   const t = new Date(iso)
   if (Number.isNaN(t.getTime())) return false
@@ -49,12 +49,18 @@ export const heureToucheFr = (iso) => {
   return `${jourCourt} ${heure}`
 }
 
-// Date locale du jour au format YYYY-MM-DD (comparaison de chaînes fiable).
-export const isEnRetard = (iso) => {
-  const t = new Date()
-  const aujourdhui = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-  return iso < aujourdhui
-}
+// Vrai si le jour `AAAA-MM-JJ` précède le jour du MAROC, jamais celui du poste.
+// Ne dit PAS qu'un lead est en retard : seul `toucheEnRetard` le dit.
+export const jourPasse = (iso) => iso < todayLocalIso()
+
+// LE retard de relance, pour la carte comme pour les groupes : le verdict du
+// SERVEUR, en jours ouvrés. `jours_ouvres_retard` quand il est servi, sinon
+// `touche_en_retard`. L'écran ne le recalcule jamais depuis une date.
+export const toucheEnRetard = (lead) => (
+  typeof lead?.jours_ouvres_retard === 'number'
+    ? lead.jours_ouvres_retard > 0
+    : !!lead?.touche_en_retard
+)
 
 // QX31 — Speed-to-lead : minutes écoulées depuis `date_creation` (timestamp
 // ISO), ou null si absente/invalide. Composant présentation pure (pas de
