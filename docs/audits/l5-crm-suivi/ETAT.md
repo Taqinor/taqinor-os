@@ -104,3 +104,12 @@ commerciale (L5S-268 fige l'état actuel) ; thème sombre : notre coque reste cl
 thème.
 
 **Cahier** : 287 tâches, 105 cochées. Rien n'est en ligne tant que le calepinage ou Reda n'a pas déployé.
+
+**Mise à jour 21 h 50 UTC** : PR 1810 JUGÉE BONNE par moi sur l'ERP d'essai (code servi 6cc79d87b, Directeur) :
+thème sombre à 1440 et 390 (coque claire, aucun texte sous 4,5 mesuré sur la file), cockpit à 1440, file à 1279 en
+clair avec une ligne ouverte (bleu nuit), aucun défilement de côté, ni « touche » ni « cadence ». Non jugé : les
+gestes eux-mêmes (aucun cliqué), les autres rôles, le cockpit d'équipe avec une vraie équipe, un vrai téléphone.
+Je NE demande PAS sa fusion : elle entre dans main par la PR finale de la fiche (qui contient 6cc79d87bd), sauf
+signal contraire de l'aiguilleur. L'écart des 12 `motif` est levé : deux phrases répétées, rien d'inattendu
+(relevé de la fiche : `origin/l5-crm-fiche/reprise-notes`, `docs/audits/l5-crm-fiche/reprise/gel-a-blanc-suivi-3b.md`).
+Reste noté : `corps.file` de `POST sauter` garde les clés `veille_meme_touche` et `touche_suivante`.
