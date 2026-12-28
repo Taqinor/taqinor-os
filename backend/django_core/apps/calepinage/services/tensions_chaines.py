@@ -38,6 +38,7 @@ def _limite_a_froid(onduleur, fenetre):
 
 def _ligne(numero, modules, unitaires, onduleur, temperatures, fenetre=None):
     from .chaines import SOURCE_MANUELLE
+    from .chaud_de_pose import chaud_de_la_chaine
 
     pans = list(OrderedDict.fromkeys(m['pan'] for m in modules))
     sans_chaine = [pan for pan in pans if pan not in unitaires]
@@ -58,7 +59,7 @@ def _ligne(numero, modules, unitaires, onduleur, temperatures, fenetre=None):
         'voc_froid_conforme': None,
         'temperature_froide_c': getattr(temperatures, 'froid_c', None),
         'vmp_chaud_v': None,
-        'temperature_chaude_c': getattr(temperatures, 'chaud_c', None),
+        'temperature_chaude_c': chaud_de_la_chaine(temperatures, ', '.join(pans)),
         'demarrage_v': float(onduleur.tension_demarrage_v),
         'demarrage_source': demarrage_source,
         'vmp_chaud_conforme': None, 'isc_a': None,
@@ -187,6 +188,8 @@ def conception_cablee(conception, imposee):
     from core.electrique.chaines import _verdicts_courant, _verdicts_tension
     from core.electrique.types import STATUT_BLOQUANT, STATUTS_ALERTANTS, libelles
 
+    from .chaud_de_pose import fenetre_a_chaud
+
     resultat = getattr(conception, 'resultat', None)
     if (not imposee or resultat is None or conception.fiche_incomplete
             or getattr(conception, 'entree', None) is None):
@@ -196,7 +199,7 @@ def conception_cablee(conception, imposee):
         return conception
     onduleur = conception.entree.onduleur
     neufs = []
-    _verdicts_tension(chaines, onduleur, resultat.fenetre, [], neufs)
+    _verdicts_tension(chaines, onduleur, fenetre_a_chaud(resultat.fenetre, conception.temperatures, chaines), [], neufs)
     _verdicts_courant(tuple(c for c in chaines if c.mppt is not None),
                       onduleur, [], neufs)
     anciens = {v.libelle for v in resultat.verdicts
