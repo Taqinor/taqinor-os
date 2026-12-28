@@ -85,7 +85,9 @@ test('les lignes 2 et 3 ne débordent pas de la carte', () => {
     assert.match(regle(`.kb-card--lead .kb-card-${rangee} {`), /min-width:\s*0/)
   }
   assert.match(regle('.kb-card--lead .kb-card-lieu {'), /text-overflow:\s*ellipsis/)
-  assert.match(regle('.kb-card--lead .kb-quoi-texte {'), /text-overflow:\s*ellipsis/)
+  // La prochaine action ne finit jamais en points de suspension : elle passe à la ligne.
+  assert.doesNotMatch(regle('.kb-card--lead .kb-quoi-texte {'), /text-overflow|white-space:\s*nowrap/)
+  assert.match(regle('.kb-card--lead .kb-card-foot > .kb-quoi {'), /flex-wrap:\s*wrap/)
 })
 
 // Bloc « téléphone et tablette », sans ses commentaires.
