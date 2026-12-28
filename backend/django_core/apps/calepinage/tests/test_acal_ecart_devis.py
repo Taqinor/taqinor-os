@@ -355,6 +355,122 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertAlmostEqual(sum(page['monthly_production']), P50, delta=6)
         return lus
 
+    def _deux_options_8_et_5(self):
+        """Devis résidentiel né à 8 panneaux sur sa pose simulée, puis passé en deux options (8 sans, 5 avec batterie) :
+        l'instant entre l'écriture des lignes et le recalcul des études. Rend ``(devis, lire)``."""
+        from apps.crm.models import Lead
+        from apps.stock.models import Produit
+        from apps.ventes.domain.etudes import rafraichir_etudes_du_devis
+        from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        lead = Lead.objects.create(company=self.company, nom='Essai', ville='Casablanca', facture_hiver=800,
+                                   ete_differente=False, type_installation='residentiel')
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, lead=lead, reference='DEV-202612-0777', statut='brouillon',
+            mode_installation='residentiel', etude_params={'scenario': 'Sans batterie'})
+        panneau, reseau, hybride, batterie = (Produit.objects.create(
+            company=self.company, nom=nom, sku='L93F18-%d' % rang, quantite_stock=50, prix_achat=Decimal('1'),
+            prix_vente=Decimal(prix)) for rang, (nom, prix) in enumerate((
+                ('Panneau Canadian Solar 710W', 1200), ('Onduleur réseau Huawei 5kW Monophasé', 11666),
+                ('Onduleur hybride Deye 5kW Monophasé', 14000), ('Batterie Dyness 5 kWh', 9000))))
+
+        def ecrire(*lignes):
+            devis.lignes.all().delete()
+            for produit, quantite, variante in lignes:
+                devis.lignes.create(produit=produit, designation=produit.nom, quantite=quantite,
+                                    prix_unitaire=produit.prix_vente, variante=variante)
+
+        ecrire((panneau, 8, ''), (reseau, 1, ''))
+        layout, reste = copy.deepcopy(LAYOUT), 8
+        for zone in layout['zones']:
+            zone['geometry']['count'] = modules = min(reste, zone['geometry']['count'])
+            zone['result'], reste = {'count': modules, 'kwc': modules * .71}, reste - modules
+        calepinage = Calepinage.objects.create(
+            company=self.company, client=self.client_a, devis=devis, lead_id=lead.pk, titre='L93F-18',
+            roof_layout=layout)
+        depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
+        depose['production']['total'].update(kwc=5.68, complete=True, p50_kwh=10289.0)
+        depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': 10289 / 12} for m in range(1, 13)]
+        Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+        rafraichir_etudes_du_devis(Devis.objects.get(pk=devis.pk), force=True)
+        devis.refresh_from_db()
+        Devis.objects.filter(pk=devis.pk).update(etude_params=dict(devis.etude_params, scenario=SCENARIO_LES_DEUX))
+        ecrire((panneau, 8, 'sans'), (panneau, 5, 'avec'), (reseau, 1, 'sans'), (hybride, 1, 'avec'),
+               (batterie, 1, 'avec'))
+
+        def lire():
+            servi = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            texte = re.sub(r'(\s|&nbsp;)+', ' ', re.sub('<[^>]+>', ' ', render.build_html(renderer._augment(donnees))))
+            apercu = self.api.post('/api/django/ventes/conception/apercu/', {
+                'lead': lead.pk, 'calepinage': calepinage.pk, 'devis': devis.pk, 'entrees': {}, 'imposes': {
+                    'nb_panneaux': 5, 'panneau_produit_id': panneau.pk, 'onduleur_produit_id': hybride.pk,
+                    'batterie_produit_id': batterie.pk}}, format='json').json()
+            ligne = next(li for li in apercu['blocs']['dimensionnement']['tableau'] if li['panneaux'] == 5)
+            return servi, donnees, texte, {
+                'tuile': round(apercu['valeurs']['avec']['economies_annuelles']['valeur']),
+                'tableau': round(ligne['economie_avec_mad'] or ligne['stockage_refuse']['economie_mad'])}
+        return Devis.objects.get(pk=devis.pk), lire
+
+    def test_l93f18_une_seule_economie_par_option_stable_et_identique_partout(self):
+        """L93F-18 — option « avec batterie » à 5 panneaux d'une pose de 8 : la tuile et le tableau de l'éditeur, les
+        données servies, le PDF et la page du client disent la MÊME économie, avant comme après le recalcul des
+        études, et sur un devis envoyé avant que ce recalcul ait eu lieu (4 575, puis 7 736 sans aucun geste)."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            lus = {}
+            for moment in ('avant recalcul', 'envoyé'):
+                servi, donnees, texte, editeur = lire()
+                lus.update({(moment, cle): valeur for cle, valeur in editeur.items()})
+                lus[moment, 'servi'], lus[moment, 'données du PDF'] = servi['eco_a_ann'], donnees['eco_a_ann']
+                self.assertEqual({int(re.sub(r'\D', '', n)) for n in re.findall(
+                    r'Économie calculée ≈ ([\d\s]+) MAD/an', texte)}, {servi['eco_s_ann'], servi['eco_a_ann']})
+                self.assertEqual(donnees['savings_model_avec'], 'horaire')
+                if moment == 'avant recalcul':
+                    geler_document_engage(devis, self.user, statut=Devis.Statut.ENVOYE)
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+        lus['page du client'], lus['page, par mois'] = page['quote']['eco_a_ann'], round(
+            sum(page['quote']['eco_a_monthly']))
+        self.assertEqual(lus, dict.fromkeys(lus, 7632))
+
+    def test_l93f18_envoye_avec_l_etude_d_une_autre_puissance_aucune_economie_jamais_un_forfait(self):
+        """L93F-18 — un devis ENVOYÉ avant la correction, dont l'étude rangée décrit encore 8 panneaux sans batterie :
+        ni les données servies, ni le PDF, ni la page du client n'impriment le forfait de repli (4 962 MAD/an).
+        Un devis SIGNÉ garde ce que le client a signé."""
+        from rest_framework.test import APIClient
+
+        from apps.ventes.models import ShareLink
+
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            devis, lire = self._deux_options_8_et_5()
+            Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=localtime())
+            avant, sortie = Devis.objects.get(pk=devis.pk).etude_params, io.StringIO()
+            call_command('lister_devis_deux_options_bloc_perime', company=self.company.pk, stdout=sortie)
+            self.assertIn('DEV-202612-0777 · envoye · option avec batterie : étude 5,68 kWc, vendue 3,55 kWc',
+                          sortie.getvalue())
+            self.assertIn('1 devis à deux tailles lus ; 1 avec une étude périmée', sortie.getvalue())
+            self.assertEqual(Devis.objects.get(pk=devis.pk).etude_params, avant)
+            servi, donnees, texte, _editeur = lire()
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+            Devis.objects.filter(pk=devis.pk).update(statut='accepte')
+            signe = lire()[0]
+        self.assertNotEqual(donnees['savings_model_avec'], 'horaire')  # le cas : aucune étude à cette puissance
+        for lu in (servi, page['quote']):
+            self.assertEqual((lu['eco_a_ann'], lu['roi_a']), (None, None))
+        self.assertEqual(servi['eco_s_ann'], 5514)  # l'option de 8 panneaux garde la sienne à l'équipe
+        self.assertIsNone(page.get('economies_mensuelles'))
+        self.assertNotRegex(texte, r'MAD/an|Rentabilisé en')
+        self.assertGreater(signe['eco_a_ann'], 0)
+
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)
         self.assertIsNone(resultat_calepinage(

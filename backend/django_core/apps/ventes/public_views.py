@@ -24,6 +24,7 @@ from rest_framework.response import Response
 
 from apps.parametres.selectors import company_identity
 from .economies_periodes import construire_economies_periodes
+from .horaire.etude_du_rendu import retirer_economies_perimees
 from .models import ShareLink
 from .public.noyau import (
     PublicLinkRateThrottle, _niveau_lien, _noindex, _not_found,
@@ -1224,7 +1225,7 @@ def proposal_data(request, token):
         # imbriqué dans ``data`` avec des clés « prix_achat »/« marge » sur
         # chaque panneau — un filtre de premier niveau les manquait. On retire
         # donc toute clé confidentielle à N'IMPORTE QUELLE profondeur.
-        data = _strip_confidential_deep(data)
+        data = retirer_economies_perimees(devis, _strip_confidential_deep(data))  # L93F-18
         # PV77 — l'étude bancable BRUTE (P90/P75, arbre de pertes, VAN/TRI) ne
         # franchit jamais la frontière publique : seul le titre à deux chiffres
         # ci-dessous en sort. Devis sans simulation → dict inchangé.
@@ -1942,7 +1943,7 @@ def _data_pour_taille_detail(devis, link):
     # AMOT66 — même jeton servi que ``proposal_data`` (données identiques).
     data = _strip_confidential_deep(build_quote_data(
         devis, _opts_quote_data_public(link)))
-    data = _sans_internes_bancables(data)
+    data = retirer_economies_perimees(devis, _sans_internes_bancables(data))
     resid = is_residential(devis, {'pdf_mode': 'full'})
     if resid and ancrage_reel_absent(data):
         for cle in ('eco_s_ann', 'eco_a_ann', 'eco_a_cumul',

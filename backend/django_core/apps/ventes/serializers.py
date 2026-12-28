@@ -945,6 +945,8 @@ class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
             if not data:
                 from .quote_engine.builder import build_quote_data
                 data = build_quote_data(obj, {'pdf_mode': 'onepage'})
+            from .horaire.etude_du_rendu import retirer_economies_perimees
+            data = data if self.parent is not None else retirer_economies_perimees(obj, dict(data))  # L93F-18
             # ERR-QAC-MULTIVILLA-TOTAL-XN — ×N villas : la comparaison montre
             # les totaux ×N, ceux du total affiché et facturé.
             multi = data.get('totaux_multi') or {}
