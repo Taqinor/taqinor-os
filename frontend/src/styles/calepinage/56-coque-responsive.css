@@ -2349,6 +2349,9 @@
    10 à 58 px à ce moment. La case garde la largeur du bouton, l'état contre Guidé | Expert. */
 @media (min-width: 1024px) and (pointer: fine) {
   .cal-coque .cal-barre-projet > .cal-barre-enregistrement { min-width: 11.75rem; justify-content: flex-end; }
+  /* Un calcul d'un autre jour (« Simulation à jour · 22/12/2026 à 10:08 », 239 px) passe à la ligne dans la même case. */
+  .cal-coque .cal-barre-projet .cal-bouton-enregistrer-etat { max-width: 11.75rem; }
+  .cal-coque .cal-barre-projet .cal-bouton-enregistrer-etat > .cal-etat-ok { flex: 0 1 auto; white-space: normal; line-height: 16px; }
 }
 @media (min-width: 1024px) and (max-width: 1359px) {
   .cal-coque .cal-barre-motif-suite { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

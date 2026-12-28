@@ -44,7 +44,10 @@ function usePublierHauteurAlertes(ref) {
    part après un toucher la faisait monter de 33 à 53 px, et le toucher suivant tombait sur « Annuler le dernier point ». Dès qu'on
    touche la scène, sa place est TENUE : ce que le haut perd est rendu en marge du corps, avant l'image suivante. Un toucher
    ailleurs (rail, bandeau, alertes, panneau) ou une rotation rend la place. En Guidé, les alertes se taisent exprès au premier coin
-   pour agrandir la carte (R45-1, feuille 56) : la place n'est tenue qu'une fois ce coin posé. */
+   pour agrandir la carte (R45-1, feuille 56) : la place n'est tenue qu'une fois ce coin posé.
+   L94 (ACAL2166 c4) — à la tablette et au bureau, pareil pendant le TRACÉ (tant que la consigne est là) : « Calcul de la conception
+   du lead en cours. », effacé à la réponse du serveur, faisait monter la carte de 68 px entre deux coins. Le contour fermé rend la
+   place (la carte est recadrée au même moment) ; ailleurs elle se rend au CLIC, jamais à l'appui : le rail glisserait sous la souris. */
 function useCarteTenue(ref) {
   useEffect(() => {
     const coque = ref.current?.closest?.('.cal-coque')
@@ -55,22 +58,30 @@ function useCarteTenue(ref) {
     let marge = 0
     const poser = (px) => { if (px !== marge) { marge = px; corps.style.marginTop = px > 0 ? `${px}px` : '' } }
     const naturel = () => corps.getBoundingClientRect().top - coque.getBoundingClientRect().top + coque.scrollTop - marge
+    const telephone = () => window.matchMedia(TELEPHONE).matches
+    const enTrace = () => Boolean(coque.querySelector('#rp9-etat-vide:not([hidden])'))
     const tenir = () => {
+      if (!telephone() && !enTrace()) return
       const trace = coque.querySelector('#rp9-undo-point')
-      if (!touchee || (tenu == null && coque.getAttribute('data-expert') !== '1' && (!trace || trace.hidden))) return
+      if (!touchee || (tenu == null && telephone() && coque.getAttribute('data-expert') !== '1' && (!trace || trace.hidden))) return
       const haut = naturel()
       tenu = Math.max(tenu ?? haut, haut)
       poser(Math.round(tenu - haut))
     }
     const rendre = () => { tenu = null; touchee = false; poser(0) }
     const toucher = (e) => {
-      if (window.matchMedia(TELEPHONE).matches && e.target?.closest?.('#rp9-studio-scene')) { touchee = true; tenir() } else rendre()
+      if (e.target?.closest?.('#rp9-studio-scene')) { touchee = true; tenir() } else if (telephone()) rendre()
     }
+    const cliquer = (e) => { if (!telephone() && !e.target?.closest?.('#rp9-studio-scene')) rendre() }
+    const fermeture = typeof MutationObserver === 'function' ? new MutationObserver(() => { if (tenu != null && !telephone() && !enTrace()) rendre() }) : null
+    const scene = coque.querySelector('#rp9-studio-scene')
+    if (scene) fermeture?.observe(scene, { subtree: true, attributes: true, attributeFilter: ['hidden'] })
+    coque.addEventListener('click', cliquer)
     const obs = typeof ResizeObserver === 'function' ? new ResizeObserver(tenir) : null
     for (const el of coque.querySelectorAll('.cal-barre-projet, .cal-coque-alertes')) obs?.observe(el)
     coque.addEventListener('pointerdown', toucher, { capture: true, passive: true })
     window.addEventListener('resize', rendre)
-    return () => { obs?.disconnect(); coque.removeEventListener('pointerdown', toucher, { capture: true }); window.removeEventListener('resize', rendre); rendre() }
+    return () => { obs?.disconnect(); fermeture?.disconnect(); coque.removeEventListener('click', cliquer); coque.removeEventListener('pointerdown', toucher, { capture: true }); window.removeEventListener('resize', rendre); rendre() }
   }, [ref])
 }
 
