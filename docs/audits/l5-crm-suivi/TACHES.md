@@ -1788,3 +1788,25 @@ Tâches neuves, sans lot attribué pour l'instant (à ranger dans un lot serveur
 ### Demande de la file écran à la file serveur (27/12, pour SE09)
 
 - [ ] **L5S-222** `GET crm/relance-etapes/?lead=<id>&scope=all` rend aussi le bloc `file` (compteurs de toute la file de l'appelant) ; `?lead=<id>` sans `scope` ne change pas. Pourquoi : après un geste l'écran ne relit que la fiche touchée (SE09) et ne peut pas recalculer « Demain (n) ». Fini quand : bloc égal champ par champ à celui de `?scope=all` après un « Sauter » dont la suivante naît demain ; pas de clé `file` sans `scope` ; même nombre de requêtes pour 1 et 200 fiches ; fiche hors portée : liste vide. Preuve : test serveur ; contrat et schéma à jour. SE09 en dépend.
+
+### Relecture en direct du 28/12 (ERP d'essai, compte Directeur, 1440 px, données anonymisées)
+
+Mesures prises au navigateur sur `/crm/cockpit`, `/crm/relances`, `/crm/cockpit-equipe`. Aucun geste enregistré, aucun message envoyé. Le code servi par l'ERP d'essai n'a pas été identifié (ni la PR 1791 ni les lots serveur n'y sont) : ces constats portent sur l'existant. Non rejoué : les autres rôles, le téléphone, moins de 1280 px.
+
+- [ ] **L5S-223** Le cockpit télécharge TOUS les leads et TOUS les clients pour afficher deux compteurs (`leads/?page=1..13+&page_size=50`, environ 340 ko par page ; `clients/?page=1..3&page_size=200`), première page en 12 à 13 s.
+  À faire : `CrmCockpit.jsx` lit deux nombres servis par le serveur, plus aucune liste paginée. Si la route de comptage manque côté leads ou clients : demande à la session « fiche ».
+  Fini quand : à l'ouverture du cockpit, aucune requête `leads/?page=` ni `clients/?page=` ; les deux compteurs affichés en moins de 2 s sur l'ERP d'essai (médiane de trois mesures). Preuve : test écran, puis ERP d'essai.
+- [ ] **L5S-224** Pendant ce chargement les compteurs affichent des nombres faux : « CLIENTS 0 / LEADS ACTIFS 0 » pendant une dizaine de secondes, puis un nombre partiel (« 500 » lu à mi-chargement).
+  Fini quand : tant que le nombre n'est pas connu, la tuile montre un état d'attente, jamais 0 ni un total partiel ; en échec, un message qui le dit. Preuve : test écran (réponse retardée, réponse en échec).
+- [ ] **L5S-225** `leads/sla-breach/` rend 6,4 Mo en 10,4 s (948 fiches entières) pour une carte qui montre un nombre et quelques noms ; la carte reste sur « Chargement… » pendant ce temps.
+  Fichiers : `leads_views.py`, `leads_selectors.py` = session « fiche » → DEMANDE à lui écrire (un total + les N premières lignes réduites au nom, à la date et à l'identifiant). Côté suivi : la carte du cockpit lit la forme réduite.
+  Fini quand : réponse sous 100 ko et sous 1 s sur l'ERP d'essai avec 948 fiches en dépassement ; le total affiché reste 948. Preuve : test serveur (session « fiche »), puis ERP d'essai.
+- [ ] **L5S-226** Deux chiffres pour la même idée sur la même page : le bloc « Contrôle du suivi » dit « 848 premiers contacts hors délai », la carte « SLA premier contact » dit « 948 ».
+  À faire : établir par lecture du code si ce sont deux règles (délai société contre 24 h, périmètre) ; un seul chiffre par valeur, ou deux libellés qui disent la différence.
+  Fini quand : sur le même jeu de données les deux blocs donnent le même nombre, ou chacun nomme sa règle dans son libellé ; test qui compare les deux. Preuve : test serveur + lecture de l'écran.
+- [ ] **L5S-227** `relance-etapes/controle/?jours=14` répond en 6,1 s et `relance-etapes/?scope=all` en 3,3 s pour 678 ko (441 étapes) sur l'ERP d'essai. À joindre à L5S-220 (nombre de requêtes) et à la pagination de la file (50 lignes).
+  Fini quand : `controle/` sous 1,5 s et la première page de la file sous 1,5 s et sous 150 ko, médiane de trois mesures sur l'ERP d'essai. Preuve : ERP d'essai.
+- [ ] **L5S-228** `/crm/relances` : l'en-tête de jour s'écrit « Jeudi 26 Novembre » (majuscules fautives, année absente alors que la date a plus d'un mois) ; chaque ligne en retard porte deux fois la même mention (« En retard · maintenant » et « En retard »).
+  Fini quand : « jeudi 26 novembre 2026 » (année montrée dès que ce n'est pas l'année en cours ou que la date a plus de 30 jours) ; une seule mention de retard par ligne, qui dit depuis combien de jours ouvrés. Preuve : test écran.
+
+Vu et déjà couvert, rien d'ajouté : le Directeur lit « Vous ne dirigez aucune équipe commerciale » sur `/crm/cockpit-equipe` (L5S-099, EX-78) ; deux étapes du même lead sur deux lignes (refonte de la file, maquette) ; pas de note dans « Reporter » (L5S-047).
