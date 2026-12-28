@@ -569,11 +569,13 @@ describe('Montrer au client — l’atelier en mode présentation (vraie 3D)', (
 
   it.each([[172, 12, '21 juin · 12 h', 'Été'], [100, 15, '10 avril · 15 h', null], [355, 10, '21 décembre · 10 h', 'Hiver']])(
     'L93 (dossiers 977 et 751) — instant enregistré (jour %i, %i h) : la barre le dit dès l’ouverture, jamais celui du constructeur', async (sunDay, sunHour, quand, saison) => {
+      auBureau()
       api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE], activeAreaId: 'z1', scene: { sunDay, sunHour } }, empreinte_document: 'e' } })
       reinitialiserBoot({ appliquerVue: vi.fn(), modePresentation: vi.fn(() => true), cadrerToit: vi.fn(() => true) }) // jamais prête
       rendre({ webgl: true })
       const barre = await screen.findByTestId('client-soleil', {}, ATTENTE_ATELIER)
       await waitFor(() => expect(barre).toHaveTextContent(quand))
+      expect(barre.querySelector('.cal-client-soleil-reperes')?.style.visibility).toBe('hidden') // bornes du jour pas encore servies
       expect(within(barre).queryAllByRole('button', { pressed: true }).map((b) => b.textContent)).toEqual(saison ? [saison] : [])
     })
 
@@ -804,6 +806,18 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(screen.queryByTestId('client-tuile-kwh')).toBeNull()
     expect(screen.queryByTestId('client-tuile-couverture')).toBeNull()
     expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/11.480|82 %|kWh par an/)
+  })
+
+  it('L93 (dossier 751) — résultat pas encore lu : ni « calculée à la mise à jour », ni chiffre de production ; lu : la phrase', async () => {
+    api.designContext.mockResolvedValue(contexteAvec({ ...CHIFFRAGE, kwc: { ...CHIFFRAGE.kwc, valeur: 21.6 } }))
+    let repondre
+    api.resultat.mockReturnValue(new Promise((r) => { repondre = r }))
+    rendre()
+    await screen.findByTestId('client-tuile-panneaux')
+    await act(() => new Promise((r) => { setTimeout(r, 100) }))
+    for (const t of ['client-mention-miseajour', 'client-tuile-kwh', 'client-tuile-couverture']) expect(screen.queryByTestId(t)).toBeNull()
+    await act(async () => { repondre({ data: INCOMPLET }) })
+    expect(await screen.findByTestId('client-mention-miseajour')).toBeInTheDocument()
   })
 
   it('P08-1 — une pose qui n’est pas celle de la conception (Est-Ouest, ou une autre inclinaison) : ni kWh ni part devant le client', async () => {

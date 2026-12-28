@@ -341,6 +341,9 @@ function useRelectures(lectures) {
   return useCallback(() => enEchec.forEach((l) => l.reessayer()), [etats]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** Les tuiles qui dépendent du résultat publié et du moteur : retenues tant que l'un des deux n'est pas lu. */
+const TUILES_DE_PRODUCTION = ['miseajour', 'kwh', 'couverture', 'calcul']
+
 /** Les lectures de la vue client (GET seulement, PARTAGÉES avec l'atelier : `panneaux/lectures.js`) : document
     enregistré, contexte, résultat publié. `contexte` déjà chargé par l'atelier : aucune seconde lecture ;
     `lireContexte: false` (l'atelier démarre et le lira) : le contexte n'est pas lu ici.
@@ -367,6 +370,7 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
   const donnees = lu.donnees
   const ok = lu.etat === 'ok' && donnees !== null && typeof donnees === 'object'
   const document = ok && donnees.roof_layout && typeof donnees.roof_layout === 'object' ? donnees.roof_layout : {}
+  const resultatConnu = (resultat !== null || lectureResultat.etat !== 'chargement') && (moteur !== null || moteurEchec)
   const doc = { etat: ok ? 'ok' : ETAT_DOC[lu.etat] ?? 'chargement', document: ok ? document : null }
   const ville = (contexte?.calepinage?.client_ville ?? '').trim()
   return {
@@ -375,7 +379,10 @@ export function useDonneesClient(id, { contexte: contexteServi = null, lireConte
     plan: ok ? planDessus(document, moteur) : null,
     moteurEchec, // ACAL1353 — le moteur n'a pas pu se charger : plan 2D des pans seul ; l'écran le dit (`AvisMoteurEchec`)
     // ACAL2023 — la conception courante servie (bloc `chiffrage` du design-context) : la vue ne calcule rien.
-    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur) : [],
+    // L93 — tant que le résultat (ou le moteur) n'est pas lu, rien n'est affirmé sur la production : ni « calculée à la mise à
+    // jour… » (vue 3 s sur un dossier simulé), ni un chiffre qu'un autre remplacerait. Une lecture en échec ne retient plus rien.
+    tuiles: ok ? tuilesClient(document, resultat, contexte?.chiffrage ?? null, moteur)
+      .filter((t) => !TUILES_DE_PRODUCTION.includes(t.cle) || resultatConnu) : [],
     // Le nom servi du projet ; sinon le client du devis lié (servi) ; sinon le nom que l'atelier donne lui-même
     // au calepinage (« Calepinage N », coque/projet.js).
     titre: (contexte?.calepinage?.titre ?? '').trim() || (contexte?.calepinage?.devis_lie?.client_nom ?? '').trim()

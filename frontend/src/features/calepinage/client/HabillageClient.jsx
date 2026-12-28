@@ -136,7 +136,8 @@ function LecteurSoleil({ bureau = false, enOuverture = null }) {
   const [touche, setTouche] = useState(false)
   useLayoutEffect(() => { if (!enOuverture) rafraichir() }, [enOuverture, rafraichir])
   const { lecture, min, max, ...vrai } = etat.soleil
-  const { heure, date, saison } = enOuverture && !touche && vrai.heure != null ? enOuverture : vrai
+  const enAttente = Boolean(enOuverture) && !touche && vrai.heure != null
+  const { heure, date, saison } = enAttente ? enOuverture : vrai
   const saisonReelle = useSaisonReelle(saison, date)
   if (heure == null) return null
   const g = (geste) => (...a) => { geste(...a); setTouche(true); rafraichir() }
@@ -157,7 +158,8 @@ function LecteurSoleil({ bureau = false, enOuverture = null }) {
           className="cal-pan-heure" style={{ '--cal-pan-rempli': `${rempli}%` }}
           onChange={(e) => g(gestes.heure)(e.target.value)} />
         {bureau && (
-          <div className="cal-client-soleil-reperes" aria-hidden="true">
+          /* L93 — les bornes du jour montré ne sont servies qu'une fois l'instant posé : muettes d'ici là (elles changeaient trois fois). */
+          <div className="cal-client-soleil-reperes" aria-hidden="true" style={enAttente ? { visibility: 'hidden' } : undefined}>
             {reperes(min, max).map((h) => <span key={h} data-courant={h === Number(heure) ? '' : undefined}>{`${h} h`}</span>)}
           </div>
         )}
