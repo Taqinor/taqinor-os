@@ -15,7 +15,7 @@ import { DEPUIS_RELEVE, planDessus, retourDuReleve, useMoteurToit } from '../cli
 import { champsDuReleve, corpsDuReleve, validerAvantEnvoi } from './corpsReleve'
 import {
   LARGEUR, LONGUEUR, avecMesure, chainesSaisies, dateDuJour, mesureDesChaines, mesureDuCapteur,
-  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, useVueDuCiel, versPoint,
+  PHRASES_HORS_LIGNE, cotesDuToit, dessinDuReleve, ligneProjet, noteHorsLigne, nomDirection, penteDuPan, phraseRetourHorsLigne, usePlacesDesCotes, useVueDuCiel, versPoint,
   versVirgule,
 } from './releveTelephone'
 import usePhotosReleve from './usePhotosReleve'
@@ -503,6 +503,9 @@ export default function ReleveVisite() {
   const largeur = valeurChamp(LARGEUR)
   const dessin = dessinDuReleve({ plan, cotesToit, longueur, largeur }) // P89-2 — le dessin à l'échelle de ses cotes
   const ciel = useVueDuCiel(dessin.plan, enLigne) // L93 (ACAL1836) — la vue du ciel dessous ; sans elle, le schéma
+  const carteToit = useRef(null)
+  const contour = dessin.plan ? JSON.stringify(dessin.plan.pans) : null
+  const places = usePlacesDesCotes(carteToit, contour, Boolean(ciel.tuiles)) // L93K — les cotes contre le bord du toit dessiné
   if (accesRefuse) {
     return (
       <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-acces="refuse">
@@ -517,13 +520,13 @@ export default function ReleveVisite() {
   return (
     <div className="cal-tel cal-tel-releve" data-testid="cal-releve" data-feuille-reduite={feuilleReduite ? '1' : undefined}>
       {/* ACAL1836 — le toit relevé, derrière la feuille : son plan servi (le même que « Montrer au client »), ses cotes. */}
-      <div className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined} data-toit={!dessin.plan || ciel.tuiles ? undefined : plat ? 'plat' : 'pente'}>
+      <div ref={carteToit} className="cal-tel-carte-toit" data-testid="releve-carte-toit" data-dessin={dessin.source ?? undefined} data-toit={!dessin.plan || ciel.tuiles ? undefined : plat ? 'plat' : 'pente'}>
         {dessin.plan && <PlanDessus plan={dessin.plan} fond={ciel.tuiles} onFondPerdu={ciel.perdre} sommets />}
         {ciel.tuiles && <span className="cal-tel-credit" data-testid="releve-credit-carte">© MapTiler © OpenStreetMap</span>}
         {/* ACAL1313 — document relu sans pan dessiné : la zone le dit (aucune image ni cote inventée). */}
         {!plan && doc.etat === 'ok' && (<p className="cal-tel-carte-vide" data-testid="releve-carte-vide">Aucun toit dessiné pour l’instant : le plan apparaîtra ici dès qu’un pan sera créé dans l’atelier.</p>)}
-        {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
-        {largeur && dessin.montrerLargeur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'longueur' : 'largeur'}`} data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
+        {longueur && dessin.montrerLongueur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'largeur' : 'longueur'}`} style={places?.[dessin.debout ? 'largeur' : 'longueur']} data-testid="releve-cote-longueur">{longueur}<small>m</small></span>}
+        {largeur && dessin.montrerLargeur && <span className={`cal-tel-cote cal-tel-cote-${dessin.debout ? 'longueur' : 'largeur'}`} style={places?.[dessin.debout ? 'longueur' : 'largeur']} data-testid="releve-cote-largeur">{largeur}<small>m</small></span>}
       </div>
 
       <header className="cal-tel-entete">

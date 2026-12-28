@@ -3223,6 +3223,8 @@
    passe sous le bandeau du projet (bas mesuré : 162 px) ; ailleurs dans l'ERP, le Toaster partagé ne bouge pas. */
 @media (max-width: 640px) {
   body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] { top: calc(env(safe-area-inset-top, 0px) + 176px); }
+  /* L93K (1301) — l'avis s'arrête avant la colonne « + / − » (44 px, à 13 px du bord) : il la recouvrait. */
+  body[data-cal-atelier] [data-sonner-toaster][data-y-position='top'] [data-sonner-toast] { width: calc(100vw - 89px); }
 }
 
 /* ── Lot 90 (ACAL1312) — vue client et bandeau (venaient des anciennes feuilles 58 et 59), en dernier ── */

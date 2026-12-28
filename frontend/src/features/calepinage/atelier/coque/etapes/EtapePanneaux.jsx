@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { barreAcces, couleurAccesActive } from '@rooflib/shadingEngine'
 import { plageDesAcces } from '@roofpro/legendeAcces'
@@ -728,12 +729,13 @@ function RetirerUnPanneau({ etat, raisonLecture, g }) {
     gestes de la barre de carte, `EtapeToit.helpers.js::GESTES`) ; leur état est LU sur ces contrôles, jamais supposé.
     Lot 42 (maquette v2 : ni ces six contrôles ni « Retirer un panneau ») — UN seul contrôle, le titre repliable : le
     contenu, « Retirer un panneau » compris (T4-X7-012), n'est monté qu'ouvert (deux gestes, clavier compris). */
-function PersonnaliserDisposition({ lectureSeule, raisonLecture = null, rafraichir, etat, g, sens = null }) {
+function PersonnaliserDisposition({ lectureSeule, raisonLecture = null, rafraichir, etat, g, sens = null, depart = null, zoneSources = null }) {
   const [, relire] = useState(0)
   const [ouvert, setOuvert] = useState(false)
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
-  // P89-9 — sur tablette, le choix du sens de pose (`sens`) est rangé ici : le titre le nomme.
-  const titre = sens ? 'Plus : sens de pose et disposition' : 'Personnaliser la disposition'
+  // P89-9 — sur tablette, le choix du sens de pose (`sens`) est rangé ici : le titre le nomme. L93K (ACAL1835) — y sont aussi la cause
+  // du panneau de départ (`depart`) et l'origine des chiffres de la bande (`zoneSources`) : 22 commandes au plus à l'écran.
+  const titre = sens ? 'Plus : sens de pose, disposition, chiffres' : 'Personnaliser la disposition'
   if (!ouvert) {
     return (
       <details className="cal-pan-section" data-testid="cal-panneaux-disposition" open={false}>
@@ -765,6 +767,8 @@ function PersonnaliserDisposition({ lectureSeule, raisonLecture = null, rafraich
       </div>
       <AjouterUnPanneau etat={etat} raisonLecture={raisonLecture} g={g} />
       <RetirerUnPanneau etat={etat} raisonLecture={raisonLecture} g={g} />
+      {depart && <p className="cal-pan-note" data-zone="depart-hors-defaut">{depart}</p>}
+      {zoneSources && <div ref={zoneSources} data-zone="origine-chiffres" />}
     </details>
   )
 }
@@ -948,20 +952,22 @@ function productionDeLaPuce(production) {
 
 /** P89-9 — sur tablette, les « ? » des chiffres de la carte sont rangés derrière ce « Plus » ; montés ouvert seulement. Lot 90 (B77) —
     les phrases d'état aussi (sans simulation elles prenaient trois rangées) : le bouton devient « ! » et NOMME la plus grave. */
-function SourcesDesChiffres({ lus, avis = [] }) {
+function SourcesDesChiffres({ lus, avis = [], zone = null }) {
   const [ouvert, setOuvert] = useState(false)
+  const aides = () => lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
+    <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
+  ))
+  if (!avis.length) return zone ? createPortal(aides(), zone) : null // L93K (ACAL1835) — rien à signaler : dans le « Plus » du panneau
   const basculer = (e) => { e.preventDefault(); setOuvert((o) => !o) }
   return (
     <details className="cal-pan-puce-phrase cal-pan-puce-sources" open={ouvert}>
       {/* Lot 90 (B60) — un « ? » de 44 px : la phrase entière prenait une seconde rangée (maquette v2 : une seule). */}
-      <summary onClick={basculer} data-avis={avis.length ? '1' : undefined} title={avis.length ? avis.map(([, court]) => court).join(' · ') : 'D’où viennent ces chiffres ?'}>
-        <span aria-hidden="true">{avis.length ? '!' : '?'}</span>
-        <span className="sr-only">{avis.length ? `${avis.map(([, court]) => court).join(', ')}. ` : ''}Plus : d’où viennent ces chiffres ?</span>
+      <summary onClick={basculer} data-avis="1" title={avis.map(([, court]) => court).join(' · ')}>
+        <span aria-hidden="true">!</span>
+        <span className="sr-only">{`${avis.map(([, court]) => court).join(', ')}. `}Plus : d’où viennent ces chiffres ?</span>
       </summary>
       {ouvert && avis.map(([texte]) => <p key={texte} className="cal-pan-puce-source">{texte}</p>)}
-      {ouvert && lus.filter(([, , aide]) => aide).map(([libelle, , aide]) => (
-        <p key={libelle} className="cal-pan-puce-source"><span>{libelle}</span>{aide}</p>
-      ))}
+      {ouvert && aides()}
     </details>
   )
 }
@@ -969,7 +975,7 @@ function SourcesDesChiffres({ lus, avis = [] }) {
 /** La puce de la carte. Production publiée FRAÎCHE et COMPLÈTE → la pose simulée et sa production, libellé de l'étape
     Résultats ; sinon la pose du constructeur, son estimation nommée « estimation » et la part de la consommation servie
     (T4-X7-002 : énergie autoconsommée ÷ consommation, le nom et la grandeur des Résultats ; tue par `partDeLaConception`). */
-function PuceResume({ figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
+function PuceResume({ zoneSources = null, poseModifiee = false, partALaTaille = null, figures, publiee, site = null, aRefaire = false, simulationEnCours = false, relectureArretee = false, partDeLaConception = true, resultat = null, incomplete = null, enAttente = false, motifPart = null, prixManquants = [], partPubliee = null, chiffrage = null, echecLecture = false, reessayerLecture = null, dansTiroir = false }) {
   // ACAL2022 (T4-X2-009) — le site compte plus que ce pan (champ au sol, autre pan) : la bande dit qu'elle compte CE pan et le total du site est dit.
   const tablette = useTablette()
   const calculEnCours = !publiee && (enAttente || simulationEnCours)
@@ -1007,7 +1013,8 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       // Lot 60 — hors production publiée, la part du constructeur est une estimation : DITE (jamais à côté de Résultats sans nom).
       // Lot 69 (maquettes, tablette) — « Calcul en cours » : la part de la pose simulée n'est pas encore là ; celle du constructeur
       // (conception du lead) ne se lit pas à sa place, elle contredirait la tuile des Résultats (100 % ici, 53 % là-bas). Un seul chiffre.
-      ['De la consommation', partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
+      // L93K-1917-1 — pose pas encore enregistrée : la part servie à SA taille, celle de sa carte (jamais « pas pour cette pose » à côté d'elle).
+      ['De la consommation', partALaTaille != null && !autrePan && !calculEnCours ? `≈ ${partALaTaille} %` : partDeLaConception && figures.couverture && !calculEnCours ? `≈ ${figures.couverture} · estimation` : (figures.panneaux ? '—' : null),
         <Pourquoi key="?" cle="toit.reco_couverture" />],
     ]
   const lus = indicateurs.filter(([, valeur]) => valeur)
@@ -1026,7 +1033,10 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
   // T4-X9-006 — tailles différentes : la phrase du constructeur, UNE fois, en texte courant qui revient à la ligne dans la
   // bande (jamais dans une case de chiffre, qui débordait sous la pile de zoom).
   // R26-5 — le site compte plus que ce pan : TOTAL du site contre la conception, jamais ce pan seul (`phraseTaillesDeLaBande`).
-  const phrase = publiee ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
+  // L93K-1917-2 — pose pas encore enregistrée : la production dit déjà « enregistrez pour recalculer » ; les phrases qui expliquent
+  // le chiffre servi d'avant n'ont rien à expliquer et faisaient descendre la bande sur les panneaux.
+  const sansChiffre = poseModifiee && figures.productionKwh == null
+  const phrase = publiee || sansChiffre ? null : phraseTaillesDeLaBande(figures, site, chiffrage, phraseTaillesDuChiffrage)
   // T4-X2-002 — la simulation enregistrée est périmée : DIT, avec le geste pour la refaire (jamais un silence).
   // Reprise lot 22 — la VRAIE cause, comme le bandeau de Production : un fichier météo court dit sa période (le serveur y joint déjà
   // le geste « Relancez la simulation »), sinon le toit ou un réglage, avec le geste pour la refaire.
@@ -1043,7 +1053,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
       ? ` ; ${incomplete.nonRaccordes} panneau${incomplete.nonRaccordes > 1 ? 'x' : ''} posé${incomplete.nonRaccordes > 1 ? 's' : ''} non raccordé${incomplete.nonRaccordes > 1 ? 's' : ''} : l’estimation ci-dessus ne compte que les panneaux raccordés.` : '.'}`
     : null
   // Lot 11 — des panneaux posés sans chaîne : la phrase de la carte de pose, telle qu'elle la dit (jamais recalculée).
-  const nonRaccordesTexte = publiee ? null : figures.nonRaccordes
+  const nonRaccordesTexte = publiee || sansChiffre ? null : figures.nonRaccordes
   // Lot 59 (rejeu 25) — la pose simulée ne produit rien : LA réserve de l'étape Résultats, du même verdict servi ; les chiffres restent.
   const raisonsNulle = publiee ? null : raisonsProductionNulle(resultat)
   const nulleTexte = raisonsNulle ? [TITRE_PRODUCTION_NULLE, ...causesProductionNulle(raisonsNulle), GESTE_PRODUCTION_NULLE].join(' ') : null
@@ -1069,7 +1079,7 @@ function PuceResume({ figures, publiee, site = null, aRefaire = false, simulatio
               court={calculEnCours ? 'calcul en cours' : null} />)
             : <span className="cal-valeur-texte">{valeur}</span>} />
       ))}
-      {range && <SourcesDesChiffres lus={lus} avis={[...(horsLigne ? [[horsLigne, 'Calcul hors ligne']] : []), ...avis.filter(([t]) => t !== nulleTexte && !(echecLecture && t.startsWith('La production simulée n’a pas')))]} />}
+      {range && <SourcesDesChiffres zone={zoneSources} lus={lus} avis={[...(horsLigne ? [[horsLigne, 'Calcul hors ligne']] : []), ...avis.filter(([t]) => t !== nulleTexte && !(echecLecture && t.startsWith('La production simulée n’a pas')))]} />}
       {!range && <>
         {horsLigne && <p className="cal-pan-puce-phrase">{horsLigne}</p>}
         {phrase && <p className="cal-pan-puce-phrase">{phrase}</p>}
@@ -1213,11 +1223,12 @@ export default function EtapePanneaux({
   ]))
   const servi = useServi(calepinageId, enregistreLe, contexte, contexteEnCours)
   // Rejeu 24 (ACAL2028) — la part de la pose posée sans valeur : son motif servi par `couverture/?kwc=` (même lecture que les cartes).
-  const kwcSansPart = !etat.figures.couverture && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
+  const poseModifiee = usePoseModifiee(calepinageId)
+  const kwcSansPart = (poseModifiee || !etat.figures.couverture) && etat.figures.panneaux && etat.figures.watt ? (etat.figures.panneaux * etat.figures.watt) / 1000 : null
   const luePart = useCouvertureALaTaille(calepinageId, kwcSansPart)
   // Lot 23 / O-2 — scène modifiée non enregistrée : la simulation servie est celle d'une AUTRE pose, jamais dite ici.
-  const poseModifiee = usePoseModifiee(calepinageId)
   const tablette = useTablette()
+  const [zoneSources, setZoneSources] = useState(null) // L93K — où le « Plus » du panneau reçoit l'origine des chiffres de la bande
   const dansTiroir = Boolean(useContext(ContexteCoque)?.tiroir)
   useCarteSoleilALEntree(etat.soleil.carte != null, rafraichir) // ACAL1981 — partagé avec la coque en Expert (ACAL1984)
   // Un clic sur une carte de taille peut faire passer le constructeur d'un sens de pose à l'autre : l'écran le dit.
@@ -1238,7 +1249,7 @@ export default function EtapePanneaux({
     </div>
   )
   const puce = (
-    <PuceResume dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
+    <PuceResume zoneSources={zoneSources} poseModifiee={poseModifiee} partALaTaille={poseModifiee ? partServie(luePart.donnees?.couverture_pct)?.pct ?? null : null} dansTiroir={dansTiroir} figures={etat.figures} publiee={poseModifiee ? null : publieePourLaPose(servi.publiee, site)} site={site}
       aRefaire={servi.aRefaire} simulationEnCours={servi.simulationEnCours} relectureArretee={servi.relectureArretee} incomplete={poseModifiee ? null : servi.incomplete}
       partDeLaConception={servi.partDeLaConception} resultat={servi.resultat} enAttente={servi.resultatEnAttente}
       echecLecture={servi.resultatEchec} reessayerLecture={servi.relireResultatEchoue}
@@ -1252,10 +1263,8 @@ export default function EtapePanneaux({
       <CombienDePanneaux calepinageId={calepinageId} etat={etat} servi={servi} lectureSeule={lectureSeule} raisonLecture={raisonLecture} g={gestesEcran} builderApi={builderApi}
         poseModifiee={poseModifiee} chiffrage={contexte?.chiffrage ?? null} solPose={solPose} pompage={estAtelierPompage(contexte)} />
       {/* D-ACAL-169 — pourquoi un pan neuf ne part pas du panneau « Par défaut » : dit SOUS les cartes de taille (ACAL1835). */}
-      {/* L93 (ACAL1835, ACAL1312) — tablette : quatre lignes de cause poussaient « Sens de pose » sous le pied ; une ligne, la cause au toucher. */}
-      {servi.departExplication && (tablette ? (
-        <details className="cal-pan-part-omise" data-zone="depart-hors-defaut"><summary>Panneau par défaut non retenu : pourquoi ?</summary><p>{servi.departExplication}</p></details>
-      ) : <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>)}
+      {/* L93K (ACAL1835, ACAL1312) — tablette : quatre lignes de cause poussaient « Sens de pose » sous le pied ; elles sont dans « Plus ». */}
+      {servi.departExplication && !tablette && <p className="cal-pan-note" data-zone="depart-hors-defaut">{servi.departExplication}</p>}
       <section className="cal-pan-section">
         {/* Lot 64 — le sens retenu « Au mieux » sur la ligne du titre, comme la pose actuelle. */}
         <div className="cal-pan-titre-ligne">
@@ -1281,7 +1290,7 @@ export default function EtapePanneaux({
       {/* Maquette v2 : pas de « Retirer un panneau » — il garde sa fonction (T4-X7-012) dans « Personnaliser la disposition ». */}
       <ToitTerrasse documentOutil={documentOutil} />
       <PersonnaliserDisposition lectureSeule={lectureSeule} raisonLecture={raisonLecture} rafraichir={rafraichir} etat={etat} g={g}
-        sens={tablette ? choixSens : null} />
+        sens={tablette ? choixSens : null} depart={tablette ? servi.departExplication : null} zoneSources={tablette ? setZoneSources : null} />
       <AvisOmbresNonComptees manque={parcours?.manque} />
       <SurCarte>
         <HistoriqueCarte lectureSeule={lectureSeule} rafraichir={rafraichir} />

@@ -310,6 +310,21 @@ describe('ACAL1514 — « Couvrir la facture » après rechargement', () => {
     act(() => publierPoseModifiee(7, false))
   })
 
+  it('L93K-1917 — pose pas encore enregistrée : la bande dit la part de SA carte et reste sur une rangée', async () => {
+    const simulee = { ...exempleContrat('calepinage', 'calepinage_resultat', 'exemple'), simule: true, simulation_perimee: false }
+    simulee.pose = { ...simulee.pose, total_modules: 12, kwc: 8.52 }
+    simulee.autoconsommation = { ...simulee.autoconsommation, taux_source: 'autre_installation', taux_couverture: 0.474 }
+    publierPoseModifiee(7, true)
+    monterPoseEnregistree({ chiffrage: chiffrage(8.52, 77), resultat: simulee, pose: { cover: '—', prod: '<span>enregistrez pour recalculer</span></p><p id="rp9-reco-non-raccordes">8 panneaux posés ne sont raccordés à aucune chaîne.</p><p id="rp9-reco-tailles">Votre pose en compte 14,20 kWc.' }, ...parts })
+    const bande = within(document.getElementById('faux-noeud-carte')).getByTestId('cal-sur-carte-resume')
+    await waitFor(() => expect(screen.getByTestId('cal-panneaux-option-max')).toHaveTextContent('≈ 91 % de la consommation'))
+    await waitFor(() => expect(bande).toHaveTextContent(/De la consommation≈ 91 %/))
+    expect(bande).not.toHaveTextContent('pas pour cette pose')
+    expect(bande).toHaveTextContent('enregistrez pour recalculer')
+    expect(bande.querySelector('.cal-pan-puce-phrase')).toBeNull()
+    act(() => publierPoseModifiee(7, false))
+  })
+
   it('L93J-3 — carte déjà choisie, toit pas encore chargé : elle ne dit pas « dès que cette carte est choisie »', async () => {
     monterPoseEnregistree({ chiffrage: chiffrage(14.2, 77), pose: { panneaux: '—', kwc: '—', tiennent: '' }, materiel: { module: { designation: 'Module 710 W', produit_id: 3 }, modules_par_pan: [] }, ...parts })
     const max = screen.getByTestId('cal-panneaux-option-max')
