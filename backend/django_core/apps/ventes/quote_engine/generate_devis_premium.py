@@ -313,13 +313,12 @@ DEVISE = "MAD"
 LANGUE_SORTIE = i18n_labels.LANGUE_DE_REPLI
 LIBELLES_DOC = i18n_labels.libelles(i18n_labels.LANGUE_DE_REPLI)
 PAGES_TOTAL = 3                # nombre réel de pages (+1 étude, +1 annexe PV46)
-ANNEXE_MESUREE = False         # K1 — l'annexe passe-t-elle sur une page de plus au lieu d'être coupée ?
 PAGE3_NUM = 3                  # numéro de la page de signature
 # PV46 — annexe technique : défauts INERTES (le chemin autonome et tout appel
 # sans les clés du builder rendent exactement le PDF d'aujourd'hui).
 INCLUDE_ANNEXE = False
 ELECTRICAL_DESIGN = {}
-SLD_SVG, ANNEXES_OPTIONS = "", []  # D-ACAL-166 : une page d'annexe par option rangée
+SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE = "", [], False  # D-ACAL-166 : une page par option ; K1 : page de plus
 # CAL182 — page « Calepinage » (planche cotée CAL171) : mêmes défauts INERTES.
 # Sans les clés du builder, la page n'existe pas et le PDF est byte-identique.
 INCLUDE_CALEPINAGE = False
@@ -2924,9 +2923,8 @@ def page_annexe_technique(design=None, svg=None, titre="", bom_max=None):
     # coupée à 22 lignes sans mention ni marqueur : le lecteur croyait
     # tenir la liste complète des composants.
     _bom = [it for it in (design.get("bom") or []) if isinstance(it, dict)]
-    _max = BOM_MAX_LIGNES if bom_max is None else bom_max  # K1 — les pages mesurées portent toutes les lignes
-    _bom_reste, lignes = max(0, len(_bom) - _max), []
-    for item in _bom[:_max]:
+    _bom_reste, lignes = max(0, len(_bom) - (bom_max or BOM_MAX_LIGNES)), []  # K1 — ``bom_max`` : page mesurée
+    for item in _bom[:bom_max or BOM_MAX_LIGNES]:
         if not isinstance(item, dict):
             continue
         quantite = item.get("quantite")
@@ -3555,7 +3553,7 @@ def apply_quote_data(data: dict) -> None:
     # PV46 — annexe technique (schéma unifilaire + nomenclature). Même patron
     # de global que INCLUDE_ETUDE, mêmes défauts inertes : sans les clés du
     # builder, la page n'existe pas et le PDF est byte-identique.
-    global INCLUDE_ANNEXE, ELECTRICAL_DESIGN, SLD_SVG, ANNEXES_OPTIONS
+    global INCLUDE_ANNEXE, ELECTRICAL_DESIGN, SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE
     # CAL182 — page « Calepinage » (planche cotée). Même patron, mêmes défauts
     # inertes : sans les clés du builder, la page n'existe pas.
     global INCLUDE_CALEPINAGE, CALEPINAGE_SVG, CALEPINAGE_EMPREINTE
@@ -3662,7 +3660,9 @@ def apply_quote_data(data: dict) -> None:
     INCLUDE_ETUDE  = bool(data.get("include_etude", False))
     INCLUDE_ANNEXE = bool(data.get("include_annexe_technique", False))
     ELECTRICAL_DESIGN = data.get("electrical_design") or {}
-    SLD_SVG, ANNEXES_OPTIONS = data.get("sld_svg") or "", list(data.get("annexes_options") or [])
+    # K1 — la clé manque pour un devis signé avant le retrait : son annexe reste celle d'hier.
+    SLD_SVG, ANNEXES_OPTIONS, ANNEXE_MESUREE = (
+        data.get("sld_svg") or "", list(data.get("annexes_options") or []), bool(data.get("schema_electrique_annexe")))
     INCLUDE_CALEPINAGE = bool(data.get("include_calepinage", False))
     # ACAL103 (C-ACAL-117, QJR666) — un devis RÉSIDENTIEL rendu par ce moteur
     # (cas « + étude ») n'ajoute la planche que sur une demande EXPLICITE
@@ -3858,7 +3858,7 @@ def apply_quote_data(data: dict) -> None:
     DATE_ACCEPTATION = (data.get("date_acceptation") or "")
 
     # Numérotation = nombre RÉEL de pages rendues (l'étude entre les pages 2 et 3 → 4).
-    global PAGES_TOTAL, PAGE3_NUM, ANNEXE_MESUREE
+    global PAGES_TOTAL, PAGE3_NUM
     from .legacy_etude import etude_rendue  # RPDF20 — étude sans contenu ⇒ ni rendue ni comptée
     _full = data.get("pdf_mode", "full") == "full"
     _with_etude = etude_rendue() and _full
@@ -3872,7 +3872,6 @@ def apply_quote_data(data: dict) -> None:
     PAGES_TOTAL = (3 + (1 if _with_etude else 0) + (nombre_pages_annexe(ANNEXES_OPTIONS) if _with_annexe else 0)
                    + (1 if _with_calepinage else 0))
     PAGE3_NUM = PAGES_TOTAL
-    ANNEXE_MESUREE = bool(data.get("schema_electrique_annexe"))  # K1 — l'annexe d'un devis signé avant : inchangée
     # ERR37 — escape user text in line items at the ingestion boundary so every
     # downstream renderer (full + one-page) emits safe HTML.
     # QJR408 — PLUS AUCUNE SECONDE PASSE DE CLASSIFICATION ICI : le tableau

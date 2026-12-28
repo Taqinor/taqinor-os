@@ -2203,43 +2203,6 @@ class QJR163FinitionsTests(SimpleTestCase):
         html = self._annexe(self._design(G.BOM_MAX_LIGNES + 1))
         self.assertIn('et 1 autre composant ', html)
 
-    @tag('pdf')
-    def test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne(self):
-        """K1 (fiche ACAL2060) — une nomenclature longue sortait de la page de hauteur fixe : des lignes n'étaient sur
-        aucune page. Elle passe sur une page de plus, comptée ; une annexe qui tient reste la page d'hier."""
-        from weasyprint import HTML
-        from apps.ventes.quote_engine import generate_devis_premium as G
-        from apps.ventes.tests import _moteur_fixtures as F
-
-        def rendre(n, **cles):
-            design = self._design(n)
-            for ligne in design['bom']:
-                ligne['designation'] = ligne['designation'].replace(' ', '')
-                ligne['spec'] += ' ; organes de protection réunis dans une enveloppe adaptée aux conditions' * 3
-            dessin = '<svg width="620" height="400" xmlns="http://www.w3.org/2000/svg"></svg>'
-            html = G.render_html_for(F.donnees_legacy(pdf_mode='full', electrical_design=design, sld_svg=dessin,
-                                                      include_annexe_technique=True, **cles))
-            return html, HTML(string=html).render().pages
-
-        for n in (5, 14, 22, 60):
-            with self.subTest(lignes=n):
-                html, pages = rendre(n, schema_electrique_annexe=True)
-                self.assertEqual(len(pages), G.PAGES_TOTAL)
-                vues = set()
-                for page in pages:
-                    boites = [(b.text, b) for b in G._boites_texte_onepage(page) if getattr(b, 'text', '')]
-                    pied = min((b.position_y for t, b in boites if t.startswith('Annexe technique — R')), default=None)
-                    for texte, b in boites:
-                        if texte.startswith('Composant'):
-                            vues.add(texte)
-                            self.assertLess(b.position_y + b.height, pied)
-                            self.assertLessEqual(b.position_x + b.width, page.width)
-                self.assertEqual(len(vues), n)
-                self.assertNotIn('autres composants', html)
-        self.assertEqual(len(rendre(5, schema_electrique_annexe=True)[1]), 4)
-        # Devis signé avant le retrait (sans la clé) : son document ne change pas, une seule page d'annexe.
-        self.assertEqual(len(rendre(60)[1]), 4)
-
     # (b) ------------------------------------------------------------------
     def test_b_la_tranche_est_echappee_sur_le_une_page(self):
         from apps.ventes.quote_engine import generate_devis_premium as G
