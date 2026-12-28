@@ -282,12 +282,15 @@
    Interventions. `:not(.kb-col-collapsed)` : une colonne repliee reste le
    rail de 44 px de LB10.
    =========================================================================== */
-/* Au-dessus du téléphone seulement : à 768 px et moins, le pager d'une étape
-   quasi plein écran (LB42, 23-kanban.css) prime. */
-@media (min-width: 769px) {
+.lp-page[data-view] .kb-col:not(.kb-col-collapsed) {
+  flex: 1 1 204px;
+  min-width: 204px;
+}
+/* Au téléphone, le pager d'une étape quasi plein écran (LB42) reprend la main. */
+@media (max-width: 768px) {
   .lp-page[data-view] .kb-col:not(.kb-col-collapsed) {
-    flex: 1 1 204px;
-    min-width: 204px;
+    flex: 0 0 90%;
+    min-width: 0;
   }
 }
 /* Palier iPad paysage de VX183(a) (900-1024px, colonnes a 150px) : conserve —
