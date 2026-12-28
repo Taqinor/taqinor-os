@@ -782,7 +782,7 @@
   "ajout_ciq10_canal_fixe": {
     "pourquoi": "CIQ10 (Groupe CIQ, 05/10/2026 ; audit L3 C&I du 03/10/2026 ; D-CIQ-6, convention 8 « contact B2B sur fixe : la touche WhatsApp devient un e-mail quand une adresse existe — règle de DONNÉE, aucun axe segment », convention 10 « preuve J4 OMISE pour le C&I tant qu'aucune réalisation C&I n'est saisie ») — `canal_adapte` n'expliquait que la préférence « WhatsApp uniquement » (apps/crm/serializers.py), jamais la conversion CAD34 d'une touche WhatsApp sur un numéro FIXE.",
     "causes_nouvelles": [
-      "Numéro fixe : touche envoyée par e-mail (texte prêt, PDF à joindre).",
+      "Numéro fixe : étape envoyée par e-mail (texte prêt, PDF à joindre).",
       "Numéro fixe sans e-mail : appel — le texte du message sert de fil de conversation."
     ],
     "regle": "Règle de DONNÉE (numéro fixe + présence d'une adresse e-mail), jamais un axe segment : `canal` devient `email` (ou `appel` sans e-mail) ; `template_cle` est CONSERVÉE (le même texte sert)."
@@ -817,7 +817,7 @@
         "traite_par_nom": "",
         "statut_libelle": "À faire",
         "message_ouvert_le": null,
-        "canal_adapte": "Numéro fixe : touche envoyée par e-mail (texte prêt, PDF à joindre).",
+        "canal_adapte": "Numéro fixe : étape envoyée par e-mail (texte prêt, PDF à joindre).",
         "lead_est_junk": false,
         "lead_contact_preference": "",
         "lead_pii_masquee": false,
