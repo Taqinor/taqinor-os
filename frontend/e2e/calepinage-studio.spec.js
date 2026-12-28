@@ -72,9 +72,18 @@ test('Coque : à 1 180 × 820 (tablette) le panneau d’étape flotte à droite,
 
   const barre = await page.getByTestId('cal-barre-projet').boundingBox()
   expect([barre.x, barre.y, barre.width, barre.height].map(Math.round)).toEqual([16, 16, 1148, 60])
+  // « À régler » (aucun toit tracé) : le titre ne prend que sa largeur, la phrase tient sur deux lignes. Le rail suit la bande, dont
+  // la hauteur change quand l'avis d'ouverture lui cède la place : on attend que les deux s'accordent.
+  await expect(page.getByTestId('cal-refus-sans-toit')).toBeVisible()
+  await expect.poll(async () => Math.round((await page.getByTestId('cal-rail-etapes').boundingBox()).y) - (await decalageAlertes(page))).toBe(92)
+  expect((await page.locator('.cal-coque-alertes').boundingBox()).height).toBeLessThanOrEqual(56)
   const dec = await decalageAlertes(page)
   const rail = await page.getByTestId('cal-rail-etapes').boundingBox()
-  expect([rail.x, rail.y, rail.width].map(Math.round)).toEqual([16, 92 + dec, 68])
+  expect([rail.x, rail.width].map(Math.round)).toEqual([16, 68])
+  // À la souris, « Plein écran » et la boussole sont SOUS la pile de zoom, jamais dessus.
+  const pile = await Promise.all(['.maplibregl-ctrl-top-right .maplibregl-ctrl-group >> nth=0', '.cal-carte-plein-ecran', '#rp9-compass']
+    .map((s) => page.locator(s).boundingBox()))
+  for (const [i, b] of pile.slice(1).entries()) expect(b.y).toBeGreaterThanOrEqual(pile[i].y + pile[i].height - 1)
   const panneau = page.locator('#rp9-studio-inspecteur')
   await expect(panneau).not.toHaveAttribute('data-tiroir', '1')
   await expect(page.getByRole('button', { name: 'Agrandir ou réduire le panneau du bas' })).toHaveCount(0)

@@ -21,3 +21,6 @@ tous les documents.
 
 **How to apply:** ne plus traiter les sauvegardes comme « en échec » ; les tâches ADCG de sauvegarde sont P0 ; poser les variables
 de copie distante reste un geste du fondateur (Claude ne touche pas la prod). Lié : [[prod-read-access]].
+
+**Mise à jour (reprise de l'index, 28/12/2026).** Copie hors serveur décidée le 10/11 (autre fournisseur que l'hébergeur, D-ADCG-1), pas
+encore posée : geste de Reda. Les fichiers sont sauvegardés depuis ADCG30. Ceci remplace les deux premiers points ouverts ci-dessus.

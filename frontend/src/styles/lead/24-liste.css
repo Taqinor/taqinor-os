@@ -437,135 +437,16 @@
 }
 
 
-/* ── Signes communs de la maquette (features/crm/signes/). Les variables viennent
-      de `.crm-jetons`, à poser sur l'écran qui les montre. ── */
-.sg-jr {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  min-width: 42px;
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 7px;
-  font-size: var(--t-12);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  background: var(--retard-fond);
-  color: var(--retard-texte);
-}
-table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
-.sg-jr-fort { background: var(--retard-fort-fond); color: var(--retard-fort-texte); }
-/* « Ne plus contacter » : des mots, sur la ligne comme sur la carte. */
-.sg-oppose {
-  flex: none;
-  padding: 0 7px;
-  border-radius: var(--r-puce);
-  background: var(--retard-fort-fond);
-  color: var(--retard-fort-texte);
-  font-size: var(--t-12);
-  font-weight: var(--graisse-forte);
-  line-height: 16px;
-  white-space: nowrap;
-}
+/* Marques des signes communs dans le tableau et la ligne du téléphone (leur
+      style de base est dans 45-signes.css). */
 /* Les mots ne prennent jamais la place du nom ni de la ville : dans le tableau
    ils passent sous le nom, sur la ligne du téléphone à la ligne suivante. */
-.sg-rappel {
-  flex: none;
-  color: var(--texte-2, var(--muted-foreground));
-  font-size: var(--t-12);
-  line-height: 16px;
-  white-space: nowrap;
-}
 .lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; row-gap: 0; }
 .lv-wrap .lv-table .lv-lead-cell > .sg-oppose,
 .lv-wrap .lv-table .lv-lead-cell > .sg-rappel { order: 9; flex: 0 0 100%; padding: 0; background: none; text-align: left; }
 /* Le nom cède la place : les mots ne font qu'une ligne de plus, pas deux. */
 .lv-wrap .lv-table .lv-lead-cell:has(> .sg-oppose, > .sg-rappel) > .lv-lead-name { flex: 1 1 0; min-width: 0; }
 .lv-wrap .lv-tl .lv-tl-ou:has(> .sg-oppose, > .sg-rappel) { flex-wrap: wrap; }
-.sg-rond {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  font-family: var(--police-titre);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  box-shadow: inset 0 0 0 1px var(--filet);
-}
-.sg-rond-moi { background: var(--nuit); color: var(--or); }
-.sg-rond-autre { background: var(--surface-2); color: var(--texte-2); }
-.sg-resp {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--texte-2);
-  white-space: nowrap;
-}
-/* 1366 de large : le rond seul dans le tableau ; le nom reste lu et au survol. */
-@media (max-width: 1400px) {
-  td .sg-resp-nom {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-}
-.sg-et { display: inline-flex; align-items: center; gap: 9px; white-space: nowrap; }
-.sg-et-traits { display: inline-flex; gap: 2px; }
-.sg-et-traits u { width: 4px; height: 12px; border-radius: 2px; background: var(--filet-fort); }
-.sg-et-traits u.sg-et-plein { background: var(--nuit); }
-.sg-et-froid { width: 28px; border-top: 2px dashed var(--contour-champ); }
-/* Message « Annuler » (annulerEtape.js). La liste basse-centre ne sert qu'à lui. */
-[data-sonner-toaster] [data-sonner-toast].sg-annule {
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: max-content;
-  max-width: calc(100vw - 32px);
-  min-height: 44px;
-  padding: 0 6px 0 16px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--nuit);
-  color: var(--nuit-texte);
-  font-family: var(--police);
-  font-size: var(--t-13);
-  font-weight: 400;
-  box-shadow: var(--ombre-menu, var(--shadow-lg));
-}
-.sg-annule [data-icon] { display: none; }
-[data-sonner-toaster] .sg-annule [data-button] {
-  flex: none;
-  min-height: 32px;
-  margin-left: auto;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--nuit-texte, var(--primary-foreground)) 12%, transparent);
-  color: var(--nuit-texte);
-  font: 600 var(--t-13) var(--police);
-  cursor: pointer;
-}
-[data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 24px; }
-@media (max-height: 800px) {
-  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) { bottom: 14px; }
-}
-/* Au téléphone, au-dessus de la barre du pouce. */
-@media (max-width: 640px) {
-  [data-sonner-toaster][data-y-position='bottom']:has(.sg-annule) {
-    bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-  [data-sonner-toaster] [data-sonner-toast].sg-annule { min-height: 52px; padding-right: 4px; }
-  [data-sonner-toaster] .sg-annule [data-button] { min-height: 44px; }
-}
-
 /* ── L5F-179 : la ligne du téléphone. Rond, nom, prochaine action, « ville ·
       étape », WhatsApp et Appeler. ── */
 @media (max-width: 768px) {
@@ -609,7 +490,7 @@ table .sg-jr:not(.sg-jr-fort) { background: none; padding: 0; }
   .lv-tl .lv-quoi { gap: 7px; margin: 2px 0; font-size: var(--t-13); line-height: 18px; white-space: nowrap; }
   .lv-tl .lv-etat + .lv-quoi-action { margin-left: -2px; }
   .lv-tl .sg-jr + .lv-quoi-action { color: var(--texte-1); }
-  table .lv-tl .sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
+  table .lv-tl span.sg-jr { min-width: 36px; height: 20px; padding: 0 6px; background: var(--retard-fond); }
   table .lv-tl .sg-jr.sg-jr-fort { background: var(--retard-fort-fond); }
   .lv-tl-ou {
     display: flex;

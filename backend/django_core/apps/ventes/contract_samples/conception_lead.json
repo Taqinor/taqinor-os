@@ -76,7 +76,7 @@
     },
     "empreinte": "2222222222222222222222222222222222222222222222222222222222222222",
     "niveau_regles": 14, "version_moteur": "qjr43-2",
-    "declencheur": {"raison": "Recalculé le 23/11 à 14 h 05 : Facture hiver 900 → 1 200 MAD", "champs": [{"champ": "facture_hiver", "avant": 900, "apres": 1200}], "origine": "lead_entrees_modifiees"},
+    "declencheur": {"raison": "Recalculé le 23/11 à 14 h 05 : Facture mensuelle (MAD/mois) 900 → 1 200 MAD", "champs": [{"champ": "facture_hiver", "avant": 900, "apres": 1200}], "origine": "lead_entrees_modifiees"},
     "lead": 1, "calepinage": null, "empreinte_pose": "",
     "version": 2, "calcule_le": "2026-11-23T14:05:00+01:00", "perimee": false, "production_comptee": null, "production_nulle": null, "livrabilite": {"option": "avec", "avec": {"livrable": true, "verdicts_bloquants_avec": [], "stockage_refuse": null}}, "payback_devis": {"devis_ref": "DEV-202611-0001", "motif": null},
     "ecart_devis": [{"valeur": "nb_panneaux", "devis": 14, "conception": 12, "devis_ref": "DEV-202611-0001", "reviser_possible": true, "mise_a_jour_proposee": false, "courante_refusee": false, "option": "avec"},

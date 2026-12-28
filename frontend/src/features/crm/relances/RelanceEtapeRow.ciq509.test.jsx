@@ -7,6 +7,9 @@ import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/re
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import RelanceEtapeRow from './RelanceEtapeRow'
 
+// La saisie « Fait » est gardée dans la session : chaque test repart à vide.
+afterEach(() => window.sessionStorage.clear())
+
 vi.mock('../../../lib/toast', () => ({ toastInfo: vi.fn() }))
 
 vi.mock('../../../api/crmApi', () => ({
@@ -114,6 +117,7 @@ describe('CIQ509 — la raison de l’attente est obligatoire', () => {
       const valeurs = [...champ.querySelectorAll('option')].map((o) => o.value).filter(Boolean)
       const choisie = champ.value
       unmount()
+      window.sessionStorage.clear()
       return { valeurs, choisie }
     }
     expect(raisons('')).toEqual({ valeurs: ['financement'], choisie: 'financement' })

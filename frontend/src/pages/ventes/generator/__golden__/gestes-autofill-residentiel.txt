@@ -46,8 +46,6 @@ Avec batterie
 Date de validité
 Lead &amp; Client
 Lead (point de départ)*
-span]:line-clamp-1 [&amp;>span]:text-left" id="gen-lead">
-Khalid Golden — 3000 MAD/mois
 Khalid Golden — 3000 MAD/mois
 Téléphone
 ✓ Client du devis : Khalid Golden (sera créé automatiquement depuis le lead) · factures remplies depuis le lead (3000 MAD/mois)
@@ -222,10 +220,10 @@ gen-num=Généré automatiquement
 #3=on [ ]
 #4=Auto
 gen-validite=
-#6=77
 gen-tel=0600000000
 gen-hiver=3000
 gen-ete=
+#9=3000
 #10=3000
 #11=3000
 #12=3000
@@ -237,103 +235,91 @@ gen-ete=
 #18=3000
 #19=3000
 #20=3000
-#21=3000
-#22=onee
+#21=onee
 gen-realbill=
-#24=mad
+#23=mad
 gen-kwc-cible=5.68
 gen-nbpanneaux=8
 gen-panelw=710
-#28=on [ ]
-#29=Onduleur réseau Huawei 5kW Monophasé
+#27=on [ ]
+#28=Onduleur réseau Huawei 5kW Monophasé
 line-qty=1
-#31=16800.00
-#32=20
+#30=16800.00
+#31=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#34=Onduleur hybride Deye 5kW Monophasé
+#33=Onduleur hybride Deye 5kW Monophasé
 line-qty=1
-#36=20400.00
-#37=20
+#35=20400.00
+#36=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#39=Smart Meter
+#38=Smart Meter
 line-qty=1
-#41=2160.00
-#42=20
+#40=2160.00
+#41=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#44=Wifi Dongle
+#43=Wifi Dongle
 line-qty=1
-#46=1440.00
-#47=20
+#45=1440.00
+#46=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#49=Panneau Canadien Solar 710W
+#48=Panneau Canadien Solar 710W
 line-qty=8
-#51=1740.00
-#52=20
+#50=1740.00
+#51=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#54=Batterie Dyness 5 kWh
+#53=Batterie Dyness 5 kWh
 line-qty=1
-#56=19200.00
-#57=20
+#55=19200.00
+#56=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#59=Structures acier
+#58=Structures acier
 line-qty=8
-#61=600.00
-#62=20
+#60=600.00
+#61=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#64=Socles
+#63=Socles
 line-qty=16
-#66=96.00
-#67=20
+#65=96.00
+#66=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#69=Câble solaire Nexans 6 mm² (au mètre)
+#68=Câble solaire Nexans 6 mm² (au mètre)
 line-qty=60
-#71=17.28
-#72=20
+#70=17.28
+#71=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#74=Câble de terre Nexans 6 mm² (au mètre)
+#73=Câble de terre Nexans 6 mm² (au mètre)
 line-qty=40
-#76=17.28
-#77=20
+#75=17.28
+#76=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#79=Accessoires
+#78=Accessoires
 line-qty=1
-#81=500.00
-#82=20
+#80=500.00
+#81=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#84=Tableau De Protection AC/DC
+#83=Tableau De Protection AC/DC
 line-qty=1
-#86=1950.00
-#87=20
+#85=1950.00
+#86=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#89=Installation
+#88=Installation
 line-qty=1
-#91=4800.00
-#92=20
+#90=4800.00
+#91=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#94=Transport
+#93=Transport
 line-qty=1
-#96=1200.00
-#97=20
+#95=1200.00
+#96=20
 Ligne optionnelle (add-on hors total)=on [ ]
-#99=0
+#98=0
+#99=
 #100=
-#101=
 == APPELS ==
 {
-  "crmApi.getClients": [
+  "crmApi.getLead": [
     [
-      {
-        "page": 1,
-        "page_size": 200
-      }
-    ]
-  ],
-  "crmApi.getLeads": [
-    [
-      {
-        "page": 1,
-        "page_size": 200
-      }
+      "77"
     ]
   ],
   "stockApi.getPanneauParDefaut": [

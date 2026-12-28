@@ -984,6 +984,17 @@ class LecturesEnLectureSeule(BaseValidation):
         self.assertEqual(len(ecritures), 1, ecritures)
         self.assertEqual(self._ligne()['dernier_verdict']['a_regler'], servi['nombre_a_regler'])
 
+    def test_resultat_range_le_verdict_de_la_simulation_pour_l_editeur_seul(self):
+        """ACAL2173 — le verdict « périmée » que la liste lit : rangé par l'éditeur qui ouvre, jamais par un lecteur."""
+        simule = calepinage_simule_reel(LAYOUT_PLANCHE_SIMULABLE)
+        Calepinage.objects.filter(pk=self.calepinage.pk).update(
+            resultat=dict(simule.resultat, **{CLE_ENTREE: self.entree_initiale}))
+        lecteur = self._compte('jugement_lecteur', [CAL_VOIR])
+        servi, _taches, ecritures = self._lire_en_espionnant(lecteur, 'resultat/')
+        self.assertEqual((ecritures, self._ligne()['jugement_simulation']), ([], None))
+        self._lire_en_espionnant(self.api, 'resultat/')
+        self.assertEqual(self._ligne()['jugement_simulation']['nature'], servi['production_nature'])
+
     def test_voie_pvgis_du_lecteur_un_seul_appel_au_point_enregistre_rien_en_base(self):
         """Aucune température saisie : l'année type du POINT du dossier est demandée à PVGIS (client bouchonné, aucun
         réseau), la même pour le lecteur que pour l'éditeur ; ni écriture, ni tâche, et le second lecteur ne rappelle

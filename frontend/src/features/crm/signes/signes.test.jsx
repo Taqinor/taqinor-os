@@ -12,7 +12,7 @@ import { Toaster, toast } from '../../../ui/Toaster'
 import { ThemeProvider } from '../../../design/ThemeProvider'
 
 describe('PastilleRetard', () => {
-  it.each([0, null, undefined])('ne montre rien à %s', (jours) => {
+  it.each([0, null, undefined, 1.5, 4.5, NaN, '3'])('ne montre rien à %s', (jours) => {
     const { container } = render(<PastilleRetard jours={jours} />)
     expect(container).toBeEmptyDOMElement()
   })
@@ -83,8 +83,50 @@ describe('RondPersonne', () => {
   it('écrit les initiales des lettres, le nom au survol et au lecteur d’écran', () => {
     render(<RondPersonne nom="Omar (Démonstration)" />)
     const rond = screen.getByRole('img', { name: 'Omar (Démonstration)' })
-    expect(rond).toHaveTextContent('OD')
+    expect(rond.textContent).toBe('O')
     expect(rond).toHaveAttribute('title', 'Omar (Démonstration)')
+  })
+
+  it.each([
+    ['de la Tour Fatima', 'TF'],
+    ['عميل تجريبي', 'ع'],
+  ])('« %s » : initiales selon la règle commune, « %s »', (nom, attendu) => {
+    const { container } = render(<RondPersonne nom={nom} />)
+    expect(container.firstChild).toHaveTextContent(attendu, { normalizeWhitespace: true })
+    expect(container.firstChild.textContent).toBe(attendu)
+  })
+
+  it.each([[1, 'T'], [2, 'TF']])('lettres = %s : « %s »', (lettres, attendu) => {
+    const { container } = render(<RondPersonne nom="de la Tour Fatima" lettres={lettres} />)
+    expect(container.firstChild.textContent).toBe(attendu)
+  })
+
+  it('compte arrêté : rond grisé, « compte inactif » dit en plus du nom', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete />)
+    const rond = screen.getByRole('img', { name: 'Salma Fictive, compte inactif' })
+    expect(rond).toHaveClass('sg-rond-arrete')
+    expect(rond).toHaveAttribute('title', 'Salma Fictive, compte inactif')
+    expect(rond.style.background).toBe('')
+  })
+
+  it('compte arrêté et nom écrit à côté : « compte inactif » reste dit', () => {
+    render(<RondPersonne nom="Salma Fictive" arrete muet />)
+    expect(screen.getByRole('img', { name: 'compte inactif' })).toHaveClass('sg-rond-arrete')
+  })
+
+  it.each(['', '   ', null, undefined])('personne non désignée (%s) : rond pointillé « ? »', (nom) => {
+    render(<RondPersonne nom={nom} />)
+    const rond = screen.getByRole('img', { name: 'Personne non désignée' })
+    expect(rond).toHaveClass('sg-rond-vide')
+    expect(rond).toHaveAttribute('title', 'Personne non désignée')
+    expect(rond.textContent).toBe('?')
+    expect(rond.style.background).toBe('')
+  })
+
+  it.each([24, 26, 28, 32, 40])('taille %s : diamètre en px', (taille) => {
+    const { container } = render(<RondPersonne nom="Salma Fictive" taille={taille} />)
+    expect(container.firstChild.style.width).toBe(`${taille}px`)
+    expect(container.firstChild.style.height).toBe(`${taille}px`)
   })
 
   it('se tait quand le nom est déjà écrit à côté', () => {

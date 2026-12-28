@@ -4,6 +4,9 @@ import { apercusEnAttente, compterEnAttente, deposerOuMettreEnFile, genresEnAtte
 import { refusServeur } from '../commun/refusServeur'
 import { dateDuJour } from './releveTelephone'
 
+// L93 (ACAL1836) — le texte d'une erreur du navigateur est en anglais (« The I/O read operation failed. ») : jamais montré.
+const MESSAGE_PHOTO_ILLISIBLE = 'La photo n’a pas pu être gardée sur ce téléphone : reprenez-la, ou choisissez-en une autre.'
+
 /* Les photos de site du calepinage pour l'écran téléphone : la liste servie (`GET photos/`),
    le dépôt par la file hors ligne EXISTANTE (ACAL892, même corps que l'onglet Photos), le
    rejeu au retour du réseau (comme `PhotoSiteCalage`) et le compte RÉEL de la file. */
@@ -115,7 +118,7 @@ export default function usePhotosReleve(calepinageId) {
     } catch (err) {
       const { message: motif, champs } = refusServeur(err)
       const texte = Object.values(champs ?? {})[0]
-      setMessage(texte ? `Photo refusée : ${texte}` :(motif || err?.message || 'La photo n’a pas pu être gardée.'))
+      setMessage(texte ? `Photo refusée : ${texte}` :(motif || (err?.name === 'OutboxQuotaError' && err.message) || MESSAGE_PHOTO_ILLISIBLE))
       return null
     } finally {
       setEnCours(null)

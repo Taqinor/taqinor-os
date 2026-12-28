@@ -4,14 +4,10 @@
 // PUIS l'appel serveur qui marque la touche faite — jamais l'inverse (le clic
 // humain a déjà eu lieu quoi qu'il arrive côté serveur).
 //
-// MRY32 — DÉPLACÉ de `pages/crm/ToucheMessageDialog.jsx` vers ici : la frise
-// de la fiche lead (`features/crm/workspace/sections/CadenceFrise.jsx`) doit
-// pouvoir l'ouvrir pour ses propres lignes actionnables (touche à faire/en
-// retard), et `features/` n'importe jamais depuis `pages/` (sens d'import
-// inverse). L'ancien chemin (`pages/crm/ToucheMessageDialog.jsx`) devient un
-// simple ré-export pour ne rien casser des appelants existants (le widget
-// Cockpit, l'écran de suivi, et leur test `ToucheMessageDialog.mry14.test.jsx`
-// qui importe encore `./ToucheMessageDialog`).
+// MRY32 — vit dans `features/` : la frise de la fiche lead
+// (`features/crm/workspace/sections/CadenceFrise.jsx`) l'ouvre pour ses propres
+// lignes actionnables (touche à faire/en retard), et `features/` n'importe
+// jamais depuis `pages/`. Le cockpit et l'écran de suivi l'importent d'ici.
 import { useEffect, useState } from 'react'
 import { Copy, Mic, Send, TriangleAlert } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
@@ -173,8 +169,8 @@ export default function ToucheMessageDialog({
       // touche : le clic est journalisé, la touche reste à faire jusqu'à la
       // réponse du client (questions « Fait »).
       toast.success(vocal
-        ? 'Conversation ouverte : enregistrez la note vocale — la touche reste à faire : marquez « Fait » après la réponse du client.'
-        : 'WhatsApp ouvert — la touche reste à faire : marquez « Fait » après la réponse du client.')
+        ? 'Conversation ouverte : enregistrez la note vocale — l’étape reste à faire : marquez « Fait » après la réponse du client.'
+        : 'WhatsApp ouvert — l’étape reste à faire : marquez « Fait » après la réponse du client.')
       onSent?.(etape.id, r?.data)
       onOpenChange(false)
     } catch {
@@ -201,7 +197,7 @@ export default function ToucheMessageDialog({
         )}
         {toucheAppel && (
           <p className="text-xs text-muted-foreground" data-testid="touche-appel-dialogue">
-            Touche d’appel : ce texte est le script à lire au téléphone — le panneau
+            Étape d’appel : ce texte est le script à lire au téléphone — le panneau
             « Script d’appel » de la ligne l’affiche sans rien journaliser. « Ouvrir
             WhatsApp » l’envoie par écrit à la place, et cette ouverture est journalisée.
           </p>
@@ -251,7 +247,7 @@ export default function ToucheMessageDialog({
                 role="status" data-testid="preuve-manquante"
               >
                 <p className="font-medium">
-                  Aucune réalisation publiée : choisissez-en une ou passez cette touche.
+                  Aucune réalisation publiée : choisissez-en une ou passez cette étape.
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">
                   Ce message montre une installation comparable RÉELLE ; sans catalogue il se

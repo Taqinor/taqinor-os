@@ -505,11 +505,13 @@ export default function DevisList({ ficheId = null } = {}) {
   // (sinon champ en lecture seule).
   // ACNC13 — une clé d'idempotence par ouverture de dialogue (variante, gamme),
   // gardée entre deux clics (renvoi après coupure réseau), remise à zéro au succès.
-  const cleVarianteRef = useRef(null)
+  // L92K-4 — variantes : UNE clé par devis et par pourcentage, gardée même si la fenêtre est fermée puis rouverte après
+  // une réponse perdue : le serveur rejoue les mêmes variantes, jamais un second jeu.
+  const clesVarianteRef = useRef(new Map())
+  const varianteEnVolRef = useRef(false)
   const cleGammeRef = useRef(null)
   const nouvelleCle = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
   const openVarianteModal = async (d) => {
-    cleVarianteRef.current = nouvelleCle()
     setVarianteTarget(d)
     setVariantePct('20')
     setVarianteBusy(false)
@@ -529,7 +531,8 @@ export default function DevisList({ ficheId = null } = {}) {
       setVarianteLoadingCfg(false)
     }
   }
-  const closeVarianteModal = () => { setVarianteTarget(null); setVarianteBusy(false) }
+  // Tant qu'un envoi court, la fenêtre ne se ferme pas (Échap, clic dehors) : rouverte, elle permettait un second envoi.
+  const closeVarianteModal = () => { if (!varianteEnVolRef.current) { setVarianteTarget(null); setVarianteBusy(false) } }
 
   // QG10 — crée les 3 variantes avec le pourcentage confirmé, puis navigue vers
   // la comparaison côte-à-côte : la liste avec le panneau « versions » du devis
@@ -539,14 +542,18 @@ export default function DevisList({ ficheId = null } = {}) {
   // pas la config, on override juste la génération, ouverte aux responsables).
   const submitVariante = async () => {
     const d = varianteTarget
-    if (!d) return
+    if (!d || varianteEnVolRef.current) return
+    varianteEnVolRef.current = true
     setVarianteBusy(true)
     try {
       const pct = parseFloat(variantePct)
       const payload = (accesVariantePct === 'visible' && Number.isFinite(pct) && pct > 0 && pct < 100)
         ? { variante_pct: pct } : {}
-      await ventesApi.dupliquerVariante(d.id, { ...payload, idempotency_key: cleVarianteRef.current })
-      cleVarianteRef.current = null
+      const demande = `${d.id}|${payload.variante_pct ?? ''}`
+      if (!clesVarianteRef.current.has(demande)) clesVarianteRef.current.set(demande, nouvelleCle())
+      await ventesApi.dupliquerVariante(d.id, { ...payload, idempotency_key: clesVarianteRef.current.get(demande) })
+      clesVarianteRef.current.delete(demande)
+      varianteEnVolRef.current = false
       relire()
       toast.success(`Variantes créées pour ${d.reference}.`)
       closeVarianteModal()
@@ -557,6 +564,7 @@ export default function DevisList({ ficheId = null } = {}) {
     } catch (err) {
       toast.error(frenchError(err, 'Création variantes impossible.'))
     } finally {
+      varianteEnVolRef.current = false
       setVarianteBusy(false)
     }
   }
@@ -1337,6 +1345,12 @@ export default function DevisList({ ficheId = null } = {}) {
         )}
       >
         <div className="flex flex-col gap-3">
+          {varianteBusy && (
+            <p role="status" className="text-sm">
+              Création des trois variantes en cours : jusqu’à deux minutes. Gardez cette fenêtre ouverte, la comparaison
+              s’affiche à la fin.
+            </p>
+          )}
           {accesVariantePct === 'reserve' && (
             <p className="text-sm">Pourcentage de variation : réservé</p>
           )}

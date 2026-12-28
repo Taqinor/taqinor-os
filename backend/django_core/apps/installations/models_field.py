@@ -16,7 +16,7 @@ Cet enum est une liste FERMÉE, en ordre d'entonnoir. « annulé » n'est PAS un
 """
 from django.conf import settings
 from django.db import models
-from core.models import TenantModel
+from core.models import SoftDeleteModel, TenantModel
 from .models_installation import Installation
 from .models_intervention import Intervention
 
@@ -388,14 +388,16 @@ class ConsommationLigne(models.Model):
 
 
 # ── F13/F14 — Mémo vocal + transcription (interface swappable, no-op) ─────────
-class VoiceMemo(models.Model):
+class VoiceMemo(SoftDeleteModel):
     """F13 — mémo vocal enregistré sur le terrain, stocké via la pièce jointe
     générique (records.Attachment → MinIO, jamais commité). Rattachable n'importe
     où sur une intervention : note générale, note sur une photo, justification de
     variance, ou note sur une réserve (via `cible`). F14 — la transcription est
     posée par l'interface SWAPPABLE : tant qu'aucun fournisseur n'est configuré,
     `transcript` = « Non transcrit — service non configuré » et `transcrit`=False.
-    L'audio reste la source de vérité ; le transcript est éditable."""
+    L'audio reste la source de vérité ; le transcript est éditable.
+    D-CHL5-101 — retiré, il part à la corbeille (``pieces_retirees``) :
+    ``objects`` ne le lit plus, ``all_objects`` si."""
     class Cible(models.TextChoices):
         GENERAL = 'general', 'Note générale'
         PHOTO = 'photo', 'Note sur photo'
@@ -426,6 +428,8 @@ class VoiceMemo(models.Model):
         null=True, blank=True, related_name='+')
     date_creation = models.DateTimeField(auto_now_add=True)
     date_modification = models.DateTimeField(auto_now=True)
+    # À la corbeille : ce qui citait le mémo, à lui rendre à la restauration.
+    liens_retires = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta:
         verbose_name = 'Mémo vocal'

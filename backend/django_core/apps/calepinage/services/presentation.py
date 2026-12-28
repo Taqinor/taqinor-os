@@ -15,10 +15,16 @@ from datetime import timedelta
 
 __all__ = ['RACINE_API', 'DUREE_URL_IMAGE', 'url_fichier_photo',
            'url_fichier_plan', 'url_fichier_roof_image',
-           'reference_calepinage', 'image_apercu']
+           'reference_calepinage', 'image_apercu', 'version_vignette',
+           'vignette_reduite']
 
 #: Durée de validité annoncée du rendu (celle du stockage ventes).
 DUREE_URL_IMAGE = timedelta(hours=1)
+
+#: Lot 92 (R2) — la vignette d'une carte de la liste (cadre de 168 px de haut) : côté servi, et durée gardée. Son
+#: adresse porte sa version (:func:`version_vignette`) : une image redéposée change d'adresse, jamais d'ancienne vue.
+COTE_VIGNETTE_PX = 640
+DUREE_VIGNETTE_S = 7 * 24 * 3600
 
 #: La racine de l'API du module, telle que ``urls.py`` la monte.
 RACINE_API = '/api/django/calepinage/calepinages'
@@ -64,7 +70,7 @@ def reference_calepinage(calepinage):
     return f'CAL-{cree.strftime("%y%m")}-{calepinage.pk:04d}'
 
 
-def image_apercu(calepinage):
+def image_apercu(calepinage, *, vignette=False):
     """``{url, genere_le, expire_le}`` du rendu stocké, ou trois ``null``.
 
     ACAL200 : l'URL est un chemin RELATIF même origine servi par Django
@@ -72,7 +78,7 @@ def image_apercu(calepinage):
     de MinIO, et aucune signature n'est calculée par ligne (ACAL196). Sans
     rendu enregistré, trois ``null``. ``expire_le`` garde la forme du contrat
     (génération + une heure : la fenêtre pendant laquelle l'aperçu est
-    garanti frais).
+    garanti frais). ``vignette`` (la liste) : l'adresse de l'image réduite.
     """
     from django.utils import timezone
 
@@ -82,7 +88,41 @@ def image_apercu(calepinage):
         return {'url': None, 'genere_le': None, 'expire_le': None}
     maintenant = timezone.now()
     return {
-        'url': url_fichier_roof_image(calepinage.pk),
+        'url': url_fichier_roof_image(calepinage.pk) + (
+            f'?vignette={version_vignette(calepinage)}' if vignette else ''),
         'genere_le': maintenant.isoformat(),
         'expire_le': (maintenant + DUREE_URL_IMAGE).isoformat(),
     }
+
+
+def version_vignette(calepinage):
+    """Ce qui date l'image rangée : sa clé et la dernière écriture du dossier (chaque dépôt la change)."""
+    import hashlib
+
+    return hashlib.sha256(f'{calepinage.roof_image}|{calepinage.updated_at}'.encode()).hexdigest()[:12]
+
+
+def vignette_reduite(calepinage, lire):
+    """Lot 92 (R2) — les octets de l'image réduite à :data:`COTE_VIGNETTE_PX`, gardés sous leur version ; ``lire``
+    rend l'original, lu une seule fois. Une image que Pillow n'ouvre pas est servie telle quelle, absente ⇒ ``None``."""
+    import io
+
+    from django.core.cache import cache
+    from PIL import Image
+
+    cle = f'calepinage:vignette:{calepinage.pk}:{version_vignette(calepinage)}'
+    gardee = cache.get(cle)
+    if gardee is not None:
+        return gardee
+    octets = lire()
+    if not octets:
+        return None
+    try:
+        with Image.open(io.BytesIO(octets)) as image:
+            image.thumbnail((COTE_VIGNETTE_PX, COTE_VIGNETTE_PX), reducing_gap=2.0)
+            sortie = io.BytesIO()
+            image.save(sortie, 'WEBP', quality=80)  # garde la transparence du rendu 3D
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return octets
+    cache.set(cle, sortie.getvalue(), DUREE_VIGNETTE_S)
+    return sortie.getvalue()

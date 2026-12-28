@@ -391,6 +391,45 @@ class OrdreNeufCopiesTests(_Base):
             _placement_touches_creees='barreau déjà fait')
 
 
+class AnnoterProchaineToucheTests(_Base):
+    """L5S-026 — le sélecteur annote comme ``LeadViewSet``, en UNE requête."""
+
+    CHAMPS = ('pk', 'prochaine_touche_at', 'prochaine_touche_canal',
+              'plus_ancienne_touche_ouverte')
+
+    def _jeu(self):
+        sans_touche, close, sans_heure = (
+            self._lead(), self._lead(), self._lead())
+        # La plus ancienne échéance n'est PAS la prochaine touche (sans heure).
+        self._etape(_a(3), canal='whatsapp')
+        self._etape(_a(1, 15))
+        RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='contact', ordre=1,
+            canal='email', libelle='Sans heure', due_date=_a(-6).date())
+        RelanceEtape.objects.create(
+            company=self.company, lead=sans_heure, cadence='contact', ordre=1,
+            canal='email', libelle='Sans heure', due_date=_a(-1).date())
+        self._etape(_a(-2), lead=close, statut=RelanceEtape.Statut.FAIT,
+                    traite_le=GEL, traite_par=self.acteur)
+        return Lead.objects.filter(pk__in=[
+            self.lead.pk, sans_touche.pk, close.pk, sans_heure.pk])
+
+    def test_memes_valeurs_que_la_liste_des_leads_en_une_requete(self):
+        fiches = self._jeu()
+        attendu = list(LeadViewSet._annoter_prochaine_touche(
+            fiches, self.company).order_by('pk').values(*self.CHAMPS))
+        with self.assertNumQueries(1):
+            rendu = list(cadence_selectors.annoter_prochaine_touche(
+                fiches).order_by('pk').values(*self.CHAMPS))
+        self.assertEqual(rendu, attendu)
+        self.assertEqual(len(rendu), 4)
+        tete = next(f for f in rendu if f['pk'] == self.lead.pk)
+        self.assertEqual(
+            (tete['prochaine_touche_at'], tete['prochaine_touche_canal'],
+             tete['plus_ancienne_touche_ouverte']),
+            (_a(1, 15), 'appel', _a(-6).date()))
+
+
 class BlocFileTests(_Base):
 
     def setUp(self):

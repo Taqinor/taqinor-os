@@ -33,7 +33,7 @@ import ImportFichePvsyst from './ImportFichePvsyst'
 // PVOND (fondateur 18/08) — la classification produit reste UNE seule
 // source : la même que le générateur de devis, jamais réimplémentée ici.
 import { classifyProduct, isPompe } from '../../features/ventes/calc/classification.js'
-import { libellesTarifForfaitaire, libelleRoleDevis, aideRoleDevis, useChampInitial } from '../../features/stock/libellesProduitCi.js'
+import { libellesTarifForfaitaire, libelleRoleDevis, aideRoleDevis, useChampInitial, ouvrirSansChamp } from '../../features/stock/libellesProduitCi.js'
 // STKCAT20 — la même source que le sélecteur de structures (STKCAT11) : la
 // famille RÉELLE d'un produit vient de sa catégorie TYPÉE, jamais du seul nom.
 import {
@@ -116,7 +116,7 @@ function EditeurCourbeFiche({ cle, lignes, erreurs, onCellule, onAjouter, onReti
           ))}
         </div>
       )}
-      <Button type="button" variant="outline" size="sm" className="self-start"
+      <Button type="button" variant="outline" size="sm" className="self-start" id={`pf-ft-${cle}`}
               aria-label={`Ajouter un point — ${spec.libelle}`}
               onClick={onAjouter}>
         <Plus className="h-4 w-4 mr-1" /> Ajouter un point
@@ -1132,7 +1132,7 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) confirmLeaveIfDirty(dirty).then((ok) => ok && onClose()) }}>
-      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto" onOpenAutoFocus={champInitial ? ouvrirSansChamp : undefined}>
         <DialogHeader>
           <DialogTitle>{isEdit ? `Éditer — ${produit.nom}` : 'Nouveau produit'}</DialogTitle>
           <DialogDescription>
@@ -1145,7 +1145,7 @@ export default function ProduitForm({ produit = null, onClose, onSaved, champIni
             <FormField label="Nom" required htmlFor="pf-nom" error={errors.nom}>
               {/* VX240(b) — sans autofocus, la modale s'ouvrait sans qu'aucun
                   champ ne soit prêt à recevoir la frappe. */}
-              <Input id="pf-nom" ref={nomRef} autoFocus invalid={!!errors.nom} value={fields.nom}
+              <Input id="pf-nom" ref={nomRef} autoFocus={!champInitial} invalid={!!errors.nom} value={fields.nom}
                      onChange={e => setField('nom', e.target.value)} placeholder="Nom du produit" />
             </FormField>
             <FormField label="SKU / Référence" htmlFor="pf-sku" error={errors.sku}>

@@ -120,6 +120,25 @@ describe('AGEN11 — l’aperçu de l’écran devis vient du moteur unique', ()
     expect(figure(container, 'payback_ans')).not.toBe(`${ans(RANGEE.valeurs.sans.payback.valeur)} ans`)
   }, 20000)
 
+  it('ACAL1219 — facture à 900 MAD tombée dans un saut du barème : le recalage est dit dans la carte ; hors saut, rien', async () => {
+    // La forme servie par le moteur unique : `blocs.etude_horaire.detail_consommation` (contrat etude_horaire.json).
+    const saut = { montant_declare_mad: 900, montant_retenu_mad: 831.61, montant_au_dessus_du_saut_mad: 954.59, kwh_mensuel: 510 }
+    const recalee = { ...APERCU, blocs: { ...APERCU.blocs, etude_horaire: { ...APERCU.blocs.etude_horaire,
+      detail_consommation: { ...APERCU.blocs.etude_horaire.detail_consommation, montants_dans_un_saut: [saut] } } } }
+    ventesApi.getConceptionLead.mockResolvedValue({ data: RANGEE })
+    ventesApi.apercuConception.mockImplementation((corps) => Promise.resolve({
+      data: Number(corps?.entrees?.facture_hiver) === 900 ? recalee : APERCU }))
+    const { container } = renderEdition()
+    await waitFor(() => expect(container.querySelector('#gen-hiver')).not.toBeNull(), { timeout: 5000 })
+    const taper = (value) => act(async () => { fireEvent.change(container.querySelector('#gen-hiver'), { target: { value } }) })
+    const ligne = () => container.querySelector('#gen-sec-simulation [data-testid="etude-horaire-facture-recalee"]')
+    await taper('900')
+    await waitFor(() => expect(ligne()?.textContent)
+      .toMatch(/^Facture d'hiver déclarée 900 MAD : .*le calcul retient 831,61 MAD \(510 kWh\/mois\)/), { timeout: 5000 })
+    await taper('1400')
+    await waitFor(() => expect(ligne()).toBeNull(), { timeout: 5000 })
+  }, 20000)
+
   it('lignes sans prix : le payback dit « après enregistrement », aucun investissement envoyé', async () => {
     const devis = devisRouvert(RANGEE.lead)
     devis.data.lignes = devis.data.lignes.map((l) => ({ ...l, prix_unitaire: '0.00' }))

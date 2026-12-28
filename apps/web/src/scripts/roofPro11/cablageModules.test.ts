@@ -574,6 +574,12 @@ describe('ACAL1732 — un choix de panneau s’écrit sur tous les pans', () => 
     expect(document.querySelector('[data-site-resume]')?.textContent).toContain(`${doc.zones.reduce((s, z) => s + (z.geometry?.count ?? 0), 0)} modules`);
     expect(document.querySelector('[data-area-row="z1"]')?.textContent).toContain('7 panneaux');
     expect(document.querySelector('[data-area-row="z1"]')?.textContent).toContain('5,04');
+    // Lot 93 (ACAL853) — le P50 servi de CE pan se lit sur sa ligne, à sa puissance seulement (la somme des zones se vérifie).
+    const servir = (kwc: number) => Object.assign(ctx, { opts: { chiffrage: { simulation: { a_jour: true, pans: [{ cle: 'z1', kwc, p50_kwh: 8300 }] } } } });
+    createZones(servir(5.04), { setStatus: vi.fn() }).renderAreasPanel();
+    expect(document.querySelector('[data-area-row="z1"]')?.textContent).toContain(`5,04 kWc · ${(8300).toLocaleString('fr-FR')} kWh/an`);
+    createZones(servir(3), { setStatus: vi.fn() }).renderAreasPanel();
+    expect(document.querySelector('[data-area-row="z1"]')?.textContent).not.toContain('kWh/an');
     expect(ctx.dom.areasTotalKwcEl?.textContent).toBe('5,04 kWc'); // le pied : la puissance du document, pas celle d'un seul pan
   });
 });

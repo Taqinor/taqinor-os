@@ -23,6 +23,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
+from apps.crm import cadence_config
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm import cadence_reponses
 from apps.crm.cadence_config import CLE_DEVIS
@@ -30,6 +31,11 @@ from apps.crm.models import Lead, RelanceEtape
 from apps.crm.cadence_views import _prochaine_touche_publique
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
+
+(LIB_REFUS,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_DECIDER_SUITE)
+(LIB_MESSAGE_CRENEAU,) = cadence_config.libelles_par_defaut(
+    cadence_config.CLE_MESSAGE_CRENEAU)
 
 User = get_user_model()
 
@@ -133,14 +139,14 @@ class ReponsesNommentLEtapeTests(_Base):
     def test_le_report_d_une_etape_de_filet_la_nomme(self):
         filet = self._touche(cadence='generique', ordre=1,
                              canal=RelanceEtape.Canal.APPEL,
-                             libelle=cadence_reperes.FILET_REFUS_LIBELLE)
+                             libelle=LIB_REFUS)
         resp = self.api.post(
             f'/api/django/crm/relance-etapes/{filet.pk}/fait/',
             {'outcome': 'rappel', 'rappel_le': '2026-09-28',
              'rappel_heure': '11:00'}, format='json')
         self.assertEqual(resp.status_code, 200, resp.data)
         prochaine = resp.data['prochaine_touche']
-        self.assertEqual(prochaine['libelle'], cadence_reperes.FILET_REFUS_LIBELLE)
+        self.assertEqual(prochaine['libelle'], LIB_REFUS)
         self.assertEqual(prochaine['cle'], 'decider_suite')
         self.assertEqual(prochaine['due_date'], '2026-09-28')
 
@@ -203,7 +209,7 @@ class LaPlusProcheToucheTests(_Base):
         creneau = self._touche(cadence='generique', ordre=1,
                                canal=RelanceEtape.Canal.WHATSAPP,
                                cle='message_creneau',
-                               libelle=cadence_reperes.FILET_MESSAGE_CRENEAU_LIBELLE)
+                               libelle=LIB_MESSAGE_CRENEAU)
         resp = self._rappel(creneau)
         self.assertTrue(self.lead.relance_etapes.filter(
             cle='rappel_convenu', statut=A_FAIRE,

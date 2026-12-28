@@ -13,7 +13,7 @@ import BandeauConception from './BandeauConception'
 export default function BandeauxEdition({
   editDevis, conflitVerrou, setConflitVerrou, clear, setRechargeEdit, forcerSansJetonRef,
   handleSubmit, brouillonProposable, restored, handleRestoreDraft, discard, savedAt, refsLoading,
-  loadFailed, saleWarnings, dirty = false, confirm = null, enregistrer = null,
+  loadFailed, relireFiches, saleWarnings, dirty = false, confirm = null, enregistrer = null,
 }) {
   const relireCatalogue = useCatalogueNonLu() // lot 90 (B80)
   // E7d (revue lot 4, M4) — des modifications NON enregistrées à l'écran : « Mettre à
@@ -166,12 +166,13 @@ export default function BandeauxEdition({
       )}
       {refsLoading && (
         <div className="rounded-lg border border-info/30 bg-info/10 p-3 text-sm text-info">
-          Chargement des données (leads, clients, produits)…
+          Chargement des produits…
         </div>
       )}
       {loadFailed.length > 0 && (
-        <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          Échec du chargement : {loadFailed.join(', ')}. Vérifiez votre connexion puis rechargez la page.
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+          <span>Lecture impossible : {loadFailed.join(', ')}. Ce qui est déjà affiché est gardé.</span>
+          <Button type="button" size="sm" variant="outline" onClick={relireFiches}>Réessayer</Button>
         </div>
       )}
       {relireCatalogue && (

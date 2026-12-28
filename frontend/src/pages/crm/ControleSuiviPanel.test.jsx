@@ -15,7 +15,16 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
 import { PARCOURS } from '../../features/crm/relances/parcours'
 import { STAGE_LABELS } from '../../features/crm/stages'
 
-const CONTROLE = exempleContrat('crm', 'controle_suivi')
+// Les noms de dossiers servis par l'exemple sont remplacés, après lecture, par des noms neutres.
+const NOMS_NEUTRES = { 1490: 'Compte A', 1502: 'Compte B', 1511: 'Compte C' }
+const neutraliser = (controle) => ({
+  ...controle,
+  exceptions: Object.fromEntries(Object.entries(controle.exceptions).map(([cle, bloc]) => [cle, {
+    ...bloc,
+    lignes: bloc.lignes.map((l) => ({ ...l, lead_nom: NOMS_NEUTRES[l.lead] ?? l.lead_nom })),
+  }])),
+})
+const CONTROLE = neutraliser(exempleContrat('crm', 'controle_suivi'))
 const VIDE = exempleContrat('crm', 'controle_suivi', 'exemple_vide')
 // `exemple_alerte` : le serveur en niveau « alerte », avec la ligne d'un dossier
 // sans prochaine étape (stage, derniere_etape_le, depuis_jours).
@@ -47,7 +56,7 @@ import ControleSuiviPanel from './ControleSuiviPanel'
 
 beforeEach(() => {
   estResponsable.mockReturnValue(true)
-  crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
+  crmApi.getControleSuivi.mockResolvedValue({ data: CONTROLE })
   crmApi.getRelanceEtapesSuivi.mockResolvedValue(reponseContrat('crm', 'relance_etapes_suivi'))
 })
 afterEach(() => { cleanup(); vi.clearAllMocks(); window.localStorage.clear() })
@@ -151,7 +160,7 @@ describe('ControleSuiviPanel — verdict', () => {
       + '1 étape reportée plusieurs fois, 1 premier contact hors délai.')
   })
 
-  it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », les cinq listes dans la phrase', async () => {
+  it('« alerte » (exemple_alerte du contrat) : ▲ rouge, « Action requise », toutes les listes dans la phrase', async () => {
     crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
     monter()
     const verdict = await attendreVerdict()
@@ -164,7 +173,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 premier contact hors délai.')
+      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {
@@ -580,7 +589,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Salma Idrissi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte A' }))
       .toHaveAttribute('href', '/crm/leads?lead=1490')
     expect(ligne).toHaveTextContent('Appel de suivi')
     // Le type vient de la table du parcours (`suivi_appel`), pas du code.
@@ -599,7 +608,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('taches_en_attente')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Youssef Bennani' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte B' }))
       .toHaveAttribute('href', '/crm/leads?lead=1502')
     expect(ligne).toHaveTextContent('posée il y a 4 jours ouvrés')
     // La tâche a été repoussée deux fois : la ligne le dit (aussi sur les tâches en attente).
@@ -644,7 +653,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('premier_contact_hors_delai')).getByTestId('controle-exception-ligne')
-    expect(within(ligne).getByRole('link', { name: 'Karim El Fassi' }))
+    expect(within(ligne).getByRole('link', { name: 'Compte C' }))
       .toHaveAttribute('href', '/crm/leads?lead=1511')
     expect(ligne).toHaveTextContent('attend depuis 27,5 h')
     expect(ligne).toHaveTextContent('Responsable : commerciale')
@@ -805,7 +814,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       await attendreVerdict()
       const aide = within(bloc('sans_prochaine_etape')).getByTestId('controle-aide-sans_prochaine_etape')
       expect(aide).toHaveTextContent(
-        'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.')
+        'Pour les remettre en suivi : carte « Anciens leads à placer », plus bas.')
       // Sous la liste des dossiers, jamais avant elle.
       const liste = within(bloc('sans_prochaine_etape')).getByRole('list')
       expect(liste.compareDocumentPosition(aide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -1649,5 +1658,162 @@ describe('ControleSuiviPanel — une étape reportée une seule fois est LISTÉE
     expect(within(bloc).getByRole('button', { expanded: true })).toHaveTextContent(/^Reportées\s*1$/)
     expect(within(bloc).getByTestId('controle-exception-ligne'))
       .toHaveTextContent('1 report — prévue à l\'origine le 27/09, reportée au 02/10')
+  })
+})
+
+/* Figeage du bloc tel qu'il se lit aujourd'hui : les six listes d'exceptions, leur
+   repli, l'ordre des blocs du détail et ce qui se voit quand un chargement échoue. */
+describe('ControleSuiviPanel — listes figées : ordre, repli et dépli', () => {
+  const CLES = [
+    'en_retard', 'taches_en_attente', 'reports', 'sans_prochaine_etape', 'standby_echus',
+    'premier_contact_hors_delai',
+  ]
+  const bloc = (cle) => screen.getByTestId(`controle-exception-${cle}`)
+  const entete = (cle) => within(bloc(cle)).getByRole('button')
+
+  /** L'exemple d'alerte du contrat, chaque liste portant au moins une ligne. */
+  function toutesLesListes() {
+    const exceptions = Object.fromEntries(CLES.map((cle) => {
+      const servie = ALERTE.exceptions[cle]
+      const lignes = servie.lignes.length > 0 ? servie.lignes : CONTROLE.exceptions[cle].lignes
+      return [cle, { ...servie, total: Math.max(servie.total, lignes.length), lignes }]
+    }))
+    return { data: { ...ALERTE, exceptions } }
+  }
+
+  beforeEach(() => { crmApi.getControleSuivi.mockResolvedValue(toutesLesListes()) })
+
+  it('les six listes dans l\'ordre du contrat, toutes dépliées', async () => {
+    monter()
+    await attendreVerdict()
+    const rendues = [...screen.getByTestId('controle-exceptions')
+      .querySelectorAll('[data-testid^="controle-exception-"]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => id !== 'controle-exception-ligne')
+    expect(rendues).toEqual(CLES.map((cle) => `controle-exception-${cle}`))
+    CLES.forEach((cle) => expect(entete(cle)).toHaveAttribute('aria-expanded', 'true'))
+  })
+
+  it.each(CLES)('liste « %s » : se replie et se redéplie seule, son compteur reste lu', async (cle) => {
+    const attendu = toutesLesListes().data.exceptions[cle]
+    monter()
+    await attendreVerdict()
+    expect(within(bloc(cle)).getAllByTestId('controle-exception-ligne')).toHaveLength(attendu.lignes.length)
+    fireEvent.click(entete(cle))
+    expect(entete(cle)).toHaveAttribute('aria-expanded', 'false')
+    expect(within(bloc(cle)).queryByTestId('controle-exception-ligne')).not.toBeInTheDocument()
+    expect(screen.getByTestId(`controle-total-${cle}`)).toHaveTextContent(String(attendu.total))
+    CLES.filter((autre) => autre !== cle)
+      .forEach((autre) => expect(entete(autre)).toHaveAttribute('aria-expanded', 'true'))
+    fireEvent.click(entete(cle))
+    expect(within(bloc(cle)).getAllByTestId('controle-exception-ligne')).toHaveLength(attendu.lignes.length)
+  })
+
+  it('constat : le repli d\'une liste n\'est pas mémorisé — au montage suivant elle est rouverte', async () => {
+    const premier = monter()
+    await attendreVerdict()
+    fireEvent.click(entete('en_retard'))
+    premier.unmount()
+    rendre()
+    await attendreVerdict()
+    expect(entete('en_retard')).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('le repli d\'une liste survit à un changement de période', async () => {
+    monter()
+    await attendreVerdict()
+    fireEvent.click(entete('reports'))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Période' }))
+      .getByRole('radio', { name: /30/ }))
+    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenLastCalledWith({ jours: 30 }))
+    await waitFor(() => expect(screen.getByTestId('controle-detail-corps')
+      .querySelector('[aria-busy="true"]')).toBeNull())
+    expect(entete('reports')).toHaveAttribute('aria-expanded', 'false')
+  })
+
+  it('détail déplié : sélecteurs, frise, listes, détail par étape, premier contact, résultats, puis « Comment lire »', async () => {
+    monter()
+    await attendreVerdict()
+    const ordre = [
+      'controle-verdict', 'controle-bascule-detail', 'controle-selecteurs', 'controle-frise',
+      'controle-exceptions', 'controle-detail', 'controle-premier-contact', 'controle-resultats',
+      'controle-comment-lire',
+    ]
+    const rendus = [...screen.getByTestId('controle-suivi-panel').querySelectorAll('[data-testid]')]
+      .map((el) => el.getAttribute('data-testid'))
+      .filter((id) => ordre.includes(id))
+    expect(rendus).toEqual(ordre)
+  })
+})
+
+describe('ControleSuiviPanel — ce qui se voit quand un chargement échoue', () => {
+  it('nouvelle période puis panne : les chiffres de l\'ancienne période sont retirés, « Indisponible » le dit', async () => {
+    monter()
+    await attendreVerdict()
+    crmApi.getControleSuivi.mockRejectedValueOnce(new Error('boom'))
+    fireEvent.click(within(screen.getByRole('radiogroup', { name: 'Période' }))
+      .getByRole('radio', { name: /30/ }))
+    expect(await screen.findByTestId('controle-panne')).toHaveTextContent('Indisponible pour le moment.')
+    expect(screen.queryByTestId('controle-verdict')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('controle-exceptions')).not.toBeInTheDocument()
+  })
+
+  it('panne de la liste d\'un jour : elle le dit, le verdict et les exceptions restent', async () => {
+    crmApi.getRelanceEtapesSuivi.mockRejectedValueOnce(new Error('boom'))
+    monter()
+    await attendreVerdict()
+    const cases = within(screen.getByTestId('controle-frise')).getAllByRole('button')
+    fireEvent.click(cases[cases.length - 1])
+    expect(await screen.findByText('Indisponible pour le moment.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.getByTestId('controle-verdict')).toBeInTheDocument()
+    expect(screen.getByTestId('controle-exceptions')).toBeInTheDocument()
+  })
+
+  it('constat : un refus 400 sur un champ sans sélecteur est dit, mais le verdict est retiré et rien n\'offre « Réessayer »', async () => {
+    crmApi.getControleSuivi.mockRejectedValueOnce({
+      response: { status: 400, data: { erreurs: { autre_champ: 'Refus de test.' } } },
+    })
+    monter({ detail: null })
+    expect(await screen.findByTestId('controle-erreur-autre')).toHaveTextContent('Refus de test.')
+    expect(screen.queryByTestId('controle-verdict')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('controle-panne')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+})
+
+// ── L'heure d'une étape autour de minuit (Casablanca) ───────────────────────
+describe('ControleSuiviPanel — l’heure affichée autour de minuit', () => {
+  async function ligneDuJour(dueAt) {
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: { ...SUIVI, count: 1, results: [{ ...SUIVI.results[1], due_at: dueAt }] },
+    })
+    monter()
+    await attendreVerdict()
+    fireEvent.click(screen.getByTestId('controle-jour-2026-09-29'))
+    return within(await screen.findByTestId('controle-jour-liste')).findByTestId('controle-jour-ligne')
+  }
+
+  it.each([
+    ['hiver, 23 h 30', '2026-01-14T22:30:00Z', 'prévue à 23:30'],
+    ['hiver, 0 h 30', '2026-01-14T23:30:00Z', 'prévue à 00:30'],
+    ['été, 23 h 30', '2026-07-14T22:30:00Z', 'prévue à 23:30'],
+    ['été, 0 h 30', '2026-07-14T23:30:00Z', 'prévue à 00:30'],
+  ])('%s', async (_, instant, texte) => {
+    expect(await ligneDuJour(instant)).toHaveTextContent(texte)
+  })
+
+  it('sans heure, rien n’est « prévu à »', async () => {
+    expect(await ligneDuJour(null)).not.toHaveTextContent('prévue à')
+  })
+})
+
+describe('ControleSuiviPanel — les périodes offertes', () => {
+  it('7, 14 et 30 jours, dans cet ordre', async () => {
+    monter()
+    await attendreVerdict()
+    const periode = screen.getByRole('radiogroup', { name: 'Période' })
+    expect(within(periode).getAllByRole('radio').map((r) => r.textContent))
+      .toEqual(['7 jours', '14 jours', '30 jours'])
   })
 })

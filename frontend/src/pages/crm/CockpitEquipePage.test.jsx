@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { reponseContrat } from '../../test/fixtures/contractSamples'
+import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
 
 /* AERR118 — « Effacer l'objectif » demande une confirmation qui nomme
    l'indicateur, le membre et la période ; `deleteObjectif` ne part qu'après
@@ -21,7 +21,12 @@ import CockpitEquipePage from './CockpitEquipePage'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
 beforeEach(() => {
-  getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
+  // Le membre qui porte l'objectif effacé (id 31) reçoit un nom neutre, après lecture.
+  const { data } = reponseContrat('crm', 'cockpit_equipe', 'exemple')
+  const membres = data.membres.map((m) => (
+    Object.values(m.objectifs).some((o) => o.objectif_id === 31) ? { ...m, nom: 'Commerciale Test' } : m
+  ))
+  getCockpitEquipe.mockResolvedValue({ data: { ...data, membres } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -30,12 +35,12 @@ describe('CockpitEquipePage — AERR118', () => {
     const user = userEvent.setup()
     render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Sara'))
+    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Commerciale Test'))
     await user.click(within(ligne).getByText(/\/ 40/))
     await user.click(await screen.findByRole('button', { name: 'Effacer l’objectif' }))
 
     const boite = await screen.findByRole('alertdialog')
-    expect(boite).toHaveTextContent('Sara')
+    expect(boite).toHaveTextContent('Commerciale Test')
     expect(boite).toHaveTextContent('Octobre 2026')
     await user.click(within(boite).getByRole('button', { name: 'Annuler' }))
     expect(deleteObjectif).not.toHaveBeenCalled()
@@ -47,5 +52,72 @@ describe('CockpitEquipePage — AERR118', () => {
     await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Effacer' }))
     await waitFor(() => expect(deleteObjectif).toHaveBeenCalledWith(31))
     expect(deleteObjectif).toHaveBeenCalledTimes(1)
+  })
+})
+
+/* Gel : ce qui se lit avec 0, 1 et 3 personnes (formes = contrat committé,
+   seuls le nombre et le nom des membres changent). */
+const CONTRAT = exempleContrat('crm', 'cockpit_equipe', 'exemple')
+const PERSONNES = [
+  { id: 101, nom: 'Commerciale A', est_responsable: true },
+  { id: 102, nom: 'Commercial B', est_responsable: false },
+  { id: 103, nom: 'Commerciale C', est_responsable: false },
+]
+const equipeDe = (n) => ({
+  ...CONTRAT,
+  membres: PERSONNES.slice(0, n).map((p, i) => ({ ...CONTRAT.membres[1], ...p, fonction: i === 0 ? 'Fonction test' : '' })),
+})
+const monterEquipe = async (donnees) => {
+  getCockpitEquipe.mockResolvedValue({ data: donnees })
+  render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+  await screen.findByRole('heading', { name: 'Cockpit d’équipe' })
+}
+
+describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
+  it('aucune équipe dirigée (exemple_vide) : une phrase, aucun tableau, aucun geste', async () => {
+    getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple_vide'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByText('Vous ne dirigez aucune équipe commerciale.')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it.each([0, 1, 3])('%i personne(s) : trois tableaux, une ligne par personne dans l’ordre servi, puis « Équipe »', async (n) => {
+    await monterEquipe(equipeDe(n))
+    const tableaux = screen.getAllByRole('table')
+    expect(tableaux).toHaveLength(3)
+    const noms = PERSONNES.slice(0, n)
+    for (const t of tableaux) {
+      const lignes = within(t).getAllByRole('row').slice(1)
+      expect(lignes).toHaveLength(n + 1)
+      noms.forEach((p, i) => {
+        expect(within(lignes[i]).getByRole('link', { name: p.nom }))
+          .toHaveAttribute('href', `/crm/leads?owner=${p.id}`)
+        expect(within(lignes[i]).queryByText('Responsable') !== null).toBe(p.est_responsable)
+      })
+      expect(lignes[n].cells[0]).toHaveTextContent('Équipe')
+      expect(within(lignes[n]).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(lignes[n]).queryByRole('button')).not.toBeInTheDocument()
+    }
+    expect(screen.queryByText('Fonction test') !== null).toBe(n > 0)
+  })
+
+  it.each([0, 1, 3])('constat : %i personne(s), aucun geste « Confier » ni « Déléguer » sur ce cockpit', async (n) => {
+    await monterEquipe(equipeDe(n))
+    expect(screen.queryByRole('button', { name: /confier|déléguer/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('CockpitEquipePage — premier chargement raté', () => {
+  it('le dit, et « Réessayer » affiche le cockpit', async () => {
+    const user = userEvent.setup()
+    getCockpitEquipe.mockRejectedValueOnce(new Error('panne de test'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Le cockpit d’équipe n’a pas pu être chargé.')
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })

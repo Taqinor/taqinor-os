@@ -1047,13 +1047,12 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
       expect(carte.querySelector('svg[aria-hidden="true"]')).toBeTruthy() // la vignette
       expect(within(carte).getByRole('button', { name: /Télécharger/ })).toBeTruthy()
     }
-    expect(within(cartes[0]).getByTestId('cal-docs-public-plan_pose')).toHaveTextContent('Pour l’équipe de pose') // D107-9
+    expect(within(within(droite).getByTestId('cal-docs-colonne-apercu')).queryByTestId('cal-docs-public-plan_pose')).toBeNull() // L93 : son titre le dit déjà ; les autres pièces : ACAL1723 ci-dessous
     // ACAL1726 — « Aperçu » et « Télécharger » du document choisi vivent dans la colonne d'aperçu, plus sur la carte
     expect(within(cartes[0]).queryByRole('button', { name: 'Aperçu' })).toBeNull()
     const apercu = within(droite).getByTestId('cal-docs-colonne-apercu')
     expect(within(apercu).getByRole('button', { name: 'Aperçu' })).toBeTruthy()
-    expect(droite).toHaveTextContent('Ces documents ne sont pas le devis : le devis du client, avec ses prix, est un document à part.')
-    expect(droite.textContent).not.toContain('prépare ce devis')
+    expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
     // lot 69 (ACAL1307) — la pièce DXF choisie dit pourquoi elle n’a pas d’aperçu et quoi ouvrir à la place
     await userEvent.setup().click(within(droite).getByRole('button', { name: 'Plan au format DXF' }))
@@ -1074,7 +1073,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(cartes.map((c) => c.dataset.document)).toEqual(['plan_pose', 'schema', 'note_calcul', 'rapport_etude', 'dxf'])
     for (const cle of ['plan_pose', 'note_calcul', 'dxf']) {
       expect(screen.getByTestId(`cal-docs-telecharger-${cle}`)).toBeDisabled()
-      expect(screen.getByTestId(`cal-docs-motif-${cle}`)).toHaveTextContent('n’a pas pu être lue')
+      expect(screen.getByTestId(`cal-docs-motif-${cle}`)).toHaveTextContent(/^Liste non lue : rechargez la page\.$/)
     }
   })
 
@@ -1095,13 +1094,13 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     servir()
     calepinageApi.calepinages.apercuDocument.mockResolvedValue({ data: new Blob(['x']) })
     const { rerender } = monter({ enregistreLe: '2026-11-23T11:18:00Z' })
-    expect(await screen.findByText(/version enregistrée à 11:18\./)).toBeTruthy()
+    expect(await screen.findByText(/version enregistrée le 23\/11 à 11:18\./)).toBeTruthy()
     rerender(
       <MemoryRouter>
         <EtapeDocuments calepinageId={1} enregistreLe="2026-11-23T12:40:00Z" actionDevis={<button type="button">Générer le devis</button>} />
       </MemoryRouter>,
     )
-    expect(await screen.findByText(/version enregistrée à 12:40\./)).toBeTruthy()
+    expect(await screen.findByText(/version enregistrée le 23\/11 à 12:40\./)).toBeTruthy()
     expect(screen.queryByText(/11:18/)).toBeNull()
   })
 
@@ -1190,7 +1189,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     // `plan_cablage` n'est pas prêt dans l'exemple du contrat : son manque est celui du serveur, mot pour mot
     expect(screen.getByTestId('cal-docs-pastille-schema')).toHaveTextContent('Il manque : Schéma unifilaire (chaînage électrique)')
     expect(documentDe('exemple', 'plan_cablage').manque[0].libelle).toBe('Schéma unifilaire (chaînage électrique)')
-    expect(screen.getByTestId('cal-docs-liste')).toHaveTextContent('Pour le distributeur d’électricité') // DOC-PUBLIC
+    expect(screen.getByTestId('cal-docs-liste')).not.toHaveTextContent('Pour l’équipe de pose') // L93 : le titre de la carte le dit déjà
     expect(await screen.findByText('Le devis DEV-202610-0042 envoyé du lead n’est pas lié à ce calepinage.')).toBeInTheDocument()
   })
 
@@ -1234,12 +1233,11 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     const feuille = await within(colonne).findByTestId('cal-docs-colonne-feuille-pdf')
     const img = feuille.querySelector('img')
     expect(img).toHaveAttribute('src', 'data:image/png;base64,AAAA')
-    Object.defineProperties(img, { naturalWidth: { value: 1190 }, naturalHeight: { value: 842 } }); fireEvent.load(img) // B74 : page couchée
-    expect([colonne.querySelector('.cdoc-apercu').dataset.sens, within(colonne).getByTestId('cal-docs-colonne-legende').textContent]).toEqual(['couche', 'Aperçu de la première page'])
-    cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500'))
+    expect(within(colonne).getByTestId('cal-docs-colonne-legende')).toHaveTextContent(/^Aperçu de la première page$/)
+    cleanup(); calepinageApi.calepinages.telechargerSortie.mockRejectedValue(new Error('500')); calepinageApi.calepinages.telechargerSortie.mockClear()
     monter()
     const colonne2 = await screen.findByTestId('cal-docs-colonne-apercu')
-    await waitFor(() => expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(2))
+    expect(await within(colonne2).findByText('La première page n’a pas pu être lue. « Aperçu » relance sa préparation.')).toBeInTheDocument() // L93 : le modèle ne passe plus pour l'aperçu
     expect(within(colonne2).getByTestId('cal-docs-colonne-legende')).toHaveTextContent('Modèle de page de ce document')
     expect(within(colonne2).queryByTestId('cal-docs-colonne-feuille-pdf')).toBeNull()
   })
@@ -1314,7 +1312,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(screen.queryByText(/Faits à partir de la version enregistrée/)).toBeNull()
     unmount()
     monter({ enregistreLe: '2026-11-22T14:41:00Z' })
-    expect(await screen.findByText(/Faits à partir de la version enregistrée à 14:41\./)).toBeTruthy()
+    expect(await screen.findByText(/Faits à partir de la version enregistrée le 22\/11 à 14:41\./)).toBeTruthy()
   })
 
   it('télécharger passe par les helpers existants, mêmes options et mêmes textes d’erreur', async () => {
@@ -1726,7 +1724,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     monter()
     const bouton = await screen.findByTestId('cal-docs-telecharger-schema')
     await waitFor(() => expect(bouton).not.toBeDisabled())
-    expect(screen.getByTestId('cal-docs-plan-cablage-schema')).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Schéma électrique' })); expect(screen.getByTestId('cal-docs-plan-cablage-schema')).toBeDisabled()
   })
 
   it('« Télécharger » de la carte appelle le PDF du schéma unifilaire, jamais le plan de câblage', async () => {
@@ -1769,7 +1767,7 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
     monter()
     expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
     // … et mène au réglage qui lève l’omission.
-    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2')
+    expect(screen.getByTestId('cal-docs-avis-lien-rapport_etude')).toHaveAttribute('href', '/calepinage/reglages#facteur-co2'); fireEvent.click(screen.getByRole('button', { name: 'Rapport d’étude' })); expect(screen.getByTestId('cal-docs-colonne-apercu')).toHaveTextContent(motif) // L93 : entier dans l'aperçu
   })
 
   it('un lien « Plan de câblage » reste à côté de la carte du schéma et télécharge la pièce `plan_cablage`, comme en Expert', async () => {
@@ -1778,13 +1776,13 @@ describe('EtapeDocuments — la carte « Schéma électrique » livre le schéma
       data: new Blob(['x']), headers: { 'content-disposition': 'attachment; filename="plan-manuel.pdf"' } })
     const utilisateur = userEvent.setup()
     monter()
-    const lien = await screen.findByTestId('cal-docs-plan-cablage-schema')
-    expect(lien).toHaveTextContent('Plan de câblage')
-    expect(screen.queryByTestId('cal-docs-plan-cablage-plan_pose')).toBeNull()
+    await screen.findAllByTestId('cal-docs-carte'); expect(screen.queryByText('Plan de câblage')).toBeNull() // L93 : comme la maquette
+    await utilisateur.click(screen.getByRole('button', { name: 'Schéma électrique' })); const lien = await screen.findByTestId('cal-docs-plan-cablage-schema')
+    expect(lien).toHaveTextContent('Plan de câblage'); expect(screen.getByTestId('cal-docs-public-schema')).toHaveTextContent(/^Pour /)
     await waitFor(() => expect(lien).not.toBeDisabled())
     await utilisateur.click(lien)
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'plan-manuel.pdf'))
-    expect(calepinageApi.calepinages.sldPdf).not.toHaveBeenCalled()
+    expect(downloadBlob).toHaveBeenCalledTimes(1) // le schéma n'est lu que pour son aperçu
     expect(calepinageApi.calepinages.telechargerDocument.mock.calls[0][0]).toEqual(expect.stringContaining('plan'))
   })
 
@@ -1884,10 +1882,10 @@ describe('PanneauDocuments — changer de calepinage (reprise 9609fe480)', () =>
   })
 })
 
-it('D107-9 — le Guidé renvoie vers l’Expert, qui range chaque pièce sous le public servi', async () => {
+it('D107-9 — l’Expert range chaque pièce sous le public servi', async () => {
   servirInventaire('exemple'); calepinageApi.calepinages.sorties.mockResolvedValue(reponseContrat('calepinage', 'calepinage_sorties', 'exemple'))
-  render(<MemoryRouter><PanneauDocuments calepinageId={1} guide /></MemoryRouter>)
-  await userEvent.setup().click(await screen.findByTestId('cal-docs-vers-expert'))
+  const { unmount } = render(<MemoryRouter><PanneauDocuments calepinageId={1} guide /></MemoryRouter>); await screen.findAllByTestId('cal-docs-carte'); expect(screen.queryByText(/Voir les autres/)).toBeNull(); unmount() // L93 : la maquette
+  localStorage.setItem('calepinage.mode_expert.anonyme', '1'); render(<MemoryRouter><PanneauDocuments calepinageId={1} guide /></MemoryRouter>); await screen.findByTestId('cal-doc-groupe-client')
   const groupe = (cle) => within(screen.getByTestId(`cal-doc-groupe-${cle}`))
   expect(groupe('client').getByTestId('cal-doc-sortie-rapport_etude').parentElement).toHaveTextContent('Pour le client')
   expect(groupe('distributeur').getByTestId('cal-doc-sorties-carte-note_calcul_pdf')).toBeInTheDocument()

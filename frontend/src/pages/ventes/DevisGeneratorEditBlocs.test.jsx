@@ -97,7 +97,7 @@ async function bancAutoFill() {
   const ctx = (surcharge = {}) => {
     const etudeHoraireDonnees = surcharge.etudeHoraireDonnees ?? null
     return {
-      produits: [], setErrors, dispatchSizing: vi.fn(), panelW: '710', scenario: SCENARIO_LES_DEUX,
+      produits: [PANNEAU, ONDULEUR], setErrors, dispatchSizing: vi.fn(), panelW: '710', scenario: SCENARIO_LES_DEUX,
       modeInstallation: 'residentiel', recalcDimTick: 0, etudeHoraireDonnees, etudeHoraireChargement: false,
       marcheCi: false, apercuCi: {}, avecQuantitesFigees: (f) => f(), sizing: { nbPanneaux: '6', touche: {} },
       lines: [], kwp: 4.26, horsReseau: false, structureType: 'acier', selectedLead: null,

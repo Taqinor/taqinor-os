@@ -92,7 +92,7 @@ class ExempleDansLeSuivi(OuvreMonExemple):
         return (self.get_queryset().filter(lead_id=lead_id)
                 .select_related('lead', 'lead__owner', 'lead__client',  # ERR-PERF-CRM-N1
                                 'lead__company', 'devis', 'traite_par')
-                .defer('devis__etude_params').order_by('cadence', 'ordre', 'due_date'))  # ACVI77
+                .defer('devis__etude_params').order_by('cadence', 'ordre', 'due_date', 'pk'))  # ACVI77
 
     def touches_listees(self, lead_id, owner):
         """``(lignes d'exemple sérialisées, queryset)`` de ``list`` : la frise

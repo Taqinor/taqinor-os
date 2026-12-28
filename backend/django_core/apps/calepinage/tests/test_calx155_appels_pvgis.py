@@ -1529,7 +1529,7 @@ class BalayageSeriesSuivantesAnticipeesTest(unittest.TestCase):
         import urllib.parse
         from unittest import mock
 
-        from apps.calepinage.services import balayage, pvgis_serie, simulation
+        from apps.calepinage.services import balayage, pvgis_serie, simulation, temperatures_tmy
         from apps.calepinage.tests import test_calx5_simulation as c5
 
         fixtures = pathlib.Path(__file__).resolve().parent / 'fixtures_pvgis'
@@ -1551,6 +1551,10 @@ class BalayageSeriesSuivantesAnticipeesTest(unittest.TestCase):
         vrai_contexte, vraie_chaine = simulation.construire_contexte, simulation.appliquer_chaine
         rustines = [
             mock.patch.object(pvgis_serie, '_transport_urllib', lambda url, timeout_s: transport(url, timeout_s)),
+            # Les températures de l'année type vivent dans deux caches partagés (système, processus) : vides au
+            # premier balayage, pleins au second.
+            mock.patch.object(temperatures_tmy, '_cle_partagee', return_value=None),
+            mock.patch.object(pvgis_serie, '_CACHE_PARTAGE', pvgis_serie._Cache()),
             mock.patch.object(pvgis_serie, '_maintenant_iso', lambda: '2026-01-01T00:00:00Z'),
             mock.patch.object(pvgis_serie, '_fils_d_anticipation', lambda: pool),
             mock.patch.object(simulation, 'appliquer_chaine', chaine),

@@ -166,8 +166,8 @@ class ContratProductiblePoseTest(SimpleTestCase):
         self.assertEqual(set(rendu), set(attendu))
         self.assertFalse(rendu['perime'])
         self.assertEqual(rendu['source'], 'calepinage_enregistre')
-        self.assertEqual(rendu['kwh_kwc_annuel'], round(98576.0 / 71.0, 1))
-        self.assertEqual(rendu['kwh_kwc_annuel'], attendu['kwh_kwc_annuel'])
+        self.assertEqual(rendu['kwh_kwc_annuel'], 98576.0 / 71.0)
+        self.assertAlmostEqual(rendu['kwh_kwc_annuel'], attendu['kwh_kwc_annuel'], delta=0.05)  # ACAL2147 : idem
         # ACAL2029 — sans arrondi : chaque mois au dixième près de l'exemple, la somme au P50 exact.
         for servi_mois, exemple_mois in zip(rendu['kwh_kwc_mensuel'], attendu['kwh_kwc_mensuel']):
             self.assertAlmostEqual(servi_mois, exemple_mois, delta=0.05)
@@ -319,7 +319,7 @@ class ProductiblePoseServiTest(BaseApiCalepinage):
         p50, kwc = float(total['p50_kwh']), float(total['kwc'])
         complet = total['complete'] is True
         self.assertEqual(servi['p50_kwh'], p50)
-        self.assertEqual(servi['kwh_kwc_annuel'], round(p50 / kwc, 1))
+        self.assertEqual(servi['kwh_kwc_annuel'], p50 / kwc)
         self.assertEqual(servi['pertes_et_ombrage_inclus'], complet)
         self.assertEqual(servi['perime'], not (
             complet and servi['couvre_toutes_les_surfaces']))

@@ -381,6 +381,52 @@ class CibleDeCouvertureTest(unittest.TestCase):
         self.assertEqual(resultat['socle_manquant'], [])
         self.assertEqual(resultat['maximum']['nombre_modules'], 10)
 
+    def test_acal2024_le_plus_petit_nombre_se_lit_dans_la_simulation_rangee(self):
+        """G6 (ACAL2024) — la dernière clause, de bout en bout, météo FIXÉE (PVGIS bouchonné) : une VRAIE
+        simulation est rangée, puis l'objectif de couverture rend le plus petit nombre dont la part, relue
+        ici heure par heure dans la série rangée, atteint la cible ; aucun appel météo ni calcul de plus.
+        Mutants : chercher dans une autre série, ou rendre N + 1 ⇒ échec."""
+        import copy
+        from unittest import mock
+
+        from apps.calepinage.services import balayage, simulation
+        from . import acal_livrables_helpers as aides
+
+        meteo = aides._ClientRejoue()
+        une_annee = [p for p in meteo.reponse['points'] if p['annee'] == 2020]
+        meteo.reponse['points'] = meteo.reponse['serie_horaire']['points'] = une_annee
+        meteo.reponse['annees'] = meteo.reponse['meteo']['annees'] = [2020]
+        meteo.reponse['meteo']['fenetre_annees'] = '2020-2020'
+        document = dict(copy.deepcopy(aides.LAYOUT_SIMULABLE), consumption={
+            'courbe24': [0.5] * 8 + [3.0] * 10 + [1.0] * 6, 'methode': 'courbe', 'source': {'origine': 'essai'}})
+        reglages = copy.deepcopy(aides.REGLAGES)
+        reglages['simulation']['fenetre_annees']['valeur'] = [2020, 2020]
+        societe = dict(aides._PARAMETRES_REELS(None) or {}, imagerie={'fuseau': 'Africa/Casablanca'})
+        with mock.patch.dict(aides.REGLAGES, reglages), \
+                mock.patch.object(aides, '_PARAMETRES_REELS', return_value=societe), \
+                mock.patch.object(aides, '_ClientRejoue', return_value=meteo):
+            calepinage = aides.calepinage_simule_reel(document)
+            demandes = len(meteo.demandes)
+            self.assertTrue(demandes)  # la simulation a bien lu la météo fixée
+            points = calepinage.resultat['serie_horaire']['points']
+            self.assertEqual(len(points), 48)
+
+            def part(nombre):  # l'oracle : min(consommé, produit) heure par heure, relu dans la série rangée
+                return 100 * sum(min(p['charge_kwh'], p['p_w'] / 1000 * nombre / 12) for p in points) / sum(
+                    p['charge_kwh'] for p in points)
+
+            self.assertGreater(part(12), 25)
+            with aides.patch_materiel(), mock.patch.object(
+                    simulation, 'simuler_calepinage', side_effect=AssertionError('aucune simulation de plus')):
+                for cible in (5, 15, 25):
+                    with self.subTest(cible=cible):
+                        trouve = balayage.balayer_objectif(
+                            calepinage, {'objectif': {'critere': 'couverture', 'cible_pct': cible}})
+                        attendu = next(n for n in range(1, 13) if part(n) >= cible)
+                        self.assertEqual(trouve['nombre_modules'], attendu)
+                        self.assertAlmostEqual(trouve['couverture_pct'], part(attendu), delta=0.01)
+            self.assertEqual(len(meteo.demandes), demandes)
+
     def test_acal1628_serie_au_jour_dit_le_reglage_et_le_geste(self):
         from apps.calepinage.services.balayage import BalayageInvalide
         from apps.calepinage.services.cible_couverture import lire_socle
@@ -473,6 +519,25 @@ class CalepinageDeLeadTest(unittest.TestCase):
                                 'version': 3, 'panneaux': 6, 'kwc': None, 'batterie': True,
                                 'marche': 'residentiel'})
         lu.assert_called_once()
+
+    def test_lot94_le_bilan_propre_n_a_que_deux_appelants(self):
+        """R1 (ACAL2024) — dans tout le backend Django, ``bilan_autoconsommation`` n'est appelé que par l'étape de la
+        simulation et par la cible de couverture : ni le verdict de batterie, ni un second lecteur."""
+        import ast
+        from pathlib import Path
+
+        racine, appelants = Path(__file__).resolve().parents[3], set()
+        for fichier in racine.rglob('*.py'):
+            if 'tests' in fichier.relative_to(racine).parts:
+                continue
+            texte = fichier.read_text(encoding='utf-8')
+            if 'bilan_autoconsommation' in texte and any(
+                    isinstance(n, ast.Call) and 'bilan_autoconsommation' in (getattr(n.func, 'id', ''),
+                                                                             getattr(n.func, 'attr', ''))
+                    for n in ast.walk(ast.parse(texte))):
+                appelants.add(fichier.relative_to(racine).as_posix())
+        self.assertEqual(appelants, {'apps/calepinage/services/cible_couverture.py',
+                                     'apps/calepinage/services/etapes/autoconsommation.py'})
 
     def test_sans_lead_ou_sans_conception_complete_rien_n_est_lu(self):
         import types

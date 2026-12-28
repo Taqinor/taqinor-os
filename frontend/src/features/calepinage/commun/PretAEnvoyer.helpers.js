@@ -87,7 +87,10 @@ export function sansDonneeNonJoues(controles) {
 export function etatPret(controles, nARegler = null, mot = 'point') {
   const liste = Array.isArray(controles) ? controles : []
   const n = nARegler ?? liste.filter((c) => c.etat === 'a_regler' || c.etat === 'bloquant').length
-  if (n > 0) return { ton: 'a_regler', texte: `${n} ${mot}${n > 1 ? 's' : ''} à régler`, pret: false }
+  // Lot 93 (Q2) — UNE phrase : les bloquants sont PARMI les points à régler, le compte dit combien (« 4 points à régler, dont 1 bloquant »).
+  const b = liste.filter((c) => c.etat === 'bloquant').length
+  const dont = b === 0 ? '' : b === n ? (n > 1 ? ', tous bloquants' : ', bloquant') : `, dont ${b} bloquant${b > 1 ? 's' : ''}`
+  if (n > 0) return { ton: 'a_regler', texte: `${n} ${mot}${n > 1 ? 's' : ''} à régler${dont}`, pret: false }
   const k = liste.filter(estNonJoue).length
   if (k > 0) {
     return { ton: 'non_calcule', texte: `${k} contrôle${k > 1 ? 's' : ''} non calculé${k > 1 ? 's' : ''}`, pret: false }

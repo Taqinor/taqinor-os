@@ -1,8 +1,8 @@
 """Réponses de touche : replis, passation, opposition, veille, perdu (SPL4, extrait de crm/services.py : déplacement
 pur).
 
-Module RACINE de la scission : il importe ``.services`` au niveau module ;
-aucun module de type (a) ne l'importe et ``services`` ne le réexporte pas.
+Module RACINE de la scission : aucun module de type (a) ne l'importe au niveau
+module et ``services`` ne le réexporte pas.
 """
 import datetime
 import logging
@@ -27,6 +27,7 @@ from .cadence_config import (
 )
 from .leads_socle import motif_refus_valide
 from .models import Lead, LeadActivity, RelanceEtape
+from .portee_selectors import peut_contacter
 from .cadence_visite import (
     CAUSE_RDV_NE_PLUS_CONTACTER,
     _debrief_ouvert,
@@ -43,7 +44,6 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
-    prochain_palier_sans_reponse,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -73,7 +73,6 @@ from .cadence_reperes import (
     VISITE_ORDRE_DEBRIEF,
     VISITE_ORDRE_FILET,
     _CANAL_VERS_KIND,
-    _canal_configure,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
     prefixe_activite_touche,
@@ -84,61 +83,6 @@ from .leads_consentement import (
 from .leads_doublons import _marquer_lead_ne_plus_contacter, find_duplicates_by_contact, normalize_phone
 
 logger = logging.getLogger(__name__)
-
-
-# ── CAD-A ── CAD18 — l'étape de filet hérite d'un script ─────────────────────
-#
-#: CAD18 — clé de gabarit de message pour une étape de FILET, par libellé.
-#:
-#: LE TROU : en régime réactif, seule la touche 1 existe. Un lead qui RÉPOND
-#: au message d'identité avant l'appel J0+3 min se fait marquer « joint », ce
-#: qui arrête la prise de contact ; le filet pose alors « appeler le client —
-#: il a répondu au message », et cette étape naissait SANS aucun gabarit. Le
-#: dossier le plus chaud du portefeuille était le seul appel sans script.
-#:
-#: POURQUOI PAS ``appel_ouverture`` : ce script ouvre par « vous venez de
-#: remplir notre formulaire », ce qui est FAUX pour quelqu'un qui vient de
-#: répondre — il a déjà eu un échange. D'où une clé propre,
-#: ``appel_apres_reponse``.
-#:
-#: Les autres étapes de filet n'ont PAS de gabarit : aucun texte validé
-#: n'existe pour elles, et on n'en invente pas.
-#:
-#: PARAM-CADENCE (25/09/2026) — la clé de gabarit vit désormais SUR LE
-#: BARREAU (« Après l'appel (avant devis) », ``template_cle``), réglable par
-#: société : ce dictionnaire est la lecture des DÉFAUTS, plus jamais lue par
-#: le moteur.
-FILET_TEMPLATE_CLES = {
-    e['libelle']: e['template_cle']
-    for e in gabarit_relance.CADENCE_APRES_CONTACT_DEFAUT if e['template_cle']
-}
-
-
-def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
-    """CAD102 — le palier suivant de l'escalier « ne décroche pas », ou
-    ``None`` si cette clôture n'en déclenche aucun.
-
-    Rend ``(libelle, canal, delai_jours)`` — ceux du barreau de ``company``
-    (Paramètres), ou les défauts livrés sans société. ``touche_close`` : la
-    touche close, ou son libellé (reconnu s'il est un libellé par défaut)."""
-    if isinstance(touche_close, str):
-        touche_close = RelanceEtape(libelle=touche_close)
-    if company is None:
-        def _config(cle):
-            defaut = gabarit_relance.barreau_par_defaut(
-                cadence_config.CADENCE_DE_LA_CLE[cle], cle)
-            return dict(defaut, actif=True)
-    else:
-        def _config(cle):
-            return cadence_config.config_cle(company, cle)
-    cle = prochain_palier_sans_reponse(
-        cle_de(touche_close), issue_touche_close,
-        lambda c: _config(c)['actif'])
-    if cle is None:
-        return None
-    config = _config(cle)
-    return (config['libelle'], _canal_configure(config),
-            config['delai_jours'])
 
 
 # ── CAD-D ── CAD54 — réattribuer un lead : la passation se dit ───────────────
@@ -162,7 +106,8 @@ def _palier_sans_reponse(touche_close, issue_touche_close, company=None):
 PASSATION_TEMPLATE_CLE = 'passation'
 
 #: Le libellé de la touche, lui, est déclaré plus haut avec ses sœurs de
-#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET` doit le connaître, et un
+#: FILET (``PASSATION_LIBELLE``) : `_LIBELLES_FILET_HORS_GABARIT` doit le
+#: connaître, et un
 #: second littéral aurait dérivé au premier ajustement de la phrase.
 
 #: Rang hors de la plage des gabarits (1-10), même précaution que les étapes
@@ -199,6 +144,8 @@ def _poser_etape_passation(lead):
     if ouverte is not None:
         # COCKPIT-CONTRÔLE — déplacée par le MOTEUR : rien n'est compté.
         return deplacer_echeance_etape(ouverte, echeance)
+    if not peut_contacter(lead, RelanceEtape.Canal.WHATSAPP):
+        return None
     return RelanceEtape.objects.create(
         company=lead.company, lead=lead, cadence='generique',
         ordre=PASSATION_ORDRE, canal=RelanceEtape.Canal.WHATSAPP,
@@ -995,6 +942,8 @@ def _poser_etape_validite_a_renouveler(lead, decision):
     etape = _poser_etape_de_filet(
         lead, libelle=libelle, canal=RelanceEtape.Canal.APPEL, vise=vise,
         note=_texte_validite_a_renouveler(devis.reference, validite, decision))
+    if etape is None:
+        return None
     if etape.cle != CLE_VALIDITE_A_RENOUVELER:
         etape.cle = CLE_VALIDITE_A_RENOUVELER
         etape.save(update_fields=['cle'])
@@ -1116,6 +1065,8 @@ def repondre_question_prix(etape, user, *, note='', body=''):
         note='Posée automatiquement : question de prix — le suivi de '
              'proposition est en pause.')
     _recaler_file(lead, user)
+    if pause is None:
+        return etape
     # Note SYSTÈME (``user=None``) : poser une étape n'est pas un contact.
     activity.journal_systeme(
         company=lead.company, lead=lead,
@@ -1490,6 +1441,8 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
         lead, cle=CLE_RAPPEL_CONVENU, a_la_date=quand,
         note='Posée : créneau d’appel convenu avec le client.')
     _recaler_file(lead, user)
+    if rappel is None:
+        return etape, None
     quand_local = rappel.due_at.astimezone(horaires.CASABLANCA)
     quand_lisible = quand_local.strftime('%d/%m/%Y à %H:%M')
     # Note SYSTÈME (``user=None``) : poser une étape n'est pas un contact.
@@ -1509,7 +1462,7 @@ def repondre_rappel_convenu(etape, user, quand, *, note='', body='',
 # le texte, et un message entrant est une note SYSTÈME (``user=None``) que les
 # récepteurs d'arrêt ignorent — volontairement : un « merci » ne doit jamais
 # tuer une cadence (décision confirmée au round 2, CAD61). Le geste reste donc
-# HUMAIN : Meryem dit « pièce reçue » sur la touche ouverte.
+# HUMAIN : la commerciale dit « pièce reçue » sur la touche ouverte.
 
 #: Les pièces qu'un client envoie spontanément, et leur libellé.
 TYPES_PIECE_RECUE = {
@@ -1590,7 +1543,8 @@ def enregistrer_piece_recue(etape, user, *, type_piece, attachment=None,
             ligne.attachment = attachment
             ligne.save(update_fields=['attachment'])
     _recaler_file(lead, user)
-    etape_devis.refresh_from_db()
+    if etape_devis is not None:
+        etape_devis.refresh_from_db()
     return etape, etape_devis
 
 
@@ -1963,23 +1917,11 @@ def creer_lead_proprietaire(locataire, user, donnees, *, queryset=None):
 def clore_locataire_sans_proprietaire(lead, user):
     """CAD164 — le locataire ne communique pas son propriétaire (ou il est
     injoignable) : « Perdu — Locataire », motif EXISTANT, et toutes ses
-    touches s'arrêtent (même conséquence que la bascule « perdu » de la
-    fiche, MRY9). Idempotente. Renvoie ``True`` si le lead vient de passer
-    perdu."""
-    import copy
-
+    touches s'arrêtent (``marquer_lead_perdu``). Idempotente. Renvoie
+    ``True`` si le lead vient de passer perdu."""
     _marquer_locataire(lead, user)
     if lead.perdu:
         return False
     motif = (motif_refus_valide(lead.company, MOTIF_PERTE_LOCATAIRE)
              or MOTIF_PERTE_LOCATAIRE)
-    avant = copy.copy(lead)
-    lead.perdu = True
-    lead.motif_perte = motif
-    lead.save(update_fields=['perdu', 'motif_perte'])
-    activity.log_changes(avant, lead, user)
-    arreter_cadence(lead, user=user, motif=motif)
-    # ACVI24 — le rendez-vous en attente s'annule avec le lead perdu.
-    from .cadence_visite import annuler_rendez_vous_sur_arret, cause_rdv_perdu
-    annuler_rendez_vous_sur_arret(lead, user, cause=cause_rdv_perdu(motif))
-    return True
+    return marquer_lead_perdu(lead, user, motif)

@@ -92,7 +92,7 @@ describe('ToitureDesign — mode lead : palette d’accès solaire (F6)', () => 
       await waitFor(() => expect(coque).toHaveAttribute('data-expert', '1'))
       await waitFor(() => expect(initRoofToolPro8).toHaveBeenCalled())
       expect(await screen.findByRole('tab', { name: /Horizon lointain/ })).toHaveAttribute('aria-selected', 'true')
-      expect(couleurAccesActive(0)).toEqual({ r: 0x1f / 255, g: 0x3b / 255, b: 0x73 / 255 })
+      expect(couleurAccesActive(0)).toEqual({ r: 0, g: 0x22 / 255, b: 0x4e / 255 })
       expect(couleurAccesActive(0)).not.toEqual(solarAccessColorRGB(0))
     } finally {
       try { window.localStorage.removeItem(clef) } catch { /* ignoré */ }

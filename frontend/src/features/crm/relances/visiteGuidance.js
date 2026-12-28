@@ -89,7 +89,7 @@ export const REGLE_VRAI_CLIENT =
 // AGR532 — consignes AGRICOLES, AJOUTÉES à côté des textes du fondateur
 // (jamais à leur place, jamais reformulés) : une exploitation n'a ni toit ni
 // charpente, et le décideur n'est pas « la bonne ». ✎ Textes à valider par
-// Reda (tâche manuelle) ; aucun chiffre.
+// le fondateur (tâche manuelle) ; aucun chiffre.
 export const PHASE_GUIDANCE_AGRICOLE = {
   1: PHASE_GUIDANCE[1],
   2: {
@@ -118,7 +118,7 @@ export const REGLE_VRAI_CLIENT_AGRICOLE =
 // CIQ516 — consignes PROFESSIONNELLES (commercial / industriel), AJOUTÉES à
 // côté des textes du fondateur (jamais à leur place, jamais reformulés) : un
 // hôtel ou une usine n'a ni « charpente » ni « maison », et le décideur n'est
-// pas « la bonne ». ✎ Textes à valider par Reda ; aucun chiffre.
+// pas « la bonne ». ✎ Textes à valider par le fondateur ; aucun chiffre.
 export const PHASE_GUIDANCE_PRO = {
   1: PHASE_GUIDANCE[1],
   2: {

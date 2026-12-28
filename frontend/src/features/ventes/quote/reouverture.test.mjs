@@ -61,12 +61,13 @@ test('T4-V2-007 — Auto-remplir agricole : le wattage est celui du panneau des 
     L('Panneau Canadien Solar 715W', 4),
     L('Structure au sol', 4),
   ]
-  assert.deepEqual(tailleAutoRemplirPompage({ nb_panneaux: 4, kwc: 2.86 }, lignes),
+  const kit = { inclus: [{ cle: 'pompe', quantite: 1 }, { cle: 'panneaux', quantite: 4 }, { cle: 'structure', quantite: 4 }] }
+  assert.deepEqual(tailleAutoRemplirPompage(kit, lignes),
     { panneaux: 4, panel_watt: 715 })
   // Aucun wattage lisible : seule la taille est posée (le défaut reste).
-  assert.deepEqual(tailleAutoRemplirPompage({ nb_panneaux: 4 }, [L('Pompe 3 CV', 1)]),
+  assert.deepEqual(tailleAutoRemplirPompage(kit, [L('Pompe 3 CV', 1)]),
     { panneaux: 4 })
-  assert.equal(tailleAutoRemplirPompage({ nb_panneaux: null }, lignes), null)
+  assert.equal(tailleAutoRemplirPompage({ inclus: [] }, lignes), null)
 })
 
 test('lignes serveur (type_ligne snake_case) acceptées', () => {

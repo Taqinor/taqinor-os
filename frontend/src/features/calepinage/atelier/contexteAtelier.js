@@ -507,6 +507,9 @@ export function poserIssueDevis(cle, valeur, { calepinageId = null, epoque = nul
   issuesDevis.set(cle, valeur)
   abonnesIssuesDevis.forEach((f) => f())
 }
+/* L93 — le bouton du devis de l'ÉTAPE désactivé hors geste (`{ motif }`), publié par `BoutonDevis` tant qu'il est monté : celui du
+   bandeau prend le même état (853 : actif en haut, grisé en bas). */
+export const cleVerrouDevis = (calepinageId) => cleIssueDevis(calepinageId, 'verrou-bouton')
 /* Revue ACAL1738 — le cadre « Confirmer et générer » AFFICHÉ (409 `confirmation_taille`) et son motif structuré
    servi par le serveur (`facture_absente` : son `refus` EST `cible.refus`, `services/devis.py::_garde_taille`). Le
    bandeau de l'atelier (`acal-cible-estimee`) se tait tant que ce cadre dit la même consigne : elle est dite une fois. */
@@ -536,3 +539,15 @@ export function oublierIssuesDevis(calepinageId) {
   abonnesIssuesDevis.forEach((f) => f())
 }
 
+/** « à HH:MM » (aujourd'hui) ou « le JJ/MM à HH:MM » ; rien si l'horodatage est illisible. Lu aussi par l'étape Documents (L93). */
+export function quandEnregistre(iso) {
+  const heure = iso ? formaterHeureBrouillon(iso) : ''
+  if (!heure) return null
+  const jourMaroc = (instant) => todayLocalIso(instant, fuseauMaroc(instant)) // P94-08
+  const jour = jourMaroc(new Date(Date.parse(iso)))
+  if (jour === jourMaroc(new Date())) return `à ${heure}`
+  return `le ${jour.slice(8)}/${jour.slice(5, 7)} à ${heure}`
+}
+
+/** Le signe double et le guillemet ne passent jamais seuls à la ligne (« protections / : chaque chiffre », « avec batterie / » »). */
+export const insecable = (texte) => (typeof texte === 'string' ? texte.replace(/ ([:;?!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : texte)

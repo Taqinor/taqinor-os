@@ -6,7 +6,7 @@
 export const SEUIL_RETARD_FORT = 5
 
 export default function PastilleRetard({ jours }) {
-  if (!(jours >= 1)) return null
+  if (!(Number.isInteger(jours) && jours >= 1)) return null
   const phrase = `En retard de ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
   return (
     <span className={`sg-jr${jours >= SEUIL_RETARD_FORT ? ' sg-jr-fort' : ''}`} title={phrase}>

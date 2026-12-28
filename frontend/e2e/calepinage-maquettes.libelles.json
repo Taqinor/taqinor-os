@@ -263,13 +263,9 @@
       "Avancé",
       "Production la première année",
       "par kWc",
-      "Année basse",
-      "Dans 25 ans",
       "De la consommation",
       "Pourquoi ce chiffre ?",
       "Pertes au total",
-      "Dans la plage habituelle",
-      "Même site, mêmes panneaux",
       "Mois par mois",
       "produits",
       "consommés",
@@ -277,7 +273,6 @@
       "Année",
       "Journée type",
       "Du soleil au réseau",
-      "Voir les 22 étapes",
       "Soleil reçu",
       "Ombres proches",
       "Poussière",
@@ -297,6 +292,26 @@
       {
         "libelle": "Écart avec PVGIS",
         "raison": "Dépend de l’état (D-ACAL-202) : la tuile n’apparaît que si l’écart avec PVGIS est réellement calculé ; sans écart servi, trois tuiles et aucun « — »."
+      },
+      {
+        "libelle": "Année basse",
+        "raison": "Dépend de l’état : la pastille existe quand le P90 est servi ; le banc n’a ni plusieurs années de météo ni variabilité saisie, le serveur ne le calcule pas."
+      },
+      {
+        "libelle": "Dans 25 ans",
+        "raison": "Dépend de l’état : la pastille existe quand la fiche du module porte sa dégradation ; sans elle, le pied dit le champ à renseigner."
+      },
+      {
+        "libelle": "Dans la plage habituelle",
+        "raison": "Dépend de l’état : le serveur ne publie aucune plage de pertes totales (« aucune bande sourcée ») ; servie, la réglette et la phrase s’affichent."
+      },
+      {
+        "libelle": "Même site, mêmes panneaux",
+        "raison": "Phrase de la tuile « Écart avec PVGIS », absente tant que l’écart n’est pas calculé (D-ACAL-202)."
+      },
+      {
+        "libelle": "Voir les 22 étapes",
+        "raison": "Le nombre d’étapes est celui de la simulation : « Voir les 26 étapes » sur le banc."
       }
     ]
   },
@@ -356,44 +371,98 @@
       "Enregistré à",
       "Prêt à envoyer ?",
       "À régler",
-      "Pente du toit à confirmer",
       "Régler dans Toit",
       "Bon",
       "Puissance annoncée",
-      "Taille adaptée à la facture",
-      "Ombres chiffrées",
       "Tension par temps froid",
-      "Panneaux pour l’onduleur",
-      "Câbles et protections",
-      "Production vérifiée avec PVGIS",
-      "Calcul à jour",
-      "Le point à régler n'empêche pas le devis",
       "Légende",
-      "Bloque le devis",
       "Documents du projet",
       "Plan de pose",
       "Plan de pose pour l’équipe",
-      "Aperçu de la première page",
       "Aperçu",
       "Télécharger",
       "Le devis remis au client ne se fait pas ici",
-      "Place de chaque panneau, distances aux bords du toit, chaînes en couleur",
-      "Prêt · PDF",
       "Schéma électrique",
       "Note de calcul",
       "Rapport d'étude",
-      "Plan au format DXF",
-      "Prêt · DXF",
-      "Télécharger le plan de pose",
-      "Télécharger le schéma électrique",
-      "Télécharger la note de calcul",
-      "Télécharger le rapport d'étude",
-      "Télécharger le plan DXF"
+      "Plan au format DXF"
     ],
     "acceptes_absents": [
       {
         "libelle": "Visite technique",
         "raison": "Dépend de l’état : la ligne « Visite technique » n’existe que si une visite a été faite sur le lead (la maquette montre « Faite et validée ») ; le banc n’en fait pas."
+      },
+      {
+        "libelle": "Pente du toit à confirmer",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Pentes et faces confirmées »."
+      },
+      {
+        "libelle": "Taille adaptée à la facture",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Facture ou taille souhaitée renseignée »."
+      },
+      {
+        "libelle": "Ombres chiffrées",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Ombrage proche chiffré »."
+      },
+      {
+        "libelle": "Panneaux pour l’onduleur",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Puissance des panneaux face à l’onduleur »."
+      },
+      {
+        "libelle": "Câbles et protections",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Chutes de tension des câbles », « Terre et protections »."
+      },
+      {
+        "libelle": "Production vérifiée avec PVGIS",
+        "raison": "Dépend de l’état : le contrôle PVGIS n’existe que si l’écart est calculé (D-ACAL-202, D-ACAL-208)."
+      },
+      {
+        "libelle": "Calcul à jour",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Simulation à jour »."
+      },
+      {
+        "libelle": "Le point à régler n'empêche pas le devis",
+        "raison": "Dépend de l’état : le banc a un point qui bloque l’envoi ; la phrase existe quand aucun point ne bloque."
+      },
+      {
+        "libelle": "Bloque le devis",
+        "raison": "Dépend de l’état : le point du banc bloque l’envoi (« Bloque l’envoi »), pas le devis."
+      },
+      {
+        "libelle": "Aperçu de la première page",
+        "raison": "Dépend de l’état : le plan de pose du banc a deux pages couchées, montrées ensemble (« Aperçu des deux premières pages »)."
+      },
+      {
+        "libelle": "Place de chaque panneau, distances aux bords du toit, chaînes en couleur",
+        "raison": "Dépend de l’état : « chaînes en couleur » n’est promis que si les panneaux ont une chaîne affectée ; sinon la phrase s’arrête à « distances aux bords du toit »."
+      },
+      {
+        "libelle": "Prêt · PDF",
+        "raison": "Dépend de l’état : un point bloque l’envoi, la carte dit « À régler avant l’envoi : … » ; sans ce point elle dit « Prêt · PDF »."
+      },
+      {
+        "libelle": "Prêt · DXF",
+        "raison": "Dépend de l’état : un point bloque l’envoi, la carte dit « À régler avant l’envoi : … » ; sans ce point elle dit « Prêt · DXF »."
+      },
+      {
+        "libelle": "Télécharger le plan de pose",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le schéma électrique",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger la note de calcul",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le rapport d'étude",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
+      },
+      {
+        "libelle": "Télécharger le plan DXF",
+        "raison": "Même geste, même place, nom accessible formé du titre de la carte : « Télécharger : … »."
       }
     ]
   },
@@ -549,18 +618,31 @@
       "Retour à l'atelier",
       "Envoyer le lien",
       "Votre toit produirait",
-      "kWh par an",
-      "Estimation",
       "panneaux",
-      "de votre facture",
-      "Estimation pour une année moyenne à",
       "Les montants figurent dans le devis",
       "Glissez pour tourner autour",
       "Soleil",
       "Hiver",
       "Été"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Estimation",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
+      },
+      {
+        "libelle": "kWh par an",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
+      },
+      {
+        "libelle": "de votre facture",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « de votre consommation »."
+      },
+      {
+        "libelle": "Estimation pour une année moyenne à",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulée sur votre toit pour une année moyenne à … »."
+      }
+    ]
   },
   "Tablette": {
     "attendus": [
@@ -571,8 +653,6 @@
       "Étapes",
       "Panneaux",
       "Puissance",
-      "Production · estimation",
-      "De la facture",
       "Zoomer",
       "Dézoomer",
       "Ensoleillement de chaque panneau",
@@ -591,7 +671,6 @@
       "Couvrir la facture",
       "Recommandé",
       "Le plus de panneaux",
-      "dépasse la consommation",
       "Raccorder les panneaux"
     ],
     "acceptes_absents": [
@@ -610,6 +689,18 @@
       {
         "libelle": "les retirer coûte peu de production",
         "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre."
+      },
+      {
+        "libelle": "De la facture",
+        "raison": "Accepté (D-ACAL-204) : le quatrième chiffre est « De la consommation »."
+      },
+      {
+        "libelle": "dépasse la consommation",
+        "raison": "Dépend des données : écrit quand la pose simulée produit plus que la consommation servie ; sinon la part (« ≈ 53 % de la consommation »)."
+      },
+      {
+        "libelle": "Production · estimation",
+        "raison": "Dépend de l’état : le banc a simulé, l’écran dit « Production · 1re année » (D-ACAL-213) ; sans simulation il dit « Production · estimation »."
       }
     ]
   },
@@ -667,15 +758,31 @@
       "Saison",
       "Hiver",
       "Été",
-      "Estimation",
-      "kWh par an",
       "panneaux",
-      "de votre facture",
-      "Estimation pour une année moyenne à",
       "Les montants figurent dans le devis",
-      "Retour au relevé",
       "Envoyer le lien"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Estimation",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
+      },
+      {
+        "libelle": "kWh par an",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
+      },
+      {
+        "libelle": "de votre facture",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « de votre consommation »."
+      },
+      {
+        "libelle": "Estimation pour une année moyenne à",
+        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulée sur votre toit pour une année moyenne à … »."
+      },
+      {
+        "libelle": "Retour au relevé",
+        "raison": "Dépend de la provenance : ouvert depuis le relevé, le bouton dit « Retour au relevé » ; depuis l’atelier, « Retour à l’atelier »."
+      }
+    ]
   }
 }
