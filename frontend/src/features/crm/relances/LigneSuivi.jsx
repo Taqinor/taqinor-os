@@ -97,9 +97,10 @@ export default function LigneSuivi(props) {
     etape, whatsappExemple = false, readOnly = false, porteAncres = false, busyId,
     onOuvrirMessage, pied,
   } = props
-  // CAD80 — un brouillon laissé rouvre la ligne avec sa saisie.
+  // CAD80 — un brouillon laissé rouvre la ligne avec sa saisie. La ligne d'exemple que la prise en
+  // main désigne (`porteAncres`) s'ouvre d'emblée : repliée, elle n'a pas tous les gestes à montrer.
   const [ouvert, setOuvert] = useState(
-    () => whatsappExemple || (!readOnly && Boolean(lireBrouillon(etape.id))),
+    () => whatsappExemple || (!readOnly && (Boolean(porteAncres && etape.exemple) || Boolean(lireBrouillon(etape.id)))),
   )
   const [appel, setAppel] = useState(false)
   const [suite, setSuite] = useState([])

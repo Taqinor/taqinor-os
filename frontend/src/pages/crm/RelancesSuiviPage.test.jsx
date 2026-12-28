@@ -825,7 +825,27 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     expect(window.dispatchEvent(demande)).toBe(false)
     await waitFor(() => expect(aVenir ? detail.montrer : detail.sinon).toHaveBeenCalled())
     expect(screen.getByRole('tab', { name: '7 prochains jours' })).toHaveAttribute('aria-selected', String(aVenir))
-    if (aVenir) expect(await screen.findByTestId('relance-etape-row')).toBeInTheDocument()
+    // Ouverte d’emblée, la ligne porte son panneau : on compte les lignes de la file.
+    if (aVenir) await waitFor(() => expect(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))).toHaveLength(1))
+  })
+
+  it('la ligne d’exemple à faire est ouverte d’emblée : tous les repères de ses gestes, sans un clic ; les autres restent repliées', async () => {
+    servir(() => Promise.resolve({ data: moi.exemple }))
+    const appel = { canal: 'appel', est_tache: false, cle: 'appel_ouverture', lead_telephone: '+212600000000' }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [
+      ligne(1, 10, appel), ligne(3, 12, { ...appel, exemple: true })] } })
+    mount()
+    await screen.findByRole('complementary', { name: 'Ma prise en main' })
+    const [exemple, vraie] = lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
+    for (const ancre of ['geste-noter-appel', 'geste-envoyer-whatsapp', 'geste-fixer-rappel']) {
+      const reperes = document.querySelectorAll(`[data-aide="${ancre}"]`)
+      expect(reperes).toHaveLength(1)
+      expect(exemple).toContainElement(reperes[0])
+      expect(reperes[0]).toBeEnabled()
+    }
+    expect(exemple).toHaveAttribute('data-ouverte', 'oui')
+    expect(vraie).not.toHaveAttribute('data-ouverte')
+    expect(vraie.querySelector('[data-dessous]')).toBeNull()
   })
 
   it('K20 — « Appel noté » : la ligne d’exemple faite garde WhatsApp tant que le geste reste à faire', async () => {
@@ -855,7 +875,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     const premier = screen.getAllByRole('heading', { level: 3 }).find((h) => !h.closest('aside'))
     expect(premier).toHaveTextContent('Exemple')
     // La pastille « Exemple » est sur SA ligne, et sur elle seule.
-    const [exemple, ...vraies] = screen.getAllByTestId('relance-etape-row')
+    const [exemple, ...vraies] = lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
     expect(within(exemple).getByText('Exemple', { exact: true })).toBeInTheDocument()
     vraies.forEach((l) => expect(within(l).queryByText('Exemple', { exact: true })).toBeNull())
     expect(carte()).toBeInTheDocument()
