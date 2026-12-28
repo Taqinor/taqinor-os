@@ -306,7 +306,7 @@
   .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
   .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
   .lv-table.lv-avec-actions col[data-col='stage'] { width: 132px !important; }
-  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 162px !important; }
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 172px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
   .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
   .lv-table.lv-avec-actions col[data-col='owner'] { width: 80px !important; }
@@ -322,6 +322,7 @@
 }
 /* Sous 1440 px la place manque pour l'icône d'appel : le numéro, lui, appelle. */
 @media (min-width: 769px) and (max-width: 1439px) {
+  .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 162px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 130px !important; }
   .lv-table.lv-avec-actions .lv-tel-bouton { display: none; }
 }
