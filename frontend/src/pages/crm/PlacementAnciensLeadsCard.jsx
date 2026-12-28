@@ -44,7 +44,7 @@ const PLAFOND_LOTS = 50
 // de la clé — une clé neuve du contrat s'affiche sans modifier cet écran.
 // Seul « devis accepté non signé » demande une action à la main : ton alerte.
 const LIBELLE_IGNORE = {
-  deja_en_cadence: 'Déjà en cadence',
+  deja_en_cadence: 'Déjà en suivi',
   devis_accepte_non_signe: 'Devis accepté non signé',
   rappel_manuel_a_venir: 'Rappel manuel à venir',
 }
@@ -175,14 +175,14 @@ export default function PlacementAnciensLeadsCard() {
     const placeTout = n >= donnees.a_placer
     const m = nombreDormants(donnees.par_etape)
     const ok = await confirm({
-      title: 'Placer les anciens leads dans les cadences ?',
+      title: 'Placer les anciens leads dans le suivi ?',
       // Le décompte « M en Froid » n'est exact que sur un placement COMPLET
       // (le moteur décide lead par lead) : sur un placement partiel, on ne
       // promet aucun chiffre qu'on ne connaît pas.
       description: placeTout
-        ? `${donnees.a_placer} lead(s) seront placés dans une cadence, `
+        ? `${donnees.a_placer} lead(s) seront placés en suivi, `
           + `dont ${m} passeront en Froid avec un réveil. Continuer ?`
-        : `${n} lead(s) sur ${donnees.a_placer} seront placés dans une cadence `
+        : `${n} lead(s) sur ${donnees.a_placer} seront placés en suivi `
           + '(les autres resteront à placer plus tard). Continuer ?',
       confirmLabel: 'Appliquer',
       cancelLabel: 'Annuler',
@@ -206,11 +206,11 @@ export default function PlacementAnciensLeadsCard() {
     <Card data-testid="placement-anciens-leads-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Users2 className="h-4 w-4" /> Anciens leads à placer dans les cadences
+          <Users2 className="h-4 w-4" /> Anciens leads à placer dans le suivi
         </CardTitle>
         <CardDescription>
           Tous les anciens leads non Froid sont traités : le moteur décide seul à
-          quelle étape de sa cadence chacun se trouve.
+          quelle étape de son suivi chacun se trouve.
           {donnees?.appels_contact > 0 && (
             ` La prise de contact de votre société compte ${donnees.appels_contact} appel(s).`
           )}
@@ -284,7 +284,7 @@ export default function PlacementAnciensLeadsCard() {
                 <thead>
                   <tr className="text-left text-muted-foreground">
                     <th className="pb-1 pr-2 font-medium">Étape</th>
-                    <th className="pb-1 pr-2 font-medium">Cadence</th>
+                    <th className="pb-1 pr-2 font-medium">Suivi</th>
                     <th className="pb-1 text-right font-medium">Nombre</th>
                   </tr>
                 </thead>

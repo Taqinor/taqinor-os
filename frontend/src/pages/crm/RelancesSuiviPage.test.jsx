@@ -426,7 +426,7 @@ describe('RelancesEquipePanel (SUIVI-ÉQUIPE)', () => {
     // La légende dit le MOT ; la frise a son tableau équivalent (ChartFrame).
     expect(screen.getByTestId('equipe-legende-commercial')).toHaveTextContent('Toujours en retard')
     expect(screen.getByTestId('equipe-legende-jours')).toHaveTextContent('Ouvertes, pas encore en retard')
-    expect(screen.getByText(`Touches dues jour par jour sur ${DONNEES_EQUIPE.periode_jours} jours`))
+    expect(screen.getByText(`Étapes dues jour par jour sur ${DONNEES_EQUIPE.periode_jours} jours`))
       .toBeInTheDocument()
   })
 
@@ -545,9 +545,9 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     expect(await screen.findByTestId('suivi-pas-a-jour'))
       .toHaveTextContent(/Liste non rafraîchie/)
     expect(screen.getByTestId('suivi-pas-a-jour'))
-      .toHaveTextContent(`Les touches affichées sont à jour à ${heureReussie} ;`)
+      .toHaveTextContent(`Les étapes affichées sont à jour à ${heureReussie} ;`)
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
-    expect(screen.queryByText('Les touches de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Les étapes de la période n’ont pas pu être chargées.')).not.toBeInTheDocument()
 
     // « Réessayer » relit la période EN PLACE ; au succès, l'avis disparaît.
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
@@ -562,7 +562,7 @@ describe('RelancesSuiviPage — SUIVI-RELOAD (geste ciblé, liste jamais vidée)
     crmApi.getRelanceEtapesSuivi.mockRejectedValueOnce(new Error('Network Error'))
     mount()
     expect(await screen.findByRole('alert'))
-      .toHaveTextContent('Les touches de la période n’ont pas pu être chargées.')
+      .toHaveTextContent('Les étapes de la période n’ont pas pu être chargées.')
     expect(screen.queryByTestId('suivi-pas-a-jour')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findAllByTestId('relance-etape-row')).not.toHaveLength(0)
@@ -729,7 +729,7 @@ describe('RelancesSuiviPage (PEM28 — prise en main)', () => {
     crmApi.aToucheExempleAFaire.mockImplementation(({ date_debut }) =>
       Promise.resolve(date_debut > aujourdhui && aVenir))
     mount()
-    await screen.findByText('Aucune touche sur cette période.')
+    await screen.findByText('Aucune étape sur cette période.')
     const detail = { montrer: vi.fn(), sinon: vi.fn() }
     const demande = new CustomEvent('relances:montrer-exemple', { cancelable: true, detail })
     expect(window.dispatchEvent(demande)).toBe(false)
@@ -1005,7 +1005,7 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
     await ouvrirSuivi()
     expect(gestes(APPEL_J)).toEqual(
       ['Script d’appel', 'Appeler', 'WhatsApp', 'Reporter', 'Pièce reçue', 'Sauter', 'Fait'])
-    expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter la cadence' })).toBeInTheDocument()
+    expect(within(controles(APPEL_J)).getByRole('button', { name: 'Arrêter le suivi' })).toBeInTheDocument()
   })
 
   it('un message', async () => {
@@ -1024,7 +1024,7 @@ describe('la ligne dans le suivi — ce qui se lit et les gestes offerts', () =>
     expect(gestes(FAITE)).toEqual([])
     const bloc = within(controles(FAITE))
     expect(bloc.getByRole('button', { name: 'Annuler' })).toBeInTheDocument()
-    expect(bloc.queryByRole('button', { name: 'Arrêter la cadence' })).toBeNull()
+    expect(bloc.queryByRole('button', { name: 'Arrêter le suivi' })).toBeNull()
   })
 
   it('une étape future : ni « Fait » ni « Sauter »', async () => {
@@ -1105,7 +1105,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
   it('« Arrêter la cadence » envoie le lead et le motif', async () => {
     await ouvrirSuivi()
     const bloc = within(controles(APPEL_J))
-    fireEvent.click(bloc.getByRole('button', { name: 'Arrêter la cadence' }))
+    fireEvent.click(bloc.getByRole('button', { name: 'Arrêter le suivi' }))
     fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
     fireEvent.click(bloc.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.arreterCadence)
@@ -1405,7 +1405,7 @@ describe('RelancesSuiviPage — une réponse tardive après « Réessayer »', (
   it('la réponse de l’ancienne fenêtre, arrivée après « Demain », est ignorée', async () => {
     crmApi.getRelanceEtapesSuivi.mockRejectedValue(new Error('panne'))
     mount()
-    await screen.findByText('Les touches de la période n’ont pas pu être chargées.')
+    await screen.findByText('Les étapes de la période n’ont pas pu être chargées.')
     let servirAncienne
     crmApi.getRelanceEtapesSuivi.mockReturnValueOnce(
       new Promise((resolve) => { servirAncienne = resolve }))

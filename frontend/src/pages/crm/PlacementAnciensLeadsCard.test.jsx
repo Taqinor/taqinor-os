@@ -91,7 +91,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     render(<PlacementAnciensLeadsCard />)
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
     const { ignores } = DONNEES
-    expect(await screen.findByText(`Déjà en cadence : ${ignores.deja_en_cadence}`)).toBeInTheDocument()
+    expect(await screen.findByText(`Déjà en suivi : ${ignores.deja_en_cadence}`)).toBeInTheDocument()
     expect(screen.getByText(`Devis accepté non signé : ${ignores.devis_accepte_non_signe}`)).toBeInTheDocument()
     expect(screen.getByText(`Rappel manuel à venir : ${ignores.rappel_manuel_a_venir}`)).toBeInTheDocument()
   })
@@ -103,7 +103,7 @@ describe('PlacementAnciensLeadsCard (MRY33)', () => {
     render(<PlacementAnciensLeadsCard />)
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }))
     expect(await screen.findByText('cle_future : 5')).toBeInTheDocument()
-    expect(screen.queryByText(/Déjà en cadence/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Déjà en suivi/)).not.toBeInTheDocument()
   })
 
   it("ACRM73 — l'exemple du contrat est cohérent : total = a_placer + ignorés, Σ par_etape = a_placer", () => {

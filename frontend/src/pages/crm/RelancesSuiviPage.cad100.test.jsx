@@ -72,7 +72,7 @@ describe('RelancesSuiviPage — CAD100 (KPI touche × heure × jour × canal)', 
     delete crmApi.getMesureCadence
     expect(() => mount()).not.toThrow()
     await waitFor(() => expect(
-      screen.getByText(/Mesure de la cadence indisponible/),
+      screen.getByText(/Mesure du suivi indisponible/),
     ).toBeInTheDocument())
     crmApi.getMesureCadence = original
   })
@@ -143,7 +143,7 @@ describe('RelancesSuiviPage — CIQ519 (colonnes C&I du tableau « Par segment �
     mount()
     const tableau = await screen.findByTestId('mesure-par-segment')
     for (const titre of [
-      'Attentes par raison', 'Touches converties (e-mail / appel)',
+      'Attentes par raison', 'Étapes converties (e-mail / appel)',
       'Joints par créneau', 'Délais devis → signature (jours)',
     ]) {
       expect(within(tableau).getByText(titre)).toBeInTheDocument()
@@ -253,7 +253,7 @@ describe('RelancesSuiviPage — vue d’équipe avec 0, 1 et 3 personnes', () =>
     lignes.forEach((li, i) => {
       expect(within(li).getByRole('button', { name: EQUIPE[i].first_name })).toBeInTheDocument()
       expect(within(li).getByRole('img')).toHaveAttribute('aria-label',
-        `${EQUIPE[i].first_name} : ${30 - i} touche(s) jugée(s) — ${s.ouvert} toujours en retard, `
+        `${EQUIPE[i].first_name} : ${30 - i} étape(s) jugée(s) — ${s.ouvert} toujours en retard, `
         + `${s.en_retard} traitées en retard, ${s.a_temps} à temps, ${s.sautees} sautées`)
       expect(li).toHaveTextContent(`${s.en_retard_actuel} en retard`)
     })

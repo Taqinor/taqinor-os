@@ -198,12 +198,12 @@ function CadencesEchues({ navigate }) {
         aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
       >
-        {lignes.length} cadence{lignes.length > 1 ? 's' : ''} échue{lignes.length > 1 ? 's' : ''} à clore
+        {lignes.length} suivi{lignes.length > 1 ? 's' : ''} échu{lignes.length > 1 ? 's' : ''} à clore
       </button>
       {ouvert && (
         <div className="mt-1.5 flex flex-col gap-1.5">
           <label className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-            Dernière touche en retard de plus de
+            Dernière étape en retard de plus de
             <Input
               type="number" min={0} step="1" className="w-16"
               aria-label="Retard de plus de (jours)"
@@ -357,7 +357,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
             <p className="text-sm text-foreground">{VIDE_SCOPE[scope]}</p>
             {scope === 'all' && (
               <p className="text-xs text-muted-foreground">
-                Les cadences démarrent seules à l&apos;arrivée d&apos;un lead.
+                Les suivis démarrent seuls à l&apos;arrivée d&apos;un lead.
               </p>
             )}
             {/* État vide UTILE : la suite de la journée est un clic, avec son compteur. */}

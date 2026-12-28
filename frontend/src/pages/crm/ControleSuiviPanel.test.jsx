@@ -805,7 +805,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       await attendreVerdict()
       const aide = within(bloc('sans_prochaine_etape')).getByTestId('controle-aide-sans_prochaine_etape')
       expect(aide).toHaveTextContent(
-        'Pour les remettre dans une cadence : carte « Anciens leads à placer », plus bas.')
+        'Pour les remettre en suivi : carte « Anciens leads à placer », plus bas.')
       // Sous la liste des dossiers, jamais avant elle.
       const liste = within(bloc('sans_prochaine_etape')).getByRole('list')
       expect(liste.compareDocumentPosition(aide) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()

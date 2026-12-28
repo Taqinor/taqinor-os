@@ -47,7 +47,7 @@ export function messageProchaineTouche(prochaine) {
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
-    : `Prochaine touche programmée le ${quand}.`
+    : `Prochaine étape programmée le ${quand}.`
 }
 
 /** `due_at` (ISO) → « HH:MM » heure Casablanca, ou « maintenant » si déjà
