@@ -139,7 +139,7 @@ Capturer une surface neuve par `UPDATE_GOLDEN=1` est permis une seule fois, ici.
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : deux captures ; le nombre et le type des lignes de journal sont dans la capture ; sabotage de l'ordre des effets : rouge.
 - [x] **L5F-004** Capturer le conflit de version : `lock_version` périmée renvoie 409 avec `code`, `lock_version` et `actuel`. (S-02, EX-F-12)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : une capture 409 ; envoyer la bonne version rend 200 dans le même test.
-- [ ] **L5F-005** Rejouer les captures d'écriture avec trois rôles (Directeur, Commercial responsable, Commercial) et sans `client_pii_voir`. (S-02)
+- [x] **L5F-005** Rejouer les captures d'écriture avec trois rôles (Directeur, Commercial responsable, Commercial) et sans `client_pii_voir`. (S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : les réponses sans ce droit portent `•••` à la place du téléphone, du WhatsApp et de l'e-mail ; un refus de droit est capturé avec son code.
 - [x] **L5F-006** Capturer la liste avec `?search`, `?ordering`, `?archived`, `?page_size` et une page hors bornes. (S-02)
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : cinq captures GET ; retirer un champ de `search_fields` rend le test rouge.
@@ -147,26 +147,26 @@ Capturer une surface neuve par `UPDATE_GOLDEN=1` est permis une seule fois, ici.
   Fichiers : `crm/tests_scission_golden.py`, `crm/golden/scission_crm_http/`. Fini quand : six captures ; une seconde exécution de la suite ne change aucun fichier golden (`git status` propre).
 
 ### S02. Figer la forme des vues et les budgets de requêtes (GEL)
-- [ ] **L5F-008** Ajouter un test qui compare les attributs de classe de `LeadViewSet` : `queryset`, `serializer_class`, `read_permission`, `filter_backends`, `search_fields`, `ordering_fields`, `ordering`, `parser_classes`, `entite_inconnue_404`. (S-03)
+- [x] **L5F-008** Ajouter un test qui compare les attributs de classe de `LeadViewSet` : `queryset`, `serializer_class`, `read_permission`, `filter_backends`, `search_fields`, `ordering_fields`, `ordering`, `parser_classes`, `entite_inconnue_404`. (S-03)
   Fichiers : `crm/tests_scission_golden.py`. Fini quand : test vert ; changer `ordering` à la main le rend rouge.
-- [ ] **L5F-009** Ajouter un test qui fige l'ordre des classes parentes de `LeadViewSet` et la liste NON triée des URL du CRM. (S-03, S-14, S-21)
+- [x] **L5F-009** Ajouter un test qui fige l'ordre des classes parentes de `LeadViewSet` et la liste NON triée des URL du CRM. (S-03, S-14, S-21)
   Fichiers : `crm/tests_scission_golden.py`. Fini quand : échanger deux lignes `router.register` dans `urls.py` rend le test rouge.
-- [ ] **L5F-010** Écrire dans l'en-tête du fichier la procédure de comparaison du schéma d'API entier (avant et après chaque lot de rangement). (S-05)
+- [x] **L5F-010** Écrire dans l'en-tête du fichier la procédure de comparaison du schéma d'API entier (avant et après chaque lot de rangement). (S-05)
   Fichiers : `crm/tests_scission_golden.py`. Fini quand : les deux commandes `manage.py spectacular --file` et le `diff` sont écrits ; joués deux fois sur le même commit : différence vide.
-- [ ] **L5F-011** Ajouter un budget de requêtes pour un PATCH d'un champ et pour un PATCH d'étape ; garder 15 (liste) et 16 (fiche). (S-06)
+- [x] **L5F-011** Ajouter un budget de requêtes pour un PATCH d'un champ et pour un PATCH d'étape ; garder 15 (liste) et 16 (fiche). (S-06)
   Fichiers : `crm/tests_yopsb13_lead_query_budget.py`, `crm/test_lead_detail_chatter.py`. Fini quand : les deux nombres mesurés sont écrits dans le test ; une requête ajoutée à la main dans `perform_update` rend le test rouge ; `python scripts/check_query_budgets.py` vert.
 
 ### S03. Découper `serializers.py`, premier temps : déplacer sans retoucher (RANGEMENT)
 Un déplacement par commit, chacun annulable seul (S-50). Ce fichier n'est pas touché par la PR 1752.
-- [ ] **L5F-012** Déplacer les fonctions de masquage, les mixins de portée, le validateur d'unicité et les champs maison vers `serializers_communs.py` (neuf). (S-16, S-17, S-18, S-21)
+- [x] **L5F-012** Déplacer les fonctions de masquage, les mixins de portée, le validateur d'unicité et les champs maison vers `serializers_communs.py` (neuf). (S-16, S-17, S-18, S-21)
   Fichiers : `crm/serializers.py`, `crm/serializers_communs.py` (neuf). Fini quand : contrôle R ; `from apps.crm.serializers import pii_masquee_pour, masquer_pii_dict, _CompanyScopedRelationsMixin` marche encore ; aucun des appelants n'est modifié.
-- [ ] **L5F-013** Déplacer `LeadActivitySerializer` et `masquer_valeurs_chatter` vers `serializers_journal.py` (neuf). (S-16, S-26)
+- [x] **L5F-013** Déplacer `LeadActivitySerializer` et `masquer_valeurs_chatter` vers `serializers_journal.py` (neuf). (S-16, S-26)
   Fichiers : `crm/serializers.py`, `crm/serializers_journal.py` (neuf). Fini quand : contrôle R ; `test_serialiseurs` vert sans golden modifié.
-- [ ] **L5F-014** Déplacer les référentiels (`LeadTagSerializer`, `MotifPerteSerializer`, `CanalSerializer`, `_tag_en_usage`, `_motif_en_usage`) et `WebsiteLeadPayloadSerializer` vers `serializers_referentiels.py` (neuf). (S-16, S-18)
+- [x] **L5F-014** Déplacer les référentiels (`LeadTagSerializer`, `MotifPerteSerializer`, `CanalSerializer`, `_tag_en_usage`, `_motif_en_usage`) et `WebsiteLeadPayloadSerializer` vers `serializers_referentiels.py` (neuf). (S-16, S-18)
   Fichiers : `crm/serializers.py`, `crm/serializers_referentiels.py` (neuf). Fini quand : contrôle R ; les imports paresseux des `Meta` restent paresseux.
-- [ ] **L5F-015** Déplacer `LeadSerializer` et les deux fonctions d'incohérence de segment vers `serializers_lead.py` (neuf), sans changer `exclude`. (S-16, S-26, S-49)
+- [x] **L5F-015** Déplacer `LeadSerializer` et les deux fonctions d'incohérence de segment vers `serializers_lead.py` (neuf), sans changer `exclude`. (S-16, S-26, S-49)
   Fichiers : `crm/serializers.py`, `crm/serializers_lead.py` (neuf). Fini quand : contrôle R ; `serializers.py` sous 500 lignes ; budgets 15 et 16 inchangés.
-- [ ] **L5F-016** Laisser dans `serializers.py` les quatre classes tenues par une clé de portée (`AppointmentSerializer`, `PointContactSerializer`, `SavedViewSerializer`, `SiteProfileSerializer`) et corriger les cibles de `patch()` et les chemins écrits en texte. (S-25, S-28, S-29, S-44)
+- [x] **L5F-016** Laisser dans `serializers.py` les quatre classes tenues par une clé de portée (`AppointmentSerializer`, `PointContactSerializer`, `SavedViewSerializer`, `SiteProfileSerializer`) et corriger les cibles de `patch()` et les chemins écrits en texte. (S-25, S-28, S-29, S-44)
   Fichiers : `crm/serializers.py`, `scripts/fk_scoping_allow.txt`, `scripts/palier_seul_dette.txt`. Fini quand : `git diff` ne montre aucune ligne changée dans `fk_scoping_allow.txt` ; `python scripts/check_fk_scoping.py` vert.
 
 ### S04. Découper `serializers_lead.py`, second temps : extraire (RANGEMENT)
@@ -184,11 +184,11 @@ La maquette écrit « 7 j ». Le serveur ne dit aujourd'hui que vrai ou faux (`t
 
 ### S05. Le délai de premier contact ignore les perdus et les opposés (DÉFAUT)
 Change des nombres vus par la session « suivi » (contrôle du suivi) : la prévenir.
-- [ ] **L5F-019** Écarter `perdu` et `ne_plus_contacter` dans `leads_sla_depasse`, comme le fait déjà `escalader_premier_contact`. (api 0.1)
+- [x] **L5F-019** Écarter `perdu` et `ne_plus_contacter` dans `leads_sla_depasse`, comme le fait déjà `escalader_premier_contact`. (api 0.1)
   Fichiers : `crm/leads_selectors.py`, `crm/tests_ylead14_sla_recycling.py`. Fini quand : test rouge avant (un lead perdu et un lead opposé sont comptés), vert après ; les cas existants du fichier restent verts.
-- [ ] **L5F-020** Faire lire `leads_sla_depasse` par `LeadIntakeActionsMixin.sla_breach` au lieu de réécrire le filtre, en gardant la portée du rôle. (api 0.1, S-09)
+- [x] **L5F-020** Faire lire `leads_sla_depasse` par `LeadIntakeActionsMixin.sla_breach` au lieu de réécrire le filtre, en gardant la portée du rôle. (api 0.1, S-09)
   Fichiers : `crm/leads_views.py`, `crm/tests_fg_features.py`. Fini quand : test : `GET leads/sla-breach/` rend `count` = 1 avec un lead vivant, un perdu et un opposé ; un Commercial ne voit que ses leads.
-- [ ] **L5F-021** Vérifier les autres lecteurs (contrôle du suivi, alertes de publicité, recyclage) et prévenir la session « suivi » avant de pousser. (FRONTIERE)
+- [x] **L5F-021** Vérifier les autres lecteurs (contrôle du suivi, alertes de publicité, recyclage) et prévenir la session « suivi » avant de pousser. (FRONTIERE)
   Fichiers : `crm/controle_suivi.py`, `crm/management/commands/recycler_leads_non_travailles.py`, `backend/django_core/apps/adsengine/alerts.py`. Fini quand : leurs tests sont verts sans modification, ou l'écart est écrit dans la PR avec le chiffre avant et après ; aucun de ces trois fichiers n'est modifié ici.
 
 ### S06. Des compteurs exacts servis en une requête (DÉFAUT)
@@ -201,17 +201,17 @@ Route ajoutée, rien de retiré : `test_routes` gagne une ligne, écrite dans ce
   Fichiers : `crm/leads_views.py`, `crm/leads_selectors.py`. Fini quand : test : avec `?ville=` et `?owner=`, la somme des étapes est égale au total rendu.
 
 ### S07. Le rapprochement avec un client ne lit plus tous les clients (DÉFAUT)
-- [ ] **L5F-025** Figer les résultats actuels de `client_match` : même e-mail, même téléphone écrit de quatre façons, même nom, aucun. (S-02)
+- [x] **L5F-025** Figer les résultats actuels de `client_match` : même e-mail, même téléphone écrit de quatre façons, même nom, aucun. (S-02)
   Fichiers : `crm/tests_fg_features.py`, `crm/tests_acrm_pii_vues.py`. Fini quand : les cas passent sur le code actuel, avant toute correction.
-- [ ] **L5F-026** Chercher par requête (e-mail, 9 derniers chiffres, nom) au lieu de parcourir tous les clients en Python, et compter devis et chantiers en une fois. (api N+1, S-09)
+- [x] **L5F-026** Chercher par requête (e-mail, 9 derniers chiffres, nom) au lieu de parcourir tous les clients en Python, et compter devis et chantiers en une fois. (api N+1, S-09)
   Fichiers : `crm/clients_views.py`, `crm/clients_selectors.py`. Fini quand : test de budget rouge avant, vert après : même nombre de requêtes avec 3 et 300 clients ; les cas de la tâche précédente restent verts ; `clients_views.py` ne dépasse pas ses 2 007 lignes.
 
 ### S08. Nettoyer le code mort et triple côté serveur (NETTOYAGE)
-- [ ] **L5F-027** Retirer la condition vide jamais relue de `client_match`. (api §6)
+- [x] **L5F-027** Retirer la condition vide jamais relue de `client_match`. (api §6)
   Fichiers : `crm/clients_views.py`. Fini quand : `grep -n "placeholder" clients_views.py` ne rend rien ; tests du lot S07 verts.
 - [ ] **L5F-028** Construire une seule fois le résumé d'un doublon, aujourd'hui écrit trois fois. (api §6, S-15)
   Fichiers : `crm/leads_views.py`, `crm/leads_doublons.py`. Fini quand : golden HTTP inchangé pour `doublons/`, `duplicates/` et `check-duplicates/` ; une seule fonction construit ce dictionnaire.
-- [ ] **L5F-029** Mettre à jour l'en-tête périmé de `services.py`. (api §6)
+- [x] **L5F-029** Mettre à jour l'en-tête périmé de `services.py`. (api §6)
   Fichiers : `crm/services.py`. Fini quand : l'en-tête ne cite que des modules qui existent ; aucun changement de code (`git diff` ne montre que du texte).
 
 ### S09. Rendre au suivi ce qui est à lui (hors `views.py`) (RANGEMENT)
@@ -238,26 +238,26 @@ La PR 1752 est fusionnée depuis le 27/12/2026 : ce lot passe avant S12 à S24. 
   Fichiers : `docs/audits/l5-crm-fiche/TACHES.md`. Fini quand : prochaine migration du CRM = 0168, vérifiée par `ls migrations` ; budgets 15 et 16 verts.
 
 ### S12. Sortir de `views.py` les vues qui ne sont pas le lead (RANGEMENT)
-- [ ] **L5F-037** Déplacer `LeadTagViewSet`, `MotifPerteViewSet`, `CanalViewSet`, leurs valeurs de départ et leurs fonctions de renommage vers `referentiels_views.py` (neuf). (CRXB8, S-14, S-16, S-26)
+- [x] **L5F-037** Déplacer `LeadTagViewSet`, `MotifPerteViewSet`, `CanalViewSet`, leurs valeurs de départ et leurs fonctions de renommage vers `referentiels_views.py` (neuf). (CRXB8, S-14, S-16, S-26)
   Fichiers : `crm/views.py`, `crm/referentiels_views.py` (neuf). Fini quand : contrôle R ; `views.py` passe sous 1 800 lignes.
-- [ ] **L5F-038** Déplacer `WebsiteLeadPayloadViewSet` et `SiteProfileViewSet` vers `site_views.py` (neuf). (CRXB8, S-28)
+- [x] **L5F-038** Déplacer `WebsiteLeadPayloadViewSet` et `SiteProfileViewSet` vers `site_views.py` (neuf). (CRXB8, S-28)
   Fichiers : `crm/views.py`, `crm/site_views.py` (neuf), `scripts/palier_seul_dette.txt`. Fini quand : contrôle R ; les cinq clés de `palier_seul_dette.txt` suivent dans le même commit, ni plus ni moins de lignes.
-- [ ] **L5F-039** Déplacer `SavedViewViewSet` vers `vues_views.py` (neuf). (CRXB8, S-14)
+- [x] **L5F-039** Déplacer `SavedViewViewSet` vers `vues_views.py` (neuf). (CRXB8, S-14)
   Fichiers : `crm/views.py`, `crm/vues_views.py` (neuf). Fini quand : contrôle R ; `apps/crm/tests_lb48_saved_views.py` vert sans modification.
-- [ ] **L5F-040** Déplacer `assignable_users` vers `referentiels_views.py` et sa clé de pagination avec lui. (CRXB8, S-28)
+- [x] **L5F-040** Déplacer `assignable_users` vers `referentiels_views.py` et sa clé de pagination avec lui. (CRXB8, S-28)
   Fichiers : `crm/views.py`, `crm/referentiels_views.py` (neuf), `scripts/liste_page1_non_paginees.txt`. Fini quand : contrôle R ; `python scripts/check_liste_page1.py` vert.
 
 ### S13. Ranger `LeadViewSet` par thème, sans changer la classe (RANGEMENT)
 `LeadViewSet` reste UNE classe avec ses attributs et ses URL (S-14, S-21).
-- [ ] **L5F-041** Sortir archiver, restaurer et supprimer dans un mixin de `archivage_views.py` (neuf). (CRXB8, S-14, S-22, S-28)
+- [x] **L5F-041** Sortir archiver, restaurer et supprimer dans un mixin de `archivage_views.py` (neuf). (CRXB8, S-14, S-22, S-28)
   Fichiers : `crm/views.py`, `crm/archivage_views.py` (neuf), `scripts/palier_seul_dette.txt`. Fini quand : contrôle R ; ordre des classes parentes figé par S02 mis à jour dans ce seul commit, avec la raison.
-- [ ] **L5F-042** Sortir historique, noter, journal d'appel, épingler et désépingler dans un mixin de `chatter_views.py` (neuf). (CRXB8, S-14, S-28)
+- [x] **L5F-042** Sortir historique, noter, journal d'appel, épingler et désépingler dans un mixin de `chatter_views.py` (neuf). (CRXB8, S-14, S-28)
   Fichiers : `crm/views.py`, `crm/chatter_views.py` (neuf), `scripts/palier_seul_dette.txt`. Fini quand : contrôle R ; `test_chatter_pin.py` et `test_lead_detail_chatter.py` verts.
-- [ ] **L5F-043** Sortir l'action de masse et l'export dans un mixin de `masse_export_views.py` (neuf). (CRXB8, S-14, S-28)
+- [x] **L5F-043** Sortir l'action de masse et l'export dans un mixin de `masse_export_views.py` (neuf). (CRXB8, S-14, S-28)
   Fichiers : `crm/views.py`, `crm/masse_export_views.py` (neuf), `scripts/palier_seul_dette.txt`. Fini quand : contrôle R ; `tests_bulk.py` vert sans modification.
 - [ ] **L5F-044** Sortir GPS, ville, locataire et références proches dans un mixin de `geo_views.py` (neuf). (CRXB8, S-14, S-28)
   Fichiers : `crm/views.py`, `crm/geo_views.py` (neuf), `scripts/check_actions_atomiques.py`. Fini quand : contrôle R ; `python scripts/check_actions_atomiques.py` vert.
-- [ ] **L5F-045** Sortir la liste et ses lectures en lot dans un mixin de `liste_views.py` (neuf). (CRXB8, S-06, S-14)
+- [x] **L5F-045** Sortir la liste et ses lectures en lot dans un mixin de `liste_views.py` (neuf). (CRXB8, S-06, S-14)
   Fichiers : `crm/views.py`, `crm/liste_views.py` (neuf). Fini quand : contrôle R ; budget liste 15 inchangé ; `views.py` sous 900 lignes.
 
 ### S14. Une seule règle pour la prochaine touche (RANGEMENT)
@@ -270,7 +270,7 @@ Même lot pour D1 et D2, demandé par la session « suivi ». Elle édite `caden
 ### S15. Alléger les méthodes trop longues de la fiche (RANGEMENT)
 - [ ] **L5F-048** Extraire de `perform_update` (208 lignes) les étapes nommées vers `fiche_ecritures.py`, dans le même ordre et la même transaction. (S-09, S-16, S-22, S-52)
   Fichiers : `crm/views.py`, `crm/fiche_ecritures.py`. Fini quand : contrôle R ; aucune fonction neuve au-dessus de 60 lignes ; captures de modification et de sortie de SIGNED inchangées ; budget PATCH inchangé.
-- [ ] **L5F-049** Remplacer les `if` de `get_permissions` (75 lignes) par une table action vers droits. (S-16, S-52)
+- [x] **L5F-049** Remplacer les `if` de `get_permissions` (75 lignes) par une table action vers droits. (S-16, S-52)
   Fichiers : `crm/views.py`. Fini quand : contrôle R ; `test_permissions` vert sans golden modifié, action par action.
 - [ ] **L5F-050** Extraire le journal d'appel, le résumé d'un lead associé et le contrôle de ville vers leurs modules. (S-09, S-10, S-52)
   Fichiers : `crm/chatter_views.py` (créé par S13), `crm/geo_views.py` (créé par S13), `crm/fiche_selectors.py`, `crm/geolocalisation.py`. Fini quand : contrôle R ; les bornes géographiques n'existent qu'à un endroit ; captures inchangées.
@@ -304,20 +304,20 @@ Vague exclusive : aucun autre lot ouvert sur `apps/crm` pendant celui-ci.
 
 ### S19. La recherche du serveur trouve le client (DÉFAUT)
 Ce changement profite aussi aux sélecteurs de lead des devis et du calepinage.
-- [ ] **L5F-061** Chercher sans tenir compte des accents ni des majuscules, dans tous les ordres « Prénom Nom » et « Nom Prénom ». (EX-F-13, EX-U-18, api 0.2)
+- [x] **L5F-061** Chercher sans tenir compte des accents ni des majuscules, dans tous les ordres « Prénom Nom » et « Nom Prénom ». (EX-F-13, EX-U-18, api 0.2)
   Fichiers : `crm/leads_selectors.py`, `crm/liste_views.py` (créé par S13), `crm/tests_acrm_recherche_leads_portee.py`. Fini quand : test rouge avant, vert après : « kenitra » trouve « Kénitra », les deux ordres du nom trouvent le lead ; la normalisation réutilise `core/recherche_fts.py`, sans nouvelle extension de base.
-- [ ] **L5F-062** Chercher un numéro par ses 9 derniers chiffres, dans le téléphone ET le WhatsApp, quelle que soit l'écriture. (EX-F-13)
+- [x] **L5F-062** Chercher un numéro par ses 9 derniers chiffres, dans le téléphone ET le WhatsApp, quelle que soit l'écriture. (EX-F-13)
   Fichiers : `crm/leads_selectors.py`, `crm/tests_acrm_recherche_leads_portee.py`. Fini quand : test rouge avant, vert après : « 06 12 34 56 78 », « +212612345678 », « 612345678 » et le numéro WhatsApp seul rendent le même lead.
-- [ ] **L5F-063** Garder le masquage : sans `client_pii_voir`, ni téléphone, ni WhatsApp, ni e-mail ne se cherchent. (EX-F-13, ALEC32)
+- [x] **L5F-063** Garder le masquage : sans `client_pii_voir`, ni téléphone, ni WhatsApp, ni e-mail ne se cherchent. (EX-F-13, ALEC32)
   Fichiers : `crm/clients_views.py`, `crm/tests_acrm_recherche_leads_portee.py`. Fini quand : test : la même recherche par numéro WhatsApp rend 0 lead pour ce rôle ; `_RechercheSansPii` couvre `whatsapp`.
 - [ ] **L5F-064** Mesurer la recherche sur 1 500 leads d'essai et poser un index seulement si la mesure le demande. (EX-U-18)
   Fichiers : `crm/leads_selectors.py`. Fini quand : temps du serveur écrit dans la PR, 300 ms au plus sur l'ERP d'essai (notre choix) ; s'il faut un index, il part dans une migration 0168 ou suivante.
 
 ### S20. Une liste explicite des champs servis et écrits (DÉFAUT)
 Accord déjà donné : `decisions.yml::D-CRXB`. Change le contrat interne, donc jamais mêlé à un rangement.
-- [ ] **L5F-065** Remplacer `exclude` par la liste explicite des champs de `LeadSerializer`, identique à celle servie aujourd'hui. (CRXB3, S-49)
+- [x] **L5F-065** Remplacer `exclude` par la liste explicite des champs de `LeadSerializer`, identique à celle servie aujourd'hui. (CRXB3, S-49)
   Fichiers : `crm/serializers_lead.py` (créé par S03), `crm/contract_samples/lead_workspace.json`. Fini quand : golden inchangé ; un champ ajouté au modèle n'apparaît plus dans l'API tant qu'il n'est pas dans la liste (test).
-- [ ] **L5F-066** Faire de même pour le sérialiseur du client. (CRXB3, S-49)
+- [x] **L5F-066** Faire de même pour le sérialiseur du client. (CRXB3, S-49)
   Fichiers : `crm/serializers_clients.py`. Fini quand : golden inchangé ; même test sur le client.
 - [ ] **L5F-067** Faire passer étape, responsable, priorité, canal, tags, motif de perte et relance par un service unique. (CRXB3, D-CRXB, S-09)
   Fichiers : `crm/fiche_ecritures.py`, `crm/serializers_lead.py` (créé par S03). Fini quand : golden inchangé ; un test prouve que l'écran, l'action de masse et l'assistant passent par la même fonction.
@@ -345,7 +345,7 @@ La session « suivi » utilise aussi le journal d'appel : lui montrer le corps a
 
 ### S24. Territoires commerciaux et indicateur du premier contact (DÉFAUT)
 Deux sujets : une PR par tâche. La première est décidée ; la seconde attend une réponse, et ne retient pas la première.
-- [ ] **L5F-075** Territoires commerciaux : retirer `TerritoireCommercial` si sa table est vide en production. Décidé par Reda le 27/12/2026. (modele e)
+- [x] **L5F-075** Territoires commerciaux : retirer `TerritoireCommercial` si sa table est vide en production. Décidé par Reda le 27/12/2026. (modele e)
   Fichiers : `crm/models.py`, `crm/clients_selectors.py` (commentaire), `crm/urls.py` (commentaire), `crm/migrations/` (0168 ou suivante), `backend/django_core/apps/records/platform_baselines/handrolled_models.txt`. Fini quand : la session locale a compté les lignes en production, en lecture seule, AVANT le lot, et le nombre est dans la PR ; s'il vaut 0, le modèle est retiré et la migration se rejoue dans les deux sens ; sinon rien n'est touché et le contenu est montré à Reda.
 - [ ] **L5F-076** Indicateur du premier contact : chiffre de la portée de chacun, mention « vos leads » ; le Directeur et l'Administrateur voient toute l'équipe. Décidé par Reda le 27/12/2026. (api 0.3)
   Fichiers : `crm/leads_views.py`, `crm/kpis.py`. Fini quand : un test écrit la règle choisie avec deux commerciaux ; le texte de l'écran dit « toute l'équipe » ou « vos leads ».
@@ -1076,14 +1076,14 @@ Comportements actuels surprenants, figés tels quels, chacun à transformer en t
   - [ ] **L5F-287** À VÉRIFIER (même recette, non reproduits à coup sûr) : recherche sans résultat sur un lead existant ; « Aucune activité » affiché pendant le chargement du journal ; la liste des leads plante sur téléphone (vu 2 fois). (file écran) Fini quand : chaque point est reproduit avec ses gestes ou écarté par écrit ; un défaut confirmé devient sa propre tâche.
   - [ ] **L5F-288** DÉFAUT : `crm/motifs-perte/`, `crm/tags/` et `crm/canaux/` font une à deux requêtes PAR LIGNE pour le champ « en usage » (`crm/serializers_referentiels.py` l. 12-37 et 71-73 : relecture de la société puis un comptage des leads par ligne, sans index) : 68 requêtes pour 30 motifs, 41 pour 17 tags, 23 pour 8 canaux (mesuré en local le 28/12). (file serveur) Fini quand : un seul comptage groupé par référentiel, filtré sur la société de l'utilisateur ; test de budget : même nombre de requêtes avec 5 et 50 lignes ; réponses identiques (captures inchangées). Les 5,6 s vues sur l'ERP d'essai ne sont PAS expliquées par ce seul défaut (0,2 s en local) : relever là-bas le temps de la route appelée seule avant de conclure.
   - [ ] **L5F-289** DÉFAUT hors CRM, pour le plan transverse (`core`) : `core/champs_plateforme.py::VerrouOptimisteMixin.save` calcule le nouveau numéro de version depuis la copie en mémoire : deux copies lues à la version v écrivent toutes deux v+1, et un numéro déjà servi est réécrit (confirmé par lecture le 28/12 ; figé par un test du CRM qui décrit le défaut). À reporter dans `docs/plans/PLAN_AUDIT_TRANSVERSE.md` ; ne pas corriger dans cette campagne. Fini quand : la tâche existe au plan transverse avec ce texte ; à sa correction, l'assertion du test CRM est inversée.
-  - [ ] **L5F-290** Test instable `apps.crm.tests_webhook_demande_rdv::test_limite_par_cle` (« 201 != 429 ») : la limite compte par minute d'horloge, deux envois à cheval sur un changement de minute passent tous les deux ; il a fait rejeter une PR verte de la file le 28/12. Heure figée dans le test seulement, `webhooks.py` inchangé. (file serveur, groupe 01) Fini quand : rouge reproduit en plaçant les deux envois à cheval sur une minute, vert avec l'heure figée, trois passages de suite.
+  - [x] **L5F-290** Test instable `apps.crm.tests_webhook_demande_rdv::test_limite_par_cle` (« 201 != 429 ») : la limite compte par minute d'horloge, deux envois à cheval sur un changement de minute passent tous les deux ; il a fait rejeter une PR verte de la file le 28/12. Heure figée dans le test seulement, `webhooks.py` inchangé. (file serveur, groupe 01) Fini quand : rouge reproduit en plaçant les deux envois à cheval sur une minute, vert avec l'heure figée, trois passages de suite.
   - Décision du 28/12 (point de cahier, orchestrateur) pour L5F-284 : un lead qui a un devis accepté affiche le devis accepté LE PLUS RÉCENT, jamais une somme ; sans devis accepté, la règle actuelle.
   - [ ] **L5F-291** DÉFAUT (demande du suivi, L5S-252) : dans `frontend/src/features/crm/module.config.jsx`, « Cockpit d'équipe » et « Attribution des leads » sont montrés au Commercial simple et aux deux techniciens, qui n'y trouvent que « Vous ne dirigez aucune équipe commerciale ». Ne les montrer qu'à ceux pour qui la page a un contenu : la condition vit au serveur (`crm/cockpit_equipe.py` l. 59, `crm/dispatch.py` l. 290, 738, 751 : administrateur, responsable de l'équipe ou de son département ; pour l'Attribution, aussi membre d'une équipe active « À prendre », donc un Commercial simple peut y avoir un contenu) et le profil `/auth/me/` n'en porte rien : une règle par rôle serait fausse. D'abord la file serveur (deux booléens `cockpit_equipe_visible` et `attribution_leads_visible`, une seule fonction du CRM), puis la file écran. Fini quand : test par rôle, rouge avant, vert après ; l'accès direct par l'adresse reste refusé proprement ; aucun autre rôle ne perd une entrée.
   - [ ] **L5F-292** DÉFAUT (demande du suivi, L5S-247) : après « joint » puis « Annuler » d'une étape, `Lead.first_contacted_at` (posé par `crm/leads_premier_contact.py` l. 28) n'est jamais remis à vide : le délai médian de premier contact reste faux. Exposer une fonction du CRM qui le vide quand le geste annulé est celui qui l'a posé et qu'aucun autre contact n'existe ; le suivi l'appelle depuis `cadence_touche.annuler_touche_relance`. (file serveur) Fini quand : test rouge avant, vert après : annuler le seul contact vide le champ ; un second contact existant le garde ; nom et signature donnés à la session suivi.
   - [ ] **L5F-293** DÉFAUT (hors fichiers du CRM → plan du propriétaire de `apps/reporting`) : `reporting/pipeline.py::_lead_value` (l. 113, 127) prend le DERNIER devis du lead, même brouillon ou refusé. Un lead signé suivi d'un brouillon compte au montant du brouillon dans « gagnés » (l. 342), l'entonnoir (`commercial.py` l. 131) et « Mes équipes » (`crm/clients_selectors.py` l. 457). Défaut antérieur à la campagne. Fini quand : ces trois chiffres lisent la règle unique du devis retenu (`crm/devis_retenu.py`, par un sélecteur du CRM) ; test rouge avant, vert après ; liste à blanc des totaux qui changent.
   - [ ] **L5F-294** L'écran lit le drapeau `retenu` servi par le serveur sur chaque ligne de `devis[]` (L5F-284) au lieu de choisir lui-même dans `frontend/src/features/crm/stages.js::devisRetenu` (l. 184/191). (file écran, après fusion du lot serveur) Fini quand : la fonction de l'écran ne contient plus de règle de choix ; test : lead signé puis brouillon plus récent → montant de l'accepté, en liste, en carte et en fiche.
   - [ ] **L5F-295** DÉFAUT rare : quand une V2 signée est désacceptée à la sortie de « Signé », la V1 remplacée reste au statut « accepté » (`crm/fiche_funnel.py::desaccepter_devis_du_lead`, l. 123) : le CRM afficherait son montant sans vente en vigueur. Réglé par la règle « en vigueur » de L5F-284 si elle exclut un devis remplacé dont le remplaçant n'est plus accepté ; sinon à traiter ici. (file serveur) Fini quand : test du cas, rouge avant, vert après.
-  - [ ] **L5F-275** `webhooks.py` l. 900 : réorienter cette SEULE ligne d'import vers le nouveau module des sérialiseurs (autorisé par Reda pour cette ligne, rien d'autre dans le fichier), puis retirer l'exception C20 correspondante. (file serveur, avec ou après S03)
+  - [x] **L5F-275** `webhooks.py` l. 900 : réorienter cette SEULE ligne d'import vers le nouveau module des sérialiseurs (autorisé par Reda pour cette ligne, rien d'autre dans le fichier), puis retirer l'exception C20 correspondante. (file serveur, avec ou après S03)
 - `prochaine_touche_at` reste daté après la sortie de « Signé ».
 - Les refus 409 portent tantôt le code `state_conflict`, tantôt `api_error`.
 - Supprimer ou épingler n'écrit rien au journal.
