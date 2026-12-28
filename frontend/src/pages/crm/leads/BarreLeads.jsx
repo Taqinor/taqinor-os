@@ -15,7 +15,9 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 // le composant des AUTRES écrans (ClientList).
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
-import { LISTES, compterVues, filtresDeListe, filtresDeVue, listeActive } from './vuesLeads'
+import {
+  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, listeActive,
+} from './vuesLeads'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
 import FacetteFiltre from './FacetteFiltre'
@@ -30,14 +32,52 @@ function dateDuJour() {
 // Vues dont l'ordre suit le tri choisi : seules à porter un pied.
 const VUES_TRIEES = ['liste', 'kanban', 'prevision']
 
-/** Pied de la liste (bureau) : le tri, puis les réglages du tableau (`hoteRef`). */
-export function PiedLeads({ view, filters, setFilters, hoteRef }) {
+/** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
+function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet }) {
+  // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
+  // tant que rien d'autre n'a bougé.
+  const [retour, setRetour] = useState(null)
+  const { tout, raisons, nombre } = useMemo(
+    () => fichesMasquees(leads, filters, { myUsername, complet }),
+    [leads, filters, myUsername, complet],
+  )
+  if (!VUES_TRIEES.includes(view)) return null
+  const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
+  if (!montre && raisons.length === 0) return null
+  const total = nombre == null
+    ? 'Fiches masquées'
+    : `${nombre.toLocaleString('fr-FR')} ${nombre > 1 ? 'fiches masquées' : 'fiche masquée'}`
+  return (
+    <div className="lp-masquees">
+      <span>{montre ? 'Fiches masquées affichées' : `${total} : ${raisons.join(', ')}`}</span>
+      <Button
+        type="button"
+        variant="link"
+        size="sm"
+        onClick={() => {
+          if (montre) { setFilters(retour.avant); setRetour(null); return }
+          setRetour({ avant: filters, tout })
+          setFilters(tout)
+        }}
+      >
+        {montre ? 'Revenir à ma vue' : 'Tout montrer'}
+      </Button>
+    </div>
+  )
+}
+
+export { FichesMasquees }
+
+/** Pied de la liste (bureau) : le tri, les fiches masquées, puis les réglages du
+    tableau (`hoteRef`). */
+export function PiedLeads({ view, filters, setFilters, hoteRef, masquees }) {
   if (!VUES_TRIEES.includes(view)) return null
   return (
     <div className="lp-pied">
       <span className="lp-pied-tri">
         Tri : <TriLeads filters={filters} setFilters={setFilters} />
       </span>
+      {masquees}
       <div className="lp-pied-liste" ref={hoteRef} />
     </div>
   )

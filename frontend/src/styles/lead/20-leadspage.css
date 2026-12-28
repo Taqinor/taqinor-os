@@ -231,6 +231,12 @@
     background: none;
   }
 
+  .lp-masquees {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+  }
   .lp-pied {
     display: flex;
     align-items: center;

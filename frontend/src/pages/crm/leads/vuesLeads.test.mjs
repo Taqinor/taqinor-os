@@ -17,7 +17,7 @@ register(`data:text/javascript,${encodeURIComponent(`
 process.env.TZ = 'Africa/Casablanca'
 
 const {
-  LISTES, VUES_URGENCE, compterVues, filtrerLeads, filtresDeListe, filtresDeVue,
+  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtrerLeads, filtresDeListe, filtresDeVue,
 } = await import('./vuesLeads.js')
 const {
   COLD_STAGE, EMPTY_FILTERS, NEW_STAGE, SIGNED_STAGE,
@@ -94,4 +94,23 @@ test('L5F-164 : le tri « urgence » rend les retards, puis aujourd’hui, rien 
   const ordre = (tri) => filtrerLeads(leads, { ...EMPTY_FILTERS, tri }).map((l) => l.id)
   assert.deepEqual(ordre('urgence'), [5, 4, 3, 2, 1])
   assert.deepEqual(ordre('recent'), [1, 2, 3, 4, 5])
+})
+
+test('L5F-165 : ce que « À traiter » masque — raisons réellement présentes, nombre seulement s’il est exact', () => {
+  const L = (id, champs) => ({ id, stage: NEW_STAGE, ...champs })
+  const actifs = [L(1, {}), L(2, { stage: COLD_STAGE }), L(3, { stage: SIGNED_STAGE })]
+  const tous = [...actifs, L(4, { is_archived: true })]
+  const vue = { ...EMPTY_FILTERS, vue: 'a_traiter' }
+  // Archivés pas chargés : ni cités, ni comptés.
+  const partiel = fichesMasquees(actifs, vue, { complet: true })
+  assert.deepEqual(partiel.raisons, ['Froid', 'Signé'])
+  assert.equal(partiel.nombre, null)
+  const complet = fichesMasquees(tous, { ...vue, archived: 'tous' }, { complet: true })
+  assert.deepEqual(complet.raisons, ['Froid', 'Archivées', 'Signé'])
+  assert.equal(complet.nombre, tous.length - filtrerLeads(tous, { ...vue, archived: 'tous' }).length)
+  // Une vue d'urgence compte depuis « À traiter » ; « Tout montrer » garde la recherche.
+  const retard = fichesMasquees(tous, { ...vue, vue: 'retard', q: 'x', archived: 'tous' }, { complet: true })
+  assert.equal(retard.tout.q, 'x')
+  assert.equal(retard.tout.vue, '')
+  assert.deepEqual(fichesMasquees([L(1, {})], vue, { complet: true }).raisons, [])
 })

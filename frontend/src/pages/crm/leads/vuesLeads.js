@@ -82,3 +82,29 @@ export function compterVues(leads, filters, { myUsername, complet } = {}) {
   }
   return comptes
 }
+
+const RAISONS = ['Froid', 'Archivées', 'Signé', 'Perdues']
+const raison = (lead) => {
+  if (lead.is_archived) return 'Archivées'
+  if (lead.stage === COLD_STAGE) return 'Froid'
+  return lead.stage === SIGNED_STAGE ? 'Signé' : 'Perdues'
+}
+
+/**
+ * L5F-165 — ce que « À traiter » (ou la liste sans vue) masque : `tout` = les
+ * filtres de « Tout montrer » (recherche et autres filtres gardés), `raisons` =
+ * les seules raisons réellement présentes, `nombre` = le total exact, ou null
+ * tant que les archivés et toutes les pages ne sont pas chargés.
+ */
+export function fichesMasquees(leads, filters, { myUsername, complet } = {}) {
+  const base = filters.vue ? filtresDeVue(filters, 'a_traiter') : filters
+  const tout = { ...base, vue: '', archived: 'tous', perdus: 'avec' }
+  const vus = new Set(retenir(leads, base, { myUsername }))
+  const masques = retenir(leads, tout, { myUsername }).filter((l) => !vus.has(l))
+  const presentes = new Set(masques.map(raison))
+  return {
+    tout,
+    raisons: RAISONS.filter((r) => presentes.has(r)),
+    nombre: complet && filters.archived === 'tous' ? masques.length : null,
+  }
+}

@@ -127,6 +127,21 @@ describe('LeadsPage — adresse et session', () => {
     expect(params().get('vue')).toBeNull()
   })
 
+  it('L5F-165 : « Tout montrer » lève ce qui est masqué en un clic, un clic revient', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: [LEADS[0], { ...LEADS[1], stage: COLD_STAGE }] })
+    monter({ url: '/crm/leads?vue=a_traiter&view=liste' })
+    await attendreLead('Alpha')
+    // Archivés pas chargés : aucun nombre inventé, seule la raison connue.
+    expect(screen.getByText('Fiches masquées : Froid')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Tout montrer' }))
+    await attendreLead('Bravo')
+    await userEvent.click(screen.getByRole('button', { name: 'Revenir à ma vue' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bravo' })).toBeNull())
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+  })
+
   it('une adresse collée, sans session, rend le même écran et l\'emporte sur la session', async () => {
     sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ q: 'Alpha' }))
     sessionStorage.setItem('taqinor.leads.view', 'kanban')
