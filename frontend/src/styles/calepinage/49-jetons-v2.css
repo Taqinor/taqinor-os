@@ -69,6 +69,8 @@
   --cal-surveiller-texte: rgb(91 74 18);
   --cal-refus: rgb(194 65 12);
   --cal-production: rgb(226 181 74);
+  --cal-barre-haut: rgb(236 196 99); /* Resultats.dc.html, dégradé des douze barres */
+  --cal-barre-pied: rgb(219 169 58);
   --cal-consommation: rgb(31 79 216);
   --cal-perte: rgb(233 164 138);
   --cal-restant: rgb(47 63 134); /* « Du soleil au réseau » : ce qui reste après la perte */
