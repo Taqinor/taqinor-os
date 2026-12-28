@@ -493,28 +493,44 @@ class LignesDuDevisPlusSourceTest(_DevisDeuxOptions):
                 self.assertEqual(lu.call_count, lectures)
 
     def test_lot90_les_lecteurs_du_devis_retenu_sont_ceux_de_la_tache(self):
-        """Lot 90, A7 — qui, dans le calepinage, lit la conception retenue du DEVIS (D-ACAL-235, D-ACAL-362).
-        Un lecteur de plus fait rougir ce test : le devis se lit comme document, jamais comme source."""
+        """Lot 90, A7, puis lot 93, G4 (ACAL2025) — la liste EXACTE de qui, dans tout le backend Django, lit la
+        conception retenue du DEVIS (D-ACAL-235, D-ACAL-362, D-ACAL-396). Un lecteur de plus, même par un
+        import renommé, fait rougir ce test : le devis se lit comme document, jamais comme source."""
         import ast
 
-        racine = Path(__file__).resolve().parent.parent
+        racine = Path(__file__).resolve().parents[3]
+        # Les PORTES : elles relaient la lecture ou choisissent quel devis lire, leurs appelants sont les lecteurs.
         portes = {'conception_retenue_du_devis', 'conception_retenue_du_devis_id', 'conception_retenue',
                   'conception_retenue_du_devis_precharge', 'conception_retenue_par_id',
-                  'conception_retenue_prechargee', 'conception_du_devis_lie'}
+                  'conception_retenue_prechargee', 'conception_du_devis_lie',
+                  '_devis_recu_du_calepinage', '_devis_recu_de_la_chaine', '_devis_recu_du_lead'}
+
+        def nomme_une_porte(noeud):
+            if isinstance(noeud, ast.alias):
+                return noeud.name in portes
+            return isinstance(noeud, (ast.Name, ast.Attribute)) and getattr(
+                noeud, 'id', getattr(noeud, 'attr', '')) in portes
+
         lecteurs = set()
         for fichier in racine.rglob('*.py'):
             if {'tests', 'migrations'} & set(fichier.relative_to(racine).parts):
                 continue
-            for fonction in ast.walk(ast.parse(fichier.read_text(encoding='utf-8'))):
-                if isinstance(fonction, ast.FunctionDef) and fonction.name not in portes and any(
-                        isinstance(n, ast.Call) and getattr(n.func, 'id', getattr(n.func, 'attr', '')) in portes
-                        for n in ast.walk(fonction)):
-                    lecteurs.add('%s::%s' % (fichier.stem, fonction.name))
+            texte = fichier.read_text(encoding='utf-8')
+            if not any(porte in texte for porte in portes):
+                continue
+            for bloc in ast.parse(texte).body:
+                fonctions = [n for n in ast.walk(bloc) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+                for lecteur in fonctions or [bloc]:
+                    nom = getattr(lecteur, 'name', '<module>')
+                    if nom not in portes and any(map(nomme_une_porte, ast.walk(lecteur))):
+                        lecteurs.add('%s::%s' % (fichier.stem, nom))
         self.assertEqual(lecteurs, {
-            # la comparaison du devis à la pose, et le devis REÇU par le client
+            # la comparaison du devis à la pose ou à la conception du lead
             'ecart_devis::_ecart_devis_et_motif', 'ecart_devis::_devis_du_dossier',
-            'devis_retenu::bloc_devis_retenu', 'devis_retenu::_devis_recu_du_calepinage',
-            'devis_retenu::_devis_recu_de_la_chaine', 'devis_retenu::_devis_recu_du_lead',
+            'selectors_conception::ecart_devis', 'selectors_conception::_suivi_des_devis',
+            # le devis REÇU par le client
+            'devis_retenu::bloc_devis_retenu', 'devis_retenu::bloc_production_devis',
+            'devis_retenu::bloc_couverture_devis', 'devis_retenu::_devis_envoye_lie',
             'pret_a_envoyer::controles_electriques',
             # le devis NOMMÉ ou JUGÉ pour lui-même : sa production imprimée, son propre module, la commande de liste
             'presentation_compacte::_production_du_devis_lie', 'selectors::_module_du_devis',
