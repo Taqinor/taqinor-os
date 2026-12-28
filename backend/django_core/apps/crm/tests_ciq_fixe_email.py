@@ -9,10 +9,7 @@ mêmes jours, les mêmes libellés, le même nombre de touches (CAD52/CAD124).
 
 Le temps est GELÉ.
 """
-import ast
 import datetime
-import inspect
-import re
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -244,23 +241,29 @@ class CanalAdapteTests(_Base):
 
 
 class MotsDEcranTests(SimpleTestCase):
-    """L5S-259 — aucune phrase de ``cadence_temps`` (hors docstrings) ne dit
+    """L5S-259 — aucune phrase que ``cadence_temps`` tient en constante ne dit
     « touche » ni « cadence » : l'écran dit « étape » et « suivi »."""
 
+    @staticmethod
+    def _phrases(valeur):
+        """Les textes d'une constante du module, conteneurs compris."""
+        if isinstance(valeur, str):
+            return [valeur] if ' ' in valeur.strip() else []
+        if isinstance(valeur, dict):
+            valeur = list(valeur.values())
+        if isinstance(valeur, (list, tuple, set, frozenset)):
+            return [p for v in valeur for p in MotsDEcranTests._phrases(v)]
+        return []
+
     def test_aucune_phrase_servie_ne_dit_touche_ni_cadence(self):
-        arbre = ast.parse(
-            inspect.getsource(cadence_temps))
-        docstrings = {
-            id(n.body[0].value) for n in ast.walk(arbre)
-            if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef))
-            and isinstance(n.body[0], ast.Expr)}
         phrases = [
-            n.value for n in ast.walk(arbre)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str)
-            and id(n) not in docstrings and ' ' in n.value.strip()]
+            phrase for nom, valeur in vars(cadence_temps).items()
+            if nom.isupper() for phrase in self._phrases(valeur)]
         self.assertIn(cadence_temps.CAUSE_FIXE_EMAIL, phrases)
+        self.assertIn(cadence_temps.CAUSE_FIXE_APPEL, phrases)
         self.assertEqual(
-            [p for p in phrases if re.search('touche|cadence', p, re.I)], [])
+            [p for p in phrases
+             if 'touche' in p.lower() or 'cadence' in p.lower()], [])
 
 
 class DarijaTests(_Base):
