@@ -1330,9 +1330,7 @@ def _entrees_de_simulation(calepinage, *, entree=None, layout=None, materiel=Non
     construite ici : c'est la part LÉGÈRE de :func:`conception_du_calepinage`."""
     from .production import avec_noms_distincts
 
-    donnees = dict(entree_stockee(calepinage))
-    if entree:
-        donnees.update(entree)
+    donnees = {**entree_stockee(calepinage), **(entree or {})}
     # Lot 93, F1 — un nom par pan : les séries et les chaînes sont rangées par ce nom.
     document = avec_noms_distincts(layout if layout is not None else getattr(
         calepinage, 'roof_layout', None))
