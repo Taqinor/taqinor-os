@@ -14,6 +14,7 @@ ouvertes sont annulées (statut moteur, motif « dossier parqué au Froid »).
 
 Horloge FIXE : mercredi 23/09/2026, 10 h à Casablanca.
 """
+import ast
 import datetime
 import itertools
 import json
@@ -34,11 +35,15 @@ from apps.crm.cadence_reperes import (
     CHAMP_MISE_AU_FROID, MOTIF_PARQUE_AU_FROID, MOTIF_PASSE_EN_FROID)
 from apps.crm.controle_listes import mises_au_froid
 from apps.crm.fiche_api_publique import update_lead_from_public_api
+from apps.crm.liste_froide import (
+    CLE_LISTE_FROIDE, TENTATIVES_MAX, noter_deux_appels_sans_reponse)
 from apps.crm.cadence_config import (
     CLE_APPEL_APRES_REPONSE, CLE_DECIDER_SUITE, CLE_DEVIS, q_etape,
 )
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.publicapi.bulk import _process_lead_row
+from apps.publicapi.models import ApiKey
+from apps.publicapi.portees import SCOPE_WRITE_LEADS
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import CADENCES_DEFAUT, CadenceRelanceEtape
 
@@ -672,6 +677,116 @@ class LigneDuControleAuFroidTests(TestCase):
         self.assertEqual((self.lead.stage, self.lead.parc_raison),
                          (stages.COLD, 'budget'))
         self.assertEqual(self._lignes(), [])
+
+
+#: L5F-296 — liste FERMÉE des appelants de ``parquer_lead`` (chemins sous
+#: ``apps/``). Seuls les « geste » passent ``ligne_controle=True``.
+APPELANTS_PARQUER_LEAD = {
+    'crm/serializers_lead.py': 'geste',
+    'crm/fiche_bulk.py': 'geste',
+    'crm/liste_froide.py': 'geste',
+    # écriture unitaire de l'API publique ; l'import en masse y passe aussi.
+    'crm/fiche_api_publique.py': 'geste',
+    'ventes/domain/recouvrement.py': 'automatique',
+    'crm/cadence_filet.py': 'moteur du suivi',
+    'crm/cadence_plan.py': 'moteur du suivi',
+    'crm/cadence_reponses.py': 'moteur du suivi',
+}
+#: Les deux entrées de l'API publique dans ``fiche_api_publique``.
+APPELANTS_MAJ_API_PUBLIQUE = {
+    'publicapi/public_write_views.py': 'geste',
+    'publicapi/bulk.py': 'masse',
+}
+
+
+def _fichiers_appelant(nom):
+    """Fichiers produit sous ``apps/`` qui appellent ``nom`` (arbre de syntaxe,
+    alias d'import compris)."""
+    racine = Path(__file__).resolve().parents[1]
+    trouves = set()
+    for chemin in racine.rglob('*.py'):
+        relatif = chemin.relative_to(racine)
+        if ('migrations' in relatif.parts or 'tests' in relatif.parts
+                or relatif.name.startswith('test')):
+            continue
+        noeuds = list(ast.walk(ast.parse(chemin.read_text(encoding='utf-8'))))
+        noms = {nom} | {
+            alias.asname for n in noeuds if isinstance(n, ast.ImportFrom)
+            for alias in n.names if alias.name == nom and alias.asname}
+        for n in noeuds:
+            if not isinstance(n, ast.Call):
+                continue
+            if (getattr(n.func, 'id', None) in noms
+                    or getattr(n.func, 'attr', None) == nom):
+                trouves.add(relatif.as_posix())
+    return trouves
+
+
+class AppelantsDeParquerLeadTests(TestCase):
+    """L5F-296 — chaque geste d'une personne écrit la ligne du contrôle, une
+    fois ; tout appelant de ``parquer_lead`` est classé."""
+
+    setUp = ParquerAuFroidTests.setUp
+    _appels = ParquerAuFroidTests._appels
+    _lignes = LigneDuControleAuFroidTests._lignes
+    _verifier = LigneDuControleAuFroidTests._verifier
+    _patch = LigneDuControleAuFroidTests._patch
+    _lot = LigneDuControleAuFroidTests._lot
+
+    def _deux_appels_de_liste_froide(self):
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.COLD)
+        for ordre in range(1, TENTATIVES_MAX + 1):
+            etape = RelanceEtape.objects.create(
+                company=self.company, lead=self.lead, cadence='generique',
+                ordre=ordre, canal=RelanceEtape.Canal.APPEL,
+                libelle='Liste froide', cle=CLE_LISTE_FROIDE, due_at=GEL,
+                due_date=GEL.date(), statut=RelanceEtape.Statut.FAIT,
+                outcome='non_joint')
+        self.assertTrue(noter_deux_appels_sans_reponse(etape, self.acteur))
+
+    def _api_publique(self):
+        _, brute = ApiKey.issue(
+            company=self.company, label='e19', scopes=[SCOPE_WRITE_LEADS])
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Api-Key {brute}')
+        res = api.patch(
+            f'/api/public/v1/leads-write/{self.lead.pk}/',
+            {'stage': stages.COLD, 'parc_raison': 'concurrent'}, format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_chaque_geste_ecrit_la_ligne_une_fois(self):
+        gestes = {
+            'crm/serializers_lead.py': (self._patch, 'budget'),
+            'crm/fiche_bulk.py': (self._lot, 'trop_cher'),
+            'crm/liste_froide.py': (self._deux_appels_de_liste_froide,
+                                    'liste_froide_sans_reponse'),
+            'crm/fiche_api_publique.py': (self._api_publique, 'concurrent'),
+        }
+        self.assertEqual(set(gestes), {
+            f for f, nature in APPELANTS_PARQUER_LEAD.items()
+            if nature == 'geste'})
+        modele = self.lead
+        for fichier, (geste, raison) in gestes.items():
+            with self.subTest(appelant=fichier):
+                self.lead = Lead.objects.create(
+                    company=self.company, nom=f'Geste E19 {next(_seq)}',
+                    stage=modele.stage, owner=self.acteur,
+                    telephone=f'+21266319{next(_seq):04d}')
+                self._appels(self.lead)
+                geste()
+                self._verifier(raison)
+
+    def test_aucun_appelant_non_classe(self):
+        for nom, classes in (
+                ('parquer_lead', APPELANTS_PARQUER_LEAD),
+                ('update_lead_from_public_api', APPELANTS_MAJ_API_PUBLIQUE)):
+            with self.subTest(fonction=nom):
+                self.assertEqual(
+                    _fichiers_appelant(nom), set(classes),
+                    f'Appelants de {nom} différents de la liste classée : '
+                    'classer le nouvel appelant : geste ou masse (un geste '
+                    'd\'une personne passe ligne_controle=True et s\'ajoute '
+                    'au test des gestes ; retirer une entrée disparue).')
 
 
 class AnnulerLeFroidTests(TestCase):
