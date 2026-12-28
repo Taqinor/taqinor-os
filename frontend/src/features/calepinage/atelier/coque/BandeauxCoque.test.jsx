@@ -22,7 +22,7 @@ import { Combobox } from '../../../../ui/Combobox'
 import BandeauDevisLie from './BandeauDevisLie'
 import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 import BarreProjet from './BarreProjet'
-import BoutonDevis from '../../BoutonDevis'
+import BoutonDevis, { ApercuResync } from '../../BoutonDevis'
 import CoqueAtelier from './CoqueAtelier'
 import AtelierCoque from './AtelierCoque'
 import BandeauBrouillon from '../BandeauBrouillon'
@@ -111,11 +111,32 @@ describe('BandeauAlertes — « module absent du catalogue » au ton « À régl
   })
 })
 
+describe('ACAL1302 (M3) — Résultats : l’alerte de deux lignes et l’unité des grands chiffres, sous les vraies feuilles', () => {
+  it('l’alerte lue en entier garde 5 px d’air (Documents inchangé) ; « % » fait les 18 px de la maquette', () => {
+    const styles = ['50-coque-atelier.css', '54-etape-resultats.css'].map((nom) => {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/${nom}`, 'utf8')
+      document.head.appendChild(style)
+      return style
+    })
+    const rendu = (etape) => render(
+      <div className="cal-coque" data-etape={etape}><div className="cal-coque-alertes" data-deplie="0"><div className="cal-coque-alertes-contenu">
+        <div className="cal-alerte-entiere" data-testid={`alerte-${etape}`}><p>Lecture seule</p><p>Motif de deux lignes</p></div></div></div>
+        <span className="cal-gros-u" data-testid={`unite-${etape}`}>%</span></div>)
+    rendu('resultats'); rendu('documents')
+    const vu = (id) => getComputedStyle(screen.getByTestId(id))
+    expect([vu('alerte-resultats').paddingTop, vu('alerte-resultats').paddingBottom, vu('alerte-resultats').minHeight]).toEqual(['5px', '5px', '40px'])
+    expect(vu('alerte-documents').paddingTop).toBe('0px')
+    expect(vu('unite-resultats').fontSize).toBe('18px')
+    styles.forEach((style) => style.remove())
+  })
+})
+
 /* ACAL2076 (R87 D8) — la VRAIE coque montée (Expert, `?onglet=production`), sous les VRAIES feuilles de style du panneau
    (50-coque-atelier.css : le corps du panneau est une colonne flex ; 54-etape-resultats.css : la règle d'ordre). jsdom ne
    dispose rien : l'ordre visuel est recalculé comme le ferait un conteneur flex (propriété `order`, puis ordre du DOM). */
 describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat paraissent avant les groupes Toit et Pose', () => {
-  const FEUILLES = ['50-coque-atelier.css', '54-etape-resultats.css']
+  const FEUILLES = ['50-coque-atelier.css', '54-etape-resultats.css', '55-etape-documents.css']
   const styles = []
   afterEach(() => { styles.splice(0).forEach((s) => s.remove()); try { window.localStorage.clear() } catch { /* ignoré */ } })
 
@@ -146,6 +167,22 @@ describe('ACAL2076 — Expert, étape Résultats : les onglets de résultat para
     expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'resultats')
     expect(getComputedStyle(corps).display).toBe('flex')
     expect(visibles).toEqual(['onglets', 'toit', 'pose'])
+  })
+
+  it('L93K-1834-1 — Expert, « Documents » au rail : le bloc de l’étape passe devant le toit et la pose, et les documents viennent dans la vue', async () => {
+    monterCoque('?mode=expert&onglet=pente')
+    const amenes = []
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function amener() { amenes.push(this.id) }
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Documents/ }))
+      await waitFor(() => expect(screen.getByTestId('cal-coque')).toHaveAttribute('data-etape', 'documents'))
+      expect(getComputedStyle(document.querySelector('.cal-coque-avance')).order).toBe('-1')
+      const titre = document.createElement('h2') // la liste des documents arrive après sa lecture
+      titre.id = 'cdoc-docs-titre'
+      document.querySelector('.cal-coque-avance').appendChild(titre)
+      await waitFor(() => expect(amenes).toContain('cdoc-docs-titre'))
+    } finally { Element.prototype.scrollIntoView = avant }
   })
 
   it('ACAL2076 — jumeau : Expert à l’étape Toit, l’ordre reste Toit, Pose, onglets', () => {
@@ -368,6 +405,23 @@ describe('Lot 49 — la coque publie le placement au téléphone', () => {
     expect(t.coque.hasAttribute('data-pl-trop-petit')).toBe(false) // Lot 52 : jamais à 390 × 664
   })
 
+  it('ACAL1347 — pendant un glissé, les textes du geste et un attribut réécrit à l’identique ne remesurent rien ; un état qui change, si', async () => {
+    telephone(true)
+    const t = monterCoque()
+    const bulle = Object.assign(document.createElement('div'), { id: 'rp9-glisse-cause', hidden: true })
+    const autre = Object.assign(document.createElement('div'), { hidden: true })
+    t.scene.append(bulle, autre)
+    const image = () => act(() => new Promise((fini) => { requestAnimationFrame(() => requestAnimationFrame(fini)) }))
+    await image()
+    const lire = vi.spyOn(t.scene, 'getBoundingClientRect')
+    for (let i = 0; i < 5; i += 1) { autre.hidden = true; bulle.hidden = false; bulle.textContent = `Ici : rive ${i} cm`; bulle.hidden = true }
+    await image()
+    expect(lire).not.toHaveBeenCalled()
+    autre.hidden = false
+    await image()
+    expect(lire).toHaveBeenCalled()
+  })
+
   it('390 × 664 avec brouillon (128 px) : la pastille cède sa bande (0 px), les chiffres sont masqués, la barre reste', () => {
     telephone(true)
     const t = monterCoque({ brouillon: true })
@@ -558,6 +612,23 @@ describe('Lot 49 — margesCouvertes lit la zone libre publiée par le placement
     const m = margesCouvertes(document)
     expect(m.haut).toBe(100 + 122 - 144)
     expect(m.bas).toBe(586 - (100 + 318))
+  })
+  it('L93G-24 — étape Toit : les coins se cadrent à gauche de « + / − » et à droite de « Plein écran » ; hors de la bande libre ou à une autre étape, rien', () => {
+    // Boîtes relevées à 390 × 844 en Expert : carte 480-780, zoom 328-374, « Plein écran » 12-56.
+    const marges = (etape, hautZoom = 496, xPlein = 12) => {
+      document.body.innerHTML = `<div class="cal-coque" data-pl="1" data-pl-libre="52,581" data-etape="${etape}"><div id="rp9-studio-scene"><div id="rp9-map"></div>
+        <button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div></div>`
+      boite(document.getElementById('rp9-studio-scene'), [0, 100, 390, 780])
+      boite(document.getElementById('rp9-map'), [0, 480, 390, 780])
+      boite(document.querySelector('.cal-carte-plein-ecran'), [xPlein, 552, xPlein + 44, 596])
+      boite(document.querySelector('.maplibregl-ctrl-top-right'), [328, hautZoom, 374, hautZoom + 196])
+      const { gauche, droite } = margesCouvertes(document)
+      return { gauche, droite }
+    }
+    expect(marges('panneaux')).toEqual({ gauche: 0, droite: 0 })
+    expect(marges('toit')).toEqual({ gauche: 56 + 8, droite: 390 - 328 + 8 })
+    expect(marges('toit', 690)).toEqual({ gauche: 64, droite: 0 })
+    expect(marges('toit', 496, 334), 'Guidé : tous les boutons à droite, la cote du bord gauche reste entière').toEqual({ gauche: 28, droite: 70 })
   })
 })
 
@@ -1587,6 +1658,34 @@ describe('M4 — au doigt, les liens et le résumé de la carte reçoivent le to
   })
 })
 
+describe('ACAL2181 (L94) — la barre du haut à 1280 px', () => {
+  // jsdom ignore les requêtes de média : les règles qu'une requête porte sont posées telles quelles, puis lues sur l'écran rendu.
+  const poser = (requete) => {
+    const css = FEUILLE_COQUE()
+    const debut = css.indexOf(`@media ${requete} {\n`)
+    expect(debut).toBeGreaterThan(-1)
+    const style = document.createElement('style')
+    style.textContent = css.slice(css.indexOf('{', debut) + 1, css.indexOf('\n}', debut))
+    document.head.appendChild(style)
+    return style
+  }
+  it('l’état garde la largeur du bouton qu’il remplace ; le motif se lit par son début, la suite reste lue', () => {
+    const styles = [poser('(min-width: 1024px) and (pointer: fine)'), poser('(min-width: 1024px) and (max-width: 1359px)')]
+    const phrase = 'Aucun panneau posé : posez des panneaux à l’étape « Panneaux », puis générez le devis.'
+    render(<MemoryRouter><div className="cal-coque"><BarreProjet retour={{ to: '/calepinage', libelle: 'Calepinages' }} titre="Villa" onExpert={() => {}} onDevis={() => {}}
+      refusDevis={phrase} enregistrement={<BarreEnregistrement enregistreLe="2026-12-28T07:40:00Z" libelle="Enregistrer le calepinage" onEnregistrer={() => {}} />} /></div></MemoryRouter>)
+    expect(getComputedStyle(screen.getByTestId('cal-enregistrer-calepinage')).minWidth).toBe('11.75rem')
+    // L94 (N5) — un calcul d'un autre jour est plus long que la case : il passe à la ligne, il n'élargit pas la case.
+    const etat = screen.getByTestId('cal-etat-enregistrement')
+    expect([getComputedStyle(etat.parentElement).maxWidth, getComputedStyle(etat).whiteSpace]).toEqual(['11.75rem', 'normal'])
+    const motif = screen.getByTestId('cal-devis-refus-connu-haut')
+    expect(motif).toHaveTextContent(phrase)
+    expect(motif.firstChild.textContent).toBe('Aucun panneau posé')
+    expect(getComputedStyle(motif.querySelector('.cal-barre-motif-suite')).position).toBe('absolute')
+    styles.forEach((style) => style.remove())
+  })
+})
+
 describe('M5 — couché, la bulle d’état laisse les boutons de zoom de la carte libres', () => {
   it('« Les panneaux » et « Le toit » panneau replié : la bulle s’arrête avant la colonne du zoom', () => {
     const css = readFileSync(`${globalThis.process.cwd()}/src/styles/calepinage/56-coque-responsive.css`, 'utf8')
@@ -1792,5 +1891,84 @@ describe('ACAL1346 — au téléphone, la carte garde sa place sous le doigt qua
       fireEvent.pointerDown(container.querySelector('nav'))
       expect(corps.style.marginTop).toBe('')
     } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L94 (ACAL2166 c4) — au bureau, la carte garde sa place pendant le tracé quand une alerte s’en va', () => {
+  it('68 px rendus en marge entre deux coins ; l’appui sur le rail ne la rend pas, le clic si ; le contour fermé la rend aussi', async () => {
+    const [avantRO, avantMQ] = [globalThis.ResizeObserver, window.matchMedia]
+    const rappels = []
+    globalThis.ResizeObserver = class { constructor(f) { rappels.push(f) } observe() {} unobserve() {} disconnect() {} }
+    window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+    try {
+      const { container } = render(
+        <div className="cal-coque" data-expert="1"><BandeauAlertes><p>Calcul de la conception du lead en cours.</p></BandeauAlertes>
+          <div className="cal-coque-corps"><nav /><div id="rp9-studio-scene"><canvas /><p id="rp9-etat-vide" /></div></div></div>)
+      const corps = container.querySelector('.cal-coque-corps')
+      let haut = 156
+      corps.getBoundingClientRect = () => ({ top: haut + (parseFloat(corps.style.marginTop) || 0) })
+      const bouge = (px) => { haut = px; rappels.forEach((f) => f([])); return corps.style.marginTop }
+      expect(bouge(88), 'personne ne trace : rien n’est tenu').toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      fireEvent.pointerDown(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('68px')
+      fireEvent.click(container.querySelector('nav'))
+      expect(corps.style.marginTop).toBe('')
+      bouge(156)
+      fireEvent.pointerDown(container.querySelector('canvas'))
+      expect(bouge(88)).toBe('68px')
+      container.querySelector('#rp9-etat-vide').hidden = true
+      await waitFor(() => expect(corps.style.marginTop).toBe(''))
+    } finally { globalThis.ResizeObserver = avantRO; window.matchMedia = avantMQ }
+  })
+})
+
+describe('L94 (V3, ACAL935) — une quantité tapée à la main se corrige dans le devis', () => {
+  const refus = (detail) => ({ statut: 'brouillon', changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } })
+  const rendre = (apercu) => render(<MemoryRouter><ApercuResync apercu={apercu} calepinageId={7} devisId={42} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
+  it('le lien ouvre le devis en modification sur la ligne nommée par le refus, jamais l’étape Électrique', () => {
+    rendre(refus("Ce devis chiffre 10 panneaux, le calepinage en pose 23. La quantité de « Panneau d'essai 710 W » a été saisie à la main."))
+    const lien = screen.getByTestId('cal-devis-resync-regler')
+    expect(lien).toHaveTextContent('Corriger la quantité dans le devis')
+    expect(lien).toHaveAttribute('href', `/ventes/devis/nouveau?edit=42&ligne=${encodeURIComponent("Panneau d'essai 710 W")}`)
+  })
+  it('aucune ligne nommée : le devis seul', () => {
+    rendre(refus('Ce devis chiffre 10 panneaux.'))
+    expect(screen.getByTestId('cal-devis-resync-regler')).toHaveAttribute('href', '/ventes/devis/nouveau?edit=42')
+  })
+})
+
+describe('L94 (W4, L93G-24) — en Expert, le toit se cadre entre les boutons des deux bords de la carte', () => {
+  // Boîtes relevées à 1440 × 900 : carte 108-1024, boussole 120-168, « Plein écran » 120-164, zoom 962-1008.
+  const monter = (expert, largeur = 916) => {
+    document.body.innerHTML = `<div class="cal-coque" data-expert="${expert}"><div id="rp9-map"></div><div id="rp9-compass"></div>`
+      + '<button class="cal-carte-plein-ecran"></button><div class="maplibregl-ctrl-top-right"></div></div>'
+    const poser = (sel, left, top, width, height) => { document.querySelector(sel).getBoundingClientRect = () => ({ left, top, width, height, right: left + width, bottom: top + height }) }
+    poser('#rp9-map', 108, 316, largeur, 516)
+    poser('#rp9-compass', 120, 329, 48, 48)
+    poser('.cal-carte-plein-ecran', 120, 389, 44, 44)
+    poser('.maplibregl-ctrl-top-right', 962, 333, 46, 196)
+    const { gauche, droite } = margesCouvertes(document)
+    return { gauche, droite }
+  }
+  afterEach(() => { document.body.innerHTML = '' })
+  it('marge gauche au-delà de la boussole, marge droite avant le zoom ; en Guidé et au téléphone, rien ne change', () => {
+    expect(monter('1')).toEqual({ gauche: 168 - 108 + 8, droite: 1024 - 962 + 8 })
+    expect(monter('0')).toEqual({ gauche: 0, droite: 0 })
+    expect(monter('1', 390)).toEqual({ gauche: 0, droite: 0 })
+    expect(monter('1', 756).gauche, 'carte de 756 px, fenêtre de 1280').toBe(68)
+  })
+})
+
+describe('L93F-7 (ACAL935) — devis envoyé à quantité tapée : le refus se lit seul, sans annoncer de version', () => {
+  it('le refus nomme « Quantité », aucun bouton « Créer la version »', () => {
+    const detail = 'Ce devis chiffre 10 panneaux, le calepinage en pose 12 : corrigez le champ « Quantité ».'
+    const apercu = { statut: 'envoye', reference: 'DEV-1', version_creee: null, changements: [], refus_confirmation: { code: 'quantite_a_corriger', detail, bloquants: [], derogation_possible: false } }
+    render(<MemoryRouter><ApercuResync apercu={apercu} onConfirmer={() => {}} onAnnuler={() => {}} /></MemoryRouter>)
+    expect(screen.getByTestId('cal-devis-resync-statut')).toHaveTextContent('Devis DEV-1 — Ce devis a déjà été envoyé : il ne change pas, et aucune version ne sera créée.')
+    expect(screen.getByTestId('cal-devis-resync-refus')).toHaveTextContent('« Quantité »')
+    expect(screen.queryByTestId('cal-devis-resync-confirmer')).toBeNull()
   })
 })

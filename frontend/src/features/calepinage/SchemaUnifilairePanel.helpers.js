@@ -320,6 +320,22 @@ export function planDepuisDocument(doc, libelles = {}) {
   }, TEXTES, 'fr')
 }
 
+/** ACAL1806 — l'atelier écrit le RÔLE de chaque organe (« protège de la foudre »), comme la maquette ; le calibre servi reste
+    porté par `calibre` (survol) et par le schéma détaillé. La fiche devis, elle, garde les calibres écrits. */
+export function avecRoles(plan) {
+  if (!plan) return plan
+  const dire = (organes) => organes.map((o) => {
+    const famille = String(o.clef ?? '').split('#')[0]
+    const role = famille === 'organe_dc' ? '' : TEXTES.organes[famille]?.role // organe ajouté par la société : pas de rôle dans la maquette
+    return role && o.detail !== role ? { ...o, detail: role, calibre: o.detail } : o
+  })
+  return {
+    ...plan,
+    coffretDc: plan.coffretDc?.organes ? { ...plan.coffretDc, organes: dire(plan.coffretDc.organes) } : plan.coffretDc,
+    blocsAc: plan.blocsAc.map((b) => (b.organes ? { ...b, organes: dire(b.organes) } : b)),
+  }
+}
+
 const date = (iso) => new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: fuseauMaroc(iso) })
 const lisible = (iso) => typeof iso === 'string' && !Number.isNaN(Date.parse(iso))
 

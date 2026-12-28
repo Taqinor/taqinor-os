@@ -10,6 +10,7 @@
 import { anneauPosableParArete } from '../../lib/estimatorBrainV7'; // ACAL1504
 import { supplementsParArete } from '../../lib/roofSetbackEdge'; // ACAL1504
 import { factureCarteDe } from './factureCarte'; // ACAL1505
+import { balayageLong, balayerParTranches } from './balayageParTranches'; // L94 (Q6)
 import {
   CIBLES_OPTIMISATION,
   fineGridMatrixV6,
@@ -58,6 +59,8 @@ export interface MatrixDeps {
   /** Demande croisée (balayage) — dégagements par obstacle (PV61) et retraits saisis (PV63), comme `buildMatrix`. */
   obstructionClearances?: () => number[] | undefined;
   setbacksOf?: () => PerimeterSetbacks | undefined;
+  /** L94 (Q6) — un grand toit finit son balayage APRÈS le rendu : la carte de l'optimum et les variantes se peignent alors. */
+  apresBalayage?: () => void;
 }
 
 export interface Matrix {
@@ -329,14 +332,40 @@ export function createMatrix(ctx: Ctx, deps: MatrixDeps): Matrix {
     // ACAL1505 — cible du balayage = facture saisie, sinon celle du lead (mode calepinage : aucun champ `rp9-bill`).
     // un autre toit : la pose automatique n'est pas encore résolue (`typeof` : jamais un événement pris pour un nombre)
     ctx.poseAuto = typeof poseDuMemeToit === 'number' ? poseDuMemeToit : undefined;
-    ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
-      yieldFn: matrixYieldFn,
-      ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
-      optimisation: choixOptimisationCourant(),
-      moduleWatt: wattDuModuleChoisi(), // ACAL1514 — un seul chiffre par valeur : le kWc du tableau suit le module de l'en-tête
-      neededPanelsPose: ctx.neededPanels, // ACAL1918 — le nombre annoncé est celui que la pose affiche au clic
+    const calculer = () => {
+      ctx.matrixResult = fineGridMatrixV6(ring, ctx.centroidLat, factureCarteDe(monthlyBill(), ctx.opts?.factureMensuelleMad), obstructionRings(), {
+        yieldFn: matrixYieldFn,
+        ...toitDuBalayage(), // demande croisée — le même toit que buildMatrix et le solveur vivant
+        optimisation: choixOptimisationCourant(),
+        moduleWatt: wattDuModuleChoisi(), // ACAL1514 — un seul chiffre par valeur : le kWc du tableau suit le module de l'en-tête
+        neededPanelsPose: ctx.neededPanels, // ACAL1918 — le nombre annoncé est celui que la pose affiche au clic
+      });
+      paintComparison();
+    };
+    // L94 (Q6) — un grand toit : la comparaison se fait par tranches, l'écran reste utilisable et le tableau dit qu'elle est en cours.
+    const jeton = ++balayage;
+    const toit = [ring, ctx.centroidLat, obstructionRings(), toitDuBalayage()] as const;
+    if (!balayageLong(...toit)) { calculer(); return; }
+    ctx.matrixResult = null;
+    direEnCours();
+    const cle = JSON.stringify(ring);
+    const encore = () => jeton === balayage && !ctx.matrixResult && ctx.closed && ctx.roofType === 'flat' && JSON.stringify(anneauPose()) === cle;
+    void balayerParTranches(encore, ...toit).then((fini) => {
+      if (!fini) return;
+      calculer();
+      accorderRecommandee(ctx);
+      deps.apresBalayage?.();
     });
-    paintComparison();
+  }
+  let balayage = 0;
+
+  function direEnCours() {
+    const tbody = $('rp9-compare');
+    if (tbody) tbody.innerHTML = '<tr><td colspan="99" role="status">Comparaison des poses en cours…</td></tr>';
+    const cadre = $('rp9-compare-wrap');
+    if (cadre) cadre.hidden = false;
+    const optimum = $('rp9-optimum-card');
+    if (optimum) optimum.hidden = true; // jamais l'optimum d'un autre contour
   }
 
   // Bascule de tri (clic sur en-tête) : même colonne → inverse le sens, sinon nouvelle

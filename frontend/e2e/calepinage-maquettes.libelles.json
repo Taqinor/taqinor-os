@@ -95,13 +95,11 @@
       "Enregistré à",
       "Puissance",
       "Production · estimation",
-      "De la facture",
       "Zoomer",
       "Dézoomer",
       "Plein écran",
       "Remettre le nord en haut",
       "Ensoleillement de chaque panneau",
-      "ombragé",
       "plein soleil",
       "Soleil",
       "Lire la journée",
@@ -115,7 +113,6 @@
       "Couvrir la facture",
       "Recommandé",
       "Le plus de panneaux",
-      "dépasse la consommation",
       "Sens de pose",
       "Portrait",
       "Paysage",
@@ -138,6 +135,18 @@
       {
         "libelle": "les retirer coûte peu de production",
         "raison": "Dépend de l’état : le bloc n’existe que si des panneaux reçoivent moins de soleil que le seuil de la société (l’ombre de la cheminée dans la maquette) ; le banc n’a pas posé de panneau à l’ombre."
+      },
+      {
+        "libelle": "De la facture",
+        "raison": "Accepté (D-ACAL-204) : le quatrième chiffre est « De la consommation »."
+      },
+      {
+        "libelle": "ombragé",
+        "raison": "Remplacé (reprise d’ACAL1829, commit 28405e003e) : « 60 % ombragé » inversait le sens d’un accès de 60 % ; la borne chiffrée dit « accès solaire N % ». Sans valeur servie, « Ombragé » reste écrit."
+      },
+      {
+        "libelle": "dépasse la consommation",
+        "raison": "Dépend des données : écrit quand la pose simulée produit plus que la consommation servie ; sinon la part (« ≈ 53 % de la consommation »)."
       }
     ]
   },
@@ -169,17 +178,11 @@
       "Outils du raccordement",
       "Raccorder automatiquement",
       "Modifier une chaîne",
-      "Déplacer l'onduleur",
       "Étape 3 sur 5",
       "Le raccordement",
       "Prêt à envoyer ?",
-      "Pente du toit à confirmer",
       "Régler",
       "Contrôles",
-      "Tension par temps froid",
-      "Panneaux pour l’onduleur",
-      "Câbles",
-      "Protections",
       "Schéma électrique",
       "Dessiné tout seul à partir du raccordement",
       "Voir",
@@ -189,6 +192,30 @@
       {
         "libelle": "Comparer avec",
         "raison": "Dépend de l’état : la comparaison n’existe que si le catalogue de la pile offre d’autres onduleurs à comparer (le chiffre « 2 autres » est une donnée)."
+      },
+      {
+        "libelle": "Pente du toit à confirmer",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Pentes et faces confirmées ». Le banc a d’autres points à régler avant lui ; la carte montre le premier."
+      },
+      {
+        "libelle": "Déplacer l'onduleur",
+        "raison": "Dépend de l’état (D-ACAL-70) : le bouton dit « Placer l’onduleur » tant qu’aucune position n’est enregistrée, « Déplacer l’onduleur » ensuite ; le banc n’en place pas."
+      },
+      {
+        "libelle": "Tension par temps froid",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Tension des chaînes par grand froid »."
+      },
+      {
+        "libelle": "Panneaux pour l’onduleur",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Puissance des panneaux face à l’onduleur »."
+      },
+      {
+        "libelle": "Câbles",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Chutes de tension des câbles »."
+      },
+      {
+        "libelle": "Protections",
+        "raison": "Le nom du contrôle vient du serveur, l’écran l’affiche tel quel : « Terre et protections »."
       }
     ]
   },
@@ -224,7 +251,6 @@
       "Coffret côté réseau",
       "Disjoncteur",
       "calibre : note de calcul",
-      "Compteur",
       "Réseau du distributeur",
       "Terre : coffrets, onduleur et structure",
       "Étape 3 sur 5",
@@ -245,7 +271,12 @@
       "Télécharger (PDF)",
       "DXF"
     ],
-    "acceptes_absents": []
+    "acceptes_absents": [
+      {
+        "libelle": "Compteur",
+        "raison": "Le nom du bloc vient du serveur (`compteur_production.titre`) : « Compteur de production », le compteur du distributeur étant dessiné à part. Sans côté réseau calculé, « Compteur » est écrit."
+      }
+    ]
   },
   "Resultats": {
     "etat_ancre": "Du soleil au réseau",
@@ -619,17 +650,13 @@
       "Envoyer le lien",
       "Votre toit produirait",
       "panneaux",
-      "Les montants figurent dans le devis",
       "Glissez pour tourner autour",
       "Soleil",
       "Hiver",
-      "Été"
+      "Été",
+      "Estimation"
     ],
     "acceptes_absents": [
-      {
-        "libelle": "Estimation",
-        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
-      },
       {
         "libelle": "kWh par an",
         "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
@@ -641,6 +668,10 @@
       {
         "libelle": "Estimation pour une année moyenne à",
         "raison": "Mots actuels gardés (D-ACAL-382) : « Simulée sur votre toit pour une année moyenne à … »."
+      },
+      {
+        "libelle": "Les montants figurent dans le devis",
+        "raison": "Dépend de l’état : la phrase n’existe qu’avec un devis lié (ACAL1314 — sans devis, elle renverrait à un devis qui n’existe pas) ; le banc n’en a pas."
       }
     ]
   },
@@ -759,14 +790,10 @@
       "Hiver",
       "Été",
       "panneaux",
-      "Les montants figurent dans le devis",
-      "Envoyer le lien"
+      "Envoyer le lien",
+      "Estimation"
     ],
     "acceptes_absents": [
-      {
-        "libelle": "Estimation",
-        "raison": "Mots actuels gardés (D-ACAL-382) : « Simulation à jour » quand la simulation l’est, « Estimation de la pose » sinon."
-      },
       {
         "libelle": "kWh par an",
         "raison": "Mots actuels gardés (D-ACAL-382) : « kWh la première année »."
@@ -782,6 +809,10 @@
       {
         "libelle": "Retour au relevé",
         "raison": "Dépend de la provenance : ouvert depuis le relevé, le bouton dit « Retour au relevé » ; depuis l’atelier, « Retour à l’atelier »."
+      },
+      {
+        "libelle": "Les montants figurent dans le devis",
+        "raison": "Dépend de l’état : la phrase n’existe qu’avec un devis lié (ACAL1314 — sans devis, elle renverrait à un devis qui n’existe pas) ; le banc n’en a pas."
       }
     ]
   }

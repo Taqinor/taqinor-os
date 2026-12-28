@@ -110,6 +110,31 @@ describe('FicheDevisParId — écran de détail d’un devis', () => {
     expect(screen.queryByTestId('calepinage-non-reprise')).toBeNull()
   })
 
+  it('L93F-16 — la production du devis se lit sur sa page, une par option', async () => {
+    const lue = async (variante) => {
+      cleanup()
+      ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ calepinage: contratCalepinage[variante].calepinage }) })
+      rendre()
+      await screen.findByTestId('lien-calepinage')
+      return screen.queryByTestId('devis-production')?.textContent.replace(/\s/g, ' ') ?? null
+    }
+    expect(await lue('exemple')).toBe('Production estimée : 10 289 kWh par an')
+    expect(await lue('exemple_partiel')).toBe('Production estimée : 10 289 kWh par an sans batterie, 5 581 avec')
+    expect(await lue('exemple_inconnu')).toBeNull()
+  })
+
+  it('ACAL2148 — l’option avec batterie garde le calcul du devis : la page le dit, et se tait sinon', async () => {
+    const { calepinage } = contratCalepinage.exemple_partiel
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ calepinage }) })
+    rendre()
+    expect((await screen.findByTestId('calepinage-origine-batterie')).textContent).toBe(calepinage.origine_batterie)
+    cleanup()
+    ventesApi.getDevisById.mockResolvedValue({ data: devisServi({ calepinage: contratCalepinage.exemple.calepinage }) })
+    rendre()
+    expect(await screen.findByTestId('lien-calepinage')).toBeTruthy()
+    expect(screen.queryByTestId('calepinage-origine-batterie')).toBeNull()
+  })
+
   it('réutilise la liste des devis restreinte à CE devis : ses actions, sans charger la liste', async () => {
     ventesApi.getDevisById.mockResolvedValue({ data: devisServi() })
     const { store } = rendre()

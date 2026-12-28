@@ -9,8 +9,8 @@ import { createZones } from './zones';
 type Fenetre = JSDOM['window'];
 
 /** Ouvre la boîte sur `areas[0]`. `preparer` agit sur la fenêtre avant le montage ;
- *  `fermer` rend le `document` global d'avant. */
-export function ouvrirBoiteReport(areas: AreaRecord[], preparer?: (fen: Fenetre) => void) {
+ *  `enPlus` complète le contexte de l'atelier ; `fermer` rend le `document` global d'avant. */
+export function ouvrirBoiteReport(areas: AreaRecord[], preparer?: (fen: Fenetre) => void, enPlus: object = {}) {
   const fen = new JSDOM('<!doctype html><body><ul id="l"></ul><div id="w"></div></body>').window;
   const g = globalThis as unknown as { document?: Document };
   const avant = g.document;
@@ -19,7 +19,7 @@ export function ouvrirBoiteReport(areas: AreaRecord[], preparer?: (fen: Fenetre)
   try {
     preparer?.(fen);
     const dom = { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') };
-    const ctx = { ...ctxDeBase(areas), activeArea: () => areas[0], closed: true, dom } as unknown as Ctx;
+    const ctx = { ...ctxDeBase(areas), activeArea: () => areas[0], closed: true, dom, ...enPlus } as unknown as Ctx;
     createZones(ctx, { redrawTrace: vi.fn(), redrawObstacles: vi.fn(), recalc: vi.fn(), setStatus: vi.fn(), selectArea: vi.fn() });
     const bouton = fen.document.createElement('button');
     bouton.dataset.areaReport = areas[0].id;

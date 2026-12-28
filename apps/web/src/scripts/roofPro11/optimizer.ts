@@ -109,7 +109,7 @@ import { $, celluleEconomies, fmt, fmtKwc, fmtKwcCourt, fmtMad, renommerDt } fro
 import { motPanneaux, texteProductionDuPan, rejugerChiffrage, phraseBatterieNonLivrable, peindreTotalProduction, kwcAffiche, besoinDeLaFacture, estPompage, estLePlus, noteLePlus, peindreChampBesoin, productionSansServie, raisonSansValeur, valeursGardees, compteDevis, couvertureServie, consommationServie, phraseSurplus, peindreBande, phraseTaillesDuChiffrage, productionServie, p50ADate, quiDuDevis, suiteAuDevis, texteEconomie, texteSurDevis, cibleDeLAtelier, type CibleAtelier, phraseTiennent, texteProductionServie } from './affichageErp'; import { cePanEstLeSite, peindrePhraseTailles, suiteCouverture } from './tailleConception'; // R2-13/16/17, ACAL2022, T4-X9-007
 import { type CardData, type ChiffrageAtelier, type RenderConfigOpts, type RenderSceneFn } from './types'; import { obstaclesDuPan } from './obstacleHorsToit'; // D-ACAL-317
 import { type Ctx } from './context';
-import { besoinAutoRelu } from './cible'; // ACAL367
+import { besoinAutoRelu } from './cible'; import { balayerParTranches } from './balayageParTranches'; // ACAL367 ; L94 (Q6)
 import { lignesSensDePose, afficherSensDePose, marquerSensDePose } from './orientationOmbre'; // ACAL552
 import { grilleSansEcartes } from './grilleRetenue'; // lot 13 (seuil) — la pose rognée est rendue, mémorisée et exportée telle que dessinée
 import { maxDuSolveur, panneauxDeCouverture, phraseCouvertureMax, type MaxDuToit } from './cibleProduction'; // ACAL547, ACAL1903, ACAL1505
@@ -1740,7 +1740,8 @@ export function createOptimizer(ctx: Ctx, deps: OptimizerDeps): Optimizer {
     const roofAz = roofDominantAzimuthDeg(ring);
     // Phase 1 — GROSSIÈRE : tous les aspects, inclinaisons grossières → la base.
     await Promise.all(pvgisCoarsePairs(ctx.centroidLat, roofAz).map((p) => v4SpecificYield(p.tiltDeg, p.aspect)));
-    if (token !== matrixToken) return; // un tracé/réglage plus récent a pris la main
+    // un tracé/réglage plus récent a pris la main ; L94 (Q6) — un grand toit finit de se paver par tranches (le même calcul que `matrix.ts`, jamais deux fois)
+    if (token !== matrixToken || !await balayerParTranches(() => token === matrixToken, anneauPosableParArete(ring, retraitsParArete()), ctx.centroidLat, obstructionRings(), { overhangM: ctx.overhangM, obstructionClearancesM: obstructionClearances(), setbacksM: keepSetbacks() })) return;
     buildMatrix(ring, bill);
     // Phase 2 — FINE : on raffine la grille fine complète autour de l'aspect gagnant.
     const refine = pvgisRefinePairs(ctx.centroidLat, roofAz, ctx.matrixResult ? ctx.matrixResult.winner.aspect : 0);

@@ -410,6 +410,8 @@ export default function ResultatIncomplet({ calepinageId, data, parcours = null,
                 {societe === champs.length && societe === compte.pertes
                   ? `${societe} ${societe > 1 ? 'réglages vides' : 'réglage vide'}`
                   : seule && causeSeule && champs.length === 0 ? '1 à régler'
+                    // L94 (T5) — le geste est « Choisir le panneau » : une chose à faire, pas « 1 valeur vide » à côté de deux valeurs nommées.
+                    : compte.geste?.libelle === 'Choisir le panneau' ? `${compte.pertes} à régler`
                     : (champs.length === 0 || champs.length === compte.pertes) && champs.every((l) => !l.motif) ? `${compte.pertes} valeur${compte.pertes > 1 ? 's vides' : ' vide'}`
                     : `${compte.pertes} à renseigner`}
               </span>

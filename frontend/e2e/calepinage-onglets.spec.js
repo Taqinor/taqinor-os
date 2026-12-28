@@ -26,7 +26,7 @@ import { expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { testSessionFraiche as test, uniq, gotoLeads, createLead } from './helpers'
+import { testSessionFraiche as test, uniq, gotoLeads, createLead, lireJson, poserToitParApi, repondreEnModifiant } from './helpers'
 import { passerEnExpert } from './calepinage-bandeau'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -241,4 +241,150 @@ test('ACAL80: ouvrir l’atelier ne demande jamais /api/roof-yield et ne logue a
     erreursConsole.filter((t) => /roof-yield|\b405\b/.test(t)),
     'erreur(s) console liées au point de rendement',
   ).toEqual([])
+})
+
+// ACAL2181 (L93G-20, L93G-21) — le motif du devis arrive une à huit secondes après le bandeau, et le bouton change de libellé quand le
+// devis lié est lu : un clic commencé avant tombait à côté. Chaque position est relevée à CHAQUE image, du premier affichage au clic compris.
+test('ACAL2181 : le motif ne déplace pas Guidé | Expert', async ({ page }) => {
+  test.setTimeout(180_000)
+  const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
+  const dossier = async (nom) => creer(`${API}/calepinages/`,
+    { lead: await creer('/api/django/crm/leads/', { nom: uniq(nom), ville: 'Casablanca' }), nom: uniq(nom) })
+  const vide = await dossier('ACAL2181 vide')
+  // Le clic commencé AVANT le motif : la lecture du calepinage sans panneau (`GET calepinages/<id>/`, qui amène « devis refusé ») est
+  // retenue ; appui sur « Expert », arrivée du motif, relâchement au même point.
+  for (const largeur of [1440, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 })
+    let liberer
+    const retenue = new Promise((fini) => { liberer = fini })
+    let retenues = 0
+    const detail = `**${API}/calepinages/${vide}/`
+    await page.route(detail, async (route) => { retenues += 1; await retenue; await route.continue() })
+    await page.goto(`/calepinage/${vide}`)
+    const barre = page.getByTestId('cal-barre-projet')
+    const expert = barre.getByRole('button', { name: 'Expert' })
+    const motif = barre.getByTestId('cal-devis-refus-connu-haut')
+    await expect(expert).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => retenues, 'lecture du calepinage retenue').toBeGreaterThan(0)
+    await expect(motif).toHaveCount(0)
+    const avant = await expert.boundingBox()
+    await page.mouse.move(avant.x + avant.width / 2, avant.y + avant.height / 2)
+    await page.mouse.down()
+    liberer()
+    await expect(motif).toBeVisible({ timeout: 60_000 })
+    const apres = await expert.boundingBox()
+    await page.mouse.up()
+    expect(Math.abs(apres.x - avant.x), `« Expert » à ${largeur} px : ${Math.round(avant.x)} avant le motif, ${Math.round(apres.x)} après`).toBeLessThanOrEqual(1)
+    await expect(page.locator('.cal-coque[data-expert="1"]'), 'le clic commencé avant le motif passe en Expert').toBeVisible()
+    await barre.getByRole('button', { name: 'Guidé' }).click()
+    await page.unroute(detail)
+  }
+  const pose = await dossier('ACAL2181 posé')
+  await poserToitParApi(page.request, pose, { simple: true })
+  await page.addInitScript(() => {
+    window.__places = {}
+    const noter = (nom, el) => {
+      if (!el) return
+      const { left, width } = el.getBoundingClientRect()
+      const place = `${Math.round(left)}+${Math.round(width)}`
+      const vues = (window.__places[nom] ??= [])
+      if (width > 0 && !vues.includes(place)) vues.push(place)
+    }
+    const relever = () => {
+      const barre = document.querySelector('[data-testid="cal-barre-projet"]')
+      for (const b of barre?.querySelectorAll('.cal-segmente > button') ?? []) noter(b.textContent, b)
+      noter('devis', barre?.querySelector('.cal-bouton-devis'))
+      requestAnimationFrame(relever)
+    }
+    requestAnimationFrame(relever)
+  })
+  // Le dossier posé porte un devis brouillon : « Générer le devis » devient « Resynchroniser le devis » en cours de chargement.
+  await page.route(`**${API}/calepinages/${pose}/design-context/`, (route) => repondreEnModifiant(route, (corps) => ({
+    ...corps, calepinage: { ...corps.calepinage, devis_lie: { id: 1, reference: 'DEV-ACAL2181', statut: 'brouillon', version: 1 } },
+  })))
+  for (const largeur of [1440, 1280]) {
+    await page.setViewportSize({ width: largeur, height: 900 })
+    for (const [id, signe] of [[vide, 'cal-devis-refus-connu-haut'], [pose, 'Resynchroniser le devis']]) {
+      await page.goto(`/calepinage/${id}`)
+      const barre = page.getByTestId('cal-barre-projet')
+      await expect(signe === 'cal-devis-refus-connu-haut' ? barre.getByTestId(signe)
+        : barre.locator('.cal-bouton-devis', { hasText: signe })).toBeVisible({ timeout: 60_000 })
+      await barre.getByRole('button', { name: 'Expert' }).click()
+      await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible()
+      const places = await page.evaluate(() => window.__places)
+      expect(Object.fromEntries(Object.entries(places).map(([nom, vues]) => [nom, vues.length])),
+        `${largeur} px, dossier ${id === vide ? 'sans panneau' : 'posé'} : ${JSON.stringify(places)}`).toEqual({ Guidé: 1, Expert: 1, devis: 1 })
+      await barre.getByRole('button', { name: 'Guidé' }).click()
+    }
+  }
+})
+
+// L94 (M1, T4) — ACAL1835 / ACAL1833 : un avis ne pousse ni le rail ni le panneau (ils descendaient de 68 à 104 px, « Sens de pose » coupé), et
+// à l'étape Résultats deux alertes tiennent en une ligne (84 px vus).
+test('L94 M1 : un avis se pose au-dessus de la carte, le panneau garde sa place', async ({ page }) => {
+  test.setTimeout(120_000)
+  const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
+  const id = await creer(`${API}/calepinages/`,
+    { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 M1'), ville: 'Casablanca' }), nom: uniq('L94 M1') })
+  await poserToitParApi(page.request, id, { simple: true })
+  const bande = page.locator('.cal-coque-alertes')
+  const boite = async (l) => { const { x, y, width, height } = await l.boundingBox(); return { x: Math.round(x), y: Math.round(y), d: Math.round(x + width), h: Math.round(height) } }
+  for (const [largeur, hauteur, haut] of [[1180, 820, 92], [1440, 900, 88]]) {
+    await page.setViewportSize({ width: largeur, height: hauteur })
+    await page.goto(`/calepinage/${id}`)
+    await page.getByTestId('cal-etape-panneaux').click()
+    await expect(bande).toBeVisible({ timeout: 30_000 }) // « Conception du lead pas encore calculée »
+    const [avis, panneau, rail] = [await boite(bande), await boite(page.locator('.cal-panneau-etape')), await boite(page.getByTestId('cal-rail-etapes'))]
+    expect([panneau.y, rail.y, avis.y], `${largeur} px`).toEqual([haut, haut, haut])
+    expect(avis.x).toBeGreaterThanOrEqual(rail.d)
+    expect(avis.d).toBeLessThanOrEqual(panneau.x)
+    await page.getByTestId('cal-etape-resultats').click()
+    await page.locator('.cal-coque-alertes-contenu').evaluate((c) => {
+      const avisModule = document.createElement('div')
+      avisModule.className = 'cal-alerte-entiere'
+      avisModule.dataset.testid = 'cal-a-regler-module'
+      avisModule.setAttribute('role', 'alert')
+      avisModule.innerHTML = '<p><strong>À régler</strong></p><p>Zone 1 : le module ne figure plus dans le catalogue de la société — choisissez un module de la liste, puis recommencez la pose du toit, ou rechargez le catalogue.</p>'
+      c.append(avisModule)
+    })
+    await expect.poll(async () => (await boite(bande)).h, `Résultats, ${largeur} px`).toBeLessThanOrEqual(44) // « En savoir plus » arrive une image après
+    if (largeur < 1280) continue
+    // Q3 (N2) — l'avis « Le serveur met plus de temps… » (356 × 72, posé par le Toaster) tient dans la bande du pied, à gauche du bouton or.
+    await expect(page.getByTestId('cal-resultats-pied')).toBeVisible({ timeout: 30_000 })
+    const avisLent = await page.evaluate(() => {
+      const liste = document.createElement('ol')
+      Object.assign(liste.dataset, { sonnerToaster: '', yPosition: 'bottom', xPosition: 'right' })
+      liste.style.cssText = 'position:fixed;width:356px;height:72px;margin:0'
+      document.body.append(liste)
+      const { top, right } = liste.getBoundingClientRect()
+      const pied = document.querySelector('[data-testid="cal-resultats-pied"]')
+      return { sousLeContenu: top >= pied.getBoundingClientRect().top - 13, /* le filet de la bande */ avantLeBouton: right <= [...pied.querySelectorAll('button')].at(-1).getBoundingClientRect().left }
+    })
+    expect(avisLent).toEqual({ sousLeContenu: true, avantLeBouton: true })
+  }
+})
+
+// X1 (L93G-26) — la taille interne de la toile changeait quand les chiffres arrivaient après elle (la feuille grandissait) : WebKit n'affiche
+// plus une toile WebGL ainsi redimensionnée. Ici la feuille grandit une fois la carte dessinée.
+test('L94 X1 : « Montrer au client » au téléphone, l’arrivée des chiffres ne change pas la taille de la carte', async ({ page }) => {
+  test.setTimeout(150_000)
+  const creer = async (quoi, corps) => (await lireJson(await page.request.post(quoi, { data: corps }), quoi)).id
+  const id = await creer(`${API}/calepinages/`,
+    { lead: await creer('/api/django/crm/leads/', { nom: uniq('L94 X1'), ville: 'Casablanca' }), nom: uniq('L94 X1') })
+  await poserToitParApi(page.request, id, { simple: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  const toile = page.locator('.maplibregl-canvas')
+  const feuille = page.getByTestId('cal-vue-client')
+  const taille = () => toile.evaluate((c) => `${c.width}x${c.height}`)
+  await page.goto(`/calepinage/${id}/client`)
+  await expect(toile).toBeAttached({ timeout: 60_000 })
+  await expect(page.getByTestId('client-aide-geste')).toBeVisible({ timeout: 60_000 })
+  const avant = await taille()
+  // Une feuille plus haute arrive après la carte : elle monte par-dessus. La feuille réserve 320 px, sa place libre absorbe une partie de
+  // l'ajout (160 px la montaient de 105 px ici, de 39 px ailleurs) : 400 px la mènent toujours à sa hauteur la plus grande.
+  const haut = (await feuille.boundingBox()).y
+  await feuille.evaluate((f) => { const p = document.createElement('p'); p.style.cssText = 'flex:none;height:400px;margin:0'; f.append(p) })
+  await expect.poll(async () => (await feuille.boundingBox()).y).toBeLessThan(haut - 60)
+  await page.evaluate(() => new Promise((fini) => { let n = 0; const image = () => (++n > 40 ? fini() : requestAnimationFrame(image)); image() })) // la carte suit sa boîte en une image
+  expect(await taille()).toBe(avant)
 })

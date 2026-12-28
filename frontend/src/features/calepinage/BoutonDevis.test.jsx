@@ -1948,14 +1948,14 @@ describe('ACAL1320 — l’aperçu avant « Resynchroniser le devis »', () => {
   })
 
   it('lot 69 — verdict bloquant annoncé par l’aperçu : phrase et « Régler » à la place du bouton ; « Annuler » ferme, rien envoyé', async () => {
-    const BLOQUE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_verdict_bloquant')
+    const BLOQUE = exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_verdict_bloquant'); const vue = (Element.prototype.scrollIntoView = vi.fn())
     calepinageApi.calepinages.apercuResync.mockResolvedValue({ data: BLOQUE })
     rendre({ detail: { ...DETAIL, permissions: { ...DETAIL.permissions, peut_deroger: false } } })
     await userEvent.click(await screen.findByTestId('cal-resynchroniser-devis'))
     const carte = await screen.findByTestId('cal-devis-resync-apercu')
     expect(within(carte).getByTestId('cal-devis-resync-refus')).toHaveTextContent(BLOQUE.refus_confirmation.detail)
-    expect(within(carte).getByTestId('cal-devis-resync-regler')).toBeInTheDocument()
-    expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull()
+    expect([within(carte).getByTestId('cal-devis-resync-regler').textContent, vue.mock.contexts.includes(carte)]).toEqual(['Régler dans Électrique', true]) // L94 (V4) — la carte est amenée à l'écran
+    expect(within(carte).queryByTestId('cal-devis-resync-confirmer')).toBeNull(); expect(within(carte).getByTestId('cal-devis-resync-statut')).toHaveTextContent(/rien ne sera écrit/) // L93F-5
     await userEvent.click(within(carte).getByTestId('cal-devis-resync-annuler'))
     expect(screen.queryByTestId('cal-devis-resync-apercu')).toBeNull()
     expect(calepinageApi.calepinages.syncDevis).not.toHaveBeenCalled()
@@ -2267,11 +2267,11 @@ describe('R41-8 — devis lié à jour : l’état se dit, la resynchronisation 
   })
 
   it('pas à jour (absent), ou devis envoyé : le bouton « Resynchroniser le devis » d’avant, sans état « à jour »', () => {
-    rendre({ detail: BROUILLON })
+    rendre({ calepinageId: 4109, detail: BROUILLON }) // liste jamais lue
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toHaveTextContent('Resynchroniser le devis')
     cleanup()
-    rendre({ detail: { ...BROUILLON, devis: { ...BROUILLON.devis, statut: 'envoye' } }, devisAJourId: BROUILLON.devis.id })
+    rendre({ calepinageId: 4110, detail: { ...BROUILLON, devis: { ...BROUILLON.devis, statut: 'envoye' } }, devisAJourId: BROUILLON.devis.id }) // liste jamais lue (L93F-13)
     expect(screen.queryByTestId('cal-devis-a-jour')).toBeNull()
     expect(screen.getByTestId('cal-resynchroniser-devis')).toBeTruthy()
   })
