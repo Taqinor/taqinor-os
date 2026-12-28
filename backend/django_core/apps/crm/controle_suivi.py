@@ -385,6 +385,13 @@ def heure_passee(etape, maintenant):
     return etape.due_at is not None and etape.due_at <= maintenant
 
 
+def anciennete(etape):
+    """SE12 — clé de tri « le plus ancien d'abord » : jour, puis heure (sans
+    heure en dernier dans son jour)."""
+    return (etape.due_date or datetime.date.max, etape.due_at is None,
+            etape.due_at)
+
+
 def jours_de_retard_par_etape(etapes, company, today):
     """``{id d'étape: jours de retard COMPTÉS}`` pour les étapes échues de
     ``etapes`` — LA règle ``_jours_comptes`` (jours ouvrés de la société, hors

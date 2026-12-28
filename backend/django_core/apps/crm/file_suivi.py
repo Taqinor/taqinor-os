@@ -17,7 +17,9 @@ from core.dates import aujourd_hui_local
 
 from . import stages
 from .cadence_plan import ISSUES_CLIENT_JOINT
-from .controle_suivi import etape_echue, etapes_en_retard, heure_passee
+from .controle_suivi import (
+    anciennete, etape_echue, etapes_en_retard, heure_passee,
+)
 from .horaires import CASABLANCA
 from .models import LeadActivity, RelanceEtape
 
@@ -141,3 +143,37 @@ def lire_faits(etapes, company, maintenant, *, en_retard=None):
             e.pk for e in etapes if e.reponse_le and not e.reponse_suivie),
         devis_rouverts=_devis_rouverts(etapes),
         en_retard=frozenset(en_retard))
+
+
+#: Les groupes triés « le plus ancien d'abord ».
+_PAR_ANCIENNETE = frozenset({CLIENT_ATTEND, EN_RETARD})
+
+
+def ranger(etapes, faits, maintenant):
+    """``(groupe, étape)`` dans l'ordre de la file : les groupes, puis le plus
+    ancien d'abord (identifiant à égalité). ``etapes`` arrive triée par
+    ``trier_file_du_jour`` : « Aujourd'hui » et « Dès maintenant » gardent cet
+    ordre-là (le tri est stable)."""
+    rang = {cle: i for i, cle in enumerate(TITRES)}
+    groupees = [(groupe_de(e, faits, maintenant), e) for e in etapes]
+
+    def cle(paire):
+        groupe, etape = paire
+        if groupe in _PAR_ANCIENNETE:
+            return (rang[groupe], anciennete(etape), etape.pk)
+        return (rang[groupe],)
+
+    return sorted(groupees, key=cle)
+
+
+def lire_la_file(qs, serialiser, company, maintenant):
+    """``(lignes servies, [(groupe, étape)])`` de la file ``qs``, rangées. Le
+    retard est celui déjà jugé par le sérialiseur (``overdue``)."""
+    etapes = list(annoter_reponses(qs))
+    lignes = {ligne['id']: ligne
+              for ligne in serialiser(etapes, many=True).data}
+    faits = lire_faits(
+        etapes, company, maintenant,
+        en_retard=[pk for pk, ligne in lignes.items() if ligne['overdue']])
+    rangees = ranger(etapes, faits, maintenant)
+    return [lignes[e.pk] for _, e in rangees], rangees

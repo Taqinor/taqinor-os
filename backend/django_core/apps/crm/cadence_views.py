@@ -9,6 +9,7 @@ l'inverse).
 """
 import logging
 
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import (
     extend_schema, extend_schema_field, extend_schema_view, inline_serializer)
@@ -24,6 +25,7 @@ from .models import LeadActivity, RelanceEtape
 from .serializers_cadence import RelanceEtapeSerializer
 # ``urls.py`` importe la classe d'ici : elle reste visible après son déplacement.
 from .modeles_message_views import MessageTemplateViewSet  # noqa: F401
+from . import file_suivi
 from . import schema_docs as sd
 from .cadence_selectors import STATUTS_SUIVI
 from .controle_suivi import SEGMENTS_ADMIS
@@ -325,8 +327,12 @@ class RelanceEtapeViewSet(ExempleDansLeSuivi, CorpsTexteMixin, TenantMixin, mixi
         lead_id = entier_param(request, 'lead')
         owner = entier_param(request, 'owner')
         exemples, qs = self.touches_listees(lead_id, owner)
-        serializer = self.get_serializer(qs, many=True)
-        payload = {'count': qs.count(), 'results': exemples + serializer.data}
+        if lead_id is None and request.query_params.get('scope') == 'all':
+            lignes, _ = file_suivi.lire_la_file(
+                qs, self.get_serializer, request.user.company, timezone.now())
+        else:
+            lignes = self.get_serializer(qs, many=True).data
+        payload = {'count': len(lignes), 'results': exemples + lignes}
         if 'scope' in request.query_params:
             from .selectors import file_du_cockpit
             # PEM21 — refermée : la fiche d'exemple que ``?lead=`` ouvre ne se

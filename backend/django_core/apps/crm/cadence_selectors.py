@@ -1636,7 +1636,8 @@ def trier_file_du_jour(qs):
        pris avec le client à 10 h reste à 10 h, quelle que soit la priorité du
        dossier de 11 h.
     4. ``ordre`` — le barreau du plan, dernier mot (deux touches du même lead
-       ont la même priorité et le même score).
+       ont la même priorité et le même score), puis l'identifiant : deux
+       lectures rendent la même liste.
 
     MRY32 reste intact : aucune touche n'est ajoutée, retirée ni déplacée dans
     le temps ; seul l'ordre de lecture intra-tranche change.
@@ -1659,6 +1660,7 @@ def trier_file_du_jour(qs):
         'cad83_priorite_rang',
         F('lead__score').desc(nulls_last=True),
         'ordre',
+        'pk',
     )
 
 
