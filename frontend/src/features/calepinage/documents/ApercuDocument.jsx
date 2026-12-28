@@ -18,12 +18,23 @@ import Vignette from './Vignettes'
 const LARGEUR_PAGE = 794 // une page A4 à 96 dpi : la largeur à laquelle le HTML servi est mis en page
 const LARGEUR_FEUILLE = 304
 
-/** La première page réelle, en lecture seule. `html` est du texte servi par le serveur, jamais exécuté. */
+/* L93H-2 (ACAL1726) — le HTML servi est le document ENTIER, d'un seul tenant : la garde, puis le sommaire et la synthèse se suivaient
+   sur la même feuille. Page 1 du PDF = la garde seule, dans les marges du gabarit serveur (`gabarit_document`, 24/14/20 mm). */
+const STYLE_PAGE_1 = `<style>
+body:has(> .page-de-garde) { position: relative; box-sizing: border-box; width: 210mm; height: 297mm; margin: 0; padding: calc(24mm + 8px) calc(14mm + 8px) 20mm; overflow: hidden; }
+body:has(> .page-de-garde) > .page-de-garde ~ * { display: none !important; }
+body:has(> .page-de-garde) > .gabarit-entete { position: absolute; left: 50%; bottom: 273mm; width: max-content; max-width: 182mm; transform: translateX(-50%); }
+body:has(> .page-de-garde) > .gabarit-pied { position: absolute; left: 14mm; top: 277mm; width: max-content; max-width: 182mm; }
+</style>`
+const premierePageSeule = (html) => (html.includes('</head>') ? html.replace('</head>', `${STYLE_PAGE_1}</head>`) : html)
+
+/** La première page réelle, en lecture seule. `html` est du texte servi par le serveur, jamais exécuté. La feuille prend la
+    largeur que la hauteur du cadre permet (CSS) ; la page suit à la même échelle. */
 function PremierePage({ html, titre }) {
   return (
     <span className="cdoc-feuille-reelle" data-testid="cal-docs-colonne-feuille-reelle">
-      <iframe title={`Première page : ${titre}`} sandbox="" srcDoc={html} tabIndex={-1}
-        style={{ width: LARGEUR_PAGE, height: Math.round(LARGEUR_PAGE * 1.414), transform: `scale(${LARGEUR_FEUILLE / LARGEUR_PAGE})` }} />
+      <iframe title={`Première page : ${titre}`} sandbox="" srcDoc={premierePageSeule(html)} tabIndex={-1}
+        style={{ width: LARGEUR_PAGE, height: Math.round(LARGEUR_PAGE * 1.414) }} />
     </span>
   )
 }
