@@ -74,7 +74,8 @@ PUBLIC_LEAD_COLONNES_DERIVEES = {'telephone': 'phone_normalise',
                                  'email': 'email_normalise'}
 
 
-def update_lead_from_public_api(*, company, lead_id, fields):
+def update_lead_from_public_api(*, company, lead_id, fields,
+                                ligne_controle=True):
     """XPLT5 — met à jour un lead EXISTANT DE CETTE SOCIÉTÉ depuis l'API
     publique en écriture. Lève ``Lead.DoesNotExist`` si le lead n'appartient
     pas (ou plus) à ``company`` — jamais de fuite cross-tenant. Champs
@@ -103,6 +104,7 @@ def update_lead_from_public_api(*, company, lead_id, fields):
     inconnue, un lead perdu, ou un recul de funnel. APUB11 — sortir de
     « Signé » dés-accepte les devis acceptés (règle du 08/10) ; un devis à
     suite réelle (facture émise…) lève ``ConflitEtat`` (409), rien d'écrit.
+    L5F-296 — l'import en masse passe ``ligne_controle=False``.
     """
     lead = Lead.objects.get(company=company, pk=lead_id)
     clean = {k: v for k, v in (fields or {}).items()
@@ -163,7 +165,8 @@ def update_lead_from_public_api(*, company, lead_id, fields):
             recompute_lead_score(lead)
             _emit_stage_changed(lead, old.stage, lead.stage, user=None)
         if raison_froid:
-            parquer_lead(lead, raison_froid, None, None)
+            parquer_lead(lead, raison_froid, None, None,
+                         ligne_controle=ligne_controle)
             sync_relance_activity(lead, None)
             recompute_lead_score(lead)
     return lead

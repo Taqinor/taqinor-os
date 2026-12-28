@@ -29,7 +29,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
-from apps.crm.models import Lead, LeadActivity
+from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_plan import initialiser_plan_relance
 from apps.crm.cadence_reperes import prefixe_activite_touche
 from apps.crm.selectors import kpi_premier_contact, leads_sla_depasse
@@ -475,6 +475,61 @@ class RetirerPremierContactAnnuleTests(TestCase):
             self.assertTrue(self._retirer(lead, traite_le, cloture_pk))
             lead.refresh_from_db()
             self.assertIsNone(lead.first_contacted_at)
+
+    def _jumelle(self, etape):
+        """Une seconde touche à faire de MÊME libellé (second cycle du suivi
+        après un réveil)."""
+        return RelanceEtape.objects.create(
+            company=etape.company, lead=etape.lead, cadence=etape.cadence,
+            ordre=etape.ordre + 50, canal=etape.canal, libelle=etape.libelle,
+            due_date=etape.due_date, due_at=etape.due_at)
+
+    def _deux_jointes(self):
+        """Deux touches « joint » de même libellé, à dix minutes d'écart (hors
+        de la fenêtre des effets de la première), et leurs deux lignes."""
+        lead = self._ancien()
+        premiere = self._joint(lead)
+        with frozen(GEL_ANNULATION + datetime.timedelta(minutes=10)):
+            seconde = self._jumelle(premiere)
+            res = self.api.post(
+                f'/api/django/crm/relance-etapes/{seconde.pk}/fait/',
+                {'outcome': 'joint'}, format='json')
+            self.assertEqual(res.status_code, 200, res.content)
+            seconde.refresh_from_db()
+        lignes = list(LeadActivity.objects.filter(
+            lead=lead, body__startswith=prefixe_activite_touche(premiere),
+        ).order_by('pk').values_list('pk', flat=True))
+        self.assertEqual(len(lignes), 2)
+        return lead, premiere, seconde, lignes
+
+    def _annuler_par_la_route(self, etape):
+        res = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/annuler/', {},
+            format='json')
+        self.assertEqual(res.status_code, 200, res.content)
+
+    def test_deux_touches_de_meme_libelle_la_premiere_annulee(self):
+        """La note d'annulation de la PREMIÈRE ne défait pas la ligne de la
+        SECONDE, toujours debout : ce contact garde le premier contact."""
+        lead, premiere, _seconde, lignes = self._deux_jointes()
+        traite_le = premiere.traite_le
+        self._annuler_par_la_route(premiere)
+        self.assertFalse(self._retirer(lead, traite_le, lignes[0]))
+        lead.refresh_from_db()
+        self.assertIsNotNone(lead.first_contacted_at)
+
+    def test_deux_touches_de_meme_libelle_les_deux_annulees(self):
+        """La première puis la seconde annulées : plus aucun contact."""
+        lead, premiere, seconde, lignes = self._deux_jointes()
+        traite_premiere, traite_seconde = premiere.traite_le, seconde.traite_le
+        self._annuler_par_la_route(premiere)
+        self.assertFalse(self._retirer(lead, traite_premiere, lignes[0]))
+        self._annuler_par_la_route(seconde)
+        # La seconde est hors de la fenêtre du premier contact : rien.
+        self.assertFalse(self._retirer(lead, traite_seconde, lignes[1]))
+        # Rejouée pour la première, plus aucune ligne debout : il part.
+        self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
+        self.assertIsNone(lead.first_contacted_at)
 
     def test_hors_de_la_fenetre_il_reste(self):
         lead = self._ancien()
