@@ -2,7 +2,7 @@
 import { initials } from '../../../ui/Avatar'
 
 // Fond puis texte. Ni le rouge du retard, ni le vert de « gagné ».
-export const TEINTES = [
+const TEINTES = [
   ['#e7ecfb', '#22347a'],
   ['#fbeede', '#7a4a12'],
   ['#f6e6ef', '#7a2452'],

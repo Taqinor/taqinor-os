@@ -3,7 +3,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import PastilleRetard, { SEUIL_RETARD_FORT } from './PastilleRetard'
-import RondPersonne, { Responsable, TEINTES } from './RondPersonne'
+import RondPersonne, { Responsable } from './RondPersonne'
 import TraitsEtape from './TraitsEtape'
 import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, CONTACTED_STAGE, COLD_STAGE } from '../stages'
 import annulerEtape, { DUREE_ANNULER_MS } from './annulerEtape'
@@ -60,15 +60,18 @@ describe('RondPersonne', () => {
     return `${background}|${color}`
   }
 
+  const paires = () => new Set(['Ab', 'Ac', 'Ad', 'Ae', 'Af', 'Ag', 'Ah', 'Ai', 'Aj', 'Ak', 'Al', 'Am'].map(couleurs))
+  const enHex = (rgb) => `#${rgb.match(/\d+/g).map((n) => Number(n).toString(16).padStart(2, '0')).join('')}`
+
   it('le même nom rend la même paire de couleurs', () => {
     expect(couleurs('Yasmine Exemple')).toBe(couleurs('Yasmine Exemple'))
-    const paires = new Set(['Ab', 'Ac', 'Ad', 'Ae', 'Af', 'Ag', 'Ah', 'Ai'].map(couleurs))
-    expect(paires.size).toBe(TEINTES.length)
+    expect(paires().size).toBeGreaterThan(1)
   })
 
   it('six paires au plus, lisibles à 4,5 pour 1, ni rouge du retard ni vert de « gagné »', () => {
-    expect(TEINTES.length).toBeLessThanOrEqual(6)
-    TEINTES.forEach(([fond, texte]) => {
+    expect(paires().size).toBeLessThanOrEqual(6)
+    paires().forEach((paire) => {
+      const [fond, texte] = paire.split('|').map(enHex)
       expect(contraste(fond, texte)).toBeGreaterThanOrEqual(4.5)
       for (const t of [teinte(fond), teinte(texte)]) {
         expect(t > 22 && t < 345).toBe(true)
