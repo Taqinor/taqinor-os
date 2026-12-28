@@ -1,6 +1,113 @@
-**J1 : FAIT et poussé (`af7330a908`), côté serveur, sur le cas exact de la fiche (10 sans batterie, 12 avec, 23 posés). Non vu à l'écran. J2 : `100cfb9382`. P1 (ACAL1612) : `dfe3f875bf`. K3 : `5af8edb5e9`. K1 en fin de test, K2, K4 et K5 au rapport complet qui suit.**
+À JUGER : tête de la branche. **J1 est corrigé au serveur, sur le cas exact de votre fiche.** J2, K1, K3 et P1 faits ; K2, K4 et K5 répondus plus bas. Aucun écran n'a été ouvert.
 
-# Réponse courte du 28/12 : gardes `stage-names` sur 8598226bad
+**Pour le lot 94, à prendre dans cet ordre** :
+
+| Commit | Quoi |
+|---|---|
+| `5af8edb5e9` | K3, ACAL890 : la charge du poste, mesurée aussi sous Windows |
+| `dfe3f875bf` | P1, ACAL1612 : preuve en direct sans numéro de dossier (documents) |
+| `af7330a908` | J1, ACAL935 : un devis à 10 panneaux pour 23 posés ne se dit plus « à jour » |
+| `100cfb9382` | J2, ACAL935 : étape de la liste, et compte de la conception |
+| `661c7967bd`, `7588a7ee56`, `29a40a7ccb`, `36488a0028` | K1, ACAL2060 : l'annexe technique (les quatre ensemble) |
+
+**Ce qui change pour un client** : seulement l'annexe technique du PDF, que seule l'API propose, pour un devis non signé ou signé après le retrait des coupures.
+
+| Annexe technique | Avant | Après |
+|---|---|---|
+| Devis avec batterie | la liste annonce 3 organes côté réseau, sans ATS | 4 organes, et une ligne « Inverseur de source automatique (ATS) », quantité 1 |
+| Liste trop longue pour la page | lignes perdues | une page de plus, comptée dans « Page x / y » |
+
+Aucun prix ne change, aucun devis enregistré n'est modifié.
+
+**À décider** :
+
+1. **Fondateur, J1 : un devis à deux options plus petites que la pose.** Si 10 et 12 panneaux sont voulus pour un toit de 23, le devis reste « pas à jour » et la mise à jour confirmée est refusée, tant qu'aucune option ne vaut 23 ou que la pose n'est pas réduite. C'est ce que demande votre point (c), et ce que disait déjà « Prêt à envoyer ? » après rechargement.
+2. **Vous, K1 : le devis signé 607 reste coupé.** Vous demandez que le rendu d'un devis signé ne change pas : je n'y ai pas touché. Le réparer, sans changer le contenu du dessin, demande votre accord.
+3. **À confirmer, K1 : l'ATS dans la liste.** Le code du 02/12 dit que l'ATS n'est qu'un dessin, absent de tout bordereau. Je l'ai ajouté à la liste imprimée de l'annexe seulement ; la conception enregistrée et le chiffrage ne le portent pas.
+
+## J1 : cause et correction
+
+**Cause.** Deux règles laissent un devis au-dessous de la pose sans rien écrire :
+
+- un devis à deux options prend la pose pour plafond : la mise à jour n'augmente jamais une option. C'est votre dossier (10 et 12 pour 23) ;
+- une quantité saisie à la main n'est jamais remplacée (QJR60, D12). C'est aussi le cas d'une ligne mise à 10 par l'API.
+
+La réponse était donc `lignes_modifiees: 0`. L'en-tête, lui, ne comparait que les empreintes des deux poses, égales, d'où « Devis à jour ». **Le module sorti du catalogue n'y est pour rien** : même défaut avec un module au catalogue.
+
+**Après, sur un brouillon** :
+
+| Situation | Maintenant |
+|---|---|
+| Deux options sous la pose, ou quantité saisie | En-tête « pas à jour » ; l'aperçu annonce le refus ; la confirmation répond 409 `quantite_a_corriger` et n'écrit rien |
+| Écart que rien n'empêche de corriger | La ligne passe au compte de la pose, même si la pose n'a pas bougé |
+| Devis envoyé ou accepté | Inchangé |
+
+Phrase servie : « Ce devis chiffre 10 panneaux sans batterie et 12 avec, le calepinage en pose 23. Chaque option a son nombre de panneaux et la mise à jour n'en augmente aucune : corrigez dans le devis le champ « Quantité » de la ligne de panneaux de l'option à suivre, ou la pose. Rien n'a été écrit. »
+
+Pour un brouillon, « Prêt à envoyer ? » lit maintenant le verdict de l'en-tête et donne la même phrase. Un écart de câble, d'article ou de production, déjà dit en haut, y apparaît donc aussi.
+
+**Limites** : l'enregistrement de la pose depuis Ventes garde son avertissement (ACAL100). L'envoi d'un tel brouillon n'est pas bloqué, comme avant.
+
+## J2 : serveur ou écran, constats 2 à 6
+
+| Constat | Où | État |
+|---|---|---|
+| 2. Réponse au clic hors de l'écran | écran | pour cloud B |
+| 3. 10 et 15 panneaux pour « la conception du lead » | serveur | Un défaut de ce type corrigé : le cadre lisait l'option que le devis portera, « Prêt à envoyer ? » l'option retenue. Les deux lisent la première. **Non vérifié sur votre dossier.** Nommer l'option à l'écran reste à faire |
+| 4. Refus de « Générer le devis » coupé | écran | pour cloud B ; je n'ai pas vérifié que le serveur sert la phrase entière |
+| 5. « non relu » après une mise à jour | écran | état gardé par `commun/lecturePretAEnvoyer.js` tant qu'une relecture n'a pas réussi. Une requête en erreur dans l'onglet réseau serait à me renvoyer |
+| 6. Aperçu du plan resté à 24 | non tranché | vu une fois, pas rejoué |
+| Carte 743 : « Prêt à envoyer » et « 5 points à régler » | serveur | Corrigé : l'étape demande zéro point à régler. Des cartes passeront de « Prêt à envoyer » à « Brouillon », et les compteurs avec elles |
+
+**Pour cloud B, sur J1** : le lien « Régler » de la carte d'aperçu devrait ouvrir le devis pour `quantite_a_corriger` (`BoutonDevis.jsx`, `refusAnnonce`). La phrase s'affiche déjà.
+
+## K1 à K5
+
+**K1, causes établies.**
+
+- Page coupée : l'ancienne planche fait 1 122 px, soit 841 points ; avec la marge on retrouve vos 876. Plus large que la page, elle élargissait tout, liste comprise. Pour un devis ouvert, elle est ramenée à la colonne.
+- Lignes perdues : la page a une hauteur fixe. La liste est maintenant mesurée avant l'impression et passe sur une page de plus si besoin, option par option. La coupe à 22 lignes disparaît pour ces devis.
+- Dessin et liste : l'ATS n'était ajouté qu'au dessin. La liste de l'annexe est maintenant tirée du dessin imprimé au-dessus.
+
+J'ai regardé un PDF d'essai de 40 lignes : rien de coupé, « Page 5 / 5 ». Je n'ai pas généré l'annexe de 607 ni de 1014.
+
+**K2, ACAL2060, réécriture proposée** (décision à inscrire, plan non touché) : « Preuve en direct, sur le code servi : l'annexe technique d'un devis envoyé non signé porte le dessin actuel (Compteur SRM, et l'ATS s'il y a une batterie) ; celle d'un devis signé électroniquement avant l'instant garde l'ancien (Compteur ONEE, sans ATS). »
+
+**K3, ACAL890.** `os.loadavg()` rend toujours 0 sous Windows. La charge y est maintenant calculée sur le temps des processeurs de la dernière minute, dans la même unité. Sans donnée, la spec écrit « charge inconnue » et ne juge pas la durée ; la CI juge toujours. Une charge connue, même de 100 %, laisse le verdict : le message la donne. Je n'ai pas de poste Windows : prouvé par un essai simulé, à relire dans votre prochaine sortie. Les 784 ms restent à rejouer au repos.
+
+**K4, ACAL1286, réécriture proposée** (celle du relecteur, relue sur le fichier de base : 34 et 7) : « … la base de mesures de l'étape Toit compte au plus 34 contrôles (limite ratifiée, D-ACAL-291 ; plafond de la maquette v2 : 35) et 7 tailles de texte (D-ACAL-306) ». Aussi : `maquettes/Main.dc.html` devient `maquettes-v2/Main.dc.html`, « six specs » devient « cinq specs » (la ligne n'en nomme que cinq), et la phrase du lot 41 sort. **Contradiction à lever d'abord** : la mémoire dit de D-ACAL-291 « hausses de la base de mesure non ratifiées », votre relecteur la dit ratifiante.
+
+**K5 : ce n'est pas un calcul serveur.** Une bonne part du gel vient du navigateur : `fineGridMatrixV6` (`apps/web/src/lib/estimatorBrainV6.ts`), qui essaie toutes les poses d'un coup et bloque la page. Mesuré ici au repos, hors navigateur :
+
+| Zone | Panneaux possibles | Comparaison des poses | Pose courante |
+|---|---|---|---|
+| 20 × 20 m | 56 | 0,3 s | moins de 0,1 s |
+| 50 × 50 m | 407 | 1,0 s | moins de 0,1 s |
+| 100 × 100 m | 1 702 | 2,6 s | 0,2 s |
+| 200 × 200 m | 6 750 | **9,0 s** | 0,7 s |
+
+Je n'ai pas profilé la page elle-même : le reste des 11 à 20 s, et le remplissage, ne sont pas attribués. Appels : `roofPro11/matrix.ts::recomputeMatrix` et `roofPro11/optimizer.ts`. C'est à cloud B : découper ce calcul ou le sortir du fil de la page. Rien n'est corrigé.
+
+**P1, ACAL1612.** La preuve en direct dit « un calepinage à plusieurs pans déjà simulé ». D-ACAL-396 étendue, à confirmer par le fondateur. Je n'ai pas lu `L93F-ACAL1612.md`, absente de la branche à ma lecture ; j'ai pris votre texte. Le « Given » cite encore le calepinage 1898. Tâche non cochée.
+
+## Tests
+
+| Passe | Résultat |
+|---|---|
+| J1 et J2, suites voisines | 2 626 joués : 2 échecs, 6 erreurs, aucun dû aux corrections (détail dessous) |
+| J1 et J2, quatre modules, après écriture finale | `Ran 377 tests` … `OK` |
+| Stockage démarré : les 4 erreurs de connexion rejouées | `Ran 91 tests` … `OK` |
+| K1, suites de l'annexe et du schéma | `Ran 279 tests` … `OK` (code final) ; `Ran 301 tests` … `OK` avant le dernier déplacement |
+| K3 | 13 essais sur 13, eslint vert ; la spec elle-même n'a pas été jouée |
+| Gardes de la racine | vertes sur `36488a0028` ; gardes du plan et des décisions vertes |
+
+Rouges restants, tous d'installation ici : `MigrationRecalculTest` (2, migrations coupées), `test_ligne_client_seul_porte_reference_image…` (numéros à cinq chiffres dans ma base réutilisée, rouge aussi sans la correction), `test_tri_titre…` (ordre alphabétique de ma base, déjà signalé). `test_moteur_golden_legacy…identique_au_golden` est rouge aussi sans K1.
+
+Tests ajoutés, rouges avant : `test_api_generer_devis…test_lot93_deux_options_plus_petites_que_la_pose_ne_se_disent_jamais_a_jour`, `…test_lot93_une_quantite_tapee_contre_la_pose_ne_se_dit_jamais_a_jour` ; J2 : `test_api_liste.py`, `test_calx248_verdict_publiable.py` ; K1 : `test_regles_calcul_rendu_origine…test_lot93_l_annexe_ne_deborde_jamais_et_n_oublie_aucune_ligne`, `test_l_choix_avec_sld…test_lot93_la_nomenclature_de_l_annexe_compte_les_organes_du_dessin`. Sans rouge préalable : la planche ramenée à la colonne, et K3.
+
+---
+
+## Réponse courte du 28/12 : gardes `stage-names` sur 8598226bad
 
 **Rien d'autre à corriger derrière `check_date_jour_utc.py`.** `python scripts/ci_guards.py stage-names --jobs 2` sur `8598226bad` : **code de sortie 1**, 200 gardes, 198 vertes, 2 rouges. Les deux rouges, rejouées seules, sont **rouges aussi sur `origin/main` (`3e663f02b6`) chez moi**, avec le même test en échec. Aucune n'est propre à cette tête.
 
@@ -28,7 +135,7 @@ Limites : la branche a avancé à `2d2036ee81` pendant la passe (deux commits, u
 
 ---
 
-À JUGER : tête de la branche. I1 à I5 faits. **À jouer d'abord sur la copie d'essai, avant d'ouvrir un dossier : `comparer_verdicts_liste_resultat`** (I1). Rien n'a été vu à l'écran.
+**Livré avant J, K et P** (tête `679748538d`). I1 à I5 faits. **À jouer d'abord sur la copie d'essai, avant d'ouvrir un dossier : `comparer_verdicts_liste_resultat`** (I1). Rien n'a été vu à l'écran.
 
 **Nouveau depuis votre dernier assemblage, à prendre dans cet ordre** :
 
