@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect } from '@playwright/test'
 import { testSessionFraiche as test, uniq, API_DJANGO, lireJson, telephoneMobileUnique, poserToitParApi, repondreEnModifiant } from './helpers'
+import { passerEnExpert } from './calepinage-bandeau'
 
 const CAL = `${API_DJANGO}/calepinage`
 const CONTRAT_RESULTAT = join(dirname(fileURLToPath(import.meta.url)),
@@ -192,8 +193,7 @@ test('Lot 69 (b): tracé Expert 1440 × 900 — la carte garde sa place quand la
   await amorcerSession(page)
   const id = await calepinageParApi(page.request, 'Lot69 Trace')
   await ouvrirAtelier(page, id, { largeur: 1440, hauteur: 900 })
-  await page.getByTestId('cal-barre-projet').getByRole('button', { name: 'Expert' }).click()
-  await expect(page.locator('.cal-coque[data-expert="1"]')).toBeVisible({ timeout: 60_000 })
+  await passerEnExpert(page)
   await expect(page.locator('#rp9-toit-cotes')).toBeAttached()
   await expect(page.locator('#rp9-cote')).toBeAttached()
   await apresMiseEnPage(page)
