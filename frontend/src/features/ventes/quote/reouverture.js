@@ -87,15 +87,17 @@ export function deriverReouverture(lignes, { mode, catalogue = [], parRole = tru
 
 /**
  * T4-V2-007 — la taille que pose « Auto-remplir » agricole : le nombre de
- * panneaux du champ SERVI et le wattage du panneau des LIGNES posées (une
+ * panneaux du KIT posé et le wattage du panneau des LIGNES posées (une
  * seule source : « Puissance Panneau (W) » et « Puissance PV calculée » ne
- * gardent plus le défaut 710 W quand le kit porte un 715 W).
+ * gardent plus le défaut 710 W quand le kit porte un 715 W). Jamais le
+ * `champ` servi : sur un devis ouvert il décrit les lignes ENREGISTRÉES (lot 92).
  * @returns {{panneaux: number, panel_watt?: number}|null} charge de la
- *   transition `REOUVERTURE`, `null` sans champ servi.
+ *   transition `REOUVERTURE`, `null` sans panneau au kit.
  */
-export function tailleAutoRemplirPompage(champ, lignes, catalogue = []) {
-  const nb = Number(champ?.nb_panneaux)
-  if (!Number.isFinite(nb) || nb <= 0) return null
+export function tailleAutoRemplirPompage(kit, lignes, catalogue = []) {
+  const nb = (kit?.inclus || []).filter(l => l?.cle === 'panneaux')
+    .reduce((total, l) => total + (Number(l.quantite) || 0), 0)
+  if (nb <= 0) return null
   const watt = Number(deriverReouverture(lignes, { mode: 'agricole', catalogue }).panelW)
   return watt > 0 ? { panneaux: nb, panel_watt: watt } : { panneaux: nb }
 }

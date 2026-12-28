@@ -18,9 +18,12 @@ une autre saisie ne l'héritent pas.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import signal
+import threading
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django.db import transaction
@@ -35,6 +38,33 @@ DELAI_REGROUPEMENT_S = 10
 DUREE_MARQUEUR_S = 300
 #: Durée (s) pendant laquelle l'empreinte du catalogue déjà jugé est retenue : au-delà, on rejuge une fois.
 DUREE_CATALOGUE_S = 7 * 24 * 3600
+#: Durée (s) au-delà de laquelle un dossier est abandonné, et le suivant jugé (une ou deux d'ordinaire).
+DUREE_MAX_DOSSIER_S = 30
+
+
+class DossierTropLong(BaseException):
+    """Le jugement d'un dossier dépasse :data:`DUREE_MAX_DOSSIER_S`. ``BaseException`` : les lectures traversées
+    avalent toute ``Exception`` et continueraient (le délai de Celery compris)."""
+
+
+@contextlib.contextmanager
+def _borne_de_temps(secondes):
+    """Lève :class:`DossierTropLong` dans le bloc au bout de ``secondes``. L'alarme du système ne se pose que dans le
+    fil principal, celui des tâches Celery et des commandes ; ailleurs, rien n'est borné."""
+    if not hasattr(signal, 'setitimer') or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+
+    def lever(_signal, _cadre):
+        raise DossierTropLong('jugement abandonné après %s s' % secondes)
+
+    precedent = signal.signal(signal.SIGALRM, lever)
+    signal.setitimer(signal.ITIMER_REAL, secondes)
+    try:
+        yield
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, precedent)
 
 
 def cle_du_jugement(empreinte, calcule_le, *, layout_hash, entree, raccordement, pertes):
@@ -103,7 +133,8 @@ def simulees(company, *, lead_id=None, devis_id=None, calepinage_id=None):
 
 def juger(company, *, ranger=True, **portee):
     """Rejuge les simulations de la portée. Rend ``[(pk, ancienne nature, nouvelle nature)]`` des lignes dont le
-    verdict rangé change ; ``ranger=False`` : rien n'est écrit. Un dossier illisible est journalisé et sauté."""
+    verdict rangé change ; ``ranger=False`` : rien n'est écrit. Un dossier illisible, ou
+    plus long que :data:`DUREE_MAX_DOSSIER_S`, est journalisé et sauté."""
     from ..models import Calepinage
 
     changees = []
@@ -113,9 +144,13 @@ def juger(company, *, ranger=True, **portee):
         if calepinage is None:
             continue
         try:
-            nature = _nature_du_jour(calepinage)
+            with _borne_de_temps(DUREE_MAX_DOSSIER_S):
+                nature = _nature_du_jour(calepinage)
         except SoftTimeLimitExceeded:
             raise  # les verdicts déjà rangés restent ; la passe suivante finit
+        except DossierTropLong:
+            logger.error('ACAL2173 : simulation du calepinage #%s non jugée en %s s', pk, DUREE_MAX_DOSSIER_S)
+            continue
         except Exception:  # noqa: BLE001 — un dossier illisible n'empêche pas de juger les autres (D-ENF22-BLE001)
             logger.exception('ACAL2173 : simulation du calepinage #%s non jugée', pk)
             continue
@@ -192,6 +227,18 @@ def _mettre_en_file(company_id, portee):
 
 
 def programmer_jugement(company_id, **portee):
-    """Après validation de l'écriture en cours, UNE tâche de jugement par portée. Ne lève jamais."""
-    if company_id:
-        transaction.on_commit(lambda: _mettre_en_file(company_id, portee), robust=True)
+    """Après validation de l'écriture en cours, UNE tâche de jugement par portée. Ne lève jamais. Un devis enregistré
+    six fois dans la même transaction n'est cherché qu'une fois : ses six demandes partagent ``fait``, et la première
+    qui part le pose ; une demande annulée avec son point de reprise n'emporte pas les autres."""
+    if not company_id:
+        return
+    cible = (company_id, json.dumps(portee, sort_keys=True))
+    fait = next((attente[1].fait for attente in reversed(transaction.get_connection().run_on_commit)
+                 if getattr(attente[1], 'jugement', None) == cible and not attente[1].fait), [])
+
+    def lancer():
+        if not fait:
+            fait.append(True)
+            _mettre_en_file(company_id, portee)
+    lancer.jugement, lancer.fait = cible, fait
+    transaction.on_commit(lancer, robust=True)

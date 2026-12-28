@@ -129,6 +129,19 @@ class ComptageLigne(models.Model):
         return f'{self.designation or self.produit_id}'
 
     @property
+    def est_comptee(self):
+        """LA règle « cette ligne est comptée » : la case cochée, ou une ligne
+        d'avant la case (une quantité, sans heure de comptage). Jumelle de
+        ``q_comptee`` : changer les deux."""
+        return self.compte or (self.compte_le is None and self.quantite_comptee is not None)
+
+    @staticmethod
+    def q_comptee(prefixe=''):
+        """La même règle en base ; ``prefixe`` mène jusqu'à la ligne."""
+        return models.Q(**{f'{prefixe}compte': True}) | models.Q(**{
+            f'{prefixe}compte_le__isnull': True, f'{prefixe}quantite_comptee__isnull': False})
+
+    @property
     def ecart(self):
         """Écart constaté (comptée − théorique), ou None si pas encore compté."""
         if self.quantite_comptee is None:

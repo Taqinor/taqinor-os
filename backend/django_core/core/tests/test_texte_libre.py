@@ -103,6 +103,74 @@ class LectureEtDocumentTests(SimpleTestCase):
         for vide in ('', None):
             self.assertEqual(T.sans_montant(vide, TECH), vide)
 
+    def test_d_chl5_92_nombre_nu_masque_au_technicien_lu_par_le_bureau(self):
+        for texte, lu in (('Karim 12K', f'Karim {T.MENTION}'), ('onduleur à 18 500', f'onduleur à {T.MENTION}'),
+                          ('marge de 20 %', f'marge de {T.MENTION}'), ('DH 63', T.MENTION),
+                          ('Huawei 10K, pente 15 %', 'Huawei 10K, pente 15 %'),
+                          ('batterie 5K, pente 15 %', f'batterie {T.MENTION}, pente 15 %')):
+            with self.subTest(texte=texte):
+                self.assertEqual(T.sans_montant(texte, TECH), lu)
+                self.assertEqual(T.sans_montant(texte, BUREAU), texte)
+
+    def test_d_chl5_92_ce_qu_il_lit_masque_il_ne_l_efface_pas(self):
+        objet, ancien = _objet(description='Karim 12K'), 'Karim 12K\nGoulotte à refixer'
+        with _auteur(None):
+            self.assertTrue(T.reserve(objet, 'description', TECH))
+            self.assertFalse(T.reserve(objet, 'description', BUREAU))
+        self.assertEqual(T.completer(ancien, f'Karim {T.MENTION}\nGoulotte refixée'),
+                         ('Karim 12K\nGoulotte refixée', False))
+        self.assertEqual(T.completer(ancien, ''), (ancien, True))
+
+    def test_d_chl5_92_la_recherche_ne_dit_pas_le_nombre_masque(self):
+        self.assertTrue(T.lu_seulement_dans_un_montant(['Karim 12K'], '12K'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Karim 12K'], 'Karim'))
+        self.assertFalse(T.lu_seulement_dans_un_montant(['Huawei 10K'], '10K'))
+
+    def test_d_chl5_92_un_document_garde_le_nombre_nu(self):
+        for texte in ('Karim 12K', '30 % à la commande', 'remise de 15 %', 'onduleur à 18 500'):
+            for user in (TECH, BUREAU):
+                with self.subTest(texte=texte):
+                    self.assertEqual(T.pour_document(texte, user), texte)
+                    self.assertEqual(T.reserve_pour_document(texte, 1, user), texte)
+                    self.assertEqual(T.designation_pour_document(texte), texte)
+
+    #: Rejeu en direct, F1 : (texte du bureau, ce qui s'imprime pour le Technicien).
+    IMPRIME = (('Karim 12K', 'Karim'), ('onduleur à 18 500', 'Onduleur à'), ('marge de 20 %', ''),
+               ('remise 5% accordée', 'Accordée'), ('Bennani 4500', 'Bennani'),
+               ('Il manque 1 800', 'Il manque'), ('Fuite au toit', 'Fuite au toit'),
+               ('Karim 12K\nPanneaux de 550 W posés', 'Karim\nPanneaux de 550 W posés'),
+               ('Disjoncteur DH 63 à changer. Karim 12K.', 'Disjoncteur DH 63 à changer.'))
+
+    def test_f1_le_document_qu_il_ouvre_suit_ce_que_l_ecran_lui_masque(self):
+        for texte, attendu in self.IMPRIME:
+            with self.subTest(texte=texte), T.document_pour(TECH):
+                self.assertEqual(T.pour_document(texte), attendu)
+                self.assertEqual(T.designation_pour_document(texte), attendu)
+                self.assertEqual(T.reserve_pour_document(texte, 2),
+                                 attendu or M.reserve_sans_montant('900 DH', 2))
+        with T.document_pour(TECH):
+            # Le nom du catalogue sort mot pour mot, comme sur la stricte.
+            self.assertEqual(T.designation_pour_document('Vis 1 200', 'Vis 1 200'), 'Vis 1 200')
+            # Au-delà des vingt montants d'un passage, rien ne reste.
+            self.assertNotRegex(T.pour_document(' '.join(['Karim 12K, vis.'] * 60)), r'\d')
+
+    def test_f1_bureau_et_client_gardent_la_stricte(self):
+        portail = _compte(pk=9, portee='client')
+        for texte, _ in self.IMPRIME:
+            strict = T.pour_document(texte), T.reserve_pour_document(texte, 2)
+            for demandeur in (BUREAU, None, portail):
+                with self.subTest(texte=texte), T.document_pour(demandeur):
+                    self.assertEqual((T.pour_document(texte), T.reserve_pour_document(texte, 2)), strict)
+
+    def test_f1_le_mode_ne_deborde_pas_du_rendu(self):
+        with self.assertRaises(ValueError), T.document_pour(TECH):
+            raise ValueError
+        self.assertEqual(T.pour_document('Karim 12K'), 'Karim 12K')
+        with T.document_pour(TECH):
+            with T.document_pour(BUREAU):
+                self.assertEqual(T.pour_document('Karim 12K'), 'Karim 12K')
+            self.assertEqual(T.pour_document('Karim 12K'), 'Karim')
+
     def test_l_auteur_lit_son_texte_auteur_inconnu_non(self):
         objet = _objet(description=self.RESERVES[0])
         with _auteur(TECH.pk):

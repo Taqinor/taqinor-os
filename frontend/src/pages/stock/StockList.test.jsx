@@ -458,16 +458,18 @@ describe('R42-11 — `/stock?produit=<id>` (lien « Compléter la fiche … » d
     renderPage({}, '/stock?produit=1&champ=temp_coeff_pmax_pct_c')
     const fiche = await screen.findByRole('dialog', { name: 'Éditer — Panneau 550 Wc' })
     const case_ = await within(fiche).findByLabelText(/^Coefficient de température Pmax/)
-    await waitFor(() => expect(case_).toHaveFocus())
+    expect(case_).toHaveFocus() // dès que le champ existe, sans minuterie
   })
   it('ACAL700 : un article hors de la liste chargée est lu seul ; introuvable, l’écran le dit', async () => {
     const reponses = http.get.getMockImplementation()
     http.get.mockImplementation((url, ...reste) => (url === '/stock/produits/1273/'
       ? Promise.resolve({ data: { ...panneau, id: 1273, nom: 'Panneau 715 Wc' } })
       : url === '/stock/produits/1274/' ? Promise.reject({ response: { status: 404 } }) : reponses?.(url, ...reste) ?? Promise.resolve({ data: [] })))
+    vi.useFakeTimers({ toFake: ['setInterval'] }) // machine chargée : aucune minuterie ne passe, le curseur est quand même posé
     const vue = renderPage({}, '/stock?produit=1273&champ=temp_coeff_pmax_pct_c')
     const fiche = await screen.findByRole('dialog', { name: 'Éditer — Panneau 715 Wc' })
-    await waitFor(() => expect(within(fiche).getByLabelText(/^Coefficient de température Pmax/)).toHaveFocus())
+    expect(await within(fiche).findByLabelText(/^Coefficient de température Pmax/)).toHaveFocus()
+    vi.useRealTimers()
     vue.unmount()
     renderPage({}, '/stock?produit=1274')
     expect(await screen.findByText(/L’article demandé n’est plus au catalogue/)).toBeInTheDocument()

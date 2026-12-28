@@ -5,6 +5,7 @@ from .views.commissioning import (
     CreerAccesClientView, ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
     RemiseClientView, RetirerReserveView)
 from .views.confirmation_pose import ConfirmationDatePoseView, ConfirmationsDatePoseView  # ACHT1902
+from .views.changement_client import ChangementClientView  # D-CHL5-94
 from .views.chantier_synthese import NouvelleDonneeView  # ACHT1904 (S7)
 from .views.depot_as_built import DepotAsBuiltView
 from .views.fichiers_reserves import (
@@ -201,6 +202,9 @@ urlpatterns = [
     # D-CHL5-46 — créer l'accès du client à son espace (contrat chantier_acces_client.json).
     path('chantiers/<int:pk>/acces-client/', CreerAccesClientView.as_view(),
          name='installations-acces-client'),
+    # D-CHL5-94 — ce qui suit si le client change (contrat chantier_changement_client.json).
+    path('chantiers/<int:pk>/changement-client/', ChangementClientView.as_view(),
+         name='installations-changement-client'),
     # Déposer le dossier as-built (contrat chantier_dossier_as_built.json).
     path('chantiers/<int:pk>/dossier-as-built/', DepotAsBuiltView.as_view(),
          name='installations-dossier-as-built'),

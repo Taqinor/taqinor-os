@@ -6,6 +6,7 @@ remplacée par la mention ; un champ dont la valeur en base porte un montant,
 écrit par un autre, est ignoré à l'écriture (200 + ``champs_ignores``).
 """
 import inspect
+import re
 from types import SimpleNamespace
 from unittest import mock
 
@@ -18,11 +19,11 @@ from apps.roles.models import Role
 from core import texte_libre
 
 from . import (
-    activity, dsr_provider, selectors_assistant, serializers, serializers_maintenance,
+    activity, auteurs_textes, dsr_provider, pdf, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
 from .models import (
-    CategorieEquipement, KbArticle, SavSlaSettings, Ticket,
+    CategorieEquipement, KbArticle, SavSlaSettings, Ticket, TicketActivity,
     TicketChecklistItem, TicketWorksheet, WorksheetMaintenanceModele,
 )
 from .tests import auth, make_installation
@@ -99,7 +100,8 @@ class GardeSerialiseursTests(SimpleTestCase):
             valeurs={'constat': TEXTE, 'remarque': CONSIGNE},
             modele=SimpleNamespace(champs=[]), ticket=None, save=mock.Mock())
         requete = SimpleNamespace(user=None)
-        with mock.patch.object(textes_reserves, 'masque', return_value=True), \
+        with mock.patch.object(texte_libre, 'masque', return_value=True), \
+                mock.patch.object(textes_reserves, 'masque', return_value=True), \
                 mock.patch.object(textes_reserves, '_tracer'):
             textes_reserves.ecrire_valeurs(
                 feuille, {'constat': MASQUE, 'remarque': 'Câble refait'},
@@ -109,6 +111,117 @@ class GardeSerialiseursTests(SimpleTestCase):
         self.assertEqual(
             requete.champs_ignores,
             [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+
+    def _renvoi(self, original, saisie):
+        """La feuille lue par un Technicien, renvoyée après ``saisie``, relue
+        au bureau : ``(texte lu, texte du bureau, champs ignorés)``."""
+        comptes = [SimpleNamespace(
+            pk=pk, is_authenticated=True, is_superuser=False, role_id=1,
+            role=SimpleNamespace(permissions=codes))
+            for pk, codes in ((2, []), (3, ['ventes_voir', 'prix_vente_voir']))]
+        feuille = SimpleNamespace(valeurs={'constat': original}, ticket=None,
+                                  modele=SimpleNamespace(champs=[]), save=mock.Mock())
+        lu = textes_reserves.valeurs_lues(feuille, feuille.valeurs, comptes[0])['constat']
+        requete = SimpleNamespace(user=comptes[0])
+        with mock.patch.object(textes_reserves, '_tracer'):
+            textes_reserves.ecrire_valeurs(feuille, {'constat': saisie(str(lu))}, requete)
+        bureau = textes_reserves.valeurs_lues(feuille, feuille.valeurs, comptes[1])
+        return lu, bureau['constat'], getattr(requete, 'champs_ignores', [])
+
+    def test_feuille_renvoyee_telle_que_lue_garde_l_original(self):
+        for original in ('Karim 12K', 'Karim 900 DH', 'Voir Karim, 4500'):
+            with self.subTest(original=original):
+                lu, bureau, ignores = self._renvoi(original, lambda t: t)
+                self.assertIn(MENTION, lu)
+                self.assertEqual(bureau, original)
+                self.assertEqual(ignores, [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+
+    def test_feuille_au_reste_du_texte_modifie_garde_le_montant(self):
+        for saisie in (lambda t: f'{t}, câble refait', lambda t: 'Câble refait', lambda t: ''):
+            _lu, bureau, ignores = self._renvoi('Karim 12K', saisie)
+            self.assertIn('12K', bureau)
+            self.assertNotIn(MENTION, bureau)
+            self.assertEqual(ignores, [{'champ': 'valeurs.constat', 'motif': MOTIF}])
+        # Sans rien de réservé, la saisie du Technicien s'écrit.
+        self.assertEqual(self._renvoi(CONSIGNE, lambda t: 'Câble refait'),
+                         (CONSIGNE, 'Câble refait', []))
+
+
+def _acces(pk, *codes):
+    return SimpleNamespace(pk=pk, is_authenticated=True, is_superuser=False, role_id=1,
+                           role=SimpleNamespace(permissions=list(codes)))
+
+
+class TexteCompleteParLeTechnicienTests(SimpleTestCase):
+    """Rejeu en direct : ses ajouts à un texte dont un montant lui est masqué
+    étaient perdus (« Ticket mis à jour » malgré tout)."""
+
+    TECH, BUREAU = _acces(2), _acces(3, 'ventes_voir', 'prix_vente_voir')
+    AJOUT = 'Vu sur place : fusible à changer.'
+
+    def _saisie(self, saisi, journal=(), user=None):
+        """Le PATCH de ``description`` par un compte : ``(texte écrit, champs ignorés)``."""
+        requete = SimpleNamespace(user=user or self.TECH)
+        ticket = Ticket(pk=1, description=TEXTE, created_by_id=3)
+        champ = serializers.TicketSerializer(
+            instance=ticket, partial=True, context={'request': requete})
+        with mock.patch.object(auteurs_textes, '_journal', return_value=list(journal)), \
+                mock.patch('core.audit_registry.record'):
+            data, _repris = champ._sans_champs_reserves(
+                {'description': saisi}, ticket, user or self.TECH)
+        return data['description'], getattr(requete, 'champs_ignores', [])
+
+    def test_ses_ajouts_sont_gardes_le_montant_reste_a_sa_place(self):
+        for saisi, attendu in (
+                (f'{MASQUE}\n{self.AJOUT}', f'{TEXTE}\n{self.AJOUT}'),
+                (f'{MASQUE}, {self.AJOUT}', f'{TEXTE}, {self.AJOUT}'),
+                (f'{self.AJOUT}\n{MASQUE}', f'{self.AJOUT}\n{TEXTE}'),
+                (self.AJOUT, f'{TEXTE}\n{self.AJOUT}'),
+                (MASQUE, TEXTE)):
+            with self.subTest(saisi=saisi):
+                self.assertEqual(self._saisie(saisi), (attendu, []))
+
+    def test_effacer_le_texte_du_bureau_est_refuse_en_clair(self):
+        self.assertEqual(self._saisie(''), (
+            TEXTE, [{'champ': 'description', 'motif': MOTIF}]))
+
+    def test_completer_ne_revele_pas_le_montant_du_bureau(self):
+        """Après son ajout il est le DERNIER compte du journal, pas l'auteur
+        du montant : ticket et historique le lui masquent toujours."""
+        journal = [(10, 2, TEXTE, f'{TEXTE}\n{self.AJOUT}')]
+        ticket = Ticket(pk=1, description=f'{TEXTE}\n{self.AJOUT}', created_by_id=3)
+        ligne = TicketActivity(pk=10, ticket=ticket, user_id=2, kind='modification',
+                               field='description', old_value=TEXTE, new_value=ticket.description)
+        with mock.patch.object(auteurs_textes, '_journal', return_value=journal):
+            for objet, champ, lu in (
+                    (ticket, 'description', f'{MASQUE}\n{self.AJOUT}'),
+                    (ligne, 'new_value', f'{MASQUE}\n{self.AJOUT}'), (ligne, 'old_value', MASQUE)):
+                texte = getattr(objet, champ)
+                self.assertEqual(texte_libre.sans_montant(texte, self.TECH, objet, champ), lu)
+                self.assertEqual(texte_libre.sans_montant(texte, self.BUREAU, objet, champ), texte)
+
+    def test_auteur_rejoue_depuis_le_journal(self):
+        for lignes, attendu in (
+                ([], []),
+                ([(1, 3, 'A', TEXTE)], [(1, 3, 3)]),
+                # Le montant est de lui : il le relit, puis le corrige.
+                ([(1, 2, '—', 'Payé 300 DH'), (2, 2, 'Payé 300 DH', 'Payé 350 DH')],
+                 [(1, 3, 2), (2, 2, 2)]),
+                # Le bureau complète son texte : son montant y est encore.
+                ([(1, 2, '—', 'Payé 300 DH'), (2, 3, 'Payé 300 DH', 'Payé 300 DH, vu')],
+                 [(1, 3, 2), (2, 2, None)]),
+                # Le montant masqué parti, le texte est à celui qui l'écrit.
+                ([(1, 2, TEXTE, f'{TEXTE} vu'), (2, 3, f'{TEXTE} vu', 'Reste 700 DH')],
+                 [(1, 3, None), (2, None, 3)])):
+            with self.subTest(lignes=lignes):
+                self.assertEqual(auteurs_textes.rejouer(3, lignes), attendu)
+
+    def test_f1_le_rapport_se_rend_pour_celui_qui_l_ouvre(self):
+        with mock.patch.object(pdf, '_rendre_rapport',
+                               side_effect=lambda t: texte_libre.pour_document('Karim 12K')):
+            self.assertEqual(pdf.rapport_intervention_pdf(None, demandeur=self.TECH), 'Karim')
+            self.assertEqual(pdf.rapport_intervention_pdf(None, demandeur=self.BUREAU), 'Karim 12K')
+            self.assertEqual(pdf.rapport_intervention_pdf(None), 'Karim 12K')
 
 
 class SavMontantsReservesRouteTest(TestCase):
@@ -170,14 +283,48 @@ class SavMontantsReservesRouteTest(TestCase):
             lu = self._get(self.tech, self._url())
             self.assertEqual(lu['instructions'], saisi)
 
-    def test_champ_a_montant_d_un_autre_est_ignore(self):
-        for envoye in (MASQUE, 'Nouveau texte', ''):
+    def test_effacer_un_texte_a_montant_d_un_autre_est_ignore(self):
+        data = self._patch(self.tech, self._url(), {
+            'description': '', 'priorite': 'haute'})
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.priorite, 'haute')
+        self.assertEqual(self.ticket.description, TEXTE)
+        self.assertIn(('description', MOTIF), self._ignores(data))
+
+    def test_ses_ajouts_a_un_texte_masque_sont_gardes(self):
+        ajout = 'Vu sur place : fusible à changer.'
+        for _ in range(2):  # renvoyer le même écran ne double rien
             data = self._patch(self.tech, self._url(), {
-                'description': envoye, 'priorite': 'haute'})
-            self.ticket.refresh_from_db()
-            self.assertEqual(self.ticket.priorite, 'haute')
-            self.assertEqual(self.ticket.description, TEXTE)
-            self.assertIn(('description', MOTIF), self._ignores(data))
+                'description': f'{MASQUE}\n{ajout}'})
+            self.assertNotIn('champs_ignores', data)
+            self.assertEqual(data['description'], f'{MASQUE}\n{ajout}')
+        self.ticket.refresh_from_db()
+        self.assertEqual(self.ticket.description, f'{TEXTE}\n{ajout}')
+        # Dernier à écrire, il ne lit pas pour autant le montant du bureau.
+        lignes = self._get(self.tech, self._url('historique/'))
+        self.assertIn(ajout, str(lignes))
+        self.assertNotIn('900 DH', str(lignes))
+        self.assertNotIn('900 DH', str(self._get(self.tech, self._url())))
+        self.assertEqual(self._get(self.resp, self._url())['description'],
+                         f'{TEXTE}\n{ajout}')
+
+    def test_f1_rapport_pdf_ouvert_par_le_technicien_sans_nombre_nu(self):
+        Ticket.objects.filter(pk=self.ticket.pk).update(
+            description='Fusible à changer, Karim 12K')
+        rendus = []
+
+        def capter(html):  # sans les images embarquées (« 12K » par hasard)
+            rendus.append(re.sub(r'base64,[A-Za-z0-9+/=]+', '', html))
+            return b'%PDF-test'
+        with mock.patch.object(pdf, '_html_to_pdf', side_effect=capter):
+            for user in (self.tech, self.resp, self.tech):
+                reponse = auth(user).get(self._url('rapport-pdf/'))
+                self.assertEqual(reponse.status_code, 200)
+        technicien, bureau, encore = rendus
+        for html in (technicien, encore):
+            self.assertNotIn('12K', html)
+            self.assertIn('Fusible à changer', html)
+        self.assertIn('Fusible à changer, Karim 12K', bureau)
 
     def test_champ_sans_montant_s_ecrit(self):
         data = self._patch(self.tech, self._url(), {
@@ -192,7 +339,7 @@ class SavMontantsReservesRouteTest(TestCase):
         self.ticket.refresh_from_db()
         self.assertEqual(self.ticket.description, TEXTE)
         self.assertEqual(self.ticket.instructions, 'Passer à 10 h')
-        self.assertEqual(self._ignores(data), [('description', MOTIF)])
+        self.assertNotIn('champs_ignores', data)  # rien de saisi n'est perdu
 
     def test_la_recherche_trouve_le_texte(self):
         data = self._get(

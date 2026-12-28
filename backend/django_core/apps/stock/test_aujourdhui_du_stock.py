@@ -390,8 +390,9 @@ class TestAujourdhuiDuStock(TestCase):
             company=self.company, reference='CYC-AJ2', emplacement=self.camion,
             statut=SessionComptage.Statut.EN_COURS)
         for produit, compte in ((self.coffret, True), (self.panneau, False)):
-            ComptageLigne.objects.create(
-                session=autre, produit=produit, quantite_theorique=4, quantite_comptee=4, compte=compte)
+            ComptageLigne.objects.create(  # saisie depuis la case « compté » : elle a son heure
+                session=autre, produit=produit, quantite_theorique=4, quantite_comptee=4, compte=compte,
+                compte_le=timezone.now())
         self.assertEqual(self._lire()['comptage_initial'], {'comptes': 3, 'total': 4, 'fini': False})
 
     def test_un_ecart_deja_applique_n_est_plus_a_valider(self):

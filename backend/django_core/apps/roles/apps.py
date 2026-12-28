@@ -22,7 +22,9 @@ class RolesConfig(AppConfig):
         # fondation qui est APPELÉE, elle n'importe jamais apps.roles.
         from authentication.permissions import enregistrer_registre_modules
 
-        from .permissions_registre import ALL_PERMISSIONS, OCTROIS_LECTURE, PERMISSION_MODULE
+        from .permissions_registre import (
+            ALL_PERMISSIONS, DIRECTEUR_PERMISSIONS, OCTROIS_LECTURE, PERMISSION_MODULE)
         enregistrer_registre_modules(PERMISSION_MODULE,
                                      octrois_lecture=OCTROIS_LECTURE,  # APFS28
-                                     toutes_permissions=ALL_PERMISSIONS)  # ATST13
+                                     toutes_permissions=ALL_PERMISSIONS,  # ATST13
+                                     codes_directeur=DIRECTEUR_PERMISSIONS)  # D-CHL5-95

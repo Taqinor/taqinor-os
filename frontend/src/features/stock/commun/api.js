@@ -48,6 +48,9 @@ export const lectures = {
 /* Le journal filtré, en tableur (droit `stock_export`). */
 export const exporterJournal = (params) => api.get(`${S}/journal/`, { params: { ...params, export: 'xlsx' }, responseType: 'blob' })
 
+/* Le bon de pose d'un chantier pour un jour : un PDF, à ouvrir avec `openPdfInGesture`. */
+export const bonDePose = (installation, date) => api.get(`${S}/bon-de-pose/`, { params: { installation, date }, responseType: 'blob', ...muet })
+
 /* Adresses d'écriture (à passer à `ecrire` ou à `useEnvois().envoyer`). */
 export const adresses = {
   demarrageImport: `${S}/demarrage/import/`,

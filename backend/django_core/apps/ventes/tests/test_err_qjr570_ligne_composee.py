@@ -12,6 +12,7 @@ Run :
         -Modules "apps.ventes.tests.test_err_qjr570_ligne_composee"
 """
 import contextlib
+import re
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -946,10 +947,11 @@ class ReviserSansPerdreUneLigneTests(TestCase):
     def test_lot90_ligne_inconnue_gardee_agricole(self):
         self._ligne_inconnue_gardee('agr_pompe_courbe')
 
-    def _reviser_avec(self, cas, ajouts, catalogue=(), *, retouche=False, sur_la_conception=True):
+    def _reviser_avec(self, cas, ajouts, catalogue=(), *, retouche=False, sur_la_conception=True, pose=None):
         """« Réviser » par la route, sur un devis envoyé du marché de ``cas`` où ``ajouts`` (``{nom: champs du produit,
         dont ``fiche``}``) sont des lignes déjà là, de provenance inconnue ; ``catalogue`` : les
-        articles que la composition trouve en plus ; ``retouche`` : les quantités d'``ajouts`` sont tapées à la main.
+        articles que la composition trouve en plus ; ``retouche`` : les quantités d'``ajouts`` sont tapées à la main ;
+        ``pose`` : le document de pose que le devis porte.
         Rend le devis révisé et son bilan."""
         from django.utils import timezone
 
@@ -974,7 +976,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
             devis.lignes.create(produit=article, designation=nom, quantite=1, prix_unitaire=Decimal('700'), ordre=ordre)
         devis.lignes.update(ligne_composee=None)
         devis.lignes.filter(designation__in=ajouts).update(quantite_manuelle=retouche)
-        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now(), conception_source=None)
+        Devis.objects.filter(pk=devis.pk).update(statut='envoye', date_envoi=timezone.now(), conception_source=None,
+                                                 roof_layout=pose)
         with self.captureOnCommitCallbacks(execute=True):
             reponse = self._api(user).post('/api/django/ventes/devis/%d/reviser/' % devis.pk,
                                            {'sur_la_conception': sur_la_conception}, format='json')
@@ -1007,7 +1010,8 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         tableau, installation = 'Tableau De Protection AC/DC', 'Installation'
         restent = {'Gravier de propreté': {}, 'Nettoyage des panneaux': {}, transport: {}}
         for cas, champs in (('sans rôle', ({}, {})), ('fiche', ({'fiche': {'type_fiche': 'protection'}}, {})),
-                            ('classés', ({'role_devis': 'accessoires'}, {'role_devis': 'installation'}))):
+                            ('classés', ({'role_devis': 'accessoires'}, {'role_devis': 'installation'})),
+                            ('L92K-1', ({'nom': 'Coffret DC 2 strings'}, {}))):  # un nombre de chaînes est un calibre
             with self.subTest(cas=cas), transaction.atomic():
                 devis, bilan = self._reviser_avec('res_batterie_avec', {
                     coffret: champs[0], pose: champs[1], **restent}, (tableau, installation))
@@ -1024,6 +1028,28 @@ class ReviserSansPerdreUneLigneTests(TestCase):
                 self.assertEqual(bilan['total_ttc_apres'], '%.2f' % ttc_du_devis(devis))
                 self.assertAlmostEqual(devis.total_ht, sum(  # à l'arrondi du TTC à la centaine près
                     li.quantite * li.prix_unitaire for li in lignes.values() if li.variante != 'sans'), delta=100)
+                transaction.set_rollback(True)
+
+    def test_lot92_un_toit_incline_affleurant_garde_son_kit_a_la_revision(self):
+        """Lot 92, U4 (D-ACAL-39) — la révision d'un toit en pente à panneaux affleurants remplaçait le kit par des
+        structures et des socles de terrasse. Le kit suit les panneaux, même à un autre compte que la pose ; une pose
+        sur châssis garde structures et socles."""
+        from django.db import transaction
+
+        kit = 'Kit fixation toiture'
+        for affleurant in (True, False):
+            with self.subTest(affleurant=affleurant), transaction.atomic():
+                devis, _bilan = self._reviser_avec(
+                    'res_batterie_avec', {kit: {}}, ('Structures acier', 'Socles'),
+                    pose={'zones': [{'id': 'A', 'geometry': {'count': 3, 'flush': affleurant}}]})
+                panneaux = sum(li.quantite for li in devis.lignes.all() if li.designation.startswith('Panneau'))
+                self.assertGreater(panneaux, 3)
+                fixation = {li.designation: li.quantite for li in devis.lignes.all()
+                            if re.match('Structure|Socle|Kit fixation', li.designation) and li.quantite}
+                if affleurant:
+                    self.assertEqual(fixation, {kit: panneaux})
+                else:
+                    self.assertEqual(sorted(n.split()[0] for n in fixation), ['Kit', 'Socles', 'Structures'])
                 transaction.set_rollback(True)
 
     def test_lot91_seul_un_nom_qui_ne_dit_que_son_genre_est_retire(self):
@@ -1083,8 +1109,21 @@ class ReviserSansPerdreUneLigneTests(TestCase):
         from apps.ventes.domain.revision_lignes import _genre_du_nom_seul
         for nom, article, rang in (("Main d'oeuvre et pose", 'Câble 6 mm²', 1),
                                    ('Structure de montage', 'Rail alu', None),
-                                   ('Kit de montage', 'Kit de fixation', None)):
+                                   ('Kit de montage', 'Kit de fixation', None),
+                                   ('Rails de montage', 'Structure acier galva', None),
+                                   ('Support de montage', 'Kit toiture', None),
+                                   ('Fixation et pose sur toiture', 'Structure acier galva', None)):
             self.assertEqual(_genre_du_nom_seul(N(designation=nom, produit=N(nom=article)), 'structure'), rang, nom)
+
+    def test_lot92_critique_une_fixation_de_montage_part_avec_l_ancienne_structure(self):
+        """Critique du lot 92 — « Rails de montage », « Support de montage » ou « Fixation et pose… » sous un article de
+        structure restaient à côté de la nouvelle structure, prises pour de la main d'œuvre. Par la route."""
+        ajoutees = ('Rails de montage', 'Support de montage', 'Fixation et pose sur toiture')
+        article = {'nom': 'Structure acier galva', 'role_devis': 'structure_acier'}
+        devis, bilan = self._reviser_avec('res_batterie_avec', dict.fromkeys(ajoutees, article),
+                                          ('Installation', 'Structures acier'))
+        self.assertFalse(devis.lignes.filter(designation__in=ajoutees).exists())
+        self.assertFalse([n for n in bilan['non_appliquees'] if 'montage' in n['raison'] or 'Fixation' in n['raison']])
 
     def test_lot91_une_ligne_en_option_n_est_jamais_retiree(self):
         """Lot 91 — hors total, une option ne vend rien deux fois : gardée, même de l'article composé."""

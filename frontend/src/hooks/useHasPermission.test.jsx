@@ -11,10 +11,12 @@ import { configureStore } from '@reduxjs/toolkit'
 import React from 'react'
 
 import authReducer from '../features/auth/store/authSlice'
+import useEstDirecteurSansStore from '../features/calepinage/useEstDirecteurSansStore'
 import {
   useHasPermission,
   useHasRole,
   useEstDirecteur,
+  useEstTechnicien,
   useIsAdmin,
   useIsAdminOrResponsable,
   useCanCreateProduit,
@@ -292,8 +294,12 @@ describe('useCanLireTableauDeBord (ADRG120)', () => {
   })
 })
 
-describe('useEstDirecteur (APOD2)', () => {
-  const lire = (etat) => renderHook(() => useEstDirecteur(), { wrapper: renderWithAuth(etat) }).result.current
+// D-CHL5-95 — les deux lectures de l'écran (avec ou sans <Provider>) rendent la MÊME réponse.
+describe.each([
+  ['useEstDirecteur', useEstDirecteur],
+  ['useEstDirecteurSansStore', useEstDirecteurSansStore],
+])('%s (APOD2)', (_nom, useLecture) => {
+  const lire = (etat) => renderHook(() => useLecture(), { wrapper: renderWithAuth(etat) }).result.current
 
   it('Directeur : son rôle porte le droit dédié', () => {
     expect(lire({ role: 'admin', role_nom: 'Directeur', permissions: ['roles_gerer', 'passe_outre_directeur'] })).toBe(true)
@@ -307,5 +313,19 @@ describe('useEstDirecteur (APOD2)', () => {
   })
   it('superuser : toujours, quel que soit son rôle (règle du serveur)', () => {
     expect(lire({ role: 'admin', role_nom: 'Administrateur', permissions: [], user: { is_superuser: true } })).toBe(true)
+    expect(lire({ role: 'normal', role_nom: 'Commercial', permissions: [], user: { is_superuser: true } })).toBe(true)
   })
+})
+
+it.each([[false, true], [true, false]])('compte au rôle Technicien, super-administrateur %s : traité en technicien %s', (is_superuser, attendu) => {
+  const wrapper = renderWithAuth({ role: is_superuser ? 'admin' : 'normal', role_nom: 'Technicien', user: { is_superuser } })
+  expect(renderHook(() => useEstTechnicien(), { wrapper }).result.current).toBe(attendu)
+})
+
+it('super-administrateur : crée un produit comme un Directeur, comme au serveur', () => {
+  const lire = (user) => renderHook(() => useCanCreateProduit(), {
+    wrapper: renderWithAuth({ role: 'admin', role_nom: 'Administrateur', permissions: ['stock_creer'], user }),
+  }).result.current
+  expect(lire({ is_superuser: true })).toBe(true)
+  expect(lire({ is_superuser: false })).toBe(false)
 })

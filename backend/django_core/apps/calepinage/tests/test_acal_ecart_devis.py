@@ -588,6 +588,83 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertEqual((reponse.data['batterie_du_devis']['lie'], reponse.data['batterie_du_devis']['reference']),
                          (True, 'DEV-202610-0648'))
 
+    def test_lot92_l_onduleur_du_devis_juge_ne_relit_pas_le_resultat_sans_fin(self):
+        """Lot 92 — boucle en production depuis le 23/12 : le résultat lit l'écart au devis, qui juge l'onduleur
+        vendu, dont l'empreinte relit l'ombrage et la production de la pose, donc le résultat. Une seule publication
+        croisée par lecture ; la phrase d'écrêtage reste servie ; ce que le devis relit ne change pas."""
+        from apps.calepinage.selectors import ombrage_servi
+        from apps.calepinage.selectors_devis import productible_pose_servi
+        from apps.calepinage.services import electrique, equipements
+        from apps.ventes.domain import ecretage_onduleur
+
+        calepinage = self._calepinage()
+        for modele, pk in ((Calepinage, calepinage.pk), (Devis, self.devis.pk)):
+            modele.objects.filter(pk=pk).update(layout_hash='a' * 64)  # la même pose des deux côtés
+        # Une consommation lisible : sans elle, l'empreinte ne relit ni l'ombrage ni la production.
+        type(self.lead).objects.filter(pk=self.lead.pk).update(facture_hiver=1500)
+        Devis.objects.filter(pk=self.devis.pk).update(lead_id=self.lead.pk, mode_installation='residentiel')
+        self.devis.refresh_from_db()
+        lectures, calcul = [], electrique._resultat_calepinage_calcule
+
+        class Boucle(BaseException):
+            """Hors de portée des ``except Exception`` qui avalaient ``RecursionError``."""
+
+        def compter(*args, **options):
+            lectures.append(options.get('publication_croisee', True))
+            if len(lectures) > 40:
+                raise Boucle('le résultat se relit sans fin')
+            return calcul(*args, materiel=MATERIEL, **options)
+
+        def relu():
+            return (ombrage_servi(self.devis.pk, self.company),
+                    productible_pose_servi(self.devis.pk, self.company, tolerance_kwc_ratio=0.02))
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=compter), \
+                mock.patch.object(ecretage_onduleur, '_champ_de_l_option', return_value=(22, 550.0)):
+            seul = relu()
+            du_jour = ecretage_onduleur.empreinte(self.devis)  # lue hors du résultat, comme le calcul en file
+            self.assertTrue(du_jour)
+            Devis.objects.filter(pk=self.devis.pk).update(etude_params={
+                **self.devis.etude_params, ecretage_onduleur.CLE: {'empreinte': du_jour, 'options': {'sans': {
+                    'onduleur': {'designation': 'Onduleur réseau 5kW'}, 'panneaux': 22, 'kwc_option': 12.1,
+                    'kwc_calepinage': 12.1, 'histogramme': None, 'vendu': {'pct': 12.34, 'kwh_an': 9}}}}})
+            lectures.clear()
+            dits, juger = [], equipements.devis_lie_et_pose
+            with mock.patch.object(equipements, 'devis_lie_et_pose',
+                                   side_effect=lambda lu: dits.append(juger(lu)) or dits[-1]):
+                resultat_calepinage(Calepinage.objects.get(pk=calepinage.pk))
+            # L'empreinte relue PENDANT la publication est celle lue hors d'elle : la phrase est servie.
+            self.assertEqual(len(dits), 1)
+            self.assertIn('écrête 12,3 %', dits[0]['ecart'])
+            self.assertEqual(lectures.count(True), 1, lectures)
+            lectures.clear()
+            self.assertEqual(relu(), seul)
+        self.assertIsNotNone(seul[0])
+        self.assertIsNotNone(seul[1])
+
+    def test_lot92_une_publication_croisee_par_calepinage_a_la_fois(self):
+        """La garde seule : le même calepinage relu pendant sa publication l'est sans les lectures croisées, un
+        autre reste entier, et une erreur ne laisse rien derrière elle."""
+        from apps.calepinage.services import electrique
+
+        un, autre = SimpleNamespace(pk=1), SimpleNamespace(pk=2)
+        vues = []
+
+        def calcul(calepinage, publication_croisee=True):
+            vues.append((calepinage.pk, publication_croisee))
+            if publication_croisee:
+                for lu in (un, autre):
+                    electrique.resultat_calepinage(lu)
+            elif calepinage is autre:
+                raise ValueError('illisible')
+
+        with mock.patch.object(electrique, '_resultat_calepinage_calcule', side_effect=calcul):
+            for _tour in range(2):
+                vues.clear()
+                with self.assertRaises(ValueError):
+                    electrique.resultat_calepinage(un)
+                self.assertEqual(vues, [(1, True), (1, False), (2, True), (1, False), (2, False)])
+
 
 class EcartDevisSansRenduTest(SimpleTestCase):
     """L'écart de l'atelier lit la figure du devis par le sélecteur YSERV8,

@@ -15,6 +15,7 @@ from ..droits_intervention import (
 )
 from ..ecritures_ouvertes import ecritures_des_interventions
 from ..partage_rapport import rapport_partageable
+from ..photos_pv import photos_figees, refuser_a_l_equipe
 from ..permissions import la_route_accepte, peut_modifier_la_fiche
 from core.texte_libre import EcritureSansMentionMixin
 from . import _openapi as oa
@@ -351,25 +352,35 @@ def ligne_a_supprimer(cons, request):
 MESSAGE_PHOTO_RESERVEE = (
     "La légende de cette photo contient un montant réservé au bureau : vous ne "
     "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
+MESSAGE_DESSIN_RESERVE = (
+    "Le dessin de cette photo contient un montant réservé au bureau : vous ne "
+    "pouvez pas supprimer la photo. Demandez au bureau de la supprimer.")
 MESSAGE_SERIE_RESERVEE = (
     "La désignation de ce relevé contient un montant réservé au bureau : vous ne "
     "pouvez pas le supprimer. Demandez au bureau de le supprimer.")
+MESSAGE_CARACTERISTIQUES_RESERVEES = (
+    "Les caractéristiques de ce relevé contiennent un montant réservé au bureau : "
+    "vous ne pouvez pas le supprimer. Demandez au bureau de le supprimer.")
 
 
 def refus_photo(piece, memos, user):
     """LE verdict de la corbeille d'une photo : l'exception à lever, ou
     ``None``. Même règle que ``memo_a_supprimer``, sur les textes attachés à la
     pièce : le son d'un mémo réservé (``memos`` : ceux dont elle est le son) ne
-    s'efface pas par ce chemin, ni une photo dont la légende est réservée. Lu
-    par la route (``photo_a_supprimer``) ET par la réponse
+    s'efface pas par ce chemin, ni une photo dont la légende ou le dessin est
+    réservé. Lu par la route (``photo_a_supprimer``) ET par la réponse
     (``photos_supprimables``)."""
     from core import texte_libre
+    from ..textes_json import porte_un_texte_reserve
     for memo in memos:
         refus = refus_memo(memo, user)
         if refus is not None:
             return refus
-    if texte_libre.reserve(getattr(piece, 'annotation', None), 'caption', user):
+    annotation = getattr(piece, 'annotation', None)
+    if texte_libre.reserve(annotation, 'caption', user):
         return PermissionDenied(refus_de_role(MESSAGE_PHOTO_RESERVEE))
+    if porte_un_texte_reserve(annotation, 'drawing', user):
+        return PermissionDenied(refus_de_role(MESSAGE_DESSIN_RESERVE))
     return None
 
 
@@ -408,15 +419,18 @@ def photo_de_la_reserve(interv, pk, user):
 def refus_serie(serie, user):
     """LE verdict de la corbeille d'un relevé de n° de série : l'exception à
     lever, ou ``None``. Déjà au parc : supprimable par personne (409, ACHT37) ;
-    désignation réservée pour ce compte : 403. Lu par la route
-    (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
+    désignation ou caractéristiques réservées pour ce compte : 403. Lu par la
+    route (``serie_a_supprimer``) ET par la réponse (``serie_supprimable``)."""
     from core import texte_libre
     from core.conflit_etat import ConflitEtat
     from ..field_capture import MESSAGE_SERIE_AU_PARC
+    from ..textes_json import porte_un_texte_reserve
     if serie.pousse_parc:
         return ConflitEtat({'detail': MESSAGE_SERIE_AU_PARC})
     if texte_libre.reserve(serie, 'designation', user):
         return PermissionDenied(refus_de_role(MESSAGE_SERIE_RESERVEE))
+    if porte_un_texte_reserve(serie, 'caracteristiques', user):
+        return PermissionDenied(refus_de_role(MESSAGE_CARACTERISTIQUES_RESERVEES))
     return None
 
 
@@ -429,7 +443,27 @@ def photo_a_supprimer(interv, request):
         refus = refus_photo(piece, interv.voice_memos.filter(audio_id=piece.pk), request.user)
         if refus is not None:
             raise refus
+        refuser_a_l_equipe(piece, request.user)  # D-CHL5-96
     return piece
+
+
+def retirer_photo(interv, piece, user):
+    """La photo libre d'une intervention est effacée, comme hier. Celle qu'un
+    document signé porte (D-CHL5-96) n'est jamais détruite : le Directeur la
+    retire par passe-outre, elle part à la corbeille du chantier."""
+    from apps.records.storage import delete_attachment
+    from ..pieces_retirees import retirer
+    figee = refuser_a_l_equipe(piece, user)
+    if figee is not None:
+        retirer(piece, user, chantier=interv.installation or figee.chantier)
+        return
+    delete_attachment(piece.file_key, liberee_par=(piece,))  # ADOC200
+    piece.delete()
+
+
+def raisons_photos_figees(pieces):
+    """``{id: raison}`` servi par la galerie (``photo_figee``)."""
+    return {pk: figee.raison for pk, figee in photos_figees(pieces).items()}
 
 
 def serie_a_supprimer(interv, request):
@@ -442,18 +476,19 @@ def serie_a_supprimer(interv, request):
     return serie
 
 
-def photos_supprimables(vue, interv, pieces):
+def photos_supprimables(vue, interv, pieces, figees):
     """Les identifiants des ``pieces`` de l'intervention dont ``supprimer-photo``
     acceptera la suppression (``peut_supprimer``) : les gardes de la route
     (``permissions.la_route_accepte``), puis ``refus_photo``. Mémos et légendes
-    lus en une requête chacun ; aucune pour le bureau qui voit les montants."""
+    lus en une requête chacun ; aucune pour le bureau qui voit les montants.
+    ``figees`` (``raisons_photos_figees``) : au Directeur seul."""
     from django.db.models import prefetch_related_objects
 
-    from core import texte_libre
+    from core import passe_outre, texte_libre
     user = vue.request.user
     if not la_route_accepte(vue, 'supprimer_photo', user):
         return frozenset()
-    pieces = list(pieces)
+    pieces = [p for p in pieces if p.pk not in figees or passe_outre.est_directeur(user)]
     if not texte_libre.masque(user) and peut_modifier_la_fiche(user):   # tout lui est ouvert : aucune requête
         return frozenset(piece.pk for piece in pieces)
     prefetch_related_objects(pieces, 'annotation')
