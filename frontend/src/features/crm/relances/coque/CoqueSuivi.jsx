@@ -3,6 +3,7 @@ import useEstTelephone from '../../../../hooks/useEstTelephone'
 import BandeauSuivi from './BandeauSuivi'
 import RailCrm from './RailCrm'
 import AideSuivi from './AideSuivi'
+import CompteSuivi from './CompteSuivi'
 
 /* La cloche du cadre de l'ERP, telle quelle : la coque remplace ce cadre au bureau. */
 const NotificationBell = lazy(() => import('../../../../components/layout/NotificationBell'))
@@ -26,6 +27,7 @@ export default function CoqueSuivi({ config, children, actions = null, ...bandea
       <BandeauSuivi {...bandeau} actions={<>
         {actions}
         <Suspense fallback={null}><NotificationBell /></Suspense>
+        <CompteSuivi />
         <AideSuivi />
       </>} />
       <RailCrm config={config} />

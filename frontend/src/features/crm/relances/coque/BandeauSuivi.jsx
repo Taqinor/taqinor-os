@@ -19,7 +19,7 @@ export default function BandeauSuivi({
   const avancement = Number.isInteger(faites) && Number.isInteger(total) && total > 0
   const Jauge = onVoirFait ? 'button' : 'div'
   return (
-    <header className="cs-piece cs-bandeau">
+    <header className="cs-piece cs-bandeau" data-testid="cs-bandeau">
       <Titre className="cs-bandeau__titre">{titre}</Titre>
       <span className="cs-bandeau__date">{dateDuJour()}</span>
       <span className="cs-bandeau__espace" />
