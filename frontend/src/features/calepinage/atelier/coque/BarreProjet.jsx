@@ -276,8 +276,8 @@ export default function BarreProjet({
       )}
       {onDevis && peutDevis && phraseBloque && !refusDevis && !occupe && !devisAJour && (
         <p className="cal-barre-attente cal-barre-motif" role="status" title={phraseBloque} data-testid="cal-devis-bloque-avant-haut">
-          {/* L93 (ACAL1835, ACAL1312) — tablette : deux mots, qui mènent au réglage ; la phrase prenait la place de la pose et de l'heure. */}
-          {tablette && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline" aria-label={phraseBloque}>Devis bloqué</Link>
+          {/* L93K (ACAL1835, ACAL1312) — tablette : deux mots, un texte ; le lien vers le réglage est dans « Plus » (22 commandes au plus). */}
+          {tablette && bloque.lien ? <strong>Devis bloqué</strong>
             /* L94 (Y1, ACAL1286) — bureau guidé : un texte. L'étape à régler est déjà dans le rail (« N à régler ») ; un lien de plus portait
                l'écran à 36 commandes pour 35. En Expert il reste. */
             : <>Devis bloqué : {expert && bloque.lien ? <Link {...bloque.lien} className="font-semibold underline">{nomsCourts}</Link> : <strong>{nomsCourts}</strong>}.</>}
@@ -303,6 +303,7 @@ export default function BarreProjet({
           {replie.has('mode') && segmente()}
           {replie.has('visite') && entree()}
           {tablette && <CommandesCarte />}
+          {tablette && bloque?.lien && <Link {...bloque.lien} className="cal-barre-entree" title={phraseBloque}>{`À régler : ${nomsCourts}`}</Link>}
         </MenuPlus>
       )}
       {/* R41-10 — la phrase d'attente DANS le bandeau (plus une bulle posée sur l'étape), ne se lit ici que si l'attente vient

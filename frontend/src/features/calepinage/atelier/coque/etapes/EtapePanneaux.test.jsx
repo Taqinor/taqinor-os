@@ -264,7 +264,7 @@ describe('étape Panneaux — panneau de droite', () => {
     const zone = () => document.querySelector('[data-zone="depart-hors-defaut"]')
     await waitFor(() => expect(zone()?.textContent).toBe(servi.module_de_depart.explication))
     // ACAL1835 — dite SOUS les cartes de taille, jamais entre le choix du panneau et elles.
-    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })); try { rendre(); await waitFor(() => expect([zone()?.tagName, zone()?.querySelector('summary').textContent, zone()?.querySelector('p').textContent]).toEqual(['DETAILS', 'Panneau par défaut non retenu : pourquoi ?', servi.module_de_depart.explication])) } finally { vi.unstubAllGlobals() } // L93 (ACAL1835) : tablette, une ligne
+    expect(screen.getByTestId('cal-panneaux-option-max').compareDocumentPosition(zone()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); cleanup(); vi.stubGlobal('matchMedia', (q) => ({ matches: true, media: q, addEventListener: () => {}, removeEventListener: () => {} })); try { rendre(); expect(zone()).toBeNull(); fireEvent.click(screen.getByText('Plus : sens de pose, disposition, chiffres')); await waitFor(() => expect([zone()?.textContent, !!zone()?.closest('[data-testid="cal-panneaux-disposition"]')]).toEqual([servi.module_de_depart.explication, true])) } finally { vi.unstubAllGlobals() } // L93K (ACAL1835) : tablette, dans « Plus »
   })
 
   it('D-ACAL-169 (rejeu 2) — le départ est le panneau par défaut (explication nulle) : aucune ligne', async () => {
