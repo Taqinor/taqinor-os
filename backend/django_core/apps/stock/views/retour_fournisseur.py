@@ -5,7 +5,6 @@ from rest_framework import filters, serializers, status
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
-from ..chantiers_tus import ChantiersDesAutresTus
 from ..corps_achats import RetourValiderScanneCorps, valider_corps
 from ..erreurs_achats import statut_refus_metier
 from ..openapi_helpers import INT, P
@@ -25,7 +24,7 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('fournisseur', INT, False, 'Fournisseur (id)')]))
-class RetourFournisseurViewSet(ChantiersDesAutresTus, DocumentFigeMixin, CompanyScopedModelViewSet):
+class RetourFournisseurViewSet(DocumentFigeMixin, CompanyScopedModelViewSet):
     """N19 — retours fournisseur (articles défectueux / erronés). Numérotation
     sans trou (préfixe RF). La validation DÉCRÉMENTE le stock via MouvementStock
     (SORTIE). Usage INTERNE."""

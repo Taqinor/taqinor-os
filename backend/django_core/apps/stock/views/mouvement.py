@@ -4,7 +4,6 @@ from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
-from ..chantiers_tus import ChantiersDesAutresTus
 from ..openapi_helpers import BINARY, DATE_OU_VIDE, ID_OU_VIDE, LISTE, P, STR, XLSX, corps
 from core.idempotency import IdempotentCreateMixin  # ACNC22
 from core.viewsets import CompanyScopedModelViewSet
@@ -33,8 +32,7 @@ WRITE_ACTIONS = ['create', 'update', 'partial_update']
                                                    P('produit', ID_OU_VIDE, False, 'Produit (id)'),
                                                    P('date_min', DATE_OU_VIDE), P('date_max', DATE_OU_VIDE)]),
                     create=extend_schema(responses={201: MouvementSaisiReponse}))
-class MouvementStockViewSet(
-        ChantiersDesAutresTus, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
+class MouvementStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
     # ARC4 — sweep : base transverse unique (TenantMixin + ModelViewSet, via
     # CompanyScopedModelViewSet). get_queryset AJOUTE le garde-fou
     # produit__company (belt-and-braces contre une référence produit

@@ -17,7 +17,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import IsAdminRole, LectureDuModule, IsResponsableOrAdmin
 from core.conflit_etat import ConflitEtat
 from core.idempotency import IdempotentCreateMixin
@@ -44,7 +43,7 @@ class PeutCompter(BasePermission):
 
 
 @oa.listing(p0=oa.qs('classe_abc'), p1=oa.qs('statut'), p2=oa.qi('emplacement'))
-class SessionComptageViewSet(ChantiersDesAutresTus, IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonOnlyMixin,
+class SessionComptageViewSet(IdempotentCreateMixin, oa.CorpsObjetMixin, oa.JsonOnlyMixin,
                              CompanyScopedModelViewSet):
     """FG324 — sessions de comptage tournant. Lecture tout rôle, ouverture
     et saisie ``PeutCompter``. Filtrable par `statut`, `classe_abc`, `emplacement`."""

@@ -13,7 +13,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.viewsets import CompanyScopedModelViewSet
 
@@ -27,11 +26,10 @@ READ_ACTIONS = ['list', 'retrieve']
 
 
 @oa.listing(p0=oa.qi('installation'), p1=oa.qs('statut'))
-class ColisViewSet(ChantiersDesAutresTus, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class ColisViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG322 — colis de préparation. Lecture tout rôle, écriture
     responsable/admin. Référence/société/`created_by` posés serveur. Filtrable
     par `installation`, `statut`."""
-    chantiers_cites = {'installation': ()}
     queryset = Colis.objects.select_related(
         'installation', 'controle_par', 'created_by'
     ).prefetch_related('lignes__produit').all()

@@ -8,7 +8,6 @@ from rest_framework import filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework import serializers
-from ..chantiers_tus import ChantiersDesAutresTus
 from ..erreurs_achats import (
     controler_capacite_bcf, corps_du_refus, EtatIncompatible, IntrouvableMetier)
 from ..utils.params import corps_objet, id_requete_ou_400
@@ -59,8 +58,7 @@ _MOTIF_STATUTS = f'^{_UN_STATUT}(,{_UN_STATUT})*$'
     P('fournisseur', INT, False, 'Identifiant du fournisseur (fiche 360)'),
     P('statut', desc='Un ou plusieurs statuts, séparés par des virgules',
       pattern=_MOTIF_STATUTS, vide=True)]))
-class BonCommandeFournisseurViewSet(
-        ChantiersDesAutresTus, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC23 — rejeu sans doublon
+class BonCommandeFournisseurViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC23 — rejeu sans doublon
     """Bons de commande fournisseur (achats). Distinct du BC CLIENT de ventes.
 
     - référence numérotée sans trou (préfixe BCF) via references.py ;
@@ -70,7 +68,6 @@ class BonCommandeFournisseurViewSet(
     """
     # APRF33 — acomptes (+ leur BCF, posé par le préchargement inverse) et
     # annonces de livraison préchargés : requêtes plates en liste.
-    chantiers_cites = {'chantier_origine': ('chantier_origine_reference',), 'chantier_livraison': ()}
     queryset = BonCommandeFournisseur.objects.select_related(
         'fournisseur', 'created_by',
     ).prefetch_related(
@@ -84,9 +81,9 @@ class BonCommandeFournisseurViewSet(
 
     parser_classes = [JSONParser]
 
-    def tait_les_chantiers(self, user):
+    def lit_tous_les_chantiers(self, user):
         # Qui commande lit le chantier de sa commande (et le renvoie en la modifiant).
-        return not _user_has_or_legacy(user, 'achats_commander')
+        return _user_has_or_legacy(user, 'achats_commander')
 
     def get_queryset(self):
         # ASTK178 — `?fournisseur=<id>` filtré côté serveur (fiche 360).

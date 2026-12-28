@@ -1,27 +1,35 @@
 """Le chantier d'un autre ne se lit dans aucune réponse (ASTK348, ASTK352).
 
 UNE règle, celle des gestes (``droits_gestes.chantiers_lisibles``), appliquée à
-la sortie : les identifiants que la vue déclare, et toute référence de chantier
+la sortie de toutes les vues du Stock et des Chantiers (``RouteurQuiTait``) : les
+identifiants de chantier et ce qui les nomme à côté, et toute référence de chantier
 écrite dans un texte, même saisie à la main (note, motif, référence).
 """
 import re
 
+from rest_framework.routers import DefaultRouter
+
 from .droits_gestes import autres_chantiers, chantiers_lisibles, chantiers_lus
 from .droits_magasin import gere_le_magasin
 
+#: Les clés qui désignent un chantier, puis celles qui, à côté, disent lequel c'est.
+CITES = ('installation', 'installation_id', 'chantier', 'chantier_id', 'chantier_origine', 'chantier_livraison')
+NOMMENT = ('installation_nom', 'installation_reference', 'chantier_nom', 'chantier_reference',
+           'chantier_origine_reference', 'client', 'client_id', 'client_nom', 'ticket',
+           'adresse', 'gps_lat', 'gps_lng')
 _MOT = re.compile(r'\w(?:[\w-]*\w)?')
 
 
-def _parcourir(valeur, cites, ids, mots):
+def _parcourir(valeur, ids, mots):
     """Relève les identifiants déclarés et les mots de tous les textes."""
     if isinstance(valeur, dict):
-        ids.update(valeur[cle] for cle in cites if isinstance(valeur.get(cle), int))
+        ids.update(valeur[cle] for cle in CITES if isinstance(valeur.get(cle), int))
         valeur = valeur.values()
     if isinstance(valeur, str):
         mots.update(mot.upper().removeprefix('RETOUR-') for mot in _MOT.findall(valeur))
     elif not isinstance(valeur, (bytes, int, float, type(None))) and hasattr(valeur, '__iter__'):
         for element in valeur:
-            _parcourir(element, cites, ids, mots)
+            _parcourir(element, ids, mots)
 
 
 def _motif(company, lecteur, mots):
@@ -34,45 +42,44 @@ def _motif(company, lecteur, mots):
         rf'(?<![\w-])(?:chantier\s+)?(?:RETOUR-)?(?:{references})(?!\w|-\w)', re.IGNORECASE) if references else None
 
 
-def _taire(valeur, cites, tus, motif):
+def _taire(valeur, tus, motif):
     if isinstance(valeur, dict):
-        caches = {nom for cle, noms in cites.items() if valeur.get(cle) in tus for nom in (cle, *noms)}
-        return {cle: None if cle in caches else _taire(v, cites, tus, motif) for cle, v in valeur.items()}
+        caches = {cle for cle in CITES if isinstance(valeur.get(cle), int) and valeur[cle] in tus}
+        caches.update(NOMMENT if caches else ())
+        return {cle: None if cle in caches else _taire(v, tus, motif) for cle, v in valeur.items()}
     if isinstance(valeur, str):
         if motif is None or not motif.search(valeur):
             return valeur
         return None if motif.fullmatch(valeur) else motif.sub(autres_chantiers(1), valeur)
     if isinstance(valeur, (list, tuple)):
-        return [_taire(v, cites, tus, motif) for v in valeur]
+        return [_taire(v, tus, motif) for v in valeur]
     return valeur
 
 
-def taire(company, lecteur, donnees, cites=None):
+def taire(company, lecteur, donnees):
     """``donnees`` sans rien qui nomme ou désigne un chantier que ``lecteur`` ne
-    lit pas. ``cites`` : ``{clé d'un identifiant: clés qui le nomment}``. Deux
-    lectures au plus, quel que soit le nombre de lignes."""
+    lit pas. Deux lectures au plus, quel que soit le nombre de lignes."""
     if lecteur is None or company is None or gere_le_magasin(lecteur):
         return donnees
-    cites, ids, mots = cites or {}, set(), set()
-    _parcourir(donnees, cites, ids, mots)
+    ids, mots = set(), set()
+    _parcourir(donnees, ids, mots)
     tus = ids - chantiers_lus(company, lecteur, ids) if ids else set()
     motif = _motif(company, lecteur, mots)
-    return _taire(donnees, cites, tus, motif) if tus or motif else donnees
+    return _taire(donnees, tus, motif) if tus or motif else donnees
 
 
 class ChantiersDesAutresTus:
-    """À mettre en tête d'une vue : ses réponses passent par :func:`taire`."""
+    """En tête d'une vue : ses réponses passent par :func:`taire`. Une vue peut
+    lever la règle pour un compte avec ``lit_tous_les_chantiers(user)``."""
 
-    chantiers_cites = {}
-
-    def tait_les_chantiers(self, user):
-        return True
+    def _tait(self, user):
+        leve = getattr(self, 'lit_tous_les_chantiers', None)
+        return bool(getattr(user, 'company_id', None)) and not gere_le_magasin(user) and not (leve and leve(user))
 
     def finalize_response(self, request, response, *args, **kwargs):
         user = getattr(request, 'user', None)
-        if (getattr(user, 'company_id', None) and getattr(response, 'data', None) is not None
-                and self.tait_les_chantiers(user)):
-            response.data = taire(user.company, user, response.data, self.chantiers_cites)
+        if getattr(response, 'data', None) is not None and self._tait(user):
+            response.data = taire(user.company, user, response.data)
         return super().finalize_response(request, response, *args, **kwargs)
 
     def get_serializer(self, *args, **kwargs):
@@ -80,10 +87,20 @@ class ChantiersDesAutresTus:
         modifier une ligne n'efface pas ce que le lecteur n'a pas pu lire."""
         user, corps = self.request.user, kwargs.get('data')
         instance = args[0] if args else kwargs.get('instance')
-        if instance is not None and isinstance(corps, dict) and self.tait_les_chantiers(user):
+        if instance is not None and isinstance(corps, dict) and self._tait(user):
             reel = dict(super().get_serializer(instance).data)
-            tu = taire(user.company, user, reel, self.chantiers_cites)
+            tu = taire(user.company, user, reel)
             kwargs['data'] = {
                 champ: reel[champ] if champ in reel and tu[champ] != reel[champ] and valeur == tu[champ] else valeur
                 for champ, valeur in corps.items()}
         return super().get_serializer(*args, **kwargs)
+
+
+class RouteurQuiTait(DefaultRouter):
+    """Le routeur du Stock et des Chantiers : toute vue enregistrée, présente ou
+    à venir, suit la règle sans avoir à la redire."""
+
+    def register(self, prefix, viewset, basename=None):
+        vue = type(viewset.__name__, (ChantiersDesAutresTus, viewset), {
+            '__module__': viewset.__module__, '__doc__': viewset.__doc__, '__qualname__': viewset.__qualname__})
+        super().register(prefix, vue, basename)

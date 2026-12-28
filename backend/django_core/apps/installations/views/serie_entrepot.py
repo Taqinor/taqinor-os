@@ -11,7 +11,6 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import LectureDuModule, IsResponsableOrAdmin
 from core.parametres_requete import choix_ou_400
 from core.viewsets import CompanyScopedModelViewSet
@@ -28,11 +27,10 @@ STATUTS = ['', *SerieEntrepot.Statut.values]
 
 @oa.listing(oa.qi('produit'), oa.qi('bin'), oa.qi('emplacement'),
             oa.qs('statut', enum=STATUTS), oa.qs('numero_serie'))
-class SerieEntrepotViewSet(ChantiersDesAutresTus, oa.JsonOnlyMixin, CompanyScopedModelViewSet):
+class SerieEntrepotViewSet(oa.JsonOnlyMixin, CompanyScopedModelViewSet):
     """FG323 — n° de série en entrepôt. Lecture tout rôle, écriture
     responsable/admin. Filtrable par `produit`, `statut`, `numero_serie`,
     `bin`, `emplacement`."""
-    chantiers_cites = {'installation': ('installation_nom',)}
     queryset = SerieEntrepot.objects.select_related(
         'produit', 'emplacement', 'bin', 'installation__client', 'created_by').all()
     serializer_class = SerieNommeeSerializer

@@ -5,7 +5,6 @@ from rest_framework.parsers import JSONParser
 from rest_framework import filters, serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from ..chantiers_tus import ChantiersDesAutresTus
 from ..openapi_helpers import BINARY, ID_OU_VIDE, LISTE, P, PDF, STR, choix_ou_vide, corps
 from ..corps_achats import ReceptionCrossDockCorps, valider_corps
 from ..utils.params import etiquette_options_ou_400
@@ -43,7 +42,7 @@ from .document_fige import DocumentFigeMixin  # noqa: E402 — fin de module (an
 
 @extend_schema_view(list=extend_schema(parameters=[
     P('bon_commande', ID_OU_VIDE), P('statut', choix_ou_vide(ReceptionFournisseur.Statut.values))]))
-class ReceptionFournisseurViewSet(ChantiersDesAutresTus, DocumentFigeMixin,
+class ReceptionFournisseurViewSet(DocumentFigeMixin,
                                   ControleReceptionActionsMixin,
                                   PeseeLigneActionsMixin,
                                   PhotosReceptionActionsMixin,

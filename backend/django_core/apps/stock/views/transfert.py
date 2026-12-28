@@ -7,7 +7,6 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework import serializers
 from core.champs_stricts import ChaineStricte
-from ..chantiers_tus import ChantiersDesAutresTus
 from ..droits_magasin import PeutSortirDuStock
 from ..erreurs_achats import EtatIncompatible, statut_refus_metier
 from ..openapi_helpers import P, STR, corps
@@ -55,8 +54,7 @@ def _meme_emplacement(donnees):
 
 
 @extend_schema_view(list=extend_schema(parameters=[P('statut', STR)]))
-class TransfertStockViewSet(
-        ChantiersDesAutresTus, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
+class TransfertStockViewSet(IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC22 — rejeu sans doublon
     """N15 — transferts de stock entre emplacements (le « transfer record »).
 
     Lecture seule + création. La création passe par le service `transfer_stock`
