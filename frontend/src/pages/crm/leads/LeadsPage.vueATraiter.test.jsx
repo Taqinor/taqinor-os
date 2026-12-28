@@ -2,7 +2,7 @@
    « À traiter » pour y demander des leads qu'elle masque (les parcours existants
    passent par `?view=liste`, sans vue d'urgence). */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVide')).crmApiVide())
@@ -304,5 +304,76 @@ describe('la mention des fiches masquées ne cite que ce qui l’est, avec le bo
     servir([JEU[0], ...masques])
     await ouvrir()
     expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
+})
+
+describe('l’adresse dit l’état affiché : la recharger rouvre le même écran', () => {
+  const recharger = async (url) => {
+    cleanup()
+    monter({ url })
+  }
+  const memeEcran = async (cles) => {
+    await montre('Alpha')
+    for (const [cle, valeur] of Object.entries(cles)) expect(params().get(cle)).toBe(valeur)
+    expect(screen.queryByText('Signor')).toBeNull()
+    expect(screen.queryByText('Frigo')).toBeNull()
+    expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveAttribute('aria-pressed', 'true')
+  }
+
+  it('après « Chercher aussi », la recherche vidée puis « À traiter »', async () => {
+    await ouvrir()
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), 'Archibald')
+    await userEvent.click(await screen.findByRole(
+      'button', { name: 'Chercher aussi dans les leads archivés' },
+    ))
+    await montre('Archibald')
+    await userEvent.clear(screen.getByRole('searchbox', { name: 'Chercher' }))
+    await userEvent.click(rangee().getByRole('button', { name: /^À traiter/ }))
+    // L'adresse s'écrit avec un léger retard : on l'attend à jour.
+    await waitFor(() => expect(params().get('archived')).toBe('tous'))
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+    await waitFor(() => expect(params().get('q')).toBeNull())
+    expect(screen.queryByText('Signor')).toBeNull()
+    await recharger(`/crm/leads${screen.getByTestId('adresse').textContent}`)
+    await memeEcran({ vue: 'a_traiter', archived: 'tous' })
+  })
+
+  it.each(['archived=tous', 'perdus=avec'])('un lien partagé avec %s garde la vue', async (filtre) => {
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: `/crm/leads?${filtre}&vue=a_traiter&tri=urgence` })
+    const [cle, valeur] = filtre.split('=')
+    await memeEcran({ vue: 'a_traiter', [cle]: valeur })
+  })
+
+  it('une vue enregistrée rouvre son écran, et le recharger aussi', async () => {
+    crmApi.listSavedViews.mockResolvedValue({ data: [{
+      id: 1, name: 'Mienne',
+      payload: { view: 'kanban', filters: { vue: 'a_traiter', tri: 'urgence', perdus: 'avec' } },
+    }] })
+    installerShimsJsdom({ pointerCapture: true })
+    monter()
+    await waitFor(() => expect(params().get('perdus')).toBe('avec'))
+    await memeEcran({ vue: 'a_traiter', perdus: 'avec' })
+    await recharger(`/crm/leads${screen.getByTestId('adresse').textContent}`)
+    await memeEcran({ vue: 'a_traiter', perdus: 'avec' })
+  })
+
+  it('le lien d’une vue enregistrée sans vue ni filtre n’ouvre pas « À traiter »', async () => {
+    crmApi.listSavedViews.mockResolvedValue({ data: [{
+      id: 1, name: 'Tout', payload: { view: 'kanban', filters: {} },
+    }] })
+    installerShimsJsdom({ pointerCapture: true })
+    const personne = userEvent.setup()
+    monter()
+    await montre('Signor')
+    await personne.click(screen.getByRole('button', { name: /^Autres listes/ }))
+    await personne.click(await screen.findByRole('button', { name: 'Copier le lien de la vue Tout' }))
+    const lien = new URL(await navigator.clipboard.readText())
+    // La personne qui reçoit le lien n'a ni session ni vue enregistrée.
+    sessionStorage.clear()
+    crmApi.listSavedViews.mockResolvedValue({ data: [] })
+    await recharger(`/crm/leads${lien.search}`)
+    await montre('Signor')
+    expect(rangee().getByRole('button', { name: /^À traiter/ })).toHaveAttribute('aria-pressed', 'false')
   })
 })

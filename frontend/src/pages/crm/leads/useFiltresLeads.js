@@ -13,7 +13,7 @@ import { useAccountViews } from '../../../hooks/useAccountViews'
 // membres de cette équipe — filtre client-side, aucun endpoint nouveau.
 import { useEquipeMembreIds } from '../../../hooks/useEquipeMembreIds'
 import { buildLeadFacets } from './leadFacets'
-import { ajusterVue, bilanRecherche, cherche, filtrerLeads } from './vuesLeads'
+import { ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads } from './vuesLeads'
 // LB22 — URL partageable (blueprint D5/I7) : module PUR encode/decode
 // filtres+vue ↔ URLSearchParams (urlFilters.js) — VALID_VIEWS y vit
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
@@ -84,7 +84,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   // (un lien partagé est déjà une intention explicite).
   const [filters, ecrireFiltres] = useState(() => {
     if (hasUrlFilterState(searchParams)) {
-      return ajusterVue(EMPTY_FILTERS, readFiltersFromParams(searchParams))
+      return etatRouvert(readFiltersFromParams(searchParams))
     }
     const loaded = loadFilters()
     // VX224 — « Mes leads » ON par défaut pour le rôle `normal`, UNIQUEMENT
@@ -100,7 +100,7 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
       && !searchParams.has('owner') && !searchParams.has('equipe')
     return neuf ? { ...initiaux, vue: 'a_traiter', tri: 'urgence' } : initiaux
   })
-  // Barre, panneau, recherche, vue enregistrée : tout passe par `ajusterVue`.
+  // Barre, panneau, recherche : tout changement passe par `ajusterVue`.
   const setFilters = useCallback((suivant) => ecrireFiltres(
     (avant) => ajusterVue(avant, typeof suivant === 'function' ? suivant(avant) : suivant),
   ), [])
@@ -214,10 +214,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   const [activeViewName, setActiveViewName] = useState('Pipeline')
   const applySavedView = useCallback((v) => {
     setActiveViewName(v.name)
-    setFilters({ ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) })
+    ecrireFiltres(etatRouvert({ ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) }))
     const savedView = v.state?.view ?? v.view
     if (VALID_VIEWS.includes(savedView)) setView(savedView)
-  }, [setFilters])
+  }, [])
   // L5F-163 — une vue ou une liste choisie dans la rangée remplace la vue
   // enregistrée : son nom ne reste pas affiché.
   const choisirFiltres = (suivant) => {
@@ -243,6 +243,8 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     const vFilters = { ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) }
     const vView = v.state?.view ?? v.view ?? 'kanban'
     const params = writeFiltersToParams(new URLSearchParams(), vFilters, vView)
+    // Sans vue d'urgence, le lien le dit : une adresse nue ouvrirait « À traiter ».
+    if (!vFilters.vue) params.set('vue', '')
     const qs = params.toString()
     return `${window.location.origin}${window.location.pathname}${qs ? `?${qs}` : ''}`
   }

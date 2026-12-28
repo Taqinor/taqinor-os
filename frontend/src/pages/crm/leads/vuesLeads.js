@@ -101,6 +101,23 @@ export function ajusterVue(avant, apres) {
   return demande ? { ...apres, vue: '' } : apres
 }
 
+// Les états où la vue n'aurait aucun lead à montrer.
+const SANS_RIEN_A_TRAITER = {
+  archived: ['seuls'],
+  perdus: ['seuls'],
+  stage: [SIGNED_STAGE, COLD_STAGE],
+}
+
+/**
+ * Un état COMPLET qu'on rouvre (adresse, lien, vue enregistrée) n'est pas un
+ * changement de filtres : il est repris tel quel. La vue ne tombe que si elle
+ * n'aurait rien à montrer.
+ */
+export const etatRouvert = (filters) => (filters.vue && Object.entries(SANS_RIEN_A_TRAITER)
+  .some(([cle, valeurs]) => valeurs.includes(filters[cle]))
+  ? { ...filters, vue: '' }
+  : filters)
+
 /** Les filtres d'une vue d'urgence : on quitte la liste affichée, les autres
     filtres restent. Le tri de départ (« récent ») cède à l'urgence ; un autre
     tri choisi reste. */
