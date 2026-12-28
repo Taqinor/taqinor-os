@@ -258,10 +258,18 @@ Détail et options : `docs/audits/decisions.yml`. Ce sont des réponses du fonda
 ## 28/12/2026 : réponses du fondateur
 
 Détail et options : `docs/audits/decisions.yml`. Ne pas les reposer.
-- Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte. Preuve en direct sans numéro de dossier étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, à confirmer par le fondateur.
+- Textes d'ACAL2024, ACAL1612 et ACAL2025 réécrits (D-ACAL-396) ; aucune n'est cochée, elles se jugent à l'écran sur le nouveau texte. Preuve en direct sans numéro de dossier étendue à ACAL1612 : confirmée (D-ACAL-404).
 - ACAL1951 fermée comme remplacée par ACAL2012 et ACAL2025 (D-ACAL-397), sans preuve à l'écran.
 - Test utilisateur abandonné pour ACAL1806 et ACAL1839 (D-ACAL-398) ; leurs autres clauses restent dues. Étendu à ACAL1726 et ACAL1834 à 1838 par l'orchestrateur, à confirmer.
 - Tablette 1180 × 820 : les boutons secondaires de l'étape Toit vont dans « Plus » (D-ACAL-328, confirmée).
 - Carte « Couvrir la facture » (D-ACAL-393, confirmée) : après un enregistrement, le % attend la simulation et l'écran le dit ; jamais d'estimation.
 - Révision qui retire une ligne en double (D-ACAL-399) : le montant est annoncé après la création du brouillon ; rien à construire.
 - Écrans « à la maquette », ACAL1833 à 1838, 1307 et 1726 (D-ACAL-400, 27/12/2026) : cochés seulement au verdict FIDÈLE ; des écarts listés et chiffrés ne suffisent plus.
+- Déploiement : un lot fusionné qui emporte un écran utilisé par la commerciale se déploie le soir, hors de ses heures.
+- ACAL2147 (D-ACAL-401) : le correctif d'1 kWh sur les brouillons résidentiels est gardé ; l'étude commerciale (un panneau compté en trop) attend la liste des devis touchés et la correction de la régression de l'option avec batterie. D-ACAL-381 reste vraie pour le reste.
+- Deux options chiffrant chacune moins de panneaux que la pose (D-ACAL-402) : le devis reste « pas à jour », mise à jour refusée ; on réduit la pose ou on porte une option à la pose.
+- Sans simulation de batterie au calepinage (D-ACAL-403) : le devis garde son propre calcul de l'option avec batterie et le dit.
+- Preuve en direct citant un dossier disparu ou un écran sans la valeur (D-ACAL-404) : réécrite sans numéro de dossier figé, rejouée telle quelle, réécriture inscrite (ACAL2024, 935, 1286, 2060, 853).
+- ACAL1951 : fermeture comme remplacée, déjà inscrite (D-ACAL-397).
+- Mentions de l'atelier absentes de la maquette v2 (« Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée », bloc Obstacles et Notes) : gardées, ce ne sont plus des écarts (D-ACAL-405).
+- Annexe technique (D-ACAL-406) : la liste de matériel compte tous les organes dessinés, ATS compris ; un devis signé garde son annexe d'avant.

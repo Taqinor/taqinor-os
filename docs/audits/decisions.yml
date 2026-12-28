@@ -10685,7 +10685,7 @@ decisions:
         texte: "Non : les textes d'origine restent"
     reponse: reecrire
     date: "2026-12-28"
-    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur ; la preuve en direct sans numéro de dossier (faite pour ACAL2025) étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, à confirmer par le fondateur"
+    source: "fondateur, 28/12/2026 (« Oui, réécrire », outil de question), transmise par la session de l'orchestrateur ; la preuve en direct sans numéro de dossier (faite pour ACAL2025) étendue à ACAL1612 par lecture de l'orchestrateur le 28/12, confirmée par le fondateur (D-ACAL-404)"
     taches: [ACAL1612, ACAL2024, ACAL2025]
   - id: D-ACAL-397
     question: "ACAL1951, remplacée par ACAL2012 et ACAL2025 (D-ACAL-255) : comment la fermer ?"
@@ -10731,3 +10731,69 @@ decisions:
     date: "2026-12-27"
     source: "fondateur, 27/12/2026 (« Attendre fidèle », outil de question), transmise par la session de l'orchestrateur ; les huit lignes du plan ne sont pas réécrites, cette décision prime sur leur texte"
     taches: [ACAL1307, ACAL1726, ACAL1833, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838]
+  - id: D-ACAL-401
+    question: "ACAL2147 : une session a corrigé des arrondis avant la liste attendue (D-ACAL-381) : 1 kWh sur les brouillons résidentiels et un panneau compté en trop dans l'étude commerciale, avec une régression sur l'option avec batterie ; que garde-t-on ?"
+    options:
+      - cle: garder_residentiel
+        texte: "Garder le 1 kWh résidentiel ; la partie étude commerciale est retirée et attend la liste des devis touchés et la correction de la régression"
+      - cle: garder_tout
+        texte: "Garder les deux corrections"
+    reponse: garder_residentiel
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Garder le 1 kWh, retirer le commercial ») ; D-ACAL-381 reste vraie pour le reste"
+    taches: [ACAL2147]
+  - id: D-ACAL-402
+    question: "Devis à deux options qui chiffrent chacune moins de panneaux que la pose (10 et 12 pour 23) : il reste « pas à jour » et sa mise à jour est refusée ; garde-t-on cette règle ?"
+    options:
+      - cle: garder_regle
+        texte: "Oui : on réduit la pose, ou on porte une option à la pose"
+      - cle: changer
+        texte: "Non : la règle change"
+    reponse: garder_regle
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Garder la règle »)"
+    taches: [ACAL935]
+  - id: D-ACAL-403
+    question: "ACAL2148 : quand le calepinage n'a pas simulé de batterie, que doit afficher le devis pour l'option « avec batterie » ?"
+    options:
+      - cle: son_calcul_dit
+        texte: "Le devis garde son propre calcul de l'option avec batterie et le dit"
+      - cle: autre
+        texte: "Ne pas garder le calcul propre du devis"
+    reponse: son_calcul_dit
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Son propre calcul, en le disant »)"
+    taches: [ACAL2148]
+  - id: D-ACAL-404
+    question: "Une preuve en direct cite un dossier d'essai disparu, ou un écran qui n'affiche pas la valeur, et le comportement est prouvé sur un dossier équivalent : peut-on réécrire ces preuves ?"
+    options:
+      - cle: reecrire
+        texte: "Oui : réécrite sans numéro de dossier figé, rejouée telle que réécrite, réécriture inscrite au registre"
+      - cle: garder
+        texte: "Non : les preuves d'origine restent"
+    reponse: reecrire
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, réécrire ») ; vaut pour ACAL2024, 935, 1286, 2060 et 853 ; confirme l'extension à ACAL1612 lue par l'orchestrateur sous D-ACAL-396"
+    taches: [ACAL853, ACAL935, ACAL1286, ACAL1612, ACAL2024, ACAL2060]
+  - id: D-ACAL-405
+    question: "L'atelier affiche des mentions absentes de la maquette v2 (« Pose actuelle », « ≈ 53 % », « 710 Wc », « Sens de pose », « Marge gardée », bloc Obstacles et Notes) : qu'en fait-on ?"
+    options:
+      - cle: garder
+        texte: "Les garder : voulues, elles ne comptent plus comme des écarts à la maquette"
+      - cle: retirer
+        texte: "Les retirer, comme la maquette"
+    reponse: garder
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Les garder »)"
+    taches: [ACAL1302, ACAL1307, ACAL1312, ACAL1314, ACAL1726, ACAL1833, ACAL1834, ACAL1835, ACAL1836, ACAL1837, ACAL1838, ACAL1839]
+  - id: D-ACAL-406
+    question: "Annexe technique du PDF : la liste de matériel compte tous les organes dessinés, inverseur de source (ATS) compris ; on garde ?"
+    options:
+      - cle: liste_egale_schema
+        texte: "Oui : liste = schéma ; un devis signé garde son annexe d'avant"
+      - cle: sans_ats
+        texte: "Non : l'inverseur de source hors de la liste"
+    reponse: liste_egale_schema
+    date: "2026-12-28"
+    source: "fondateur, réponse au questionnaire de l'orchestrateur du 28/12/2026 (« Oui, liste = schéma »)"
+    taches: [ACAL2060]
