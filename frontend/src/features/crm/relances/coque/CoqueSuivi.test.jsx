@@ -1,0 +1,194 @@
+// Nouveau fichier car : composants neufs (coque du suivi, montés par un lot suivant).
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import process from 'node:process'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { cleanup, render, screen, within, fireEvent } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import config from '../../module.config.jsx'
+import { estAutoriseEntree } from '../../../../router/moduleGating'
+import { mockMatchMedia } from '../../../../test/matchMedia'
+import CoqueSuivi from './CoqueSuivi'
+import Piece from './Piece'
+
+vi.mock('../../../../components/layout/NotificationBell', () => ({
+  default: () => <button type="button">Notifications</button>,
+}))
+
+function rendre({ cfg = config, role = 'admin', permissions = [], chemin = '/crm/relances', ...props } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[chemin]}>
+        <CoqueSuivi config={cfg} {...props}><Piece aria-label="File">contenu</Piece></CoqueSuivi>
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+const rail = () => screen.getByRole('navigation', { name: 'Menu du CRM' })
+const ouvrirPlus = () => fireEvent.click(within(rail()).getByRole('button', { name: 'Plus' }))
+const listePlus = () => screen.getByRole('list', { name: 'Autres écrans' })
+const hrefs = (zone) => within(zone).getAllByRole('link').map((a) => a.getAttribute('href'))
+
+afterEach(() => { cleanup(); vi.useRealTimers(); delete window.matchMedia })
+
+const ROLES = [
+  ['administrateur sans rôle fin', 'admin', []],
+  ['responsable sans rôle fin', 'responsable', []],
+  ['compte simple sans rôle fin', 'normal', []],
+  ['rôle fin qui lit le CRM', 'normal', ['crm_voir']],
+  ['rôle fin qui crée sans lire', 'normal', ['crm_creer']],
+  ['rôle fin sans aucun droit CRM', 'normal', ['stock_voir']],
+]
+
+describe('Rail du CRM', () => {
+  it.each(ROLES)('%s : chaque entrée du menu est sur le rail ou sous « Plus », aucune de trop', (_nom, role, permissions) => {
+    rendre({ role, permissions })
+    const attendu = config.nav.items.filter((it) => estAutoriseEntree(it, role, permissions)).map((it) => it.to)
+    ouvrirPlus()
+    const plus = hrefs(listePlus()).filter((h) => h !== '/apps')
+    const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps')
+    expect([...tuiles, ...plus].sort()).toEqual([...attendu].sort())
+    expect(hrefs(listePlus())).toContain('/apps')
+  })
+
+  it('les tuiles portent les icônes de la maquette : liste pour Relances, fiche à lignes pour Leads', () => {
+    rendre()
+    const icone = (nom) => within(rail()).getByRole('link', { name: nom }).querySelector('svg')
+    expect(icone('Relances')).toHaveClass('lucide-list')
+    expect(icone('Leads')).toHaveClass('lucide-square-equal')
+  })
+
+  it('les icônes du rail, « Plus » compris : 20 px, trait 2,2', () => {
+    rendre()
+    const icones = [...rail().querySelectorAll('svg')]
+    expect(icones).toHaveLength(5)
+    for (const svg of icones) {
+      expect(svg).toHaveAttribute('width', '20')
+      expect(svg).toHaveAttribute('stroke-width', '2.2')
+    }
+  })
+
+  it('les tuiles, dans l’ordre', () => {
+    rendre()
+    expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
+      .toEqual(['Relances', 'Suivi des relances', 'Cockpit d’équipe', 'Leads'])
+    expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/relances', '/crm/cockpit-equipe', '/crm/leads'])
+  })
+
+  it('sans droit de lecture CRM, les tuiles gardées par la route disparaissent', () => {
+    rendre({ role: 'normal', permissions: ['stock_voir'] })
+    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cockpit d’équipe'])
+  })
+
+  it('une entrée ajoutée au menu apparaît sous « Plus » (aucune liste recopiée)', () => {
+    const neuve = { to: '/crm/ecran-neuf', label: 'Écran neuf', roles: ['admin'] }
+    rendre({ cfg: { ...config, nav: { ...config.nav, items: [...config.nav.items, neuve] } } })
+    ouvrirPlus()
+    expect(within(listePlus()).getByRole('link', { name: 'Écran neuf' })).toBeInTheDocument()
+  })
+
+  it('la vue courante porte aria-current, et elle seule', () => {
+    rendre({ chemin: '/crm/leads/12' })
+    const courants = within(rail()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+    expect(courants.map((a) => a.textContent)).toEqual(['Leads'])
+  })
+
+  it('une page rangée sous « Plus » y est marquée, et Échap referme la liste', () => {
+    rendre({ chemin: '/crm/forecast' })
+    expect(within(rail()).getByRole('button', { name: 'Plus' })).toHaveAttribute('data-courant', 'oui')
+    ouvrirPlus()
+    expect(within(listePlus()).getByRole('link', { name: 'Forecast' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByRole('list', { name: 'Autres écrans' })).toBeNull()
+  })
+})
+
+describe('Coque du suivi', () => {
+  it('un seul repère main, qui porte les pièces ; la racine porte les jetons du CRM', () => {
+    const { container } = rendre()
+    expect(screen.getAllByRole('main')).toHaveLength(1)
+    expect(within(screen.getByRole('main')).getByRole('region', { name: 'File' })).toHaveClass('cs-piece')
+    expect(container.firstChild).toHaveClass('crm-jetons')
+  })
+
+  it('le bandeau écrit le titre, la date, l’avancement et l’heure de lecture à l’heure du Maroc', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T11:00:00Z'))
+    rendre({ faites: 4, total: 21, lueA: '2026-12-28T10:42:00Z' })
+    const bandeau = screen.getByRole('banner')
+    expect(bandeau).toHaveTextContent('Relances')
+    expect(bandeau).toHaveTextContent('lundi 28 décembre')
+    expect(bandeau).toHaveTextContent('4 faites sur 21')
+    expect(bandeau).toHaveTextContent('À jour, 10 h 42')
+  })
+
+  it.each([
+    ['2026-12-28T09:42:00Z', 'À jour, 9 h 42'],
+    ['2026-12-28T00:05:00Z', 'À jour, 0 h 05'],
+  ])('l’heure de lecture %s s’écrit sans zéro initial', (lueA, ecrit) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T11:00:00Z'))
+    rendre({ lueA })
+    expect(screen.getByRole('banner')).toHaveTextContent(ecrit)
+  })
+
+  it('sans nombres servis ni lecture, le bandeau n’invente rien', () => {
+    rendre()
+    const bandeau = screen.getByRole('banner')
+    expect(bandeau).not.toHaveTextContent('sur')
+    expect(bandeau).not.toHaveTextContent('À jour')
+  })
+
+  it('l’avancement devient un bouton quand l’écran sait montrer ce qui est fait', () => {
+    const voir = vi.fn()
+    rendre({ faites: 1, total: 2, onVoirFait: voir })
+    fireEvent.click(screen.getByRole('button', { name: /1 faite sur 2/ }))
+    expect(voir).toHaveBeenCalledTimes(1)
+  })
+
+  it('le cadre de l’ERP remplacé, la cloche est à un clic dans le bandeau', async () => {
+    rendre()
+    expect(await within(screen.getByRole('banner')).findByRole('button', { name: 'Notifications' })).toBeInTheDocument()
+  })
+
+  it('au téléphone : ni bandeau, ni rail, ni second repère main', () => {
+    mockMatchMedia(true)
+    rendre()
+    expect(screen.queryByRole('banner')).toBeNull()
+    expect(screen.queryByRole('navigation')).toBeNull()
+    expect(screen.queryByRole('main')).toBeNull()
+    expect(screen.getByRole('region', { name: 'File' })).toBeInTheDocument()
+  })
+})
+
+describe('Feuille du suivi', () => {
+  const feuille = () => readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+
+  it('la coque fixe la taille de base du texte à 14 px par le jeton', () => {
+    expect(feuille()).toMatch(/\.cs-coque \{[^}]*font-size: var\(--t-14\);/)
+  })
+
+  it('les filtres tiennent sur une ligne ; au téléphone la rangée défile et les pastilles se serrent', () => {
+    const css = feuille()
+    expect(css).toMatch(/\.cs-filtres \{[^}]*flex-wrap: nowrap;/)
+    const telephone = css.slice(css.indexOf('@media (max-width: 767px)'))
+    expect(telephone).toMatch(/\.cs-filtres \{[^}]*overflow-x: auto;/)
+    expect(telephone).toMatch(/\.cs-filtre \{[^}]*padding: 0 14px;/)
+  })
+
+  it('aucune couleur écrite : seulement des variables', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      // Seule exception (coque claire quel que soit le thème) : les `rgb()` et `color-mix()` des jetons
+      // redéclarés sous `:root.dark`, que `../traitFile.test.mjs` compare un à un à design/tokens.css.
+      // Un hexa ou une couleur nommée y restent refusés.
+      .replace(/(:root\.dark[^{}]*\{)([^{}]*)\}/g, (_, tete, corps) => `${tete}${corps.replace(/\b(rgb|color-mix)\(/g, '(')}}`)
+    const declarations = [...css.matchAll(/\{([^{}]*)\}/g)].map((m) => m[1]).join(';')
+      .replace(/var\(--[a-z0-9-]+\)/g, '')
+    expect(declarations).not.toMatch(/#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|color-mix)\(|\b(white|black|red|green|orange|gr[ae]y)\b(?!-)/i)
+  })
+})

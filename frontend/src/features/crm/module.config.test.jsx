@@ -1,6 +1,11 @@
 import { Suspense } from 'react'
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import BottomTabBar from '../../components/layout/BottomTabBar'
+import { mockMatchMedia } from '../../test/matchMedia'
 import { estAutoriseEntree } from '../../router/moduleGating'
 
 // VX22 — les deux écrans lead sont remplacés par des doublures identifiables :
@@ -13,7 +18,19 @@ vi.mock('../../pages/crm/leads/LeadsPage', () => ({
   default: () => <div data-testid="ecran-liste-leads" />,
 }))
 
-afterEach(cleanup)
+// L5S-211 — doublures des trois écrans du suivi : elles disent quel menu la route leur a passé.
+const doublure = vi.hoisted(() => (nom) => ({
+  default: ({ configCoque }) => <div data-testid={nom}>{configCoque?.key}</div>,
+}))
+vi.mock('../../pages/crm/CrmCockpit', () => doublure('ecran-cockpit'))
+vi.mock('../../pages/crm/RelancesSuiviPage', () => doublure('ecran-relances'))
+vi.mock('../../pages/crm/CockpitEquipePage', () => doublure('ecran-equipe'))
+
+const matchMediaDorigine = window.matchMedia
+afterEach(() => {
+  cleanup()
+  window.matchMedia = matchMediaDorigine
+})
 
 /* WIR15/NTCRM7 — Forecast (`ForecastPage.jsx`) était construit/testé (appelle
    déjà `forecast-entries/`, `forecast/rollup/`, `forecast/historique/`) mais
@@ -197,5 +214,50 @@ describe('crm — module.config (T4-X8-016 : route et menu lisent la même règl
     }
     // … et /crm/leads, gardé par crm_voir côté serveur, lui reste refusé.
     expect(estAutoriseEntree(config.routes.find((r) => r.path === '/crm/leads'), 'normal', ['crm_creer'])).toBe(false)
+  })
+})
+
+describe('crm — module.config (L5S-211 : le suivi dans sa coque)', () => {
+  const ECRANS = [
+    ['/crm/cockpit', 'ecran-cockpit'],
+    ['/crm/relances', 'ecran-relances'],
+    ['/crm/cockpit-equipe', 'ecran-equipe'],
+  ]
+
+  it('les trois routes du suivi, et elles seules, sont plein écran au bureau', async () => {
+    const { default: config } = await import('./module.config.jsx')
+    expect(config.routes.filter((r) => r.plein).map((r) => [r.path, r.plein]).sort()).toEqual(
+      ECRANS.map(([chemin]) => [chemin, 'bureau']).sort(),
+    )
+  })
+
+  it.each(ECRANS)('%s passe à son écran le menu du module', async (chemin, ecran) => {
+    const { default: config } = await import('./module.config.jsx')
+    const Ecran = config.routes.find((r) => r.path === chemin).component
+    render(<Suspense fallback={null}><Ecran /></Suspense>)
+    expect(await screen.findByTestId(ecran)).toHaveTextContent('crm')
+  })
+
+  it.each(ECRANS)('au téléphone, la barre du bas de l’ERP reste sur %s', (chemin) => {
+    mockMatchMedia(true)
+    const store = configureStore({
+      reducer: { auth: (s = { role: 'admin', permissions: [], modulesDesactives: [], user: null }) => s },
+    })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={[chemin]}>
+          <BottomTabBar />
+        </MemoryRouter>
+      </Provider>,
+    )
+    expect(screen.getByRole('navigation', { name: 'Navigation CRM' })).toBeInTheDocument()
+  })
+
+  // Le refus d'une route gardée mène à `/403` (« Accès refusé ») : `router/index.vx131Forbidden`.
+  it.each(['/crm/cockpit', '/crm/relances'])('%s refuse un rôle sans droit CRM', async (chemin) => {
+    const { default: config } = await import('./module.config.jsx')
+    const route = config.routes.find((r) => r.path === chemin)
+    expect(estAutoriseEntree(route, 'normal', ['stock_voir'])).toBe(false)
+    expect(estAutoriseEntree(route, 'normal', ['crm_voir'])).toBe(true)
   })
 })

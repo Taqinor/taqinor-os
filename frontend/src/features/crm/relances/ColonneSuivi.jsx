@@ -1,0 +1,183 @@
+import { MarqueSuivi, PieceRepliee, lignesDuCadre, numeroLisible } from './marqueSuivi'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, MessageCircle, Phone } from 'lucide-react'
+import RondPersonne from '../signes/RondPersonne'
+import Piece from './coque/Piece'
+import FileSuivi from './FileSuivi'
+import ProchaineAction from './ProchaineAction'
+import { familleCanal } from './parcours'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
+
+/* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
+   « Prochaine action » (elle suit la ligne marquée), puis les pièces Contrôle et Équipe. Étroite : le
+   contrôle et l'équipe passent sous la file, repliés sur une ligne de résumé. La file garde sa clé
+   d'une disposition à l'autre : la ligne marquée et la saisie en cours restent. */
+const LARGE = '(min-width: 1280px)'
+
+function abonner(rappel) {
+  const requete = window.matchMedia?.(LARGE)
+  requete?.addEventListener?.('change', rappel)
+  return () => requete?.removeEventListener?.('change', rappel)
+}
+const estLarge = () => Boolean(window.matchMedia?.(LARGE).matches)
+
+const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message: 'Écrire à', appel: 'Rappeler' }
+
+/* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Aucun appel d'API de plus :
+   le message s'ouvre comme depuis la ligne (`onOuvrirMessage`), et « Appeler » demande à la ligne
+   d'ouvrir SON panneau d'appel (`onAppeler`, absent quand la ligne n'est pas dessinée). */
+function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
+  if (!etape) return { titre: null }
+  const genre = (etape.est_tache && 'tache') || (etape.canal === 'email' && 'email')
+    || familleCanal(etape.canal)
+  const numero = (genre === 'message' && etape.lead_whatsapp) || etape.lead_telephone
+  const whatsapp = genre !== 'tache' && genre !== 'email' && (etape.lead_whatsapp || etape.lead_telephone)
+    ? {
+      code: 'whatsapp', libelle: 'WhatsApp', onClick: () => onOuvrirMessage(etape),
+      icone: <MessageCircle size={18} strokeWidth={2} aria-hidden="true" focusable="false" />,
+    }
+    : null
+  return {
+    titre: <>{VERBES[genre]} <bdi>{etape.lead_nom}</bdi></>,
+    raison: etape.libelle || null,
+    numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero } : null,
+    retard: etape.overdue ? { signe: 'regler', texte: 'En retard' } : null,
+    nePlusContacter: Boolean(etape.lead_ne_plus_contacter),
+    gestePrincipal: (genre === 'message' && whatsapp && { ...whatsapp, dore })
+      || (genre === 'appel' && onAppeler && etape.lead_telephone ? {
+        code: 'appeler', libelle: 'Appeler', onClick: onAppeler, dore,
+        icone: <Phone size={18} strokeWidth={2} aria-hidden="true" focusable="false" />,
+      } : null),
+    gestesSecondaires: genre === 'appel' && whatsapp ? [whatsapp] : [],
+  }
+}
+
+/** La pièce Équipe : les commerciaux que le contrôle du suivi sert déjà, chacun avec ses
+ *  retards quand ils sont servis (absents : rien, jamais un zéro supposé). */
+export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
+  // Repliée, la barre porte déjà le titre : celui-ci reste lu, pas montré une seconde fois.
+  const repliee = useContext(PieceRepliee)
+  return (
+    <div className="cs-equipe">
+      <div className="cs-carte__tete">
+        <h2 className={repliee ? 'sr-only' : 'cs-carte__titre'}>Équipe</h2>
+        <Link to="/crm/cockpit-equipe" className="cs-carte__lien focus-ring">
+          Ouvrir{' '}<span className="sr-only">le cockpit d’équipe</span>
+        </Link>
+      </div>
+      {(segment || perime) && (
+        <p className="cs-equipe__note">
+          {[segment && `Segment : ${segment}`, perime && 'Pas à jour'].filter(Boolean).join(' · ')}
+        </p>
+      )}
+      <ul>
+        {commerciaux.map((c) => (
+          <li key={c.id}>
+            <RondPersonne nom={c.nom} taille={28} lettres={1} muet />
+            <bdi>{c.nom}</bdi>
+            {typeof c.retards === 'number' && (
+              <span className={c.retards ? 'cs-equipe__retards' : 'cs-equipe__retards cs-equipe__retards--aucun'}>
+                {c.retards ? `${c.retards} ${c.retards > 1 ? 'retards' : 'retard'}` : 'à l’heure'}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/* Étroite : une pièce repliée sur UNE ligne (ce qu'elle sert déjà), après la file. Son contenu reste
+   monté, caché : c'est lui qui lit le serveur, donc qui donne le résumé. */
+function Replie({ titre, resume, children }) {
+  const [ouvert, setOuvert] = useState(false)
+  const id = useId()
+  return (
+    <Piece as="div" className="cs-bloc">
+      <button type="button" className="cs-replie" aria-expanded={ouvert} aria-controls={id} onClick={() => setOuvert((v) => !v)}>
+        <span className="cs-replie__titre">{titre}</span>{' '}
+        {resume && <span className="cs-replie__resume">{resume}</span>}
+        <ChevronDown className="size-4" aria-hidden="true" />
+      </button>
+      <div id={id} role="region" aria-label={titre} hidden={!ouvert}><PieceRepliee.Provider value>{children}</PieceRepliee.Provider></div>
+    </Piece>
+  )
+}
+
+const aFaire = (liste) => liste.filter((e) => !e.statut || e.statut === 'a_faire')
+
+export default function DispositionSuivi({
+  file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
+  avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
+}) {
+  const large = useSyncExternalStore(abonner, estLarge, () => false)
+  const [marque, setMarque] = useState(null)
+  const cadre = useRef(null)
+  // La ligne marquée est une ligne dessinée ; sinon la première à faire de la file ENTIÈRE : un filtre
+  // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
+  const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
+  const rang = suivie ? lignes.indexOf(suivie) : -1
+  const poserCadre = useCallback((noeud) => { cadre.current = noeud }, [])
+
+  // Un seul doré à l'écran : il s'éteint dès qu'une ligne est ouverte (son panneau a le sien, un
+  // appel compris) ou que la carte de prise en main montre le sien.
+  const [ouvertes, setOuvertes] = useState(0)
+  const carteDoree = useCarteDoree()
+  const dore = !carteDoree && ouvertes === 0
+  const [appels] = useState(() => new Map())
+  const liaison = useMemo(() => ({
+    inscrire: (id, appeler) => {
+      appels.set(id, appeler)
+      return () => appels.delete(id)
+    },
+    ouverte: () => {
+      setOuvertes((n) => n + 1)
+      return () => setOuvertes((n) => n - 1)
+    },
+  }), [appels])
+  const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
+
+  // La ligne suivie est marquée à sa place, dans les deux dispositions.
+  useEffect(() => {
+    if (cadre.current) lignesDuCadre(cadre.current).forEach((ligne, i) => {
+      if (i === rang) {
+        ligne.setAttribute('data-marquee', 'oui')
+        ligne.setAttribute('aria-current', 'true')
+      } else {
+        ligne.removeAttribute('data-marquee')
+        ligne.removeAttribute('aria-current')
+      }
+    })
+  })
+
+  const piece = (
+    <MarqueSuivi.Provider key="file" value={liaison}>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre}>{file}</FileSuivi>
+    </MarqueSuivi.Provider>
+  )
+  const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>
+  return (
+    <div className="cs-suivi" data-disposition={large ? 'large' : 'etroite'} data-dore={dore ? 'oui' : undefined}>
+      {large ? [
+        piece,
+        <div key="colonne" className="cs-colonne">
+          {avant}
+          {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
+          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore)} chargement={chargement} />}
+          {bloc(controle)}
+          {bloc(equipe)}
+        </div>,
+      ] : [
+        avant && <div key="avant" className="cs-autour">{avant}</div>,
+        piece,
+        (controle || equipe) && (
+          <div key="apres" className="cs-autour">
+            {controle && <Replie titre="Contrôle" resume={resumeControle}>{controle}</Replie>}
+            {equipe && <Replie titre="Équipe" resume={resumeEquipe}>{equipe}</Replie>}
+          </div>
+        ),
+      ]}
+    </div>
+  )
+}

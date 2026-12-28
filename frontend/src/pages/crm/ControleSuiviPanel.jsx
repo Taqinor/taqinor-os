@@ -9,9 +9,9 @@
 // une seule ligne d'aide (sous « Dossiers sans prochaine étape ») est réservée au
 // responsable / à l'admin, car la carte qu'elle vise ne s'affiche que pour eux.
 //
-// REPLIABLE, replié par défaut : le titre, le BANDEAU du verdict, la phrase de la
-// période et le bouton « Voir le détail » se lisent toujours ; les sélecteurs, la
-// comparaison, la frise, les listes d'exceptions, le détail par étape, le premier
+// L5S-160 — la PIÈCE de la colonne : le titre, le verdict en une ligne, les grands
+// chiffres SERVIS (`exceptions.*.total`) et « Voir le détail ». Replié par défaut :
+// le bandeau, la phrase de la période, les sélecteurs, la comparaison, la frise, les listes d'exceptions, le détail par étape, le premier
 // contact et les résultats sont derrière ce bouton. Le choix (déplié / replié) est
 // mémorisé PAR NAVIGATEUR (`CLE_DETAIL`), jamais par rôle ; la requête part au
 // montage dans les deux états.
@@ -30,14 +30,13 @@
 // l'exemple du contrat, jamais un objet retapé. Aucun chiffre n'est recalculé
 // ici (voir `controleSuiviTexte.js`) ; les noms d'étapes et de réponses sont lus
 // dans la table du parcours (`parcours_suivi.json`).
-import { useEffect, useId, useState } from 'react'
+import { useContext, useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronDown, ChevronUp, ClipboardCheck } from 'lucide-react'
 import crmApi from '../../api/crmApi'
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../ui'
+import { Badge, Button } from '../../ui'
 import { cn } from '../../lib/cn'
 import { safeGet, safeSet } from '../../lib/safeStorage'
-import { libelleSegment } from './controleSuiviTexte'
+import { MOTS_NIVEAU, libelleSegment, nombre } from './controleSuiviTexte'
 import {
   Selecteurs, Bandeau, Comparaison,
 } from '../../features/crm/relances/controle/BandeauControle'
@@ -45,8 +44,20 @@ import {
   Exceptions, DetailParEtape, PremierContactEtResultats, CommentLire, Squelette, SqueletteDetail,
 } from '../../features/crm/relances/controle/DetailControle'
 import { Frise } from '../../features/crm/relances/controle/ListesControle'
+import SigneEtat from '../../features/crm/relances/SigneEtat'
+import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 
 const PERIODE_DEFAUT = 14
+
+/* L5S-160 — les grands chiffres de la pièce : ceux de la maquette que le contrat
+   sert, lus tels quels. « Décision attendue » n'est pas servie : absente. */
+// Le signe du suivi pour chaque niveau servi ; un niveau inconnu reste un mot.
+const ETATS = { ok: 'ok', attention: 'surveiller', alerte: 'regler' }
+
+const CHIFFRES = [
+  { cle: 'en_retard', testId: 'controle-chiffre-retard', un: 'étape en retard', plusieurs: 'étapes en retard' },
+  { cle: 'sans_prochaine_etape', testId: 'controle-chiffre-sans-suite', un: 'fiche sans suite', plusieurs: 'fiches sans suite' },
+]
 
 // Le détail (sélecteurs, frise, listes…) est REPLIÉ par défaut ; le choix de
 // l'utilisateur est mémorisé PAR NAVIGATEUR (jamais par rôle), avec l'aide
@@ -63,8 +74,9 @@ function donneesSegment(donnees) {
 /** `rafraichir` : un compteur que la page incrémente quand la file voisine vient d'écrire
  *  (une étape traitée, reportée, une cadence arrêtée…) — le bloc relit alors le serveur,
  *  sans changer ni la période ni le commercial choisis. */
-export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
+export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onResume } = {}) {
   const navigate = useNavigate()
+  const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
   // `null` = toute l'équipe ; sinon l'identifiant du commercial servi par le
   // serveur (jamais un nom écrit dans le code).
@@ -96,7 +108,9 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
         setResultat({ cle, donnees: r?.data ?? null, erreurs: null, panne: false })
         // La liste des commerciaux survit à un refus : sans elle, le sélecteur
         // fautif disparaîtrait avec son message d'erreur.
-        if (Array.isArray(r?.data?.commerciaux)) setCommerciaux(r.data.commerciaux)
+        if (Array.isArray(r?.data?.commerciaux)) {
+          setCommerciaux(r.data.commerciaux)
+        }
       })
       .catch((err) => {
         if (!active) return
@@ -126,12 +140,32 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
   const chargement = resultat.cle !== cle
   const { donnees, erreurs, panne } = resultat
 
-  const changerPeriode = (v) => { setJours(v) }
-  const changerCommercial = (v) => { setOwnerId(v) }
-  const changerSegment = (v) => { setSegment(v) }
+  // Le résumé d'une ligne du bloc replié (écran étroit) : le niveau et les retards SERVIS.
+  const mot = MOTS_NIVEAU[donnees?.verdict?.niveau]
+  const retards = Number(donnees?.exceptions?.en_retard?.total) || 0
+  const servi = mot ? [mot, retards > 0 && `${nombre(retards)} en retard`].filter(Boolean).join(' · ') : null
+  const resume = panne ? 'Indisponible' : servi
+  useEffect(() => { onResume?.(resume) }, [resume, onResume])
+
   // AGR543 — le titre dit le segment SERVI (écho du serveur), jamais le choix
   // local seul : un refus ou une réponse en retard ne ment pas sur le filtre.
   const segmentServi = donneesSegment(resultat.donnees)
+
+  // La pièce Équipe voisine : la même réponse, aucune lecture de plus. Retards = les étapes en
+  // retard MAINTENANT servies par personne (`par_commercial`), dans l'ordre de `commerciaux`
+  // (aucun classement) ; absents pour `hors_role`. Elle apprend aussi le segment et la panne.
+  useEffect(() => {
+    if (!donnees) return
+    const par = donnees.raison === 'hors_role' ? [] : (donnees.par_commercial ?? [])
+    onCommerciaux?.(
+      commerciaux.map((c) => ({ ...c, retards: par.find((p) => p.id === c.id)?.en_retard_actuel })),
+      { segment: segmentServi ? libelleSegment(segmentServi) : null, perime: panne },
+    )
+  }, [commerciaux, donnees, segmentServi, panne, onCommerciaux])
+
+  const changerPeriode = (v) => { setJours(v) }
+  const changerCommercial = (v) => { setOwnerId(v) }
+  const changerSegment = (v) => { setSegment(v) }
   const basculerDetail = () => {
     const suivant = !detailOuvert
     setDetailOuvert(suivant)
@@ -143,18 +177,40 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
     ? null
     : (commerciaux.find((c) => c.id === ownerId)?.nom ?? null)
 
+  // Qui n'a rien à suivre (`hors_role`) reçoit des zéros que rien n'a comptés : aucun chiffre.
+  const chiffres = !donnees || donnees.raison === 'hors_role' ? [] : CHIFFRES
+    .map((c) => ({ ...c, total: donnees.exceptions?.[c.cle]?.total }))
+    .filter((c) => typeof c.total === 'number')
+  // Détail déplié : le verdict est dit par son bandeau, une seule fois.
+  const niveau = donnees?.verdict?.niveau
+  const signe = !detailOuvert && donnees
+    ? { etat: ETATS[niveau] ?? null, mot: MOTS_NIVEAU[niveau] ?? (niveau ? `Niveau « ${niveau} »` : 'Niveau inconnu') }
+    : null
+
   return (
-    <Card data-testid="controle-suivi-panel">
-      <CardHeader className="gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2">
-              <ClipboardCheck className="h-4 w-4" aria-hidden="true" /> Contrôle du suivi
-            </CardTitle>
-            <CardDescription>
-              Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
-            </CardDescription>
-          </div>
+    <div className="cs-controle" data-testid="controle-suivi-panel">
+      <div className="cs-carte__tete">
+        <h2 className={repliee ? 'sr-only' : 'cs-carte__titre'}>Contrôle{' '}<span className="sr-only">du suivi</span></h2>
+        {signe && (
+          <span
+            role="status" className="cs-controle__verdict"
+            data-testid="controle-verdict" data-niveau={donnees.verdict?.niveau}
+          >
+            {signe.etat
+              ? <SigneEtat etat={signe.etat}>{signe.mot}</SigneEtat>
+              : signe.mot}
+          </span>
+        )}
+        <button
+          type="button" className="cs-carte__lien focus-ring"
+          aria-expanded={detailOuvert} aria-controls={idDetail} onClick={basculerDetail}
+          data-testid="controle-bascule-detail"
+        >
+          {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
+        </button>
+      </div>
+      {(commercialActif || segmentServi) && (
+        <div className="flex flex-wrap gap-2">
           {commercialActif && (
             <Badge tone="outline" data-testid="controle-commercial-actif">
               Commercial : {commercialActif}
@@ -166,83 +222,85 @@ export default function ControleSuiviPanel({ rafraichir = 0 } = {}) {
             </Badge>
           )}
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {/* TOUJOURS visibles, détail replié ou non : le bandeau du verdict et la
-            phrase de la période (ou leur squelette / l'indisponibilité), puis le
-            bouton qui déplie le reste. */}
-        {chargement && !donnees ? (
-          <Squelette />
-        ) : !chargement && panne && !donnees ? (
-          <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
-            <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-              Réessayer
-            </Button>
-          </div>
-        ) : donnees ? (
-          <div
-            className={cn('transition-opacity', chargement && 'opacity-60')}
-            aria-busy={chargement || undefined}
-          >
-            {!chargement && panne && (
-              <div className="mb-2 flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
-                <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
-                <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-                  Réessayer
-                </Button>
-              </div>
-            )}
-            <Bandeau donnees={donnees} />
-          </div>
-        ) : null}
+      )}
 
-        <div>
-          <Button
-            type="button" size="sm" variant="outline" preventDoubleClick={false}
-            aria-expanded={detailOuvert} aria-controls={idDetail} onClick={basculerDetail}
-            data-testid="controle-bascule-detail"
-          >
-            {detailOuvert
-              ? <ChevronUp aria-hidden="true" />
-              : <ChevronDown aria-hidden="true" />}
-            {detailOuvert ? 'Masquer le détail' : 'Voir le détail'}
+      {/* Le chargement et la panne se disent dans la pièce, détail replié ou non :
+          une panne n'est jamais « rien à signaler ». */}
+      {chargement && !donnees ? (
+        <Squelette />
+      ) : !chargement && panne && !donnees ? (
+        <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
+          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+            Réessayer
           </Button>
         </div>
+      ) : donnees && !chargement && panne ? (
+        <div className="flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
+          <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+            Réessayer
+          </Button>
+        </div>
+      ) : null}
 
-        {detailOuvert && (
-          <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
-            <Selecteurs
-              jours={jours} onJours={changerPeriode}
-              ownerId={ownerId} onOwner={changerCommercial}
-              segment={segment} onSegment={changerSegment}
-              commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
-            />
-            {donnees ? (
-              <div
-                className={cn('flex flex-col gap-4 transition-opacity', chargement && 'opacity-60')}
-                aria-busy={chargement || undefined}
-              >
-                <Comparaison verdict={donnees.verdict} />
-                {/* La clé suit la DEMANDE (période, commercial), pas la réponse : changer
-                    de période ou de commercial referme aussitôt la liste d'un jour,
-                    sans attendre le serveur (dont les dates peuvent avoir changé). */}
-                <Frise
-                  key={`${jours}|${ownerId ?? ''}`}
-                  donnees={donnees} ownerId={ownerId} navigate={navigate}
-                  rafraichir={rafraichir}
-                />
-                <Exceptions exceptions={donnees.exceptions} seuils={donnees.seuils} navigate={navigate} />
-                <DetailParEtape parType={donnees.par_type} />
-                <PremierContactEtResultats donnees={donnees} />
-                <CommentLire seuils={donnees.seuils} />
-              </div>
-            ) : chargement ? (
-              <SqueletteDetail />
-            ) : null}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      {chiffres.length > 0 && (
+        <ul
+          className={cn('cs-controle__chiffres transition-opacity', chargement && 'opacity-60')}
+          aria-busy={chargement || undefined}
+        >
+          {chiffres.map((c) => (
+            <li key={c.cle} data-testid={c.testId}>
+              <span className="cs-controle__nombre">{nombre(c.total)}</span>{' '}
+              <span className="cs-controle__nom">{c.total > 1 ? c.plusieurs : c.un}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {detailOuvert && (
+        <div id={idDetail} className="flex flex-col gap-4" data-testid="controle-detail-corps">
+          <p className="text-sm text-muted-foreground">
+            Ce qui devait être fait l&apos;a-t-il été ? Les chiffres portent sur les dossiers que votre compte peut voir.
+          </p>
+          {donnees && (
+            <div
+              className={cn('transition-opacity', chargement && 'opacity-60')}
+              aria-busy={chargement || undefined}
+            >
+              <Bandeau donnees={donnees} />
+            </div>
+          )}
+          <Selecteurs
+            jours={jours} onJours={changerPeriode}
+            ownerId={ownerId} onOwner={changerCommercial}
+            segment={segment} onSegment={changerSegment}
+            commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
+          />
+          {donnees ? (
+            <div
+              className={cn('flex flex-col gap-4 transition-opacity', chargement && 'opacity-60')}
+              aria-busy={chargement || undefined}
+            >
+              <Comparaison verdict={donnees.verdict} />
+              {/* La clé suit la DEMANDE (période, commercial), pas la réponse : changer
+                  de période ou de commercial referme aussitôt la liste d'un jour,
+                  sans attendre le serveur (dont les dates peuvent avoir changé). */}
+              <Frise
+                key={`${jours}|${ownerId ?? ''}`}
+                donnees={donnees} ownerId={ownerId} navigate={navigate}
+                rafraichir={rafraichir}
+              />
+              <Exceptions exceptions={donnees.exceptions} seuils={donnees.seuils} navigate={navigate} />
+              <DetailParEtape parType={donnees.par_type} />
+              <PremierContactEtResultats donnees={donnees} />
+              <CommentLire seuils={donnees.seuils} />
+            </div>
+          ) : chargement ? (
+            <SqueletteDetail />
+          ) : null}
+        </div>
+      )}
+    </div>
   )
 }
