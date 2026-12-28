@@ -173,6 +173,14 @@ class MePagesEquipeTest(TestCase):
                 self.assertEqual([corps[c] for c in self.NOUVELLES],
                                  attendu.get(nom, [False, False]))
 
+    def test_regle_en_panne_ne_bloque_pas_le_profil(self):
+        """Si le CRM lève, ``/auth/me/`` répond quand même : deux ``False``."""
+        with mock.patch('apps.crm.selectors.pages_equipe_visibles',
+                        side_effect=RuntimeError('panne')):
+            with self.assertLogs('authentication.serializers', 'ERROR'):
+                corps, _ = self._me(self.comptes['admin'])
+        self.assertEqual([corps[c] for c in self.NOUVELLES], [False, False])
+
     def test_ajout_pur(self):
         for nom, user in self.comptes.items():
             with self.subTest(nom):

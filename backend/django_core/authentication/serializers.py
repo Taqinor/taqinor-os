@@ -1,3 +1,5 @@
+import logging
+
 from django.db import transaction
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -12,6 +14,8 @@ from .models import CustomUser, Company, UserSession
 from .permissions import codes_du_directeur
 from .role_tiers import exiger_retrait_directeur
 from .telephone import TelephoneChamp
+
+logger = logging.getLogger(__name__)
 
 
 class CompanySerializer(serializers.ModelSerializer):
@@ -763,9 +767,19 @@ class MeSerializer(UserSerializer):
 
     def _pages_equipe(self, obj):
         # Une seule lecture pour les deux clés.
+        # Best-effort, comme ``get_modules_desactives`` : une panne du CRM ne
+        # doit jamais faire répondre 500 à ``/auth/me/`` (l'application ne
+        # démarrerait plus) — les deux pages sont alors masquées au menu.
         if not hasattr(self, '_pages_equipe_lues'):
-            from apps.crm.selectors import pages_equipe_visibles
-            self._pages_equipe_lues = pages_equipe_visibles(obj)
+            try:
+                from apps.crm.selectors import pages_equipe_visibles
+                self._pages_equipe_lues = pages_equipe_visibles(obj)
+            except Exception:
+                logger.exception(
+                    "/auth/me/ : pages d'équipe illisibles, menu masqué")
+                self._pages_equipe_lues = {
+                    'cockpit_equipe_visible': False,
+                    'attribution_leads_visible': False}
         return self._pages_equipe_lues
 
     @extend_schema_field(serializers.BooleanField())
