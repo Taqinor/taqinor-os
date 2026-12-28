@@ -1891,3 +1891,13 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
 - [ ] **L5S-245** (trouvé en corrigeant le test instable de minuit, 28/12) Pendant les tests de `pages/crm/RelancesSuiviPage.test.jsx`, un composant enfant de la page appelle le réseau pour de bon au lieu d'une réponse simulée (d'où une minuterie de 20 s de l'outillage).
   Fini quand : le composant est nommé, sa réponse est simulée dans le montage commun du test, et un test échoue si une requête non simulée part. Preuve : test écran.
 
+
+## 28/12 : demande de la session fiche (L5F-282)
+
+- [ ] **L5S-246** (COMPORTEMENT, demandé par la session fiche, L5F-282 / L5F-279). `apps/crm/cadence_visite.py:547`
+  (`.update(visite_prevue_le=jour)`) et `:556` (`.update(visite_effectuee=True)`) écrivent la fiche par mise à jour
+  directe sans faire monter `lock_version`. Effet : après l'une de ces écritures, un enregistrement de la fiche fait
+  sur une version périmée passe au lieu d'être refusé. À faire : faire monter `lock_version` dans la même requête
+  (`F('lock_version') + 1`), par une fonction de la session fiche si elle en expose une. **Fini quand** : un test
+  enregistre la fiche avec la version lue AVANT la planification de visite et reçoit le refus de version périmée ; le
+  même test pour « visite faite » ; rouge avant le correctif.
