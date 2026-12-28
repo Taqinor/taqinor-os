@@ -73,7 +73,7 @@ function RetirerOngletDuLien() {
 // de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
 export default function ContextRail({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
-  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
+  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false,
 }) {
   const leadId = state.leadId
   const [tab, setTab] = useState(readTab)
@@ -97,6 +97,8 @@ export default function ContextRail({
   // frame suivant (l'onglet doit être monté par Radix avant le querySelector).
   useEffect(() => {
     const openNote = () => {
+      // Au téléphone, `NoteFeuille` répond à cet événement : le rail et la page ne bougent pas.
+      if (noteEnFeuille) return
       changeTab('historique')
       requestAnimationFrame(() => {
         // ORDRE FONDATEUR 2026-08-01 — le composer de note est passé d'une
@@ -139,7 +141,7 @@ export default function ContextRail({
       window.removeEventListener('lw:open-note-composer', openNote)
       window.removeEventListener('lw:open-whatsapp-composer', openWa)
     }
-  }, [changeTab])
+  }, [changeTab, noteEnFeuille])
 
   const [openActivites, setOpenActivites] = useState(0)
   const [nbPieces, setNbPieces] = useState(0)
