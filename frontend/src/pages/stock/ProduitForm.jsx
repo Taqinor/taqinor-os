@@ -116,7 +116,7 @@ function EditeurCourbeFiche({ cle, lignes, erreurs, onCellule, onAjouter, onReti
           ))}
         </div>
       )}
-      <Button type="button" variant="outline" size="sm" className="self-start"
+      <Button type="button" variant="outline" size="sm" className="self-start" id={`pf-ft-${cle}`}
               aria-label={`Ajouter un point — ${spec.libelle}`}
               onClick={onAjouter}>
         <Plus className="h-4 w-4 mr-1" /> Ajouter un point

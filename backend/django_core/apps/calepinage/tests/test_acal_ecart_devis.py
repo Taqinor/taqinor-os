@@ -24,6 +24,7 @@ import csv
 import io
 import json
 import pathlib
+import re
 from decimal import Decimal
 from html import escape
 from types import SimpleNamespace
@@ -43,6 +44,7 @@ from apps.calepinage.services.ecart_devis import (
     MENTION_ECART_DEVIS, MENTION_ECART_DEVIS_BROUILLON, MOTIFS_ECART_DEVIS, _ecart_devis, _ecart_devis_et_motif,
     cles_ecart_devis,
 )
+from apps.calepinage.services.rapport import energie_kwh_fr
 from apps.calepinage.services.rapport.production import html_de_section
 from apps.ventes.models import Devis
 
@@ -283,6 +285,72 @@ class EcartDevisTest(BaseApiCalepinage):
         self.assertNotIn(self.client_a.nom, sortie.getvalue())
         touche.refresh_from_db()
         self.assertEqual(touche.roof_layout['zones'][0]['geometry']['solarAccess'], {'values': [0.9, 0.8]})
+
+    def test_acal2147_le_meme_nombre_a_la_fiche_au_devis_au_pdf_a_la_page_et_a_resultats(self):
+        """ACAL2147 (D-ACAL-310) — la production du rapport d'étude est LUE à chaque endroit qui la montre : Résultats,
+        liste des calepinages, rapport d'étude, fiche du devis, données et texte du PDF, page publique après l'envoi.
+        Un seul nombre, simulation complète ou non (pertes de la société non renseignées : le cas de la décision)."""
+        for complete in (True, False):
+            with self.subTest(complete=complete):
+                lus = self._production_lue_partout(complete)
+                self.assertEqual(lus, dict.fromkeys(lus, round(P50)))
+
+    def _production_lue_partout(self, complete):
+        from rest_framework.test import APIClient
+
+        from apps.stock.models import Produit
+        from apps.ventes.domain.envoi import geler_document_engage
+        from apps.ventes.domain.scenario import SCENARIO_LES_DEUX
+        from apps.ventes.models import ShareLink
+        from apps.ventes.quote_engine.builder import build_quote_data
+        from apps.ventes.quote_engine.residential import render, renderer
+
+        def imprimes(html):
+            return {int(re.sub(r'\D', '', n)) for n in re.findall(
+                r'(\d{2}[\s\u202f\u00a0]\d{3})(?:\s|&nbsp;)*kWh\s*/\s*an', re.sub('<[^>]+>', ' ', html))}
+
+        devis = Devis.objects.create(
+            company=self.company, client=self.client_a, reference='DEV-202612-000%d' % complete, statut='brouillon',
+            mode_installation='residentiel', etude_params={'scenario': SCENARIO_LES_DEUX})
+        for rang, (nom, quantite) in enumerate((
+                ('Panneau Canadian Solar 710W', 19), ('Onduleur réseau Huawei 10kW Triphasé', 1),
+                ('Onduleur hybride Deye 10kW Triphasé', 1), ('Batterie Deyness 10 kWh', 1))):
+            produit = Produit.objects.create(company=self.company, nom=nom, sku='A2147-%d-%d' % (complete, rang),
+                                             quantite_stock=50, prix_achat=Decimal('1'), prix_vente=Decimal('9000'))
+            devis.lignes.create(produit=produit, designation=nom, quantite=quantite, prix_unitaire=Decimal('9000'))
+        layout = copy.deepcopy(LAYOUT)
+        for zone in layout['zones']:  # 19 panneaux de 710 Wc : 13,49 kWc
+            modules = zone['geometry']['count']
+            zone['result'] = {'count': modules, 'kwc': modules * 0.71}
+        with mock.patch('apps.calepinage.services.electrique.resoudre_materiel', return_value=MATERIEL):
+            calepinage = Calepinage.objects.create(
+                company=self.company, client=self.client_a, devis=devis, titre='ACAL2147', roof_layout=layout)
+            depose = _simulation(resultat_calepinage(calepinage)['hash_entree'])
+            depose['production']['total'].update(kwc=13.49, complete=complete)
+            depose['production']['mensuel'] = [{'mois': m, 'p50_kwh': P50 / 12} for m in range(1, 13)]
+            Calepinage.objects.filter(pk=calepinage.pk).update(resultat=depose)
+            base = '/api/django/calepinage/calepinages/'
+            resultat = self.api.get('%s%s/resultat/' % (base, calepinage.pk)).json()
+            liste = {li['id']: li for li in self.api.get(base).json()['results']}
+            fiche = self.api.get('/api/django/ventes/devis/%s/' % devis.pk).json()['comparaison_options']['roi']
+            donnees = build_quote_data(Devis.objects.get(pk=devis.pk), {})
+            pdf = imprimes(render.build_html(renderer._augment(donnees)))
+            calepinage.refresh_from_db()
+            rapport = html_de_section({'resultat': resultat_calepinage(calepinage), 'langue': 'fr'})
+            geler_document_engage(Devis.objects.get(pk=devis.pk), self.user, statut=Devis.Statut.ENVOYE)
+            lien = ShareLink.objects.create(company=self.company, devis=devis)
+            page = APIClient().get('/api/django/public/proposal/%s/data/' % lien.token).json()
+        self.assertIn(energie_kwh_fr(P50), rapport)
+        self.assertTrue(pdf)
+        lus = {'résultats': round(resultat['production']['total']['p50_kwh']),
+               'liste des calepinages': liste[calepinage.pk]['production_kwh_an'],
+               'page publique': page['quote']['prod_kwh']}
+        lus.update({'fiche du devis ' + cle: fiche[cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')})
+        lus.update({'données du PDF ' + cle: donnees[cle] for cle in ('prod_kwh', 'prod_kwh_sans', 'prod_kwh_avec')})
+        lus.update({'texte du PDF %d' % rang: nombre for rang, nombre in enumerate(sorted(pdf))})
+        # Douze barres arrondies au kWh : leur somme ne peut s'écarter que de l'arrondi (un demi par mois).
+        self.assertAlmostEqual(sum(page['monthly_production']), P50, delta=6)
+        return lus
 
     def test_ecart_null_sans_devis_ou_perime(self):
         sans_devis = self._calepinage(devis=False)

@@ -1753,7 +1753,7 @@ describe('Coque — l’atelier plein écran (maquette Main)', () => {
     rendreCalepinage(CTX.calepinage.id)
     await screen.findByTestId('cal-coque')
     await userEvent.click(screen.getByTestId('cal-etape-documents'))
-    expect(await screen.findByText('Faits à partir de la version enregistrée à 14:41.', {}, { timeout: 5000 })).toBeTruthy()
+    expect(await screen.findByText('Faits à partir de la version enregistrée le 21/11 à 14:41.', {}, { timeout: 5000 })).toBeTruthy()
   })
 
   it('ACAL1835 — tablette (640 à 1 279 px) : plus de tiroir, le panneau d’étape reste le panneau de droite', async () => {

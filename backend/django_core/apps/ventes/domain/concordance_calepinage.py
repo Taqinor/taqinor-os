@@ -84,6 +84,10 @@ def ecart_de_chiffres(devis, calepinage):
         return None
     if getattr(devis, 'mode_installation', None) == 'agricole':
         return ecart_agricole(devis, calepinage)
+    from .compte_de_la_pose import ecart_de_compte, phrase_de_l_ecart
+
+    if dit := phrase_de_l_ecart(ecart_de_compte(devis)):
+        return dit
     if not ecart_de_selection(devis, calepinage) and _production_concorde(devis, calepinage) is False:
         return ECART_PRODUCTION_DEVIS
     if dit := ecart_d_economie(devis, calepinage):

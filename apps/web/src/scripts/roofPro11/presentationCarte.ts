@@ -4,7 +4,7 @@
 // et UN doigt fait tourner la maison (cap), au lieu de déplacer la carte. Rien n'est écrit : ni géométrie, ni
 // document, ni brouillon ; la caméra n'est pas sérialisée. Le site public et l'atelier ordinaire ne l'appellent pas.
 
-import { surEtatScene, type EtatScene } from './repriseContexteGl';
+import { surEtatScene, veillerSurLaMaison, type EtatScene } from './repriseContexteGl';
 
 /** Calques qui ne servent qu'à éditer : masqués en présentation, rendus tels quels à la sortie. */
 export const CALQUES_EDITION = [
@@ -227,6 +227,7 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
   map.on?.('moveend', plusTard);
   map.on?.('idle', plusTard);
   const finScene = surEtatScene(map, (etat) => vue.surScene?.(etat));
+  const finVeille = vue.dessinee ? veillerSurLaMaison(map) : () => {}; // L94 (Q1) — la maison VUE, pas seulement rendue
   poser();
   plusTard();
   return {
@@ -235,6 +236,7 @@ function tenirVue(map: CartePresentable, e: Etat, vue: VueTenue): { geste: () =>
       map.off?.('moveend', plusTard);
       map.off?.('idle', plusTard);
       finScene();
+      finVeille();
       if (minuteur !== null) clearTimeout(minuteur);
       map.setPadding?.({ top: 0, bottom: 0, left: 0, right: 0 }); // le ciel gardé de la vue client ne la suit pas
     },

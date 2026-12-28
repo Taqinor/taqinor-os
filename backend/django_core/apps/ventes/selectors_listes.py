@@ -433,3 +433,9 @@ def devis_de_la_societe(company_id, devis_ids):
     requête. Lus par ``installations`` (montant contracté d'un programme)."""
     from .models import Devis
     return Devis.objects.filter(company_id=company_id, id__in=devis_ids)
+
+
+def options_sous_la_pose(devis, layout):
+    """R5 — voir ``domain.compte_de_la_pose.options_sous_la_pose``. Lecture seule."""
+    from apps.ventes.domain.compte_de_la_pose import options_sous_la_pose as lire
+    return lire(devis, layout)

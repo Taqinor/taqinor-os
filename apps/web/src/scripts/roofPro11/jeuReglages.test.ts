@@ -262,3 +262,59 @@ describe('ACAL2088 — la boîte « Appliquer ces réglages à… » et le pan e
     } finally { fermer(); }
   });
 });
+
+// N1 (ACAL2088, fiche L93F-1) — un pan cible déjà OUVERT porte sa pose enregistrée : gardée au report, « Voir » la reposait telle quelle
+// (rangées au pas de l'ancien module et de l'ancienne pente), sous un message qui dit « re-pavés ».
+describe('ACAL554 (N1) — le report re-pave aussi un pan déjà ouvert', () => {
+  it('trois pans, B ouvert avant, C jamais : tous deux au pas de A ; annuler rend l’état d’avant aux deux', async () => {
+    const { JSDOM } = await import('jsdom');
+    const { createZones } = await import('./zones');
+    const { createLayoutEditor } = await import('./layoutEditor');
+    const { createOptimizer } = await import('./optimizer');
+    const { carteEditeurFactice, depsEditeur, rectRing } = await import('./harnaisAtelier');
+    const { montagePlat } = await import('./montageOptimiseur.testutil');
+    const fen = new JSDOM('<!doctype html><body><ul id="l"><button data-area-report="z1"></button></ul><div id="w"></div></body>').window;
+    const g = globalThis as unknown as Record<string, unknown>;
+    const avant = { document: g.document, window: g.window, Event: g.Event };
+    Object.assign(g, { document: fen.document, window: fen, Event: fen.Event });
+    try {
+      const { ctx, deps } = montagePlat(rectRing(10, 7), { chiffrage: null, rendementPvgis: null }, 0);
+      const areas = ctx.areas as ReturnType<typeof panDeTest>[];
+      for (const id of ['z2', 'z3']) areas.push(panDeTest(id, { vertices: rectRing(10, 7), roofType: 'flat' } as never));
+      Object.assign(ctx, { activeArea: () => ctx.areas.find((a) => a.id === ctx.activeAreaId), layoutMode: false, layoutSel: null, pitchDeg: 0, facingAzimuthDeg: 180, facingManual: false,
+        dom: { areasListEl: fen.document.getElementById('l'), areasWindowEl: fen.document.getElementById('w') } });
+      const opt = createOptimizer(ctx, deps);
+      const editeur = createLayoutEditor(ctx, depsEditeur(carteEditeurFactice(fen.document.createElement('div'))));
+      const poses: Record<string, number[]> = {};
+      const rangees = () => [...new Set([...ctx.layoutState!.occupied].map((i) => Math.round(ctx.layoutState!.cells[i].cy * 100) / 100))].sort((a, b) => a - b);
+      // « Voir » (roof-tool-pro11.ts::selectArea puis loadArea) : re-pave le pan, puis rejoue sa pose enregistrée s'il en a une.
+      const voir = (id: string) => {
+        ctx.activeAreaId = id;
+        opt.liveResolveFlat();
+        editeur.ensureLayoutState();
+        editeur.rejouerPoseEnregistree(ctx.areas.find((a) => a.id === id)!.geometrieEnregistree);
+        poses[id] = rangees();
+      };
+      voir('z1');
+      const deuxRangees = ctx.layoutState!.cells.slice(0, 1).map((c) => ({ cx: c.cx, cy: c.cy }));
+      ctx.areas[1].geometrieEnregistree = { panels: deuxRangees, count: 1, kwc: 0.71, mode: 'lattice' } as never; // B, quitté après « Voir »
+      voir('z2');
+      expect(poses.z2).toHaveLength(1);
+      expect(poses.z1.length).toBeGreaterThan(1);
+      voir('z1');
+      ctx.pansVus = { z3: { empreinte: null, intact: true } }; // C : pan sans pose au document, seulement proposé
+      createZones(ctx, { redrawTrace: () => {}, redrawObstacles: () => {}, recalc: () => {}, setStatus: () => {}, selectArea: voir } as never);
+      fen.document.querySelector('button')!.dispatchEvent(new fen.MouseEvent('click', { bubbles: true }));
+      const boite = fen.document.getElementById('rp9-pan-report')!;
+      for (const c of boite.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')) c.checked = true;
+      const ok = boite.querySelector<HTMLButtonElement>('[data-report="ok"]')!;
+      ok.click();
+      ok.click();
+      expect(poses.z2).toEqual(poses.z1);
+      expect(poses.z3).toEqual(poses.z1);
+      expect(ctx.pansVus).toEqual({}); // un pan re-pavé par ce geste est posé, compté et enregistré, jamais une simple proposition
+      expect(editeur.undo()).toBe(true);
+      expect(ctx.areas.map((a) => a.geometrieEnregistree?.panels?.length ?? null)).toEqual([null, 1, null]);
+    } finally { Object.assign(g, avant); }
+  });
+});
