@@ -657,6 +657,12 @@ test('CALX386: atelier → simulation → électrique → documents → devis �
   await ouvrirOngletRail(page, 'documents')
   await expect(page.getByTestId('cal-onglet-documents')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('cal-doc-panneau')).toBeVisible()
+  // ACAL1834 — en Expert, les mêmes cartes que l'écran guidé, au-dessus du panneau ; ACAL1307 — le DXF a son image et « Aperçu ».
+  await expect(page.getByTestId('cal-documents-expert').getByTestId('cal-docs-carte')).toHaveCount(5)
+  await page.getByRole('button', { name: 'Plan au format DXF', exact: true }).click()
+  const apercuDxf = page.getByTestId('cal-docs-colonne-apercu')
+  await expect(apercuDxf.getByRole('img', { name: 'Aperçu : Plan au format DXF' })).toBeVisible({ timeout: 30_000 })
+  await expect(apercuDxf.getByRole('button', { name: 'Aperçu' })).toBeEnabled()
 
   // ── 5. GÉNÉRER LE DEVIS (CAL24/CAL38) — aucune variante sur ce
   // calepinage : le serveur chiffre la conception elle-même (voir l'en-tête

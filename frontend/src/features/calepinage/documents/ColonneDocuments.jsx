@@ -57,10 +57,6 @@ function etatDeLaCarte(carte) {
   return { ton: 'manque', texte: manque ? `Il manque : ${manque}` : 'Pas encore prête' }
 }
 
-/** Lot 69 (ACAL1721) — l'avis (« Enregistrez le calepinage pour que le plan porte les chaînes. ») et la mention
-    « Provisoire » d'une carte de `cartesGuide` : UN composant, rendu par la carte guidée ET par la ligne DXF de la vue
-    Expert (`PanneauDocuments.jsx::SectionSorties`), qui rendait l'ancienne carte sans cette phrase. Les deux passent
-    à la ligne, jamais coupés par l'ellipse du motif (`.cdoc-carte-avis`, `.cdoc-carte-mention`). */
 function GesteAffecter({ onglet = 'affectation', testId = 'cal-docs-affecter', children = 'Affecter les chaînes' }) {
   const [, setParams] = useSearchParams()
   return (
@@ -134,10 +130,10 @@ function etatSelonLesControles(etat, { colonne, signe, lecture, point }) {
 /** L93 (ACAL1834) — sur la carte du Guidé, un avis qui a son geste (facteur CO₂, « Affecter les chaînes », « Choisir le
     module… ») ou sa mention (conception en recalcul) tient sur UNE ligne : ce geste ou cette mention. La phrase servie reste lue par un lecteur d'écran, en info-bulle, et s'écrit entière dans la
     colonne d'aperçu quand la carte est ouverte. */
-export function AvisDeCarte({ carte, court = false }) {
+function AvisDeCarte({ carte }) {
   return (
     <>
-      {court && avisLuDansLApercu(carte) ? (
+      {avisLuDansLApercu(carte) ? (
         <p className="cdoc-carte-motif cdoc-carte-avis" data-testid={`cal-docs-avis-${carte.cle}`} title={carte.avis}>
           <span className="sr-only">{carte.avis} </span>
           <LienDAvis lien={carte.avisLien} testId={`cal-docs-avis-lien-${carte.cle}`} />
@@ -149,7 +145,7 @@ export function AvisDeCarte({ carte, court = false }) {
         </p>
       ) : null}
       <AffecterSiRoutee carte={carte} />
-      {carte?.mention && !(court && carte.avis) ? (
+      {carte?.mention && !carte.avis ? (
         <p className="cdoc-carte-motif cdoc-carte-mention" data-testid={`cal-docs-provisoire-${carte.cle}`}>{carte.mention}</p>
       ) : null}
     </>
@@ -184,7 +180,7 @@ function Carte({ calepinageId, carte, controles, choisie, enCours, enFond, erreu
             {etat.point ? <GesteLever calepinageId={calepinageId} point={etat.point}>À régler<span className="sr-only"> avant l’envoi</span>{` : ${etat.point.libelle}`}</GesteLever> : etat.texte}
           </span>
         </div>
-        <AvisDeCarte carte={carte} court />
+        <AvisDeCarte carte={carte} />
         {etat.echec ? (
           <>
             <p className="cdoc-carte-motif" role="alert">{etat.echec.message}</p>
@@ -263,7 +259,7 @@ export default function ColonneDocuments({
         </>
       ) : (
         <div className="cdoc-docs-corps">
-          <ApercuDocument key={choisie.cle} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
+          <ApercuDocument key={`${choisie.cle}-${choisie.langue ?? ''}`} carte={choisie} enCours={enCoursDe(choisie) || apercuEnVolDe(choisie)} apercuEnVol={apercuEnVolDe(choisie)} onApercu={onApercu}
             onTelecharger={onTelecharger} chargerHtml={chargerHtml} chargerPdf={chargerPdf} note={note} avisEntier={avisLuDansLApercu(choisie)}
             destinataire={publicDeLaPiece(choisie.livre || choisie.code, publics) /* D107-9 — le public de ce que la carte LIVRE */} />
           <div className="cdoc-cartes">

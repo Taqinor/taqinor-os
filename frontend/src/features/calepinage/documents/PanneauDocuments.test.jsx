@@ -83,11 +83,8 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
   it('le contrat committé porte bien les DIX documents du lot 6', () => {
     const codes = exempleContrat(APP, NOM, 'exemple').documents.map((d) => d.code)
     expect(codes).toHaveLength(10)
-    expect(codes).toEqual([
-      'rapport_etude', 'rapport_ombrage', 'export_projet_json', 'plan_cablage',
-      'manuel_proprietaire', 'document_asbuilt', 'dossier_fin_chantier',
-      'diagramme_pertes', 'presentation_compacte', 'pertes_en_postes',
-    ])
+    expect(codes).toEqual(['rapport_etude', 'rapport_ombrage', 'export_projet_json', 'plan_cablage', 'manuel_proprietaire',
+      'document_asbuilt', 'dossier_fin_chantier', 'diagramme_pertes', 'presentation_compacte', 'pertes_en_postes'])
   })
 
   it('10 documents servis ⇒ 10 lignes, rien de plus', async () => {
@@ -104,9 +101,7 @@ describe('PanneauDocuments — bascule sur `documents/` (CALX320)', () => {
     expect(screen.queryByTestId('cal-doc-sortie-pack_technique')).toBeNull()
   })
 
-  it('un seul onglet `documents` est inscrit au registre', () => {
-    expect(ONGLETS.filter((o) => o.cle === 'documents')).toHaveLength(1)
-  })
+  it('un seul onglet `documents` est inscrit au registre', () => expect(ONGLETS.filter((o) => o.cle === 'documents')).toHaveLength(1))
 
   it('un document DISPONIBLE : bouton actif, aucun motif ni manque affichés', async () => {
     calepinageApi.calepinages.resultat.mockResolvedValueOnce(reponseContrat(APP, 'calepinage_resultat', 'exemple_ecart_devis'))
@@ -832,24 +827,21 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
       .toHaveTextContent(sortieDe('plan_masse_pdf').motif_indisponible)
   })
 
-  /* Lot 69 (ACAL1721, relecture resultats-41) — en Expert la ligne DXF était l'ancienne carte, sans la phrase qui dit quoi
-     faire : elle rend désormais la description et l'avis de `cartesGuide` par le MÊME composant que la carte guidée.
-     Clé `dxf_porte_les_chaines` absente : rien n'est affirmé. Mutant : ne pas passer `carteDxf` ⇒ échec. */
+  /* Lot 69 (ACAL1721), ACAL1834 — en Expert, la carte du DXF (celle du Guidé) dit ce que le fichier porte et quoi faire, une seule fois.
+     Clé `dxf_porte_les_chaines` absente : l'affectation publiée (`resultat/`, vide ici) fait foi. */
   it.each([
     [false, 'chaque panneau numéroté, avec son pan.', true],
     [true, 'chaque panneau numéroté, avec son pan et sa chaîne.', false],
-    [undefined, null, false],
-  ])('Lot 69 — vue Expert, `dxf_porte_les_chaines` = %s : la ligne DXF dit ce que dit la carte guidée', async (cle, phrase, avis) => {
+    [undefined, 'chaque panneau numéroté, avec son pan.', true],
+  ])('Lot 69 — vue Expert, `dxf_porte_les_chaines` = %s : la carte DXF le dit', async (cle, phrase, avis) => {
     servirInventaire('exemple')
     const sorties = reponseContrat(APP, 'calepinage_sorties', 'exemple')
     const { dxf_porte_les_chaines: _retire, ...sansCle } = sorties.data
     calepinageApi.calepinages.sorties.mockResolvedValue({ ...sorties, data: cle === undefined ? sansCle : { ...sansCle, dxf_porte_les_chaines: cle } })
     rendre()
-    const ligne = await screen.findByTestId('cal-doc-sorties-carte-dxf')
-    expect(within(ligne).getByTestId('cal-doc-public-dxf')).toHaveTextContent('Usage interne') // D107-9
-    if (phrase) expect(ligne).toHaveTextContent(phrase)
-    else expect(ligne.textContent).not.toMatch(/numéroté/)
-    const texteAvis = within(ligne).queryByTestId('cal-docs-avis-dxf')
+    expect(within(await screen.findByTestId('cal-doc-sorties-carte-dxf')).getByTestId('cal-doc-public-dxf')).toHaveTextContent('Usage interne') // D107-9
+    expect(screen.getByTestId('cal-docs-telecharger-dxf').closest('article')).toHaveTextContent(phrase)
+    const texteAvis = screen.queryByTestId('cal-docs-avis-dxf')
     if (avis) expect(texteAvis).toHaveTextContent('Affectez les chaînes à l’étape Électrique pour que le plan les porte.')
     else expect(texteAvis).toBeNull()
   })
@@ -885,21 +877,15 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     await utilisateur.click(await screen.findByTestId('cal-doc-sorties-apercu-plan_lestage_pdf'))
     await waitFor(() => expect(ouvrir).toHaveBeenCalledWith('blob:lestage', '_blank', 'noopener'))
     expect(calepinageApi.calepinages.telechargerSortie)
-      .toHaveBeenCalledWith(sortieDe('plan_lestage_pdf').endpoint, undefined,
-        { timeout: 120000, suppressErrorToast: true })
-    // Télécharger : même fonction d'API, même endpoint, le blob est
-    // téléchargé (downloadBlob), pas d'onglet de plus.
-    const endpointApercu = calepinageApi.calepinages.telechargerSortie.mock.calls[0][0]
+      .toHaveBeenCalledWith(sortieDe('plan_lestage_pdf').endpoint, undefined, { timeout: 120000, suppressErrorToast: true })
+    // Télécharger : même fonction d'API, même endpoint, le blob est téléchargé (downloadBlob), pas d'onglet de plus.
     calepinageApi.calepinages.telechargerSortie.mockClear()
     downloadBlob.mockClear()
     ouvrir.mockClear()
     await utilisateur.click(screen.getByTestId('cal-doc-bouton-plan_lestage_pdf'))
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1))
     expect(calepinageApi.calepinages.telechargerSortie).toHaveBeenCalledTimes(1)
-    expect(calepinageApi.calepinages.telechargerSortie.mock.calls[0][0])
-      .toBe(endpointApercu)
-    expect(calepinageApi.calepinages.telechargerSortie.mock.calls[0][0])
-      .toBe(sortieDe('plan_lestage_pdf').endpoint)
+    expect(calepinageApi.calepinages.telechargerSortie.mock.calls[0][0]).toBe(sortieDe('plan_lestage_pdf').endpoint)
     expect(ouvrir).not.toHaveBeenCalled()
     // une pièce qui n'est pas un PDF n'a pas d'Aperçu
     expect(screen.queryByTestId('cal-doc-sorties-apercu-dxf')).toBeNull()
@@ -964,8 +950,7 @@ describe('PanneauDocuments — section Plans et exports (ACAL228)', () => {
     rendre()
     await utilisateur.click(await screen.findByTestId('cal-doc-bouton-note_calcul_pdf'))
     expect(await screen.findByTestId('acal769-attente')).toHaveTextContent("jusqu'à 2 minutes. Écoulé :") // DOC-ATTENTE
-    const texte = await screen.findByText(/n'a pas fini de préparer ce document en 2 minutes/)
-    expect(texte).toBeInTheDocument()
+    expect(await within(screen.getByTestId('cal-doc-sorties-carte-note_calcul_pdf')).findByText(/n'a pas fini de préparer ce document en 2 minutes/)).toBeInTheDocument()
     expect(screen.queryByText(/timeout of/)).toBeNull()
   })
 })
@@ -1054,12 +1039,17 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(within(apercu).getByRole('button', { name: 'Aperçu' })).toBeTruthy()
     expect(droite).toHaveTextContent('Le devis remis au client ne se fait pas ici : il est créé à partir du devis, avec ses prix. « Générer le devis » prépare ce devis avec ce calepinage.')
     expect(droite.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
-    // lot 69 (ACAL1307) — la pièce DXF choisie dit pourquoi elle n’a pas d’aperçu et quoi ouvrir à la place
+    // ACAL1307 — le DXF choisi montre l'image servie par la clé `apercu` de son entrée ; « Aperçu » l'ouvre en grand
+    const servie = exempleContrat(APP, 'calepinage_sorties').sorties.find((s) => s.code === 'dxf').apercu
+    calepinageApi.calepinages.telechargerSortie.mockImplementation((adresse) => Promise.resolve({ data: new Blob([adresse === servie ? '<svg/>' : 'autre']) }))
     await userEvent.setup().click(within(droite).getByRole('button', { name: 'Plan au format DXF' }))
     const dxf = within(droite).getByTestId('cal-docs-colonne-apercu')
-    expect(dxf).toHaveTextContent('Pas d’aperçu : un fichier DXF s’ouvre dans un logiciel de dessin')
-    expect(dxf).toHaveTextContent('ouvrez « Plan de pose pour l’équipe »')
-    expect(within(dxf).queryByRole('button', { name: 'Aperçu' })).toBeNull()
+    expect((await within(dxf).findByRole('img')).src).toBe(`data:image/svg+xml;base64,${btoa('<svg/>')}`)
+    expect(dxf).toHaveTextContent('Aperçu du plan')
+    const [ouvrir, creer] = [vi.spyOn(window, 'open').mockReturnValue(null), vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:dxf')]
+    onTestFinished(() => { ouvrir.mockRestore(); creer.mockRestore() })
+    await userEvent.setup().click(within(dxf).getByRole('button', { name: 'Aperçu' }))
+    await waitFor(() => expect(creer.mock.calls.at(-1)?.[0].type).toBe('image/svg+xml'))
   })
 
   it('ACAL1931 : inventaire des plans illisible — les cinq cartes restent, les pièces de sorties grisées avec leur motif', async () => {
@@ -1665,13 +1655,23 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     await screen.findByTestId('cal-docs-liste')
     expect(document.querySelectorAll('[data-vignette]')).toHaveLength(6) // cinq cartes + la feuille de l'aperçu
   })
-  it('mode Expert : l’onglet Documents montre aussi « Prêt à envoyer ? », au-dessus du panneau d’origine', async () => {
-    servir()
-    expect(ONGLETS.find((o) => o.cle === 'documents')).toBeTruthy()
-    render(<MemoryRouter><DocumentsExpert calepinageId={1} /></MemoryRouter>)
-    expect(await screen.findByTestId('cal-pret-a-envoyer')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Prêt à envoyer ?' })).toBeTruthy()
-    expect(screen.queryByTestId('cal-docs-liste')).toBeNull() // pas l'écran guidé : le panneau d'origine
+  it('ACAL1834 — mode Expert : les MÊMES cartes que l’écran guidé, au même état, et la première page suit la langue choisie en Expert', async () => {
+    const lire = async (ecran) => {
+      servir()
+      const { unmount } = render(<MemoryRouter>{ecran}</MemoryRouter>)
+      const liste = await screen.findByTestId('cal-docs-liste')
+      await waitFor(() => expect(screen.getByTestId('cal-docs-pastille-plan_pose')).toHaveTextContent('Prêt · PDF'))
+      return { html: within(liste).getAllByTestId('cal-docs-carte').map((c) => c.outerHTML), liste, unmount }
+    }
+    const guide = await lire(<EtapeDocuments calepinageId={1} />)
+    guide.unmount()
+    const expert = await lire(<DocumentsExpert calepinageId={1} />)
+    expect(expert.html).toEqual(guide.html)
+    calepinageApi.calepinages.apercuDocument.mockImplementation((id, code, { langue }) => Promise.resolve({ data: `<p>${langue}</p>` }))
+    await userEvent.click(within(expert.liste).getByRole('button', { name: 'Rapport d’étude' }))
+    await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>fr</p>'))
+    await userEvent.selectOptions(screen.getByTestId('cal-doc-langue-rapport_etude'), 'en')
+    await waitFor(() => expect(expert.liste.querySelector('iframe')?.srcdoc).toBe('<p>en</p>'))
   })
   it('mode Expert : enveloppe `cal-documents-expert` = « Prêt à envoyer ? » (compte `cal-documents-synthese`, groupes) puis le panneau, sans « Générer le devis »', async () => {
     servir()
@@ -1682,7 +1682,7 @@ describe('EtapeDocuments — l’écran guidé de la maquette (ACAL1193)', () =>
     expect(within(racine).getByTestId('cal-documents-synthese')).toHaveTextContent('9 contrôles sur 10 sont bons.')
     expect(within(racine).getByTestId('cal-pret-groupes')).toBeInTheDocument() // `groupes` relayé
     expect(await within(racine).findByTestId('cal-doc-conception')).toBeInTheDocument() // le panneau d'origine, monté dans la même enveloppe
-    expect(within(racine).queryByTestId('cal-docs-liste')).toBeNull() // `guide` à false
+    expect(within(racine).getAllByTestId('cal-docs-liste')).toHaveLength(1) // ACAL1834 : les cartes, puis ce que l'Expert a en plus
     expect(within(racine).queryByRole('button', { name: 'Générer le devis' })).toBeNull()
     expect(calepinageApi.calepinages.sorties).toHaveBeenCalled() // `enregistreLe` relayé au panneau, qui relit `sorties/`
   })
