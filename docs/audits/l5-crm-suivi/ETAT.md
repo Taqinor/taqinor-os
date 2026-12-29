@@ -148,3 +148,7 @@ seule juste avant le geste (L5S-214), la lui montrer si elle a changé. Restent 
 
 **29/12, 00 h UTC : DÉPLOYÉ** par le calepinage, vrai ERP sur d95807cef1 : PR 1807, 1808 et 1810 en ligne, aucune
 migration (son contrôle : racine 200, api 401, 12 conteneurs, 0 Traceback ; non vérifié par moi).
+
+**29/12 : la PR 1813 de la fiche est sur main (47fd109476), non déployée** : `leads_premier_contact.retirer_premier_contact_annule`
+(cas des deux étapes de même libellé corrigé) et `selectors.libelle_raison_froid` y sont. L5S-264 et L5S-270 sont
+donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion de `origin/main` dans `suivi/groupe3b`).
