@@ -145,3 +145,6 @@ mesurer le coût (`cout_session.py`, depuis le worktree).
 **Réponse de Reda (28/12, soir)** : « Oui, les 9 aussi » → D-SUIVI-17 : les 9 fiches du compte D vont aussi au compte A
 (69 fiches avec les 60 de B et C). Question 1 close. Rien fait en production : rejouer la liste à blanc en lecture
 seule juste avant le geste (L5S-214), la lui montrer si elle a changé. Restent ouvertes : questions 2, 3 et 4.
+
+**29/12, 00 h UTC : DÉPLOYÉ** par le calepinage, vrai ERP sur d95807cef1 : PR 1807, 1808 et 1810 en ligne, aucune
+migration (son contrôle : racine 200, api 401, 12 conteneurs, 0 Traceback ; non vérifié par moi).
