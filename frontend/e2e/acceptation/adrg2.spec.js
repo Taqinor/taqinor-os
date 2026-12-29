@@ -608,7 +608,7 @@ etape('PF4.4-ADRG20', ['ADRG20'], async ({ page, suivi, testInfo }) => {
     await s.p.keyboard.press('Escape')
     // Liste : barre de masse sur deux leads.
     await s.p.goto('/crm/leads')
-    await s.p.getByRole('radio', { name: 'Vue liste' }).click()
+    await s.p.getByRole('radiogroup', { name: 'Changer de vue' }).getByRole('radio', { name: /^Liste/ }).click()
     for (const l of leads) {
       await s.p.getByRole('checkbox', { name: new RegExp(`Sélectionner .*${echapper(l.nom)}`) }).check({ timeout: 60_000 })
     }
@@ -619,10 +619,10 @@ etape('PF4.4-ADRG20', ['ADRG20'], async ({ page, suivi, testInfo }) => {
     await expect(barre.getByRole('button', { name: 'Étape', exact: true }), `${nomRole} : Étape`).toHaveCount(ecrit ? 1 : 0)
     await expect(barre.getByRole('button', { name: 'Archiver', exact: true }), `${nomRole} : Archiver`).toHaveCount(ecrit ? 1 : 0)
     await expect(barre.getByRole('button', { name: /Exporter Excel/ }), `${nomRole} : Exporter Excel (masse)`).toHaveCount(ecrit ? 1 : 0)
-    // En-tête ⋯ : « Exporter Excel » sous crm_export.
-    await s.p.getByRole('button', { name: "Plus d'actions", exact: true }).click()
+    // En-tête ⋯ : « Exporter » sous crm_export.
+    await s.p.getByRole('button', { name: 'Autres actions de la liste', exact: true }).click()
     const entete = await entreesMenu(s.p)
-    expect(entete.some((x) => /Exporter Excel/.test(x)), `${nomRole} : Exporter Excel (en-tête) ${J(entete)}`).toBe(ecrit)
+    expect(entete.some((x) => /^Exporter/.test(x.trim())), `${nomRole} : Exporter (en-tête) ${J(entete)}`).toBe(ecrit)
     // Persistance : aucun lead réaffecté (owner relu = le compte).
     const owners = await py(`from apps.crm.models import Lead
 sortie(sorted(set(Lead.objects.filter(pk__in=${J(leads.map((l) => l.id))}).values_list('owner_id', flat=True))))`)

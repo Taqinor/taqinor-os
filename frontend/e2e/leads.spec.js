@@ -1,7 +1,7 @@
 // E3 lead lifecycle · E5 inline bill editing · E6 reassignment · E7 stage moves.
 import { test, expect } from '@playwright/test'
 import {
-  gotoLeads, setLeadsView, createLead, openLead, closeLeadModal,
+  gotoLeads, setLeadsView, createLead, chercherLead, openLead, closeLeadModal,
   generateAutoDevis, uniq, ADMIN, SECOND_USER,
   assertNoSeriousA11yViolations, boutonNouveauLead,
 } from './helpers'
@@ -13,7 +13,8 @@ test('E3: create a lead, see it in list + kanban, open it', async ({ page }) => 
   const name = await createLead(page, { nom: uniq('Lifecycle') })
 
   await setLeadsView(page, 'kanban')
-  await expect(page.locator('article.kb-card', { hasText: name })).toBeVisible()
+  const { card } = await chercherLead(page, name)
+  await expect(card).toBeVisible()
 
   await setLeadsView(page, 'liste')
   await expect(page.locator('tr.lv-row', { hasText: name })).toBeVisible()
@@ -69,7 +70,7 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
   const name = await createLead(page, { nom: uniq('Reassign') })
 
   // ── from the kanban card (immediate PATCH) ──
-  const card = page.locator('article.kb-card', { hasText: name })
+  const { card } = await chercherLead(page, name)
   await expect(card).toBeVisible()
   await card.locator('.ap-trigger').click()
   await page.locator('.ap-menu .ap-item', { hasText: SECOND_USER }).click()
@@ -107,7 +108,11 @@ test('E7: move a lead between stages, including into Signé', async ({ page }) =
 
   // Stage moves happen inline in the list (the canonical control besides kanban).
   await setLeadsView(page, 'liste')
-  const row = page.locator('tr.lv-row', { hasText: name })
+  // Un lead signé sort de la vue d'urgence « À traiter » : on ouvre « Tous les
+  // leads » avant de le chercher, pour le relire après la signature.
+  await page.getByRole('button', { name: /^Autres listes/ }).click()
+  await page.getByRole('menuitem', { name: /^Tous les leads/ }).click()
+  const { row } = await chercherLead(page, name)
 
   // NEW → CONTACTED (a plain transition).
   await row.locator('.ie-cell').filter({ hasText: 'Nouveau' }).click()
@@ -196,21 +201,21 @@ test('LB34: la page leads redessinée (KPI + kanban + barre flottante + menu •
   // LB51 (blueprint cockpit) : les tuiles KPI sont devenues des chips-filtres
   // comptées dans la ligne de contrôle ; le picker de vues porte le titre.
   await expect(page.locator('.lp-quick-chips')).toBeVisible()
-  await expect(page.getByRole('button', { name: /Vues — vue active/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Autres listes/ })).toBeVisible()
   await expect(page.locator('.kb-board')).toBeVisible()
   // Cockpit + board redessinés (KPI, ViewSwitcher, colonnes/chevrons/zones de scroll).
   await assertNoSeriousA11yViolations(page, { include: '.lp-page' })
 
-  // Barre bulk FLOTTANTE : révélée en cochant une carte (la case existe dans le
+  // Barre de sélection : révélée en cochant une carte (la case existe dans le
   // DOM en `opacity:0` jusqu'au survol/sélection → `force` sans dépendre du hover).
   await page.locator('.kb-card-check').first().check({ force: true })
-  await expect(page.locator('.lp-bulk-float')).toBeVisible()
-  await assertNoSeriousA11yViolations(page, { include: '.lp-bulk-float' })
+  await expect(page.locator('.lp-selection')).toBeVisible()
+  await assertNoSeriousA11yViolations(page, { include: '.lp-selection' })
   await page.keyboard.press('Escape') // vide la sélection → referme la barre
-  await expect(page.locator('.lp-bulk-float')).toHaveCount(0)
+  await expect(page.locator('.lp-selection')).toHaveCount(0)
 
   // Menu ••• ouvert (DropdownMenu Radix, portalé sur <body>).
-  await page.getByRole('button', { name: "Plus d'actions" }).click()
+  await page.getByRole('button', { name: 'Autres actions de la liste' }).click()
   await expect(page.getByRole('menu')).toBeVisible()
   await assertNoSeriousA11yViolations(page, { include: '[role="menu"]' })
   await page.keyboard.press('Escape') // referme le menu avant de changer de vue

@@ -251,7 +251,7 @@ const colonne = (page, cle) => page.getByRole('region', { name: new RegExp(`^Ét
 async function chercherLead(page, nom) {
   await page.goto('/crm/leads')
   await setLeadsView(page, 'kanban')
-  await page.getByPlaceholder('Rechercher nom, téléphone, email…').fill(nom)
+  await page.getByPlaceholder('Nom, téléphone, ville…').fill(nom)
 }
 async function devisEnvoye(r, nom, m) {
   const lead = await lireJson(await r.post(`${API}/crm/leads/`, {

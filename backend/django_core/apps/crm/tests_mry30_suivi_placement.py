@@ -1734,6 +1734,11 @@ class ListeFroideTests(TestCase):
         ligne = lead.activites.get(field='parc_raison')
         self.assertEqual(ligne.new_value,
                          Lead.ParcRaison.LISTE_FROIDE_SANS_REPONSE.label)
+        # L5F-296 — le geste d'une personne écrit la ligne du contrôle.
+        self.assertEqual(
+            list(lead.activites.filter(field='mise_au_froid')
+                 .values_list('new_value', flat=True)),
+            ['liste_froide_sans_reponse'])
         self.assertFalse(lead.relance_etapes.filter(statut=A_FAIRE).exists())
         self.horloge.move_to(MARDI_LF + datetime.timedelta(days=7))
         self.assertEqual(self._restant(), 0, 'sorti du vivier, resté au Froid')

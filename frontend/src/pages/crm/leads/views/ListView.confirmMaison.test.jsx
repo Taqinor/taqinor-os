@@ -69,10 +69,20 @@ let confirmNatif
 let alertNatif
 beforeEach(() => {
   vi.clearAllMocks()
+  // L5F-169 — « Actions » est une colonne au choix : montrée ici, tout est coché.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   confirmNatif = vi.spyOn(window, 'confirm').mockReturnValue(true)
   alertNatif = vi.spyOn(window, 'alert').mockImplementation(() => {})
 })
-afterEach(() => { cleanup(); vi.restoreAllMocks() })
+afterEach(() => { cleanup(); vi.restoreAllMocks(); localStorage.clear() })
+
+// « Supprimer » est rangé dans le menu « ⋯ » de la ligne.
+async function supprimerDepuisLeMenu(user) {
+  await user.click(await screen.findByRole('button', { name: 'Actions du lead' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }))
+}
 
 describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   it('Archiver depuis la liste : confirmation qui nomme le lead', async () => {
@@ -101,7 +111,7 @@ describe('AERR113 — ListView : archiver/supprimer nomment le lead', () => {
   it('Supprimer : la boîte nomme le lead', async () => {
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('Aziz Benali')
   })
 })
@@ -121,7 +131,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
     deleteLead.mockResolvedValue({ data: { corbeille_id: 3 } })
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     expect(dialogue).toHaveTextContent(/Supprimer ce lead/)
     expect(confirmNatif).not.toHaveBeenCalled()
@@ -135,7 +145,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
   it('Annuler dans le dialogue → rien n’est supprimé', async () => {
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     await user.click([...dialogue.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Annuler'))
@@ -149,7 +159,7 @@ describe('ALEA22 — ListView : confirmation maison', () => {
     })
     const user = userEvent.setup()
     rendre()
-    await user.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await supprimerDepuisLeMenu(user)
     const dialogue = await screen.findByRole('alertdialog')
     await user.click([...dialogue.querySelectorAll('button')]
       .find((b) => b.textContent.trim() === 'Supprimer'))

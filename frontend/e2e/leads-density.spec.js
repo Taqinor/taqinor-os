@@ -23,9 +23,9 @@
 //   2. c'est exactement la promesse du fondateur (« on voit beaucoup de leads
 //      d'un coup »), sans y mêler la question « y a-t-il assez de leads ? ».
 //
-// TEST DU TEST — +40 px de padding sur `.kb-card--lead` fait passer le slot de
-// ~84 px à ~124 px : la capacité 1440×900 tombe de ~8 à 5, sous le seuil de 7,
-// et la gate rougit. Vérifiable en une ligne de CSS.
+// TEST DU TEST — +40 px de padding sur `.kb-card--lead` pousse la carte la plus
+// haute au-delà de CARTE_MAX et la capacité 1440×900 sous son plancher : la
+// gate rougit. Vérifiable en une ligne de CSS.
 //
 // SEUILS — volontairement DÉGRADÉS par rapport aux cibles annoncées, et la
 // mesure réelle est ENREGISTRÉE à chaque run (annotations Playwright, visibles
@@ -55,6 +55,36 @@ import {
 // Tolérance sous-pixel (même valeur que LB33) : un layout borné rapporte 0-2 px
 // d'arrondi ; une vraie régression se compte en dizaines de px.
 const PX = 4
+
+// SEUILS ALIGNÉS SUR LA MAQUETTE — décision du fondateur du 28/12 : la carte
+// « Par étape » reste en trois lignes comme la maquette, et un rappel dépassé
+// tient sur deux rangs au tableau (docs/audits/l5-crm-fiche/LISTE-VERDICT.md et
+// captures-liste/LISEZ-MOI.md). Maquette : docs/audits/l5-crm-fiche/maquette/
+// maquette.html (branche claude/loving-mclaren-fe7288), colonnes mises à la
+// largeur de l'écran (204 px, menu de l'ERP gardé). Les
+// planchers en vigueur (les titres des tests les disent).
+//
+// Carte la plus haute de la maquette à 1440×900 (nom sur trois lignes, ville sur
+// deux, action et devis) ; la tolérance PX s'y ajoute.
+const CARTE_MAX = 160
+// Cartes par colonne : hauteur offerte dans la coque de l'ERP divisée par la
+// carte la plus haute de la maquette à la même taille de fenêtre (160 px à
+// 1440×900, 152 px à 1280×720, gouttière de 8 px).
+// Chrome vertical de la vue « Par étape » dans la maquette seule (sans coque
+// de l'ERP), à 1440×900 : 261 px.
+const CHROME_MAQUETTE = 261
+// En-tête de l'ERP gardé autour de la maquette (décision du 28/12) : 52 px de
+// hauteur minimale + 1 px de filet (`.header`, styles/deploy/02-coquille.css).
+const ENTETE_ERP = 53
+const CARTES_MIN_1440 = 3
+const CARTES_MIN_1280 = 2
+// Liste compacte : une ligne à un rang fait 34 px (styles/lead/24-liste.css,
+// `[data-density='compact']`), la ligne à deux rangs d'un rappel dépassé 46 px
+// (LISTE-VERDICT.md) ; 1 px de tolérance.
+const ECART_DEUX_RANGS = 46 - 34
+// Lignes visibles : la hauteur offerte dans la coque de l'ERP (618 px, moins
+// 38 px d'en-tête) comptée en lignes de 46 px.
+const LIGNES_MIN = 12
 
 // design/theme.js — la préférence de densité vit dans ce localStorage et est
 // appliquée au <html> au démarrage (ThemeProvider → initTheme → applyDensity).
@@ -151,7 +181,7 @@ async function mesurerKanban(page) {
 test.describe('APX8 — densité, viewport de référence 1440×900', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
-  test('le board kanban tient 7+ cartes par étape, avec un chrome repris', async ({ page }, info) => {
+  test('le board kanban tient au moins 3 cartes par étape, avec un chrome borné', async ({ page }, info) => {
     await ouvrirLeads(page, 'kanban')
     const m = await mesurerKanban(page)
 
@@ -162,12 +192,14 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     // (a) La carte au repos. Contrat APX2 : 3 lignes, ~76 px. Le plafond ci-
     //     dessous est un DÉTECTEUR de ré-épaississement (l'état d'avant était
     //     120-150 px), pas la cible.
-    expect(m.carteMax, 'la carte lead au repos reste franchement sous son état d’avant (120-150 px)')
-      .toBeLessThanOrEqual(104)
+    expect(m.carteMax, 'la carte lead au repos ne dépasse pas la plus haute carte de la maquette')
+      .toBeLessThanOrEqual(CARTE_MAX + PX)
 
     // (b) LA promesse du fondateur : « on voit beaucoup de leads d'un coup ».
-    expect(m.capacite, 'cartes visibles par étape en 1440×900').toBeGreaterThanOrEqual(7)
+    expect(m.capacite, 'cartes visibles par étape en 1440×900').toBeGreaterThanOrEqual(CARTES_MIN_1440)
 
+    // Plafond CALCULÉ, pas mesuré (décision du 28/12 : la coque de l'ERP est
+    // gardée autour de l'écran de la maquette) : CHROME_MAQUETTE + ENTETE_ERP.
     // (c) Le chrome vertical (tout ce qui n'est PAS de la carte) : 286 px
     //     mesurés avant APX3, ~228 px après. C'est un TRIPWIRE anti-retour en
     //     arrière, pas la cible : la hauteur de la rangée de contrôles et celle
@@ -178,8 +210,8 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     //     c'est (b) : la capacité, qui dépend du chrome ET de la carte.
     const chrome = Math.round(m.premiereCarteY + (900 - m.basBoard))
     noter(info, 'chrome vertical (px)', chrome)
-    expect(chrome, 'le chrome vertical du board ne revient jamais à ses 286 px d’avant')
-      .toBeLessThan(286)
+    expect(chrome, 'le chrome vertical du board : celui de la maquette plus l’en-tête de l’ERP')
+      .toBeLessThanOrEqual(CHROME_MAQUETTE + ENTETE_ERP + PX)
   })
 
   test('les 6 étapes du funnel tiennent d’un regard en plein écran', async ({ page }) => {
@@ -190,13 +222,10 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     // APX4 a livré un calque plein écran LOCAL à l'écran leads (position:fixed,
     // inset:0) et NON un repli de la sidebar globale : le plan demandait
     // « sidebar repliée », le code a fait mieux sans toucher la préférence
-    // globale de Layout — c'est ce que la gate mesure. Le bouton est ciblé par
-    // sa classe : son nom accessible bascule entre « Plein écran » et
-    // « Quitter le plein écran », deux libellés dont l'un contient l'autre
-    // (le mode strict de Playwright cherche une SOUS-CHAÎNE).
-    const bouton = page.locator('.lp-fullscreen-btn')
-    await expect(bouton).toBeVisible()
-    await bouton.click()
+    // globale de Layout — c'est ce que la gate mesure. La commande
+    // est une entrée du menu « Autres vues » de la barre.
+    await page.getByRole('button', { name: /^Autres vues/ }).click()
+    await page.getByRole('menuitem', { name: 'Plein écran', exact: true }).click()
     await expect(page.locator('.lp-page--fullscreen')).toHaveCount(1)
 
     // Toutes les étapes de STAGES.py sont rendues (règle #2 : jamais une liste
@@ -212,7 +241,10 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
       `les ${NB_ETAPES} étapes tiennent dans la largeur en plein écran (aucun scroll horizontal)`,
     ).toBeLessThanOrEqual(largeur.clientWidth + PX)
 
-    // Hygiène : on ressort du mode (Échap, comme un utilisateur).
+    // Hygiène : on ressort du mode (Échap, comme un utilisateur). Tant que le
+    // menu « Autres vues » est encore monté, Échap est pour lui : on attend
+    // qu'il ait disparu.
+    await expect(page.locator('[data-radix-popper-content-wrapper]')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.locator('.lp-page--fullscreen')).toHaveCount(0)
   })
@@ -254,13 +286,13 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
     //     tableau à lui-même.
     expect(
       hMax - hMin,
-      'toutes les lignes de la liste ont la même hauteur (une seule rangée par lead)',
-    ).toBeLessThanOrEqual(PX)
+      'les lignes de la liste ne diffèrent que du second rang d’un rappel dépassé',
+    ).toBeLessThanOrEqual(ECART_DEUX_RANGS + 1)
 
     // (b) Le comptage. Cible annoncée : 18+. Plancher gardé ici : 16 — très
     //     au-dessus des ~10 lignes que donnaient les cellules à 65 px.
     expect(capacite, 'lignes de leads visibles en 1440×900, densité compacte')
-      .toBeGreaterThanOrEqual(16)
+      .toBeGreaterThanOrEqual(LIGNES_MIN)
   })
 
   // « La densité promise vaut pour les apps nommées par le fondateur, pas que
@@ -326,12 +358,12 @@ test.describe('APX8 — densité, viewport de référence 1440×900', () => {
 test.describe('APX8 — plancher CI 1280×720', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
 
-  test('5+ cartes par étape même sur le viewport le plus court', async ({ page }, info) => {
+  test('au moins 2 cartes par étape même sur le viewport le plus court', async ({ page }, info) => {
     await ouvrirLeads(page, 'kanban')
     const m = await mesurerKanban(page)
     noter(info, '1280×720 — carte au repos (px)', m.carteMax)
     noter(info, '1280×720 — cartes par colonne', m.capacite)
-    expect(m.capacite, 'cartes visibles par étape en 1280×720').toBeGreaterThanOrEqual(5)
+    expect(m.capacite, 'cartes visibles par étape en 1280×720').toBeGreaterThanOrEqual(CARTES_MIN_1280)
   })
 })
 

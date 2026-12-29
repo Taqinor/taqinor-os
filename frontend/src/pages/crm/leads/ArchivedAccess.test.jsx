@@ -49,8 +49,14 @@ describe('ArchivedSearchHint — une recherche sans résultat propose les archiv
     expect(onWiden).toHaveBeenCalledTimes(1)
   })
 
+  it('des résultats existent → les archivés restent proposés, sans dire « Aucun lead »', () => {
+    render(<ArchivedSearchHint q="essai" archived="actifs" count={2} loading={false} onWiden={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Les leads archivés ne sont pas cherchés.')
+    expect(screen.getByRole('status')).not.toHaveTextContent('Aucun lead')
+    expect(screen.getByRole('button', { name: 'Chercher aussi dans les leads archivés' })).toBeInTheDocument()
+  })
+
   it.each([
-    ['des résultats existent', { q: 'essai', archived: 'actifs', count: 2, loading: false }],
     ['pas de recherche', { q: '  ', archived: 'actifs', count: 0, loading: false }],
     ['déjà élargi à Tous', { q: 'essai', archived: 'tous', count: 0, loading: false }],
     ['déjà sur les archivés', { q: 'essai', archived: 'seuls', count: 0, loading: false }],
