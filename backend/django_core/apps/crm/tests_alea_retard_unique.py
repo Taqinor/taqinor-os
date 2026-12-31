@@ -482,6 +482,23 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
         self.assertEqual(self._nombres(), {
             etape.pk: 7, date_seule.pk: 7, les_deux.pk: 7, rien.pk: 0})
 
+    def test_un_rappel_manuel_en_retard_compte_dans_le_retard_de_la_fiche(self):
+        """L5S-290 (D-SUIVI-21) — une date de relance posée à la main et
+        dépassée compte comme une étape en retard : même nombre de jours, que
+        la fiche ait une étape ouverte à l'heure, plus récente, ou aucune."""
+        temoin, _ = self._fiche(etape=LUNDI_5)
+        a_l_heure, _ = self._fiche(relance_date=LUNDI_5)
+        plus_ancien, _ = self._fiche(etape=MARDI.date(), relance_date=LUNDI_5)
+        nombres = self._nombres()
+        self.assertEqual(nombres[temoin.pk], 7)
+        self.assertEqual(nombres[a_l_heure.pk], nombres[temoin.pk])
+        self.assertEqual(nombres[plus_ancien.pk], nombres[temoin.pk])
+        sans_etape = self._lead()
+        Lead.objects.filter(pk=sans_etape.pk).update(relance_date=LUNDI_5)
+        sans_etape.refresh_from_db()
+        self.assertEqual(retard_ouvre_des_fiches(
+            [sans_etape], self.company, MERCREDI.date()), {sans_etape.pk: 7})
+
     def test_conge_et_toutes_les_etapes_de_la_fiche(self):
         PeriodeAbsence.objects.create(
             company=self.company, utilisateur=self.resp,

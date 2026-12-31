@@ -454,7 +454,8 @@ def jours_de_retard_par_etape(etapes, company, today, *, memo=None):
 def retard_ouvre_des_fiches(leads, company, today, *, memo=None, echues=None):
     """L5S-262 — ``{id de fiche: jours ouvrés de retard}`` : depuis la plus
     ancienne échéance dépassée de la fiche (étape ouverte OU date de relance
-    posée à la main), LA règle ``_jours_comptes``. 0 si rien n'est dépassé,
+    posée à la main : L5S-290, D-SUIVI-21, un rappel manuel en retard compte
+    comme une étape en retard), LA règle ``_jours_comptes``. 0 si rien n'est dépassé,
     pour une fiche perdue, signée, froide, opposée ou d'une autre société.
     Les mesures du contrôle restent sur les seules étapes.
     ``echues`` : ``{id de fiche: plus ancienne échéance dépassée}`` déjà lue
