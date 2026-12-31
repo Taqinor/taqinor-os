@@ -152,3 +152,13 @@ migration (son contrôle : racine 200, api 401, 12 conteneurs, 0 Traceback ; non
 **29/12 : la PR 1813 de la fiche est sur main (47fd109476), non déployée** : `leads_premier_contact.retirer_premier_contact_annule`
 (cas des deux étapes de même libellé corrigé) et `selectors.libelle_raison_froid` y sont. L5S-264 et L5S-270 sont
 donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion de `origin/main` dans `suivi/groupe3b`).
+
+## 31/12/2026 : reprise par une session neuve
+
+- Worktree de notes : `.claude/worktrees/l5-suivi-notes-reprise`. Relecture après fusion de la PR 1810 lancée
+  (relecteur neuf, opus) : rapport attendu dans `RELECTURE-APRES-FUSION-1810.md`.
+- **Réponses de Reda (outil de question)** : D-SUIVI-18 (le suivi régénère lui-même les fichiers de gel de SES routes,
+  commit séparé, relu par fiche) ; D-SUIVI-19 (annuler un geste : auteur et responsable seulement, L5S-268 à
+  corriger) ; D-SUIVI-20 (les trois écrans suivent le thème sombre) ; D-SUIVI-21 (un rappel manuel en retard compte
+  dans le retard par fiche) ; D-SUIVI-22 (consigne du 28/12 levée). Les quatre questions de PASSATION §3 sont closes.
+
