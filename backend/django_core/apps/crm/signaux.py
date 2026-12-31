@@ -119,36 +119,45 @@ def _derniere_activite_le(lead, *, issues=None):
         return None
 
 
-def dernier_contact_le(lead):
-    """L5F-300 — instant du dernier appel, WhatsApp ou e-mail du journal, ou
-    ``None`` : la ligne de création, une note ou une modification ne sont pas
-    un contact. Annotation ``sig_dernier_contact`` quand elle est là."""
-    depuis_annotation = _annotation(lead, 'sig_dernier_contact')
-    if depuis_annotation is not _ABSENT:
-        return depuis_annotation
+def _activites_le(lead):
+    """L5F-300 — ``(dernière ligne du journal, dernier contact)`` : le dernier
+    contact est un appel, un WhatsApp ou un e-mail ; la ligne de création, une
+    note ou une modification n'en sont pas un. Les deux annotations quand
+    elles sont là, sinon UNE requête pour les deux."""
+    derniere = _annotation(lead, 'sig_derniere_activite')
+    contact = _annotation(lead, 'sig_dernier_contact')
+    if derniere is not _ABSENT and contact is not _ABSENT:
+        return derniere, contact
     try:
-        from django.db.models import Max
+        from django.db.models import Max, Q
 
         from .models import LeadActivity
-        return (LeadActivity.objects
-                .filter(lead=lead, kind__in=_GENRES_CONTACT)
-                .aggregate(dernier=Max('created_at')).get('dernier'))
+        lu = LeadActivity.objects.filter(lead=lead).aggregate(
+            derniere=Max('created_at'),
+            contact=Max('created_at', filter=Q(kind__in=_GENRES_CONTACT)))
+        return lu.get('derniere'), lu.get('contact')
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
-        logger.warning("dernier contact le : échec ignoré, comportement dégradé", exc_info=True)
-        return None
+        logger.warning("activites le : échec ignoré, comportement dégradé", exc_info=True)
+        return None, None
 
 
-def a_un_echange(lead):
-    """L5F-300 — le dossier a-t-il eu un échange RÉEL avec le client : un
-    contact du journal, une proposition consultée, un questionnaire répondu ou
-    une préférence de contact posée ?"""
+def fraicheur_du_dossier(lead):
+    """L5F-300 — ``(dernière interaction, a_un_echange)`` en une passe : le
+    même instant que :func:`derniere_interaction`, et si le dossier a eu un
+    échange RÉEL avec le client (contact du journal, proposition consultée,
+    questionnaire répondu, préférence de contact posée)."""
     if lead is None or getattr(lead, 'pk', None) is None:
-        return False
-    return any(instant is not None for instant in (
-        dernier_contact_le(lead),
+        return None, False
+    derniere, contact = _activites_le(lead)
+    echanges = [
+        contact,
         _engagement_proposition(lead).get('derniere_vue'),
         _questionnaire_repondu_le(lead),
-        getattr(lead, 'contact_preference_set_at', None)))
+        getattr(lead, 'contact_preference_set_at', None),
+    ]
+    instants = [i for i in [derniere, *echanges[1:]] if i is not None]
+    return (max(instants) if instants else None,
+            any(i is not None for i in echanges))
 
 
 def signaux_comportement(lead):
