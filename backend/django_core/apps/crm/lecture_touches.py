@@ -295,13 +295,22 @@ def _lire_effets(etapes):
     return nees, mouvements
 
 
-def annulations_par_etape(etapes):
+def annulations_par_etape(contexte, etapes):
     """L5S-058 — ``{pk: (possible, phrase, jusqu_a)}`` : la réponse que ferait
     « Annuler », par LA fonction du geste (``motif_non_annulable``). Aucune
     requête tant qu'aucune touche traitée depuis moins de 24 h n'a passé les
-    refus lisibles sans elle ; sinon DEUX pour toute la réponse."""
+    refus lisibles sans elle ; sinon DEUX pour toute la réponse.
+
+    L5S-289 — jugée pour le compte de la requête (``contexte['request']``) :
+    le geste d'un autre, que ce compte n'encadre pas, s'annonce refusé. La
+    hiérarchie n'est lue que si un tel geste est dans la liste."""
     from .cadence_touche import (
-        ANNULATION_TOUCHE_HEURES, _EffetsCloture, motif_non_annulable)
+        ANNULATION_TOUCHE_HEURES, Demandeur, _EffetsCloture,
+        motif_non_annulable)
+
+    user = getattr(contexte.get('request'), 'user', None)
+    demandeur = (Demandeur(user)
+                 if getattr(user, 'is_authenticated', False) else None)
 
     seuil = timezone.now() - datetime.timedelta(hours=ANNULATION_TOUCHE_HEURES)
     recentes = [_EffetsCloture(t) for t in etapes
@@ -338,7 +347,7 @@ def annulations_par_etape(etapes):
 
     lues = {}
     for etape in etapes:
-        motif = motif_non_annulable(etape, _EffetsDuLot(etape))
+        motif = motif_non_annulable(etape, _EffetsDuLot(etape), demandeur)
         lues[etape.pk] = (
             (False, motif[1], None) if motif else
             (True, '', etape.traite_le

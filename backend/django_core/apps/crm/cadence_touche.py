@@ -542,6 +542,55 @@ _PHRASE_RIEN_A_ANNULER = (
     'à annuler.')
 
 
+class AnnulationToucheInterdite(AnnulationToucheRefusee):
+    """L5S-289 — refus de PERSONNE : le geste n'est ni celui du demandeur ni
+    celui de quelqu'un qu'il encadre. La route répond 403, même corps."""
+
+
+#: L5S-289 — le champ que désigne le refus de personne.
+CHAMP_AUTEUR = 'traite_par'
+_PHRASE_PAS_SON_GESTE = (
+    "Ce geste a été fait par quelqu'un d'autre : seuls son auteur et son "
+    "responsable peuvent l'annuler.")
+
+
+class Demandeur:
+    """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
+
+    Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
+    un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
+    responsable d'une équipe commerciale active dont l'auteur est membre
+    (``cockpit_equipe.equipes_pilotees``). Lu en base une seule fois, et
+    seulement si un geste d'un autre que le demandeur est à juger."""
+
+    def __init__(self, user):
+        self.user = user
+
+    @cached_property
+    def _encadres(self):
+        """Les comptes encadrés ; ``None`` = toute la société."""
+        from core.scoping import subtree_user_ids
+
+        from .cockpit_equipe import equipes_pilotees
+
+        user = self.user
+        if getattr(user, 'is_admin_role', False):
+            return None
+        encadres = subtree_user_ids(user) - {user.pk}
+        for equipe in equipes_pilotees(user):
+            encadres.update(equipe.membres.values_list('pk', flat=True))
+        return encadres
+
+    def peut_annuler(self, etape):
+        """L'auteur du geste ou son responsable. Un geste sans auteur (clos
+        par le moteur) revient au responsable de la fiche."""
+        auteur = etape.traite_par_id or etape.lead.owner_id
+        if auteur is not None and auteur == self.user.pk:
+            return True
+        encadres = self._encadres
+        return encadres is None or auteur in encadres
+
+
 class _EffetsCloture:
     """Ce que la clôture d'une touche a produit, relu en base À LA DEMANDE :
     aucune requête tant qu'un refus plus tôt dans la liste suffit à répondre.
@@ -660,13 +709,16 @@ def _motif_des_effets(lead, effets):
     return None
 
 
-def motif_non_annulable(etape, effets=None):
+def motif_non_annulable(etape, effets=None, demandeur=None):
     """RLC1 — ``(champ, phrase)`` qui interdit d'annuler cette touche, ``None``
     si elle s'annule. LA liste des refus : le geste la lève, la ligne servie
-    l'annonce. ``effets`` : ``_EffetsCloture`` (relu en base par défaut)."""
+    l'annonce. ``effets`` : ``_EffetsCloture`` (relu en base par défaut).
+    ``demandeur`` (``Demandeur``, L5S-289) : sans lui, seul l'ÉTAT est jugé."""
     motif = _motif_de_la_touche(etape)
     if motif:
         return motif
+    if demandeur is not None and not demandeur.peut_annuler(etape):
+        return CHAMP_AUTEUR, _PHRASE_PAS_SON_GESTE
     effets = effets or _EffetsCloture(etape)
     lead = effets.lead()
     return _motif_du_lead(lead) or _motif_des_effets(lead, effets)
@@ -693,6 +745,9 @@ def annuler_touche_relance(etape, user):
     Refus motivé (``AnnulationToucheRefusee``, champ + message exact) quand un
     effet n'est plus défaisable — voir le bloc de doctrine au-dessus.
 
+    L5S-289 (D-SUIVI-19) — seuls l'auteur du geste et son responsable
+    l'annulent : tout autre compte reçoit ``AnnulationToucheInterdite``.
+
     Journalise UNE note système (``user`` NULL — annuler est un geste tracé,
     pas une prise de contact ; le nom de l'auteur vit dans le texte) qui dit
     qui a annulé et ce qui a été défait. Renvoie la touche remise à faire."""
@@ -701,9 +756,11 @@ def annuler_touche_relance(etape, user):
     from .cadence_filet import q_chaine_retiree
 
     effets = _EffetsCloture(etape)
-    motif = motif_non_annulable(etape, effets)
+    motif = motif_non_annulable(etape, effets, Demandeur(user))
     if motif:
-        raise AnnulationToucheRefusee(*motif)
+        refus = (AnnulationToucheInterdite if motif[0] == CHAMP_AUTEUR
+                 else AnnulationToucheRefusee)
+        raise refus(*motif)
     lead = etape.lead
     debut, fin = effets.debut, effets.fin
     nees, mouvements = effets.nees, effets.mouvements

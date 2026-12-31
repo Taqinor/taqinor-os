@@ -25,9 +25,11 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 
 from apps.crm import horaires, stages
-from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.models import (
+    EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
 from apps.crm.cadence_touche import (
     ANNULATION_TOUCHE_HEURES,
+    AnnulationToucheInterdite,
     AnnulationToucheRefusee,
     annuler_touche_relance,
     marquer_etape_relance,
@@ -634,6 +636,115 @@ class ResteApresAnnulationTests(_Base):
             self.assertGreaterEqual(retiree.traite_le, avant)
 
 
+class QuiPeutAnnulerTests(_Base):
+    """L5S-289 (D-SUIVI-19) — « Annuler » un geste : son auteur ou son
+    responsable, personne d'autre. Remplace l'état figé par L5S-268 (un
+    collègue de la même société annulait le geste d'un autre)."""
+
+    slug = 'rlc1-qui'
+    PHRASE = ("Ce geste a été fait par quelqu'un d'autre : seuls son auteur "
+              "et son responsable peuvent l'annuler.")
+
+    def _compte(self, nom, role='responsable', company=None, **champs):
+        return User.objects.create_user(
+            username=f'{self.slug}-{nom}', password='x', role_legacy=role,
+            company=company or self.company, **champs)
+
+    def _url(self, etape):
+        return f'/api/django/crm/relance-etapes/{etape.pk}/annuler/'
+
+    def _geste(self, auteur=None):
+        etape = RelanceEtape.objects.select_related('lead').get(
+            pk=self.etapes[0].pk)
+        marquer_etape_relance(
+            etape, auteur or self.acteur, RelanceEtape.Statut.FAIT,
+            outcome='non_joint')
+        return etape
+
+    def _annule(self, compte, etape):
+        return self._api(compte).post(self._url(etape), {}, format='json')
+
+    def _ligne_servie(self, compte, etape):
+        """Le champ ``annulation`` de la ligne, lu par la route, pour ce compte."""
+        jour = timezone.localdate()
+        resp = self._api(compte).get(
+            '/api/django/crm/relance-etapes/suivi/', {
+                'date_debut': (LUNDI_PASSE.date()).isoformat(),
+                'date_fin': (LUNDI_PASSE.date()
+                             + datetime.timedelta(days=30)).isoformat()})
+        self.assertEqual(resp.status_code, 200, (jour, resp.data))
+        lignes = resp.data['results'] if isinstance(resp.data, dict) else resp.data
+        return next(x for x in lignes if x['id'] == etape.pk)['annulation']
+
+    def test_annuler_auteur_responsable_collegue_autre_societe(self):
+        chef = self._compte('chef')
+        chef_equipe = self._compte('chef-equipe')
+        direction = self._compte('direction', role='admin')
+        collegue = self._compte('collegue', supervisor=chef)
+        type(self.acteur).objects.filter(pk=self.acteur.pk).update(
+            supervisor=chef)
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe essai', responsable=chef_equipe)
+        equipe.membres.add(self.acteur, collegue)
+        intruse = self._compte(
+            'intruse', company=_company(f'{self.slug}-autre'))
+
+        # Le collègue de la même équipe : refusé, et le refus dit pourquoi.
+        etape = self._geste()
+        resp = self._annule(collegue, etape)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(resp.data, {'erreurs': {'traite_par': self.PHRASE}})
+        etape.refresh_from_db()
+        self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
+        self.assertFalse(self.lead.activites.filter(
+            body__startswith='Annulation par').exists())
+        # La ligne l'annonce d'avance, à lui seul.
+        self.assertEqual(self._ligne_servie(collegue, etape), {
+            'possible': False, 'motif': self.PHRASE, 'jusqu_a': None})
+        self.assertTrue(self._ligne_servie(self.acteur, etape)['possible'])
+        self.assertTrue(self._ligne_servie(chef, etape)['possible'])
+
+        # Une autre société : introuvable.
+        self.assertEqual(self._annule(intruse, etape).status_code, 404)
+
+        # Son responsable (hiérarchie, équipe, Direction) puis l'auteur.
+        for compte in (chef, chef_equipe, direction, self.acteur):
+            with self.subTest(compte=compte.username):
+                resp = self._annule(compte, etape)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual(
+                    resp.data['statut'], RelanceEtape.Statut.A_FAIRE)
+                note = self.lead.activites.order_by(
+                    '-created_at', '-pk').first()
+                self.assertIn(
+                    f'Annulation par {compte.username} :', note.body)
+                etape = self._geste()
+
+    def test_le_service_refuse_le_collegue_sans_rien_ecrire(self):
+        collegue = self._compte('collegue')
+        etape = self._geste()
+        avant = self.lead.activites.count()
+        with self.assertRaises(AnnulationToucheInterdite) as refus:
+            annuler_touche_relance(etape, collegue)
+        self.assertEqual(
+            (refus.exception.champ, refus.exception.message),
+            ('traite_par', self.PHRASE))
+        self.assertEqual(self.lead.activites.count(), avant)
+
+    def test_un_refus_detat_passe_avant_le_refus_de_personne(self):
+        """Une étape jamais traitée n'a pas d'auteur : « rien à annuler »."""
+        resp = self._annule(self._compte('collegue'), self.etapes[0])
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(list(resp.data['erreurs']), ['statut'])
+
+    def test_un_geste_sans_auteur_revient_au_responsable_de_la_fiche(self):
+        etape = self._geste()
+        RelanceEtape.objects.filter(pk=etape.pk).update(traite_par=None)
+        self.assertEqual(
+            self._annule(self._compte('collegue'), etape).status_code, 403)
+        self.assertEqual(self._annule(self.acteur, etape).status_code, 200)
+
+
 class ApiAnnulerTests(_Base):
     """La route POST /relance-etapes/<pk>/annuler/."""
 
@@ -660,24 +771,6 @@ class ApiAnnulerTests(_Base):
         self.assertEqual(resp.status_code, 409)
         self.assertIn('statut', resp.data['erreurs'])
         self.assertTrue(resp.data['erreurs']['statut'].strip())
-
-    def test_un_collegue_annule_le_geste_et_la_note_le_nomme(self):
-        """L5S-268 — choix figé : un collègue de la même société, avec la
-        portée et le rôle, annule le geste d'un autre ; la note le nomme."""
-        etape = self.etapes[0]
-        marquer_etape_relance(
-            etape, self.acteur, RelanceEtape.Statut.FAIT, outcome='non_joint')
-        collegue = User.objects.create_user(
-            username=f'{self.slug}-collegue', password='x',
-            role_legacy='responsable', company=self.company)
-
-        resp = self._api(collegue).post(self._url(etape), {}, format='json')
-
-        self.assertEqual(resp.status_code, 200, resp.data)
-        self.assertEqual(resp.data['statut'], RelanceEtape.Statut.A_FAIRE)
-        note = self.lead.activites.order_by('-created_at', '-pk').first()
-        self.assertIn(f'Annulation par {collegue.username} :', note.body)
-        self.assertNotIn(self.acteur.username, note.body)
 
     def test_isolation_societe(self):
         etape = self.etapes[0]

@@ -202,7 +202,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     def get_annulation(self, obj):
         """L5S-058 — ``lecture_touches.annulations_par_etape``."""
         possible, motif, jusqu_a = self._lu_par_etape(
-            '_l5s058_annulations', obj, lecture_touches.annulations_par_etape)
+            '_l5s058_annulations', obj,
+            partial(lecture_touches.annulations_par_etape, self.context))
         if jusqu_a is not None:
             jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
         return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}

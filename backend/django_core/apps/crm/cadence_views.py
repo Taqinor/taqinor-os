@@ -778,14 +778,23 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         ``fait``, refus d'ÉTAT — ENF11) : passé 24 h, devis parti, dossier parqué au froid, lead
         signé/perdu, étape suivante déjà traitée. Écriture → garde
         ``IsResponsableOrAdmin`` par défaut de ``get_permissions`` (jamais
-        listée parmi les lectures)."""
+        listée parmi les lectures).
+
+        L5S-289 (D-SUIVI-19) — seuls l'auteur du geste et son responsable
+        l'annulent : tout autre compte reçoit 403, même corps, champ
+        ``traite_par``."""
         etape = self.get_object()
-        from .cadence_touche import AnnulationToucheRefusee, annuler_touche_relance
+        from .cadence_touche import (
+            AnnulationToucheInterdite, AnnulationToucheRefusee,
+            annuler_touche_relance)
         try:
             etape = annuler_touche_relance(etape, request.user)
         except AnnulationToucheRefusee as refus:
-            return Response({'erreurs': {refus.champ: refus.message}},
-                            status=status.HTTP_409_CONFLICT)
+            interdit = isinstance(refus, AnnulationToucheInterdite)
+            return Response(
+                {'erreurs': {refus.champ: refus.message}},
+                status=(status.HTTP_403_FORBIDDEN if interdit
+                        else status.HTTP_409_CONFLICT))
         return Response(self.get_serializer(etape).data)
 
     @extend_schema(parameters=sd.parametres_message(CLES_MESSAGE_REPONSE, sd.LANGUES_RELANCE),
