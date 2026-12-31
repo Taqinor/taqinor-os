@@ -177,6 +177,10 @@
     {
       "id": "confier", "label": "Confier",
       "effet": "Demande à qui : la fiche passe à ce collègue, avec ses étapes ouvertes. Refusé, avec la raison, si vous n’avez pas le droit de changer le responsable d’une fiche."
+    },
+    {
+      "id": "classer", "label": "Classer",
+      "effet": "Demande le motif : la fiche passe « Perdu » et toutes ses relances s’arrêtent. Sur « Décider la suite » et sur l’appel de décision, c’est la réponse « perdu » de l’étape qui le fait."
     }
   ],
   "etapes": [

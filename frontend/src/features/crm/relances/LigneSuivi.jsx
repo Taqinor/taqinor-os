@@ -70,7 +70,9 @@ function catalogue(etape, type, props) {
   // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
   const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
   // Sur `decider_suite`, classer EST le premier geste de la tâche : offert une seule fois.
-  const classer = reponses.find((r) => r.motif_perte && !(estTache(type) && r === reponses[0]))
+  const perdu = reponses.find((r) => r.motif_perte)
+  const classer = perdu && !(estTache(type) && perdu === reponses[0]) ? perdu : null
+  const surFiche = Boolean(etape.lead) && !etape.exemple
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
   const verrou = props.enAvance && !estTache(type)
@@ -85,14 +87,16 @@ function catalogue(etape, type, props) {
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     sansreponse: sansReponse ? issue(sansReponse.label, sansReponse) : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
-    classer: classer ? issue(classer.label, classer) : null,
+    // « Classer » : la réponse « perdu » de l'étape quand la table en porte une ; sinon le geste sur la fiche
+    // (motif obligatoire), offert sur toute ligne : en vieux retard il monte sur la ligne (L5S-139).
+    classer: classer ? issue(classer.label, classer) : (!perdu && surFiche ? { libelle: table.classer, fiche: true } : null),
     reporter: { libelle: table.reporter },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
     passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
     // L5S-291 — deux gestes sur la FICHE, offerts dès que l'étape en porte une (jamais sur l'exemple).
-    noter: etape.lead && !etape.exemple ? { libelle: table.noter } : null,
-    confier: etape.lead && !etape.exemple ? { libelle: table.confier } : null,
+    noter: surFiche ? { libelle: table.noter, fiche: true } : null,
+    confier: surFiche ? { libelle: table.confier, fiche: true } : null,
   }
 }
 
@@ -182,7 +186,7 @@ export default function LigneSuivi(props) {
       // Sans numéro, la ligne s'ouvre et dit pourquoi.
       if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
       else ouvrir()
-    } else if (code === 'noter' || code === 'confier') setHors(code)
+    } else if (offre[code].fiche) setHors(code)
     else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
     else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
@@ -251,7 +255,7 @@ export default function LigneSuivi(props) {
       {hors && actif && (
         <NoterConfier
           key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
-          onFerme={() => setHors(null)} onConfie={props.onLeadEcrit}
+          onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
         />
       )}
       {ouvert && <LigneDepliee etape={etape} />}

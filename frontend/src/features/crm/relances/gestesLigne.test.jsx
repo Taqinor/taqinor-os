@@ -140,13 +140,16 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
   it.each(CAS)('L5S-291 %s (%s) : la ligne à l’heure, puis en vieux retard', (id, canal, colonnes, menu) => {
     const etape = etapeDeType(id, canal)
     expect(typeEtape(etape).id).toBe(id)
-    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier'] }
+    // « Décider la suite » classe déjà par son premier geste : « Classer » n'y est pas offert deux fois.
+    const classer = id === 'decider_suite' ? [] : ['Classer']
+    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier', ...classer] }
     expect(aLEcran(etape)).toEqual(aLHeure)
     // Quatre jours ouvrés : sous le seuil, rien ne bouge.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 })).toEqual(aLHeure)
+    // Vieux retard : « Classer » et « Confier » sur la ligne, les gestes remplacés en tête du menu.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
-      colonnes: [colonnes[0], colonnes[1], 'Confier', 'Reporter'],
-      menu: [...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
+      colonnes: [colonnes[0], classer[0] ?? colonnes[1], 'Confier', 'Reporter'],
+      menu: [...(classer.length && colonnes[1] ? [colonnes[1]] : []), ...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
     })
   })
 
@@ -207,6 +210,23 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
     fireEvent.click(screen.getByRole('button', { name: 'Confier la fiche' }))
     await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledTimes(1))
     expect(patch).toHaveBeenLastCalledWith(30, { owner: 13 })
+  })
+
+  it('L5S-139 « Classer » demande toujours sa raison, puis clôt la fiche « Perdu » avec ce motif', async () => {
+    vi.spyOn(crmApi, 'getMotifsPerte').mockResolvedValue({ data: { results: [{ id: 1, nom: 'Trop cher' }, { id: 2, nom: 'Projet abandonné' }] } })
+    const patch = vi.spyOn(crmApi, 'updateLead').mockResolvedValue({ data: {} })
+    const onLeadEcrit = vi.fn()
+    monter({ overdue: true, jours_ouvres_retard: 5 }, { onLeadEcrit })
+    // En vieux retard, « Classer » est SUR la ligne.
+    fireEvent.click(within(document.querySelector('.cs-ligne__gestes')).getByRole('button', { name: 'Classer' }))
+    const bouton = screen.getByRole('button', { name: 'Classer la fiche' })
+    expect(bouton).toBeDisabled()
+    await screen.findByRole('option', { name: 'Projet abandonné' })
+    expect(patch).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Pourquoi classer cette fiche ?'), { target: { value: 'Projet abandonné' } })
+    fireEvent.click(bouton)
+    await waitFor(() => expect(patch).toHaveBeenCalledWith(30, { perdu: true, motif_perte: 'Projet abandonné' }))
+    await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledTimes(1))
   })
 })
 
