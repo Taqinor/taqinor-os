@@ -454,6 +454,91 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
   })
 })
 
+// L5F-306 — après un déplacement en masse, « Annuler » remet chaque fiche à SON étape d'avant.
+describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
+  const [E1, E2, E3] = PIPELINE_STAGES
+  const ecrits = () => crmApi.updateLead.mock.calls
+  const annulerDe = async (message) => userEvent.click(
+    within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
+  const dialogue = () => screen.findByRole('alertdialog')
+  // La file des toasts est globale : chaque cas la vide.
+  afterEach(() => { toast.dismiss(); crmApi.updateLead.mockReset(); crmApi.bulkLeads.mockReset() })
+
+  const deplacer = async (etape, leads, sautes = []) => {
+    sessionStorage.setItem('taqinor.leads.filters', JSON.stringify(EMPTY_FILTERS))
+    servir(...leads)
+    crmApi.getLead.mockImplementation(async (id) => ({ data: leads[id - 1] }))
+    crmApi.updateLead.mockImplementation(async (id, corps) => ({ data: { ...leads[id - 1], stage: corps.stage } }))
+    crmApi.bulkLeads.mockResolvedValue({ data: {
+      updated: leads.length - sautes.length, unchanged: 0,
+      skipped: sautes.map((id) => ({ id, nom: leads[id - 1].nom, reason: 'étape déjà atteinte' })),
+    } })
+    await ouvrirListeEtCocher(...leads.map((l) => l.nom))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Étape' }))
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[etape] }))
+    if (etape === COLD_STAGE) {
+      await userEvent.click(within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' }))
+      await userEvent.click(await screen.findByRole('option', { name: RAISONS_FROID[0][1] }))
+    }
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Appliquer' }))
+  }
+
+  it.each([['une étape suivante', E3], ['le Froid', COLD_STAGE]])(
+    'vers %s : chaque fiche revient à son étape, sans relire la liste ; une fiche écartée n\'est pas touchée',
+    async (_, vers) => {
+      await deplacer(vers, [
+        lead(1, 'Alpha', { stage: E1 }), lead(2, 'Bravo', { stage: E2 }), lead(3, 'Charlie', { stage: E1 }),
+      ], [3])
+      const lectures = () => crmApi.getLeads.mock.calls.length
+      const message = `2 fiches passées à ${STAGE_LABELS[vers]}`
+      await screen.findByText(message)
+      const avant = lectures()
+      await annulerDe(message)
+      await waitFor(() => expect(ecrits()).toEqual([
+        [1, { stage: E1, undo: true }], [2, { stage: E2, undo: true }],
+      ]))
+      expect(lectures()).toBe(avant)
+      expect(screen.queryByText(/pas pu être remise/)).toBeNull()
+    })
+
+  it('une remise refusée : le message dit combien de fiches n\'ont pas pu être remises', async () => {
+    await deplacer(E3, [lead(1, 'Alpha', { stage: E1 }), lead(2, 'Bravo', { stage: E2 })])
+    const message = `2 fiches passées à ${STAGE_LABELS[E3]}`
+    await screen.findByText(message)
+    crmApi.updateLead.mockRejectedValueOnce(new Error('hors ligne'))
+    await annulerDe(message)
+    expect((await screen.findAllByText('1 fiche sur 2 n\'a pas pu être remise à son étape.')).length).toBeGreaterThan(0)
+    expect(ecrits()).toHaveLength(2)
+  })
+
+  it('sortie de « Signé » : confirmation avant, rien n\'est envoyé si on refuse', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
+  })
+
+  it('sortie de « Signé » confirmée : « Annuler » ne remet que les autres fiches', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE }), lead(2, 'Bravo', { stage: E2 })])
+    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
+    const message = `Passée de ${STAGE_LABELS[E2]} à ${STAGE_LABELS[COLD_STAGE]}`
+    await screen.findByText(message)
+    expect(screen.getByText(/sortie de « Signé » ne s'annule pas/)).toBeInTheDocument()
+    await annulerDe(message)
+    await waitFor(() => expect(ecrits()).toEqual([[2, { stage: E2, undo: true }]]))
+  })
+
+  it('une seule fiche sortie de « Signé » : aucun « Annuler » après', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(crmApi.bulkLeads).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('1 sélectionné'))
+    expect(screen.queryByText(new RegExp(`à ${STAGE_LABELS[COLD_STAGE]}$`))).toBeNull()
+  })
+})
+
 /* ── WhatsApp en masse : des liens à ouvrir à la main, jamais un envoi ───── */
 
 describe('LeadsPage — WhatsApp en masse', () => {
