@@ -236,13 +236,15 @@ def _jours_depuis(instant):
 
 
 def _age_fraicheur(lead):
-    """Les jours écoulés que ``_recency_score`` note : depuis la dernière
-    interaction, sinon depuis la création. ``None`` sans aucune date."""
-    from .signaux import derniere_interaction
-    return _jours_depuis(derniere_interaction(lead) or lead.date_creation)
+    """``(jours écoulés, a_un_echange)`` : l'âge que ``_recency_score`` note,
+    depuis la dernière interaction, sinon depuis la création (``None`` sans
+    aucune date), et si le dossier a eu un échange réel avec le client."""
+    from .signaux import fraicheur_du_dossier
+    derniere, echange = fraicheur_du_dossier(lead)
+    return _jours_depuis(derniere or lead.date_creation), echange
 
 
-def _libelle_fraicheur(lead) -> str:
+def _libelle_fraicheur(lead, fraicheur=None) -> str:
     """L5F-300 — la raison de fraîcheur dit l'âge RÉEL du dossier (elle disait
     « Lead récent » même à quatre mois) : « Dernier échange il y a 9 jours ».
     Sans aucun échange réel avec le client (``signaux.a_un_echange`` : la
@@ -250,9 +252,7 @@ def _libelle_fraicheur(lead) -> str:
     « Créé il y a 9 jours, jamais contacté », ou « Dernière activité il y a 2
     jours, jamais contacté » quand la fiche a bougé depuis sa création. Les
     points ne changent pas."""
-    from .signaux import a_un_echange
-
-    age_days = _age_fraicheur(lead)
+    age_days, echange = fraicheur if fraicheur is not None else _age_fraicheur(lead)
     if age_days is None:
         return _FACTEUR_LABELS['recency']
     if age_days <= 0:
@@ -261,14 +261,14 @@ def _libelle_fraicheur(lead) -> str:
         quand = 'hier'
     else:
         quand = f'il y a {age_days} jours'
-    if a_un_echange(lead):
+    if echange:
         return f'Dernier échange {quand}'
     if age_days == _jours_depuis(lead.date_creation):
         return f'Créé {quand}, jamais contacté'
     return f'Dernière activité {quand}, jamais contacté'
 
 
-def _recency_score(lead) -> int:
+def _recency_score(lead, fraicheur=None) -> int:
     """Fraîcheur du DOSSIER en points : plus récent = plus de points.
 
     CAD133 (21/09/2026) — ce n'est plus l'âge du LEAD. Compter la date de
@@ -279,7 +279,7 @@ def _recency_score(lead) -> int:
     et on retombe sur la date de création quand il n'y en a aucune — ce qui est
     la vérité pour un lead que personne n'a encore touché.
     """
-    age_days = _age_fraicheur(lead)
+    age_days, _echange = fraicheur if fraicheur is not None else _age_fraicheur(lead)
     if age_days is None:
         return 0
     if age_days <= 1:
@@ -474,12 +474,13 @@ def score_reasons(lead) -> list[dict]:
     borné par ``compute_score``. On n'expose que les facteurs qui rapportent des
     points (> 0) pour rester lisible — SAUF l'ajustement CRX22, montré aussi
     quand il est NÉGATIF : un score rabaissé à la main doit s'expliquer."""
+    fraicheur = _age_fraicheur(lead)  # lue une fois : points ET phrase
     parts = [
         ('completude', _completeness_score(lead)),
         ('facture', _bill_points(lead)),
         ('canal', _CANAL_SCORES.get(lead.canal or '', 0)),
         ('type', _TYPE_SCORES.get(lead.type_installation or '', 0)),
-        ('recency', _recency_score(lead)),
+        ('recency', _recency_score(lead, fraicheur)),
         ('solar', _solar_signals_score(lead)),
         ('readiness', _readiness_score(lead)),
         ('ajustement', score_ajustement(lead)),
@@ -487,7 +488,7 @@ def score_reasons(lead) -> list[dict]:
     reasons = [
         {
             'facteur': key,
-            'label': (_libelle_fraicheur(lead) if key == 'recency'
+            'label': (_libelle_fraicheur(lead, fraicheur) if key == 'recency'
                       else _FACTEUR_LABELS[key]),
             'points': pts,
         }
