@@ -1338,3 +1338,21 @@
   .lp-controlbar .fb-bar { gap: 0.3rem; }
   .lvp-trigger { padding: 0.25rem 0.2rem; }
 }
+
+/* L5F-303 — la vue « Par étape » à la hauteur de la maquette (maquette.html,
+   écran « Par étape, ordinateur », 1440 × 900) : colonnes à 20 px sous la
+   rangée des vues, 12 px sous le pied. La zone de contenu de l'ERP en laisse
+   32 sous la page : la page des leads en reprend 20, pour elle seule. Hors
+   plein écran, où la page est déjà un calque bord à bord. */
+@media (min-width: 769px) {
+  .lp-page.crm-jetons:is([data-view="kanban"], [data-view="liste"]):not(.lp-page--fullscreen) {
+    height: calc(100% + 20px);
+    margin-bottom: -20px;
+  }
+  .lp-page.crm-jetons[data-view="kanban"] .lp-view-area {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  .lp-page.crm-jetons[data-view="kanban"] .kb-board { padding-top: 0; }
+  .lp-page.crm-jetons[data-view="kanban"] .kb-col-header { top: 0; }
+}

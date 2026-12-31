@@ -77,6 +77,17 @@ const CHROME_MAQUETTE = 261
 // hauteur minimale + 1 px de filet (`.header`, styles/deploy/02-coquille.css).
 const ENTETE_ERP = 53
 const CARTES_MIN_1440 = 3
+// L5F-304 — LA CARTE AU DOIGT. La maquette ne dessine pas « Par étape » au
+// téléphone (ses écrans : « Fiche, téléphone » et « Liste, téléphone ») et le
+// téléphone s'ouvre sur la liste (décision de Reda du 31/12/2026, L5F-307). Le
+// plafond se déduit donc de la carte de la maquette au bureau : mêmes trois
+// lignes, la deuxième (`.l2`, 16 px mesurés dans maquette.html) portée à la
+// cible de 44 px des boutons du téléphone de la maquette (`.b44`, 44 × 44 ;
+// L5F-181). Mesuré le 31/12 sur pile d'essai : 138 px à 390 × 844 (carte à un
+// rang de nom : 108 − 16 + 44 = 136 dans la maquette), 160 px à 1024 × 768.
+const LIGNE2_MAQUETTE = 16
+const CIBLE_DOIGT = 44
+const CARTE_DOIGT_MAX = CARTE_MAX - LIGNE2_MAQUETTE + CIBLE_DOIGT
 const CARTES_MIN_1280 = 2
 // Liste compacte : une ligne à un rang fait 34 px (styles/lead/24-liste.css,
 // `[data-density='compact']`), la ligne à deux rangs d'un rappel dépassé 46 px
@@ -375,8 +386,8 @@ test.describe('APX8 — plancher CI 1280×720', () => {
 // `hasTouch` + `isMobile` font matcher `(hover: none)` / `(pointer: coarse)`
 // dans Chromium — le mécanisme exact du projet `mobile` de la config.
 for (const appareil of [
-  { nom: 'téléphone 390×844', viewport: { width: 390, height: 844 }, mini: 4 },
-  { nom: 'tablette 1024×768', viewport: { width: 1024, height: 768 }, mini: 4 },
+  { nom: 'téléphone 390×844', viewport: { width: 390, height: 844 } },
+  { nom: 'tablette 1024×768', viewport: { width: 1024, height: 768 } },
 ]) {
   test.describe(`APX8 — anatomie tactile, ${appareil.nom}`, () => {
     test.use({ viewport: appareil.viewport, hasTouch: true, isMobile: true })
@@ -395,13 +406,12 @@ for (const appareil of [
       noter(info, `${appareil.nom} — carte au repos (px)`, m.carteMax)
       noter(info, `${appareil.nom} — cartes par colonne`, m.capacite)
 
-      // La rangée d'actions 44×44 d'APX7 vit SUR la ligne du montant : la carte
-      // tactile passe d'environ 125 px à environ 90 px. Le plafond capte un
-      // retour à l'ancienne anatomie (où `.kb-quick` ajoutait +36 px permanents).
-      expect(m.carteMax, 'la carte tactile ne retrouve pas son épaisseur d’avant (~125 px)')
-        .toBeLessThanOrEqual(112)
-      expect(m.capacite, `cartes visibles par étape sur ${appareil.nom}`)
-        .toBeGreaterThanOrEqual(appareil.mini)
+      // L5F-304 — plafond déduit de la maquette (voir CARTE_DOIGT_MAX). L'ancien
+      // plafond (112 px) et le plancher « 4 cartes par étape » venaient de la
+      // carte d'avant la maquette : aucune source ne donne un nombre de cartes
+      // au doigt, il est donc NOTÉ ci-dessus et n'est plus exigé.
+      expect(m.carteMax, 'la carte au doigt : celle de la maquette, deuxième ligne à 44 px')
+        .toBeLessThanOrEqual(CARTE_DOIGT_MAX + PX)
 
       // Atteignabilité SANS survol (VX68) : la rangée d'actions rapides est
       // visible dès le rendu, sans qu'aucun hover n'ait été déclenché.
