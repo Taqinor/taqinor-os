@@ -121,3 +121,51 @@ test('plein écran : calque fixe sur tout le shell, sans redéfinir la hauteur, 
   assert.equal(calque('height'), undefined)
   assert.doesNotMatch(corpsDe(colonnes), HEX)
 })
+
+/* ── L5F-162 — étoile de la vue par défaut, ombres intérieures nommées ───── */
+
+test('étoile de la vue par défaut : hors des leads sa couleur d’avant, sur les leads celle d’aujourd’hui', () => {
+  // La liste des Clients porte la même classe, sans `.crm-jetons`.
+  assert.equal(valeur('.lp-saved-view-star', 'color'), 'var(--warning, #f5a623)')
+  const leads = 'var(--or-texte, var(--warning-text))'
+  assert.equal(valeur('.lp-page.crm-jetons .lp-saved-view-star', 'color'), leads)
+  // Le menu « Autres listes » est porté hors de `.lp-page` (portail).
+  assert.equal(valeur('.lvp-menu .lp-saved-view-star', 'color'), leads)
+})
+
+test('aucune des quatre feuilles de la liste n’écrit une ombre `inset` hors d’un var()', () => {
+  const sansVar = (v) => {
+    let reste = v
+    for (let i = reste.indexOf('var('); i > -1; i = reste.indexOf('var(')) {
+      let fin = i + 4
+      for (let p = 1; p > 0 && fin < reste.length; fin += 1) {
+        if (reste[fin] === '(') p += 1
+        if (reste[fin] === ')') p -= 1
+      }
+      reste = reste.slice(0, i) + reste.slice(fin)
+    }
+    return reste
+  }
+  const fautes = ['23-kanban.css', '24-liste.css', '30-board-lb.css', '20-leadspage.css']
+    .flatMap((nom) => regles(resolveCss(join(dirname(fileURLToPath(import.meta.url)), '../../../styles/lead', nom)))
+      .flatMap((r) => [...r.corps.matchAll(/(?:^|;)\s*box-shadow\s*:\s*([^;]+)/g)]
+        .filter(([, v]) => /\binset\b/.test(sansVar(v)))
+        .map(() => `${nom} : ${r.selecteurs.join(', ')}`)))
+  assert.deepEqual(fautes, [])
+})
+
+test('les ombres nommées gardent la valeur écrite auparavant', () => {
+  const med = { medias: ['min-width: 769px'] }
+  assert.equal(valeur('.lp-page.crm-jetons .kb-col', '--ombre-cible-colonne'), 'inset 0 0 0 2px var(--kb-accent)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-cible'), 'inset 0 0 0 2px var(--or-trait)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-entete'), 'inset 0 -1px 0 var(--filet-fort)')
+  assert.equal(valeur('.lp-page.crm-jetons', '--ombre-jour'), 'inset 0 0 0 2px var(--module-accent-azur)')
+  // Hors de la page des leads, les jetons n'existent pas : repli identique.
+  assert.equal(valeur('.kb-over', 'box-shadow'),
+    'var(--ombre-cible-colonne, inset 0 0 0 2px var(--kb-accent)), var(--ombre-menu, var(--shadow-ui-md))')
+  assert.equal(valeur('.lp-page.crm-jetons[data-view] .kb-col.kb-over', 'box-shadow'), 'var(--ombre-cible)')
+  assert.equal(valeur('.lv-wrap .lv-table thead th', 'box-shadow', med),
+    'var(--ombre-entete, inset 0 -1px 0 var(--filet-fort))')
+  assert.equal(valeur('.lp-page[data-view="calendrier"] .cal-cell-today', 'box-shadow'),
+    'var(--ombre-jour, inset 0 0 0 2px var(--module-accent-azur))')
+})

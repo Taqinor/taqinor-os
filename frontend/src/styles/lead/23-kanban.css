@@ -75,7 +75,7 @@
    pour signaler clairement la zone de dépôt. */
 .kb-over {
   box-shadow:
-    inset 0 0 0 2px var(--kb-accent),
+    var(--ombre-cible-colonne, inset 0 0 0 2px var(--kb-accent)),
     var(--ombre-menu, var(--shadow-ui-md));
   background: color-mix(in srgb, var(--kb-accent) 12%, var(--surface, var(--card)));
 }
@@ -623,8 +623,16 @@
   border: 0;
   border-radius: var(--r-panneau);
 }
+/* L5F-162 — ombres intérieures nommées. Celle de la colonne visée prend la
+   couleur de l'étape, posée sur la colonne : son jeton y est déclaré. */
+.lp-page.crm-jetons .kb-col {
+  --ombre-cible-colonne: inset 0 0 0 2px var(--kb-accent);
+}
+.lp-page.crm-jetons {
+  --ombre-cible: inset 0 0 0 2px var(--or-trait);
+}
 .lp-page.crm-jetons[data-view] .kb-col.kb-over {
-  box-shadow: inset 0 0 0 2px var(--or-trait);
+  box-shadow: var(--ombre-cible);
 }
 .lp-page.crm-jetons[data-view] .kb-col-header {
   /* Fond plein, au-dessus des cartes : elles glissent DESSOUS au défilement. */

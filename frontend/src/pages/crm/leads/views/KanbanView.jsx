@@ -1,7 +1,7 @@
 // Vue kanban des leads CRM : une colonne par étape active et une bande étroite
 // pour « Signé » et « Froid » (étapes lues dans stages.js), glisser-déposer
 // via @dnd-kit/core. Le parent gère l'optimistic update : on ne mute rien.
-import { memo, useCallback, useEffect, useMemo, useState, useContext } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useContext } from 'react'
 // VX45 — icônes lucide (rendu stable multi-OS, contrairement à un emoji brut).
 import { ChevronDown, ChevronRight, LayoutGrid, X } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
@@ -112,10 +112,41 @@ const DraggableCard = memo(function DraggableCard({
    l'étape.
 
    ORDRE FONDATEUR 2026-08-01 : « pourquoi Charger plus ? mets-les TOUS —
-   l'utilisateur balaie vers le bas de toute façon ». AU DOIGT ON MONTE DONC
-   TOUT, sans plafond ni bouton. */
+   l'utilisateur balaie vers le bas de toute façon ». AU DOIGT, DONC AUCUN
+   BOUTON : toutes les fiches s'atteignent en défilant. L5F-310 — elles ne sont
+   plus montées d'un coup (1 579 sur l'essai) mais par paquets, le suivant quand
+   la fin de la colonne approche. Sans `IntersectionObserver`, tout est monté. */
 const CARTES_AU_REPOS = 5
 const CARTES_AU_REPOS_FENETRE_BASSE = 4
+const CARTES_PAR_PAQUET_AU_DOIGT = 20
+
+// Le premier ancêtre qui défile : la colonne au téléphone, le board sur un écran
+// large. La marge d'avance d'un observateur ne traverse pas un scrolleur
+// intermédiaire, il faut donc le lui donner pour racine.
+function conteneurDefilant(noeud) {
+  for (let el = noeud.parentElement; el; el = el.parentElement) {
+    if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el
+  }
+  return null
+}
+
+// Fin de colonne au doigt. L'observateur est refait à chaque paquet (`montees`) :
+// il redit aussitôt si la fin est encore à portée.
+function SuiteDeColonne({ cle, montees, onSuite }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const racine = conteneurDefilant(ref.current)
+    const unEcran = racine?.clientHeight || window.innerHeight
+    const observateur = new IntersectionObserver((entrees) => {
+      if (!entrees.some((e) => e.isIntersecting)) return
+      observateur.disconnect()
+      onSuite(cle, montees + CARTES_PAR_PAQUET_AU_DOIGT)
+    }, { root: racine, rootMargin: `${unEcran}px 0px` })
+    observateur.observe(ref.current)
+    return () => observateur.disconnect()
+  }, [cle, montees, onSuite])
+  return <div ref={ref} className="kb-col-suite h-px shrink-0" aria-hidden="true" />
+}
 
 const libelleSuivantes = (restants, exact) => {
   if (!exact) return 'Voir les suivantes'
@@ -354,12 +385,18 @@ export default function KanbanView({
   // collapsedColumns.js) : lu UNE FOIS au montage (lazy useState — jamais de
   // repli par défaut, `readCollapsedStages()` renvoie `[]` tant que
   // l'utilisatrice n'a jamais replié une colonne), écrit à chaque bascule.
-  // Les colonnes dont « Voir les N suivantes » a été cliqué. Sans objet au
-  // doigt, où tout est monté.
+  // Les colonnes dont « Voir les N suivantes » a été cliqué (à la souris).
   const [colonnesEntieres, setColonnesEntieres] = useState(() => new Set())
   const voirSuivantes = useCallback((stageKey) => {
     setColonnesEntieres((prev) => new Set(prev).add(stageKey))
   }, [])
+  // L5F-310 — au doigt, le nombre de cartes montées par colonne ; il ne fait que
+  // croître : une carte montée (donc cochable) le reste.
+  const [monteesAuDoigt, setMonteesAuDoigt] = useState({})
+  const monterSuite = useCallback((stageKey, nombre) => {
+    setMonteesAuDoigt((prev) => ({ ...prev, [stageKey]: nombre }))
+  }, [])
+  const parPaquets = pointerCoarse && typeof IntersectionObserver !== 'undefined'
   const fenetreBasse = useIsMobile('(max-height: 800px)')
   const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
 
@@ -489,8 +526,9 @@ export default function KanbanView({
           >
             {(() => {
               const visibles = col.leads
-              const limite = pointerCoarse || colonnesEntieres.has(col.key)
+              let limite = pointerCoarse || colonnesEntieres.has(col.key)
                 ? visibles.length : cartesAuRepos
+              if (parPaquets) limite = monteesAuDoigt[col.key] ?? CARTES_PAR_PAQUET_AU_DOIGT
               const restants = Math.max(0, visibles.length - limite)
               return (
                 <>
@@ -517,7 +555,10 @@ export default function KanbanView({
                       onDeplacer={onChangeStage ? deplacerDepuisMenu : undefined}
                     />
                   ))}
-                  {restants > 0 && (
+                  {restants > 0 && parPaquets && (
+                    <SuiteDeColonne cle={col.key} montees={limite} onSuite={monterSuite} />
+                  )}
+                  {restants > 0 && !parPaquets && (
                     <button type="button" className="kb-voir-suivantes" onClick={() => voirSuivantes(col.key)}>
                       {libelleSuivantes(restants, nombresExacts)}
                     </button>
