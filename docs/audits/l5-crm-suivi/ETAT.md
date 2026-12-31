@@ -174,3 +174,9 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
   `file_suivi.py::annoter_reponses`, `tests_cockpit_file.py:784` et `:789`). Reste non tranché par les documents, non
   bloquant : première étape close par « Joint », la seconde quitte quand même « Le client nous attend » (comme main) :
   question à poser à Reda au prochain lot de questions, recommandation « elle quitte le groupe ».
+- 31/12, **relecture après fusion de la PR 1810** (opus, 78 corrections retirées une à une, 1160 vitest et 115
+  node:test verts au départ) : aucun défaut bloquant ; 3 PROUVÉ (L5S-206, 207, 141 : cochées), 9 EN PARTIE, L5S-251
+  NON PROUVÉ ; retouches 13 prouvées, 2 en partie, 2 non prouvées. Cinq défauts réels → L5S-291 à 294 et extension de
+  L5S-283. Non vérifié : tout ce qui se mesure à l'écran. Le thème sombre obligera à réécrire
+  `traitFile.test.mjs:125, :164, :177`. Rapport complet hors dépôt (scratchpad de la session locale).
+

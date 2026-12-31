@@ -827,12 +827,12 @@ Dépend de : SE02. Premier lot du nouveau dessin, à lancer dès que les deux ge
   À faire : La racine du suivi porte deux classes : `chantiers-v2 crm-l5`. Les variables neuves `--crm-*` vivent sous `.crm-l5` seulement. Quand la valeur commune du CRM est celle des Chantiers, écrire `var(--ch-…)`, sans recopier : fond, surface, surface 2, trait à venir, textes 1 à 3, filet fort, or, vert, rouge, lien, rayons, cible, police de titre. Les autres se posent en `rgb()` depuis le fichier commun des deux sessions (`docs/audits/l5-crm-commun/jetons-maquette.css`, branche `origin/claude/loving-mclaren-fe7288`) : filet, surface 3, or de texte, haut du bouton doré, ombres, retard pâle et fort, à surveiller, WhatsApp, aujourd'hui, panneau bleu nuit. En sombre, sous `.dark .crm-l5`. Nouveau fichier car : aucune feuille de jetons du CRM n'existe.
   Fini quand : un essai compare chaque valeur claire à une copie datée du fichier commun ; 0 variable `--crm-` hors de `.crm-l5`, 0 sur `:root` ; chaque couple texte et fond de la liste à 4,5 pour 1 dans les deux thèmes ; le texte 3 sur la surface 2 est refusé ; aucun autre écran ne bouge. Preuve : `node --test src/styles/lead/jetons-crm.test.mjs src/styles/structure.test.mjs src/styles/chantiers/jetons-v2.test.mjs`.
   Attention : en sombre, `--ch-navy` devient clair et `--ch-actif` devient doré : le bleu nuit, l'actif et le panneau ont donc leur propre valeur. Pas de nom sans préfixe : `--surface` existe déjà dans `src/design/tokens.css`. Les panneaux et fenêtres posés hors de la page (`src/ui/Sheet.jsx`) portent aussi les deux classes. `src/styles/structure.test.mjs` refuse une feuille posée à la racine de `src/styles` : le nom prévu par la session fiche (L5F-162) ne passerait pas, lui proposer celui-ci ; la première des deux qui fusionne le crée, l'autre le lit.
-- [ ] **L5S-206** Écrire la coque : bandeau flottant, rail, pièces blanches. (SE30 · ÉCRAN · EX-31 · EX-65)
+- [x] **L5S-206** Écrire la coque : bandeau flottant, rail, pièces blanches. (SE30 · ÉCRAN · EX-31 · EX-65)
   Fichiers : `relances/coque/CoqueSuivi.jsx` (neuf), `relances/coque/BandeauSuivi.jsx` (neuf), `relances/coque/RailCrm.jsx` (neuf), `relances/coque/Piece.jsx` (neuf), `relances/coque/CoqueSuivi.test.jsx` (neuf), `src/styles/lead/suivi.css` (neuf), `src/index.css`.
   À faire : Fond papier. Bandeau de 56 px à 16 px des bords, rayon 16 : titre, date, avancement « 4 faites sur 21 », « à jour, 10 h 42 ». Rail de 76 px, rayon 20, tuiles de 64 px : Relances, Contrôle (compte en rouge), Équipe, Leads, puis « Plus » avec toutes les autres entrées du menu CRM et la sortie vers le reste de l'ERP. Les droits se lisent par `estAutoriseEntree` et par la route, comme le rail des Chantiers. Pièces blanches, rayon 22, écart 16, ombre douce, aucun cadre. Au téléphone : ni bandeau ni rail, la barre du bas de l'ERP reste. Nouveau fichier car : composants neufs.
   Fini quand : un essai par rôle : chaque entrée du menu CRM d'aujourd'hui se retrouve sur le rail ou sous « Plus », aucune de trop ; la vue courante porte `aria-current="page"` ; un seul repère `main` ; aucune couleur écrite dans `suivi.css`, seulement des variables. Preuve : test écran, `npx vitest run src/features/crm/relances/coque/CoqueSuivi.test.jsx`.
   Attention : ne pas importer la coque des Chantiers (autre module) : reprendre son patron. Un seul menu pour les deux sessions CRM : la maquette de la session fiche montre Ma file, Leads, Cockpit, Devis. La liste des tuiles vit dans une seule constante ; lui envoyer le nom du fichier et la liste, ne pas en laisser naître un second.
-- [ ] **L5S-207** Dessiner les signes : retard, état, personne, filtre. (SE30 · ÉCRAN · EX-58 · EX-60 · EX-61)
+- [x] **L5S-207** Dessiner les signes : retard, état, personne, filtre. (SE30 · ÉCRAN · EX-58 · EX-60 · EX-61)
   Fichiers : `src/features/crm/signes/PastilleRetard.jsx` (neuf), `src/features/crm/signes/SigneEtat.jsx` (neuf), `src/features/crm/signes/RondPersonne.jsx` (neuf), `src/features/crm/signes/signes.test.jsx` (neuf), `relances/PastilleFiltre.jsx` (neuf), `src/styles/lead/suivi.css` (neuf).
   À faire : Retard : pastille « 7 j », pâle de 1 à 4, forte dès 5 jours OUVRÉS (D-SUIVI-8) ; le seuil s'écrit une fois (`SEUIL_RETARD_FORT`), et la règle des vieux retards de SE13 le lit. État : triangle rouge « à régler », anneau ambre « à surveiller », point vert « tout va bien », toujours avec le mot. Personne : rond à initiales. Filtre : 44 px, rayon 22, le compte à côté du mot, bleu nuit quand il est choisi.
   Fini quand : essais à 0 (rien), 1, 4, 5 et 12 jours ; nom lu : « 7 jours ouvrés de retard » ; le nombre vient du serveur, 0 calcul de date dans ces fichiers ; chaque signe se comprend en noir et blanc. Preuve : test écran, `npx vitest run src/features/crm/signes/signes.test.jsx`.
@@ -1065,7 +1065,7 @@ Dépend de : SE12, SS23. La ligne neuve ne sert que la file. La frise de la fich
   Fichiers : `relances/LigneDepliee.jsx` (neuf), `relances/LigneSuivi.test.jsx` (neuf).
   À faire : Clic sur la phrase : le numéro en lien `tel:` (`telHref`) avec « Copier » sur ordinateur, le montant TTC du devis si servi, « Reporté 2 fois, prévu au départ le 12 », l'étape de la fiche, les autres raisons.
   Fini quand : numéro lisible groupé par deux ; copier met le bon numéro ; montant absent si le serveur ne l'envoie pas ; aucun texte lu au survol seulement. Preuve : test écran, puis ERP d'essai.
-- [ ] **L5S-141** Séparer les lignes et isoler l'arabe. (SE13 · ÉCRAN · EX-66 · EX-67)
+- [x] **L5S-141** Séparer les lignes et isoler l'arabe. (SE13 · ÉCRAN · EX-66 · EX-67)
   Fichiers : `src/styles/lead/suivi.css` (neuf), `relances/LigneSuivi.jsx` (neuf), `src/styles/lead/jetons-crm.test.mjs` (neuf).
   À faire : Trait entre les lignes au seuil Lc 15 dans les deux thèmes. Nom dans une balise `bdi`, numéro et date de gauche à droite.
   Fini quand : calcul du contraste du trait dans l'essai, clair et sombre ; un nom en arabe suivi d'un numéro et d'une date garde l'ordre (capture). Preuve : `node --test src/styles/lead/jetons-crm.test.mjs`, puis ERP d'essai.
@@ -2153,3 +2153,23 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
   Fini quand : un test nommé joue auteur (accepté), responsable (accepté), collègue de l'équipe (refusé), autre société (introuvable).
 - [ ] **L5S-290** (COMPORTEMENT, serveur, D-SUIVI-21) Un rappel manuel en retard compte dans le retard par fiche, comme une
   étape en retard. Fini quand : un test nommé du contrôle du suivi rougit si le rappel manuel est ignoré.
+
+## 31/12 : défauts trouvés par la relecture après fusion de la PR 1810 (relecteur neuf, opus)
+
+- [ ] **L5S-291** (COMPORTEMENT, écran, L5S-139) `LigneSuivi.jsx::catalogue` : un appel ou un WhatsApp à 7 jours ouvrés de
+  retard affiche la même ligne qu'à l'heure ; « Noter » et « Confier » ne sont offerts nulle part ;
+  `gestesLigne.test.jsx:133` fige le contraire du cahier. Fini quand : le test nommé joue la ligne à l'heure et en vieux
+  retard (5 jours ouvrés, D-SUIVI-8) et rougit si les gestes du cahier manquent.
+- [ ] **L5S-292** (écran) « Prochaine action » (`ColonneSuivi.jsx::actionDeLigne`) : « En retard » écrit en dur, le nombre
+  de jours jamais passé. Dépend du serveur (`jours_ouvres_retard` n'est pas servi). Fini quand : la ligne et le bloc
+  disent le même retard, prouvé par un test sur une réponse du contrat.
+- [ ] **L5S-293** (écran, L5S-140) `LigneDepliee.jsx` : le montant du devis et l'étape de la fiche ne sont jamais lus,
+  même servis. Fini quand : un test rougit si l'un des deux n'est pas affiché quand il est servi (montant : attend L5S-072).
+- [ ] **L5S-294** (écran, téléphone, L5S-134) Première ligne à 442 px pour 420 permis à 390 px : corriger, ou écrire
+  l'exception dans L5S-134 avec l'accord de Reda. Fini quand : mesuré sur l'ERP d'essai à 390.
+- L5S-283 s'étend : 7 autres textes à 1,89 ou 3,03 de contraste, dont `CrmCockpit.jsx:64` et
+  `RelancesDuJourWidget.jsx:202` (liste dans le rapport de relecture).
+- Preuves manquantes relevées (tâches laissées NON cochées) : L5S-208, 209, 211, 134, 136 (retirer la coupe à 50 lignes
+  du cockpit ne fait rougir aucun test), 138, 139, 212, 140 EN PARTIE ; L5S-251 NON PROUVÉ
+  (`frontend/e2e/suivi-telephone.spec.js` jamais joué, cité par aucun flux CI).
+
