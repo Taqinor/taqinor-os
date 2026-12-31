@@ -287,6 +287,8 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(lignes).toHaveLength(8)
     expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
     expect(colonnes()).toHaveLength(0)
+    // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
+    expect(lignes[0].closest('table')).toHaveClass('w-full')
   })
 
   it('vue prévision : même squelette en colonnes que le kanban', async () => {
