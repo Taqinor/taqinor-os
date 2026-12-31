@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
+import { mockMatchMedia } from '../../test/matchMedia'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
@@ -139,5 +140,35 @@ describe('CockpitEquipePage — premier chargement raté', () => {
     await user.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('Octobre 2026')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+/* L5S-286 — restes de la refonte sur le cockpit d'équipe : titre unique au téléphone, titres de pièce
+   décollés du bord, tableaux qui disent qu'ils défilent en gardant la colonne des noms. */
+describe('CockpitEquipePage — L5S-286', () => {
+  const CONFIG = { nav: { items: [] }, routes: [] }
+  afterEach(() => { delete window.matchMedia })
+
+  it('L5S-286 au téléphone dans la coque : un seul titre visible (celui de l’ERP), le h1 de la page reste lu', async () => {
+    mockMatchMedia(true)
+    getCockpitEquipe.mockResolvedValue({ data: equipeDe(1) })
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage configCoque={CONFIG} /></ConfirmProvider></MemoryRouter>)
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Cockpit d’équipe' })
+    expect(titre).toHaveClass('sr-only')
+  })
+
+  it('L5S-286 chaque pièce porte sa marge et son titre de carte ; le tableau dit qu’il reste des colonnes', async () => {
+    await monterEquipe(equipeDe(3))
+    const pieces = ['Objectifs', 'Discipline de suivi', 'Pipeline'].map((nom) => screen.getByRole('region', { name: nom }))
+    for (const piece of pieces) {
+      expect(piece).toHaveClass('cs-piece', 'cs-bloc--equipe')
+      expect(within(piece).getByRole('heading', { level: 2 })).toHaveClass('cs-carte__titre')
+      const zone = within(piece).getByRole('table').parentElement
+      expect(zone).toHaveClass('cs-tableau')
+      Object.defineProperty(zone, 'scrollWidth', { configurable: true, value: 900 })
+      Object.defineProperty(zone, 'clientWidth', { configurable: true, value: 326 })
+      fireEvent.scroll(zone)
+      expect(zone).toHaveAttribute('data-suite', 'oui')
+    }
   })
 })

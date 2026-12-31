@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { useConfirmDialog } from '../../ui/confirm'
 import {
-  Badge, Card, CardContent, Button, Spinner, Input, Label,
+  Badge, Button, Spinner, Input, Label,
   Dialog, DialogContent, DialogHeader, DialogFooter, DialogTitle, DialogDescription,
 } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -12,6 +12,7 @@ import BlocPanne from '../../features/crm/relances/BlocPanne'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
 import useEstTelephone from '../../hooks/useEstTelephone'
+import useBordsDefilement from '../../features/crm/relances/useBordsDefilement'
 
 /* ============================================================================
    Cockpit d'équipe (fondateur, 28/10/2026) — `/crm/cockpit-equipe`.
@@ -167,8 +168,25 @@ function DialogueObjectif({ cible: ctx, periode, onFermer, onEnregistre }) {
   )
 }
 
+// L5S-286 — un tableau plus large que l'écran DIT qu'il défile (fondu à droite) et garde la colonne des
+// noms en place : à 390 px on lit toujours à qui est le chiffre.
 function Tableau({ children }) {
-  return <div className="overflow-x-auto"><table className="w-full min-w-max text-sm">{children}</table></div>
+  const [zone, bords] = useBordsDefilement()
+  return (
+    <div className="cs-tableau overflow-x-auto" ref={zone} data-suite={bords.suite ? 'oui' : undefined}>
+      <table className="w-full min-w-max text-sm">{children}</table>
+    </div>
+  )
+}
+
+// L5S-286 — une pièce du cockpit : sa marge à elle (le titre ne touche plus le bord), son titre de carte.
+function Bloc({ titre, children }) {
+  return (
+    <Piece as="section" className="cs-bloc cs-bloc--equipe" aria-label={titre}>
+      <h2 className="cs-carte__titre">{titre}</h2>
+      {children}
+    </Piece>
+  )
 }
 const TH = 'px-3 py-2 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground whitespace-nowrap'
 const TD = 'px-3 py-2 align-top whitespace-nowrap'
@@ -257,7 +275,10 @@ export default function CockpitEquipePage({ configCoque } = {}) {
   return enCoque(
     <div className="space-y-6 p-4 sm:p-6">
       <header className="flex flex-wrap items-center gap-3">
-        {!auBandeau && <h1 className="text-xl font-semibold text-foreground">Cockpit d’équipe</h1>}
+        {/* L5S-286 — au téléphone dans la coque, l'en-tête de l'ERP écrit déjà le titre : celui-ci reste lu. */}
+        {!auBandeau && (
+          <h1 className={configCoque ? 'sr-only' : 'text-xl font-semibold text-foreground'}>Cockpit d’équipe</h1>
+        )}
         {data.equipes_accessibles.length > 1 ? (
           <select aria-label="Équipe" value={equipeId}
                   onChange={(e) => setParams({ equipe: Number(e.target.value) })}
@@ -277,8 +298,7 @@ export default function CockpitEquipePage({ configCoque } = {}) {
       </header>
       {erreur && <p role="alert" className="text-sm text-destructive">{erreur}</p>}
 
-      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
-        <h2 className="mb-2 text-base font-semibold text-foreground">Objectifs</h2>
+      <Bloc titre="Objectifs">
         <Tableau>
           <thead><tr>
             <th className={TH}>Membre</th>
@@ -311,10 +331,9 @@ export default function CockpitEquipePage({ configCoque } = {}) {
             )}
           </tbody>
         </Tableau>
-      </CardContent></Card></Piece>
+      </Bloc>
 
-      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
-        <h2 className="mb-2 text-base font-semibold text-foreground">Discipline de suivi</h2>
+      <Bloc titre="Discipline de suivi">
         <Tableau>
           <thead><tr>
             <th className={TH}>Membre</th><th className={TH}>Premier contact &lt; 5 min</th>
@@ -338,10 +357,9 @@ export default function CockpitEquipePage({ configCoque } = {}) {
             ))}
           </tbody>
         </Tableau>
-      </CardContent></Card></Piece>
+      </Bloc>
 
-      <Piece as="div" className="cs-bloc"><Card><CardContent className="pt-4">
-        <h2 className="mb-2 text-base font-semibold text-foreground">Pipeline</h2>
+      <Bloc titre="Pipeline">
         <Tableau>
           <thead><tr>
             <th className={TH}>Membre</th><th className={TH}>Leads ouverts</th>
@@ -358,7 +376,7 @@ export default function CockpitEquipePage({ configCoque } = {}) {
             ))}
           </tbody>
         </Tableau>
-      </CardContent></Card></Piece>
+      </Bloc>
 
       {cible && (
         <DialogueObjectif cible={cible} periode={periode} onFermer={() => setCible(null)}

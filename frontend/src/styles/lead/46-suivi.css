@@ -374,6 +374,12 @@ span.cs-action__forme::before { content: none; }
 .cs-coque .cs-bloc { min-width: 0; }
 .cs-coque .cs-bloc:empty { display: none; }
 .cs-coque .cs-bloc--marge { padding: 16px; }
+/* L5S-286 — cockpit d'équipe : la pièce a sa marge (le titre ne touche plus le bord) ; un tableau plus
+   large que l'écran le dit (fondu à droite) et garde la colonne des noms en place. */
+.cs-bloc--equipe { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
+.cs-tableau[data-suite] { mask-image: linear-gradient(to right, var(--surface) calc(100% - 40px), transparent); }
+.cs-tableau :is(th, td):first-child { position: sticky; left: 0; background: var(--surface); }
+@media (max-width: 767px) { .cs-bloc--equipe { padding: 16px; } }
 .cs-coque .cs-bloc > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; border-radius: var(--r-carte); }
 
 /* L5S-134 — la disposition. Large : la file à gauche dans son cadre, 400 px à droite (430 dès 1600).
