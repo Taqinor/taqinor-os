@@ -107,8 +107,8 @@ export default function LeadsPage() {
   const {
     view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
-    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
-  } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
+    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres, ouverture,
+  } = useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone: isMobile })
 
   /* APX4 — « ⛶ Plein écran board ».
      -------------------------------------------------------------------------
@@ -268,7 +268,7 @@ export default function LeadsPage() {
     [voletFiltres[0], () => voletFiltres[1](false)],
   ])
 
-  useAdresseLeads(filters, view, setSearchParams, adresseLibre)
+  useAdresseLeads(filters, view, setSearchParams, adresseLibre, ouverture)
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
