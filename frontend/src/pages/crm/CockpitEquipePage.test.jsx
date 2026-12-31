@@ -82,6 +82,26 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
 
+  // L5S-279 — « refusé » (403) et « aucune équipe dirigée » (`equipe: null`) sont deux écrans.
+  it('L5S-279 refus du serveur (403) : la phrase dit qui ouvre la page, jamais « aucune équipe »', async () => {
+    getCockpitEquipe.mockRejectedValue({ response: { status: 403, data: { detail: 'refus' } } })
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    const refus = await screen.findByRole('alert')
+    expect(refus).toHaveTextContent('Vous n’avez pas accès au cockpit d’équipe.')
+    expect(refus).toHaveTextContent(/responsable d’une équipe commerciale, le directeur\s+commercial et la Direction/)
+    expect(screen.queryByText(/Vous ne dirigez aucune équipe/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
+
+  it('L5S-279 aucune équipe dirigée : ce n’est pas un refus (aucune alerte)', async () => {
+    getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple_vide'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    expect(await screen.findByText('Vous ne dirigez aucune équipe commerciale.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByText(/pas accès/)).not.toBeInTheDocument()
+  })
+
   it.each([0, 1, 3])('%i personne(s) : trois tableaux, une ligne par personne dans l’ordre servi, puis « Équipe »', async (n) => {
     await monterEquipe(equipeDe(n))
     const tableaux = screen.getAllByRole('table')

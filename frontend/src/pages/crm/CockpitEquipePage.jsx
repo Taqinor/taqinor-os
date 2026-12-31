@@ -218,7 +218,13 @@ export default function CockpitEquipePage({ configCoque } = {}) {
     : contenu)
 
   if (interdit) {
-    return enCoque(<p role="alert" className="p-6 text-sm text-muted-foreground">Vous n’avez pas accès au cockpit d’équipe.</p>)
+    // L5S-279 — refusé (403) : la phrase dit QUI ouvre la page ; ce n'est pas « aucune équipe dirigée ».
+    return enCoque(
+      <p role="alert" className="p-6 text-sm text-muted-foreground" data-testid="cockpit-equipe-refus">
+        Vous n’avez pas accès au cockpit d’équipe. Seuls le responsable d’une équipe commerciale, le directeur
+        commercial et la Direction l’ouvrent.
+      </p>,
+    )
   }
   if (erreur && !data) {
     return enCoque(
@@ -229,7 +235,11 @@ export default function CockpitEquipePage({ configCoque } = {}) {
   }
   if (!data) return enCoque(<div className="p-6"><Spinner /></div>)
   if (!data.equipe) {
-    return enCoque(<p className="p-6 text-sm text-muted-foreground">Vous ne dirigez aucune équipe commerciale.</p>)
+    return enCoque(
+      <p className="p-6 text-sm text-muted-foreground" data-testid="cockpit-equipe-aucune">
+        Vous ne dirigez aucune équipe commerciale.
+      </p>,
+    )
   }
 
   const { equipe, periode, metriques, membres, equipe_totaux: tot } = data
