@@ -283,6 +283,18 @@ describe('LigneSuivi — le focus', () => {
     expect(document.activeElement.matches('input, textarea, select')).toBe(true)
   })
 
+  it('L5S-282 « Reporter » puis « Annuler » du panneau : le focus revient au bouton « Reporter »', async () => {
+    monter()
+    fireEvent.click(bouton('Reporter'))
+    const zone = () => ligne().querySelector('[data-dessous]')
+    const annuler = await waitFor(() => within(zone()).getByRole('button', { name: 'Annuler' }))
+    annuler.focus()
+    fireEvent.click(annuler)
+    await waitFor(() => expect(within(zone()).queryByRole('button', { name: 'Annuler' })).toBeNull())
+    const reporter = within(zone()).getByRole('button', { name: 'Reporter' })
+    expect(reporter).toHaveFocus()
+  })
+
   it('Échap pendant la saisie du motif d’arrêt ne perd pas le motif tapé', () => {
     monter({}, { pied: <AnnulerArreterControl etape={ETAPE} onAnnuler={vi.fn()} onArreter={vi.fn()} /> })
     fireEvent.click(plus())

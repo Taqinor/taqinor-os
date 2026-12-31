@@ -288,6 +288,17 @@ export default function RelanceEtapeRow({
     setParAppel(false)
   }
 
+  // L5S-282 — « Annuler » d'un panneau rend le focus au geste qui l'avait ouvert (`data-geste` de la
+  // barre) : le bouton « Annuler » disparaît avec son panneau, le focus ne doit pas retomber sur la page.
+  const racine = useRef(null)
+  const gesteARendre = useRef('')
+  const annulerPanneau = () => { gesteARendre.current = panel; fermer() }
+  useEffect(() => {
+    if (!gesteARendre.current || panel) return
+    racine.current?.querySelector(`[data-geste="${gesteARendre.current}"]`)?.focus()
+    gesteARendre.current = ''
+  })
+
   // CAD10 — lecture paresseuse des motifs, au geste (jamais dans un effet) :
   // un échec laisse simplement la liste vide — le motif est FACULTATIF.
   // Vérification réelle du 30/09/2026 (fenêtre « Appeler », mobile) : la liste
@@ -535,7 +546,7 @@ export default function RelanceEtapeRow({
   })
 
   return (
-    <li className="rounded-md border border-border p-2" data-testid="relance-etape-row">
+    <li className="rounded-md border border-border p-2" data-testid="relance-etape-row" ref={racine}>
       <EnteteEtape
         etape={etape} type={type} estTacheLibre={estTacheLibre}
         compact={compact} dansLigne={dansLigne} showStatut={showStatut} navigate={navigate}
@@ -605,7 +616,7 @@ export default function RelanceEtapeRow({
       {!readOnly && !sauterVerrouille && panel === 'sauter' && (
         <PanneauSauter
           etape={etape} busy={busy} note={note} setNote={setNote} erreurOutcome={erreurOutcome}
-          onAnnuler={fermer} onConfirmer={envoyerSauter}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerSauter}
         />
       )}
       {!readOnly && panel === 'fait' && (
@@ -632,7 +643,7 @@ export default function RelanceEtapeRow({
           etape={etape} typePiece={typePiece} setTypePiece={setTypePiece} setFichierPiece={setFichierPiece}
           note={note} setNote={setNote} envoiPiece={envoiPiece}
           erreurPiece={erreurPiece} setErreurPiece={setErreurPiece}
-          onAnnuler={fermer} onConfirmer={envoyerPiece}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerPiece}
         />
       )}
       {!readOnly && panel === 'reporter' && (
@@ -643,7 +654,7 @@ export default function RelanceEtapeRow({
           reportDate={reportDate} setReportDate={setReportDate}
           reportHeure={reportHeure} setReportHeure={setReportHeure}
           erreurRappel={erreurRappel} setErreurRappel={setErreurRappel} erreurOutcome={erreurOutcome}
-          onAnnuler={fermer} onConfirmer={envoyerReporter}
+          onAnnuler={annulerPanneau} onConfirmer={envoyerReporter}
         />
       )}
       {/* VISCAD6 — PARTAGÉE par le CTA du panneau de coaching ci-dessus ET
