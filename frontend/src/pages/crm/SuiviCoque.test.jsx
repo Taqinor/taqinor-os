@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -219,4 +219,46 @@ describe('le suivi au téléphone — la tête de file', () => {
     expect(avant(screen.getByRole('group', { name: 'Filtrer par type' }), ligne)).toBe(true)
     expect(avant(ligne, screen.getByRole('button', { name: /^Afficher :/ }))).toBe(true)
   }, 20000)
+})
+
+// L5S-211 — « Retour » : les tuiles sont de vraies adresses, l'historique ramène au même écran.
+describe('le suivi dans sa coque — L5S-211 le bouton Retour', () => {
+  function Retour() {
+    const aller = useNavigate()
+    return <button type="button" onClick={() => aller(-1)}>Retour du navigateur</button>
+  }
+
+  it('L5S-211 cockpit, puis « Suivi des relances », puis Retour : le même écran, coque comprise', () => {
+    const etat = {
+      auth: { role: 'admin', permissions: [], user: { id: 1 }, modulesDesactives: [] },
+      crm: { clients: [], leads: [], loading: false, error: null },
+    }
+    const store = configureStore({ reducer: { auth: (s = etat.auth) => s, crm: (s = etat.crm) => s } })
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/crm/cockpit']}>
+          <ThemeProvider>
+            <ConfirmProvider>
+              <Routes>
+                <Route path="/crm/cockpit" element={<CrmCockpit configCoque={config} />} />
+                <Route path="/crm/relances" element={<RelancesSuiviPage configCoque={config} />} />
+                <Route path="/crm/cockpit-equipe" element={<CockpitEquipePage configCoque={config} />} />
+              </Routes>
+              <Retour />
+            </ConfirmProvider>
+          </ThemeProvider>
+        </MemoryRouter>
+      </Provider>,
+    )
+    const ecran = () => [
+      document.querySelector('.cs-bandeau__titre').textContent,
+      screen.getByRole('navigation', { name: 'Menu du CRM' }).querySelector('[aria-current="page"]').getAttribute('href'),
+    ]
+    const depart = ecran()
+    expect(depart).toEqual(['Relances', '/crm/cockpit'])
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Menu du CRM' })).getByRole('link', { name: 'Suivi des relances' }))
+    expect(ecran()).toEqual(['Suivi des relances', '/crm/relances'])
+    fireEvent.click(screen.getByRole('button', { name: 'Retour du navigateur' }))
+    expect(ecran()).toEqual(depart)
+  })
 })

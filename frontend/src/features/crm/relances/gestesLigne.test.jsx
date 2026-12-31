@@ -3,9 +3,12 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
 import { gestesDeLigne } from './gestesLigne'
 import LigneSuivi from './LigneSuivi'
-import { PARCOURS, typeEtape } from './parcours'
+import { PARCOURS, gestes as gestesDeLaTable, typeEtape } from './parcours'
 
 const APPEL = { canal: 'appel', overdue: false }
 const simple = { tache: false }
@@ -204,5 +207,43 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
     fireEvent.click(screen.getByRole('button', { name: 'Confier la fiche' }))
     await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledTimes(1))
     expect(patch).toHaveBeenLastCalledWith(30, { owner: 13 })
+  })
+})
+
+describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
+  const lire = (chemin) => readFileSync(resolve(cwd(), chemin), 'utf8')
+
+  it('L5S-139 aucune étiquette écrite dans gestesLigne.js', () => {
+    const source = lire('src/features/crm/relances/gestesLigne.js').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+    const etiquettes = [
+      ...gestesDeLaTable().map((g) => g.label),
+      ...PARCOURS.etapes.flatMap((t) => (t.reponses ?? []).map((r) => r.label)),
+      'WhatsApp', 'E-mail', 'Noter', 'Confier',
+    ].filter(Boolean)
+    expect(etiquettes).toContain('Appeler')
+    // Une étiquette s'écrirait entre guillemets ou en texte JSX ; les codes sont en minuscules.
+    expect(etiquettes.filter((e) => source.includes(`'${e}'`) || source.includes(`"${e}"`) || source.includes(`\`${e}\``))).toEqual([])
+    expect(source).not.toMatch(/libelle|label/)
+  })
+
+  it('L5S-139 le libellé entier de la table est le texte et le nom lu du geste, jamais un mot court', () => {
+    monter({ ...etapeDeType('planifier', 'appel') })
+    const premier = document.querySelector('.cs-ligne__gestes > button')
+    expect(premier).toHaveAccessibleName('Oui, la date est calée')
+    expect(premier).toHaveTextContent('Oui, la date est calée')
+    expect(premier).not.toHaveAttribute('aria-label')
+  })
+
+  it('L5S-139 aucun geste visible au survol seulement', () => {
+    const css = lire('src/styles/lead/46-suivi.css').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, corps]) => [sel.trim(), corps])
+    const cache = /(^|;)\s*(display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*(;|$))/
+    const surLeGeste = regles.filter(([sel]) => /\.cs-(geste|plus__bouton|ligne__gestes|plus(?![\w-]))/.test(sel))
+    expect(surLeGeste.length).toBeGreaterThan(5)
+    expect(surLeGeste.filter(([, corps]) => cache.test(corps)).map(([sel]) => sel)).toEqual([])
+    // Le survol n'ajoute qu'une couleur, un trait ou un fond : il ne fait rien apparaître.
+    expect(surLeGeste.filter(([sel, corps]) => sel.includes(':hover') && /display|visibility|opacity/.test(corps))).toEqual([])
+    monter()
+    expect(document.querySelector('.cs-ligne__gestes').innerHTML).not.toMatch(/hover:|group-hover|invisible|opacity-0/)
   })
 })

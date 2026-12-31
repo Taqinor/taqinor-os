@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi, { EquipeSuivi } from './ColonneSuivi'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 import PastilleFiltre from './PastilleFiltre'
+import LigneSuivi from './LigneSuivi'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
    étroite, le contrôle et l’équipe passent au-dessus de la file, repliés (L5S-286). */
@@ -244,5 +245,54 @@ describe('FiltresFile — l’indice de défilement', () => {
     mesures(el, { large: 340, vue: 340, parcouru: 0 })
     expect(el).not.toHaveAttribute('data-suite')
     expect(el).not.toHaveAttribute('data-avant')
+  })
+})
+
+// L5S-134 — la bascule à 1280 px se joue écran ouvert : la largeur change, les écouteurs sont prévenus.
+function fenetreQuiChange(largeur) {
+  const ecouteurs = new Set()
+  let px = largeur
+  window.matchMedia = (query) => ({
+    media: query,
+    get matches() { return query === '(min-width: 1280px)' && px >= 1280 },
+    addEventListener: (_, f) => { if (query === '(min-width: 1280px)') ecouteurs.add(f) },
+    removeEventListener: (_, f) => { ecouteurs.delete(f) },
+    addListener: () => {}, removeListener: () => {},
+  })
+  return (suivante) => act(() => { px = suivante; ecouteurs.forEach((f) => f({ matches: px >= 1280 })) })
+}
+
+describe('DispositionSuivi — L5S-134 de 1279 à 1280 px', () => {
+  it('L5S-134 passer de 1279 à 1280 px (et retour) garde la ligne marquée et la saisie', () => {
+    const redimensionner = fenetreQuiChange(1279)
+    const etapes = LIGNES.map((l) => ({ ...l, lead: 100 + l.id, cadence: 'contact' }))
+    const gestes = { onFait: vi.fn(), onSauter: vi.fn(), onReporter: vi.fn(), onOuvrirMessage: vi.fn() }
+    render(
+      <MemoryRouter>
+        <DispositionSuivi
+          lignes={etapes} onOuvrirMessage={vi.fn()}
+          file={<ul>{etapes.map((e) => <LigneSuivi key={e.id} etape={e} {...gestes} />)}</ul>}
+        />
+      </MemoryRouter>,
+    )
+    const disposition = () => document.querySelector('.cs-suivi').dataset.disposition
+    const marquee = () => [...document.querySelectorAll('[aria-current="true"]')].map((l) => l.dataset.ligne)
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Deux' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noter' }))
+    const saisie = document.querySelector('[data-ligne="2"] textarea')
+    fireEvent.change(saisie, { target: { value: 'Rappeler après la facture' } })
+    expect(disposition()).toBe('etroite')
+    expect(marquee()).toEqual(['2'])
+
+    redimensionner(1280)
+    expect(disposition()).toBe('large')
+    expect(marquee()).toEqual(['2'])
+    expect(document.querySelector('[data-ligne="2"] textarea')).toHaveValue('Rappeler après la facture')
+    expect(within(colonne()).getByRole('heading', { name: 'Écrire à Client Deux' })).toBeInTheDocument()
+
+    redimensionner(1279)
+    expect(disposition()).toBe('etroite')
+    expect(marquee()).toEqual(['2'])
+    expect(document.querySelector('[data-ligne="2"] textarea')).toHaveValue('Rappeler après la facture')
   })
 })

@@ -557,3 +557,26 @@ describe('CrmCockpit — L5S-224 (un compteur attend au lieu d’afficher zéro)
     expect(screen.queryByTestId('cockpit-compteurs-panne')).not.toBeInTheDocument()
   })
 })
+
+// L5S-136 — la coupe à 50 se vérifie sur l'écran qui la porte, pas sur le seul crochet.
+describe('CrmCockpit — L5S-136 la file ne dessine que 50 lignes à l’ouverture', () => {
+  it('L5S-136 393 étapes servies : 50 lignes dans la page, puis 100 ; les pastilles comptent la file entière', async () => {
+    const DUES = reponseContrat('crm', 'relance_etape_v2').data
+    const results = Array.from({ length: 393 }, (_, i) => ({
+      ...DUES.results[0], id: 5000 + i, lead: 6000 + i, lead_nom: `Client ${i}`,
+    }))
+    vi.spyOn(crmApi, 'getRelanceEtapesDues').mockResolvedValue({
+      data: { ...DUES, count: 393, results, file: { maintenant: 393, demain: 0, semaine: 393, traitees_aujourdhui: 0 } },
+    })
+    mount()
+    const lignes = () => lignesDeLaFile(within(screen.getByTestId('cockpit-file')).queryAllByTestId('relance-etape-row'))
+    const suite = await screen.findByRole('button', { name: 'Voir les 50 suivantes' }, { timeout: 20000 })
+    const pastilles = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
+    const comptes = pastilles()
+    expect(comptes).toContain('393')
+    expect(lignes()).toHaveLength(50)
+    fireEvent.click(suite)
+    expect(lignes()).toHaveLength(100)
+    expect(pastilles()).toBe(comptes)
+  }, 60000)
+})

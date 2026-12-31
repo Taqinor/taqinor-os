@@ -368,3 +368,51 @@ describe('LigneSuivi — une étape à venir n’offre aucun geste verrouillé',
     expect(offerts()).toContain('Le client a répondu')
   })
 })
+
+describe('LigneSuivi — L5S-212 la ligne marquée ne bouge pas', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+  const ordre = () => [...document.querySelectorAll('.cs-file__cadre [data-ligne]')].map((l) => l.dataset.ligne)
+
+  it.each([['large', true], ['étroite', false]])('L5S-212 %s : marquer la seconde ligne la laisse à sa place, avec aria-current', (_, large) => {
+    monterDisposition(large)
+    expect(ordre()).toEqual(['1', '2'])
+    const seconde = document.querySelector('[data-ligne="2"]')
+    fireEvent.focus(phrase(2))
+    expect(marquees()).toEqual([seconde])
+    expect(ordre()).toEqual(['1', '2'])
+    expect(document.querySelector('[data-ligne="2"]')).toBe(seconde)
+  })
+
+  it('L5S-212 aucune règle de la ligne marquée ne touche à sa place ni à sa hauteur', () => {
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, sel, corps]) => [sel.trim(), corps])
+      .filter(([sel]) => sel.includes('[data-marquee]'))
+    expect(regles.length).toBeGreaterThan(5)
+    const deplace = /(^|;)\s*(order|position|top|transform|float|display|height|min-height|max-height|padding|padding-block|padding-top|padding-bottom|margin-top|margin-bottom|border-width|font-size|line-height)\s*:/
+    // `margin: 0 -8px` et `padding-inline` n'élargissent que de côté.
+    const fautives = regles.filter(([, corps]) => deplace.test(corps) || /(^|;)\s*margin\s*:(?!\s*0(\s|;|$))/.test(corps))
+    expect(fautives.map(([sel]) => sel)).toEqual([])
+  })
+})
+
+describe('LigneSuivi — L5S-138 l’heure promise et L5S-140 le survol', () => {
+  it('L5S-138 l’heure promise est écrite entière et aucune règle ne la coupe', () => {
+    monter({ rappel_convenu_le: '2030-01-07', due_at: '2030-01-07T09:00:00Z', lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils' })
+    const quand = ligne().querySelector('.cs-ligne__quand')
+    expect(quand.textContent).toMatch(/^promis au client, \d{2}:\d{2}$/)
+    expect(quand.className).toBe('cs-ligne__quand')
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+    expect(css).not.toMatch(/\.cs-ligne__(quand|tete)[^{}]*\{[^}]*(line-clamp|ellipsis|overflow\s*:\s*hidden)/)
+  })
+
+  it('L5S-140 la ligne ouverte ne garde aucun texte pour le seul survol', () => {
+    monter({ nb_reports: 2, due_initial_at: '2026-01-12T09:00:00Z', devis_reference: 'DEV-TEST-0001', note: 'Rappeler après la facture', lead_score: 68 })
+    fireEvent.click(screen.getByRole('button', { name: 'Appel de suivi' }))
+    const bloc = screen.getByTestId('ligne-depliee')
+    // Une infobulle ne peut que redire un texte déjà écrit (le rond redit le nom), jamais en ajouter.
+    const caches = [...ligne().querySelectorAll('.cs-ligne__rang [title], .cs-depliee [title], .cs-depliee[title]')]
+      .map((n) => n.getAttribute('title')).filter((t) => !ligne().textContent.includes(t))
+    expect(caches).toEqual([])
+    expect(bloc.innerHTML).not.toMatch(/hover:|group-hover|data-tooltip/)
+  })
+})
