@@ -614,13 +614,36 @@
       44 px. Borné à la vue Liste et à ses barres ; les cases à cocher gardent
       leur dessin (leur zone est déjà agrandie par `::after`). ── */
 @media (pointer: coarse) {
-  .lp-page:has(.lv-view) :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-view-area, .lp-selection)
-    button:not([role="checkbox"], .lv-lead-name) {
+  /* Les barres valent pour toutes les vues ; dans la vue « Par étape », les
+     boutons des cartes gardent leur boîte et portent leur zone (38-carte-lead). */
+  .lp-page :is(.lp-header, .lp-bandeau, .lp-controlbar, .lp-vues-tel, .lp-facet-row, .lp-masquees, .lp-pied, .lp-selection)
+    button:not([role="checkbox"], .lv-lead-name),
+  .lp-page:has(.lv-view) .lp-view-area button:not([role="checkbox"], .lv-lead-name) {
     min-width: 44px;
     min-height: 44px;
   }
-  .lp-page:has(.lv-view) .lp-masquees button { min-height: 44px; }
-  .lp-page:has(.lv-view) input[type="search"] { min-height: 44px; }
+  .lp-page .lp-masquees button { min-height: 44px; }
+  .lp-page input[type="search"] { min-height: 44px; }
+  .lp-page .fb-select { min-height: 44px; }
+}
+/* La case du tableau : sa boîte reste petite, sa zone fait 44 px. */
+@media (min-width: 769px) and (pointer: coarse) {
+  .lv-wrap .lv-check-col button::after { inset: -15px; }
+  /* La colonne fait 44 px : à 36 (`<col>` de ListView), la cellule rognait la zone. */
+  .lv-wrap .lv-table col:not([data-col]) { width: 44px !important; }
+  .lv-wrap .lv-table thead th.lv-check-col,
+  .lv-wrap .lv-table tbody td.lv-check-col { padding: 0; text-align: center; }
+  /* En-tête collé en haut du défilement : 2 px pour ne pas rogner la zone. */
+  .lv-wrap .lv-table thead th.lv-check-col button { top: 2px; }
+}
+/* Téléphone : comme dans la maquette, tout le texte de la ligne ouvre la fiche
+   (zone du nom) ; l'étape, peinte après, garde la sienne. */
+@media (max-width: 768px) and (pointer: coarse) {
+  .lv-tl-texte,
+  .lv-tl-etape { position: relative; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name { display: flex; align-items: center; gap: 6px; overflow: visible; }
+  .lv-tl .lv-lead-name .lv-nom-texte { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .lv-wrap .lv-table .lv-tl .lv-lead-name::after { content: ''; position: absolute; inset: -8px 0; }
 }
 @media (min-width: 769px) and (pointer: coarse) {
   /* Les deux boutons de contact prennent 88 px : la colonne du nom les rend. */
