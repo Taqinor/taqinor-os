@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import ChatterTimeline from '../../../components/ChatterTimeline'
+import { readFileSync } from 'node:fs'
 
 /* LW37 — sémantiques MIGRÉES de LeadFormChatterActivities.test.mjs,
    LeadFormUnifiedTimeline.test.mjs et LeadFormNTMKT11ChatterMarketing.test.jsx.
@@ -83,5 +84,77 @@ describe('LW37 — NTMKT11 : touches marketing (campagne/séquence)', () => {
     )
     expect(document.querySelector('.chatter-item-marketing')).toBeTruthy()
     expect(screen.queryByRole('link', { name: /Voir la séquence/ })).toBeNull()
+  })
+})
+
+/* E6 (release-verify, 31/12/2026) — le rond à initiales du fil du lead portait du blanc
+   sur la teinte dérivée du nom (3,55:1 sur #ea580c, 10 px gras). Le fil du lead impose
+   une paire de jetons de thème, quelle que soit la teinte : 4,5:1 dans les trois thèmes. */
+const SELECTEUR_ROND = '.lw-context-timeline .chatter-item > span[title]'
+const lireSource = (rel) => readFileSync(`${globalThis.process.cwd()}/src/${rel}`, 'utf8')
+
+// Couleur de jeton (hex ou oklch) → sRGB linéaire → luminance relative.
+function luminance(valeur) {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(valeur)
+  let rvb
+  if (hex) {
+    rvb = hex.slice(1).map((h) => parseInt(h, 16) / 255)
+      .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  } else {
+    const [, L, C, H] = /^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/.exec(valeur)
+    const a = C * Math.cos((H * Math.PI) / 180)
+    const b = C * Math.sin((H * Math.PI) / 180)
+    const l = (L / 100 + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    const m = (L / 100 - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    const z = (L / 100 - 0.0894841775 * a - 1.291485548 * b) ** 3
+    rvb = [
+      4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * z,
+      -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * z,
+      -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * z,
+    ].map((v) => Math.min(1, Math.max(0, v)))
+  }
+  return 0.2126 * rvb[0] + 0.7152 * rvb[1] + 0.0722 * rvb[2]
+}
+
+describe('E6 — contraste du rond à initiales dans le fil du lead', () => {
+  const regle = () => {
+    const css = lireSource('styles/lead/14-chatter.css')
+    const debut = css.indexOf(`${SELECTEUR_ROND} {`)
+    expect(debut, 'règle du rond du fil attendue dans 14-chatter.css').toBeGreaterThan(-1)
+    return css.slice(debut, css.indexOf('}', debut))
+  }
+
+  it('le sélecteur atteint chaque rond du fil (toutes les teintes, pièce jointe sans auteur comprise)', () => {
+    const noms = Array.from({ length: 120 }, (_, i) => `Personne ${String.fromCharCode(65 + (i % 26))}${i} Essai`)
+    render(
+      <div className="lw-context-timeline">
+        <ChatterTimeline
+          entries={noms.map((n, i) => ({ ...base, id: 100 + i, kind: 'note', user_nom: n, body: 'x' }))}
+          attachments={[{ id: 1, filename: 'toit.png', url: '/x', created_at: base.created_at }]}
+        />
+      </div>,
+    )
+    const ronds = [...document.querySelectorAll('.chatter-item > span[title]')]
+    expect(new Set(ronds.map((r) => r.style.background)).size).toBeGreaterThanOrEqual(15)
+    expect(document.querySelectorAll(SELECTEUR_ROND)).toHaveLength(noms.length + 1)
+  })
+
+  it.each([
+    ['clair', /^:root \{$/m],
+    ['sombre', /^\.dark \{$/m],
+    ['plein soleil', /^:root\[data-sunlight='1'\] \{$/m],
+  ])('thème %s : texte et fond du rond à 4,5:1 au moins', (_, ouverture) => {
+    const corps = regle()
+    // `!important` : la teinte d'Avatar est posée en style en ligne.
+    const jeton = (prop) => new RegExp(`\\n\\s*${prop}: var\\((--[\\w-]+)\\) !important;`).exec(corps)?.[1]
+    const fond = jeton('background')
+    const texte = jeton('color')
+    expect(fond).toBeTruthy()
+    expect(texte).toBeTruthy()
+    const tokens = lireSource('design/tokens.css')
+    const bloc = tokens.slice(tokens.search(ouverture))
+    const valeur = (nom) => new RegExp(`\\n\\s*${nom}:\\s*([^;]+);`).exec(bloc)[1].trim()
+    const [clair, sombre] = [luminance(valeur(fond)), luminance(valeur(texte))].sort((a, b) => b - a)
+    expect((clair + 0.05) / (sombre + 0.05)).toBeGreaterThanOrEqual(4.5)
   })
 })

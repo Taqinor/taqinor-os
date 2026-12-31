@@ -148,6 +148,16 @@
 
 .chatter-item-body { flex: 1; min-width: 0; }
 
+/* E6 — rond à initiales du fil du LEAD : la teinte par personne d'`Avatar` (blanc sur
+   #ea580c = 3,55:1, 2,94:1 sur #ca8a04) n'est pas lisible à 10 px. Ici une seule paire
+   de jetons, comme le rond « autre » de la maquette (fond clair neutre, texte bleu nuit) ;
+   suit les thèmes clair, sombre et plein soleil. `!important` : style en ligne. */
+.lw-context-timeline .chatter-item > span[title] {
+  background: var(--secondary) !important;
+  color: var(--secondary-foreground) !important;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
 /* Note manuelle : fond plein (déjà porté par .chatter-note ci-dessus). */
 .chatter-item-note { font-weight: 500; }
 
