@@ -740,7 +740,9 @@ def annuler_touche_relance(etape, user):
         (``assurer_prochaine_etape_apres_succes`` / visite) — est supprimée ;
       * l'avance d'étape du funnel (NEW → Contacté, et le cran suivant s'il a
         été franchi dans le même geste) est défaite quand aucune AUTRE réponse
-        du client ne l'a confirmée.
+        du client ne l'a confirmée ;
+      * le premier contact (``first_contacted_at``) que ce geste avait posé
+        est retiré quand aucun autre contact ne le porte (L5S-264).
 
     Refus motivé (``AnnulationToucheRefusee``, champ + message exact) quand un
     effet n'est plus défaisable — voir le bloc de doctrine au-dessus.
@@ -831,6 +833,13 @@ def annuler_touche_relance(etape, user):
                 f'{stages.STAGE_LABELS.get(ancien, ancien)} » à « '
                 f'{stages.STAGE_LABELS.get(cible, cible)} ».')
         activity.log_note(lead, None, ' '.join(morceaux))
+        # L5S-264 — le premier contact que CE geste avait posé repart avec
+        # lui (service de la fiche : il ne vide rien si un autre contact
+        # signé existe). Après la note : elle marque la ligne comme annulée.
+        from .leads_premier_contact import retirer_premier_contact_annule
+        retirer_premier_contact_annule(
+            lead, traite_le=debut,
+            cloture_pk=cloture.pk if cloture is not None else None)
     return etape
 
 
