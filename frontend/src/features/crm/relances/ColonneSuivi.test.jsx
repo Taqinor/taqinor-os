@@ -7,7 +7,7 @@ import { FiltresFile, SuiteFile, useFiltreEtTranche } from './FileSuivi'
 import PastilleFiltre from './PastilleFiltre'
 
 /* L5S-134 — la disposition du suivi : large, la colonne « Prochaine action » suit la ligne marquée ;
-   étroite, le contrôle reste au-dessus de la file et l’équipe passe dessous, à découvert. */
+   étroite, le contrôle et l’équipe passent au-dessus de la file, repliés (L5S-286). */
 const LIGNES = [
   { id: 1, lead_nom: 'Client Un', libelle: 'Appel de suivi', canal: 'appel', lead_telephone: '+212 500 000 001', overdue: true, statut: 'a_faire' },
   { id: 2, lead_nom: 'Client Deux', libelle: 'Message après devis', canal: 'whatsapp', lead_whatsapp: '+212 500 000 002', statut: 'a_faire' },
@@ -68,14 +68,16 @@ describe('DispositionSuivi', () => {
     expect(within(colonne()).getByText('Équipe servie')).toBeInTheDocument()
   })
 
-  it('étroite : la file d’abord, puis le contrôle et l’équipe repliés sur leur résumé', () => {
+  it('L5S-286 étroite : le contrôle et l’équipe AU-DESSUS de la file, repliés sur leur résumé', () => {
     monter({
       large: false, controle: <p>Contrôle servi</p>, equipe: <p>Équipe servie</p>,
       resumeControle: 'À surveiller · 2 en retard', resumeEquipe: '3 personnes',
     })
     expect(colonne()).toBeNull()
-    const [piece, bas] = document.querySelector('.cs-suivi').children
+    const [bas, piece] = document.querySelector('.cs-suivi').children
+    expect(bas).toHaveClass('cs-etages')
     expect(piece).toHaveClass('cs-file')
+    expect(document.querySelector('.cs-suivi').children).toHaveLength(2)
     expect(within(bas).getByText('À surveiller · 2 en retard')).toBeVisible()
     expect(within(bas).getByText('3 personnes')).toBeVisible()
     expect(within(bas).getByText('Contrôle servi')).not.toBeVisible()

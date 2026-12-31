@@ -195,6 +195,23 @@ describe('Feuille du suivi', () => {
     for (const [sel, corps] of defilent) expect(`${sel} { ${corps} }`).toMatch(/position:\s*relative/)
   })
 
+  // L5S-286 — maquette : en disposition étroite, la tête de la ligne marquée reste bleu nuit une fois ouverte.
+  it('L5S-286 étroite : la tête bleu nuit de la ligne marquée ne dépend pas de « ouverte »', () => {
+    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
+    const tete = /\.cs-suivi\[data-disposition='etroite'\] \.cs-file__cadre li\[data-marquee\]([^{]*)> \.cs-ligne__rang \{([^}]*)\}/.exec(css)
+    expect(tete).not.toBeNull()
+    expect(tete[1]).not.toContain('data-ouverte')
+    expect(tete[2]).toContain('var(--panneau-nuit)')
+    expect(css).not.toMatch(/li\[data-marquee\]:not\(\[data-ouverte\]\)/)
+  })
+
+  // L5S-286 — maquette : étroite, Contrôle et Équipe côte à côte au-dessus de la file.
+  it('L5S-286 étroite : les deux pièces repliées tiennent côte à côte, deux colonnes égales au téléphone', () => {
+    const css = feuille()
+    expect(css).toMatch(/\.cs-etages \{ grid-template-columns: auto minmax\(0, 1fr\); \}/)
+    expect(css).toMatch(/@media \(max-width: 767px\) \{ \.cs-etages \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/)
+  })
+
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')

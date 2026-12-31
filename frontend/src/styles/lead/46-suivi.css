@@ -400,17 +400,17 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi[data-disposition='large'] .cs-file__cadre li[data-marquee] .cs-geste--un { background: var(--surface); }
 .cs-file__cadre ul > li.cs-ligne[data-marquee]::after,
 .cs-file__cadre ul > li.cs-ligne:has(+ li[data-marquee])::after { border-bottom-color: transparent; }
-.cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-tuile); background: var(--panneau-lumiere), var(--panneau-nuit); color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--panneau-filet); color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
-.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--nuit); }
-.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit); }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { margin: 0 -8px; padding-inline: 8px; border-radius: var(--r-tuile); background: var(--panneau-lumiere), var(--panneau-nuit); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--panneau-filet); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--nuit); }
+.cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit); }
 /* Sur la ligne bleu nuit, la pastille garde les couleurs de son fond pâle, sans quoi elle ne se lit plus. */
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__quand .sg-jr * { color: var(--retard-texte); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee]:not([data-ouverte]) > .cs-ligne__rang .cs-ligne__quand .sg-jr-fort * { color: var(--retard-fort-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr * { color: var(--retard-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr-fort * { color: var(--retard-fort-texte); }
 .cs-file__pied {
   position: relative;
   display: flex;
@@ -437,6 +437,10 @@ span.cs-action__forme::before { content: none; }
 .cs-colonne > :last-child { flex-grow: 1; }
 .cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
 .cs-autour:empty { display: none; }
+/* L5S-286 — étroite : Contrôle et Équipe au-dessus de la file, côte à côte ; une pièce dépliée prend la largeur. */
+.cs-etages { grid-template-columns: auto minmax(0, 1fr); }
+.cs-etages:has(> :only-child), .cs-etages:has(.cs-replie[aria-expanded='true']) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 767px) { .cs-etages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .cs-replie { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; padding: 0 16px; text-align: left; }
 .cs-replie__titre { font-size: var(--t-14); font-weight: 700; }
 .cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
@@ -520,8 +524,8 @@ span.cs-action__forme::before { content: none; }
    toujours dans le nom lu du bouton. */
 .cs-ligne__phrase[aria-expanded='false'] .cs-ligne__coupe { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .cs-ligne__dessous { margin: 0; padding: 0 0 8px; list-style: none; }
-/* Ouverte, marquée ou non, à toute largeur : UN fond papier couvre l'en-tête et tout ce qui est déplié ;
-   la carte bleu nuit n'habille que la ligne fermée. */
+/* Ouverte, à toute largeur : UN fond papier couvre ce qui est déplié. L5S-286 — en disposition étroite, la
+   tête de la ligne marquée reste bleu nuit une fois ouverte (maquette). */
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] { padding: 4px 12px; background: var(--surface-3); }
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] .cs-geste--un { background: var(--surface); }
 .cs-file__cadre ul.cs-ligne__dessous > li { border: 0; padding: 0; }

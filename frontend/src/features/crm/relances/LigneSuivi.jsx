@@ -185,10 +185,14 @@ export default function LigneSuivi(props) {
   // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
   const disposition = useContext(MarqueSuivi)
   useEffect(() => (ouvert ? disposition?.ouverte() : undefined), [ouvert, disposition])
+  // L5S-286 — avec son appel, la ligne confie à « Prochaine action » ses gestes d'après le premier (ceux
+  // de ses colonnes) : mêmes gestionnaires que les boutons de la ligne, aucun envoi ajouté.
   useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
     if (ouvert) setSuite([offre.appeler.libelle])
     else faire('appeler')
-  }) : undefined))
+  }, ligne.slice(1).filter(Boolean).map((code) => ({
+    code, libelle: offre[code].libelle, onClick: () => faire(code),
+  }))) : undefined))
 
   return (
     <li

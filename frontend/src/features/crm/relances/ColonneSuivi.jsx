@@ -11,7 +11,7 @@ import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 
 /* L5S-134 — la disposition du suivi (maquette). Large, dès 1280 px : la file à gauche ; à droite
    « Prochaine action » (elle suit la ligne marquée), puis les pièces Contrôle et Équipe. Étroite : le
-   contrôle et l'équipe passent sous la file, repliés sur une ligne de résumé. La file garde sa clé
+   contrôle et l'équipe passent AU-DESSUS de la file, repliés sur une ligne de résumé (L5S-286). La file garde sa clé
    d'une disposition à l'autre : la ligne marquée et la saisie en cours restent. */
 const LARGE = '(min-width: 1280px)'
 
@@ -27,7 +27,7 @@ const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message:
 /* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Aucun appel d'API de plus :
    le message s'ouvre comme depuis la ligne (`onOuvrirMessage`), et « Appeler » demande à la ligne
    d'ouvrir SON panneau d'appel (`onAppeler`, absent quand la ligne n'est pas dessinée). */
-function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
+function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore, gestesLigne = null) {
   if (!etape) return { titre: null }
   const genre = (etape.est_tache && 'tache') || (etape.canal === 'email' && 'email')
     || familleCanal(etape.canal)
@@ -49,7 +49,9 @@ function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore) {
         code: 'appeler', libelle: 'Appeler', onClick: onAppeler, dore,
         icone: <Phone size={18} strokeWidth={2} aria-hidden="true" focusable="false" />,
       } : null),
-    gestesSecondaires: genre === 'appel' && whatsapp ? [whatsapp] : [],
+    // L5S-286 — sous le bouton principal, les gestes de la ligne (maquette : « Pas joint », « Il a
+    // répondu », « Reporter »). Ligne non dessinée : le seul raccourci qui ne dépend pas d'elle.
+    gestesSecondaires: gestesLigne ?? (genre === 'appel' && whatsapp ? [whatsapp] : []),
   }
 }
 
@@ -88,7 +90,7 @@ export function EquipeSuivi({ commerciaux, segment = null, perime = false }) {
   )
 }
 
-/* Étroite : une pièce repliée sur UNE ligne (ce qu'elle sert déjà), après la file. Son contenu reste
+/* Étroite : une pièce repliée sur UNE ligne (ce qu'elle sert déjà), au-dessus de la file. Son contenu reste
    monté, caché : c'est lui qui lit le serveur, donc qui donne le résumé. */
 function Replie({ titre, resume, children }) {
   const [ouvert, setOuvert] = useState(false)
@@ -126,17 +128,37 @@ export default function DispositionSuivi({
   const carteDoree = useCarteDoree()
   const dore = !carteDoree && ouvertes === 0
   const [appels] = useState(() => new Map())
+  // Ce que chaque ligne offre, et sa signature : la colonne se redessine quand celle de la ligne suivie
+  // change (les lignes s'inscrivent dans leurs effets, après le rendu de la colonne).
+  const [offres] = useState(() => ({ gestes: new Map(), signes: new Map(), abonnes: new Set() }))
   const liaison = useMemo(() => ({
-    inscrire: (id, appeler) => {
+    inscrire: (id, appeler, gestesLigne = []) => {
       appels.set(id, appeler)
-      return () => appels.delete(id)
+      offres.gestes.set(id, gestesLigne)
+      const signe = gestesLigne.map((g) => `${g.code}=${g.libelle}`).join('|')
+      if (offres.signes.get(id) !== signe) {
+        offres.signes.set(id, signe)
+        offres.abonnes.forEach((rappel) => rappel())
+      }
+      return () => { appels.delete(id); offres.gestes.delete(id) }
     },
     ouverte: () => {
       setOuvertes((n) => n + 1)
       return () => setOuvertes((n) => n - 1)
     },
-  }), [appels])
+  }), [appels, offres])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
+  const idSuivie = rang >= 0 ? suivie.id : null
+  const sAbonner = useCallback((rappel) => {
+    offres.abonnes.add(rappel)
+    return () => offres.abonnes.delete(rappel)
+  }, [offres])
+  const signeSuivie = useSyncExternalStore(sAbonner, () => offres.signes.get(idSuivie) ?? '', () => '')
+  // Codes et libellés viennent de la signature ; le clic prend le gestionnaire du dernier rendu de la ligne.
+  const gestesSuivie = signeSuivie ? signeSuivie.split('|').map((paire) => {
+    const [code, libelle] = paire.split('=')
+    return { code, libelle, onClick: () => offres.gestes.get(idSuivie)?.find((g) => g.code === code)?.onClick() }
+  }) : null
 
   // La ligne suivie est marquée à sa place, dans les deux dispositions.
   useEffect(() => {
@@ -164,19 +186,20 @@ export default function DispositionSuivi({
         <div key="colonne" className="cs-colonne">
           {avant}
           {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
-          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore)} chargement={chargement} />}
+          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore, gestesSuivie)} chargement={chargement} />}
           {bloc(controle)}
           {bloc(equipe)}
         </div>,
       ] : [
         avant && <div key="avant" className="cs-autour">{avant}</div>,
-        piece,
+        // L5S-286 — maquette : Contrôle et Équipe AU-DESSUS de la file, côte à côte sur une ligne chacun.
         (controle || equipe) && (
-          <div key="apres" className="cs-autour">
+          <div key="etages" className="cs-autour cs-etages">
             {controle && <Replie titre="Contrôle" resume={resumeControle}>{controle}</Replie>}
             {equipe && <Replie titre="Équipe" resume={resumeEquipe}>{equipe}</Replie>}
           </div>
         ),
+        piece,
       ]}
     </div>
   )

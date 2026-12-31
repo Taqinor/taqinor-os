@@ -109,6 +109,22 @@ describe('LigneSuivi — la ligne marquée', () => {
     expect(dores()).toHaveLength(0)
   })
 
+  // L5S-286 — maquette : sous le bouton doré, les trois gestes de la ligne suivie, branchés sur elle.
+  it('L5S-286 large : « Prochaine action » porte les trois gestes de la ligne suivie, qui ouvrent SON panneau', async () => {
+    monterDisposition(true)
+    const colonne = document.querySelector('.cs-colonne')
+    const enLigne = [...document.querySelectorAll('[data-ligne="1"] .cs-ligne__gestes > button.cs-geste')]
+      .map((b) => b.textContent.trim())
+    expect(enLigne).toHaveLength(4)
+    await waitFor(() => expect(within(colonne).getAllByRole('button').map((b) => b.textContent.trim())
+      .filter((t) => enLigne.slice(1).includes(t))).toEqual(enLigne.slice(1)))
+    fireEvent.click(within(colonne).getByRole('button', { name: 'Reporter' }))
+    await waitFor(() => expect(phrase(1)).toHaveAttribute('aria-expanded', 'true'))
+    await waitFor(() => expect(within(document.querySelector('[data-ligne="1"] [data-dessous]'))
+      .getByRole('button', { name: 'Annuler' })).toBeInTheDocument())
+    expect(phrase(2)).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('large : une ligne ouverte éteint le doré, qui revient quand elle se referme', () => {
     monterDisposition(true)
     fireEvent.click(phrase(2))

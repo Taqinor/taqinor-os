@@ -241,11 +241,11 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     .filter((id) => BLOCS.includes(id))
 
   it.each(['admin', 'responsable', 'normal'])(
-    '%s : le MÊME ordre — file, contrôle, puis en-tête, insights, chaîne et la grille (étroit)',
+    '%s : le MÊME ordre — contrôle, file, puis en-tête, insights, chaîne et la grille (étroit, L5S-286)',
     async (role) => {
       await monterEtAttendre(role)
       expect(ordreDuDocument()).toEqual([
-        'cockpit-file', 'cockpit-controle-suivi', 'crm-cockpit-stats', 'crm-insights-stub',
+        'cockpit-controle-suivi', 'cockpit-file', 'crm-cockpit-stats', 'crm-insights-stub',
         'chaine-commerciale-panel', 'kpi-relances-panel',
         // La carte de placement se gate elle-même aux rôles responsable / admin
         // (MRY33) : c'est la SEULE différence entre les rôles.
@@ -282,13 +282,13 @@ describe('COCKPIT-CONTRÔLE passe 2 — un seul ordre de page pour tous les rôl
     }
   })
 
-  it.each(['admin', 'normal'])('%s : la file puis le contrôle sont AU-DESSUS du reste de la page (L5S-134)', async (role) => {
+  it.each(['admin', 'normal'])('%s : le contrôle puis la file sont AU-DESSUS du reste de la page (L5S-134, L5S-286)', async (role) => {
     const {
       controle, file, insights, chaine, dormants,
     } = await monterEtAttendre(role)
     const entete = screen.getByRole('heading', { name: 'CRM' })
-    expect(precede(file, controle)).toBe(true)
-    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(controle, reste)).toBe(true))
+    expect(precede(controle, file)).toBe(true)
+    ;[entete, insights, chaine, dormants].forEach((reste) => expect(precede(file, reste)).toBe(true))
   })
 
   it('pleine largeur : ni le contrôle ni la file ne sont dans la grille à deux colonnes', async () => {
