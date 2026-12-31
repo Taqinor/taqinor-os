@@ -64,6 +64,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
@@ -359,6 +360,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
@@ -659,6 +661,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
