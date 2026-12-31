@@ -71,16 +71,18 @@ import { publierMateriel } from '../../api/calepinageMateriel'
 import crmApi from '../../api/crmApi'
 import { fireEvent } from '@testing-library/react'
 import AtelierPanneaux from './AtelierPanneaux'
+import DocumentsExpert from './documents/PanneauDocuments'
 import { conceptionAuto, contourLngLat } from './atelier/conceptionAuto'
 import CoqueAtelier from './atelier/coque/CoqueAtelier'
 import BuilderToit from './atelier/BuilderToit'
 import BuilderCarte from './atelier/BuilderCarte'
 import { chargerFeuilles, coqueSurRoute } from './__tests__/montageCoque'
 import { creerAnnulerAtelier } from '@roofpro/annulerAtelier' // ACAL1442 (lot 52)
+import { publierPoseModifiee } from './atelier/simulationFraiche'
 import BoutonDevis, {
   MESSAGE_DEVIS_ERREUR_SERVEUR, MESSAGE_ENREGISTREMENT_ECHOUE, MESSAGE_RIEN_A_CHANGER, MOTIF_FICHE_NON_LUE,
 } from './BoutonDevis'
-import { publierLecturePret } from './commun/lecturePretAEnvoyer'
+import { perimerLecturePret, publierLecturePret, rangDeLecture } from './commun/lecturePretAEnvoyer'
 import { avertissementsDuContexte, oublierIssuesDevis } from './atelier/contexteAtelier'
 import { MESSAGE_GENERATION_NON_CONFIRMEE } from './delaiReseau'
 import { INTERVALLE_RELECTURE_VERSION_MS } from './useVersion2AConfirmer'
@@ -1101,6 +1103,85 @@ describe('Lot 50 — « Resynchroniser le devis » sur un devis à jour', () => 
     act(() => { publierLecturePret(brouillon.id, null, [{ code: 'un_seul_chiffre', etat: 'a_regler', valeur_texte: '' }]) })
     fireEvent.click(within(screen.getByTestId('cal-devis-a-jour')).getByTestId('cal-resynchroniser-devis'))
     await waitFor(() => expect(calepinageApi.calepinages.apercuResync).toHaveBeenCalledTimes(1))
+  })
+})
+
+/* L93J-3 — le verdict lu à l'ouverture (`a_jour: false`) restait au bouton quand la liste, relue après le calcul, ne demandait plus
+   rien : le grand bouton invitait à resynchroniser et répondait « Rien à changer ». */
+describe('L93J-3 — rien à resynchroniser : le bouton n’y invite plus', () => {
+  it('la liste relue suffit, devis envoyé compris (L93F-13) ; un point à régler ou une liste périmée gardent le bouton', () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const lie = (statut) => ({ ...DETAIL, id: 1256, devis: { ...DETAIL.devis, statut, signe: false } })
+    const lire = (etat) => act(() => { publierLecturePret(1256, null, [{ code: 'conception_perimee', etat, valeur_texte: '' }]) })
+    const ecran = (statut) => <MemoryRouter><BoutonDevis calepinageId={1256} detail={lie(statut)} devisAJourId={null} /></MemoryRouter>
+    const { rerender } = render(ecran('brouillon'))
+    const invite = () => screen.queryByTestId('cal-devis-a-jour') === null && screen.queryByTestId('cal-resynchroniser-devis') !== null
+    expect(invite()).toBe(true) // liste jamais lue
+    lire('a_regler')
+    expect(invite()).toBe(true)
+    lire('ok')
+    expect(screen.getByTestId('cal-devis-a-jour')).toHaveTextContent('Devis à jour')
+    rerender(ecran('envoye'))
+    expect(screen.getByTestId('cal-devis-a-jour')).toHaveTextContent('Devis à jour')
+    // L93K-3 — le numéro est dit une fois, sans la ligne « Devis lié » en double.
+    expect(screen.getByTestId('cal-bouton-devis').textContent.split(DETAIL.devis.reference)).toHaveLength(2)
+    lire('a_regler')
+    expect(invite()).toBe(true)
+    expect(screen.getByTestId('cal-devis-lie-lien')).toHaveTextContent(DETAIL.devis.reference)
+    lire('ok')
+    act(() => { perimerLecturePret(1256, rangDeLecture()) })
+    expect(invite()).toBe(true)
+  })
+
+  it('L93K-2 — « Rien à changer » s’efface dès que la pose change : retouchée à l’écran, ou enregistrée étape Documents démontée', async () => {
+    mocks.hasPermission.mockReturnValue(true)
+    oublierIssuesDevis()
+    const inchange = { data: exempleContrat('calepinage', 'calepinage_apercu_resync', 'exemple_inchange') }
+    const ecran = (scene) => (
+      <MemoryRouter><BoutonDevis calepinageId={1355} detail={{ ...DETAIL, id: 1355, layout_hash: scene,
+        devis: { ...DETAIL.devis, statut: 'envoye', signe: false } }} /></MemoryRouter>)
+    const demander = async () => {
+      calepinageApi.calepinages.apercuResync.mockResolvedValueOnce(inchange)
+      fireEvent.click(screen.getByTestId('cal-resynchroniser-devis'))
+      expect(await screen.findByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+    }
+    const premier = render(ecran('scene-1'))
+    await demander()
+    act(() => { publierPoseModifiee(1355, true) })
+    expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull()
+    // Le geste enregistre la retouche : le verdict porte sur la scène que la fiche servira ensuite.
+    await demander()
+    act(() => { publierPoseModifiee(1355, false) })
+    premier.rerender(ecran('scene-2'))
+    expect(screen.getByText(MESSAGE_RIEN_A_CHANGER)).toBeInTheDocument()
+    premier.unmount() // l'étape Panneaux : 8 → 5 panneaux, enregistré
+    render(ecran('scene-3'))
+    await waitFor(() => expect(screen.queryByText(MESSAGE_RIEN_A_CHANGER)).toBeNull())
+  })
+})
+
+/* L93K (ACAL1834) — Documents en Expert. (Hébergé ici : PanneauDocuments.test.jsx au plafond.) */
+describe('L93K — étape Documents en Expert : une phrase CO₂, un rendu 3D téléchargeable, l’aperçu dans la vue', () => {
+  it('la phrase CO₂ n’est que sur la carte du rapport ; « Rendu 3D » appelle la route de l’image', async () => {
+    const motif = 'CO₂ évité non écrit : facteur d’émission sans source.'
+    const { documents, sorties, telechargerSortie } = calepinageApi.calepinages
+    documents.mockResolvedValue({ data: { ...exempleContrat('calepinage', 'calepinage_documents'), co2_omis: { motif } } })
+    sorties.mockResolvedValue({ data: exempleContrat('calepinage', 'calepinage_sorties') })
+    telechargerSortie.mockResolvedValue({ data: new Blob(['x']), headers: {} })
+    render(<MemoryRouter><DocumentsExpert calepinageId={1} /></MemoryRouter>)
+    expect(await screen.findByTestId('cal-docs-avis-rapport_etude')).toHaveTextContent(motif)
+    expect(screen.queryByTestId('cal-doc-co2-omis')).toBeNull()
+    fireEvent.click(await screen.findByTestId('cal-doc-bouton-image_3d'))
+    await waitFor(() => expect(telechargerSortie.mock.calls.map(([url]) => url))
+      .toContain('/api/django/calepinage/calepinages/41/roof-image/fichier/'))
+    // L'aperçu, empilé au-dessus des cartes, vient dans la vue avec la carte choisie.
+    const amenes = []
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function amener() { amenes.push(this.dataset.document) }
+    onTestFinished(() => { Element.prototype.scrollIntoView = avant })
+    fireEvent.click(within(screen.getByTestId('cal-docs-liste')).getByRole('button', { name: 'Rapport d’étude' }))
+    await waitFor(() => expect(amenes).toContain('rapport_etude'))
   })
 })
 

@@ -13,7 +13,9 @@ import LeadsPage from '../pages/crm/leads/LeadsPage'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { Toaster } from '../ui/Toaster'
+import userEvent from '@testing-library/user-event'
 import { mockMatchMedia } from './matchMedia'
+import { installerShimsJsdom } from './shimsEcran'
 import { exempleContrat } from './fixtures/contractSamples'
 
 // La vue liste est `lazy` : elle se transforme ici, pas sous le délai d'un `findBy`.
@@ -66,13 +68,29 @@ export function monter({ role = 'responsable', url = '/crm/leads', permissions =
 }
 
 // Le premier montage à froid de la page dépasse la seconde par défaut.
-export const attendreLead = (nom) => screen.findByRole('button', { name: nom }, { timeout: 10000 })
+export const attendreLead = (nom) => screen.findByRole('link', { name: nom }, { timeout: 10000 })
 export const attendreCarte = (nom) => screen.findByText(nom, {}, { timeout: 10000 })
 
 export const VUE_LISTE_ = '/crm/leads?view=liste'
 export const barreMasse = () => screen.queryByRole('region', { name: 'Actions en masse' })
 export const coche = (nom) => screen.getByRole('checkbox', { name: `Sélectionner ${nom}` })
 export const colonne = (etape) => screen.getByLabelText(new RegExp(`^Étape ${STAGE_LABELS[etape]} — `))
+
+export const menuCarte = async (nom) => {
+  await userEvent.click(await screen.findByRole(
+    'button', { name: `Actions du lead ${nom}` }, { timeout: 10000 }))
+}
+export const servir = (...leads) => crmApi.getLeads.mockResolvedValue({
+  data: { ...LISTE, count: leads.length, results: leads, next: null },
+})
+
+export async function ouvrirListeEtCocher(...noms) {
+  installerShimsJsdom({ pointerCapture: true })
+  const rendu = monter({ url: VUE_LISTE_ })
+  await attendreLead(noms[0])
+  for (const nom of noms) await userEvent.click(coche(nom))
+  return rendu
+}
 
 export function installerCadreLeadsPage() {
   beforeEach(() => {
@@ -87,4 +105,20 @@ export function installerCadreLeadsPage() {
     sessionStorage.clear()
     localStorage.clear()
   })
+}
+
+// Les écouteurs clavier posés sur `window` et pas encore retirés ; `rendre` remet les vraies méthodes.
+export function suivreEcouteursClavier() {
+  const actifs = new Set()
+  const { addEventListener, removeEventListener } = window
+  const poser = vi.spyOn(window, 'addEventListener').mockImplementation((type, fn, opts) => {
+    if (type === 'keydown') actifs.add(fn)
+    addEventListener.call(window, type, fn, opts)
+  })
+  const oter = vi.spyOn(window, 'removeEventListener').mockImplementation((type, fn, opts) => {
+    if (type === 'keydown') actifs.delete(fn)
+    removeEventListener.call(window, type, fn, opts)
+  })
+  const rendre = () => { poser.mockRestore(); oter.mockRestore() }
+  return { actifs, rendre }
 }

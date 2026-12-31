@@ -5,7 +5,7 @@
 // autre mois PATCHe `date_cloture_prevue` via l'endpoint existant. Colonne
 // « Non daté » pour les leads sans date. L'équivalent de la forecast view
 // d'Odoo — réutilise @dnd-kit déjà installé (aucune nouvelle dépendance).
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useContext, useMemo, useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors } from '@dnd-kit/core'
 import {
@@ -20,6 +20,8 @@ import { EmptyState } from '../../../../ui'
 import { useProbabilitesEtape, ponderer } from '../useProbabilitesEtape'
 import LeadCard from './LeadCard'
 import BoutonChargerPlus from './BoutonChargerPlus'
+import { NombresExacts } from '../nombresExacts'
+import AvisListeIncomplete, { VideIncomplet } from './AvisListeIncomplete'
 
 const MONTH_LABELS = [
   'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -217,6 +219,7 @@ const DraggableCard = memo(function DraggableCard({
 })
 
 function MonthColumn({ col, children }) {
+  const exact = useContext(NombresExacts)
   const { setNodeRef, isOver } = useDroppable({ id: col.key })
   return (
     <section
@@ -231,12 +234,12 @@ function MonthColumn({ col, children }) {
       <header className="kb-col-header">
         <div className="kb-col-title-row">
           <span className="kb-col-title">{col.label}</span>
-          <span className="kb-col-count">{col.count}</span>
+          {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
-        {col.totalBrut > 0 && (
+        {exact && col.totalBrut > 0 && (
           <span className="kb-col-money">{formatMAD(col.totalBrut)}</span>
         )}
-        {col.totalBrut > 0 && (
+        {exact && col.totalBrut > 0 && (
           <span
             className="kb-col-forecast block text-[11px] text-muted-foreground"
             title="Prévisionnel pondéré (probabilité par étape)"
@@ -252,7 +255,7 @@ function MonthColumn({ col, children }) {
           // à y déposer une carte serait mensonger — seule une vraie colonne
           // de mois affiche l'invitation.
           col.key === UNDATED_KEY ? (
-            <div className="kb-col-empty">Aucun lead</div>
+            <div className="kb-col-empty">{exact ? 'Aucun lead' : 'Rien parmi les leads lus'}</div>
           ) : (
             <div className="fv-col-drop-hint">Déposer un lead ici</div>
           )
@@ -281,6 +284,7 @@ export default function ForecastView({
   // (donc survit au démontage/remontage du board sur un état vide).
   const boardRef = usePanScroll()
   const probas = useProbabilitesEtape()
+  const exact = useContext(NombresExacts)
   const columns = useMemo(() => groupByMonth(leads, probas), [leads, probas])
   // LB28 — options du <select> mois (MonthMover), calculées UNE fois pour
   // toutes les cartes (jamais une seconde table de mois par carte) ; exclut
@@ -378,6 +382,7 @@ export default function ForecastView({
   // affichait 7 colonnes texte).
   const openCount = columns.reduce((s, col) => s + col.leads.length, 0)
   if (openCount === 0) {
+    if (!exact) return <VideIncomplet />
     return (
       <EmptyState
         icon={CalendarClock}
@@ -388,57 +393,60 @@ export default function ForecastView({
   }
 
   return (
-    <DndContext
-      sensors={sensors}
-      accessibility={{
-        announcements,
-        screenReaderInstructions: leadScreenReaderInstructions,
-      }}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragCancel={handleDragCancel}
-    >
-      {/* LB41 — même contrat que le kanban : le board est le scrolleur unique
-          des deux axes, focalisable pour le défilement clavier. */}
-      <div className="kb-board fv-board" ref={boardRef} tabIndex={0} aria-label="Board de prévision">
-        {columns.map((col) => {
-          // CRX36 — plafond de RENDU par colonne (parité APX9/KanbanView).
-          // Les données sont DÉJÀ en mémoire : « Charger plus » ne déclenche
-          // aucun appel réseau, il monte simplement la suite des cartes. La
-          // colonne « Non daté » est le pire cas — elle ramasse TOUS les leads
-          // sans `date_cloture_prevue`, donc potentiellement le portefeuille
-          // entier, et montait jusqu'ici d'un seul bloc.
-          const limite = limiteParColonne[col.key] ?? RENDER_CAP
-          const restants = Math.max(0, col.leads.length - limite)
-          return (
-            <MonthColumn key={col.key} col={col}>
-              {col.leads.slice(0, limite).map((lead) => (
-                <DraggableCard
-                  key={lead.id}
-                  lead={lead}
-                  busy={lead.id === busyLeadId || lead.id === savingId}
-                  onOpen={onOpenLead}
-                  onAutoQuote={onAutoQuote}
-                  users={users}
-                  onReassign={onReassign}
-                  onPlanifierRelance={onPlanifierRelance}
-                  onMarkPerdu={onMarkPerdu}
-                  monthOptions={monthOptions}
-                  onCommitDate={commitDate}
-                />
-              ))}
-              <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
-            </MonthColumn>
-          )
-        })}
-      </div>
-      <DragOverlay>
-        {activeLead ? (
-          <div className="kb-drag-overlay">
-            <LeadCard lead={activeLead} />
-          </div>
-        ) : null}
-      </DragOverlay>
-    </DndContext>
+    <>
+      <AvisListeIncomplete sujet="ces prévisions ne portent" />
+      <DndContext
+        sensors={sensors}
+        accessibility={{
+          announcements,
+          screenReaderInstructions: leadScreenReaderInstructions,
+        }}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={handleDragCancel}
+      >
+        {/* LB41 — même contrat que le kanban : le board est le scrolleur unique
+            des deux axes, focalisable pour le défilement clavier. */}
+        <div className="kb-board fv-board" ref={boardRef} tabIndex={0} aria-label="Board de prévision">
+          {columns.map((col) => {
+            // CRX36 — plafond de RENDU par colonne (parité APX9/KanbanView).
+            // Les données sont DÉJÀ en mémoire : « Charger plus » ne déclenche
+            // aucun appel réseau, il monte simplement la suite des cartes. La
+            // colonne « Non daté » est le pire cas — elle ramasse TOUS les leads
+            // sans `date_cloture_prevue`, donc potentiellement le portefeuille
+            // entier, et montait jusqu'ici d'un seul bloc.
+            const limite = limiteParColonne[col.key] ?? RENDER_CAP
+            const restants = Math.max(0, col.leads.length - limite)
+            return (
+              <MonthColumn key={col.key} col={col}>
+                {col.leads.slice(0, limite).map((lead) => (
+                  <DraggableCard
+                    key={lead.id}
+                    lead={lead}
+                    busy={lead.id === busyLeadId || lead.id === savingId}
+                    onOpen={onOpenLead}
+                    onAutoQuote={onAutoQuote}
+                    users={users}
+                    onReassign={onReassign}
+                    onPlanifierRelance={onPlanifierRelance}
+                    onMarkPerdu={onMarkPerdu}
+                    monthOptions={monthOptions}
+                    onCommitDate={commitDate}
+                  />
+                ))}
+                <BoutonChargerPlus restants={restants} onClick={() => chargerPlus(col.key)} />
+              </MonthColumn>
+            )
+          })}
+        </div>
+        <DragOverlay>
+          {activeLead ? (
+            <div className="kb-drag-overlay">
+              <LeadCard lead={activeLead} />
+            </div>
+          ) : null}
+        </DragOverlay>
+      </DndContext>
+    </>
   )
 }

@@ -167,6 +167,28 @@
 .cdoc-devis legend { width: 100%; padding: 0; }
 /* ACAL1943 — le bouton de la maquette Documents : 52 de haut, 24 de marge (188 × 52), à largeur de contenu dans le pied de la carte. */
 .cdoc-devis .cal-bouton-or-grand { padding: 0 24px; }
+/* ACAL1834 — les mêmes cartes en Expert, dans un volet de 384 px : la colonne s'empile (l'aperçu, puis les cartes), sur la largeur
+   du VOLET et non de la fenêtre. Mêmes règles que sous 1 300 px à l'écran guidé (56-coque-responsive.css, T4-X7-009). */
+.cdoc-docs-expert { container-type: inline-size; }
+/* L93K-1834-1 — Expert, étape Documents : le bloc de l'étape passe devant les outils du toit et de la pose (il était
+   14 000 px plus bas), comme à l'étape Résultats (54-etape-resultats.css, ACAL2076). */
+.cal-coque[data-expert='1'][data-etape='documents'] .cal-coque-avance { order: -1; }
+@container (max-width: 719px) {
+  .cdoc-docs-expert .cdoc-docs-corps { flex-direction: column; flex: none; }
+  .cdoc-docs-expert .cdoc-apercu-col { width: auto; }
+  .cdoc-docs-expert .cdoc-apercu { flex: none; }
+  .cdoc-docs-expert .cdoc-apercu-feuille { container-type: normal; padding-block: 14px; }
+  .cdoc-docs-expert :is(.cdoc-feuille-reelle, .cdoc-feuille-image > img) { max-width: min(304px, calc(100cqw - 16px)); }
+  .cdoc-docs-expert .cdoc-cartes { flex: none; overflow-y: visible; }
+}
+/* À 384 px, « À régler : <point> » passe à la ligne au lieu de sortir de la carte, et chaque carte a la hauteur de son texte. */
+@container (max-width: 460px) {
+  .cdoc-docs-expert .cdoc-cartes:has(> .cdoc-carte) { grid-template-rows: none; grid-auto-rows: min-content; }
+  .cdoc-docs-expert .cdoc-carte { gap: 10px; padding: 12px 8px 12px 12px; }
+  .cdoc-docs-expert .cdoc-pastille[data-point='oui'] { height: auto; padding-block: 2px; }
+  .cdoc-docs-expert .cdoc-pastille[data-point='oui'] > .cdoc-pastille-geste { white-space: normal; }
+}
+
 /* — colonne « Documents du projet » : aperçu (320) puis cartes (386) — */
 .cdoc-docs { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
 /* La colonne des documents prend toute la hauteur de l'écran, comme la maquette (les cartes vont jusqu'en bas). */
@@ -180,19 +202,20 @@
 }
 .cdoc-apercu-feuille {
   flex: 1 1 auto; min-height: 220px; display: flex; align-items: center; justify-content: center; overflow: hidden;
-  background: var(--cal-surface-2);
+  background: var(--cal-surface-2); container-type: size; /* L93H-2 : la feuille se règle sur la hauteur du cadre */
 }
 .cdoc-apercu-feuille[data-disponible='non'] .cdoc-vignette { opacity: 0.55; }
 .cdoc-feuille-reelle {
-  position: relative; display: block; width: 304px; aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;
+  position: relative; display: block; width: min(304px, calc(100cqh / 1.414)); aspect-ratio: 1 / 1.414; overflow: hidden; flex: none;
+  container-type: inline-size;
   background: var(--cal-surface); box-shadow: var(--cal-ombre-flottante);
 }
-.cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: var(--cal-surface); }
+.cdoc-feuille-reelle > iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; transform: scale(tan(atan2(100cqw, 794px))); pointer-events: none; background: var(--cal-surface); }
 .cdoc-feuille-reelle > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* R52 — la première page d'un PDF garde SES proportions : un plan ou un schéma en paysage n'est plus noyé dans un cadre
    portrait (une bande de 215 px au milieu de 430, traits illisibles) ; il occupe toute la largeur de la feuille. */
-.cdoc-feuille-image { aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
-.cdoc-feuille-image > img { height: auto; }
+.cdoc-feuille-image { width: auto; container-type: normal; aspect-ratio: auto; overflow: visible; background: transparent; box-shadow: none; filter: drop-shadow(0 8px 14px var(--cal-filet-fort)); }
+.cdoc-feuille-image > img { width: auto; height: auto; max-width: 304px; max-height: 100cqh; }
 .cdoc-apercu-pied { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; }
 .cdoc-apercu-titres { display: flex; flex-direction: column; gap: 2px; }
 .cdoc-apercu-titre { font-family: var(--cal-police-titre, var(--font-display)); font-weight: 600; font-size: 15px; }

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount } from '../../test/relancesSuiviHarness'
 import { isAdminOrResponsableMock } from '../../test/relancesSuiviMocks'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ReactReduxContext } from 'react-redux'
@@ -220,6 +220,8 @@ function monterResponsable({ permissions = [] } = {}) {
       <MemoryRouter><RelancesSuiviPage /></MemoryRouter>
     </ReactReduxContext.Provider>,
   )
+  // Sous 1280 px (jsdom), l'équipe est repliée après la file : on l'ouvre.
+  fireEvent.click(screen.getByRole('button', { name: /^Équipe/ }))
 }
 
 const preparer = (n) => {

@@ -1,6 +1,6 @@
 // Nouveau fichier car : LeadsPage.parcours.test.jsx dépassait 2 000 lignes (garde FICHIER_MUR) ; le bloc
 // « un geste suit son lead » en sort tel quel.
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { screen, waitFor, within, act, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE } from '../../../features/crm/stages'
@@ -22,6 +22,13 @@ const [PREMIERE] = PIPELINE_STAGES
 
 /* Le geste vise SON lead et la liste DEMANDÉE, même si le serveur traîne :
    chaque réponse est figée au départ de la requête, puis retenue par sa porte. */
+// L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+beforeEach(() => {
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
+})
+
 describe('LeadsPage — un geste suit son lead et la liste demandée quand le serveur traîne', () => {
   const [, SECONDE, TROISIEME] = PIPELINE_STAGES
   const porte = () => {
@@ -65,8 +72,9 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     for (const nom of ['getLead', 'getLeads', 'updateLead', 'bulkLeads', 'getDoublons', 'mergeLeads', 'createLead']) crmApi[nom].mockReset()
   })
   const bouton = (nom) => screen.queryByRole('button', { name: nom })
+  const nomLie = (nom) => screen.queryByRole('link', { name: nom })
   // Fiche ouverte, le reste de la page est masqué aux rôles : la ligne se lit par son texte.
-  const ligne = (nom) => screen.getByText(nom, { selector: 'tr button' }).closest('tr')
+  const ligne = (nom) => screen.getByText(nom, { selector: 'tr a .lv-nom-texte' }).closest('tr')
   const reposer = (ms = 60) => act(() => new Promise((resolve) => { setTimeout(resolve, ms) }))
   const etapeAuTableau = async (vers) => {
     await userEvent.click(within(ligne('Alpha')).getByText(STAGE_LABELS[PREMIERE]))
@@ -135,10 +143,13 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   }
   const versTous = async () => {
     await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Plus de filtres' }))
     await userEvent.click(within(await screen.findByRole('radiogroup', { name: 'Filtre leads archivés' }))
       .getByRole('radio', { name: 'Tous' }))
     await userEvent.keyboard('{Escape}')
   }
+  // La barre de sélection tient la place des filtres : Échap les rend.
+  const rendreLesFiltres = () => userEvent.keyboard('{Escape}')
   const versBouton = (nom) => () => userEvent.click(bouton(nom))
 
   it.each([
@@ -154,16 +165,17 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     portes = { fiche: porte(), liste: porte() }
     await masse(geste)
     await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1, expect.anything()))
+    await rendreLesFiltres()
     await changerDeListe()
     await waitFor(() => expect(crmApi.getLeads.mock.lastCall[0].archived).toBe(demande))
 
     await portes.fiche.ouvrir()
     await reposer()
     await portes.liste.ouvrir()
-    await waitFor(() => expect(bouton('Alpha')).not.toBeNull())
+    await waitFor(() => expect(nomLie('Alpha')).not.toBeNull())
     await reposer()
-    expect(bouton('Alpha')).not.toBeNull()
-    expect(Boolean(bouton('Bravo'))).toBe(demande === 'all')
+    expect(nomLie('Alpha')).not.toBeNull()
+    expect(Boolean(nomLie('Bravo'))).toBe(demande === 'all')
   })
 
   it('relecture en échec après un changement de liste : la liste demandée, déjà à jour, n\'est pas relue', async () => {
@@ -177,15 +189,16 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       throw { response: { status: 500 } }
     })
     await masse('Archiver')
+    await rendreLesFiltres()
     await versBouton('Voir les leads archivés')()
-    await waitFor(() => expect(bouton('Bravo')).toBeNull())
+    await waitFor(() => expect(nomLie('Bravo')).toBeNull())
     const avant = crmApi.getLeads.mock.calls.length
     await portes.fiche.ouvrir()
     await reposer()
     expect(crmApi.getLeads.mock.calls).toHaveLength(avant)
     expect(crmApi.getLeads.mock.lastCall[0].archived).toBe('only')
-    expect(bouton('Bravo')).toBeNull()
-    expect(bouton('Alpha')).not.toBeNull()
+    expect(nomLie('Bravo')).toBeNull()
+    expect(nomLie('Alpha')).not.toBeNull()
   })
 
   it('une relecture partie avant un changement d\'étape ne l\'efface pas', async () => {
@@ -207,7 +220,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
   /* La ligne finit toujours sur ce que dit le serveur : relu après la fin de l'écriture. */
   const compte = (etape) => colonne(etape).querySelector('.kb-col-count').textContent
-  const versKanban = () => userEvent.click(screen.getByRole('radio', { name: 'Vue kanban' }))
+  const versKanban = () => userEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Changer de vue' })).getByRole('radio', { name: 'Par étape' }))
   const fermerLaFiche = async () => {
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -293,6 +307,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
     it('au kanban : les compteurs disent un lead dans chaque étape', async () => {
       await enMassePuisRefus(async () => {
+        await rendreLesFiltres()
         await versKanban()
         await waitFor(() => expect(compte(PREMIERE)).toBe('2'))
         await act(async () => {
@@ -318,22 +333,26 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     })
     monter()
     await attendreCarte('Fiche 3')
-    const total = colonne(PREMIERE).querySelector('.kb-col-money').textContent
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Express' }))
+    // Page 2 en route : ni nombre ni total.
+    expect(document.querySelectorAll('.kb-col-count, .kb-col-money')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
     await attendreCarte('Neuf')
     await portes.page2.ouvrir()
+    // La sixième fiche attend derrière « Voir la suivante ».
+    await userEvent.click(await screen.findByRole('button', { name: 'Voir la suivante' }))
     await attendreCarte('Fiche 1')
     await reposer(300)
 
     expect([...document.querySelectorAll('[data-lead-id]')].map((c) => c.dataset.leadId).sort())
       .toEqual(['1', '2', '3', '4', '5', '6'])
     expect(compte(PREMIERE)).toBe('6')
-    expect(total).toMatch(/90/)
-    expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', total)
+    const total = document.querySelector('.lp-pipeline-total')
+    expect(total).toHaveTextContent(/90/)
+    expect(total).not.toHaveTextContent(/180/)
   })
 
   /* La relecture de TOUTE la liste échoue : les lignes déjà là restent, et l'écran le dit. */
@@ -385,8 +404,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   })
 
   const fusionnerLeGroupe = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Plus d\'actions' }))
-    await userEvent.click(await screen.findByRole('menuitem', { name: /Doublons/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
     await waitFor(() => expect(crmApi.mergeLeads).toHaveBeenCalled())
@@ -406,21 +425,62 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
       })
       monter({ url })
       await afficher()
-      const avant = document.querySelector('.kb-col-money')?.textContent
+      const avant = document.querySelector('.lp-pipeline-total')?.textContent
       await fusionnerLeGroupe()
       await reposer(200)
       return avant
     }
 
-    it('vue « Tous », kanban : le total de la colonne ne compte pas le devis deux fois', async () => {
+    it('vue « Tous », kanban : le total Pipeline ne compte pas le devis deux fois', async () => {
       const avant = await fusionner('/crm/leads?archived=tous', () => attendreCarte('Alpha'))
       expect(avant).toMatch(/90/)
-      expect(colonne(PREMIERE).querySelector('.kb-col-money')).toHaveProperty('textContent', avant)
+      expect(document.querySelector('.lp-pipeline-total')).toHaveProperty('textContent', avant)
     })
 
     it('vue « Archivés » : l\'absorbé y apparaît', async () => {
       await fusionner(VUE_LISTE_ + '&archived=seuls', () => attendreLead('Zoulou'), lead(223, 'Zoulou', { is_archived: true }))
-      expect(bouton('Bravo')).not.toBeNull()
+      expect(nomLie('Bravo')).not.toBeNull()
     })
+  })
+})
+
+/* Essai du 28/12 sur 1 579 leads : pendant que les pages suivantes arrivent, « Par étape » se disait vide
+   (« Déposer un lead ici ») dans des colonnes qui avaient des leads. Tant que la lecture dure, l'écran n'affirme rien. */
+describe('LeadsPage — la liste se lit page après page : rien n’est affirmé avant la fin', () => {
+  const [, SECONDE] = PIPELINE_STAGES
+  let ouvrirSuite
+  beforeEach(() => {
+    installerShimsJsdom({ pointerCapture: true })
+    const suite = new Promise((resolve) => { ouvrirSuite = resolve })
+    crmApi.getLeads.mockImplementation(async ({ page }) => {
+      if (page === 1) {
+        return { data: { ...LISTE, count: 2, next: 'suite', results: [lead(1, 'Premier Exemple', { stage: PREMIERE })] } }
+      }
+      await suite
+      return { data: { ...LISTE, count: 2, next: null, results: [lead(2, 'Second Exemple', { stage: SECONDE })] } }
+    })
+  })
+
+  it('« Par étape » : ni colonne vide ni nombre tant que la suite n’est pas lue, et l’état de lecture est écrit', async () => {
+    monter({ url: '/crm/leads?view=kanban' })
+    await attendreCarte('Premier Exemple')
+    expect(screen.queryByText('Déposer un lead ici')).toBeNull()
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    expect(screen.getByText(/Lecture des leads en cours/)).toBeInTheDocument()
+    expect(document.querySelector('.kb-col-count')).toBeNull()
+    await act(async () => { ouvrirSuite() })
+    await attendreCarte('Second Exemple')
+    await waitFor(() => expect(screen.queryByText(/Lecture des leads en cours/)).toBeNull())
+    expect(screen.queryByText('Lecture en cours…')).toBeNull()
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+  })
+
+  it('tableau : l’état de lecture est écrit tant que la suite n’est pas lue', async () => {
+    monter({ url: VUE_LISTE_ })
+    await attendreLead('Premier Exemple')
+    expect(screen.getByText(/Lecture des leads en cours/)).toBeInTheDocument()
+    await act(async () => { ouvrirSuite() })
+    await attendreLead('Second Exemple')
+    await waitFor(() => expect(screen.queryByText(/Lecture des leads en cours/)).toBeNull())
   })
 })

@@ -546,6 +546,15 @@ export default function AffectationChaines({ calepinageId, lectureSeule = false,
           if (!suivante.has(l.module)) suivante.set(l.module, marquerModules([l], drapeauOptimiseur(l))[0])
         })
       }
+      // L94 (V5) — le serveur compte la longueur d'une chaîne sur les lignes IMPOSÉES seules : un module remis dans sa propre
+      // chaîne la laissait à « 1 module, minimum 4 ». Les chaînes TOUCHÉES (quittée, rejointe) partent donc entières.
+      if (!drapeauSeul) {
+        const visee = numeroChaine === null ? null : identifiantDeNumero(lignes, numeroChaine)
+        const touchees = new Set([...selection].map((m) => actuelles.get(m)?.chaine).concat(visee).filter((c) => c != null))
+        lignes.forEach((l) => {
+          if (touchees.has(l.chaine) && !suivante.has(l.module)) suivante.set(l.module, marquerModules([l], drapeauOptimiseur(l))[0])
+        })
+      }
       selection.forEach((module) => {
         const valeur = { oui: true, non: false }[optimiseur] ?? actuel.get(module)
         const base = drapeauSeul ? (suivante.get(module) ?? actuelles.get(module) ?? {}) : null

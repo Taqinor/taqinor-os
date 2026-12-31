@@ -67,7 +67,7 @@
 // (`stock.spec.js`) : le contrat est écrit, visible dans le rapport comme
 // TODO, et n'immobilise pas la matrice.
 import { test, expect } from '@playwright/test'
-import { gotoLeads, uniq, boutonNouveauLead, monterVenteAcceptee } from './helpers'
+import { gotoLeads, openLead, uniq, boutonNouveauLead, monterVenteAcceptee } from './helpers'
 
 // Viewport DÉCLARÉ : un budget de clics se mesure à une taille connue (une
 // largeur différente peut replier une barre d'actions dans un menu, donc
@@ -197,12 +197,8 @@ test('EZ17 — devis automatique prêt à envoyer : ≤6 interactions', async ({
   await gotoLeads(page)
   const nom = await creerLeadJoignable(page, { nom: uniq('EZ17 Devis'), facture: 900 })
   // Ouvrir la fiche fait partie du montage : le trajet déclare partir d'une
-  // fiche OUVERTE. On réutilise les ancres de `helpers.openLead`.
-  const carte = page.locator('article.kb-card', { hasText: nom }).first()
-  const ligne = page.locator('tr.lv-row', { hasText: nom }).first()
-  await expect(carte.or(ligne)).toBeVisible()
-  if (await carte.isVisible()) await carte.locator('.kb-card-name').click()
-  else await ligne.locator('.lv-lead-name').click()
+  // fiche OUVERTE.
+  await openLead(page, nom)
   const fiche = ficheLead(page)
   await expect(fiche.locator('.modal-title')).toContainText('Lead —')
 

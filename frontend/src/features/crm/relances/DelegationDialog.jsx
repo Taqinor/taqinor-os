@@ -166,14 +166,15 @@ export default function BoutonDeleguerDossiers({ de = null, deNom = '', onDone, 
   const peut = useDroitMetier('crm_reassign')
   const [open, setOpen] = useState(false)
   if (!peut) return null
+  const libelle = de ? `Déléguer les dossiers de ${deNom || 'ce collègue'}` : 'Déléguer mes dossiers'
   return (
     <>
       <Button
-        variant="outline" size="sm" className={className}
+        variant="outline" size="sm" className={className} title={libelle}
         onClick={() => setOpen(true)} data-testid="bouton-deleguer-dossiers"
       >
         <Users className="h-4 w-4" aria-hidden="true" />
-        {de ? `Déléguer les dossiers de ${deNom || 'ce collègue'}` : 'Déléguer mes dossiers'}
+        {libelle}
       </Button>
       {open && (
         <DelegationDialog

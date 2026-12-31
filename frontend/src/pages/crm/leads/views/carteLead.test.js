@@ -1,0 +1,35 @@
+/* Nouveau fichier car : carteLead.js porte les règles pures de la carte lead
+   (prochaine action, retard, ancienneté) ; LeadCard.rendu.test.jsx et
+   KanbanView.test.jsx les regardent à travers le rendu, aucun fichier ne les
+   appelle directement. */
+import { describe, it, expect } from 'vitest'
+import {
+  ancienneteEtape, prochaineAction, toucheEnRetard,
+} from './carteLead'
+import {
+  COLD_STAGE, CONTACTED_STAGE, NEW_STAGE, QUOTE_SENT_STAGE,
+} from '../../../../features/crm/stages'
+
+describe('règles de la carte lead', () => {
+  it('prochaine action : selon l’étape, « planifier » seulement sans relance', () => {
+    expect(prochaineAction({ stage: NEW_STAGE })).toEqual({ label: 'À contacter', planifier: false })
+    expect(prochaineAction({ stage: CONTACTED_STAGE }).label).toBe('Envoyer un devis')
+    expect(prochaineAction({ stage: QUOTE_SENT_STAGE })).toEqual({ label: 'Planifier une relance', planifier: true })
+    expect(prochaineAction({ stage: QUOTE_SENT_STAGE, relance_date: '2026-03-12' })).toBeNull()
+    expect(prochaineAction({ stage: COLD_STAGE })).toBeNull()
+  })
+
+  it('retard de relance : le verdict du serveur, jamais une date', () => {
+    expect(toucheEnRetard({ relance_date: '2000-01-01' })).toBe(false)
+    expect(toucheEnRetard({ touche_en_retard: true })).toBe(true)
+    expect(toucheEnRetard({ touche_en_retard: true, jours_ouvres_retard: 0 })).toBe(false)
+    expect(toucheEnRetard({ jours_ouvres_retard: 1 })).toBe(true)
+  })
+
+  it('ancienneté : âge brut dans l’étape, jamais de stagnation sur un perdu', () => {
+    const vieux = { stage: NEW_STAGE, stage_since_days: 400 }
+    expect(ancienneteEtape(vieux, false)).toEqual({ ageJours: 400, rot: 'danger' })
+    expect(ancienneteEtape(vieux, true)).toEqual({ ageJours: 400, rot: 'ok' })
+    expect(ancienneteEtape({ stage: NEW_STAGE }, false)).toEqual({ ageJours: null, rot: 'ok' })
+  })
+})

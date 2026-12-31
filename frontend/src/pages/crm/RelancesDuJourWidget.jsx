@@ -1,5 +1,5 @@
 import {
-  Fragment, useEffect, useMemo, useState,
+  Fragment, useEffect, useState,
 } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -8,12 +8,13 @@ import {
   Card, CardHeader, CardTitle, CardDescription, CardContent, Spinner, Segmented,
   Button, Input, Progress,
 } from '../../ui'
-import RelanceEtapeRow from '../../features/crm/relances/RelanceEtapeRow'
+import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
-import { familleCanal } from '../../features/crm/relances/parcours'
+import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { formatNumber } from '../../lib/format'
 import { pl } from './controleSuiviTexte'
@@ -99,23 +100,6 @@ const VIDE_SCOPE = {
   all: 'Tout est traité pour maintenant.',
   tomorrow: 'Rien de prévu pour demain.',
   week: 'Rien de prévu dans les 7 prochains jours.',
-}
-
-// Filtres d'un clic. `libelleVide` : ce que dit la liste quand le filtre est
-// choisi et que rien n'y correspond.
-const FILTRES = [
-  { value: 'tout', label: 'Tout' },
-  { value: 'appels', label: 'Appels', libelleVide: 'Aucun appel dans cette liste.' },
-  { value: 'messages', label: 'Messages', libelleVide: 'Aucun message dans cette liste.' },
-  { value: 'taches', label: 'Tâches', libelleVide: 'Aucune tâche dans cette liste.' },
-]
-
-/** La catégorie d'une touche pour les filtres : une TÂCHE d'abord (`est_tache`,
- *  servi par le serveur), sinon le canal — WhatsApp et e-mail sont des
- *  messages, tout le reste un appel. */
-function categorie(etape) {
-  if (etape.est_tache) return 'taches'
-  return familleCanal(etape.canal) === 'message' ? 'messages' : 'appels'
 }
 
 // Casablanca EXPLICITE (jamais le fuseau du navigateur) — même trick que
@@ -277,17 +261,28 @@ function Progression({ file }) {
   )
 }
 
-export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) {
+export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
     signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
+  const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
   // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
-  const [filtre, setFiltre] = useState('tout')
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(scope)
   const [messageEtape, setMessageEtape] = useState(null)
+
+  // L5S-211 — le bandeau de la coque dit l'avancement et l'heure de lecture : ce sont les nombres du bloc
+  // `file` et l'instant de la dernière lecture réussie, jamais recomptés.
+  const faites = file && Number.isInteger(file.traitees_aujourdhui) ? file.traitees_aujourdhui : null
+  const total = faites !== null && Number.isInteger(file.maintenant) ? faites + file.maintenant : null
+  const lueA = reussite?.instant ?? null
+  useEffect(() => {
+    onLecture?.({ faites, total, lueA })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un changement de nombre ou d'heure est à dire.
+  }, [faites, total, lueA])
 
   // Sélecteur : le compteur du segment vient du bloc `file`, jamais recompté.
   const optionsScope = SCOPES.map(({ value, label, cle }) => ({
@@ -295,46 +290,63 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
     label: file && Number.isFinite(file[cle]) ? `${label} (${formatNumber(file[cle])})` : label,
   }))
 
-  // Filtres : compteurs calculés sur la liste CHARGÉE (seul calcul écran).
-  // PEM21 (A-13) — la fiche d'exemple reste en tête de la liste, hors de tout compteur.
-  const compteurs = useMemo(() => {
-    const vraies = etapes.filter((e) => !e.exemple)
-    const c = { tout: vraies.length, appels: 0, messages: 0, taches: 0 }
-    vraies.forEach((e) => { c[categorie(e)] += 1 })
-    return c
-  }, [etapes])
-  const optionsFiltres = FILTRES.map(({ value, label }) => ({
-    value, label: `${label} (${formatNumber(compteurs[value])})`,
-  }))
-  const visibles = filtre === 'tout' ? etapes : etapes.filter((e) => categorie(e) === filtre)
-  const filtreCourant = FILTRES.find((f) => f.value === filtre)
+  const toutes = etapes.filter(garde)
+  const visibles = toutes.slice(0, limite)
+  const illisible = error && !perimee
 
-  return (
+  // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
+  // bandeau dit déjà l'avancement : la jauge ne reste que pour les lecteurs d'écran.
+  const restantes = file?.[SCOPES.find((s) => s.value === scope)?.cle]
+  const titre = enCoque && Number.isInteger(restantes) && !illisible
+    ? `${formatNumber(restantes)} ${pl(restantes, 'relance', 'relances')} à faire`
+    : "À faire aujourd'hui"
+  const porte = (
+    <>
+      <Link to="/crm/relances" className="text-xs font-medium text-primary-text hover:underline">
+        Voir le suivi
+      </Link>
+      {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}
+      <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
+    </>
+  )
+  // Au téléphone, ces portes passent sous la file : au-dessus d'elle, le titre et les filtres seuls.
+  const porteEnBas = enCoque && telephone
+  const filtres = <FiltresFile lignes={etapes} actif={filtre} onChoisir={setFiltre} />
+  const periodes = (
+    <Segmented
+      className="max-w-full flex-wrap" size="sm" aria-label="Période de la file"
+      options={optionsScope} value={scope} onChange={setScope}
+    />
+  )
+
+  const carte = (
     <Card data-testid="relances-du-jour-widget">
-      <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+      <CardHeader className={`flex-row flex-wrap items-center justify-between gap-2 space-y-0${porteEnBas ? ' cs-file__entete' : ''}`}>
         <div>
           <CardTitle className="flex items-center gap-2">
-            <CalendarClock className="h-4 w-4" /> À faire aujourd&apos;hui
+            {/* Au téléphone, le titre court laisse la place aux périodes ; le mot reste lu. */}
+            {porteEnBas && Number.isInteger(restantes) && !illisible
+              ? <span className="cs-suivi-compte">{formatNumber(restantes)} <span className="cs-suivi-compte__mot">{pl(restantes, 'relance', 'relances')} </span>à faire</span>
+              : <><CalendarClock className="h-4 w-4" /> {titre}</>}
           </CardTitle>
-          <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>
+          {!enCoque && <CardDescription>{AIDE_SCOPE[scope]}</CardDescription>}
         </div>
+        {porteEnBas && periodes}
         {/* MRY31 — porte vers l'écran « Suivi des relances » (tous jours,
             tous statuts, filtre Responsable) — ce widget reste volontairement
             limité à la file d'action. */}
-        <div className="flex shrink-0 flex-col items-end gap-1">
-          <Link to="/crm/relances" className="text-xs font-medium text-primary hover:underline">
-            Voir le suivi
-          </Link>
-          {/* 17/11/2026 — confier ses dossiers (et leurs touches) à un collègue. */}
-          <BoutonDeleguerDossiers onDone={() => { charger(); signaler() }} />
-        </div>
+        {enCoque
+          ? !loading && !illisible && etapes.length > 0 && <div className="cs-file__filtres">{filtres}</div>
+          : <div className="flex shrink-0 flex-col items-end gap-1">{porte}</div>}
       </CardHeader>
       <CardContent>
-        <Segmented
-          className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Période de la file"
-          options={optionsScope} value={scope} onChange={setScope}
-        />
-        <Progression file={file} />
+        {!porteEnBas && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {periodes}
+            {enCoque && <div className="flex flex-wrap items-center gap-3">{porte}</div>}
+          </div>
+        )}
+        {enCoque ? <div className="sr-only"><Progression file={file} /></div> : <Progression file={file} />}
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
         <CadencesEchues navigate={navigate} />
@@ -390,23 +402,20 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
           </div>
         ) : (
           <>
-            <Segmented
-              className="mb-3 max-w-full flex-wrap" size="sm" aria-label="Filtrer par type"
-              options={optionsFiltres} value={filtre} onChange={setFiltre}
-            />
+            {!enCoque && filtres}
             {/* A2-17 — listée, jamais comptée (K7) : on le dit. */}
             {etapes.some((e) => e.exemple) && (
               <p className="mb-2 text-xs text-muted-foreground">Plus votre fiche d’exemple, hors compteurs.</p>
             )}
             {visibles.length === 0 ? (
               <p className="text-sm text-muted-foreground" data-testid="file-filtre-vide">
-                {filtreCourant?.libelleVide}
+                {libelleVide}
               </p>
             ) : (
               <ul className="space-y-2">
                 {visibles.map((etape) => (
                   <Fragment key={etape.id}>
-                    <RelanceEtapeRow
+                    <LigneSuivi
                       etape={etape} busyId={busyId} navigate={navigate}
                       enAvance={etape.due_date > aujourdhuiCasa()}
                       onFait={(id, payload) => traiter(id, 'fait', payload)}
@@ -423,14 +432,17 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
                       // CAD152 — une réponse écrite sur la fiche depuis le panneau
                       // d'appel : le score servi a changé, la file est relue en place.
                       onLeadEcrit={() => charger()}
+                      // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
+                      pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                     />
-                    {!etape.exemple && <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
                   </Fragment>
                 ))}
               </ul>
             )}
+            <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
           </>
         )}
+        {porteEnBas && <div className="mt-3 flex flex-wrap items-center gap-3">{porte}</div>}
       </CardContent>
       <ToucheMessageDialog
         etape={messageEtape}
@@ -444,4 +456,12 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0 } = {}) 
       />
     </Card>
   )
+
+  // L5S-134 — le cockpit pose la file dans sa disposition (colonne de droite) ; seul, le widget se dessine tel quel.
+  return habiller
+    ? habiller({
+      carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
+      chargement: loading, ouvrirMessage: setMessageEtape,
+    })
+    : carte
 }

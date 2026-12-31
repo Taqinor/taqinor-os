@@ -3,7 +3,7 @@
 // Les leads sont posés sur leur date de relance ET leur date de visite prévue ;
 // les étapes viennent EXCLUSIVEMENT de features/crm/stages. Les pastilles se
 // colorent par étape OU par responsable.
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import {
   STAGE_LABELS,
@@ -13,6 +13,9 @@ import {
 import { Segmented } from '../../../../ui'
 import MonthGrid, { localKey } from '../../../../components/MonthGrid'
 import CelluleCalendrier from '../../../../ui/CelluleCalendrier'
+import { NombresExacts } from '../nombresExacts'
+import AvisListeIncomplete from './AvisListeIncomplete'
+import { dateRelanceEnRetard } from './groupesUrgence'
 
 const MAX_CHIPS_PER_DAY = 3
 const MAX_UNDATED_CHIPS = 20
@@ -24,17 +27,6 @@ function dateKey(raw) {
   const [y, m, d] = raw.split('-').map((p) => parseInt(p, 10))
   if (!y || !m || !d) return null
   return localKey(y, m, d)
-}
-
-// LB29 — une relance « en retard » (comparaison de chaînes locales, jamais
-// `new Date('YYYY-MM-DD')` qui serait interprété en UTC — même motif que
-// `isEnRetard` de LeadCard.jsx, dupliqué ici en pur car les deux fichiers ne
-// s'importent jamais entre eux, cf. règle des lanes file-disjointes).
-function isRelanceEnRetard(iso) {
-  if (!iso) return false
-  const t = new Date()
-  const aujourdhui = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-  return iso < aujourdhui
 }
 
 // Palette déterministe pour colorer par responsable (owner_nom).
@@ -77,7 +69,7 @@ function LeadChip({ lead, onOpenLead, colorBy, kind = 'relance' }) {
   // porte déjà son propre signal (pastille rouge) — pas de double marquage.
   // Ne concerne QUE la relance (kind='visite' reste hors périmètre de cette
   // tâche, le double-affichage relance+visite étant conservé tel quel).
-  const enRetard = !perdu && kind === 'relance' && isRelanceEnRetard(lead.relance_date)
+  const enRetard = !perdu && kind === 'relance' && dateRelanceEnRetard(lead)
   const titre = perdu
     ? `${name} — Perdu (${dim})`
     : `${name} — ${kind === 'visite' ? 'Visite' : 'Relance'}${enRetard ? ' en retard' : ''} · ${dim}`
@@ -95,6 +87,7 @@ function LeadChip({ lead, onOpenLead, colorBy, kind = 'relance' }) {
 }
 
 export default function CalendarView({ leads, onOpenLead }) {
+  const exact = useContext(NombresExacts)
   // Jours dont la liste complète est dépliée (clé 'YYYY-MM-DD' → true).
   const [expandedDays, setExpandedDays] = useState({})
   // Dimension de couleur des pastilles : par étape (défaut) ou par responsable.
@@ -134,7 +127,8 @@ export default function CalendarView({ leads, onOpenLead }) {
       items={byDay.get(cell.key) ?? []}
       deplie={Boolean(expandedDays[cell.key])}
       onBasculer={toggleDay}
-      max={MAX_CHIPS_PER_DAY}
+      // Liste lue en partie : le « +N autres » d'un jour serait faux.
+      max={exact ? MAX_CHIPS_PER_DAY : Infinity}
       rendrePastille={({ lead, kind }) => (
         <LeadChip
           key={`${kind}-${lead.id}`}
@@ -149,6 +143,7 @@ export default function CalendarView({ leads, onOpenLead }) {
 
   return (
     <>
+      <AvisListeIncomplete sujet="ce calendrier ne porte" />
       <MonthGrid
         renderCell={renderCell}
         headerExtra={(
@@ -169,7 +164,7 @@ export default function CalendarView({ leads, onOpenLead }) {
         <div className="cal-undated">
           <p className="cal-undated-label">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-            {undated.length} lead{undated.length > 1 ? 's' : ''} sans date de
+            {exact ? `${undated.length} lead${undated.length > 1 ? 's' : ''}` : 'Des leads'} sans date de
             relance ni de visite
           </p>
           <div className="cal-undated-chips">
@@ -183,7 +178,7 @@ export default function CalendarView({ leads, onOpenLead }) {
             ))}
             {undatedOverflow > 0 && (
               <span className="cal-more cal-more-static">
-                +{undatedOverflow}
+                {exact ? `+${undatedOverflow}` : 'et d’autres'}
               </span>
             )}
           </div>

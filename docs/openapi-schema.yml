@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5553, operations: 8439, components: 4349}
+counts: {paths: 5555, operations: 8441, components: 4349}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -611,6 +611,7 @@ operations:
 - get /api/django/calepinage/calepinages/{id}/export-projet.json/ -> django_calepinage_calepinages_export_projet.json_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.csv/ -> django_calepinage_calepinages_export.csv_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.dxf/ -> django_calepinage_calepinages_export.dxf_retrieve
+- get /api/django/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> django_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.kml/ -> django_calepinage_calepinages_export.kml_retrieve
 - get /api/django/calepinage/calepinages/{id}/export.xlsx/ -> django_calepinage_calepinages_export.xlsx_retrieve
 - post /api/django/calepinage/calepinages/{id}/fixation/ -> django_calepinage_calepinages_fixation_create
@@ -4877,6 +4878,7 @@ operations:
 - get /api/v1/calepinage/calepinages/{id}/export-projet.json/ -> v1_calepinage_calepinages_export_projet.json_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.csv/ -> v1_calepinage_calepinages_export.csv_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.dxf/ -> v1_calepinage_calepinages_export.dxf_retrieve
+- get /api/v1/calepinage/calepinages/{id}/export.dxf/apercu.svg/ -> v1_calepinage_calepinages_export.dxf_apercu.svg_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.kml/ -> v1_calepinage_calepinages_export.kml_retrieve
 - get /api/v1/calepinage/calepinages/{id}/export.xlsx/ -> v1_calepinage_calepinages_export.xlsx_retrieve
 - post /api/v1/calepinage/calepinages/{id}/fixation/ -> v1_calepinage_calepinages_fixation_create

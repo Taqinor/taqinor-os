@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
+import { ouvrirLigne, lignesDeLaFile } from '../../features/crm/relances/ouvrirLigne.testutil'
 import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
@@ -63,8 +64,9 @@ async function attendreListe() {
 }
 
 const scopeRadio = (nom) => screen.getByRole('radio', { name: nom })
-const filtreRadio = (nom) => within(screen.getByRole('radiogroup', { name: 'Filtrer par type' }))
-  .getByRole('radio', { name: nom })
+// L5S-136 — les filtres sont des pastilles (bouton, `aria-pressed`) : « Tout (3) » s'y lit « Tout 3 ».
+const filtreRadio = (nom) => within(screen.getByRole('group', { name: 'Filtrer par type' }))
+  .getByRole('button', { name: new RegExp(`^${nom.replace(/ \((\d+)\)$/, '\\s*$1')}$`) })
 
 describe('« À faire aujourd\'hui » — sélecteur et compteurs du serveur', () => {
   it('le bloc porte le titre « À faire aujourd\'hui » (plus « Ma journée ») et garde son hook de test', async () => {
@@ -127,7 +129,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     mount()
     await attendreListe()
     // APPEL (canal appel), MESSAGE (whatsapp), TACHE (`est_tache`, canal appel).
-    expect(filtreRadio('Tout (3)')).toHaveAttribute('aria-checked', 'true')
+    expect(filtreRadio('Tout (3)')).toHaveAttribute('aria-pressed', 'true')
     expect(filtreRadio('Appels (1)')).toBeInTheDocument()
     expect(filtreRadio('Messages (1)')).toBeInTheDocument()
     expect(filtreRadio('Tâches (1)')).toBeInTheDocument()
@@ -173,7 +175,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
     mount()
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(filtreRadio('Tout (1)')).toBeInTheDocument())
@@ -185,7 +187,7 @@ describe('« À faire aujourd\'hui » — filtres Tout / Appels / Messages / Tâ
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
     mount()
     await screen.findByTestId('file-vide')
-    expect(screen.queryByRole('radiogroup', { name: 'Filtrer par type' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Filtrer par type' })).not.toBeInTheDocument()
   })
 })
 
@@ -290,7 +292,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     mount({ onChange })
     await attendreListe()
     expect(onChange).not.toHaveBeenCalled()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
@@ -307,7 +309,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     })
     mount({ onChange })
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalled())
@@ -320,7 +322,7 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
     mount()
     await attendreListe()
-    const ligne = screen.getAllByTestId('relance-etape-row')[0]
+    const ligne = ouvrirLigne(screen.getAllByTestId('relance-etape-row')[0])
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(filtreRadio('Tout (1)')).toBeInTheDocument())
@@ -335,13 +337,13 @@ const MESSAGE_JOIGNABLE = { ...MESSAGE, lead_telephone: FAUX_NUMERO, lead_whatsa
 const APERCU = exempleContrat('crm', 'relance_etape_message')
 const CORPS_SANS_OUVERTURE = 'Marquée faite sans ouverture du message depuis l’ERP.'
 
-const ligne = (etape) => screen.getAllByTestId('relance-etape-row')
-  .find((r) => r.textContent.includes(etape.lead_nom))
+const ligne = (etape) => ouvrirLigne(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
+  .find((r) => r.textContent.includes(etape.lead_nom)))
 const bouton = (etape, nom) => within(ligne(etape)).getByRole('button', { name: nom })
 const cliquer = (etape, nom) => fireEvent.click(bouton(etape, nom))
 const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
 /** Les gestes d'une ligne : tous ses boutons, hors le nom du lead. */
-const gestes = (etape) => within(ligne(etape)).getAllByRole('button')
+const gestes = (etape) => within(ligne(etape).querySelector('[data-dessous]')).getAllByRole('button')
   .filter((b) => !b.textContent.includes(etape.lead_nom))
   .map((b) => b.textContent.trim())
 
@@ -491,7 +493,8 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
 
   it('« Arrêter la cadence » envoie le lead et le motif', async () => {
     await ouvrirFile()
-    const bloc = ligne(APPEL).closest('li').nextElementSibling
+    const bloc = ligne(APPEL).closest('li')
+    fireEvent.click(within(bloc).getByRole('button', { name: /^Plus de gestes pour/ }))
     fireEvent.click(within(bloc).getByRole('button', { name: 'Arrêter le suivi' }))
     fireEvent.change(screen.getByTestId('cad50-arreter-motif'), { target: { value: 'Client injoignable' } })
     fireEvent.click(within(bloc).getByRole('button', { name: 'Confirmer' }))

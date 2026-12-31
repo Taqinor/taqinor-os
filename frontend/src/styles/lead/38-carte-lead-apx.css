@@ -1,297 +1,231 @@
 /* ===========================================================================
-   APX2 — LA CARTE LEAD AU REPOS : 3 lignes, <= 76 px, BUDGET DE SIGNAUX FERME.
-   (fondateur 2026-08-01 : « lead view really nice like in Odoo — we see a lot
-   of leads at once, phone and computer ».)
-   ---------------------------------------------------------------------------
-   Mesure d'etat avant : ~120-150 px par carte au repos (5 zones empilees),
-   soit 3-4 cartes visibles par colonne en 1366x768 contre ~60-70 px chez Odoo.
-   Ce bloc REMPLACE le contrat LB13 « 4 zones » par un contrat a 3 lignes :
-
-     L1  nom + societe (tronques)          .kb-card-head
-     L2  montant .num + budget de signaux  .kb-card-value
-     L3  points de tags + age + avatar 16  .kb-card-foot
-
-   RIEN NE DISPARAIT, TOUT SE CONDENSE : le texte de la ligne d'action, le chip
-   de type, canal/ville, les micro-icones de readiness, les libelles de tags en
-   clair et les actions rapides vivent dans `.kb-card-reveal`, depliee au
-   survol (hover:hover) ou au focus clavier (:focus-within, a TOUTE largeur).
-   Le budget de signaux garde AU REPOS ce qui doit rester distinguable sans
-   survol : icone coloree de la ligne d'action, micro-badge de score (VX221),
-   pastille de rotting (rampe LB14).
-
+   APX2 — LA CARTE LEAD AU REPOS : trois lignes, rien ne bouge au survol.
+     L1  rond · nom (2 lignes au plus) · menu          .kb-card-head
+     L2  ville · type · kWc souhaites                  .kb-card-value
+     L3  prochaine action · responsable                .kb-card-foot
+   Les liens d'appel se posent PAR-DESSUS la fin de L2 au survol et au focus
+   clavier : la carte ne grandit pas. La case de selection recouvre le rond.
    SCOPE : tout est sous `.kb-card--lead`. `.kb-card` est partage avec le
-   kanban Installations et `ui/StatusAccentCard` (autres lanes) — pas un pixel
-   n'y bouge.
+   kanban Installations et `ui/StatusAccentCard` : pas un pixel n'y bouge.
+   Les jetons viennent de `.crm-jetons` ; la valeur de repli sert hors de lui.
    =========================================================================== */
 
 .kb-card--lead {
   display: flex;
   flex-direction: column;
-  gap: 0.18rem;
-  padding: 0.36rem 0.5rem;
-  /* MRY16 (rouge CI mobile-safari, MB6) — la carte est un ITEM flex de
-     `.kb-col-body` (flex-direction: column) : sans `min-width: 0`, le
-     défaut `min-width: auto` de la spec Flexbox l'empêche de RÉTRÉCIR
-     sous le contenu min-content de `.kb-card-signals` (score + touche +
-     rotting, `flex: 0 0 auto`, jamais réduit). Le 3e badge posé par MRY16 a
-     fait franchir ce plancher à `.kb-col` (272px fixes) : la colonne — et
-     la carte — s'élargissaient au-delà du viewport iPhone (390px),
-     poussant le coin de la carte hors écran (`elementFromPoint` → null).
-     `.kb-card-value{overflow:clip}` peut alors enfin rogner ce qui ne
-     tient pas, comme prévu. Scopé à `--lead` (jamais `.kb-card` nu, partagé
-     avec le kanban Installations qui n'a pas ce badge). */
+  padding: 12px;
+  border-radius: 12px;
+  /* La carte est un item flex de la colonne : elle doit pouvoir retrecir. */
   min-width: 0;
 }
+.kb-card--lead:not(.kb-card-perdu) { border-color: transparent; }
+/* Le board des leads ne souleve pas sa carte au survol. */
+@media (hover: hover) {
+  .lp-page[data-view] .kb-card--lead:hover { transform: none; }
+}
+@media (max-height: 800px) {
+  .kb-card--lead { padding: 10px 12px; }
+}
 
-/* ---- L1 — nom + societe sur UNE ligne tronquee ---- */
+/* ---- L1 ---- */
 .kb-card--lead .kb-card-head {
-  align-items: center;
-  gap: 0.3rem;
+  position: relative;
+  align-items: flex-start;
+  gap: 8px;
   min-width: 0;
 }
 .kb-card--lead .kb-card-name {
-  flex: 0 1 auto;
-  font-size: 0.8rem;
-  line-height: 1.2;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  overflow-wrap: normal;
-}
-.kb-card--lead .kb-card-societe {
-  flex: 1 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
-  font-size: 0.7rem;
-  line-height: 1.2;
-  color: var(--muted-foreground);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  padding: 3px 0;
+  font-size: var(--t-14, 0.875rem);
+  line-height: 18px;
+  color: var(--texte-1, var(--foreground));
+  text-decoration: none;
 }
-.kb-card--lead .kb-card-societe::before {
-  content: '\00b7';
-  margin-right: 0.25rem;
+@media (hover: hover) {
+  .kb-card--lead .kb-card-name:hover { text-decoration: underline; text-underline-offset: 2px; }
+}
+.kb-card--lead .kb-card-name:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+/* Pendant un glisser, le lâcher ne doit pas suivre le lien. */
+.kb-drag-source .kb-card--lead .kb-card-name { pointer-events: none; }
+/* Le menu se voit sans survol : c'est lui qui porte « Déplacer vers… ». */
+.kb-card--lead .kb-card-menu-btn {
+  opacity: 1;
+  color: var(--texte-3, var(--muted-foreground));
+}
+/* La case prend la place du rond : au survol, au focus, pendant une selection. */
+.kb-card--lead .kb-check-hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+}
+.kb-card--lead input[type='checkbox'].kb-card-check { margin: 0; }
+.kb-card--lead:focus-within .kb-card-head:has(.kb-check-hit) > .sg-rond,
+.kb-card-selected.kb-card--lead .kb-card-head:has(.kb-check-hit) > .sg-rond,
+.kb-card-selection-active.kb-card--lead .kb-card-head:has(.kb-check-hit) > .sg-rond {
+  visibility: hidden;
+}
+@media (hover: hover) {
+  .kb-card--lead:hover .kb-card-head:has(.kb-check-hit) > .sg-rond { visibility: hidden; }
+}
+@media (hover: none) {
+  .kb-card--lead .kb-card-head:has(.kb-check-hit) > .sg-rond { visibility: hidden; }
 }
 
-/* ---- L2 — montant + BUDGET DE SIGNAUX (jamais supprime au repos) ----
-   LA SOURCE DU DÉBORD (round 4). Cette rangee est `flex-wrap: nowrap` avec un
-   montant `white-space: nowrap` : un flex-item a `min-width: auto` par defaut,
-   c.-a-d. « jamais plus etroit que mon contenu » — un gros montant (ou une
-   locale qui ecrit `1 234 567 MAD`) POUSSAIT donc la rangee au-dela de la
-   carte. Ce debord de quelques px est ce qui, combine au `overflow-y: auto`
-   du bloc mobile de `.kb-col`, faisait de la colonne un scrolleur horizontal
-   qui volait le balayage d'etape (voir le pave encadre la-bas). On l'etrangle
-   ICI, a la source : `min-width: 0` rend le montant reellement compressible,
-   il s'ellipse au lieu de pousser ; le budget de signaux (`flex: 0 0 auto`)
-   reste intouchable — c'est lui la donnee non negociable au repos. Le `clip`
-   de la rangee est la ceinture : meme un enfant futur mal borne ne peut plus
-   elargir la carte (et `clip` n'ouvre AUCUN contexte de defilement). */
+/* Mention discrète, entre la ville et la prochaine action. */
+.kb-card--lead .kb-card-expire {
+  width: max-content;
+  margin-top: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--filet-fort, var(--border));
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--texte-2, var(--muted-foreground));
+}
+
+/* Zone de survol du liseré de stagnation : plus large que ses 3 px. */
+.kb-card--lead .kb-card-stagne {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+}
+
+/* ---- L2 ---- */
 .kb-card--lead .kb-card-value {
+  position: relative;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 0.35rem;
-  margin-top: 0;
-  min-height: 1.05rem;
+  gap: 4px;
   min-width: 0;
-  overflow: clip;
+  min-height: 16px;
+  margin-top: 3px;
+  font-size: var(--t-12, 0.75rem);
+  line-height: 16px;
+  color: var(--texte-3, var(--muted-foreground));
 }
-.kb-card--lead .kb-card-montant {
-  font-size: 0.82rem;
-  line-height: 1.2;
-  white-space: nowrap;
+.kb-card--lead .kb-card-value:has(> .sg-oppose) { flex-wrap: wrap; }
+.kb-card--lead .kb-card-lieu {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
-.kb-card--lead .kb-card-signals {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-left: auto;
-  flex: 0 0 auto;
-}
 
-/* L'ICONE D'ACTION — la seule chose qui remplace un texte au repos. Les
-   tonalites reutilisent EXACTEMENT les tokens de `.kb-actionline-*` : le
-   contraste AA clair/sombre est donc celui, deja valide, de la ligne d'action. */
-.kb-card-signal {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0.95rem;
-  font-size: 0.78rem;
-  line-height: 1;
-  font-weight: 700;
-}
-.kb-signal-perdu,
-.kb-signal-danger { color: var(--destructive); }
-.kb-signal-warning { color: var(--warning-text); }
-.kb-signal-info { color: var(--info); }
-.kb-signal-success { color: var(--success); }
-.kb-signal-muted { color: var(--muted-foreground); }
-
-/* Micro-badge de score (VX221) — le composant partage ScoreBadge est intact,
-   seule son enveloppe porte la taille. */
-.kb-card--lead .kb-card-score-micro { display: inline-flex; }
-.kb-card--lead .kb-card-score-micro .lv-score-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.35em;
-  padding: 0 0.24rem;
-  border-radius: 999px;
-  font-size: 0.6rem;
-  font-weight: 700;
-  line-height: 1.5;
-}
-
-/* CAD177 (APX8) — le « ? » d'un lead SANS score (`.lv-muted`, ScoreBadge)
-   héritait du corps de texte (16 px × 1,5 = 24 px) et portait la rangée de
-   signaux à 24 px : +9 px par carte, la capacité 1440×900 tombait de 7 à 6.
-   Même gabarit que le micro-badge scoré juste au-dessus. */
-.kb-card--lead .kb-card-score-micro .lv-muted {
-  font-size: 0.6rem;
-  line-height: 1.5;
-}
-
-/* MRY16 — badge de la prochaine touche de cadence (heure Casablanca), rouge
-   si en retard. Meme gabarit que le micro-badge de score juste au-dessus. */
-.kb-card-touche-micro {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.24rem;
-  border-radius: 999px;
-  font-size: 0.6rem;
-  font-weight: 700;
-  line-height: 1.5;
-  color: var(--muted-foreground);
-  background: var(--muted);
-}
-.kb-card-touche-micro--retard {
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-}
-
-/* Pastille de rotting (rampe LB14) — lisible au repos meme sans pill d'age. */
-.kb-rot-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 999px;
-  background: var(--muted-foreground);
-}
-.kb-card--lead[data-rot='warning'] .kb-rot-dot { background: var(--warning-text); }
-.kb-card--lead[data-rot='danger'] .kb-rot-dot { background: var(--destructive); }
-
-/* ---- L3 — points de tags + age + avatar 16 ----
-   Meme traitement qu'en L2 (round 4) : `nowrap` + une bande de points de tags
-   `flex: 0 0 auto` = une rangee qui POUSSE des qu'un lead porte beaucoup
-   d'etiquettes. On la borne au lieu de la laisser elargir la carte : les
-   points se compriment (`min-width: 0` + `overflow: clip` sur la bande, le
-   compteur `+N` reste lisible), la pilule d'age et l'avatar restent entiers. */
+/* ---- L3 ---- */
 .kb-card--lead .kb-card-foot {
+  display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 0.3rem;
-  margin-top: 0;
-  min-height: 1rem;
+  gap: 7px;
   min-width: 0;
-  overflow: clip;
+  min-height: 24px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--filet, var(--border));
+  font-size: var(--t-13, 0.8125rem);
 }
-.kb-tag-dots {
-  display: inline-flex;
+@media (max-height: 800px) {
+  .kb-card--lead .kb-card-foot { margin-top: 6px; padding-top: 6px; }
+}
+.kb-card--lead .kb-card-foot > .kb-quoi {
+  display: flex;
   align-items: center;
-  gap: 3px;
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  gap: 7px;
+  width: auto;
+  min-width: 0;
+  /* À l'étroit, l'action passe en entier sous la pastille ou la date. */
+  flex-wrap: wrap;
+  row-gap: 0;
+  white-space: normal;
+  text-align: left;
 }
-.kb-card--lead .kb-tag-dots {
+/* Sans nombre de jours servi, « En retard » prend la place de l'action : à
+   l'étroit, un triangle le remplace à l'oeil. Les mots restent lus et au survol. */
+.kb-card--lead .kb-card-foot > .kb-quoi { container-type: inline-size; }
+@container (max-width: 215px) {
+  .kb-card--lead .kb-quoi-retard > .kb-quoi-date:not(.kb-quoi-rappel) { font-size: 0; }
+  .kb-card--lead .kb-quoi-retard > .kb-quoi-date:not(.kb-quoi-rappel)::before { content: '\25B2'; font-size: 10px; }
+}
+/* Colonne étroite (1440) : la pastille et le devis se serrent pour que
+   « 7 j Relancer le devis » tienne sur une ligne. L'action n'est pas coupée. */
+.kb-card--lead .kb-card-foot { container: pied / inline-size; }
+@container pied (max-width: 200px) {
+  .kb-card--lead .kb-card-foot > .kb-quoi { column-gap: 4px; }
+  .kb-card--lead .sg-jr { min-width: 30px; padding: 0 4px; }
+  .kb-card--lead .kb-card-devis { width: 16px; margin: 0 -3px; }
+}
+/* Rappel dépassé, après l'action : le mot se replie derrière le triangle. */
+.kb-card--lead .kb-quoi-rappel .quoi-mot { font-size: 0; }
+.kb-card--lead .kb-quoi-rappel .quoi-mot::before { content: '\25B2'; font-size: 10px; margin-right: 4px; }
+.kb-card--lead .kb-quoi-texte {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: clip;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 16px;
 }
-.kb-tag-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
+/* « Aujourd'hui » : le même point bleu que la rangée de vues et le tableau. */
+.kb-card--lead .kb-quoi-jour > .kb-quoi-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--lien);
+  font-weight: 600;
 }
-.kb-tag-dots-more {
-  font-size: 0.6rem;
-  font-weight: 700;
-  color: var(--muted-foreground);
+.kb-card--lead .kb-quoi-jour > .kb-quoi-date::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--lien);
 }
-.kb-card--lead .kb-age-pill {
-  margin-left: auto;
-  font-size: 0.6rem;
-  padding: 0 0.35rem;
-  line-height: 1.5;
-}
+.kb-card--lead .kb-quoi-jour > .kb-quoi-date + .kb-quoi-texte { margin-left: -4px; color: var(--texte-2); }
+.kb-card--lead .kb-quoi-date,
+.kb-card--lead .sg-jr { flex: 0 0 auto; white-space: nowrap; }
+.kb-card--lead .kb-quoi-rien { color: var(--texte-3, var(--muted-foreground)); }
 .kb-card--lead .kb-card-assignee {
   display: inline-flex;
   flex: 0 0 auto;
 }
-
-/* ---- ZONE REVELEE — depliee au survol (hover:hover) ET au focus clavier ----
-   Elle est le DERNIER enfant en flux : la carte grandit vers le BAS, donc un
-   controle revele n'apparait jamais sous la position de repos du curseur.
-   Pas de `visibility: hidden` : elle empecherait le focus d'entrer, donc
-   `:focus-within` ne pourrait JAMAIS deplier (impasse). Le depliage reel au
-   focus est ce qui garantit une bounding box non nulle a chaque controle
-   revele — l'anti-pattern « tabbable invisible » (LB17) ne revient pas. */
-.kb-card--lead .kb-card-reveal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.22rem;
-  max-height: 0;
-  margin-top: 0;
-  opacity: 0;
-  overflow: hidden;
-  transition: max-height var(--motion-base) ease, opacity var(--motion-base) ease,
-    margin-top var(--motion-base) ease;
+/* Le devis de la fiche : brouillon (feuille) ou envoyé (avion). */
+.kb-card-devis {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  color: var(--texte-2, var(--muted-foreground));
 }
-@media (hover: hover) {
-  .kb-card--lead:hover > .kb-card-reveal {
-    max-height: 14rem;
-    margin-top: 0.28rem;
-    opacity: 1;
-    overflow: visible;
-  }
-}
-.kb-card--lead:focus-within > .kb-card-reveal {
-  max-height: 14rem;
-  margin-top: 0.28rem;
-  opacity: 1;
-  overflow: visible;
-}
-/* Pointeur grossier (telephone ET tablette — jamais un seuil de largeur) : la
-   zone reste depliee, faute de survol. APX7 y posera l'anatomie tactile. */
-@media (hover: none) {
-  .kb-card--lead > .kb-card-reveal {
-    max-height: none;
-    margin-top: 0.28rem;
-    opacity: 1;
-    overflow: visible;
-  }
-}
-.kb-card--lead .kb-card-reveal .kb-tags,
-.kb-card--lead .kb-card-reveal .kb-card-actionline {
-  margin-top: 0;
-}
-.kb-card--lead .kb-card-meta {
-  display: flex;
+/* Le rond seul : le nom du responsable se lit au survol. */
+.kb-card--lead .kb-card-assignee .sg-resp-nom { display: none; }
+.kb-card-sans-resp {
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-/* Mouvement reduit : le depliage devient instantane (jamais supprime — le
-   contenu doit rester atteignable). */
-@media (prefers-reduced-motion: reduce) {
-  .kb-card--lead .kb-card-reveal { transition: none; }
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 1px dashed var(--filet-fort, var(--border));
+  border-radius: 999px;
+  font-size: var(--t-12, 0.75rem);
+  color: var(--texte-3, var(--muted-foreground));
 }
 
 /* ===========================================================================
@@ -408,6 +342,13 @@
   flex: 1 1 204px;
   min-width: 204px;
 }
+/* Au téléphone, le pager d'une étape quasi plein écran (LB42) reprend la main. */
+@media (max-width: 768px) {
+  .lp-page[data-view] .kb-col:not(.kb-col-collapsed) {
+    flex: 0 0 90%;
+    min-width: 0;
+  }
+}
 /* Palier iPad paysage de VX183(a) (900-1024px, colonnes a 150px) : conserve —
    en dessous du seuil, l'ancien comportement prime. */
 @media (max-width: 1024px) and (min-width: 900px) {
@@ -417,49 +358,16 @@
   }
 }
 
-/* ---- Bouton « plein ecran » de la zone de vue ---- */
-.lp-fullscreen-btn {
-  position: absolute;
-  top: 0.3rem;
-  right: 0.3rem;
-  /* Doit passer AU-DESSUS des en-tetes de colonne collants (`.kb-col-head`,
-     z-index 1) : le bouton est rendu AVANT le board, il perdrait l'egalite.
-     Reste sous `--z-sticky` pour ne jamais recouvrir l'en-tete de page. */
-  z-index: var(--z-dropdown);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--card);
-  color: var(--muted-foreground);
-  cursor: pointer;
-  opacity: 0.55;
-  transition: opacity var(--motion-fast) ease, color var(--motion-fast) ease;
-}
 .lp-page[data-view] > .lp-view-area { position: relative; }
-@media (hover: hover) {
-  .lp-fullscreen-btn:hover { opacity: 1; color: var(--foreground); }
-}
-.lp-fullscreen-btn:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-  opacity: 1;
-}
-.lp-fullscreen-btn[aria-pressed='true'] {
-  opacity: 1;
-  color: var(--foreground);
-  border-color: color-mix(in srgb, var(--module-accent-azur) 45%, transparent);
-}
 
 /* ---- Le mode plein ecran lui-meme ----
    La page devient un calque qui couvre le shell : toute la largeur de la
    sidebar ET du header revient au board. On ne touche PAS a la preference
    globale de sidebar (`taqinor.sidebar.collapsed`, propriete de Layout.jsx) —
    ce mode est local a l'ecran leads et reversible (bouton ou Echap). */
+/* Le fondu de route (`.route-fade`) crée un contexte d'empilement qui
+   retenait le calque sous l'en-tête de l'application. */
+.route-fade:has(> .lp-page--fullscreen[data-view]) { animation: none; }
 .lp-page--fullscreen {
   position: fixed;
   inset: 0;
@@ -604,90 +512,61 @@
    reste seule dans l'en-tête. */
 
 /* ===========================================================================
-   APX7 — TELEPHONE ET TABLETTE : 5+ leads par etape, `hover:none` servi a
-   TOUTE largeur.
-   ---------------------------------------------------------------------------
-   Etat verifie : `.kb-quick` etait PERMANENT en `@media (hover: none)` (+36 px
-   par carte) et vivait dans la zone revelee, elle-meme depliee en permanence
-   au toucher depuis APX2 -> ~3 cartes sur un 390x844.
-
-   ANATOMIE TACTILE : la rangee d'actions remonte SUR LA LIGNE DU MONTANT (L2).
-   Au toucher, cette ligne DEVIENT la rangee d'actions 44x44 (appeler /
-   WhatsApp), tout le reste (texte d'action, chip de type, canal/ville,
-   readiness, tags en clair) reste derriere le menu ••• et la fiche. La carte
-   passe de ~125 px a ~90 px.
-
-   LA REGLE DURE : c'est `hover:none` qui decide, JAMAIS une largeur d'ecran.
-   Un iPad (projet Playwright `tablet`, WebKit `hover:none`) est large mais n'a
-   pas de survol : il herite donc exactement de l'anatomie du telephone, et ses
-   actions restent atteignables SANS survol (VX68). Aucune media query de
-   largeur dans ce bloc — c'est verifie par test.
-
-   INCHANGES : le snap LB42, la bande de swipe inerte LB17, le drag/clavier
-   LB12 et le contrat DOM e2e. Un SEUL exemplaire des liens tel/WhatsApp dans
-   le DOM — l'anatomie tactile ne duplique rien.
+   APX7 — TELEPHONE ET TABLETTE : `hover:none` decide, JAMAIS une largeur.
+   Un seul exemplaire des liens tel/WhatsApp dans le DOM, sur L2 : par-dessus au
+   survol en pointeur fin, en cibles de 44 px dans le flux sans survol.
    =========================================================================== */
 
-/* --- Pointeur FIN : les actions restent revelees (survol / focus). Dans une
-       rangee flex, `max-height: 0` ne suffit pas — il faut aussi annuler la
-       LARGEUR, sinon les boutons pousseraient le montant au repos. --- */
+/* --- Survol possible : rien au repos, les actions se posent sur la fin de L2. --- */
 @media (hover: hover) {
   .kb-card--lead .kb-card-value > .kb-quick {
-    max-width: 0;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+    gap: 4px;
+    max-height: none;
     margin-top: 0;
+    padding-left: 6px;
+    overflow: visible;
+    background: var(--surface, var(--background));
+    opacity: 0;
+    pointer-events: none;
   }
   .kb-card--lead:hover .kb-card-value > .kb-quick,
   .kb-card--lead:focus-within .kb-card-value > .kb-quick {
-    max-width: none;
+    opacity: 1;
     margin-top: 0;
-    margin-left: 0.35rem;
+    pointer-events: auto;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .kb-card--lead .kb-card-value > .kb-quick > * {
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    min-height: 0;
   }
 }
 
-/* --- Pointeur GROSSIER (telephone ET tablette) : la ligne du montant EST la
-       rangee d'actions. --- */
+/* --- Sans survol (telephone ET tablette) : L2 porte les actions. --- */
 @media (hover: none) {
-  /* 1. La zone revelee se REFERME au toucher (APX2 la laissait ouverte, faute
-        de survol) : c'est elle qui coutait les ~36 px par carte. Le budget de
-        signaux de L2 garde l'etat lisible ; le menu ••• (permanent au toucher)
-        garde les actions. */
-  .kb-card--lead > .kb-card-reveal {
-    max-height: 0;
-    margin-top: 0;
-    opacity: 0;
-    overflow: hidden;
-  }
-  /* Le focus CLAVIER DEPLIE toujours reellement — une tablette avec clavier
-     externe reste pilotable, et aucun controle n'est « tabbable invisible ».
-     (F) — mais `:focus-within` ne distingue pas le clavier du DOIGT : sur iOS,
-     taper un controle interne (case, menu, ☎) lui donne le focus, et la carte
-     depliait ses 14rem animees sous le pouce a chaque tap. `:has(:focus-visible)`
-     porte exactement l'intention ecrite ci-dessus — `:focus-visible` est
-     precisement le focus que le navigateur juge devoir MONTRER, c'est-a-dire le
-     clavier externe et pas le tap. Le depliage reste un vrai depliage
-     (max-height + opacity, jamais visibility: hidden). */
-  .kb-card--lead:has(:focus-visible) > .kb-card-reveal {
-    max-height: 14rem;
-    margin-top: 0.28rem;
-    opacity: 1;
-    overflow: visible;
-  }
-  /* 2. Les actions vivent sur L2, collees a droite, en cibles 44x44. */
-  .kb-card--lead .kb-card-value > .kb-quick {
-    max-height: none;
-    max-width: none;
-    overflow: visible;
-    opacity: 1;
-    margin-top: 0;
-    margin-left: 0.35rem;
-    justify-content: flex-end;
-    gap: 4px;
-  }
   .kb-card--lead .kb-card-value {
     min-height: 44px;
   }
-  /* 3. « Devis auto » double l'item du menu ••• : la ligne tactile ne garde que
-        ce qui n'existe nulle part ailleurs (appeler / WhatsApp). */
+  .kb-card--lead .kb-card-lieu {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .kb-card--lead .kb-card-value > .kb-quick {
+    flex: 0 0 auto;
+    margin-top: 0;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+  /* « Devis auto » double l'item du menu : la carte tactile ne le repete pas. */
   .kb-card--lead .kb-card-value > .kb-quick > .kb-flash {
     display: none;
   }

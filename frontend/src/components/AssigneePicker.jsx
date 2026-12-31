@@ -53,6 +53,7 @@ export default function AssigneePicker({
   allowUnassigned = true,
   compact = false,      // true = bouton pastille seule (carte kanban)
   nomServi = null,      // ACAL1245 — nom servi par le serveur (liste non chargée)
+  declencheur = null,   // L5F-169 — contenu du bouton à la place de la pastille
 }) {
   const current = users.find((u) => String(u.id) === String(value)) || null
   const hasValue = value != null && value !== ''
@@ -74,15 +75,19 @@ export default function AssigneePicker({
             'ap-trigger',
             'inline-flex max-w-full items-center gap-2 text-sm text-foreground transition-colors',
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
-            compact
+            compact || declencheur
               ? 'rounded-full'
               : 'rounded-full border border-border bg-card py-0.5 pl-0.5 pr-2.5 hover:border-muted-foreground/40 hover:bg-accent',
             disabled && 'cursor-default opacity-70',
           )}
         >
-          <PickerAvatar userId={current?.id} name={currentName} src={current?.avatar_url} size={size} />
-          {!compact && (
-            <span className="ap-name truncate font-semibold">{currentName || 'Non assigné'}</span>
+          {declencheur ?? (
+            <>
+              <PickerAvatar userId={current?.id} name={currentName} src={current?.avatar_url} size={size} />
+              {!compact && (
+                <span className="ap-name truncate font-semibold">{currentName || 'Non assigné'}</span>
+              )}
+            </>
           )}
         </button>
       </PopoverPrimitive.Trigger>

@@ -937,7 +937,7 @@ function EcranDevis({
   // SPL51 — dérivations d'aperçu et d'étude horaire (déplacées telles quelles dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     capaciteBatterieInconnue, consoAnnuelleReelle,
-    facturesSaisies, moisNonSaisis, leadsListe,
+    facturesSaisies, facturesLues, moisNonSaisis, leadsListe,
     selectedLead, typeLeadEffectif, marcheSegment,
     bandeauSegment, rappelIce, rappelIceAcceptation, changerTypeLead, roi,
     villeCalculLead, etudeHoraireCorps, etudeHoraireDonnees,
@@ -1960,7 +1960,7 @@ function EcranDevis({
           totals={totals} avecRec={avecRec} batterieInvendableServeur={batterieInvendableServeur}
           verdictBatterieServeur={verdictBatterieServeur} apercuEcoAvec={apercuEcoAvec}
           apercuPaybackAvecJamais={apercuPaybackAvecJamais} apercuPaybackAvec={apercuPaybackAvec} apercuPaybackAvecAbsent={apercuPaybackAvecAbsent}
-          capaciteBatterieInconnue={capaciteBatterieInconnue} facturesSaisies={facturesSaisies}
+          capaciteBatterieInconnue={capaciteBatterieInconnue} facturesSaisies={facturesLues}
           chartData={chartData} apercuAvecAbsent={apercuAvecAbsent} leadId={leadId}
           editDevis={editDevis} simulationRepliee={simulationRepliee}
           basculerCarte={basculerCarte}

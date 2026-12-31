@@ -71,6 +71,24 @@ const chargeBanc = () => lireCharge().texte
 // K3 — sur un poste dont la charge est inconnue, une durée ne tranche rien : le cas saute en le disant. La CI juge toujours.
 const jugerSiChargeConnue = (quoi) => test.skip(!process.env.CI && !lireCharge().connue, `${quoi} — mesure consignée, non jugée (${chargeBanc()})`)
 
+/** Une image de la carte SANS aucun geste (médiane de 9, pixel relu : le dessin est fini). Une interaction attend l'image en cours, puis la
+ *  suivante : sans carte graphique (rendu logiciel), ces deux images font l'essentiel de la mesure. */
+const imageSeule = (page) => page.evaluate(async () => {
+  const m = window.__carte440()
+  const gl = m.getCanvas().getContext('webgl2') || m.getCanvas().getContext('webgl')
+  const durees = []
+  for (let i = 0; i < 9; i += 1) {
+    const debut = performance.now()
+    const rendue = new Promise((fini) => { m.once('render', fini) })
+    m.triggerRepaint()
+    await rendue
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+    durees.push(performance.now() - debut)
+  }
+  const infos = gl.getExtension('WEBGL_debug_renderer_info')
+  return `image seule ${Math.round(durees.sort((a, b) => a - b)[4])} ms, rendu « ${gl.getParameter(infos ? infos.UNMASKED_RENDERER_WEBGL : gl.RENDERER)} »`
+})
+
 function consigner(nom, valeur, cible) {
   const ligne = `${nom} = ${valeur} ms (${cible} ; ${chargeBanc()})`
   test.info().annotations.push({ type: 'budget', description: ligne })
@@ -227,10 +245,11 @@ test('ACAL440: glissé de panneaux sur 500 modules — pire interaction sous le 
   const mesures = []
   for (let i = 0; i < NB_MESURES; i += 1) mesures.push(await mesurerGlisse(page, id))
   const pire = mediane(mesures)
-  consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')})`, pire,
+  const image = await imageSeule(page)
+  consigner(`Atelier 500 modules (${VERSION}) — pire interaction, médiane de ${NB_MESURES} (${mesures.join(' / ')} ; ${image})`, pire,
     `plafond ${PLAFOND} ms, ${process.env.CI ? 'CI = seuil mauvais' : 'local = seuil bon'} de vitals.js`)
   jugerSiChargeConnue(`${pire} ms pour ${NB} modules`)
-  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond`).toBeLessThanOrEqual(PLAFOND)
+  expect(pire, `la médiane des pires interactions (${mesures.join(', ')} ms ; ${chargeBanc()}) reste sous le plafond ; ${image}`).toBeLessThanOrEqual(PLAFOND)
   // ACAL1758 — la limite MESURÉE (calepinage-perf.limite.json) : un glissé plus lent qu'elle échoue en la nommant.
   const tracee = existsSync(LIMITE) ? JSON.parse(readFileSync(LIMITE, 'utf8')).mesures.find((m) => m.modules === NB) : null
   if (tracee) expect(pire, `${NB} modules : médiane ${pire} ms (${mesures.join(', ')} ; ${chargeBanc()}), au-dessus de la limite ${tracee.limite_ms} ms de calepinage-perf.limite.json`)

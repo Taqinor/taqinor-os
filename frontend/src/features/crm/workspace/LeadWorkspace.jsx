@@ -159,6 +159,8 @@ function lireTout(get) {
 export default function LeadWorkspace({
   lead = null, onClose, onSaved,
   leadsQueue = null, onNavigateLead = null,
+  // Faux tant que la liste n'est pas lue en entier : le total n'est pas écrit.
+  leadsQueueComplete = true,
   initialDevis = null, focusSection = null,
   onOpenDuplicate = null,
   onSigneRefuse = null,
@@ -822,7 +824,7 @@ export default function LeadWorkspace({
                 ◀
               </IconButton>
               {queueIndex >= 0 && (
-                <span className="lw-nav-pos">{queueIndex + 1} / {leadsQueue.length}</span>
+                <span className="lw-nav-pos">{queueIndex + 1}{leadsQueueComplete ? ` / ${leadsQueue.length}` : ''}</span>
               )}
               <IconButton
                 label="Lead suivant (touche J)" variant="ghost" size="icon-sm"

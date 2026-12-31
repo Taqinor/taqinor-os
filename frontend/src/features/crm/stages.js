@@ -201,15 +201,22 @@ export const latestDevisTotal = (lead) => {
 
 export const formatMAD = (n) => sharedFormatMAD(n, { decimals: 0 })
 
-// Tri des leads — ordre fondateur 2026-09-01 : le DÉFAUT est « Plus récent »
-// (le dernier lead arrivé en haut) ; priorité et score deviennent des OPTIONS
-// de tri choisies par l'utilisateur (avant : priorité haute imposée en tête
-// de colonne kanban, même sur un lead ancien).
+// Tri des leads — L5F-164 : la page s'ouvre sur « La plus urgente d'abord »
+// (useFiltresLeads, à la première ouverture seulement). Un tri absent ou
+// inconnu reste « Le plus récent », ordre des vues déjà enregistrées.
 const PRIO_ORDER = { haute: 0, normale: 1, basse: 2 }
 const byDateDesc = (a, b) =>
   new Date(b.date_creation ?? 0) - new Date(a.date_creation ?? 0)
+const nomAffiche = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
 export const LEAD_SORTERS = {
+  // L'ordre d'urgence est posé en amont (pages/crm/leads/vuesLeads.js, par
+  // grouperParUrgence) : ici on garde l'ordre reçu.
+  urgence: () => 0,
   recent: byDateDesc,
+  // La plus grosse facture d'hiver d'abord ; sans facture, à la fin.
+  facture: (a, b) =>
+    (Number(b.facture_hiver) || 0) - (Number(a.facture_hiver) || 0) || byDateDesc(a, b),
+  nom: (a, b) => nomAffiche(a).localeCompare(nomAffiche(b), 'fr') || byDateDesc(a, b),
   ancien: (a, b) => -byDateDesc(a, b),
   priorite: (a, b) =>
     (PRIO_ORDER[a.priorite] ?? 1) - (PRIO_ORDER[b.priorite] ?? 1) ||
@@ -218,7 +225,10 @@ export const LEAD_SORTERS = {
   score: (a, b) => (b.score ?? 0) - (a.score ?? 0) || byDateDesc(a, b),
 }
 export const TRI_OPTIONS = [
-  { value: 'recent', label: 'Plus récent d’abord' },
+  { value: 'urgence', label: 'La plus urgente d’abord' },
+  { value: 'recent', label: 'Le plus récent d’abord' },
+  { value: 'facture', label: 'Facture d’hiver' },
+  { value: 'nom', label: 'Nom' },
   { value: 'ancien', label: 'Plus ancien d’abord' },
   { value: 'priorite', label: 'Priorité haute d’abord' },
   { value: 'score', label: 'Score (chauds d’abord)' },
@@ -246,13 +256,20 @@ export function groupLeadsByStage(leads, tri = 'recent') {
   })
 }
 
+// L5F-163 — valeur de `owner` pour « Sans responsable » (aucun nom ne la porte).
+export const SANS_RESPONSABLE = '__sans__'
+
 export const EMPTY_FILTERS = {
+  // L5F-163 — vue d'urgence : '' (aucune) | 'a_traiter' | 'retard' | 'jour' | 'rien' | 'plus'.
+  vue: '',
   q: '',
   canal: '',
   owner: '',
   priorite: '',
   tag: '',
   stage: '', // étape du funnel ('' = toutes)
+  // L5F-166 — ville, comparée sans accent ni majuscule.
+  ville: '',
   type_installation: '', // résidentiel/commercial/industriel/agricole ('' = tous)
   // LB24 — 'aujourdhui' (relance_date === aujourd'hui) ajouté au trio
   // existant (bandeau KPI « Dû aujourd'hui », blueprint D5) : jamais une 2e
@@ -329,7 +346,7 @@ export function neufChiffresTel(q) {
 
 // Sans accents ni majuscules ; traits d'union, apostrophes et espaces répétés
 // valent une espace (« Kénitra » = « kenitra », « Fatima-Zahra » = « fatima zahra »).
-const texteNormalise = (v) => (v ?? '')
+export const texteNormalise = (v) => (v ?? '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
@@ -390,7 +407,10 @@ function texteCherche(l) {
   return t
 }
 
-export function filterLeads(leads, filters, { myUsername } = {}) {
+// `groupeUrgence` : LA règle du retard et des vues d'urgence
+// (pages/crm/leads/views/groupesUrgence.js), passée par la page. Ce fichier ne
+// calcule aucun retard de son côté.
+export function filterLeads(leads, filters, { myUsername, groupeUrgence } = {}) {
   const f = { ...EMPTY_FILTERS, ...(filters ?? {}) }
   const saisie = f.q.trim()
   const q = texteNormalise(saisie)
@@ -400,7 +420,10 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
   const weekEnd = endOfWeekLocalISO()
   return (leads ?? []).filter((l) => {
     if (f.canal && l.canal !== f.canal) return false
-    if (f.owner && (l.owner_nom ?? '') !== f.owner) return false
+    if (f.ville && texteNormalise(l.ville) !== texteNormalise(f.ville)) return false
+    if (f.owner === SANS_RESPONSABLE) {
+      if (l.owner_nom || l.owner) return false
+    } else if (f.owner && (l.owner_nom ?? '') !== f.owner) return false
     if (f.mesLeads && myUsername && (l.owner_nom ?? '') !== myUsername) return false
     if (f.priorite && (l.priorite ?? 'normale') !== f.priorite) return false
     if (f.tag && !tagList(l).includes(f.tag)) return false
@@ -414,8 +437,10 @@ export function filterLeads(leads, filters, { myUsername } = {}) {
     if (f.relance === 'aujourdhui') {
       if (!l.relance_date || l.relance_date !== today) return false
     }
-    if (f.relance === 'retard') {
-      if (!l.relance_date || l.relance_date >= today) return false
+    if (f.relance === 'retard' && groupeUrgence(l) !== 'retard') return false
+    if (f.vue) {
+      const groupe = groupeUrgence(l)
+      if (f.vue === 'a_traiter' ? !groupe : groupe !== f.vue) return false
     }
     if (f.relance === 'semaine') {
       if (!l.relance_date || l.relance_date < today || l.relance_date > weekEnd) {

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import process from 'node:process'
 import { resolve } from 'node:path'
 import { creerRepere, metresVersLngLat } from '../repere'
-import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur, noteHorsLigne } from './releveTelephone'
+import { cotesDuToit, JOUR_JOINTIF_MAX_M, ligneProjet, mesureDuCapteur, noteHorsLigne, placesDesCotes } from './releveTelephone'
 import { identiteCarte } from '../CalepinageList.helpers'
 import { CHAINE_VIDE, validerAvantEnvoi } from './corpsReleve'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -60,7 +60,7 @@ const { TYPES_BINAIRES_VIDES_A_LA_DECONNEXION, emitAuthLogout } = await import('
 const { store } = await import('../../../store')
 const { setCredentials, logout } = await import('../../auth/store/authSlice')
 const { default: ReleveVisite } = await import('./ReleveVisite')
-const { tuilesDuCiel } = await import('./releveTelephone')
+const { dessinDuReleve, tuilesDuCiel } = await import('./releveTelephone')
 const { default: PanneauReleve } = await import('../atelier/PanneauReleve')
 
 let enLigne = true
@@ -843,6 +843,10 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     expect(images[0].getAttribute('href')).toMatch(/^https:\/\/api\.maptiler\.com\/tiles\/satellite-v2\/19\/\d+\/\d+\.jpg\?key=cle-essai$/)
     expect(plan().querySelectorAll('.cal-client-poignee')).toHaveLength(4)
     expect(screen.getByTestId('releve-credit-carte')).toHaveTextContent('© MapTiler © OpenStreetMap')
+    // M2 — le réseau tombe : la vue déjà obtenue reste sous le toit.
+    enLigne = false
+    act(() => { window.dispatchEvent(new Event('offline')) })
+    expect(plan().querySelectorAll('image')).toHaveLength(images.length)
     fireEvent.error(images[0])
     await waitFor(() => expect(plan().querySelector('image')).toBeNull())
     expect(screen.queryByTestId('releve-credit-carte')).toBeNull()
@@ -1040,6 +1044,44 @@ describe('ACAL1836 — le relevé sur la maquette v2 : la carte du toit, les cot
     rendre()
     expect(await screen.findByTestId('releve-cote-longueur')).toHaveClass('cal-tel-cote-largeur') // à droite, contre le côté vertical
     expect(screen.getByTestId('releve-cote-largeur')).toHaveClass('cal-tel-cote-longueur')
+  })
+
+  it('L93K-1836-1 — les cotes suivent le bord du toit dessiné : à 23 px sur un toit étroit comme sur la maquette', () => {
+    const cadre = { left: 0, top: 0, width: 390, height: 270 }
+    const pan = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left, height: bottom - top })
+    // La maquette (toit de 12,4 × 8,6 m) : « 12,4 m » à y 88, « 8,6 m » à x 290, y 138.
+    expect(placesDesCotes(cadre, [pan(123, 99, 267, 199)])).toEqual({ longueur: { top: 88, left: 191 }, largeur: { top: 138, left: 290, right: 'auto' } })
+    // Toit étroit et haut, deux pans : le bord est celui de l'ENSEMBLE ; jamais sous l'en-tête (y 74).
+    expect(placesDesCotes(cadre, [pan(164, 149, 226, 218), pan(164, 80, 226, 149)])).toEqual({ longueur: { top: 74, left: 191 }, largeur: { top: 138, left: 249, right: 'auto' } })
+    // Toit large : la cote reste entière dans la carte. Rien de mesurable (caché) : la place de la feuille de style.
+    expect(placesDesCotes(cadre, [pan(20, 100, 370, 200)]).largeur.left).toBe(318)
+    expect(placesDesCotes(cadre, [pan(0, 0, 0, 0)])).toBeNull()
+  })
+
+  it('L93K-1836-1 — l’écran pose les deux cotes à ces places', async () => {
+    const boites = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function lire() {
+      const [left, top, right, bottom] = this.classList.contains('cal-client-pan') ? [164, 85, 226, 218] : [0, 0, 390, 270]
+      return { left, top, right, bottom, x: left, y: top, width: right - left, height: bottom - top }
+    })
+    try {
+      api.releve.mockResolvedValue({ data: { releves: [RELEVE_COURANT], releve_courant_id: 9 } })
+      avecToit(pan(0, 0, 8.6, 12.4))
+      rendre()
+      await waitFor(() => expect(screen.getByTestId('releve-cote-longueur')).toHaveStyle({ left: '249px', top: '141px' })) // debout : à droite
+      expect(screen.getByTestId('releve-cote-largeur')).toHaveStyle({ left: '191px', top: '74px' })
+    } finally { boites.mockRestore() }
+  })
+
+  it('ACAL1836 (M2) — corriger 12,4 en 12,5 garde le toit et ses panneaux ; le « ? » est dans la ligne du titre « Mesures »', async () => {
+    api.layout.mockResolvedValue({ data: { roof_layout: { zones: DEUX_PANS }, empreinte_document: 'emp-1' } })
+    rendre()
+    await screen.findByTestId('client-plan')
+    expect(within(screen.getByTestId('releve-cotes-explication')).getByRole('heading', { name: 'Mesures' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: 'Mesures' })).toHaveLength(1)
+    const repere = { Longueur: 12.4, Largeur: 8.6 }
+    const plan = { minX: 0, maxX: 12.4, minY: 0, maxY: 8.6, modules: [[]] }
+    expect(dessinDuReleve({ plan, cotesToit: repere, longueur: '12.5', largeur: '8.6' })).toMatchObject({ plan, source: 'atelier', montrerLongueur: true, montrerLargeur: true })
+    expect(dessinDuReleve({ plan, cotesToit: repere, longueur: '14', largeur: '8.6' }).source).toBe('releve')
   })
 
   it('une mesure déjà relevée prime sur le toit dessiné', async () => {

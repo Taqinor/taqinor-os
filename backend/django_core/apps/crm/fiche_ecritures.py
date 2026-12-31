@@ -6,7 +6,10 @@ module racine ; ``services`` réexporte ce qu'il faut (façade).
 import datetime
 
 from django.utils import timezone
+from rest_framework.exceptions import APIException
+from rest_framework.exceptions import ValidationError as DRFValidationError
 
+from core.conflit_etat import ConflitEtat
 from core.dates import aujourd_hui_local
 
 from .cadence_plan import sync_relance_activity
@@ -424,3 +427,344 @@ def restaurer_lead_corbeille(element):
     if lead is not None and (refus := refus_restauration_lead(lead)):
         raise ConflitEtat(refus)
     return lead.restore() if lead is not None else None
+
+
+# ── L5F-048 — les étapes nommées de ``LeadViewSet.perform_update`` ───────────
+# Appelées dans l'ordre par la vue, qui garde la transaction, la sortie de
+# « Signé » et l'écriture bornée aux champs. Les imports restent paresseux :
+# chaque nom se lit dans son module au moment de l'appel, comme avant.
+
+# Ces étapes sortent de ``views.py`` : le journal garde son ancien nom.
+_fiches_logger = logging.getLogger('apps.crm.views')
+
+
+class ReportToucheEchoue(APIException):
+    """ALEA30 — le report de la prochaine touche a échoué : la transaction
+    (écriture du lead + chatter + report) est annulée, RIEN n'est écrit, et la
+    réponse le dit explicitement (jamais un 200 sur un état divergent)."""
+    status_code = 500
+    default_detail = ('Le report de la prochaine touche a échoué : rien n’a '
+                      'été enregistré. Réessayez.')
+    default_code = 'report_touche_echoue'
+
+
+def lire_heure_du_rappel(data, validated_data, parse_rappel):
+    """``(brut_heure, quand_rappel)`` lus dans le corps ; 400 nommé sinon."""
+    # CAD156 — « Je vous rappelle jeudi à 18 h » : l'HEURE promise au
+    # téléphone n'avait aucun champ (`relance_date` est une date). Elle
+    # passe par le MÊME chemin que le report d'une touche (date + heure →
+    # `reporter_prochaine_touche`), sans second champ ni second système de
+    # rappel (MRY10). `relance_heure` (HH:MM) n'est pas une colonne : lue
+    # dans le corps, validée AVANT toute écriture, refus qui NOMME le champ.
+    quand_rappel = None
+    brut_heure = data.get('relance_heure') \
+        if hasattr(data, 'get') else None
+    brut_heure = (str(brut_heure or '')).strip()
+    if brut_heure:
+        date_rappel = validated_data.get('relance_date')
+        if not date_rappel:
+            raise DRFValidationError({'relance_heure': [(
+                '« Heure du rappel » : choisissez d’abord la date de '
+                'relance.')]})
+        quand_rappel = parse_rappel(date_rappel.isoformat(), brut_heure)
+        if quand_rappel is None:
+            raise DRFValidationError({'relance_heure': [(
+                f'« Heure du rappel » : « {brut_heure} » n’est pas une '
+                'heure (HH:MM attendu).')]})
+    return brut_heure, quand_rappel
+
+
+def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
+    """Ajuste les valeurs validées et rend les colonnes à écrire."""
+    vd = serializer.validated_data
+    # QJR583 — corriger la ville efface la ville de rattachement devenue
+    # périmée (sinon l'ancienne ville continue de piloter productible,
+    # PDF, transport). Une ville de rattachement envoyée avec la nouvelle
+    # ville est gardée telle quelle.
+    if ('ville' in vd and (vd['ville'] or '') != (old.ville or '')
+            and old.ville_reference
+            and ('ville_reference' not in vd
+                 or vd['ville_reference'] == old.ville_reference)):
+        vd['ville_reference'] = ''
+    # QJR584 — le WhatsApp qui n'était qu'une copie du téléphone suit la
+    # correction du téléphone ; un WhatsApp distinct n'est jamais touché.
+    if 'telephone' in vd and 'whatsapp' not in vd:
+        from .leads_doublons import normalize_phone
+        if (old.whatsapp and normalize_phone(old.whatsapp)
+                == normalize_phone(old.telephone)
+                and normalize_phone(vd['telephone'])
+                != normalize_phone(old.telephone)):
+            vd['whatsapp'] = vd['telephone']
+    ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
+    if user.company_id:
+        ecrits.add('company')  # forcée côté serveur (TenantMixin)
+    ecrits.add('updated_by')
+    for source, derivee in colonnes_derivees.items():
+        if source in ecrits:
+            ecrits.add(derivee)
+    return ecrits
+
+
+def journaliser_modification(old, new_lead, user, best_effort):
+    """Relecture, chatter, puis les effets secondaires non critiques."""
+    from . import activity
+    from .cadence_plan import sync_relance_activity
+    from .fiche_funnel import _emit_stage_changed
+    from .leads_premier_contact import maybe_set_first_contacted_at
+    from .leads_score import recompute_lead_score
+
+    # CRX25 — l'instance en mémoire peut porter des valeurs PÉRIMÉES
+    # sur les champs NON écrits (une requête concurrente les a changés
+    # entre la lecture et l'écriture) : on relit avant de journaliser,
+    # sinon le chatter annoncerait un changement qui n'a jamais été
+    # persisté — et la réponse renverrait au client un état qui n'est
+    # pas celui de la base.
+    new_lead.refresh_from_db()
+    activity.log_changes(old, new_lead, user)
+    best_effort('relance', sync_relance_activity,
+                new_lead, user)
+    # FG28 — Pose first_contacted_at à la première sortie de NEW.
+    best_effort('premier contact', maybe_set_first_contacted_at,
+                old, new_lead)
+    # QJ6 — Recalcule et persiste le score après chaque mise à jour.
+    best_effort('score', recompute_lead_score, new_lead)
+    # NTCRM12 — édition manuelle de l'étape depuis l'écran lead.
+    best_effort('étape', _emit_stage_changed, new_lead, old.stage,
+                new_lead.stage, user)
+
+
+def reporter_touche_du_patch(old, new_lead, validated_data, quand_rappel, user):
+    """Reporte la prochaine touche quand le PATCH a déplacé le rappel."""
+    from .cadence_plan import reporter_prochaine_touche
+
+    # MRY10 — UN SEUL système de rappel. Le rival historique
+    # (`CallLogPopover`, qui PATCHe `relance_date` seul) reste
+    # fonctionnel : sur un lead à cadence active, ce PATCH est traité
+    # comme un report de la prochaine touche, sinon les deux dates
+    # divergeraient dès le premier appel — exactement ce que
+    # l'invariant de `sync_relance_activity` interdit.
+    # CAD156 — une HEURE saisie reporte la touche même si la date ne
+    # change pas (« toujours jeudi, mais à 18 h »).
+    if quand_rappel is not None or (
+            'relance_date' in validated_data
+            and new_lead.relance_date
+            and new_lead.relance_date != old.relance_date):
+        try:
+            reporter_prochaine_touche(
+                new_lead, user,
+                quand_rappel or new_lead.relance_date)
+        except Exception as exc:
+            _fiches_logger.warning(
+                'ALEA30: report de touche échoué sur le lead #%s — '
+                'PATCH annulé', new_lead.pk, exc_info=True)
+            raise ReportToucheEchoue() from exc
+
+
+def _rappel_subvention_apres_patch(old, new_lead, user):
+    # AGR522 — au passage à « accordé » (approbation préalable FDA), une
+    # étape MANUELLE datée rappelle le délai de 3 mois (interne, hors
+    # gabarit). Best-effort : jamais bloquant pour l'enregistrement.
+    # ACRM45 — et quand le statut QUITTE « accordé », l'étape est
+    # annulée (même point d'entrée, clé stable ``rappel_fda``).
+    accorde = Lead.DossierSubvention.ACCORDE
+    if ((new_lead.dossier_subvention == accorde
+         and (old.dossier_subvention != new_lead.dossier_subvention
+              or old.dossier_subvention_le
+              != new_lead.dossier_subvention_le))
+            or (old.dossier_subvention == accorde
+                and new_lead.dossier_subvention != accorde)):
+        from .cadence_filet import poser_rappel_subvention
+        try:
+            poser_rappel_subvention(new_lead, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _fiches_logger.warning('AGR522: rappel FDA non posé (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _decision_a_plusieurs_apres_patch(old, new_lead, user):
+    # CIQ513 — « Qui décide » noté au téléphone (conjoint/famille,
+    # associé/direction, propriétaire tiers) pose l'étiquette « Décision à
+    # plusieurs » (même effet que les réponses de touche). Idempotent ;
+    # repasser à « seul » ne retire rien. Jamais bloquant.
+    if old.decideur != new_lead.decideur:
+        from .cadence_reponses import poser_decision_a_plusieurs_depuis_decideur
+        try:
+            poser_decision_a_plusieurs_depuis_decideur(
+                new_lead, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _fiches_logger.warning('CIQ513: étiquette non posée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _playbooks_apres_patch(old, new_lead):
+    # AGR525 — la pompe passe au butane sur un agricole déjà contacté :
+    # la tâche FDA apparaît pour les étapes atteintes (idempotent).
+    if (old.pompe_alim_actuelle != new_lead.pompe_alim_actuelle
+            and new_lead.pompe_alim_actuelle == 'butane'):
+        from .fiche_funnel import rattraper_playbooks_pompe
+        try:
+            rattraper_playbooks_pompe(new_lead)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _fiches_logger.warning('AGR525: tâche FDA non générée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+    # CIQ517 — un commercial/industriel déjà contacté passe en MT, en
+    # régularisation 82-21 ou veut revendre : la tâche « raccordement et
+    # autorisations du site » apparaît (idempotent, comme AGR525).
+    if any(getattr(old, champ) != getattr(new_lead, champ)
+           for champ in ('tension_raccordement', 'regularisation_8221',
+                         'objectif_projet')):
+        from .fiche_funnel import rattraper_playbooks_8221
+        try:
+            rattraper_playbooks_8221(new_lead)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _fiches_logger.warning('CIQ517: tâche 82-21 non générée (lead #%s)',
+                                   new_lead.pk, exc_info=True)
+
+
+def _identite_client_apres_patch(old, new_lead, ecrits, user):
+    # QJR590 — une correction d'identité du lead suit sur SA fiche Client
+    # (imprimée sur le PDF) tant que celle-ci n'a pas divergé à la main.
+    # CIQ403 — un client ENTREPRISE suit aussi son identité légale.
+    if ecrits & {'nom', 'prenom', 'email', 'telephone', 'adresse',
+                 'ville', 'societe', 'fonction_contact', 'ice', 'rc',
+                 'if_fiscal', 'adresse_siege', 'tva_recuperable'}:
+        from .clients_identite import synchroniser_identite_client
+        try:
+            synchroniser_identite_client(new_lead, old, user)
+        except Exception:  # noqa: BLE001 — jamais bloquant pour le lead (D-ENF22-BLE001)
+            _fiches_logger.warning(
+                'QJR590: synchronisation client échouée (lead #%s)',
+                new_lead.pk, exc_info=True)
+
+
+def effets_apres_modification(old, new_lead, ecrits, user):
+    """Les effets best-effort joués APRÈS la transaction, dans cet ordre."""
+    _rappel_subvention_apres_patch(old, new_lead, user)
+    _decision_a_plusieurs_apres_patch(old, new_lead, user)
+    _playbooks_apres_patch(old, new_lead)
+    _identite_client_apres_patch(old, new_lead, ecrits, user)
+    # ACVI31 — bascules perdu, opposition, réouverture et responsable.
+    appliquer_bascules_fiche(old, new_lead, user)
+
+
+def journaliser_interaction(lead, user, kind, body, outcome, quand):
+    """FG30 — écrit l'appel / l'e-mail / le WhatsApp au chatter (L5F-050)."""
+    # ALEA30 — l'interaction, le premier contact et le report de la
+    # touche forment UNE transaction : un report en panne n'écrit rien
+    # (avant : chatter écrit puis 500, touche jamais déplacée).
+    from django.db import transaction
+
+    from . import activity
+    from .cadence_plan import reporter_prochaine_touche
+    from .leads_premier_contact import marquer_premier_contact
+    with transaction.atomic():
+        act = activity.creer_activite(
+            lead=lead,
+            company=lead.company,
+            kind=kind,
+            body=body or None,
+            outcome=outcome,
+            user=user,
+        )
+        # FG28/MRY19 — tout contact direct = première prise de contact,
+        # posée par LA source unique. Aucune chaîne d'étape ici.
+        marquer_premier_contact(lead)
+        if quand is not None:
+            try:
+                reporter_prochaine_touche(lead, user, quand)
+            except Exception as exc:
+                _fiches_logger.warning(
+                    'ALEA30: report de touche échoué sur le lead #%s — '
+                    'interaction annulée', lead.pk, exc_info=True)
+                raise ReportToucheEchoue() from exc
+    return act
+
+
+def lead_valider_perdu(serializer, attrs):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : motif de perte."""
+    # MRY22 — MOTIF DE PERTE OBLIGATOIRE. « Perdu sans raison » est la
+    # ligne qui ne sert à personne : elle sort le lead du pipeline sans
+    # rien apprendre, et le KPI « perdus avec motif » (MRY21) ne peut plus
+    # rien dire. Un motif déjà posé sur l'instance suffit (on ne redemande
+    # pas un motif à qui ne fait que re-cocher la case).
+    if attrs.get('perdu') is True:
+        motif = (attrs.get('motif_perte')
+                 or getattr(serializer.instance, 'motif_perte', None) or '')
+        if not str(motif).strip():
+            # ÉTAT (motif déjà posé sur l'instance ?) : 409, le schéma ne
+            # peut pas le dire. ``useLeadDraft`` lit 400 et 409 pareil.
+            raise ConflitEtat(
+                {'motif_perte': ['Motif de perte obligatoire.']})
+
+
+def lead_valider_etape(serializer, attrs, *, undo, confirme_recul):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : changement d'étape."""
+    # Garde funnel côté serveur (aligné sur la règle bulk _bulk_stage_allowed):
+    # en MISE À JOUR, un lead perdu ne change pas d'étape, et un recul dans
+    # l'entonnoir doit être EXPLICITEMENT assumé (Froid = parking, jamais
+    # une régression : _bulk_stage_allowed l'autorise déjà des deux côtés).
+    if serializer.instance is not None and 'stage' in attrs:
+        from .fiche_funnel import _bulk_stage_allowed
+        current = serializer.instance.stage
+        target = attrs['stage']
+        if target != current:
+            # Verrou du lead perdu : il PRÉCÈDE toute échappatoire — ni
+            # ``undo`` ni ``confirme_recul`` ne le déverrouillent.
+            if serializer.instance.perdu:
+                raise ConflitEtat(
+                    {'stage': ['Lead perdu — étape non modifiable.']})
+            if not _bulk_stage_allowed(current, target):
+                # DEUX échappatoires, et deux seulement :
+                # LB39 — l'annulation, validée serveur, du dernier
+                # changement d'étape de ce lead (le toast « Annuler » de
+                # VX95 PATCHait en arrière et se prenait un 400
+                # systématique — l'undo était mort en production) ;
+                # ordre fondateur 2026-08-01 — la confirmation humaine
+                # explicite d'un recul volontaire (le client a montré une
+                # boîte nommant le lead et les deux étapes). Sans l'un des
+                # deux, un recul nu reste un 400 : le refus par défaut est
+                # inchangé, c'est la seule manière d'empêcher un
+                # glisser-déposer maladroit de défaire un pipeline.
+                if not (confirme_recul
+                        or (undo and serializer._undo_of_last_stage_change(current, target))):
+                    raise ConflitEtat(
+                        {'stage': ["On ne recule pas une étape."]})
+            # ACVI9 — le Froid passe par ``parquer_lead`` (voir ``update``),
+            # raison exigée ; annuler un mouvement ne parque pas.
+            from . import stages as stage_mod
+            if target == stage_mod.COLD and not (
+                    undo and serializer._undo_of_last_stage_change(current, target)):
+                from .fiche_funnel import refus_mise_au_froid
+                raison = (serializer.initial_data or {}).get('parc_raison')
+                refus = refus_mise_au_froid(serializer.instance, raison)
+                if refus:
+                    raise ConflitEtat({'parc_raison': [refus]})
+                serializer._parc_raison = raison
+            # L5F-274 — annuler un passage au Froid rend aussi le parcage
+            # d'avant (voir ``update``) ; une sortie ordinaire le garde.
+            serializer._froid_annule = (
+                undo and current == stage_mod.COLD
+                and serializer._undo_of_last_stage_change(current, target))
+
+
+def lead_valider_gps(serializer, attrs):
+    """L5F-018 — règle de ``LeadSerializer.validate`` : GPS jamais écrasé à vide."""
+    # ORDRE FONDATEUR (24/08/2026) — le GPS ne doit JAMAIS être écrasé ni
+    # supplanté par l'adresse. Le Lead Workspace (LW9, draftCore.js) ne
+    # PATCH déjà que les clés réellement modifiées (dirty keys) — éditer
+    # l'adresse seule n'envoie donc jamais gps_lat/gps_lng. Ce garde est
+    # une DÉFENSE EN PROFONDEUR pour tout AUTRE appelant (import, script,
+    # futur écran) : une mise à jour qui n'apporte pas de nouvelles
+    # coordonnées EXPLICITES (vide/nulle) ne doit jamais effacer un GPS
+    # déjà posé sur ce lead.
+    # 08/09/2026 (relevé fondateur) — la garde bloquait AUSSI l'humain :
+    # impossible d'EFFACER un GPS depuis le formulaire alors qu'on peut
+    # le MODIFIER. L'écran envoie ``effacer_gps: true`` quand
+    # l'utilisateur vide explicitement les champs : ce geste-là passe ;
+    # tout autre appelant (import, script, webhook) reste protégé.
+    effacer_gps = bool((serializer.initial_data or {}).get('effacer_gps'))
+    if serializer.instance is not None and not effacer_gps:
+        for gps_field in ('gps_lat', 'gps_lng'):
+            if (gps_field in attrs and attrs[gps_field] in (None, '')
+                    and getattr(serializer.instance, gps_field) is not None):
+                attrs.pop(gps_field)

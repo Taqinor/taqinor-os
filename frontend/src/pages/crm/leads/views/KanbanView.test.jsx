@@ -1,11 +1,14 @@
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import LeadCard from './LeadCard'
 import CallLogPopover from '../../../../features/crm/CallLogPopover'
 import KanbanView from './KanbanView'
-import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, formatMAD } from '../../../../features/crm/stages'
+import { NombresExacts } from '../nombresExacts'
+import { PIPELINE_STAGES, STAGE_LABELS, NEW_STAGE, COLD_STAGE, SIGNED_STAGE, formatMAD,
+  EMPTY_FILTERS } from '../../../../features/crm/stages'
+import { compterVues, filtrerLeads } from '../vuesLeads'
 import { ConfirmProvider } from '../../../../providers/ConfirmProvider'
 import { refusEtape } from '../../../../features/crm/raisonsFroid'
 import reportingApi from '../../../../api/reportingApi'
@@ -13,6 +16,7 @@ import crmApi from '../../../../api/crmApi'
 import { resetProbabilitesEtape } from '../useProbabilitesEtape'
 import { mockMatchMedia } from '../../../../test/matchMedia'
 import paquet from '../../../../../package.json'
+import { exempleContrat } from '../../../../test/fixtures/contractSamples'
 // Contrat PARTAGÉ (AANA66) chargé tel quel depuis le dépôt.
 import contratProbas from '../../../../../../backend/django_core/apps/reporting/contract_samples/probabilites_etape.json'
 
@@ -133,6 +137,43 @@ describe('LeadCard — minuteur premier contact, colonne NEW seulement (QX31)', 
 
   it("aucun minuteur hors de l'étape NEW", () => {
     const { container } = monter(lead({ stage: QUOTE_SENT, date_creation: ilYa(12) }))
+    expect(container.querySelector('.kb-sla')).toBeNull()
+  })
+})
+
+describe('Kanban — liseré des retards lu dans le résumé', () => {
+  it('marque les 30 leads de `ids`, pas seulement les 10 lignes servies', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 31 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const ids = leads.slice(0, 30).map((l) => l.id)
+    const sla = {
+      ...exempleContrat('crm', 'lead_sla_resume'),
+      count: ids.length,
+      ids,
+      results: leads.slice(0, 10).map(({ id, nom, date_creation }) => ({ id, nom, date_creation })),
+    }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
+    expect(container.querySelectorAll('.kb-sla')).toHaveLength(31)
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(30)
+  })
+
+  it('serveur ancien (pas de `ids`) : les leads de `results` sont marqués', () => {
+    const creation = new Date(Date.now() - 48 * 3600000).toISOString()
+    const leads = Array.from({ length: 26 }, (_, i) => lead(
+      { id: i + 1, nom: `Prospect ${i + 1}`, stage: NEW_STAGE, date_creation: creation }))
+    const sla = { count: 25, sla_hours: 24, results: leads.slice(0, 25) }
+    const { container } = render(<KanbanView leads={leads} users={[]} sla={sla} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 21 suivantes' }))
+    expect(container.querySelectorAll('.kb-sla.kb-actionline-danger')).toHaveLength(25)
+  })
+
+  it('délai désactivé (contrat vide) : aucune carte marquée', () => {
+    const { container } = render(<KanbanView
+      leads={[lead({ stage: NEW_STAGE, date_creation: new Date(Date.now() - 48 * 3600000).toISOString() })]}
+      users={[]} sla={exempleContrat('crm', 'lead_sla_resume', 'exemple_vide')} />)
+    expect(container.querySelector('.kb-card')).not.toBeNull()
     expect(container.querySelector('.kb-sla')).toBeNull()
   })
 })
@@ -309,12 +350,13 @@ describe('AERR189 — la fenêtre de relance ouverte depuis le menu ⋯ reste ou
 })
 
 describe('D-CHL5-61 — client qui ne veut plus être contacté : la carte', () => {
-  it('le bouton WhatsApp laisse place à sa raison, « Appeler » reste', () => {
-    const { container, getByRole } = monter(lead({
+  it('la carte le dit en toutes lettres ; le bouton WhatsApp laisse place à sa raison, « Appeler » reste', () => {
+    const { container, getByRole, getByText } = monter(lead({
       telephone: '0612345678', whatsapp: '0612345678', ne_plus_contacter: true }))
     expect(container.querySelector('.kb-quick-wa')).toBeNull()
     expect(getByRole('img', { name: 'Ce client ne veut plus être contacté : pas de message WhatsApp.' })).toBeInTheDocument()
     expect(container.querySelector('.kb-quick-tel')).not.toBeNull()
+    expect(getByText('Ne plus contacter')).toBeInTheDocument()
   })
 })
 
@@ -364,7 +406,17 @@ describe('KanbanView — colonnes et compteurs', () => {
 // page, on donne donc un rectangle à chaque colonne (300 px par étape).
 describe('KanbanView — glisser à la souris', () => {
   const rectOrigine = Element.prototype.getBoundingClientRect
-  afterEach(() => {
+  // Après un glisser, dnd-kit avale encore les clics du document pendant 50 ms :
+  // on attend qu'un clic témoin arrive, sinon le test d'après perd le sien.
+  async function clicsRendus() {
+    const temoin = document.body.appendChild(document.createElement('button'))
+    const recu = vi.fn()
+    temoin.addEventListener('click', recu)
+    await waitFor(() => { fireEvent.click(temoin); expect(recu).toHaveBeenCalled() })
+    temoin.remove()
+  }
+  afterEach(async () => {
+    await clicsRendus()
     Element.prototype.getBoundingClientRect = rectOrigine
     localStorage.clear()
   })
@@ -395,7 +447,7 @@ describe('KanbanView — glisser à la souris', () => {
     fireEvent.mouseMove(document, arrivee)
     await souffle()
     fireEvent.mouseUp(document, arrivee)
-    await souffle()
+    await clicsRendus()
   }
 
   function monterBoard(stage) {
@@ -434,9 +486,6 @@ describe('KanbanView — glisser à la souris', () => {
     const { onChangeStage, fiche } = monterBoard(PIPELINE_STAGES[2])
     await glisser('Delta', 1, { depuisIndex: 2 })
     const dialogue = await screen.findByRole('alertdialog')
-    // dnd-kit avale les clics pendant 50 ms après un glisser : deux souffles de 30 ms.
-    await souffle()
-    await souffle()
     fireEvent.click(within(dialogue).getByRole('button', { name: 'Ramener' }))
     await waitFor(() => expect(onChangeStage).toHaveBeenCalledWith(
       fiche, PIPELINE_STAGES[1], { confirmeRecul: true, parcRaison: undefined }))
@@ -566,32 +615,23 @@ describe('KanbanView — en-tête, repli et clavier', () => {
   const avecDevis = () => [lead({ id: 41, nom: 'Golf', devis: [{ total_ttc: '100000' }] })]
   const colonne = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
 
-  it("l'en-tête ne porte que le repli, le titre, le compteur et le montant : aucune barre d'activité", () => {
+  it("l'en-tête ne porte que le repli, le titre, le compteur et les retards : aucune barre d'activité", () => {
     render(<KanbanView leads={[lead({ id: 42, nom: 'Hotel', devis: [{ total_ttc: '100000' }],
       next_activity: { due_date: '2020-01-01', summary: 'Relancer' } })]} users={[]} />)
     const entete = colonne(QUOTE_SENT).querySelector('header')
-    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-money num'])
+    expect([...entete.children].map((n) => n.className)).toEqual(['kb-col-title-row', 'kb-col-retard'])
     expect([...entete.firstElementChild.children].map((n) => n.tagName)).toEqual(['BUTTON', 'SPAN', 'SPAN'])
   })
 
-  it('une seule rangée « total · Prév. pondéré », à la probabilité SERVIE', async () => {
+  it('sous le titre, aucun montant : ni total de devis ni « Prév. », même table servie', async () => {
     resetProbabilitesEtape()
     reportingApi.getProbabilitesEtape.mockResolvedValue({ data: contratProbas.exemple })
     render(<KanbanView leads={avecDevis()} users={[]} />)
-    const attendu = `${formatMAD(100000)} · Prév. ${formatMAD(40000)}`
-    await waitFor(() => expect(within(colonne(QUOTE_SENT)).getByTitle(/Prévisionnel pondéré à 40 %/).textContent)
-      .toBe(attendu))
-    expect(colonne(QUOTE_SENT).querySelectorAll('header .num')).toHaveLength(1)
-    expect(colonne(PIPELINE_STAGES[0]).textContent).not.toContain('Prév.')
-  })
-
-  it('tant que la table manque, « Prév. — » et le dit au survol', async () => {
-    resetProbabilitesEtape()
-    reportingApi.getProbabilitesEtape.mockRejectedValue(new Error('réseau'))
-    render(<KanbanView leads={avecDevis()} users={[]} />)
-    await waitFor(() => expect(reportingApi.getProbabilitesEtape).toHaveBeenCalled())
-    expect(within(colonne(QUOTE_SENT)).getByTitle('Prévisionnel pondéré indisponible').textContent)
-      .toBe(`${formatMAD(100000)} · Prév. —`)
+    await act(async () => {})
+    const entete = colonne(QUOTE_SENT).querySelector('header')
+    expect(entete.textContent).not.toContain(formatMAD(100000))
+    expect(entete.textContent).not.toMatch(/MAD|Prév\./)
+    expect(within(entete).queryByTitle(/Prévisionnel/)).toBeNull()
   })
 
   it('le board se focalise au clavier, pas les corps de colonne ; une colonne vide ne dit pas « Aucun lead »', () => {
@@ -619,7 +659,6 @@ describe('KanbanView — en-tête, repli et clavier', () => {
     expect(rail.querySelector('.kb-col-rail-label').textContent).toBe(libelle)
     expect(rail.querySelector('.kb-col-count').textContent).toBe('1')
     expect(rail.querySelector('article')).toBeNull()
-    expect(rail.querySelector('.kb-col-money')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: `Déplier la colonne ${libelle}` }))
     cleanup()
     render(<KanbanView leads={avecDevis()} users={[]} />)
@@ -715,35 +754,53 @@ describe('KanbanView — plafond d’affichage', () => {
   }))
   const colonneEtape = () => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[ETAPE]} `) })
   const cartes = () => colonneEtape().querySelectorAll('[data-lead-id]')
-  const totalAffiche = () => colonneEtape().querySelector('.kb-col-money').textContent
 
-  it('40 cartes montées, compteur et montant réels, puis le reste au clic sans rien relire', () => {
+  it('cinq cartes montrées, compteur réel, « Voir les N suivantes » montre le reste sans rien relire', () => {
     const reseau = vi.spyOn(globalThis, 'fetch')
-    render(<KanbanView leads={fiches(81)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('81')
-    expect(colonneEtape().getAttribute('aria-label')).toContain('81 leads')
-    expect(totalAffiche().startsWith(formatMAD(81000))).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (41 restants)' }))
-    expect(cartes()).toHaveLength(80)
-    fireEvent.click(screen.getByRole('button', { name: 'Charger plus (1 restant)' }))
-    expect(cartes()).toHaveLength(81)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(5)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('31')
+    expect(colonneEtape().getAttribute('aria-label')).toContain('31 leads')
+    // N = le nombre de la colonne moins les cartes montrées.
+    fireEvent.click(screen.getByRole('button', { name: 'Voir les 26 suivantes' }))
+    expect(cartes()).toHaveLength(31)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(reseau).not.toHaveBeenCalled()
     reseau.mockRestore()
-  }, 60000)
+  })
 
-  it('à 40 fiches, aucun bouton', () => {
-    render(<KanbanView leads={fiches(40)} users={[]} />)
-    expect(cartes()).toHaveLength(40)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+  it('à 5 fiches aucun bouton ; à 6, « Voir la suivante »', () => {
+    const { unmount } = render(<KanbanView leads={fiches(5)} users={[]} />)
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
+    unmount()
+    render(<KanbanView leads={fiches(6)} users={[]} />)
+    expect(screen.getByRole('button', { name: 'Voir la suivante' })).toBeTruthy()
+  })
+
+  it('fenêtre basse : quatre cartes, N suit', () => {
+    window.matchMedia = (query) => ({
+      matches: query === '(max-height: 800px)',
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    })
+    render(<KanbanView leads={fiches(31)} users={[]} />)
+    expect(cartes()).toHaveLength(4)
+    expect(screen.getByRole('button', { name: 'Voir les 27 suivantes' })).toBeTruthy()
+  })
+
+  it.each(['recent', 'urgence'])('les retards d’abord dans la colonne (tri %s)', (tri) => {
+    const liste = fiches(8).map((l, i) => (i >= 6 ? { ...l, touche_en_retard: true } : l))
+    render(<KanbanView leads={liste} users={[]} tri={tri} />)
+    const montres = [...cartes()].map((c) => c.getAttribute('data-lead-id'))
+    expect(montres.slice(0, 2).sort()).toEqual(['106', '107'])
   })
 
   it('ordre fondateur 2026-08-01 : au doigt tout est monté, sans bouton ni sélecteur d’étape', () => {
     mockMatchMedia(true)
     render(<KanbanView leads={fiches(41)} users={[]} />)
     expect(cartes()).toHaveLength(41)
-    expect(screen.queryByRole('button', { name: /Charger plus/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
   }, 60000)
 
@@ -870,5 +927,118 @@ describe('KanbanView — « Déplacer vers… » dans le menu ⋯ de la carte', 
     await userEvent.click(actions())
     await screen.findByRole('menu')
     expect(screen.queryByRole('menuitem', { name: 'Déplacer vers…' })).toBeNull()
+  })
+})
+
+describe('KanbanView — quatre colonnes et deux bandes « hors de cette liste » (L5F-175)', () => {
+  afterEach(() => { localStorage.clear() })
+  const actives = PIPELINE_STAGES.filter((s) => s !== SIGNED_STAGE && s !== COLD_STAGE)
+  const enRetard = { touche_en_retard: true }
+  const pool = [
+    lead({ id: 1, nom: 'Alpha', stage: actives[0], ...enRetard }),
+    lead({ id: 2, nom: 'Bravo', stage: actives[0] }),
+    lead({ id: 3, nom: 'Charlie', stage: actives[1], next_activity: { state: 'overdue', due_date: '2020-01-01' } }),
+    lead({ id: 4, nom: 'Delta', stage: actives[3], ...enRetard }),
+    lead({ id: 5, nom: 'Echo', stage: SIGNED_STAGE, ...enRetard }),
+    lead({ id: 6, nom: 'Foxtrot', stage: COLD_STAGE }),
+  ]
+  const aTraiter = { ...EMPTY_FILTERS, vue: 'a_traiter' }
+  const monterVue = (filtres = aTraiter) => render(
+    <KanbanView leads={filtrerLeads(pool, filtres, {})} users={[]}
+      poolHorsListe={pool} filtres={filtres} onToggleSelect={vi.fn()} />,
+  )
+  const region = (cle) => screen.getByRole('region', { name: new RegExp(`^Étape ${STAGE_LABELS[cle]} `) })
+  const nombre = (noeud) => Number.parseInt(noeud.textContent, 10)
+
+  it('les quatre colonnes totalisent « À traiter » et leurs retards la vue « En retard »', () => {
+    monterVue()
+    const compte = compterVues(pool, EMPTY_FILTERS, { complet: true })
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-count')), 0))
+      .toBe(compte.a_traiter)
+    expect(actives.reduce((t, cle) => t + nombre(region(cle).querySelector('.kb-col-retard')), 0))
+      .toBe(compte.retard)
+  })
+
+  it('une bande compte ses fiches hors de la liste, s’ouvre d’un clic, sans case à cocher, et se referme', () => {
+    monterVue()
+    const bande = region(SIGNED_STAGE)
+    expect(bande.querySelector('.kb-col-count').textContent).toBe('1')
+    expect(bande.querySelector('article')).toBeNull()
+    const libelle = STAGE_LABELS[SIGNED_STAGE]
+    // Le nom du bouton commence par ce qui est écrit dessus (libellé et nombre).
+    const bouton = screen.getByRole('button', { name: `${libelle} 1, hors de cette liste, ouvrir` })
+    expect(bouton.textContent).toBe(`${libelle} 1`)
+    fireEvent.click(bouton)
+    expect(within(region(SIGNED_STAGE)).getByText('Echo')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-check-hit')).toBeNull()
+    expect(region(actives[0]).querySelector('.kb-check-hit')).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: `Replier la colonne ${libelle}` }))
+    expect(region(SIGNED_STAGE).querySelector('article')).toBeNull()
+  })
+
+  it('liste entière (sans vue d’urgence) : six colonnes, aucune bande', () => {
+    monterVue(EMPTY_FILTERS)
+    expect(screen.queryByRole('button', { name: /hors de cette liste/ })).toBeNull()
+    expect(within(region(COLD_STAGE)).getByText('Foxtrot')).toBeInTheDocument()
+    expect(region(SIGNED_STAGE).querySelector('.kb-col-retard')).toBeNull()
+  })
+})
+
+const PARTIE = /La liste n’est pas entièrement lue/
+const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExacts.Provider>
+
+describe('KanbanView — liste lue en partie', () => {
+  it('sans aucun résultat : jamais « Aucun lead »', () => {
+    render(partielle(<KanbanView leads={[]} totalLeads={0} />))
+    expect(screen.getByText('Rien parmi les leads déjà lus')).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/Aucun lead|créez votre premier/i)
+  })
+
+  it('une colonne sans carte ne se dit jamais vide : elle dit que la lecture continue', () => {
+    render(partielle(<KanbanView leads={[{ id: 1, nom: 'Seul', stage: NEW_STAGE, devis: [] }]} users={[]} totalLeads={1} />))
+    expect(screen.queryByText('Déposer un lead ici')).toBeNull()
+    expect(screen.getAllByText('Lecture en cours…').length).toBeGreaterThan(0)
+    // Aucun nombre ni « en retard » affirmé sur une liste lue en partie.
+    expect(document.querySelector('.kb-col-count')).toBeNull()
+    expect(document.querySelector('.kb-col-retard')).toBeNull()
+  })
+
+  it('liste entièrement lue : la colonne vide redevient une cible de dépôt', () => {
+    render(<KanbanView leads={[{ id: 1, nom: 'Seul', stage: NEW_STAGE, devis: [] }]} users={[]} totalLeads={1} />)
+    expect(screen.getAllByText('Déposer un lead ici').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Lecture en cours…')).toBeNull()
+  })
+})
+
+describe('KanbanView — un rappel manuel dépassé est un retard', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-28T11:00:00Z')) })
+  afterEach(() => { vi.useRealTimers(); localStorage.clear() })
+
+  it('la carte le dit avec sa date et la colonne le compte', () => {
+    render(
+      <ConfirmProvider>
+        <KanbanView
+          leads={[{ id: 1, nom: 'Vieux', stage: NEW_STAGE, relance_date: '2026-12-07', devis: [] }]}
+          onOpenLead={vi.fn()} onUpdateLead={vi.fn()}
+        />
+      </ConfirmProvider>,
+    )
+    // L'action d'abord, en entier ; la date ensuite, en court.
+    expect(document.querySelector('.kb-quoi-retard').textContent).toBe('Premier appelEn retard · 7 déc.')
+    expect(document.querySelector('.kb-col-retard')).toHaveTextContent('1 en retard')
+  })
+
+  it('avec un nombre de jours servi, la carte garde la date à côté de la pastille', () => {
+    render(
+      <ConfirmProvider>
+        <KanbanView
+          leads={[{ id: 1, nom: 'Vieux', stage: NEW_STAGE, relance_date: '2026-12-07', jours_ouvres_retard: 15, devis: [] }]}
+          onOpenLead={vi.fn()} onUpdateLead={vi.fn()}
+        />
+      </ConfirmProvider>,
+    )
+    const quoi = document.querySelector('.kb-quoi-retard')
+    expect(quoi).toHaveTextContent('15 j')
+    expect(quoi).toHaveTextContent('Premier appelEn retard · 7 déc.')
   })
 })

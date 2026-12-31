@@ -11,7 +11,7 @@
 .form-error { color: #dc2626; font-size: 0.85rem; margin: 4px 0 0; }
 
 /* ===== migrated from src/pages/crm/leads/bulkactionbar.css (P67) ===== */
-/* Barre d'actions en masse — collante sous le filtre, surface tokenisée pour
+/* Barre d'actions en masse — à la place des filtres, surface tokenisée pour
    que les primitifs Button rendent correctement en thème clair comme sombre. */
 .bulk-bar {
   display: flex;
@@ -71,3 +71,27 @@
   }
 }
 
+
+/* La sélection prend la place de la rangée des filtres, à la même hauteur
+   (44 px) : le tableau ne saute pas et aucune ligne n'est recouverte. Au
+   téléphone elle reste en haut de l'écran pendant qu'on coche plus bas. */
+.lp-page :is(.lp-controlbar, .lp-facet-row, .lp-vues-tel)[hidden] { display: none; }
+.lp-page .lp-selection { margin: 0 0 var(--entre-pieces); }
+.lp-page .lp-selection .bulk-bar { margin: 0; min-height: 44px; padding-block: 5px; }
+@media (max-width: 768px) {
+  .lp-page .lp-selection {
+    position: sticky;
+    top: 0;
+    z-index: var(--z-sticky, 1100);
+    margin-top: 12px;
+  }
+}
+/* Au téléphone, la sélection tient sur deux lignes : le compte et « Annuler »,
+   puis les gestes les plus fréquents et « ⋯ ». Tout se touche sur 44 px. */
+@media (max-width: 768px) {
+  .lp-page .lp-selection .bulk-bar { gap: 4px; padding-inline: 10px; }
+  .lp-page .lp-selection .bulk-bar-count { flex: 1; min-width: 0; white-space: normal; }
+  .lp-page .lp-selection .bulk-bar-clear { min-height: 44px; }
+  .lp-page .lp-selection .bulk-bar-actions button { min-width: 44px; }
+  .bulk-menu [role="menuitem"] { min-height: 44px; }
+}

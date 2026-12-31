@@ -126,6 +126,13 @@ class DevisPdfActionsMixin:
         motif = refus_devis_final(devis) if pdf_options.get('devis_final') else None
         if motif:
             return _reponse_refus_devis_final(motif)
+        # L93G-22 — une annexe que ce document ne porte jamais : refusée en le disant.
+        from ..quote_engine.options_pdf import refus_annexe_technique
+        from ..quote_engine.residential.renderer import is_residential
+        motif = refus_annexe_technique(devis, pdf_options, is_residential)
+        if motif:
+            return Response({'detail': motif, 'field': 'include_annexe_technique'},
+                            status=status.HTTP_409_CONFLICT)
         # R1-02/R1-03 — la demande est consignée AVANT la mise en file (une
         # tâche exécutée sur-le-champ la clôt donc toujours APRÈS) ; elle
         # devient la dernière demande, ce qui efface aussi l'échec consigné

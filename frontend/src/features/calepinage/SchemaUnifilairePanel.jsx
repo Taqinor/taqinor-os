@@ -281,6 +281,7 @@ function Coffret({ titre, boite, onOuvrir, cleCible }) {
         const decal = (nom.length - 1) * 14
         return (
           <g key={o.clef}>
+            {o.calibre && <title>{`${o.nom} : ${o.calibre}`}</title>}
             <rect x={x + 12} y={oy} width={l - 24} height="56" rx="11" className="csch-organe" />
             <g transform={`translate(${x + 20} ${oy + 16})`} className="csch-picto">{PICTOS[o.picto]}</g>
             <text x={x + 54} y={oy + 20} className="csch-t14">

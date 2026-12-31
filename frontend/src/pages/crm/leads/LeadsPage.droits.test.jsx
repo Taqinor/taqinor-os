@@ -68,9 +68,13 @@ async function menuPerdu() {
 const pickers = () => screen.findAllByTitle('Assigner un responsable', {}, { timeout: 10000 })
 
 beforeEach(() => {
+  // L5F-169 — « Actions » et « Priorité » sont des colonnes au choix : tout montré ici.
+  localStorage.setItem('taqinor.leads.columns.v2.columnPrefs', JSON.stringify({
+    order: [], pinned: {}, widths: {}, hidden: {},
+  }))
   crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: LEADS, next: null } })
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); localStorage.clear() })
 
 describe('LeadsPage — droits métier (ADRG152)', () => {
   it("Commercial : Responsable inerte, « Marquer perdu » offert", async () => {

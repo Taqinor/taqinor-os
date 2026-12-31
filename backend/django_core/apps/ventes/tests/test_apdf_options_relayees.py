@@ -162,3 +162,25 @@ class DevisFinalSansVisiteTests(TestCase):
             resp = self.api.post(self.url + 'generer-pdf/', {'pdf_mode': 'full'},
                                  format='json')
         self.assertEqual(resp.status_code, 202, resp.content[:300])
+
+    def test_l93g22_annexe_que_le_document_ne_porte_pas_refusee_en_le_disant(self):
+        def demander(mode, **options):
+            self.devis.mode_installation = mode
+            self.devis.save(update_fields=['mode_installation'])
+            with mock.patch('apps.ventes.tasks.task_generate_devis_pdf.delay') as tache:
+                tache.return_value.id = 'x'
+                resp = self.api.post(self.url + 'generer-pdf/', options, format='json')
+            self.assertEqual(tache.called, resp.status_code == 202)
+            return resp
+        for mode, options, dit in (
+                ('residentiel', {}, 'sans étude'),
+                ('residentiel', {'pdf_mode': 'onepage'}, 'format une page'),
+                ('industriel', {'include_etude': True}, 'devis résidentiel')):
+            with self.subTest(mode=mode, options=options):
+                resp = demander(mode, include_annexe_technique=True, **options)
+                self.assertEqual(resp.status_code, 409, resp.content[:300])
+                self.assertEqual(resp.data['field'], 'include_annexe_technique')
+                self.assertIn(dit, resp.data['detail'])
+        for options in ({'include_annexe_technique': True, 'include_etude': True},
+                        {'include_annexe_technique': False}, {}):
+            self.assertEqual(demander('residentiel', **options).status_code, 202, options)

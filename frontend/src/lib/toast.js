@@ -139,9 +139,12 @@ export function toastWithUndo({
   onCommit,
   duration = 6000,
   undoLabel = 'Annuler',
+  // Habillage propre à un écran (options sonner : classe, position…).
+  presentation,
 } = {}) {
   let undone = false
   const id = toast.success(message, {
+    ...presentation,
     description,
     duration,
     action: {
