@@ -1,6 +1,7 @@
 // Nouveau fichier car : le choix des gestes de la ligne est un module neuf, sans essai existant.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, within, cleanup, waitFor } from '@testing-library/react'
+import crmApi from '../../../api/crmApi'
 import { MemoryRouter } from 'react-router-dom'
 import { gestesDeLigne } from './gestesLigne'
 import LigneSuivi from './LigneSuivi'
@@ -31,7 +32,7 @@ const gestes = { onFait: vi.fn(), onSauter: vi.fn(), onReporter: vi.fn(), onOuvr
 const monter = (etape = {}, props = {}) => render(
   <MemoryRouter><ul><LigneSuivi etape={{ ...ETAPE, ...etape }} {...gestes} {...props} /></ul></MemoryRouter>,
 )
-afterEach(() => { window.localStorage.clear() })
+afterEach(() => { window.localStorage.clear(); vi.restoreAllMocks(); Object.values(gestes).forEach((f) => f.mockClear()) })
 
 describe('LigneSuivi — les gestes', () => {
   it('quatre gestes et « ⋯ », sans survol nécessaire', () => {
@@ -110,7 +111,7 @@ const etapeDeType = (id, canal) => {
   const { cles, libelles, cadences } = PARCOURS.etapes.find((t) => t.id === id).reconnaissance
   return {
     cle: cles?.[0], libelle: libelles?.[0] ?? 'Étape de test', cadence: cadences?.[0] ?? 'autre', canal,
-    lead_whatsapp: '+212500000001',
+    lead_whatsapp: '+212500000001', lead: 30,
   }
 }
 // Ce que l'écran montre : les quatre colonnes (null : vide) puis les boutons de « ⋯ ».
@@ -130,22 +131,78 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
     expect(new Set(CAS.map(([id]) => id))).toEqual(new Set(PARCOURS.etapes.map((t) => t.id)))
   })
 
-  it.each(CAS)('%s (%s) : les mêmes gestes à l’heure et très en retard', (id, canal, colonnes, menu) => {
+  // L5S-291 — à l'heure : « Noter » et « Confier » sous « ⋯ ». En vieux retard (5 jours ouvrés, D-SUIVI-8) :
+  // « Confier » prend la 3e colonne, le geste qu'il remplace passe en tête du menu, le premier geste et
+  // « Reporter » ne bougent pas. Rouge si l'un des deux gestes du cahier manque.
+  it.each(CAS)('L5S-291 %s (%s) : la ligne à l’heure, puis en vieux retard', (id, canal, colonnes, menu) => {
     const etape = etapeDeType(id, canal)
     expect(typeEtape(etape).id).toBe(id)
-    expect(aLEcran(etape)).toEqual({ colonnes, menu })
-    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 12 })).toEqual({ colonnes, menu })
+    const aLHeure = { colonnes, menu: [...menu, 'Noter', 'Confier'] }
+    expect(aLEcran(etape)).toEqual(aLHeure)
+    // Quatre jours ouvrés : sous le seuil, rien ne bouge.
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 })).toEqual(aLHeure)
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
+      colonnes: [colonnes[0], colonnes[1], 'Confier', 'Reporter'],
+      menu: [...(colonnes[2] ? [colonnes[2]] : []), ...menu, 'Noter'],
+    })
   })
 
-  it('un appel de décision très en retard : « Classer le dossier » monte sur la ligne', () => {
+  it('L5S-291 un appel de décision en vieux retard : « Classer le dossier » et « Confier » montent sur la ligne', () => {
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
-      colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'], menu: ['Sauter', 'Classer le dossier'],
+      colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'],
+      menu: ['Sauter', 'Noter', 'Confier', 'Classer le dossier'],
     })
-    // Quatre jours : sous le seuil, rien ne bouge.
-    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 }).colonnes).toEqual(['Appeler', 'Pas joint', 'Client joint', 'Reporter'])
-    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 12 })).toEqual({
-      colonnes: ['Appeler', 'Classer le dossier', 'Client joint', 'Reporter'], menu: ['Pas joint', 'Sauter'],
+    expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
+      colonnes: ['Appeler', 'Classer le dossier', 'Confier', 'Reporter'],
+      menu: ['Pas joint', 'Client joint', 'Sauter', 'Noter'],
     })
+  })
+
+  it('L5S-291 l’exemple de la prise en main n’a pas de fiche : ni « Noter » ni « Confier »', () => {
+    expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), exemple: true }).menu).toEqual(['Sauter'])
+  })
+})
+
+describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la fiche', () => {
+  const ouvrirGeste = (nom) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
+    fireEvent.click(screen.getByRole('button', { name: nom }))
+  }
+
+  it('« Noter » : la note part sur la fiche, l’étape n’est pas touchée', async () => {
+    const noter = vi.spyOn(crmApi, 'noterLead').mockResolvedValue({ data: {} })
+    monter()
+    ouvrirGeste('Noter')
+    const bouton = screen.getByRole('button', { name: 'Écrire la note' })
+    expect(bouton).toBeDisabled()
+    fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: ' Rappeler après 18 h ' } })
+    fireEvent.click(bouton)
+    await waitFor(() => expect(noter).toHaveBeenCalledWith(30, 'Rappeler après 18 h'))
+    await waitFor(() => expect(screen.queryByTestId('panneau-noter')).not.toBeInTheDocument())
+    expect(gestes.onFait).not.toHaveBeenCalled()
+    expect(gestes.onSauter).not.toHaveBeenCalled()
+  })
+
+  it('« Confier » demande à qui, puis passe la fiche ; un refus se lit sous le champ et rien ne se ferme', async () => {
+    vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [{ id: 12, nom: 'Collègue Un' }, { id: 13, nom: 'Collègue Deux' }] })
+    const patch = vi.spyOn(crmApi, 'updateLead')
+      .mockRejectedValueOnce({ response: { status: 403, data: { detail: 'Seul le responsable réaffecte une fiche.' } } })
+      .mockResolvedValueOnce({ data: {} })
+    const onLeadEcrit = vi.fn()
+    monter({}, { onLeadEcrit })
+    ouvrirGeste('Confier')
+    const bouton = screen.getByRole('button', { name: 'Confier la fiche' })
+    expect(bouton).toBeDisabled()
+    await screen.findByRole('option', { name: 'Collègue Deux' })
+    fireEvent.change(screen.getByLabelText('À qui confier cette fiche ?'), { target: { value: '13' } })
+    fireEvent.click(bouton)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Seul le responsable réaffecte une fiche.')
+    expect(screen.getByTestId('panneau-confier')).toBeInTheDocument()
+    expect(onLeadEcrit).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('À qui confier cette fiche ?'), { target: { value: '13' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Confier la fiche' }))
+    await waitFor(() => expect(onLeadEcrit).toHaveBeenCalledTimes(1))
+    expect(patch).toHaveBeenLastCalledWith(30, { owner: 13 })
   })
 })

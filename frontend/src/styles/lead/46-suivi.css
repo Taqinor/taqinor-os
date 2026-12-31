@@ -566,6 +566,9 @@ span.cs-action__forme::before { content: none; }
 .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
 @media (hover: hover) { .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
+/* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
+.cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }
+.cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
 }

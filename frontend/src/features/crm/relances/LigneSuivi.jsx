@@ -9,6 +9,7 @@ import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
 import { MarqueSuivi } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
+import NoterConfier from './NoterConfier'
 import { CANAL_LABELS } from './libellesSuivi'
 import {
   PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
@@ -89,6 +90,9 @@ function catalogue(etape, type, props) {
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
     passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
+    // L5S-291 — deux gestes sur la FICHE, offerts dès que l'étape en porte une (jamais sur l'exemple).
+    noter: etape.lead && !etape.exemple ? { libelle: table.noter } : null,
+    confier: etape.lead && !etape.exemple ? { libelle: table.confier } : null,
   }
 }
 
@@ -106,6 +110,8 @@ export default function LigneSuivi(props) {
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
   const [montage, setMontage] = useState(0)
+  // L5S-291 — « Noter » ou « Confier » : un panneau sous la ligne, sans la déplier.
+  const [hors, setHors] = useState(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
   const focusRef = useRef(false)
@@ -176,7 +182,8 @@ export default function LigneSuivi(props) {
       // Sans numéro, la ligne s'ouvre et dit pourquoi.
       if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
       else ouvrir()
-    } else if (code === 'email') ouvrirPanneau([offre.email.libelle])
+    } else if (code === 'noter' || code === 'confier') setHors(code)
+    else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
     else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
@@ -241,6 +248,12 @@ export default function LigneSuivi(props) {
         {!actif && suiteTraitee}
       </div>
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
+      {hors && actif && (
+        <NoterConfier
+          key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
+          onFerme={() => setHors(null)} onConfie={props.onLeadEcrit}
+        />
+      )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
         <ul className="cs-ligne__dessous" data-dessous ref={dessous} tabIndex={-1}>
