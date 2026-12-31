@@ -175,14 +175,13 @@ export default function BarreLeads({
 
   const menuSecondaire = (
     <DropdownMenu open={menuPlus} onOpenChange={setMenuPlus}>
-      {/* Hors du bouton : son nom reste le même, le nombre est lu en description. */}
-      {doublonsCount > 0 && (
-        <span id="lp-doublons-compte" className="sr-only">Groupes de doublons détectés : {doublonsCount}</span>
-      )}
       <DropdownMenuTrigger asChild>
         <Button
-          variant="outline" title="Autres actions de la liste" aria-label="Autres actions de la liste"
-          aria-describedby={doublonsCount > 0 ? 'lp-doublons-compte' : undefined}
+          variant="outline" title="Autres actions de la liste"
+          // LB34 / WCAG 2.5.3 — le nombre affiché dans le bouton fait partie de son nom.
+          aria-label={doublonsCount > 0
+            ? `Autres actions de la liste — groupes de doublons détectés : ${doublonsCount}`
+            : 'Autres actions de la liste'}
         >
           <MoreHorizontal />
           {doublonsCount > 0 && (
