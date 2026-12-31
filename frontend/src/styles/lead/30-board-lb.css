@@ -1351,7 +1351,7 @@
   }
   .lp-page.crm-jetons[data-view="kanban"] .lp-view-area {
     margin-top: 0;
-    padding-top: 0;
+    padding-block: 0;
   }
   .lp-page.crm-jetons[data-view="kanban"] .kb-board { padding-top: 0; }
   .lp-page.crm-jetons[data-view="kanban"] .kb-col-header { top: 0; }
