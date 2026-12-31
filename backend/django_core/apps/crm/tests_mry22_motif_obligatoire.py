@@ -57,6 +57,44 @@ class _Base(TestCase):
 class FicheTests(_Base):
     slug = 'mry22-fiche'
 
+    def test_froid_sans_contact_refuse_en_clair_sous_le_champ(self):
+        """L5F-308 — mettre au Froid un lead jamais contacté : le 409 est
+        rattaché au champ ``parc_raison``, dit ce qui manque et quoi faire,
+        sans le mot du code (« parcage », « touche »). Une raison qui ne
+        demande pas de contact passe ; un contact noté lève le refus."""
+        from apps.crm import stages
+        from apps.crm.models import LeadActivity
+
+        url = f'/api/django/crm/leads/{self.lead.pk}/'
+        froid = {'stage': stages.COLD, 'parc_raison': 'budget'}
+        refus = self.api.patch(url, froid, format='json')
+        self.assertEqual(refus.status_code, 409, refus.data)
+        message = (
+            "Ce lead n'a encore jamais été contacté : il ne peut pas passer "
+            "au Froid pour cette raison. Notez d'abord un premier contact "
+            "(appel, WhatsApp ou e-mail), ou choisissez une raison qui ne "
+            "demande pas de contact : Faux numéro, Doublon ou Fiche de test.")
+        # Sous le champ (``parc_raison``) ; ``detail`` répète la même phrase.
+        self.assertEqual(refus.json()['parc_raison'], [message])
+        self.assertEqual(refus.json()['detail'], message)
+        for mot in ('parcage', 'touche'):
+            self.assertNotIn(mot, refus.json()['parc_raison'][0])
+        self.lead.refresh_from_db()
+        self.assertNotEqual(self.lead.stage, stages.COLD)
+        # « Quoi faire », première voie : noter un premier contact.
+        LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, body='Appel.')
+        self.assertEqual(
+            self.api.patch(url, froid, format='json').status_code, 200)
+        # Seconde voie : une raison qui ne demande pas de contact.
+        autre = Lead.objects.create(
+            company=self.company, nom='Jamais appelé', owner=self.acteur)
+        passe = self.api.patch(
+            f'/api/django/crm/leads/{autre.pk}/',
+            {'stage': stages.COLD, 'parc_raison': 'doublon'}, format='json')
+        self.assertEqual(passe.status_code, 200, passe.data)
+
     def test_patch_sans_motif_refuse(self):
         resp = self.api.patch(
             f'/api/django/crm/leads/{self.lead.pk}/',

@@ -678,17 +678,35 @@ def manque_au_parcage(lead, raison, exiger_touche=True, *, appel_en_plus=False,
     return None
 
 
-def _refus_parcage(lead, raison, exiger_touche):
-    """Le message du refus de ce parcage, ou ``None``."""
+def _refus_parcage(lead, raison, exiger_touche, sans_touche=None):
+    """Le message du refus de ce parcage, ou ``None``. ``sans_touche`` : la
+    phrase à rendre pour un lead jamais contacté (L5F-308, geste à l'écran)."""
     manque = manque_au_parcage(lead, raison, exiger_touche)
     if manque is None:
         return None
     trouves, exiges = manque
     if not exiges:
-        return 'aucun parcage à 0 touche'
+        return sans_touche or 'aucun parcage à 0 touche'
     pluriel = 's' if exiges > 1 else ''
     return (f'injoignable exige {exiges} appel{pluriel} tracé{pluriel} '
             f'({trouves} trouvé{"s" if trouves > 1 else ""})')
+
+
+def refus_lead_jamais_contacte():
+    """L5F-308 — le refus d'une mise au Froid sans aucun contact noté, écrit
+    pour la personne qui fait le geste : ce qui manque et quoi faire. Les
+    raisons qui ne demandent pas de contact sont nommées par leur libellé
+    (``Lead.ParcRaison``), jamais recopiées ici."""
+    libelles = dict(Lead.ParcRaison.choices)
+    sans_contact = [libelles[code] for code in Lead.ParcRaison.values
+                    if code in RAISONS_SANS_TOUCHE]
+    choix = ' ou '.join(filter(None, [
+        ', '.join(sans_contact[:-1]), sans_contact[-1]]))
+    return (
+        "Ce lead n'a encore jamais été contacté : il ne peut pas passer au "
+        "Froid pour cette raison. Notez d'abord un premier contact (appel, "
+        "WhatsApp ou e-mail), ou choisissez une raison qui ne demande pas de "
+        f"contact : {choix}.")
 
 
 def refus_mise_au_froid(lead, raison):
@@ -696,7 +714,7 @@ def refus_mise_au_froid(lead, raison):
     raison est obligatoire, codes Nurture ou Archive (standby : pas de Froid)."""
     if ETAT_PAR_RAISON.get(raison) not in ('nurture', 'archive'):
         return 'Raison de mise au Froid obligatoire.'
-    return _refus_parcage(lead, raison, True)
+    return _refus_parcage(lead, raison, True, refus_lead_jamais_contacte())
 
 
 def _ligne_de_mise_au_froid(lead, raison):
