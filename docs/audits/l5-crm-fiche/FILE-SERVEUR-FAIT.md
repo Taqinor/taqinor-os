@@ -26,5 +26,4 @@ n'est posée pour lui. À retirer quand ces trois fichiers auront réorienté le
 
 ## Lot « finir la liste des leads » (31/12/2026)
 
-- [x] L5F-301 — les libellés des raisons de mise au Froid, serveur et écran, sont comparés en CI par `scripts/check_raisons_froid.py` : aucune garde de la même famille ne lit à la fois `apps/crm/models.py` et `frontend/src/features/crm/raisonsFroid.js`.
-- [x] L5F-301 (son test) — Nouveau fichier car : `scripts/tests/test_check_raisons_froid.py` prouve que la garde rougit sur un libellé modifié d'un seul côté, et aucun module de test existant ne porte sur ce script neuf.
+- [x] L5F-301 — les libellés des raisons de mise au Froid, serveur et écran, sont comparés en CI par `scripts/check_raisons_froid.py` : aucune garde de la même famille ne lit à la fois `apps/crm/models.py` et `frontend/src/features/crm/raisonsFroid.js`. Nouveau fichier car : `scripts/tests/test_check_raisons_froid.py` prouve que la garde rougit sur un libellé modifié d'un seul côté, et aucun module de test existant ne porte sur ce script neuf.
