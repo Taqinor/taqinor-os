@@ -166,3 +166,11 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
   demandées : « L5 suivi — serveur 3b » (finir `suivi/groupe3b`) et « L5 suivi — écran groupe 5 » (L5S-279 à 287 puis
   L5S-288) ; aucune ne pousse sans feu vert. Vérificateur opus lancé sur les deux points à trancher du serveur 3b
   (refus 400, L5S-274) : `VERDICTS-SERVEUR-3B.md`. Cahier : 290 tâches (L5S-288 thème sombre, 289 annuler, 290 rappel manuel), 105 cochées.
+- 31/12, verdicts du vérificateur opus sur le serveur 3b (lecture seule, tests lus et non joués ; lot cd0034f616 contre
+  main 47fd109476) : **refus 400 de `depuis`, `limite`, `curseur`, `compte` : GARDER les quatre** (`depuis` exigé par
+  L5S-076 ; `curseur` et `compte` ignorés donneraient doublons ou toute la file ; `limite` 1 à 200 publiée ; aucun
+  appelant cassé trouvé dans le dépôt ; `core/parametres_requete.py` refuse déjà le hors-schéma en CI). Réserve : le
+  contrat `relance_etape_v2.json` a été écrit par le lot lui-même. **L5S-274 : CONFORME** (L5S-062, EX-04, maquette ;
+  `file_suivi.py::annoter_reponses`, `tests_cockpit_file.py:784` et `:789`). Reste non tranché par les documents, non
+  bloquant : première étape close par « Joint », la seconde quitte quand même « Le client nous attend » (comme main) :
+  question à poser à Reda au prochain lot de questions, recommandation « elle quitte le groupe ».
