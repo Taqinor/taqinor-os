@@ -119,7 +119,8 @@ Réponse déjà reçue le 29/12 : « Oui, les 9 aussi » (D-SUIVI-17).
   `leads/LeadsPage.parcours.test.jsx` (instable sous charge).
 
 **Coût et outils**
-- Dernier coût mesuré (après la PR 1804) : 272 $, dont orchestrateur 106 $ ; contexte moyen de l'orchestrateur 239k :
+- Coût mesuré le 31/12 pour toute la session : 311 $ au tarif API (orchestrateur 139 $, 47 agents 172 $ ; opus 125 $,
+  sonnet 39 $, fable 8 $), sessions cloud NON comptées ; contexte moyen de l'orchestrateur 243k, pic 366k :
   c'est lui le poste lourd, d'où cette session neuve. Mesurer par
   `python .claude/skills/go-deep/outils/cout_session.py <dossier du projet de la session>`, lancé depuis un dossier du
   dépôt qui contient le script.
