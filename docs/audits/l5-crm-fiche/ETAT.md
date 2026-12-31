@@ -1,6 +1,22 @@
 # L5 CRM partie 1 — fiche du lead et liste des leads — ÉTAT
 
-## REPRENDRE ICI (28/12/2026, 21:40 UTC — arrêt sur consigne de Reda, quota de la semaine à 99 %)
+## REPRENDRE ICI (31/12/2026, 21:55 UTC — campagne relancée par Reda)
+
+- Worktree des notes : `C:/dev/taqinor-os/.claude/worktrees/l5-crm-fiche-notes` (l'ancien `loving-mclaren-fe7288` n'existe plus).
+- État vérifié à 21:30 UTC : `main` = `47fd109476` ; la PR 1813 n'est PAS déployée (le serveur sert `d95807cef1`) ; aucune
+  PR de campagne ouverte ; les deux sessions cloud sont arrêtées proprement ; l'aiguilleur
+  (`local_2dca6334-…`) dort depuis le 30/12 (quota) ; la règle « une seule PR en CI » n'est écrite que dans la mémoire de
+  session (`sessions/2026-12-27-l5-acceleration-suivi.md`), pas dans le dépôt.
+- Les cinq questions de `PASSATION.md` §3 ont leur réponse : voir `lots/LOT-LISTE-FIN.md` (thème sombre partout, donc le
+  suivi doit suivre ; objection de prix gardée ; L5F-300 : garder les points, corriger le mot ; L5F-307 : liste au
+  téléphone ; finir la liste d'abord).
+- **Lot en cours : `lots/LOT-LISTE-FIN.md`** (branches `l5-crm-fiche/liste-fin-serveur` sans PR et
+  `l5-crm-fiche/liste-fin`, la seule qui aura une PR). Les nocturnes `release-verify` des 29, 30 et 31/12 sur
+  `47fd109476` sont rouges : lecture dans `C:/dev/taqinor-pile-revue/preuves-crm-fiche/nocturne-3112-leads.md`.
+- À dire à la session suivi : rendre `/crm/relances` sombre en thème sombre (décision 1).
+- Ensuite : la fiche du lead, maquette montrée à Reda avant tout code d'écran.
+
+## Section précédente (28/12/2026, 21:40 UTC — arrêt sur consigne de Reda, quota de la semaine à 99 %)
 
 Consigne de Reda (28/12, 21:32 UTC) : plus aucune nouvelle tâche, tout sauvegarder, fusionner le plus possible, une seule et dernière PR par session.
 
