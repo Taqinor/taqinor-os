@@ -56,9 +56,8 @@ export const LIST_COLUMNS = [
     width: 86, classeEntete: 'm-hide lv-dte', Cellule: CelluleFacture,
   },
   {
-    // Décision du fondateur : hors des colonnes par défaut tant que la liste
-    // ne sert pas la date ; « Colonnes » permet de l'ajouter.
-    id: 'dernier_contact', header: 'Dernier contact', width: 108, masqueeParDefaut: true,
+    // L5F-298 — montrée d'emblée ; un choix de colonnes enregistré la garde masquée.
+    id: 'dernier_contact', header: 'Dernier contact', width: 108,
     classeEntete: 'm-hide lv-dte', Cellule: CelluleDernierContact,
   },
   {
