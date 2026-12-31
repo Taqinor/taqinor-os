@@ -13,6 +13,7 @@ import {
   PIPELINE_STAGES, STAGE_LABELS, COLD_STAGE, CONVERSION_STAGE, EMPTY_FILTERS, CANAL_LABELS,
 } from '../../../features/crm/stages'
 import { RAISONS_FROID } from '../../../features/crm/raisonsFroid'
+import { DUREE_ANNULER_MS } from '../../../features/crm/signesListe/annulerEtape'
 import {
   LISTE, lead, LEADS, PERMISSIONS, monter, attendreLead, attendreCarte,
   VUE_LISTE_, barreMasse, coche, colonne, installerCadreLeadsPage,
@@ -453,6 +454,91 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
   })
 })
 
+// L5F-306 — après un déplacement en masse, « Annuler » remet chaque fiche à SON étape d'avant.
+describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
+  const [E1, E2, E3] = PIPELINE_STAGES
+  const ecrits = () => crmApi.updateLead.mock.calls
+  const annulerDe = async (message) => userEvent.click(
+    within((await screen.findByText(message)).closest('li')).getByRole('button', { name: 'Annuler' }))
+  const dialogue = () => screen.findByRole('alertdialog')
+  // La file des toasts est globale : chaque cas la vide.
+  afterEach(() => { toast.dismiss(); crmApi.updateLead.mockReset(); crmApi.bulkLeads.mockReset() })
+
+  const deplacer = async (etape, leads, sautes = []) => {
+    sessionStorage.setItem('taqinor.leads.filters', JSON.stringify(EMPTY_FILTERS))
+    servir(...leads)
+    crmApi.getLead.mockImplementation(async (id) => ({ data: leads[id - 1] }))
+    crmApi.updateLead.mockImplementation(async (id, corps) => ({ data: { ...leads[id - 1], stage: corps.stage } }))
+    crmApi.bulkLeads.mockResolvedValue({ data: {
+      updated: leads.length - sautes.length, unchanged: 0,
+      skipped: sautes.map((id) => ({ id, nom: leads[id - 1].nom, reason: 'étape déjà atteinte' })),
+    } })
+    await ouvrirListeEtCocher(...leads.map((l) => l.nom))
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Étape' }))
+    await userEvent.click(within(barreMasse()).getByRole('combobox'))
+    await userEvent.click(await screen.findByRole('option', { name: STAGE_LABELS[etape] }))
+    if (etape === COLD_STAGE) {
+      await userEvent.click(within(barreMasse()).getByRole('combobox', { name: 'Raison de mise au Froid' }))
+      await userEvent.click(await screen.findByRole('option', { name: RAISONS_FROID[0][1] }))
+    }
+    await userEvent.click(within(barreMasse()).getByRole('button', { name: 'Appliquer' }))
+  }
+
+  it.each([['une étape suivante', E3], ['le Froid', COLD_STAGE]])(
+    'vers %s : chaque fiche revient à son étape, sans relire la liste ; une fiche écartée n\'est pas touchée',
+    async (_, vers) => {
+      await deplacer(vers, [
+        lead(1, 'Alpha', { stage: E1 }), lead(2, 'Bravo', { stage: E2 }), lead(3, 'Charlie', { stage: E1 }),
+      ], [3])
+      const lectures = () => crmApi.getLeads.mock.calls.length
+      const message = `2 fiches passées à ${STAGE_LABELS[vers]}`
+      await screen.findByText(message)
+      const avant = lectures()
+      await annulerDe(message)
+      await waitFor(() => expect(ecrits()).toEqual([
+        [1, { stage: E1, undo: true }], [2, { stage: E2, undo: true }],
+      ]))
+      expect(lectures()).toBe(avant)
+      expect(screen.queryByText(/pas pu être remise/)).toBeNull()
+    })
+
+  it('une remise refusée : le message dit combien de fiches n\'ont pas pu être remises', async () => {
+    await deplacer(E3, [lead(1, 'Alpha', { stage: E1 }), lead(2, 'Bravo', { stage: E2 })])
+    const message = `2 fiches passées à ${STAGE_LABELS[E3]}`
+    await screen.findByText(message)
+    crmApi.updateLead.mockRejectedValueOnce(new Error('hors ligne'))
+    await annulerDe(message)
+    expect((await screen.findAllByText('1 fiche sur 2 n\'a pas pu être remise à son étape.')).length).toBeGreaterThan(0)
+    expect(ecrits()).toHaveLength(2)
+  })
+
+  it('sortie de « Signé » : confirmation avant, rien n\'est envoyé si on refuse', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
+  })
+
+  it('sortie de « Signé » confirmée : « Annuler » ne remet que les autres fiches', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE }), lead(2, 'Bravo', { stage: E2 })])
+    expect(crmApi.bulkLeads).not.toHaveBeenCalled()
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
+    const message = `Passée de ${STAGE_LABELS[E2]} à ${STAGE_LABELS[COLD_STAGE]}`
+    await screen.findByText(message)
+    expect(screen.getByText(/sortie de « Signé » ne s'annule pas/)).toBeInTheDocument()
+    await annulerDe(message)
+    await waitFor(() => expect(ecrits()).toEqual([[2, { stage: E2, undo: true }]]))
+  })
+
+  it('une seule fiche sortie de « Signé » : aucun « Annuler » après', async () => {
+    await deplacer(COLD_STAGE, [lead(1, 'Alpha', { stage: CONVERSION_STAGE })])
+    await userEvent.click(within(await dialogue()).getByRole('button', { name: 'Ramener' }))
+    await waitFor(() => expect(crmApi.bulkLeads).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(barreMasse()).toHaveTextContent('1 sélectionné'))
+    expect(screen.queryByText(new RegExp(`à ${STAGE_LABELS[COLD_STAGE]}$`))).toBeNull()
+  })
+})
+
 /* ── WhatsApp en masse : des liens à ouvrir à la main, jamais un envoi ───── */
 
 describe('LeadsPage — WhatsApp en masse', () => {
@@ -756,21 +842,90 @@ describe('LeadsPage — « Annuler » après un geste', () => {
     expect(await within(rangee).findByRole('button', { name: geste })).toBeInTheDocument()
   })
 
-  // Le Froid et la sortie de « Signé » n'offrent pas « Annuler » ; l'écriture est relue de même.
+  // Mettre au Froid : la raison est demandée, puis l'écriture part avec elle.
+  const [MOTIF] = RAISONS_FROID[0]
+  const donnerLaRaison = async () => {
+    const motif = within(await screen.findByRole('dialog'))
+    await userEvent.selectOptions(motif.getByRole('combobox'), MOTIF)
+    await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
+  }
+  // L5F-164 — « À traiter » cache Froid et Signé : la liste entière ici.
+  const toutMontrer = () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify(EMPTY_FILTERS))
+
+  // L5F-274 — le passage au Froid s'annule, quel que soit le geste.
+  describe('après un passage au Froid', () => {
+    const PASSEE = `Passée de ${STAGE_LABELS[ETAPE_2]} à ${STAGE_LABELS[COLD_STAGE]}`
+    const IMPOSSIBLE = /Annulation impossible/
+    const ligne = () => screen.getByRole('link', { name: 'Alpha' }).closest('tr')
+    const parLaListe = async () => {
+      servir(tenir(lead(1, 'Alpha', { stage: ETAPE_2 })))
+      monter({ url: VUE_LISTE_ })
+      await attendreLead('Alpha')
+      await userEvent.click(within(ligne()).getByRole('button', { name: new RegExp(STAGE_LABELS[ETAPE_2]) }))
+      const choix = ligne().querySelector('select.ie-input')
+      fireEvent.change(choix, { target: { value: COLD_STAGE } })
+      fireEvent.blur(choix)
+    }
+    const enCarte = (etape) => expect(carteDans(etape)).not.toBeNull()
+    const enLigne = (etape) => expect(
+      within(ligne()).getByRole('button', { name: new RegExp(STAGE_LABELS[etape]) })).toBeInTheDocument()
+    const GESTES = [
+      ['le dépôt', () => deposer(ETAPE_2, COLD_STAGE), enCarte],
+      ['le menu de la carte', () => deplacerParMenu(ETAPE_2, COLD_STAGE), enCarte],
+      ['la cellule de la liste', parLaListe, enLigne],
+    ]
+    const mettreAuFroid = async (geste, est) => {
+      toutMontrer()
+      ecrire()
+      await geste()
+      await donnerLaRaison()
+      await waitFor(() => expect(ecrits()).toEqual([[1, { stage: COLD_STAGE, parc_raison: MOTIF }]]))
+      await waitFor(() => est(COLD_STAGE))
+    }
+
+    it.each(GESTES)('%s : « Annuler » rend l\'étape d\'avant, sans relire la liste', async (_, geste, est) => {
+      await mettreAuFroid(geste, est)
+      const lectures = crmApi.getLeads.mock.calls.length
+      await annulerDe(PASSEE)
+      await waitFor(() => expect(ecrits().slice(1)).toEqual([[1, { stage: ETAPE_2, undo: true }]]))
+      await waitFor(() => est(ETAPE_2))
+      expect(crmApi.getLeads.mock.calls).toHaveLength(lectures)
+      expect(screen.queryByText(IMPOSSIBLE)).toBeNull()
+    })
+
+    it.each(GESTES)('%s : annulation refusée, le lead reste au Froid et un message le dit', async (_, geste, est) => {
+      await mettreAuFroid(geste, est)
+      crmApi.updateLead.mockRejectedValue(new Error('hors ligne'))
+      await annulerDe(PASSEE)
+      // Le message et son annonce vocale portent le même texte.
+      expect((await screen.findAllByText(IMPOSSIBLE)).some((el) => el.closest('[data-sonner-toast]'))).toBe(true)
+      await waitFor(() => est(COLD_STAGE))
+    })
+
+    it('le délai passé, « Annuler » n\'est plus proposé et le lead reste au Froid', async () => {
+      const [, geste, est] = GESTES[0]
+      await mettreAuFroid(geste, est)
+      expect(await screen.findByText(PASSEE)).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText(PASSEE)).toBeNull(), { timeout: DUREE_ANNULER_MS + 3000 })
+      expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
+      expect(ecrits()).toHaveLength(1)
+      est(COLD_STAGE)
+    }, DUREE_ANNULER_MS + 20000)
+  })
+
+  // La sortie de « Signé », même vers le Froid, demande avant et n'offre pas « Annuler » après.
+  const ramener = async () => userEvent.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
   it.each([
-    ['le passage au Froid', ETAPE_1, COLD_STAGE, 'Lead rangé au Froid.', async () => {
-      const motif = within(await screen.findByRole('dialog'))
-      await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
-      await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
+    ['la sortie de « Signé » vers le Froid', CONVERSION_STAGE, COLD_STAGE, 'Lead rangé au Froid.', async () => {
+      await ramener()
+      await donnerLaRaison()
     }],
-    ['la sortie de « Signé »', CONVERSION_STAGE, ETAPE_2, 'Étape modifiée.', async () => {
-      await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Ramener' }))
-    }],
+    ['la sortie de « Signé »', CONVERSION_STAGE, ETAPE_2, 'Étape modifiée.', ramener],
   ])('%s : aucun « Annuler », le lead est relu et la carte suit le serveur', async (
     _, depuis, vers, message, confirmer,
   ) => {
-    // L5F-164 — « À traiter » cache Froid et Signé : la liste entière ici.
-    sessionStorage.setItem('taqinor.leads.filters', JSON.stringify(EMPTY_FILTERS))
+    toutMontrer()
     crmApi.updateLead.mockImplementation(async (id, corps) => {
       const reponse = poser({ stage: corps.stage })
       poser({ nom: RELU })
