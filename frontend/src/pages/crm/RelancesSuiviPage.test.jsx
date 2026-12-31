@@ -1073,11 +1073,11 @@ const TOUTES = [APPEL_J, MESSAGE_J, TACHE_J, FAITE, FUTURE]
 
 const rangee = (etape) => ouvrirLigne(lignesDeLaFile(screen.getAllByTestId('relance-etape-row'))
   .find((r) => r.textContent.includes(etape.lead_nom)))
-// « Arrêter » est rangé sous « ⋯ » ; une étape close garde ses contrôles sous la ligne.
+// « Arrêter » est rangé sous « ⋯ » ; une étape close garde ses contrôles DANS sa ligne (L5S-280).
 const controles = (etape) => {
   const li = rangee(etape)
   const plus = li.querySelector('.cs-plus__bouton')
-  if (!plus) return li.nextElementSibling
+  if (!plus) return li.querySelector('.cs-ligne__rang > [data-testid="cad50-controls"]')
   if (plus.getAttribute('aria-expanded') === 'false') fireEvent.click(plus)
   return li.querySelector('.cs-plus__menu')
 }

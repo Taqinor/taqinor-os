@@ -740,15 +740,15 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                               etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
                             />
                           ) : null}
+                          // L5S-280 — « Annuler » d'une étape traitée : dans sa ligne.
+                          suiteTraitee={!etape.exemple && etape.statut !== 'a_faire' ? (
+                            <AnnulerArreterControl
+                              enLigne etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
+                            />
+                          ) : null}
                         />
-                        {etape.exemple ? (
-                          exemple.fiche?.lead === etape.lead && (
-                            <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
-                          )
-                        ) : etape.statut !== 'a_faire' && (
-                          <AnnulerArreterControl
-                            etape={etape} onAnnuler={annulerTouche} onArreter={arreterCadenceLead}
-                          />
+                        {etape.exemple && exemple.fiche?.lead === etape.lead && (
+                          <RetraitExemple avis={exemple.fiche.avis} onRetirer={retirerExemple} />
                         )}
                       </Fragment>
                     ))}

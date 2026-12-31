@@ -67,6 +67,11 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     await screen.findAllByTestId('relance-etape-row')
 
     const bouton = screen.getByRole('button', { name: 'Annuler' })
+    // L5S-280 — « Annuler » est DANS la ligne de l'étape traitée : aucune rangée à part dessous.
+    const ligne = screen.getAllByTestId('relance-etape-row').find((l) => l.dataset.ligne === '901')
+    expect(ligne.querySelector('.cs-ligne__rang')).toContainElement(bouton)
+    expect(ligne).toHaveAttribute('data-traitee', 'oui')
+    expect(document.querySelector('li.cs-ligne-suite')).toBeNull()
     fireEvent.click(bouton)
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(901))
   })

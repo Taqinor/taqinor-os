@@ -95,7 +95,7 @@ function catalogue(etape, type, props) {
 export default function LigneSuivi(props) {
   const {
     etape, whatsappExemple = false, readOnly = false, porteAncres = false, busyId,
-    onOuvrirMessage, pied,
+    onOuvrirMessage, pied, suiteTraitee = null,
   } = props
   // CAD80 — un brouillon laissé rouvre la ligne avec sa saisie. La ligne d'exemple que la prise en
   // main désigne (`porteAncres`) s'ouvre d'emblée : repliée, elle n'a pas tous les gestes à montrer.
@@ -191,7 +191,10 @@ export default function LigneSuivi(props) {
   }) : undefined))
 
   return (
-    <li className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id} data-ouverte={ouvert ? 'oui' : undefined}>
+    <li
+      className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
+      data-ouverte={ouvert ? 'oui' : undefined} data-traitee={!actif && suiteTraitee ? 'oui' : undefined}
+    >
       <div className="cs-ligne__rang">
         <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
         <div className="cs-ligne__texte">
@@ -230,6 +233,8 @@ export default function LigneSuivi(props) {
             </MenuPlus>
           </div>
         )}
+        {/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, aucune rangée vide dessous. */}
+        {!actif && suiteTraitee}
       </div>
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
       {ouvert && <LigneDepliee etape={etape} />}

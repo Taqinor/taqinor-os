@@ -497,6 +497,8 @@ span.cs-action__forme::before { content: none; }
 /* « Annuler » d'une étape traitée appartient à sa ligne : le trait passe sous lui, pas entre eux. */
 .cs-file__cadre ul > li.cs-ligne:has(+ li.cs-ligne-suite)::after { content: none; }
 .cs-file__cadre ul > li.cs-ligne-suite { justify-content: flex-end; margin: 0 8px; padding: 0 0 6px; list-style: none; border-bottom: 1px solid var(--filet-fort); }
+/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, à la place des gestes ; plus de rangée dessous. */
+.cs-ligne__fait { display: flex; align-items: center; justify-content: flex-end; }
 .cs-ligne__rond { display: none; }
 .cs-ligne__texte { min-width: 0; }
 /* L'heure qui ne tient pas à côté du nom descend d'un rang et la phrase se range à sa gauche : pas de rang perdu. */
@@ -564,6 +566,7 @@ span.cs-action__forme::before { content: none; }
   .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
   .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
   .cs-geste--un { margin-right: 0; }
+  .cs-ligne[data-traitee] > .cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
 }
 /* SE13 — la tête de file : le compte et les pastilles, puis les périodes et les réglages. */
 .cs-suivi-pile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
