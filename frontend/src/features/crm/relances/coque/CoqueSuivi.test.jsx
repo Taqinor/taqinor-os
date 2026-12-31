@@ -222,6 +222,12 @@ describe('Feuille du suivi', () => {
     expect(css).toMatch(/\.cs-suivi-onglets \[role='tablist'\] \{ display: grid; grid-template-columns: repeat\(4, auto\);/)
   })
 
+  // L5S-283 — mesuré au banc par script sur les trois écrans à 1440, 1279 et 390 : seul texte actif sous 4,5,
+  // le badge rouge translucide posé sur le papier de la ligne ouverte (4,37). Sur la surface blanche : 5,7.
+  it('L5S-283 ligne ouverte : le badge rouge se pose sur la surface, jamais en translucide sur le papier', () => {
+    expect(feuille()).toMatch(/\.cs-ligne\[data-ouverte\] \.cs-ligne__dessous \[class\*='bg-destructive\/'\]\[class\*='text-destructive'\] \{ border-color: currentColor; background-color: var\(--surface\); \}/)
+  })
+
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')

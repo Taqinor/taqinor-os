@@ -535,6 +535,9 @@ span.cs-action__forme::before { content: none; }
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] { padding: 4px 12px; background: var(--surface-3); }
 .cs-file__cadre ul > li.cs-ligne[data-ouverte] .cs-geste--un { background: var(--surface); }
 .cs-file__cadre ul.cs-ligne__dessous > li { border: 0; padding: 0; }
+/* L5S-283 — sur le fond papier de la ligne ouverte, le badge rouge translucide tombait à 4,37 de contraste
+   (mesuré) : il se pose sur la surface blanche, cerné de sa couleur (5,7). */
+.cs-ligne[data-ouverte] .cs-ligne__dessous [class*='bg-destructive/'][class*='text-destructive'] { border-color: currentColor; background-color: var(--surface); }
 .cs-depliee { display: grid; gap: 4px; padding: 0 0 8px; }
 .cs-depliee__numero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
 .cs-depliee__chiffres { font-size: var(--t-16); font-weight: 700; color: var(--texte-1); }
