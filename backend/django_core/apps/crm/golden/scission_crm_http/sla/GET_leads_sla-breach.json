@@ -239,7 +239,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 9 jours, jamais contacté",
       "points": 7
      },
      {
@@ -539,7 +539,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 5 jours, jamais contacté",
       "points": 10
      },
      {
@@ -839,7 +839,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 3 jours, jamais contacté",
       "points": 10
      },
      {

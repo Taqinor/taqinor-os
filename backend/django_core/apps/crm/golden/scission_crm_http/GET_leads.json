@@ -246,7 +246,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé aujourd'hui, jamais contacté",
       "points": 12
      },
      {
@@ -546,7 +546,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé aujourd'hui, jamais contacté",
       "points": 12
      },
      {
@@ -846,7 +846,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé aujourd'hui, jamais contacté",
       "points": 12
      },
      {

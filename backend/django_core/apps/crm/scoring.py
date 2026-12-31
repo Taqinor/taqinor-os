@@ -224,6 +224,40 @@ def facture_declaree_pro(lead) -> Decimal | None:
 
 
 # ── Recency ──────────────────────────────────────────────────────────────────
+def _age_fraicheur(lead):
+    """``(jours écoulés, a_un_echange)`` : l'âge que ``_recency_score`` note,
+    compté depuis la dernière interaction, sinon depuis la création
+    (``a_un_echange`` faux). ``(None, False)`` sans aucune date."""
+    from .signaux import derniere_interaction
+    echange = derniere_interaction(lead)
+    dc = echange or lead.date_creation
+    # Rendre tz-aware si naïf (ne devrait pas arriver en prod mais défensif).
+    if dc and hasattr(dc, 'tzinfo') and dc.tzinfo is None:
+        from django.utils.timezone import make_aware
+        dc = make_aware(dc)
+    if dc is None:
+        return None, False
+    return (timezone.now() - dc).days, echange is not None
+
+
+def _libelle_fraicheur(lead) -> str:
+    """L5F-300 — la raison de fraîcheur dit l'âge RÉEL du dossier (elle disait
+    « Lead récent » même à quatre mois) : « Dernier échange il y a 9 jours »,
+    ou « Créé il y a 9 jours, jamais contacté » sans aucun échange. Les points
+    ne changent pas."""
+    age_days, echange = _age_fraicheur(lead)
+    if age_days is None:
+        return _FACTEUR_LABELS['recency']
+    if age_days <= 0:
+        quand = "aujourd'hui"
+    elif age_days == 1:
+        quand = 'hier'
+    else:
+        quand = f'il y a {age_days} jours'
+    return (f'Dernier échange {quand}' if echange
+            else f'Créé {quand}, jamais contacté')
+
+
 def _recency_score(lead) -> int:
     """Fraîcheur du DOSSIER en points : plus récent = plus de points.
 
@@ -235,16 +269,9 @@ def _recency_score(lead) -> int:
     et on retombe sur la date de création quand il n'y en a aucune — ce qui est
     la vérité pour un lead que personne n'a encore touché.
     """
-    now = timezone.now()
-    from .signaux import derniere_interaction
-    dc = derniere_interaction(lead) or lead.date_creation
-    # Rendre tz-aware si naïf (ne devrait pas arriver en prod mais défensif).
-    if dc and hasattr(dc, 'tzinfo') and dc.tzinfo is None:
-        from django.utils.timezone import make_aware
-        dc = make_aware(dc)
-    if dc is None:
+    age_days, _echange = _age_fraicheur(lead)
+    if age_days is None:
         return 0
-    age_days = (now - dc).days
     if age_days <= 1:
         return _W_RECENCY    # 12 pts — créé aujourd'hui ou hier
     if age_days <= 7:
@@ -418,7 +445,7 @@ _FACTEUR_LABELS = {
     'facture': 'Facture élevée',
     'canal': 'Canal',
     'type': "Type d'installation",
-    'recency': 'Lead récent',
+    'recency': 'Fraîcheur du dossier',  # L5F-300 : repli ; voir _libelle_fraicheur
     'solar': 'Signaux solaires',
     'readiness': "Maturité d'achat",
     # CRX22 — l'ajustement persistant est un facteur comme un autre : le
@@ -450,7 +477,8 @@ def score_reasons(lead) -> list[dict]:
     reasons = [
         {
             'facteur': key,
-            'label': _FACTEUR_LABELS[key],
+            'label': (_libelle_fraicheur(lead) if key == 'recency'
+                      else _FACTEUR_LABELS[key]),
             'points': pts,
         }
         for key, pts in parts
