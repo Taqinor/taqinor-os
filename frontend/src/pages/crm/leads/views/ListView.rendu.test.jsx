@@ -1071,6 +1071,15 @@ describe('ListView — « À traiter » sous quatre titres', () => {
     rendre(QUATRE(), { tri: 'recent' })
     expect(titres()).toEqual([])
     cleanup()
+    // L5F-164 — « Dernier contact » : sans titres, les « Jamais » en tête.
+    rendre([
+      lead(1, { nom: 'Recent', dernier_contact_le: '2026-12-20T09:00:00Z' }),
+      lead(2, { nom: 'Jamais', dernier_contact_le: null }),
+      lead(3, { nom: 'Vieux', dernier_contact_le: '2025-11-05T09:00:00Z' }),
+    ], { tri: 'contact' })
+    expect(titres()).toEqual([])
+    expect(noms()).toEqual(['Jamais', 'Vieux', 'Recent'])
+    cleanup()
     rendre(QUATRE())
     fireEvent.click(screen.getByText('Par étape'))
     expect(titres()).toEqual([])
