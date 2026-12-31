@@ -297,3 +297,12 @@ def dernieres_visites_par_lead(company, lead_ids):
                 .exclude(statut=VisiteTerrain.Statut.ANNULEE)
                 .values('lead_id').annotate(d=Max('date_realisee'))
                 .values_list('lead_id', 'd'))
+
+
+def visites_realisees(company):
+    """Les visites techniques RÉALISÉES de ``company`` (``date_realisee``
+    posée, non annulée). Lue aussi par la liste des leads du CRM (L5F-298)."""
+    from .models import VisiteTerrain
+    return (VisiteTerrain.objects
+            .filter(company=company, date_realisee__isnull=False)
+            .exclude(statut=VisiteTerrain.Statut.ANNULEE))

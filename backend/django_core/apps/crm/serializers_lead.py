@@ -9,6 +9,7 @@ from django.db.models import (
 )
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.fields import SkipField
 
 from core.champs_stricts import BooleenStrict, ChaineStricte, IdInconnu404Mixin
 from apps.customfields.serializers import ChampsPersonnalisesField
@@ -109,6 +110,15 @@ def _comparable(valeur):
     if isinstance(valeur, list):
         return sorted(valeur, key=repr)
     return None if valeur == '' else valeur
+
+
+class _DateSiAnnotee(serializers.DateTimeField):
+    """Date lue d'une annotation du queryset ; sans elle, la clé est omise."""
+
+    def get_attribute(self, instance):
+        if not hasattr(instance, self.source):
+            raise SkipField
+        return super().get_attribute(instance)
 
 
 class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
@@ -260,6 +270,10 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     # jamais `None`, quand l'annotation est absente (un `retrieve` servi par
     # un autre queryset ne doit pas afficher un trou).
     nb_tentatives = serializers.SerializerMethodField()
+    # L5F-298 — dernier contact réel, annoté sur la LISTE seulement : ailleurs
+    # la clé est absente (un ``null`` y dirait « jamais contacté » à tort).
+    dernier_contact_le = _DateSiAnnotee(
+        read_only=True, required=False, allow_null=True)
     # ACAL249 — LE repère toit du lead (pin, source, contour_utilisable),
     # calculé par ``crm.selectors.repere_toit`` (QJR598) — lecture seule,
     # jamais recopié ni accepté en écriture (contrat lead_repere_toit.json).
@@ -804,6 +818,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'prochaine_touche_canal',
             'touche_en_retard',
             'nb_tentatives',
+            'dernier_contact_le',
             'repere_toit',
             'undo',
             'confirme_recul',
