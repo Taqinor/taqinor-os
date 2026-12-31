@@ -698,7 +698,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
 })
 
 describe('LeadsPage — au téléphone', () => {
-  const plus = () => userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+  const plus = () => userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
   const express = () => screen.findByRole('menuitem', { name: 'Saisie express' })
 
   it.each([['au téléphone', true], ['sur grand écran', false]])(
@@ -862,7 +862,7 @@ describe('LeadsPage — habillage du board', () => {
     }))
     monter()
     await attendreCarte('Alpha')
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await screen.findByRole('alertdialog')

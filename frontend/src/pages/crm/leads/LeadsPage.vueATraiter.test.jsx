@@ -410,7 +410,7 @@ describe('« Exporter » envoie les leads que l’écran courant annonce', () =>
       await userEvent.click(await screen.findByRole('menuitem', { name: vue }))
       await screen.findByTestId('recu')
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /^Exporter/ }))
     await waitFor(() => expect(crmApi.exportLeadsXlsx).toHaveBeenCalledTimes(1))
     expect([...crmApi.exportLeadsXlsx.mock.calls[0][0]].sort()).toEqual(ids)

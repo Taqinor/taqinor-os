@@ -335,7 +335,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await attendreCarte('Fiche 3')
     // Page 2 en route : ni nombre ni total.
     expect(document.querySelectorAll('.kb-col-count, .kb-col-money')).toHaveLength(0)
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
@@ -404,7 +404,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   })
 
   const fusionnerLeGroupe = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))

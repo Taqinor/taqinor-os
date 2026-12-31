@@ -275,7 +275,7 @@ sortie(1)`)
       await expect(barre.getByRole('button', { name: 'Étape', exact: true }), `${passeRe}${nomRole} : Étape`).toHaveCount(ecrit ? 1 : 0)
       await expect(barre.getByRole('button', { name: 'Archiver', exact: true }), `${passeRe}${nomRole} : Archiver`).toHaveCount(ecrit ? 1 : 0)
       await expect(barre.getByRole('button', { name: /Exporter Excel/ }), `${passeRe}${nomRole} : Exporter Excel (masse)`).toHaveCount(ecrit ? 1 : 0)
-      await p.getByRole('button', { name: 'Autres actions de la liste', exact: true }).click()
+      await p.getByRole('button', { name: /^Autres actions de la liste/ }).click()
       const entete = await entreesMenu(p)
       expect(entete.some((x) => /^Exporter/.test(x.trim())), `${passeRe}${nomRole} : Exporter Excel (en-tête) ${J(entete)}`).toBe(ecrit)
     }

@@ -435,7 +435,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
 
   it.each([
     ['la liste filtrée', async () => {
-      await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+      await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
       await userEvent.click(await screen.findByRole('menuitem', { name: /^Exporter/ }))
     }],
     ['la sélection', async () => {
@@ -494,7 +494,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
       }],
     })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))
@@ -503,6 +503,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     expect(crmApi.getLead).not.toHaveBeenCalled()
   })
 
+  // LB34 (axe label-content-name-mismatch, WCAG 2.5.3) — le nombre AFFICHÉ dans le bouton fait partie de son nom.
   it('le bouton « ⋯ » fermé porte le nombre de groupes de doublons', async () => {
     crmApi.getDoublons.mockResolvedValue({
       data: [{
@@ -510,9 +511,9 @@ describe('LeadsPage — aucune lecture en trop', () => {
       }],
     })
     await liste()
-    const bouton = screen.getByRole('button', { name: 'Autres actions de la liste' })
+    const bouton = screen.getByRole('button', { name: /^Autres actions de la liste/ })
     await waitFor(() => expect(within(bouton).getByText('1')).toBeInTheDocument())
-    expect(bouton).toHaveAccessibleDescription('Groupes de doublons détectés : 1')
+    expect(bouton).toHaveAccessibleName('Autres actions de la liste — groupes de doublons détectés : 1')
   })
 
   it('importer un fichier relit la liste', async () => {
@@ -521,7 +522,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     })
     importApi.commit.mockResolvedValue({ data: { created: 1, skipped: [], errors: [] } })
     const avant = await liste()
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /Importer/ }))
     await userEvent.upload(document.querySelector('input[type="file"]'),
       new File(['Nom'], 'leads.csv', { type: 'text/csv' }))
