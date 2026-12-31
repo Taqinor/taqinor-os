@@ -336,3 +336,259 @@ class LeadCompteursPorteeEtBornesTests(_BaseCompteurs):
             with self.subTest(**params):
                 self.assertEqual(
                     self._lire(self.direction, **params), attendu)
+
+
+# ── L5F-311 — la liste servie « la plus urgente d'abord » ────────────────────
+
+#: Un mercredi, 10 h au Maroc (UTC+0 depuis le 20/09/2026).
+MERCREDI_10H = datetime.datetime(2026, 12, 16, 10, 0, tzinfo=datetime.timezone.utc)
+#: Le lundi suivant un week-end : une touche due le dimanche s'y lit autrement.
+LUNDI_10H = datetime.datetime(2026, 12, 14, 10, 0, tzinfo=datetime.timezone.utc)
+
+#: Le jeu de leads tel que la liste le sert, réduit aux clés que la règle de
+#: l'écran lit, et l'ordre attendu (les noms). L'écran le relit de son côté
+#: (``groupesUrgence.js``) : les deux moitiés se comparent au même fichier.
+#: Recapture : ``UPDATE_GOLDEN=1 python manage.py test
+#: apps.crm.tests_yopsb13_lead_query_budget.LeadListeUrgenceTests``.
+_JEU_URGENCE = Path(__file__).resolve().parent / 'golden' / 'liste_urgence.json'
+_CLES_ECRAN = (
+    'nom', 'stage', 'perdu', 'is_archived', 'relance_date', 'next_activity',
+    'prochaine_touche_at', 'touche_en_retard', 'date_creation')
+
+
+def _ordre_ecran(leads, maintenant):
+    """L'ordre de l'écran, transcrit de ``groupesUrgence.js`` (``groupeUrgence``,
+    ``echeances``, ``rappelDepasse``, ``trierParUrgence``) et de
+    ``sectionsUrgence.js`` : les quatre groupes puis « hors À traiter », dans
+    l'ordre reçu. Rend ``(identifiants, {groupe: nombre})``."""
+    from apps.crm.stages import COLD, SIGNED
+    from core.dates import TZ_METIER
+
+    jour = aujourd_hui_local(maintenant).isoformat()
+
+    def touche(lead):
+        brut = lead.get('prochaine_touche_at')
+        if not brut:
+            return None
+        return datetime.datetime.fromisoformat(brut).astimezone(TZ_METIER)
+
+    def echeances(lead):
+        dates = [d for d in (lead.get('relance_date'),
+                             (lead.get('next_activity') or {}).get('due_date'))
+                 if d]
+        if touche(lead):
+            dates.append(touche(lead).strftime('%Y-%m-%d %H:%M'))
+        return sorted(dates)
+
+    def rappel_depasse(lead):
+        rappel = lead.get('relance_date')
+        if not rappel or rappel >= jour:
+            return False
+        return not (touche(lead) and touche(lead).date().isoformat() == rappel)
+
+    def groupe(lead):
+        if (lead['is_archived'] or lead['perdu']
+                or lead['stage'] in (COLD, SIGNED)):
+            return 'autres'
+        if (lead['touche_en_retard']
+                or (lead.get('next_activity') or {}).get('state') == 'overdue'
+                or rappel_depasse(lead)):
+            return 'retard'
+        dates = echeances(lead)
+        if not dates:
+            return 'rien'
+        return 'jour' if dates[0][:10] <= jour else 'plus'
+
+    def creation_ms(lead):  # l'écran lit la date à la milliseconde
+        instant = datetime.datetime.fromisoformat(lead['date_creation'])
+        return int(instant.timestamp() * 1000)
+
+    rangs = {cle: [] for cle in ('retard', 'jour', 'rien', 'plus', 'autres')}
+    for lead in leads:
+        rangs[groupe(lead)].append(lead)
+    ordre = []
+    for cle in ('retard', 'jour', 'rien', 'plus'):
+        recents = sorted(rangs[cle], key=creation_ms, reverse=True)
+        ordre += sorted(
+            recents, key=lambda lead: (echeances(lead) or ['9999'])[0])
+    ordre += rangs['autres']
+    return ([lead['id'] for lead in ordre],
+            {cle: len(fiches) for cle, fiches in rangs.items()})
+
+
+class LeadListeUrgenceTests(AssertQueryBudgetMixin, TestCase):
+    """L5F-311 — ``?ordering=urgence`` sert l'ordre que l'écran calculait dans
+    le navigateur après avoir tout chargé."""
+
+    def setUp(self):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.crm import stages
+        from apps.crm.models import RelanceEtape
+        from apps.records.models import Activity, ActivityType
+
+        self.company = Company.objects.create(nom='Urgence SARL')
+        self.user = User.objects.create_user(
+            username='urgence_admin', password='x', role_legacy='admin',
+            company=self.company)
+        self.type_appel = ActivityType.objects.create(
+            company=self.company, nom='Appel')
+        ct = ContentType.objects.get_for_model(Lead)
+        jour = MERCREDI_10H.date()
+        self.n = 0
+
+        def lead(nom, *, rappel=None, touches=(), activites=(), **champs):
+            fiche = Lead.objects.create(
+                company=self.company, nom=nom, owner=self.user,
+                relance_date=(None if rappel is None
+                              else jour + datetime.timedelta(days=rappel)),
+                **champs)
+            # Créations espacées d'une heure, sauf deux fiches à égalité.
+            self.n += 1
+            Lead.objects.filter(pk=fiche.pk).update(
+                date_creation=MERCREDI_10H - datetime.timedelta(
+                    days=40, hours=self.n if nom != 'egalite-2' else self.n - 1))
+            for ordre, (jours, heure) in enumerate(touches, start=1):
+                du = jour + datetime.timedelta(days=jours)
+                RelanceEtape.objects.create(
+                    company=self.company, lead=fiche, cadence='generique',
+                    ordre=ordre, canal=RelanceEtape.Canal.APPEL,
+                    libelle='Appeler', cle=f'urg-{ordre}', due_date=du,
+                    due_at=heure and datetime.datetime.combine(
+                        du, datetime.time(*heure),
+                        tzinfo=datetime.timezone.utc))
+            for jours in activites:
+                Activity.objects.create(
+                    company=self.company, content_type=ct, object_id=fiche.pk,
+                    activity_type=self.type_appel, summary='Rappeler',
+                    due_date=jour + datetime.timedelta(days=jours))
+            return fiche
+
+        # Les plus récentes d'abord dans la liste par défaut : les retards
+        # sont créés en dernier, donc servis en dernier sans le tri.
+        # Plus tard.
+        lead('rappel-dans-3-jours', rappel=3)
+        lead('touche-demain', touches=[(1, (9, 0))])
+        lead('activite-dans-3-jours', activites=[3])
+        lead('deux-echeances', rappel=5, touches=[(2, (15, 45))])
+        # Rien de prévu : la plus récente d'abord, l'identifiant à égalité.
+        lead('rien-1')
+        lead('egalite-1')
+        lead('egalite-2')
+        # Aujourd'hui : un jour sans heure passe avant les heures du même jour.
+        lead('touche-10h', touches=[(0, (10, 0))])
+        lead('rappel-du-jour', rappel=0)
+        lead('touche-8h30', touches=[(0, (8, 30))])
+        lead('touche-minuit', touches=[(0, (0, 0))])
+        # En retard : touche échue, rappel dépassé, activité échue.
+        lead('touche-echue', touches=[(-7, (9, 0))])
+        lead('rappel-depasse', rappel=-2)
+        lead('activite-echue', activites=[-9])
+        lead('touche-echue-sans-heure', touches=[(-8, None)])
+        # Rappel recopié de la touche ouverte du dimanche 13 : elle seule dit
+        # le retard (le lundi 14, elle n'est pas encore en retard).
+        lead('rappel-de-la-touche', rappel=-3, touches=[(-3, (9, 0))])
+        # Hors « À traiter » : jamais dans un groupe, même en retard.
+        lead('froid', rappel=-4, stage=stages.COLD)
+        lead('signe', touches=[(-6, (9, 0))], stage=stages.SIGNED)
+        lead('perdu', rappel=-1, perdu=True)
+        lead('archive', rappel=-5, is_archived=True)
+        ContentType.objects.get_for_model(Lead)
+
+    def _liste(self, **params):
+        reponse = _api(self.user).get(
+            LEADS_URL, {'archived': 'all', **params})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        return json.loads(json.dumps(reponse.json()['results']))
+
+    def test_meme_ordre_que_l_ecran(self):
+        """L'ordre servi est celui que l'écran tire de la liste par défaut ;
+        l'écran, relisant la liste déjà triée, ne déplace plus rien."""
+        from testkit.time import frozen
+
+        for instant in (MERCREDI_10H, LUNDI_10H):
+            with self.subTest(instant=instant), frozen(instant):
+                attendu, nombres = _ordre_ecran(self._liste(), instant)
+                servis = self._liste(ordering='urgence')
+                self.assertEqual([lead['id'] for lead in servis], attendu)
+                self.assertEqual(_ordre_ecran(servis, instant)[0], attendu)
+                # Le jeu porte bien les cinq rangs (sinon le test ne dit rien).
+                self.assertTrue(all(nombres.values()), nombres)
+
+    def test_le_jeu_partage_avec_l_ecran(self):
+        """``golden/liste_urgence.json`` : la liste par défaut (ce que
+        l'écran reçoit) et l'ordre servi par ``?ordering=urgence``. Le test de
+        l'écran range ``leads`` avec ``groupesUrgence.js`` et attend
+        ``ordre`` : serveur et écran sont tenus au même fichier."""
+        import os
+
+        from testkit.time import frozen
+
+        with frozen(MERCREDI_10H):
+            jeu = {
+                'instant': MERCREDI_10H.isoformat(),
+                'leads': [{cle: lead[cle] for cle in _CLES_ECRAN}
+                          for lead in self._liste()],
+                'ordre': [lead['nom']
+                          for lead in self._liste(ordering='urgence')],
+            }
+        if os.environ.get('UPDATE_GOLDEN') == '1':
+            _JEU_URGENCE.write_text(
+                json.dumps(jeu, ensure_ascii=False, indent=1) + '\n',
+                encoding='utf-8')
+        self.assertEqual(
+            jeu, json.loads(_JEU_URGENCE.read_text(encoding='utf-8')))
+
+    def test_la_premiere_page_porte_les_retards(self):
+        from testkit.time import frozen
+
+        with frozen(MERCREDI_10H):
+            page = self._liste(ordering='urgence', page_size=5)
+            defaut = self._liste(page_size=5)
+        self.assertEqual(
+            [lead['nom'] for lead in page],
+            ['activite-echue', 'touche-echue', 'rappel-de-la-touche',
+             'rappel-depasse', 'touche-echue-sans-heure'])
+        # Sans le tri, la première page ne porte pas les cinq retards.
+        self.assertNotEqual({lead['nom'] for lead in defaut},
+                            {lead['nom'] for lead in page})
+
+    def test_autre_tri_et_sans_tri_inchanges(self):
+        from testkit.time import frozen
+
+        with frozen(MERCREDI_10H):
+            defaut = [lead['id'] for lead in self._liste()]
+            self.assertEqual(defaut, list(
+                Lead.objects.filter(company=self.company)
+                .order_by('-date_creation', 'id')
+                .values_list('pk', flat=True)))
+            par_nom = [lead['nom'] for lead in self._liste(ordering='nom')]
+        self.assertEqual(par_nom, sorted(par_nom))
+
+    def test_budget_de_requetes_tenu(self):
+        """Le tri ne coûte aucune requête par ligne : même nombre à 20 et à
+        45 leads, et pas plus que la liste par défaut plus la lecture du seuil
+        de retard (``seuil_retard`` : trois requêtes au plus, lues une fois)."""
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from testkit.time import frozen
+
+        def requetes(**params):
+            api = _api(self.user)
+            with CaptureQueriesContext(connection) as contexte:
+                reponse = api.get(LEADS_URL, {'archived': 'all', **params})
+            self.assertEqual(reponse.status_code, 200)
+            return len(contexte.captured_queries)
+
+        with frozen(MERCREDI_10H):
+            defaut = requetes()
+            a_20 = requetes(ordering='urgence')
+            for i in range(25):
+                Lead.objects.create(
+                    company=self.company, nom=f'de-plus-{i}', owner=self.user,
+                    relance_date=MERCREDI_10H.date()
+                    - datetime.timedelta(days=i % 4))
+            a_45 = requetes(ordering='urgence')
+        self.assertEqual(a_20, a_45)
+        self.assertLessEqual(a_20, defaut + 3)

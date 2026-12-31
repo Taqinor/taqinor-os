@@ -737,3 +737,82 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
         **{f'etape_{etape}': compte(Q(stage=etape)) for etape in STAGES})
     par_etape = {etape: nombres.pop(f'etape_{etape}') for etape in STAGES}
     return {'total': nombres.pop('total'), 'par_etape': par_etape, **nombres}
+
+
+def trier_par_urgence(leads, company, aujourd_hui=None):
+    """L5F-311 — ``leads`` (le queryset de la liste, déjà annoté par
+    ``_annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
+    l'ordre que l'écran calcule (``frontend/src/pages/crm/leads/views/
+    groupesUrgence.js``) : En retard, Aujourd'hui, Rien de prévu, Plus tard,
+    puis les fiches hors « À traiter » (Froid, Signé, perdues, archivées).
+    Dans un groupe : l'échéance la plus ancienne d'abord, puis la fiche la
+    plus récente. Renvoie ``(queryset, seuil)`` ; ``seuil`` est le seuil de
+    retard déjà lu (``controle_suivi.seuil_retard``), à remettre au
+    sérialiseur pour qu'il ne le relise pas.
+
+    Le jour est celui du Maroc (``core.dates.aujourd_hui_local``) ; l'heure
+    d'une touche se lit à l'heure du Maroc, comme à l'écran.
+    """
+    from django.contrib.contenttypes.models import ContentType
+    from django.db.models import (
+        Case, CharField, F, Func, IntegerField, OuterRef, Q, Subquery, Value,
+        When)
+    from django.db.models.functions import (
+        Coalesce, Collate, Least, TruncDate)
+
+    from apps.records.models import Activity
+    from core.dates import FUSEAU_METIER, TZ_METIER, aujourd_hui_local
+
+    from .controle_suivi import seuil_retard
+    from .models import Lead
+    from .stages import COLD, SIGNED
+
+    jour = aujourd_hui or aujourd_hui_local()
+    seuil = seuil_retard(company, jour)
+
+    def texte(expression, gabarit):
+        # Classement « C » : octet par octet, comme les chaînes de l'écran.
+        return Collate(Func(expression, template=gabarit,
+                            output_field=CharField()), 'C')
+
+    activite = Subquery(
+        Activity.objects.filter(
+            content_type=ContentType.objects.get_for_model(Lead),
+            object_id=OuterRef('pk'), done=False, due_date__isnull=False,
+        ).order_by('due_date').values('due_date')[:1])
+    leads = leads.annotate(
+        _urg_activite=activite,
+        _urg_jour_touche=TruncDate('prochaine_touche_at', tzinfo=TZ_METIER),
+    ).annotate(
+        _urg_jour=Least('relance_date', '_urg_activite', '_urg_jour_touche'),
+        # « AAAA-MM-JJ » pour un jour, « AAAA-MM-JJ HH:MM » pour une touche :
+        # un jour sans heure passe avant les heures du même jour.
+        _urg_cle=Least(
+            texte(F('relance_date'), "to_char(%(expressions)s, 'YYYY-MM-DD')"),
+            texte(F('_urg_activite'), "to_char(%(expressions)s, 'YYYY-MM-DD')"),
+            texte(F('prochaine_touche_at'),
+                  "to_char(%(expressions)s AT TIME ZONE '" + FUSEAU_METIER
+                  + "', 'YYYY-MM-DD HH24:MI')")),
+    )
+    hors = (Q(is_archived=True) | Q(perdu=True) | Q(stage__in=(COLD, SIGNED)))
+    # Le rappel manuel dépassé ne compte pas quand il tombe le jour de la
+    # touche ouverte : le serveur l'a recopié d'elle, elle seule dit le retard.
+    rappel = Q(relance_date__lt=jour) & (
+        Q(_urg_jour_touche__isnull=True)
+        | Q(_urg_jour_touche__lt=F('relance_date'))
+        | Q(_urg_jour_touche__gt=F('relance_date')))
+    retard = (Q(plus_ancienne_touche_ouverte__lt=seuil)
+              | Q(_urg_activite__lt=jour) | rappel)
+    leads = leads.annotate(_urg_rang=Case(
+        When(hors, then=Value(4)),
+        When(retard, then=Value(0)),
+        When(_urg_jour__isnull=True, then=Value(2)),
+        When(_urg_jour__lte=jour, then=Value(1)),
+        default=Value(3), output_field=IntegerField()))
+    return leads.order_by(
+        '_urg_rang',
+        # Hors « À traiter » : pas d'échéance lue, l'ordre de création seul.
+        Case(When(_urg_rang=4, then=Value('')),
+             default=Coalesce(F('_urg_cle'), Value('9999')),
+             output_field=CharField()),
+        '-date_creation', 'id'), seuil
