@@ -1,5 +1,5 @@
 import { LIGNE, lignesDuCadre } from './marqueSuivi'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../ui'
 import Piece from './coque/Piece'
 import PastilleFiltre from './PastilleFiltre'
@@ -75,8 +75,29 @@ export function CompteFile({ lignes }) {
     la fiche d'exemple reste hors compteurs (PEM21). Compter n'est pas trier. */
 export function FiltresFile({ lignes, actif, onChoisir }) {
   const vraies = lignes.filter((e) => !e.exemple)
+  // L5S-285 — au téléphone la rangée défile de côté : elle DIT qu'il reste des pastilles (fondu du bord où
+  // il en reste, `data-suite` à droite, `data-avant` à gauche). Mesuré, jamais supposé : rien si tout tient.
+  const rangee = useRef(null)
+  const [bords, setBords] = useState({ avant: false, suite: false })
+  useEffect(() => {
+    const el = rangee.current
+    if (!el) return undefined
+    const mesurer = () => {
+      const parcouru = Math.abs(el.scrollLeft)
+      const neuf = { avant: parcouru > 1, suite: el.scrollWidth - el.clientWidth - parcouru > 1 }
+      setBords((b) => (b.avant === neuf.avant && b.suite === neuf.suite ? b : neuf))
+    }
+    el.addEventListener('scroll', mesurer, { passive: true })
+    const veille = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(mesurer)
+    veille?.observe(el)
+    const image = requestAnimationFrame(mesurer)
+    return () => { el.removeEventListener('scroll', mesurer); veille?.disconnect(); cancelAnimationFrame(image) }
+  }, [vraies.length])
   return (
-    <div className="crm-jetons cs-filtres mb-3" role="group" aria-label="Filtrer par type">
+    <div
+      className="crm-jetons cs-filtres mb-3" role="group" aria-label="Filtrer par type" ref={rangee}
+      data-avant={bords.avant ? 'oui' : undefined} data-suite={bords.suite ? 'oui' : undefined}
+    >
       {FILTRES.map(({ value, label }) => (
         <PastilleFiltre
           key={value} actif={actif === value} onClick={() => onChoisir(value)}

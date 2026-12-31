@@ -220,6 +220,10 @@ button.cs-jauge { cursor: pointer; }
   .cs-filtres { overflow-x: auto; padding-bottom: 12px; }
   .cs-filtre { padding: 0 14px; }
 }
+/* L5S-285 — la rangée qui défile le dit : fondu du bord où il reste des pastilles (posé par l'écran, mesuré). */
+.cs-filtres[data-suite] { mask-image: linear-gradient(to right, var(--surface) calc(100% - 48px), transparent); }
+.cs-filtres[data-avant] { mask-image: linear-gradient(to left, var(--surface) calc(100% - 48px), transparent); }
+.cs-filtres[data-avant][data-suite] { mask-image: linear-gradient(to right, transparent, var(--surface) 48px, var(--surface) calc(100% - 48px), transparent); }
 
 /* L5S-208 — bloc « Prochaine action » : bleu nuit et lumière dorée, dans les deux
    thèmes. Les tuiles des gestes sont le blanc du texte en transparence (::before). */

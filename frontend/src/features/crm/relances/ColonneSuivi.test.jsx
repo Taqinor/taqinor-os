@@ -215,3 +215,32 @@ describe('Pastille de filtre', () => {
     expect(screen.getByRole('button', { name: 'Tout' })).toHaveAttribute('aria-pressed', 'false')
   })
 })
+
+/* L5S-285 — au téléphone la rangée de filtres défile de côté : elle dit, mesure à l'appui, de quel côté il
+   reste des pastilles. Rien quand tout tient. */
+describe('FiltresFile — l’indice de défilement', () => {
+  const rangee = () => screen.getByRole('group', { name: 'Filtrer par type' })
+  const mesures = (el, { large, vue, parcouru }) => {
+    Object.defineProperty(el, 'scrollWidth', { configurable: true, value: large })
+    Object.defineProperty(el, 'clientWidth', { configurable: true, value: vue })
+    Object.defineProperty(el, 'scrollLeft', { configurable: true, value: parcouru })
+    fireEvent.scroll(el)
+  }
+
+  it('L5S-285 la rangée qui dépasse le dit du bon côté ; celle qui tient ne dit rien', () => {
+    render(<FiltresFile lignes={LIGNES} actif="tout" onChoisir={() => {}} />)
+    const el = rangee()
+    mesures(el, { large: 480, vue: 340, parcouru: 0 })
+    expect(el).toHaveAttribute('data-suite', 'oui')
+    expect(el).not.toHaveAttribute('data-avant')
+    mesures(el, { large: 480, vue: 340, parcouru: 70 })
+    expect(el).toHaveAttribute('data-suite', 'oui')
+    expect(el).toHaveAttribute('data-avant', 'oui')
+    mesures(el, { large: 480, vue: 340, parcouru: 140 })
+    expect(el).not.toHaveAttribute('data-suite')
+    expect(el).toHaveAttribute('data-avant', 'oui')
+    mesures(el, { large: 340, vue: 340, parcouru: 0 })
+    expect(el).not.toHaveAttribute('data-suite')
+    expect(el).not.toHaveAttribute('data-avant')
+  })
+})
