@@ -384,6 +384,8 @@ describe('l’adresse dit l’état affiché : la recharger rouvre le même écr
     await personne.click(screen.getByRole('button', { name: /^Autres listes/ }))
     await personne.click(await screen.findByRole('button', { name: 'Copier le lien de la vue Tout' }))
     const lien = new URL(await navigator.clipboard.readText())
+    // L5F-307 — la vue enregistrée est un choix : le lien la porte, même « Par étape ».
+    expect(lien.searchParams.get('view')).toBe('kanban')
     // La personne qui reçoit le lien n'a ni session ni vue enregistrée.
     sessionStorage.clear()
     crmApi.listSavedViews.mockResolvedValue({ data: [] })

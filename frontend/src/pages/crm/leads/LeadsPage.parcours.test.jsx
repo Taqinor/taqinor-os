@@ -578,6 +578,42 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     vueCochee('Par étape')
   })
 
+  // L5F-307 (décision de Reda du 31/12/2026) : liste au téléphone, « Par étape » au bureau.
+  const vueOuverte = (tableau) => waitFor(() => {
+    expect(Boolean(document.querySelector('.lv-wrap'))).toBe(tableau === 'liste')
+    expect(Boolean(document.querySelector('.kb-board'))).toBe(tableau === 'kanban')
+  }, { timeout: 10000 })
+  const TAILLES = [['téléphone', true, 'liste'], ['bureau', false, 'kanban']]
+
+  it.each(TAILLES)('au %s, sans choix, la page s\'ouvre sur la vue de la taille, sans `view` dans l\'adresse', async (_, mobile, ouverte) => {
+    mockMatchMedia(mobile)
+    monter()
+    await vueOuverte(ouverte)
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+    expect(params().has('view')).toBe(false)
+  })
+
+  // Le choix de la personne : l'autre vue que celle de la taille.
+  const CHOIX = [
+    ['l\'adresse `?view=`', (autre) => ({ url: `/crm/leads?view=${autre}` })],
+    ['la session `taqinor.leads.view`', (autre) => { sessionStorage.setItem('taqinor.leads.view', autre) }],
+    ['la vue enregistrée de rang 1', (autre) => {
+      crmApi.listSavedViews.mockResolvedValue({ data: [{ id: 7, name: 'Ma vue', rank: 0, payload: { filters: {}, view: autre } }] })
+    }],
+  ]
+
+  it.each(TAILLES.flatMap(([nom, mobile, ouverte]) => CHOIX.map(([source, poser]) => [nom, source, mobile, ouverte, poser])))(
+    'au %s, %s l\'emporte sur la vue de la taille',
+    async (_, __, mobile, ouverte, poser) => {
+      mockMatchMedia(mobile)
+      const autre = ouverte === 'liste' ? 'kanban' : 'liste'
+      monter(poser(autre) ?? {})
+      await vueOuverte(autre)
+      // Différente de la vue de la taille : l'adresse la porte, un rechargement la garde.
+      await waitFor(() => expect(params().get('view')).toBe(autre), { timeout: 10000 })
+    },
+  )
+
   it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
     const tiede = lead(3, 'Charlie', { owner_nom: 'moi', score_label: 'Tiède' })
     crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: [...LEADS, tiede], next: null } })
