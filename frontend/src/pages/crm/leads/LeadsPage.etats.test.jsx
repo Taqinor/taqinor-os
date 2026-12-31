@@ -190,6 +190,17 @@ describe('LeadsPage — états vides', () => {
     await voir('Fiches masquées ·')
   })
 
+  // L5F-309 — la maquette ne montre aucun montant dans les filtres au téléphone.
+  it('au téléphone : le panneau « Filtres » ne montre aucun montant sans libellé', async () => {
+    mockMatchMedia(true)
+    servir([fiche(1, 'Alpha', { devis: [{ id: 9, statut: 'envoye', total_ttc: '90000', total_ttc_affiche: '90000' }] })])
+    ouvrir()
+    await screen.findAllByText('Alpha', {}, LONG)
+    await userEvent.click(screen.getByRole('button', { name: /^Filtres/ }))
+    await waitFor(() => expect(document.querySelector('.fb-panel')).not.toBeNull())
+    expect(document.querySelector('.fb-panel').textContent).not.toMatch(/MAD/)
+  })
+
   it.each([
     ['kanban', FILTRE_A_ZERO],
     ['graphique', 'Aucun résultat pour ces filtres'],
@@ -276,6 +287,8 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(lignes).toHaveLength(8)
     expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
     expect(colonnes()).toHaveLength(0)
+    // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
+    expect(lignes[0].closest('table')).toHaveClass('w-full')
   })
 
   it('vue prévision : même squelette en colonnes que le kanban', async () => {

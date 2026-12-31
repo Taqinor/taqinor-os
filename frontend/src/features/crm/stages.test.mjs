@@ -737,3 +737,20 @@ test('recherche : filtrer 1 530 leads d’essai prend 50 ms au plus (médiane)',
   console.log(`# mesure : médiane ${mediane.toFixed(2)} ms, max (première passe comprise) ${durees.at(-1).toFixed(2)} ms`)
   assert.ok(mediane <= 50, `médiane ${mediane.toFixed(2)} ms`)
 })
+
+// ── L5F-312 — le jour bascule à minuit au MAROC, quel que soit le fuseau du poste
+// (poste ici à Paris, UTC+1 : à 23 h 30 UTC il se croit déjà au lendemain).
+test('L5F-312 — « Aujourd’hui » et « Cette semaine » : jour du Maroc à 23 h 30 et 00 h 30 UTC', (t) => {
+  const poste = process.env.TZ
+  process.env.TZ = 'Europe/Paris'
+  t.after(() => { if (poste === undefined) delete process.env.TZ; else process.env.TZ = poste })
+  // Dimanche 3 puis lundi 4 janvier 2027.
+  const leads = [{ id: 1, relance_date: '2027-01-03' }, { id: 2, relance_date: '2027-01-04' }]
+  const ids = (relance) => filterLeads(leads, { ...EMPTY_FILTERS, relance }).map((l) => l.id)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-03T23:30:00Z') })
+  assert.deepEqual(ids('aujourdhui'), [1])
+  assert.deepEqual(ids('semaine'), [1])
+  t.mock.timers.setTime(Date.parse('2027-01-04T00:30:00Z'))
+  assert.deepEqual(ids('aujourdhui'), [2])
+  assert.deepEqual(ids('semaine'), [2])
+})

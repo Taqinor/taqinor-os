@@ -3,6 +3,7 @@
 // Ne JAMAIS déclarer une autre liste d'étapes ailleurs : tout importe d'ici.
 // Testable avec node --test (import limité au formateur monnaie partagé).
 import { formatMAD as sharedFormatMAD } from '../../lib/format.js'
+import { dateDuJourMaroc, todayLocalIso } from '../../lib/dateLocale.js'
 
 export const PIPELINE_STAGES = [
   'NEW',
@@ -303,17 +304,11 @@ export const EMPTY_FILTERS = {
   tentatives: '', // '' | '7plus' (nb_tentatives >= 7)
 }
 
-// 'YYYY-MM-DD' du jour, en heure LOCALE (jamais via toISOString → pas d'UTC).
-function todayLocalISO() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const j = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${j}`
-}
-
-// Fin de la semaine courante (dimanche) en 'YYYY-MM-DD', heure locale.
-function endOfWeekLocalISO() {
-  const d = new Date()
+// L5F-312 — le jour est celui du MAROC (`lib/dateLocale`), quel que soit le
+// fuseau du poste : « Aujourd'hui » et « Cette semaine » basculent à son minuit.
+// Fin de la semaine courante (dimanche) en 'YYYY-MM-DD'.
+function endOfWeekMarocISO() {
+  const d = dateDuJourMaroc()
   const dow = (d.getDay() + 6) % 7 // lundi = 0
   d.setDate(d.getDate() + (6 - dow))
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -416,8 +411,8 @@ export function filterLeads(leads, filters, { myUsername, groupeUrgence } = {}) 
   const q = texteNormalise(saisie)
   const telQ = neufChiffresTel(saisie)
   const { chiffres, debut } = numeroTape(saisie)
-  const today = todayLocalISO()
-  const weekEnd = endOfWeekLocalISO()
+  const today = todayLocalIso()
+  const weekEnd = endOfWeekMarocISO()
   return (leads ?? []).filter((l) => {
     if (f.canal && l.canal !== f.canal) return false
     if (f.ville && texteNormalise(l.ville) !== texteNormalise(f.ville)) return false

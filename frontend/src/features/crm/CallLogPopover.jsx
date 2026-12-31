@@ -220,7 +220,9 @@ export default function CallLogPopover({
           </Button>
         )}
       </PopoverTrigger>
-      <PopoverContent align="start" data-call-log-popover>
+      {/* L5F-305 — plus haut que la place libre, le panneau défile au lieu de
+          sortir de l'écran ; « Enregistrer » reste collé en bas. */}
+      <PopoverContent align="start" collisionPadding={8} className="clp-popover" data-call-log-popover>
         <div className="clp-body">
           <p className="clp-title">
             {planificationSeule
