@@ -796,13 +796,62 @@ describe('KanbanView — plafond d’affichage', () => {
     expect(montres.slice(0, 2).sort()).toEqual(['106', '107'])
   })
 
-  it('ordre fondateur 2026-08-01 : au doigt tout est monté, sans bouton ni sélecteur d’étape', () => {
+  // L5F-310 — l'ordre du 2026-08-01 (aucun bouton au doigt, tout s'atteint en
+  // défilant) tient ; seul le montage d'un coup disparaît, sauf sans observateur.
+  it('L5F-310 — au doigt sans IntersectionObserver : tout est monté, sans bouton ni sélecteur d’étape', () => {
+    vi.stubGlobal('IntersectionObserver', undefined)
     mockMatchMedia(true)
     render(<KanbanView leads={fiches(41)} users={[]} />)
     expect(cartes()).toHaveLength(41)
     expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
+    vi.unstubAllGlobals()
   }, 60000)
+
+  function observateurFactice() {
+    const vivants = new Set()
+    const options = []
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(rappel, reglages) { this.rappel = rappel; options.push(reglages) }
+      observe(cible) { this.cible = cible; vivants.add(this) }
+      disconnect() { vivants.delete(this) }
+    })
+    const finEnVue = () => act(() => {
+      [...vivants].forEach((o) => o.rappel([{ isIntersecting: true, target: o.cible }]))
+    })
+    return { vivants, options, finEnVue }
+  }
+
+  it('L5F-310 — au doigt : 20 cartes par colonne, puis 20 de plus quand la fin arrive à l’écran', () => {
+    const { vivants, options, finEnVue } = observateurFactice()
+    mockMatchMedia(true)
+    render(<KanbanView leads={fiches(60)} users={[]} />)
+    const total = () => colonneEtape().querySelector('.kb-col-count').textContent
+    expect(cartes()).toHaveLength(20)
+    expect(total()).toBe('60')
+    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
+    // Une seule colonne a une suite ; la marge d'avance vaut un écran.
+    expect(vivants.size).toBe(1)
+    expect(options.at(-1).rootMargin).toBe(`${window.innerHeight}px 0px`)
+    act(() => { [...vivants][0].rappel([{ isIntersecting: false }]) })
+    expect(cartes()).toHaveLength(20)
+    finEnVue()
+    expect(cartes()).toHaveLength(40)
+    expect(total()).toBe('60')
+    finEnVue()
+    expect(cartes()).toHaveLength(60)
+    expect(vivants.size).toBe(0)
+    vi.unstubAllGlobals()
+  }, 60000)
+
+  it('L5F-310 — à la souris rien ne change : cinq cartes, le bouton, aucun observateur', () => {
+    const { vivants } = observateurFactice()
+    render(<KanbanView leads={fiches(60)} users={[]} />)
+    expect(cartes()).toHaveLength(5)
+    expect(screen.getByRole('button', { name: 'Voir les 55 suivantes' })).toBeTruthy()
+    expect(vivants.size).toBe(0)
+    vi.unstubAllGlobals()
+  })
 
   it('le glisser fait défiler le board près des bords', () => {
     render(<KanbanView leads={fiches(1)} users={[]} />)
