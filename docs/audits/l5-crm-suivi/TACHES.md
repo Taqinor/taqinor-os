@@ -2132,13 +2132,24 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
   (4 540 tests), que ni vitest ni les gardes du dépôt ne jouent ; la PR 1810 a ouvert rouge faute de l'avoir joué.
   **Fini quand** : la commande est dans la liste des contrôles de la session écran et citée dans chaque corps de PR.
 
+## 31/12 : thème sombre des écrans du suivi (réponse de Reda relayée par la session « fiche »)
+
+- [ ] **L5S-288** (COMPORTEMENT, écran) Reda, le 31/12, dans la session de la fiche, sur l'écart « `/crm/relances` reste
+  clair quand l'ERP est en sombre, la liste des leads est sombre » : « i have 2 themes in my ERP sombre and clair....
+  they both should exist ». Lu ainsi par la fiche : chaque écran suit le thème choisi. Cela REVIENT sur le choix du
+  28/12 (coque du suivi toujours claire, commit 12390dede1 de la PR 1810). À faire confirmer par Reda dans la session
+  du suivi avant de construire (réponse relayée, pas donnée ici). **Fini quand** : la file, le cockpit et le cockpit
+  d'équipe ont un rendu sombre construit sur les jetons communs (`docs/audits/l5-crm-commun/jetons-maquette.css`),
+  aucun texte sous 4,5 de contraste mesuré dans les deux thèmes à 1440, 1279 et 390, le test de contraste de la coque
+  couvre les deux thèmes, la garde « aucune couleur écrite » retrouve sa rigueur (plus de bloc de valeurs claires en
+  `rgb()`), captures des deux thèmes jugées sur l'ERP d'essai. Capture de l'écart, hors dépôt :
+  `C:/dev/taqinor-pile-revue/preuves-crm-fiche/essai-liste/100-sombre-relances.png`.
+  CONFIRMÉ par Reda dans la session du suivi le 31/12 (outil de question) : D-SUIVI-20.
+
 ## Tâches nées des réponses du fondateur du 31/12/2026
 
-- [ ] **L5S-288** (COMPORTEMENT, serveur, D-SUIVI-19) « Annuler » un geste de suivi : seuls son auteur et son responsable le
+- [ ] **L5S-289** (COMPORTEMENT, serveur, D-SUIVI-19) « Annuler » un geste de suivi : seuls son auteur et son responsable le
   peuvent ; un collègue de la même équipe reçoit un refus qui dit pourquoi. Remplace l'état figé par L5S-268.
   Fini quand : un test nommé joue auteur (accepté), responsable (accepté), collègue de l'équipe (refusé), autre société (introuvable).
-- [ ] **L5S-289** (écran, D-SUIVI-20) La file, le cockpit et le cockpit d'équipe suivent le thème sombre de l'ERP ; les
-  couleurs en dur de la coque passent en jetons. Fini quand : jugé sur l'ERP d'essai en clair ET en sombre à 1440, 1279 et
-  390, aucun texte sous 4,5 (mesuré par script), et un test refuse une couleur en dur dans ces trois écrans.
 - [ ] **L5S-290** (COMPORTEMENT, serveur, D-SUIVI-21) Un rappel manuel en retard compte dans le retard par fiche, comme une
   étape en retard. Fini quand : un test nommé du contrôle du suivi rougit si le rappel manuel est ignoré.

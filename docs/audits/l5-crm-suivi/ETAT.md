@@ -164,5 +164,5 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
 
 - 31/12 : fichiers réservés (`plan_claims.py`, propriétaire `Reda_Laptop/l5-crm-suivi`). Deux sessions cloud NEUVES
   demandées : « L5 suivi — serveur 3b » (finir `suivi/groupe3b`) et « L5 suivi — écran groupe 5 » (L5S-279 à 287 puis
-  L5S-289) ; aucune ne pousse sans feu vert. Vérificateur opus lancé sur les deux points à trancher du serveur 3b
-  (refus 400, L5S-274) : `VERDICTS-SERVEUR-3B.md`. Cahier : 290 tâches (L5S-288 à 290 ajoutées), 105 cochées.
+  L5S-288) ; aucune ne pousse sans feu vert. Vérificateur opus lancé sur les deux points à trancher du serveur 3b
+  (refus 400, L5S-274) : `VERDICTS-SERVEUR-3B.md`. Cahier : 290 tâches (L5S-288 thème sombre, 289 annuler, 290 rappel manuel), 105 cochées.
