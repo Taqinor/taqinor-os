@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -336,3 +336,22 @@ class LeadCompteursPorteeEtBornesTests(_BaseCompteurs):
             with self.subTest(**params):
                 self.assertEqual(
                     self._lire(self.direction, **params), attendu)
+
+    def test_mode_strict_page_zero_refuse_et_parametres_declares_acceptes(self):
+        """En mode strict (``API_QUERY_PARAMS_STRICT``, posé par le job de
+        fuzz), la garde de ``core`` refuse ``page=0`` en le nommant ; les huit
+        paramètres déclarés restent acceptés."""
+        with override_settings(API_QUERY_PARAMS_STRICT=True):
+            for nom in ('page', 'limit'):
+                with self.subTest(refuse=nom):
+                    resp = _api(self.direction).get(self.URL, {nom: 0})
+                    self.assertEqual(resp.status_code, 400)
+                    self.assertIn(nom, resp.data['error']['fields'])
+            self._lire(
+                self.direction, owner=self.commercial.pk, entite='',
+                canal=Lead.Canal.META_ADS, ville='Rabat', stage=STAGES[0],
+                type_installation=Lead.TypeInstallation.AGRICOLE,
+                source='x', archived='all')
+            vide = _api(self.direction).get(self.URL, {'archived': ''})
+            self.assertEqual(vide.status_code, 400)
+            self.assertIn('archived', vide.data['error']['fields'])
