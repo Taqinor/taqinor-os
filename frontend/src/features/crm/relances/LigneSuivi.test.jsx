@@ -1,6 +1,6 @@
 // Nouveau fichier car : la ligne de la file est un composant neuf, sans essai existant.
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -9,6 +9,7 @@ import { mockMatchMedia } from '../../../test/matchMedia'
 import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
 import { AnnulerArreterControl } from './AnnulerArreter'
+import { STAGE_LABELS } from '../stages'
 
 const ETAPE = {
   id: 1, lead: 10, lead_nom: 'Abderrahmane Bennani-Lahlou Essaidi Fils', libelle: 'Appel de suivi', canal: 'appel',
@@ -175,6 +176,14 @@ describe('LigneSuivi — la ligne dépliée', () => {
     expect(bloc).toHaveTextContent('Devis DEV-TEST-0001')
     expect(bloc).toHaveTextContent('Rappeler après la facture')
     expect(bloc.textContent).not.toMatch(/TTC|DH|MAD/)
+  })
+
+  it('L5S-293 l’étape de la fiche se lit quand la file la sert, avec le mot de STAGES ; absente ou inconnue : rien', () => {
+    expect(ouvrir({ lead_stage: 'QUOTE_SENT' })).toHaveTextContent(`Étape de la fiche : ${STAGE_LABELS.QUOTE_SENT}`)
+    cleanup()
+    expect(ouvrir({ lead_stage: 'INCONNUE' }).textContent).not.toMatch(/Étape de la fiche/)
+    cleanup()
+    expect(ouvrir().textContent).not.toMatch(/Étape de la fiche/)
   })
 
   it('le nom et la phrase ne sont écrits qu’UNE fois ; le score porte son libellé ; la fiche reste ouvrable', () => {
