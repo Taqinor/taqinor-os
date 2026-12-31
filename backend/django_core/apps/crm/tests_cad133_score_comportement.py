@@ -193,6 +193,49 @@ class FraicheurTests(TestCase):
                                          derniere_vue=hier)):
             self.assertEqual(signaux.derniere_interaction(self.lead), hier)
 
+    # ── L5F-300 — la raison servie dit l'âge réel, les points ne bougent pas ──
+    #: (jours écoulés, points, fin de la phrase) : les cinq paliers.
+    PALIERS = (
+        (0, 12, "aujourd'hui"), (1, 12, 'hier'),
+        (2, 10, 'il y a 2 jours'), (7, 10, 'il y a 7 jours'),
+        (8, 7, 'il y a 8 jours'), (9, 7, 'il y a 9 jours'),
+        (30, 7, 'il y a 30 jours'),
+        (31, 3, 'il y a 31 jours'), (90, 3, 'il y a 90 jours'),
+        (91, 1, 'il y a 91 jours'), (120, 1, 'il y a 120 jours'),
+    )
+
+    def _raison_fraicheur(self):
+        with patch.object(signaux, '_engagement_proposition',
+                          return_value=_engagement()):
+            raisons = scoring.score_reasons(self.lead)
+        return next(r for r in raisons if r['facteur'] == 'recency')
+
+    def test_paliers_et_texte_sans_aucun_echange(self):
+        for jours, points, fin in self.PALIERS:
+            with self.subTest(jours=jours):
+                Lead.objects.filter(pk=self.lead.pk).update(
+                    date_creation=MAINTENANT - datetime.timedelta(days=jours))
+                self.lead.refresh_from_db()
+                raison = self._raison_fraicheur()
+                self.assertEqual(raison['points'], points)
+                self.assertEqual(raison['label'],
+                                 f'Créé {fin}, jamais contacté')
+
+    def test_paliers_et_texte_depuis_le_dernier_echange(self):
+        note = LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=None,
+            kind=LeadActivity.Kind.NOTE, body='Le client a répondu.')
+        for jours, points, fin in self.PALIERS:
+            with self.subTest(jours=jours):
+                LeadActivity.objects.filter(pk=note.pk).update(
+                    created_at=MAINTENANT - datetime.timedelta(days=jours))
+                raison = self._raison_fraicheur()
+                self.assertEqual(raison['points'], points)
+                self.assertEqual(raison['label'], f'Dernier échange {fin}')
+
+    def test_le_mot_recent_n_est_plus_servi(self):
+        self.assertNotIn('récent', self._raison_fraicheur()['label'].lower())
+
 
 class RecalculImmediatTests(TestCase):
     """« Le badge ne ment plus jusqu'au passage nocturne. »"""

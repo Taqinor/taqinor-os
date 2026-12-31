@@ -5,6 +5,7 @@ lectures, prochaine touche).
 Mixin hérité par ``views.LeadViewSet`` ; ``get_queryset`` reste sur le
 viewset.
 """
+from django.db.models import QuerySet
 from rest_framework.response import Response
 
 from .leads_selectors import q_recherche_leads
@@ -42,6 +43,11 @@ class LeadListeMixin:
         sérialiseur préfère à son repli requête-par-ligne. Partagée par
         ``list``, ``relances`` et ``sla_breach`` : aucune des trois ne paie
         une requête par lead."""
+        # L5F-298 — les jumelles de la liste passent leur queryset : il reçoit
+        # ici la date de dernier contact (la page de la liste l'a déjà).
+        if isinstance(objects, QuerySet):
+            objects = self._annoter_dernier_contact(
+                objects, self.request.user.company)
         objects = list(objects)
         extra_context = {
             'next_activity_map': self._next_activity_map(objects),
@@ -137,6 +143,26 @@ class LeadListeMixin:
             # -created_at → on garde la PREMIÈRE (la plus récente) par lead.
             out.setdefault(r['lead_id'], r['created_at'])
         return out
+
+    @staticmethod
+    def _annoter_dernier_contact(qs, company):
+        """L5F-298 — ``dernier_contact_le`` : le plus récent des contacts du
+        journal (``activites_de_contact``) et des visites réalisées, en
+        sous-requêtes (aucune requête de plus). ``None`` : jamais contacté."""
+        from django.db.models import OuterRef, Subquery
+        from django.db.models.functions import Greatest
+
+        from apps.visites.selectors_delais import visites_realisees
+
+        from .selectors import activites_de_contact
+
+        return qs.annotate(dernier_contact_le=Greatest(
+            Subquery(
+                activites_de_contact(company).filter(lead=OuterRef('pk'))
+                .order_by('-created_at').values('created_at')[:1]),
+            Subquery(
+                visites_realisees(company).filter(lead=OuterRef('pk'))
+                .order_by('-date_realisee').values('date_realisee')[:1])))
 
     @staticmethod
     def _annoter_prochaine_touche(qs, company):

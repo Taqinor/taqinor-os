@@ -679,3 +679,61 @@ def q_lead_compte():
 
     motif = r'(^|,) *%s *(,|$)' % TAG_TEST
     return ~Q(ne_plus_contacter=True) & ~Q(tags__iregex=motif)
+
+
+def compteurs_leads(leads, company, user, *, owner=None, canal=None,
+                    type_installation=None, ville=None, archived=None):
+    """L5F-022 — les nombres exacts de la liste des leads, comptés par le
+    serveur. ``leads`` = le queryset de la liste (société et portée du rôle
+    déjà appliquées) ; ``archived`` se lit comme sur la liste (``all``,
+    ``only``, sinon les actifs).
+
+    L5F-024 — ``owner`` (identifiant), ``canal``, ``type_installation`` et
+    ``ville`` (casse ignorée) restreignent TOUS les nombres ; vide = absent.
+
+    « En retard » et « aujourd'hui » ne sont pas recalculés ici : ce sont les
+    portées ``overdue`` et ``today`` de ``cadence_selectors.relances_du_jour``
+    (jamais un lead archivé). ``archives`` compte les archivés quel que soit
+    ``archived`` ; les autres nombres portent sur les leads de ``total``.
+    """
+    from django.db.models import Count, Q
+
+    from .cadence_selectors import relances_du_jour
+    from .models import Lead
+    from .stages import STAGES
+
+    base = Lead.objects.filter(pk__in=leads.values('pk'))
+    if owner is not None:
+        base = base.filter(owner_id=owner)
+    if canal:
+        base = base.filter(canal=canal)
+    if type_installation:
+        base = base.filter(type_installation=type_installation)
+    if ville and ville.strip():
+        base = base.filter(ville__iexact=ville.strip())
+    if archived == 'only':
+        liste = Q(is_archived=True)
+    elif archived == 'all':
+        liste = Q(pk__isnull=False)
+    else:
+        liste = Q(is_archived=False)
+
+    def compte(q):
+        return Count('pk', filter=liste & q)
+
+    def echus(scope):
+        return Q(pk__in=relances_du_jour(
+            company, user, scope=scope).values('pk'))
+
+    # Une seule requête d'agrégats, quel que soit le nombre de leads.
+    nombres = base.aggregate(
+        total=Count('pk', filter=liste),
+        archives=Count('pk', filter=Q(is_archived=True)),
+        perdus=compte(Q(perdu=True)),
+        opposes=compte(Q(ne_plus_contacter=True)),
+        sans_responsable=compte(Q(owner__isnull=True)),
+        en_retard=compte(echus('overdue')),
+        aujourdhui=compte(echus('today')),
+        **{f'etape_{etape}': compte(Q(stage=etape)) for etape in STAGES})
+    par_etape = {etape: nombres.pop(f'etape_{etape}') for etape in STAGES}
+    return {'total': nombres.pop('total'), 'par_etape': par_etape, **nombres}

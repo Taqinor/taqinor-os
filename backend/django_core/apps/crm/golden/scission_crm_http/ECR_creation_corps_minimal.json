@@ -244,7 +244,7 @@
   "score_reasons": [
    {
     "facteur": "recency",
-    "label": "Lead récent",
+    "label": "Dernier échange aujourd'hui",
     "points": 12
    }
   ],
