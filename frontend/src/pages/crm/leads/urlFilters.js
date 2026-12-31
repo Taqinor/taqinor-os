@@ -67,7 +67,10 @@ export function writeFiltersToParams(params, filters, view, ouverture = DEFAULT_
     if (isDefault) next.delete(key)
     else next.set(key, String(value))
   }
-  if (!view || view === ouverture) next.delete('view')
+  // Au téléphone, `?view=liste` reçu dans l'adresse y reste (choix explicite) ;
+  // la vue du bureau (« Par étape ») s'efface comme avant.
+  const dejaEcrite = view !== DEFAULT_VIEW && next.get('view') === view
+  if (!view || (view === ouverture && !dejaEcrite)) next.delete('view')
   else next.set('view', view)
   return next
 }

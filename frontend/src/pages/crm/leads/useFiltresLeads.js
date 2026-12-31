@@ -245,7 +245,8 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     const vFilters = { ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) }
     // La vue d'une vue enregistrée est un choix : le lien la porte toujours.
     const vView = v.state?.view ?? v.view
-    const params = writeFiltersToParams(new URLSearchParams(), vFilters, vView, null)
+    const params = writeFiltersToParams(new URLSearchParams(), vFilters, vView)
+    if (vView) params.set('view', vView)
     // Sans vue d'urgence, le lien le dit : une adresse nue ouvrirait « À traiter ».
     if (!vFilters.vue) params.set('vue', '')
     const qs = params.toString()

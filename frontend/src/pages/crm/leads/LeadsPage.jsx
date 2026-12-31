@@ -45,6 +45,7 @@ import useGestesLead from './useGestesLead'
 // (CarteView embarque leaflet, ChartsView embarque recharts) alors qu'une
 // seule vue à la fois est visible.
 import KanbanView from './views/KanbanView'
+import EtatVideVueLeads from './views/EtatVideVueLeads'
 import { useOuvrirNouveauParUrl } from '../../../hooks/useOuvrirNouveauParUrl'
 const ListView = lazy(() => import('./views/ListView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
@@ -510,7 +511,18 @@ export default function LeadsPage() {
         {/* VX186 — Suspense autour des vues lazy uniquement (Kanban reste
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
-          {view === 'liste' && (
+          {/* L5F-307 — le téléphone ouvre sur la liste : sans aucun lead, elle
+              dit comme « Par étape » quoi faire (créer au bouton flottant, importer). */}
+          {view === 'liste' && isMobile && leads.length === 0 && (
+            <EtatVideVueLeads totalLeads={0} title="Aucun lead"
+              descriptionAucun="Créez votre premier lead ou importez votre liste pour démarrer le pipeline."
+              actionAucun={(
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowImport(true)}>
+                  Importer
+                </Button>
+              )} />
+          )}
+          {view === 'liste' && !(isMobile && leads.length === 0) && (
             <ListView {...viewProps} filtres={filtresVus} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
               listeComplete={complet}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
