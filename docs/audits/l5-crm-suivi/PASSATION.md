@@ -12,7 +12,7 @@ session n'existe plus : en créer un neuf depuis cette branche pour les notes.
   calepinage, jamais vérifié par nous sur le vrai ERP.
 - **Sur main, non déployée au 29/12** : la PR 1813 de la session « fiche » (47fd109476), qui apporte
   `crm/leads_premier_contact.py::retirer_premier_contact_annule` et `apps/crm/selectors.py::libelle_raison_froid`.
-- **Cahier** : 287 tâches, 105 cochées, 182 ouvertes.
+- **Cahier** : 288 tâches, 105 cochées, 183 ouvertes.
 - **Fait mais pas coché** : (a) les tâches de la PR 1810 (SE30, SE31, SE12, SE13, L5S-251 et retouches), faute de
   relecture après fusion ; (b) le serveur 3b, sauvegardé sans PR.
 
@@ -56,7 +56,9 @@ session n'existe plus : en créer un neuf depuis cette branche pour les notes.
 1. Puis-je régénérer moi-même les fichiers de gel de « fiche » qui photographient NOS routes (commit séparé, relu par
    elle) ? Tant qu'il n'a pas dit oui ICI, c'est « fiche » qui les commite sur un rameau et nous fusionnons.
 2. Un collègue de la même équipe peut annuler le geste d'une autre commerciale (L5S-268 fige l'état actuel) : voulu ?
-3. Thème sombre : nos trois écrans restent clairs, la liste des leads de « fiche » suit le thème : aligner ?
+3. Thème sombre : RÉPONDU le 31/12 dans la session de la fiche (relayé) : « i have 2 themes in my ERP sombre and
+   clair.... they both should exist » → nos trois écrans doivent avoir leur rendu sombre : tâche L5S-288. À lui faire
+   confirmer ici en une ligne, puis construire (cela défait la coque toujours claire de la PR 1810).
 4. Un rappel manuel en retard compte-t-il dans le retard par fiche ?
 
 Réponse déjà reçue le 29/12 : « Oui, les 9 aussi » (D-SUIVI-17).
@@ -142,3 +144,9 @@ quel lot attend, avec une ligne pour la commerciale) ; une tâche se coche seule
 prouvé ; bilan à chaque fusion (livré, cochées et ouvertes, demandes en attente chez « fiche », ce que la commerciale
 verra, coût). Consigne du 28/12 au soir, liée au quota de la semaine : une PR par session, plus de nouvelle tâche ;
 elle valait pour ce soir-là : demander à Reda si elle tient encore.
+
+## 6. Depuis la passation
+
+- 31/12 : la session de la partie 1 s'appelle maintenant « L5 CRM fiche du lead » ; elle prépare un lot « finir la
+  liste » (branches `l5-crm-fiche/liste-fin-serveur` et `l5-crm-fiche/liste-fin`, une PR, pas ouverte). Sa tâche
+  L5F-292 attend que nous branchions `retirer_premier_contact_annule` (notre L5S-264, dans le serveur 3b).

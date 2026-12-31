@@ -2131,3 +2131,16 @@ Aucun défaut bloquant. Défauts non bloquants, pour la PR écran suivante (grou
 - [ ] **L5S-287** (processus) Contrôles d'avant ouverture d'une PR écran : `node --test "src/**/*.test.mjs"` complet
   (4 540 tests), que ni vitest ni les gardes du dépôt ne jouent ; la PR 1810 a ouvert rouge faute de l'avoir joué.
   **Fini quand** : la commande est dans la liste des contrôles de la session écran et citée dans chaque corps de PR.
+
+## 31/12 : thème sombre des écrans du suivi (réponse de Reda relayée par la session « fiche »)
+
+- [ ] **L5S-288** (COMPORTEMENT, écran) Reda, le 31/12, dans la session de la fiche, sur l'écart « `/crm/relances` reste
+  clair quand l'ERP est en sombre, la liste des leads est sombre » : « i have 2 themes in my ERP sombre and clair....
+  they both should exist ». Lu ainsi par la fiche : chaque écran suit le thème choisi. Cela REVIENT sur le choix du
+  28/12 (coque du suivi toujours claire, commit 12390dede1 de la PR 1810). À faire confirmer par Reda dans la session
+  du suivi avant de construire (réponse relayée, pas donnée ici). **Fini quand** : la file, le cockpit et le cockpit
+  d'équipe ont un rendu sombre construit sur les jetons communs (`docs/audits/l5-crm-commun/jetons-maquette.css`),
+  aucun texte sous 4,5 de contraste mesuré dans les deux thèmes à 1440, 1279 et 390, le test de contraste de la coque
+  couvre les deux thèmes, la garde « aucune couleur écrite » retrouve sa rigueur (plus de bloc de valeurs claires en
+  `rgb()`), captures des deux thèmes jugées sur l'ERP d'essai. Capture de l'écart, hors dépôt :
+  `C:/dev/taqinor-pile-revue/preuves-crm-fiche/essai-liste/100-sombre-relances.png`.
