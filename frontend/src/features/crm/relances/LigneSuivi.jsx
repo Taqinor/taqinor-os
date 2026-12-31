@@ -88,8 +88,9 @@ function catalogue(etape, type, props) {
     sansreponse: sansReponse ? issue(sansReponse.label, sansReponse) : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
     // « Classer » : la réponse « perdu » de l'étape quand la table en porte une ; sinon le geste sur la fiche
-    // (motif obligatoire), offert sur toute ligne : en vieux retard il monte sur la ligne (L5S-139).
-    classer: classer ? issue(classer.label, classer) : (!perdu && surFiche ? { libelle: table.classer, fiche: true } : null),
+    // (motif obligatoire), offert sur toute ligne due : en vieux retard il monte sur la ligne (L5S-139). Une
+    // étape à venir ne l'offre pas, comme ses autres gestes verrouillés.
+    classer: classer ? issue(classer.label, classer) : (!perdu && surFiche && !props.enAvance ? { libelle: table.classer, fiche: true } : null),
     reporter: { libelle: table.reporter },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
