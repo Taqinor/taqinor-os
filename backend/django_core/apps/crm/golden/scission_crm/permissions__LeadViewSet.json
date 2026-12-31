@@ -88,6 +88,16 @@
   ]
  },
  {
+  "action": "compteurs",
+  "methode": "GET",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "HasPermissionOrLegacy_crm_voir"
+   }
+  ]
+ },
+ {
   "action": "convertir_client",
   "methode": "POST",
   "permissions": [
