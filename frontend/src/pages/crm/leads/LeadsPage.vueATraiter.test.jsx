@@ -2,8 +2,11 @@
    « À traiter » pour y demander des leads qu'elle masque (les parcours existants
    passent par `?view=liste`, sans vue d'urgence). */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { createElement } from 'react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/crmApiVide')).crmApiVide())
 
@@ -13,6 +16,8 @@ import {
 } from '../../../features/crm/stages'
 import { lead, monter, installerCadreLeadsPage, params, LISTE } from '../../../test/leadsPageHarness'
 import { installerShimsJsdom } from '../../../test/shimsEcran'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import crmReducer from '../../../features/crm/store/crmSlice'
 
 // Chaque vue d'analyse est remplacée par la liste des noms qu'elle reçoit.
 // Le bouton témoin porte le geste « effacer » que la page passe à la vue.
@@ -319,6 +324,94 @@ describe('la mention des fiches masquées ne cite que ce qui l’est, avec le bo
     servir([JEU[0], ...masques])
     await ouvrir()
     expect(await screen.findByText(phrase)).toBeInTheDocument()
+  })
+})
+
+describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première page', () => {
+  const CONTRAT = exempleContrat('crm', 'lead_compteurs')
+  const compte = (champs = {}) => ({
+    ...CONTRAT, total: 0, archives: 0, perdus: 0, opposes: 0, ...champs,
+    par_etape: { ...exempleContrat('crm', 'lead_compteurs', 'exemple_vide').par_etape, ...champs.par_etape },
+  })
+  // Page 2 en route tout le cas : l'écran ne peut rien compter lui-même. Elle
+  // est rendue à la fin, sinon la lecture partagée retient le cas suivant.
+  const enRoute = []
+  afterEach(() => enRoute.splice(0).forEach((refuser) => refuser(new Error('fin du cas'))))
+  const premierePage = (results = [JEU[0]]) => crmApi.getLeads.mockImplementation(({ page } = {}) => (
+    page > 1 ? new Promise((_, non) => { enRoute.push(non) }) : Promise.resolve({
+      data: { ...LISTE, count: 100, next: 'page=2', results },
+    })))
+  const repondre = (reponses) => crmApi.leadCompteurs.mockImplementation(
+    (p = {}) => Promise.resolve({ data: reponses(p) }),
+  )
+  const servir = async (url) => {
+    installerShimsJsdom({ pointerCapture: true })
+    monter(url ? { url } : undefined)
+    await screen.findAllByText('Alpha', {}, { timeout: 15000 })
+  }
+  const dit = (phrase) => screen.findByText((_, n) => n.tagName === 'SPAN'
+    && n.textContent.replace(/\s/g, ' ') === phrase, {}, { timeout: 5000 })
+
+  beforeEach(() => { crmApi.leadCompteurs.mockReset().mockResolvedValue({ data: [] }) })
+
+  it('Froid, Archivées et Signé : un nombre avant la fin du chargement', async () => {
+    premierePage()
+    repondre(() => compte({ archives: 80, par_etape: { COLD: 1400, SIGNED: 99 } }))
+    await servir()
+    await dit('1 579 fiches masquées : Froid, Archivées, Signé')
+    expect(crmApi.leadCompteurs).toHaveBeenCalledTimes(1)
+  })
+
+  it('un perdu froid ou signé n’est compté qu’une fois (étapes demandées)', async () => {
+    premierePage()
+    repondre(({ stage }) => {
+      if (stage === COLD_STAGE) return compte({ perdus: 3 })
+      if (stage === SIGNED_STAGE) return compte()
+      return compte({ archives: 1, perdus: 5, par_etape: { COLD: 10, SIGNED: 2 } })
+    })
+    await servir()
+    await dit('15 fiches masquées : Froid, Archivées, Signé, Perdues')
+  })
+
+  it.each([
+    ['un filtre que la route ignore', '/crm/leads?vue=a_traiter&priorite=normale', () => compte({ archives: 80 }), 0],
+    ['une panne de la route', undefined, () => { throw new Error('panne') }, 1],
+    ['des perdus et des opposés peut-être confondus', undefined, () => compte({ perdus: 2, opposes: 1 }), 1],
+  ])('%s : « Fiches masquées », sans nombre', async (_cas, url, reponse, appels) => {
+    premierePage([JEU[0], JEU[2]])
+    repondre(reponse)
+    await servir(url)
+    await dit('Fiches masquées : Froid')
+    expect(crmApi.leadCompteurs.mock.calls.length).toBeGreaterThanOrEqual(appels)
+    if (!appels) expect(crmApi.leadCompteurs).not.toHaveBeenCalled()
+  })
+
+  it('le responsable choisi part en identifiant ; la frappe ne redemande rien', async () => {
+    premierePage([lead(1, 'Alpha', { owner: 7, owner_nom: 'moi' })])
+    repondre(() => compte({ archives: 4 }))
+    await servir('/crm/leads?vue=a_traiter&owner_nom=moi')
+    await userEvent.click(rangee().getByRole('button', { name: /^Mes leads/ }))
+    await dit('4 fiches masquées : Archivées')
+    expect(crmApi.leadCompteurs.mock.calls.at(-1)[0]).toEqual({ owner: '7' })
+    const avant = crmApi.leadCompteurs.mock.calls.length
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Chercher' }), 'Alp')
+    expect(crmApi.leadCompteurs.mock.calls.length).toBe(avant)
+  })
+
+  it('une écriture sur un lead fait relire les compteurs', async () => {
+    const { default: useCompteursLeads } = await import('./useCompteursLeads')
+    repondre(() => compte({ archives: 4 }))
+    const store = configureStore({ reducer: { crm: crmReducer } })
+    const filtres = { vue: 'a_traiter', perdus: 'sans', archived: 'actifs' }
+    const { result, rerender } = renderHook(() => useCompteursLeads({ filters: { ...filtres } }), {
+      wrapper: ({ children }) => createElement(Provider, { store }, children),
+    })
+    await waitFor(() => expect(result.current?.nombre).toBe(4))
+    rerender()
+    expect(crmApi.leadCompteurs).toHaveBeenCalledTimes(1)
+    repondre(() => compte({ archives: 5 }))
+    act(() => { store.dispatch({ type: 'crm/updateLead/pending', meta: { arg: { id: 1 }, requestId: 'r' } }) })
+    await waitFor(() => expect(result.current?.nombre).toBe(5))
   })
 })
 

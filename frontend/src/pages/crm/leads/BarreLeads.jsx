@@ -22,6 +22,7 @@ import {
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
+import useCompteursLeads from './useCompteursLeads'
 import { dateDuJourMaroc } from '../../../lib/dateLocale'
 import PipelineTotal from './PipelineTotal'
 import FilterBar, { TriLeads } from './FilterBar'
@@ -40,15 +41,24 @@ const VUES_TRIEES = ['liste', 'kanban', 'prevision']
 /** L5F-165 — « N fiches masquées : … », « Tout montrer », et le retour. */
 // Au téléphone (`court`), la mention se réduit au nombre et se pose à côté du
 // premier titre du tableau (`hote`) : sans les raisons, faute de place.
-function FichesMasquees({ view, filters, setFilters, leads, myUsername, complet, court, hote }) {
+function FichesMasquees({
+  view, filters, setFilters, leads, myUsername, complet, court, hote, lienOwner, lienEquipe,
+}) {
   // Les filtres d'avant et ceux de « Tout montrer » : le retour ne s'offre que
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
-  const { tout, raisons, nombre } = useMemo(
-    // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
+  // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
+  const appliques = view === 'prevision' ? { ...filters, vue: '' } : filters
+  const local = useMemo(
     () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
     [leads, filters, view, myUsername, complet],
   )
+  // L5F-299 — le nombre servi l'emporte ; sans lui, celui de l'écran.
+  const servi = useCompteursLeads({
+    filters: appliques, actif: VUES_TRIEES.includes(view), leads, myUsername, lienOwner, lienEquipe,
+  })
+  const { tout } = local
+  const { raisons, nombre } = servi ?? local
   if (!VUES_TRIEES.includes(view)) return null
   const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
   if (!montre && raisons.length === 0) return null
