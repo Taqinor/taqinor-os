@@ -124,7 +124,7 @@ describe('changeStage — Annuler comme le kanban (AERR119)', () => {
 
   // L5F-274 — le titre date d'avant : un Froid avec raison offre désormais « Annuler »
   // (voir « passage au Froid depuis la fiche »), sauf en sortie de « Signé ».
-  it('recul confirmé ou Froid avec raison : pas d\'« Annuler »', async () => {
+  it('recul confirmé, ou sortie de « Signé » : pas d\'« Annuler »', async () => {
     const { result } = renderHook(() => useLeadDraft(AHMED, { mode: 'edit', currentUserId: 42 }))
     await act(async () => { await result.current.changeStage('NEW', { confirmeRecul: true }) })
     const signe = renderHook(() => useLeadDraft(
