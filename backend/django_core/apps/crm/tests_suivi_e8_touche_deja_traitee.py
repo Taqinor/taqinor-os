@@ -24,8 +24,9 @@ ni majuscule, ex. ``deuxieme_affaire``) ne sont pas des textes.
 Dans l'historique, la garde tient les lignes écrites par ``cadence_touche`` et
 ``cadence_reponses``. Restent hors de sa portée les lignes des autres
 écrivains (``AUTRES_ECRIVAINS``), la tête « Touche « libellé » » de la ligne de
-clôture (un repère que le moteur relit sur l'historique DÉJÀ stocké) et la
-route ``journal``.
+clôture et la tête « Annulation par … : touche « libellé » » de la note
+d'annulation (deux repères relus sur l'historique DÉJÀ stocké, le second par
+``leads_premier_contact``) et la route ``journal``.
 
 L5S-267 — aucun PRÉNOM de l'équipe dans ces mêmes textes servis, ni dans les
 valeurs (libellés, messages) des modules ``cadence_*`` et ``suite_touche``. Les
@@ -227,7 +228,7 @@ BASE = '/api/django/crm/relance-etapes/'
 AUTRES_ECRIVAINS = (
     'Cadence ', 'Plan de relance initialisé', 'Rappel demandé',
     'WhatsApp ouvert', 'auto — ')
-REPERE_STOCKE = re.compile(r'^Touche « ')
+REPERE_STOCKE = re.compile(r'^(Touche « |Annulation par [^:]* : touche « )')
 #: Cadence rétrodatée (toutes les étapes du gabarit sont posées).
 LUNDI_PASSE = datetime.datetime(2026, 9, 7, 12, 0, tzinfo=horaires.CASABLANCA)
 

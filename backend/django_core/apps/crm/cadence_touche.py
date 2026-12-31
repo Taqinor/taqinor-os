@@ -810,8 +810,10 @@ def annuler_touche_relance(etape, user):
         _recaler_file(lead, user)
         # JAMAIS un prénom en dur : l'auteur vient de la variable `user`.
         qui = nom_affiche(user) or 'système'
+        # « touche « libellé » » : un REPÈRE relu sur l'historique stocké
+        # (``leads_premier_contact._lignes_deja_annulees``), pas un texte libre.
         morceaux = [
-            f'Annulation par {qui} : étape « {libelle} » '
+            f'Annulation par {qui} : touche « {libelle} » '
             f'({etape.get_canal_display()}, suivi {etape.cadence}) remise '
             f'à faire au {etape.due_date:%d/%m/%Y}.']
         if restaurees:
