@@ -48,8 +48,8 @@ from testkit.time import frozen
 
 from apps.crm.cadence_filet import cloturer_reveils_sans_reponse
 from apps.crm.cadence_reperes import (
-    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_REVEILS,
-    journaliser_mise_au_froid,
+    CLE_LISTE_FROIDE, RAISON_FROID_DORMANT, RAISON_FROID_PLUS_TARD,
+    RAISON_FROID_REVEILS, RAISONS_FROID_CADENCE, journaliser_mise_au_froid,
 )
 from apps.crm import cadence_absence
 from apps.crm import controle_listes as cl
@@ -1453,6 +1453,45 @@ class MisesAuFroidTests(_Base):
         self.assertEqual(
             (ligne['lead'], ligne['date'], ligne['raison']),
             (lead.pk, _jour(0).isoformat(), RAISON_FROID_REVEILS))
+
+    def _raison_servie(self, valeur):
+        lead = self._lead(stage=stages.COLD)
+        journaliser_mise_au_froid(lead, valeur, body='Mise au Froid.')
+        [ligne] = [x for x in self._liste()['lignes'] if x['lead'] == lead.pk]
+        return ligne['raison']
+
+    def test_chaque_code_de_raison_sert_son_libelle_francais(self):
+        """L5S-270 — un test par code de ``Lead.ParcRaison`` : la liste sert
+        le libellé, jamais la clé."""
+        codes = dict(Lead.ParcRaison.choices)
+        self.assertGreaterEqual(len(codes), 14)
+        for code, libelle in codes.items():
+            with self.subTest(code=code):
+                servie = self._raison_servie(code)
+                self.assertEqual(servie, libelle)
+                self.assertNotEqual(servie, code)
+
+    def test_un_code_inconnu_ou_vide_sert_autre_raison(self):
+        for valeur in ('code_que_personne_ne_connait', 'x9', ''):
+            with self.subTest(valeur=valeur):
+                self.assertEqual(self._raison_servie(valeur), 'autre raison')
+
+    def test_la_phrase_du_moteur_reste_telle_quelle(self):
+        for phrase in (RAISON_FROID_REVEILS, RAISON_FROID_PLUS_TARD,
+                       RAISON_FROID_DORMANT, *RAISONS_FROID_CADENCE.values()):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self._raison_servie(phrase), phrase)
+
+    def test_une_mise_au_froid_a_la_main_sert_le_libelle(self):
+        """Par le service de la fiche (``parquer_lead``, geste d'une
+        personne) : la ligne du contrôle dit « Budget », pas « budget »."""
+        from apps.crm.fiche_funnel import parquer_lead
+
+        lead = self._lead()
+        parquer_lead(lead, 'budget', None, self.acteur, exiger_touche=False,
+                     ligne_controle=True)
+        [ligne] = self._liste()['lignes']
+        self.assertEqual((ligne['lead'], ligne['raison']), (lead.pk, 'Budget'))
 
     def test_sept_jours_et_pas_huit(self):
         dedans = self._froid(6)
