@@ -9,6 +9,7 @@ import { cwd } from 'node:process'
 import { gestesDeLigne } from './gestesLigne'
 import LigneSuivi from './LigneSuivi'
 import { PARCOURS, gestes as gestesDeLaTable, typeEtape } from './parcours'
+import { LEXIQUE } from './lexique'
 
 const APPEL = { canal: 'appel', overdue: false }
 const simple = { tache: false }
@@ -265,6 +266,11 @@ describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
     const simple = [...document.querySelectorAll('.cs-ligne__gestes > button')][1]
     expect(simple).toHaveTextContent(/^Sans réponse$/)
     expect(simple).not.toHaveAttribute('aria-label')
+  })
+
+  it('L5S-139 le lexique et la table disent le même mot : « Confier », jamais « Déléguer », pour le geste d’une fiche', () => {
+    expect(LEXIQUE.confier).toBe('confier')
+    expect(PARCOURS.gestes.find((g) => g.id === 'confier').label.toLowerCase()).toBe(LEXIQUE.confier)
   })
 
   it('L5S-139 aucun geste visible au survol seulement', () => {

@@ -1,6 +1,6 @@
 // Petit lexique du suivi commercial : le mot qu'emploie le code ou le cahier,
 // et LE mot à afficher. Les mots affichés sont ceux déjà à l'écran (boutons
-// « Sauter », « Reporter », « Déléguer », statut « En retard ») ; « passer »,
+// « Sauter », « Reporter », « Confier », statut « En retard ») ; « passer »,
 // « sans suite » et « classer » viennent du cahier du suivi. Partout « fiche »,
 // jamais « dossier ». L5S-284 — « sauter » clôt l'étape (elle devient « sautée ») ;
 // « passer » va à la suivante sans rien écrire (L5S-149, pas encore construit) :
@@ -13,7 +13,7 @@ export const LEXIQUE = Object.freeze({
   passer: 'passer',
   sauter: 'sauter',
   reporter: 'reporter',
-  confier: 'déléguer',
+  confier: 'confier',
   classer: 'classer',
 })
 
