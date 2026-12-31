@@ -209,11 +209,22 @@ const PRIO_ORDER = { haute: 0, normale: 1, basse: 2 }
 const byDateDesc = (a, b) =>
   new Date(b.date_creation ?? 0) - new Date(a.date_creation ?? 0)
 const nomAffiche = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
+// L5F-164 — rang de « Dernier contact » : null = « Jamais » (en tête), champ
+// absent = inconnu (à la fin), sinon l'instant servi.
+const rangContact = ({ dernier_contact_le: d }) => {
+  if (d === null) return -Infinity
+  return d === undefined ? Infinity : new Date(d).getTime()
+}
 export const LEAD_SORTERS = {
   // L'ordre d'urgence est posé en amont (pages/crm/leads/vuesLeads.js, par
   // grouperParUrgence) : ici on garde l'ordre reçu.
   urgence: () => 0,
   recent: byDateDesc,
+  // Ceux à appeler d'abord ; trié ici, le serveur ne sait pas le faire.
+  contact: (a, b) => {
+    const [ra, rb] = [rangContact(a), rangContact(b)]
+    return ra === rb ? byDateDesc(a, b) : ra < rb ? -1 : 1
+  },
   // La plus grosse facture d'hiver d'abord ; sans facture, à la fin.
   facture: (a, b) =>
     (Number(b.facture_hiver) || 0) - (Number(a.facture_hiver) || 0) || byDateDesc(a, b),
@@ -228,6 +239,7 @@ export const LEAD_SORTERS = {
 export const TRI_OPTIONS = [
   { value: 'urgence', label: 'La plus urgente d’abord' },
   { value: 'recent', label: 'Le plus récent d’abord' },
+  { value: 'contact', label: 'Dernier contact (jamais d’abord)' },
   { value: 'facture', label: 'Facture d’hiver' },
   { value: 'nom', label: 'Nom' },
   { value: 'ancien', label: 'Plus ancien d’abord' },

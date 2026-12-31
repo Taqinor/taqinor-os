@@ -190,6 +190,14 @@ describe('LeadsPage — états vides', () => {
     await voir('Fiches masquées ·')
   })
 
+  it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
+    mockMatchMedia(true)
+    servir([fiche(3, 'Froidin', { stage: COLD_STAGE })])
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    expect(await screen.findByRole('button', { name: 'Tout montrer' }, LONG)).toBeInTheDocument()
+    expect(document.querySelector('tr.lv-titre')).toBeNull()
+  })
+
   // L5F-309 — la maquette ne montre aucun montant dans les filtres au téléphone.
   it('au téléphone : le panneau « Filtres » ne montre aucun montant sans libellé', async () => {
     mockMatchMedia(true)

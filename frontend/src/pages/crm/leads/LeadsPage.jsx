@@ -398,7 +398,8 @@ export default function LeadsPage() {
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
       myUsername={currentUser?.username} complet={complet}
-      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null} />
+      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null}
+      lienOwner={searchParams.get('owner')} lienEquipe={searchParams.get('equipe')} />
   )
 
   return (

@@ -120,6 +120,7 @@ describe('LeadsPage — adresse et session', () => {
 
   it.each([
     ['un tri déjà en session', () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ tri: 'score' })), '/crm/leads', 'score'],
+    ['un tri « Dernier contact » en session', () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ tri: 'contact' })), '/crm/leads', 'contact'],
     ['un tri dans la vue enregistrée de rang 1', () => crmApi.listSavedViews.mockResolvedValue({
       data: [{ id: 8, rank: 0, name: 'Ma vue', payload: { filters: { tri: 'ancien' }, view: 'kanban' } }],
     }), '/crm/leads', 'ancien'],
@@ -133,6 +134,20 @@ describe('LeadsPage — adresse et session', () => {
     await new Promise((fin) => setTimeout(fin, 600))
     expect(params().get('tri')).toBe(tri)
     expect(params().get('vue')).toBeNull()
+  })
+
+  it('L5F-164 : le menu « Tri » propose « Dernier contact », les « Jamais » en tête', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: [
+      { ...LEADS[0], dernier_contact_le: '2026-12-20T09:00:00Z' },
+      { ...LEADS[1], dernier_contact_le: null },
+    ] })
+    monter({ url: '/crm/leads?view=liste' })
+    await attendreLead('Alpha')
+    const noms = () => [...document.querySelectorAll('tr.lv-row .lv-lead-name')].map((n) => n.textContent)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trier les leads' }))
+    await userEvent.click(await screen.findByRole('option', { name: /^Dernier contact/ }))
+    await waitFor(() => expect(params().get('tri')).toBe('contact'))
+    expect(noms()).toEqual(['Bravo', 'Alpha'])
   })
 
   it('L5F-165 : « Tout montrer » lève ce qui est masqué en un clic, un clic revient', async () => {
