@@ -41,7 +41,7 @@ export default function PanneauReporter({
           : 'Cette étape est déplacée à la date choisie.'}
       </p>
       {veilleProposee && !reportMode && (
-        <p className="text-xs text-warning" data-testid="veille-proposee">
+        <p className="text-xs text-warning-text" data-testid="veille-proposee">
           Report de plus de {VEILLE_PROPOSEE_APRES_JOURS} jours : la mise en veille est proposée.
         </p>
       )}

@@ -61,7 +61,7 @@ function LigneChaineDossier({ lead, dateChamp, navigate }) {
     <li className="flex flex-wrap items-center gap-1.5 text-sm">
       <a
         href={`/crm/leads?lead=${lead.id}`}
-        className="font-medium text-primary underline"
+        className="font-medium text-primary-text underline"
         onClick={(e) => {
           e.preventDefault()
           navigate(`/crm/leads?lead=${lead.id}`)

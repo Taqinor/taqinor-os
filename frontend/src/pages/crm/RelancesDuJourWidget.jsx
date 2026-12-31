@@ -199,7 +199,7 @@ function CadencesEchues({ navigate }) {
       {panne}
       <button
         type="button"
-        className="text-xs font-medium text-warning hover:underline"
+        className="text-xs font-medium text-warning-text hover:underline"
         aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
       >

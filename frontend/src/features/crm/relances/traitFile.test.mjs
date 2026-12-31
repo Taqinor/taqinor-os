@@ -2,7 +2,7 @@
 // `jetons-crm.test.mjs` est partagé avec une autre session et ne porte que la parité des jetons.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -173,20 +173,44 @@ test('en sombre, noms et textes secondaires de la coque gardent 4,5 de contraste
   assert.deepEqual(faibles, [])
 })
 
-// Les écritures d'accent de la coque : « Voir le suivi » et les pourcentages du cockpit d'équipe.
+// Les écritures d'accent de la coque : « Voir le suivi », les pourcentages du cockpit d'équipe et les
+// avertissements du script d'appel (L5S-283), sur la carte ET sur le papier de la ligne ouverte.
 test('les textes d’accent gardent 4,5 de contraste sur la carte, en clair et dans la coque en sombre', () => {
   const themes = {
-    clair: { ...PRIMITIVES, ...CLAIR },
+    clair: { ...PRIMITIVES, ...CLAIR, ...jetons('clair') },
     sombre: { ...PRIMITIVES, ...CLAIR, ...SOMBRE, ...COQUE, ...jetons('sombre') },
   }
   const faibles = []
   for (const [theme, vus] of Object.entries(themes)) {
     for (const texte of ['--primary-text', '--success', '--warning-text', '--destructive']) {
-      for (const fond of ['--card', '--surface']) {
+      for (const fond of ['--card', '--surface', '--surface-3', '--fond']) {
         const mesure = contraste(couleur(vus, texte), couleur(vus, fond))
         if (mesure < 4.5) faibles.push(`${theme} : ${texte} sur ${fond} : ${mesure.toFixed(2)}`)
       }
     }
   }
   assert.deepEqual(faibles, [])
+})
+
+/* L5S-283 — `text-warning` (2,75 sur blanc) et `text-primary` (1,89) ne sont pas des couleurs de TEXTE :
+   « Segment non renseigné… » du script d'appel, « Voir le suivi ». Les écrans du suivi écrivent avec
+   `-text` (mesuré ci-dessus) ; seule une icône décorative (`aria-hidden`) garde la teinte pleine. */
+test('L5S-283 aucun texte des écrans du suivi n’est écrit en text-warning ni en text-primary', () => {
+  const SRC = join(STYLES, '..', '..')
+  const relances = join(SRC, 'features', 'crm', 'relances')
+  // Les pages du suivi (les autres pages du CRM ont leur propriétaire).
+  const pages = ['CockpitEquipePage', 'ControleSuiviPanel', 'CrmCockpit', 'KpiRelancesPanel', 'ListeFroideCard',
+    'PlacementAnciensLeadsCard', 'RelancesDuJourWidget', 'RelancesEquipePanel', 'RelancesSuiviPage']
+  const fichiers = [
+    ...readdirSync(relances, { recursive: true }).filter((f) => f.endsWith('.jsx') && !f.includes('.test.')).map((f) => join(relances, f)),
+    ...pages.map((nom) => join(SRC, 'pages', 'crm', `${nom}.jsx`)),
+  ]
+  assert.ok(fichiers.length > 30)
+  const fautes = []
+  for (const f of fichiers) {
+    readFileSync(f, 'utf8').split('\n').forEach((ligne, i) => {
+      if (!ligne.includes('aria-hidden') && /text-(warning|primary)(?![-\w/])/.test(ligne)) fautes.push(`${f}:${i + 1}`)
+    })
+  }
+  assert.deepEqual(fautes, [])
 })

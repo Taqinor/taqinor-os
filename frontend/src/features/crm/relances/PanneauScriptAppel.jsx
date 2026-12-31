@@ -317,7 +317,7 @@ export default function PanneauScriptAppel({
         </div>
       )}
       {g?.avertissement && (
-        <p className="text-xs text-warning" data-testid="segment-a-confirmer">{g.avertissement}</p>
+        <p className="text-xs text-warning-text" data-testid="segment-a-confirmer">{g.avertissement}</p>
       )}
       {titreTouche && <Badge tone="neutral" className="self-start">{titreTouche}</Badge>}
       {scriptLigne && (
@@ -352,7 +352,7 @@ export default function PanneauScriptAppel({
         </div>
       )}
       {manquants.length > 0 && (
-        <p className="text-xs text-warning">
+        <p className="text-xs text-warning-text">
           Informations manquantes ({manquants.join(', ')}) — la phrase correspondante a été omise du script.
         </p>
       )}
@@ -365,7 +365,7 @@ export default function PanneauScriptAppel({
                 {fenetre.pause ? ` (pause ${fenetre.pause})` : ''}
               </p>
               {fenetre.ramadan && (
-                <p className="text-warning" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
+                <p className="text-warning-text" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
               )}
               <p>{CONSIGNE_CRENEAU}</p>
               <ul className="ml-4 list-disc">
@@ -378,7 +378,7 @@ export default function PanneauScriptAppel({
             <>
               <p data-testid="jour-non-appelable">{JOUR_NON_APPELABLE}</p>
               {fenetre.ramadan && (
-                <p className="text-warning" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
+                <p className="text-warning-text" data-testid="ramadan-pas-de-soir">{RAMADAN_PAS_DE_SOIR}</p>
               )}
             </>
           )}
@@ -414,7 +414,7 @@ export default function PanneauScriptAppel({
             const mention = mentionEquipementNonCompte(
               e, (champ) => fieldLabels[champ]?.label || champ)
             return mention && (
-              <p key={e.cle} className="text-warning" data-testid={`non-compte-equipement-${e.cle}`}>
+              <p key={e.cle} className="text-warning-text" data-testid={`non-compte-equipement-${e.cle}`}>
                 {mention}
               </p>
             )

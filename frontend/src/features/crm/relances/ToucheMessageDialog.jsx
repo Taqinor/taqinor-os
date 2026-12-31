@@ -252,7 +252,7 @@ export default function ToucheMessageDialog({
                 <p className="mt-1 text-xs text-muted-foreground">
                   Ce message montre une installation comparable RÉELLE ; sans catalogue il se
                   réduirait à une phrase sans sujet.{' '}
-                  <a href={LIEN_CATALOGUE_REALISATIONS} className="font-medium text-primary underline">
+                  <a href={LIEN_CATALOGUE_REALISATIONS} className="font-medium text-primary-text underline">
                     Ouvrir le catalogue (Paramètres → Réalisations)
                   </a>
                 </p>
@@ -279,7 +279,7 @@ export default function ToucheMessageDialog({
                 n'existe pas encore dans la langue du client, c'est la version
                 française qui partira. On prévient — on ne traduit jamais. */}
             {rendu?.repli_langue && (
-              <p className="flex items-start gap-1.5 text-xs text-warning" data-testid="repli-langue">
+              <p className="flex items-start gap-1.5 text-xs text-warning-text" data-testid="repli-langue">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 Ce texte n’existe pas encore en {NOM_LANGUE[rendu.langue] ?? rendu.langue} : c’est la
                 version française qui partira.
@@ -289,7 +289,7 @@ export default function ToucheMessageDialog({
                 réelle a fait OMETTRE la phrase côté serveur, jamais un blanc
                 à sa place : l'écran nomme juste ce qui manquait. */}
             {!preuveManquante && rendu?.placeholders_manquants?.length > 0 && (
-              <p className="flex items-start gap-1.5 text-xs text-warning">
+              <p className="flex items-start gap-1.5 text-xs text-warning-text">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 Informations manquantes ({rendu.placeholders_manquants.join(', ')}) — la
                 phrase correspondante a été omise du message.
@@ -300,7 +300,7 @@ export default function ToucheMessageDialog({
                 règle « zéro chiffre inventé » vise) : ils sont listés, et
                 « Ouvrir WhatsApp » reste bloqué tant qu'ils sont là. */}
             {aCompleter && (
-              <p className="flex items-start gap-1.5 text-xs text-warning" role="alert" data-testid="crochets-a-completer">
+              <p className="flex items-start gap-1.5 text-xs text-warning-text" role="alert" data-testid="crochets-a-completer">
                 <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 À compléter avant envoi : {crochets.join(', ')} — copiez le texte, complétez
                 les crochets dans la conversation : il ne part jamais pré-rempli avec eux.

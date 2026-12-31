@@ -56,7 +56,7 @@ export default function PanneauFait({
           Le client accepte ?{' '}
           <a
             href={`/ventes/devis?devis=${etape.devis}`}
-            className="font-medium text-primary underline"
+            className="font-medium text-primary-text underline"
             onClick={(e) => {
               if (!navigate) return
               e.preventDefault()
@@ -322,7 +322,7 @@ export default function PanneauFait({
             ))}
           </select>
           {motifsIllisibles && (
-            <p className="text-xs text-warning" role="status" data-testid="motif-perte-illisibles">
+            <p className="text-xs text-warning-text" role="status" data-testid="motif-perte-illisibles">
               Motifs illisibles —{' '}
               <button type="button" className="underline underline-offset-2" onClick={chargerMotifs}>
                 Réessayer
@@ -330,7 +330,7 @@ export default function PanneauFait({
             </p>
           )}
           {motifs !== null && !motifsIllisibles && (motifs ?? []).length === 0 && (
-            <p className="text-xs text-warning" data-testid="motif-perte-aucun">
+            <p className="text-xs text-warning-text" data-testid="motif-perte-aucun">
               Aucun motif de perte n’est paramétré (Paramètres → CRM → Motifs de perte).
             </p>
           )}

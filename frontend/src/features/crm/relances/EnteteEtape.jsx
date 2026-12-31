@@ -151,7 +151,7 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
           {etape.visite_retour_disponible && etape.visite_id && (
             <a
               href={`/visites/${etape.visite_id}`}
-              className="font-medium text-primary underline"
+              className="font-medium text-primary-text underline"
               onClick={(e) => {
                 if (!navigate) return
                 e.preventDefault()
@@ -170,7 +170,7 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
           WhatsApp ne sont plus proposés à égalité sans dire qu'il a demandé
           à n'être joint que par écrit (`lead_contact_preference`). */}
       {whatsappSeulement && (
-        <p className="mt-1 text-xs font-medium text-warning" data-testid="preference-contact">
+        <p className="mt-1 text-xs font-medium text-warning-text" data-testid="preference-contact">
           Le client a demandé à être joint par écrit uniquement (WhatsApp) — évitez d’appeler.
         </p>
       )}
