@@ -476,6 +476,43 @@ async function compterCibles(page, portee = '.lp-page') {
   }, { sel: CIBLES, mini: FRAPPE_MIN })
 }
 
+/**
+ * Lignes et cartes recouvertes par la barre de sélection : leur part VISIBLE
+ * (rognée par les conteneurs qui défilent) ne doit pas la croiser.
+ */
+async function recouvrements(page) {
+  return page.evaluate(() => {
+    const barre = document.querySelector('.lp-selection').getBoundingClientRect()
+    return [...document.querySelectorAll('.lp-page :is(tr.lv-row, tr.lv-titre, article.kb-card)')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        let { top, bottom, left, right } = r
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (getComputedStyle(p).overflowY === 'visible') continue
+          const rp = p.getBoundingClientRect()
+          top = Math.max(top, rp.top)
+          bottom = Math.min(bottom, rp.bottom)
+          left = Math.max(left, rp.left)
+          right = Math.min(right, rp.right)
+        }
+        return Math.min(right, barre.right) - Math.max(left, barre.left) > 1
+          && Math.min(bottom, barre.bottom) - Math.max(top, barre.top) > 1
+      })
+      .map((el) => el.textContent.trim().slice(0, 40))
+  })
+}
+
+/** Fait défiler jusqu'en bas tout ce qui défile verticalement autour de la liste. */
+async function toutEnBas(page) {
+  await page.evaluate(() => {
+    for (const el of [document.scrollingElement, ...document.querySelectorAll('*')]) {
+      const oy = getComputedStyle(el).overflowY
+      if (el === document.scrollingElement || oy === 'auto' || oy === 'scroll') el.scrollTop = el.scrollHeight
+    }
+  })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // TACTILE — c'est `hover:none` qui décide, JAMAIS une largeur (contrat APX7)
 // ═══════════════════════════════════════════════════════════════════════════
 // Le téléphone ET la tablette partagent la MÊME anatomie : les deux blocs
@@ -551,5 +588,48 @@ for (const appareil of [
         expect(c.volees, 'aucune zone de frappe ne recouvre sa voisine').toEqual([])
       })
     }
+
+    test('la barre de sélection ne recouvre aucune ligne, Échap désélectionne', async ({ page }, info) => {
+      // De quoi défiler : la base e2e n'a que quelques leads.
+      for (let i = 0; i < 8; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Selection Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'liste')
+      await page.locator('tr.lv-row [role="checkbox"]').first().click()
+      const barre = page.getByRole('region', { name: 'Actions en masse' })
+      await expect(barre).toBeVisible()
+      expect(await recouvrements(page), 'en haut de liste').toEqual([])
+
+      await toutEnBas(page)
+      expect(await recouvrements(page), 'après défilement jusqu’en bas').toEqual([])
+      // La dernière ligne reste atteignable : ni la barre ni le bouton flottant
+      // « Nouveau lead » ne sont sur elle.
+      const libre = await page.locator('tr.lv-row').last().evaluate((tr) => {
+        const r = tr.getBoundingClientRect()
+        // Le tableau peut défiler en largeur : seule la part visible compte.
+        const cadre = tr.closest('.lv-wrap').getBoundingClientRect()
+        const gauche = Math.max(r.left, cadre.left)
+        const large = Math.min(r.right, cadre.right) - gauche
+        return [0.1, 0.5, 0.9].every((fx) => tr.contains(
+          document.elementFromPoint(gauche + large * fx, r.top + r.height / 2)))
+      })
+      expect(libre, 'la dernière ligne est entièrement atteignable').toBe(true)
+
+      // Les actions de la barre restent là, chacune sur 44 px.
+      for (const nom of [/Responsable/, /Étape/, /Archiver/]) {
+        await expect(barre.getByRole('button', { name: nom }).first()).toBeVisible()
+      }
+      const c = await compterCibles(page, '.lp-selection')
+      noter(info, `${appareil.nom} — barre de sélection (px de haut, cibles)`,
+        `${Math.round((await barre.boundingBox()).height)} px, ${c.total} cibles`)
+      expect(c.total, 'des cibles dans la barre').toBeGreaterThan(3)
+      expect(c.petites, 'les boutons de la barre font 44 px').toEqual([])
+
+      await page.keyboard.press('Escape')
+      await expect(barre).toHaveCount(0)
+    })
   })
 }
