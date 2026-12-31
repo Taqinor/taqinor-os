@@ -181,6 +181,10 @@
     {
       "id": "classer", "label": "Classer",
       "effet": "Demande le motif : la fiche passe « Perdu » et toutes ses relances s’arrêtent. Sur « Décider la suite » et sur l’appel de décision, c’est la réponse « perdu » de l’étape qui le fait."
+    },
+    {
+      "id": "sans_reponse", "label": "Sans réponse",
+      "effet": "Sur un message : note en un geste que le client n’a pas répondu. Actif seulement après l’ouverture du message depuis l’ERP ; « Annuler » reste possible pendant 24 heures."
     }
   ],
   "etapes": [

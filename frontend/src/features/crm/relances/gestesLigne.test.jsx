@@ -72,8 +72,8 @@ const BOUTON_DU_CANAL = { appel: 'Appeler', whatsapp: 'WhatsApp', email: 'E-mail
 const TOUS_CANAUX = ['appel', 'whatsapp', 'email']
 const ECRITS = ['whatsapp', 'email']
 // Les 2e et 3e colonnes d'une étape, au canal appel puis en message.
-const APPEL_CLIENT = { appel: ['Pas joint', 'Client joint'], message: ['Pas de réponse', 'Client joint'] }
-const MESSAGE_CLIENT = { message: ['Pas de réponse', 'Le client a répondu'] }
+const APPEL_CLIENT = { appel: ['Pas joint', 'Client joint'], message: ['Sans réponse', 'Client joint'] }
+const MESSAGE_CLIENT = { message: ['Sans réponse', 'Le client a répondu'] }
 const VISITE_DEBRIEF = 'Oui, client joint après la visite'
 const VISITE_TIENT = 'Confirmé — le rendez-vous tient'
 const AVEC_CLIENT = [
@@ -88,9 +88,9 @@ const AVEC_CLIENT = [
   ['suivi_appel', ['appel'], APPEL_CLIENT],
   ['suivi_message', ECRITS, MESSAGE_CLIENT],
   ['confirmation', TOUS_CANAUX, {
-    appel: ['Pas joint', VISITE_TIENT], message: ['Pas de réponse — la visite reste prévue', VISITE_TIENT],
+    appel: ['Pas joint', VISITE_TIENT], message: ['Sans réponse', VISITE_TIENT],
   }],
-  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', VISITE_DEBRIEF], message: ['Pas de réponse', VISITE_DEBRIEF] }],
+  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', VISITE_DEBRIEF], message: ['Sans réponse', VISITE_DEBRIEF] }],
   ['reveil_appel', ['appel'], APPEL_CLIENT],
   ['reveil_message', ECRITS, MESSAGE_CLIENT],
   // Générique écrit : la table n'a pas de réponse « pas de réponse », la colonne reste vide.
@@ -252,6 +252,19 @@ describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
     expect(premier).toHaveAccessibleName('Oui, la date est calée')
     expect(premier).toHaveTextContent('Oui, la date est calée')
     expect(premier).not.toHaveAttribute('aria-label')
+  })
+
+  it('L5S-139 un message : le bouton s’écrit « Sans réponse », jamais « Pas de réponse » ; le libellé entier reste le nom lu', () => {
+    monter({ ...etapeDeType('confirmation', 'whatsapp'), message_ouvert_le: new Date().toISOString() })
+    const boutons = [...document.querySelectorAll('.cs-ligne__gestes > button')]
+    expect(boutons[1]).toHaveTextContent(/^Sans réponse$/)
+    expect(boutons[1]).toHaveAccessibleName('Sans réponse — la visite reste prévue')
+    expect(document.querySelector('.cs-ligne__gestes').textContent).not.toMatch(/Pas de réponse/)
+    cleanup()
+    monter({ ...etapeDeType('suivi_message', 'whatsapp') })
+    const simple = [...document.querySelectorAll('.cs-ligne__gestes > button')][1]
+    expect(simple).toHaveTextContent(/^Sans réponse$/)
+    expect(simple).not.toHaveAttribute('aria-label')
   })
 
   it('L5S-139 aucun geste visible au survol seulement', () => {

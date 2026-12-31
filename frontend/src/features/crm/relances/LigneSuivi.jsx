@@ -85,7 +85,12 @@ function catalogue(etape, type, props) {
     tache: reponses[0] ? issue(reponses[0].label, reponses[0]) : null,
     pasjoint: groupe && !verrou ? { libelle: groupe.label, chemin: [groupe.label] }
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
-    sansreponse: sansReponse ? issue(sansReponse.label, sansReponse) : null,
+    // D-SUIVI-4 — le bouton s'écrit « Sans réponse » (mot de la table) ; le libellé entier de la réponse reste
+    // le nom lu, avec le même mot en tête.
+    sansreponse: sansReponse && !verrou ? {
+      ...issue(sansReponse.label, sansReponse), libelle: table.sans_reponse,
+      nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse),
+    } : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
     // « Classer » : la réponse « perdu » de l'étape quand la table en porte une ; sinon le geste sur la fiche
     // (motif obligatoire), offert sur toute ligne due : en vieux retard il monte sur la ligne (L5S-139). Une
@@ -234,6 +239,7 @@ export default function LigneSuivi(props) {
                   type="button" key={code} disabled={busyId === etape.id}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
+                  aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
                   onClick={(e) => faire(code, e.detail === 0)}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
