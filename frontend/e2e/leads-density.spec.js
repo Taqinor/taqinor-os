@@ -146,6 +146,13 @@ async function ouvrirLeads(page, vue) {
 async function mesurerKanban(page) {
   const board = page.locator('.kb-board')
   await expect(board).toBeVisible()
+  // Tant que la liste se complète, la mention « Lecture des leads en cours : la
+  // liste se complète… » occupe 27 px au-dessus des colonnes et leurs têtes
+  // n'ont pas encore leur ligne « N en retard » : mesurée à cet instant, la
+  // première carte est 5 px plus bas (272 au lieu de 267 px, relevé le 31/12
+  // sur pile d'essai avec 307 leads). On mesure l'écran au repos, liste lue.
+  await expect(board.locator('article.kb-card').first()).toBeVisible()
+  await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
   // On vise la colonne qui porte le plus de cartes — c'est elle qui incarne la
   // promesse « je vois mon pipeline d'un regard ».
   const geo = await board.evaluate((b) => {
