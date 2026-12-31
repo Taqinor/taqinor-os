@@ -34,8 +34,11 @@
   align-content: start;
   min-width: 0;
 }
-/* Le défilement reste dans la page : la marge négative laisse vivre les ombres. */
+/* Le défilement reste dans la page : la marge négative laisse vivre les ombres.
+   L5S-281 — `position: relative` : un texte « lu seulement » (`.sr-only`, en absolu) reste dans la zone qui
+   défile ; sans lui il s'accrochait à `body` et allongeait le document d'une bande vide sous la coque. */
 .cs-coque[data-cadre='plein'] .cs-corps {
+  position: relative;
   min-height: 0;
   overflow: auto;
   margin: 0 calc(-1 * var(--marge)) calc(-1 * var(--marge));
@@ -383,7 +386,7 @@ span.cs-action__forme::before { content: none; }
 }
 .cs-file { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .cs-file__cadre { flex: 1 1 auto; min-height: 0; min-width: 0; padding: 12px; }
-.cs-suivi[data-disposition='large'] .cs-file__cadre { overflow: auto; }
+.cs-suivi[data-disposition='large'] .cs-file__cadre { position: relative; overflow: auto; }
 .cs-file__cadre > [class*='shadow-card'],
 .cs-file__cadre [data-testid='cockpit-file'] > [class*='shadow-card'] { border-color: transparent; background: transparent; box-shadow: none; }
 .cs-file__cadre .page { max-width: none; padding: 0; }
@@ -425,7 +428,7 @@ span.cs-action__forme::before { content: none; }
   background: linear-gradient(to bottom, transparent, var(--surface));
   pointer-events: none;
 }
-.cs-colonne { display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
+.cs-colonne { position: relative; display: flex; flex-direction: column; gap: var(--marge); min-width: 0; min-height: 0; overflow: auto; }
 .cs-colonne > * { flex: 0 0 auto; }
 .cs-colonne > :last-child { flex-grow: 1; }
 .cs-autour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }

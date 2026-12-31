@@ -180,6 +180,21 @@ describe('Feuille du suivi', () => {
     expect(telephone).toMatch(/\.cs-filtre \{[^}]*padding: 0 14px;/)
   })
 
+  // L5S-281 — un `.sr-only` (absolu) sorti de la zone qui défile allongeait le document : 389 px de vide
+  // sous la coque à 1440 × 900 (mesuré). Chaque zone qui défile est le repère de ses enfants absolus.
+  it('L5S-281 chaque zone qui défile dans la coque retient ses enfants absolus (aucune bande vide dessous)', () => {
+    const css = feuille().replace(/\/\*[\s\S]*?\*\//g, '')
+    const regles = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => [m[1].trim(), m[2]])
+    const defilent = regles.filter(([sel, corps]) => /\.cs-(corps|colonne|file__cadre)\b/.test(sel)
+      && !sel.includes('@') && /overflow(-y)?:\s*auto/.test(corps))
+    expect(defilent.map(([sel]) => sel)).toEqual([
+      ".cs-coque[data-cadre='plein'] .cs-corps",
+      ".cs-suivi[data-disposition='large'] .cs-file__cadre",
+      '.cs-colonne',
+    ])
+    for (const [sel, corps] of defilent) expect(`${sel} { ${corps} }`).toMatch(/position:\s*relative/)
+  })
+
   it('aucune couleur écrite : seulement des variables', () => {
     const css = readFileSync(resolve(process.cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '')
