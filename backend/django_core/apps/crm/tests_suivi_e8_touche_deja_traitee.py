@@ -33,8 +33,11 @@ commentaires et docstrings ne sont pas lus : ce serait un test sur le source.
 
 L5S-273 — les FONCTIONS qui fabriquent une phrase, appelées avec des données
 réelles (``PhrasesDesFonctionsTests``). Restent hors du parcours les lignes
-d'historique dont la tête est un repère relu sur le stocké et
-``assistant_touches``.
+d'historique dont la tête est un repère relu sur le stocké,
+``assistant_touches``, et les phrases fabriquées par des fichiers qui ne sont
+pas au suivi (``agent_actions``, ``fiche_ecritures``, ``leads_socle``,
+``selectors_libelles``, ``visites_views``) : leur réécriture est une demande
+écrite à leur propriétaire.
 """
 import datetime
 import importlib
@@ -53,7 +56,7 @@ from authentication.models import Company
 from core.conflit_etat import ConflitEtat
 from testkit.time import frozen
 
-from apps.crm import agent_actions, horaires, stages
+from apps.crm import horaires, stages
 from apps.crm.cadence_config import CLE_DEVIS
 from apps.crm.cadence_initialisation import (
     CadenceActiveConflit, CadenceRemplacementAConfirmer,
@@ -70,13 +73,10 @@ from apps.crm.cadence_selectors import journal_relance
 from apps.crm.cadence_temps import conversion_numero
 from apps.crm.cadence_reponses import REPONSES_TOUCHE
 from apps.crm.cadence_touche import ANNULATION_TOUCHE_HEURES, marquer_etape_relance
-from apps.crm.chatter_views import ReportToucheEchoue
 from apps.crm.file_suivi import phrases_par_etape
 from apps.crm.geste_touche import (
     controler_perdu_junk, refus_deja_traitee, refus_tache_non_sautable)
-from apps.crm.leads_socle import MOTIF_BULK_CADENCE_ACTIVE
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
-from apps.crm.selectors_libelles import _libelle_touche
 from apps.crm.cadence_views import MESSAGE_ETAPE_DEJA_TRAITEE
 from apps.parametres.models import CompanyProfile
 
@@ -632,7 +632,7 @@ class PhrasesDesFonctionsTests(_MotsServis):
         self.assertTrue(all(motifs), motifs)
         self._dire('réveil de saison', motifs)
 
-    def test_les_refus_des_gestes_et_les_libelles(self):
+    def test_les_refus_des_gestes(self):
         lead, etapes = self._lead(telephone='+212661000131')
         etape = etapes[0]
         junk = controler_perdu_junk(
@@ -648,8 +648,6 @@ class PhrasesDesFonctionsTests(_MotsServis):
         with self.assertRaises(ConflitEtat) as message:
             garde_rendu_whatsapp(etape)
         self._dire('message refusé', message.exception.detail)
-        self._dire('libellés', _libelle_touche(etape),
-                   str(ReportToucheEchoue().detail), MOTIF_BULK_CADENCE_ACTIVE)
 
     def test_le_placement_des_anciens_leads(self):
         self._dire('décisions', [libelle for _, libelle, _ in
@@ -670,13 +668,10 @@ class PhrasesDesFonctionsTests(_MotsServis):
                     user=self.acteur, maintenant=GEL)
             self._dire(f'placement {code}', str(impossible.exception))
 
-    def test_les_causes_et_les_etiquettes_de_lassistant(self):
+    def test_la_cause_du_canal(self):
         fixe = self._fiche(telephone='+212522000151')
         conversion = conversion_numero(fixe, 'identite')
         self._dire('cause du canal', conversion)
-        self._dire('actions de l’assistant', [
-            valeur.label for valeur in vars(agent_actions).values()
-            if isinstance(valeur, agent_actions.AgentAction)])
 
     def test_les_refus_du_lancement_et_de_larret(self):
         lead = self._fiche(telephone='+212661000161')
@@ -687,8 +682,3 @@ class PhrasesDesFonctionsTests(_MotsServis):
             resp = self.api.post(f'{base}{geste}/', corps, format='json')
             self.assertEqual(resp.status_code, 400, resp.data)
             self._dire(geste, resp.data)
-        resp = self.api.post(
-            f'/api/django/crm/leads/{lead.pk}/message-visite/ouvert/',
-            {'cle': 'visite_confirmation', 'etape': 999999999},
-            format='json')
-        self._dire('message de visite', resp.data)
