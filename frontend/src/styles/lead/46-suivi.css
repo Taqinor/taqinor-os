@@ -628,8 +628,9 @@ span.cs-action__forme::before { content: none; }
   .cs-suivi-titre .cs-suivi-compte { font-size: var(--t-24); line-height: 28px; white-space: normal; }
   .cs-suivi-compte__autre { display: inline-block; margin-left: 4px; font-size: var(--t-13); font-weight: 500; color: var(--texte-2); }
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
-  /* Les périodes sur deux rangées : libellés entiers, aucun défilement de côté. */
-  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; overflow: visible; }
+  /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
+     défilement de côté ; la rangée gagnée remonte la première ligne. */
+  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(4, auto); height: auto; overflow: visible; }
   .cs-suivi-onglets [role='tab'] { min-height: var(--cible); white-space: normal; line-height: 15px; text-align: center; }
   .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 4px; }
   .cs-suivi-outils > *, .cs-suivi-outils .cs-afficher > button { min-height: var(--cible); }
@@ -642,6 +643,13 @@ span.cs-action__forme::before { content: none; }
   .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
   .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
+}
+/* L5S-294 — disposition étroite : Contrôle et Équipe sont au-dessus de la file (L5S-286) ; la tête de la
+   file se resserre d'autant, la première ligne reste entière sous 320 px à 1279 et sous 420 px à 390. */
+.cs-suivi[data-disposition='etroite'] { gap: 8px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre { padding-top: 8px; }
+@media (min-width: 768px) {
+  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
 }
 .cs-coque #suivi-liste { margin-top: 4px; }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }
