@@ -378,7 +378,104 @@ test.describe('APX8 — plancher CI 1280×720', () => {
   })
 })
 
-// ═══════════════════════════════════════════════════════════════════════════
+// L5F-181 — cible quotidienne au doigt (maquette `.b44`, 44 × 44).
+const FRAPPE_MIN = 44
+const CIBLES = 'a[href], button, [role="button"], [role="checkbox"], input, select, '
+  + '[role="tab"], [role="radio"], [role="menuitem"]'
+
+/**
+ * Compte, dans la page des leads (`.lp-page`, jamais la coque de l'ERP), les
+ * cibles visibles qui ne possèdent aucun carré de 44 × 44 px : chaque point du
+ * carré, sondé par `elementFromPoint`, doit répondre à la cible elle-même (sa
+ * boîte, son `::before`/`::after` ou son `label`). Une zone rognée ou prise
+ * par une voisine ne compte donc pas. Vérifie aussi que la boîte visible
+ * répond à sa propre cible (aucune frappe volée).
+ */
+async function compterCibles(page, portee = '.lp-page') {
+  return page.locator(portee).evaluate((racine, { sel, mini }) => {
+    const decrire = (el) => {
+      const classes = [...el.classList].slice(0, 3).join('.')
+      const texte = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '')
+        .trim().replace(/\s+/g, ' ').slice(0, 40)
+      return `${el.tagName.toLowerCase()}${classes ? `.${classes}` : ''} « ${texte} »`
+    }
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      return r.width > 1 && r.height > 1 && cs.pointerEvents !== 'none'
+        && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    }
+    // WCAG 2.5.8 : un lien pris dans une phrase est exempté.
+    const dansUnePhrase = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline'
+      && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2)
+    const demi = mini / 2 - 1 // 1 px de jeu : bord posé sur un demi-pixel
+    // Croix + coins rentrés : un bouton aux coins ronds reste une cible de 44 px.
+    const coin = demi * 0.7
+    const points = [[0, 0], [-demi, 0], [demi, 0], [0, -demi], [0, demi],
+      [-coin, -coin], [coin, -coin], [-coin, coin], [coin, coin]]
+    const repond = (el, x, y) => {
+      const touche = document.elementFromPoint(x, y)
+      return Boolean(touche) && (el.closest('label') || el).contains(touche)
+    }
+    // Borne haute sans sonder : boîte, pseudo-éléments absolus et label.
+    const zone = (el) => {
+      let l = 0
+      let h = 0
+      for (const n of [el, el.closest('label')]) {
+        if (!n) continue
+        const r = n.getBoundingClientRect()
+        l = Math.max(l, r.width)
+        h = Math.max(h, r.height)
+        for (const p of ['::before', '::after']) {
+          const cs = getComputedStyle(n, p)
+          if (cs.content === 'none' || cs.position !== 'absolute') continue
+          l = Math.max(l, parseFloat(cs.width) || 0)
+          h = Math.max(h, parseFloat(cs.height) || 0)
+        }
+      }
+      return { l, h }
+    }
+    // Centres essayés : le milieu d'abord, puis les bords (zone décalée).
+    const ecarts = [0, -8, 8, -16, 16, -21, 21, -4, 4, -12, 12]
+    const aUnCarre = (el, r) => {
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      const xs = [cx, r.left + demi, r.right - demi, cx - 16, cx + 16]
+      return ecarts.some((dy) => xs.some((x) =>
+        points.every(([i, j]) => repond(el, x + i, cy + dy + j))))
+    }
+    // La liste répète les mêmes rangées : 12 cibles de chaque sorte suffisent
+    // (chaque sondage coûte une passe de mise en page).
+    const vues = new Map()
+    const cibles = [...racine.querySelectorAll(sel)].filter(visible).filter((el) => {
+      const sorte = `${el.tagName}.${el.className}.${el.getAttribute('type')}.${el.parentElement.className}`
+      vues.set(sorte, (vues.get(sorte) || 0) + 1)
+      return vues.get(sorte) <= 12
+    })
+    const petites = []
+    const exemptes = []
+    const volees = []
+    for (const el of cibles) {
+      if (dansUnePhrase(el)) { exemptes.push(decrire(el)); continue }
+      el.scrollIntoView({ block: 'center', inline: 'center' })
+      const r = el.getBoundingClientRect()
+      const z = zone(el)
+      if (z.l < mini - 0.5 || z.h < mini - 0.5 || !aUnCarre(el, r)) petites.push(`${decrire(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      for (const [x, y] of [[cx, cy], [r.left + r.width * 0.15, cy], [r.left + r.width * 0.85, cy],
+        [cx, r.top + r.height * 0.15], [cx, r.top + r.height * 0.85]]) {
+        const autre = document.elementFromPoint(x, y)?.closest(sel)
+        if (autre && autre !== el && !el.contains(autre) && !autre.contains(el)) {
+          volees.push(`${decrire(el)} ← ${decrire(autre)}`)
+          break
+        }
+      }
+    }
+    return { total: cibles.length, petites, exemptes, volees }
+  }, { sel: CIBLES, mini: FRAPPE_MIN })
+}
+
 // TACTILE — c'est `hover:none` qui décide, JAMAIS une largeur (contrat APX7)
 // ═══════════════════════════════════════════════════════════════════════════
 // Le téléphone ET la tablette partagent la MÊME anatomie : les deux blocs
@@ -432,5 +529,27 @@ for (const appareil of [
           .toBeGreaterThanOrEqual(40)
       }
     })
+
+    for (const vue of ['liste', 'kanban']) {
+      test(`0 cible sous 44 px au doigt, vue ${vue}`, async ({ page }, info) => {
+        test.setTimeout(180_000)
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Cible Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+        await ouvrirLeads(page, vue)
+        await expect(page.locator(vue === 'liste' ? 'tr.lv-row' : 'article.kb-card').first()).toBeVisible()
+        await page.waitForLoadState('networkidle').catch(() => {})
+
+        const c = await compterCibles(page)
+        const sansDoublon = (l) => [...new Set(l)].join(' | ') || 'aucune'
+        noter(info, `${appareil.nom} ${vue} — cibles mesurées`, c.total)
+        noter(info, `${appareil.nom} ${vue} — sous 44 px (${c.petites.length})`, sansDoublon(c.petites))
+        noter(info, `${appareil.nom} ${vue} — liens de texte exemptés`, sansDoublon(c.exemptes))
+        noter(info, `${appareil.nom} ${vue} — frappes volées (${c.volees.length})`, sansDoublon(c.volees))
+        expect(c.petites, 'cibles quotidiennes sous 44 px').toEqual([])
+        expect(c.volees, 'aucune zone de frappe ne recouvre sa voisine').toEqual([])
+      })
+    }
   })
 }

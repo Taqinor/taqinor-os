@@ -713,3 +713,15 @@
   width: 5.5rem;
 }
 
+/* L5F-181 — au doigt, la tête de carte fait 44 px : la case, le nom et « ⋯ »
+   ont leur zone sans toucher la ligne du dessous (ni ses boutons d'appel). Elle
+   remonte dans la marge haute de la carte pour ne prendre que 12 px, et mord sur
+   les marges de côté : en colonne étroite (tablette), les zones voisines ne
+   recouvrent plus le nom. */
+@media (pointer: coarse) {
+  .kb-card--lead .kb-card-head { min-height: 44px; align-items: center; gap: 10px; margin: -8px -10px 0; }
+  .kb-card--lead .kb-check-hit { top: calc(50% - 12px); }
+  .kb-card--lead .kb-card-name { min-width: 44px; border-block: 10px solid transparent; }
+  .kb-card--lead .kb-card-assignee .ap-trigger::before { height: 44px; }
+  .kb-card--lead :is(.kb-call-nudge-log, .kb-call-nudge-dismiss) { min-width: 44px; min-height: 44px; }
+}
