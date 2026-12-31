@@ -603,7 +603,9 @@ export default function RelanceEtapeRow({
       )}
       {!readOnly && panel === '' && (
         <BarreGestes
-          etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre} carteDoree={carteDoree}
+          etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre}
+          // L5S-212 — dans la file, pendant un appel, le seul bouton doré est celui du panneau d'appel.
+          carteDoree={carteDoree || (dansLigne && panneauAppelOuvert)}
           toucheEmail={toucheEmail} toucheMessage={toucheMessage}
           faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
           ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}

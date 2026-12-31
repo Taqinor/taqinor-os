@@ -152,6 +152,19 @@ describe('LigneSuivi — la ligne marquée', () => {
   })
 })
 
+describe('LigneSuivi — L5S-212 un seul bouton doré pendant un appel', () => {
+  const dores = () => [...document.querySelectorAll('.cs-ligne :is(button, a)')]
+    .filter((b) => /(^|\s)bg-primary(\s|$)/.test(b.className) || b.matches('.cs-action__principal--dore'))
+    .map((b) => b.textContent.trim())
+
+  it('L5S-212 pendant un appel, le panneau d’appel porte le seul bouton doré : « Fait » ne l’est plus', async () => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: 'Appeler' }))
+    await screen.findByText('Composer le numéro')
+    expect(dores()).toEqual(['Composer le numéro'])
+  })
+})
+
 describe('LigneSuivi — la ligne dépliée', () => {
   const ouvrir = (etape, props) => {
     monter(etape, props)
