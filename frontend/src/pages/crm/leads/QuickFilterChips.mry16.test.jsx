@@ -4,7 +4,8 @@
 // appel réseau supplémentaire (invariant D6-I7).
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
-import QuickFilterChips from './QuickFilterChips'
+import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
+import useVuesEnTrop from './useVuesEnTrop'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 
 afterEach(() => cleanup())
@@ -64,5 +65,39 @@ describe('MRY16 QuickFilterChips — touche due / tentatives', () => {
       />,
     )
     expect(screen.getByRole('button', { name: /Touche due/ })).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+// L5F-163 — faute de place, « Plus tard » et « Mes leads » ne partent plus dans
+// « Autres listes » : seul le bouton « Archivés » peut sortir de la rangée.
+describe('L5F-163 — les six vues restent dans la rangée', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('rangée trop étroite : aucune vue ne sort, « Archivés » seul', () => {
+    // Le vrai observateur rappelle dès `observe` : c'est lui qui mesure.
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(rappel) { this.rappel = rappel }
+      observe() { this.rappel() }
+      disconnect() {}
+    })
+    const largeur = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100)
+    const place = vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    let sorties
+    function Rangee() {
+      const { refBarre, enTrop } = useVuesEnTrop()
+      sorties = [...enTrop]
+      return (
+        <div ref={refBarre}>
+          <RangeeVues filters={EMPTY_FILTERS} comptes={{}} onVue={vi.fn()} onMesLeads={vi.fn()} enTrop={enTrop} />
+          <div className="fb-bar"><button type="button" data-vue-cle="bouton_archives">Archivés</button></div>
+        </div>
+      )
+    }
+    render(<Rangee />)
+    expect(sorties).toEqual(['bouton_archives'])
+    expect([...document.querySelectorAll('.lp-rangee-vues > button')].map((b) => b.textContent))
+      .toEqual(['À traiter', 'En retard', "Aujourd'hui", 'Rien de prévu', 'Plus tard', 'Mes leads'])
+    largeur.mockRestore()
+    place.mockRestore()
   })
 })

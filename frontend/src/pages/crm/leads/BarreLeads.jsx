@@ -18,7 +18,7 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, VUES_URGENCE, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
@@ -122,10 +122,9 @@ export default function BarreLeads({
     />
   )
 
-  // Au bureau, les vues qui ne tiennent plus passent en tête d'« Autres listes ».
+  // Faute de place, seul le bouton « Archivés » quitte la rangée : les vues,
+  // « Plus tard » et « Mes leads » comprises, y restent (L5F-163).
   const { refBarre, enTrop } = useVuesEnTrop()
-  const sorties = [...VUES_URGENCE, { cle: 'mesLeads', libelle: 'Mes leads' }]
-    .filter((v) => enTrop.has(v.cle))
 
   const liste = listeActive(filters)
   const [menuOuvert, setMenuOuvert] = menuListes
@@ -133,13 +132,8 @@ export default function BarreLeads({
     <LeadViewPicker
       activeName={liste?.libelle ?? (activeViewName === 'Pipeline' ? null : activeViewName)}
       savedViews={savedViews}
-      listes={[...sorties, ...LISTES]
-        .map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
-      onListe={(cle) => {
-        if (cle === 'mesLeads') basculerMesLeads()
-        else if (sorties.some((v) => v.cle === cle)) choisirVue(cle)
-        else choisirFiltres((f) => filtresDeListe(f, cle))
-      }}
+      listes={LISTES.map((l) => ({ ...l, compte: comptes[l.cle], active: liste?.cle === l.cle }))}
+      onListe={(cle) => choisirFiltres((f) => filtresDeListe(f, cle))}
       open={menuOuvert}
       onOpenChange={(ouvert) => { setMenuOuvert(ouvert); verifierVues(ouvert) }}
       onApply={applySavedView}
@@ -286,7 +280,7 @@ export default function BarreLeads({
             </div>
           </div>
           <div className="lp-controlbar lp-vues" ref={refBarre} hidden={selection}>
-            {rangee({ enTrop })}
+            {rangee({})}
             {autresListes}
             {/* Total du pipeline, discret (masqué sous 1600px). */}
             {!error && (
