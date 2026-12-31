@@ -225,12 +225,12 @@ describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
     expect(screen.getByPlaceholderText('Note (optionnelle)')).toHaveValue('Rappeler après la facture')
   })
 
-  it('« Passer » depuis « ⋯ » remplace le panneau de report déjà ouvert', async () => {
+  it('« Sauter » depuis « ⋯ » remplace le panneau de report déjà ouvert', async () => {
     monter({ id: 42 })
     fireEvent.click(bouton('Reporter'))
     expect(await screen.findByLabelText('Reporter au')).toBeInTheDocument()
     fireEvent.click(bouton(`Plus de gestes pour ${ETAPE.lead_nom}`))
-    fireEvent.click(bouton('Passer'))
+    fireEvent.click(bouton('Sauter'))
     await waitFor(() => expect(screen.queryByLabelText('Reporter au')).not.toBeInTheDocument())
     fireEvent.click(await screen.findByRole('button', { name: 'Confirmer' }))
     expect(gestes.onSauter).toHaveBeenCalledWith(42, '')
@@ -259,7 +259,7 @@ describe('LigneSuivi — le focus', () => {
   it('Échap dans « ⋯ » le ferme et rend le focus à son bouton', () => {
     monter()
     fireEvent.click(plus())
-    const entree = within(menu()).getByRole('button', { name: 'Passer' })
+    const entree = within(menu()).getByRole('button', { name: 'Sauter' })
     entree.focus()
     fireEvent.keyDown(entree, { key: 'Escape' })
     expect(menu()).not.toBeInTheDocument()
@@ -281,6 +281,20 @@ describe('LigneSuivi — le focus', () => {
     fireEvent.click(bouton('Client joint'))
     await waitFor(() => expect(document.activeElement.closest('[data-dessous]')).not.toBeNull())
     expect(document.activeElement.matches('input, textarea, select')).toBe(true)
+  })
+
+  // L5S-284 — un geste, un mot : l'entrée du menu et le bouton de la ligne ouverte disent « Sauter »,
+  // le mot de la table du parcours. « Passer » (rien ne s'écrit) n'est le nom d'aucun geste qui clôt.
+  it('L5S-284 lexique : le geste qui clôt l’étape s’appelle « Sauter » dans le menu comme dans la ligne', async () => {
+    monter()
+    fireEvent.click(plus())
+    const noms = within(menu()).getAllByRole('button').map((b) => b.textContent.trim())
+    expect(noms).toContain('Sauter')
+    expect(noms).not.toContain('Passer')
+    fireEvent.click(ligne().querySelector('.cs-ligne__phrase'))
+    const barre = await waitFor(() => within(ligne().querySelector('[data-dessous]')).getByRole('button', { name: 'Sauter' }))
+    expect(barre).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Passer' })).toBeNull()
   })
 
   it('L5S-282 « Reporter » puis « Annuler » du panneau : le focus revient au bouton « Reporter »', async () => {

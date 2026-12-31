@@ -2,7 +2,9 @@
 // et LE mot à afficher. Les mots affichés sont ceux déjà à l'écran (boutons
 // « Sauter », « Reporter », « Déléguer », statut « En retard ») ; « passer »,
 // « sans suite » et « classer » viennent du cahier du suivi. Partout « fiche »,
-// jamais « dossier ».
+// jamais « dossier ». L5S-284 — « sauter » clôt l'étape (elle devient « sautée ») ;
+// « passer » va à la suivante sans rien écrire (L5S-149, pas encore construit) :
+// aucun geste qui écrit ne s'appelle « Passer ».
 export const LEXIQUE = Object.freeze({
   etape: 'étape',
   en_retard: 'en retard',

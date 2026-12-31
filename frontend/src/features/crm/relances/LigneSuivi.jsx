@@ -10,7 +10,6 @@ import { gestesDeLigne } from './gestesLigne'
 import { MarqueSuivi } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import { CANAL_LABELS } from './libellesSuivi'
-import { LEXIQUE } from './lexique'
 import {
   PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
 } from './parcours'
@@ -49,7 +48,6 @@ function Quand({ etape }) {
 
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
 const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
-const capitale = (mot) => mot.charAt(0).toUpperCase() + mot.slice(1)
 
 // La suite de boutons de `RelanceEtapeRow` qui mène à une réponse : son groupe, puis elle.
 function cheminVers(reponses, cible) {
@@ -88,7 +86,9 @@ function catalogue(etape, type, props) {
     repondu: repondu ? issue(repondu.label, repondu) : null,
     classer: classer ? issue(classer.label, classer) : null,
     reporter: { libelle: table.reporter },
-    passer: estTache(type) || props.enAvance ? null : { libelle: capitale(LEXIQUE.passer) },
+    // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
+    // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
+    passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
   }
 }
 
@@ -178,7 +178,7 @@ export default function LigneSuivi(props) {
       else ouvrir()
     } else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
-    else if (code === 'passer') ouvrirPanneau([PARCOURS.gestes.find((g) => g.id === 'sauter').label])
+    else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 

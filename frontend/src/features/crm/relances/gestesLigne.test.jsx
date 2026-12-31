@@ -47,11 +47,11 @@ describe('LigneSuivi — les gestes', () => {
     expect(await screen.findByLabelText(/Reporter au/)).toBeInTheDocument()
   })
 
-  it('le menu range « Passer » et ce que la page lui confie', () => {
+  it('le menu range « Sauter » et ce que la page lui confie', () => {
     monter({}, { pied: <button type="button">Commande de la page</button> })
-    expect(screen.queryByRole('button', { name: 'Passer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sauter' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Plus de gestes pour Client Test' }))
-    expect(screen.getByRole('button', { name: 'Passer' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sauter' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Commande de la page' })).toBeInTheDocument()
   })
 
@@ -102,7 +102,7 @@ const TACHES = [
 ]
 const CAS = [
   ...AVEC_CLIENT.flatMap(([id, canaux, colonnes]) => canaux.map((canal) => [id, canal,
-    [BOUTON_DU_CANAL[canal], ...colonnes[canal === 'appel' ? 'appel' : 'message'], 'Reporter'], ['Passer']])),
+    [BOUTON_DU_CANAL[canal], ...colonnes[canal === 'appel' ? 'appel' : 'message'], 'Reporter'], ['Sauter']])),
   ...TACHES.flatMap(([id, geste]) => TOUS_CANAUX.map((canal) => [id, canal, [geste, null, null, 'Reporter'], []])),
 ]
 
@@ -140,12 +140,12 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
   it('un appel de décision très en retard : « Classer le dossier » monte sur la ligne', () => {
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
-      colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'], menu: ['Passer', 'Classer le dossier'],
+      colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'], menu: ['Sauter', 'Classer le dossier'],
     })
     // Quatre jours : sous le seuil, rien ne bouge.
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 4 }).colonnes).toEqual(['Appeler', 'Pas joint', 'Client joint', 'Reporter'])
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 12 })).toEqual({
-      colonnes: ['Appeler', 'Classer le dossier', 'Client joint', 'Reporter'], menu: ['Pas joint', 'Passer'],
+      colonnes: ['Appeler', 'Classer le dossier', 'Client joint', 'Reporter'], menu: ['Pas joint', 'Sauter'],
     })
   })
 })
