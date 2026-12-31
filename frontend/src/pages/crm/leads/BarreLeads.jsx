@@ -168,9 +168,6 @@ export default function BarreLeads({
           {/* Au téléphone, le même bouton porte les autres vues et listes. */}
           {isMobile && rangee({ cles: ['rien', 'plus'] })}
           {isMobile && autresListes}
-          {isMobile && !error && (
-            <PipelineTotal leads={kpiPool} filters={filters} myUsername={currentUser?.username} />
-          )}
         </>
       )}
     />
