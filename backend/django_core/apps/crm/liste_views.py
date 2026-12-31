@@ -11,6 +11,9 @@ from rest_framework.response import Response
 from .leads_selectors import q_recherche_leads
 from .models import Lead
 
+#: L5F-311 — valeur de ``?ordering=`` qui range la liste par urgence.
+TRI_URGENCE = 'urgence'
+
 
 class LeadListeMixin:
     """La liste paginée et les cartes chargées une fois pour tout le lot."""
@@ -27,15 +30,22 @@ class LeadListeMixin:
         # mêmes clés, même ordre que ``PageNumberPagination`` (octet pour
         # octet). Le viewset est toujours paginé (``StandardPagination``,
         # ``page_size`` jamais nul) : ``page`` n'est donc jamais ``None``.
-        page = self.paginate_queryset(self.filter_queryset(self.get_queryset()))
+        leads = self.filter_queryset(self.get_queryset())
+        seuil = None
+        # L5F-311 — ``?ordering=urgence`` : la plus urgente d'abord, dans
+        # l'ordre de l'écran ; la première page porte donc les retards.
+        if request.query_params.get('ordering') == TRI_URGENCE:
+            from .leads_selectors import trier_par_urgence
+            leads, seuil = trier_par_urgence(leads, request.user.company)
+        page = self.paginate_queryset(leads)
         return Response({
             'count': self.paginator.page.paginator.count,
             'next': self.paginator.get_next_link(),
             'previous': self.paginator.get_previous_link(),
-            'results': self._serialiser_leads_en_lot(page),
+            'results': self._serialiser_leads_en_lot(page, seuil_retard=seuil),
         })
 
-    def _serialiser_leads_en_lot(self, objects):
+    def _serialiser_leads_en_lot(self, objects, seuil_retard=None):
         """APRF18 (C-APRF-009) — LA sérialisation EN LOT d'une liste de
         leads : les cartes ``{lead_id/devis_id: …}`` (prochaine activité,
         chantiers, ancienneté d'étape, liens de partage, lectures) sont
@@ -56,6 +66,12 @@ class LeadListeMixin:
             'share_link_map': self._share_link_map(objects),
             'lecture_map': self._lecture_map(objects),
         }
+        if seuil_retard is not None:
+            # Déjà lu par le tri : ``get_touche_en_retard`` ne le relit pas.
+            from core.dates import aujourd_hui_local
+            extra_context['_alea32_seuil'] = {
+                (self.request.user.company_id, aujourd_hui_local()):
+                    seuil_retard}
         serializer = self.get_serializer(
             objects, many=True, context={
                 **self.get_serializer_context(), **extra_context})

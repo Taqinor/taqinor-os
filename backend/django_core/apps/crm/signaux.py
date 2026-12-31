@@ -41,6 +41,10 @@ ISSUES_JOINT = ('joint', 'interesse')
 _ABSENT = object()
 
 
+#: L5F-300 — les genres du journal qui sont un contact avec le client.
+_GENRES_CONTACT = ('appel', 'whatsapp', 'email')
+
+
 def _annotation(lead, nom):
     """Valeur d'une annotation de :func:`annotations_signaux`, ou ``_ABSENT``.
 
@@ -113,6 +117,38 @@ def _derniere_activite_le(lead, *, issues=None):
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("derniere activite le : échec ignoré, comportement dégradé", exc_info=True)
         return None
+
+
+def dernier_contact_le(lead):
+    """L5F-300 — instant du dernier appel, WhatsApp ou e-mail du journal, ou
+    ``None`` : la ligne de création, une note ou une modification ne sont pas
+    un contact. Annotation ``sig_dernier_contact`` quand elle est là."""
+    depuis_annotation = _annotation(lead, 'sig_dernier_contact')
+    if depuis_annotation is not _ABSENT:
+        return depuis_annotation
+    try:
+        from django.db.models import Max
+
+        from .models import LeadActivity
+        return (LeadActivity.objects
+                .filter(lead=lead, kind__in=_GENRES_CONTACT)
+                .aggregate(dernier=Max('created_at')).get('dernier'))
+    except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
+        logger.warning("dernier contact le : échec ignoré, comportement dégradé", exc_info=True)
+        return None
+
+
+def a_un_echange(lead):
+    """L5F-300 — le dossier a-t-il eu un échange RÉEL avec le client : un
+    contact du journal, une proposition consultée, un questionnaire répondu ou
+    une préférence de contact posée ?"""
+    if lead is None or getattr(lead, 'pk', None) is None:
+        return False
+    return any(instant is not None for instant in (
+        dernier_contact_le(lead),
+        _engagement_proposition(lead).get('derniere_vue'),
+        _questionnaire_repondu_le(lead),
+        getattr(lead, 'contact_preference_set_at', None)))
 
 
 def signaux_comportement(lead):
@@ -203,6 +239,12 @@ def annotations_signaux():
             activites.annotate(
                 valeur=Max('created_at',
                            filter=Q(outcome__in=ISSUES_JOINT))
+            ).values('valeur')[:1],
+            output_field=DateTimeField()),
+        'sig_dernier_contact': Subquery(
+            activites.annotate(
+                valeur=Max('created_at',
+                           filter=Q(kind__in=_GENRES_CONTACT))
             ).values('valeur')[:1],
             output_field=DateTimeField()),
         'sig_questionnaire_repondu_le': Subquery(

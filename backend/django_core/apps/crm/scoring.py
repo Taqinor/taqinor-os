@@ -224,28 +224,35 @@ def facture_declaree_pro(lead) -> Decimal | None:
 
 
 # ── Recency ──────────────────────────────────────────────────────────────────
-def _age_fraicheur(lead):
-    """``(jours écoulés, a_un_echange)`` : l'âge que ``_recency_score`` note,
-    compté depuis la dernière interaction, sinon depuis la création
-    (``a_un_echange`` faux). ``(None, False)`` sans aucune date."""
-    from .signaux import derniere_interaction
-    echange = derniere_interaction(lead)
-    dc = echange or lead.date_creation
+def _jours_depuis(instant):
+    """Jours entiers écoulés depuis ``instant``, ou ``None``."""
     # Rendre tz-aware si naïf (ne devrait pas arriver en prod mais défensif).
-    if dc and hasattr(dc, 'tzinfo') and dc.tzinfo is None:
+    if instant and hasattr(instant, 'tzinfo') and instant.tzinfo is None:
         from django.utils.timezone import make_aware
-        dc = make_aware(dc)
-    if dc is None:
-        return None, False
-    return (timezone.now() - dc).days, echange is not None
+        instant = make_aware(instant)
+    if instant is None:
+        return None
+    return (timezone.now() - instant).days
+
+
+def _age_fraicheur(lead):
+    """Les jours écoulés que ``_recency_score`` note : depuis la dernière
+    interaction, sinon depuis la création. ``None`` sans aucune date."""
+    from .signaux import derniere_interaction
+    return _jours_depuis(derniere_interaction(lead) or lead.date_creation)
 
 
 def _libelle_fraicheur(lead) -> str:
     """L5F-300 — la raison de fraîcheur dit l'âge RÉEL du dossier (elle disait
-    « Lead récent » même à quatre mois) : « Dernier échange il y a 9 jours »,
-    ou « Créé il y a 9 jours, jamais contacté » sans aucun échange. Les points
-    ne changent pas."""
-    age_days, echange = _age_fraicheur(lead)
+    « Lead récent » même à quatre mois) : « Dernier échange il y a 9 jours ».
+    Sans aucun échange réel avec le client (``signaux.a_un_echange`` : la
+    ligne de création, une note ou une modification n'en sont pas un) :
+    « Créé il y a 9 jours, jamais contacté », ou « Dernière activité il y a 2
+    jours, jamais contacté » quand la fiche a bougé depuis sa création. Les
+    points ne changent pas."""
+    from .signaux import a_un_echange
+
+    age_days = _age_fraicheur(lead)
     if age_days is None:
         return _FACTEUR_LABELS['recency']
     if age_days <= 0:
@@ -254,8 +261,11 @@ def _libelle_fraicheur(lead) -> str:
         quand = 'hier'
     else:
         quand = f'il y a {age_days} jours'
-    return (f'Dernier échange {quand}' if echange
-            else f'Créé {quand}, jamais contacté')
+    if a_un_echange(lead):
+        return f'Dernier échange {quand}'
+    if age_days == _jours_depuis(lead.date_creation):
+        return f'Créé {quand}, jamais contacté'
+    return f'Dernière activité {quand}, jamais contacté'
 
 
 def _recency_score(lead) -> int:
@@ -269,7 +279,7 @@ def _recency_score(lead) -> int:
     et on retombe sur la date de création quand il n'y en a aucune — ce qui est
     la vérité pour un lead que personne n'a encore touché.
     """
-    age_days, _echange = _age_fraicheur(lead)
+    age_days = _age_fraicheur(lead)
     if age_days is None:
         return 0
     if age_days <= 1:
