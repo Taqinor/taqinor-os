@@ -180,3 +180,14 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
   L5S-283. Non vérifié : tout ce qui se mesure à l'écran. Le thème sombre obligera à réécrire
   `traitFile.test.mjs:125, :164, :177`. Rapport complet hors dépôt (scratchpad de la session locale).
 
+- 31/12, 23 h UTC : **écran groupe 5 construit** par la session cloud écran (`session_011QAendnUx92bTR6nixtejo`), branche
+  locale `suivi/groupe5-ecran`, 16 commits, rien poussé au moment du rapport. Ses chiffres : node:test 4575 dont 4572
+  verts, 0 rouge ; vitest 2083/2083 ; eslint vide. L5S-279 à 285, 291, 293, 294 faites au banc local (API simulée),
+  L5S-286 PARTIELLE (« Fait aujourd'hui », rail à quatre entrées, écran « Équipe » non construits), 11 tests de preuve
+  ajoutés. RIEN jugé sur l'ERP d'essai, rien relu : aucune tâche cochée. Feu vert donné pour POUSSER la branche (sans
+  PR) après trois corrections (« Sans réponse », « Classer » en vieux retard, un seul bouton doré L5S-212), puis thème
+  sombre sur `suivi/groupe5-sombre`. Demandé au serveur : `jours_ouvres_retard`, `lead_stage`, liste des étapes
+  traitées aujourd'hui.
+- **Demande à « fiche » (à lui porter)** : quoi : une entrée de rail et une route pour l'écran « Contrôle » dans
+  `frontend/src/features/crm/module.config.jsx`, et le sort de `/crm/relances` (aujourd'hui une seconde file) ;
+  pourquoi : L5S-286, la maquette montre un rail à quatre entrées ; pour quand : avant la PR du thème sombre.
