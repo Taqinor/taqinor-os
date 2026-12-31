@@ -430,8 +430,11 @@
    ci-dessus dans ce fichier) : ces overrides sont scopés sous
    `.lp-page[data-view="calendrier"]` (page leads UNIQUEMENT), la même
    technique de scoping que le contrat de hauteur LB2. */
+.lp-page.crm-jetons {
+  --ombre-jour: inset 0 0 0 2px var(--module-accent-azur);
+}
 .lp-page[data-view="calendrier"] .cal-cell-today {
-  box-shadow: inset 0 0 0 2px var(--module-accent-azur);
+  box-shadow: var(--ombre-jour, inset 0 0 0 2px var(--module-accent-azur));
   background: color-mix(in oklch, var(--module-accent-azur) 14%, var(--card));
 }
 .lp-page[data-view="calendrier"] .cal-cell-today .cal-day-number {
@@ -1079,9 +1082,16 @@
   flex: 0 1 auto;
   min-width: 0;
 }
+/* L5F-162 — `SavedViewsBar` (liste des Clients) porte aussi cette classe : hors
+   des leads l'étoile garde sa couleur. Le menu « Autres listes » est porté hors
+   de `.lp-page` : sa classe `.lvp-menu` est la seconde portée. */
 .lp-saved-view-star {
-  color: var(--or-texte, var(--warning-text));
+  color: var(--warning, #f5a623);
   margin-right: 0.15rem;
+}
+.lp-page.crm-jetons .lp-saved-view-star,
+.lvp-menu .lp-saved-view-star {
+  color: var(--or-texte, var(--warning-text));
 }
 .lp-saved-view-move {
   border: 0;

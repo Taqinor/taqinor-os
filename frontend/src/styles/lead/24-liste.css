@@ -192,13 +192,16 @@
 /* L5F-171 — géométrie de la maquette : lignes de 38 px à la souris et 44 px au
    doigt, filets légers arrêtés avant la case, survol sans rien qui bouge. Au
    téléphone le tableau devient des cartes : ces règles n'y touchent pas. */
+.lp-page.crm-jetons {
+  --ombre-entete: inset 0 -1px 0 var(--filet-fort);
+}
 @media (min-width: 769px) {
   .lv-wrap .lv-table thead th {
     height: 38px;
     padding: 0 10px;
     overflow: hidden;
     border-bottom: 0;
-    box-shadow: inset 0 -1px 0 var(--filet-fort);
+    box-shadow: var(--ombre-entete, inset 0 -1px 0 var(--filet-fort));
     background: var(--surface);
     color: var(--texte-3);
     font-size: 12px;
