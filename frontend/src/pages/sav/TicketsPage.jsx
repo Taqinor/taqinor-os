@@ -3,7 +3,7 @@ import useStatutConfig from '../../features/parametres/useStatutConfig'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Ticket as TicketIcon, AlertTriangle, RotateCcw,
-  Plus, Wrench,
+  Plus, CalendarDays,
   Link2,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -48,7 +48,7 @@ import {
 } from '../../ui'
 import {
   annulerEditionStatut, executerEditionStatut,
-  parseBulkResult, ticketSlaEcheance, ticketSlaTri,
+  ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
 import { BandeauListePasAJour, BoutonExportExcel, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
@@ -68,6 +68,8 @@ import { VuesTickets } from '../../components/sav/VuesTickets'
 import { useVuesTickets } from '../../components/sav/vuesTickets'
 import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
 import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
+import { appliquerLot } from '../../components/sav/actionsLotTickets'
+import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
@@ -171,17 +173,6 @@ export default function TicketsPage() {
   const technicienOptions = useMemo(
     () => [...new Set(items.map((it) => it.technicien_nom).filter(Boolean))].sort(),
     [items])
-  // L317 — pour l'assignation en lot : techniciens (id+nom) disponibles.
-  const technicienById = useMemo(() => {
-    const m = new Map()
-    for (const it of items) {
-      if (it.technicien_responsable && it.technicien_nom) {
-        m.set(String(it.technicien_responsable), it.technicien_nom)
-      }
-    }
-    return m
-  }, [items])
-
   // XS-S3 — les lignes d'une vue et ses nombres viennent du serveur.
   const { lignes, compteurs, enCours: vueEnCours, enErreur: vueEnErreur, relire: relireVue } = useVuesTickets(vue, items)
 
@@ -247,27 +238,14 @@ export default function TicketsPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [deplacerSelection, detailTicket, rows, searchParams])
 
-  // ZSAV10 — action groupée atomique (une seule requête serveur), remplace le
-  // fan-out de PATCH par ligne (ERR64). `operation` ∈ statut/technicien/
-  // priorite/annuler ; `extra` porte la valeur (ex. {statut: 'planifie'}).
-  const bulkAction = async (selectedKeys, operation, extra, clear) => {
-    try {
-      const { data } = await savApi.actionsGroupeesTickets(selectedKeys, operation, extra)
-      const res = parseBulkResult(data)
-      if (res.nbEchecs === 0) {
-        toast.success('Tickets mis à jour')
-        clear?.()
-      } else if (res.nbTraites === 0) {
-        toast.error('Mise à jour groupée impossible.')
-      } else {
-        toast.error(`${res.nbEchecs} ticket(s) sur ${selectedKeys.length} n'ont pas pu être mis à jour.`)
-      }
-    } catch {
-      toast.error('Mise à jour groupée impossible.')
-    }
+  // ZSAV10 — action groupée atomique par opération ; XS-S11 : échecs nommés.
+  const bulkAction = async (ids, lignesLot, operations, clear) => {
+    if (await appliquerLot(ids, lignesLot, operations)) clear?.()
     // Toujours recharger : certains tickets ont pu changer côté serveur.
     reload()
   }
+  // XS-S11 — sélection en cours d'affectation / datation.
+  const [lot, setLot] = useState(null)
 
   /* PACT174 — le changement de STATUT en lot passe désormais par l'aperçu
      AVANT/APRÈS du moteur (BulkEditDialog/NTUX5) : même requête atomique
@@ -567,24 +545,24 @@ export default function TicketsPage() {
                 bulkActions={(selRows, selKeys, clear) => [
                   // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
                   buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns }),
-                  // L317 — assignation technicien en lot.
-                  ...(peutGerer && peutReassigner ? [...technicienById.entries()] : []).map(([tid, nom]) => ({
-                    id: `tech-${tid}`,
-                    label: `Assigner à ${nom}`,
-                    icon: Wrench,
-                    onClick: () => bulkAction(selKeys, 'technicien', { technicien: tid }, clear),
-                  })),
+                  // XS-S11 — technicien et date de tournée, une confirmation.
+                  ...(peutGerer ? [{
+                    id: 'affecter',
+                    label: peutReassigner ? 'Affecter et dater' : 'Date de tournée',
+                    icon: CalendarDays,
+                    onClick: () => setLot({ ids: selKeys, lignes: selRows, clear }),
+                  }] : []),
                   // ZSAV10 — priorité en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? TICKET_PRIORITES : []).map((p) => ({
                     id: `priorite-${p.value}`,
                     label: prioriteBulkLabel(p),
-                    onClick: () => bulkAction(selKeys, 'priorite', { priorite: p.value }, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['priorite', { priorite: p.value }]], clear),
                   })),
                   // ZSAV10 — annulation en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? [{
                     id: 'annuler',
                     label: 'Annuler',
-                    onClick: () => bulkAction(selKeys, 'annuler', {}, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['annuler', {}]], clear),
                   }] : []),
                 ]}
                 bulkEdit={peutGerer ? ticketsBulkEdit : undefined}
@@ -593,6 +571,12 @@ export default function TicketsPage() {
               />
             )}
           </div>
+
+          {lot && (
+            <AffecterDaterDialog nombre={lot.ids.length} items={items} peutReassigner={peutReassigner}
+              onFermer={() => setLot(null)}
+              onAppliquer={(operations) => { setLot(null); bulkAction(lot.ids, lot.lignes, operations, lot.clear) }} />
+          )}
 
           {detailTicket && (
             <TicketDetail ticket={detailTicket} onClose={closeDetail} onSaved={reload} />

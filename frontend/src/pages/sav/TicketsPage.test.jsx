@@ -8,6 +8,8 @@ import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import savApi from '../../api/savApi'
+import api from '../../api/axios'
+import { toast } from '../../ui'
 import installationsApi from '../../api/installationsApi'
 
 // ADRG22 — doublures réseau de la fiche et de la liste (aucun effet sur les
@@ -327,7 +329,8 @@ describe("TicketDetail — ADRG22 gestes d'écriture selon les droits de la rout
   }, 60000)
 })
 
-async function actionsGroupees(permissions, role) {
+// Coche les deux tickets et rend la barre d'actions groupées.
+async function barreDeLot(permissions, role) {
   const user = userEvent.setup()
   render(<ThemeProvider><Provider store={storeAdrg22(permissions, role)}><MemoryRouter>
     <TicketsPage />
@@ -336,19 +339,88 @@ async function actionsGroupees(permissions, role) {
   await user.click(cases[0])
   await user.click(cases[1])
   const barre = await screen.findByRole('region', { name: /ligne\(s\) sélectionnée\(s\)/ })
-  const plus = within(barre).queryByRole('button', { name: /Plus/ })
-  if (plus) await user.click(plus)
-  return document.body.textContent
+  return { user, barre }
+}
+async function boiteDeLot(permissions, role, action = 'Affecter et dater') {
+  const { user, barre } = await barreDeLot(permissions, role)
+  await user.click(within(barre).getByRole('button', { name: action }))
+  return { user, boite: await screen.findByRole('dialog') }
+}
+async function techniciensProposes(user, boite) {
+  await user.click(within(boite).getByRole('combobox', { name: 'Technicien' }))
+  return (await screen.findAllByRole('option')).map((o) => o.textContent)
 }
 
-describe('TicketsPage — ADRG22 « Assigner à … » en masse', () => {
-  it('responsable (palier) : « Assigner à » proposé', async () => {
-    expect(await actionsGroupees([], 'responsable')).toContain('Assigner à Karim')
+describe('TicketsPage — ADRG22 affectation en masse', () => {
+  it('responsable (palier) : le technicien se choisit', async () => {
+    const { user, boite } = await boiteDeLot([], 'responsable')
+    expect(await techniciensProposes(user, boite)).toContain('Karim')
   }, 60000)
 
-  it('sans sav_reassign : aucun « Assigner à »', async () => {
-    const texte = await actionsGroupees(TECHNICIEN)
-    expect(texte).not.toContain('Assigner à')
+  it('sans sav_reassign : la date seule, aucun technicien à choisir', async () => {
+    const { boite } = await boiteDeLot(TECHNICIEN, 'normal', 'Date de tournée')
+    expect(within(boite).queryByRole('combobox', { name: 'Technicien' })).toBeNull()
+    expect(within(boite).getByLabelText('Date de tournée')).toBeInTheDocument()
+  }, 60000)
+})
+
+/* XS-S11 — le lot propose tous les techniciens actifs et une date de tournée ;
+   les échecs sont nommés par référence. */
+describe('TicketsPage — XS-S11 affecter et dater en lot', () => {
+  const UTILISATEURS = [
+    { id: 9, username: 'Amine', is_active: true },
+    { id: 7, username: 'Karim', is_active: true },
+    { id: 5, username: 'Ancien', is_active: false },
+  ]
+  beforeEach(() => {
+    api.get.mockImplementation((url) => Promise.resolve({ data: url === '/users/' ? UTILISATEURS : [] }))
+    savApi.actionsGroupeesTickets = vi.fn(() => Promise.resolve({ data: { traites: [1, 2], echecs: [] } }))
+  })
+  afterEach(() => {
+    api.get.mockImplementation(() => Promise.resolve({ data: [] }))
+    delete savApi.actionsGroupeesTickets
+    vi.restoreAllMocks()
+  })
+
+  it('tous les techniciens actifs, une date, une seule confirmation', async () => {
+    const { user, boite } = await boiteDeLot([], 'admin')
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/users/', expect.anything()))
+    expect(await techniciensProposes(user, boite)).toEqual(['Ne pas changer', 'Amine', 'Karim'])
+    await user.click(screen.getByRole('option', { name: 'Amine' }))
+    fireEvent.change(within(boite).getByLabelText('Date de tournée'), { target: { value: '2027-01-05' } })
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(savApi.actionsGroupeesTickets).toHaveBeenCalledTimes(2))
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledWith(['1', '2'], 'technicien', { technicien: '9' })
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledWith(['1', '2'], 'date_tournee', { date_tournee: '2027-01-05' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, 60000)
+
+  it('« Retirer la date » envoie null', async () => {
+    const { user, boite } = await boiteDeLot([], 'admin')
+    await user.click(within(boite).getByRole('checkbox', { name: 'Retirer la date de tournée' }))
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(savApi.actionsGroupeesTickets)
+      .toHaveBeenCalledWith(['1', '2'], 'date_tournee', { date_tournee: null }))
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledTimes(1)
+  }, 60000)
+
+  it('un échec est nommé par la référence du ticket', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    savApi.actionsGroupeesTickets = vi.fn(() => Promise.resolve({
+      data: { traites: [1], echecs: [{ id: 2, raison: 'Ticket clôturé.' }] } }))
+    const { user, boite } = await boiteDeLot([], 'admin')
+    fireEvent.change(within(boite).getByLabelText('Date de tournée'), { target: { value: '2027-01-05' } })
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(erreur).toHaveBeenCalled())
+    expect(erreur.mock.calls[0][0]).toBe('1 ticket(s) sur 2 non mis à jour : SAV-2.')
+    expect(erreur.mock.calls[0][1].description).toBe('SAV-2 : Ticket clôturé.')
+  }, 60000)
+
+  it('sans droit de lister les comptes : les techniciens des tickets chargés', async () => {
+    api.get.mockClear()
+    const { user, boite } = await boiteDeLot([], 'responsable')
+    expect(await techniciensProposes(user, boite)).toEqual(['Ne pas changer', 'Karim', 'Yassine'])
+    expect(api.get).not.toHaveBeenCalledWith('/users/', expect.anything())
   }, 60000)
 })
 
