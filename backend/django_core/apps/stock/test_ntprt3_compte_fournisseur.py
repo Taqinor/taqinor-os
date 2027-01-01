@@ -22,7 +22,7 @@ import itertools
 
 from django.test import TestCase
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.achats.models import (
     BonCommandeFournisseur, LigneBonCommandeFournisseur,
@@ -36,7 +36,7 @@ from apps.stock.services import (
     provisionner_compte_fournisseur, reactiver_acces_compte_fournisseur,
     revoquer_acces_compte_fournisseur,
 )
-from authentication.models import Company, CustomUser
+from authentication.models import Company, CustomUser, UserSession
 
 #: Endpoint AUTHENTIFIÉ « Mes BCF » (NTPRT21) — la surface que ce compte ouvre.
 URL_MES_BCF = '/api/django/portail/mes-bons-commande/'
@@ -300,6 +300,23 @@ class RevocationAccesFournisseurTests(TestCase):
         revoquer_acces_compte_fournisseur(self.company, self.fournisseur.id)
         # Même jeton, même client : l'authentification elle-même refuse.
         self.assertEqual(api.get(URL_MES_BCF).status_code, 401)
+
+    def test_fermer_l_acces_ferme_les_seances_ouvertes(self):
+        """TR-02 — une séance d'avant la fermeture ne se rouvre pas après."""
+        jeton = RefreshToken.for_user(self.user)
+        seance = UserSession.objects.create(
+            company=self.company, user=self.user, jti=jeton['jti'])
+
+        revoquer_acces_compte_fournisseur(self.company, self.fournisseur.id)
+
+        seance.refresh_from_db()
+        self.assertTrue(seance.revoked)
+
+        reactiver_acces_compte_fournisseur(self.company, self.fournisseur.id)
+        reponse = APIClient().post(
+            '/api/django/token/refresh/', {'refresh': str(jeton)},
+            format='json')
+        self.assertEqual(reponse.status_code, 401, reponse.content)
 
     def test_la_reactivation_est_explicite_et_symetrique(self):
         revoquer_acces_compte_fournisseur(self.company, self.fournisseur.id)
