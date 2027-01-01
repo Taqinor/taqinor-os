@@ -22,6 +22,8 @@ vi.mock('../../api/gedApi', () => ({
     searchDocuments: vi.fn(() => Promise.resolve({ data: [] })),
     semanticSearch: vi.fn(() => Promise.resolve({ data: [] })),
     // ZGED7/8/13 — favoris/récents/vues (rendus par GedSearch, monté ici).
+    telechargerVersion: vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} })),
+    createLien: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     getPartages: vi.fn(() => Promise.resolve({ data: [] })),
     createPartage: vi.fn(() => Promise.resolve({ data: { id: 4, public_url: '/ged/partage/jeton-4' } })),
     revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
@@ -79,6 +81,11 @@ vi.mock('../../api/gedApi', () => ({
   },
 }))
 
+vi.mock('../../api/reportingApi', () => ({ default: { search: vi.fn(() => Promise.resolve({ data: { groups: [
+  { type: 'client', label: 'Clients', results: [{ id: 31, label: 'Bennani Amal', sublabel: '' }] },
+  { type: 'produit', label: 'Produits', results: [{ id: 4, label: 'Bennani (panneau)' }] },
+] } })) } }))
+
 // Toaster s'appuie sur un ThemeProvider absent du test — on neutralise `toast`.
 vi.mock('../../ui/Toaster', () => ({
   Toaster: () => null,
@@ -127,6 +134,12 @@ const renderGed = (auth = AUTH_COMMERCIAL) =>
       </ThemeProvider>
     </Provider>,
   )
+
+// DT-14 — un geste du menu « … » de la ligne.
+const dansMenu = async (nom, geste) => {
+  await userEvent.click(await screen.findByRole('button', { name: `Plus d'actions pour ${nom}` }))
+  await userEvent.click(await screen.findByRole('menuitem', { name: geste }))
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -239,7 +252,7 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(await screen.findByText('Docs'))
 
     // Le bouton « Aperçu » de la ligne ouvre la modale.
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
 
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => expect(gedApi.getVersions).toHaveBeenCalledWith(expect.objectContaining({ document: 8 })))
@@ -265,7 +278,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed(AUTH_DIRECTEUR)
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await waitFor(() => expect(gedApi.getVersions).toHaveBeenCalledWith(expect.objectContaining({ document: 8 })))
 
     await userEvent.click(await screen.findByRole('button', { name: /Caviarder…/i }))
@@ -297,7 +310,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed(AUTH_DIRECTEUR)
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await userEvent.click(await screen.findByRole('button', { name: /Caviarder…/i }))
     await userEvent.type(await screen.findByLabelText('X0 %'), '12,5')
     await userEvent.type(screen.getByLabelText('Y0 %'), '0')
@@ -423,7 +436,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed(AUTH_DIRECTEUR)
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await userEvent.click(await screen.findByRole('button', { name: /Caviarder…/i }))
     await waitFor(() => expect(gedApi.getVersionPages).toHaveBeenCalledWith(22))
     let select = null
@@ -449,7 +462,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await waitFor(() => expect(gedApi.getVersions).toHaveBeenCalledWith(expect.objectContaining({ document: 8 })))
 
     await userEvent.click(await screen.findByRole('button', { name: /^Scinder…$/i }))
@@ -517,7 +530,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await waitFor(() => expect(gedApi.getVersions).toHaveBeenCalledWith(expect.objectContaining({ document: 8 })))
 
     await userEvent.click(await screen.findByRole('button', { name: /Comparer versions…/i }))
@@ -543,7 +556,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     const dialog = await screen.findByRole('dialog')
     await waitFor(() => {
       const iframe = dialog.querySelector('iframe')
@@ -566,7 +579,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Extraire facture\.pdf/i }))
+    await dansMenu('facture.pdf', 'Réserver : moi seul le remplace')
 
     await waitFor(() => expect(gedApi.checkOutDocument).toHaveBeenCalledWith(8))
   })
@@ -617,6 +630,28 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
   })
 
+  it('DT-14 — ligne : Partager et Télécharger, le reste sous « … » ; lier par le nom', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'plan.pdf', updated_at: '2026-06-01T10:00:00Z' }]))
+    gedApi.getVersions.mockResolvedValue(ok([{ id: 20, version: 1 }, { id: 21, version: 2 }]))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    const ligne = (await screen.findByRole('button', { name: 'plan.pdf' })).closest('tr')
+    expect(within(ligne).getAllByRole('button').map((b) => b.textContent.trim())).toEqual(['plan.pdf', 'Partager', 'Télécharger', ''])
+    await userEvent.click(within(ligne).getByRole('button', { name: 'Télécharger plan.pdf' }))
+    await waitFor(() => expect(gedApi.telechargerVersion).toHaveBeenCalledWith(21))
+
+    await userEvent.click(within(ligne).getByRole('button', { name: "Plus d'actions pour plan.pdf" }))
+    const libelles = (await screen.findAllByRole('menuitem')).map((m) => m.textContent.trim())
+    expect(new Set(libelles.map((l) => l.split(' ')[0])).size).toBe(libelles.length)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Lier à une fiche…' }))
+    await userEvent.type(await screen.findByLabelText('Nom de la fiche'), 'Benn')
+    await userEvent.click(await screen.findByRole('button', { name: 'Bennani Amal' }))
+    expect(screen.queryByText('Bennani (panneau)')).toBeNull()
+    expect(gedApi.createLien).toHaveBeenCalledWith({ document: 8, model: 'crm.client', id: 31 })
+  })
+
   it('XGED14 — sélection + mise en corbeille par lot', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([
@@ -650,9 +685,9 @@ describe('GedNavigator — écriture (U14)', () => {
     gedApi.getDocuments.mockResolvedValue(ok([DOC, B]))
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    const corbeille = await screen.findByRole('button', { name: 'Mettre a.pdf en corbeille' })
+    await screen.findByText('a.pdf')
     gedApi.getDocuments.mockResolvedValue(ok([B]))
-    await userEvent.click(corbeille)
+    await dansMenu('a.pdf', 'Mettre à la corbeille')
     await waitFor(() => expect(screen.queryByText('a.pdf')).toBeNull())
     const [message, options] = toast.success.mock.calls.at(-1)
     expect(message).toContain('a.pdf')
@@ -787,7 +822,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await waitFor(() => expect(gedApi.getVersions).toHaveBeenCalledWith(expect.objectContaining({ document: 8 })))
 
     await userEvent.click(await screen.findByRole('button', { name: /^Versions…$/i }))
@@ -812,7 +847,7 @@ describe('GedNavigator — écriture (U14)', () => {
 
     renderGed(AUTH_DIRECTEUR)
     await userEvent.click(await screen.findByText('Docs'))
-    await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+    await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
     await userEvent.click(await screen.findByRole('button', { name: /^Versions…$/i }))
     await screen.findByText('Versions du document')
 
@@ -894,7 +929,7 @@ describe('GedNavigator — écriture (U14)', () => {
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
     await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour cin\.pdf/i }))
-    await userEvent.click(await screen.findByText("Extraire l'OCR"))
+    await userEvent.click(await screen.findByText('Lire le texte du scan (OCR)'))
 
     await waitFor(() => expect(gedApi.ocrPiece).toHaveBeenCalledWith(8))
   })
@@ -915,7 +950,7 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(screen.queryByPlaceholderText(/texte OCR/)).toBeNull()
     await userEvent.click(await screen.findByText('Docs'))
     await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour cin\.pdf/i }))
-    await userEvent.click(await screen.findByText("Extraire l'OCR"))
+    await userEvent.click(await screen.findByText('Lire le texte du scan (OCR)'))
 
     await waitFor(() => expect(toast.message).toHaveBeenCalledWith(
       'OCR non configuré — aucune extraction faite.'))
@@ -936,13 +971,13 @@ describe('GedNavigator — écriture (U14)', () => {
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
     await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour plan\.pdf/i }))
-    await userEvent.click(await screen.findByText('Verrouiller (avertissement)'))
+    await userEvent.click(await screen.findByText('Avertir : ne pas modifier'))
 
     await waitFor(() => expect(gedApi.verrouillerDocument).toHaveBeenCalledWith(8))
 
     // Après rechargement, le document est verrouillé : le libellé bascule.
     await userEvent.click(await screen.findByRole('button', { name: /Plus d'actions pour plan\.pdf/i }))
-    await userEvent.click(await screen.findByText('Lever le verrou (avertissement)'))
+    await userEvent.click(await screen.findByText("Retirer l'avertissement"))
 
     await waitFor(() => expect(gedApi.deverrouillerDocument).toHaveBeenCalledWith(8))
   })
@@ -1000,7 +1035,7 @@ describe('GedNavigator — écriture (U14)', () => {
       { id: 8, nom: 'a.pdf', updated_at: '2026-06-01T10:00:00Z' },
     ]))
     const gestes = [/^Téléverser$/, /^Renommer$/, /^Déplacer$/, /Lien de dépôt/, /Nouvelle armoire/,
-      /Mettre a\.pdf en corbeille/]
+      /^Partager a\.pdf$/]
 
     const vue = renderGed(AUTH_VIEWER)
     await userEvent.click(await screen.findByText('Docs'))
@@ -1011,7 +1046,7 @@ describe('GedNavigator — écriture (U14)', () => {
     // exigent `ged_gerer` (cas dédié ci-dessous).
     expect(screen.getByRole('button', { name: /Télécharger \(\.zip\)/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Plus d'actions pour a\.pdf/i }))
-    expect(screen.queryByText('Nouvelle version…')).toBeNull()
+    for (const geste of ['Nouvelle version…', 'Mettre à la corbeille', 'Lier à une fiche…', /^Réserver/]) expect(screen.queryByText(geste)).toBeNull()
     expect(screen.queryByText('Cycle de vie…')).toBeNull()
     vue.unmount()
 
@@ -1033,19 +1068,17 @@ describe('GedNavigator — écriture (U14)', () => {
     const vue = renderGed(AUTH_VIEWER)
     await userEvent.click(await screen.findByText('Docs'))
     await screen.findByRole('button', { name: /Plus d'actions pour a\.pdf/i })
-    expect(screen.queryByRole('button', { name: /Extraire a\.pdf/ })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Plus d'actions pour a\.pdf/i }))
-    expect(screen.queryByText('Verrouiller (avertissement)')).toBeNull()
+    expect(screen.queryByText('Avertir : ne pas modifier')).toBeNull()
     await userEvent.keyboard('{Escape}')
     await userEvent.click(screen.getByRole('button', { name: /Plus d'actions pour b\.pdf/i }))
-    expect(await screen.findByText('Lever le verrou (avertissement)')).toBeInTheDocument()
+    expect(await screen.findByText("Retirer l'avertissement")).toBeInTheDocument()
     vue.unmount()
 
     renderGed()
     await userEvent.click(await screen.findByText('Docs'))
-    expect(await screen.findByRole('button', { name: /Extraire a\.pdf/ })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Plus d'actions pour a\.pdf/i }))
-    expect(await screen.findByText('Verrouiller (avertissement)')).toBeInTheDocument()
+    expect(await screen.findByText('Avertir : ne pas modifier')).toBeInTheDocument()
   })
 
   it('ADRG89 — sans ged_gouvernance : pas de Caviarder ; le Directeur le voit', async () => {
@@ -1061,7 +1094,7 @@ describe('GedNavigator — écriture (U14)', () => {
     ]))
     const ouvrirApercu = async () => {
       await userEvent.click(await screen.findByText('Docs'))
-      await userEvent.click(await screen.findByRole('button', { name: /Aperçu de facture\.pdf/i }))
+      await userEvent.click(await screen.findByRole('button', { name: 'facture.pdf' }))
       await screen.findByRole('button', { name: /Scinder…/i })
     }
 

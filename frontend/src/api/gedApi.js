@@ -385,6 +385,9 @@ const gedApi = {
   // URL directe (consommée par <iframe>/<img> src, pas un appel axios JSON).
   apercuVersionUrl: (versionId) =>
     `/api/django/ged/versions/${versionId}/apercu/`,
+  // DT-14 — octets d'une version, pour « Télécharger ».
+  telechargerVersion: (versionId) =>
+    api.get(`/ged/versions/${versionId}/apercu/`, { responseType: 'blob' }),
   // Versions d'un document (pour choisir la version à prévisualiser).
   getVersions: (params) => api.get('/ged/versions/', { params }),
   // ADOC11 — nombre de pages d'une version PDF (`{ pages }`) : l'écran

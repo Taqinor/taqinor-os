@@ -27,6 +27,6 @@ test('le DOM riche testé est préservé via les échappatoires renderRow/render
   assert.match(SRC, /renderRow=/)
   // Cases nommées + actions par ligne conservées (tests XGED14 / GED14 / GED16).
   assert.match(SRC, /Sélectionner \$\{d\.nom\}/)
-  assert.match(SRC, /Aperçu de \$\{d\.nom\}/)
-  assert.match(SRC, /Extraire \$\{d\.nom\}/)
+  // DT-14 — gestes de la ligne : DocumentActions.jsx.
+  assert.match(SRC, /<DocumentActions doc=\{d\}/)
 })

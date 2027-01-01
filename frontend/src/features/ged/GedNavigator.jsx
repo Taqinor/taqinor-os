@@ -13,10 +13,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
-  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Eye, Lock, LockOpen,
-  Trash2, Info, Link2, EyeOff, X, Download, History, RotateCcw, Tag as TagIcon,
-  FileUp, MoreVertical, ScanText, ShieldAlert, ShieldOff, Workflow, AppWindow,
-  MessageCircleQuestion, Share2,
+  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Lock, Trash2, Link2,
+  EyeOff, X, Download, History, RotateCcw, Tag as TagIcon, FileUp,
+  MessageCircleQuestion,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { toutesLesPages, toastSiMuet } from './listesGed'
@@ -29,18 +28,18 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
-  DropdownMenuItem,
   CarteContenu,
 } from '../../ui'
 import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
 import GedSearch from './GedSearch.jsx'
 import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
-import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
 import DepotLienDialog from './DepotLienDialog'
+import DocumentActions from './DocumentActions'
+import LierDialog from './LierDialog'
 import PartageDialog from './PartageDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
@@ -89,6 +88,7 @@ export default function GedNavigator() {
   // DT-03 — fenêtre « lien de dépôt » du dossier sélectionné.
   const [depotDlg, setDepotDlg] = useState(false)
   const [partageDoc, setPartageDoc] = useState(null)
+  const [lierDoc, setLierDoc] = useState(null)
   // XGED14 — multi-sélection de documents pour les opérations en lot.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -255,16 +255,16 @@ export default function GedNavigator() {
   const checkOut = async (d) => {
     try {
       await gedApi.checkOutDocument(d.id)
-      toast.success('Document extrait (verrouillé).')
+      toast.success('Document réservé : vous seul pouvez le remplacer.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Extraction impossible.') }
+    } catch (err) { toastSiMuet(err, 'Réservation impossible.') }
   }
   const checkIn = async (d) => {
     try {
       await gedApi.checkInDocument(d.id)
-      toast.success('Document archivé (verrou levé).')
+      toast.success('Document libéré.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Archivage impossible.') }
+    } catch (err) { toastSiMuet(err, 'Libération impossible.') }
   }
   const mettreEnCorbeille = async (d) => {
     try {
@@ -302,10 +302,10 @@ export default function GedNavigator() {
     try {
       if (d.est_verrouille_avertissement) {
         await gedApi.deverrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) levé.')
+        toast.success('Avertissement retiré.')
       } else {
         await gedApi.verrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) posé.')
+        toast.success('Avertissement affiché à tous.')
       }
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Opération impossible.') }
@@ -334,6 +334,13 @@ export default function GedNavigator() {
   // ADOC28 — le moteur OCR n'est annoncé actif que lorsqu'une extraction a
   // réellement été faite (réponse `ocr_enabled` du serveur).
   const [ocrActif, setOcrActif] = useState(false)
+
+  const gestes = {
+    partager: setPartageDoc, lier: setLierDoc, apercu: setPreviewDoc, details: setInsightsDoc,
+    modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
+    ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
+    prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
+  }
 
   const hasCabinet = cabinetId != null
   // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
@@ -605,82 +612,13 @@ export default function GedNavigator() {
                           {d.is_locked && (
                             <Badge tone="warning" className="ml-1.5 inline-flex items-center gap-0.5">
                               <Lock className="size-3" aria-hidden="true" />
-                              {d.locked_by_nom ? d.locked_by_nom : 'extrait'}
+                              {d.locked_by_nom ? d.locked_by_nom : 'réservé'}
                             </Badge>
                           )}
                         </td>
                         <td data-label="Mis à jour">{formatDate(d.updated_at)}</td>
                         <td data-label="Actions" className="text-right">
-                          <div className="flex items-center justify-end gap-0.5">
-                            {peutGerer && <Button size="sm" variant="ghost"
-                              aria-label={`Partager ${d.nom}`}
-                              onClick={() => setPartageDoc(d)}>
-                              <Share2 className="size-4" aria-hidden="true" /> Partager
-                            </Button>}
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Aperçu de ${d.nom}`}
-                              onClick={() => setPreviewDoc(d)}>
-                              <Eye className="size-4" aria-hidden="true" /> Aperçu
-                            </Button>
-                            {/* WIR70 — timeline + « qui voit ce document et pourquoi ». */}
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Détails de ${d.nom}`}
-                              onClick={() => setInsightsDoc(d)}>
-                              <Info className="size-4" aria-hidden="true" /> Détails
-                            </Button>
-                            {d.is_locked ? (
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Archiver ${d.nom}`}
-                                onClick={() => checkIn(d)}>
-                                <LockOpen className="size-4" aria-hidden="true" /> Archiver
-                              </Button>
-                            ) : peutGerer && (
-                              // ADRG75 — extraire exige `ged_gerer` (D-ADRG-7).
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Extraire ${d.nom}`}
-                                onClick={() => checkOut(d)}>
-                                <Lock className="size-4" aria-hidden="true" /> Extraire
-                              </Button>
-                            )}
-                            {peutGerer && <Button size="sm" variant="ghost"
-                              aria-label={`Mettre ${d.nom} en corbeille`}
-                              onClick={() => mettreEnCorbeille(d)}>
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>}
-                            {/* GED33/ZGED9/GED17/XGED30/WIR249 — actions secondaires
-                                regroupées (OCR pièce, verrou d'avertissement, cycle de
-                                vie, éditeur Office) : la ligne reste lisible. */}
-                            <MenuActionsLigne declencheur={
-                                <Button size="sm" variant="ghost"
-                                  aria-label={`Plus d'actions pour ${d.nom}`}>
-                                  <MoreVertical className="size-4" aria-hidden="true" />
-                                </Button>
-                            }>
-                                {peutGerer && <>
-                                  <DropdownMenuItem onSelect={() => setModifierDoc(d)}>
-                                    <Pencil /> Modifier…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => setNouvelleVersionDoc(d)}>
-                                    <FileUp /> Nouvelle version…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => ocrPieceAction(d)}>
-                                    <ScanText /> Extraire l'OCR
-                                  </DropdownMenuItem>
-                                </>}
-                                {/* ADRG75 — poser le verrou exige `ged_gerer` ; le lever reste ouvert. */}
-                                {(peutGerer || d.est_verrouille_avertissement) && (
-                                <DropdownMenuItem onSelect={() => toggleVerrouAvertissement(d)}>
-                                  {d.est_verrouille_avertissement ? <ShieldOff /> : <ShieldAlert />}
-                                  {d.est_verrouille_avertissement ? 'Lever le verrou (avertissement)' : 'Verrouiller (avertissement)'}
-                                </DropdownMenuItem>)}
-                                {peutGerer && <DropdownMenuItem onSelect={() => setCycleVieDoc(d)}>
-                                  <Workflow /> Cycle de vie…
-                                </DropdownMenuItem>}
-                                {peutGerer && <DropdownMenuItem onSelect={() => officeOuvrirAction(d)}>
-                                  <AppWindow /> Ouvrir dans l'éditeur (Office)
-                                </DropdownMenuItem>}
-                            </MenuActionsLigne>
-                          </div>
+                          <DocumentActions doc={d} gestes={gestes} peutGerer={peutGerer} />
                         </td>
                       </tr>
                     )}
@@ -727,6 +665,7 @@ export default function GedNavigator() {
         />
       )}
       {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
+      {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
       {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}
