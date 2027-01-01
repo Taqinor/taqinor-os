@@ -96,3 +96,44 @@ Données (inventées, les mêmes partout ; jour : lundi 4 janvier 2027, 08:40) :
 
 « Before reporting progress, audit each claim against a tool result from this session. Only report work you can point to evidence for; if
 something is not yet verified, say so explicitly. If tests fail, say so with the output. »
+
+---
+
+# Tour 2 — corrections après le verdict (`VERDICT-EXIGENCES.md`) ; ce qui suit l'emporte sur ce qui précède
+
+À lire : `VERDICT-EXIGENCES.md` en entier (ta part de la liste « À changer »), et tes fichiers existants. Même langage, mêmes règles mesurables.
+
+## Données corrigées (les mêmes partout)
+- Relances en retard : Salma 5, le reste de l'équipe 2, donc **« 7 relances en retard dans l'équipe »** chez Reda.
+- Visites du jour de l'équipe : Youssef 09:30 Villa Idrissi et 14:00 Riad Fassi, Salma 15:00 Villa Idrissi : **« 3 visites de l'équipe aujourd'hui »**.
+- « En retard » = **3 jours ouvrés ou plus d'attente** (réglage par défaut). Écrire « En retard · attend depuis 5 jours ouvrés » ;
+  sans retard : « attend depuis 2 jours ouvrés », sans couleur ; le jour même : « demandé aujourd'hui ».
+- Tuiles de Youssef (12, cet ordre) : STOCK, SAV, CRM, VISITES, VENTES, CHANTIERS, CALEPINAGE, IA, TIERS, ANALYSE, TABLEAU DE BORD, DOCUMENTS.
+
+## Boutons
+- « Approuver » laiton : fond `#e8b54a`, bord `#8f6a0e`. Autres « Approuver » d'une même file : fond blanc, bord `#2342b5`, texte `#1c3494`.
+- Sous une tuile : le nombre ET ce qu'il compte (« 7 relances »), ou rien. « Refusée » s'écrit sans rouge.
+
+## Vues de l'accueil à corriger ou ajouter
+1. Technicien (2) : action laiton « En route · Villa Idrissi, 09:30 » ; « Voir ma journée » en second ; les 12 vraies tuiles.
+2. `Accueil-Technicien-en-cours-telephone.html` : une visite commencée, « Reprendre la visite · Villa Idrissi ».
+3. Directeur et Commerciale (4) : les chiffres ci-dessus. Tous : sections « Favoris », « Récents », « Applications » comme aujourd'hui
+   (`frontend/src/lib/apps/appSearch.js::grouperApps`, lecture seule) ; au téléphone la bande passe toujours d'abord.
+4. `Accueil-non-charge-telephone.html` (Reda) : une famille en panne dit « Visites : non chargé » + « Réessayer », les autres et la grille restent ;
+   5 familles attendent, donc 4 lignes + « Voir tout (5) ».
+
+## Vues de la boîte à corriger ou ajouter
+5. Les quatre existantes : texte de l'attente, la définition du retard une fois par écran, bords des boutons, une zone « Alertes »
+   dans la fiche (« Aucune alerte »), H11 au pied du refus. La décision juste prise se voit À LA PLACE de sa ligne :
+   « Approuvé · Annuler · encore 8 s » (durée d'exemple, à essayer), plus de bandeau en bas.
+6. `Approbations-confirmer-telephone.html` : ce qui ne se défait pas (approuver la remise de 11 280 DH de Salma : le devis part au client) :
+   la fenêtre nomme l'effet, le montant, la personne, et son aspect diffère d'une simple fiche ; la fiche de remise montre le total avant et après
+   (94 000 DH, puis 82 720 DH).
+7. `Approbations-lot.html` (bureau) : 3 lignes cochées, « 3 choisies », confirmation du lot qui dit combien, le total et les personnes, ET le résultat
+   par ligne après coup (2 approuvées, 1 refusée par le serveur avec sa raison, gardée cochée) : deux états côte à côte ou en deux zones claires.
+8. `Approbations-mes-demandes-telephone.html`, vue par Youssef (il ne décide rien : pas d'onglet « À décider ») : ses demandes de toutes sources, l'état en
+   mots, « attend la décision de Reda », une refusée avec son motif, une « complément demandé ».
+9. `Approbations-fiche-libre-telephone.html` : l'avance de 2 000 DH de Youssef, avec « Demander un complément » en plus d'Approuver et Refuser.
+10. `Approbations-decidees.html` (bureau) : l'onglet des décisions déjà prises ; une qu'on peut encore « Retirer », une qu'on ne peut plus, avec la raison.
+11. `Approbations-delegations.html` (bureau) : mon suppléant, du, au (obligatoire), et une décision prise « au nom de Reda » par Karim.
+12. `Approbations-vide-telephone.html` : rien à décider ; et, au-dessous dans la même vue, l'état « non chargé » avec « Réessayer », nettement différent.
