@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { createCancellableThunk, dedupeInFlight, isCancelledError } from '../../../lib/thunkHelpers'
 import { pending, settleLoading, rejected } from '../../../lib/reducersChargement'
+import { plusRecentContact } from '../contactReel'
 
 // VX164 — garde anti-course PAR RESSOURCE sur les `update*.fulfilled` :
 // deux PATCH rapides du MÊME enregistrement, résolus dans l'ordre INVERSE
@@ -80,8 +81,13 @@ function avecLesLocaux(state, results) {
 }
 
 // AERR100 — une réponse d'écriture remplace SA ligne, sur place.
-function fusionnerLead(state, lead) {
-  const idx = state.leads.findIndex(l => l.id === lead.id)
+// `dernier_contact_le` n'est servi que par la liste : la ligne garde le sien,
+// avancé au contact plus récent que porte le journal de la fiche relue.
+function fusionnerLead(state, recu) {
+  const idx = state.leads.findIndex(l => l.id === recu.id)
+  const connu = state.leads[idx]?.dernier_contact_le
+  const lead = recu.dernier_contact_le === undefined && connu !== undefined
+    ? { ...recu, dernier_contact_le: plusRecentContact(recu.chatter_recent, connu) } : recu
   if (idx !== -1) state.leads[idx] = lead
   noterPourLeVol(state, lead.id, lead)
 }
@@ -170,27 +176,20 @@ export const deleteClient = createAsyncThunk('crm/deleteClient', async (id, { re
 export const LEADS_PAGE_SIZE = 50
 export const leadsChunkReceived = createAction('crm/leadsChunkReceived')
 
+// L5F-311 — l'ordre par défaut du serveur : `['-date_creation', 'id']`.
+// L'instant se lit à la microseconde, comme en base (`Date` s'arrête à la ms).
+const instantDe = (date) => {
+  const fraction = /\.(\d+)/.exec(date ?? '')?.[1] ?? ''
+  return (Date.parse(String(date).replace(/\.\d+/, '')) || 0) * 1000 + Number(fraction.padEnd(6, '0'))
+}
+const ordreParDefaut = (a, b) =>
+  instantDe(b.date_creation) - instantDe(a.date_creation) || a.id - b.id
+
 export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thunkAPI) =>
   // Une lecture partie avant le dernier geste ne se partage pas : elle peut l'ignorer.
-  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}`, () =>
-    // Le kanban doit voir TOUS les leads : on suit la pagination DRF
-    // jusqu'au bout au lieu de s'arrêter à la première page (VX54).
-    // VX55 — `signal` transmis à chaque page : `thunk.abort()` annule les
-    // requêtes en vol (démontage LeadsPage / changement de filtre serveur).
-    fetchAllPages(
-      (page) => crmApi.getLeads(
-        { ...(params ?? {}), page, page_size: LEADS_PAGE_SIZE },
-        { signal: thunkAPI.signal },
-      ).then((r) => r.data),
-      {
-        concurrency: 3,
-        onPage: (results, { first }) => thunkAPI.dispatch(
-          leadsChunkReceived({
-            requestId: thunkAPI.requestId, results, first,
-          }),
-        ),
-      },
-    ),
+  // Une lecture d'urgence ne se partage pas non plus avec une lecture par défaut.
+  dedupeInFlight(`crm/fetchLeads:${JSON.stringify(params ?? {})}:${thunkAPI.getState()?.crm?.leadsGestes ?? 0}:${thunkAPI.getState()?.crm?.fetchLeadsUrgence ? 'urgence' : ''}`,
+    () => lireTout(params, thunkAPI),
   thunkAPI.signal).catch((err) => {
     if (isCancelledError(err)) throw err
     // L5F-107 — le code HTTP suit le rejet : l'écran écrit sa phrase avec, sans montrer le corps servi.
@@ -198,6 +197,40 @@ export const fetchLeads = createCancellableThunk('crm/fetchLeads', (params, thun
     return thunkAPI.rejectWithValue(err.response?.data || err.message, { status: err.response?.status ?? null })
   }),
 )
+
+// Le kanban doit voir TOUS les leads : on suit la pagination DRF jusqu'au bout
+// au lieu de s'arrêter à la première page (VX54). VX55 — `signal` transmis à
+// chaque page : `thunk.abort()` annule les requêtes en vol (démontage
+// LeadsPage / changement de filtre serveur).
+function lireLaListe(params, thunkAPI, onPage) {
+  return fetchAllPages(
+    // parametres-requete: archived, ordering, page, page_size
+    (page) => crmApi.getLeads(
+      { ...params, page, page_size: LEADS_PAGE_SIZE },
+      { signal: thunkAPI.signal },
+    ).then((r) => r.data),
+    { concurrency: 3, onPage },
+  )
+}
+
+// L5F-311 — sous « la plus urgente d'abord », la même lecture demande cet ordre :
+// sa 1re page porte les retards. Elle rend la liste dans l'ordre par défaut, que
+// les vues et les autres écrans supposent. Un lead reçu deux fois dit que l'ordre
+// a bougé pendant la lecture (un autre a pu être sauté) : elle est alors refaite
+// dans l'ordre par défaut, sans toucher à l'écran avant la fin.
+async function lireTout(params, thunkAPI) {
+  const urgence = thunkAPI.getState()?.crm?.fetchLeadsUrgence
+  const liste = await lireLaListe(
+    urgence ? { ...params, ordering: 'urgence' } : params,
+    thunkAPI,
+    (results, { first }) => thunkAPI.dispatch(
+      leadsChunkReceived({ requestId: thunkAPI.requestId, results, first }),
+    ),
+  )
+  if (!urgence || !Array.isArray(liste)) return liste
+  if (new Set(liste.map((l) => l.id)).size < liste.length) return lireLaListe(params, thunkAPI)
+  return [...liste].sort(ordreParDefaut)
+}
 
 export const createLead = createAsyncThunk('crm/createLead', async (data, { rejectWithValue }) => {
   try {
@@ -292,6 +325,10 @@ const crmSlice = createSlice({
     // de la liste actuellement en mémoire : différents = liste neuve.
     fetchLeadsParams: null,
     leadsParams: null,
+    // L5F-311 — le tri de l'écran est « urgence » ; `fetchLeadsUrgence` le
+    // fige pour la lecture en cours (hors paramètres : il ne choisit pas les leads).
+    leadsUrgenceDAbord: false,
+    fetchLeadsUrgence: false,
     // ALEA21 — fetchLeads en vol + modifications/créations locales faites
     // pendant ce vol (réinitialisées à chaque `fetchLeads.pending`).
     fetchLeadsInFlight: false,
@@ -308,6 +345,7 @@ const crmSlice = createSlice({
   },
   reducers: {
     setSelectedClient(state, action) { state.selectedClient = action.payload },
+    leadsUrgenceDAbord(state, action) { state.leadsUrgenceDAbord = action.payload },
     clearError(state) { state.error = null },
     // AERR100 — une autosauvegarde réussie change SA seule ligne (aucun
     // GET /leads) : même fusion que updateLead.fulfilled.
@@ -373,6 +411,7 @@ const crmSlice = createSlice({
         state.leadsErrorStatus = null
         state.fetchLeadsRequestId = action.meta.requestId
         state.fetchLeadsParams = JSON.stringify(action.meta.arg ?? {})
+        state.fetchLeadsUrgence = state.leadsUrgenceDAbord
         state.fetchLeadsInFlight = true
         state.leadsEditedDuringFetch = {}
         state.leadsHorloge += 1
@@ -417,6 +456,8 @@ const crmSlice = createSlice({
         state.fetchLeadsInFlight = false
         state.leadsError = action.payload
         state.leadsErrorStatus = action.meta.status ?? null
+        // L5F-311 — une lecture d'urgence interrompue laisse une liste partielle.
+        if (state.fetchLeadsUrgence) state.leads.sort(ordreParDefaut)
       })
       .addCase(createLead.fulfilled, (state, action) => {
         state.leads.unshift(action.payload)
@@ -453,7 +494,7 @@ const crmSlice = createSlice({
 
 export const {
   setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
-  leadRelu, leadsRetires,
+  leadRelu, leadsRetires, leadsUrgenceDAbord,
 } = crmSlice.actions
 const { leadsEcrits, listeARelire, lectureDuLead, leadNonRelu } = crmSlice.actions
 

@@ -653,7 +653,7 @@ _FAMILLE_PAR_CLE = {
     'responsable': 'user', 'user': 'user', 'created_by': 'user',
     'traite_par': 'user', 'playbook': 'playbook',
     'playbook_id': 'playbook', 'company': 'company',
-    'company_id': 'company'}
+    'company_id': 'company', 'lignes_retirees': 'etape', 'apres': 'etape'}
 _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
@@ -1552,7 +1552,7 @@ _ROUTEUR = (
 #: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
 #: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
 #: disent alors laquelle).
-_URL_A_PLAT = (356, 'f02e11fbc4fc447fa4970641391a24f961f49128a3263d2d8ab8a74c540658d9')
+_URL_A_PLAT = (358, 'c9e3313355d7296c493cbcc2b8fca45ac48eb516a1c2ec27409f2d886610b569')
 
 
 def _urls_a_plat():

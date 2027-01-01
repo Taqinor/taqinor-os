@@ -80,7 +80,7 @@ test('« tri » est un ORDRE, pas un filtre : défaut « recent », ignoré par 
   // Le neutre reste « recent » (vues et adresses d'avant) ; l'ouverture pose « urgence ».
   assert.equal(EMPTY_FILTERS.tri, 'recent')
   assert.deepEqual(TRI_OPTIONS.map((o) => o.value),
-    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
+    ['urgence', 'recent', 'contact', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   for (const { value } of TRI_OPTIONS) {
     assert.ok(LEAD_SORTERS[value], `comparateur manquant pour ${value}`)
   }
@@ -594,9 +594,10 @@ test('L5F-085 : clé « tentatives » — 7plus', () => {
 
 test('L5F-085 : tris exportés — clés, libellés, et sortLeads ne mute pas son entrée', () => {
   assert.deepEqual(Object.keys(LEAD_SORTERS),
-    ['urgence', 'recent', 'facture', 'nom', 'ancien', 'priorite', 'score'])
+    ['urgence', 'recent', 'contact', 'facture', 'nom', 'ancien', 'priorite', 'score'])
   assert.deepEqual(TRI_OPTIONS.map((o) => `${o.value} : ${o.label}`), [
     'urgence : La plus urgente d’abord', 'recent : Le plus récent d’abord',
+    'contact : Dernier contact (jamais d’abord)',
     'facture : Facture d’hiver', 'nom : Nom', 'ancien : Plus ancien d’abord',
     'priorite : Priorité haute d’abord', 'score : Score (chauds d’abord)',
   ])
@@ -736,4 +737,37 @@ test('recherche : filtrer 1 530 leads d’essai prend 50 ms au plus (médiane)',
   const mediane = durees[Math.floor(durees.length / 2)]
   console.log(`# mesure : médiane ${mediane.toFixed(2)} ms, max (première passe comprise) ${durees.at(-1).toFixed(2)} ms`)
   assert.ok(mediane <= 50, `médiane ${mediane.toFixed(2)} ms`)
+})
+
+// ── L5F-312 — le jour bascule à minuit au MAROC, quel que soit le fuseau du poste
+// (poste ici à Paris, UTC+1 : à 23 h 30 UTC il se croit déjà au lendemain).
+test('L5F-312 — « Aujourd’hui » et « Cette semaine » : jour du Maroc à 23 h 30 et 00 h 30 UTC', (t) => {
+  const poste = process.env.TZ
+  process.env.TZ = 'Europe/Paris'
+  t.after(() => { if (poste === undefined) delete process.env.TZ; else process.env.TZ = poste })
+  // Dimanche 3 puis lundi 4 janvier 2027.
+  const leads = [{ id: 1, relance_date: '2027-01-03' }, { id: 2, relance_date: '2027-01-04' }]
+  const ids = (relance) => filterLeads(leads, { ...EMPTY_FILTERS, relance }).map((l) => l.id)
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2027-01-03T23:30:00Z') })
+  assert.deepEqual(ids('aujourdhui'), [1])
+  assert.deepEqual(ids('semaine'), [1])
+  t.mock.timers.setTime(Date.parse('2027-01-04T00:30:00Z'))
+  assert.deepEqual(ids('aujourdhui'), [2])
+  assert.deepEqual(ids('semaine'), [2])
+})
+
+test('L5F-164 : « Dernier contact » — les « Jamais » en tête, puis le plus ancien contact', () => {
+  const C = (id, dernier, cree = '2026-01-01T10:00:00Z') => ({
+    id, date_creation: cree, ...(dernier === undefined ? {} : { dernier_contact_le: dernier }),
+  })
+  const leads = [
+    C(1, '2026-12-20T09:00:00Z'),
+    C(2, undefined),
+    C(3, null, '2026-02-01T10:00:00Z'),
+    C(4, '2025-11-05T09:00:00Z'),
+    C(5, null, '2026-03-01T10:00:00Z'),
+  ]
+  // Sans le champ (inconnu) : à la fin, jamais compté comme « Jamais ».
+  assert.deepEqual(sortLeads(leads, 'contact').map((l) => l.id), [5, 3, 4, 1, 2])
+  assert.equal(TRI_OPTIONS.find((o) => o.value === 'contact').label, 'Dernier contact (jamais d’abord)')
 })

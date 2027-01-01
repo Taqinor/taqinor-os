@@ -674,6 +674,18 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
     expect(screen.getByText('28/07/2026')).toBeInTheDocument()
   })
 
+  it.each([
+    ['un seul appel non joint', [{ id: 1, kind: 'appel', outcome: 'non_joint', created_at: '2026-07-28T12:00:00Z' }]],
+    ['une note après un vieil appel', [
+      { id: 2, kind: 'note', created_at: '2026-07-28T12:00:00Z' },
+      { id: 1, kind: 'appel', outcome: 'joint', created_at: '2026-07-01T12:00:00Z' }]],
+  ])('%s : « Dernière activité », pas « Dernier échange »', (_cas, chatter_recent) => {
+    render(<IdentityRail state={makeState({ chatter_recent })} onAction={onAction} users={[]} />)
+    expect(screen.getByText('Dernière activité')).toBeInTheDocument()
+    expect(screen.getByText('28/07/2026')).toBeInTheDocument()
+    expect(screen.queryByText('Dernier échange')).toBeNull()
+  })
+
   it('omet « Dernier échange » quand le chatter embarqué ne porte aucune touche humaine', () => {
     const state = makeState({
       chatter_recent: [{ id: 2, kind: 'creation', body: 'créé', created_at: '2026-07-31T12:00:00Z' }],

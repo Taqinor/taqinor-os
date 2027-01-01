@@ -159,7 +159,7 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
   })
 
   const duMenu = (nom) => async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: nom }))
   }
   const COUCHES = [
@@ -171,7 +171,7 @@ describe('LeadsPage — le Retour du téléphone ferme filtres, menu, saisie exp
     },
     {
       nom: 'le menu « … »',
-      ouvrir: () => userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' })),
+      ouvrir: () => userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ })),
       ouverte: () => screen.queryByRole('menu'),
       fermer: () => userEvent.keyboard('{Escape}'),
     },

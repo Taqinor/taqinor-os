@@ -3,6 +3,7 @@
 // Ne JAMAIS déclarer une autre liste d'étapes ailleurs : tout importe d'ici.
 // Testable avec node --test (import limité au formateur monnaie partagé).
 import { formatMAD as sharedFormatMAD } from '../../lib/format.js'
+import { dateDuJourMaroc, todayLocalIso } from '../../lib/dateLocale.js'
 
 export const PIPELINE_STAGES = [
   'NEW',
@@ -208,11 +209,22 @@ const PRIO_ORDER = { haute: 0, normale: 1, basse: 2 }
 const byDateDesc = (a, b) =>
   new Date(b.date_creation ?? 0) - new Date(a.date_creation ?? 0)
 const nomAffiche = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
+// L5F-164 — rang de « Dernier contact » : null = « Jamais » (en tête), champ
+// absent = inconnu (à la fin), sinon l'instant servi.
+const rangContact = ({ dernier_contact_le: d }) => {
+  if (d === null) return -Infinity
+  return d === undefined ? Infinity : new Date(d).getTime()
+}
 export const LEAD_SORTERS = {
   // L'ordre d'urgence est posé en amont (pages/crm/leads/vuesLeads.js, par
   // grouperParUrgence) : ici on garde l'ordre reçu.
   urgence: () => 0,
   recent: byDateDesc,
+  // Ceux à appeler d'abord ; trié ici, le serveur ne sait pas le faire.
+  contact: (a, b) => {
+    const [ra, rb] = [rangContact(a), rangContact(b)]
+    return ra === rb ? byDateDesc(a, b) : ra < rb ? -1 : 1
+  },
   // La plus grosse facture d'hiver d'abord ; sans facture, à la fin.
   facture: (a, b) =>
     (Number(b.facture_hiver) || 0) - (Number(a.facture_hiver) || 0) || byDateDesc(a, b),
@@ -227,6 +239,7 @@ export const LEAD_SORTERS = {
 export const TRI_OPTIONS = [
   { value: 'urgence', label: 'La plus urgente d’abord' },
   { value: 'recent', label: 'Le plus récent d’abord' },
+  { value: 'contact', label: 'Dernier contact (jamais d’abord)' },
   { value: 'facture', label: 'Facture d’hiver' },
   { value: 'nom', label: 'Nom' },
   { value: 'ancien', label: 'Plus ancien d’abord' },
@@ -303,17 +316,11 @@ export const EMPTY_FILTERS = {
   tentatives: '', // '' | '7plus' (nb_tentatives >= 7)
 }
 
-// 'YYYY-MM-DD' du jour, en heure LOCALE (jamais via toISOString → pas d'UTC).
-function todayLocalISO() {
-  const d = new Date()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const j = String(d.getDate()).padStart(2, '0')
-  return `${d.getFullYear()}-${m}-${j}`
-}
-
-// Fin de la semaine courante (dimanche) en 'YYYY-MM-DD', heure locale.
-function endOfWeekLocalISO() {
-  const d = new Date()
+// L5F-312 — le jour est celui du MAROC (`lib/dateLocale`), quel que soit le
+// fuseau du poste : « Aujourd'hui » et « Cette semaine » basculent à son minuit.
+// Fin de la semaine courante (dimanche) en 'YYYY-MM-DD'.
+function endOfWeekMarocISO() {
+  const d = dateDuJourMaroc()
   const dow = (d.getDay() + 6) % 7 // lundi = 0
   d.setDate(d.getDate() + (6 - dow))
   const m = String(d.getMonth() + 1).padStart(2, '0')
@@ -416,8 +423,8 @@ export function filterLeads(leads, filters, { myUsername, groupeUrgence } = {}) 
   const q = texteNormalise(saisie)
   const telQ = neufChiffresTel(saisie)
   const { chiffres, debut } = numeroTape(saisie)
-  const today = todayLocalISO()
-  const weekEnd = endOfWeekLocalISO()
+  const today = todayLocalIso()
+  const weekEnd = endOfWeekMarocISO()
   return (leads ?? []).filter((l) => {
     if (f.canal && l.canal !== f.canal) return false
     if (f.ville && texteNormalise(l.ville) !== texteNormalise(f.ville)) return false

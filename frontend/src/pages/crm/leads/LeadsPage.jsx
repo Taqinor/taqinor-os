@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom'
 import { X, Plus, } from 'lucide-react'
 import { useIsAdmin, useCanListAssignableUsers } from '../../../hooks/useHasPermission'
 import useDroitMetier from '../../../features/sav/useDroitMetier' // ADRG20 — code fin, sinon palier
-import { fetchLeads, leadStagePatched, leadPatchedFromServer,
+import { fetchLeads, leadsUrgenceDAbord, leadStagePatched, leadPatchedFromServer,
   relireLeads, relireListe, creerLeadPuisRelire } from '../../../features/crm/store/crmSlice'
 import crmApi from '../../../api/crmApi'
 import { EMPTY_FILTERS, archivedParam, CONVERSION_STAGE } from '../../../features/crm/stages'
@@ -45,6 +45,7 @@ import useGestesLead from './useGestesLead'
 // (CarteView embarque leaflet, ChartsView embarque recharts) alors qu'une
 // seule vue à la fois est visible.
 import KanbanView from './views/KanbanView'
+import EtatVideVueLeads from './views/EtatVideVueLeads'
 import { useOuvrirNouveauParUrl } from '../../../hooks/useOuvrirNouveauParUrl'
 const ListView = lazy(() => import('./views/ListView'))
 const CalendarView = lazy(() => import('./views/CalendarView'))
@@ -107,8 +108,8 @@ export default function LeadsPage() {
   const {
     view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
-    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
-  } = useFiltresLeads({ searchParams, leads, currentUser, roleTier })
+    activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres, ouverture,
+  } = useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone: isMobile })
 
   /* APX4 — « ⛶ Plein écran board ».
      -------------------------------------------------------------------------
@@ -176,6 +177,12 @@ export default function LeadsPage() {
   const canDelete = useIsAdmin()
   const canReassign = useDroitMetier('crm_reassign'), canWrite = useDroitMetier('crm_modifier'), canExport = useDroitMetier('crm_export')
 
+  // L5F-311 — le tri, dit au magasin AVANT la lecture ci-dessous (ordre des
+  // effets) : en changer ne relit rien, et partir de l'écran l'oublie.
+  useEffect(() => {
+    dispatch(leadsUrgenceDAbord(filters.tri === 'urgence'))
+    return () => { dispatch(leadsUrgenceDAbord(false)) }
+  }, [dispatch, filters.tri])
   // Le filtre « Archivés » est une dimension SERVEUR : on refait l'appel avec
   // le bon paramètre quand il change (les autres filtres restent côté client).
   // LB6 — useCallback : `refetch` entre dans `viewProps` (onRefetch) — une
@@ -268,7 +275,7 @@ export default function LeadsPage() {
     [voletFiltres[0], () => voletFiltres[1](false)],
   ])
 
-  useAdresseLeads(filters, view, setSearchParams, adresseLibre)
+  useAdresseLeads(filters, view, setSearchParams, adresseLibre, ouverture)
 
   // VX220(b) — raccourci clavier « c l » (shortcuts.js/CommandPalette) navigue
   // vers /crm/leads?new=1 : câblage MINIMAL du paramètre — ouvre directement le
@@ -355,6 +362,8 @@ export default function LeadsPage() {
   // Un lead touché n'a pas pu être relu : sa ligne reste, la liste est dite « pas à jour ».
   const [nonRelu] = Object.values(leadsNonRelus)
   const complet = listeEstComplete({ leadsParams, fetchLeadsInFlight, leadsError })
+  // Aucune page lue : l'écran n'affirme encore rien sur le contenu de la liste.
+  const pasEncoreLu = leads.length === 0 && leadsParams == null && !leadsError
   // Rien à effacer : l'état vide n'offre pas un bouton sans effet.
   const effacerFiltres = rienAEffacer(filters) ? undefined : () => setFilters(filtresEffaces)
   // T4-U3-014 — la fiche ouverte par son lien (`?lead=<id>`) ne dépend JAMAIS de la liste : elle reste montée même
@@ -397,7 +406,8 @@ export default function LeadsPage() {
   const masquees = (
     <FichesMasquees view={view} filters={filters} setFilters={setFilters} leads={kpiPool}
       myUsername={currentUser?.username} complet={complet}
-      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null} />
+      court={isMobile} hote={isMobile && view === 'liste' ? titreHote : null}
+      lienOwner={searchParams.get('owner')} lienEquipe={searchParams.get('equipe')} />
   )
 
   return (
@@ -412,7 +422,7 @@ export default function LeadsPage() {
       <BarreLeads
         activeViewName={activeViewName} error={error} savedViews={savedViews}
         choisirFiltres={choisirFiltres} menuListes={menuListes}
-        listeComplete={complet}
+        listeComplete={complet} lecture={!complet && !leadsError && leads.length > 0}
         applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
         deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
         erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}
@@ -458,7 +468,7 @@ export default function LeadsPage() {
             count={filtered.length}
             recherche={recherche}
             complet={complet}
-            loading={showSpinner || leadsLoading}
+            loading={showSpinner || leadsLoading || pasEncoreLu}
             onWiden={() => setFilters((prev) => ({ ...prev, archived: 'tous' }))}
             onSansFiltres={() => setFilters((prev) => ({
               ...EMPTY_FILTERS, q: prev.q, tri: prev.tri, vue: prev.vue, archived: prev.archived,
@@ -468,16 +478,17 @@ export default function LeadsPage() {
         {showSpinner && (
           <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
         )}
-        {/* La liste arrive page après page : tant qu'elle n'est pas entière, l'écran le dit en toutes lettres. */}
-        {!complet && !leadsError && leads.length > 0 && (
-          <p className="lp-lecture" role="status"><Spinner /> Lecture des leads en cours : la liste se complète…</p>
+        {pasEncoreLu && !showSpinner && !showSkeleton && (
+          <div className="lp-view-loading" role="status"><Spinner /> Lecture des leads…</div>
         )}
-        {!showSpinner && (!error ? (
+        {!showSpinner && !(pasEncoreLu && !showSkeleton) && (!error ? (
         <FadeSwap
           loading={showSkeleton}
           className="lp-view-skeleton-swap"
           skeleton={<SqueletteVue view={view} />}
         >
+        {/* Avant la première page, aucune vue n'est montée sous le squelette. */}
+        {pasEncoreLu ? null : (<>
         {/* LB9-wire — KanbanView (lane LB1, board) accepte désormais 4 props
             OPTIONNELLES pour ses empty states à deux paliers (0 lead du tout
             vs 0 résultat filtré), dégradant proprement quand absentes : même
@@ -510,7 +521,18 @@ export default function LeadsPage() {
         {/* VX186 — Suspense autour des vues lazy uniquement (Kanban reste
             synchrone, jamais de flash sur le rendu par défaut). */}
         <Suspense fallback={<div className="lp-view-loading"><Spinner /> Chargement de la vue…</div>}>
-          {view === 'liste' && (
+          {/* L5F-307 — le téléphone ouvre sur la liste : sans aucun lead, elle
+              dit comme « Par étape » quoi faire (créer au bouton flottant, importer). */}
+          {view === 'liste' && isMobile && leads.length === 0 && (
+            <EtatVideVueLeads totalLeads={0} title="Aucun lead"
+              descriptionAucun="Créez votre premier lead ou importez votre liste pour démarrer le pipeline."
+              actionAucun={(
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowImport(true)}>
+                  Importer
+                </Button>
+              )} />
+          )}
+          {view === 'liste' && !(isMobile && leads.length === 0) && (
             <ListView {...viewProps} filtres={filtresVus} ficheOuverte={Boolean(fiche)} piedHote={piedHote}
               listeComplete={complet}
               razTri={razTri} onTriColonne={setColonneTriee} hoteMention={setTitreHote} />
@@ -534,6 +556,7 @@ export default function LeadsPage() {
               prévue, glisser une carte replanifie le mois. */}
           {view === 'prevision' && <ForecastView {...propsAnalyse} />}
         </Suspense>
+        </>)}
         </FadeSwap>
         ) : (
           <EchecLectureLeads erreur={error} statut={leadsErrorStatus} onRetry={refetch} />

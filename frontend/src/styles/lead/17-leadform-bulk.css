@@ -56,6 +56,8 @@
   max-width: 240px;
 }
 
+/* L5F-308 — le refus de mise au Froid, sur sa ligne, sous la raison. */
+.bulk-panel > .form-error { flex-basis: 100%; }
 .bulk-hint {
   font-size: 0.78rem;
   color: var(--muted-foreground, #64748b);

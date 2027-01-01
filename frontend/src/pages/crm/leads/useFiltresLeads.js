@@ -19,7 +19,7 @@ import { ajusterVue, bilanRecherche, cherche, etatRouvert, filtrerLeads } from '
 // désormais en SEULE source (jamais une 2e liste déclarée ici).
 import {
   VALID_VIEWS, hasUrlFilterState, readFiltersFromParams, readViewFromParams,
-  writeFiltersToParams,
+  vueOuverture, writeFiltersToParams,
 } from './urlFilters'
 import useDeepLinkedLead from './useDeepLinkedLead'
 
@@ -40,12 +40,14 @@ function loadFilters() {
   }
 }
 
-export default function useFiltresLeads({ searchParams, leads, currentUser, roleTier }) {
-  // Vue active, persistée (kanban par défaut, façon Odoo).
+export default function useFiltresLeads({ searchParams, leads, currentUser, roleTier, telephone }) {
+  // L5F-307 — vue d'ouverture selon la taille, lue une fois à l'arrivée.
+  const [ouverture] = useState(() => vueOuverture(telephone))
+  // Vue active, persistée en session.
   // LB22 — priorité URL > localStorage > défaut (blueprint D5/I7) : une URL
   // collée (`?view=liste`) gagne toujours sur la vue persistée localement —
   // `readViewFromParams` renvoie `null` si `?view=` est absente/invalide, on
-  // retombe alors sur le comportement historique (localStorage puis kanban).
+  // retombe alors sur la session puis la vue d'ouverture de l'écran.
   // LB49 — sources d'initialisation mémorisées UNE fois : le défaut de
   // connexion (vue rang 1 du compte) ne s'applique que si NI l'URL NI la
   // session n'ont déjà décidé.
@@ -65,9 +67,9 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
     if (fromUrl) return fromUrl
     try {
       const saved = sessionStorage.getItem(VIEW_KEY)
-      return VALID_VIEWS.includes(saved) ? saved : 'kanban'
+      return VALID_VIEWS.includes(saved) ? saved : ouverture
     } catch {
-      return 'kanban'
+      return ouverture
     }
   })
   useEffect(() => {
@@ -241,8 +243,10 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   // devient un simple collage WhatsApp.
   const buildShareUrl = (v) => {
     const vFilters = { ...EMPTY_FILTERS, ...(v.state?.filters || v.filters || {}) }
-    const vView = v.state?.view ?? v.view ?? 'kanban'
+    // La vue d'une vue enregistrée est un choix : le lien la porte toujours.
+    const vView = v.state?.view ?? v.view
     const params = writeFiltersToParams(new URLSearchParams(), vFilters, vView)
+    if (vView) params.set('view', vView)
     // Sans vue d'urgence, le lien le dit : une adresse nue ouvrirait « À traiter ».
     if (!vFilters.vue) params.set('vue', '')
     const qs = params.toString()
@@ -250,14 +254,14 @@ export default function useFiltresLeads({ searchParams, leads, currentUser, role
   }
 
   return {
-    view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
+    ouverture, view, setView, filters, setFilters, isFiltersStale, facets, filtered, pourAnalyse, kpiPool, recherche,
     savedViews, saveCurrentView, deleteSavedView, moveSavedView, erreurVues, verifierVues,
     activeViewName, applySavedView, buildShareUrl, dialogueSaisie, choisirFiltres,
   }
 }
 
 // Hook à part : il s'appelle après `useRetourCouche`, qui fournit `adresseLibre`.
-export function useAdresseLeads(filters, view, setSearchParams, adresseLibre) {
+export function useAdresseLeads(filters, view, setSearchParams, adresseLibre, ouverture) {
   // LB22 — URL partageable (blueprint D5, invariant I7 : une seule écriture
   // d'URL) : chaque changement de filtres/vue réécrit l'URL en `replace`
   // (jamais un spam d'historique — l'utilisatrice n'a jamais navigué),
@@ -272,12 +276,12 @@ export function useAdresseLeads(filters, view, setSearchParams, adresseLibre) {
   useEffect(() => {
     let t
     const ecrire = () => {
-      if (adresseLibre()) setSearchParams((prev) => writeFiltersToParams(prev, filters, view), { replace: true })
+      if (adresseLibre()) setSearchParams((prev) => writeFiltersToParams(prev, filters, view, ouverture), { replace: true })
       else t = setTimeout(ecrire, 50)
     }
     t = setTimeout(ecrire, 300)
     return () => clearTimeout(t)
-  }, [filters, view, setSearchParams, adresseLibre])
+  }, [filters, view, setSearchParams, adresseLibre, ouverture])
 }
 
 export function useLienLead({ searchParams, setSearchParams, leads, leadsLoading }) {

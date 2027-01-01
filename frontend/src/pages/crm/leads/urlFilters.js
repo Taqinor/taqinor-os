@@ -11,7 +11,11 @@
 // les leurs.
 import { EMPTY_FILTERS } from '../../../features/crm/stages.js'
 
+// L5F-307 (décision de Reda du 31/12/2026) : la page s'ouvre sur « Par étape »
+// au bureau, sur la liste au téléphone ; un choix de la personne l'emporte.
 export const DEFAULT_VIEW = 'kanban'
+export const VUE_OUVERTURE_TEL = 'liste'
+export const vueOuverture = (telephone) => (telephone ? VUE_OUVERTURE_TEL : DEFAULT_VIEW)
 export const VALID_VIEWS = ['kanban', 'liste', 'calendrier', 'graphique', 'carte', 'prevision']
 
 const FILTER_KEYS = Object.keys(EMPTY_FILTERS)
@@ -49,11 +53,12 @@ export function readViewFromParams(params) {
 }
 
 // Nouveau URLSearchParams (jamais de mutation de `params`) : pose les clés
-// de filtres NON-défaut + `view` (omise quand elle vaut DEFAULT_VIEW, pour
-// une URL courte par défaut), retire celles qui reviennent au défaut, et
+// de filtres NON-défaut + `view` (omise quand elle vaut `ouverture`, la vue
+// d'ouverture de cet écran : une adresse sans `view` n'impose aucune vue ;
+// `ouverture` nulle = toujours écrite), retire celles qui reviennent au défaut, et
 // laisse TOUT le reste (lead/new/equipe, toute clé future inconnue)
 // parfaitement intact — on ne touche jamais que les clés qu'on gère.
-export function writeFiltersToParams(params, filters, view) {
+export function writeFiltersToParams(params, filters, view, ouverture = DEFAULT_VIEW) {
   const next = new URLSearchParams(params)
   const f = { ...EMPTY_FILTERS, ...(filters ?? {}) }
   for (const key of FILTER_KEYS) {
@@ -62,7 +67,10 @@ export function writeFiltersToParams(params, filters, view) {
     if (isDefault) next.delete(key)
     else next.set(key, String(value))
   }
-  if (!view || view === DEFAULT_VIEW) next.delete('view')
+  // Au téléphone, `?view=liste` reçu dans l'adresse y reste (choix explicite) ;
+  // la vue du bureau (« Par étape ») s'efface comme avant.
+  const dejaEcrite = view !== DEFAULT_VIEW && next.get('view') === view
+  if (!view || (view === ouverture && !dejaEcrite)) next.delete('view')
   else next.set('view', view)
   return next
 }
