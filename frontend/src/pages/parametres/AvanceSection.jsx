@@ -2,6 +2,7 @@
 // types d'intervention, checklist d'exécution, champs personnalisés). Restylé
 // sur le système de design (@/ui) ; champs, libellés et comportement identiques.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Plus, Trash2, Pencil, Check, X, ChevronUp, ChevronDown, BarChart3, Download,
 } from 'lucide-react'
@@ -24,7 +25,6 @@ import {
   CHAMP_GARANTIE_VALIDATION, versTexte, erreurGarantieLocale,
 } from './reglagesCi'
 // VX233 — feed d'audit extrait, paramétrable par section (filtre dynamique ici).
-import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission, useCanLireInterventions } from '../../hooks/useHasPermission'
 // WIR112 — équipes terrain canoniques (DC40), à côté des Types d'intervention.
 import EquipeTerrainSection from './EquipeTerrainSection'
@@ -477,15 +477,15 @@ export default function AvanceSection({
         </div>
       </CarteContenu>
 
-      {/* L765 — Journal des modifications (audit N55, lecture seule) */}
+      {/* TP-45 — le journal a sa page : un seul journal, ici son lien. */}
       {voitJournal && <CarteContenu contenu="pt-4 sm:pt-5">
-        <SectionTitle label="Journal des modifications" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
+        <SectionTitle label="Journal des changements" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
         <p className="mb-3 text-[11.5px] text-muted-foreground">
-          Derniers changements de paramètres : qui a modifié quoi et quand.
-          Lecture seule.
+          Qui a changé quoi, et quand.
         </p>
-        {/* VX233 — feed extrait, filtre dynamique (≥ 6 sections réelles). */}
-        <SettingsAuditFeed />
+        <Button asChild variant="outline" size="sm">
+          <Link to="/parametres/journal">Ouvrir le journal</Link>
+        </Button>
       </CarteContenu>}
 
       {/* Champs personnalisés */}
