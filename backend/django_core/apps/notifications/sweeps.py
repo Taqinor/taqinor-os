@@ -20,6 +20,8 @@ from celery import shared_task
 from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
+from .etats import mettre_a_jour, reserver_emission as _reserver_emission
+from .traitees import dossier_du_lien
 from .types_evenements import EventType
 from .services import notify, resolve_recipients
 
@@ -319,31 +321,6 @@ def _sweep_chantier_due(company):
 
 # ── FACTURE_OVERDUE sweep (YEVNT3) ────────────────────────────────────────────
 
-def _reserver_emission(company, event_type, cle, periode=''):
-    """APAR23 — réserve l'émission ``(event_type, cle, periode)`` pour la
-    société. True = première fois (le balayage diffuse), False = déjà émise.
-
-    Marqueur INDÉPENDANT des préférences de canal (``MarqueurEmissionBalayage``)
-    : in-app coupé, aucune ligne ``Notification`` ne reste, mais le marqueur,
-    lui, reste. L'unicité en base rend deux passages concurrents sûrs.
-    Best-effort : une erreur de lecture/écriture laisse diffuser (False
-    négatif plutôt qu'une alerte perdue)."""
-    from django.db import IntegrityError, transaction
-
-    from .models import MarqueurEmissionBalayage
-    try:
-        with transaction.atomic():
-            _obj, cree = MarqueurEmissionBalayage.objects.get_or_create(
-                company=company, event_type=event_type, cle=cle[:255],
-                periode=periode)
-        return cree
-    except IntegrityError:
-        return False
-    except Exception:  # pragma: no cover - défensif
-        logger.warning('sweeps: marqueur d\'émission illisible', exc_info=True)
-        return True
-
-
 def _une_par_une(elements):
     """ACEL75 — chaque élément d'un balayage est traité dans SA transaction :
     le marqueur d'émission (``_reserver_emission``) et la diffusion
@@ -356,37 +333,12 @@ def _une_par_une(elements):
             yield element
 
 
-def _already_notified_today(company, event_type, link):
-    """True si `event_type` pour ce `link` a déjà été émis AUJOURD'HUI pour
-    cette société — idempotence stricte (une émission/jour), plus stricte que
-    les autres sweeps de ce fichier (qui tolèrent une ré-émission par
-    exécution).
-
-    APAR23 — lu sur le marqueur d'émission (réservé ici : un False RÉSERVE
-    l'émission du jour), plus sur la présence d'une ``Notification`` (absente
-    quand l'in-app est coupé). Une notification du jour émise AVANT le
-    marqueur compte encore (pas de re-diffusion au déploiement)."""
-    try:
-        from .models import Notification
-        today = date.today()
-        if Notification.objects.filter(
-                company=company, event_type=event_type, link=link,
-                created_at__date=today).exists():
-            return True
-    except Exception:  # pragma: no cover - défensif
-        logger.warning("already notified today : échec ignoré, comportement dégradé", exc_info=True)
-    return not _reserver_emission(
-        company, event_type, link, periode=date.today().isoformat())
-
-
 def _sweep_facture_overdue(company):
     """Factures en retard (échéance dépassée, non payées) → notifie
     l'auteur (`created_by`) de la facture, sinon les managers.
 
-    Idempotence stricte : une notification par facture par jour (vérifiée via
-    `_already_notified_today` sur le lien de la facture) — contrairement aux
-    autres sweeps de ce fichier, une facture en retard ne doit pas spammer à
-    chaque exécution du sweep si celui-ci tourne plusieurs fois par jour."""
+    NT-26 : une alerte par échéance manquée ; ensuite la ligne reste dans
+    « À faire » et son texte compte les jours."""
     try:
         from apps.ventes.selectors import factures_echues
         today = date.today()
@@ -402,9 +354,6 @@ def _sweep_facture_overdue(company):
                 # WIR176 — `/ventes/factures/<pk>` n'existe pas côté front ;
                 # FactureList consomme `?facture=<pk>`.
                 link = f'/ventes/factures?facture={facture.pk}'
-                if _already_notified_today(
-                        company, EventType.FACTURE_OVERDUE, link):
-                    continue
                 client_nom = (
                     getattr(facture.client, 'nom', '')
                     or str(facture.client_id)
@@ -415,6 +364,13 @@ def _sweep_facture_overdue(company):
                     f"(client : {client_nom}) est en retard de {jours} "
                     f"jour(s) (échéance : {facture.echeance_exigible})."
                 )
+                if not _reserver_emission(
+                        company, EventType.FACTURE_OVERDUE,
+                        f'facture:{facture.pk}',
+                        facture.echeance_exigible.isoformat()):
+                    mettre_a_jour(company, EventType.FACTURE_OVERDUE,
+                                  f'facture:{facture.pk}', title, body)
+                    continue
                 _notify_user_or_managers(
                     facture.created_by, company, EventType.FACTURE_OVERDUE,
                     title, body, link)
@@ -438,8 +394,8 @@ def _sweep_da_soumise_stale(company):
 
     Miroir de ``_sweep_sav_breaching`` : cross-app lecture seule via le
     sélecteur ``installations.selectors.demandes_achat_soumises_stale`` (jamais
-    un import du modèle installations). Idempotence stricte : une relance par DA
-    par jour (dédup par ``link`` via ``_already_notified_today``)."""
+    un import du modèle installations). NT-26 : une alerte par soumission, puis
+    la ligne reste dans « À faire » et son texte compte les jours."""
     try:
         from django.utils import timezone as tz
         from apps.installations.selectors import demandes_achat_soumises_stale
@@ -457,9 +413,6 @@ def _sweep_da_soumise_stale(company):
                 # front (préfixe réel : `/chantiers/…`) ; NT-08 :
                 # DemandesAchatList ouvre la demande de `?da=`.
                 link = f'/chantiers/demandes-achat?da={da.pk}'
-                if _already_notified_today(
-                        company, EventType.DA_SOUMISE_STALE, link):
-                    continue
                 # Ancienneté depuis la dernière touche (soumission).
                 dm = da.date_modification
                 if dm is not None:
@@ -471,6 +424,12 @@ def _sweep_da_soumise_stale(company):
                     f"La demande d'achat « {da.reference} » ({da.objet}) est "
                     f"soumise depuis {anciennete} jour(s) sans décision."
                 )
+                if not _reserver_emission(
+                        company, EventType.DA_SOUMISE_STALE, f'da:{da.pk}',
+                        tz.localdate(dm).isoformat() if dm else ''):
+                    mettre_a_jour(company, EventType.DA_SOUMISE_STALE,
+                                  dossier_du_lien(link), title, body)
+                    continue
                 for mgr in _managers(company, EventType.DA_SOUMISE_STALE):
                     notify(mgr, EventType.DA_SOUMISE_STALE, title,
                            body=body, link=link, company=company)
