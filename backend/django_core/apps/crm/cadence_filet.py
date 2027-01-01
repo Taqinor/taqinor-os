@@ -112,11 +112,11 @@ def _leads_visite_refusee(lead_ids):
 def releve_eau_possible(lead):
     """AGR530 — ce que la FICHE seule dit, sans requête : pompage au niveau
     d'eau ou au débit inconnu, sans visite effectuée, et relançable."""
-    from .devis_auto import releve_eau_manquant
+    from .devis_auto import visite_point_eau_avant_devis
 
-    return (releve_eau_manquant(lead, point_eau_valide=False)
-            and _lead_relancable(lead)
-            and not getattr(lead, 'visite_effectuee', False))
+    bloc = visite_point_eau_avant_devis(lead, point_eau_valide=False)
+    return bool(bloc and bloc['requise'] and _lead_relancable(lead)
+                and not getattr(lead, 'visite_effectuee', False))
 
 
 def releves_eau_avant_devis(leads, company_id):
