@@ -1086,7 +1086,7 @@
    des leads l'étoile garde sa couleur. Le menu « Autres listes » est porté hors
    de `.lp-page` : sa classe `.lvp-menu` est la seconde portée. */
 .lp-saved-view-star {
-  color: var(--warning, #f5a623);
+  color: var(--warning);
   margin-right: 0.15rem;
 }
 .lp-page.crm-jetons .lp-saved-view-star,

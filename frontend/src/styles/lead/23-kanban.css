@@ -738,7 +738,7 @@
   border: 0;
   background: none;
   color: var(--primary);
-  font-size: 13px;
+  font-size: var(--t-13, 13px);
   font-weight: 600;
   cursor: pointer;
 }

@@ -204,7 +204,7 @@
     box-shadow: var(--ombre-entete, inset 0 -1px 0 var(--filet-fort));
     background: var(--surface);
     color: var(--texte-3);
-    font-size: 12px;
+    font-size: var(--t-12, 12px);
     font-weight: 600;
     letter-spacing: normal;
     text-transform: none;
@@ -244,12 +244,12 @@
 /* L5F-255 — titre de groupe de 30 px et « Voir les N autres ». */
 .lv-wrap .lv-table tbody tr.lv-titre td {
   height: 30px;
-  font-size: 12px;
+  font-size: var(--t-12, 12px);
   line-height: 16px;
 }
 .lv-titre-n { color: var(--texte-3); }
 .lv-titre-autres { color: var(--texte-2); font-weight: 600; }
-.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: 13px; }
+.lv-wrap .lv-table tbody tr.lv-suivantes td { font-size: var(--t-13, 13px); }
 .lv-suite {
   min-height: 24px;
   padding: 0;

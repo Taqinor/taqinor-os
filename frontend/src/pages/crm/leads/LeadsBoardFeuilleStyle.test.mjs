@@ -126,7 +126,7 @@ test('plein écran : calque fixe sur tout le shell, sans redéfinir la hauteur, 
 
 test('étoile de la vue par défaut : hors des leads sa couleur d’avant, sur les leads celle d’aujourd’hui', () => {
   // La liste des Clients porte la même classe, sans `.crm-jetons`.
-  assert.equal(valeur('.lp-saved-view-star', 'color'), 'var(--warning, #f5a623)')
+  assert.equal(valeur('.lp-saved-view-star', 'color'), 'var(--warning)')
   const leads = 'var(--or-texte, var(--warning-text))'
   assert.equal(valeur('.lp-page.crm-jetons .lp-saved-view-star', 'color'), leads)
   // Le menu « Autres listes » est porté hors de `.lp-page` (portail).
@@ -168,4 +168,29 @@ test('les ombres nommées gardent la valeur écrite auparavant', () => {
     'var(--ombre-entete, inset 0 -1px 0 var(--filet-fort))')
   assert.equal(valeur('.lp-page[data-view="calendrier"] .cal-cell-today', 'box-shadow'),
     'var(--ombre-jour, inset 0 0 0 2px var(--module-accent-azur))')
+})
+
+/* L5F-162 — « Fini quand » : tailles, graisses et couleurs par jeton. Restent
+   écrits : le 700 des seuls ronds (règle à `border-radius: 50%`). */
+const FEUILLES_LISTE = ['20-leadspage.css', '23-kanban.css', '24-liste.css', '30-board-lb.css']
+const dossierLead = join(dirname(fileURLToPath(import.meta.url)), '../../../styles/lead')
+
+test('les quatre feuilles de la liste : tailles, graisses et couleurs par jeton', () => {
+  const fautes = []
+  for (const nom of FEUILLES_LISTE) {
+    for (const r of regles(resolveCss(join(dossierLead, nom)))) {
+      const ou = `${nom} : ${r.selecteurs.join(', ')}`
+      const rond = /border-radius\s*:\s*50%/.test(r.corps)
+      for (const [, prop, v] of r.corps.matchAll(/(?:^|;)\s*([\w-]+)\s*:\s*([^;]+)/g)) {
+        const val = v.trim()
+        if (/#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/.test(val)) fautes.push(`${ou} — ${prop}: ${val}`)
+        if (prop === 'font-size' && !/^(var\(--t-(12|13|14|16|18|20|24)\b|inherit$|0$)/.test(val)) {
+          fautes.push(`${ou} — ${prop}: ${val}`)
+        }
+        if (prop === 'font-weight' && !(/^(var\(--graisse-|400$|600$|inherit$)/.test(val)
+          || (val === '700' && rond))) fautes.push(`${ou} — ${prop}: ${val}`)
+      }
+    }
+  }
+  assert.deepEqual(fautes, [])
 })
