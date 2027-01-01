@@ -1,69 +1,146 @@
-# Rapport de la session serveur — lot « finir la liste des leads »
+# Rapport final de la session serveur — lot « finir la liste des leads »
 
-Branche `l5-crm-fiche/liste-fin-serveur`, partie de `origin/main` (47fd109476). **Version 1, provisoire** : elle donne
-les noms servis à la session écran. Les tâches L5F-311, L5F-312, L5F-308 et le point ouvert de L5F-300 suivent.
+Branche `l5-crm-fiche/liste-fin-serveur`, partie de `origin/main` (47fd109476). Tête du code : **f94e9f797b** (le commit
+de ce rapport vient après, sans code). Aucune PR ouverte par cette session, aucune migration, rien dans `frontend/`.
+Chemins des tests : sous `backend/django_core/apps/crm/`.
 
 ## Noms servis (pour la session écran)
 
-### Compteurs — L5F-299
+- **Compteurs** : `GET /api/django/crm/leads/compteurs/` (et `/api/v1/…`), droit `crm_voir`, non paginée.
+  Paramètres facultatifs : `owner`, `entite` (entiers de 1 à 2^63-1), `canal`, `type_installation`, `ville`, `stage`,
+  `source`, `archived` (`all`, `only`, sinon actifs). Réponse : `total`, `par_etape`, `archives`, `perdus`, `opposes`,
+  `sans_responsable`, `en_retard`, `aujourdhui`. Contrat : `contract_samples/lead_compteurs.json`.
+  `en_retard` / `aujourdhui` comptent les RAPPELS (`relance_date`), pas les groupes de l'écran : ne pas les afficher
+  comme nombres des groupes « En retard » / « Aujourd'hui ».
+- **Dernier contact** : champ `dernier_contact_le` sur chaque ligne de la liste (et de `relances/`, `sla-breach/`) :
+  date ISO ou `null`. Absent de la fiche seule. Pas de `?ordering=` pour lui : tri dans le navigateur.
+- **Ordre d'urgence** : `GET /api/django/crm/leads/?ordering=urgence`. Sans ce paramètre, rien ne change.
+  Jeu partagé : `golden/liste_urgence.json` (`instant`, `leads`, `ordre` = les noms dans l'ordre attendu).
 
-- Route : `GET /api/django/crm/leads/compteurs/` (aussi `/api/v1/crm/leads/compteurs/`). Droit : `crm_voir`.
-  Non paginée : ni `page` ni `page_size` dans le schéma.
-- Paramètres, tous facultatifs : `owner` (entier de 1 à 2^63-1), `entite` (même borne), `canal`,
-  `type_installation`, `ville` (casse ignorée), `stage`, `source`, `archived` (`all`, `only`, sinon les actifs).
-  Hors bornes ou non entier : 400 qui nomme le paramètre. Paramètre répété : 400.
-- Réponse (contrat `backend/django_core/apps/crm/contract_samples/lead_compteurs.json`) :
-  `total`, `par_etape` (un nombre par clé de `STAGES.py`), `archives`, `perdus`, `opposes`, `sans_responsable`,
-  `en_retard`, `aujourdhui`.
-- `archives` compte les archivés quel que soit `archived` ; les autres nombres portent sur les leads de `total`.
-- `en_retard` et `aujourdhui` sont les portées `overdue` et `today` de `relances_du_jour` (rappel `relance_date`),
-  pas les groupes de l'écran (`groupesUrgence.js`) : ne pas les afficher comme nombres des groupes.
-- « N fiches masquées » : `perdus` et `opposes` sont les deux nombres servis pour cela.
+## Preuves par tâche
 
-### Dernier contact — L5F-298
+### L5F-300 — 28524b1a6c (session précédente), 2141486ea4, f94e9f797b
 
-- Champ `dernier_contact_le` sur chaque ligne de `GET /api/django/crm/leads/` (et de `relances/`, `sla-breach/`) :
-  date et heure ISO du dernier contact réel (appel abouti, WhatsApp, e-mail du journal, visite réalisée), ou `null`
-  pour un lead jamais contacté. Une note, une ligne système, un appel « non joint », une visite annulée ne comptent pas.
-- Sur la fiche seule (`GET crm/leads/<id>/`) la clé est ABSENTE : ne pas y lire « jamais ».
-- Le tri « Dernier contact » n'est pas servi par `?ordering=` : il reste à faire dans le navigateur sur ce champ.
+- Règle citée : `scoring.py`, `_recency_score` — 12 / 10 / 7 / 3 / 1 points aux seuils 1, 7, 30, 90 jours depuis la
+  dernière interaction, sinon la création. Décision du 31/12 : points gardés, phrase corrigée.
+- Test qui fige les cinq paliers et les textes : `tests_cad133_score_comportement.py:198` (`PALIERS`), `:213`, `:224`.
+- Point ouvert de l'orchestrateur (fiche créée ce matin) : `:236` → « Créé aujourd'hui, jamais contacté ».
+  Cas voisin trouvé en le corrigeant : une note ou une modification n'est pas un échange → `:248`,
+  « Dernière activité il y a 2 jours, jamais contacté ». **Cette troisième phrase n'a pas été décidée par Reda.**
+- Captures : le texte seul change (48 fichiers au premier commit, 45 lignes au second), aucun nombre.
+- Limite : « aujourd'hui » / « hier » / « il y a N jours » comptent des tranches de 24 h, comme les points, pas des
+  jours de calendrier (un échange d'hier 23 h lu à 8 h dit « aujourd'hui »).
 
-### Ordre d'urgence — L5F-311 (à venir sur cette branche, nom déjà fixé)
+### L5F-299 — 3c6e6d6bdd
 
-- `GET /api/django/crm/leads/?ordering=urgence` : même ordre que `sectionsUrgence` de l'écran.
+- Route revenue, nombres servis : `tests_yopsb13_lead_query_budget.py:184`, `:194` (portée du rôle), `:200` (droit).
+- Bornes dans le schéma et refus propre : `:313` (hors bornes → 400 nommant le champ), `:321` (répété → 400),
+  `:330` (`page` sans effet : la route n'est pas paginée, le schéma ne lui publie ni `page` ni `page_size`).
+  `docs/openapi-schema.yml` régénéré.
+- Budget : `:223` (même nombre de requêtes à 5 et 60 leads). `core.tests.test_action_permissions` rejoué vert.
+- Rouge avant : 41 échecs avec les fichiers produit de `main`.
+- « N fiches masquées affiche un nombre servi » et le test d'écran : à la session écran.
 
-## État des tâches
+### L5F-301 — b0c9744a5e
 
-| Tâche | Commit | État |
-|---|---|---|
-| L5F-300 | 28524b1a6c | poussée par la session précédente ; point ouvert (fiche créée ce matin) en cours |
-| L5F-299 | 3c6e6d6bdd | poussée |
-| L5F-301 | b0c9744a5e | poussée |
-| L5F-302 | c187a668b4 | poussée |
-| L5F-298 | 8ec2e819ca | poussée |
-| L5F-311, L5F-312, L5F-308 | — | écrites, pas encore poussées |
+- Contrôle dans la CI : `scripts/check_raisons_froid.py`, branché dans `scripts/ci_guards.py`.
+- Rougit sur un libellé modifié d'un seul côté : `scripts/tests/test_check_raisons_froid.py:49` (serveur), `:53`
+  (écran) ; exception nommée `plus_tard_date` : `:70`.
 
-## Vérifié avant cette poussée (Python 3.11, comme la CI)
+### L5F-302 — c187a668b4
 
-- 174 tests verts : `apps.crm.tests_yopsb13_lead_query_budget`, `tests_mry20_tentatives`, `apps.crm.tests`,
-  `tests_alea_garde_portee_actions`, `tests_cad133_score_comportement`, `tests_scission_golden`,
-  `core.tests.test_action_permissions`.
-- Rouge avant : avec les fichiers produit de `main`, `DernierContactListeTests` donne 8 erreurs sur 8 et
-  `tests_yopsb13_lead_query_budget` 41 échecs.
-- `apps.visites` + `core.tests.test_action_permissions` : 722 tests, 122 échecs, la MÊME liste sur `origin/main`
-  et sur cette branche (comparaison ligne à ligne) ; aucun dans `test_action_permissions`.
-- `flake8`, `lint-imports` (22 contrats tenus), `check_api_shapes`, `check_openapi_schema` : verts.
+- Test serveur : `tests.py:1523`. Caractérisation, pas d'état rouge. Le texte de l'écran : à la session écran.
 
-## Pas encore vérifié
+### L5F-298 (serveur) — 8ec2e819ca
 
-- Ces tests ont tourné sur une base créée depuis les modèles, sans rejouer les migrations (la base migrée se
-  construit encore sur ce poste) et sans MinIO : les 122 échecs des visites en viennent probablement, ce n'est pas
-  prouvé. La CI de la PR fera foi.
+- Date pour un lead contacté, `null` sinon : `tests_mry20_tentatives.py:184`, `:181` ; note, ligne système, appel
+  non joint : `:190` ; visite réalisée / annulée : `:197`, `:205`.
+- Sans requête par ligne : `:228`. Budget de la page 1 inchangé : `tests_yopsb13_lead_query_budget.py:89`
+  (plafond 15, non modifié).
+- Rouge avant : 8 erreurs sur 8. Colonne et « Jamais » : à la session écran.
 
-## Gardes rouges attendues (pour l'orchestrateur)
+### L5F-311 — 4c80bda776
 
-- `check_routes_appelees` : `/api/django/crm/leads/compteurs` sans appelant, jusqu'au branchement par l'écran.
-- `check_forme_code` (GARDE_NEUVE) : demande qu'une tâche cochée par la PR cite `scripts/check_raisons_froid.py`
-  entre backticks.
-- `check_test_placement` : demande qu'une tâche cochée par la PR cite `scripts/tests/test_check_raisons_froid.py`
-  entre backticks, avec les mots « Nouveau fichier car : ».
+- La première page contient les plus urgentes : `tests_yopsb13_lead_query_budget.py:542`.
+- Même ordre que l'écran : `:504` (deux instants : un mercredi, un lundi après week-end) compare l'ordre servi à une
+  transcription Python de `groupesUrgence.js` / `sectionsUrgence.js` ; `:518` fige le jeu partagé.
+  Le VRAI `sectionsUrgence`, lancé à la main avec node sur ce jeu, rend le même ordre (non rejoué en CI : l'image
+  serveur n'a pas node). Pour le tenir en CI côté écran : un test `.test.mjs` qui lit
+  `golden/liste_urgence.json`, fige l'horloge à `instant`, et attend `sectionsUrgence(leads)` = `ordre`.
+- Budget : `:568` (même nombre à 20 et 45 leads, au plus 3 de plus que la liste par défaut : le seuil de retard).
+- Autres tris inchangés : `:556`. Rouge avant : 4 échecs.
+- L'ordre de l'écran ne dépend d'aucune donnée absente du serveur. À égalité complète, il dépend de l'ordre d'arrivée.
+- Non fait : « la seule vue demandée » ; la durée d'ouverture avant / après (production interdite à cette session).
+
+### L5F-312 (serveur) — 0e8a3803a7
+
+- Règle : le jour bascule à minuit, heure du Maroc, par `core/dates.py:65` (`aujourd_hui_local`, fuseau
+  `core/dates.py:48`). Lu par : la touche en retard `serializers_lead.py:1324` ; les rappels
+  `cadence_selectors.py:596` (« aujourd'hui » `:614`, « en retard » `:604`) ; le seuil `controle_suivi.py:266`.
+- Exception trouvée : l'état d'une activité planifiée lit `date.today()`, l'horloge du processus
+  (`apps/records/serializers.py:119`), pas `aujourd_hui_local`. Non corrigé : fichier hors du CRM.
+- Test à 23 h 30 et 00 h 30 UTC : `tests_crx26_timezone_casablanca.py:212` et `:223`. Caractérisation, pas d'état rouge.
+- Cause probable de l'essai du 28/12 (non prouvée) : une base de fuseaux d'avant le décret place 23 h 21 UTC au
+  lendemain, et tout ce qui était dû le jour même passe en retard (235 + 378 = 613).
+- Le cadre vide et le calcul de l'écran : à la session écran.
+
+### L5F-308 — 5bd7272599
+
+- Fichier : `fiche_funnel.py` (`refus_lead_jamais_contacte`, ligne 695) — fichier de la fiche, pas un bloc `cadence_*`.
+- Message clair, rattaché au champ `parc_raison`, avec les deux issues essayées : `tests_mry22_motif_obligatoire.py:60`.
+- Non fait : le lot en masse affiche encore « aucun parcage à 0 touche » dans ses fiches sautées ; ce texte est lu tel
+  quel par `tests_suivi_e19_parquer_au_froid.py` (fichier du suivi).
+
+## Diff exact de `apps/visites/selectors_delais.py`
+
+```diff
+@@ -290,10 +290,16 @@ def dernieres_visites_par_lead(company, lead_ids):
+     requête. Lue par ``installations`` (« sans nouvelle depuis N jours »)."""
+     from django.db.models import Max
+ 
+-    from .models import VisiteTerrain
+-    return dict(VisiteTerrain.objects
+-                .filter(company=company, lead_id__in=list(lead_ids),
+-                        date_realisee__isnull=False)
+-                .exclude(statut=VisiteTerrain.Statut.ANNULEE)
++    return dict(visites_realisees(company)
++                .filter(lead_id__in=list(lead_ids))
+                 .values('lead_id').annotate(d=Max('date_realisee'))
+                 .values_list('lead_id', 'd'))
++
++
++def visites_realisees(company):
++    """Les visites techniques RÉALISÉES de ``company`` (``date_realisee``
++    posée, non annulée). Lue aussi par la liste des leads du CRM (L5F-298)."""
++    from .models import VisiteTerrain
++    return (VisiteTerrain.objects
++            .filter(company=company, date_realisee__isnull=False)
++            .exclude(statut=VisiteTerrain.Statut.ANNULEE))
+```
+
+## Ce qui a tourné (tête f94e9f797b, Python 3.11, base migrée complète, sans MinIO)
+
+- `apps.crm` + `core.tests.test_action_permissions` : 6 451 tests, 6 échecs — les six mêmes que sur `origin/main`
+  (pièces jointes et PDF : `tests_vx111_note_attachment` ×3, `tests_cad101_piece_recue`, `tests_devis_preview` ×2).
+- `apps.visites` : 717 tests, 122 échecs et 14 erreurs. Les 122 : MinIO absent (connexion refusée au port 9000) ;
+  même liste sur `origin/main` et sur la branche, mesurée sur une base sans migrations. Les 14 erreurs : clé
+  étrangère de `audit_auditlog` vers un type de contenu, propre à ce poste ; non comparées à `main`.
+- `flake8`, `lint-imports` (22 contrats), `check_openapi_schema`, `check_api_shapes`, `check_binaires_image`,
+  `codemap_fingerprint --check`, aucun marqueur de conflit : verts.
+- Les deux jeux de gardes (`ci_guards.py`) : rouges attendus ci-dessous ; deux tests de scripts rouges aussi sur
+  `main` propre ici (`test_ci_guards` ×2, `test_nightly_qa_scripts` faute de `pwsh`).
+
+## Gardes rouges attendues
+
+- `check_routes_appelees` (et son test `test_depot_vert`) : la route des compteurs sans appelant, jusqu'à l'écran.
+- `check_forme_code` (GARDE_NEUVE) : une tâche cochée par la PR doit citer `scripts/check_raisons_froid.py`.
+- `check_test_placement` : une tâche cochée doit citer `scripts/tests/test_check_raisons_froid.py` avec
+  « Nouveau fichier car : ».
+
+## Non vérifié
+
+- Les visites avec MinIO, et tout test marqué `pdf` ou `slow` : la CI de la PR 1817 fait foi.
+- L'heure que Postgres donne à une touche (`AT TIME ZONE 'Africa/Casablanca'`, utilisée par le tri) dépend de la base
+  de fuseaux de Postgres, pas du paquet `tzdata` épinglé : non contrôlé sur l'ERP d'essai ni en production.
+- Le fuseau du processus en production pour `date.today()` (activités planifiées).
+- La durée d'ouverture de la liste en production, avant et après.
