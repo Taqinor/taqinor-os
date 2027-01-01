@@ -106,7 +106,7 @@ describe('Montrer au client — repli 2D, avec les seules données servies', () 
     const tuiles = chiffres()
     expect(tuiles.map((t) => t.dataset.testid)).toEqual(['client-tuile-kwh', 'client-tuile-panneaux', 'client-tuile-couverture'])
     expect(screen.getByTestId('client-tuiles').tagName).toBe('SECTION')
-    // Lot 23 — simulation à jour et complète : son P50, sous le mot de l'atelier (jamais « Estimation »).
+    // Lot 23 — simulation à jour et complète : son P50, sous la pilule de la maquette, « Estimation » (D-ACAL-419).
     expect(tuiles[0].textContent.replace(/\s/g, ' ')).toMatch(/^11.480Estimation ?kWh la première année$/)
     expect(tuiles[0].querySelector('.cal-client-marine-gros')).toHaveTextContent(/^11.480$/)
     expect(tuiles[1]).toHaveTextContent('2panneaux')
@@ -719,7 +719,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(tuiles.map((t) => t.cle)).toEqual(['panneaux', 'kwh', 'couverture'])
     expect(tuiles[1].valeur.replace(/\s/g, ' ')).toBe('11 480')
     expect(tuiles[1].libelle).toBe('kWh par an')
-    expect(tuiles[1].etiquette).toBe('Estimation de la pose') // D-ACAL-88 : avant un résultat complet, « estimation de la pose »
+    expect(tuiles[1].etiquette).toBe('Estimation') // D-ACAL-419 : la pilule dit « Estimation » dans tous les états ; D-ACAL-88 reste dit par la mention
     expect(tuiles[1].nature).toBeUndefined() // pose réelle : pas de pertes par défaut à dire
     expect(tuiles[2].valeur).toBe('82 %') // la part SERVIE — le résultat publié disait 35 %
     // pertes par défaut (production de la ville, pas de la pose) : DITES
@@ -751,7 +751,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     expect(attente.find((t) => t.cle === 'calcul').valeur).toBe('calcul en cours')
     // la re-simulation finie ou abandonnée (plus en cours) : l'estimation de la conception servie, dite comme telle
     const finie = { ...refaite, simulation_automatique: { en_cours: false } }
-    expect(tuilesClient(document, finie, CHIFFRAGE).find((t) => t.cle === 'kwh').etiquette).toBe('Estimation de la pose')
+    expect(tuilesClient(document, finie, CHIFFRAGE).find((t) => t.cle === 'kwh').etiquette).toBe('Estimation')
   })
 
   it('T4-X7-002 — écart réel trouvé par la simulation (`autre_installation`, batterie) : jamais la part de la conception ; la part de la pose simulée quand l’atelier la dit', async () => {
@@ -900,7 +900,7 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
     prod.textContent = '5 571 kWh/an'
     await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument(), { timeout: 5000 })
     const tuile = screen.getByTestId('client-tuile-kwh')
-    expect(tuile.textContent.replace(/\s/g, ' ')).toMatch(/^11 480Estimation de la pose ?kWh par an$/)
+    expect(tuile.textContent.replace(/\s/g, ' ')).toMatch(/^11 480Estimation ?kWh par an$/)
     expect(screen.getAllByTestId('client-tuile-kwh')).toHaveLength(1)
     expect(screen.getByTestId('client-mention-pertes')).toHaveTextContent('Estimation de la pose : pertes par défaut')
     expect(screen.getByTestId('client-tuile-couverture')).toHaveTextContent('82 %')
@@ -946,7 +946,8 @@ describe('ACAL2023 — la vue client lit la conception courante servie', () => {
 /* Lot 23 (rejeu R89) — « Montrer au client » montre LE chiffre de l'étape Résultats, lu par le même sélecteur
    (`production/chiffresServis.js::etatSimulation`) : simulation à jour et complète ⇒ SON P50, sous la pilule de la
    maquette (« Estimation » : devant le client, la production en reste une ; fondateur, 28/12/2026) ; sans elle (jamais simulé, périmé…), la
-   production de la conception, dite « Estimation de la pose » (D-ACAL-88). Réponses du serveur : les échantillons du contrat. */
+   production de la conception : MÊME pilule « Estimation » (D-ACAL-419, tous les états), et c'est la mention sous la carte qui dit
+   « Estimation de la pose » (D-ACAL-88). Réponses du serveur : les échantillons du contrat. */
 describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
   const SIMULE = exempleContrat('calepinage', 'calepinage_resultat')
   const PERIME = exempleContrat('calepinage', 'calepinage_resultat', 'exemple_perime')
@@ -960,7 +961,7 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
   const KWH_CONCEPTION = Math.round(CONCEPTION.production_annuelle_kwh.valeur)
   const chiffreDe = (texte) => Number(String(texte).replace(/\D/g, ''))
 
-  it('tuilesClient : simulation à jour ⇒ le P50 servi sous « Estimation » ; périmée ⇒ la production de la conception, sous son nom', async () => {
+  it('tuilesClient : simulation à jour ⇒ le P50 servi sous « Estimation » ; périmée ou jamais simulée ⇒ la production de la conception, même pilule', async () => {
     const { tuilesClient } = await tuilesAvecMoteur()
     const document = { zones: [ZONE_POSE] }
     expect(KWH_CONCEPTION).not.toBe(P50) // deux chiffres servis différents, comme au rejeu
@@ -975,12 +976,13 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
     for (const avant of [PERIME, JAMAIS]) {
       const conception = tuilesClient(document, avant, CONCEPTION).find((t) => t.cle === 'kwh')
       expect(chiffreDe(conception.valeur)).toBe(KWH_CONCEPTION)
-      expect(conception.etiquette).toBe('Estimation de la pose')
+      expect(conception.etiquette).toBe('Estimation')
+      expect(conception.nature).toBeUndefined() // ce n'est pas le P50 : la mention le dit, pas la pilule
       expect(conception.libelle).toBe('kWh par an')
     }
   })
 
-  it('à l’écran, périmée ou jamais simulée : la pilule et la mention disent « Estimation de la pose » (D-ACAL-88)', async () => {
+  it('ACAL1837 (D-ACAL-419) — à l’écran, périmée ou jamais simulée : la pilule dit « Estimation », la mention « Estimation de la pose » (D-ACAL-88)', async () => {
     api.layout.mockResolvedValue({ data: { roof_layout: { zones: [ZONE_POSE] }, empreinte_document: 'e' } })
     api.designContext.mockResolvedValue(contexteAvec(CONCEPTION))
     for (const [i, avant] of [PERIME, JAMAIS].entries()) {
@@ -990,9 +992,10 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
       await waitFor(() => expect(screen.getByTestId('client-tuile-kwh')).toBeInTheDocument())
       const tuile = screen.getByTestId('client-tuile-kwh')
       expect(chiffreDe(tuile.querySelector('.cal-client-marine-gros').textContent)).toBe(KWH_CONCEPTION)
-      expect(tuile.querySelector('.cal-client-pilule')).toHaveTextContent(/^Estimation de la pose$/)
+      expect(tuile.querySelector('.cal-client-pilule')).toHaveTextContent(/^Estimation$/)
+      expect(tuile.querySelector('.cal-client-marine-unite')).toHaveTextContent(/^kWh par an$/)
       expect(screen.getByText(/^Estimation de la pose.*\. Les montants figurent dans le devis\.$/)).toBeInTheDocument()
-      expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/Simulation à jour/)
+      expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/Simulation à jour|Simulée sur votre toit/)
     }
   })
 
@@ -1011,6 +1014,17 @@ describe('Lot 23 — la vue client montre les chiffres de l’atelier', () => {
       expect(screen.getByText('Simulée sur votre toit pour une année moyenne à Casablanca. '
         + 'Les montants figurent dans le devis.')).toBeInTheDocument()
       expect(screen.getByTestId('cal-vue-client').textContent).not.toMatch(/Simulation à jour|Estimation de la pose/)
+    }
+  })
+
+  it('ACAL1837 (D-ACAL-419) — la pilule ne dit « Simulation à jour » ni « Estimation de la pose » dans aucun état servi', async () => {
+    const { tuilesClient } = await tuilesAvecMoteur()
+    const document = { zones: [ZONE_POSE] }
+    const incomplet = { ...SIMULE, production: { ...SIMULE.production, total: { ...SIMULE.production.total, complete: false } } }
+    const etats = { simule: SIMULE, perime: PERIME, jamais: JAMAIS, incomplet }
+    for (const [nom, resultat] of Object.entries(etats)) {
+      const kwh = tuilesClient(document, resultat, CONCEPTION).find((t) => t.cle === 'kwh')
+      expect(kwh?.etiquette, `état ${nom}`).toBe('Estimation')
     }
   })
 
