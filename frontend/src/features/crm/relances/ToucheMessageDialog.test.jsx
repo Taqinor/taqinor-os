@@ -359,3 +359,18 @@ describe('MRY14 ToucheMessageDialog', () => {
     openSpy.mockRestore()
   })
 })
+
+describe('L5S-212 — un seul doré dans la fenêtre : l’envoi', () => {
+  it('la langue choisie se lit à son cadre, jamais en doré', async () => {
+    render(<ToucheMessageDialog etape={ETAPE} open onOpenChange={() => {}} />)
+    await screen.findByText(MESSAGE.message)
+    const dores = () => [...document.querySelectorAll('button')]
+      .filter((b) => /(^| )bg-primary( |$)/.test(b.className)).map((b) => b.textContent.trim())
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
+    fireEvent.click(screen.getByRole('button', { name: 'Darija' }))
+    await screen.findByText(MESSAGE_DARIJA.message)
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Darija' })).toHaveClass('border-foreground')
+    expect(dores()).toEqual(['Ouvrir WhatsApp'])
+  })
+})

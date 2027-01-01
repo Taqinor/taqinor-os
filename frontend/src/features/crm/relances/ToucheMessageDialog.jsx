@@ -18,6 +18,8 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
   Button, Spinner,
 } from '../../../ui'
+import BoutonChoix from './BoutonChoix'
+import { ChoixSobres } from './marqueSuivi'
 
 // CAD63 — les deux langues qu'on peut CHOISIR au moment utile : celles du
 // champ `Lead.langue_preferee` (même paire que `DevisTab.jsx`). Jamais
@@ -213,14 +215,15 @@ export default function ToucheMessageDialog({
                 NON éditable (traçabilité de ce qui part réellement). */}
             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Langue du message">
               {LANGUES_MESSAGE.map(([code, libelle]) => (
-                <Button
-                  key={code} type="button" size="sm"
-                  variant={langueAffichee === code ? 'default' : 'outline'}
-                  aria-pressed={langueAffichee === code}
-                  onClick={() => setLangueChoisie(code)}
-                >
-                  {libelle}
-                </Button>
+                <ChoixSobres.Provider key={code} value>
+                  <BoutonChoix
+                    type="button" size="sm" choisi={langueAffichee === code}
+                    aria-pressed={langueAffichee === code}
+                    onClick={() => setLangueChoisie(code)}
+                  >
+                    {libelle}
+                  </BoutonChoix>
+                </ChoixSobres.Provider>
               ))}
               {proposerEnregistrement && (
                 <Button
