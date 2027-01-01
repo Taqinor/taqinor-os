@@ -512,7 +512,7 @@ répondu, écarté ou suivi, aucun autre ne s'affiche jusqu'au lendemain, même 
 | `retour` | §4.2 |
 | brouillon (navigateur) | « Ta saisie de tout à l'heure t'attend. » [Reprendre] |
 | `bilan_hier` | « Bilan d'hier pas fait : possible jusqu'à midi. » [Faire le bilan d'hier] [Passer] |
-| `garder` | « {n} tâches proposées » · « pour atteindre {objectif} » [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
+| `garder` | « {n} tâches proposées » · « pour atteindre ton objectif de {objectif} tâches » (1 : « 1 tâche ») [Garder ces {n}] ({n} = 1 : « 1 tâche proposée » [Garder celle-ci]) |
 | `alleger` | « {faites} faite(s) sur {objectif} à {heure} » + « · {x} de trop » quand la charge du jour déborde (R4-05 : le compte VIVANT de la page) [Alléger ma journée] [Pas maintenant] ; rangée compacte (R4-06) ; « Pas maintenant » tient la journée sur l'appareil (R4-03) |
 | `faire_bilan` | « Ta journée se termine. » [Faire le bilan] |
 | `rythme` | la PROPOSITION (§4.2) |
@@ -1068,7 +1068,7 @@ premier rappel ; Mon iPhone 3 jours ; accessibilité ; codes 409 ; états vides 
 ## Révision 3.1
 
 Libellés exacts des maquettes unifiées (maquettes-unification.md du dossier de travail) : puce « Aujourd'hui » (R3-151), « En tête : … », carte « {n}
-tâches proposées · pour atteindre {objectif} », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
+tâches proposées · pour atteindre ton objectif de {objectif} tâches », « Pas à jour · {HH:MM} », « Tout reporter à {jour} », « Les 10 derniers
 jours travaillés », constat C1 court, À placer (Aujourd'hui · À revoir · Mes projets), toasts « Placée… », santé courte,
 « Sans date », Copilote, Mon iPhone, résumés de Réglages, « Ouvertes / Faites ».
 

@@ -1857,3 +1857,28 @@ class RelanceUneSeuleFoisTests(TestCase):
         ligne(fabriques.plan(self.u, J), activite_id=auto.pk)
         self.assertEqual(self.montrees(self.u), {auto.pk, main.pk})
         self.assertEqual(sel.progression_courante(self.u, J)['plan_lignes'], 1)
+
+
+class ReporteeAujourdhuiTests(TestCase):
+    """TT-54 : une tâche reportée à la main ne revient pas sous Proposé le jour même."""
+
+    def setUp(self):
+        self.u = fabriques.compte(fabriques.societe('a'))
+        self.jour = timezone.localdate()
+        hier = self.jour - datetime.timedelta(days=1)
+        self.t = fabriques.tache(self.u, echeance=hier, triee_le=timezone.now())
+
+    def raison(self, jour):
+        placement = sel.lire_journee(self.u, jour).placements.get((sel.TACHE, self.t.pk))
+        return placement and (placement.section, placement.code)
+
+    def test_reportee_aujourd_hui_plus_proposee_et_revient_ensuite(self):
+        from apps.taches.services.gestes import annuler_geste
+        from apps.taches.services.taches import planifier
+        proposee = (S.PROPOSE, 'echeance_passee')
+        self.assertEqual(self.raison(self.jour), proposee)
+        geste = planifier(self.t, acteur=self.u, jour_prevu=self.jour + datetime.timedelta(days=3)).geste
+        self.assertIsNone(self.raison(self.jour))
+        self.assertEqual(self.raison(self.jour + datetime.timedelta(days=1)), proposee)
+        annuler_geste(self.u, geste.pk)
+        self.assertEqual(self.raison(self.jour), proposee)

@@ -15,7 +15,7 @@ Heure murale (invariant 14) : `fait_le` et `created_at` sont lus à l'heure loca
 """
 import datetime
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from django.db.models import BooleanField, Exists, ExpressionWrapper, OuterRef, Q
 from django.utils import timezone
@@ -24,6 +24,7 @@ from apps.taches.choix import (
     CanalIncitation, ClePreference, FamilleObligation, Moment, SectionJournee, StatutProjet, StatutTache,
     TypeIncitationEcran)
 from apps.taches.confidentialite import est_confidentielle
+from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.journee import LignePlanJour, PlanJour
 from apps.taches.models.projets import RevueProjet
 from apps.taches.models.rythme import IncitationCoach, Preference, ReglagesRythme
@@ -144,6 +145,23 @@ def item_de_tache(tache, focus=frozenset()):
         reports=tache.reports, reports_tranches=tache.reports_tranches, fait_le=_local(tache.fait_le),
         routine=_routine(tache), recurrente=tache.recurrence_id is not None, jalon=tache.jalon,
         confidentielle=est_confidentielle(tache), created_at=_local(tache.created_at))
+
+
+def reportees_ce_jour(user, jour, items, travailles):
+    """TT-54 — ids des tâches PRESSÉES mais prévues après `jour` que `user` y a posées pendant le jour `jour` (geste
+    annulable non annulé) : elles ne reviennent pas sous Proposé ce jour-là. Aucune requête sans telle tâche."""
+    futures = {i.id for i in items
+               if i.jour_prevu is not None and i.jour_prevu > jour and classement.raison_presse(i, jour, travailles)}
+    if not futures:
+        return frozenset()
+    debut, fin = bornes_du_jour(jour)
+    gestes = (_du_compte(GesteAnnulable, user).filter(created_at__gte=debut, created_at__lt=fin,
+                                                      annule_le__isnull=True)
+              .values_list('operations', flat=True))
+    return frozenset(
+        op['id'] for operations in gestes for op in operations
+        if op.get('objet') == 'tache' and op.get('champ') == 'jour_prevu' and op.get('id') in futures
+        and op.get('apres') != op.get('avant'))
 
 
 def item_d_activite(activite):
@@ -353,8 +371,10 @@ def lire_journee(user, jour, *, charger=None, reglages=None, travailles=None, ta
         qs = taches_de_la_journee(user, jour)
         taches = charger(qs) if charger is not None else qs.select_related(
             'projet', 'recurrence', 'parent', 'parent__projet', 'bloquee_par')
-    for tache in taches:
-        journee.items[(TACHE, tache.pk)] = item_de_tache(tache, focus)
+    items = {tache: item_de_tache(tache, focus) for tache in taches}
+    reportees = reportees_ce_jour(user, jour, items.values(), journee.travailles)
+    for tache, item in items.items():
+        journee.items[(TACHE, tache.pk)] = replace(item, reportee_ce_jour=True) if tache.pk in reportees else item
         journee.objets[(TACHE, tache.pk)] = tache
     for activite in activites_de_la_journee(user, jour, reglages, lignes):
         journee.items[(ACTIVITE, activite.pk)] = item_d_activite(activite)

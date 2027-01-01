@@ -436,6 +436,8 @@ sans motif d'À revoir (§4.2) ; `exclure` retirés.
    - `retard` : `jour_prevu` ∈ [J − 7, J − 1] ;
    - `echeance_passee` : `echeance` ∈ [J − 7, J − 1] ;
    - `echeance_proche` : `echeance` ∈ ]J, J + 2 jours travaillés] ∧ (`jour_prevu` nul ∨ `jour_prevu` > `echeance`).
+   TT-54 : aucune raison le jour où la tâche a été posée à un jour futur (geste annulable du jour non annulé,
+   `selectors.journee.reportees_ce_jour`) ; elle est de nouveau signalée les jours suivants.
    Trié par (rang de la raison, `cle_tri`). TOUJOURS montré en tête, même au-delà de N (IR21).
 3. **Tour des projets** (A18-M1) sur les autres candidates à `jour_prevu` nul (une tâche prévue plus tard n'est pas
    proposée) : file de chaque projet triée par (`rang_projet`, `id`) ; projets triés par (−`priorite`, `rang`, `id`) ;
