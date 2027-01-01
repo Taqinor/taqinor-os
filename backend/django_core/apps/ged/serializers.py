@@ -23,6 +23,7 @@ from .models import (
     RoutageDocumentaire, QuotaStockage, SignataireDemande, TamponSociete,
     TypeChampSignature, ValidationOcrDocument, VueGedEnregistree,
 )
+from .auteur_document import AuteurDuDocument
 from . import services
 from .corps_requete import (
     EmailSignataire, GroupeConditionsField, SectionsModeleField, arbre_canonique,
@@ -383,8 +384,7 @@ class DocumentVersionSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin
 class DocumentSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
                          SameCompanyFKSerializerMixin, serializers.ModelSerializer):
     folder_nom = serializers.CharField(source='folder.nom', read_only=True, allow_null=True)
-    created_by_nom = serializers.CharField(
-        source='created_by.username', read_only=True, allow_null=True)
+    created_by_nom = AuteurDuDocument()
     version_count = serializers.SerializerMethodField()
     derniere_version = serializers.SerializerMethodField()
     derniere_mime = serializers.SerializerMethodField()

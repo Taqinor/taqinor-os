@@ -450,6 +450,20 @@ class PiecesDUneFicheTests(TestCase):
                 self.assertEqual(
                     auth(qui).delete(adresse).status_code, 403 if attendu == 403 else 204)
 
+    def test_dt31_un_fichier_recu_par_lien_dit_d_ou_il_vient(self):
+        dossier = self.classer('plan.pdf', self.co).folder
+        depot = DepotPublic.objects.create(company=self.co, folder=dossier, created_by=self.chef)
+        api = auth(self.chef)
+        for nom, attendu in (('', 'Déposé par lien'), ('Karim', 'Déposé par lien (Karim)')):
+            doc = services.deposer_via_lien_public(
+                depot, file_key=f'ged/{nom or "x"}.pdf', filename=f'cin{nom}.pdf', size=3,
+                mime='application/pdf', uploader_nom=nom)
+            self.assertEqual(api.get(f'{BASE}documents/{doc.pk}/').data['created_by_nom'], attendu)
+            api.post(f'{BASE}liens/', {
+                'document': doc.pk, 'model': 'crm.client', 'id': self.client_crm.pk}, format='json')
+            ligne = next(p for p in self.pieces(self.client_crm, 'crm.client') if p['nom'] == doc.nom)
+            self.assertEqual(ligne['auteur'], attendu)
+
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)
         api = auth(self.chef)
