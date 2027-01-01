@@ -7,6 +7,8 @@ import { ModuleHero, ModuleDashboard } from '../../ui/module'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '../../ui'
 import useResource from '../../hooks/useResource'
 import savApi from '../../api/savApi'
+import { useHasRole } from '../../hooks/useHasPermission'
+import moduleSav from '../../features/sav/module.config'
 // NTI18N1 — rollout i18n : premier écran SAV migré (sous-titre du cockpit).
 import { useT } from '../../i18n'
 
@@ -61,8 +63,12 @@ const QUICK_LINKS = [
   },
 ]
 
+// XS-S10 — page visée par les chiffres ; ses rôles sont ceux de sa route (source unique).
+const ACTION_REQUISE = '/sav/action-requise'
+
 export default function SavCockpitPage() {
   const t = useT()
+  const peutOuvrirAction = useHasRole(moduleSav.routes.find((r) => r.path === ACTION_REQUISE).roles)
   const { data, loading, error } = useResource(
     () => savApi.getSavFileAction(),
     undefined,
@@ -82,7 +88,7 @@ export default function SavCockpitPage() {
     label: b.label,
     value: buckets[b.key]?.count ?? 0,
     icon: b.icon,
-    to: '/sav/action-requise',
+    to: peutOuvrirAction ? ACTION_REQUISE : undefined,
   }))
 
   return (
