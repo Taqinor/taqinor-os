@@ -2,6 +2,7 @@
 // question, sa saisie, les sous-questions « propres à l'activité » et la
 // section qui les liste. Aucun état ici : tout descend du panneau par
 // propriétés.
+import { Check } from 'lucide-react'
 import { Button, Input } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import BoutonChoix from './BoutonChoix'
@@ -35,6 +36,11 @@ function texteDeLaQuestion(entree) {
     entree?.question || fieldLabels[entree?.champ]?.label || texteQuestion(entree))
 }
 
+/** L5S-156 — la réponse est sur la fiche : une coche à sa place, aucun message. */
+function Coche() {
+  return <Check className="cs-appel__coche size-4" role="img" aria-label="Réponse enregistrée" aria-hidden={false} />
+}
+
 /** CSV1 — la définition (type, options) d'une sous-question d'activité, lue
  *  dans la table du générateur (`COMMERCIAL_CATEGORY_QUESTIONS`, lecture seule :
  *  aucune seconde table de types). Catégorie connue d'abord, sinon la première
@@ -58,7 +64,7 @@ const CLES_DATE = Object.freeze(['fermeture_du', 'fermeture_au'])
  *  remplace tout le JSON). Booléens en vrai/faux JSON, nombres numériques,
  *  choix en chaîne. */
 function SousQuestions({
-  entree, existant, categorie, saisies, occupe, onSaisie, onEcrire, erreur, onErreur,
+  entree, existant, categorie, saisies, occupe, onSaisie, onEcrire, erreur, onErreur, faite,
 }) {
   const ecrire = (cle, valeur) => onEcrire({ ...existant, [cle]: valeur })
   const enregistrerPlage = (sous) => {
@@ -85,7 +91,7 @@ function SousQuestions({
   }
   return (
     <div className="flex flex-col gap-2" data-testid={`question-appel-${entree.champ}`}>
-      <p className="text-sm text-foreground">{texteDeLaQuestion(entree).question}</p>
+      <p className="text-sm text-foreground">{faite && <Coche />}{texteDeLaQuestion(entree).question}</p>
       {entree.sous_questions.map((sous) => {
         const def = definitionSousQuestion(categorie, sous.cle)
         const id = `panneau-appel-${entree.champ}-${sous.cle}`
@@ -182,7 +188,7 @@ function SousQuestions({
 }
 
 function Question({
-  entree, saisie, erreur, occupe, onChoix, onSaisie, onEnregistrer, periode, onPeriode,
+  entree, saisie, erreur, occupe, onChoix, onSaisie, onEnregistrer, periode, onPeriode, faite, marquer,
 }) {
   const id = `panneau-appel-${entree.champ}`
   const { question, consigne } = texteDeLaQuestion(entree)
@@ -196,9 +202,9 @@ function Question({
   return (
     <div className="flex flex-col gap-1" data-testid={`question-appel-${entree.champ}`}>
       {Array.isArray(entree.choix) ? (
-        <p className="text-sm text-foreground">{question}</p>
+        <p className="text-sm text-foreground">{faite && <Coche />}{question}</p>
       ) : (
-        <label className="text-sm text-foreground" htmlFor={id}>{question}</label>
+        <label className="text-sm text-foreground" htmlFor={id}>{faite && <Coche />}{question}</label>
       )}
       {consigne && (
         <p className="text-xs text-muted-foreground" data-testid={`consigne-question-${entree.champ}`}>
@@ -254,14 +260,18 @@ function Question({
         </div>
       ) : Array.isArray(entree.choix) ? (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={entree.libelle}>
-          {entree.choix.map((c) => (
-            <Button
-              key={String(c.valeur)} type="button" size="sm" variant="outline"
-              disabled={occupe} onClick={() => onChoix(c.valeur)}
-            >
-              {c.libelle}
-            </Button>
-          ))}
+          {entree.choix.map((c) => {
+            const pris = marquer && saisie === c.valeur
+            const Bouton = marquer ? BoutonChoix : Button
+            return (
+              <Bouton
+                key={String(c.valeur)} type="button" size="sm" {...(marquer ? { choisi: pris, 'aria-pressed': pris } : { variant: 'outline' })}
+                disabled={occupe} onClick={() => onChoix(c.valeur)}
+              >
+                {c.libelle}
+              </Bouton>
+            )
+          })}
         </div>
       ) : (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -322,8 +332,9 @@ export function QuestionPosee({ entree, ...contexte }) {
   const {
     leadId, prefill, objetsEcrits, saisies, erreurs, enCours, periodes,
     setSaisies, setErreurs, setPeriodes, ecrire, choisir, avecPeriode,
-    enregistrerLibre,
+    enregistrerLibre, ecrites,
   } = contexte
+  const faite = Boolean(ecrites && Object.hasOwn(ecrites, entree.champ))
   return entree.complementsVisibles ? (
     // CSV2 — l'étape facture : la question une fois, puis les DEUX saisies
     // (dirhams et kWh) côte à côte, chacune étiquetée de son unité.
@@ -345,7 +356,7 @@ export function QuestionPosee({ entree, ...contexte }) {
       categorie={prefill?.categorie_commerciale}
       saisies={saisies}
       occupe={Boolean(enCours)}
-      erreur={erreurs[entree.champ] || ''}
+      erreur={erreurs[entree.champ] || ''} faite={faite}
       onSaisie={(cle, valeur) => {
         setSaisies((s) => ({ ...s, [cle]: valeur }))
         setErreurs((e) => ({ ...e, [entree.champ]: '' }))
@@ -358,7 +369,7 @@ export function QuestionPosee({ entree, ...contexte }) {
       key={entree.champ}
       entree={entree}
       saisie={saisies[entree.champ] ?? ''}
-      erreur={erreurs[entree.champ] || ''}
+      erreur={erreurs[entree.champ] || ''} faite={faite} marquer={Boolean(ecrites)}
       occupe={Boolean(enCours)}
       onChoix={(valeur) => choisir(entree, valeur)}
       onSaisie={(valeur) => {
@@ -374,10 +385,10 @@ export function QuestionPosee({ entree, ...contexte }) {
 }
 
 /** La liste ordonnée des questions de l'appel (segment livré). */
-export function SectionQuestions({ g, contexte }) {
+export function SectionQuestions({ g, contexte, liste = null }) {
   // Q5 — la présence en journée remonte EN TÊTE : la liste ordonnée ne la
   // répète pas (l'ordre des autres étapes reste celui de CAD162).
-  const questions = g.questions.filter((q) => !g.enTete || q.champ !== g.enTete.champ)
+  const questions = liste ?? g.questions.filter((q) => !g.enTete || q.champ !== g.enTete.champ)
   return (
     <div className="flex flex-col gap-2" data-testid="questions-appel">
       <p className="font-medium text-foreground">
@@ -385,7 +396,7 @@ export function SectionQuestions({ g, contexte }) {
       </p>
       {questions.length > 0
         ? questions.map((q) => <QuestionPosee key={q.champ} entree={q} {...contexte} />)
-        : !g.enTete && <p data-testid="aucune-question">{AUCUNE_QUESTION}</p>}
+        : (liste || !g.enTete) && <p data-testid="aucune-question">{AUCUNE_QUESTION}</p>}
       {/* CAD175 — réponses sans colonne : à NOTER, jamais un champ inventé. */}
       {g.aNoter?.length > 0 && (
         <ul className="ml-4 list-disc" data-testid="a-noter">

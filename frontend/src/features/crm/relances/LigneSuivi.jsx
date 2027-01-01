@@ -9,12 +9,13 @@ import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
 import { envoyerDirect, reponseDirecte } from './envoiFait'
 import RetourAppel from './RetourAppel'
+import GrilleIssues from './GrilleIssues'
 import { enregistrerAppel, useRetourAppel } from './appelPasse'
 import { telHref } from '../../../lib/contactLinks'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
-import { DUREE_REPLI, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
+import { DUREE_REPLI, numeroLisible, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
@@ -73,6 +74,9 @@ function EchecLigne({ echec, nom, onReessayer }) {
     </div>
   )
 }
+
+// L5S-155 — les issues d'un appel (maquette), par leur code ; libellés et suites viennent de la table du parcours.
+const ISSUES = ['pas_de_reponse', 'joint', 'rappel', 'visite', 'refus', 'numero_invalide']
 
 const ICONES = { appeler: Phone, whatsapp: MessageCircle, email: Mail }
 const ANCRES = { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp', reporter: 'geste-fixer-rappel' }
@@ -157,6 +161,7 @@ export default function LigneSuivi(props) {
     () => whatsappExemple || (!readOnly && (Boolean(porteAncres && etape.exemple) || Boolean(lireBrouillon(etape.id)))),
   )
   const [appel, setAppel] = useState(false)
+  const [enAppel, setEnAppel] = useState(false)
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
   const busyId = echec?.etat === 'verif' ? etape.id : props.busyId
@@ -298,6 +303,37 @@ export default function LigneSuivi(props) {
   const reponsesAppel = actif && retour && etape.canal === 'appel' && !estTache(type) ? reponsesDeLEtape(type, etape) : []
   const issuesRapides = reponsesAppel.filter((r) => r.outcome === 'non_joint' && !r.junk && !r.confirmation && reponseDirecte(etape, r))
 
+  // L5S-155 — pendant l'appel : composer et noter, à droite en disposition large, sous le script sinon. Une étape à
+  // venir et la fiche d'exemple gardent « Saisir l'issue de l'appel » dans leur panneau.
+  const avecIssues = actif && etape.canal === 'appel' && !estTache(type) && !etape.exemple && !props.enAvance
+  const numeroAppel = etape.lead_pii_masquee || etape.lead_ne_plus_contacter ? null : telHref(etape.lead_telephone)
+  const issuesEtape = avecIssues ? ISSUES.map((id) => reponsesDeLEtape(type, etape).find((r) => r.id === id)).filter(Boolean) : []
+  const actionsAppel = !avecIssues ? null : [
+    numeroAppel && { code: 'composer', libelle: 'Composer le numéro', suite: numeroLisible(etape.lead_telephone), href: numeroAppel },
+    // Une `precision` décrit ce qui s'ouvre ensuite : elle se lit là-bas, pas pendant l'appel.
+    ...issuesEtape.map((r) => ({ code: r.id, libelle: r.label, suite: suiteAnnoncee(etape, { ...r, precision: '' }) })),
+    { code: 'autre', libelle: 'Autre issue' },
+    { code: 'fermer', libelle: 'Fermer sans noter' },
+  ].filter(Boolean)
+  const agirAppel = (code) => {
+    if (code === 'composer') { enregistrerAppel(etape.id); return }
+    if (busyId === etape.id) return
+    const reponse = issuesEtape.find((r) => r.id === code)
+    if (reponse && reponseDirecte(etape, reponse) && !lireBrouillon(etape.id)) { envoyer(reponse); return }
+    // Le script reste ouvert pendant qu'on note l'issue : aucun doré avant la fin de l'appel.
+    if (code === 'fermer') { setAppel(false); setOuvert(false) }
+    else ouvrirPanneau(['Fait', ...(reponse ? cheminVers(reponsesDeLEtape(type, etape), reponse) : [])])
+  }
+  const aDroite = Boolean(disposition?.large)
+  const appelEnCours = Boolean(ouvert && enAppel && actionsAppel)
+  // Étroite : l'appel monte en haut de l'écran ; numéro, script et issues y tiennent ensemble (`.cs-appel`).
+  useEffect(() => {
+    if (!appelEnCours || aDroite) return undefined
+    // Après la ligne, qui se place elle-même à son ouverture.
+    const minuterie = setTimeout(() => racine.current?.querySelector('.cs-appel')?.scrollIntoView?.({ block: 'start' }), 0)
+    return () => clearTimeout(minuterie)
+  }, [appelEnCours, aDroite])
+
   // La disposition sait qu'un panneau de la ligne est ouvert (« Noter », « Confier » et « Classer »
   // compris) : elle éteint son doré. Elle demande aussi son appel à la ligne.
   const occupee = ouvert || Boolean(hors && actif)
@@ -308,9 +344,9 @@ export default function LigneSuivi(props) {
   useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
     if (ouvert) setSuite([offre.appeler.libelle])
     else faire('appeler')
-  }, ligne.slice(1).filter(Boolean).map((code) => ({
+  }, appelEnCours ? actionsAppel.map((a) => ({ ...a, onClick: () => agirAppel(a.code) })) : ligne.slice(1).filter(Boolean).map((code) => ({
     code, libelle: offre[code].libelle, suite: !offre[code].panneau && offre[code].directe && offre[code].suite, onClick: () => faire(code),
-  }))) : undefined))
+  })), appelEnCours) : undefined))
 
   return (
     <li
@@ -421,6 +457,8 @@ export default function LigneSuivi(props) {
             // L5S-151 — un seul « Reporter » par ligne : ouverte ou non, le même panneau.
             onReporterLigne={offre.reporter?.panneau ? () => faire('reporter') : null}
             panneauAppelInitial={appel}
+            onPanneauAppel={setEnAppel}
+            issuesAppel={actionsAppel ? (!aDroite && <GrilleIssues actions={actionsAppel} onAction={agirAppel} />) : undefined}
             dansLigne sansDore={!tientDore}
           />
         </ul>

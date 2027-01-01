@@ -212,7 +212,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     fireEvent.click(within(document.querySelector('[data-ligne="1"] .cs-ligne__gestes')).getByRole('button', { name: 'Appeler' }))
     await screen.findByText('Composer le numéro')
     expect(dores()).toEqual([])
-    fireEvent.click(screen.getByRole('button', { name: /^Saisir l.issue de l.appel$/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Autre issue' }))
     await screen.findByRole('button', { name: 'Confirmer' })
     expect(dores()).toEqual([])
   })
@@ -256,6 +256,42 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     fireEvent.click(within(document.querySelector('[data-ligne="1"] [data-dessous]')).getByRole('button', { name: 'Annuler' }))
     fireEvent.click(within(screen.getByTestId('panneau-noter')).getByRole('button', { name: 'Annuler' }))
     expect(dores()).toEqual(seul)
+  })
+})
+
+describe('LigneSuivi — L5S-155 l’appel : le numéro et les issues toujours sous les yeux', () => {
+  afterEach(() => { window.matchMedia = matchMediaDorigine })
+  const appeler = async (large) => {
+    monterDisposition(large)
+    fireEvent.click(within(document.querySelector('[data-ligne="1"] .cs-ligne__gestes')).getByRole('button', { name: 'Appeler' }))
+    return screen.findByTestId('issues-appel')
+  }
+
+  it('large : « Prochaine action » devient « L’appel », les issues y remplacent les gestes', async () => {
+    const grille = await appeler(true)
+    const bloc = document.querySelector('.cs-colonne .cs-action')
+    expect(bloc).toContainElement(grille)
+    expect(screen.getAllByTestId('issues-appel')).toHaveLength(1)
+    expect(within(bloc).getByText('L’appel')).toBeInTheDocument()
+    expect(within(bloc).queryByRole('button', { name: 'Reporter' })).toBeNull()
+    expect(within(grille).getByRole('link', { name: /^Composer le numéro/ })).toHaveAttribute('href', 'tel:+212500000001')
+    const issues = [...grille.querySelectorAll('.cs-issues__grille .cs-issue b')].map((b) => b.textContent)
+    const servies = reponsesDeLEtape(typeEtape(ETAPE), ETAPE).map((r) => r.label)
+    expect(issues[0]).toBe('Pas de réponse')
+    expect(issues.length).toBeGreaterThan(3)
+    expect(issues.filter((i) => !servies.includes(i))).toEqual([])
+    fireEvent.click(within(grille).getByRole('button', { name: 'Fermer sans noter' }))
+    await waitFor(() => expect(within(bloc).getByText('Prochaine action')).toBeInTheDocument())
+  })
+
+  it('étroite : les issues sont sous le script, hors de ce qui défile ; « Pas de réponse » part d’un toucher', async () => {
+    const grille = await appeler(false)
+    const appel = document.querySelector('[data-ligne="1"] .cs-appel')
+    expect(appel).toContainElement(grille)
+    expect(appel.querySelector('.cs-appel__zone')).not.toContainElement(grille)
+    gestes.onFait.mockClear()
+    fireEvent.click(within(grille).getByRole('button', { name: /^Pas de réponse/ }))
+    await waitFor(() => expect(gestes.onFait).toHaveBeenCalledWith(1, expect.objectContaining({ outcome: 'non_joint' })))
   })
 })
 

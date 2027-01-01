@@ -6,6 +6,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { cwd } from 'node:process'
+import { MemoryRouter } from 'react-router-dom'
 import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import {
   exempleContrat, fichierContrat, reponseContrat,
@@ -33,6 +35,7 @@ vi.mock('../../../api/crmApi', () => ({
 }))
 
 import crmApi from '../../../api/crmApi'
+import { toastInfo } from '../../../lib/toast'
 
 const TOUCHES = exempleContrat('crm', 'relance_etape_v2').results
 const ETAPE_APPEL = TOUCHES.find((t) => t.canal === 'appel')
@@ -1113,5 +1116,92 @@ describe('GEL PanneauScriptAppel — réglages du rail de la fiche', () => {
     rail({ telephone: '' })
     expect(await screen.findByTestId('questions-appel')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Composer le numéro/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('L5S-153/154/156 — l’appel sous la ligne de la file', () => {
+  const CHOIX = [{ valeur: 'oui', libelle: 'Oui' }, { valeur: 'non', libelle: 'Non' }]
+  // Cinq questions à choix, dans l'ordre du serveur : les champs du contrat, réponses raccourcies pour l'essai.
+  const CHAMPS = ['occupation_jour', 'facture_hiver', 'ete_differente', 'type_bien', 'objectif_projet']
+  const CINQ = { ...PANNEAU, prefill: {}, champs_a_poser: CHAMPS.map((champ) => ({ ...OCCUPATION, champ, question: `« Question ${champ} ? »`, libelle: champ, choix: CHOIX })) }
+  // Comme le serveur : une question répondue n'est plus servie.
+  const serveur = () => {
+    const ecrits = {}
+    crmApi.getRelanceEtapeMessage.mockResolvedValue(reponseContrat('crm', 'relance_etape_message'))
+    crmApi.getPanneauAppel.mockImplementation(() => Promise.resolve({ data: { ...CINQ, prefill: { ...ecrits }, champs_a_poser: CINQ.champs_a_poser.filter((q) => !(q.champ in ecrits)) } }))
+    crmApi.updateLead.mockImplementation((_id, corps) => { Object.assign(ecrits, corps); return Promise.resolve({ data: corps }) })
+  }
+  const monter = async () => {
+    const vue = render(
+      <MemoryRouter>
+        <RelanceEtapeRow etape={ETAPE_APPEL} onFait={noop} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} dansLigne panneauAppelInitial />
+      </MemoryRouter>,
+    )
+    await screen.findByTestId('questions-appel')
+    await screen.findByTestId('texte-touche-contenu')
+    return vue
+  }
+  const questions = () => [...document.querySelectorAll('[data-testid^="question-appel-"]')]
+  const coches = () => screen.queryAllByRole('img', { name: 'Réponse enregistrée' })
+  afterEach(() => window.localStorage.clear())
+
+  it('L5S-154 : script entier pour qui n’a jamais choisi ; un clic bascule, le choix est gardé, la saisie aussi', async () => {
+    serveur()
+    const { unmount } = await monter()
+    const entier = questions().length
+    expect(entier).toBeGreaterThan(3)
+    fireEvent.click(within(questions()[0]).getByRole('button', { name: 'Oui' }))
+    await waitFor(() => expect(coches()).toHaveLength(1))
+    fireEvent.click(screen.getByRole('button', { name: 'Revenir à trois questions' }))
+    expect(questions()).toHaveLength(3)
+    expect(coches()).toHaveLength(1)
+    unmount()
+    await monter()
+    expect(questions()).toHaveLength(3)
+    fireEvent.click(screen.getByRole('button', { name: 'Voir tout le script' }))
+    expect(questions()).toHaveLength(entier)
+  })
+
+  it('L5S-153 : la forme courte dit la phrase, sans une consigne dedans', async () => {
+    serveur()
+    window.localStorage.setItem('taqinor.relance.forme-appel.moi', '"courte"')
+    await monter()
+    const dit = await screen.findByText((_t, el) => el.matches('.cs-appel__dire'))
+    expect(dit.textContent).toBe(MESSAGE.message)
+    expect(questions()).toHaveLength(3)
+    expect(readFileSync(join(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')).toMatch(/\.cs-appel__dire \{[^}]*font-size: var\(--t-18\)/)
+  })
+
+  it('L5S-156 : cinq réponses, cinq coches à leur place, aucun message ; corrigeables, et rendues à la réouverture', async () => {
+    serveur()
+    const { unmount } = await monter()
+    const ordre = questions().map((q) => q.dataset.testid)
+    for (const [i, id] of ordre.entries()) {
+      await waitFor(() => expect(within(screen.getByTestId(id)).getByRole('button', { name: 'Oui' })).toBeEnabled())
+      fireEvent.click(within(screen.getByTestId(id)).getByRole('button', { name: 'Oui' }))
+      await waitFor(() => expect(coches()).toHaveLength(i + 1))
+    }
+    expect(ordre).toHaveLength(5)
+    expect(questions().map((q) => q.dataset.testid)).toEqual(ordre)
+    expect(toastInfo).not.toHaveBeenCalled()
+    await waitFor(() => expect(within(screen.getByTestId(ordre[1])).getByRole('button', { name: 'Non' })).toBeEnabled())
+    fireEvent.click(within(screen.getByTestId(ordre[1])).getByRole('button', { name: 'Non' }))
+    await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(6))
+    await waitFor(() => expect(coches()).toHaveLength(5))
+    unmount()
+    await monter()
+    expect(questions().map((q) => q.dataset.testid)).toEqual(ordre)
+    expect(coches()).toHaveLength(5)
+    expect(within(screen.getByTestId(ordre[1])).getByRole('button', { name: 'Non' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('L5S-156 : une réponse en échec garde le choix et le dit, sans coche', async () => {
+    serveur()
+    crmApi.updateLead.mockRejectedValue({ response: { status: 500 } })
+    await monter()
+    fireEvent.click(within(questions()[0]).getByRole('button', { name: 'Oui' }))
+    expect(await within(questions()[0]).findByText(/n’a pas pu être enregistrée/)).toBeInTheDocument()
+    expect(within(questions()[0]).getByRole('button', { name: 'Oui' })).toHaveAttribute('aria-pressed', 'true')
+    expect(coches()).toHaveLength(0)
   })
 })

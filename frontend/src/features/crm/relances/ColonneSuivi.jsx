@@ -6,6 +6,7 @@ import RondPersonne from '../signes/RondPersonne'
 import Piece from './coque/Piece'
 import FileSuivi from './FileSuivi'
 import ProchaineAction from './ProchaineAction'
+import GrilleIssues from './GrilleIssues'
 import { familleCanal } from './parcours'
 import { motRetard } from './libellesSuivi'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
@@ -172,10 +173,11 @@ export default function DispositionSuivi({
   // change (les lignes s'inscrivent dans leurs effets, après le rendu de la colonne).
   const [offres] = useState(() => ({ gestes: new Map(), signes: new Map(), abonnes: new Set() }))
   const liaison = useMemo(() => ({
-    inscrire: (id, appeler, gestesLigne = []) => {
+    large,
+    inscrire: (id, appeler, gestesLigne = [], enAppel = false) => {
       appels.set(id, appeler)
       offres.gestes.set(id, gestesLigne)
-      const signe = JSON.stringify(gestesLigne.map((g) => [g.code, g.libelle, g.suite]))
+      const signe = JSON.stringify({ enAppel, gestes: gestesLigne.map((g) => [g.code, g.libelle, g.suite, g.href]) })
       if (offres.signes.get(id) !== signe) {
         offres.signes.set(id, signe)
         offres.abonnes.forEach((rappel) => rappel())
@@ -206,7 +208,7 @@ export default function DispositionSuivi({
       setMarque(apres)
       cadre.current?.querySelector(`[data-ligne="${apres}"] .cs-ligne__phrase`)?.focus()
     },
-  }), [appels, offres, pile])
+  }), [appels, offres, pile, large])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
   const idSuivie = rang >= 0 ? suivie.id : null
   const sAbonner = useCallback((rappel) => {
@@ -215,8 +217,9 @@ export default function DispositionSuivi({
   }, [offres])
   const signeSuivie = useSyncExternalStore(sAbonner, () => offres.signes.get(idSuivie) ?? '', () => '')
   // Codes et libellés viennent de la signature ; le clic prend le gestionnaire du dernier rendu de la ligne.
-  const gestesSuivie = signeSuivie ? JSON.parse(signeSuivie).map(([code, libelle, suite]) => (
-    { code, libelle, suite, onClick: () => offres.gestes.get(idSuivie)?.find((g) => g.code === code)?.onClick() }
+  const offreSuivie = signeSuivie ? JSON.parse(signeSuivie) : null
+  const gestesSuivie = offreSuivie ? offreSuivie.gestes.map(([code, libelle, suite, href]) => (
+    { code, libelle, suite, href, onClick: () => offres.gestes.get(idSuivie)?.find((g) => g.code === code)?.onClick() }
   )) : null
 
   // La ligne suivie est marquée à sa place, dans les deux dispositions.
@@ -254,7 +257,10 @@ export default function DispositionSuivi({
         <div key="colonne" className="cs-colonne">
           {avant}
           {/* File jamais lue : on ne sait pas s'il reste à faire, on ne l'affirme pas. */}
-          {!illisible && <ProchaineAction {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore, gestesSuivie)} chargement={chargement} />}
+          {!illisible && <ProchaineAction
+            {...actionDeLigne(suivie, onOuvrirMessage, appeler, dore, gestesSuivie)} chargement={chargement}
+            {...(offreSuivie?.enAppel && { surtitre: 'L’appel', titre: <bdi>{suivie.lead_nom}</bdi>, children: <GrilleIssues actions={gestesSuivie} onAction={(code) => gestesSuivie.find((g) => g.code === code)?.onClick()} /> })}
+          />}
           {bloc(controle)}
           {bloc(equipe)}
         </div>,

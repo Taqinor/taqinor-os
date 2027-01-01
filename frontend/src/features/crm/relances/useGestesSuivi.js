@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
 import { oublierAppel } from './appelPasse'
+import { effacerReponses } from './reponsesAppel'
 import { dateRendue } from './datesSuivi'
 import suiviApi, { lignesEntieres } from './suiviApi'
 import { direGeste, direPassage, direRetirees, direVeille, messageApres } from './direGeste'
@@ -53,6 +54,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
     const etape = trouver(id)
     effacerBrouillon(id)
     oublierAppel(id)
+    effacerReponses(id)
     direEchec(id, null)
     if (etape) {
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
