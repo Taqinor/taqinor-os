@@ -911,6 +911,30 @@ class InteractionEtapeEtRelanceTests(TestCase):
                 self._rien_ecrit(lead, {'stage': stages.COLD, **raison},
                                  400, 'parc_raison')
 
+    def test_froid_raison_valable_mais_lead_pas_pret_409(self):
+        """Le corps est conforme au schéma ; c'est l'état du lead qui refuse
+        (« injoignable » exige plusieurs appels) : 409, jamais 400."""
+        r = self._rien_ecrit(
+            self._lead(), {'stage': stages.COLD, 'parc_raison': 'injoignable'},
+            409, 'parc_raison')
+        self.assertIn('injoignable exige', str(r.data['parc_raison'][0]))
+
+    def test_schema_du_froid_suit_la_regle_du_serveur(self):
+        """api-fuzz-pr : toute raison que le schéma publie est une raison que
+        le serveur reconnaît, et aucune autre."""
+        from apps.crm.fiche_funnel import ETAT_PAR_RAISON
+        from apps.crm.schema_docs import interaction_vers_le_froid
+        (regle,) = interaction_vers_le_froid().values()
+        sans_froid, froid = regle['anyOf']
+        self.assertEqual(
+            set(sans_froid['properties']['stage']['enum']) | {stages.COLD},
+            set(stages.STAGES))
+        self.assertEqual(set(froid['required']), {'stage', 'parc_raison'})
+        self.assertEqual(
+            set(froid['properties']['parc_raison']['enum']),
+            {r for r, etat in ETAT_PAR_RAISON.items()
+             if etat in ('nurture', 'archive')})
+
     def test_perdu_n_est_pas_une_etape(self):
         lead = self._lead(plan=True)
         for valeur in ('', None, {}, 3, 'INCONNUE'):
@@ -957,12 +981,12 @@ class InteractionEtapeEtRelanceTests(TestCase):
                        lead.relance_date and lead.relance_date.isoformat()):
             with self.subTest(valeur=valeur):
                 r = self._rien_ecrit(
-                    lead, {'relance_date': valeur}, 400, 'relance_date')
+                    lead, {'relance_date': valeur}, 409, 'relance_date')
                 self.assertIn('« Reporter »', str(r.data['relance_date'][0]))
         # Avec une étape valable aussi : tout ou rien.
         self._rien_ecrit(lead, {'stage': stages.QUOTE_SENT,
                                 'relance_date': '2026-09-21'},
-                         400, 'relance_date')
+                         409, 'relance_date')
 
     def test_relance_libre_sans_suivi_actif(self):
         lead = self._comme_la_fiche({'relance_date': '2026-09-21'})
