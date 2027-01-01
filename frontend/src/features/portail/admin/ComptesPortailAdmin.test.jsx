@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 
 /* PACT96 — Comptes portail (accès client) : liste + création + bascule Actif
    (révocation) + provisionnement d'accès. portailApi/crmApi mockés. */
@@ -39,7 +40,14 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); etatAdmin.admin = true })
 // DataTable lit la densité via useDensity → <ThemeProvider> et persiste ses
 // filtres via useSearchParams → <Router> (même patron que WarrantyClaimsPage.test.jsx).
 function renderPage(ui) {
-  return render(<MemoryRouter><ThemeProvider>{ui}</ThemeProvider></MemoryRouter>)
+  return render(<MemoryRouter><ThemeProvider><ConfirmProvider>{ui}</ConfirmProvider></ThemeProvider></MemoryRouter>)
+}
+
+// PT-20 — la révocation se confirme ; le bouton maison ignore un 2e appui pendant 400 ms.
+async function confirmer(nom) {
+  const dialogue = await screen.findByRole('alertdialog')
+  fireEvent.click(within(dialogue).getByRole('button', { name: nom }))
+  return dialogue
 }
 
 describe('ComptesPortailAdmin — PACT96', () => {
@@ -98,8 +106,34 @@ describe('ComptesPortailAdmin — PACT96', () => {
     renderPage(<ComptesPortailAdmin />)
     await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('switch')[0])
+    await confirmer('Révoquer')
     await waitFor(() => expect(portailApi.admin.comptes.patch)
       .toHaveBeenCalledWith(3, { actif: false }))
+  })
+
+  it('PT-20 — un premier appui sur « Révoquer » ne change rien : la confirmation nomme la personne', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 3, client: 9, client_nom: 'Omar Tazi', email: 'a@b.ma', actif: true }]),
+    })
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByRole('switch')[0])
+    const dialogue = await confirmer("Garder l'accès")
+    expect(dialogue).toHaveTextContent('Omar Tazi — a@b.ma')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(portailApi.admin.comptes.patch).not.toHaveBeenCalled()
+  })
+
+  it('PT-20 — rouvrir un accès révoqué ne demande pas de confirmation', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 4, client: 9, email: 'a@b.ma', actif: false }]),
+    })
+    portailApi.admin.comptes.patch.mockResolvedValue({ data: {} })
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByRole('switch')[0])
+    await waitFor(() => expect(portailApi.admin.comptes.patch).toHaveBeenCalledWith(4, { actif: true }))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it("ADRG97 — hors administrateur, l'interrupteur d'un compte révoqué est grisé", async () => {
@@ -207,6 +241,7 @@ describe('ADOC32 — toutes les pages des comptes portail', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Page suivante' })[0])
     await waitFor(() => expect(screen.getAllByText('c1@x.ma').length).toBeGreaterThan(0))
     fireEvent.click(screen.getAllByRole('switch', { name: 'Révoquer le compte c1@x.ma' })[0])
+    await confirmer('Révoquer')
     await waitFor(() => expect(portailApi.admin.comptes.patch)
       .toHaveBeenCalledWith(1, { actif: false }))
     // Persistance : le rechargement relit TOUTES les pages et le statut révoqué.

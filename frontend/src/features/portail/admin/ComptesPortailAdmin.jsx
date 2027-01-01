@@ -20,6 +20,7 @@ import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { chargerToutesLesPages } from './chargerToutesLesPages'
 import EtatChargementAdmin from './EtatChargementAdmin'
 import { useIsAdmin } from '../../../hooks/useHasPermission'
+import { useConfirmDialog } from '../../../ui/confirm'
 import {
   Button, Card, EmptyState, Switch, Select, SelectTrigger,
   SelectValue, SelectContent, SelectItem, Form, FormField, DataTable, toast,
@@ -27,9 +28,13 @@ import {
 
 const formatDateHeure = (iso) => formatDateTime(iso)
 
+// La personne telle que les confirmations la nomment.
+const nommer = (row) => [row.client_nom, row.email].filter(Boolean).join(' — ') || 'ce client'
+
 export default function ComptesPortailAdmin() {
   // ADRG97 — rouvrir un accès révoqué est réservé à l'administrateur (serveur : 403).
   const estAdmin = useIsAdmin()
+  const { confirm } = useConfirmDialog()
   const [rows, setRows] = useState([])
   const [clients, setClients] = useState([])
   const [loading, setLoading] = useState(true)
@@ -78,7 +83,14 @@ export default function ComptesPortailAdmin() {
     }
   }
 
+  // PT-20 — révoquer ferme l'accès tout de suite : confirmé d'abord, la personne nommée.
   const toggleActif = async (row) => {
+    if (row.actif && !(await confirm({
+      title: `Révoquer l'accès de ${nommer(row)} ?`,
+      description: 'Son accès à l\'espace client se ferme immédiatement, y compris une session déjà ouverte.',
+      confirmLabel: 'Révoquer',
+      cancelLabel: 'Garder l\'accès',
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.comptes.patch(row.id, { actif: !row.actif })
