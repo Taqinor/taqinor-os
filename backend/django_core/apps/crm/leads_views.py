@@ -591,6 +591,8 @@ class LeadIntakeActionsMixin:
         'nb_nuit_rappeles_avant_930': serializers.IntegerField(
             allow_null=True),
         'nb_nuit': serializers.IntegerField(),
+        # L5F-076 — dit à l'écran d'écrire « toute l'équipe » ou « vos leads ».
+        'portee': serializers.ChoiceField(choices=['equipe', 'vos_leads']),
     }))
     @action(detail=False, methods=['get'], url_path='kpi-premier-contact',
             permission_classes=[IsAnyRole])
@@ -603,7 +605,8 @@ class LeadIntakeActionsMixin:
         jours = entier_param(request, 'jours', 30, mini=1, maxi=365,
                              tolerant=True)
         from .selectors import kpi_premier_contact as _kpi
-        return Response(_kpi(request.user.company, jours=jours))
+        return Response(_kpi(
+            request.user.company, jours=jours, user=request.user))
 
     # ── L5F-022 — compteurs exacts de la liste ──────────────────────────────
     @extend_schema(

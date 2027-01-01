@@ -9,7 +9,8 @@
     "mediane_minutes_ouvrees": 4,
     "mediane_minutes_calendaires": 61,
     "nb_nuit_rappeles_avant_930": 6,
-    "nb_nuit": 9
+    "nb_nuit": 9,
+    "portee": "equipe"
   },
   "exemple_vide": {
     "objectif_minutes": 5,
@@ -19,12 +20,14 @@
     "mediane_minutes_ouvrees": null,
     "mediane_minutes_calendaires": null,
     "nb_nuit_rappeles_avant_930": null,
-    "nb_nuit": 0
+    "nb_nuit": 0,
+    "portee": "equipe"
   },
   "notes": {
     "mediane_minutes_calendaires": "CAD88 — médiane du délai de CALENDRIER entre `date_creation` et `first_contacted_at` (`crm.horaires.minutes_calendaires_entre`) : la nuit, le week-end et les fériés y comptent. Colonne AJOUTÉE, jamais substituée : `mediane_minutes_ouvrees` et `objectif_minutes` gardent leur définition au bit près, et l'écran affiche les deux côte à côte. `null` sur zéro lead contacté.",
     "jours": "Paramètre `?jours=` (défaut 30) — fenêtre glissante sur `Lead.date_creation`.",
     "date_creation": "MRY0 pose la VRAIE heure d'arrivée Meta sur `date_creation` : sans elle, ce KPI mesurait depuis l'heure du beat de 07:25.",
-    "permission": "Branche `IsAnyRole` de `LeadViewSet.get_permissions` — même niveau que `sla_breach`, dont le contrat n'est PAS modifié."
+    "permission": "Branche `IsAnyRole` de `LeadViewSet.get_permissions` — même niveau que `sla_breach`, dont le contrat n'est PAS modifié.",
+    "portee": "L5F-076 (Reda, 27/12/2026) — le chiffre ne porte que sur les leads que le rôle montre : `equipe` (Directeur, Administrateur et tout rôle sans limite de portée : toute l'équipe) ou `vos_leads` (rôle limité à ses leads et à ceux des personnes qu'il encadre). L'écran écrit « toute l'équipe » ou « vos leads »."
   }
 }
