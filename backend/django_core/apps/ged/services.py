@@ -19,6 +19,7 @@ from core.pdf import render_pdf
 
 from .models import LIFECYCLE_OBSOLETE, Cabinet, Document, DocumentVersion, Folder, RoutageDocumentaire
 from .pdf_etat import ouvrir_pdf_exploitable
+from .pieces_comptables import nature as nature_comptable
 
 logger = logging.getLogger(__name__)
 
@@ -2678,7 +2679,9 @@ def purger_corbeille_echue(company, *, grace_days=None, now=None, apply=False):
     ids = []
     for document in candidats:
         # Garde légale RE-vérifiée par document (état au moment de la purge).
-        if document.est_archive_legalement or document.est_sous_legal_hold:
+        # DT-07 — une pièce comptable reste elle aussi en corbeille.
+        if (document.est_archive_legalement or document.est_sous_legal_hold
+                or nature_comptable(document)):
             proteges += 1
             continue
         if apply:
@@ -6287,9 +6290,11 @@ def executer_demande_disposition(demande, *, user):
             # ADOC22 — archivé légalement entre-temps : ni détruit ni
             # ré-archivé ; compté « ignoré », la demande ne reste plus bloquée.
             # ADOC179 — idem pour un « archiver » sur un document en corbeille.
+            # DT-07 — et pour un « détruire » sur une pièce comptable.
             if _document_archive_legalement(document) or (
-                    demande.action == DISPOSITION_ACTION_ARCHIVER
-                    and document.supprime_le is not None):
+                    document.supprime_le is not None
+                    if demande.action == DISPOSITION_ACTION_ARCHIVER
+                    else nature_comptable(document)):
                 ignores += 1
                 continue
             if demande.action == DISPOSITION_ACTION_ARCHIVER:
@@ -6314,8 +6319,7 @@ def executer_demande_disposition(demande, *, user):
             except Exception:  # pragma: no cover - défensif.
                 logger.warning("ged.executer_demande_disposition : exception ignorée", exc_info=True)
                 politique = None
-            nom_doc = document.nom
-            doc_pk = document.pk
+            nom_doc, doc_pk = document.nom, document.pk
             # ADOC29 — binaire effacé (clés non partagées) AVANT le
             # certificat ; un échec du stockage annule toute l'exécution.
             cles = _cles_binaires_exclusives(document)
@@ -6332,7 +6336,7 @@ def executer_demande_disposition(demande, *, user):
         champs = ['statut', 'executee_le', 'updated_at']
         if ignores:
             note = (f'{ignores} document(s) ignoré(s) : archivé(s) '
-                    f'légalement ou en corbeille.')
+                    f'légalement, en corbeille ou pièce(s) comptable(s).')
             demande.commentaire = (
                 f'{demande.commentaire}\n{note}'.strip()
                 if demande.commentaire else note)

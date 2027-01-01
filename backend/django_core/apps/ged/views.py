@@ -46,7 +46,7 @@ from apps.records.openapi import (
 )
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
-from . import openapi as oa, selectors, services
+from . import openapi as oa, pieces_comptables, selectors, services
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin)
 from .corps_requete import (
@@ -1531,7 +1531,7 @@ class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         `POST …/documents/<id>/purger/`. Effacement RÉEL et irréversible — exige
         que le document soit DÉJÀ dans la corbeille (sinon 400). Les gardes
         légales restent respectées : archivage légal (GED23) ou legal hold actif
-        (GED24) → 403 (jamais 500). Le document cible est résolu dans la
+        (GED24) → 403 (jamais 500) ; pièce comptable (DT-07) → 409 expliqué. Le document cible est résolu dans la
         corbeille de la société (autre société / vivant → 404). Écriture :
         responsable/admin."""
         document = self._get_corbeille_object(request, pk)
@@ -1541,7 +1541,7 @@ class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
                 status=selectors.statut_hors_corbeille(request.user, pk))
         self.check_object_permissions(request, document)  # ASEC38 — ACL
         try:
-            services.purger_definitivement(document)
+            pieces_comptables.purger(document, request)  # DT-07 — 409
         except (ArchivageLegalError, LegalHoldError) as exc:
             return Response(
                 {'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
@@ -2276,7 +2276,7 @@ class DocumentVersionViewSet(CorpsObjetMixin, ParsersParActionMixin, TenantMixin
         from django.db.models import ProtectedError, RestrictedError
         from rest_framework.exceptions import PermissionDenied
         try:
-            instance.delete()
+            pieces_comptables.supprimer_version(instance, self.request)
         except (ArchivageLegalError, LegalHoldError) as exc:
             raise PermissionDenied(str(exc))
         except (ProtectedError, RestrictedError):
