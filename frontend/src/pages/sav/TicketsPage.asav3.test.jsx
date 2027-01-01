@@ -28,7 +28,7 @@ vi.mock('../../api/savApi', async () => {
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore, TICKET_BASE } from './__tests__/ticketDetailMocks.js'
 
 afterEach(() => { cleanup(); serveur.factures.length = 0 })

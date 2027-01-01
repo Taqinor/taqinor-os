@@ -32,7 +32,7 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMo
   data: url === '/stock/produits/' ? [{ id: 1450, nom: 'Onduleur Deye', sku: 'DEYE' }] : [] })))
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore, TICKET_BASE } from './__tests__/ticketDetailMocks.js'
 
 afterEach(() => { cleanup(); serveur.corps.length = 0; serveur.parc.length = 0 })

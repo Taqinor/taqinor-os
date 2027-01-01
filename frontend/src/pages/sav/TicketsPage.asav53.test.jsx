@@ -34,7 +34,7 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMo
   data: url === '/stock/produits/' ? [{ id: 7, nom: 'Autre', sku: 'AUT', quantite_stock: 0 }] : [] })))
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore, TICKET_BASE } from './__tests__/ticketDetailMocks.js'
 
 function rendre() {

@@ -26,7 +26,7 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailT
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailTestKit')).axiosVideMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailTestKit')).installationsApiVideMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import savApi from '../../api/savApi'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
