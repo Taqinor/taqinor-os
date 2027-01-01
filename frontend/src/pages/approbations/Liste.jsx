@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle } from 'lucide-react'
+import { CheckCircle2, ChevronRight, XCircle } from 'lucide-react'
 import { Badge, Button, Card, Checkbox } from '../../ui'
 import { formatMAD } from '../../lib/format'
 import BandeAnnulation from './BandeAnnulation'
@@ -13,7 +13,7 @@ import {
 
 const decidable = (r) => r.peut_decider !== false
 
-function Ligne({ r, cochee, onCocher, occupee, onDecider, lien, raison }) {
+function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
   const cle = cleDe(r)
   const titre = titreDe(r)
   const attente = attenteEnMots(r.anciennete_jours)
@@ -29,7 +29,14 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, lien, raison }) {
           />
         ) : <span aria-hidden="true" className="size-4.5 shrink-0" />}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="font-semibold text-foreground">{lien(r, titre)}</span>
+          <button
+            type="button"
+            onClick={() => onOuvrir(r)}
+            className="flex min-h-11 items-center gap-1 self-start text-left font-semibold text-foreground hover:underline md:min-h-0"
+          >
+            {titre}
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </button>
           <span className="text-sm text-muted-foreground">
             {[r.demandeur, SOURCE_LABELS[r.source] || r.source].filter(Boolean).join(' · ')}
           </span>
@@ -82,7 +89,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, lien, raison }) {
 }
 
 export default function Liste({
-  lignes, groupes, cochees, onCocher, actionsLot, occupee, onDecider, lien,
+  lignes, groupes, cochees, onCocher, actionsLot, occupee, onDecider, onOuvrir,
   attentes, onAnnuler, raisons,
 }) {
   const choisissables = lignes.filter((r) => decidable(r) && !attentes[cleDe(r)])
@@ -146,7 +153,7 @@ export default function Liste({
                     onCocher={(v) => cocher([cleDe(r)], v)}
                     occupee={occupee}
                     onDecider={onDecider}
-                    lien={lien}
+                    onOuvrir={onOuvrir}
                     raison={raisons[cleDe(r)]}
                   />
                 )}

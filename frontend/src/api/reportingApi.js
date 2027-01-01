@@ -141,6 +141,12 @@ const reportingApi = {
     }
     return res
   },
+  // L5 H10 — la fiche ; 404 traité par l'écran (aucun message global).
+  ficheApprobation: (source, id) =>
+    api.get(`/reporting/approbations-en-attente/${source}/${id}/`, { suppressErrorToast: true }),
+  // Demande de complément (demandes libres).
+  complementApprobation: (id, motif) =>
+    api.post('/reporting/approbations-en-attente/complement/', { id, motif }),
   deciderApprobationsEnMasse: (items, decision, motif) =>
     api.post('/reporting/approbations-en-attente/decider-en-masse/', {
       items, decision, motif,

@@ -25,7 +25,9 @@ function resumeDuLot(items) {
   ].filter(Boolean).join(' ')
 }
 
-export default function ConfirmationApprobation({ items, onAnnuler, onConfirmer }) {
+export default function ConfirmationApprobation({
+  items, retour = 'Revenir à la liste', onAnnuler, onConfirmer,
+}) {
   const lot = items.length > 1
   const [premiere] = items
   const definitifs = items.filter((r) => r.irreversible)
@@ -38,7 +40,7 @@ export default function ConfirmationApprobation({ items, onAnnuler, onConfirmer 
       footer={(
         <>
           <Button variant="ghost" className={CIBLE_TELEPHONE} onClick={onAnnuler}>
-            Revenir à la liste
+            {retour}
           </Button>
           <Button className={CIBLE_TELEPHONE} onClick={onConfirmer}>
             {lot ? `Approuver les ${items.length}` : 'Approuver'}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, XCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import {
@@ -9,11 +9,12 @@ import {
 import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { ChargementPage } from '../../ui/ChargementPage'
 import Liste from './Liste'
+import Fiche from './Fiche'
 import ConfirmationApprobation from './ConfirmationApprobation'
 import useEnvoiDiffere, { envoisEnCours } from './useEnvoiDiffere'
 import { EchecChargement, MotifDialog } from './commun'
 import {
-  SOURCE_LABELS, SOURCES, CIBLE_TELEPHONE, MOTIF_REFUS, cleDe, titreDe,
+  SOURCE_LABELS, SOURCES, CIBLE_TELEPHONE, MOTIF_REFUS, MOTIF_COMPLEMENT, cleDe, titreDe,
 } from './mots'
 
 /* Onglet « À décider » (XKB1/ZCTR7-9, L5) : tout ce que CE compte peut décider,
@@ -43,14 +44,16 @@ const plier = (texte) => String(texte ?? '').normalize('NFD').replace(/\p{M}/gu,
 export default function ADecider({ onCompte, onRetrait }) {
   // WIR176 — les liens de notification approbation atterrissent ici via
   // `/approbations?source=<…>` : le filtre « Source » se pré-règle sur le
-  // paramètre d'URL au premier rendu (jamais relu après). Même pré-réglage par
-  // le chemin `/approbations/<source>/<id>`. Source inconnue : boîte non filtrée.
+  // paramètre d'URL au premier rendu (jamais relu après). Source inconnue :
+  // boîte non filtrée.
   const [searchParams] = useSearchParams()
-  const { source: sourceChemin } = useParams()
+  // L5 A17 — `/approbations/<source>/<id>` ouvre la fiche de cette demande.
+  const { source: sourceChemin, id: idChemin } = useParams()
+  const navigate = useNavigate()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [source, setSource] = useState(() => {
-    const demandee = sourceChemin || searchParams.get('source')
+    const demandee = searchParams.get('source')
     return SOURCES.includes(demandee) ? demandee : ''
   })
   const [priorite, setPriorite] = useState('')
@@ -138,6 +141,19 @@ export default function ADecider({ onCompte, onRetrait }) {
   const noterRaisons = (ajouts) => setRaisons((r) => ({ ...r, ...ajouts }))
   const [aConfirmer, setAConfirmer] = useState(null) // { items } | null
   const [aRefocaliser, setARefocaliser] = useState(null)
+  // Fiche ouverte : par un clic, ou par le chemin tant qu'on ne l'a pas fermée.
+  const [choisie, setChoisie] = useState(null) // { source, id } | null
+  const [cheminFerme, setCheminFerme] = useState(null)
+  const chemin = SOURCES.includes(sourceChemin) && idChemin
+    ? { source: sourceChemin, id: /^\d+$/.test(idChemin) ? Number(idChemin) : idChemin }
+    : null
+  const ouverte = choisie || (chemin && cheminFerme !== cleDe(chemin) ? chemin : null)
+  // Après une décision on ne change pas d'adresse : l'écran ne doit pas se
+  // remonter pendant qu'une approbation attend.
+  const refermer = () => {
+    setChoisie(null)
+    if (chemin) setCheminFerme(cleDe(chemin))
+  }
   useEffect(() => {
     if (aRefocaliser) {
       document.querySelector(`[data-testid="approbation-approve-${aRefocaliser}"]`)?.focus()
@@ -160,6 +176,12 @@ export default function ADecider({ onCompte, onRetrait }) {
   const approuver = (item) => {
     const cle = cleDe(item)
     setRaisons((r) => ({ ...r, [cle]: undefined }))
+    // Approuvée depuis la fiche : la ligne doit être à l'écran pour « Annuler ».
+    if (!item.irreversible && !item.ma_demande) {
+      refermer()
+      if (!visibles.some((x) => cleDe(x) === cle)) setRecherche('')
+      setItems((l) => (l.some((x) => cleDe(x) === cle) ? l : [...l, item]))
+    }
     if (item.irreversible) setAConfirmer({ items: [item] })
     // Ma propre demande : le passe-outre se demande tout de suite, pas 8 s après.
     else if (item.ma_demande) decider(item, 'approuver', '', true)
@@ -182,6 +204,7 @@ export default function ADecider({ onCompte, onRetrait }) {
     try {
       await reportingApi.deciderApprobation(item.source, item.id, decision, motif.trim())
       toast.success(decision === 'approuver' ? 'Demande approuvée.' : 'Demande refusée.')
+      refermer()
       retirer(key)
       reload()
     } catch (err) {
@@ -236,6 +259,25 @@ export default function ADecider({ onCompte, onRetrait }) {
       reload()
     } catch {
       toast.error('Action en masse impossible.')
+    }
+  }
+
+  const [complement, setComplement] = useState(null) // { item, motif, ...MOTIF_COMPLEMENT } | null
+  const [envoiComplement, setEnvoiComplement] = useState(false)
+  const demanderComplement = async () => {
+    const { item, motif } = complement
+    if (!motif.trim()) return
+    setEnvoiComplement(true)
+    try {
+      await reportingApi.complementApprobation(item.id, motif.trim())
+      toast.success('Complément demandé.')
+      setComplement(null)
+      refermer()
+      reload()
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Action impossible.')
+    } finally {
+      setEnvoiComplement(false)
     }
   }
 
@@ -395,16 +437,40 @@ export default function ADecider({ onCompte, onRetrait }) {
                 </Button>
               </>
             )}
-            lien={(r, titre) => (r.lien
-              ? <Link to={r.lien} className="text-info hover:underline">{titre}</Link>
-              : titre)}
+            onOuvrir={(r) => setChoisie({ source: r.source, id: r.id })}
           />
         </section>
       )}
 
+      {ouverte && (
+        <Fiche
+          key={cleDe(ouverte)}
+          source={ouverte.source}
+          id={ouverte.id}
+          ligne={items.find((x) => cleDe(x) === cleDe(ouverte))}
+          enCours={Boolean(attentes[cleDe(ouverte)])}
+          onFermer={() => {
+            refermer()
+            if (chemin) navigate('/approbations', { replace: true })
+          }}
+          onApprouver={(d) => decider(d, 'approuver')}
+          onRefuser={(d) => decider(d, 'refuser')}
+          onComplement={(d) => setComplement({ item: d, motif: '', ...MOTIF_COMPLEMENT })}
+        />
+      )}
+
+      <MotifDialog
+        etat={complement}
+        onChange={(v) => setComplement((st) => (st ? { ...st, motif: v } : st))}
+        onAnnuler={() => setComplement(null)}
+        onConfirmer={demanderComplement}
+        submitting={envoiComplement}
+      />
+
       {aConfirmer && (
         <ConfirmationApprobation
           items={aConfirmer.items}
+          retour={ouverte ? 'Revenir à la fiche' : undefined}
           onAnnuler={() => setAConfirmer(null)}
           onConfirmer={() => {
             const { items: confirmees } = aConfirmer

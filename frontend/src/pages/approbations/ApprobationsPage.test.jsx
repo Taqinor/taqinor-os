@@ -66,6 +66,8 @@ vi.mock('../../api/reportingApi', () => ({
       data: { resultats: [{ source: 'automation', id: 1, ok: true }] },
     })),
     approuverEnQuittant: vi.fn(() => Promise.resolve()),
+    ficheApprobation: vi.fn(() => Promise.reject({ response: { status: 404 } })),
+    complementApprobation: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -244,18 +246,29 @@ describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/
     expect(lien?.component).toBe(base.component)
   })
 
-  it('pré-règle le filtre « Source » sur la source du chemin', async () => {
+  it('le chemin ouvre la fiche de la demande, sans filtrer la file', async () => {
     reportingApi.approbationsEnAttente.mockClear()
-    renderAt('/approbations/workflow/12', chemin)
+    renderAt('/approbations/installations/7', chemin)
+    const fiche = await screen.findByRole('dialog')
+    await waitFor(() => expect(fiche).toHaveTextContent('Réquisition R-007'))
+    expect(reportingApi.ficheApprobation).toHaveBeenCalledWith('installations', 7)
+    expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ trier: 'urgence' })
+    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« ?source= » pré-règle toujours le filtre « Source »', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations?source=workflow')
     await waitFor(() => expect(reportingApi.approbationsEnAttente)
       .toHaveBeenCalledWith({ source: 'workflow', trier: 'urgence' }))
   })
 
-  it('source inconnue : boîte non filtrée', async () => {
-    reportingApi.approbationsEnAttente.mockClear()
-    renderAt('/approbations/inconnue/12', chemin)
-    await waitFor(() => expect(reportingApi.approbationsEnAttente)
-      .toHaveBeenCalledWith({ trier: 'urgence' }))
+  it('demande invisible pour ce compte : le dit, sans bouton', async () => {
+    renderAt('/approbations/workflow/12', chemin)
+    const fiche = await screen.findByRole('dialog')
+    await within(fiche).findByText('Cette demande n’est pas visible pour ce compte.')
+    expect(within(fiche).queryByRole('button', { name: /Approuver|Refuser/ })).toBeNull()
   })
 })
 
@@ -827,5 +840,91 @@ describe('reportingApi — L5 H8 envoi qui survit à la fermeture', () => {
     expect(url).toContain('/api/django/reporting/approbations-en-attente/decider/')
     expect(options).toMatchObject({ method: 'POST', keepalive: true, credentials: 'include' })
     expect(JSON.parse(options.body)).toEqual({ source: 'ged', id: 3, decision: 'approuver', motif: '' })
+  })
+})
+
+// L5 H10 / A17 — la fiche : tout ce qui sert à décider, boutons sous la main.
+describe('ApprobationsPage — L5 H10 la fiche', () => {
+  const parDefaut = reportingApi.approbationsEnAttente.getMockImplementation()
+  const ACHAT = { source: 'demande_libre', id: 9, libelle: 'Achat', demandeur: 'omar', montant: 1200 }
+  const FICHE = {
+    ...ACHAT,
+    complement_possible: true,
+    champs: [{ libelle: 'Fournisseur', valeur: 'Atlas' }],
+    message: 'Besoin avant lundi.',
+    pieces: [{ nom: 'devis.pdf', url: '/f/devis.pdf' }],
+    alertes: [],
+    historique: [{ quand: '2026-12-30T10:00:00Z', texte: 'Envoyée' }],
+    lien: '/achats/9',
+  }
+
+  async function ouvrir(ligne = ACHAT, fiche = FICHE) {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve(
+      { data: { items: [ligne], total: 1 } }))
+    reportingApi.ficheApprobation.mockResolvedValueOnce({ data: fiche })
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('button', { name: ligne.libelle }))
+    return screen.findByRole('dialog')
+  }
+
+  beforeEach(() => vi.clearAllMocks())
+  afterEach(() => {
+    vi.useRealTimers()
+    reportingApi.approbationsEnAttente.mockImplementation(parDefaut)
+  })
+
+  it('champs, alertes, message, pièce, historique, origine et boutons', async () => {
+    const boite = await ouvrir()
+    await within(boite).findByText('Fournisseur')
+    for (const texte of ['Atlas', 'Aucune alerte', 'Envoyée']) {
+      expect(boite).toHaveTextContent(texte)
+    }
+    expect(boite).toHaveTextContent('Besoin avant lundi.')
+    expect(within(boite).getByRole('link', { name: /devis\.pdf/ })).toHaveAttribute('href', '/f/devis.pdf')
+    expect(within(boite).getByRole('link', { name: 'Voir l’écran d’origine' })).toHaveAttribute('href', '/achats/9')
+    for (const nom of ['Approuver', 'Refuser', 'Demander un complément']) {
+      expect(within(boite).getByRole('button', { name: nom })).toHaveClass('max-md:min-h-12')
+    }
+  })
+
+  it('« Demander un complément » envoie le motif', async () => {
+    const boite = await ouvrir()
+    await userEvent.click(await within(boite).findByRole('button', { name: 'Demander un complément' }))
+    await userEvent.type(screen.getByLabelText('Motif du complément demandé'), 'Quel modèle ?')
+    await userEvent.click(screen.getByRole('button', { name: 'Demander le complément' }))
+    await waitFor(() => expect(reportingApi.complementApprobation).toHaveBeenCalledWith(9, 'Quel modèle ?'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('« Approuver » depuis la fiche : même délai d’annulation', async () => {
+    const boite = await ouvrir()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    fireEvent.click(within(boite).getByRole('button', { name: 'Approuver' }))
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus()
+    expect(reportingApi.deciderApprobation).not.toHaveBeenCalled()
+    await act(() => vi.advanceTimersByTimeAsync(7100))
+    expect(reportingApi.deciderApprobation).toHaveBeenCalledWith('demande_libre', 9, 'approuver', '')
+  })
+
+  it('sans le droit de décider : la raison, aucun bouton', async () => {
+    const bloquee = { ...ACHAT, peut_decider: false, motif_blocage: 'Réservé à Reda.' }
+    const boite = await ouvrir(bloquee, { ...FICHE, ...bloquee })
+    await within(boite).findByText('Réservé à Reda.')
+    expect(within(boite).queryByRole('button', { name: /Approuver|Refuser|complément/ })).toBeNull()
+  })
+
+  it('ancien serveur (pas de fiche) : la ligne suffit, sans erreur', async () => {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve(
+      { data: { items: [ACHAT], total: 1 } }))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('button', { name: 'Achat' }))
+    const boite = await screen.findByRole('dialog')
+    await waitFor(() => expect(reportingApi.ficheApprobation).toHaveBeenCalled())
+    expect(boite).toHaveTextContent('omar')
+    expect(boite).not.toHaveTextContent('pas visible')
+    expect(boite).not.toHaveTextContent('Aucune alerte')
+    expect(within(boite).getByRole('button', { name: 'Approuver' })).toBeInTheDocument()
   })
 })

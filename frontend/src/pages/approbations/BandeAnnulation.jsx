@@ -27,7 +27,7 @@ export default function BandeAnnulation({ r, attente, onAnnuler }) {
           <>
             <Button
               type="button" size="sm" variant="outline" className={CIBLE_TELEPHONE}
-              autoFocus onClick={() => onAnnuler(cleDe(r))}
+              autoFocus data-annuler onClick={() => onAnnuler(cleDe(r))}
             >
               Annuler
             </Button>
