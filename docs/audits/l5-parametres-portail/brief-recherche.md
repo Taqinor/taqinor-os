@@ -77,6 +77,39 @@ pièce en quelques secondes.
    fait qu'on retrouve ou qu'on perd une pièce, les contournements (messagerie, dossiers partagés), pourquoi un outil est
    abandonné.
 
+## Sous-questions — module Notifications (ajouté par le fondateur le 01/01/2027)
+Le module (`backend/django_core/apps/notifications`, deux fichiers d'écran) décide ce qui arrive à chaque personne et
+quand, pour tous les modules de l'ERP : cloche dans l'application, e-mail, push, messagerie. Qui s'en sert : toute
+l'équipe, toute la journée, au bureau et au téléphone ; jamais eu de L5.
+1. `N-fonctions` : comment les meilleurs outils de travail décident-ils quoi notifier, à qui, par quel canal et quand
+   (boîte de réception, regroupement, résumé, silence, rappel, préférences par personne et par type) ? 2 à 4 en profondeur.
+2. `N-facilite-beaute` : qu'est-ce qui rend un centre de notifications et ses réglages faciles et beaux, au bureau et au
+   téléphone ? Écrans de référence NOMMÉS, études chiffrées sur la fatigue et l'interruption, guides de systèmes de design.
+3. `N-voix` : que disent les équipes des notifications de leurs outils de travail ? Ce qui est lu, ignoré, coupé ; ce qui a
+   fait rater une chose importante ; les contournements.
+
+## Sous-questions — module Tâches et agenda (ajouté par le fondateur le 01/01/2027)
+Le module (`backend/django_core/apps/taches`, `frontend/src/features/taches`, `frontend/src/pages/taches`) tient les tâches
+et l'agenda personnels de chacun. Il a eu des tours de revue L4 en novembre 2026 (PR #1481), jamais de L5. Décisions déjà
+prises par le fondateur, à lire avant de chercher : `docs/claude-memory/taches-decisions-fondateur.md`.
+1. `T-fonctions` : qu'offrent les meilleurs gestionnaires de tâches et d'agenda, généralistes et intégrés à un logiciel de
+   gestion (saisie, échéances, récurrence, rappels, vue jour et semaine, lien avec les fiches, délégation) ? 2 à 4 en profondeur.
+2. `T-facilite-beaute` : qu'est-ce qui rend la saisie et le suivi d'une tâche rapides et beaux, au clavier et au téléphone ?
+   Écrans de référence NOMMÉS, études chiffrées.
+3. `T-voix` : que disent les petites équipes de leurs outils de tâches ? Pourquoi une liste est tenue ou abandonnée, ce qui
+   fait qu'on y revient chaque matin, les contournements (papier, messagerie, agenda du téléphone).
+
+## Sous-questions — module Rôles et connexion (ajouté par le fondateur le 01/01/2027)
+Le module (`backend/django_core/apps/roles`, `apps/authentication`, quatre fichiers d'écran) tient la connexion, les
+comptes, les rôles et les droits. Surface de sécurité. Mesuré en production : la moitié des changements de réglages de
+l'ERP porte sur les rôles (66 sur 133).
+1. `R-fonctions` : comment les meilleurs logiciels de gestion pour petites équipes présentent-ils rôles, droits,
+   invitation, connexion, double authentification, sessions et récupération de compte ? 2 à 4 en profondeur.
+2. `R-facilite-beaute` : qu'est-ce qui rend un écran de connexion et un éditeur de rôles faciles, sûrs et beaux ? Écrans de
+   référence NOMMÉS, études chiffrées, recommandations publiées (OWASP, NIST, guides de systèmes de design).
+3. `R-voix` : que disent les administrateurs et les employés de petites entreprises de la gestion des accès ? Ce qui bloque
+   quelqu'un le matin, ce qui fait donner trop de droits, les contournements (compte partagé, mot de passe noté).
+
 ## Ce que la session écrit (dans `docs/audits/l5-parametres-portail/recherche/`)
 - Un fichier par lane et par tour : `<module>-T<n>-<lane>.md` avec `## Sources ouvertes`, `## Sources refusées`,
   `## Points de donnée` (n° | axe F / S / B | produit | ce qui est dit | rôle de l'auteur | URL | date | page lue ou résumé),
