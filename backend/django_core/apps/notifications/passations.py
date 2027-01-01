@@ -4,8 +4,15 @@ NT-01 : un ticket SAV change de technicien responsable → la personne à qui on
 le confie reçoit ``sav_ticket_assigne``. Branché DEPUIS notifications (comme
 ``signals.py``) : ``apps/sav`` n'est jamais modifié, et tous ses chemins
 d'affectation (fiche, action groupée, service) passent par ``save()``.
+
+NT-03 : un collègue cité (« @identifiant ») dans une note de lead est prévenu.
+Il ne l'est que s'il peut OUVRIR ce lead (``_peut_ouvrir_lead``) ; la
+saisie ne propose que ces collègues-là.
+
+Best-effort partout : une panne ici n'empêche jamais l'enregistrement.
 """
 import logging
+import re
 
 from django.db.models.signals import post_save, pre_save
 
@@ -15,6 +22,9 @@ from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
 
+#: « @identifiant » en début de mot : l'arobase d'une adresse de courriel
+#: (« client@exemple.ma ») n'est pas une citation.
+_CITATION = re.compile(r'(?<![\w.+@-])@(\w[\w.+-]*)')
 _ANCIEN_TECHNICIEN = '_notif_ancien_technicien_id'
 
 
@@ -55,10 +65,64 @@ def ticket_confie(sender, instance, created, **kwargs):
                          instance.pk)
 
 
+def personnes_citees(texte, company):
+    """NT-03 — les comptes internes ACTIFS de ``company`` cités dans ``texte``.
+    La ponctuation qui suit le nom (« @sara. ») n'en fait pas partie."""
+    from django.db.models import Q
+
+    from .selectors import utilisateurs_internes_actifs
+
+    noms = set()
+    for brut in _CITATION.findall(texte or ''):
+        noms.update({brut, brut.rstrip('.+-')})
+    if not noms or company is None:
+        return []
+    filtre = Q()
+    for nom in noms:
+        filtre |= Q(username__iexact=nom)
+    return list(utilisateurs_internes_actifs(company).filter(filtre))
+
+
+def _peut_ouvrir_lead(user, lead_id, company):
+    """Le droit de lire le CRM ET ce lead dans la portée de son rôle."""
+    from apps.crm.selectors import leads_visibles
+    from core.permissions import _user_has_or_legacy
+    return _user_has_or_legacy(user, 'crm_voir') and leads_visibles(
+        user, company).filter(pk=lead_id).exists()
+
+
+def note_lead_citations(sender, instance, created, **kwargs):
+    """NT-03 — prévient chaque collègue cité dans une note de lead."""
+    if (not created or instance.kind != sender.Kind.NOTE
+            or not instance.user_id or '@' not in (instance.body or '')):
+        return
+    try:
+        from core.texte_libre import extrait, sans_montant
+
+        auteur = instance.user
+        for cite in personnes_citees(instance.body, instance.company):
+            if cite.pk == auteur.pk or not _peut_ouvrir_lead(
+                    cite, instance.lead_id, instance.company):
+                continue
+            notify(
+                cite, EventType.CHAT_MENTION,
+                f'{auteur.get_full_name() or auteur.username} vous a cité '
+                f'— {instance.lead.nom or "lead"}',
+                # Masqué pour le DESTINATAIRE avant la coupe (montants).
+                body=extrait(sans_montant(instance.body, user=cite), 200),
+                link=f'/crm/leads?lead={instance.lead_id}',
+                company=instance.company)
+    except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
+        logger.exception('NT-03 : citation non notifiée (note %s)', instance.pk)
+
+
 def connect():
     """Branche les récepteurs (appelé par ``signals.connect``)."""
+    from apps.crm.models import LeadActivity
     from apps.sav.models import Ticket
     pre_save.connect(ticket_pre_save, sender=Ticket,
                      dispatch_uid='notifications_ticket_confie_pre')
     post_save.connect(ticket_confie, sender=Ticket,
                       dispatch_uid='notifications_ticket_confie')
+    post_save.connect(note_lead_citations, sender=LeadActivity,
+                      dispatch_uid='notifications_note_lead_citations')

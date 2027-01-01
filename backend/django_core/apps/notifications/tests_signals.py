@@ -315,3 +315,42 @@ class TicketConfieTests(SoclePassations):
         self.ticket.description = 'autre chose'
         self.ticket.save()
         self.assertFalse(Notification.objects.exists())
+
+
+class CitationNoteLeadTests(SoclePassations):
+    """NT-03 — être cité dans une note de lead prévient la personne."""
+
+    def setUp(self):
+        super().setUp()
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Lead NT', owner=self.collegue)
+        Notification.objects.all().delete()
+
+    def noter(self, body):
+        rep = self.api(self.auteur).post(
+            f'/api/django/crm/leads/{self.lead.pk}/noter/', {'body': body},
+            format='json')
+        self.assertEqual(rep.status_code, 201, rep.content)
+
+    def test_le_collegue_cite_recoit_une_ligne(self):
+        self.noter('Peux-tu rappeler ce client, @nt-collegue.')
+        notif = self.recues(self.collegue, EventType.CHAT_MENTION).get()
+        self.assertEqual(notif.link, f'/crm/leads?lead={self.lead.pk}')
+        self.assertIn('Lead NT', notif.title)
+        self.assertFalse(self.recues(self.tiers).exists())
+
+    def test_ni_soi_meme_ni_une_adresse_de_courriel(self):
+        self.noter('@nt-auteur écrire à contact@nt-collegue')
+        self.assertFalse(Notification.objects.filter(
+            event_type=EventType.CHAT_MENTION).exists())
+
+    def test_qui_ne_peut_pas_ouvrir_le_lead_n_est_ni_cite_ni_propose(self):
+        sans_crm = self.compte_role('nt-sanscrm', ['stock_voir'])
+        self.noter('Voir avec @nt-sanscrm')
+        self.assertFalse(self.recues(sans_crm).exists())
+        rep = self.api(self.auteur).get(
+            '/api/django/crm/assignable-users/',
+            {'permission': 'crm_voir', 'lead': self.lead.pk})
+        noms = {ligne['username'] for ligne in rep.data}
+        self.assertIn('nt-collegue', noms)
+        self.assertNotIn('nt-sanscrm', noms)
