@@ -287,7 +287,8 @@ class PointsEntretienTest(TestCase):
     def test_precedente_feuille_completee_du_meme_chantier(self):
         self.assertIsNone(self.api.get(self.url).data['precedente'])
         self._patch(complete=True, valeurs={
-            'debit': {'etat': 'bon'}, 'cables': {'etat': 'bon'}, 'debit_m3': 14})
+            'debit': {'etat': 'bon', 'note': 'vu avec le gardien'},
+            'cables': {'etat': 'bon'}, 'debit_m3': 14})
         suivant = self._url(self._ticket('SAV-PTS-3'))
         resp = self.api.post(suivant, {'modele_id': self.modele.pk}, format='json')
         precedente = resp.data['precedente']

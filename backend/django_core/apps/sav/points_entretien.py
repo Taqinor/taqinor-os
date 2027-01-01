@@ -175,6 +175,14 @@ def valeur_imprimee(champ, valeur, lire):
     return f'{libelle} : {", ".join(details)}' if details else libelle
 
 
+def _comparable(valeur):
+    """État et mesure seulement : la note et la photo d'une autre visite
+    restent sur son ticket, que ``user`` n'ouvre peut-être pas."""
+    if not isinstance(valeur, dict):
+        return valeur
+    return {k: v for k, v in valeur.items() if k in ('etat', 'mesure')}
+
+
 def precedente(feuille, user=None):
     """Points et mesures de la dernière feuille complétée du même chantier et
     du même modèle (avant celle-ci), tels que ``user`` les lit ; ``None``
@@ -196,5 +204,5 @@ def precedente(feuille, user=None):
     return {
         'complete_le': serializers.DateTimeField().to_representation(avant.complete_le),
         'valeurs': textes_reserves.valeurs_lues(
-            avant, {k: v for k, v in avant.valeurs.items() if k in compares}, user),
+            avant, {k: _comparable(v) for k, v in avant.valeurs.items() if k in compares}, user),
     }
