@@ -33,6 +33,8 @@ const parametresApi = {
   getEmailTemplates: () => api.get('/parametres/email-templates/effective/'),
   saveEmailTemplates: (templates) =>
     api.put('/parametres/email-templates/bulk/', { templates }),
+  // TP-57 — aperçu rendu par le serveur, sans rien enregistrer.
+  apercuEmail: (texte) => api.post('/parametres/email-templates/apercu/', texte),
   // TP-47 — ce que l'application envoie d'elle-même aux clients (lecture).
   getEnvoisClients: () => api.get('/parametres/envois-clients/'),
   // D2/N60/N67/N26/N59 — modèles de documents éditables (textes du devis).

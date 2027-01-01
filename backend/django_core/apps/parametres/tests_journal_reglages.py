@@ -44,6 +44,7 @@ BASE_FACTURATION = '/api/django/facturation/'
 #: Écritures SANS trace, chacune avec sa raison (jamais une exception muette).
 SANS_TRACE = {
     ('post', 'tarification/roi/'): "calcul à l'écran, aucun réglage écrit",
+    ('post', 'email-templates/apercu/'): "aperçu à l'écran, aucun réglage écrit",
 }
 
 #: Vues à liste de champs tracés : sérialiseur → champs qu'elles tracent.

@@ -36,6 +36,7 @@ from .requetes_strictes import (
     EmailTemplatesBulkRequestSerializer, valider_corps,
 )
 from .serializers_email import CHAMPS_TEXTE, CHAMPS_TRADUITS, EmailTemplateSerializer
+from .views_apercu_emails import ApercuEmailsMixin
 from .views_common import SettingsAuditedMixin
 
 READ_ACTIONS = ['list', 'retrieve', 'effective']
@@ -91,7 +92,7 @@ def effective_email_templates(company):
     return out
 
 
-class EmailTemplateViewSet(SettingsAuditedMixin, TenantMixin,
+class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
                            viewsets.ModelViewSet):
     """Modèles d'e-mail éditables (FG17).
 

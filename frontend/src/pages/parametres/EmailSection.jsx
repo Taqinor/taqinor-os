@@ -14,6 +14,7 @@ import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
 import useBrouillonGarde from './useBrouillonGarde'
+import EmailApercu from './EmailApercu'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -219,6 +220,7 @@ export default function EmailSection() {
                   <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
                 </Button>
               </div>
+              <EmailApercu modele={t} />
             </div>
           ))}
           {templates.length === 0 && (

@@ -106,6 +106,8 @@ GESTES_DIRECTS = {
         {'cle': _STATUT, 'libelle': 'Essai'}]},
     ('put', 'email-templates/bulk/'): {'templates': [
         {'cle': 'envoi_devis', 'sujet': 'Essai', 'corps': 'Bonjour'}]},
+    ('post', 'email-templates/apercu/'): {
+        'cle': 'envoi_devis', 'sujet': 'Essai', 'corps': 'Bonjour'},
     ('put', 'traductions/bulk/'): {'items': [
         {'locale': 'en', 'key': 'essai.tp07', 'value': 'Trial'}]},
     ('post', 'onboarding-localisation/'): {
