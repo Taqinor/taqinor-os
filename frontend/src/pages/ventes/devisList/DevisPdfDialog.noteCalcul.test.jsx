@@ -36,6 +36,7 @@ vi.mock('../../../api/uxviewsApi', async () =>
   (await import('../../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
 
 import DevisList from '../DevisList'
+import { choisir } from '../devisList.testHelpers.jsx'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 
 afterEach(() => { cleanup(); recus.length = 0; profilServi.courant = null })
@@ -69,7 +70,7 @@ function rendrePage() {
 
 async function ouvrir(reference) {
   const ligne = screen.getByText(reference).closest('tr')
-  fireEvent.click(within(ligne).getByTitle('Générer le PDF (choix du format)'))
+  await choisir(ligne, 'Voir le PDF')
   return screen.findByRole('dialog')
 }
 

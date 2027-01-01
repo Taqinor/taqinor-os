@@ -12,8 +12,8 @@ import { lireSourcesDevisList } from './devisList/lireSources.mjs'
 // SPL203 — DevisList.jsx + devisList/*.{js,jsx} (le code suit ses déplacements).
 const SRC = lireSourcesDevisList()
 
-test('ZSAL8 : le menu « ⋯ » propose « Bon de commande (PDF) » quand un BC existe', () => {
-  assert.match(SRC, /d\.bon_commande_etat\?\.exists &&\s*\(\s*<DropdownMenuItem onSelect={\(\) => handleBonCommandePdf\(d\)}>\s*Bon de commande \(PDF\)/)
+test('ZSAL8 : le menu « ••• » propose « Bon de commande en PDF » quand un BC existe', () => {
+  assert.match(SRC, /d\.bon_commande_etat\?\.exists && \{ cle: 'bc-pdf', libelle: 'Bon de commande en PDF',[^\n]*faire: \(\) => ctx\.handleBonCommandePdf\(d\)/)
 })
 
 test('ZSAL8 : handleBonCommandePdf appelle ventesApi.getBonCommandePdf avec l\'id du BC', () => {

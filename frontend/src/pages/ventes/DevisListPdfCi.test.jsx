@@ -9,7 +9,7 @@
    Run : npx vitest run src/pages/ventes/DevisListPdfCi.test.jsx
 */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, within, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, within, cleanup } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -20,6 +20,7 @@ vi.mock('../../api/crmApi', async (orig) => (await import('../../test/fixtures/d
 vi.mock('../../api/uxviewsApi', async () => (await import('../../test/fixtures/devisListMocks.js')).uxviewsApiMock())
 
 import DevisList from './DevisList'
+import { choisir } from './devisList.testHelpers.jsx'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { libelleFormatComplet } from './devisList/devisListHelpers.js'
 
@@ -48,7 +49,7 @@ async function ouvrirDialogue(devis) {
   )
   render(arbre)
   const rangee = screen.getByText(devis.reference).closest('tr')
-  fireEvent.click(within(rangee).getByTitle('Générer le PDF (choix du format)'))
+  await choisir(rangee, 'Voir le PDF')
   return screen.findByRole('dialog')
 }
 

@@ -30,12 +30,8 @@ test('VX79 : le lien interne est DISTINCT du lien public de proposition (règle 
 })
 
 test('VX79 : une action de ligne déclenche copierLienInterne', () => {
-  // VX20 a replié « Lien interne » dans le menu « ⋯ » (DropdownMenuItem
-  // `onSelect`) au lieu d'un bouton direct `onClick` — le handler est le même.
-  assert.match(SRC, /onSelect=\{\(\) => copierLienInterne\(d\)\}/)
-  // Le handler transite par le sac de contexte de la ligne (rowCtx + destructure).
-  const occurrences = (SRC.match(/copierLienInterne/g) || []).length
-  assert.ok(occurrences >= 4, `attendu >=4 occurrences, trouvé ${occurrences}`)
+  // Lot 8 — l'entrée « Lien pour un collègue » du menu, à tout statut (aucune condition devant elle).
+  assert.match(SRC, /\n\s*\{ cle: 'lien-equipe', libelle: 'Lien pour un collègue',[^\n]*faire: \(\) => ctx\.copierLienInterne\(d\)/)
 })
 
 test('VX79 : ?devis=<pk> introuvable → EmptyState inline (pas de page blanche)', () => {
