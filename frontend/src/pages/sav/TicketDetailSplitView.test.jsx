@@ -359,6 +359,14 @@ describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () 
       .toBeLessThan(savApi.planifierTicket.mock.invocationCallOrder[0])
   }, 60000)
 
+  it("l'appareil déjà lié se lit même si la liste du chantier n'arrive pas", async () => {
+    savApi.getEquipements.mockImplementationOnce(() => new Promise(() => {}))
+    rendre({ ...sansChantier, installation: 12, equipement: 9,
+      equipement_produit: 'Onduleur 5 kW', equipement_serie: 'SN-9' })
+    expect(await screen.findByRole('combobox', { name: /Équipement/ }))
+      .toHaveTextContent('Onduleur 5 kW — SN-9')
+  })
+
   it("changer de chantier retire l'équipement de l'ancien", async () => {
     const user = userEvent.setup()
     servirChantiers()

@@ -135,6 +135,16 @@ export function SectionTicket({
   )
 }
 
+// L'appareil déjà lié se lit tout de suite, même si la liste du chantier tarde
+// ou échoue : jamais un champ vide sur un ticket qui a un équipement.
+function avecAppareilLie(equipements, current, choisi) {
+  const lie = current.equipement
+  if (!lie || String(choisi) !== String(lie) || equipements.some((e) => String(e.id) === String(lie))) {
+    return equipements
+  }
+  return [{ id: lie, produit_nom: current.equipement_produit, numero_serie: current.equipement_serie }, ...equipements]
+}
+
 /** XS-B4 — client, chantier, équipement et garantie, juste sous la décision. */
 export function SectionContexte({
   current, fields, set, chantiers, equipements, equipScannerOpen, setEquipScannerOpen,
@@ -162,7 +172,7 @@ export function SectionContexte({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none">— Aucun —</SelectItem>
-                <OptionsEquipement equipements={equipements} />
+                <OptionsEquipement equipements={avecAppareilLie(equipements, current, fields.equipement)} />
               </SelectContent>
             </Select>
             {/* NTMOB15 — scan QR/n° de série au lieu d'une recherche manuelle. */}
