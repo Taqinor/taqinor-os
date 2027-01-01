@@ -89,6 +89,7 @@ function Contenu({ donnees, comparer, liens, onOuvrir, onMoisDernier }) {
 
 export default function RegardMatinPage() {
   const reglages = useReglages()
+  // parametres-requete: du, au, comparer (bâtis par useReglages)
   const { data, loading, error, recharger } = useChargementRapport(reportingApi.regardMatin, reglages.params)
   const liens = useLiens()
   const [volet, setVolet] = useState(null)

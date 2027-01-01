@@ -514,8 +514,12 @@
     badges:inconnu, count:nombre, tuiles:inconnu
 - frontend/src/api/reportingApi.js :: kpiP2p -> /api/django/reporting/p2p/kpi
     budgets_departement:liste, conformite_fournisseur_moyenne:inconnu, debut:inconnu, delai_demande_bcf_jours:inconnu, fin:inconnu, taux_conversion_pct:inconnu
+- frontend/src/api/reportingApi.js :: mesChiffres -> /api/django/reporting/mes-chiffres
+    absents:liste, calcule_le:inconnu, chiffres:inconnu, commerciaux:inconnu, comparaison:inconnu, objectif:inconnu, periode:inconnu, personne:objet, relances:inconnu
 - frontend/src/api/reportingApi.js :: rafraichirClasseur -> /api/django/reporting/classeurs/<>/rafraichir
     cellules:inconnu
+- frontend/src/api/reportingApi.js :: regardMatin -> /api/django/reporting/regard-du-matin
+    a_traiter:objet, absents:liste, aujourdhui:texte, calcule_le:inconnu, chiffres:inconnu, comparaison:inconnu, encaisse_cumule:inconnu, periode:inconnu, portee:inconnu, qui_relancer:inconnu, tranches:inconnu
 - frontend/src/api/reportingApi.js :: regenererCalendarSubscription -> /api/django/reporting/calendar/subscription
     token:inconnu, url:inconnu
 - frontend/src/api/reportingApi.js :: savTauxAttache -> /api/django/reporting/insights/sav-taux-attache

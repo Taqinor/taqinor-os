@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4361}
+counts: {paths: 5581, operations: 8469, components: 4403}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2903,8 +2903,12 @@ operations:
 - patch /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_partial_update
 - put /api/django/reporting/kpi-alertes/{id}/ -> django_reporting_kpi_alertes_update
 - get /api/django/reporting/kpi-onboarding-interne/ -> django_reporting_kpi_onboarding_interne_retrieve
+- get /api/django/reporting/mes-chiffres/ -> django_reporting_mes_chiffres_retrieve
+- get /api/django/reporting/mes-chiffres/detail/ -> django_reporting_mes_chiffres_detail_retrieve
 - get /api/django/reporting/notifications/ -> django_reporting_notifications_retrieve
 - get /api/django/reporting/p2p/kpi/ -> django_reporting_p2p_kpi_retrieve
+- get /api/django/reporting/paquet-comptable/ -> django_reporting_paquet_comptable_retrieve
+- get /api/django/reporting/paquet-comptable/fichier/ -> django_reporting_paquet_comptable_fichier_retrieve
 - get /api/django/reporting/pipeline/ -> django_reporting_pipeline_retrieve
 - get /api/django/reporting/pipeline/velocity/ -> django_reporting_pipeline_velocity_retrieve
 - get /api/django/reporting/probabilites-etape/ -> django_reporting_probabilites_etape_retrieve
@@ -2919,6 +2923,8 @@ operations:
 - post /api/django/reporting/rapport-definitions/{id}/executer/ -> django_reporting_rapport_definitions_executer_create
 - get /api/django/reporting/rapport-definitions/{id}/export/ -> django_reporting_rapport_definitions_export_retrieve
 - get /api/django/reporting/rapports-partages/{token}/ -> django_reporting_rapports_partages_retrieve
+- get /api/django/reporting/regard-du-matin/ -> django_reporting_regard_du_matin_retrieve
+- get /api/django/reporting/regard-du-matin/detail/ -> django_reporting_regard_du_matin_detail_retrieve
 - get /api/django/reporting/reports/chantier/ -> django_reporting_reports_chantier_retrieve
 - get /api/django/reporting/reports/field/ -> django_reporting_reports_field_retrieve
 - get /api/django/reporting/reports/kpi-federes/ -> django_reporting_reports_kpi_federes_retrieve
@@ -7133,8 +7139,12 @@ operations:
 - patch /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_partial_update
 - put /api/v1/reporting/kpi-alertes/{id}/ -> v1_reporting_kpi_alertes_update
 - get /api/v1/reporting/kpi-onboarding-interne/ -> v1_reporting_kpi_onboarding_interne_retrieve
+- get /api/v1/reporting/mes-chiffres/ -> v1_reporting_mes_chiffres_retrieve
+- get /api/v1/reporting/mes-chiffres/detail/ -> v1_reporting_mes_chiffres_detail_retrieve
 - get /api/v1/reporting/notifications/ -> v1_reporting_notifications_retrieve
 - get /api/v1/reporting/p2p/kpi/ -> v1_reporting_p2p_kpi_retrieve
+- get /api/v1/reporting/paquet-comptable/ -> v1_reporting_paquet_comptable_retrieve
+- get /api/v1/reporting/paquet-comptable/fichier/ -> v1_reporting_paquet_comptable_fichier_retrieve
 - get /api/v1/reporting/pipeline/ -> v1_reporting_pipeline_retrieve
 - get /api/v1/reporting/pipeline/velocity/ -> v1_reporting_pipeline_velocity_retrieve
 - get /api/v1/reporting/probabilites-etape/ -> v1_reporting_probabilites_etape_retrieve
@@ -7149,6 +7159,8 @@ operations:
 - post /api/v1/reporting/rapport-definitions/{id}/executer/ -> v1_reporting_rapport_definitions_executer_create
 - get /api/v1/reporting/rapport-definitions/{id}/export/ -> v1_reporting_rapport_definitions_export_retrieve
 - get /api/v1/reporting/rapports-partages/{token}/ -> v1_reporting_rapports_partages_retrieve
+- get /api/v1/reporting/regard-du-matin/ -> v1_reporting_regard_du_matin_retrieve
+- get /api/v1/reporting/regard-du-matin/detail/ -> v1_reporting_regard_du_matin_detail_retrieve
 - get /api/v1/reporting/reports/chantier/ -> v1_reporting_reports_chantier_retrieve
 - get /api/v1/reporting/reports/field/ -> v1_reporting_reports_field_retrieve
 - get /api/v1/reporting/reports/kpi-federes/ -> v1_reporting_reports_kpi_federes_retrieve
@@ -9058,9 +9070,15 @@ query_params:
   get /api/django/reporting/insights/sav-tickets-pivot/: columns export rows sortie
   get /api/django/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/django/reporting/kpi-alertes/: ordering page page_size search
+  get /api/django/reporting/mes-chiffres/: au commercial comparer du
+  get /api/django/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/django/reporting/paquet-comptable/: mois
+  get /api/django/reporting/paquet-comptable/fichier/: mois
   get /api/django/reporting/problemes/resume/: jours tri
   get /api/django/reporting/rapport-definitions/: ordering page page_size search
   get /api/django/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/django/reporting/regard-du-matin/: au comparer du
+  get /api/django/reporting/regard-du-matin/detail/: au chiffre comparer du
   get /api/django/reporting/reports/chantier/: fenetre_jours from to
   get /api/django/reporting/reports/field/: equipe export from sortie technicien to
   get /api/django/reporting/reports/kpi-federes/: vue
@@ -9939,9 +9957,15 @@ query_params:
   get /api/v1/reporting/insights/sav-tickets-pivot/: columns export rows sortie
   get /api/v1/reporting/insights/technicien-scorecard/: export from sortie technicien to
   get /api/v1/reporting/kpi-alertes/: ordering page page_size search
+  get /api/v1/reporting/mes-chiffres/: au commercial comparer du
+  get /api/v1/reporting/mes-chiffres/detail/: au chiffre commercial comparer du
+  get /api/v1/reporting/paquet-comptable/: mois
+  get /api/v1/reporting/paquet-comptable/fichier/: mois
   get /api/v1/reporting/problemes/resume/: jours tri
   get /api/v1/reporting/rapport-definitions/: ordering page page_size search
   get /api/v1/reporting/rapport-definitions/{id}/export/: format sortie
+  get /api/v1/reporting/regard-du-matin/: au comparer du
+  get /api/v1/reporting/regard-du-matin/detail/: au chiffre comparer du
   get /api/v1/reporting/reports/chantier/: fenetre_jours from to
   get /api/v1/reporting/reports/field/: equipe export from sortie technicien to
   get /api/v1/reporting/reports/kpi-federes/: vue
@@ -10516,6 +10540,7 @@ components:
 - AssetTypeEnum
 - AssistantBudget
 - AssistantCaChiffre
+- AssistantCaChiffreBaseEnum
 - AssistantCaChiffreCleEnum
 - AssistantCaRefus
 - AssistantCaReponse
@@ -10588,7 +10613,6 @@ components:
 - BackupRunResume
 - BackupRunStatutEnum
 - BalanceAgeeLigne
-- BaseEnum
 - BatChimieEnum
 - BatterieSouhaiteeEnum
 - BcfAnnulerCorpsRequest
@@ -10931,6 +10955,8 @@ components:
 - ChecklistPhotoRequeteRequest
 - ChecklistTemplate
 - ChecklistTemplateRequest
+- ChiffreDetail
+- ChiffreDetailLigne
 - ChoisirKitRequeteRequest
 - ChoixEnum
 - ChoixPhotosRequeteRequest
@@ -12101,6 +12127,17 @@ components:
 - MesChantiersPortailLigne
 - MesChantiersPortailPhoto
 - MesChantiersPortailPhotos
+- MesChiffres
+- MesChiffresAbsent
+- MesChiffresAvant
+- MesChiffresChiffre
+- MesChiffresChiffreCleEnum
+- MesChiffresCommercial
+- MesChiffresComparaison
+- MesChiffresObjectif
+- MesChiffresPeriode
+- MesChiffresPersonne
+- MesChiffresRelances
 - MesCommissionsPortailLigne
 - MesCommissionsPortailReleve
 - MesCommissionsPortailTotaux
@@ -12706,6 +12743,11 @@ components:
 - PalierEnum
 - PalierPrixFournisseur
 - PalierPrixFournisseurRequest
+- PaquetComptable
+- PaquetComptableControle
+- PaquetComptablePiece
+- PaquetComptableRapprochement
+- PaquetComptableSansPdf
 - ParametrageRelanceClient
 - ParametrageRelanceClientModeEnum
 - ParametrageRelanceClientRequest
@@ -13107,6 +13149,9 @@ components:
 - PieceRetireeDestinationEnum
 - PieceRetireeOperationEnum
 - PilotageChantiersCycleTime
+- PilotageChantiersDelaiItem
+- PilotageChantiersDelaiPose
+- PilotageChantiersKwcSignes
 - PilotageChantiersParEquipe
 - PilotageChantiersParType
 - PilotageChantiersReport
@@ -13128,6 +13173,7 @@ components:
 - PlanChargementRequest
 - PlanChargementStatutEnum
 - PlanCommission
+- PlanCommissionBaseEnum
 - PlanCommissionRequest
 - PlanCommissionResoudreResponse
 - PlanComptageTournant
@@ -13477,6 +13523,26 @@ components:
 - RefusActe
 - RefusDemandeAchatRequeteRequest
 - RefusTransfertRequeteRequest
+- RegardMatin
+- RegardMatinATraiter
+- RegardMatinAbsent
+- RegardMatinApprobation
+- RegardMatinApprobations
+- RegardMatinAvant
+- RegardMatinChiffre
+- RegardMatinComparaison
+- RegardMatinCumule
+- RegardMatinCumuleAvant
+- RegardMatinCumulePeriode
+- RegardMatinEnRetard
+- RegardMatinExpirant
+- RegardMatinExpirants
+- RegardMatinPeriode
+- RegardMatinPorteeEnum
+- RegardMatinRelancer
+- RegardMatinRelancerLigne
+- RegardMatinRelances
+- RegardMatinTranche
 - Regime8221Enum
 - RegimeEquipesEnum
 - RegionAgricoleEnum
