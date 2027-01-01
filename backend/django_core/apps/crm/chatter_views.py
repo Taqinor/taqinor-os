@@ -4,6 +4,7 @@ journal d'appel, discussion WhatsApp ouverte, épingler et désépingler.
 Mixin hérité par ``views.LeadViewSet`` (URL, noms de route et droits
 inchangés) ; les droits effectifs restent posés par son ``get_permissions``.
 """
+from django.db import transaction
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.decorators import action
@@ -11,13 +12,17 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import HasPermissionOrLegacy, IsResponsableOrAdmin
+from core.conflit_etat import ConflitEtat
 
 from . import activity
 from . import schema_docs as sd
+from . import stages
 from .cadence_views import (
     DateRappelPubliee, MOTIF_HEURE_RAPPEL, _geste_atomique, rappel_saisi)
 from .exemple_prise_en_main import refuser_piece_exemple
-from .fiche_ecritures import journaliser_interaction
+from .fiche_ecritures import (
+    journaliser_interaction, refuser_perdu_dans_interaction,
+    refuser_relance_si_suivi_actif)
 from .models import LeadActivity
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, ID_MAXI, NOTER_REPERE, corps_objet,
@@ -162,7 +167,10 @@ class LeadChatterMixin:
                                                                     required=False),
                                     rappel_le=DateRappelPubliee(required=False, allow_blank=True),
                                     rappel_heure=serializers.RegexField(MOTIF_HEURE_RAPPEL, required=False,
-                                                                        allow_blank=True)),
+                                                                        allow_blank=True),
+                                    stage=serializers.ChoiceField(choices=stages.STAGES, required=False),
+                                    parc_raison=serializers.CharField(required=False),
+                                    relance_date=serializers.DateField(required=False, allow_null=True)),
                    responses={201: LeadActivitySerializer})
     @action(detail=True, methods=['post'], url_path='log-interaction',
             permission_classes=[IsResponsableOrAdmin])
@@ -173,6 +181,12 @@ class LeadChatterMixin:
           - kind : 'appel' | 'email'
           - body : texte libre (résumé de l'échange), facultatif
           - outcome : parmi les choix LeadActivity.OUTCOMES, facultatif
+
+        L5F-068, facultatifs, en UN envoi (un refus n'écrit rien du tout) :
+          - stage : la nouvelle étape, par le même chemin que la fiche
+            (``parc_raison`` obligatoire vers le Froid)
+          - relance_date : refusée (400) quand une relance est à faire
+        « Perdu » est refusé (400) : il a son geste sur la fiche.
 
         L'auteur et la société sont toujours pris côté serveur.
         """
@@ -208,11 +222,41 @@ class LeadChatterMixin:
         if refus:
             return Response(refus, status=status.HTTP_400_BAD_REQUEST)
         quand = quand if outcome == 'rappel' else None
-        act = journaliser_interaction(
-            lead, request.user, kind, body, outcome, quand)
+        refuser_perdu_dans_interaction(request.data)
+        suite = {c: request.data[c] for c in ('stage', 'relance_date')
+                 if c in request.data}
+        with transaction.atomic():
+            if 'relance_date' in suite:
+                refuser_relance_si_suivi_actif(lead)
+            act = journaliser_interaction(
+                lead, request.user, kind, body, outcome, quand)
+            if suite:
+                self._ecrire_suite_interaction(request, suite)
         return Response(LeadActivitySerializer(
             act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)
+
+    def _ecrire_suite_interaction(self, request, suite):
+        """L5F-068 — l'étape et la relance saisies avec l'interaction passent par
+        le chemin du PATCH de la fiche (``LeadSerializer`` puis
+        ``perform_update``) : mêmes refus, même historique, même plan de
+        relance. Appelée APRÈS l'écriture de l'interaction (un premier appel
+        compte comme le contact exigé par certaines raisons de Froid), dans sa
+        transaction : un refus annule aussi l'interaction."""
+        if 'parc_raison' in request.data:
+            suite = {**suite, 'parc_raison': request.data['parc_raison']}
+        # Relue : l'interaction a pu poser le premier contact.
+        serializer = self.get_serializer(
+            self.get_object(), data=suite, partial=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except ConflitEtat as refus:
+            if 'parc_raison' not in refus.detail:
+                raise
+            # La raison manque DANS ce corps : 400 sous le champ.
+            raise serializers.ValidationError(
+                {'parc_raison': refus.detail['parc_raison']}) from refus
+        self.perform_update(serializer)
 
     @extend_schema(request=sd.corps('CrmDiscussionOuverteRequest',
                                     modele=serializers.IntegerField(min_value=1, max_value=ID_MAXI)),
