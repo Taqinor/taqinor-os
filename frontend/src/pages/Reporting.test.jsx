@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -27,6 +27,8 @@ const monter = () => {
   const data = {
     kpis: { ca_paye: 5000, ca_attente: 700, nb_clients: 3, valeur_stock: 900 },
     ca_mensuel: [{ mois: 'Jan 2026', ca: 5000 }],
+    top_produits: [{ nom: 'Panneau', qte: 12 }],
+    statuts_factures: [{ name: 'Payée', value: 4, color: '#22c55e' }],
     creances: [{ client: 'X', nb_factures: 1, montant_total: 840, jours_retard_max: 0 }],
   }
   const store = configureStore({
@@ -57,5 +59,18 @@ describe('Reporting — unités, bases et en-têtes', () => {
     monter()
     expect(screen.getByRole('link', { name: 'Voir les seules factures en retard' }))
       .toHaveAttribute('href', '/ventes/factures?statut=en_retard')
+  })
+})
+
+describe('Reporting — tout graphique se lit en tableau', () => {
+  it.each([
+    ['CA mensuel', 'Jan 2026'],
+    ['Top 5 produits vendus', 'Panneau'],
+    ['Répartition des factures', 'Payée'],
+  ])('%s', (titre, cellule) => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: `${titre} : voir en tableau` }))
+    expect(within(screen.getByRole('table', { name: titre })).getByRole('cell', { name: cellule }))
+      .toBeInTheDocument()
   })
 })

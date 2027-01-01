@@ -59,3 +59,13 @@ describe('CohortsPage (WR8 — cohortes de leads)', () => {
     await waitFor(() => expect(reportingApi.cohorts.mock.calls.length).toBe(avant + 1))
   })
 })
+
+describe('CohortsPage — le graphique se lit en tableau', () => {
+  it('mêmes taux que le graphique', async () => {
+    renderPage(<CohortsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Taux de signature par cohorte : voir en tableau' }))
+    const tableau = screen.getByRole('table', { name: 'Taux de signature par cohorte' })
+    expect(tableau).toHaveTextContent('2026-05')
+    expect(tableau).toHaveTextContent(/60[,.]0/)
+  })
+})

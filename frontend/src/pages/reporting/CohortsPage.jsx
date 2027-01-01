@@ -4,6 +4,7 @@ import reportingApi from '../../api/reportingApi'
 import { DataTable, EmptyState, Segmented } from '../../ui'
 import { BarArrondie, ChartEmpty } from '../../ui/charts'
 import { formatNumber, formatPercent } from '../../lib/format'
+import VoirEnTableau from '../../features/reporting/socle/VoirEnTableau'
 import StateBlock from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
@@ -105,7 +106,17 @@ export default function CohortsPage() {
             </h3>
             <p className="mb-3 text-xs text-muted-foreground">{leadsCrees}</p>
             {chartData.length > 0
-              ? <BarArrondie data={chartData} height={240} name="Taux signature" tooltipFormat={(v) => formatPercent(v, { decimals: 1 })} />
+              ? (
+                <VoirEnTableau
+                  titre="Taux de signature par cohorte" rows={chartData}
+                  columns={[
+                    { key: 'label', header: 'Cohorte', cell: (c) => c.label },
+                    { key: 'value', header: 'Taux signature', align: 'right', cell: (c) => formatPercent(c.value, { decimals: 1 }) },
+                  ]}
+                >
+                  <BarArrondie data={chartData} height={240} name="Taux signature" tooltipFormat={(v) => formatPercent(v, { decimals: 1 })} />
+                </VoirEnTableau>
+              )
               : <ChartEmpty />}
           </div>
           <DataTable

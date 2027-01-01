@@ -88,3 +88,21 @@ describe('CommercialDashboard (VX29)', () => {
     await waitFor(() => expect(reportingApi.funnelVelocity.mock.calls.length).toBe(avant + 1))
   })
 })
+
+describe('CommercialDashboard — l’entonnoir se lit en tableau', () => {
+  it('étape, effectif et part', async () => {
+    reportingApi.commercialDashboard.mockResolvedValueOnce({
+      data: {
+        total_leads: 8, total_signes: 2, win_rate_pct: 25,
+        sales_velocity: { avg_days: null, sample_count: 0 },
+        funnel: [{ stage: 'a', label: 'Étape A', count: 8, conversion_pct: 100 }],
+        time_in_stage: [], leaderboard: [],
+      },
+    })
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Entonnoir de conversion : voir en tableau' }))
+    const tableau = screen.getByRole('table', { name: 'Entonnoir de conversion' })
+    expect(tableau).toHaveTextContent('Étape A')
+    expect(tableau).toHaveTextContent('100 %')
+  })
+})

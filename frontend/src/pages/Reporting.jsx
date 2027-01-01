@@ -25,6 +25,7 @@ import {
 } from '../ui/charts'
 import { categoricalColor } from '../ui/charts/chart-theme'
 import KpiCard from './reporting/KpiCard'
+import VoirEnTableau from '../features/reporting/socle/VoirEnTableau'
 import { PageHeader } from '../ui/PageHeader'
 import { Table } from './reporting/Table'
 import KpiP2pCard from '../features/reporting/KpiP2pCard'
@@ -401,19 +402,34 @@ export function Component() {
                 description={`Aucun encaissement sur les factures émises ces ${caWindow.length} derniers mois.`}
               />
             ) : caCompare && caCompareAvailable ? (
-              <>
+              <VoirEnTableau
+                titre="CA mensuel" rows={caWindowCompare}
+                columns={[
+                  { key: 'mois', header: 'Mois', cell: (m) => m.mois },
+                  { key: 'ca', header: 'CA HT', align: 'right', cell: (m) => mad(m.ca) },
+                  { key: 'caPrecedent', header: 'CA HT période précédente', align: 'right', cell: (m) => mad(m.caPrecedent) },
+                ]}
+              >
                 <CaCompareChart data={caWindowCompare} height={220} format={(v) => mad(v)} />
-              </>
+              </VoirEnTableau>
             ) : (
-              <AreaSansAxe
-                data={caWindow}
-                dataKey="ca"
-                xKey="mois"
-                tone="info"
-                name="CA HT"
-                height={220}
-                tooltipFormat={(v) => mad(v)}
-              />
+              <VoirEnTableau
+                titre="CA mensuel" rows={caWindow}
+                columns={[
+                  { key: 'mois', header: 'Mois', cell: (m) => m.mois },
+                  { key: 'ca', header: 'CA HT', align: 'right', cell: (m) => mad(m.ca) },
+                ]}
+              >
+                <AreaSansAxe
+                  data={caWindow}
+                  dataKey="ca"
+                  xKey="mois"
+                  tone="info"
+                  name="CA HT"
+                  height={220}
+                  tooltipFormat={(v) => mad(v)}
+                />
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>
@@ -432,17 +448,25 @@ export function Component() {
                 description="Aucune vente enregistrée."
               />
             ) : (
-              <BarArrondie
-                data={top_produits}
-                dataKey="qte"
-                categoryKey="nom"
-                layout="vertical"
-                tone="primary"
-                name="Qté vendue"
-                height={220}
-                categoryWidth={100}
-                tooltipFormat={(v) => `${formatNumber(v)} unités`}
-              />
+              <VoirEnTableau
+                titre="Top 5 produits vendus" rows={top_produits}
+                columns={[
+                  { key: 'nom', header: 'Produit', cell: (p) => p.nom },
+                  { key: 'qte', header: 'Qté vendue', align: 'right', cell: (p) => formatNumber(p.qte) },
+                ]}
+              >
+                <BarArrondie
+                  data={top_produits}
+                  dataKey="qte"
+                  categoryKey="nom"
+                  layout="vertical"
+                  tone="primary"
+                  name="Qté vendue"
+                  height={220}
+                  categoryWidth={100}
+                  tooltipFormat={(v) => `${formatNumber(v)} unités`}
+                />
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>
@@ -460,23 +484,31 @@ export function Component() {
             {statuts_factures.length === 0 ? (
               <ChartEmpty icon={BarChart3} title="Aucune facture" />
             ) : (
-              <ResponsiveContainer width="100%" height={200}>
-                <PieChart>
-                  <Pie
-                    data={statuts_factures}
-                    cx="50%" cy="50%"
-                    innerRadius={55} outerRadius={80}
-                    paddingAngle={3}
-                    dataKey="value"
-                  >
-                    {statuts_factures.map((entry, i) => (
-                      <Cell key={entry.name} fill={categoricalColor(i)} />
-                    ))}
-                  </Pie>
-                  <Tooltip content={<ChartTooltip format={(v) => formatNumber(v)} />} />
-                  <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
-                </PieChart>
-              </ResponsiveContainer>
+              <VoirEnTableau
+                titre="Répartition des factures" rows={statuts_factures}
+                columns={[
+                  { key: 'name', header: 'Statut', cell: (s) => s.name },
+                  { key: 'value', header: 'Factures', align: 'right', cell: (s) => formatNumber(s.value) },
+                ]}
+              >
+                <ResponsiveContainer width="100%" height={200}>
+                  <PieChart>
+                    <Pie
+                      data={statuts_factures}
+                      cx="50%" cy="50%"
+                      innerRadius={55} outerRadius={80}
+                      paddingAngle={3}
+                      dataKey="value"
+                    >
+                      {statuts_factures.map((entry, i) => (
+                        <Cell key={entry.name} fill={categoricalColor(i)} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip format={(v) => formatNumber(v)} />} />
+                    <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </VoirEnTableau>
             )}
           </CardContent>
         </Card>

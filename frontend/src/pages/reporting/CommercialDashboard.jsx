@@ -11,6 +11,7 @@ import {
 import { BarArrondie, ChartEmpty } from '../../ui/charts'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
+import VoirEnTableau from '../../features/reporting/socle/VoirEnTableau'
 import { useChargementRapport } from './useChargementRapport'
 import StateBlock from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
@@ -153,14 +154,23 @@ export default function CommercialDashboard() {
                       description={`Aucun lead à placer dans le pipeline. ${leadsCrees}`}
                     />
                   ) : (
-                    <BarArrondie
-                      data={funnelBars}
-                      layout="vertical"
-                      height={Math.max(160, funnelBars.length * 42)}
-                      categoryWidth={130}
-                      tooltipFormat={(value, _name, entry) =>
-                        `${entry?.payload?.count ?? 0} leads · ${pct(value)}`}
-                    />
+                    <VoirEnTableau
+                      titre="Entonnoir de conversion" rows={funnelBars}
+                      columns={[
+                        { key: 'label', header: 'Étape', cell: (f) => f.label },
+                        { key: 'count', header: 'Leads', align: 'right', cell: (f) => formatNumber(f.count) },
+                        { key: 'value', header: 'Part des leads', align: 'right', cell: (f) => pct(f.value) },
+                      ]}
+                    >
+                      <BarArrondie
+                        data={funnelBars}
+                        layout="vertical"
+                        height={Math.max(160, funnelBars.length * 42)}
+                        categoryWidth={130}
+                        tooltipFormat={(value, _name, entry) =>
+                          `${entry?.payload?.count ?? 0} leads · ${pct(value)}`}
+                      />
+                    </VoirEnTableau>
                   )}
                 </CardContent>
               </Card>
