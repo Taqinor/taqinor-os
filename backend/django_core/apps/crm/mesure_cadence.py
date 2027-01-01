@@ -20,7 +20,8 @@ les observe.
 
 Multi-tenant : toute lecture est bornée par ``company``, et la vue qui
 l'expose passe ``request.user.company`` — jamais un identifiant reçu du
-client.
+client. L5S-216 — ``portee`` borne chaque mesure aux fiches que le demandeur
+voit (``cadence_selectors.portee_des_agregats``) ; ``None`` = toutes.
 
 CAD178 (audit CAD86, 24/09/2026) — cette mesure était 100 % DESKTOP : les
 quatre écrans de cadence n'avaient aucune trace d'usage mobile.
@@ -38,6 +39,7 @@ import re
 from core.exemple_ouverture import lead_ouvert
 
 from .cadence_plan import ISSUES_CLIENT_JOINT
+from .cadence_selectors import dans_la_portee
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +76,7 @@ def _pct(numerateur, denominateur):
     return round(100.0 * numerateur / denominateur, 1)
 
 
-def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
+def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """Taux de joint par (ordre de touche × heure × jour de semaine × canal).
 
     Le grain est celui de la QUESTION posée : « à quelle heure et quel jour
@@ -99,7 +101,7 @@ def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
     from .suite_touche import q_barreau
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    touches = RelanceEtape.objects.filter(
+    touches = dans_la_portee(RelanceEtape.objects, portee).filter(
         company=company, traite_le__gte=depuis, lead__exemple=False,
         statut__in=STATUTS_CLOS_HUMAIN).filter(q_barreau())
     issues = _issues_par_touche(touches, company)
@@ -133,7 +135,8 @@ def taux_joint_par_creneau(company, *, jours=JOURS_MESURE_DEFAUT):
     return lignes
 
 
-def signatures_par_touches_consommees(company, *, jours=JOURS_MESURE_DEFAUT):
+def signatures_par_touches_consommees(
+        company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """Combien de touches avaient été consommées avant chaque signature.
 
     Calculable AUJOURD'HUI sans rien ajouter au schéma : le passage d'étape
@@ -158,7 +161,7 @@ def signatures_par_touches_consommees(company, *, jours=JOURS_MESURE_DEFAUT):
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
     signatures = list(
-        LeadActivity.objects
+        dans_la_portee(LeadActivity.objects, portee)
         .filter(company=company, field='stage', created_at__gte=depuis,
                 new_value=stages.STAGE_LABELS[stages.SIGNED],
                 lead__exemple=False)
@@ -188,7 +191,7 @@ def signatures_par_touches_consommees(company, *, jours=JOURS_MESURE_DEFAUT):
             for touches, nombre in sorted(distribution.items())]
 
 
-def part_contact_et_langue(company, *, jours=JOURS_MESURE_DEFAUT):
+def part_contact_et_langue(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """Part des leads qui demandent « WhatsApp uniquement » ou la darija.
 
     Deux champs DÉJÀ posés par le client lui-même (``contact_preference``,
@@ -202,7 +205,7 @@ def part_contact_et_langue(company, *, jours=JOURS_MESURE_DEFAUT):
     from .models import Lead
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    leads = (Lead.objects
+    leads = (dans_la_portee(Lead.objects, portee, 'pk')
              .filter(company=company, is_archived=False,
                      date_creation__gte=depuis)
              .exclude(source=Lead.Source.ODOO_IMPORT_TEST))
@@ -280,11 +283,14 @@ def enregistrer_geste_appareil(company, geste, user_agent):
             exc_info=True)
 
 
-def gestes_par_appareil(company, *, jours=JOURS_MESURE_DEFAUT):
+def gestes_par_appareil(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """CAD178 — ``[{geste, famille_appareil, total}]`` sur la fenêtre, triés
     comme ``taux_joint_par_creneau`` (lisible, jamais un ordre aléatoire de
     base). Liste VIDE tant qu'aucun geste n'a encore été compté — jamais une
-    ligne à zéro inventée pour une combinaison qui n'existe pas."""
+    ligne à zéro inventée pour une combinaison qui n'existe pas. Le compteur
+    ne connaît ni fiche ni personne : VIDE sous une ``portee`` (L5S-216)."""
+    if portee is not None:
+        return []
     from django.db.models import Sum
     from django.utils import timezone
 
@@ -346,7 +352,7 @@ def creneau_de_heure(heure):
     return 'soir'
 
 
-def par_segment(company, *, jours=JOURS_MESURE_DEFAUT):
+def par_segment(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """AGR540 — les mesures de cadence DÉCOUPÉES par segment (contrat
     ``mesure_cadence.json``, bloc ``par_segment``), en LECTURE SEULE.
 
@@ -386,7 +392,7 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT):
     } for s in ordre}
 
     leads = list(
-        Lead.objects
+        dans_la_portee(Lead.objects, portee, 'pk')
         .filter(company=company, is_archived=False,
                 date_creation__gte=depuis)
         .exclude(source=Lead.Source.ODOO_IMPORT_TEST)
@@ -543,7 +549,7 @@ def par_segment(company, *, jours=JOURS_MESURE_DEFAUT):
     return resultat
 
 
-def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
+def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """CADV7 — la courbe CUMULÉE « premier joint par rang de touche », par
     cadence puis segment (contrat ``mesure_cadence.json``, clé
     ``courbe_premier_joint``), en LECTURE SEULE.
@@ -563,7 +569,7 @@ def courbe_premier_joint(company, *, jours=JOURS_MESURE_DEFAUT):
     from .suite_touche import q_barreau
 
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    touches = (RelanceEtape.objects
+    touches = (dans_la_portee(RelanceEtape.objects, portee)
                .filter(company=company, statut__in=STATUTS_CLOS_HUMAIN,
                        lead__is_archived=False, lead__exemple=False,
                        lead__date_creation__gte=depuis)
@@ -643,7 +649,7 @@ COHORTE_DEVIS_JOURS = 21
 COHORTE_SEMAINES_MAX = 52
 
 
-def cohorte_hebdomadaire(company, maintenant=None):
+def cohorte_hebdomadaire(company, maintenant=None, *, portee=None):
     """CADV110 — la série hebdomadaire de cohorte (contrat
     ``mesure_cadence.json``, clé ``cohorte``), en LECTURE SEULE : une entrée
     par semaine de création mûre ``{semaine, n, joint_14j_pct, devis_21j_pct,
@@ -670,8 +676,8 @@ def cohorte_hebdomadaire(company, maintenant=None):
     debut = datetime.datetime.combine(
         depuis, datetime.time(0), tzinfo=horaires.CASABLANCA)
     leads = list(
-        Lead.objects.filter(company=company, is_archived=False,
-                            date_creation__gte=debut)
+        dans_la_portee(Lead.objects, portee, 'pk')
+        .filter(company=company, is_archived=False, date_creation__gte=debut)
         .filter(q_lead_compte())
         .exclude(source=Lead.Source.ODOO_IMPORT_TEST)
         .only('id', 'date_creation'))
@@ -747,7 +753,7 @@ def cohorte_hebdomadaire(company, maintenant=None):
     return serie
 
 
-def mesure_cadence(company, *, jours=JOURS_MESURE_DEFAUT):
+def mesure_cadence(company, *, jours=JOURS_MESURE_DEFAUT, portee=None):
     """Les mesures de CAD87 (+ CAD178), en une seule lecture (forme du
     contrat).
 
@@ -756,22 +762,22 @@ def mesure_cadence(company, *, jours=JOURS_MESURE_DEFAUT):
     n'est pas un chiffre.
     """
     jours = int(jours)
+    borne = {'jours': jours, 'portee': portee}
     return {
         'jours': jours,
         'source_issue': 'colonne',
-        'taux_joint_par_creneau': taux_joint_par_creneau(
-            company, jours=jours),
+        'taux_joint_par_creneau': taux_joint_par_creneau(company, **borne),
         'signatures_par_touches_consommees': signatures_par_touches_consommees(
-            company, jours=jours),
-        'part_contact_et_langue': part_contact_et_langue(company, jours=jours),
+            company, **borne),
+        'part_contact_et_langue': part_contact_et_langue(company, **borne),
         # CAD178 — additif : les 4 gestes clés, par famille d'appareil.
-        'gestes_par_appareil': gestes_par_appareil(company, jours=jours),
+        'gestes_par_appareil': gestes_par_appareil(company, **borne),
         # AGR540 — additif : les mêmes mesures découpées par segment.
-        'par_segment': par_segment(company, jours=jours),
+        'par_segment': par_segment(company, **borne),
         # CADV7 — additif : le premier joint, cumulé par rang de touche.
-        'courbe_premier_joint': courbe_premier_joint(company, jours=jours),
+        'courbe_premier_joint': courbe_premier_joint(company, **borne),
         # CADV110 — additif : la cohorte hebdomadaire préenregistrée (CUSUM).
-        'cohorte': cohorte_hebdomadaire(company),
+        'cohorte': cohorte_hebdomadaire(company, portee=portee),
     }
 
 
