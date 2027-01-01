@@ -357,7 +357,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
         <div className="flex flex-col gap-[1.1rem]">
 
           {/* Logo */}
-          <Card>
+          <Card id="pe-logo" tabIndex={-1}>
             <CardContent className="pt-4 sm:pt-5">
               <SectionTitle label="Logo de l'entreprise" icon={<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>}/>
               <UploadZone

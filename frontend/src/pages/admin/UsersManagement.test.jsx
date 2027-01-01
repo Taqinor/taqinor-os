@@ -22,6 +22,8 @@ const { apiMock, rolesApiMock, compteMock } = vi.hoisted(() => ({
 }))
 vi.mock('../../api/axios', () => ({ default: apiMock }))
 vi.mock('../../api/rolesApi', () => ({ default: rolesApiMock }))
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
+vi.mock('react-router-dom', async (importer) => ({ ...(await importer()), useNavigate: () => navigateMock }))
 
 // useSelector → username courant (sert à masquer la suppression de soi-même).
 vi.mock('react-redux', () => ({
@@ -487,6 +489,8 @@ describe('UsersManagement — DataTable (J145)', () => {
       description: 'Pensez à définir son responsable direct.',
       action: expect.objectContaining({ label: 'Paramètres → Équipe' }),
     })))
+    messageSpy.mock.calls[0][1].action.onClick()
+    expect(navigateMock).toHaveBeenCalledWith('/parametres?onglet=equipe')
     messageSpy.mockRestore()
   })
 
