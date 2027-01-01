@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: 442a9865906c495f75189c82be6ec2ce6968fc426bc6f7eb908bee3ced269aec
+Structure fingerprint: 4224700de5800b997b7e8f3a47cbafb3f120ea639c89338e05cb6194dc172402
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -428,7 +428,7 @@ Model counts are the real class count across `models*.py`/`models/`.
 - **installations** : `serializers_bornes.py` (bornes publiées en mixins, hors du fichier-mur `serializers.py`), `services_bornes.py`, `views/_openapi.py` (corps `NoterRequete`, `AnnulerChantierRequete`…, filtres texte sans NUL).
 - **installations — vue « état » (ACHT1427, D-CHL5-20)** : le commercial lit l'état de ses chantiers seulement. Serveur : `permissions.py` (`lit_seulement_l_etat`, garde `LectureDeLEtatSeulement`), `serializers_etat.py` (forme `vue: "etat"`, contrat `contract_samples/chantier_vue_etat.json`), `selectors.scoper_chantiers_etat`. Écran : `pages/installations/views/VueEtatChantiers.jsx` (cartes + frise), rail retiré par `CoqueChantiers` sur la `vue` servie.
 - **sav** : `champs_corps.py` (`TexteSansSubstitut`, `QuantitePositive`), `query_params.py` (« valeur ou vide »).
-- **ged** : `pdf_etat.py` (`PdfInexploitable`), `corps_requete.py` (arbres de conditions typés, `nom_fichier_sur`), `pieces_comptables.py` (effacement définitif refusé, passe-outre du Directeur), `armoires.py` (armoires rangées par l'ERP, lecture des dossiers).
+- **ged** : `pdf_etat.py` (`PdfInexploitable`), `corps_requete.py` (arbres de conditions typés, `nom_fichier_sur`), `pieces_comptables.py` (effacement définitif refusé, passe-outre du Directeur), `armoires.py` (armoires rangées par l'ERP, lecture des dossiers), `vues_publiques.py` + `infos_publiques.py` (qui envoie, quoi, jusqu'à quand : ce que montre un lien public avant tout téléchargement). Menu réduit à trois entrées (D-PP-13) : les autres écrans gardent leur adresse.
 - **records** : `corbeille_pieces.py` (pièce retirée d'un lead ou d'un client : corbeille commune, `POST records/attachments/<id>/restaurer/`).
 - **crm** : `params_requete.py` (`rejeter_param_repete`, corps `reorder`), `schema_docs.py` (`param_*_ou_vide`), `champs_api.CoordonneeGps`.
 

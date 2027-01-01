@@ -2513,7 +2513,7 @@ Dossiers â†’ Documents. Chaque document peut avoir plusieurs versions (avec
 horodatage et auteur) ; on peut le déplacer, le verrouiller pendant une
 modification, et faire des actions groupées sur plusieurs documents à la fois.
 
-**Où la trouver.** Menu **Documents (GED)** (`/ged`).
+**Où la trouver.** Menu **Documents** (`/ged`).
 
 **Comment l'utiliser.**
 1. Créez un **Cabinet** (une armoire, ex. « Administratif », « Technique »).
@@ -2523,7 +2523,7 @@ modification, et faire des actions groupées sur plusieurs documents à la fois.
    téléversez la nouvelle version — l'ancienne reste consultable dans
    l'historique des versions.
 5. Pour éviter que deux personnes modifient le même document en même temps,
-   utilisez **Extraire** avant modification, puis **Réintégrer** une fois
+   utilisez « … » → **Réserver** avant modification, puis **Libérer** une fois
    terminé.
 6. Pour déplacer un document ou un dossier, faites glisser ou utilisez le menu
    « Déplacer ».
@@ -2534,10 +2534,9 @@ modification, et faire des actions groupées sur plusieurs documents à la fois.
 et — lorsque le contenu a été indexé — dans le texte lui-même (recherche
 intelligente).
 
-**Où la trouver.** La barre de recherche en haut de la page **Documents (GED)**.
+**Où la trouver.** La barre de recherche en haut de la page **Documents**.
 
-**Comment l'utiliser.** Tapez un mot-clé pour filtrer instantanément les
-documents visibles.
+**Comment l'utiliser.** Tapez un mot, ou un morceau du nom du fichier.
 
 ### Tags et liens vers les fiches métier
 
@@ -2548,10 +2547,11 @@ un client, un devis, un chantier, un ticket SAV…) pour le retrouver facilement
 depuis les deux côtés. Permet aussi d'appliquer des tags organisés en catégories
 (ex. « Juridique / Contrats »).
 
-**Où la trouver.** Menu **Documents · Avancé → Tags & liens** (`/ged/tags`).
+**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/tags`.
 
 **Comment l'utiliser.**
-1. Pour lier un document : cliquez sur **Nouveau lien**, choisissez le document,
+1. Pour lier un document : dans sa ligne, « … » → **Lier à une fiche…** ; ou, dans
+   cet écran, cliquez sur **Nouveau lien**, choisissez le document,
    le type de cible (ex. un devis) puis la fiche concernée, et cliquez sur
    **Créer le lien**.
 2. Pour retirer un lien, cliquez sur l'icône de suppression à côté du lien.
@@ -2567,8 +2567,7 @@ interne (cycle brouillon → en revue → approuvé → archivé), et faire sign
 document électroniquement par un ou plusieurs signataires (internes ou
 externes), avec suivi des relances et de l'expiration.
 
-**Où la trouver.** Menu **Documents · Avancé → Approbation & signature**
-(`/ged/approbation`).
+**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/approbation`.
 
 **Comment l'utiliser.**
 - **Demander une revue** : choisissez un document brouillon et cliquez sur
@@ -2591,8 +2590,7 @@ devient définitivement inaltérable), les mises sous séquestre légal (qui
 empêchent temporairement la suppression), le partage public d'un document via un
 lien à durée limitée, le suivi du quota de stockage et le journal des accès.
 
-**Où la trouver.** Menu **Documents · Avancé → Rétention & archivage**
-(`/ged/retention`).
+**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/retention`.
 
 **Comment l'utiliser.**
 - **Créer une politique de rétention** : définissez la durée de conservation et
@@ -2604,9 +2602,10 @@ lien à durée limitée, le suivi du quota de stockage et le journal des accès.
   ses versions impossibles à modifier ou supprimer.
 - **Poser une rétention légale** : gèle temporairement la suppression d'un
   document (ex. pendant un litige) ; levable plus tard avec **Lever**.
-- **Partager un document publiquement** : créez un partage (avec expiration et
-  mot de passe optionnels), copiez le lien généré ; **Révoquer** l'annule à tout
-  moment.
+- **Partager un document publiquement** : depuis la liste des documents, cliquez
+  sur **Partager** dans sa ligne. Le lien dure 30 jours par défaut ; la date se
+  change, un mot de passe est possible. Tous les liens en cours sont dans le menu
+  **Documents → Liens ouverts**, où l'on peut les couper.
 - Le **quota de stockage** et le **journal des accès** s'affichent en lecture
   seule sur la même page.
 
@@ -2617,7 +2616,7 @@ lien à durée limitée, le suivi du quota de stockage et le journal des accès.
 **Ce que ça fait.** Une suppression « douce » : un document mis à la corbeille
 disparaît des listes mais reste récupérable.
 
-**Où la trouver.** Menu **Documents · Avancé → Corbeille** (`/ged/corbeille`).
+**Où la trouver.** Menu **Documents → Corbeille** (`/ged/corbeille`).
 
 **Comment l'utiliser.**
 1. Pour récupérer un document supprimé par erreur, cliquez sur **Restaurer**.
@@ -2632,7 +2631,7 @@ disparaît des listes mais reste récupérable.
 tablette (plusieurs pages) et de les assembler automatiquement en un seul PDF,
 classé directement dans la GED.
 
-**Où la trouver.** Menu **Documents · Avancé → Numériser** (`/ged/numeriser`).
+**Où la trouver.** Écran caché du menu, gardé à son adresse : `/ged/numeriser`.
 
 **Comment l'utiliser.**
 1. Prenez une photo par page du document papier.
