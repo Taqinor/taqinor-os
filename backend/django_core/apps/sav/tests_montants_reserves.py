@@ -25,6 +25,7 @@ from . import (
     activity, auteurs_textes, dsr_provider, pdf, selectors_assistant, serializers, serializers_maintenance,
     textes_reserves, views,
 )
+from .couverture import COUVERT, ajouter_decision
 from .models import (
     CategorieEquipement, ContratMaintenance, PrestationContrat, Equipement, KbArticle, SavSlaSettings, Ticket,
     TicketActivity, TicketChecklistItem, TicketWorksheet, WarrantyClaim,
@@ -291,6 +292,38 @@ class SavMontantsReservesRouteTest(TestCase):
         data = self._get(self.resp, self._url())
         self.assertEqual(data['description'], TEXTE)
         self.assertEqual(data['instructions'], CONSIGNE)
+
+    def test_couverture_et_deux_garanties_sans_montant(self):
+        self.tech.role.permissions = [
+            'sav_voir', 'sav_gerer', 'equipement_voir', 'equipement_gerer']
+        self.tech.role.save()
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-MNT-GAR',
+            prix_achat=0, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst,
+            garantie_fabricant_source=TEXTE,
+            garantie_fabricant_fin=date(2030, 1, 1))
+        Ticket.objects.filter(pk=self.ticket.pk).update(equipement=equipement)
+        for objet in (self.ticket, equipement):
+            ajouter_decision(objet, self.resp, ligne='materiel',
+                             verdict=COUVERT, motif=TEXTE)
+        base = f'/api/django/sav/equipements/{equipement.pk}/'
+        for url in (self._url('couverture/'), base + 'couverture/',
+                    base + 'deux-garanties/', base, self._url()):
+            lu = str(self._get(self.tech, url))
+            self.assertIn(MENTION, lu, url)
+            self.assertNotIn('900 DH', lu, url)
+            self.assertIn('900 DH', str(self._get(self.resp, url)), url)
+        # Renvoyer la source telle que lue n'écrase pas l'original.
+        reponse = auth(self.tech).post(
+            base + 'garantie-fabricant/',
+            {'fin': '2031-01-01', 'source': MASQUE}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertNotIn('900 DH', str(reponse.data))
+        equipement.refresh_from_db()
+        self.assertEqual(equipement.garantie_fabricant_source, TEXTE)
+        self.assertEqual(equipement.garantie_fabricant_fin, date(2031, 1, 1))
 
     def test_auteur_relit_son_montant_et_le_corrige(self):
         Ticket.objects.filter(pk=self.ticket.pk).update(instructions='')

@@ -16,6 +16,7 @@ from authentication.permissions import HasPermissionOrLegacy
 from authentication.scoping import scope_queryset, visible_user_ids
 from core.champs_stricts import ChaineStricte
 from core.parseurs import PARSEURS_JSON
+from core.texte_libre import ecrire, lecture
 
 from .couverture import (
     A_CONFIRMER, COUVERT, LIGNES, PAYANT, ajouter_decision,
@@ -116,8 +117,8 @@ def _enregistrer(request, objet, date_reference):
 def _reponse(request, donnees, code):
     """``peut_decider`` dit ce que la route d'écriture acceptera."""
     droit = HasPermissionOrLegacy(code)().has_permission(request, None)
-    return Response({**donnees, 'peut_decider': bool(
-        droit and _palier_responsable(request.user))})
+    return Response(lecture({**donnees, 'peut_decider': bool(
+        droit and _palier_responsable(request.user))}, request.user))
 
 
 def _reponse_equipement(request, equipement):
@@ -193,8 +194,10 @@ class _FabricantSerializer(serializers.Serializer):
 
 def _reponse_deux(request, equipement):
     droit = HasPermissionOrLegacy('equipement_gerer')()
-    return Response({**deux_garanties(equipement),
-                     'peut_modifier': droit.has_permission(request, None)})
+    return Response(lecture(
+        {**deux_garanties(equipement),
+         'peut_modifier': droit.has_permission(request, None)},
+        request.user))
 
 
 @extend_schema(responses=_DEUX)
@@ -212,5 +215,10 @@ def saisir_la_garantie_fabricant(request, pk):
     equipement = _equipement_ou_404(request, pk)
     saisie = _FabricantSerializer(data=request.data)
     saisie.is_valid(raise_exception=True)
+    valeurs = dict(saisie.validated_data)
+    # La source relue masquée (ou à montant, d'un autre) n'écrase rien.
+    if not ecrire(equipement, 'garantie_fabricant_source', valeurs['source'],
+                  request.user, request):
+        valeurs['source'] = equipement.garantie_fabricant_source
     return _reponse_deux(request, saisir_garantie_fabricant(
-        equipement, request.user, **saisie.validated_data))
+        equipement, request.user, **valeurs))
