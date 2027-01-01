@@ -1,9 +1,17 @@
 /* Les libellés du suivi commercial, écrits une seule fois. */
 import { formatPersonName } from '../../../lib/format'
+import { COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE } from '../stages'
 
 /** L5S-184 — un collègue tel qu'on l'affiche (`assignable-users`) : ses prénom et nom, sinon le `nom` servi ;
  *  l'identifiant de connexion seulement si rien d'autre n'est servi. */
 export const nomPersonne = (u) => formatPersonName(u?.first_name, u?.last_name) || u?.nom || u?.username || ''
+
+/** « Classer » met la fiche au Froid ; sur une fiche signée, le serveur dés-accepterait son devis et annulerait
+ *  le chantier. Fermé par défaut : sans étape servie (`lead_stage`, ou `stage` dans « Sans suite »), jamais. */
+export function peutClasser(ligne) {
+  const etape = ligne.lead_stage ?? ligne.stage
+  return PIPELINE_STAGES.includes(etape) && ![SIGNED_STAGE, COLD_STAGE].includes(etape)
+}
 
 /** Le canal d'une touche (`etape.canal`), tel qu'il s'affiche. */
 export const CANAL_LABELS = {

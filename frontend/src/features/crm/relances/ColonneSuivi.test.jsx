@@ -15,7 +15,7 @@ import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
 vi.mock('../../../api/crmApi', () => ({
   default: {
     getControleSuivi: vi.fn(), getRelanceEtapesSuivi: vi.fn(), recontacterLead: vi.fn(),
-    initialiserRelance: vi.fn(), updateLead: vi.fn(), reporterRelanceEtape: vi.fn(),
+    initialiserRelance: vi.fn(), updateLead: vi.fn(), reporterRelanceEtape: vi.fn(), getLead: vi.fn(), getRelanceEtapesDues: vi.fn(),
   },
 }))
 vi.mock('../../../hooks/useHasPermission', async (original) => ({ ...(await original()), useIsAdminOrResponsable: () => true }))
@@ -337,6 +337,8 @@ describe('La pièce Contrôle en page entière', () => {
 
   beforeEach(() => {
     servi = DONNEES
+    crmApi.getLead.mockResolvedValue({ data: { devis: [] } })
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [] } })
     crmApi.getControleSuivi.mockImplementation(({ liste, page, owner }) => {
       if (!liste) return Promise.resolve({ data: servi })
       const total = liste === 'en_retard' ? (owner ? 1 : 2) : servi.verdict.comptes[liste]
@@ -513,6 +515,26 @@ describe('La pièce Contrôle en page entière', () => {
       expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
     })
 
+    it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
+      const { stage: _stage, ...sansEtape } = SANS
+      const fiches = [
+        { ...sansEtape, lead: 81, lead_nom: 'Muette' },
+        { ...sansEtape, lead: 82, lead_nom: 'Signée', lead_stage: 'SIGNED' },
+        { ...sansEtape, lead: 83, lead_nom: 'Froide', lead_stage: 'COLD' },
+        { ...sansEtape, lead: 84, lead_nom: 'Inconnue', lead_stage: 'AUTRE' },
+        { ...sansEtape, lead: 85, lead_nom: 'Chiffrée', lead_stage: 'QUOTE_SENT' },
+      ]
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches } } }
+      await monterPage()
+      const avec = within(screen.getByTestId('controle-sans-suite')).getAllByRole('group')
+        .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
+      expect(avec).toEqual(['Gestes : Chiffrée'])
+      // Une étape en retard sans `lead_stage` : « Reporter » et « Confier » restent, « Classer » non.
+      const taches = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(within(taches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
+      expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
+    })
+
     it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
       crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 1, statut: 'fait' }] })
       await monterPage()
@@ -542,7 +564,7 @@ describe('La pièce Contrôle en page entière', () => {
       await monterPage()
       const reporter = async (zone) => {
         fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
-        fireEvent.change(within(zone).getByLabelText('Reporter au'), { target: { value: '2099-01-05' } })
+        fireEvent.change(await within(zone).findByLabelText('Reporter au'), { target: { value: '2099-01-05' } })
         fireEvent.click(bouton(zone, 'Reporter à cette date'))
         await waitFor(() => expect(within(zone).queryByTestId('reporter-rapide')).toBeNull())
       }

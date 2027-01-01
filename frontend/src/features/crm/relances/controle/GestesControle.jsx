@@ -5,7 +5,7 @@ import { useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { toastSuccess } from '../../../../lib/toast'
 import { Button } from '../../../../ui'
-import { SUIVIS_A_POSER } from '../libellesSuivi'
+import { SUIVIS_A_POSER, peutClasser } from '../libellesSuivi'
 import { jourCourt } from '../datesSuivi'
 import { SansDore } from '../marqueSuivi'
 import NoterConfier from '../NoterConfier'
@@ -47,7 +47,8 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
   const [ouvert, setOuvert] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
-  const gestes = GESTES[cle] ?? CLOSE
+  const gestes = (GESTES[cle] ?? CLOSE)
+    .filter((g) => (g === 'classer' ? peutClasser(ligne) : g !== 'reporter' || ligne.etape))
   const fermer = () => { setOuvert(null); setRefus('') }
 
   const envoyer = async (appel, dire) => {
@@ -89,7 +90,7 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
   return (
     <div className="cs-gestes-controle">
       <div className="cs-gestes-controle__rang" role="group" aria-label={`Gestes : ${ligne.lead_nom}`}>
-        {gestes.filter((g) => g !== 'reporter' || ligne.etape).map((g, i) => (
+        {gestes.map((g, i) => (
           <Button
             key={g} type="button" size="sm" variant={i ? 'ghost' : 'secondary'} disabled={occupe}
             aria-expanded={g === 'reprendre' ? undefined : ouvert === g}
