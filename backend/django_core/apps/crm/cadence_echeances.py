@@ -380,6 +380,41 @@ def _recaler_sur_la_fenetre(lead, gabarit, echeance):
                      else getattr(gabarit, 'heure_cible', None)))
 
 
+#: D-SUIVI-1 (décision du 01/11/2026) — les appels vont de 10 h à 14 h et de
+#: 16 h à 18 h. L'ouverture et la fermeture sont des réglages ; ce creux-là n'en
+#: a pas (``horaires`` ne connaît de pause que le vendredi).
+CREUX_APPELS = (datetime.time(14, 0), datetime.time(16, 0))
+
+
+def hors_du_creux(gabarit, gabarits, echeance, company):
+    """L5S-087 — un appel CALCULÉ entre 14 h et 16 h passe à 16 h, le même jour.
+
+    N'y touchent pas : le premier appel d'un plan (répondre tout de suite à une
+    demande prime), une heure réglée à la main sur le barreau, le rendez-vous
+    du dimanche, et un jour qui ferme avant 16 h (Ramadan). Une heure promise
+    au client ne passe jamais par ici."""
+    from . import horaires
+
+    debut, reprise = CREUX_APPELS
+    locale = echeance.astimezone(horaires.CASABLANCA)
+    if (not debut <= locale.time() < reprise
+            or horaires.est_un_message(_canal_effectif(gabarit))
+            or getattr(gabarit, 'dimanche_ok', False)
+            or getattr(gabarit, 'heure_cible', None) is not None
+            or not any(g.ordre < gabarit.ordre
+                       and not horaires.est_un_message(_canal_effectif(g))
+                       for g in gabarits)):
+        return echeance
+    fenetre = horaires.fenetre_du_jour(
+        locale.date(), company, canal=_canal_effectif(gabarit),
+        samedi=bool(getattr(gabarit, 'samedi_ok', False)))
+    if fenetre is None or fenetre[1] <= reprise:
+        return echeance
+    return locale.replace(
+        hour=reprise.hour, minute=reprise.minute, second=0, microsecond=0
+    ).astimezone(echeance.tzinfo)
+
+
 def calculer_echeances_cadence(lead, cadence, depart, *, gabarits=None,
                                reveil_justifie=False):
     """Les ÉCHÉANCES d'une cadence, SANS RIEN ÉCRIRE :
@@ -424,7 +459,9 @@ def calculer_echeances_cadence(lead, cadence, depart, *, gabarits=None,
         echeance, placee = _date_brute(
             lead, cadence, gabarit, depart, origines)
         if not placee:
-            echeance = _recaler_sur_la_fenetre(lead, gabarit, echeance)
+            echeance = hors_du_creux(
+                gabarit, gabarits,
+                _recaler_sur_la_fenetre(lead, gabarit, echeance), lead.company)
         echeances.append((gabarit, echeance))
     # CAD20 — « jamais plus d'un appel ET d'un message par jour » était écrite
     # dans le référentiel des cadences et exécutée nulle part : le recalage sur
