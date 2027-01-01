@@ -5,6 +5,7 @@ import gedApi from '../../../api/gedApi'
 import { renderAvecAuth } from '../../../test/renderAvecAuth.jsx'
 import { AUTH_COMMERCIAL_RESP, AUTH_DIRECTEUR } from './gedPage.testHelpers.jsx'
 import CorbeillePage from './CorbeillePage.jsx'
+import config from '../module.config.jsx'
 
 /* GED26 — Corbeille : liste des documents supprimés, restauration + purge
    confirmée. gedApi mocké : on vérifie que les bons endpoints sont appelés. */
@@ -67,5 +68,19 @@ describe('GED26 CorbeillePage', () => {
     await screen.findAllByText('ancien.pdf')
     expect(screen.getAllByRole('button', { name: 'Restaurer' }).length).toBeGreaterThan(0)
     expect(screen.queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull()
+  })
+
+  it('DT-06 — ouverte à tous les rôles ; le commercial restaure, le lecteur non', async () => {
+    for (const liste of [config.nav.items.filter((i) => i.to === '/ged/corbeille'), config.routes.filter((r) => r.path === '/ged/corbeille')]) {
+      expect(liste.map((e) => e.roles)).toEqual([['normal', 'responsable', 'admin']])
+    }
+    const { unmount } = renderPage({ role: 'normal', role_nom: 'Commercial', permissions: ['ged_voir', 'ged_gerer'] })
+    await screen.findAllByText('ancien.pdf')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Restaurer' })[0])
+    await waitFor(() => expect(gedApi.restaurerCorbeille).toHaveBeenCalledWith(3))
+    unmount()
+    renderPage({ role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] })
+    await screen.findAllByText('ancien.pdf')
+    expect(screen.queryByRole('button', { name: 'Restaurer' })).toBeNull()
   })
 })
