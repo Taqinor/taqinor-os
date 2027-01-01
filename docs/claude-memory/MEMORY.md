@@ -71,8 +71,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Décisions calepinage (D-ACAL)](calepinage-decisions-fondateur.md) — LIRE avant tout travail calepinage : moteur unique, maquette v2 fait foi.
 - [Restes du calepinage](restes-calepinage-reponses-0612.md) — fiche 715 W, chaînes par numéro, marqueur de la migration 0164 (pas construit).
 - [Décisions visites L5](visites-decisions-l5.md) — visite = seule source du rendez-vous, un toucher WhatsApp, PDF sans prix.
-- [Chantiers L5](chantiers-decisions-l5.md) — la maquette fait foi ; seuls les prix sont masqués au Technicien.
-- [Dossier contractuel d'un chantier](contrats-chantier-decisions.md) — quatre actes ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
+- [Chantiers L5](chantiers-decisions-l5.md) — 01/01/2027 : campagne finie, 320 tâches sur 320, tout est en ligne ; signature à distance, jamais le quitus ; pas de pénalité chiffrée.
 
 ## CRM et suivi commercial
 - [Table du parcours](suivi-commercial-table-parcours.md) — `parcours_suivi.json` tient écran, garde et guide ; tâches jamais verrouillées.
