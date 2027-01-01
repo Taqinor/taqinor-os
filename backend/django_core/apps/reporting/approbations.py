@@ -210,14 +210,17 @@ def _lignes_a_decider(user, sources, voit_tout):
         if not (droit.peut or voit_tout):
             continue
         demandeur = approbations_droits.demandeur_de(source, objet)
+        ma_demande = decideur.est(getattr(demandeur, 'pk', None))
         lignes.append({
             **_ligne(source, objet),
             'peut_decider': droit.peut,
             'motif_blocage': droit.motif,
-            'ma_demande': decideur.est(getattr(demandeur, 'pk', None)),
+            'ma_demande': ma_demande,
             'au_nom_de': _au_nom_de(droit.au_nom_de),
-            # Seule une demande libre peut être renvoyée à son demandeur.
-            'complement_possible': source == 'demande_libre' and droit.peut,
+            # Seule une demande libre se renvoie à son demandeur, et jamais
+            # à soi-même.
+            'complement_possible': (source == 'demande_libre' and droit.peut
+                                    and not ma_demande),
         })
     return lignes
 

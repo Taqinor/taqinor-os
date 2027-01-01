@@ -4,6 +4,9 @@ plus ce que la demande porte (champs, message, pièces, alertes, historique).
 Visible seulement si la ligne l'est dans « À décider », « Mes demandes » ou
 « Décidées » ; sinon 404. Ce que la source n'a pas reste ``None`` ou ``[]``.
 Lecture seule.
+
+``demander_complement`` : renvoyer une demande libre à son demandeur avec une
+question ; l'écriture est celle d'``automation.services``.
 """
 import datetime
 
@@ -11,12 +14,15 @@ from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers as drf_serializers
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.exceptions import NotFound
+from rest_framework.decorators import (
+    api_view, parser_classes, permission_classes)
+from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import IsAnyRole, codes_du_module
 from core import passe_outre
+from core.champs_stricts import ChaineStricte
 
 from . import approbations, approbations_vues
 from .approbations import ETAT_EN_ATTENTE
@@ -318,3 +324,42 @@ def fiche_approbation(request, source, pk):
     if servie is None:
         raise NotFound(INTROUVABLE)
     return Response(servie)
+
+
+# ── Demander un complément ─────────────────────────────────────────────────
+
+class ComplementSerializer(drf_serializers.Serializer):
+    id = drf_serializers.IntegerField(min_value=1, max_value=_ID_MAX)
+    motif = ChaineStricte(max_length=255)
+
+
+@extend_schema(
+    request=ComplementSerializer,
+    responses={200: inline_serializer('ApprobationsComplementReponse', {
+        'detail': drf_serializers.CharField()})})
+@api_view(['POST'])
+@parser_classes([JSONParser])
+@permission_classes([IsAnyRole])
+def demander_complement(request):
+    """``POST reporting/approbations-en-attente/complement/`` ``{id, motif}`` :
+    la demande libre repart chez son demandeur, sans être refusée. 403 pour
+    qui ne peut pas la décider, 404 si elle n'attend pas dans sa société."""
+    from apps.automation import services as automation_services
+
+    entree = ComplementSerializer(data=request.data)
+    entree.is_valid(raise_exception=True)
+    user = request.user
+    demande = _parmi(
+        objets_en_attente('demande_libre', user.company),
+        entree.validated_data['id']) if user.company_id else None
+    if demande is None:
+        raise NotFound(INTROUVABLE)
+    droit = droit_sur('demande_libre', demande, Decideur(user))
+    if not droit.peut:
+        raise PermissionDenied(droit.motif)
+    try:
+        automation_services.request_more_info(
+            demande, user=user, motif=entree.validated_data['motif'])
+    except automation_services.ApprovalError as exc:
+        raise drf_serializers.ValidationError({'detail': str(exc)}) from exc
+    return Response({'detail': 'Complément demandé.'})

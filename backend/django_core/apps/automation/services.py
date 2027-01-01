@@ -225,6 +225,8 @@ def rank_of_next_approver(req):
 
 
 MOTIF_DEJA_DECIDE = 'Vous avez déjà décidé pour cette demande.'
+MOTIF_COMPLEMENT_A_SOI = (
+    'Vous avez fait cette demande : vous ne pouvez pas vous la renvoyer.')
 MOTIF_TYPE_ADMIN = ('Décision réservée au palier administrateur '
                     'pour ce type de demande.')
 
@@ -357,20 +359,32 @@ def request_more_info(req, *, user, motif):
     ``INFO_REQUESTED``) — motif obligatoire, journalisé (``decision_note``)
     et notifié best-effort au demandeur.
 
-    ``user`` doit être un approbateur du palier (vérifié côté vue via
-    ``IsAdminOrResponsableTier``, comme approve/reject)."""
+    L5 (H2) — par qui pourrait DÉCIDER cette demande, lui-même ou au nom d'un
+    absent (``DecisionInterdite``, 403, sinon) ; jamais la sienne, même pour un
+    administrateur : on ne se pose pas la question à soi-même."""
     if req.status != ApprovalRequest.Status.PENDING:
         raise ApprovalError('Décision déjà prise.')
     motif = (motif or '').strip()
     if not motif:
         raise ApprovalError('Un motif est requis.')
+    if len(motif) > ApprovalRequest._meta.get_field(
+            'decision_note').max_length:
+        raise ApprovalError('Le motif dépasse 255 caractères.')
+    if req.demandeur_id is not None and req.demandeur_id == user.pk:
+        raise DecisionInterdite(MOTIF_COMPLEMENT_A_SOI)
+    obstacle = obstacle_demande(req, user)
+    on_behalf_of = None if obstacle is None else delegant_demande(req, user)
+    if obstacle is not None and on_behalf_of is None:
+        raise obstacle
 
     req.status = ApprovalRequest.Status.INFO_REQUESTED
     req.decided_by = user
     req.decided_at = timezone.now()
     req.decision_note = motif
+    req.decided_on_behalf_of = on_behalf_of
     req.save(update_fields=[
-        'status', 'decided_by', 'decided_at', 'decision_note'])
+        'status', 'decided_by', 'decided_at', 'decision_note',
+        'decided_on_behalf_of'])
 
     from apps.notifications.types_evenements import EventType
 

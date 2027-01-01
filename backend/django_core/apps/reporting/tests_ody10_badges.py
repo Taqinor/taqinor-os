@@ -667,3 +667,105 @@ class TestFiche(VuesBase):
             (fiche['peut_decider'], fiche['message'], fiche['pieces'],
              fiche['lien']), (True, None, [], None))
         self.assertIn({'libelle': 'Circuit', 'valeur': 'L5'}, fiche['champs'])
+
+
+class TestComplement(VuesBase):
+    """L5 (H2) — renvoyer une demande libre à son demandeur avec une
+    question : par qui peut la décider, avec un motif."""
+
+    def setUp(self):
+        super().setUp()
+        self.genre = ApprovalRequestType.objects.create(
+            company=self.company, nom='Location',
+            palier_approbateur='responsable')
+
+    def _demande(self, **champs):
+        return ApprovalRequest.objects.create(**{
+            'company': self.company, 'demandeur': self.tiers,
+            'request_type': self.genre, **champs})
+
+    def _renvoyer(self, compte, pk, **corps):
+        return self._api(compte).post(self._url() + 'complement/', {
+            'id': pk, 'motif': 'Quel chantier ?', **corps}, format='json')
+
+    def _intacte(self, demande):
+        demande.refresh_from_db()
+        self.assertEqual((demande.status, demande.decided_by_id),
+                         ('pending', None))
+
+    def test_le_meme_droit_que_la_decision(self):
+        for nom, compte in self.comptes.items():
+            with self.subTest(compte=nom):
+                demande = self._demande()
+                peut = any(
+                    it['id'] == demande.pk and it['complement_possible']
+                    for it in self._vue(compte, 'a_decider')
+                    if it['source'] == 'demande_libre')
+                rep = self._renvoyer(compte, demande.pk)
+                self.assertEqual(rep.status_code, 200 if peut else 403)
+                if not peut:
+                    self.assertTrue(rep.data['detail'])
+                    self._intacte(demande)
+                    continue
+                fiche = self._api(self.tiers).get(
+                    f'{self._url()}demande_libre/{demande.pk}/').data
+                self.assertEqual(
+                    (fiche['etat'], fiche['motif'], fiche['decide_par']),
+                    ('complement', 'Quel chantier ?', compte.username))
+                # Renvoyée : elle n'attend plus.
+                self.assertEqual(
+                    self._renvoyer(compte, demande.pk).status_code, 404)
+
+    def test_motif_obligatoire_et_borne(self):
+        demande = self._demande()
+        for motif in ('', '   ', None, 'x' * 256):
+            self.assertEqual(self._renvoyer(
+                self.resp_user, demande.pk, motif=motif).status_code, 400)
+        self._intacte(demande)
+
+    def test_ni_la_sienne_ni_celle_d_une_autre_societe(self):
+        directeur = self.comptes['Directeur']
+        for demandeur in (self.resp_user, directeur):
+            sienne = self._demande(demandeur=demandeur)
+            self.assertEqual(
+                self._renvoyer(demandeur, sienne.pk).status_code, 403)
+            self._intacte(sienne)
+            for it in self._vue(demandeur, 'a_decider'):
+                if it['id'] == sienne.pk:
+                    self.assertFalse(it['complement_possible'])
+        ailleurs = self._demande(
+            company=self.other_company,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.other_company, nom='Ailleurs'))
+        self.assertEqual(self._renvoyer(
+            directeur, ailleurs.pk, company=self.other_company.pk
+        ).status_code, 404)
+        self._intacte(ailleurs)
+
+    def test_au_nom_de_l_absent(self):
+        suppleant = self.comptes['Commercial']
+        self._deleguer(self.resp_user, suppleant)
+        demande = self._demande()
+        self.assertEqual(
+            self._renvoyer(suppleant, demande.pk).status_code, 200)
+        demande.refresh_from_db()
+        self.assertEqual(
+            (demande.decided_by_id, demande.decided_on_behalf_of_id),
+            (suppleant.pk, self.resp_user.pk))
+
+    def test_l_ancienne_route_suit_la_meme_regle(self):
+        """Un type réservé aux administrateurs ne se renvoie pas par un
+        responsable, par aucune des deux routes."""
+        demande = self._demande(
+            request_type=ApprovalRequestType.objects.create(
+                company=self.company, nom='Réservé',
+                palier_approbateur='admin'))
+        for rep in (
+                self._renvoyer(self.resp_user, demande.pk),
+                self._api(self.resp_user).post(
+                    '/api/django/automation/approval-requests/'
+                    f'{demande.pk}/demande-info/', {'motif': 'Quoi ?'},
+                    format='json')):
+            self.assertEqual(rep.status_code, 403)
+            self.assertIn('palier administrateur', str(rep.data['detail']))
+        self._intacte(demande)

@@ -679,6 +679,8 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
             services.request_more_info(
                 req, user=request.user,
                 motif=request.data.get('motif', '') or '')
+        except services.DecisionInterdite as exc:
+            return Response({'detail': str(exc)}, status=403)
         except services.ApprovalError as exc:
             return Response({'detail': str(exc)}, status=400)
         return Response(self.get_serializer(req).data)
