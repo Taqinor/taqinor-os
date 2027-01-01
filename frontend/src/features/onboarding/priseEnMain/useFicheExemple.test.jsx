@@ -84,7 +84,10 @@ describe('BandeauExemple', () => {
     const recharger = vi.fn()
     render(<MemoryRouter><BandeauExemple onNumero={recharger} /></MemoryRouter>)
     await screen.findByText('Ajoutez votre numéro.')
-    act(() => { window.dispatchEvent(new Event('pem:numero-enregistre')) })
-    expect(recharger).toHaveBeenCalled()
+    // Le texte peut paraître avant que l'écoute soit posée : on redit l'événement jusqu'à ce qu'il soit entendu.
+    await waitFor(() => {
+      act(() => { window.dispatchEvent(new Event('pem:numero-enregistre')) })
+      expect(recharger).toHaveBeenCalled()
+    })
   })
 })
