@@ -44,3 +44,11 @@
   .nb-ligne-ouvrir:hover .nb-ligne-objet { text-decoration: underline; }
   .nb-ligne-geste:hover { background: var(--muted); }
 }
+
+/* NT-14 — au doigt : chaque geste du pied de ligne fait 44 px et ne mord
+   jamais sur la zone qui ouvre la fiche. */
+.nb-ligne-geste { min-height: 36px; min-width: 44px; }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-ligne-geste { min-height: 44px; }
+  .nb-ligne-ouvrir { min-height: 44px; }
+}

@@ -193,6 +193,22 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.getByRole('tab', { name: /Activités ?1/ })).toBeInTheDocument()
   })
 
+  it('« Régler » est un bouton à part : la ligne ouvre la fiche, jamais les réglages (NT-14)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
+      { id: 1, title: 'Lead assigné', read: true, link: '/crm/leads?lead=4', event_type: 'lead_assigned' },
+    ] } })
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    const ouvrir = screen.getByText('Lead assigné').closest('button')
+    const regler = screen.getByRole('button', { name: 'Régler' })
+    expect(ouvrir.contains(regler)).toBe(false)
+    expect(regler.parentElement.closest('button')).toBeNull()
+  })
+
   it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
     notificationsApi.list.mockRejectedValueOnce(new Error('boom'))
