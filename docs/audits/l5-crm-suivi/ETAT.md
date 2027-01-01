@@ -246,3 +246,13 @@ Rapports entiers, hors dépôt : scratchpad de la session, `RELECTURE-ECRAN-G5-8
   5. Le cas « Joint » de « Le client nous attend » (déjà noté le 31/12).
 - L5S-237 : déjà sur main (`71b5ed5590`), 19 tests verts selon la session ; essai sur l'ERP d'essai à faire.
 - Demandes écrites de la session serveur : rangées dans `DEMANDES-SERVEUR-3B.md`.
+
+### 01/01/2027, 05:40 UTC : travail LOCAL des sessions cloud, non poussé (Reda dort, l'accord se donne dans chaque session)
+
+- Écran `suivi/groupe5-sombre` (tête `20fdad5a2c`) : thème sombre L5S-288, un seul doré dans les fenêtres de message (`edd0a9b56b`), L5S-292 (`d16f30adaa`), « Fait aujourd'hui » L5S-286/147 (`ea04a78509`, `c584887079`, `bd31a36f3b`). Seule, elle serait rouge en CI (« Fait aujourd'hui » lue sans taille de page) : elle entre AVEC `suivi/groupe6-ecran`.
+- Écran `suivi/groupe6-ecran` (tête `0c95394204`) : L5S-142 à 152 sauf 147, chacune avec un test joué, selon la session. Chiffres de la session : vitest 2 664 réussis, node:test 4 571 / 0 échec / 3 ignorés, eslint 0.
+- Points que la session signale, à juger à l'écran : le bandeau « Dernier geste » couvre une partie d'un panneau ouvert (téléphone et ordinateur) ; dans « Il a répondu », un refus part sans demander le motif ; « Réessayer » en texte gris ; jour proposé doré d'office dans « Reporter ».
+- Demandes écrites de la session écran : (serveur, à nous) annuler un report ; refuser jour férié ou heure fermée côté serveur ; servir `jours_ouvres` sur `relance-etapes/suivi/`. (`frontend/src/api`) `annulerRelanceEtape` avec `suppressErrorToast` ; `reporterRelanceEtape` perd la note. (fiche) un seul libellé par code de `Lead.ParcRaison`, `raisonsFroid.js`, `BadgeParcage.jsx` : « Projet repoussé », « Trop cher pour lui », « Déjà équipé », « Injoignable après plusieurs essais ».
+- Serveur : lot L5S-050, 054, 055, 086, 087, 204, 089, 090 en cours sur `suivi/serveur-suite` (locale).
+- ERP d'essai : tour demandé à « fiche », refusé pour l'instant (serveur d'essai à court de mémoire, sa PR 1817 passe d'abord). Assemblage local écran + serveur sans conflit (`d979a1c4bf`, worktree `suivi-relu-ecran`, non poussé).
+- Décision d'orchestration : plus de nouveau lot à la session écran tant que ses trois branches ne sont pas poussées et relues.
