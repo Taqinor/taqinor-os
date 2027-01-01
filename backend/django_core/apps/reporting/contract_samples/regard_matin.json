@@ -42,7 +42,7 @@
   },
   "detail": {
     "endpoint": "GET /api/django/reporting/regard-du-matin/detail/?chiffre=encaisse&du=2027-01-01&au=2027-01-10",
-    "pourquoi": "La liste DERRIÈRE un chiffre : même période, même portée ; `nombre` et `montant` égaux à la carte au centime. `chiffre` = une clé de `chiffres` ou `en_retard` (clé inconnue → 400 ; droit absent → 403). Toutes les lignes, sans coupure muette : `coupe` vaut null ou le nombre total quand la liste est bornée. Bornée à 1 000 lignes, récentes d'abord ; `nombre` et `montant` restent ceux de toute la liste. `type` : paiement | facture | devis | chantier ; `lien_id` = l'objet à ouvrir (pour un paiement : sa facture, null pour une avance). Un solde ignore la période.",
+    "pourquoi": "La liste DERRIÈRE un chiffre : même période, même portée ; `nombre` et `montant` égaux à la carte au centime. `chiffre` = une clé de `chiffres`, `en_retard` ou `retard_<tranche>` (`retard_non_echu`, `retard_1_30`, `retard_31_60`, `retard_61_90`, `retard_90_plus`) (clé inconnue → 400 ; droit absent → 403). Toutes les lignes, sans coupure muette : `coupe` vaut null ou le nombre total quand la liste est bornée. Bornée à 1 000 lignes, récentes d'abord ; `nombre` et `montant` restent ceux de toute la liste. `type` : paiement | facture | devis | chantier ; `lien_id` = l'objet à ouvrir (pour un paiement : sa facture, null pour une avance). Un solde ignore la période.",
     "exemple": {
       "chiffre": "encaisse", "base": "TTC", "nombre": 4, "montant": "87088.00", "coupe": null,
       "lignes": [{"id": 55, "type": "paiement", "reference": "FAC-2026-12-0031", "client": "Ferme, Settat", "date": "2027-01-02", "montant": "10000.00", "lien_id": 31}]

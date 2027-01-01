@@ -38,7 +38,7 @@ export default function KpiCard({
         {icon && <div className="mt-0.5 hidden text-muted-foreground sm:block" aria-hidden="true">{icon}</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <div className="text-sm font-medium text-foreground">{label}</div>
+            <div className={`text-sm text-foreground ${grand ? 'font-semibold' : 'font-medium'}`}>{label}</div>
             {definition && (
               <Popover>
                 <PopoverTrigger asChild>

@@ -71,7 +71,7 @@ function periodeLisible(du, au) {
   }
   const jour = Number(au.slice(8))
   const mois = new Date(`${du}T12:00:00`).toLocaleDateString('fr-MA', { month: 'long' })
-  return `du 1er au ${jour === 1 ? '1er' : jour} ${mois}`
+  return jour === 1 ? `le 1er ${mois}` : `du 1er au ${jour} ${mois}`
 }
 
 // ── Valeur du pipeline (T7) — section auto-chargée (lecture seule) ───────────

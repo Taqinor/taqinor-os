@@ -67,11 +67,14 @@ describe('Regard du matin', () => {
     monter()
     await pret()
     expect(screen.getByRole('link', { name: '06 00 00 00 01' })).toHaveAttribute('href', 'tel:0600000001')
-    expect(screen.getByRole('link', { name: 'Plus de 90 jours' }))
-      .toHaveAttribute('href', '/reporting/balance-agee?bucket=90_plus')
+    expect(screen.getByRole('link', { name: 'Voir la balance âgée' }))
+      .toHaveAttribute('href', '/reporting/balance-agee')
     expect(texte()).toContain('Total en retard, 8 clients')
     expect(texte()).toContain('Expire dans 3 jours')
     expect(texte()).toContain('Suivi commercial : 3 relances en retard.')
+    fireEvent.click(screen.getByRole('button', { name: 'Plus de 90 jours' }))
+    await waitFor(() => expect(reportingApi.regardMatinDetail)
+      .toHaveBeenCalledWith({ chiffre: 'retard_90_plus', du: '2027-01-01', au: '2027-01-10' }))
   })
 
   it('le volet montre les lignes et un total égal à la carte', async () => {

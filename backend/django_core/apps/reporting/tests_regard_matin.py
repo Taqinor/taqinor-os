@@ -460,6 +460,18 @@ class ParametresTests(BaseChiffres):
         self.assertIsNone(corps['comparaison'])
         self.assertEqual({c['avant'] for c in corps['chiffres']}, {None})
 
+    def test_chaque_tranche_ouvre_ses_factures(self):
+        for retard in (-5, 1, 30, 31, 91):
+            self.facture('100', emise=self.jour - timedelta(days=120),
+                         echeance=self.jour - timedelta(days=retard))
+        tranches = self.lire(self.direction)['tranches']
+        self.assertEqual([t['nombre'] for t in tranches], [1, 2, 1, 0, 1])
+        for tranche in tranches:
+            corps = self.lire(self.direction, 'detail/',
+                              chiffre='retard_' + tranche['cle'])
+            self.assertEqual((corps['nombre'], corps['montant'], len(corps['lignes'])),
+                             (tranche['nombre'], tranche['montant'], tranche['nombre']))
+
     def test_detail_borne_le_dit(self):
         for _ in range(3):
             self.facture('100')

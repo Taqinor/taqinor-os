@@ -29,7 +29,7 @@ export default function EnTete({ titre, reglages, donnees, ancien, complement, c
           {donnees?.periode && (
             <>
               <strong className="text-foreground">{majuscule(intervalle(donnees.periode, { annee: true }))}</strong>
-              {donnees.comparaison && `, comparé ${intervalle(donnees.comparaison, { annee: true })}`}
+              {donnees.comparaison && `, comparé ${intervalle(donnees.comparaison, { annee: true }).replace(/^le /, 'au ')}`}
               {complement ? `. ${complement}` : ''}
             </>
           )}

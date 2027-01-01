@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from authentication.permissions import IsAnyRole, peut_lire_module
 
 from .chiffres_periode import (
-    Lecture, detail_json, jour_iso, lire_periode, periode_json, resume, texte,
+    TRANCHES, Lecture, detail_json, jour_iso, lire_periode, periode_json, resume, texte,
 )
 from .query_params import valeur_unique
 from .schemas_chiffres import (
@@ -36,6 +36,9 @@ CARTES = (
 #: Chiffre ouvrable en détail → (module lu, solde).
 DETAILS = {cle: (module, solde) for cle, _f, module, solde in CARTES}
 DETAILS['en_retard'] = ('ventes', True)
+#: Une ancienneté de créance s'ouvre aussi : ``retard_<tranche>``.
+RETARDS = {f'retard_{cle}': cle for cle, _mini, _maxi in TRANCHES}
+DETAILS.update(dict.fromkeys(RETARDS, ('ventes', True)))
 
 MOTIFS = {'ventes': 'Votre rôle ne lit pas les ventes.',
           'installations': 'Votre rôle ne lit pas les chantiers.'}
@@ -244,5 +247,8 @@ def regard_du_matin_detail(request):
         raise PermissionDenied(MOTIFS[module])
     lecture = Lecture(user)
     periode, _comparaison = lire_periode(request, lecture.aujourdhui)
+    if cle in RETARDS:
+        tranche = next(t for t in lecture.tranches() if t.cle == RETARDS[cle])
+        return Response(detail_json(tranche))
     calcul = getattr(lecture, cle)
     return Response(detail_json(calcul() if solde else calcul(*periode)))
