@@ -82,14 +82,12 @@ def destinataires_par_defaut(internes, event_type):
 
     from .services import est_manager
     comptes = list(internes.select_related('role'))
-    if event_type not in FILE_COMMUNE:
-        magasin = [u for u in comptes if u.role_id
-                   and u.role.nom == ROLE_MAGASINIER
-                   and event_type == EventType.STOCK_LOW]
-        directeurs = [u for u in comptes if est_directeur(u)]
-        if directeurs:
-            return magasin + directeurs
-    return [u for u in comptes if est_manager(u)]
+    magasin = [u for u in comptes if event_type == EventType.STOCK_LOW
+               and u.role_id and u.role.nom == ROLE_MAGASINIER]
+    directeurs = [] if event_type in FILE_COMMUNE else [
+        u for u in comptes if est_directeur(u)]
+    decideurs = directeurs or [u for u in comptes if est_manager(u)]
+    return magasin + [u for u in decideurs if u not in magasin]
 
 
 def personnes_du_devis(devis):

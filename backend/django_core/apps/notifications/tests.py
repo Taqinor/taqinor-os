@@ -141,13 +141,28 @@ class NotifyServiceTests(TestCase):
         self.assertEqual(len(n.body), MAX_BODY_LEN)
 
     def test_merged_preferences_covers_all_events(self):
+        from .reglages import ADMINISTRATION, FAMILLE_DE, FAMILLES
+        from .types_evenements import POUR_LE_PORTAIL, SANS_EMETTEUR
         prefs = merged_preferences(self.user)
-        self.assertEqual(len(prefs), len(EventType.choices))
+        self.assertEqual(
+            {p['event_type'] for p in prefs},
+            set(FAMILLE_DE) - set(FAMILLES[ADMINISTRATION]))
+        # Un type envoyé a sa famille ; ajouter un type sans la choisir échoue.
+        self.assertEqual(
+            set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL,
+            set(FAMILLE_DE))
         first = prefs[0]
         self.assertIn('event_type', first)
         self.assertIn('event_label', first)
         self.assertTrue(first['in_app'])  # défaut
-        self.assertTrue(first['push'])  # NTMOB8 — défaut True (historique)
+        self.assertTrue(first['push'])
+
+    def test_aucune_information_ne_sonne_par_defaut(self):
+        from .severity import INFO_EVENT_TYPES, INFO_QUI_SONNE
+        sonnent = {p['event_type'] for p in merged_preferences(self.user)
+                   if p['push']}
+        self.assertEqual(sonnent & INFO_EVENT_TYPES, INFO_QUI_SONNE)
+        self.assertIn(EventType.LEAD_ASSIGNED, sonnent)
 
 
 class NotificationApiTests(TestCase):
@@ -211,6 +226,27 @@ class NotificationApiTests(TestCase):
         self.assertEqual(
             Notification.objects.filter(recipient=self.alice, read=False).count(), 0)
 
+    def test_la_liste_complete_cherche_et_continue(self):
+        """NT-34 — la suite, la recherche sans accents, les terminées."""
+        url = '/api/django/notifications/notifications/'
+        lignes = [self._notify_alice(title=f'Villa {ville}')
+                  for ville in ('Fès', 'Salé', 'Rabat')]
+        chez_bob = notify(self.bob, EventType.LEAD_ASSIGNED, 'Villa Agadir')
+
+        def ids(**params):
+            return [r['id'] for r in self.client.get(url, params).data['results']]
+
+        self.assertEqual(ids(search='fes'), [lignes[0].id])
+        self.assertEqual(ids(search='VILLA sale'), [lignes[1].id])
+        # Une ligne terminée entre-temps ne fait rien sauter à la suite.
+        self.client.post(f'{url}{lignes[2].id}/terminer/')
+        self.assertEqual(ids(vue='a_faire', avant=lignes[2].id),
+                         [lignes[1].id, lignes[0].id])
+        self.assertEqual(ids(vue='terminees'), [lignes[2].id])
+        self.assertEqual(ids(avant=chez_bob.id), [])
+        self.assertEqual(
+            self.client.get(url, {'avant': 'x'}).status_code, 400)
+
     def test_cannot_mark_others_notification(self):
         n = notify(self.bob, EventType.LEAD_ASSIGNED, 'B')
         res = self.client.post(
@@ -219,10 +255,43 @@ class NotificationApiTests(TestCase):
         n.refresh_from_db()
         self.assertFalse(n.read)
 
+    def test_couper_une_famille_puis_annuler(self):
+        url = '/api/django/notifications/preferences/'
+        avant = {p['event_type']: p for p in self.client.get(url).data}
+        self.assertFalse(avant['stock_low']['personnel'])
+        stock = [t for t, p in avant.items()
+                 if p['famille'] == 'Stock et achats']
+        rep = self.client.post(f'{url}lot/', {'reglages': [
+            {'event_type': t, 'push': False, 'email': False} for t in stock]},
+            format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        apres = {p['event_type']: p for p in rep.data}
+        self.assertEqual({apres[t]['push'] for t in stock}, {False})
+        self.assertEqual({apres[t]['in_app'] for t in stock}, {True})
+        self.assertTrue(apres['lead_assigned']['push'])
+        self.assertFalse(merged_preferences(self.bob)[0]['personnel'])
+        rep = self.client.post(f'{url}lot/', {'reglages': [
+            {'event_type': t, 'defaut': True} for t in stock]}, format='json')
+        self.assertEqual({p['event_type']: p for p in rep.data}, avant)
+        rep = self.client.post(f'{url}lot/', {'reglages': [
+            {'event_type': 'inconnu', 'push': False}]}, format='json')
+        self.assertEqual(rep.status_code, 400)
+
+    def test_ce_qui_attend_la_personne_part_toujours(self):
+        for type_ in (EventType.CHAT_MENTION, EventType.STOCK_LOW):
+            NotificationPreference.objects.create(
+                user=self.alice, company=self.company, event_type=type_,
+                in_app=False, push=False)
+        lignes = {p['event_type']: p for p in merged_preferences(self.alice)}
+        self.assertTrue(lignes['chat_mention']['push'])
+        self.assertTrue(lignes['chat_mention']['obligatoire'])
+        self.assertFalse(lignes['stock_low']['push'])
+        self.assertIsNotNone(notify(self.alice, EventType.CHAT_MENTION, 'T'))
+
     def test_preferences_list(self):
         res = self.client.get('/api/django/notifications/preferences/')
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(len(res.data), len(EventType.choices))
+        self.assertEqual(len(res.data), len(merged_preferences(self.alice)))
 
     def test_preferences_upsert(self):
         res = self.client.patch(
@@ -243,6 +312,11 @@ class NotificationApiTests(TestCase):
             {'push': False}, format='json')
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.data['push'])
+        # NT-25 — toucher un canal n'en rallume aucun autre.
+        res = self.client.patch(
+            f'/api/django/notifications/preferences/{EventType.DEVIS_OPENED}/',
+            {'email': True}, format='json')
+        self.assertEqual((res.data['email'], res.data['push']), (True, False))
         pref = NotificationPreference.objects.get(
             user=self.alice, event_type=EventType.SAV_TICKET_OPENED)
         self.assertFalse(pref.push)
@@ -444,6 +518,21 @@ class WebPushTests(TestCase):
         self.user = _make_user(self.company, username='pushuser')
         self.client = APIClient()
         self.client.force_authenticate(self.user)
+
+    def test_etat_des_canaux_dit_si_cet_appareil_est_connu(self):
+        from .models import PushSubscription
+        PushSubscription.objects.create(
+            company=self.company, user=self.user, p256dh='x', auth='y',
+            endpoint='https://push.example/connu')
+        for endpoint, connu in (('https://push.example/connu', True),
+                                ('https://push.example/perdu', False),
+                                ('', False)):
+            rep = self.client.post(
+                '/api/django/notifications/etat-canaux/',
+                {'endpoint': endpoint}, format='json')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertEqual(rep.data['appareil_connu'], connu)
+        self.assertEqual(rep.data['adresse'], self.user.email)
 
     def test_subscribe_stores_company_scoped_subscription(self):
         from .models import PushSubscription

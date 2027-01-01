@@ -13,7 +13,9 @@ Run:
     python manage.py test \
         apps.stock.test_zstk1_recompute_reordering_task -v 2
 """
+from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -82,6 +84,49 @@ class TestRecomputeReordering(Zstk1Base):
             Notification.objects.filter(
                 company=self.company,
                 event_type=EventType.STOCK_LOW).count(), 1)
+
+    def _jour(self, produit, stock, n):
+        """Le balayage du ``n``-ième jour, avec ``stock`` en rayon."""
+        Produit.objects.filter(pk=produit.pk).update(quantite_stock=stock)
+        jour = self.depart + timedelta(days=n)
+        with mock.patch('apps.notifications.etats.timezone.localdate',
+                        return_value=jour):
+            return recompute_reordering_task()[self.company.id]
+
+    def _lignes(self):
+        return Notification.objects.filter(
+            company=self.company, event_type=EventType.STOCK_LOW)
+
+    def test_dix_jours_sous_le_seuil_une_alerte(self):
+        cable, self.depart = self._produit_sous_seuil(), date(2026, 11, 2)
+        self.assertEqual(
+            [self._jour(cable, 2, n) for n in range(10)], [1] + [0] * 9)
+        ligne = self._lignes().get()
+        self._jour(cable, 1, 10)
+        self.assertEqual(self._lignes().get().created_at, ligne.created_at)
+        self.assertIn('stock : 1', self._lignes().get().phrase.lower())
+
+        # Une autre référence sous son seuil : une nouvelle alerte, à jour.
+        Produit.objects.create(
+            company=self.company, nom='Vis', sku='VIS-2',
+            prix_vente=Decimal('1'), quantite_stock=1, seuil_alerte=5)
+        self.assertEqual(self._jour(cable, 1, 11), 2)
+        ouverte = self._lignes().get(terminee_le__isnull=True)
+        self.assertIn('2 référence(s)', ouverte.title)
+
+    def test_un_aller_retour_autour_du_seuil_n_envoie_rien(self):
+        cable, self.depart = self._produit_sous_seuil(), date(2026, 11, 2)
+        self.assertEqual(self._jour(cable, 2, 0), 1)
+        self.assertEqual(self._jour(cable, 90, 0), 0)
+        self.assertFalse(self._lignes().filter(terminee_le=None).exists())
+        self.assertEqual(self._jour(cable, 2, 0), 0)
+        self.assertEqual(
+            self._lignes().filter(terminee_le=None).count(), 1)
+
+        # Resté au-dessus d'un jour à l'autre, puis redescendu : nouvel état.
+        for n in (1, 2):
+            self._jour(cable, 90, n)
+        self.assertEqual(self._jour(cable, 2, 3), 1)
 
     def _produit_sous_seuil(self):
         return Produit.objects.create(

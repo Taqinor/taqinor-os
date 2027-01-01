@@ -110,6 +110,7 @@ const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 // le lien porte désormais `/annonces?annonce=<pk>`.
 // D-PP-18 — « Mes appareils », depuis le menu du compte et l'alerte de connexion.
 const MesAppareilsPage = lazy(() => import('../features/auth/MesAppareilsPage'))
+const NotificationsPage = lazy(() => import('../features/notifications/NotificationsPage'))
 const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage'))
 const MonCompte = lazy(() => import('../pages/parametres/MonCompte'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
@@ -677,6 +678,8 @@ const router = createBrowserRouter([
   // WIR177 — annonces internes reçues (`?annonce=<pk>` déplie celle visée).
   // contextuelle: atteinte depuis la cloche de notifications (annonce publiée / relance de lecture), pas depuis le menu
   { path: '/annonces', loader: authLoader, element: <WithLayout><AnnoncesPage /></WithLayout> },
+  // contextuelle: ouverte par « Voir toute la liste » de la cloche, pas depuis le menu
+  { path: '/notifications', loader: authLoader, element: <WithLayout><NotificationsPage /></WithLayout> },
   // TP-01 — « Mon compte » : mot de passe, double vérification, appareils ; tout compte connecté.
   // contextuelle: ouverte par le menu de l'avatar (en haut à droite), pas depuis le menu
   { path: '/mon-compte', loader: authLoader, element: <WithLayout><MonCompte /></WithLayout> },

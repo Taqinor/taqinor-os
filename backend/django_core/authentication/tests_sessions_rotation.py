@@ -153,6 +153,33 @@ class TestActiveSessions(TestCase):
             {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
         self.assertEqual(len(rep.data), 2)
 
+    def test_ses_seances_restent_siennes_apres_un_changement_de_societe(self):
+        """Passé à une autre société, on voit et on ferme encore tout."""
+        self._login()
+        perdu = UserSession.objects.create(
+            user=self.user, company=self.company, jti='telephone-perdu')
+        from apps.roles.models import Role
+        from authentication.models import AppartenanceSociete
+        self.user.societes_autorisees.add(self.company, self.other_company)
+        AppartenanceSociete.objects.filter(
+            user=self.user, company=self.other_company).update(
+            role=Role.objects.create(
+                company=self.other_company, nom='Commercial'))
+        bascule = self.api.post(
+            '/api/django/auth/switch-company/',
+            {'company_id': self.other_company.pk}, format='json')
+        self.assertEqual(bascule.status_code, 200, bascule.data)
+        for route in ('mes-appareils', 'sessions'):
+            rep = self.api.get(f'/api/django/auth/{route}/')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertIn(perdu.pk, [s['id'] for s in rep.data])
+            self.assertEqual(
+                [s['is_current'] for s in rep.data].count(True), 1)
+        rep = self.api.post(f'/api/django/auth/sessions/{perdu.pk}/revoke/')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        perdu.refresh_from_db()
+        self.assertTrue(perdu.revoked)
+
 
 @override_settings(CACHES=_LOCMEM_CACHE)
 class TestForcedRotation(TestCase):

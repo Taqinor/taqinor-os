@@ -117,6 +117,17 @@ class Notification(models.Model):
     reportee_le = models.DateTimeField(null=True, blank=True)
     # NT-22 — la fiche à traiter (« lead:12 ») : la traiter termine la ligne.
     dossier = models.CharField(max_length=80, blank=True, default='', db_default='')
+    # NT-24 — une répétition met la ligne à jour (``regroupement.py``) :
+    # ``created_at`` prend la dernière heure, ``premiere_le`` garde la première.
+    occurrences = models.PositiveIntegerField(default=1, db_default=1)
+    premiere_le = models.DateTimeField(null=True, blank=True)
+    # NT-39 — envoyée pendant les heures calmes de la personne, à cet instant.
+    retenue_le = models.DateTimeField(null=True, blank=True)
+    # NT-43 — ce que chaque canal a fait : ``{'push': {'etat', 'motif', 'le'}}``
+    # (``envois.py``). Vide = rien n'a encore été tenté.
+    envois = models.JSONField(null=True, blank=True)
+    # NT-41 — 1 : rappelée à la personne ; 2 : montée d'un niveau.
+    rappels = models.PositiveSmallIntegerField(default=0, db_default=0)
 
     class Meta:
         verbose_name = 'Notification'
@@ -139,6 +150,26 @@ class Notification(models.Model):
 
     def __str__(self):
         return f'{self.get_event_type_display()} → {self.recipient_id}'
+
+
+class HeuresNotification(models.Model):
+    """NT-40 — les heures où une personne veut être prévenue ; sans ligne,
+    celles de sa société. Lecture et écriture : ``heures.py``."""
+    company = models.ForeignKey(
+        'authentication.Company', on_delete=models.CASCADE,  # on_delete: tenant (societe)
+        related_name='+')
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,  # on_delete: composition (utilisateur)
+        related_name='heures_notification')
+    debut = models.TimeField()
+    fin = models.TimeField()
+
+    class Meta:
+        verbose_name = 'Heures de notification'
+        verbose_name_plural = 'Heures de notification'
+
+    def __str__(self):
+        return f'{self.user_id} : {self.debut:%H:%M}-{self.fin:%H:%M}'
 
 
 class NotificationPreference(models.Model):

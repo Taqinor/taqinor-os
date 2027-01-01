@@ -12,6 +12,7 @@ export default function EtatCloche({ lecture, panne, vide, vue, onReessayer, onV
   }
   if (!vide) return null
   if (lecture) return <div className="nb-empty" role="status">Chargement…</div>
+  if (vue === 'terminees') return <div className="nb-empty">Rien de terminé ces trois derniers mois.</div>
   if (vue === 'info') return <div className="nb-empty">Aucune information récente.</div>
   return (
     <div className="nb-empty nb-etat">

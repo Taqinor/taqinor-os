@@ -1,15 +1,9 @@
-// I38 — Cloche de notifications in-app (aucun email) + invite d'activation des
-// notifications push (web-push VAPID, branché plus tard côté backend).
+// I38 — Cloche de notifications in-app, et l'invite à être prévenu sur cet
+// appareil (`InvitePush`).
 //
 // Agrège, à la volée : activités en retard, garanties expirant sous 90 j,
 // factures impayées/en retard. Compte + liste cliquable. Périmètre société
 // côté serveur.
-//
-// PUSH : l'invite d'autorisation apparaît UNIQUEMENT à l'ouverture de la cloche
-// (jamais au chargement), avec une justification courte. Tout se dégrade en
-// no-op silencieux si `Notification` / `serviceWorker` / la clé VAPID manquent —
-// aucune erreur, aucun blocage. Le backend web-push n'existe pas encore : on ne
-// fait qu'enregistrer la PERMISSION ; l'abonnement réel sera ajouté ensuite.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useSelector } from 'react-redux'
@@ -29,7 +23,7 @@ import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 // VX56 — sondage sensible à la visibilité de l'onglet (patron partagé avec
 // `useChatPolling`) : cesse de sonder un onglet caché.
 import useVisibilityAwarePolling from '../../hooks/useVisibilityAwarePolling'
-import { signalerNotificationsRecues } from '../../lib/evenementsNotification'
+import { ecouterNotificationsTraitees, signalerNotificationsRecues } from '../../lib/evenementsNotification'
 // VX217(a) — aperçu sans naviguer (survol desktop / appui long mobile).
 import AttentionPeek from '../../features/queue/AttentionPeek'
 // NTADM19 — onglet « Annonces » (nouveautés produit de l'éditeur, NTADM18).
@@ -38,9 +32,14 @@ import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
 import EtatCloche from './EtatCloche'
 import GestesNotification from './GestesNotification'
+import InvitePush from '../../features/notifications/InvitePush'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
-import { lireVues, nonVues, retenirVues } from './clocheVues'
+import VuesNotification from './VuesNotification'
+import Arrivees from './Arrivees'
+import {
+  fusionner, lireVues, nonVues, regrouperParFiche, retenirVues, tenirAPart,
+} from './clocheVues'
 
 // Bip court (Web Audio) joué à l'arrivée d'une nouvelle notification quand
 // l'app est ouverte. Best-effort : échoue silencieusement si l'autoplay audio
@@ -65,59 +64,6 @@ function playBeep() {
   } catch { /* best-effort : pas de son si l'autoplay est bloqué */ }
 }
 
-// VX208(a) — regroupe les notifications partageant le même `link` non vide :
-// « 5 notifs même facture » ne doit plus faire 5 lignes mais UNE, pliée, avec
-// son compteur. Les items sans `link` ne sont JAMAIS fusionnés (pas de fausse
-// identité). `feed` est déjà trié du plus récent au plus ancien par le
-// backend : la première occurrence rencontrée porte donc le titre le plus
-// récent, conservé tel quel. `read` de l'entrée pliée n'est vrai que si
-// TOUTES les occurrences sous-jacentes le sont (sinon elle reste « non lue »).
-// NT-09 — seul le lien d'UN objet (`?id=12`, `/visites/12`) regroupe : deux alertes
-// de stock qui ouvrent la même liste restent deux lignes.
-const LIEN_D_UN_OBJET = /[=/][^=/?&]*\d/
-function dedupeByLink(items) {
-  const order = []
-  const byKey = new Map()
-  for (const n of items) {
-    const key = LIEN_D_UN_OBJET.test(n.link || '') ? `link:${n.link}` : `id:${n.id}`
-    const existing = byKey.get(key)
-    if (existing) {
-      existing.count += 1
-      existing.ids.push(n.id)
-      existing.read = existing.read && n.read
-    } else {
-      const entry = { ...n, count: 1, ids: [n.id] }
-      byKey.set(key, entry)
-      order.push(entry)
-    }
-  }
-  return order
-}
-
-// Le push n'est tentable que si l'API navigateur ET une clé VAPID publique
-// (exposée au build) sont présentes. Sinon : no-op total.
-const VAPID_PUBLIC_KEY = import.meta.env?.VITE_VAPID_PUBLIC_KEY || ''
-
-function pushSupported() {
-  try {
-    return (
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      'serviceWorker' in navigator &&
-      'PushManager' in window
-    )
-  } catch {
-    return false
-  }
-}
-
-// État d'autorisation initial — lu UNE fois au montage (jamais demandé).
-// 'default' | 'granted' | 'denied' | 'unsupported'.
-function initialPerm() {
-  if (!pushSupported()) return 'unsupported'
-  try { return Notification.permission } catch { return 'unsupported' }
-}
-
 // VX204 — seuil d'échecs consécutifs de sondage (compteur badge) au-delà
 // duquel on affiche un indicateur discret « Mise à jour interrompue ».
 const STALL_THRESHOLD = 3
@@ -138,6 +84,8 @@ export default function NotificationBell() {
   const [loaded, setLoaded] = useState(false)
   // N75 — notifications in-app PERSISTÉES (moteur unifié) : feed + compteur.
   const [feed, setFeed] = useState([])
+  const [arrivees, setArrivees] = useState([])
+  const lecture = useRef({ ouverte: false, connues: [] })
   // AERR127 — sondage du fil rejeté : le fil affiché reste (jamais vidé).
   const [feedError, setFeedError] = useState(false)
   const [feedLu, setFeedLu] = useState(false)
@@ -163,10 +111,6 @@ export default function NotificationBell() {
   // rien ne détectait auparavant une SÉRIE d'échecs (silence total).
   const unreadFailRef = useRef(0)
   const [stalled, setStalled] = useState(false)
-  // État de l'autorisation push — lu une fois au montage, jamais demandé ici.
-  const [perm, setPerm] = useState(initialPerm)
-  // L'invite reste masquée tant que l'utilisateur n'a pas ouvert la cloche.
-  const [promptDismissed, setPromptDismissed] = useState(false)
   const ref = useRef(null)
   // Dernier compteur non-lu connu : sert à détecter l'ARRIVÉE d'une nouvelle
   // notification (compteur en hausse) pour déclencher le bip + le toast.
@@ -209,13 +153,19 @@ export default function NotificationBell() {
   }
 
   // Recharge la liste in-app persistée (best-effort).
-  const refreshFeed = (signaler = false) => {
+  // NT-35 — cloche ouverte, ce qui arrive attend (`arrivees`) ; `tout` : la
+  // personne vient d'agir, sa ligne reprend sa place tout de suite.
+  const refreshFeed = (signaler = false, tout = false) => {
     Promise.all([
       notificationsApi.list({ vue: 'a_faire' }), notificationsApi.list({ vue: 'info' }),
     ])
       .then(([aFaire, info]) => {
         const items = [...lignesDe(aFaire), ...lignesDe(info)]
-        setFeed(items)
+        const { ouverte, connues } = lecture.current
+        const tenu = ouverte && !tout && connues.length > 0
+          ? tenirAPart(connues, items) : { lignes: items, arrivees: [] }
+        setFeed(tenu.lignes)
+        setArrivees(tenu.arrivees)
         setFeedError(false)
         // Historique du lead : une fiche ouverte relit SON historique dès qu'une notification non lue la concerne.
         if (signaler) {
@@ -238,7 +188,7 @@ export default function NotificationBell() {
         const prev = prevUnreadRef.current
         if (prev !== null && n > prev) {
           playBeep()
-          toastInfo('🔔 Nouvelle notification')
+          toastInfo('Nouvelle notification')
           refreshFeed(true)
         }
         prevUnreadRef.current = n
@@ -383,7 +333,7 @@ export default function NotificationBell() {
     Promise.all(ids.map(geste)).then(() => toastWithUndo({
       message,
       onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))
-        .then(() => { prevUnreadRef.current = null; refreshFeed(); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
+        .then(() => { prevUnreadRef.current = null; refreshFeed(false, true); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
     })).catch(() => {
       remettre()
       toastError('Le geste n’a pas été enregistré. Réessayez.')
@@ -391,7 +341,7 @@ export default function NotificationBell() {
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')
   const reporter = (n, c) => retirer(
-    n, (id) => notificationsApi.reporter(id, c.choix), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
+    n, (id) => notificationsApi.reporter(id, c.report), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
 
   // NT-21 — répondre à une citation : une note sur la fiche du prospect, qui
   // prévient à son tour la personne citée ; la ligne est alors terminée.
@@ -399,6 +349,14 @@ export default function NotificationBell() {
     .then(({ default: crmApi }) => crmApi.noterLead(
       lead, n.auteur_compte ? `@${n.auteur_compte} ${texte}` : texte))
     .then(() => terminer(n))
+
+  // NT-34 — la page complète vient de traiter des lignes : la cloche suit, sans
+  // prendre une ligne remise « non lue » pour une arrivée.
+  useEffect(() => ecouterNotificationsTraitees(() => {
+    prevUnreadRef.current = null
+    refreshFeed(false, true)
+    checkUnread()
+  }))
 
   // NTADM19 — chargement PARESSEUX des annonces : uniquement quand le panneau
   // est ouvert (jamais au montage de la coquille).
@@ -420,8 +378,13 @@ export default function NotificationBell() {
     setCompte((c) => ({ ...c, non_vues: 0 }))
     notificationsApi.marquerVues().catch(() => {})
   }
+  const afficherArrivees = () => {
+    if (arrivees.length) setFeed((prev) => fusionner(prev, arrivees))
+    setArrivees([])
+  }
+  useEffect(() => { lecture.current = { ouverte: open, connues: feed } }, [open, feed])
   const ouvrir = () => { toutEstVu(); setOpen(true) }
-  const fermer = () => { toutEstVu(); setOpen(false) }
+  const fermer = () => { toutEstVu(); afficherArrivees(); setOpen(false) }
 
   // Un clic hors du panneau ouvert le ferme.
   useEffect(() => {
@@ -431,8 +394,18 @@ export default function NotificationBell() {
       if (e.target.closest?.('[data-sonner-toaster]')) return
       if (ref.current && !ref.current.contains(e.target)) fermer()
     }
+    // NT-37 — Échap ferme aussi, et le focus revient sur la cloche.
+    const onTouche = (e) => {
+      if (e.key !== 'Escape') return
+      fermer()
+      ref.current?.querySelector('.nb-btn')?.focus()
+    }
     document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onTouche)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onTouche)
+    }
   })
 
   // VX82 — préfixe `(N)` sur le titre d'onglet quand des notifications sont
@@ -457,24 +430,8 @@ export default function NotificationBell() {
     fermer()
   }
 
-  // Demande l'autorisation à la DEMANDE de l'utilisateur (clic), jamais avant.
-  // Ne lève jamais : tout échec → no-op silencieux.
-  const askPush = async () => {
-    if (!pushSupported()) { setPerm('unsupported'); return }
-    try {
-      const res = await Notification.requestPermission()
-      setPerm(res)
-      // Le backend web-push (abonnement VAPID) n'existe pas encore ; on s'arrête
-      // proprement ici. Si une clé VAPID et un service worker sont présents,
-      // l'abonnement réel pourra être branché plus tard sans changer cette UI.
-    } catch {
-      // Permission refusée / API indisponible : on ne casse rien.
-      setPerm('unsupported')
-    }
-  }
-
   // Un type que le serveur ne dit pas « à faire » est une information (NT-12).
-  const lignes = dedupeByLink(feed.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')))
+  const lignes = regrouperParFiche(feed.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')))
   const sections = [
     ['Nouveau', lignes.filter((n) => !n.read)],
     ['Précédent', nonLuesSeules ? [] : lignes.filter((n) => n.read)],
@@ -487,12 +444,6 @@ export default function NotificationBell() {
   const vide = lignes.length === 0
     && (vue === 'a_faire' ? echeances === 0 : annonces.length === 0)
 
-  // L'invite ne s'affiche QUE : cloche ouverte, push supporté, permission encore
-  // « default » (jamais demandée), clé VAPID présente, et non fermée par l'user.
-  const showPrompt =
-    open && perm === 'default' && pushSupported() &&
-    Boolean(VAPID_PUBLIC_KEY) && !promptDismissed
-
   const nombre = compteInconnu ? 'compte indisponible' : total > 99 ? '99+' : total
 
   return (
@@ -503,6 +454,7 @@ export default function NotificationBell() {
         // « Notifications : 4 », pas « Notifications (4) » : axe-core 4.14 retire du nom ce qui est entre parenthèses,
         // le chiffre de la pastille doit y être un mot (label-content-name-mismatch). Même forme que la cloche de Tâches.
         aria-label={`Notifications : ${nombre}`}
+        aria-expanded={open}
         onClick={open ? fermer : ouvrir}
       >
         <Bell size={19} aria-hidden="true" />
@@ -511,7 +463,7 @@ export default function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="nb-panel" role="menu">
+        <div className="nb-panel" role="dialog" aria-label="Notifications">
           {stalled && (
             <button
               type="button"
@@ -532,37 +484,19 @@ export default function NotificationBell() {
               <button type="button" className="nb-link-btn"
                       onClick={() => goto('/parametres/notifications')}
                       aria-label="Préférences de notifications">
-                <Settings size={13} aria-hidden="true" />
+                <Settings size={16} aria-hidden="true" />
+              </button>
+              <button type="button" className="nb-link-btn nb-fermer" aria-label="Fermer" onClick={fermer}>
+                <X size={18} aria-hidden="true" />
               </button>
             </span>
           </div>
 
-          {showPrompt && (
-            <div className="nb-push-prompt">
-              <button type="button" className="nb-push-close"
-                      onClick={() => setPromptDismissed(true)}
-                      aria-label="Masquer l'invite">
-                <X size={13} aria-hidden="true" />
-              </button>
-              <div className="nb-push-title">Activer les notifications</div>
-              <div className="nb-push-text">
-                Recevez une alerte pour vos relances, garanties et impayés, même
-                quand l'onglet est fermé.
-              </div>
-              <button type="button" className="nb-push-btn" onClick={askPush}>
-                Autoriser
-              </button>
-            </div>
-          )}
+          <InvitePush />
 
-          <div className="nb-vues" role="tablist" aria-label="Notifications">
-            {onglets.map(([id, libelle, n]) => (
-              <button key={id} type="button" role="tab" aria-selected={vue === id}
-                      className="nb-vue" onClick={() => setVue(id)}>
-                {libelle}{n > 0 && ` · ${n > 99 ? '99+' : n}`}
-              </button>
-            ))}
-          </div>
+          <Arrivees nombre={arrivees.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')).length}
+                    onAfficher={afficherArrivees} />
+          <VuesNotification onglets={onglets} vue={vue} onChoisir={setVue} />
           {lignes.length > 0 && (
             <label className="nb-filtre">
               <input type="checkbox" checked={nonLuesSeules}
@@ -617,6 +551,9 @@ export default function NotificationBell() {
           {vue === 'info' && annonces.length > 0 && (
             <AnnoncesTab annonces={annonces} onMarquerLu={marquerAnnonceLue} />
           )}
+          <button type="button" className="nb-tout-voir" onClick={() => goto('/notifications')}>
+            Voir toute la liste
+          </button>
         </div>
       )}
     </div>
