@@ -15,7 +15,7 @@ import { formatDate } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
 import { toastSiMuet } from '../listesGed'
-import { useDroitGed } from '../droits'
+import { useDroitGed, usePeutEnvoyerUnLien } from '../droits'
 import { copierAdresse } from '../dureeLien'
 import { FenetreDateDeFin } from '../LienPublic'
 
@@ -119,6 +119,7 @@ export default function LiensOuvertsPage() {
   const [filtre, setFiltre] = useState('tous')
   const [aDater, setADater] = useState(null)
   const peutCouper = useDroitGed('ged_gerer')
+  const peutDater = usePeutEnvoyerUnLien()
   const { confirm } = useConfirmDialog()
 
   const { loading, error, load } = useChargementGed(async () => {
@@ -159,7 +160,7 @@ export default function LiensOuvertsPage() {
           { value: 'depot', label: `Dépôts de fichiers · ${compte('depot')}` },
         ]} />
       )}
-      columns={peutCouper ? colonnes(couper, setADater) : colonnes()}
+      columns={peutCouper ? colonnes(couper, peutDater ? setADater : null) : colonnes()}
       rows={visibles}
       loading={loading}
       error={error}

@@ -2525,18 +2525,24 @@ modification, et faire des actions groupées sur plusieurs documents à la fois.
 5. Pour éviter que deux personnes modifient le même document en même temps,
    utilisez « … » → **Réserver** avant modification, puis **Libérer** une fois
    terminé.
-6. Pour déplacer un document ou un dossier, faites glisser ou utilisez le menu
-   « Déplacer ».
+6. Pour déplacer un document : « … » → **Déplacer vers…**, puis le dossier ;
+   **Annuler**, dans le message, le remet où il était. Pour un dossier, le bouton
+   **Déplacer** en haut de sa liste.
+7. Cliquez sur un nom : le document s'affiche à côté de la liste. Les flèches
+   gauche et droite passent au suivant, **Échap** referme.
 
 ### Rechercher un document
 
-**Ce que ça fait.** Recherche un document par son nom, sa description, ses tags
-et — lorsque le contenu a été indexé — dans le texte lui-même (recherche
-intelligente).
+**Ce que ça fait.** Trouve un document de la bibliothèque, et aussi les fichiers
+joints aux fiches que vous avez le droit de voir (client, lead, devis, chantier).
+Le nom d'un client ramène toutes ses pièces.
 
-**Où la trouver.** La barre de recherche en haut de la page **Documents**.
+**Où la trouver.** Le champ de recherche en haut de la page **Documents**.
 
-**Comment l'utiliser.** Tapez un mot, ou un morceau du nom du fichier.
+**Comment l'utiliser.** Tapez un mot, ou un morceau du nom du fichier, du client
+ou de la référence : les résultats arrivent pendant la frappe. Les boutons
+**Client**, **Type** et **Date** filtrent, seuls ou ensemble ; **Tout effacer**
+revient aux dossiers. **Enregistrer** garde la recherche sous un nom.
 
 ### Tags et liens vers les fiches métier
 

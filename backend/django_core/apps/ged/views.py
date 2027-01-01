@@ -49,7 +49,9 @@ from apps.records.serializers import CibleIntrouvable, resolve_target
 from . import openapi as oa, pieces_comptables, selectors, services
 from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
-    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin)
+    ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin,
+    gardes_d_un_lien_client)
+from .recherche_pieces import ClientDesDocumentsMixin
 from .corps_requete import (
     GedArchiverLegalementCorps,
     GedDemandeDispositionCorps, GedDemandeSignatureCorps, GedLegalHoldCorps,
@@ -430,7 +432,7 @@ class CoffreViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=oa.Q_DOCUMENTS))
-class DocumentViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class DocumentViewSet(ClientDesDocumentsMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Documents logiques (conteneurs versionnés) d'une société.
 
     GED8 — l'ACL coffre-fort est appliquée en lecture : un document placé dans
@@ -2729,7 +2731,7 @@ class PartageGedViewSet(PartageEcritureMixin, CorpsObjetMixin, TenantMixin, view
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+        return gardes_d_un_lien_client(self.action)
 
     def get_queryset(self):
         # ADOC6 — partages des seuls documents visibles de l'appelant.
@@ -3759,7 +3761,7 @@ class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in READ_ACTIONS:
             return [LectureDuModule()]
-        return [IsResponsableOrAdmin()]
+        return gardes_d_un_lien_client(self.action)
 
     def get_queryset(self):
         # DT-04 — dépôts des seuls dossiers lisibles (règle ADOC6 des partages).

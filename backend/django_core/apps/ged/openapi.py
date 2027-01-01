@@ -361,6 +361,48 @@ PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
     'document_nom': s.CharField(allow_blank=True),
     'mime': s.CharField(allow_blank=True),
 })
+
+
+class OrigineDePiece(s.Serializer):
+    model = s.CharField()
+    id = s.IntegerField()
+    libelle = s.CharField()
+
+
+class PieceFiche(s.Serializer):
+    """DT-35 — une ligne des pièces d'une fiche. ``source`` : pièce jointe ou
+    document de la bibliothèque ; ``origine`` : la fiche d'où elle vient, vide
+    si c'est celle qui est ouverte ; ``lien`` : le lien à couper pour retirer
+    un document de la fiche."""
+    source = s.ChoiceField(choices=['piece', 'document'])
+    id = s.IntegerField()
+    nom = s.CharField(allow_blank=True)
+    mime = s.CharField(allow_blank=True)
+    taille = s.IntegerField()
+    date = s.DateTimeField()
+    auteur = s.CharField(allow_blank=True)
+    origine = OrigineDePiece(allow_null=True)
+    client_nom = s.CharField(allow_blank=True)
+    url = s.CharField()
+    lien = s.IntegerField(allow_null=True)
+    peut_retirer = s.BooleanField()
+
+
+PIECES = PieceFiche(many=True)
+
+
+class CriteresDeRecherche(s.Serializer):
+    """DT-42 — les filtres se cumulent ; aucun : aucun résultat."""
+    q = s.CharField(required=False, allow_blank=True, max_length=200)
+    client = s.IntegerField(required=False, min_value=1, max_value=2147483647)
+    type = s.ChoiceField(choices=['photo', 'pdf', 'autre'], required=False)
+    depuis = s.DateField(required=False)
+    jusqua = s.DateField(required=False)
+    tag = s.IntegerField(required=False, min_value=1, max_value=2147483647, help_text=(
+        'Étiquette : ne trouve que des documents de la bibliothèque.'))
+
+
+RECHERCHE_PIECES = S('RecherchePieces', {'total': s.IntegerField(), 'pieces': PieceFiche(many=True)})
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),
     'nom': s.CharField(required=False, allow_blank=True),

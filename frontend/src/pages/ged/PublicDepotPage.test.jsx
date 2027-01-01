@@ -93,6 +93,22 @@ describe('pages publiques — panne et consignes du dépôt', () => {
     expect(gedApi.deposerPublique).not.toHaveBeenCalled()
   })
 
+  it('DT-31 — cinq fichiers dont un refusé : quatre arrivent, le cinquième dit pourquoi ; un envoi coupé repart', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    gedApi.getDepotPublic.mockResolvedValue({ data: LIEN })
+    gedApi.deposerPublique.mockResolvedValue({ data: {} }).mockRejectedValueOnce(new Error('Network Error'))
+    renderAt('/ged/depot/dep-5')
+    const pdf = (n) => new File(['x'], n, { type: 'application/pdf' })
+    await user.upload(await screen.findByLabelText('Fichier'),
+      [pdf('a.pdf'), pdf('b.pdf'), new File(['x'], 'c.docx', { type: 'application/msword' }), pdf('d.pdf'), pdf('e.pdf')])
+    await user.click(screen.getByRole('button', { name: 'Envoyer les 4 fichiers' }))
+    expect(await screen.findByText('Envoi terminé : 3 sur 5')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Réessayer a.pdf' }))
+    expect(await screen.findByText('Envoi terminé : 4 sur 5')).toBeInTheDocument()
+    expect(screen.getByText(/« c\.docx » n'est pas accepté/)).toBeInTheDocument()
+    expect(screen.getByText(/Vos 4 fichiers ont bien été déposés/)).toBeInTheDocument()
+  })
+
   it('DT-17 — réseau coupé : « Connexion impossible », et « Réessayer » recharge la page', async () => {
     gedApi.getDepotPublic.mockRejectedValueOnce(new Error('Network Error')).mockResolvedValue({ data: LIEN })
     renderAt('/ged/depot/dep-3')
