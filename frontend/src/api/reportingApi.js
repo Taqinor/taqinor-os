@@ -169,9 +169,9 @@ const reportingApi = {
   // WIR253/NTEXT11 — export fichier (csv|xlsx) de la définition rejouée.
   // xlsx peut renvoyer 503 si openpyxl est indisponible sur le serveur —
   // l'appelant lit le detail via un blob d'erreur (`messageErreurBlob`).
-  exportRapportDefinition: (id, format) =>
+  exportRapportDefinition: (id, format, sortie) =>
     api.get(`/reporting/rapport-definitions/${id}/export/`, {
-      params: { format }, responseType: 'blob',
+      params: { format, sortie }, responseType: 'blob',
     }),
 
   // WIR22 — contrôle d'intégrité inter-documents (YSERV13) : anomalies

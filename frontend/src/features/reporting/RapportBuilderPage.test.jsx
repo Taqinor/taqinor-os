@@ -256,10 +256,11 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     render(<RapportBuilderPage />)
 
     const ligne = await screen.findByTestId('rapport-definition-3')
-    await user.click(within(ligne).getByRole('button', { name: 'Export XLSX' }))
+    await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /Données/ }))
 
     await vi.waitFor(() => expect(reportingApi.exportRapportDefinition)
-      .toHaveBeenCalledWith(3, 'xlsx'))
+      .toHaveBeenCalledWith(3, 'xlsx', 'donnees'))
     expect(downloadBlob).toHaveBeenCalledWith(
       expect.any(Blob), 'Ticketspartechnicien.xlsx',
     )
@@ -278,7 +279,8 @@ describe('RapportBuilderPage — export CSV/XLSX (WIR253)', () => {
     render(<RapportBuilderPage />)
 
     const ligne = await screen.findByTestId('rapport-definition-3')
-    await user.click(within(ligne).getByRole('button', { name: 'Export XLSX' }))
+    await user.click(within(ligne).getByRole('button', { name: /Exporter Excel/ }))
+    await user.click(await screen.findByRole('menuitem', { name: /À lire/ }))
 
     await vi.waitFor(() => expect(toastError).toHaveBeenCalledWith(
       'Export xlsx indisponible sur ce serveur : réessayez au format csv.',

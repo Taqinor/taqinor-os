@@ -7,6 +7,7 @@ import { frenchError } from '../../lib/frenchError'
 import { messageErreurBlob } from '../../utils/pdfBlob'
 import { toast } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
+import BoutonExport from './socle/BoutonExport'
 
 /* ============================================================================
    PACT146 — Générateur de rapports croisés (NTEXT10,
@@ -198,9 +199,10 @@ export default function RapportBuilderPage() {
     setErreur(null)
   }
 
-  async function exporter(definition, format) {
+  async function exporter(definition, format, sortie) {
     try {
-      const res = await reportingApi.exportRapportDefinition(definition.id, format)
+      const res = await reportingApi.exportRapportDefinition(
+        definition.id, format, ...(sortie ? [sortie] : []))
       const base = (definition.titre || definition.dataset || 'rapport')
         .replace(/[^a-zA-Z0-9_-]+/g, '') || 'rapport'
       downloadBlob(res.data, filenameFromResponse(res, `${base}.${format}`))
@@ -294,9 +296,7 @@ export default function RapportBuilderPage() {
                     <button type="button" onClick={() => exporter(d, 'csv')}>
                       Export CSV
                     </button>
-                    <button type="button" onClick={() => exporter(d, 'xlsx')}>
-                      Export XLSX
-                    </button>
+                    <BoutonExport onExporter={(sortie) => exporter(d, 'xlsx', sortie)} />
                     <button type="button" onClick={() => supprimer(d)}>
                       Supprimer
                     </button>
