@@ -70,8 +70,10 @@ def _ligne_automation(approval):
     # VX218 — état de relance/escalade YEVNT9 (la seule source de cet
     # agrégateur balayée par `sweep_approval_reminders` aujourd'hui ; jamais
     # fabriqué pour les autres sources).
+    # Une demande décidée n'est plus relancée : rien à lire.
     niveau_escalade, derniere_relance_le = (
-        notifications_selectors.escalade_state_pour(approval))
+        notifications_selectors.escalade_state_pour(approval)
+        if approval.status == approval.Status.PENDING else (None, None))
     return {
         'id': approval.id,
         'libelle': approval.description or (
@@ -177,10 +179,25 @@ _SOURCE_LOADERS = {
     source: partial(_lignes_en_attente, source) for source in _LIGNES}
 
 
+def nom_de(compte):
+    """Le nom montré d'un compte, ou ``None``."""
+    return compte and (compte.get_full_name() or compte.username)
+
+
 def _au_nom_de(absent):
     if absent is None:
         return None
-    return {'id': absent.pk, 'nom': absent.get_full_name() or absent.username}
+    return {'id': absent.pk, 'nom': nom_de(absent)}
+
+
+def masquer_achats(lignes, user):
+    """APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
+    d'ACHAT : sans ``prix_achat_voir``, il est retiré, dans chaque vue."""
+    if not getattr(user, 'can_view_buy_prices', False):
+        for ligne in lignes:
+            if ligne['source'] == 'installations':
+                ligne['montant'] = None
+    return lignes
 
 
 def _lignes_a_decider(user, sources, voit_tout):
@@ -231,6 +248,10 @@ def _jours_ouvres_ecoules(depuis, company, *, aujourdhui=None):
     return count
 
 
+#: États d'une demande suivie (« Mes demandes », « Décidées »).
+ETAT_EN_ATTENTE = 'en_attente'
+
+
 def _enrichir_urgence(items, company):
     """ZCTR9 — ajoute ``anciennete_jours`` (jours ouvrés en attente) et
     ``en_retard`` (au-delà du SLA société, défaut 3 j ouvrés — FG5 jours
@@ -241,7 +262,9 @@ def _enrichir_urgence(items, company):
     for it in items:
         anciennete = _jours_ouvres_ecoules(it.get('cree_le'), company)
         it['anciennete_jours'] = anciennete
-        it['en_retard'] = anciennete >= sla_jours
+        # Une demande décidée ou renvoyée n'attend plus personne.
+        it['en_retard'] = (it.get('etat', ETAT_EN_ATTENTE) == ETAT_EN_ATTENTE
+                           and anciennete >= sla_jours)
     return items
 
 
@@ -347,12 +370,41 @@ _APPROBATIONS_APPROBATIONS_EN_ATTENTE_REPONSE = inline_serializer('ApprobationsA
 })
 
 VUE_A_DECIDER = 'a_decider'
+VUE_MES_DEMANDES = 'mes_demandes'
+VUES = (VUE_A_DECIDER, VUE_MES_DEMANDES)
+
+
+def _lignes_de_la_vue(vue, user, sources, voit_tout):
+    """Les demandes de ``vue`` pour ce compte, montants d'achat masqués
+    AVANT tri et score IA."""
+    from . import approbations_vues
+
+    if vue == VUE_MES_DEMANDES:
+        lignes = approbations_vues.lignes_mes_demandes(user, sources)
+    else:
+        lignes = _lignes_a_decider(user, sources, voit_tout)
+    return masquer_achats(lignes, user)
+
+
+#: Ordre servi sans ``trier`` : (champ, du plus récent au plus ancien).
+_ORDRES = {VUE_MES_DEMANDES: 'cree_le'}
+
+
+def _ordonner(items, vue):
+    """La file suit la source ; une vue de suivi va du plus récent au plus
+    ancien."""
+    items.sort(key=lambda it: (it['source'], it['id']))
+    champ = _ORDRES.get(vue)
+    if champ:
+        items.sort(key=lambda it: it[champ].timestamp() if it[champ] else 0,
+                   reverse=True)
+    return items
 
 
 @extend_schema(
     parameters=[
         OpenApiParameter('vue', OpenApiTypes.STR, required=False,
-                         enum=[VUE_A_DECIDER], default=VUE_A_DECIDER),
+                         enum=list(VUES), default=VUE_A_DECIDER),
         OpenApiParameter('source', OpenApiTypes.STR, required=False),
         OpenApiParameter('categorie', OpenApiTypes.STR, required=False),
         OpenApiParameter('priorite', OpenApiTypes.STR, required=False),
@@ -369,7 +421,8 @@ def approbations_en_attente(request):
     une autre). Le Directeur reçoit tout ce qui attend (``voit_tout``) ; une
     demande qu'il ne peut pas décider porte ``peut_decider: false`` et la
     phrase ``motif_blocage``. Filtres :
-      - ``?vue=a_decider`` — la seule vue servie (défaut).
+      - ``?vue=a_decider`` (défaut), ``mes_demandes`` : ce que ce compte a
+        demandé, dans tous ses états (``approbations_vues``).
       - ``?source=`` — une seule source (``automation``/
         ``demande_libre``/``ged``/``installations``/``workflow``).
       - ``?categorie=`` — ZCTR9, alias de ``source`` (la seule facette de
@@ -393,7 +446,7 @@ def approbations_en_attente(request):
     from apps.reporting.models import ApprobationSlaConfig
 
     vue = request.query_params.get('vue') or VUE_A_DECIDER
-    if vue != VUE_A_DECIDER:
+    if vue not in VUES:
         return Response({'vue': ['Vue inconnue.']}, status=400)
     voit_tout = passe_outre.est_directeur(request.user)
     company = _co(request.user)
@@ -409,21 +462,14 @@ def approbations_en_attente(request):
     sources = ([source_filter] if source_filter in _SOURCE_LOADERS
                else list(_SOURCE_LOADERS))
 
-    items = _lignes_a_decider(request.user, sources, voit_tout)
-    # APFS26 (D-ASTK-2) — le montant d'une réquisition est une estimation
-    # d'ACHAT : sans ``prix_achat_voir`` il est retiré AVANT tri et score IA.
-    if not getattr(request.user, 'can_view_buy_prices', False):
-        for it in items:
-            if it['source'] == 'installations':
-                it['montant'] = None
-
+    items = _lignes_de_la_vue(vue, request.user, sources, voit_tout)
     items = _enrichir_urgence(items, company)
 
     priorite_filter = request.query_params.get('priorite')
     if priorite_filter:
         items = [it for it in items if it.get('priorite') == priorite_filter]
 
-    items.sort(key=lambda it: (it['source'], it['id']))
+    items = _ordonner(items, vue)
 
     trier = request.query_params.get('trier')
     if trier in _TRIS_VALIDES:

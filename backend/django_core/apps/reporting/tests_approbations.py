@@ -974,9 +974,8 @@ class TestEtapesDansLOrdre(ApprobationsBase):
         self.assertEqual(self._servies(instance), [suite.pk])
 
 
-class TestDroitEgalDecision(ApprobationsBase):
-    """L5 (H4, A2) — ce que la file dit décidable est exactement ce que
-    ``decider/`` accepte, rôle par rôle et source par source."""
+class RolesBase(ApprobationsBase):
+    """Un compte par rôle, et une demande de chaque source."""
 
     def setUp(self):
         super().setUp()
@@ -1046,6 +1045,19 @@ class TestDroitEgalDecision(ApprobationsBase):
         return self._api(compte).post(self._url() + 'decider/', {
             'source': source, 'id': pk, 'decision': decision,
             'motif': 'Essai', **corps}, format='json', headers=entetes)
+
+    def _deleguer(self, delegant, suppleant, debut=-1, fin=1, societe=None):
+        maintenant = timezone.now()
+        return ApprovalDelegation.objects.create(
+            company=societe or self.company, delegant=delegant,
+            suppleant=suppleant,
+            date_debut=maintenant + datetime.timedelta(days=debut),
+            date_fin=maintenant + datetime.timedelta(days=fin))
+
+
+class TestDroitEgalDecision(RolesBase):
+    """L5 (H4, A2) — ce que la file dit décidable est exactement ce que
+    ``decider/`` accepte, rôle par rôle et source par source."""
 
     def _decidees_pour_de_vrai(self, compte, decision='approuver'):
         """Les demandes que ``decider/`` accepte de ``compte``, chacune
@@ -1156,14 +1168,6 @@ class TestDroitEgalDecision(ApprobationsBase):
     def test_vue_inconnue_refusee(self):
         resp = self.resp_api.get(self._url() + '?vue=autre')
         self.assertEqual(resp.status_code, 400)
-
-    def _deleguer(self, delegant, suppleant, debut=-1, fin=1, societe=None):
-        maintenant = timezone.now()
-        return ApprovalDelegation.objects.create(
-            company=societe or self.company, delegant=delegant,
-            suppleant=suppleant,
-            date_debut=maintenant + datetime.timedelta(days=debut),
-            date_fin=maintenant + datetime.timedelta(days=fin))
 
     def _confiees(self, compte):
         """Ce que la file confie à ``compte`` au nom d'un absent."""
@@ -1485,6 +1489,139 @@ class TestDroitEgalDecision(ApprobationsBase):
         for _ in range(4):
             self._demandes(self.tiers, self.tiers)
         self.assertEqual(mesurer(), (nombre * 5, requetes))
+
+
+class TestMesDemandes(RolesBase):
+    """L5 (H4) — « Mes demandes » : ce que le compte a demandé, dans tous ses
+    états, avec les noms de ceux qui doivent décider."""
+
+    def _vue(self, compte, vue='mes_demandes', **filtres):
+        resp = self._api(compte).get(self._url(), {'vue': vue, **filtres})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['vue'], vue)
+        self.assertEqual(resp.data['total'], len(resp.data['items']))
+        return resp.data['items']
+
+    def test_les_siennes_de_toutes_les_sources(self):
+        moi = self.comptes['Commercial']
+        self._demandes(moi, self.tiers)
+        self._demandes(self.tiers, moi)
+        lignes = self._vue(moi)
+        self.assertEqual(Counter(it['source'] for it in lignes), {
+            'automation': 1, 'demande_libre': 2, 'ged': 2,
+            'installations': 1, 'workflow': 1})
+        for it in lignes:
+            self.assertTrue(it['ma_demande'], it)
+            self.assertEqual(it['etat'], 'en_attente')
+            self.assertFalse(it['peut_decider'], it)
+            self.assertFalse(it['complement_possible'], it)
+            self.assertEqual(
+                [it['decide_par'], it['decide_le'], it['motif']], [None] * 3)
+        self.assertEqual(self._vue(self.comptes['Technicien']), [])
+        # La file « À décider » ne change pas de contenu.
+        self.assertEqual(
+            {it['demandeur'] for it in self._vue(moi, 'a_decider')},
+            {self.tiers.username})
+
+    def test_attend_nomme_ceux_qui_doivent_decider(self):
+        directeur = self.comptes['Directeur']
+        directeur.first_name, directeur.last_name = 'Dina', 'Alami'
+        directeur.save()
+        self._demandes(self.tiers, self.comptes['Commercial'])
+        attendus = {}
+        for source in ('automation', 'demande_libre', 'installations',
+                       'workflow'):
+            for it in self._vue(self.tiers, source=source):
+                attendus[it['libelle']] = it['attend']
+                # Ceux qui sont nommés sont ceux que la file sert.
+                confiees = {
+                    c.get_full_name() or c.username
+                    for c in self.comptes.values()
+                    if any(a['peut_decider'] and a['id'] == it['id']
+                           for a in self._vue(c, 'a_decider', source=source))}
+                self.assertEqual(
+                    set(it['attend']) - {self.resp_user.username},
+                    confiees, it)
+        self.assertIn('Dina Alami', attendus['L5 admin'])
+        self.assertNotIn(
+            self.comptes['Responsable'].username, attendus['L5 admin'])
+        par_document = {it['libelle']: it['attend']
+                        for it in self._vue(self.tiers, source='ged')}
+        self.assertEqual(par_document, {
+            'Document libre': [],
+            'Document désigné': [self.comptes['Commercial'].username]})
+
+    def test_etats_du_contrat(self):
+        from apps.automation.services import decide_request, request_more_info
+        from apps.ged.models import DemandeApprobation
+        directeur = self.comptes['Directeur']
+        for _ in range(2):
+            self._demandes(self.tiers, None)
+        accordee, renvoyee, *_ = ApprovalRequest.objects.order_by('id')
+        decide_request(accordee, decider=directeur, approve=True, note='Vu')
+        request_more_info(renvoyee, user=directeur, motif='Quel chantier ?')
+        refusee = AutomationApproval.objects.order_by('id').first()
+        for source, objet, decision in (
+                ('automation', refusee, 'refuser'),
+                ('ged', DemandeApprobation.objects.order_by('id').first(),
+                 'approuver')):
+            self.assertEqual(self._decider_seule(
+                directeur, source, objet.pk, decision).status_code, 200)
+        decidees = {
+            it['etat']: it for it in self._vue(self.tiers)
+            if it['etat'] != 'en_attente' and it['source'] != 'ged'}
+        self.assertEqual(
+            {etat: (it['source'], it['id'], it['motif'])
+             for etat, it in decidees.items()},
+            {'approuvee': ('demande_libre', accordee.pk, 'Vu'),
+             'complement': ('demande_libre', renvoyee.pk, 'Quel chantier ?'),
+             'refusee': ('automation', refusee.pk, 'Essai')})
+        documents = Counter(
+            it['etat'] for it in self._vue(self.tiers, source='ged'))
+        self.assertEqual(documents, {'approuvee': 1, 'en_attente': 3})
+        for it in decidees.values():
+            self.assertEqual(it['decide_par'], directeur.username)
+            self.assertIsNotNone(it['decide_le'])
+            self.assertEqual((it['attend'], it['en_retard']), ([], False))
+
+    def test_montant_d_achat_masque_et_circuit_par_etapes(self):
+        from apps.installations.models import EtapeApprobationAchat
+        directeur = self.comptes['Directeur']
+        sans_prix = self.comptes['Technicien']
+        for compte in (sans_prix, directeur):
+            self._demandes(compte, None)
+            DemandeAchatLigne.objects.create(
+                demande=DemandeAchat.objects.order_by('-id').first(),
+                designation='Câble', quantite=2, prix_estime=50)
+        self.assertEqual(
+            self._vue(sans_prix, source='installations')[0]['montant'], None)
+        ligne = self._vue(directeur, source='installations')[0]
+        self.assertEqual(float(ligne['montant']), 100)
+        EtapeApprobationAchat.objects.create(
+            company=self.company, demande_id=ligne['id'], niveau=1)
+        ligne = self._vue(directeur, source='installations')[0]
+        self.assertEqual((ligne['peut_decider'], ligne['attend']), (False, []))
+        self.assertIn('par étapes', ligne['motif_blocage'])
+
+    def test_jamais_celles_d_une_autre_societe(self):
+        ApprovalRequest.objects.create(
+            company=self.other_company, demandeur=self.tiers,
+            request_type=ApprovalRequestType.objects.create(
+                company=self.other_company, nom='Ailleurs'))
+        AutomationApproval.objects.create(
+            company=self.other_company, requested_by=self.tiers)
+        self.assertEqual(self._vue(self.tiers), [])
+
+    def test_nombre_constant_de_requetes(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._vue(self.tiers, source='demande_libre')
+            return len(ctx)
+        self._demandes(self.tiers, None)
+        mesurer()
+        avant = mesurer()
+        self._demandes(self.tiers, None)
+        self.assertEqual(mesurer(), avant)
 
 
 class TestDemandesLibres(ApprobationsBase):

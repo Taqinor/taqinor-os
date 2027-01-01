@@ -42,6 +42,32 @@ def demandes_libres_en_attente(company):
             .order_by('date_creation', 'id'))
 
 
+def approvals_demandees(user):
+    """L5 — toutes les approbations d'automatisation que ``user`` a demandées
+    dans sa société, quel que soit leur état. Lecture seule."""
+    from .models import AutomationApproval
+    return (AutomationApproval.objects
+            .filter(company_id=user.company_id, requested_by=user)
+            .exclude(company=None)
+            .select_related('rule', 'requested_by', 'decided_by'))
+
+
+def _demandes_libres_suivies(company_id):
+    from .models import ApprovalRequest
+    return (ApprovalRequest.objects
+            .filter(company_id=company_id)
+            .select_related('request_type', 'demandeur', 'decided_by',
+                            'decided_on_behalf_of')
+            .prefetch_related('decisions__decided_by',
+                              'decisions__on_behalf_of'))
+
+
+def demandes_libres_demandees(user):
+    """L5 — toutes les demandes libres que ``user`` a déposées dans sa société,
+    quel que soit leur état, avec leurs décisions. Lecture seule."""
+    return _demandes_libres_suivies(user.company_id).filter(demandeur=user)
+
+
 def delegants_actifs(suppleant, *, at=None):
     """L5 (H5) — les comptes que ``suppleant`` remplace EN CE MOMENT (suppléance
     d'absence XKB3), le rôle chargé. Bornés à sa société, des deux côtés de la
