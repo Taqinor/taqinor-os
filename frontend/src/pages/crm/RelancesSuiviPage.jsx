@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
@@ -19,7 +19,6 @@ import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusion
 import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
-import RelancesEquipePanel from './RelancesEquipePanel'
 import ControleSuiviPanel from './ControleSuiviPanel'
 import BoutonDeleguerDossiers from '../../features/crm/relances/DelegationDialog'
 import { todayLocalIso } from '../../lib/dateLocale'
@@ -33,7 +32,7 @@ import { MONTRER_EXEMPLE, estTechnicien, reste, useFin } from '../../features/on
 import { getApiError } from '../../lib/apiError'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
-import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
+import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
 import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import MenuAfficher from '../../features/crm/relances/MenuAfficher'
@@ -62,8 +61,8 @@ import MenuAfficher from '../../features/crm/relances/MenuAfficher'
    tout est affiché. Le filtrage se fait CÔTÉ ÉCRAN sur les lignes servies
    (comme l'onglet « Aujourd'hui + retard »), les compteurs restent ceux du
    serveur ; le choix vit dans l'URL (`?statut=a_faire&statut=en_retard`) pour
-   être rechargé et partagé. SUIVI-ÉQUIPE : les rôles responsable/admin ont en
-   tête de page la « Vue d'équipe » (`RelancesEquipePanel.jsx`).
+   être rechargé et partagé. L5S-286 : les pièces Contrôle et Équipe
+   du cockpit ; la « Vue d'équipe » détaillée est à `/crm/cockpit-equipe`.
 
    SUIVI-RELOAD (02/11/2026) — DEUX règles de rafraîchissement, nées d'un
    incident de production : la commerciale ouvrait WhatsApp, revenait cocher
@@ -221,7 +220,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // PEM28 — `null` sans accord, ou fonction éteinte (aucune lecture) : l'écran reste alors exactement le même.
   const priseEnMain = usePriseEnMain(useModuleActif('prise_en_main') ? undefined : null, 'ouvrir_file_du_jour')
   const [carteFermee, setCarteFermee] = useState(false)
-  const [effectif, setEffectif] = useState(null)
+  const [equipe, setEquipe] = useState({ lignes: [] })
+  const redireEquipe = useCallback((lignes, info) => setEquipe({ lignes, ...info }), [])
   const { retiree: finVue } = useFin(priseEnMain)
   const carte = priseEnMain && !finVue && !carteFermee && !priseEnMainFermee(currentUserId)
   const [onglet, setOnglet] = useState('aujourdhui')
@@ -279,7 +279,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   }, { replace: true })
   // SUIVI-ÉQUIPE — cliquer un commercial dans la barre de la vue d'équipe
   // borne la file à lui (re-cliquer revient à toute l'équipe).
-  const choisirOwnerDepuisBarre = (id) => setOwnerFiltre(id ? String(id) : 'tous')
 
   // L'écran reste ouvert des heures : le jour est relu après minuit et au retour
   // sur l'onglet, et un jour qui change relit la liste (effet plus bas).
@@ -647,20 +646,20 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
             onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />
         ) : null}
-        /* Le responsable lit déjà la route du contrôle par sa vue d'équipe : la pièce ne se monte
-           que pour qui ne l'a pas, sans lecture en double. */
-        controle={isResponsableOuAdmin ? null : (
+        /* L5S-286 — les deux mêmes pièces qu'au cockpit, sur une seule lecture ; la vue d'équipe détaillée
+           (tuiles, barres, frise) est à `/crm/cockpit-equipe`. */
+        controle={(
           <div data-testid="suivi-controle-suivi">
-            <ControleSuiviPanel rafraichir={versionControle} onResume={setResumeControle} onEcrit={() => charger({ enPlace: true })} />
+            <ControleSuiviPanel
+              rafraichir={versionControle} onCommerciaux={redireEquipe} onResume={setResumeControle}
+              onEcrit={() => charger({ enPlace: true })}
+            />
           </div>
         )}
         resumeControle={resumeControle}
-        equipe={isResponsableOuAdmin ? (
-          /* SUIVI-ÉQUIPE — la vue d'équipe des responsables ; elle suit le sélecteur Responsable
-             (tuiles, frise) et sert la barre de TOUS les commerciaux quel qu'il soit. */
-          <RelancesEquipePanel owner={owner} onChoisirOwner={choisirOwnerDepuisBarre} onEffectif={setEffectif} />
-        ) : null}
-        resumeEquipe={effectif > 0 ? `${effectif} ${effectif > 1 ? 'personnes' : 'personne'}` : null}
+        equipe={isResponsableOuAdmin && equipe.lignes.length > 0
+          ? <EquipeSuivi commerciaux={equipe.lignes} segment={equipe.segment} perime={equipe.perime} /> : null}
+        resumeEquipe={`${equipe.lignes.length} ${equipe.lignes.length > 1 ? 'personnes' : 'personne'}`}
         file={(
           <div className="cs-suivi-pile">
       {telephone ? (

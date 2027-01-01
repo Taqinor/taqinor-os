@@ -420,28 +420,21 @@ describe('RelancesSuiviPage — filtre par statut et vue d\'équipe (29/10/2026)
     await waitFor(() => expect(lignesVisibles()).toHaveLength(0))
   })
 
-  it('la vue d\'équipe est absente au rôle normal (qui a la pièce Contrôle), présente aux responsables et lue sur le contrat controle_suivi', async () => {
-    isAdminOrResponsableMock.mockReturnValue(false)
-    mount()
-    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalled())
-    expect(screen.queryByTestId('relances-equipe-panel')).not.toBeInTheDocument()
-    // Le rôle normal a la pièce Contrôle : la route est lue UNE fois, par elle seule.
-    await waitFor(() => expect(screen.getByTestId('suivi-controle-suivi')).toBeInTheDocument())
-    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
-    expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 })
-    cleanup()
-    crmApi.getControleSuivi.mockClear()
-
-    isAdminOrResponsableMock.mockReturnValue(true)
-    mount()
-    await waitFor(() => expect(screen.getByTestId('relances-equipe-panel')).toBeInTheDocument())
-    // Par défaut « Toute l'équipe » : 14 jours, aucun `owner` (comme la file).
-    await waitFor(() => expect(crmApi.getControleSuivi).toHaveBeenCalledWith({ jours: 14 }))
-    // Société vide (`exemple_vide`) : le bloc le dit, sans inventer un chiffre.
-    await waitFor(() => expect(screen.getByTestId('equipe-vide')).toBeInTheDocument())
-    // Pas de seconde lecture pour le responsable : sa vue d'équipe lit déjà la route.
-    expect(screen.queryByTestId('suivi-controle-suivi')).not.toBeInTheDocument()
-    expect(crmApi.getControleSuivi).toHaveBeenCalledTimes(1)
+  it('L5S-286 tous ont la pièce Contrôle ; la pièce Équipe aux responsables seuls, sur la même lecture', async () => {
+    crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi'))
+    const equipe = () => screen.queryByRole('button', { name: /^Équipe \d+ personne/ })
+    for (const responsable of [false, true]) {
+      crmApi.getControleSuivi.mockClear()
+      isAdminOrResponsableMock.mockReturnValue(responsable)
+      mount()
+      await screen.findByTestId('controle-chiffre-retard')
+      expect(screen.getByTestId('suivi-controle-suivi')).toBeInTheDocument()
+      expect(Boolean(equipe())).toBe(responsable)
+      expect(screen.queryByTestId('relances-equipe-panel')).not.toBeInTheDocument()
+      expect(crmApi.getControleSuivi.mock.calls).toEqual([[{ jours: 14 }]])
+      cleanup()
+    }
+    crmApi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
   })
 })
 

@@ -236,7 +236,7 @@ function ChroniqueJours({ jours, periode }) {
 
 /** `rafraichir` : un compteur que la page incrémente quand elle vient d'écrire. `onLecture` : la réponse lue (ou la
  *  panne), pour que la page qui porte ce bloc n'interroge pas la même route une seconde fois. */
-export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffectif, rafraichir = 0, onLecture }) {
+export default function RelancesEquipePanel({ owner = '', onChoisirOwner, rafraichir = 0, onLecture }) {
   // Repliée sous la barre « Équipe » : un seul titre à l'écran, celui-ci reste lu.
   const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
@@ -274,8 +274,6 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffe
   const verdict = donnees?.verdict
   const exceptions = donnees?.exceptions
   const parCommercial = donnees?.par_commercial ?? []
-  const effectif = donnees ? parCommercial.length : null
-  useEffect(() => { onEffectif?.(effectif) }, [effectif, onEffectif])
   const vide = !donnees || verdict?.niveau === 'vide'
   const retardTotal = exceptions?.en_retard?.total
   const attenteTotal = exceptions?.taches_en_attente?.total
