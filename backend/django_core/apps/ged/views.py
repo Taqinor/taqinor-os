@@ -73,6 +73,7 @@ from .models import (
     SignataireDemande, TamponSociete, TypeChampSignature,
     ValidationOcrDocument, VueGedEnregistree,
 )
+from .infos_publiques import infos_depot
 from .reponses import reponse_fichier
 from .serializers import (
     AclGedSerializer,
@@ -4851,12 +4852,7 @@ def public_depot(request, token):
             status=status.HTTP_410_GONE))
 
     if request.method == 'GET':
-        return _ged_noindex(Response({
-            'message': depot.message,
-            'quota_fichiers_restant': (
-                None if depot.quota_fichiers is None
-                else max(0, depot.quota_fichiers - depot.depots_effectues)),
-        }))
+        return _ged_noindex(Response(infos_depot(depot)))
 
     file = request.FILES.get('file')
     if not file:

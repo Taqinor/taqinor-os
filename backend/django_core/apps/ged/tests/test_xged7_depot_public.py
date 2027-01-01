@@ -178,6 +178,20 @@ class PublicEndpointTests(XGed7Base):
         self.assertEqual(resp.data['message'], 'Merci de déposer votre CIN')
         self.assertNotIn('documents', resp.data)
 
+    def test_dt19_dit_qui_demande_quels_formats_et_quelle_taille(self):
+        depot = services.create_depot_public(
+            folder=self.folder_a, company=self.co_a)
+        url = f'/api/django/ged/depot/{depot.token}/'
+        lu = APIClient().get(url).data
+        self.assertEqual(lu['societe'], self.co_a.nom)
+        self.assertEqual(lu['formats'], [
+            'application/pdf', 'image/png', 'image/jpeg', 'image/webp'])
+        self.assertEqual(lu['taille_max_octets'], 10 * 1024 * 1024)
+        self.assertEqual(lu['expires_at'], depot.expires_at)
+        depot.quota_octets, depot.octets_deposes = 3000, 1000
+        depot.save(update_fields=['quota_octets', 'octets_deposes'])
+        self.assertEqual(APIClient().get(url).data['taille_max_octets'], 2000)
+
     def test_post_deposits_file(self):
         depot = services.create_depot_public(
             folder=self.folder_a, company=self.co_a)
