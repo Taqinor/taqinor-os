@@ -157,6 +157,7 @@ KNOWN_AUDIT_SECTIONS = [
     {'value': 'utilisateurs', 'label': 'Utilisateurs'},
     {'value': 'automatisations', 'label': 'Automatisations'},
     {'value': 'tarification', 'label': 'Tarification & ROI'},
+    {'value': 'relances', 'label': 'Niveaux de relance'},
 ]
 
 
