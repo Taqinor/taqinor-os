@@ -55,7 +55,7 @@ Critères sans outil ici : K5 à K9, K14 (rejeu) et la mesure réelle de K10 exi
 - Arrêt : le premier de « K1-K15 et K17-K19 atteints », « plafond de tours », « plafond de quota ».
 
 ## 3. Décisions de produit
-Le lot est dans `decisions-a-poser.md` (D1 à D22 ; D14 et D20 sans objet) ; le bureau le pose à Reda. Aucune réponse reçue à ce jour.
+Le lot est dans `decisions-a-poser.md` (D1 à D22 ; D14 et D20 sans objet) ; réponses reçues par le bureau le 01/01/2027.
 
 ## 4. Journal du contrat (ajout seulement)
 - 01/01/2027 — contrat écrit après la recherche (et non avant) : la session cloud n'a eu ni écran ni relecteur ;
@@ -65,3 +65,6 @@ Le lot est dans `decisions-a-poser.md` (D1 à D22 ; D14 et D20 sans objet) ; le 
 - 01/01/2027 — mesuré en local, pas sur données réelles : K10 exécuté (`parite-executee.md`, divergences = constats V) ; K11 : pas
   de chiffre servi redéfini dans les lots 3 à 6 ; K13 : 0 bloquant restant après correction, contre-vérification par un
   agent neuf encore due ; K15 et K19 prouvés par tests. K1 à K9, K12, K14 (rejeu), K17, K18 : pas atteints ou pas mesurés.
+- 01/01/2027 — lot 7, mesuré en local : K17 tenu par les tests serveur (chiffre = total de sa liste) ; K19 étendu (compte borné qui
+  modifie le rapport d'un autre : refusé) ; K11 : chiffres changés par D1 à D6 et D22 seulement, goldens mis à jour dans les mêmes
+  commits ; K13 : 10 constats d'un agent neuf, 9 corrigés, 1 à trancher (escompte). K1 à K9 et K14 (rejeu) : toujours dus au bureau.
