@@ -2,8 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  Plus, Check,
-  Copy, X, AlertTriangle,
+  Plus, AlertTriangle,
 } from 'lucide-react'
 import {
   // parametres-requete: page, page_size, q, statut_effectif, actifs, auteurs, avec_exemple
@@ -19,9 +18,7 @@ import fetchAllPages from '../../utils/fetchAllPages'
 import {
   Button, Card, EmptyState, Spinner,
   Skeleton,
-  RadioGroup, RadioGroupItem, Checkbox, Label, Input, toast,
-  Select, SelectTrigger, SelectContent, SelectItem, SelectValue,
-  Textarea,
+  Checkbox, toast,
 } from '../../ui'
 import { PageListeChargement } from './ElementsListeVentes'
 // VX236 — `?equipe=<id>` (lien depuis MesEquipesCard) filtre la liste sur les
@@ -37,7 +34,6 @@ import useRepere from '../../features/onboarding/priseEnMain/useRepere'
 // VX248 — raccourci d'ACTION sur le devis focalisé (le deep-link ?devis=,
 // même « record focalisé » que la surbrillance de ligne existante).
 import { useFocusedRecordShortcuts } from '../../providers/focusedRecordShortcuts'
-import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import FacturerVenteDialog from '../../features/ventes/vente/FacturerVenteDialog'
 import { conflitDevis } from '../../features/ventes/reviserDevis'
 // La fête « affaire signée » est rendue par l'hôte global (ShellGlobal).
@@ -63,12 +59,14 @@ import { corpsRefus, frenchError, useDevisListSynthese } from './devisList/devis
 // SPL205 — parcours d'envoi et ses dialogues (move only).
 import { useDevisEnvoi } from './devisList/useDevisEnvoi.js'
 import EnvoiDialogs from './devisList/EnvoiDialogs.jsx'
+// Dialogues d'acceptation, de refus, de variantes et de gamme (move only).
+import DialogueAcceptation from './devisList/DialogueAcceptation.jsx'
+import DialogueRefus from './devisList/DialogueRefus.jsx'
+import { DialogueVariantes, DialogueGamme } from './devisList/DialoguesVariantes.jsx'
 // SPL206 — en-tête de page (titre, synthèse KPI, filtres, barre de lot).
 import DevisListChrome, { DevisPageHeader } from './devisList/DevisListChrome.jsx'
-// CIQ324 — identité d'entreprise facultative à l'acceptation d'un C&I.
-import IdentiteEntrepriseFields from '../../features/ventes/quote/IdentiteEntrepriseFields'
 import {
-  estDevisCi, corpsAcceptation, raisonSocialeConnue, ENTREPRISE_VIDE,
+  corpsAcceptation, raisonSocialeConnue, ENTREPRISE_VIDE,
 } from '../../features/ventes/quote/acceptationEntreprise'
 import { todayLocalIso } from '../../lib/dateLocale.js'
 import ListeTableSkeleton from './ListeTableSkeleton'
@@ -1178,82 +1176,13 @@ export default function DevisList({ ficheId = null } = {}) {
         onDone={() => dispatch(rafraichirDevis(facturerTarget?.id))}
       />
 
-      {/* ── T9 — Modale d'acceptation inline (nom / date / option) — MB4
-          ResponsiveDialog (tiroir bas plein écran sur mobile) ── */}
-      <ResponsiveDialog
-        open={!!acceptTarget}
-        onOpenChange={(o) => { if (!o) setAcceptTarget(null) }}
-        title={`Accepter le devis — ${acceptTarget?.reference ?? ''}`}
-        footer={(
-          <>
-            <Button variant="ghost" onClick={() => setAcceptTarget(null)}>Annuler</Button>
-            {acceptBlocage && peutNoter && (
-              <Button
-                variant="outline"
-                loading={acceptBusy}
-                onClick={() => submitAccept(acceptBlocage.nature === 'credit_hold'
-                  ? { override_credit: true } : { override_avertissement: true })}
-              >
-                Passer outre
-              </Button>
-            )}
-            <Button onClick={() => submitAccept()} loading={acceptBusy}
-                    disabled={acceptTarget?.nb_options === 2 && !acceptOption}>
-              <Check /> Confirmer l'acceptation
-            </Button>
-          </>
-        )}
-      >
-          <div className="flex flex-col gap-4">
-            {acceptErreurs.errors.submit && (
-              <p className="text-sm text-destructive">{acceptErreurs.errors.submit}</p>
-            )}
-            {acceptBlocage && (
-              <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                {acceptBlocage.detail}
-              </div>
-            )}
-            <div className="grid gap-1.5">
-              <Label htmlFor="accept-nom">Nom de la personne qui accepte</Label>
-              <Input id="accept-nom" value={acceptNom}
-                     onChange={e => setAcceptNom(e.target.value)}
-                     placeholder="Nom et prénom" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="accept-date">Date d'acceptation</Label>
-              <Input id="accept-date" type="date" value={acceptDate} max={todayLocalIso()}
-                     onChange={e => setAcceptDate(e.target.value)} />
-              {(acceptErreurs.errors.date || acceptErreurs.errors.date_acceptation) && (
-                <p className="text-xs text-destructive">{acceptErreurs.errors.date || acceptErreurs.errors.date_acceptation}</p>
-              )}
-            </div>
-            {acceptTarget?.nb_options === 2 && (
-              <div className="grid gap-2">
-                <Label>Option retenue par le client</Label>
-                <RadioGroup value={acceptOption} onValueChange={setAcceptOption} className="flex flex-col gap-2">
-                  {[['sans_batterie', 'Sans batterie'], ['avec_batterie', 'Avec batterie']].map(([valeur, libelle]) => (
-                    <label key={valeur} className="flex items-center gap-2 text-sm">
-                      <RadioGroupItem value={valeur} aria-label={libelle} />
-                      <span>{libelle}</span>
-                      {optionRecommandee(acceptTarget) === valeur && (
-                        <span className="text-xs text-muted-foreground" data-testid="accept-option-recommandee">
-                          · recommandée par le devis
-                        </span>
-                      )}
-                    </label>
-                  ))}
-                </RadioGroup>
-                {!acceptOption && (
-                  <p className="text-xs text-muted-foreground">Choisissez l’option que le client a retenue.</p>
-                )}
-              </div>
-            )}
-            {estDevisCi(acceptTarget) && (
-              <IdentiteEntrepriseFields value={acceptEntreprise} onChange={setAcceptEntreprise}
-                                        idPrefix="accept" errors={acceptErreurs.errors} />
-            )}
-          </div>
-      </ResponsiveDialog>
+      <DialogueAcceptation
+        acceptTarget={acceptTarget} setAcceptTarget={setAcceptTarget} acceptBlocage={acceptBlocage}
+        acceptBusy={acceptBusy} acceptErreurs={acceptErreurs} peutNoter={peutNoter} submitAccept={submitAccept}
+        acceptNom={acceptNom} setAcceptNom={setAcceptNom} acceptDate={acceptDate} setAcceptDate={setAcceptDate}
+        acceptOption={acceptOption} setAcceptOption={setAcceptOption} optionRecommandee={optionRecommandee}
+        acceptEntreprise={acceptEntreprise} setAcceptEntreprise={setAcceptEntreprise}
+      />
 
       {/* APX14 — l'aperçu du PDF de proposition, INLINE. Même source
           `/proposal` que le téléchargement (règle #4 : le moteur vendorisé
@@ -1268,180 +1197,25 @@ export default function DevisList({ ficheId = null } = {}) {
         geste="voir_pdf_devis"
       />
 
-      {/* QX26 — Modale de refus OBLIGATOIRE : motif MotifPerte (taxonomie
-          partagée CRM) + note libre optionnelle. Le bouton de confirmation
-          reste désactivé tant qu'aucun motif n'est choisi — plus de refus
-          « silencieux » (données de perte enfin exploitables en reporting). */}
-      <ResponsiveDialog
-        open={!!refusTarget}
-        onOpenChange={(o) => { if (!o) closeRefusModal() }}
-        title={`Refuser le devis — ${refusTarget?.reference ?? ''}`}
-        description="Le motif est obligatoire — il alimente le reporting des pertes."
-        footer={(
-          <>
-            <Button variant="ghost" onClick={closeRefusModal} disabled={refusBusy}>Annuler</Button>
-            <Button
-              onClick={submitRefus}
-              loading={refusBusy}
-              disabled={!refusMotifId}
-              className="border-destructive/40 text-destructive hover:bg-destructive/10"
-            >
-              <X className="size-4 mr-1" aria-hidden="true" />
-              Confirmer le refus
-            </Button>
-          </>
-        )}
-      >
-          <div className="flex flex-col gap-4">
-            <div className="grid gap-1.5">
-              <Label htmlFor="refus-motif">Motif du refus</Label>
-              <Select value={refusMotifId} onValueChange={setRefusMotifId}>
-                <SelectTrigger id="refus-motif">
-                  <SelectValue placeholder="Choisir un motif…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {motifsPerte.map(m => (
-                    <SelectItem key={m.id} value={String(m.id)}>{m.nom ?? m.libelle}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {motifsErreur && <p role="alert" className="text-xs text-destructive">{motifsErreur} Fermez puis rouvrez pour réessayer.</p>}
-              {motifsPerte.length === 0 && !motifsErreur && (
-                <p className="text-xs text-muted-foreground">
-                  Aucun motif configuré — ajoutez-en dans les paramètres CRM.
-                </p>
-              )}
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="refus-note">Détail (optionnel)</Label>
-              <Textarea id="refus-note" value={refusNote}
-                        onChange={e => setRefusNote(e.target.value)}
-                        placeholder="Précisions sur le refus…" rows={3} />
-            </div>
-          </div>
-      </ResponsiveDialog>
+      <DialogueRefus
+        refusTarget={refusTarget} closeRefusModal={closeRefusModal} submitRefus={submitRefus} refusBusy={refusBusy}
+        refusMotifId={refusMotifId} setRefusMotifId={setRefusMotifId} motifsPerte={motifsPerte}
+        motifsErreur={motifsErreur} refusNote={refusNote} setRefusNote={setRefusNote}
+      />
 
       {/* SPL205 — dialogues d'envoi (email + WhatsApp), JSX déplacé. */}
       <EnvoiDialogs {...envoi} />
 
-      {/* QG10 — Modale « Variantes » : confirmer / éditer le pourcentage puis
-          créer les 3 variantes et router vers la comparaison. Le champ % n'est
-          éditable qu'avec le droit « Modifier les paramètres ». */}
-      <ResponsiveDialog
-        open={!!varianteTarget}
-        onOpenChange={(o) => { if (!o) closeVarianteModal() }}
-        title={`Créer des variantes — ${varianteTarget?.reference ?? ''}`}
-        description="Trois variantes de taille sont générées : réduite (−p %), standard, et augmentée (+p %), pour une comparaison côte-à-côte."
-        footer={(
-          <>
-            <Button variant="ghost" onClick={closeVarianteModal} disabled={varianteBusy}>
-              Annuler
-            </Button>
-            <Button onClick={submitVariante} loading={varianteBusy} disabled={varianteLoadingCfg}>
-              <Copy className="size-4 mr-1" aria-hidden="true" />
-              Créer les variantes
-            </Button>
-          </>
-        )}
-      >
-        <div className="flex flex-col gap-3">
-          {varianteBusy && (
-            <p role="status" className="text-sm">
-              Création des trois variantes en cours : jusqu’à deux minutes. Gardez cette fenêtre ouverte, la comparaison
-              s’affiche à la fin.
-            </p>
-          )}
-          {accesVariantePct === 'reserve' && (
-            <p className="text-sm">Pourcentage de variation : réservé</p>
-          )}
-          {accesVariantePct === 'visible' && (
-          <div className="grid gap-1.5">
-            <Label htmlFor="variante-pct">Pourcentage de variation (%)</Label>
-            <Input
-              id="variante-pct"
-              type="number"
-              min="1"
-              max="99"
-              step="any"
-              value={variantePct}
-              onChange={e => setVariantePct(e.target.value)}
-              readOnly={!canEditVariantePct}
-              aria-readonly={!canEditVariantePct}
-              disabled={varianteLoadingCfg}
-            />
-            <p className="text-xs text-muted-foreground">
-              {canEditVariantePct
-                ? 'Par défaut, la valeur de la société. Modifiez-la pour cette génération uniquement.'
-                : 'Valeur par défaut de la société (modification réservée au droit « Modifier les paramètres »).'}
-            </p>
-            {/* Aperçu des 3 échelles dérivées du pourcentage. */}
-            {(() => {
-              const p = parseFloat(variantePct)
-              if (!Number.isFinite(p) || !(p > 0 && p < 100)) return null
-              return (
-                <p className="text-xs text-muted-foreground">
-                  Échelles : <strong>−{p} %</strong> · <strong>Standard</strong> · <strong>+{p} %</strong>
-                </p>
-              )
-            })()}
-          </div>
-          )}
-        </div>
-      </ResponsiveDialog>
-
-      {/* GAMMES (fondateur 2026-08-18) — Modale « Créer une variante de gamme » :
-          crée le devis FRÈRE d'une seconde gamme (composition et prix propres,
-          à retoucher ensuite). Les deux libellés sont LIBRES ; « Essentielle » /
-          « Premium » ne sont que des défauts proposés. */}
-      <ResponsiveDialog
-        open={!!gammeTarget}
-        onOpenChange={(o) => { if (!o) closeGammeModal() }}
-        title={`Créer une variante de gamme — ${gammeTarget?.reference ?? ''}`}
-        description="Une seconde gamme est créée comme devis frère : mêmes lignes au départ, à retoucher ensuite (composition et prix propres). Le client choisira au moment de la signature si vous envoyez les deux."
-        footer={(
-          <>
-            <Button variant="ghost" onClick={closeGammeModal} disabled={gammeBusy}>
-              Annuler
-            </Button>
-            <Button onClick={submitGamme} loading={gammeBusy}>
-              <Copy className="size-4 mr-1" aria-hidden="true" />
-              Créer la gamme
-            </Button>
-          </>
-        )}
-      >
-        <div className="flex flex-col gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="gamme-nom-source">Nom de la gamme de ce devis</Label>
-            <Input
-              id="gamme-nom-source"
-              value={gammeNomSource}
-              onChange={e => setGammeNomSource(e.target.value)}
-              placeholder="Essentielle"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="gamme-nom">Nom de la nouvelle gamme</Label>
-            <Input
-              id="gamme-nom"
-              value={gammeNom}
-              onChange={e => setGammeNom(e.target.value)}
-              placeholder="Premium"
-            />
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={gammeRecommandee}
-              onChange={e => setGammeRecommandee(e.target.checked)}
-            />
-            <span>Recommander la nouvelle gamme (badge « Recommandé » côté client)</span>
-          </label>
-          <p className="text-xs text-muted-foreground">
-            Sans cette case, c’est ce devis-ci qui porte la recommandation.
-          </p>
-        </div>
-      </ResponsiveDialog>
+      <DialogueVariantes
+        varianteTarget={varianteTarget} closeVarianteModal={closeVarianteModal} submitVariante={submitVariante}
+        varianteBusy={varianteBusy} varianteLoadingCfg={varianteLoadingCfg} accesVariantePct={accesVariantePct}
+        variantePct={variantePct} setVariantePct={setVariantePct} canEditVariantePct={canEditVariantePct}
+      />
+      <DialogueGamme
+        gammeTarget={gammeTarget} closeGammeModal={closeGammeModal} submitGamme={submitGamme} gammeBusy={gammeBusy}
+        gammeNomSource={gammeNomSource} setGammeNomSource={setGammeNomSource} gammeNom={gammeNom}
+        setGammeNom={setGammeNom} gammeRecommandee={gammeRecommandee} setGammeRecommandee={setGammeRecommandee}
+      />
 
       {/* VX79 — lien profond ?devis=<pk> ciblant un devis introuvable :
           EmptyState inline (jamais une page blanche). */}
