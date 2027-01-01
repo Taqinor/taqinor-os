@@ -125,12 +125,14 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'comparison': d['comparison'],
             }
 
+        # F5 / D1 / D3 : TTC, date du paiement, créances = balance âgée.
+        bases = {'ca_paye_base': 'TTC', 'ca_paye_du': '2027-01-01',
+                 'ca_paye_au': '2027-01-15', 'ca_attente_base': 'TTC'}
         direction = extrait(self.direction)
         self._fige('reporting/dashboard/ (direction)', direction, {
-            'kpis': {'ca_paye': 11833.33, 'ca_attente': 9566.67,
-                     'nb_clients': 3, 'valeur_stock': 10000.0},
-            'ca_mensuel': {'Nov 2026': 9000.0, 'Déc 2026': 2000.0,
-                           'Jan 2027': 833.33},
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 9320.0,
+                     'nb_clients': 3, 'valeur_stock': 10000.0, **bases},
+            'ca_mensuel': {'Déc 2026': 10800.0, 'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
             'statuts_factures': {'Annulée': 1, 'Brouillon': 1, 'Émise': 5,
                                  'En retard': 1, 'Payée': 1},
@@ -138,15 +140,14 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'nb_devis': 4, 'nb_acceptes': 2, 'nb_factures': 7,
                 'taux_acceptation_pct': 66.7, 'nb_envoyes_periode': 3,
                 'nb_acceptes_periode': 2},
-            'creances': [('Benani', 2, 6000.0, 76), ('Atlas', 2, 3320.0, 0),
-                         ('Cherif', 2, 2160.0, 45)],
+            'creances': [('Benani', 2, 6000.0, 76), ('Atlas', 2, 3320.0, 26)],
             'stock_alerte': [],
             'comparison': None,
         })
         self._fige('reporting/dashboard/ (commercial)', extrait(self.alice), {
-            'kpis': {'ca_paye': 2833.33, 'ca_attente': 3566.67,
-                     'nb_clients': 3, 'valeur_stock': None},
-            'ca_mensuel': {'Déc 2026': 2000.0, 'Jan 2027': 833.33},
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 3320.0,
+                     'nb_clients': 3, 'valeur_stock': None, **bases},
+            'ca_mensuel': {'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
             'statuts_factures': {'Annulée': 1, 'Brouillon': 1, 'Émise': 3,
                                  'Payée': 1},
@@ -154,7 +155,7 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'nb_devis': 2, 'nb_acceptes': 1, 'nb_factures': 4,
                 'taux_acceptation_pct': 100.0, 'nb_envoyes_periode': 1,
                 'nb_acceptes_periode': 1},
-            'creances': [('Atlas', 2, 3320.0, 0), ('Cherif', 1, 960.0, 45)],
+            'creances': [('Atlas', 2, 3320.0, 26)],
             'stock_alerte': [],
             'comparison': None,
         })

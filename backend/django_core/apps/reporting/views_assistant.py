@@ -9,8 +9,9 @@ chacun avec son libellé et sa définition (jamais un « CA » nu) :
   date de signature (la population et le montant du classement commercial) ;
 * FACTURÉ HT — ``metriques_ca.ca_facture_ht_periode`` : l'adaptateur de la
   métrique ``ca_ht``, net d'avoirs, à la date d'émission ;
-* ENCAISSÉ HT — ``metriques_ca.encaisse_ht`` : le calcul du tableau de bord
-  Reporting (part HT des paiements reçus), à la date d'émission des factures.
+* ENCAISSÉ TTC — ``metriques_ca.encaissements_q2c`` : argent reçu, à la date
+  du paiement (F5 / D1), comme le tableau de bord. La clé ``montant_ht`` porte
+  ici un montant TTC : la carte de l'assistant la lit, ``base`` dit la base.
 
 Garde : celle du tableau de bord Reporting qu'elle reflète (``IsResponsableOrAdmin``
 + lecture du module ventes) et la même portée du rôle (``borner_portee``) : un
@@ -31,7 +32,9 @@ from rest_framework.response import Response
 from authentication.permissions import IsResponsableOrAdmin
 
 from .gardes_lecture import lecture_source
-from .metriques_ca import ca_facture_ht_periode, ca_signe_ht, encaisse_ht
+from .metriques_ca import (
+    ca_facture_ht_periode, ca_signe_ht, encaissements_q2c,
+)
 from .services import portee_du_role
 
 #: Fenêtre publiée : ``du`` et ``au`` inclus, 366 jours au plus.
@@ -121,7 +124,8 @@ _PARAMETRES = [
 ]
 _CHIFFRES = inline_serializer('AssistantCaChiffre', {
     'cle': serializers.ChoiceField(
-        choices=['signe_ht', 'facture_ht', 'encaisse_ht']),
+        choices=['signe_ht', 'facture_ht', 'encaisse_ttc']),
+    'base': serializers.ChoiceField(choices=['HT', 'TTC']),
     'libelle': serializers.CharField(),
     'montant_ht': serializers.CharField(),
     'definition': serializers.CharField(),
@@ -147,7 +151,8 @@ _REFUS = inline_serializer('AssistantCaRefus', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes')])
 def ca_trois_chiffres(request):
-    """Les trois chiffres d'affaires HT de la période, étiquetés."""
+    """Les trois chiffres de la période (signé et facturé HT, encaissé
+    TTC), chacun étiqueté avec sa base."""
     societe = request.user.company
     if societe is None:
         raise RefusAssistant(
@@ -156,32 +161,31 @@ def ca_trois_chiffres(request):
     du, au = lire_periode(request)
     signe = ca_signe_ht(societe, request.user, period=(du, au))
     facture = ca_facture_ht_periode(societe, du, au, user=request.user)
-    encaisse = encaisse_ht(societe, request.user, period=(du, au))
+    argent = encaissements_q2c(societe, du, au, user=request.user)
     restreint = portee_du_role(request.user) is not None
     return Response({
         'du': du.isoformat(),
         'au': au.isoformat(),
         'devise': 'MAD',
         'chiffres': [
-            {'cle': 'signe_ht', 'libelle': 'Signé HT',
+            {'cle': 'signe_ht', 'libelle': 'Signé HT', 'base': 'HT',
              'montant_ht': montant(signe),
              'definition': ("Devis acceptés en vigueur, selon la date de "
                             "signature dans la période ; HT remisé, un devis "
                             "remplacé par une révision acceptée ne compte "
                             "pas deux fois.")},
-            {'cle': 'facture_ht', 'libelle': 'Facturé HT',
+            {'cle': 'facture_ht', 'libelle': 'Facturé HT', 'base': 'HT',
              'montant_ht': montant(facture),
              'definition': ("Factures émises, payées ou en retard, selon la "
                             "date d'émission dans la période ; HT net "
                             "d'avoirs, hors brouillons et annulées.")},
-            {'cle': 'encaisse_ht', 'libelle': 'Encaissé HT',
-             'montant_ht': montant(encaisse),
-             'definition': ("Paiements reçus à ce jour sur les factures "
-                            "émises dans la période (date d'émission, pas "
-                            "date de paiement), ramenés au HT — comme le "
-                            "tableau de bord.")},
+            {'cle': 'encaisse_ttc', 'libelle': 'Encaissé TTC', 'base': 'TTC',
+             'montant_ht': montant(argent['encaisse']),
+             'definition': ("Argent reçu dans la période, à la date du "
+                            "paiement, toutes taxes comprises ; paiements "
+                            "rejetés exclus.")},
         ],
         'note': NOTE + (NOTE_PORTEE if restreint else ''),
-        'a_faire': 'voir_impayes' if facture > encaisse else 'rien',
+        'a_faire': 'voir_impayes' if argent['encours'] > 0 else 'rien',
         'lien': LIEN,
     })

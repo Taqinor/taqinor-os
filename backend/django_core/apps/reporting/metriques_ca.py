@@ -23,9 +23,11 @@ utilise déjà :
 
 * FACTURÉ HT (``ca_ht``) — HT net d'avoirs des factures émises, payées ou en
   retard, à la date d'ÉMISSION ;
-* ENCAISSÉ HT (``encaisse_ht``) — part HT des paiements reçus sur ces mêmes
-  factures (``ca_encaisse_ht``, le calcul du tableau de bord), à la date
-  d'ÉMISSION de la facture ;
+* ENCAISSÉ TTC (``encaisse_ttc``, F5 / D1) — argent reçu, à la date du
+  PAIEMENT : ``ventes.selectors_facturation.kpis_q2c_periode``. Le mot
+  « encaissé » de Reporting ne désigne que ce chiffre. L'ancien
+  ``encaisse_ht`` (part HT, à la date d'émission des factures) reste enregistré
+  pour la métrique semée par ``apps/semantic`` ; Reporting ne l'affiche plus ;
 * SIGNÉ HT (``ca_signe_ht``) — HT remisé de l'option acceptée des devis
   signés en vigueur, à la date de SIGNATURE (``devis_signes_de_la_fenetre``,
   le calcul du classement commercial).
@@ -34,6 +36,7 @@ Un adaptateur reçoit ``user`` : renseigné, il borne les documents à la porté
 de son rôle (``borner_portee``, comme le tableau de bord) ; ``None`` = toute
 la société (alertes, système).
 """
+from datetime import date
 from decimal import Decimal
 
 #: AANA55 — population du CA facturé / encaissé / en attente : brouillons et
@@ -189,6 +192,24 @@ def encaisse_ht(company, user=None, *, period=None, filters=None):
         company, period, {'statut__in': list(STATUTS_CA)}, user))
 
 
+def encaissements_q2c(company, debut, fin, *, user=None):
+    """``kpis_q2c_periode`` de ``[debut, fin]`` borné à la portée du rôle de
+    ``user`` : ``encaisse`` (TTC, date du paiement) et ``encours``."""
+    from apps.reporting.services import portee_du_role
+    from apps.ventes.selectors_facturation import kpis_q2c_periode
+    createurs = None if user is None else portee_du_role(user)
+    return kpis_q2c_periode(company, debut, fin, createurs=createurs)
+
+
+def encaisse_ttc(company, user=None, *, period=None, filters=None):
+    """ENCAISSÉ TTC : argent reçu dans ``period`` (date du paiement), paiements
+    rejetés exclus, escompte compris ; sans borne = tout l'historique."""
+    _sans_filtre('encaissé TTC', filters)
+    debut, fin = _bornes(period)
+    return encaissements_q2c(company, debut or date.min, fin or date.max,
+                             user=user)['encaisse']
+
+
 def ca_signe_ht(company, user=None, *, period=None, filters=None):
     """SIGNÉ HT : HT remisé de l'option acceptée des devis signés en vigueur
     dont la signature (``date_acceptation``) tombe dans ``period`` — la
@@ -226,3 +247,4 @@ def register_metric_adapters():
     register_adapter('reporting.taux_gain', taux_conversion)
     register_adapter('reporting.ca_signe_ht', ca_signe_ht)
     register_adapter('reporting.encaisse_ht', encaisse_ht)
+    register_adapter('reporting.encaisse_ttc', encaisse_ttc)

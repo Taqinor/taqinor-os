@@ -10,7 +10,7 @@ import { fetchDashboard } from '../features/reporting/store/reportingSlice'
 import reportingApi from '../api/reportingApi'
 import api from '../api/axios'
 import { downloadXlsx } from '../api/importApi'
-import { formatMAD, formatNumber, formatPercent, toNumber } from '../lib/format'
+import { formatDate, formatMAD, formatNumber, formatPercent, toNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardContent, CardDescription,
   Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
@@ -61,6 +61,17 @@ function ConversionBar({ label, value, max, tone }) {
       <Progress value={largeur} tone={tone} aria-label={label} aria-valuetext={formatNumber(value)} />
     </div>
   )
+}
+
+// « du 1er au 15 janvier » pour le mois en cours, sinon les deux dates.
+function periodeLisible(du, au) {
+  if (!du || !au) return undefined
+  if (du.slice(0, 7) !== au.slice(0, 7) || !du.endsWith('-01')) {
+    return `du ${formatDate(du)} au ${formatDate(au)}`
+  }
+  const jour = Number(au.slice(8))
+  const mois = new Date(`${du}T12:00:00`).toLocaleDateString('fr-MA', { month: 'long' })
+  return `du 1er au ${jour === 1 ? '1er' : jour} ${mois}`
 }
 
 // ── Valeur du pipeline (T7) — section auto-chargée (lecture seule) ───────────
@@ -339,15 +350,15 @@ export function Component() {
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           icon={<Wallet className="size-5" />} label="Encaissé" value={dhCompact(kpis.ca_paye)}
-          base="HT" periode="tout l'historique"
-          definition="Part HT des paiements reçus sur les factures émises, payées ou en retard, toutes dates confondues."
-          vers="/ventes/factures?statut=payee" libelleVers="Voir les factures payées"
+          base="TTC" periode={periodeLisible(kpis.ca_paye_du, kpis.ca_paye_au)}
+          definition="Argent reçu des clients, à la date du paiement, toutes taxes comprises ; paiements rejetés exclus."
+          vers="/ventes/paiements" libelleVers="Voir les paiements"
         />
         <KpiCard
           icon={<Clock className="size-5" />} label="En attente" value={dhCompact(kpis.ca_attente)}
-          base="HT" periode="à ce jour"
-          definition="Part HT du montant restant dû (paiements et avoirs déduits) sur les factures émises, payées ou en retard."
-          vers="/ventes/factures?statut=en_retard" libelleVers="Voir les seules factures en retard"
+          base="TTC" periode="à ce jour"
+          definition="Total dû de la balance âgée : factures ouvertes à relancer, paiements et avoirs déduits ; factures contestées et retenues de garantie seules exclues."
+          vers="/reporting/balance-agee" libelleVers="Voir la balance âgée"
         />
         <KpiCard
           icon={<Users className="size-5" />} label="Clients en base" value={formatNumber(kpis.nb_clients)}
@@ -370,9 +381,9 @@ export function Component() {
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
             <div>
-              <CardTitle>CA mensuel</CardTitle>
+              <CardTitle>Encaissé par mois</CardTitle>
               <CardDescription>
-                Encaissé HT, par mois d'émission des factures : {caWindow.length} derniers mois.
+                TTC, au mois du paiement : {caWindow.length} derniers mois.
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
@@ -399,25 +410,25 @@ export function Component() {
               <ChartEmpty
                 icon={BarChart3}
                 title="Aucun encaissement"
-                description={`Aucun encaissement sur les factures émises ces ${caWindow.length} derniers mois.`}
+                description={`Aucun paiement reçu ces ${caWindow.length} derniers mois.`}
               />
             ) : caCompare && caCompareAvailable ? (
               <VoirEnTableau
-                titre="CA mensuel" rows={caWindowCompare}
+                titre="Encaissé par mois" rows={caWindowCompare}
                 columns={[
                   { key: 'mois', header: 'Mois', cell: (m) => m.mois },
-                  { key: 'ca', header: 'CA HT', align: 'right', cell: (m) => mad(m.ca) },
-                  { key: 'caPrecedent', header: 'CA HT période précédente', align: 'right', cell: (m) => mad(m.caPrecedent) },
+                  { key: 'ca', header: 'Encaissé TTC', align: 'right', cell: (m) => mad(m.ca) },
+                  { key: 'caPrecedent', header: 'Encaissé TTC, période précédente', align: 'right', cell: (m) => mad(m.caPrecedent) },
                 ]}
               >
                 <CaCompareChart data={caWindowCompare} height={220} format={(v) => mad(v)} />
               </VoirEnTableau>
             ) : (
               <VoirEnTableau
-                titre="CA mensuel" rows={caWindow}
+                titre="Encaissé par mois" rows={caWindow}
                 columns={[
                   { key: 'mois', header: 'Mois', cell: (m) => m.mois },
-                  { key: 'ca', header: 'CA HT', align: 'right', cell: (m) => mad(m.ca) },
+                  { key: 'ca', header: 'Encaissé TTC', align: 'right', cell: (m) => mad(m.ca) },
                 ]}
               >
                 <AreaSansAxe
@@ -425,7 +436,7 @@ export function Component() {
                   dataKey="ca"
                   xKey="mois"
                   tone="info"
-                  name="CA HT"
+                  name="Encaissé TTC"
                   height={220}
                   tooltipFormat={(v) => mad(v)}
                 />
@@ -594,7 +605,7 @@ export function Component() {
           <CardHeader>
             <CardTitle>Créances clients (factures impayées)</CardTitle>
             <CardDescription>
-              Reste dû TTC à ce jour, factures émises et en retard : les 10 plus gros débiteurs au maximum.
+              Reste dû TTC à ce jour, mêmes factures que la balance âgée : les 10 plus gros débiteurs au maximum.
             </CardDescription>
           </CardHeader>
           <CardContent>
