@@ -226,6 +226,23 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     })
 
   it('L5S-212 deux lignes ouvertes : le doré est à la dernière, passe à celle où l’on agit, puis revient à la première', () => {
+  it.each([['large', true], ['étroite', false]])('E4 %s : « Reporter » avec ses jours, puis « Date précise » : un seul bouton doré', async (_nom, large) => {
+    const plage = { debut: '09:00', fin: '20:00', pause: null }
+    const joursOuvres = [1, 2, 3].map((n) => ({ date: new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), appel: plage, message: plage }))
+    mockMatchMedia(large)
+    const etape = { ...ETAPE, canal: 'appel' }
+    render(
+      <MemoryRouter>
+        <DispositionSuivi lignes={[etape]} onOuvrirMessage={vi.fn()} file={<ul><LigneSuivi etape={etape} joursOuvres={joursOuvres} {...gestes} /></ul>} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(within(document.querySelector('.cs-ligne__gestes')).getByRole('button', { name: 'Reporter' }))
+    await screen.findByTestId('reporter-rapide')
+    expect(dores()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: /^Date précise/ }))
+    expect(dores()).toEqual(['Reporter à cette date'])
+  })
+
     monterDisposition(true)
     fireEvent.click(phrase(1))
     const seul = dores()

@@ -7,7 +7,7 @@ import { toastSuccess } from '../../../../lib/toast'
 import { Button } from '../../../../ui'
 import { SUIVIS_A_POSER, peutClasser } from '../libellesSuivi'
 import { dateRendue, jourCourt } from '../datesSuivi'
-import { SansDore } from '../marqueSuivi'
+import { ChoixSobres, SansDore } from '../marqueSuivi'
 import NoterConfier from '../NoterConfier'
 import { erreursDuRefus } from '../refusGeste'
 import ReporterRapide from '../ReporterRapide'
@@ -137,7 +137,7 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
           >{NOMS[g]}</Button>
         ))}
       </div>
-      <SansDore.Provider value>
+      <ChoixSobres.Provider value><SansDore.Provider value>
         {ouvert === 'suite' && (
           <div role="group" aria-label={`Poser une suite : ${ligne.lead_nom}`} className="cs-gestes-controle__panneau">
             <p className="text-xs font-medium">Quel suivi commencer ?</p>
@@ -161,7 +161,7 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
             onFicheChangee={ouvert === 'classer' ? onSortie : onEcrit}
           />
         )}
-      </SansDore.Provider>
+      </SansDore.Provider></ChoixSobres.Provider>
       {refus && ouvert !== 'reporter' && <p role="alert" className="text-xs text-danger">{refus}</p>}
     </div>
   )

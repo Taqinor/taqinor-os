@@ -14,7 +14,7 @@ import { telHref } from '../../../lib/contactLinks'
 import useEstTelephone from '../../../hooks/useEstTelephone'
 import { erreursDuRefus, estRefusNomme, nommerErreurs } from './refusGeste'
 import { suiteAnnoncee } from './suite'
-import { DUREE_REPLI, MarqueSuivi, SansDore } from './marqueSuivi'
+import { DUREE_REPLI, MarqueSuivi, ChoixSobres, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
@@ -375,7 +375,7 @@ export default function LigneSuivi(props) {
       )}
       {refus && actif && !hors && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
-        <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
+        <ChoixSobres.Provider value><SansDore.Provider value={ouvert || !tientDore || carteDoree}>
           {hors === 'reporter' ? (
             <ReporterLigne
               etape={etape} libelle={offre[hors].libelle} joursOuvres={props.joursOuvres} occupe={busyId === etape.id}
@@ -400,7 +400,7 @@ export default function LigneSuivi(props) {
               onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
             />
           )}
-        </SansDore.Provider>
+        </SansDore.Provider></ChoixSobres.Provider>
       )}
       {actif && retour && (
         <RetourAppel
