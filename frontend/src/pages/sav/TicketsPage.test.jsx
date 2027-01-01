@@ -804,3 +804,13 @@ describe('TicketsPage — XS-B1/B3 lisibilité de la liste', () => {
     expect(document.querySelector('.ui-root').className).toMatch(/tabular-nums/)
   }, 60000)
 })
+
+describe('TicketsPage — XS-S9 filtres repliés sur téléphone', () => {
+  it('un bouton « Filtres » déplie les listes et compte les filtres actifs', async () => {
+    rendreListe('/sav?priorite=urgente&type=correctif')
+    const bouton = await screen.findByRole('button', { name: 'Filtres (2)' })
+    expect(bouton.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(bouton)
+    expect(bouton.getAttribute('aria-expanded')).toBe('true')
+  }, 60000)
+})

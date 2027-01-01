@@ -74,6 +74,14 @@ import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
 
+// XS-S9 — cibles de la table partagée, agrandies depuis cet écran : 24 px
+// partout, 44 px au téléphone (la case garde 24 px, sa zone tactile déborde).
+const CIBLES_TABLE = [
+  '[&_th_button]:min-h-6 [&_[role=checkbox]]:relative [&_[role=checkbox]]:size-6',
+  'max-sm:[&_[role=checkbox]]:min-h-6 max-sm:[&_[role=checkbox]]:after:absolute',
+  'max-sm:[&_[role=checkbox]]:after:-inset-2.5 max-sm:[&_button:not([role=checkbox])]:min-w-11',
+].join(' ')
+
 // L295 — colonne Kanban (un statut) : cartes ticket cliquables, couleur de
 // statut (mot + icône) en bandeau de tête. Ordre funnel garanti par
 // l'appelant (TICKET_STATUSES). Couleur jamais le seul signal — le libellé reste.
@@ -356,7 +364,7 @@ export default function TicketsPage() {
       ),
       accessor: (r) => r.reference,
     },
-    { id: 'client_nom', header: 'Client', width: 160, accessor: (r) => r.client_nom ?? '—' },
+    { id: 'client_nom', header: 'Client', width: 160, minWidth: 180, accessor: (r) => r.client_nom ?? '—' },
     { id: 'installation_reference', header: 'Chantier', width: 140, accessor: (r) => r.installation_reference ?? '—' },
     {
       id: 'statut',
@@ -379,7 +387,7 @@ export default function TicketsPage() {
       sortable: true,
       accessor: (row) => ticketSlaTri(row),
       cell: (_v, row) => (
-        <span className="flex flex-wrap items-center gap-1">
+        <span className="flex flex-col items-start gap-1 [&>span]:whitespace-nowrap">
           <TicketSlaBadge ticket={row} />
           <TicketPremiereReponseChip ticket={row} />
           <TicketSlaEcheanceChip ticket={row} />
@@ -455,11 +463,11 @@ export default function TicketsPage() {
 
         {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
         {!loading && !error && (
-          <div role="group" aria-label="Comptes par statut" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Comptes par statut" className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto">
             {counts.map((c) => (
               <button key={c.key} type="button" aria-pressed={filters.statut === c.key}
                       onClick={() => setFilters((f) => filtresPourStatut(f, c.key))}
-                      className={`flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors max-sm:min-h-11 ${
+                      className={`flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors max-sm:min-h-11 ${
                         filters.statut === c.key ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
                 <StatutIcone statut={c.key} />
                 {c.label}
@@ -495,7 +503,7 @@ export default function TicketsPage() {
             `TicketDetail` retombe seul sur son `Sheet` plein-tiroir (fallback
             mobile/tablette inchangé), donc pas de wrapper flex nécessaire ici. */}
         <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <div className="min-w-0 flex-1">
+          <div className={`min-w-0 flex-1 ${CIBLES_TABLE}`}>
             {/* AERR32 — une relecture en cours ou ratée garde les lignes chargées. */}
             {error && items.length > 0 && <BandeauListePasAJour onRetry={reload} className="mb-3" />}
             {(loading && items.length === 0) || vueEnCours ? (
