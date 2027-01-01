@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.ventes.models import (
-    Avoir, Facture, LigneAvoir, LigneFacture, Paiement, RetenueSubie,
+    AffectationPaiement, Avoir, Facture, LigneAvoir, LigneFacture, Paiement, RetenueSubie,
 )
 
 from .tests_regard_matin import BaseChiffres, contrat
@@ -188,6 +188,17 @@ class PaquetTests(PaquetBase):
         self.assertIn('1 retenue à la source sans paiement rattaché, 150,00 MAD', phrase)
         novembre = self.piece(self.apercu(mois='2026-11'), 'encaissements')
         self.assertNotIn('retenue', novembre['controle']['phrase'])
+
+    def test_avance_repartie_cite_ses_factures(self):
+        facture = self.facture(emise=date(2026, 12, 3))
+        avance = self.paiement(facture, '40', date(2026, 12, 4))
+        type(avance).objects.filter(pk=avance.pk).update(facture=None, client=self.cli)
+        AffectationPaiement.objects.create(
+            company=self.co, paiement=avance, facture=facture, montant=Decimal('40'))
+        phrase = self.piece(self.apercu(), 'encaissements')['controle']['phrase']
+        self.assertIn('0 avance sans facture', phrase)
+        lignes = self.feuille(self.archive(), 'encaissements_2026-12.xlsx')
+        self.assertTrue(any(facture.reference in ligne for ligne in lignes), lignes)
 
     def test_avoir_seul(self):
         ancienne = self.facture(emise=date(2026, 11, 3))

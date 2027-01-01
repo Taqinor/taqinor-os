@@ -82,11 +82,13 @@ def _compare_kpi(current, previous):
 
 
 def _qdate(value):
-    """Parse une date au format ISO, ou None."""
+    """Parse une date au format ISO, ou None. Avant 1900 : illisible (la
+    période de comparaison sortirait du calendrier)."""
     try:
-        return date.fromisoformat((value or '').strip())
+        lue = date.fromisoformat((value or '').strip())
     except (ValueError, TypeError):
         return None
+    return lue if lue.year >= 1900 else None
 
 
 _VIEWS_DASHBOARD_REPONSE = inline_serializer('ViewsDashboardReponse', {
