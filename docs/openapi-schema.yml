@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5585, operations: 8473, components: 4369}
+counts: {paths: 5597, operations: 8485, components: 4378}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1605,6 +1605,7 @@ operations:
 - put /api/django/ged/politiques-retention/{id}/ -> django_ged_politiques_retention_update
 - get /api/django/ged/public/{token}/ -> django_ged_public_retrieve
 - post /api/django/ged/public/{token}/ -> django_ged_public_create
+- get /api/django/ged/public/{token}/infos/ -> django_ged_public_infos_retrieve
 - get /api/django/ged/quotas-stockage/ -> django_ged_quotas_stockage_list
 - post /api/django/ged/quotas-stockage/ -> django_ged_quotas_stockage_create
 - get /api/django/ged/quotas-stockage/etat/ -> django_ged_quotas_stockage_etat_retrieve
@@ -2569,6 +2570,7 @@ operations:
 - post /api/django/outillage/outils/{id}/calibrer/ -> django_outillage_outils_calibrer_create
 - get /api/django/parametres/ -> django_parametres_retrieve
 - get /api/django/parametres/audit/ -> django_parametres_audit_retrieve
+- get /api/django/parametres/audit/dernieres/ -> django_parametres_audit_dernieres_retrieve
 - post /api/django/parametres/audit/purge/ -> django_parametres_audit_purge_create
 - get /api/django/parametres/audit/sections/ -> django_parametres_audit_sections_retrieve
 - get /api/django/parametres/cadence-relance/ -> django_parametres_cadence_relance_list
@@ -2613,6 +2615,7 @@ operations:
 - get /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_retrieve
 - patch /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_partial_update
 - put /api/django/parametres/realisations/{id}/ -> django_parametres_realisations_update
+- get /api/django/parametres/reste-a-regler/ -> django_parametres_reste_a_regler_retrieve
 - get /api/django/parametres/statuts/ -> django_parametres_statuts_list
 - post /api/django/parametres/statuts/ -> django_parametres_statuts_create
 - put /api/django/parametres/statuts/bulk/ -> django_parametres_statuts_bulk_update
@@ -2665,6 +2668,7 @@ operations:
 - post /api/django/portail/comptes-portail/{id}/lien-acces/ -> django_portail_comptes_portail_lien_acces_create
 - post /api/django/portail/comptes-portail/{id}/provisionner-acces/ -> django_portail_comptes_portail_provisionner_acces_create
 - post /api/django/portail/comptes-portail/{id}/regenerer-jeton/ -> django_portail_comptes_portail_regenerer_jeton_create
+- post /api/django/portail/comptes-portail/{id}/renvoyer-identifiants/ -> django_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_list
 - post /api/django/portail/demandes-ticket-portail/ -> django_portail_demandes_ticket_portail_create
 - delete /api/django/portail/demandes-ticket-portail/{id}/ -> django_portail_demandes_ticket_portail_destroy
@@ -2744,11 +2748,13 @@ operations:
 - get /api/django/public/installations/intervention-rapport/{token}/societe/ -> django_public_installations_intervention_rapport_societe_retrieve
 - get /api/django/public/installations/intervention/{token}/ -> django_public_installations_intervention_retrieve
 - post /api/django/public/installations/intervention/{token}/date-de-pose/ -> django_public_installations_intervention_date_de_pose_create
+- post /api/django/public/installations/intervention/{token}/nouveau-lien/ -> django_public_installations_intervention_nouveau_lien_create
 - get /api/django/public/installations/intervention/{token}/societe/ -> django_public_installations_intervention_societe_retrieve
 - get /api/django/public/installations/photo-client/{token}/ -> django_public_installations_photo_client_retrieve
 - get /api/django/public/pay/{token}/ -> django_public_pay_retrieve
 - post /api/django/public/pay/{token}/webhook/ -> django_public_pay_webhook_create
 - post /api/django/public/portail/invitations/accepter/ -> django_public_portail_invitations_accepter_create
+- post /api/django/public/portail/invitations/verifier/ -> django_public_portail_invitations_verifier_create
 - get /api/django/public/portail/theme/ -> django_public_portail_theme_retrieve
 - post /api/django/public/proposal/{token}/accept/ -> django_public_proposal_accept_create
 - post /api/django/public/proposal/{token}/activer-option/ -> django_public_proposal_activer_option_create
@@ -2828,6 +2834,7 @@ operations:
 - put /api/django/records/attachments/{id}/ -> django_records_attachments_update
 - get /api/django/records/attachments/{id}/download/ -> django_records_attachments_download_retrieve
 - patch /api/django/records/attachments/{id}/phase/ -> django_records_attachments_phase_partial_update
+- post /api/django/records/attachments/{id}/restaurer/ -> django_records_attachments_restaurer_create
 - get /api/django/records/comments/ -> django_records_comments_list
 - post /api/django/records/comments/ -> django_records_comments_create
 - delete /api/django/records/comments/{id}/ -> django_records_comments_destroy
@@ -5888,6 +5895,7 @@ operations:
 - put /api/v1/ged/politiques-retention/{id}/ -> v1_ged_politiques_retention_update
 - get /api/v1/ged/public/{token}/ -> v1_ged_public_retrieve
 - post /api/v1/ged/public/{token}/ -> v1_ged_public_create
+- get /api/v1/ged/public/{token}/infos/ -> v1_ged_public_infos_retrieve
 - get /api/v1/ged/quotas-stockage/ -> v1_ged_quotas_stockage_list
 - post /api/v1/ged/quotas-stockage/ -> v1_ged_quotas_stockage_create
 - get /api/v1/ged/quotas-stockage/etat/ -> v1_ged_quotas_stockage_etat_retrieve
@@ -6852,6 +6860,7 @@ operations:
 - post /api/v1/outillage/outils/{id}/calibrer/ -> v1_outillage_outils_calibrer_create
 - get /api/v1/parametres/ -> v1_parametres_retrieve
 - get /api/v1/parametres/audit/ -> v1_parametres_audit_retrieve
+- get /api/v1/parametres/audit/dernieres/ -> v1_parametres_audit_dernieres_retrieve
 - post /api/v1/parametres/audit/purge/ -> v1_parametres_audit_purge_create
 - get /api/v1/parametres/audit/sections/ -> v1_parametres_audit_sections_retrieve
 - get /api/v1/parametres/cadence-relance/ -> v1_parametres_cadence_relance_list
@@ -6896,6 +6905,7 @@ operations:
 - get /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_retrieve
 - patch /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_partial_update
 - put /api/v1/parametres/realisations/{id}/ -> v1_parametres_realisations_update
+- get /api/v1/parametres/reste-a-regler/ -> v1_parametres_reste_a_regler_retrieve
 - get /api/v1/parametres/statuts/ -> v1_parametres_statuts_list
 - post /api/v1/parametres/statuts/ -> v1_parametres_statuts_create
 - put /api/v1/parametres/statuts/bulk/ -> v1_parametres_statuts_bulk_update
@@ -6948,6 +6958,7 @@ operations:
 - post /api/v1/portail/comptes-portail/{id}/lien-acces/ -> v1_portail_comptes_portail_lien_acces_create
 - post /api/v1/portail/comptes-portail/{id}/provisionner-acces/ -> v1_portail_comptes_portail_provisionner_acces_create
 - post /api/v1/portail/comptes-portail/{id}/regenerer-jeton/ -> v1_portail_comptes_portail_regenerer_jeton_create
+- post /api/v1/portail/comptes-portail/{id}/renvoyer-identifiants/ -> v1_portail_comptes_portail_renvoyer_identifiants_create
 - get /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_list
 - post /api/v1/portail/demandes-ticket-portail/ -> v1_portail_demandes_ticket_portail_create
 - delete /api/v1/portail/demandes-ticket-portail/{id}/ -> v1_portail_demandes_ticket_portail_destroy
@@ -7066,6 +7077,7 @@ operations:
 - put /api/v1/records/attachments/{id}/ -> v1_records_attachments_update
 - get /api/v1/records/attachments/{id}/download/ -> v1_records_attachments_download_retrieve
 - patch /api/v1/records/attachments/{id}/phase/ -> v1_records_attachments_phase_partial_update
+- post /api/v1/records/attachments/{id}/restaurer/ -> v1_records_attachments_restaurer_create
 - get /api/v1/records/comments/ -> v1_records_comments_list
 - post /api/v1/records/comments/ -> v1_records_comments_create
 - delete /api/v1/records/comments/{id}/ -> v1_records_comments_destroy
@@ -9004,10 +9016,10 @@ query_params:
   get /api/django/outillage/kit-items/: kit ordering page page_size search
   get /api/django/outillage/kits/: ordering page page_size search
   get /api/django/outillage/outils/: a_calibrer emplacement ordering page page_size search statut
-  get /api/django/parametres/audit/: date_debut date_fin field limit offset section user
+  get /api/django/parametres/audit/: date_debut date_fin famille field limit offset onglet section user
   get /api/django/parametres/cadence-relance/: actif cadence ordering page page_size search
   get /api/django/parametres/conditions-paiement/: actif ordering page page_size search
-  post /api/django/parametres/config-import/: mode
+  post /api/django/parametres/config-import/: dry_run empreinte mode
   get /api/django/parametres/email-templates/: ordering page page_size search
   get /api/django/parametres/fetes-mobiles/: annee
   get /api/django/parametres/gabarits-document/: ordering page page_size search
@@ -9884,10 +9896,10 @@ query_params:
   get /api/v1/outillage/kit-items/: kit ordering page page_size search
   get /api/v1/outillage/kits/: ordering page page_size search
   get /api/v1/outillage/outils/: a_calibrer emplacement ordering page page_size search statut
-  get /api/v1/parametres/audit/: date_debut date_fin field limit offset section user
+  get /api/v1/parametres/audit/: date_debut date_fin famille field limit offset onglet section user
   get /api/v1/parametres/cadence-relance/: actif cadence ordering page page_size search
   get /api/v1/parametres/conditions-paiement/: actif ordering page page_size search
-  post /api/v1/parametres/config-import/: mode
+  post /api/v1/parametres/config-import/: dry_run empreinte mode
   get /api/v1/parametres/email-templates/: ordering page page_size search
   get /api/v1/parametres/fetes-mobiles/: annee
   get /api/v1/parametres/gabarits-document/: ordering page page_size search
@@ -11270,6 +11282,7 @@ components:
 - DemandeInfoRequest
 - DemandeInscription
 - DemandeInscriptionStatutEnum
+- DemandeLienPublique
 - DemandeSignatureDocument
 - DemandeSignatureDocumentRoutageEnum
 - DemandeSignatureDocumentStatutEnum
@@ -11830,6 +11843,7 @@ components:
 - GedOperationsLotCorpsRequest
 - GedOperationsLotReponse
 - GedPartagePublicCorpsRequest
+- GedPartagePublicInfo
 - GedPermissionsEffectives
 - GedPlanifierCorpsRequest
 - GedProlongerCorpsRequest
@@ -11965,7 +11979,11 @@ components:
 - JeuEnum
 - JourDeplaceRequest
 - JournalAcces
+- JournalAuditDerniere
+- JournalAuditDernieres
+- JournalAuditFamille
 - JournalAuditPage
+- JournalAuditPersonne
 - JournalAuditSection
 - JournalAuditSections
 - KbArticle
@@ -13610,6 +13628,7 @@ components:
 - ResoudreReserveRequeteStatutEnum
 - ResoumettreRequest
 - ResourceEnum
+- ResteARegler
 - ResultatCommissioningEnum
 - ResumeActe
 - ResumeProblemesRefus
@@ -14473,6 +14492,8 @@ components:
 - VentesRoofConfig
 - VerdictEnum
 - VerifierCertificatReponse
+- VerifierInvitationPortailRequestRequest
+- VerifierInvitationPortailResponse
 - VersEnum
 - ViewsAutomationTemplatesReponse
 - ViewsCommitReponse

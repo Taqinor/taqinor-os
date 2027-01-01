@@ -5,21 +5,31 @@ Vérifie que les producteurs émettent bien une notification in-app :
 - DEVIS_ACCEPTED quand un Devis passe au statut « accepté » ;
 - SAV_TICKET_OPENED (YEVNT4) quand un ticket SAV est CRÉÉ.
 """
+import datetime
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.crm.models import Client, Lead
-from apps.notifications.models import Notification
+from apps.crm.models import Client, Lead, LeadActivity
+from apps.crm.services import notify_devis_opened
+from apps.notifications import gestes, regroupement, resume_directeur
+from apps.notifications.models import (
+    Notification, NotificationPreference)
+from apps.notifications.selectors import _CASABLANCA
+from apps.notifications.services import (
+    livrer_notifications_differees, notify)
 from apps.notifications.types_evenements import EventType
 from apps.roles.models import Role
 from apps.ventes.models import Devis
 from authentication.models import Company
 
 User = get_user_model()
+CLOCHE = '/api/django/notifications/notifications/'
 
 
 class TestNotificationProducers(TestCase):
@@ -706,3 +716,251 @@ class DroitDeVoirTests(SocleRoles):
         from apps.reporting.approbations import _SOURCE_LOADERS
         self.assertEqual(set(A_DECIDER), set(_SOURCE_LOADERS))
         self.assertEqual(set(_LIBELLES), set(_SOURCE_LOADERS))
+
+
+# Un « à faire » traité depuis sa fiche quitte la cloche et le push
+class TraiteesTests(SocleRoles):
+    def setUp(self):
+        super().setUp()
+        self.lead = Lead.objects.create(company=self.company, nom='Essai')
+        Notification.objects.all().delete()
+
+    def prevenir(self, user, event_type, link):
+        return notify(user, event_type, 'T', link=link, company=self.company)
+
+    def ouvertes(self, user):
+        return set(Notification.objects.filter(
+            recipient=user, terminee_le__isnull=True,
+        ).values_list('event_type', flat=True))
+
+    def activite(self, kind, user):
+        return LeadActivity.objects.create(
+            company=self.company, lead=self.lead, kind=kind, user=user,
+            body='x')
+
+    def test_un_appel_note_sur_la_fiche_termine_la_ligne_chez_tous(self):
+        lien = f'/crm/leads?lead={self.lead.pk}'
+        for user in (self.commercial, self.directeur):
+            self.prevenir(user, EventType.LEAD_NON_CONTACTE, lien)
+        self.prevenir(self.commercial, EventType.CHAT_MENTION, lien)
+        autre = self.prevenir(
+            self.commercial, EventType.LEAD_NON_CONTACTE, f'{lien}0')
+
+        self.activite(LeadActivity.Kind.NOTE, self.directeur)
+        self.assertIn(EventType.LEAD_NON_CONTACTE, self.ouvertes(self.directeur))
+        self.activite(LeadActivity.Kind.APPEL, self.commercial)
+        self.assertEqual(self.ouvertes(self.directeur), set())
+        self.assertIn(EventType.CHAT_MENTION, self.ouvertes(self.commercial))
+        autre.refresh_from_db()
+        self.assertIsNone(autre.terminee_le)
+
+    def test_une_ligne_retenue_par_la_nuit_et_traitee_ne_part_jamais(self):
+        retenue = self.prevenir(
+            self.commercial, EventType.LEAD_NON_CONTACTE,
+            f'/crm/leads?lead={self.lead.pk}')
+        heure = retenue.created_at + datetime.timedelta(hours=8)
+        Notification.objects.filter(pk=retenue.pk).update(
+            programmee_pour=heure)
+        self.activite(LeadActivity.Kind.WHATSAPP, self.commercial)
+        self.assertEqual(livrer_notifications_differees(
+            now=heure + datetime.timedelta(hours=1)), 0)
+
+    def test_une_demande_decidee_quitte_la_cloche_des_autres(self):
+        from apps.automation.models import (
+            ActionType, AutomationApproval, AutomationRule, TriggerType)
+        regle = AutomationRule.objects.create(
+            company=self.company, nom='R', requires_approval=True,
+            trigger_type=TriggerType.DEVIS_ACCEPTED,
+            action_type=ActionType.SEND_EMAIL)
+        une, deux = (AutomationApproval.objects.create(
+            company=self.company, rule=regle) for _ in range(2))
+        lignes = Notification.objects.filter(
+            event_type=EventType.APPROVAL_REQUESTED,
+            terminee_le__isnull=True)
+        self.assertEqual(
+            set(lignes.values_list('dossier', flat=True)),
+            {f'automation:{une.pk}', f'automation:{deux.pk}'})
+        une.status = AutomationApproval.Status.APPROVED
+        une.save()
+        self.assertEqual(
+            set(lignes.values_list('dossier', flat=True)),
+            {f'automation:{deux.pk}'})
+
+    def test_l_appareil_apprend_ce_qui_attend_encore(self):
+        lien = f'/crm/leads?lead={self.lead.pk}'
+        due = self.prevenir(self.commercial, EventType.CHAT_MENTION, lien)
+        traitee = self.prevenir(
+            self.commercial, EventType.LEAD_NON_CONTACTE, lien)
+        d_un_autre = self.prevenir(
+            self.directeur, EventType.CHAT_MENTION, lien)
+        self.activite(LeadActivity.Kind.APPEL, self.commercial)
+        api = APIClient()
+        api.force_authenticate(self.commercial)
+        rep = api.post(f'{CLOCHE}encore-dues/', {
+            'ids': [due.pk, traitee.pk, d_un_autre.pk]}, format='json')
+        self.assertEqual(rep.data, {'ids': [due.pk]})
+
+
+# Ce qui se répète tient en une ligne, et un seul push
+class RetouchesTests(SocleRoles):
+    def test_trois_retouches_en_une_minute_un_envoi_a_jour(self):
+        autre = self.compte('nt-autre-commercial')
+        attendus = []
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, mock.patch(
+                    'apps.notifications.sweeps.envoyer_apres_retouches'
+                    '.apply_async') as plus_tard, \
+                self.captureOnCommitCallbacks(execute=True):
+            lead = Lead.objects.create(
+                company=self.company, nom='Essai', owner=self.commercial)
+            lead.owner = autre
+            lead.save()
+            lead.owner = self.commercial
+            lead.save()
+            lead.nom = 'Nom corrigé'
+            lead.save()
+        push.assert_not_called()
+        attendus = [appel.args[0] for appel in plus_tard.call_args_list]
+        self.assertEqual(len(attendus), 3)
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push:
+            partis = [regroupement.envoyer(*envoi) for envoi in attendus]
+        self.assertEqual(partis, [False, False, True])
+        self.assertEqual(push.call_args.args[0], self.commercial)
+        self.assertEqual(
+            push.call_args.kwargs['notification'].body, 'Nom corrigé')
+
+
+class RegroupementTests(SocleRoles):
+    def setUp(self):
+        super().setUp()
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Essai', owner=self.commercial)
+        Notification.objects.all().delete()
+        NotificationPreference.objects.create(
+            company=self.company, user=self.commercial, push=True,
+            event_type=EventType.DEVIS_OPENED)
+
+    def ouvrir(self, fois=1, reference='DEV-1'):
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as push, \
+                self.captureOnCommitCallbacks(execute=True):
+            for _ in range(fois):
+                notify_devis_opened(reference, self.lead, reprise=True)
+        return [appel for appel in push.call_args_list
+                if appel.args[0] == self.commercial]
+
+    def lignes(self):
+        return Notification.objects.filter(
+            recipient=self.commercial, event_type=EventType.DEVIS_OPENED)
+
+    def test_cinq_ouvertures_en_une_heure_une_ligne_et_un_push(self):
+        self.assertEqual(len(self.ouvrir()), 1)
+        recu = timezone.now() - datetime.timedelta(minutes=50)
+        self.lignes().update(created_at=recu, read=True)
+        self.assertEqual(self.ouvrir(fois=4), [])
+        ligne = self.lignes().get()
+        self.assertEqual((ligne.occurrences, ligne.read), (5, False))
+        self.assertEqual(ligne.premiere_le, recu)
+        self.assertGreater(ligne.created_at, recu)
+
+        # Un autre devis, ou plus d'une heure après : une nouvelle ligne.
+        self.ouvrir(reference='DEV-2')
+        self.lignes().update(
+            premiere_le=timezone.now() - datetime.timedelta(minutes=61))
+        self.assertEqual(len(self.ouvrir()), 1)
+        self.assertEqual(self.lignes().count(), 3)
+
+    def test_une_nuit_d_ouvertures_donne_une_seule_livraison(self):
+        self.ouvrir()
+        self.lignes().update(
+            created_at=timezone.now() - datetime.timedelta(hours=6),
+            programmee_pour=timezone.now() + datetime.timedelta(hours=1))
+        self.assertEqual(self.ouvrir(fois=2), [])
+        self.assertEqual(self.lignes().get().occurrences, 3)
+
+
+# Les gestes d'une personne sur ses notifications : terminer, rouvrir, reporter
+class GestesTests(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(nom='Gestes Co')
+        self.user = get_user_model().objects.create_user(
+            username='gestes', password='pw', company=self.company)
+        self.api = APIClient()
+        self.api.force_authenticate(self.user)
+        self.notif = Notification.objects.create(
+            company=self.company, recipient=self.user,
+            event_type=EventType.LEAD_ASSIGNED, title='Lead confié')
+
+    def titres(self):
+        data = self.api.get(f'{CLOCHE}?vue=a_faire').data
+        lignes = data['results'] if isinstance(data, dict) else data
+        return [n['title'] for n in lignes]
+
+    def test_termine_quitte_la_cloche_et_se_rouvre(self):
+        url = f'{CLOCHE}{self.notif.pk}/'
+        self.assertEqual(self.api.post(f'{url}terminer/').status_code, 200)
+        self.assertEqual(self.titres(), [])
+        compte = self.api.get(f'{CLOCHE}unread-count/').data
+        self.assertEqual((compte['unread'], compte['a_faire']), (0, 0))
+        self.api.post(f'{url}rouvrir/')
+        self.assertEqual(self.titres(), ['Lead confié'])
+
+    def test_reportee_disparait_puis_revient_a_l_heure_dite(self):
+        rep = self.api.post(
+            f'{CLOCHE}{self.notif.pk}/reporter/', {'report': 'demain'},
+            format='json')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        self.assertEqual(self.titres(), [])
+        retour = rep.data['retour']
+        avant = retour - datetime.timedelta(minutes=1)
+        livrer_notifications_differees(now=avant)
+        self.assertEqual(self.titres(), [])
+        livrer_notifications_differees(now=retour)
+        self.assertEqual(self.titres(), ['Lead confié'])
+
+    def test_une_ligne_du_resume_reportee_revient_aussi(self):
+        # Déjà annoncée par le résumé de 7 h 30 : lue, masque levé.
+        Notification.objects.filter(pk=self.notif.pk).update(
+            au_resume=True, read=True)
+        retour = self.api.post(
+            f'{CLOCHE}{self.notif.pk}/reporter/', {'report': 'demain'},
+            format='json').data['retour']
+        self.assertEqual(
+            list(resume_directeur.en_attente(self.user, self.company)), [])
+        livrer_notifications_differees(now=retour)
+        self.assertEqual(self.titres(), ['Lead confié'])
+        self.notif.refresh_from_db()
+        self.assertFalse(self.notif.read)
+
+    def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
+        url = f'{CLOCHE}{self.notif.pk}/'
+        self.api.post(f'{url}reporter/', {'report': 'demain'}, format='json')
+        self.assertEqual(self.api.post(f'{url}rouvrir/').status_code, 200)
+        self.assertEqual(self.titres(), ['Lead confié'])
+        Notification.objects.update(
+            programmee_pour=timezone.now() + datetime.timedelta(hours=9))
+        self.assertEqual(self.api.post(f'{url}rouvrir/').status_code, 404)
+
+    def test_les_choix_suivent_les_heures_de_la_societe(self):
+        def choix(*quand):
+            return [(c, q.strftime('%d %H:%M')) for c, _l, q in
+                    gestes.choix_de_report(self.company, datetime.datetime(
+                        *quand, tzinfo=_CASABLANCA))]
+        # Mardi 2 mars 2027, le matin ; puis le soir ; puis vendredi après-midi.
+        self.assertEqual(choix(2027, 3, 2, 9, 10), [
+            ('plus_tard', '02 14:00'), ('demain', '03 08:30'),
+            ('semaine', '08 08:30')])
+        self.assertEqual(
+            [c for c, _q in choix(2027, 3, 2, 18, 30)], ['demain', 'semaine'])
+        self.assertEqual(choix(2027, 3, 5, 14, 20)[0], ('plus_tard', '05 17:00'))
+
+    def test_jamais_la_ligne_d_un_autre(self):
+        autre = get_user_model().objects.create_user(
+            username='gestes2', password='pw', company=self.company)
+        self.api.force_authenticate(autre)
+        for geste in ('terminer', 'rouvrir', 'reporter'):
+            rep = self.api.post(
+                f'{CLOCHE}{self.notif.pk}/{geste}/', {'report': 'demain'},
+                format='json')
+            self.assertEqual(rep.status_code, 404, geste)
