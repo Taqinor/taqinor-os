@@ -131,3 +131,8 @@ sur `suivi` : seule la route interne des relances du CRM sort) ; la route exacte
 identifiée, donc « zéro » n'est pas établi.
 
 Lecture : la page de proposition par lien est le seul espace client réellement utilisé aujourd'hui.
+
+## Liens de dépôt publics en production (01/01/2027, lecture seule)
+
+`ged.DepotPublic` : 0 lien, actif ou non. Le lien de dépôt sans fin (constat D14 de l'étape 0, vérifié dans le code)
+n'a donc exposé aucun dossier à ce jour.
