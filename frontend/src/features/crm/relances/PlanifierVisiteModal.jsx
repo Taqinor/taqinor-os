@@ -31,6 +31,7 @@ import MicDicteeButton from '../../../components/MicDicteeButton'
 import ChampDecimal from '../workspace/ChampDecimal'
 import VisiteExistanteAvertissement from '../../visites/VisiteExistanteAvertissement'
 import { messageVisiteExistante } from '../../visites/visiteExistante'
+import { nomPersonne } from './libellesSuivi'
 
 // SUIVI-BLOCAGE — ce que fait chacun des deux boutons quand la modale vient
 // de la réponse « Visite acceptée » : dit AVANT le clic (règle CAD17, jamais
@@ -68,7 +69,6 @@ const GABARITS = [
 // le lead déjà planifié sur le créneau.
 // AVIS333 — chaque conflit une seule fois (par id), avec son créneau.
 const heureDe = (iso) => (String(iso).includes('T') ? String(iso).slice(11, 16) : String(iso))
-const nomComplet = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username
 function phraseConflits(conflits) {
   if (!Array.isArray(conflits) || conflits.length === 0) return ''
   const uniques = [...new Map(conflits.map((c) => [c.id, c])).values()]
@@ -270,7 +270,7 @@ export default function PlanifierVisiteModal({
             >
               <option value="">— Non assigné —</option>
               {users.map((u) => (
-                <option key={u.id} value={u.id}>{nomComplet(u)}</option>
+                <option key={u.id} value={u.id}>{nomPersonne(u)}</option>
               ))}
             </select>
           </FormField>

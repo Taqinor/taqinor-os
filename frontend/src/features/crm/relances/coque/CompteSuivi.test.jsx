@@ -19,8 +19,8 @@ vi.mock('../../../auth/store/authSlice', () => ({
 
 const NOM_LU = 'CT Compte Test — Menu utilisateur'
 
-function rendre() {
-  const etat = { role: 'admin', permissions: [], user: { username: 'Compte Test' } }
+function rendre(user = { username: 'Compte Test' }) {
+  const etat = { role: 'admin', permissions: [], user }
   const store = configureStore({ reducer: { auth: (s = etat) => s } })
   return render(
     <Provider store={store}>
@@ -47,6 +47,14 @@ describe('Compte sur le bandeau du suivi', () => {
     await ouvrir(user)
     expect(screen.getByRole('menu')).toHaveTextContent('Compte Test')
     expect(screen.getAllByRole('menuitem').map((e) => e.textContent.trim())).toEqual(['Paramètres', 'Déconnexion'])
+  })
+
+  it('L5S-184 le compte porte le nom de la personne, jamais son identifiant de connexion', async () => {
+    const user = userEvent.setup()
+    rendre({ username: 'compte.test', first_name: 'Compte', last_name: 'Test' })
+    await ouvrir(user)
+    expect(screen.getByRole('menu')).toHaveTextContent('Compte Test')
+    expect(document.body).not.toHaveTextContent('compte.test')
   })
 
   it('« Déconnexion » déconnecte une fois puis va sur /login', async () => {
