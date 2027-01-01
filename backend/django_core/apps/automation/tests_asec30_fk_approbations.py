@@ -294,7 +294,10 @@ class AutomationFkTests(TestCase):
         self.assertEqual(
             autre.patch(url, corps, format='json').status_code, 404)
         self.assertEqual(autre.delete(url).status_code, 404)
-        for autorise in (self.collegue_a, self.admin_a):
+        responsable = User.objects.create_user(
+            username='asec30_resp_a', password='x',
+            role_legacy='responsable', company=self.a)
+        for autorise in (self.collegue_a, self.admin_a, responsable):
             resp = _api(autorise).patch(url, corps, format='json')
             self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(_api(self.collegue_a).delete(url).status_code, 204)

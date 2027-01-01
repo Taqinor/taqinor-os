@@ -699,14 +699,19 @@ class ApprovalRequestViewSet(TenantMixin, viewsets.ModelViewSet):
 
 
 class _DelegantOuAdmin(BasePermission):
-    """Seul le délégant (ou un admin de la société) change ou supprime une
-    délégation ; le suppléant ne fait que la lire."""
+    """Le suppléant ne fait que lire la délégation reçue. La changent ou la
+    suppriment : le délégant, un admin de la société, et un responsable (qui
+    peut en créer pour un tiers) tant qu'il n'en est pas lui-même le
+    suppléant."""
 
-    message = 'Seul le délégant ou un administrateur peut la modifier.'
+    message = 'Seul le délégant ou un responsable peut la modifier.'
 
     def has_object_permission(self, request, view, obj):
-        return (obj.delegant_id == request.user.pk
-                or getattr(request.user, 'menu_tier', None) == 'admin')
+        user = request.user
+        palier = getattr(user, 'menu_tier', None)
+        if obj.delegant_id == user.pk or palier == 'admin':
+            return True
+        return palier == 'responsable' and obj.suppleant_id != user.pk
 
 
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
