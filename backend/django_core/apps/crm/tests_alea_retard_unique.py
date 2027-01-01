@@ -571,6 +571,8 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
         self.assertEqual(jours_ouvres_retard_par_lead([]), {})
 
     def test_le_selecteur_ne_coute_rien_par_fiche(self):
+        """Quatre requêtes pour la page entière : les échéances dépassées, et
+        le calendrier de la société (horaires, jours fériés, congés)."""
         def requetes(nombre):
             fiches = [self._fiche(etape=LUNDI_5)[0] for _ in range(nombre)]
             with CaptureQueriesContext(connection) as ctx:
@@ -578,7 +580,7 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
             return len(ctx.captured_queries)
 
         requetes(1)  # échauffement
-        self.assertEqual(requetes(50), requetes(2))
+        self.assertEqual((requetes(2), requetes(50)), (4, 4))
 
     def test_zero_quand_la_fiche_ne_se_relance_plus_ou_autre_societe(self):
         attendus = {}
