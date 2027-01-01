@@ -612,7 +612,7 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
 
   it('affiche le montant du dernier devis, son statut et sa référence', () => {
     const { container } = render(<IdentityRail state={makeState({ devis: DEVIS })} onAction={onAction} users={[]} />)
-    expect(screen.getByText('Montant estimé')).toBeInTheDocument()
+    expect(screen.getByText('Montant du devis')).toBeInTheDocument()
     // `formatMAD` sépare les milliers par une espace fine insécable : on
     // compare des textes NORMALISÉS (le matcher texte de RTL, lui, normalise
     // le DOM mais pas la chaîne attendue — piège classique).
@@ -642,10 +642,10 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
     expect(screen.queryByText('DEV-2026-08-0009')).toBeNull()
   })
 
-  it('aucun devis retenu : pas de ligne « Montant estimé » (jamais « 0 MAD »)', () => {
+  it('aucun devis retenu : pas de ligne « Montant du devis » (jamais « 0 MAD »)', () => {
     render(<IdentityRail state={makeState({ devis: [ECARTE('refuse')], canal: 'site_web' })} onAction={onAction} users={[]} />)
     expect(screen.getByText('Canal')).toBeInTheDocument()
-    expect(screen.queryByText('Montant estimé')).toBeNull()
+    expect(screen.queryByText('Montant du devis')).toBeNull()
   })
 
   it('n’affiche JAMAIS un prix d’achat ni une marge (total TTC client seulement)', () => {
@@ -710,7 +710,7 @@ describe('LWC2 — bande « Faits clés » (remplace la pile de boutons)', () =>
       chatter_recent: [{ id: 3, kind: 'appel', body: 'rappel', created_at: '2026-07-28T12:00:00Z' }],
     })
     render(<IdentityRail state={state} onAction={onAction} users={[]} />)
-    await screen.findByText('Montant estimé')
+    await screen.findByText('Montant du devis')
     expect(crmApi.getLeadDuplicates).toHaveBeenCalledTimes(1)
     expect(crmApi.getLeadClientMatch).toHaveBeenCalledTimes(1)
     // `points-contact/` (l'autre source « dernier échange ») reste l'affaire de
