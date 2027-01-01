@@ -1313,3 +1313,52 @@ class ListeABlancDelegationTests(_Base):
             with self.subTest(de=de.username, vers=vers.username):
                 with self.assertRaisesMessage(CommandError, motif):
                     self._lister(de, vers=vers)
+
+
+class PremierContactDeuxChiffresTests(_Base):
+    """L5S-226 — « premiers contacts hors délai » du contrôle et la carte
+    « SLA premier contact » : même délai, même population, DEUX horloges. Le
+    contrôle retire les jours non ouvrés, la carte compte les heures du
+    calendrier : l'écart est exactement fait des jours fermés."""
+
+    def _nouveau(self, quand, **champs):
+        lead = self._lead(stage=stages.NEW, **champs)
+        Lead.objects.filter(pk=lead.pk).update(date_creation=quand)
+        return lead.pk
+
+    def _deux_listes(self, maintenant):
+        gel = frozen(maintenant)
+        gel.start()
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        try:
+            carte = api.get(CRM + 'leads/sla-breach/?resume=1')
+            controle = api.get(
+                f'{URL}controle/?liste=premier_contact_hors_delai')
+        finally:
+            gel.stop()
+        self.assertEqual(carte.status_code, 200, carte.data)
+        self.assertEqual(controle.status_code, 200, controle.data)
+        bloc = controle.data['exceptions']['premier_contact_hors_delai']
+        lignes = {li['lead'] for li in controle.data['liste']['lignes']}
+        self.assertEqual(bloc['total'], len(lignes))
+        self.assertEqual(carte.data['count'], len(carte.data['ids']))
+        return set(carte.data['ids']), lignes
+
+    def test_sans_jour_ferme_les_deux_nombres_sont_les_memes(self):
+        en_retard = {self._nouveau(GEL - datetime.timedelta(hours=h))
+                     for h in (25, 47)}
+        self._nouveau(GEL - datetime.timedelta(hours=23))
+        for champs in ({'perdu': True}, {'ne_plus_contacter': True},
+                       {'is_archived': True},
+                       {'first_contacted_at': GEL}):
+            self._nouveau(GEL - datetime.timedelta(hours=40), **champs)
+        self.assertEqual(self._deux_listes(GEL), (en_retard, en_retard))
+
+    def test_l_ecart_est_fait_des_seuls_jours_fermes(self):
+        lundi = GEL - datetime.timedelta(days=2)            # lundi 28/09, 10 h
+        vendredi = self._nouveau(lundi - datetime.timedelta(days=3, hours=1))
+        samedi = self._nouveau(lundi - datetime.timedelta(days=2))
+        carte, controle = self._deux_listes(lundi)
+        self.assertEqual(carte, {vendredi, samedi})
+        self.assertEqual(controle, {vendredi})
