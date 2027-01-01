@@ -87,6 +87,7 @@ export default function useCompteursLeads({ filters, actif = true, ...options })
     // Un tour d'attente : au montage, la lecture de la liste part juste après
     // et change `version` — un seul appel, pas deux.
     const attente = setTimeout(() => {
+      // parametres-requete: canal, type_installation, stage, owner, archived
       compter({ vue, perdus }, demande)
         .catch(() => null)
         .then((valeur) => { if (!perime) setServi({ cle, valeur }) })
