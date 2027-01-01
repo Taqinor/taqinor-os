@@ -18,8 +18,8 @@ vi.mock('../../../../components/layout/NotificationBell', () => ({
   default: () => <button type="button">Notifications</button>,
 }))
 
-function rendre({ cfg = config, role = 'admin', permissions = [], chemin = '/crm/relances', ...props } = {}) {
-  const store = configureStore({ reducer: { auth: (s = { role, permissions }) => s } })
+function rendre({ cfg = config, role = 'admin', permissions = [], user, chemin = '/crm/relances', ...props } = {}) {
+  const store = configureStore({ reducer: { auth: (s = { role, permissions, user }) => s } })
   return render(
     <Provider store={store}>
       <MemoryRouter initialEntries={[chemin]}>
@@ -66,6 +66,16 @@ describe('Rail du CRM', () => {
     const tuiles = hrefs(rail()).filter((h) => !plus.includes(h) && h !== '/apps' && h !== controle)
     expect([...tuiles, ...plus].sort()).toEqual([...attendu].sort())
     expect(hrefs(listePlus())).toContain('/apps')
+  })
+
+  // L5F-291 — même règle que le menu de l'ERP.
+  it('une page d’équipe sans contenu pour ce compte n’est ni sur le rail ni sous « Plus »', () => {
+    rendre({ role: 'normal', user: { cockpit_equipe_visible: false, attribution_leads_visible: false } })
+    ouvrirPlus()
+    const tout = [...hrefs(rail()), ...hrefs(listePlus())]
+    expect(tout).not.toContain('/crm/cockpit-equipe')
+    expect(tout).not.toContain('/crm/attribution')
+    expect(tout).toContain('/crm/leads')
   })
 
   it('les tuiles portent les icônes de la maquette : liste pour Relances, fiche à lignes pour Leads', () => {

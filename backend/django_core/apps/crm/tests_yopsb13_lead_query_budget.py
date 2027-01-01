@@ -168,6 +168,8 @@ class _BaseCompteurs(TestCase):
                 or x.stage in (COLD, SIGNED) for x in leads),
             'perdus': sum(x.perdu for x in liste),
             'opposes': sum(x.ne_plus_contacter for x in liste),
+            'perdus_ou_opposes': sum(
+                x.perdu or x.ne_plus_contacter for x in liste),
             'sans_responsable': sum(x.owner_id is None for x in liste),
             'en_retard': sum(
                 x.relance_date is not None and x.relance_date < aujourdhui
@@ -212,6 +214,10 @@ class LeadCompteursTests(_BaseCompteurs):
                 self.assertEqual(recu['fiches_masquees'], 4)
         recu = self._lire(self.direction)
         self.assertEqual((recu['perdus'], recu['opposes']), (1, 2))
+        # Hors « À traiter » : 2 fiches masquées dans la liste, jamais 3.
+        self.assertEqual(recu['perdus_ou_opposes'], 2)
+        self.assertEqual(self._lire(
+            self.direction, archived='all')['perdus_ou_opposes'], 3)
 
     def test_un_commercial_ne_compte_que_les_siens(self):
         attendu = self._attendu(lambda x: x.owner_id == self.commercial.pk)

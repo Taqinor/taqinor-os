@@ -71,7 +71,7 @@ export default function LeadsPage() {
   const dispatch = useDispatch()
   const [searchParams, setSearchParams] = useSearchParams()
   const {
-    leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight,
+    leads, leadsLoading, leadsError, leadsErrorStatus, leadsNonRelus, leadsParams, fetchLeadsInFlight, leadsCrees,
   } = useSelector(s => s.crm)
   // VX224 — « Mes leads » par défaut : résout le toggle FilterBar.jsx contre
   // l'utilisateur COURANT (jamais un nom codé en dur) + décide du défaut par
@@ -315,6 +315,7 @@ export default function LeadsPage() {
   // Hooks), jamais après un retour conditionnel.
   const viewProps = useMemo(() => ({
     leads: filtered,
+    crees: leadsCrees,
     // Ordre fondateur 2026-09-01 — tri global (FilterBar → kanban ET liste).
     tri: filters.tri,
     onOpenLead,
@@ -331,7 +332,7 @@ export default function LeadsPage() {
     onInlineSave: canWrite ? onInlineSave : undefined,
     onMarkPerdu: canWrite ? onMarkPerdu : undefined,
   }), [
-    filtered, filters.tri, onOpenLead, changeStage, onAutoQuote, onPlanifierRelance,
+    filtered, leadsCrees, filters.tri, onOpenLead, changeStage, onAutoQuote, onPlanifierRelance,
     refetch, busyLeadId, users, reassign, visibleSelected, onToggleSelect,
     onToggleAll, onInlineSave, onMarkPerdu, canWrite, canReassign,
   ])
