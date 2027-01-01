@@ -10,7 +10,7 @@ import { grouperSorties, phraseDuChangement, phraseDuTitre } from './phrases'
 const lectures = vi.hoisted(() => ({ getSuiviClient: vi.fn(), getDocumentsVente: vi.fn(), getPieces: vi.fn() }))
 vi.mock('../../../api/installationsApi', () => ({ default: { getSuiviClient: lectures.getSuiviClient, getDocumentsVente: lectures.getDocumentsVente } }))
 vi.mock('../../../api/gedApi', () => ({ default: { getPieces: lectures.getPieces } }))
-vi.mock('../../../features/ged/droits', () => ({ useDroitGed: () => false }))
+vi.mock('../../../features/ged/droits', () => ({ useDroitGed: () => false, usePeutEnvoyerUnLien: () => false }))
 
 const VENTE = exempleContrat('installations', 'chantier_documents_vente')
 const ligne = (id, extra) => ({ id, created_at: '2026-12-01T10:00:00+00:00', user_nom: 'Salma', ...extra })

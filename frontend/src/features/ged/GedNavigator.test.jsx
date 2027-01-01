@@ -122,11 +122,12 @@ const paginer = (items, taille = 50) => (params = {}) => {
 }
 // ADRG23 — les gestes d'écriture suivent `ged_gerer` : store du Commercial
 // (porteur du code) par défaut, store du Viewer (lecture seule) à la demande.
-const AUTH_COMMERCIAL = { role: 'responsable', role_nom: 'Commercial', permissions: ['ged_voir', 'ged_gerer'] }
+const AUTH_RESPONSABLE = { role: 'responsable', role_nom: 'Commercial responsable', permissions: ['ged_voir', 'ged_gerer'] }
+const AUTH_TECHNICIEN = { role: 'normal', role_nom: 'Technicien', permissions: ['ged_voir', 'ged_gerer'] }
 const AUTH_VIEWER = { role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] }
 // ADRG89 — « Caviarder… » suit `ged_gouvernance` (Directeur).
 const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ged_voir', 'ged_gerer', 'ged_gouvernance'] }
-const renderGed = (auth = AUTH_COMMERCIAL, adresse = '/ged') =>
+const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged') =>
   render(
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
@@ -738,6 +739,18 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Bennani Amal' }))
     expect(screen.queryByText('Bennani (panneau)')).toBeNull()
     expect(gedApi.createLien).toHaveBeenCalledWith({ document: 8, model: 'crm.client', id: 31 })
+  })
+
+  it('DT-40 — un Technicien dépose et lie, mais n’envoie aucun lien', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'plan.pdf', updated_at: '2026-06-01T10:00:00Z' }]))
+    renderGed(AUTH_TECHNICIEN)
+    await userEvent.click(await screen.findByText('Docs'))
+    expect(await screen.findByRole('button', { name: 'Aperçu de plan.pdf' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Téléverser' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Partager/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Lien de dépôt' })).toBeNull()
   })
 
   it('XGED14 — sélection + mise en corbeille par lot', async () => {

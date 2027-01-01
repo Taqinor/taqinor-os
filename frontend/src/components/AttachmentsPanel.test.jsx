@@ -23,8 +23,8 @@ vi.mock('../api/gedApi', () => ({ default: {
   getPieces: vi.fn(), searchDocuments: vi.fn(),
   createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
 } }))
-const droit = vi.hoisted(() => ({ gerer: false }))
-vi.mock('../features/ged/droits', () => ({ useDroitGed: () => droit.gerer }))
+const droit = vi.hoisted(() => ({ gerer: false, envoyer: false }))
+vi.mock('../features/ged/droits', () => ({ useDroitGed: () => droit.gerer, usePeutEnvoyerUnLien: () => droit.envoyer }))
 
 import api from '../api/axios'
 import gedApi from '../api/gedApi'
@@ -34,7 +34,7 @@ import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
-beforeEach(() => { vi.clearAllMocks(); telephone.oui = false; droit.gerer = false })
+beforeEach(() => { vi.clearAllMocks(); telephone.oui = false; droit.gerer = false; droit.envoyer = false })
 
 /* AERR61 — un premier chargement rejeté disait « Aucune pièce jointe. » :
    l'utilisateur croyait le dossier vide et re-téléversait. */
@@ -236,5 +236,16 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     expect(recordsApi.deleteAttachment).not.toHaveBeenCalled()
     expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Il reste dans la bibliothèque/), expect.anything())
     expect(screen.queryByRole('button', { name: 'Retirer toit.jpg de la fiche' })).toBeNull()
+  })
+  it('DT-40 — « Partager » un document : réservé à qui peut envoyer un lien, jamais sur une pièce jointe', async () => {
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(31, { source: 'document', nom: 'contrat.pdf', lien: 88 }), PIECES[0]] })
+    const { unmount } = render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('contrat.pdf')
+    expect(screen.queryByRole('button', { name: /^Partager/ })).toBeNull()
+    unmount()
+    droit.envoyer = true
+    render(<VoletPieces model="crm.client" id={4} />)
+    await screen.findByText('contrat.pdf')
+    expect(screen.getAllByRole('button', { name: /^Partager/ }).map((b) => b.getAttribute('aria-label'))).toEqual(['Partager contrat.pdf'])
   })
 })

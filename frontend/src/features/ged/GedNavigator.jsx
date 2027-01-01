@@ -36,7 +36,7 @@ import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 import ExternalLink from '../../ui/ExternalLink'
-import { useDroitGed } from './droits'
+import { useDroitGed, usePeutEnvoyerUnLien } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
 import DepotLienDialog from './DepotLienDialog'
 import EtatErreur from './EtatErreur'
@@ -69,6 +69,7 @@ const LIFECYCLE_LABELS = {
 
 export default function GedNavigator() {
   const peutGerer = useDroitGed('ged_gerer')
+  const peutEnvoyer = usePeutEnvoyerUnLien()
   const [cabinets, setCabinets] = useState([])
   const [cabinetId, setCabinetId] = useState(null)
   const [folders, setFolders] = useState([])
@@ -503,9 +504,9 @@ export default function GedNavigator() {
                       <MoveRight className="size-4" aria-hidden="true" /> Déplacer
                     </Button>}
                     {/* WIR70 — lien de dépôt public tokenisé pour ce dossier. */}
-                    <Button size="sm" variant="ghost" onClick={() => setDepotDlg(true)}>
+                    {peutEnvoyer && <Button size="sm" variant="ghost" onClick={() => setDepotDlg(true)}>
                       <Link2 className="size-4" aria-hidden="true" /> Lien de dépôt
-                    </Button>
+                    </Button>}
                     {/* GED32/WIR249 — import en masse depuis un CSV de métadonnées. */}
                     <Button size="sm" variant="ghost" onClick={() => setImportMasseDlg(true)}>
                       <FileUp className="size-4" aria-hidden="true" /> Importer (CSV)

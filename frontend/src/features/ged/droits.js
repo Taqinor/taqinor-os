@@ -9,3 +9,11 @@ export function useDroitGed(code) {
   const roleNom = useSelector((s) => s.auth.role_nom)
   return droit || (palier && !roleNom)
 }
+
+/* DT-40 (D-PP-20) — un lien qui sort de la société part d'un responsable ou de
+   la direction ; les autres ajoutent des fichiers, sans rien envoyer. */
+export function usePeutEnvoyerUnLien() {
+  const gerer = useDroitGed('ged_gerer')
+  const palier = useHasRole(['admin', 'responsable'])
+  return gerer && palier
+}

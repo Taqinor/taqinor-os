@@ -2,11 +2,12 @@
 // ses devis, factures et chantiers, ou classées dans la bibliothèque. Chaque
 // ligne dit d'où elle vient ; rien n'est déplacé.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Camera, Eye, FileText, Link2, Trash2, Unlink } from 'lucide-react'
+import { Camera, Eye, FileText, Link2, Share2, Trash2, Unlink } from 'lucide-react'
 import gedApi from '../api/gedApi'
-import { useDroitGed } from '../features/ged/droits'
+import { useDroitGed, usePeutEnvoyerUnLien } from '../features/ged/droits'
 import { LierDocumentDialog } from '../features/ged/LierDialog'
 import { toastSiMuet } from '../features/ged/listesGed'
+import PartageDialog from '../features/ged/PartageDialog'
 import { Button, IconButton, toast } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
 import NomDeFichier from '../ui/NomDeFichier'
@@ -37,7 +38,7 @@ function Apercu({ piece, onPhoto }) {
   )
 }
 
-function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer }) {
+function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer, onPartager }) {
   const Icone = estPhoto(p) ? Camera : FileText
   return (
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
@@ -50,6 +51,11 @@ function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer }) {
         <span className="text-xs text-muted-foreground">{provenance(p)}</span>
       </a>
       <Apercu piece={p} onPhoto={onPhoto} />
+      {onPartager && p.source === 'document' && (
+        <Button type="button" size="sm" variant="outline" aria-label={`Partager ${p.nom}`} onClick={onPartager}>
+          <Share2 className="size-4" aria-hidden="true" /> Partager
+        </Button>
+      )}
       {onRetirer && (
         <Button type="button" size="sm" variant="ghost" aria-label={`Retirer ${p.nom} de la fiche`} onClick={onRetirer}>
           <Unlink className="size-4" aria-hidden="true" /> Retirer de la fiche
@@ -104,7 +110,9 @@ export default function VoletPieces({ model, id, onChange }) {
   const [filtre, setFiltre] = useState('tout')
   const [photo, setPhoto] = useState(null)
   const [lier, setLier] = useState(false)
+  const [partage, setPartage] = useState(null)
   const peutLier = useDroitGed('ged_gerer')
+  const peutPartager = usePeutEnvoyerUnLien()
   const apres = useCallback(() => { lire(); onChange?.() }, [lire, onChange])
   const { envois, deposer } = useAjoutPieces(model, id, apres)
   const supprimer = useSuppressionPiece(apres)
@@ -134,6 +142,7 @@ export default function VoletPieces({ model, id, onChange }) {
       <ul className="divide-y divide-border">
         {visibles.map((p) => (
           <Ligne key={`${p.source}-${p.id}`} piece={p} onPhoto={() => setPhoto(photos.indexOf(p))}
+            onPartager={peutPartager ? () => setPartage(p) : null}
             onRetirer={peutLier && p.lien ? () => retirer(p, { model, id, apres }) : null}
             onSupprimer={() => supprimer({ id: p.id, nom: p.nom, model: p.origine?.model ?? model })} />
         ))}
@@ -143,6 +152,7 @@ export default function VoletPieces({ model, id, onChange }) {
           « Retirer de la fiche » garde le document dans la bibliothèque. « Supprimer » retire la pièce jointe elle-même.
         </p>
       )}
+      {partage && <PartageDialog document={partage} onClose={() => setPartage(null)} />}
       {lier && <LierDocumentDialog model={model} id={id} onLie={apres} onClose={() => setLier(false)} />}
       <VisionneusePhoto index={photo} onIndex={setPhoto} onFermer={() => setPhoto(null)}
         photos={photos.map((p) => ({ url: p.url, filename: p.nom, legende: provenance(p) }))} />

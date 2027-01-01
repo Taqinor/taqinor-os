@@ -8,6 +8,7 @@ import gedApi from '../../api/gedApi'
 import { Button, DropdownMenuItem, DropdownMenuSeparator } from '../../ui'
 import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
+import { usePeutEnvoyerUnLien } from './droits'
 import { toastSiMuet, toutesLesPages } from './listesGed'
 
 /** Télécharge la version en vigueur ; l'onglet éventuel s'ouvre dans le geste. */
@@ -46,9 +47,10 @@ function GestesDeVerrou({ doc, gestes, peutGerer }) {
 }
 
 export default function DocumentActions({ doc, gestes, peutGerer }) {
+  const peutPartager = usePeutEnvoyerUnLien()
   return (
     <div className="flex flex-wrap items-center gap-0.5 md:flex-nowrap md:justify-end">
-      {peutGerer ? (
+      {peutPartager ? (
         <Button size="sm" variant="ghost" aria-label={`Partager ${doc.nom}`} onClick={() => gestes.partager(doc)}>
           <Share2 className="size-4" aria-hidden="true" /> Partager
         </Button>
@@ -65,8 +67,8 @@ export default function DocumentActions({ doc, gestes, peutGerer }) {
           <MoreVertical className="size-4" aria-hidden="true" />
         </Button>
       }>
+        {peutPartager && <Geste icone={Eye} libelle="Aperçu" onSelect={() => gestes.apercu(doc)} />}
         {peutGerer && <>
-          <Geste icone={Eye} libelle="Aperçu" onSelect={() => gestes.apercu(doc)} />
           <Geste icone={Link2} libelle="Lier à une fiche…" onSelect={() => gestes.lier(doc)} />
         </>}
         <Geste icone={Info} libelle="Détails" onSelect={() => gestes.details(doc)} />

@@ -336,6 +336,47 @@ class PiecesDUneFicheTests(TestCase):
         self.assertIn('toit.jpg', trouvees)
         self.assertNotIn('facade.jpg', trouvees)
 
+    def compte(self, nom):
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        role, _ = Role.objects.get_or_create(company=self.co, nom=nom, defaults={
+            'permissions': list(dict(CANONICAL_SYSTEM_ROLES)[nom]), 'est_systeme': True})
+        return User.objects.create_user(
+            username=f'dt40-{nom}', password='x', company=self.co, role_legacy='normal', role=role)
+
+    def deposer(self, qui, fiche, modele):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        with mock.patch('apps.records.views.store_attachment', return_value=({
+                'file_key': f'attachments/{qui.pk}.jpg', 'filename': 'terrain.jpg',
+                'size': 3, 'mime': 'image/jpeg'}, None)):
+            return auth(qui).post('/api/django/records/attachments/', {
+                'model': modele, 'id': fiche.pk,
+                'file': SimpleUploadedFile('terrain.jpg', b'abc', 'image/jpeg')}, format='multipart').status_code
+
+    def test_dt40_qui_voit_la_fiche_y_ajoute_une_photo(self):
+        self.lead.owner = tech = self.compte('Technicien')
+        self.lead.save(update_fields=['owner'])
+        self.chantier.technicien_responsable = tech
+        self.chantier.save(update_fields=['technicien_responsable'])
+        self.assertEqual(self.deposer(tech, self.chantier, 'installations.installation'), 201)
+        self.assertIn('terrain.jpg', [p['nom'] for p in self.pieces(
+            self.chantier, 'installations.installation', tech)])
+        self.assertEqual(self.deposer(self.compte('Viewer'), self.chantier, 'installations.installation'), 201)
+        # Sans la fiche, rien : ni l'autre société, ni un module hors du rôle.
+        self.assertEqual(self.deposer(self.voisin, self.chantier, 'installations.installation'), 404)
+        self.assertEqual(self.deposer(self.compte('Magasinier'), self.lead, 'crm.lead'), 404)
+
+    def test_dt40_seuls_les_responsables_envoient_un_lien(self):
+        doc = self.classer('plan.pdf', self.co)
+        for nom, attendu in (
+                ('Technicien', 403), ('Commercial', 403), ('Viewer', 403), ('Technicien responsable', 201),
+                ('Commercial responsable', 201), ('Directeur', 201)):
+            api = auth(self.compte(nom))
+            self.assertEqual(
+                api.post(f'{BASE}partages/', {'document': doc.pk}, format='json').status_code, attendu, nom)
+            self.assertEqual(api.post(
+                f'{BASE}depots-publics/', {'folder': doc.folder_id}, format='json').status_code, attendu, nom)
+
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)
         api = auth(self.chef)

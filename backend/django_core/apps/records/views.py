@@ -1197,7 +1197,8 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
 
     def get_permissions(self):
         # DT-29 — ``destroy`` et ``restaurer`` : la pièce dit qui peut (``exiger_retrait``).
-        if self.action in ('list', 'retrieve', 'download', 'destroy', 'restaurer'):
+        # DT-40 — ``create`` : qui voit la fiche y ajoute (``resolve_target``).
+        if self.action in ('list', 'retrieve', 'create', 'download', 'destroy', 'restaurer'):
             return [IsAnyRole()]
         return [IsResponsableOrAdmin()]
 
@@ -1234,8 +1235,7 @@ class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.
         _exiger_objet(request)
         model, oid = cible_corps_ou_400(request.data)
         try:
-            ct, _obj = resolve_target(
-                model, oid, company, user=self.request.user, ecriture=True)
+            ct, _obj = resolve_target(model, oid, company, user=self.request.user)
         except CibleIntrouvable as exc:
             return Response({'detail': str(exc)},
                             status=status.HTTP_404_NOT_FOUND)
