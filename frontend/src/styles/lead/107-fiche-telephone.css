@@ -5,7 +5,7 @@
   /* L5F-240 — la fiche en pleine page prend tout l'écran entre la barre du haut et celle du bas. */
   .layout-content:has(.lw-page) { padding: 0; }
   .route-fade:has(> .lw-page) { position: relative; display: flex; flex-direction: column; height: 100%; }
-  .route-fade:has(> .lw-page) > .lw-page { flex: 1; min-height: 0; }
+  .route-fade:has(> .lw-page) > .lw-page { flex: 1 1 0px; min-height: 0; }
   /* L'étoile de favori passe dans la première rangée de l'en-tête, après « Leads ». */
   .route-fade:has(> .lw-page) > div:not(.lw-page) { position: absolute; top: 4px; left: 100px; }
   /* La page hôte pose sa marge et son filet en style de balise. */
