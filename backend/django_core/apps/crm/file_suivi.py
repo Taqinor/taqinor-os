@@ -31,7 +31,6 @@ from .controle_suivi import (
     LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue,
     etapes_en_retard,
     heure_passee, jours_de_retard_par_etape, rappels_manuels_en_retard,
-    retard_ouvre_des_fiches,
 )
 from .models import LeadActivity, RelanceEtape
 from .params_requete import entier_param
@@ -674,14 +673,15 @@ def jours_retard_par_etape(contexte, etapes):
 
 def jours_ouvres_retard_par_etape(contexte, etapes):
     """L5S-262 — ``{id de fiche: retard de la FICHE}`` pour les lignes
-    ``etapes`` (d'une seule société) : ``retard_ouvre_des_fiches``. Les
+    ``etapes`` : ``cadence_selectors.jours_ouvres_retard_par_lead``. Les
     échéances lues par ``annoter_lignes`` évitent de les relire."""
+    from .cadence_selectors import jours_ouvres_retard_par_lead
+
     echues = None
     if all(hasattr(e, 'echue_depuis') for e in etapes):
         echues = {e.lead_id: e.echue_depuis for e in etapes if e.echue_depuis}
-    return retard_ouvre_des_fiches(
-        list({e.lead_id: e.lead for e in etapes}.values()),
-        etapes[0].company_id, aujourd_hui_local(),
+    return jours_ouvres_retard_par_lead(
+        {e.lead_id: e.lead for e in etapes}.values(),
         memo=contexte.setdefault('_alea32_retard', {}), echues=echues)
 
 

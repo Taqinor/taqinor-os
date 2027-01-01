@@ -60,6 +60,10 @@
           "attente_accord": [
             "veille_meme_touche"
           ],
+          "question_prix": [
+            "contact_arretee",
+            "question_prix_etape"
+          ],
           "refuse": [
             "relances_arretees",
             "etape_decider_suite"
@@ -270,10 +274,12 @@
           "rappel": [
             "touche_suivante_a_la_date"
           ],
+          "question_prix": [
+            "question_prix_etape"
+          ],
           "refuse": [
             "relances_arretees",
-            "etape_decider_suite",
-            "touche_suivante"
+            "etape_decider_suite"
           ],
           "ne_plus_contacter": [
             "ne_plus_contacter"
@@ -454,6 +460,11 @@
           "attente_accord": [
             "veille_meme_touche"
           ],
+          "question_prix": [
+            "sort_du_froid",
+            "reveils_arretes",
+            "question_prix_etape"
+          ],
           "refuse": [
             "relances_arretees",
             "reste_au_froid"
@@ -552,6 +563,10 @@
           ],
           "attente_accord": [
             "veille_meme_touche"
+          ],
+          "question_prix": [
+            "contact_arretee",
+            "question_prix_etape"
           ],
           "refuse": [
             "relances_arretees",
@@ -655,6 +670,10 @@
           ],
           "attente_accord": [
             "veille_meme_touche"
+          ],
+          "question_prix": [
+            "contact_arretee",
+            "question_prix_etape"
           ],
           "refuse": [
             "relances_arretees",
@@ -908,6 +927,10 @@
           ],
           "attente_accord": [
             "veille_meme_touche"
+          ],
+          "question_prix": [
+            "contact_arretee",
+            "question_prix_etape"
           ],
           "refuse": [
             "relances_arretees",
@@ -1242,7 +1265,7 @@
   "ajout_l5s054_etape_fermee": {
     "pourquoi": "Après un geste, l'écran nomme l'étape close et dit ce qu'un arrêt a retiré.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|piece-recue>/",
-    "regle": "`etape_fermee` : l'étape que le geste a close, une seule ; null quand il l'a seulement déplacée (« À rappeler le… » sur une étape qui reste ouverte). `etapes_retirees` : les AUTRES étapes de la fiche que le geste a retirées du suivi (joint, refus, ne plus contacter…), même celles qui n'étaient pas encore dues, donc absentes de `file.lignes_retirees` ; [] d'ordinaire : les autres étapes restent ouvertes.",
+    "regle": "`relances_arretees` (L5S-077) : les suivis automatiques qui avaient une étape à faire avant le geste et n'en ont plus, `{cle, nom}` ; [] quand aucun ne s'arrête. `etape_fermee` : l'étape que le geste a close, une seule ; null quand il l'a seulement déplacée (« À rappeler le… » sur une étape qui reste ouverte). `etapes_retirees` : les AUTRES étapes de la fiche que le geste a retirées du suivi (joint, refus, ne plus contacter…), même celles qui n'étaient pas encore dues, donc absentes de `file.lignes_retirees` ; [] d'ordinaire : les autres étapes restent ouvertes.",
     "exemple": {
       "etape_fermee": {
         "id": 418,
@@ -1253,7 +1276,25 @@
           "id": 419,
           "libelle": "2e appel — laisser un message vocal"
         }
+      ],
+      "relances_arretees": [
+        {
+          "cle": "contact",
+          "nom": "Prise de contact"
+        }
       ]
+    }
+  },
+  "ajout_l5s088_passage": {
+    "pourquoi": "Dire à la personne que son geste a fait avancer (ou reculer) la fiche, et pourquoi.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|annuler|annuler-report|piece-recue>/",
+    "regle": "`avant` et `apres` : clés de `STAGES.py`. `raison` : la réponse, l'issue ou le geste choisi, en mots. null quand la fiche n'a pas changé d'étape.",
+    "exemple": {
+      "passage": {
+        "avant": "NEW",
+        "apres": "CONTACTED",
+        "raison": "Joint"
+      }
     }
   },
   "ajout_prochaine_touche_retard": {

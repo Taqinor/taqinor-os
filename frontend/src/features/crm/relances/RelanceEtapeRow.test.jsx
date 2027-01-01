@@ -563,22 +563,31 @@ describe('CAD6 RelanceEtapeRow — « Plus tard — pas maintenant »', () => {
   })
 })
 
-// CAD7 — « Question de prix » : seulement sur le suivi de proposition ; la
-// CLÉ part, et aucun texte n'est proposé (l'offre du fondateur attend sa
+// CAD7 — « Question de prix » : sur toute étape où le client répond (table
+// 2.0, L5S-077), toujours derrière « Autre réponse », jamais sur une tâche ;
+// la CLÉ part, et aucun texte n'est proposé (l'offre du fondateur attend sa
 // décision).
 describe('CAD7 RelanceEtapeRow — « Question de prix — veut négocier »', () => {
-  it('n’existe que sur le suivi de proposition', () => {
-    ouvrirFait(ETAPE_APPEL)
-    fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
+  it('existe sur la prise de contact comme sur le suivi de proposition, derrière « Autre réponse »', () => {
+    for (const etape of [ETAPE_APPEL, ETAPE_APRES_DEVIS]) {
+      ouvrirFait(etape)
+      expect(screen.queryByRole('button', { name: 'Question de prix — veut négocier' }))
+        .not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
+      expect(screen.getByRole('button', { name: 'Question de prix — veut négocier' }))
+        .toBeInTheDocument()
+      cleanup()
+    }
+  })
+
+  it('n’existe pas sur une tâche sans client au bout du fil', () => {
+    ouvrirFait({
+      ...ETAPE_APPEL, cle: 'devis', cadence: 'generique',
+      libelle: 'Préparer et envoyer le devis (ou fixer un rappel)',
+    })
+    expect(screen.queryByRole('button', { name: 'Autre réponse' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Question de prix — veut négocier' }))
       .not.toBeInTheDocument()
-    cleanup()
-    ouvrirFait(ETAPE_APRES_DEVIS)
-    expect(screen.queryByRole('button', { name: 'Question de prix — veut négocier' }))
-      .not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
-    expect(screen.getByRole('button', { name: 'Question de prix — veut négocier' }))
-      .toBeInTheDocument()
   })
 
   it('envoie la clé et ne propose AUCUN message', async () => {
@@ -945,12 +954,25 @@ describe('« Autre réponse » — les réponses secondaires, rien de choisi d�
       ETAPE_APRES_DEVIS.id, { outcome: 'non_joint', note: 'Numéro invalide' }))
   })
 
-  it('même avec UNE seule réponse secondaire, elle reste derrière « Autre réponse » (premier contact)', () => {
-    ouvrirFait(ETAPE_APPEL)
+  it('même avec UNE seule réponse secondaire, elle reste derrière « Autre réponse » (planifier la visite)', () => {
+    // Table 2.0 (L5S-077) : le premier contact en a deux ; « Planifier la
+    // visite » est le type qui n'en garde qu'une.
+    ouvrirFait({
+      ...ETAPE_APPEL, cle: 'planifier', cadence: 'visite',
+      libelle: 'Planifier la visite technique convenue',
+    })
     expect(screen.queryByRole('button', { name: 'Ne plus me contacter' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
     expect([...screen.getByTestId('sous-reponses-autre').querySelectorAll('button')]
       .map((b) => b.textContent)).toEqual(['Ne plus me contacter'])
+  })
+
+  it('premier contact : les deux réponses secondaires, dans l’ordre de la table', () => {
+    ouvrirFait(ETAPE_APPEL)
+    expect(screen.queryByRole('button', { name: 'Ne plus me contacter' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Autre réponse' }))
+    expect([...screen.getByTestId('sous-reponses-autre').querySelectorAll('button')]
+      .map((b) => b.textContent)).toEqual(['Question de prix — veut négocier', 'Ne plus me contacter'])
   })
 
   it('17/11/2026 — aucune opposition sur une TÂCHE sans client au bout du fil (devis, décider la suite…)', () => {

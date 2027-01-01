@@ -1,0 +1,29 @@
+{
+ "appel": "GET leads liste-froide",
+ "corps": {
+  "appels_ouverts": 0,
+  "demandes_sans_reponse": 0,
+  "dossiers": [
+   {
+    "appels_passes": 1,
+    "deja_appele": true,
+    "dernier_signe": {
+     "code": "joint",
+     "le": "2026-09-30",
+     "texte": "a été joint le 30/09/2026"
+    },
+    "groupe": "O",
+    "lead": "lead#5",
+    "nom": "Prospect Golden Cinq"
+   }
+  ],
+  "dossiers_chiffres": 0,
+  "peut_prendre": true,
+  "plafond_appels_ouverts": 30,
+  "prise_max": 1,
+  "prise_proposee": 1,
+  "raison": "",
+  "restes_odoo": 1
+ },
+ "statut": 200
+}
