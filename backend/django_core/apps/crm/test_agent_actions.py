@@ -24,7 +24,6 @@ from authentication.models import Company
 from apps.roles.models import Role
 from apps.crm.models import Lead, LeadActivity
 from apps.crm import stages
-from apps.crm.cadence_config import CLE_DEVIS
 from apps.crm.agent_actions import (
     ARCHIVER_LEAD, BROUILLON_SUIVI, CHANGER_ETAPE_LEAD, CHERCHER_LEAD,
     CREER_LEAD, CREER_LEAD_ASSISTANT, DIGEST_MATIN, ETIQUETER_LEAD,
@@ -1174,18 +1173,14 @@ class CrmAssistantPropositionTest(_CopiloteBase):
                 self.assertTrue(resp.data['proposition_refus'])
 
     def test_reponse_non_permise_pour_ce_type_de_touche(self):
-        # « Question de prix » se note sur toute étape (L5S-077), jamais sur
-        # une tâche.
+        # « Question de prix » se note aussi sur un premier contact (L5S-077) ;
+        # son refus sur une tâche est gardé par ``tests_suivi_e14``.
         permise = self._proposer(geste='fait', reponse='question_prix')
         self.assertEqual(permise.data['proposition']['corps'],
                          {'reponse': 'question_prix'})
-        type(self.appel).objects.filter(pk=self.appel.pk).update(
-            cadence='generique', cle=CLE_DEVIS)
-        resp = self._proposer(geste='fait', reponse='question_prix')
-        self.assertIsNone(resp.data['proposition'])
-        self.assertIn('Question de prix', resp.data['proposition_refus'])
         inconnue = self._proposer(geste='fait', reponse='peut_etre')
         self.assertIsNone(inconnue.data['proposition'])
+        self.assertTrue(inconnue.data['proposition_refus'])
 
     def test_reponse_ne_plus_contacter_et_effet_clair(self):
         resp = self._proposer(geste='fait', reponse='ne_plus_contacter')
