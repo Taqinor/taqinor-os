@@ -1,3 +1,8 @@
+> **Correction de l'orchestrateur, 01/01/2027** : le point « partages publics GED, le jeton est rendu à tout rôle » de ce
+> fichier est FAUX. `PartageGedSerializer.to_representation` retire `token` et `public_url` hors créateur, et
+> `apps/ged/tests/test_adoc_partages_publics.py::test_jeton_masque` le prouve. Reste vrai : la liste répond à tout rôle
+> (noms et échéances des partages visibles sans le droit Documents).
+
 # Vérification dans le code : rôles, comptes et connexion (RC-01 à RC-07)
 
 Lecture seule. Aucun serveur, aucune base, aucune commande git, aucun test lancé, aucun fichier produit modifié : **tout verdict vient de la lecture du code et des tests existants**, rien n'a été exécuté.

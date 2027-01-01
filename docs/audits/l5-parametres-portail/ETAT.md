@@ -50,8 +50,10 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   brief `etape0-brief.md`) sur la pile locale `127.0.0.1:5261` (`C:/dev/taqinor-pile-chl5`, `connexion.mjs`, données de
   démonstration ; l'ERP d'essai du serveur n'ouvre pas avec les comptes de ce poste). Six synthèses de recherche dans
   `recherche/<module>-SYNTHESE.md`. Constats graves vérifiés dans le code : `etape0/verification-code.md` et
-  `etape0/verification-code-roles.md` (réel côté serveur : la liste des partages GED répond à tout rôle et rend le
-  jeton ; auto-désactivation acceptée ; sessions non révoquées à la désactivation ; lien de dépôt public sans fin, 0 en
+  `etape0/verification-code-roles.md` (réel côté serveur : (la « liste des partages GED qui rend le jeton à tout rôle » est
+  FAUSSE : le jeton et l'adresse sont masqués hors créateur, `ged/serializers.py` `to_representation`, test
+  `test_adoc_partages_publics.py::test_jeton_masque` ; reste seulement : un compte sans le droit Documents liste les noms
+  partagés et leur échéance) ; auto-désactivation acceptée ; sessions non révoquées à la désactivation ; lien de dépôt public sans fin, 0 en
   production). À transmettre à la session Ventes (hors périmètre) : signature effaçable au redimensionnement ; écran
   d'acceptation à quelques centimes du total du devis (68 538,29 contre 68 600 ; 80 399,94 contre 80 400).
   **Prochaine action unique** : par module, maquettes et tri A-J des tâches ouvertes (`maquettes/<module>/`,
