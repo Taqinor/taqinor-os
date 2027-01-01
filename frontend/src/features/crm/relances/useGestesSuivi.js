@@ -4,12 +4,12 @@ import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
 import { oublierAppel } from './appelPasse'
 import { dateRendue } from './datesSuivi'
-import { lignesEntieres } from './suiviApi'
+import suiviApi, { lignesEntieres } from './suiviApi'
 import { direGeste, direRetirees, direVeille, messageApres } from './direGeste'
 
 /* Les gestes de la ligne qui écrivent, communs au cockpit et au suivi : l'envoi, puis le journal de la
    séance que montre « Dernier geste » (L5S-146). Rien n'est annulé ici sans le serveur : il dit si un geste
-   se défait (`annulation`), et seuls « Fait » et « Sauter » se défont (un report n'a pas d'annulation servie). */
+   se défait : `annulation` pour « Fait » et « Sauter », le jeton `annulation_report` pour un report. */
 
 const CLOTURES = ['fait', 'sauter']
 
@@ -59,7 +59,9 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
       setJournal((j) => [...j.filter((g) => g.id !== id), {
         id, etape, action, texte: direGeste(etape, action, action === 'reporter' ? { ...payload, ...dateRendue(res?.data) } : payload),
         suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : [action === 'reporter' && direVeille(etape, payload, res?.data), messageProchaineTouche(res?.data?.prochaine_touche), direRetirees(res?.data?.etapes_retirees)].filter(Boolean).join(' ') || null,
-        annulable: CLOTURES.includes(action) && annulation?.possible !== false,
+        // Un report se défait avec le jeton que sa réponse porte ; sans jeton (longue veille), il ne s'annule pas.
+        jeton: action === 'reporter' ? res?.data?.annulation_report ?? null : null,
+        annulable: action === 'reporter' ? Boolean(res?.data?.annulation_report) : CLOTURES.includes(action) && annulation?.possible !== false,
         message: messageApres(etape, action, payload), refus: '',
       }])
       setMontre(true)
@@ -120,8 +122,8 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const reessayer = (id) => traiter(id, echecs[id].action, echecs[id].payload).then(() => true, () => false)
 
   // Le refus remonte à l'appelant : « Fait aujourd'hui » l'écrit sur sa ligne, le bandeau sous le geste.
-  const annuler = async (id) => {
-    const res = await crmApi.annulerRelanceEtape(id)
+  const annuler = async (id, jeton = null) => {
+    const res = await (jeton ? suiviApi.annulerReport(id, jeton) : crmApi.annulerRelanceEtape(id))
     setJournal((j) => j.filter((g) => g.id !== id))
     setMouvement({ genre: 'annule', id })
     apresAnnulation(id, res)
@@ -131,7 +133,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const annulerDernier = async () => {
     setBusyId(dernier.id)
     try {
-      await annuler(dernier.id)
+      await annuler(dernier.id, dernier.jeton)
     } catch (err) {
       const refus = phraseDuRefus(err)
       // Un refus du serveur est définitif ; une panne laisse « Annuler » offert.

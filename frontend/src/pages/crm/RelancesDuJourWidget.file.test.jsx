@@ -45,6 +45,7 @@ vi.mock('../../api/crmApi', () => ({
 
 import crmApi from '../../api/crmApi'
 import RelancesDuJourWidget from './RelancesDuJourWidget'
+import suiviApi from '../../features/crm/relances/suiviApi'
 
 /** La réponse du serveur : la liste demandée + le bloc `file` du contrat. */
 const reponse = (results, file = FILE) => ({
@@ -882,7 +883,7 @@ describe('L5S-146 « Dernier geste »', () => {
     expect(bandeau()).toHaveTextContent('(7 jours ouvrés de retard)')
   })
 
-  it('un report est dit avec sa date, sans « Annuler » : le serveur ne sait pas le défaire', async () => {
+  it('un report sans jeton d’annulation (longue veille) est dit avec sa date, sans « Annuler »', async () => {
     serveurVivant(CINQ)
     crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z' } })
     monterDisposee()
@@ -892,6 +893,29 @@ describe('L5S-146 « Dernier geste »', () => {
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(bandeau()).toHaveTextContent('en veille jusqu’au lundi 2 mars 2099, 09:00'))
     expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('un report s’annule avec le jeton que le serveur vient de rendre ; un refus dit sa phrase et retire le bouton', async () => {
+    serveurVivant(CINQ)
+    const annulerReport = vi.spyOn(suiviApi, 'annulerReport')
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z', annulation_report: 'jeton-essai' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.change(await screen.findByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    const motif = 'Cette fiche a changé depuis le report : choisissez une nouvelle date.'
+    annulerReport.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    expect(await within(bandeau()).findByRole('alert')).toHaveTextContent('Pas de connexion')
+    annulerReport.mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { jeton: motif } } } })
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(within(bandeau()).getByRole('alert')).toHaveTextContent(motif))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+    expect(annulerReport.mock.calls).toEqual([[CINQ[0].id, 'jeton-essai'], [CINQ[0].id, 'jeton-essai']])
+    expect(crmApi.annulerRelanceEtape).not.toHaveBeenCalled()
+    annulerReport.mockRestore()
   })
 
   it('L5S-142 deux gestes jusqu’au message : « Pas joint », puis « Ouvrir le WhatsApp prêt » ; rien ne part seul', async () => {

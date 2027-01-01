@@ -1,11 +1,16 @@
 import api from '../../../api/axios'
 
-/* Les appels du suivi que `crmApi` ne sait pas encore faire : `reporterRelanceEtape` y ignore la note. Même
-   route, même corps, avec `note` en plus (serveur : 500 signes au plus, refus nommé `erreurs.note`). */
+/* Les appels du suivi que `crmApi` ne sait pas faire, par le client HTTP commun. Un refus se lit sur l'écran, jamais en
+   toast. `reporterAvecNote` : `crmApi.reporterRelanceEtape` ignore la note (serveur : 500 signes au plus, refus nommé
+   `erreurs.note`). Contrats : `relance_annuler_report.json`, `lead_poser_suite.json`, `absences.json`. */
 export const LONGUEUR_NOTE = 500
 
+const SILENCE = { suppressErrorToast: true }
+
 const suiviApi = {
-  reporterAvecNote: (id, corps) => api.post(`/crm/relance-etapes/${id}/reporter/`, corps, { suppressErrorToast: true }),
+  reporterAvecNote: (id, corps) => api.post(`/crm/relance-etapes/${id}/reporter/`, corps, SILENCE),
+  // `jeton` : la clé `annulation_report` que `reporter/` vient de rendre.
+  annulerReport: (id, jeton) => api.post(`/crm/relance-etapes/${id}/annuler-report/`, { jeton }, SILENCE),
 }
 export default suiviApi
 
