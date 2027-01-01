@@ -171,8 +171,7 @@ def prochaines_touches(company, lead_ids):
     lead demandé, en UNE requête (``DISTINCT ON`` du premier rang du tri de
     ``cadence_selectors.prochaine_touche_par_lead``, qui ne rend pas
     l'identifiant). Un lead sans touche ouverte est ABSENT."""
-    from django.db.models import F
-
+    from .cadence_reperes import ordre_prochaine_touche
     from .models import RelanceEtape
 
     if not lead_ids:
@@ -180,8 +179,7 @@ def prochaines_touches(company, lead_ids):
     lignes = (RelanceEtape.objects
               .filter(company=company, lead_id__in=list(lead_ids),
                       statut=RelanceEtape.Statut.A_FAIRE)
-              .order_by('lead_id', F('due_at').asc(nulls_last=True),
-                        'due_date', 'ordre')
+              .order_by('lead_id', *ordre_prochaine_touche())
               .distinct('lead_id'))
     return {etape.lead_id: etape for etape in lignes}
 
