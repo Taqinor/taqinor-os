@@ -566,3 +566,83 @@ class TestLeadListeBudgetAbsoluRequetes(TestCase):
         for lead_id in self.sans_visite:
             self.assertTrue(par_id[lead_id]['devis_auto'][
                 'visite_point_eau_avant_devis']['requise'])
+
+
+class TestLecturesDeLaFicheLegeres(TestCase):
+    """Ouvrir une fiche ne ramène ni le dessin du toit ni les pièces techniques
+    des devis, et n'écrit rien. Mesuré sur des devis au poids de la production :
+    11,4 s avant, 0,26 s après, pour toutes les lectures de la fiche."""
+
+    ANNEXES = ('historique', 'jalons-devis', 'points-contact', 'duplicates',
+               'client-match', 'visites', 'references-proches')
+
+    def setUp(self):
+        self.company = Company.objects.create(slug='fiche-legere', nom='Fiche')
+        self.admin = User.objects.create_user(
+            username='fiche_legere', password='x', role_legacy='admin',
+            company=self.company)
+        self.api = _auth(self.admin)
+        client_obj = Client.objects.create(
+            company=self.company, nom='Essai', email='fiche@example.invalid')
+        self.lead = Lead.objects.create(
+            company=self.company, nom='Essai', stage='NEW', owner=self.admin,
+            client=client_obj, email='fiche@example.invalid')
+        for n in range(3):
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-LEGER-{n}',
+                client=client_obj, lead=self.lead, taux_tva=Decimal('20'),
+                etude_params={'scenario': 'Avec batterie'},
+                roof_layout={'points': [1, 2, 3]})
+        self.base = f'/api/django/crm/leads/{self.lead.pk}/'
+
+    def _lire(self, url):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.api.get(url)
+        self.assertEqual(resp.status_code, 200, (url, resp.content))
+        return resp, [q['sql'] for q in ctx.captured_queries]
+
+    def test_aucun_bloc_lourd_et_aucune_ecriture(self):
+        from apps.crm.models import QuestionnaireLien
+        urls = [self.base, *(f'{self.base}{nom}/' for nom in self.ANNEXES),
+                '/api/django/crm/leads/?page_size=50']
+        for url in urls:
+            _resp, requetes = self._lire(url)
+            for sql in requetes:
+                colonnes = sql.split(' FROM ')[0]
+                for bloc in ('roof_layout', 'electrical_design',
+                             'pdf_render_meta'):
+                    self.assertNotIn(
+                        f'"ventes_devis"."{bloc}"', colonnes, url)
+                self.assertFalse(
+                    sql.startswith(('INSERT', 'UPDATE', 'DELETE')), (url, sql))
+        # Le lien du questionnaire ne naît que du POST de son dialogue.
+        self.assertFalse(QuestionnaireLien.objects.exists())
+
+    def test_les_annexes_ne_chargent_pas_les_devis_du_lead(self):
+        for nom in self.ANNEXES:
+            _resp, requetes = self._lire(f'{self.base}{nom}/')
+            self.assertFalse(
+                [s for s in requetes if '"ventes_devis"."etude_params"' in s],
+                nom)
+
+    def test_client_match_compte_toujours_les_devis(self):
+        resp, _requetes = self._lire(f'{self.base}client-match/')
+        self.assertEqual(
+            [(c['nb_devis'], c['nb_chantiers']) for c in resp.data], [(3, 0)])
+
+    def test_la_fiche_dit_qu_un_calcul_est_en_cours(self):
+        from unittest import mock
+
+        from apps.ventes.conception import receivers
+        self.assertNotIn(
+            'calcul_en_cours', self._lire(self.base)[0].data['conception'])
+        with mock.patch('apps.ventes.tasks.task_relancer_conception.apply_async'), \
+                self.captureOnCommitCallbacks(execute=True):
+            resp = self.api.patch(
+                self.base, {'facture_hiver': '1800'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertIs(
+            self._lire(self.base)[0].data['conception']['calcul_en_cours'], True)
+        receivers.oublier_relance(self.company.pk, lead_id=self.lead.pk)
+        self.assertNotIn(
+            'calcul_en_cours', self._lire(self.base)[0].data['conception'])

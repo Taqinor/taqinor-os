@@ -16,6 +16,11 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+#: Le dessin du toit et les pièces techniques d'un devis : des centaines de ko
+#: qu'aucune liste ni résumé ne lit. Différés, jamais retirés : les lire reste
+#: possible, au prix d'une requête.
+BLOCS_LOURDS = ('roof_layout', 'electrical_design', 'pdf_render_meta')
+
 
 def prefetch_devis_liste_leads(prefixe='devis'):
     """AOOM1 — LE préchargement des devis d'une LISTE de leads, SANS leur
@@ -46,10 +51,12 @@ def prefetch_devis_liste_leads(prefixe='devis'):
     """
     from django.db.models import Prefetch
 
+    from .models import Devis
+
     return (
         Prefetch(prefixe, queryset=_devis_sans_etude()),
         f'{prefixe}__lignes__produit',
-        f'{prefixe}__superseded_by',
+        Prefetch(f'{prefixe}__superseded_by', queryset=Devis.objects.only('reference')),
     )
 
 
@@ -118,7 +125,7 @@ def _devis_sans_etude():
     return (Devis.objects
             # Le verdict d'un devis clos lit sa signature électronique.
             .select_related('signature')
-            .defer('etude_params', 'signature__signature_image',
+            .defer('etude_params', *BLOCS_LOURDS, 'signature__signature_image',
                    'signature__user_agent')
             .annotate(**{annote: _extrait(chemin)
                          for chemin, annote in ANNOTATION_PAR_CLE.items()}))
