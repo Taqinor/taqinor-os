@@ -178,7 +178,9 @@ def scan_sla_pre_alerts_and_escalations_quotidien():
                 'sav.scan_sla_pre_alerts_and_escalations: exécution '
                 'concurrente ignorée (verrou tenu)')
             return {'skipped': True}
-        return scan_sla_pre_alerts_and_escalations()
+        resultat = scan_sla_pre_alerts_and_escalations()
+        resultat['prets_en_retard'] = scan_prets_en_retard()
+        return resultat
 
 
 # ── NTSRV38 — Beat au quart d'heure pour FG81 (violation SLA) ───────────────
@@ -505,6 +507,47 @@ def scan_sla_pre_alerts_and_escalations():
             escalations += 1
 
     return {'pre_alerts': pre_alerts, 'escalations': escalations}
+
+
+# ── XSAV27 — Prêts d'équipement en retard ────────────────────────────────────
+
+def scan_prets_en_retard():
+    """XSAV27 — signale UNE fois chaque prêt en cours dont la date de retour
+    prévue est dépassée (drapeau ``alerte_depassement_notifiee``) : au
+    technicien du ticket, sinon aux responsables. Renvoie le nombre de prêts
+    signalés."""
+    from authentication.models import Company
+    from authentication.selectors import active_company_ids
+
+    from apps.notifications.sweeps import _notify_user_or_managers
+    from apps.notifications.types_evenements import EventType
+    from .models import PretEquipement
+    from .selectors_assistant import LIEN_TICKET
+    from .services import prets_en_retard
+
+    signales = 0
+    # Sociétés actives ayant au moins un prêt en cours non signalé.
+    societes = Company.objects.filter(
+        id__in=active_company_ids(),
+        prets_equipement__statut=PretEquipement.Statut.EN_COURS,
+        prets_equipement__alerte_depassement_notifiee=False,
+    ).distinct()
+    for company in societes:
+        for pret in prets_en_retard(company):
+            if pret.alerte_depassement_notifiee:
+                continue
+            ticket = pret.ticket
+            _notify_user_or_managers(
+                ticket.technicien_responsable, company,
+                EventType.SAV_ACTIVITE_DUE,
+                f'Prêt en retard — {ticket.reference}',
+                (f"L'équipement prêté sur le ticket {ticket.reference} devait "
+                 f'revenir le {pret.date_retour_prevue.strftime("%d/%m/%Y")}.'),
+                LIEN_TICKET.format(ticket.pk))
+            pret.alerte_depassement_notifiee = True
+            pret.save(update_fields=['alerte_depassement_notifiee'])
+            signales += 1
+    return signales
 
 
 # ── XSAV24 — Auto-clôture des tickets résolus dormants ───────────────────────
