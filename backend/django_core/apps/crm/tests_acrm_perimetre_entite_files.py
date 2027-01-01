@@ -138,6 +138,12 @@ class PerimetreEntiteFilesTests(TestCase):
         cockpit = selectors.file_du_cockpit(self.company, self.moi,
                                             today=self.today)
         self.assertEqual(cockpit['maintenant'], 1)
+        # Le contrôle du suivi lit la MÊME portée que la file.
+        controle = api.get('/api/django/crm/relance-etapes/controle/')
+        self.assertEqual(controle.status_code, 200)
+        self.assertEqual(
+            {ligne['lead'] for bloc in controle.data['exceptions'].values()
+             for ligne in bloc['lignes']}, {self.lead_a.pk})
         resp = api.get('/api/django/crm/leads/relances/?scope=overdue')
         self.assertEqual(resp.status_code, 200)
         self.assertNotIn('LeadB', resp.content.decode())

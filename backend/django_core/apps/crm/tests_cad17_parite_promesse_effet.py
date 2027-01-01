@@ -1298,6 +1298,85 @@ class PariteInfosDevisTests(PariteBase):
         self.assertEqual(lead.relance_etapes.get(statut=A_FAIRE).libelle, FILET_JOINT_LIBELLE)
 
 
+class PariteReleveEauTests(PariteBase):
+    """AGR530 — pompage au point d'eau inconnu : « Client joint » annonce ET pose
+    « Planifier la visite technique convenue », jamais l'étape devis."""
+    slug = 'cad17-releve-eau'
+    type_installation = 'agricole'
+    fiche = None
+
+    def test_prise_de_contact_filet_et_reveil(self):
+        self._garder('contact_appel', 'contact_derniere_appel', 'filet_appeler',
+                     'filet_rappel_convenu', 'filet_dernier_appel',
+                     'reveil_appel', 'reveil_dernier')
+
+    def _joindre(self, nom, variante='base', avant=None):
+        """``(code annoncé, étape ouverte)`` pour « Client joint »."""
+        scenario = next(s for s in SCENARIOS if s.nom == nom)
+        lead, etape = self._fabriquer(scenario, variante)
+        if avant is not None:
+            avant(lead)
+            etape = RelanceEtape.objects.select_related('lead').get(pk=etape.pk)
+        servi = self.api.get(f'/api/django/crm/relance-etapes/?lead={lead.pk}')
+        ligne = next(r for r in servi.data['results'] if r['id'] == etape.pk)
+        self.assertEqual(self._rejouer(etape, 'joint', variante).status_code, 200)
+        return ligne['suites']['joint'][-1], lead.relance_etapes.get(statut=A_FAIRE)
+
+    def test_le_client_joint_recoit_la_visite_annoncee(self):
+        for nom in ('contact_appel', 'filet_appeler'):
+            with self.subTest(touche=nom):
+                code, etape = self._joindre(nom)
+                self.assertEqual(code, st.ETAPE_PLANIFIER_VISITE)
+                self.assertEqual(etape.libelle, LIB_PLANIFIER)
+
+    def test_un_suivi_de_devis_deja_parti(self):
+        code, etape = self._joindre('filet_appeler', 'devis_ouvert')
+        self.assertEqual(code, st.TOUCHE_SUIVANTE)
+        self.assertEqual(etape.cadence, 'apres_devis')
+        code, etape = self._joindre('filet_appeler', 'devis_epuise')
+        self.assertEqual(code, st.ETAPE_PLANIFIER_VISITE)
+        self.assertEqual(etape.libelle, LIB_PLANIFIER)
+
+    def test_la_visite_deja_refusee_ou_calee_n_est_pas_annoncee(self):
+        from apps.visites.models import VisiteTerrain
+
+        def refusee(lead):
+            etape = self._touche(
+                lead, cadence='apres_devis', ordre=VISITE_ORDRE_FILET,
+                canal=APPEL, libelle=LIB_PLANIFIER, statut=FAIT)
+            etape.note = REPONSES_TOUCHE['visite_abandonnee']['note']
+            etape.save(update_fields=['note'])
+
+        def calee(lead):
+            VisiteTerrain.objects.create(
+                company=self.company, lead=lead,
+                date_prevue=AUJOURDHUI + datetime.timedelta(days=2))
+
+        for avant in (refusee, calee):
+            with self.subTest(avant=avant.__name__):
+                code, etape = self._joindre('contact_appel', avant=avant)
+                self.assertEqual(code, st.ETAPE_INFOS_DEVIS)
+                self.assertEqual(etape.cle, CLE_INFOS_DEVIS)
+
+    def test_la_liste_ne_relit_pas_chaque_fiche(self):
+        scenario = next(s for s in SCENARIOS if s.nom == 'contact_appel')
+
+        def requetes():
+            from django.db import connection
+            from django.test.utils import CaptureQueriesContext
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.api.get('/api/django/crm/relance-etapes/?scope=all')
+            self.assertEqual(resp.status_code, 200)
+            return len(ctx.captured_queries)
+
+        self._fabriquer(scenario, 'base')
+        requetes()
+        une = requetes()
+        for _ in range(6):
+            self._fabriquer(scenario, 'base')
+        self.assertEqual(requetes(), une)
+
+
 class PariteJournalTests(PariteBase):
     """CAD15 — le journal d'appel de la fiche : chaque issue est rejouée par
     l'API réelle (``log-interaction``) et l'effet de chaque code annoncé à

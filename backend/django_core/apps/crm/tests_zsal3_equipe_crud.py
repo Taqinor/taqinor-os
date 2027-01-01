@@ -1013,6 +1013,7 @@ class TestCockpitEquipe(TestCase):
         self.assertEqual(sara['suivi'], {
             'premier_contact_5min_pct': 33.3, 'premier_contact_mesures': 3,
             'premier_contact_sous_objectif': 1, 'relances_en_retard': 1,
+            'rappels_manuels_en_retard': 0,
             'leads_non_contactes': 1, 'leads_en_attente': 0})
         valeur = float(Decimal(str(self.envoye.total_ttc)))
         self.assertGreater(valeur, 0)

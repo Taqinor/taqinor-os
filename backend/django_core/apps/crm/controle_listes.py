@@ -78,17 +78,14 @@ def passages_au_froid_avant(company, portee_ids, owner, today):
     return notes.values('lead_id').distinct().count()
 
 
-def _ranges_avec_raison(company):
-    """Vrai pour une fiche rangée avec sa raison écrite : au Froid (journal de
-    mise au Froid, L5S-055, ou ``parc_raison``), ou en Standby — parquée
-    jusqu'à une date, et listée par ``standby_echus`` quand elle est passée."""
-    from django.db.models import Exists, OuterRef, Q
+def _deja_decidees():
+    """Vrai pour une fiche dont la suite est DÉCIDÉE (L5S-050) : signée, au
+    Froid (raison écrite ou non), ou en Standby — parquée jusqu'à une date, et
+    listée par ``standby_echus`` quand elle est passée."""
+    from django.db.models import Q
 
-    note = LeadActivity.objects.filter(
-        company=company, lead_id=OuterRef('pk'), field=CHAMP_MISE_AU_FROID,
-        new_value__gt='')
-    froid = Q(stage=stages.COLD) & (Q(Exists(note)) | Q(parc_raison__gt=''))
-    return froid | Q(parc_etat='standby', parc_raison__gt='')
+    return (Q(stage__in=(stages.SIGNED, stages.COLD))
+            | Q(parc_etat='standby', parc_raison__gt=''))
 
 
 def _restes_d_import(responsables):
@@ -105,8 +102,7 @@ def _restes_d_import(responsables):
 def sans_prochaine_etape(company, portee, proprietaire, today):
     """L5S-066 — ``[(owner_id, ligne)]`` de TOUTES les fiches sans suite : sans
     aucune étape ouverte, qu'elles en aient déjà eu une ou jamais. Écartées :
-    perdues, « ne plus contacter », Signé, Froid avec raison, Standby, restes
-    d'import.
+    perdues, « ne plus contacter », Signé, Froid, Standby, restes d'import.
     Une fiche en retard a une étape ouverte : elle n'y est pas. UNE requête.
 
     ``derniere_etape_le`` / ``depuis_jours`` (jours calendaires) sont nuls pour
@@ -121,8 +117,7 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
                 .order_by('-traite_le').values('traite_le')[:1])
     leads = (portee
              .filter(perdu=False, ne_plus_contacter=False)
-             .exclude(stage=stages.SIGNED)
-             .exclude(_ranges_avec_raison(company))
+             .exclude(_deja_decidees())
              .exclude(_restes_d_import(set(proprietaire.values()) - {None}))
              .annotate(_une_ouverte=Exists(etapes.filter(
                            statut=RelanceEtape.Statut.A_FAIRE)),

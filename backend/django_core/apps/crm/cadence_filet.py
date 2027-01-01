@@ -96,28 +96,61 @@ def _client_a_deja_repondu(lead):
             or lead.relance_etapes.filter(q_traces_de_reponse()).exists())
 
 
-def _visite_deja_refusee(lead):
-    """17/12/2026 — le client a déjà dit « Ne veut plus de visite »
-    (``repondre_visite_abandonnee``) : le filet ne la lui redemande plus."""
+def _leads_visite_refusee(lead_ids):
+    """17/12/2026 — ceux de ``lead_ids`` dont le client a déjà dit « Ne veut
+    plus de visite » (``repondre_visite_abandonnee``) : le filet ne la lui
+    redemande plus."""
     from .cadence_reponses import REPONSE_VISITE_ABANDONNEE, REPONSES_TOUCHE
 
-    return lead.relance_etapes.filter(
-        q_etape(*_CLES_GESTES_VISITE), statut=RelanceEtape.Statut.FAIT,
+    return set(RelanceEtape.objects.filter(
+        q_etape(*_CLES_GESTES_VISITE), lead_id__in=lead_ids,
+        statut=RelanceEtape.Statut.FAIT,
         note__startswith=REPONSES_TOUCHE[REPONSE_VISITE_ABANDONNEE]['note'],
-    ).exists()
+    ).values_list('lead_id', flat=True))
+
+
+def releve_eau_possible(lead):
+    """AGR530 — ce que la FICHE seule dit, sans requête : pompage au niveau
+    d'eau ou au débit inconnu, sans visite effectuée, et relançable."""
+    from .devis_auto import visite_point_eau_avant_devis
+
+    bloc = visite_point_eau_avant_devis(lead, point_eau_valide=False)
+    return bool(bloc and bloc['requise'] and _lead_relancable(lead)
+                and not getattr(lead, 'visite_effectuee', False))
+
+
+def releves_eau_avant_devis(leads, company_id):
+    """LA règle, lue par le moteur (``_poser_releve_point_eau``) et par la
+    promesse d'écran (``suite_touche``) : les identifiants de ``leads`` (de la
+    société ``company_id``) dont le devis cède la place au relevé du point
+    d'eau. Aucun après un relevé validé, une visite déjà refusée par le client
+    ou un rendez-vous déjà calé. Lecture en lot."""
+    from apps.visites.selectors import (
+        lead_ids_visite_a_venir, lead_ids_visite_close_ou_annulee,
+        leads_a_point_eau_valide)
+
+    candidats = {lead.pk: lead for lead in leads if releve_eau_possible(lead)}
+    if not candidats:
+        return set()
+    ids = set(candidats) - _leads_visite_refusee(list(candidats))
+    ids -= leads_a_point_eau_valide(company_id, list(ids))
+    # Seules les fiches qui ont une visite relisent leur date, une par une.
+    avec_visite = set(lead_ids_visite_a_venir(company_id, aujourd_hui_local())
+                      .filter(lead_id__in=ids).values_list('lead_id', flat=True))
+    avec_visite |= set(lead_ids_visite_close_ou_annulee(company_id, list(ids))
+                       .values_list('lead_id', flat=True))
+    return {i for i in ids
+            if i not in avec_visite or not _visite_a_venir(candidats[i])}
 
 
 def _poser_releve_point_eau(lead, user):
     """AGR530 — pose « Planifier la visite » (clé ``CLE_PLANIFIER``) au lieu
-    du devis quand ``devis_auto.releve_eau_manquant`` le dit, sa note disant
+    du devis quand ``releves_eau_avant_devis`` le dit, sa note disant
     pourquoi. ``None`` (la suite ordinaire s'applique) pour tout autre lead,
     une visite déjà effectuée, déjà refusée par le client ou un rendez-vous
     déjà calé."""
-    from .devis_auto import releve_eau_manquant
-
     lead.refresh_from_db()
-    if getattr(lead, 'visite_effectuee', False) or not releve_eau_manquant(
-            lead) or _visite_deja_refusee(lead):
+    if lead.pk not in releves_eau_avant_devis([lead], lead.company_id):
         return None
     etape = poser_filet_visite_a_planifier(lead, user)
     if etape is None:

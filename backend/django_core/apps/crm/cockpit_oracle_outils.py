@@ -469,11 +469,9 @@ class Oracle:
                 pk, _local(note.created_at).isoformat(), note.new_value)))
         return [ligne for _quand, _pk, ligne in sorted(trouves)]
 
-    def _range_avec_raison(self, lead, motivees):
-        if lead.parc_etat == 'standby' and lead.parc_raison:
-            return True
-        return lead.stage == stages.COLD and bool(
-            lead.parc_raison or lead.pk in motivees)
+    def _deja_decide(self, lead):
+        return (lead.stage in (stages.SIGNED, stages.COLD)
+                or (lead.parc_etat == 'standby' and bool(lead.parc_raison)))
 
     def _reste_d_import(self, lead, pris):
         return (lead.source == Lead.Source.ODOO_IMPORT_TEST
@@ -486,17 +484,13 @@ class Oracle:
         par_lead = {}
         for etape in self.etapes:
             par_lead.setdefault(etape.lead_id, []).append(etape)
-        motivees = set(LeadActivity.objects.filter(
-            company=self.company, field='mise_au_froid', new_value__gt='',
-        ).values_list('lead_id', flat=True))
         # Un import pris par la liste froide : une étape « liste_froide ».
         pris = {etape.lead_id for etape in self.etapes
                 if etape.cle == 'liste_froide'}
         trouves = []
         for pk, lead in self.leads.items():
             etapes = par_lead.get(pk) or []
-            if (lead.perdu or lead.ne_plus_contacter or lead.stage == stages.SIGNED
-                    or self._range_avec_raison(lead, motivees)
+            if (lead.perdu or lead.ne_plus_contacter or self._deja_decide(lead)
                     or self._reste_d_import(lead, pris)
                     or any(e.statut == RelanceEtape.Statut.A_FAIRE for e in etapes)
                     or (owner is not None and lead.owner_id != owner)):

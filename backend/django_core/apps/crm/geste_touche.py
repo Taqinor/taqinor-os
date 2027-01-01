@@ -838,9 +838,9 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
         owner=entier_param(request, 'owner', tolerant=True),
         maintenant=len(rangees))}
     comptes.update(file_suivi.bloc_des_groupes(rangees, calendrier))
-    comptes['rappels_manuels'] = file_suivi.rappels_manuels(
+    comptes.update(file_suivi.bloc_des_retards(
         company, request.user, entier_param(request, 'owner', tolerant=True),
-        rangees)
+        rangees, calendrier))
     return {'lignes_retirees': avant, 'lignes_ajoutees': ajouts,
             'comptes': comptes}
 

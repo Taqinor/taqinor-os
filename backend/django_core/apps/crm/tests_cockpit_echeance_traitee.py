@@ -667,6 +667,11 @@ class RappelManuelTests(_BaseControle):
             [(x['lead'], x['jours_ouvres_retard'])
              for x in data['file']['rappels_manuels']],
             [(sans_etape.pk, 3), (avec_suite.pk, 2)])
+        # La file dit LE nombre du contrôle, et ce qui le compose.
+        self.assertEqual(data['file']['en_retard'], {
+            'total': bloc['total'], 'etapes': 1,
+            'rappels_manuels': bloc['rappels_manuels']})
+        self.assertEqual(bloc['rappels_manuels'], 3)
         autre = self._utilisateur('autre')
         self.assertEqual(
             self._file(owner=autre.pk)['file']['rappels_manuels'], [])
@@ -689,7 +694,8 @@ class RappelManuelTests(_BaseControle):
         self.assertEqual(rappel['lead_stage'], stages.CONTACTED)
 
     def test_l_equipe_compte_le_meme_nombre(self):
-        from apps.crm.cockpit_equipe import _relances_en_retard
+        from apps.crm.cockpit_equipe import (
+            _rappels_manuels, _relances_en_retard)
 
         self._fiche()
         self._etape(self._lead(), _jour(-1))
@@ -698,6 +704,25 @@ class RappelManuelTests(_BaseControle):
         [ligne] = self._controle()['par_commercial']
         self.assertEqual(
             (equipe, ligne['en_retard_actuel']), ({self.acteur.pk: 2}, 2))
+        with frozen(GEL):
+            self.assertEqual(
+                _rappels_manuels(self.company, [self.acteur.pk]),
+                {self.acteur.pk: 1})
+
+    def test_une_etape_en_retard_compte_quel_que_soit_son_groupe(self):
+        """« Le client nous attend » passe devant « En retard » : le groupe
+        en compte une de moins, ``file.en_retard`` non."""
+        for jours in (-2, -3):
+            etape = self._etape(self._lead(), _jour(jours))
+        RelanceEtape.objects.filter(pk=etape.pk).update(
+            rappel_convenu_le=etape.due_date)
+        file = self._file()['file']
+        self.assertEqual(
+            {g['cle']: g['compte'] for g in file['groupes']},
+            {'client_attend': 1, 'en_retard': 1})
+        self.assertEqual(
+            (file['en_retard']['total'],
+             self._controle()['exceptions']['en_retard']['total']), (2, 2))
 
 
 class DateDOrigineTests(_BaseControle):

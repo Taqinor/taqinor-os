@@ -1491,6 +1491,30 @@ def leads_rappel_demande(company, user):
     return qs.order_by('-date_creation')
 
 
+def _retards_de_ma_file(company, user, today):
+    """L5S-099 (D18) — ``[(lead, échéance)]`` : une ligne par fiche en retard,
+    lue dans les ÉTAPES comme la file du suivi (même ordre, même règle
+    ``controle_suivi.etape_en_retard``), jamais dans la date de relance de la
+    fiche. Puis les fiches dont le seul retard est un rappel posé à la main
+    (D-SUIVI-24) : elles n'ont pas d'étape."""
+    from .controle_suivi import etapes_en_retard, rappels_manuels_en_retard
+
+    etapes = list(
+        relance_etapes_dues(company, user, scope='overdue', today=today)
+        .select_related(None).select_related('lead')
+        .only('id', 'company_id', 'statut', 'due_date', 'lead__id',
+              'lead__nom', 'lead__prenom', 'lead__owner_id'))
+    en_retard = {e.pk for e in etapes_en_retard(etapes, company, today)}
+    lignes = {}
+    for etape in etapes:
+        if etape.pk in en_retard:
+            lignes.setdefault(etape.lead_id, (etape.lead, etape.due_date))
+    for lead, _jours in rappels_manuels_en_retard(
+            leads_visibles(user, company), company, today):
+        lignes.setdefault(lead.pk, (lead, lead.relance_date))
+    return list(lignes.values())
+
+
 def ma_file_commercial_items(company, user, today=None):
     """VX83 — Items COMMERCIAUX normalisés de la « Ma file » d'un utilisateur,
     prêts pour l'union cross-module de ``records`` (aucun agrégateur dupliqué
@@ -1499,8 +1523,8 @@ def ma_file_commercial_items(company, user, today=None):
     les familles de la file. Lecture seule, scopée société + visibilité.
 
     Quatre familles réunies :
-      * relances dues (FG31, ``relances_du_jour`` scope ``overdue`` — en retard
-        seulement, l'urgence de la file) ;
+      * relances en retard (``_retards_de_ma_file`` : les étapes de la file du
+        suivi, puis les rappels posés à la main) ;
       * leads chauds jamais contactés (``leads_chauds_non_contactes``) ;
       * devis ``envoye`` proches d'expiration (``devis_expirant_bientot``) ;
       * VX223 — rappels demandés (``leads_rappel_demande``), famille que VX83
@@ -1521,13 +1545,12 @@ def ma_file_commercial_items(company, user, today=None):
         return (qs.select_related(None).prefetch_related(None)
                 .only('id', 'nom', 'prenom', 'relance_date'))
 
-    for lead in _leger(relances_du_jour(
-            company, user, scope='overdue', today=today)):
+    for lead, echeance in _retards_de_ma_file(company, user, today):
         nom = f'{lead.nom} {lead.prenom or ""}'.strip() or f'Lead #{lead.id}'
         items.append({
             'kind': 'relance',
             'title': f'Relancer {nom}',
-            'due': lead.relance_date,
+            'due': echeance,
             'link': f'/crm/leads?lead={lead.id}',
             'urgency': 'overdue',
         })
