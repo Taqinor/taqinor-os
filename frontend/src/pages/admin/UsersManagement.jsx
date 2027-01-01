@@ -344,7 +344,7 @@ export default function UsersManagement() {
           description: 'Pensez à définir son responsable direct.',
           action: {
             label: 'Paramètres → Équipe',
-            onClick: () => navigate('/parametres'),
+            onClick: () => navigate('/parametres?onglet=equipe'),
           },
         })
       }
