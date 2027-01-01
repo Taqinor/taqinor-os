@@ -1257,5 +1257,15 @@
         "jours_ouvres_retard": 7
       }
     }
+  },
+  "ajout_report_jour_ou_heure_fermes": {
+    "pourquoi": "Un report choisi à la main sur un jour ou une heure fermés glissait au créneau suivant sans le dire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
+    "regle": "409 (le calendrier et les horaires sont des réglages de la société, pas une faute du corps), rien n'est écrit, `erreurs` porte UN champ : `rappel_le` pour un jour non travaillé (férié, week-end, fermeture de la société), `rappel_heure` pour une heure hors de la fenêtre du canal de l'étape (pause du vendredi comprise pour un appel), `due_at` dans les deux cas quand c'est lui qui est envoyé. Sans `rappel_heure`, seul le jour est jugé. Vaut aussi pour `mode: veille`. Les jours et fenêtres admis sont ceux de `jours_ouvres`.",
+    "exemple": {
+      "erreurs": {
+        "rappel_le": "« Reporter au » : le 24/09/2026 n’est pas un jour travaillé (férié, week-end ou fermeture) — choisissez un autre jour."
+      }
+    }
   }
 }

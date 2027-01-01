@@ -35,7 +35,7 @@ from .geste_touche import (
     FicheRendueApresLeGeste, _parse_rappel, appliquer_report, controler_echeance, controler_fait,
     controler_note_report,
     controler_reponse, etapes_closes_par_le_geste, executer_fait, executer_reponse,
-    refus_deja_traitee, refus_mode_report,
+    refus_deja_traitee, refus_mode_report, refuser_report_hors_horaires,
 )
 # ``assistant_touches`` lit ce nom ici : il y reste visible après son déplacement.
 from .geste_touche import _refus_date_passee  # noqa: F401
@@ -1053,6 +1053,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
         note, refus = controler_note_report(request.data)
         if refus:
             return self._refus(refus)
+        refuser_report_hors_horaires(etape, quand, champ, request.data)
         # CAD178 — compteur BEST-EFFORT du geste « Reporter », par famille
         # d'appareil (les deux modes, decaler ET veille, comptent). ACRM22 —
         # dans son propre point de sauvegarde.

@@ -19,6 +19,7 @@ from apps.crm.models import (
 from apps.crm.selectors import cold_reactivation_by_age_bucket
 from apps.crm.tests_fiche_exemple import FILE, LEADS, SocleExemple
 from apps.dataimport.export_registry import REGISTRY
+from apps.notifications.calendar_utils import ajouter_jours_ouvres
 from apps.stock.models import Produit
 from apps.ventes.domain.catalogue_events import (
     resynchroniser_devis_pour_produit)
@@ -263,7 +264,9 @@ class HorsChiffresTests(SocleExemple):
         self.suivre(self.lead)
         # A2-17 — les gestes de la file, que « Gestes clés par famille
         # d'appareil » (CAD178, dans « cadences ») compterait.
-        demain = str(timezone.localdate() + timedelta(days=1))
+        # « Reporter » refuse un jour non travaillé.
+        demain = str(ajouter_jours_ouvres(
+            timezone.localdate(), 1, self.lead.company))
         for geste, corps in (('reporter', {'rappel_le': demain}),
                              ('fait', {'outcome': 'joint'})):
             rep = self.api.post(

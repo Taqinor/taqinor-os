@@ -713,6 +713,42 @@ def controler_echeance(data):
     return quand, champ, None
 
 
+def refuser_report_hors_horaires(etape, quand, champ, data):
+    """Un report choisi à la main sur un jour fermé (férié, week-end non
+    travaillé, fermeture de la société) ou à une heure fermée pour le canal de
+    l'étape : refusé, jamais déplacé en silence. Sans heure donnée, seul le
+    jour est jugé. Le calendrier et les horaires sont des réglages de la
+    société, pas une faute du corps : ``ConflitEtat`` (409, ENF11), sous le
+    champ fautif. Les recalages du moteur ne passent pas par ici."""
+    from . import cadence_absence, horaires
+
+    company = etape.company
+    local = quand.astimezone(horaires.fuseau(company))
+    jour = local.date()
+    fenetre = horaires.fenetre_du_jour(jour, company, canal=etape.canal)
+    if fenetre is None or cadence_absence.couverture(
+            company, jour, jour, utilisateurs=()).couvre(None, jour):
+        raise ConflitEtat({'erreurs': {champ: (
+            f'« Reporter au » : le {jour:%d/%m/%Y} n’est pas un jour '
+            'travaillé (férié, week-end ou fermeture) — choisissez un autre '
+            'jour.')}})
+    if champ == 'rappel_le':
+        if not (data.get('rappel_heure') or '').strip():
+            return
+        champ = 'rappel_heure'
+    if horaires.est_dans_fenetre(quand, company, canal=etape.canal):
+        return
+    debut, fin, pause = fenetre
+    heures = f'de {debut:%H:%M} à {fin:%H:%M}'
+    if pause:
+        heures += f', sauf de {pause[0]:%H:%M} à {pause[1]:%H:%M}'
+    quoi = ('les messages partent' if horaires.est_un_message(etape.canal)
+            else 'les appels se font')
+    raise ConflitEtat({'erreurs': {champ: (
+        f'« Reporter au » : {local:%H:%M} est une heure fermée. Le '
+        f'{jour:%d/%m/%Y}, {quoi} {heures} — choisissez une autre heure.')}})
+
+
 def appliquer_report(etape, user, quand, mode, champ, note=''):
     """Écrit le report (ou la mise en veille) et rend la touche qui porte la
     reprise."""

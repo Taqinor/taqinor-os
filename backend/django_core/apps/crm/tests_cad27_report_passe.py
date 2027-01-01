@@ -111,6 +111,91 @@ class ReporterTests(_Base):
                          datetime.date.fromisoformat(AUJOURDHUI))
 
 
+class JourOuHeureFermesTests(_Base):
+    """Un report choisi à la main sur un jour ou une heure fermés est refusé
+    sous son champ ; il était déplacé au créneau suivant sans le dire."""
+    slug = 'cad27-ferme'
+
+    def _refuse(self, champ, *extraits, **corps):
+        avant = self.etape.due_at
+        resp = self._reporter(**corps)
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertEqual(set(resp.data['erreurs']), {champ})
+        for extrait in ('« Reporter au »', *extraits):
+            self.assertIn(extrait, resp.data['erreurs'][champ])
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.due_at, avant)
+        self.assertEqual(self.etape.nb_reports, 0)
+        self.assertFalse(LeadActivity.objects.filter(
+            lead=self.lead, body__startswith='Rappel demandé').exists())
+
+    def _accepte(self, attendu, **corps):
+        resp = self._reporter(**corps)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.etape.refresh_from_db()
+        self.assertEqual(
+            self.etape.due_at.astimezone(horaires.CASABLANCA),
+            datetime.datetime(2026, 9, *attendu, tzinfo=horaires.CASABLANCA))
+
+    def test_un_jour_ferie(self):
+        from apps.notifications.models import Holiday
+        Holiday.objects.create(
+            company=self.company, date=datetime.date(2026, 9, 24),
+            nom='Férié essai', recurrent_annuel=False)
+        self._refuse('rappel_le', '24/09/2026', rappel_le='2026-09-24')
+        self._refuse('rappel_le', '24/09/2026', rappel_le='2026-09-24',
+                     rappel_heure='11:00', mode='veille')
+        self._refuse('due_at', '24/09/2026',
+                     due_at='2026-09-24T11:00:00+01:00')
+
+    def test_le_ferie_dune_autre_societe_ne_compte_pas(self):
+        from apps.notifications.models import Holiday
+        autre = Company.objects.create(nom='Voisine', slug='cad27-voisine')
+        Holiday.objects.create(
+            company=autre, date=datetime.date(2026, 9, 24),
+            nom='Férié voisin', recurrent_annuel=False)
+        self._accepte((24, 11), rappel_le='2026-09-24', rappel_heure='11:00')
+
+    def test_une_fermeture_de_la_societe_pas_un_conge_personnel(self):
+        from apps.crm.models import PeriodeAbsence
+        jour = datetime.date(2026, 9, 24)
+        absence = PeriodeAbsence.objects.create(
+            company=self.company, date_debut=jour, date_fin=jour)
+        self._refuse('rappel_le', '24/09/2026', rappel_le='2026-09-24')
+        absence.utilisateur = self.acteur
+        absence.save()
+        self._accepte((24, 9), rappel_le='2026-09-24')
+
+    def test_une_heure_fermee(self):
+        for heure in ('08:00', '20:00', '23:30'):
+            with self.subTest(heure=heure):
+                self._refuse('rappel_heure', heure, 'de 09:00 à 20:00',
+                             rappel_le='2026-09-24', rappel_heure=heure)
+        self._refuse('due_at', '21:00', due_at='2026-09-24T22:00:00+01:00')
+
+    def test_la_pause_du_vendredi_ne_ferme_que_les_appels(self):
+        vendredi = {'rappel_le': '2026-09-25', 'rappel_heure': '12:00'}
+        self._refuse('rappel_heure', 'sauf de 11:30 à 15:00', **vendredi)
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(canal='whatsapp')
+        self._accepte((25, 12), **vendredi)
+
+    def test_un_message_ouvre_avant_un_appel(self):
+        tot = {'rappel_le': '2026-09-24', 'rappel_heure': '08:30'}
+        self._refuse('rappel_heure', '08:30', **tot)
+        RelanceEtape.objects.filter(pk=self.etape.pk).update(canal='whatsapp')
+        self._accepte((24, 8, 30), **tot)
+
+    def test_le_rappel_saisi_dans_fait_reste_deplace(self):
+        """Seule la route « Reporter » refuse : « À rappeler le… » d'un appel
+        glisse toujours au créneau suivant."""
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{self.etape.pk}/fait/',
+            {'outcome': 'rappel', 'rappel_le': '2026-09-26'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(
+            resp.data['prochaine_touche']['due_date'], '2026-09-28')
+
+
 class RappelDepuisLeFaitTests(_Base):
     slug = 'cad27-fait'
 
