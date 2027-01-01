@@ -715,6 +715,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
             objet, phrase, auteur_a_ecrire(auteur),
             dossier or cle_d_approbation(approval_action), link))
 
+    from .regroupement import regrouper
+    repetee = regrouper(ligne_cloche) if prefs.get('in_app') else None
+    if repetee is not None:  # NT-24 — ni nouvelle ligne, ni second push
+        return repetee
+
     if programmee_pour is not None:
         # N1 — hors fenêtre : la ligne est créée MAINTENANT (rien ne se perd)
         # mais porte son instant de livraison. Si l'in-app est coupé pour cet

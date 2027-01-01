@@ -127,7 +127,7 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
             titre,
             body='\n'.join(corps_notif),
             link=f'/crm/visiteurs?lead={lead.pk}',
-            company=company,
+            company=company, dossier=f'lecture:{devis_reference}',
             objet=objet_de(lead, 'Votre client'), phrase=corps,
         )
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)

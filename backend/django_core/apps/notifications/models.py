@@ -117,6 +117,10 @@ class Notification(models.Model):
     reportee_le = models.DateTimeField(null=True, blank=True)
     # NT-22 — la fiche à traiter (« lead:12 ») : la traiter termine la ligne.
     dossier = models.CharField(max_length=80, blank=True, default='')
+    # NT-24 — une répétition met la ligne à jour (``regroupement.py``) :
+    # ``created_at`` prend la dernière heure, ``premiere_le`` garde la première.
+    occurrences = models.PositiveIntegerField(default=1)
+    premiere_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Notification'

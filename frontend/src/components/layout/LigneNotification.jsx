@@ -24,6 +24,7 @@ function phraseDe(n) {
 export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
   const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
   const phrase = phraseDe(n)
+  const fois = Math.max(n.count || 1, n.occurrences || 1)
   return (
     <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
       <button type="button" className="nb-ligne-ouvrir" onClick={() => onOuvrir(n)}>
@@ -38,7 +39,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
               {!n.read && <span className="nb-dot" role="img" aria-label="Non lue" />}
               {/* `dir` : un nom en arabe garde son sens sans retourner la ligne. */}
               <bdi dir="ltr">{n.objet || n.title}</bdi>
-              {n.count > 1 && <span className="nb-ligne-compte"> ×{n.count}</span>}
+              {fois > 1 && <span className="nb-ligne-compte"> ×{fois}</span>}
             </span>
             {n.created_at && (
               <time className="nb-ligne-heure" dateTime={n.created_at}>{quandCourt(n.created_at)}</time>
