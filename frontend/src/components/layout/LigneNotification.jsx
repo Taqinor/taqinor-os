@@ -2,7 +2,7 @@
 // Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
 // plus ancienne n'en a pas : on montre alors son titre et son texte.
 import {
-  Banknote, Bell, BellRing, Check, EyeOff, FileText, HardHat, MessageSquare, MoonStar, Package,
+  Banknote, Bell, BellRing, FileText, HardHat, MessageSquare, MoonStar, Package,
   ShieldCheck, UserRound, Wrench,
 } from 'lucide-react'
 // Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
@@ -64,14 +64,12 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
         {n.reason_label && <span>{n.reason_label} ·</span>}
         <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
         {onLu && (n.read ? (
-          <button type="button" className="nb-ligne-geste" aria-label="Marquer non-lu"
-                  title="Marquer non lu" onClick={() => onNonLu(n)}>
-            <EyeOff size={15} aria-hidden="true" />
+          <button type="button" className="nb-ligne-geste" onClick={() => onNonLu(n)}>
+            Marquer non lu
           </button>
         ) : (
-          <button type="button" className="nb-ligne-geste" aria-label="Marquer comme lu"
-                  title="Marquer comme lu" onClick={() => onLu(n)}>
-            <Check size={15} aria-hidden="true" />
+          <button type="button" className="nb-ligne-geste" onClick={() => onLu(n)}>
+            Marquer comme lu
           </button>
         ))}
       </div>

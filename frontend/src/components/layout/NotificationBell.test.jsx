@@ -210,7 +210,9 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
     expect(screen.getByRole('tab', { name: 'À faire · 2' })).toBeInTheDocument()
     await act(async () => {
-      fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[0])
+      const lu = screen.getAllByRole('button', { name: 'Marquer comme lu' })[0]
+      expect(lu).toHaveTextContent('Marquer comme lu') // écrit, pas une icône à deviner
+      fireEvent.click(lu)
       for (let i = 0; i < 4; i++) await Promise.resolve()
     })
     expect(screen.getAllByLabelText('Non lue')).toHaveLength(1)
