@@ -30,7 +30,7 @@ from apps.ventes.gardes_lecture import LectureVentesHorsPortail
 from apps.ventes.models import Devis, Facture, Avoir, BonCommande
 from apps.installations.models import Installation
 from apps.installations.selectors_portee import chantiers_du_compte
-from .export_fichier import export_xlsx
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -105,7 +105,7 @@ def _date_lue(iso):
     return (timezone.localtime(lu) if timezone.is_aware(lu) else lu).date()
 
 
-def _xlsx_export(docs, filename, type_=''):
+def _xlsx_export(docs, filename, type_='', request=None):
     """Export .xlsx de la liste (type/référence/date) — sans prix d'achat."""
     headers = ['Type', 'Référence', 'Date']
     rows = [
@@ -115,7 +115,7 @@ def _xlsx_export(docs, filename, type_=''):
     ]
     return export_xlsx(
         filename, headers, rows, 'Documents',
-        filtres={'Type': TYPE_LABELS.get(type_, type_)})
+        filtres={'Type': TYPE_LABELS.get(type_, type_)}, request=request)
 
 
 def _ouvrables(request, type_, qs):
@@ -210,6 +210,7 @@ _ARCHIVE_ARCHIVE_CLIENT_REPONSE = inline_serializer('ArchiveArchiveClientReponse
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
     ],
     responses={(200, 'application/json'): _ARCHIVE_ARCHIVE_CLIENT_REPONSE,
@@ -217,6 +218,7 @@ _ARCHIVE_ARCHIVE_CLIENT_REPONSE = inline_serializer('ArchiveArchiveClientReponse
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def archive_client(request, pk):
     """Tous les documents d'un client. Lecture seule, scopé société."""
     co = _co(request.user)
@@ -241,7 +243,8 @@ def archive_client(request, pk):
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':
         return _xlsx_export(docs, f'archive-client-{client.id}.xlsx',
-                            (request.query_params.get('type') or '').strip())
+                            (request.query_params.get('type') or '').strip(),
+                            request)
     return Response({
         'client': {'id': client.id, 'nom': str(client)},
         'count': len(docs),
@@ -258,6 +261,7 @@ _ARCHIVE_ARCHIVE_CHANTIER_REPONSE = inline_serializer('ArchiveArchiveChantierRep
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
     ],
     responses={(200, 'application/json'): _ARCHIVE_ARCHIVE_CHANTIER_REPONSE,
@@ -265,6 +269,7 @@ _ARCHIVE_ARCHIVE_CHANTIER_REPONSE = inline_serializer('ArchiveArchiveChantierRep
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('installations'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def archive_chantier(request, pk):
     """Tous les documents d'un chantier. Lecture seule, scopé société."""
     co = _co(request.user)
@@ -298,7 +303,8 @@ def archive_chantier(request, pk):
     docs = _apply_filters(docs, request)
     if (request.query_params.get('export') or '').lower() == 'xlsx':
         return _xlsx_export(docs, f'archive-chantier-{inst.id}.xlsx',
-                            (request.query_params.get('type') or '').strip())
+                            (request.query_params.get('type') or '').strip(),
+                            request)
     return Response({
         'chantier': {
             'id': inst.id, 'reference': inst.reference,

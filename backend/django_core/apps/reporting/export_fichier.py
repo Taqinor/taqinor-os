@@ -4,11 +4,19 @@ Un montant part en NOMBRE, une date en DATE, un identifiant (ICE…) en TEXTE ;
 les filtres appliqués sont écrits en tête de feuille et la période dans le nom ;
 un plafond de lignes est annoncé. Mise en forme uniquement : aucun chiffre
 n'est recalculé ici.
+
+F27 — ``?sortie=donnees`` : une seule feuille, en-têtes en ligne 1, ni ligne
+de filtre ni total ; période, filtres et plafond passent dans le NOM.
 """
 import datetime
+import functools
 import io
 
 from django.http import HttpResponse, JsonResponse
+from django.utils.text import slugify
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter
+from rest_framework.exceptions import ValidationError
 
 from apps.records.storage import export_row_threshold, should_async_export
 from apps.records.xlsx import XLSX_CONTENT_TYPE, coerce_cell, neutralize_cell
@@ -67,12 +75,58 @@ def ligne_coupure(limite, total=None):
     return [f'Export limité à {limite} lignes{suite}']
 
 
+SORTIES = ('lire', 'donnees')
+
+PARAM_SORTIE = OpenApiParameter(
+    'sortie', OpenApiTypes.STR, required=False, enum=list(SORTIES),
+    description='Avec export=xlsx : « lire » (présenté, défaut) ou '
+                '« donnees » (une feuille à filtrer, sans total).')
+
+
+def sortie_demandee(request):
+    """``?sortie=`` lu (``lire`` par défaut) ; valeur inconnue = 400."""
+    valeur = request.query_params.get('sortie') or 'lire'
+    if valeur not in SORTIES:
+        raise ValidationError({'detail': 'Sortie inconnue : lire ou donnees.'})
+    return valeur
+
+
+def valider_sortie(vue):
+    """Refuse une ``sortie`` inconnue avant tout calcul (sous ``api_view``)."""
+    @functools.wraps(vue)
+    def enveloppe(request, *args, **kwargs):
+        sortie_demandee(request)
+        return vue(request, *args, **kwargs)
+    return enveloppe
+
+
+def nom_donnees(base, debut=None, fin=None, filtres=None, limite=None):
+    """Nom d'un fichier « données » : période, filtres reçus, plafond atteint."""
+    nom = nom_periode(base, debut, fin).removesuffix('.xlsx')
+    for libelle, valeur in (filtres or {}).items():
+        if valeur:
+            nom += f'_{slugify(libelle)}-{slugify(str(valeur))[:40]}'
+    if limite:
+        nom += f'_limite-{limite}'
+    return f'{nom}_donnees.xlsx'
+
+
 def export_xlsx(filename, headers, rows, titre, debut=None, fin=None,
-                filtres=None):
-    """``reponse_xlsx`` dont le nom et l'en-tête portent les filtres reçus."""
+                filtres=None, *, request=None, coupure=None):
+    """``reponse_xlsx`` dont le nom et l'en-tête portent les filtres reçus.
+
+    ``coupure`` : ``(limite, total ou None)`` quand un plafond a écarté des
+    lignes. ``request`` : sa ``sortie`` choisit le fichier à lire ou à filtrer.
+    """
+    base = filename.removesuffix('.xlsx')
+    if request is not None and sortie_demandee(request) == 'donnees':
+        nom = nom_donnees(base, debut, fin, filtres,
+                          coupure[0] if coupure else None)
+        return reponse_xlsx(nom, headers, rows, sheet_title=titre)
+    if coupure:
+        rows = [*rows, ligne_coupure(*coupure)]
     return reponse_xlsx(
-        nom_periode(filename.removesuffix('.xlsx'), debut, fin), headers,
-        rows, sheet_title=titre,
+        nom_periode(base, debut, fin), headers, rows, sheet_title=titre,
         entete=entete_filtres(debut, fin, **(filtres or {})))
 
 

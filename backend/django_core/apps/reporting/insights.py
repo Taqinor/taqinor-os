@@ -28,7 +28,7 @@ from apps.audit.views import CanViewActivityLog  # ADRG69
 from core.champs_stricts import MOTIF_NON_BLANC_SANS_NUL
 from core.texte_libre import masque, sans_montant
 from .query_params import DATE_OU_VIDE, date_param, entier_param
-from .export_fichier import export_xlsx, ligne_coupure
+from .export_fichier import PARAM_SORTIE, export_xlsx, valider_sortie
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers as drf_serializers
@@ -50,7 +50,8 @@ def _co(user):
 def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     """Renvoie une réponse .xlsx si ?export=xlsx, sinon None."""
     if request.query_params.get('export') == 'xlsx':
-        return export_xlsx(filename, headers, rows, title, **filtrage)
+        return export_xlsx(filename, headers, rows, title, request=request,
+                           **filtrage)
     return None
 
 
@@ -101,6 +102,7 @@ _INSIGHTS_RECURRING_REVENUE_REPONSE = inline_serializer('InsightsRecurringRevenu
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('export', OpenApiTypes.STR, required=False),
     ],
     responses={(200, 'application/json'): _INSIGHTS_RECURRING_REVENUE_REPONSE,
@@ -108,6 +110,7 @@ _INSIGHTS_RECURRING_REVENUE_REPONSE = inline_serializer('InsightsRecurringRevenu
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('sav'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def recurring_revenue(request):
     """N49 — revenu récurrent des contrats de maintenance actifs.
 
@@ -255,6 +258,7 @@ _INSIGHTS_AUDIT_LOG_REPONSE = inline_serializer('InsightsAuditLogReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('limit', OpenApiTypes.INT, required=False),
         OpenApiParameter('since', DATE_OU_VIDE, required=False),
         OpenApiParameter('type', OpenApiTypes.STR, required=False),
@@ -264,6 +268,7 @@ _INSIGHTS_AUDIT_LOG_REPONSE = inline_serializer('InsightsAuditLogReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, CanViewActivityLog,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def audit_log(request):
     """N70 + N95 — journal d'activité unifié, company-scopé, trié par date.
 
@@ -398,14 +403,13 @@ def audit_log(request):
 
     rows = [[datetime.fromisoformat(it['date']), it['user'], it['type_label'],
              it['object_ref'], it['summary']] for it in items]
-    if export and coupe:
-        rows.append(ligne_coupure(limit))
     x = _maybe_xlsx(
         request, 'journal-activite.xlsx',
         ['Date', 'Utilisateur', 'Type', 'Référence', 'Action'],
         rows, 'Journal', debut=since, filtres={
             'Type': _TYPE_LABELS.get(type_filter, type_filter),
-            'Utilisateur': user_filter})
+            'Utilisateur': user_filter},
+        coupure=(limit, None) if export and coupe else None)
     if x:
         return x
 
@@ -461,10 +465,12 @@ _INSIGHTS_JOB_COSTING_REPONSE = inline_serializer('InsightsJobCostingReponse', {
 
 
 @extend_schema(
+    parameters=[PARAM_SORTIE],
     responses={200: _INSIGHTS_JOB_COSTING_REPONSE})
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def job_costing(request):
     """N78 — coût de revient & marge par chantier (ADMIN UNIQUEMENT).
 
@@ -578,10 +584,12 @@ _INSIGHTS_ANALYTICS_REPONSE = inline_serializer('InsightsAnalyticsReponse', {
 
 
 @extend_schema(
+    parameters=[PARAM_SORTIE],
     responses={200: _INSIGHTS_ANALYTICS_REPONSE})
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def analytics(request):
     """N80 — analytics lecture seule.
 
@@ -670,6 +678,7 @@ _INSIGHTS_COMMISSIONS_REPONSE = inline_serializer('InsightsCommissionsReponse', 
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
     ],
@@ -677,6 +686,7 @@ _INSIGHTS_COMMISSIONS_REPONSE = inline_serializer('InsightsCommissionsReponse', 
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def commissions(request):
     """N99/XSAL6 — commissions commerciales (ADMIN UNIQUEMENT, donnée sensible).
 
@@ -835,6 +845,7 @@ _INSIGHTS_SALES_LEADERBOARD_REPONSE = inline_serializer('InsightsSalesLeaderboar
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
     ],
@@ -842,6 +853,7 @@ _INSIGHTS_SALES_LEADERBOARD_REPONSE = inline_serializer('InsightsSalesLeaderboar
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('ventes'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def sales_leaderboard(request):
     """FG93 — Classement commerciaux (CA signé, taux de victoire, deal moyen,
     kWc par responsable).
@@ -908,6 +920,7 @@ _INSIGHTS_CF_GROUP_BY_REPONSE = inline_serializer('InsightsCfGroupByReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('module', _TEXTE_NON_VIDE, required=True),
         OpenApiParameter('code', _TEXTE_NON_VIDE, required=True),
         OpenApiParameter(
@@ -918,6 +931,7 @@ _INSIGHTS_CF_GROUP_BY_REPONSE = inline_serializer('InsightsCfGroupByReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def cf_group_by(request):
     """FG94 — Agrégation (group-by) sur un champ personnalisé.
 
@@ -1021,6 +1035,7 @@ _INSIGHTS_COHORTS_REPONSE = inline_serializer('InsightsCohortsReponse', {
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('group_by', OpenApiTypes.STR, required=False),
@@ -1029,6 +1044,7 @@ _INSIGHTS_COHORTS_REPONSE = inline_serializer('InsightsCohortsReponse', {
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('crm'),
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def cohorts(request):
     """FG98 — Cohortes de leads par mois d'acquisition.
 
@@ -1158,6 +1174,7 @@ _INSIGHTS_PROFITABILITY_REPONSE = inline_serializer('InsightsProfitabilityRepons
 
 @extend_schema(
     parameters=[
+        PARAM_SORTIE,
         OpenApiParameter('from', OpenApiTypes.STR, required=False),
         OpenApiParameter('to', OpenApiTypes.STR, required=False),
         OpenApiParameter('segment', OpenApiTypes.STR, required=False,
@@ -1167,6 +1184,7 @@ _INSIGHTS_PROFITABILITY_REPONSE = inline_serializer('InsightsProfitabilityRepons
 @api_view(['GET'])
 @permission_classes([IsAdminRole,
                      DroitDeLaGrille('reporting_export', export=('xlsx',))])
+@valider_sortie
 def profitability(request):
     """FG99 — Rentabilité agrégée par segment (ADMIN uniquement).
 
