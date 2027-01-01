@@ -329,7 +329,7 @@ except Exception as exc: print('nettoyage', exc)`))
   const p = await ecran(page, suivi, testInfo, co.nom, { viewport: { width: 1600, height: 1000 } })
   const fichier = `piece-aerr61-${m}.pdf`
   await lireJson(await p.request.post(`${API}/records/attachments/`, { ...T, multipart: { model: 'crm.lead', id: String(lead), file: { name: fichier, mimeType: 'application/pdf', buffer: PDF } } }), 'pièce jointe')
-  const LECTURE = /\/api\/django\/records\/attachments\/\?/
+  const LECTURE = /\/api\/django\/ged\/pieces\/\?/
   const avis = p.getByRole('alert').filter({ hasText: 'Pièces jointes non chargées.' })
   const ouvrirPieces = async () => {
     await p.goto(`/crm/leads/${lead}`)
@@ -339,7 +339,7 @@ except Exception as exc: print('nettoyage', exc)`))
   await ouvrirPieces()
   await expect(avis, 'avis « Pièces jointes non chargées »').toBeVisible({ timeout: 30_000 })
   await expect(avis.getByRole('button', { name: 'Réessayer' })).toBeVisible()
-  await expect(p.getByText('Aucune pièce jointe.'), 'jamais « Aucune pièce jointe. » sur une lecture rejetée').toHaveCount(0)
+  await expect(p.getByText('Aucune pièce pour le moment.'), 'jamais « Aucune pièce » sur une lecture rejetée').toHaveCount(0)
   await cliche(p, 'PF12.3-AERR61', 'lecture-coupee')
   // « Réessayer » relance la lecture (API rétablie) et montre la pièce servie.
   await coupure.lever()

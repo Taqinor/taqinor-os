@@ -59,13 +59,11 @@ function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer }) {
       <span className="grid size-9 shrink-0 place-items-center rounded-md bg-muted">
         <Icone className="size-4 text-muted-foreground" aria-hidden="true" />
       </span>
-      <span className="min-w-[10rem] flex-1">
-        <a href={p.url} target="_blank" rel="noopener noreferrer"
-          className="att-name flex min-w-0 font-medium text-foreground hover:underline">
-          <NomDeFichier nom={p.nom} />
-        </a>
-        <span className="block text-xs text-muted-foreground">{provenance(p)}</span>
-      </span>
+      <a href={p.url} target="_blank" rel="noopener noreferrer" aria-label={p.nom}
+        className="att-name grid min-w-[10rem] flex-1 content-center text-foreground hover:underline">
+        <NomDeFichier nom={p.nom} className="font-medium" />
+        <span className="text-xs text-muted-foreground">{provenance(p)}</span>
+      </a>
       <Apercu piece={p} onPhoto={onPhoto} />
       {onRetirer && (
         <Button type="button" size="sm" variant="ghost" aria-label={`Retirer ${p.nom} de la fiche`} onClick={onRetirer}>

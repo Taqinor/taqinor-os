@@ -187,7 +187,7 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     ligne(9, { source: 'document', nom: 'FAC-7.pdf',
       origine: { model: 'facturation.facture', id: 7, libelle: 'facture FAC-202701-0007' } }),
   ]
-  const noms = () => [...document.querySelectorAll('a.att-name')].map((a) => a.textContent)
+  const noms = () => [...document.querySelectorAll('a.att-name')].map((a) => a.getAttribute('aria-label'))
 
   it('DT-36 — jointes et bibliothèque ensemble, chacune dit son type, son origine, son auteur et sa date', async () => {
     gedApi.getPieces.mockResolvedValue({ data: PIECES })

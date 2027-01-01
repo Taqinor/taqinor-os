@@ -4,17 +4,19 @@ import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
 import { initState } from './draftCore'
+import BarrePouce from './BarrePouce'
 import ContextRail from './ContextRail'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
 import { BrowserRouter, useLocation, useSearchParams } from 'react-router-dom'
+import gedApi from '../../../api/gedApi'
 import recordsApi from '../../../api/recordsApi'
 import ventesApi from '../../../api/ventesApi'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
 
 expect.extend(axeMatchers)
 
-// AttachmentsPanel (onglet Pièces) lit le rôle via useIsAdmin/useSelector —
+// VoletPieces (onglet Pièces) lit le rôle via useIsAdmin/useSelector —
 // un Provider minimal suffit (même motif que LeadForm.test.jsx).
 function makeStore() {
   return configureStore({
@@ -31,7 +33,7 @@ function renderWithStore(ui) {
    Activités/Pièces. `userEvent` (pas `fireEvent.click`) pour activer un
    TabsTrigger Radix — même convention que features/flotte/VehiculeDetail.test.jsx.
    On mock uniquement ce que le montage initial (onglet Historique) et les
-   panneaux réels (ActivitiesPanel/AttachmentsPanel) déclenchent réellement au
+   panneaux réels (ActivitiesPanel/VoletPieces) déclenchent réellement au
    réseau — aucun mock de DevisTab (aucun effet au montage, tout est déclenché
    au clic). */
 vi.mock('../../../api/recordsApi', () => ({
@@ -40,7 +42,13 @@ vi.mock('../../../api/recordsApi', () => ({
       data: [{ id: 1, done: false }, { id: 2, done: true }],
     })),
     getActivityTypes: () => Promise.resolve({ data: [] }),
-    getAttachments: vi.fn(() => Promise.resolve({ data: [{ id: 9, filename: 'photo.jpg', url: '/x' }] })),
+  },
+}))
+vi.mock('../../../api/gedApi', () => ({
+  default: {
+    getPieces: vi.fn(() => Promise.resolve({
+      data: [{ source: 'piece', id: 9, nom: 'photo.jpg', mime: 'image/jpeg', url: '/x', date: '2027-01-02T09:00:00Z', origine: null }],
+    })),
   },
 }))
 vi.mock('../../../api/crmApi', () => ({
@@ -182,6 +190,16 @@ describe('LW19 — ContextRail : onglets + badges', () => {
     await waitFor(() => expect(document.querySelector('.act-list')).toBeInTheDocument())
     await user.click(screen.getByText('＋ Planifier une activité'))
     expect(document.querySelector('.act-form')).toBeInTheDocument()
+  })
+
+  it('DT-38 — au téléphone, « Pièces » de la barre du bas ouvre le volet et l’amène à l’écran', async () => {
+    const amener = vi.fn()
+    Element.prototype.scrollIntoView = amener
+    renderWithStore(<><ContextRail state={leadState()} users={[]} historique={[]} refreshHistorique={vi.fn()} /><BarrePouce leadId={7} callPhone="0661223344" waPhone="0661223344" /></>)
+    await userEvent.click(screen.getByRole('button', { name: /Pièces/ }))
+    expect(screen.getByRole('tab', { name: /Pièces/ })).toHaveAttribute('data-state', 'active')
+    expect(await screen.findByText('photo.jpg')).toBeInTheDocument()
+    expect(amener).toHaveBeenCalled()
   })
 
   it('onglet Pièces : a.att-name (hook e2e) reste présent', async () => {
@@ -326,7 +344,7 @@ describe('ContextRail — compteurs non lus', () => {
 
   it('lecture ratée : les deux nombres sont nommés « Non chargé », « Réessayer » les relit', async () => {
     recordsApi.getActivities.mockImplementationOnce(delaiDepasse)
-    recordsApi.getAttachments.mockImplementationOnce(delaiDepasse)
+    gedApi.getPieces.mockImplementationOnce(delaiDepasse)
     renderWithStore(<ContextRail {...baseProps()} />)
     await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités, nombre de pièces/)).toBeInTheDocument())
     expect(screen.getByRole('tab', { name: 'Activités' })).toBeInTheDocument()
