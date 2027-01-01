@@ -1041,35 +1041,32 @@ describe('L5F-311 — sous « la plus urgente d’abord », la première page po
   const moyen = lead(8, 'Moyen', { date_creation: '2026-02-02T10:00:00Z', relance_date: '2020-01-01' })
   const vieux = lead(9, 'Vieux', { date_creation: '2026-01-01T10:00:00Z', relance_date: '2019-01-01' })
   const NOMS = ['Recent', 'Moyen', 'Vieux']
-  const page = (results) => ({ data: { ...LISTE, count: results.length, results, next: null } })
+  const page = (results, suite = null) => ({ data: { ...LISTE, count: 3, results, next: suite } })
   const affiches = () => screen.getAllByRole('link').map((l) => l.textContent).filter((t) => NOMS.includes(t))
 
-  it.each([
-    ['du plus gros retard au plus petit', [vieux, moyen]],
-    ['dans l’autre ordre', [moyen, vieux]],
-  ])('retards servis %s : lus avant la liste complète, affichés dans le même ordre', async (_cas, tete) => {
+  it('la lecture de la liste demande « urgence » : les retards arrivent avec la 1re page, sans appel en plus', async () => {
     let livrer
-    crmApi.getLeads.mockImplementation((p) => (p?.ordering
-      ? Promise.resolve(page(tete))
-      : new Promise((oui) => { livrer = () => oui(page([recent, moyen, vieux])) })))
+    crmApi.getLeads.mockImplementation((p) => (p.page === 1
+      ? Promise.resolve(page([vieux, moyen], 'suite'))
+      : new Promise((oui) => { livrer = () => oui(page([recent])) })))
     monter({ url: '/crm/leads?view=liste&tri=urgence' })
 
     await attendreLead('Vieux')
-    expect(crmApi.getLeads).toHaveBeenCalledWith(
-      { ordering: 'urgence', page: 1, page_size: expect.any(Number) })
     expect(screen.queryByRole('link', { name: 'Recent' })).toBeNull()
     expect(affiches()).toEqual(['Vieux', 'Moyen'])
 
     await act(async () => { livrer() })
     await attendreLead('Recent')
     expect(affiches()).toEqual(['Vieux', 'Moyen', 'Recent'])
+    expect(crmApi.getLeads.mock.calls.map(([p]) => [p.page, p.ordering]))
+      .toEqual([[1, 'urgence'], [2, 'urgence']])
   })
 
-  it('un autre tri ne demande pas l’ordre d’urgence', async () => {
-    crmApi.getLeads.mockResolvedValue(page([recent, moyen, vieux]))
+  it('un autre tri n’envoie aucun paramètre de plus', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, count: 3, results: [recent, moyen, vieux], next: null } })
     monter({ url: '/crm/leads?view=liste&tri=recent' })
     await attendreLead('Recent')
-    expect(crmApi.getLeads.mock.calls.filter(([p]) => p?.ordering)).toEqual([])
+    expect(crmApi.getLeads.mock.calls.map(([p]) => Object.keys(p).sort())).toEqual([['page', 'page_size']])
     expect(affiches()).toEqual(['Recent', 'Moyen', 'Vieux'])
   })
 })
