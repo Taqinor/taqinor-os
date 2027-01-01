@@ -1,16 +1,14 @@
-// Fiche ticket — la barre d'actions et ses deux dialogues.
+// Fiche ticket — la barre d'actions et le dialogue d'annulation.
 import {
-  AlertTriangle, Save, FileText,
+  AlertTriangle, FileText,
   Trash2,
 } from 'lucide-react'
-import TicketClotureWizard from './TicketClotureWizard'
 import {
   Button,
   Badge,
   Textarea,
   AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle,
   AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction,
-  Dialog, DialogContent, DialogHeader, DialogTitle,
   FormActions, confirmLeaveIfDirty, isAnyFormDirty,
 } from '../../ui'
 import { SupprimerTicketDirecteur } from '../../pages/sav/SavCommun'
@@ -18,7 +16,7 @@ import { SupprimerTicketDirecteur } from '../../pages/sav/SavCommun'
 /** Barre d'actions de la fiche. */
 export function ActionsTicket({
   current, onClose, onSaved, peutGerer, peutVentes, peutTaguer, setAnnulerOpen, devisBusy,
-  creerDevis, factureBusy, facturer, overrideRequis, telechargerRapport, saving, save,
+  creerDevis, factureBusy, facturer, overrideRequis, telechargerRapport,
 }) {
   return (
     <FormActions sticky={false} className="sm:flex-wrap" data-testid="ticket-actions">
@@ -58,30 +56,7 @@ export function ActionsTicket({
         <FileText /> Rapport d'intervention (PDF)
       </Button>
       <Button type="button" variant="ghost" onClick={() => confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => ok && onClose())}>Fermer</Button>
-      {peutGerer && <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
     </FormActions>
-  )
-}
-
-/** ASAV54 — assistant de résolution / clôture. */
-export function DialogueCloture({
-  clotureCible, setClotureCible, current, onRefusNonFacture, onTermine,
-}) {
-  return (
-    <Dialog open={!!clotureCible} onOpenChange={(o) => { if (!o) setClotureCible(null) }}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader><DialogTitle>Assistant de {clotureCible === 'resolu' ? 'résolution' : 'clôture'}</DialogTitle></DialogHeader>
-        {clotureCible && (
-          <TicketClotureWizard
-            ticket={current}
-            statutCible={clotureCible}
-            onAnnuler={() => setClotureCible(null)}
-            onRefusNonFacture={onRefusNonFacture}
-            onTermine={onTermine}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
   )
 }
 

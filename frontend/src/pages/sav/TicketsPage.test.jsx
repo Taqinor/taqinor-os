@@ -290,14 +290,14 @@ describe("TicketDetail — ADRG22 gestes d'écriture selon les droits de la rout
     await screen.findByText('SAV-1', { exact: false })
     expect(comboTechnicien()).toBeDisabled()
     expect(screen.getAllByRole('combobox').find((c) => c.textContent === 'En cours')).not.toBeDisabled()
-    expect(screen.getByRole('button', { name: /Mettre à jour/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Annuler le ticket/ })).toBeInTheDocument()
   }, 60000)
 
   it("Commercial (sav_voir sans sav_gerer) : aucun geste d'écriture du ticket", async () => {
     renderFiche(COMMERCIAL)
     await screen.findByText('SAV-1', { exact: false })
-    for (const nom of [/Mettre à jour/, /Annuler le ticket/, /^Noter$/, /Ajouter la pièce/,
+    for (const nom of [/^Enregistrer$/, /Annuler le ticket/, /^Noter$/, /Ajouter la pièce/,
       /Retirer une pièce/, /Ajouter une intervention/, /Planifier une intervention/,
       /Créer un devis/, /^Facturer$/, /Mettre en attente client/]) {
       expect(screen.queryByRole('button', { name: nom })).toBeNull()

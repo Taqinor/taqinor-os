@@ -5,6 +5,7 @@ import {
   AlertTriangle, FileText,
   Sparkles,
   ShieldCheck,
+  Paperclip,
 } from 'lucide-react'
 import { useConfirm } from '../../providers/confirm-context'
 import { updateTicket } from '../../features/sav/store/ticketsSlice'
@@ -39,15 +40,20 @@ import {
   toast,
 } from '../../ui'
 import {
-  ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, frError, messageRefusFiche,
+  ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, dateAPoser, frError, messageRefusFiche,
 } from '../../pages/sav/ticketsLogique'
 import useChampsFiche from '../../pages/sav/useChampsFiche'
-import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
+import { techniciensPossibles } from './techniciens'
+import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
+import { AvisMontantReserve } from '../../pages/sav/SavCommun'
+import { SectionRepliee } from './SectionRepliee'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
-import { ActionsTicket, DialogueAnnulation, DialogueCloture } from './TicketDetailActions'
+import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
+import ClotureTicket from './ClotureTicket'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
-import { SectionEquipement, SectionSuivi, SectionTicket } from './TicketDetailChamps'
+import { EnTeteDecision } from './TicketDetailDecision'
+import { SectionContexte, SectionSuivi, SectionTicket } from './TicketDetailChamps'
 import { SectionPiecesConsommees, SectionPiecesUnifiees } from './TicketDetailPieces'
 
 // ASAV51 — catalogue lu EN ENTIER (toutes les pages DRF), jamais la page 1 :
@@ -74,7 +80,7 @@ export function TicketDetail(props) {
 }
 
 function TicketDetailCorps({ ticket, onClose, onSaved }) {
-  const [fusions, setFusions] = useState(0)
+  const [relectures, setRelectures] = useState(0) // remonte pièces jointes + checklist
   const dispatch = useDispatch()
   const allTickets = useSelector((s) => s.tickets.items)
   const id = ticket.id
@@ -107,6 +113,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   const [causes, setCauses] = useState([])
   const [remedes, setRemedes] = useState([])
   const [clotureCible, setClotureCible] = useState(null)
+  const [canalPropose, setCanalPropose] = useState(null) // XS-F24
   const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -119,7 +126,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     [fields, initialFields],
   )
 
-  const [equipements, setEquipements] = useState([])
+  const [equipements, relireEquipements] = useEquipementsDuChantier(fields.installation) // XS-F4
+  const chantiers = useChantiersDuClient(current.client, peutLireChantiers && peutGerer)
   // NTMOB15 — scan QR/code-barres natif de l'équipement concerné.
   const [equipScannerOpen, setEquipScannerOpen] = useState(false)
   const [users, setUsers] = useState([])
@@ -196,10 +204,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       // ASAV10 — l'appareil neuf entré au parc est affiché et le parc rechargé.
       const neuf = rr?.data?.equipement_neuf ?? null
       setEquipementNeuf(neuf)
-      if (neuf && current.installation) {
-        lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-          .then(setEquipements).catch(() => {})
-      }
+      if (neuf) relireEquipements()
       toast.success('Pièce retirée.')
       // WIR232 — 400 : le formulaire ne se vide QUE sur succès.
       setRetirerForm({
@@ -245,13 +250,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     // préexistants dans d'autres tests qui rendent TicketDetail).
     if (peutGerer) savApi.getPiecesCompatibles?.(id)
       ?.then((r) => setPiecesCompatibles(r.data?.results ?? [])).catch?.(() => {})
-    // Équipements du chantier concerné (pour lier l'équipement précis).
-    if (current.installation) {
-      lireToutesLesPages((params) => savApi.getEquipements({ installation: current.installation, ...params }))
-        .then(setEquipements).catch(() => {})
-    }
     // Liste des techniciens — best effort (réservé admin) ; sinon dropdown vide.
-    if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then(setUsers).catch(() => {})
+    if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then((l) => setUsers(techniciensPossibles(l))).catch(() => {})
     // ASAV54 — référentiels cause / remède (tolère les mocks partiels).
     if (savApi.getCausesDefaillance) {
       lireTout(savApi.getCausesDefaillance).then(setCauses).catch(() => {})
@@ -295,6 +295,10 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     ? TICKET_STATUSES.filter((k) => k === current.statut || current.statuts_suivants.includes(k))
     : TICKET_STATUSES
 
+  // XS-S5 — clôture directe : la prochaine marche permise, « Résoudre » d'abord.
+  const cibleDirecte = !peutGerer || current.annule ? null
+    : ['resolu', 'cloture'].find((k) => k !== current.statut && current.statuts_suivants?.includes(k)) ?? null
+
   // WIR117/XSAV25 — options du picker de pièces : compatibles d'abord (groupe
   // dédié), puis le reste du catalogue (dédupliqué des compatibles).
   const { piecesCompatiblesOpts, piecesAutresOpts } = useMemo(() => {
@@ -313,21 +317,38 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setEnregistree(servi)
   }
 
-  const save = async () => {
+  // XS-F5 — `date_tournee` ne se PATCHe pas : l'action du calendrier la pose.
+  const poserDate = async (date) => {
+    if (!date) return
+    const r = await savApi.replanifierTicket(id, date)
+    if (r?.data) setCurrent(r.data)
+  }
+
+  // XS-S5 — `cibleDirecte` : le bouton de l'en-tête ouvre l'assistant sans passer
+  // par le champ « Statut ».
+  const save = async (cibleDirecte = null, canal = null) => {
+    setCanalPropose(canal)
     // XS-S6 — l'assistant n'envoie que cause/remède : les autres saisies partent avant.
-    const assistant = assistantRequis(fields, current)
-    if (assistant && !Object.keys(chargeFicheTicket(fields, current)).length) { setClotureCible(fields.statut); return }
+    const assistant = cibleDirecte ?? (assistantRequis(fields, current) ? fields.statut : null)
+    if (cibleDirecte) set('statut', current.statut)
+    const date = dateAPoser(fields, current)
+    const champsEnvoyes = Object.keys(chargeFicheTicket(fields, current)).length > 0
+    if (current.date_tournee && !fields.date_tournee) set('date_tournee', current.date_tournee)
+    if (assistant && !champsEnvoyes && !date) { setClotureCible(assistant); return }
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
     setEnregistree(null)
-    let champsEnregistres = false
+    let etape = 'champs'
     try {
       // Relecture B1 — champs d'abord, action de statut ensuite : un refus des champs
       // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
-      await envoyerChamps()
-      champsEnregistres = true
-      if (assistant) { setClotureCible(fields.statut); return }
+      // Rien d'autre que la date : pas de PATCH vide.
+      if (champsEnvoyes || !date) await envoyerChamps()
+      etape = 'date'
+      await poserDate(date)
+      etape = 'statut'
+      if (assistant) { setClotureCible(assistant); return }
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -335,7 +356,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       toast.success('Ticket mis à jour')
       onSaved?.()
     } catch (err) {
-      setSaveError(messageRefusFiche(champsEnregistres, frError(err, 'Échec de la mise à jour.')))
+      setSaveError(messageRefusFiche(etape, frError(err, 'Échec de la mise à jour.'), { champsEnvoyes, avecDate: !!date }))
       setForcerSansFacture(err?.response?.data?.code === 'ticket_non_facture')
       // ASAV42 — refus : rien n'a été écrit, la fiche reprend l'état serveur.
       try {
@@ -359,6 +380,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     try {
       const data = chargeFicheTicket(fields, current) // XS-S6 — même règle que `save`.
       if (Object.keys(data).length) await envoyerChamps(data)
+      await poserDate(dateAPoser(fields, current))
       await savApi.cloturerTicket(id, { sans_facture: true, motif: motifForce })
       const r = await savApi.getTicket(id)
       setCurrent(r.data)
@@ -567,9 +589,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   // on alimente le dropdown depuis les techniciens déjà assignés sur les
   // tickets (id + nom) afin que les non-admins puissent quand même assigner.
   const technicienOptions = useMemo(() => {
-    if (users.length) return users.map((u) => ({ id: u.id, label: u.username }))
-    const seen = new Map()
-    for (const t of allTickets ?? []) {
+    const seen = new Map(users.map((u) => [String(u.id), { id: u.id, label: u.username }]))
+    for (const t of users.length ? [] : allTickets ?? []) {
       if (t.technicien_responsable && t.technicien_nom
           && !seen.has(String(t.technicien_responsable))) {
         seen.set(String(t.technicien_responsable),
@@ -617,39 +638,65 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     >
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
+      <EnTeteDecision
+        isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
+        technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
+        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
+        peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}
+        setMotifSansFacture={setMotifSansFacture} cloturerSansFacture={cloturerSansFacture}
+      />
+
+      {/* XS-S5 — l'assistant en un écran ; le lien d'enquête préparé reste ici. */}
+      <ClotureTicket
+        key={current.id} ticket={current} cible={clotureCible} canal={canalPropose} onFermer={() => setClotureCible(null)}
+        onRefusNonFacture={(message) => {
+          // ACSV105 — refus « non facturé » : forçage dans la fiche.
+          setClotureCible(null)
+          setSaveError(message)
+          setForcerSansFacture(true)
+          set('statut', current.statut)
+        }}
+        onTermine={async () => {
+          toast.success('Ticket mis à jour')
+          await reloadAll()
+          loadHistorique()
+          // L'assistant écrit pièces, photos et compte rendu : tout est relu.
+          setRelectures((n) => n + 1)
+          if (peutGerer) { loadPieces(); loadPiecesUnifiees() }
+          if (peutLireChantiers) loadInterventions()
+          onSaved?.()
+        }}
+      />
+
+      {/* XS-B4 — hors du formulaire : la fiche équipement a le sien. */}
+      <SectionContexte
+        current={current} fields={fields} set={set} chantiers={chantiers} equipements={equipements}
+        equipScannerOpen={equipScannerOpen} setEquipScannerOpen={setEquipScannerOpen}
+        handleEquipScanned={handleEquipScanned} garantieCalculee={garantieCalculee}
+        linkedEquip={linkedEquip} finGarantie={finGarantie}
+      />
+
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
         {/* ── Infos ── */}
         <SectionTicket
           current={current} fields={fields} set={set}
-          resolvingIntervention={resolvingIntervention} statutsProposes={statutsProposes}
-          peutGerer={peutGerer} enregistree={enregistree}
-        />
-
-        {/* ── Équipement & garantie ── */}
-        <SectionEquipement
-          current={current} fields={fields} set={set} equipements={equipements}
-          equipScannerOpen={equipScannerOpen} setEquipScannerOpen={setEquipScannerOpen}
-          handleEquipScanned={handleEquipScanned} garantieCalculee={garantieCalculee}
-          linkedEquip={linkedEquip} finGarantie={finGarantie}
+          resolvingIntervention={resolvingIntervention} enregistree={enregistree}
         />
 
         {/* ── Suivi ── */}
         <SectionSuivi
-          current={current} fields={fields} set={set} technicienOptions={technicienOptions}
-          causes={causes} remedes={remedes} peutReassigner={peutReassigner}
-          peutTaguer={peutTaguer} saveError={saveError} forcerSansFacture={forcerSansFacture}
-          motifSansFacture={motifSansFacture} setMotifSansFacture={setMotifSansFacture}
-          saving={saving} cloturerSansFacture={cloturerSansFacture}
+          current={current} fields={fields} set={set} causes={causes} remedes={remedes}
+          peutTaguer={peutTaguer}
         />
       </Form>
 
       {/* ── Tags & pièces jointes ── */}
-      <section className="flex flex-col gap-3">
+      <SectionRepliee icon={Paperclip} title="Pièces jointes et étiquettes">
         {/* PACT174 — TagChipInput (FG9) enfin monté : même modèle/id que les
             pièces jointes juste en dessous. */}
         <TagChipInput model="sav.ticket" id={id} readOnly={!peutTaguer} />
-        <AttachmentsPanel key={`pj-${fusions}`} model="sav.ticket" id={id} />
-      </section>
+        <AttachmentsPanel key={`pj-${relectures}`} model="sav.ticket" id={id} />
+      </SectionRepliee>
 
       {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
       <SectionSuiviClient
@@ -660,31 +707,31 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       />
 
       {/* ── WR11/FG82 — checklist de visite de maintenance ── */}
-      <CollapsibleSection icon={ShieldCheck} title="Checklist de maintenance">
-        {peutGerer && <TicketChecklistPanel key={`ck-${fusions}`} ticketId={id} />}
-      </CollapsibleSection>
+      <SectionRepliee icon={ShieldCheck} title="Checklist de maintenance">
+        {peutGerer && <TicketChecklistPanel key={`ck-${relectures}`} ticketId={id} />}
+      </SectionRepliee>
 
       {/* ── WIR119/ZMFG6 — feuille de maintenance (worksheet) à remplir ── */}
-      <CollapsibleSection icon={FileText} title="Feuille de maintenance">
+      <SectionRepliee icon={FileText} title="Feuille de maintenance">
         {peutGerer && <TicketWorksheetPanel ticketId={id} />} {/* ADRG132 — route sav_gerer */}
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── XSAV12/21/27/28, ZSAV8/9 — actions avancées (fusion, similaires,
            triage IA, macros, prêts équipement, conversion lead, suivre). ── */}
-      <CollapsibleSection icon={Sparkles} title="Actions avancées">
+      <SectionRepliee icon={Sparkles} title="Actions avancées">
         <TicketAdvancedPanel
           ticket={current}
           onNoteInsert={insererMacro}
           onSaved={async () => {
             // ASAV59 — après une fusion : fiche, pièces, historique et liste.
             await reloadAll()
-            setFusions((n) => n + 1) // ASAV126 — remonte pièces jointes + checklist
+            setRelectures((n) => n + 1) // ASAV126
             loadPieces()
             loadPiecesUnifiees()
             loadHistorique()
             onSaved?.()
           }} />
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── Interventions (L313 — repliable) ── */}
       <SectionInterventions
@@ -713,13 +760,13 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {/* ── Instructions (WIR233/ZMFG5) — distinct de la description et du
           chatter ; enregistrée avec le reste du ticket (bouton Enregistrer
           de la fiche, même mécanisme que les autres champs `fields`). ── */}
-      <CollapsibleSection icon={FileText} title="Instructions">
+      <SectionRepliee icon={FileText} title="Instructions" resume={fields.instructions?.trim() ? 'à lire' : null}>
         <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
           <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
                     onChange={(e) => set('instructions', e.target.value)} />
           <AvisMontantReserve reponse={enregistree} champ="instructions" />
         </FormField>
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── Historique (chatter) — L313 repliable ── */}
       <SectionHistorique
@@ -742,25 +789,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         peutVentes={peutVentes} peutTaguer={peutTaguer} setAnnulerOpen={setAnnulerOpen}
         devisBusy={devisBusy} creerDevis={creerDevis} factureBusy={factureBusy}
         facturer={facturer} overrideRequis={overrideRequis}
-        telechargerRapport={telechargerRapport} saving={saving} save={save}
-      />
-
-      <DialogueCloture
-        clotureCible={clotureCible} setClotureCible={setClotureCible} current={current}
-        onRefusNonFacture={(message) => {
-          // ACSV105 — refus « non facturé » : forçage dans la fiche.
-          setClotureCible(null)
-          setSaveError(message)
-          setForcerSansFacture(true)
-          set('statut', current.statut)
-        }}
-        onTermine={async () => {
-          setClotureCible(null)
-          toast.success('Ticket mis à jour')
-          await reloadAll()
-          loadHistorique()
-          onSaved?.()
-        }}
+        telechargerRapport={telechargerRapport}
       />
 
       <DialogueAnnulation
