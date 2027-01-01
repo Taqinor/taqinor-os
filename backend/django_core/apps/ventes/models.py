@@ -9,7 +9,7 @@ from core.models import TenantModel
 # plus bas : le nom historique reste, la copie a disparu.
 from core.product_roles import ROLES_DEVIS
 # L3 lien public — champs de preuve déportés (mixins abstraits, models_preuves).
-from .models_preuves import PreuveSignatureB2B, SuiviLienPublic
+from .models_preuves import BrouillonRangeable, PreuveSignatureB2B, SuiviLienPublic
 from .exemple_devis import DevisAvecExemple, refuser_exemple
 import logging
 import secrets
@@ -35,7 +35,7 @@ __all__ = [
 # stock⇄ventes import cycles without any schema change).
 
 
-class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
+class Devis(DevisAvecExemple, BrouillonRangeable, VerrouOptimisteMixin, RechercheFTSMixin, models.Model):
     class Statut(models.TextChoices):
         BROUILLON = 'brouillon', 'Brouillon'
         ENVOYE = 'envoye', 'Envoyé'
@@ -328,8 +328,6 @@ class Devis(DevisAvecExemple, VerrouOptimisteMixin, RechercheFTSMixin, models.Mo
         max_digits=14, decimal_places=2, null=True, blank=True, editable=False)
     total_affiche_empreinte = models.CharField(
         max_length=80, blank=True, default='', editable=False)
-    # Lot 7 — vieux brouillon RANGÉ hors de la liste ; une retouche le ramène.
-    range_le = models.DateTimeField(null=True, blank=True, editable=False)
 
     # VX98 — fraîcheur : horodatage (auto_now) + dernier auteur d'une
     # modification (posé server-side dans perform_update, jamais accepté du
