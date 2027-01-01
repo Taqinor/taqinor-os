@@ -117,7 +117,17 @@ export function EnTeteDecision({
           <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
                   onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)}
                   disabled={!peutReassigner}>
-            <SelectTrigger aria-label="Technicien responsable"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Technicien responsable">
+              {/* À 375 px les tirets cèdent leur place : « Non assigné » reste entier. */}
+              <SelectValue>
+                {fields.technicien_responsable ? undefined : (
+                  <span>
+                    <span className="hidden sm:inline">— </span>Non assigné
+                    <span className="hidden sm:inline"> —</span>
+                  </span>
+                )}
+              </SelectValue>
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="__none">— Non assigné —</SelectItem>
               {technicienOptions.map((u) => (
@@ -129,20 +139,21 @@ export function EnTeteDecision({
         <ChampTournee datePosee={datePosee} value={fields.date_tournee} set={set} peutGerer={peutGerer} />
       </div>
       {peutGerer && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
           {cibleDirecte === 'resolu' && (
-            <Button type="button" variant="ghost" disabled={saving}
+            <Button type="button" variant="ghost" disabled={saving} className="px-2 sm:px-4"
                     onClick={() => cloturer('resolu', 'a_distance')}>
               Réglé à distance
             </Button>
           )}
           {cibleDirecte && (
-            <Button type="button" variant="outline" disabled={saving} onClick={() => cloturer(cibleDirecte)}>
+            <Button type="button" variant="outline" disabled={saving} className="px-3 sm:px-4" onClick={() => cloturer(cibleDirecte)}>
               {cibleDirecte === 'resolu' ? 'Résoudre' : 'Clôturer'}
             </Button>
           )}
-          <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}>
-            <Save /> Enregistrer
+          <Button data-aide="geste-traiter-ticket" type="button" className="px-3 sm:px-4" loading={saving} onClick={save}>
+            {/* À 375 px, l'icône cède sa place : les trois gestes tiennent sur une ligne. */}
+            <Save className="hidden sm:block" /> Enregistrer
           </Button>
         </div>
       )}

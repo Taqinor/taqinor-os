@@ -28,6 +28,12 @@ vi.mock('../../api/installationsApi', async () => {
   return { default: { ...kit.installationsApiVideMock().default, getInstallations: vi.fn(() => Promise.resolve({ data: [] })) } }
 })
 
+// XS-B4 — la fiche de l'équipement s'ouvre par-dessus le ticket (module réel
+// éprouvé par EquipementsPage.test.jsx).
+vi.mock('./EquipementsPage', () => ({
+  EquipementDetail: ({ equipement }) => <div>Fiche {equipement.numero_serie}</div>,
+}))
+
 import api from '../../api/axios'
 import savApi from '../../api/savApi'
 import installationsApi from '../../api/installationsApi'
@@ -380,5 +386,57 @@ describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () 
     expect(screen.getByDisplayValue('CH-1')).toHaveAttribute('readonly')
     expect(screen.queryByRole('combobox', { name: 'Chantier' })).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('TicketDetail — XS-B4 sections repliées, fil humain, équipement en un clic', () => {
+  const rendre = (ticket = baseTicket) => {
+    mockMatchMedia(true)
+    return render(
+      <Provider store={makeTicketStore({ role: 'admin', permissions: ['sav_gerer'] })}>
+        <MemoryRouter>
+          <TicketDetail ticket={ticket} onClose={() => {}} onSaved={() => {}} />
+        </MemoryRouter>
+      </Provider>,
+    )
+  }
+
+  it('les sections secondaires sont repliées, l’historique reste ouvert', () => {
+    rendre()
+    for (const titre of ['Cause et remède', 'Pièces jointes et étiquettes', 'Suivi client & SLA',
+      'Interventions', 'Pièces consommées', 'Instructions']) {
+      expect(screen.getByText(titre).closest('details')).not.toHaveAttribute('open')
+    }
+    expect(screen.getByText('Historique').closest('details')).toHaveAttribute('open')
+  })
+
+  it('les notes se lisent ; les événements automatiques attendent derrière un bouton', async () => {
+    const avant = savApi.getTicketHistorique.getMockImplementation()
+    savApi.getTicketHistorique.mockImplementation(() => Promise.resolve({ data: [
+      { id: 3, kind: 'modification', field_label: 'Priorité', old_value: 'Normale', new_value: 'Haute', created_at: '2026-07-02T10:00:00Z' },
+      { id: 2, kind: 'note', body: 'Carte à remplacer.', created_at: '2026-07-02T09:00:00Z' },
+      { id: 1, kind: 'creation', body: 'Ticket créé', created_at: '2026-07-01T10:00:00Z' },
+    ] }))
+    rendre()
+    expect(await screen.findByText('Carte à remplacer.')).toBeInTheDocument()
+    expect(screen.queryByText('Ticket créé')).not.toBeInTheDocument()
+    expect(screen.queryByText('Priorité :')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'voir 2 événements automatiques' }))
+    expect(screen.getByText('Ticket créé')).toBeInTheDocument()
+    expect(screen.getByText('Priorité :')).toBeInTheDocument()
+    savApi.getTicketHistorique.mockImplementation(avant)
+  })
+
+  it('client, chantier, équipement et garantie précèdent le reste ; la fiche équipement s’ouvre en un clic', async () => {
+    savApi.getEquipement = vi.fn(() => Promise.resolve({ data: { id: 7, numero_serie: 'SN-4471' } }))
+    rendre({ ...baseTicket, client_nom: 'Alaoui', equipement: 7 })
+    const contexte = screen.getByRole('region', { name: 'Client et équipement' })
+    expect(within(contexte).getByText('Alaoui')).toBeInTheDocument()
+    expect(within(contexte).getByText(/Sous garantie :/)).toBeInTheDocument()
+    expect(contexte.compareDocumentPosition(screen.getByText('Ouvert le'))
+      & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.click(within(contexte).getByRole('button', { name: /Fiche de l’équipement/ }))
+    expect(await screen.findByText('Fiche SN-4471')).toBeInTheDocument()
+    expect(savApi.getEquipement).toHaveBeenCalledWith(7)
   })
 })

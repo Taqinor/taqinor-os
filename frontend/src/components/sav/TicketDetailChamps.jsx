@@ -1,7 +1,8 @@
-// Fiche ticket — les sections du formulaire principal (bouton « Enregistrer »,
-// dans l'en-tête de décision : TicketDetailDecision.jsx).
+// Fiche ticket — le contexte (client, chantier, équipement) puis les sections
+// du formulaire principal (bouton « Enregistrer », dans l'en-tête de décision :
+// TicketDetailDecision.jsx).
 import {
-  ExternalLink, ScanLine,
+  ClipboardList, ExternalLink, ScanLine,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 // EZ15 — dictée INLINE navigateur, surface BUREAU.
@@ -26,6 +27,8 @@ import {
 } from '../../pages/sav/ticketsLogique'
 import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from '../../pages/sav/SavCommun'
 import { GarantieIndicator } from './TicketBadges'
+import { FicheEquipement } from './FicheEquipement'
+import { SectionRepliee } from './SectionRepliee'
 
 /**
  * XS-F4 — le chantier du ticket, borné aux chantiers de son client. Sans liste
@@ -78,20 +81,10 @@ function ChampChantier({ current, fields, set, chantiers }) {
 
 /** Infos du ticket. */
 export function SectionTicket({
-  current, fields, set, chantiers, resolvingIntervention, enregistree,
+  current, fields, set, resolvingIntervention, enregistree,
 }) {
   return (
     <FormSection title="Ticket">
-      <FormField label="Client">
-        <div className="flex items-center gap-2">
-          <Input value={current.client_nom ?? '—'} readOnly />
-          {telHref(current.client_telephone) && (
-            <a href={telHref(current.client_telephone)} title="Appeler"
-               className="link-blue whitespace-nowrap">☎ {current.client_telephone}</a>
-          )}
-        </div>
-      </FormField>
-      <ChampChantier current={current} fields={fields} set={set} chantiers={chantiers} />
       {/* VX216(b) — YSERV2 avance automatiquement un ticket vers RESOLU
           quand son intervention liée se termine, mais jusqu'ici le
           ticket ne montrait jamais QUELLE intervention l'a résolu.
@@ -142,40 +135,57 @@ export function SectionTicket({
   )
 }
 
-/** Équipement concerné et garantie. */
-export function SectionEquipement({
-  current, fields, set, equipements, equipScannerOpen, setEquipScannerOpen, handleEquipScanned,
-  garantieCalculee, linkedEquip, finGarantie,
+/** XS-B4 — client, chantier, équipement et garantie, juste sous la décision. */
+export function SectionContexte({
+  current, fields, set, chantiers, equipements, equipScannerOpen, setEquipScannerOpen,
+  handleEquipScanned, garantieCalculee, linkedEquip, finGarantie,
 }) {
+  const tel = telHref(current.client_telephone)
   return (
-    <FormSection title="Équipement concerné"
-                 description="La garantie effective est calculée automatiquement à partir de l'équipement lié.">
-      <FormField label="Équipement (du chantier)" fullWidth>
-        <div className="flex items-center gap-2">
-          <Select value={fields.equipement ? String(fields.equipement) : '__none'}
-                  onValueChange={(v) => set('equipement', v === '__none' ? '' : v)}>
-            <SelectTrigger className="flex-1"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__none">— Aucun (garantie manuelle) —</SelectItem>
-              <OptionsEquipement equipements={equipements} />
-            </SelectContent>
-          </Select>
-          {/* NTMOB15 — scan QR/n° de série au lieu d'une recherche manuelle. */}
-          <Button type="button" variant="outline" size="sm"
-                  onClick={() => setEquipScannerOpen(true)}>
-            <ScanLine /> Scanner
-          </Button>
-        </div>
-      </FormField>
+    <section aria-label="Client et équipement" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="font-display text-base font-semibold">{current.client_nom ?? '—'}</span>
+        {tel && (
+          <a href={tel} title="Appeler" className="link-blue whitespace-nowrap text-sm">
+            ☎ {current.client_telephone}
+          </a>
+        )}
+      </div>
+      <div className="grid items-start gap-3 sm:grid-cols-2">
+        <ChampChantier current={current} fields={fields} set={set} chantiers={chantiers} />
+        <FormField label="Équipement (du chantier)">
+          <div className="flex items-center gap-2">
+            <Select value={fields.equipement ? String(fields.equipement) : '__none'}
+                    onValueChange={(v) => set('equipement', v === '__none' ? '' : v)}>
+              <SelectTrigger className="min-w-0 flex-1" aria-label="Équipement (du chantier)">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">— Aucun —</SelectItem>
+                <OptionsEquipement equipements={equipements} />
+              </SelectContent>
+            </Select>
+            {/* NTMOB15 — scan QR/n° de série au lieu d'une recherche manuelle. */}
+            <Button type="button" variant="outline" size="sm" title="Scanner" aria-label="Scanner"
+                    onClick={() => setEquipScannerOpen(true)}>
+              <ScanLine />
+            </Button>
+          </div>
+        </FormField>
+      </div>
       {equipScannerOpen && (
         <ScannerQrPleinEcran onDetected={handleEquipScanned} onClose={() => setEquipScannerOpen(false)} />
       )}
-      <FormField
-        label={fields.equipement
-          ? 'Sous garantie (calculée — verrouillée)'
-          : 'Sous garantie (si aucun équipement)'}
-        fullWidth
-      >
+      <div className="flex flex-wrap items-center gap-2">
+        <GarantieIndicator value={current.sous_garantie_effectif} display={current.sous_garantie_effectif_display} />
+        {linkedEquip && !finGarantie && (
+          <span className="text-xs text-muted-foreground">Garantie de l&apos;équipement non renseignée.</span>
+        )}
+        {current.equipement && <FicheEquipement key={current.equipement} id={current.equipement} />}
+      </div>
+      <FormField label={fields.equipement
+        ? 'Sous garantie (calculée — verrouillée)'
+        : 'Sous garantie (si aucun équipement)'}>
         <Select
           value={fields.equipement ? (garantieCalculee || fields.sous_garantie) : fields.sous_garantie}
           onValueChange={(v) => set('sous_garantie', v)}
@@ -187,23 +197,7 @@ export function SectionEquipement({
           </SelectContent>
         </Select>
       </FormField>
-      <div className="sm:col-span-2 flex flex-wrap items-center gap-2">
-        <GarantieIndicator value={current.sous_garantie_effectif} display={current.sous_garantie_effectif_display} />
-        {linkedEquip && (
-          <span className="text-xs text-muted-foreground">
-            {finGarantie
-              ? `Fin de garantie de l'équipement : ${formatDateFR(finGarantie)} — calculée automatiquement.`
-              : "Garantie de l'équipement non renseignée."}
-          </span>
-        )}
-        {current.equipement && (
-          // L312 — lien vers la page des équipements (parc).
-          <Button asChild variant="ghost" size="sm" title="Ouvrir le parc d'équipements">
-            <Link to="/equipements"><ExternalLink /> Équipement</Link>
-          </Button>
-        )}
-      </div>
-    </FormSection>
+    </section>
   )
 }
 
@@ -212,7 +206,9 @@ export function SectionSuivi({
   current, fields, set, causes, remedes, peutTaguer,
 }) {
   return (
-    <FormSection title="Suivi">
+    <SectionRepliee icon={ClipboardList} title="Cause et remède"
+                    resume={fields.cause || fields.remede ? null : 'à remplir'}>
+    <FormSection>
       <FormField label="Cause">
         <Select value={fields.cause || '__none'}
                 onValueChange={(v) => set('cause', v === '__none' ? '' : v)}>
@@ -244,5 +240,6 @@ export function SectionSuivi({
         </p>
       )}
     </FormSection>
+    </SectionRepliee>
   )
 }

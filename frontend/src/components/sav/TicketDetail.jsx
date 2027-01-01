@@ -5,6 +5,7 @@ import {
   AlertTriangle, FileText,
   Sparkles,
   ShieldCheck,
+  Paperclip,
 } from 'lucide-react'
 import { useConfirm } from '../../providers/confirm-context'
 import { updateTicket } from '../../features/sav/store/ticketsSlice'
@@ -44,14 +45,15 @@ import {
 import useChampsFiche from '../../pages/sav/useChampsFiche'
 import { techniciensPossibles } from './techniciens'
 import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
-import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
+import { AvisMontantReserve } from '../../pages/sav/SavCommun'
+import { SectionRepliee } from './SectionRepliee'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
 import { EnTeteDecision } from './TicketDetailDecision'
-import { SectionEquipement, SectionSuivi, SectionTicket } from './TicketDetailChamps'
+import { SectionContexte, SectionSuivi, SectionTicket } from './TicketDetailChamps'
 import { SectionPiecesConsommees, SectionPiecesUnifiees } from './TicketDetailPieces'
 
 // ASAV51 — catalogue lu EN ENTIER (toutes les pages DRF), jamais la page 1 :
@@ -666,19 +668,19 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         }}
       />
 
+      {/* XS-B4 — hors du formulaire : la fiche équipement a le sien. */}
+      <SectionContexte
+        current={current} fields={fields} set={set} chantiers={chantiers} equipements={equipements}
+        equipScannerOpen={equipScannerOpen} setEquipScannerOpen={setEquipScannerOpen}
+        handleEquipScanned={handleEquipScanned} garantieCalculee={garantieCalculee}
+        linkedEquip={linkedEquip} finGarantie={finGarantie}
+      />
+
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
         {/* ── Infos ── */}
         <SectionTicket
-          current={current} fields={fields} set={set} chantiers={chantiers}
+          current={current} fields={fields} set={set}
           resolvingIntervention={resolvingIntervention} enregistree={enregistree}
-        />
-
-        {/* ── Équipement & garantie ── */}
-        <SectionEquipement
-          current={current} fields={fields} set={set} equipements={equipements}
-          equipScannerOpen={equipScannerOpen} setEquipScannerOpen={setEquipScannerOpen}
-          handleEquipScanned={handleEquipScanned} garantieCalculee={garantieCalculee}
-          linkedEquip={linkedEquip} finGarantie={finGarantie}
         />
 
         {/* ── Suivi ── */}
@@ -689,12 +691,12 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       </Form>
 
       {/* ── Tags & pièces jointes ── */}
-      <section className="flex flex-col gap-3">
+      <SectionRepliee icon={Paperclip} title="Pièces jointes et étiquettes">
         {/* PACT174 — TagChipInput (FG9) enfin monté : même modèle/id que les
             pièces jointes juste en dessous. */}
         <TagChipInput model="sav.ticket" id={id} readOnly={!peutTaguer} />
         <AttachmentsPanel key={`pj-${relectures}`} model="sav.ticket" id={id} />
-      </section>
+      </SectionRepliee>
 
       {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
       <SectionSuiviClient
@@ -705,18 +707,18 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       />
 
       {/* ── WR11/FG82 — checklist de visite de maintenance ── */}
-      <CollapsibleSection icon={ShieldCheck} title="Checklist de maintenance">
+      <SectionRepliee icon={ShieldCheck} title="Checklist de maintenance">
         {peutGerer && <TicketChecklistPanel key={`ck-${relectures}`} ticketId={id} />}
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── WIR119/ZMFG6 — feuille de maintenance (worksheet) à remplir ── */}
-      <CollapsibleSection icon={FileText} title="Feuille de maintenance">
+      <SectionRepliee icon={FileText} title="Feuille de maintenance">
         {peutGerer && <TicketWorksheetPanel ticketId={id} />} {/* ADRG132 — route sav_gerer */}
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── XSAV12/21/27/28, ZSAV8/9 — actions avancées (fusion, similaires,
            triage IA, macros, prêts équipement, conversion lead, suivre). ── */}
-      <CollapsibleSection icon={Sparkles} title="Actions avancées">
+      <SectionRepliee icon={Sparkles} title="Actions avancées">
         <TicketAdvancedPanel
           ticket={current}
           onNoteInsert={insererMacro}
@@ -729,7 +731,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
             loadHistorique()
             onSaved?.()
           }} />
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── Interventions (L313 — repliable) ── */}
       <SectionInterventions
@@ -758,13 +760,13 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {/* ── Instructions (WIR233/ZMFG5) — distinct de la description et du
           chatter ; enregistrée avec le reste du ticket (bouton Enregistrer
           de la fiche, même mécanisme que les autres champs `fields`). ── */}
-      <CollapsibleSection icon={FileText} title="Instructions">
+      <SectionRepliee icon={FileText} title="Instructions" resume={fields.instructions?.trim() ? 'à lire' : null}>
         <FormField label="Instructions d'intervention" htmlFor="ticket-instructions">
           <Textarea id="ticket-instructions" rows={4} value={fields.instructions}
                     onChange={(e) => set('instructions', e.target.value)} />
           <AvisMontantReserve reponse={enregistree} champ="instructions" />
         </FormField>
-      </CollapsibleSection>
+      </SectionRepliee>
 
       {/* ── Historique (chatter) — L313 repliable ── */}
       <SectionHistorique

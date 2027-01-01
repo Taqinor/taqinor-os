@@ -1,4 +1,5 @@
 // Fiche ticket — suivi client, interventions et historique.
+import { useState } from 'react'
 import {
   Plus, StickyNote, Sparkles, Pencil, Wrench, History, Clock,
   Zap,
@@ -24,7 +25,7 @@ import {
 import {
   formatDateFR,
 } from '../../pages/sav/ticketsLogique'
-import { CollapsibleSection } from '../../pages/sav/SavCommun'
+import { SectionRepliee } from './SectionRepliee'
 
 /** WR11/FG81+FG86 — SLA première réponse et suivi client. */
 export function SectionSuiviClient({
@@ -32,7 +33,8 @@ export function SectionSuiviClient({
   mettreEnAttenteClient,
 }) {
   return (
-    <CollapsibleSection icon={Clock} title="Suivi client & SLA">
+    <SectionRepliee icon={Clock} title="Suivi client & SLA"
+                    resume={current.en_attente_client ? 'en attente client' : null}>
       <TicketSuiviClientPanel
         ticket={current}
         onUpdated={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}
@@ -49,7 +51,7 @@ export function SectionSuiviClient({
           </Button>
         ) : null}
       </div>
-    </CollapsibleSection>
+    </SectionRepliee>
   )
 }
 
@@ -59,7 +61,7 @@ export function SectionInterventions({
   addIntervention,
 }) {
   return (
-    <CollapsibleSection icon={Wrench} title="Interventions">
+    <SectionRepliee icon={Wrench} title="Interventions" resume={interventions.length || null}>
       {/* WIR29 — création one-click depuis le ticket ; formulaire manuel conservé en option ci-dessous. */}
       {peutGerer && <div>
         <Button type="button" variant="outline" size="sm"
@@ -111,16 +113,21 @@ export function SectionInterventions({
           <Plus /> Ajouter une intervention
         </Button>
       </div>}
-    </CollapsibleSection>
+    </SectionRepliee>
   )
 }
 
-/** Historique (chatter) — L313 repliable. */
+/** Historique (chatter) : les notes se lisent, les événements automatiques
+    (création, modifications) attendent derrière un bouton (XS-B4). */
 export function SectionHistorique({
   ticket, historique, noteBody, setNoteBody, postNote, peutGerer,
 }) {
+  const [toutVoir, setToutVoir] = useState(false)
+  const notes = historique.filter((a) => a.kind === 'note')
+  const autos = historique.length - notes.length
+  const visibles = toutVoir ? historique : notes
   return (
-    <CollapsibleSection icon={History} title="Historique">
+    <SectionRepliee icon={History} title="Historique" ouverte>
       {/* WIR19 — traçabilité AuditLog de CE ticket, ouverte au propriétaire
           même sans la permission Journal globale. */}
       <div>
@@ -138,7 +145,7 @@ export function SectionHistorique({
       </div>
       <div className="flex flex-col gap-2">
         {historique.length === 0 && <p className="text-sm text-muted-foreground">Aucune activité pour le moment.</p>}
-        {historique.map((a) => (
+        {visibles.map((a) => (
           <div key={a.id} className="rounded-lg border border-border bg-card p-2.5 text-sm">
             {a.kind === 'note' && (
               <span className="flex items-start gap-1.5">
@@ -163,6 +170,13 @@ export function SectionHistorique({
           </div>
         ))}
       </div>
-    </CollapsibleSection>
+      {autos > 0 && (
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setToutVoir((v) => !v)}>
+            {toutVoir ? 'masquer' : 'voir'} {autos} {autos > 1 ? 'événements automatiques' : 'événement automatique'}
+          </Button>
+        </div>
+      )}
+    </SectionRepliee>
   )
 }
