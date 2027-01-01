@@ -360,6 +360,9 @@ function ApprobationsFileTab() {
   // A9 — la table reste montée pendant une relecture : on peut donc décider à
   // nouveau avant la réponse. Seule la DERNIÈRE lecture lancée s'applique.
   const derniereLecture = useRef(0)
+  // Filtres du moment : les boutons des lignes sont mémorisés et garderaient
+  // sinon ceux d'avant le dernier changement de filtre.
+  const filtresCourants = useRef(params)
   // Sélection de la table (elle survit à la relecture), relevée à chaque rendu.
   const selection = useRef({ keys: [], clear: null })
 
@@ -369,7 +372,7 @@ function ApprobationsFileTab() {
     setLoading(true)
     const lecture = ++derniereLecture.current
     const aJour = () => lecture === derniereLecture.current
-    return fetchApprobations(params)
+    return fetchApprobations(filtresCourants.current)
       .then((data) => {
         if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
       })
@@ -384,6 +387,7 @@ function ApprobationsFileTab() {
   // `.catch`/`.finally`, jamais dans le corps de l'effet.
   useEffect(() => {
     let active = true
+    filtresCourants.current = params
     const lecture = ++derniereLecture.current
     const aJour = () => active && lecture === derniereLecture.current
     fetchApprobations(params)

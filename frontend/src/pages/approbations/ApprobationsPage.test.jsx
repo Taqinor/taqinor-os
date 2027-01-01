@@ -449,6 +449,19 @@ describe('ApprobationsPage — A9 la file se relit sans démonter la table', () 
     expect(screen.getAllByText('Réquisition R-008').length).toBeGreaterThan(0)
   })
 
+  it('après un changement de filtre, la relecture qui suit « Approuver » garde ce filtre', async () => {
+    renderPage(<ApprobationsPage />)
+    await screen.findAllByText('Règle X')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrer par priorité' }),
+      { target: { value: 'urgente' } })
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenLastCalledWith({ priorite: 'urgente' }))
+    const avant = reportingApi.approbationsEnAttente.mock.calls.length
+    await approuver('automation-1')
+    await waitFor(() => expect(reportingApi.approbationsEnAttente.mock.calls.length).toBe(avant + 1))
+    expect(reportingApi.approbationsEnAttente).toHaveBeenLastCalledWith({ priorite: 'urgente' })
+  })
+
   it('une ligne cochée puis décidée à l’unité ne reste pas comptée dans la sélection', async () => {
     renderPage(<ApprobationsPage />)
     await screen.findAllByText('Règle X')
