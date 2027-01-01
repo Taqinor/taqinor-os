@@ -39,7 +39,7 @@ import { etapeTerrain } from '../visites/visiteHelpers'
 import useInstalledApps from '../../lib/apps/useInstalledApps'
 import {
   readPinned, writePinned, readRecent, pushRecent, readOrder, writeOrder, applyOrder,
-  resumeTarget, readLastApp,
+  resumeTarget, readLastApp, adopterCompte,
 } from '../../lib/apps/appPrefs'
 // ODY29 — préférence « à l'ouverture d'une app » (proposer / toujours
 // reprendre / toujours le cockpit), rangée avec les autres réglages VX46.
@@ -263,6 +263,9 @@ export default function HomeMenu() {
   const tactile = useIsMobile()
   // ODY29 — la mémoire de reprise est propre à l'utilisateur ET à la session.
   const userId = useSelector((s) => s.auth.user?.id)
+  // Poste partagé — les listes de CE compte, avant leur première lecture ci-dessous.
+  const utilisateur = useSelector((s) => s.auth.user)
+  useState(() => adopterCompte(utilisateur))
   // Lues UNE fois au montage : la grille est justement l'écran où l'on revient
   // APRÈS avoir quitté une app, donc l'état du stockage y est déjà à jour.
   const [reprisePref] = useState(getAppResumePref)

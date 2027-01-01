@@ -307,6 +307,17 @@ describe('resolveLandingFromAuth (E8) — jamais une page interdite', () => {
     localStorage.setItem('taqinor.lastModule', 'admin-only-app')
     expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/apps')
   })
+
+  it('poste partagé : le « dernier module » d’un compte n’est pas suivi par le suivant', () => {
+    setLandingModule(LANDING_LAST_MODULE)
+    const amal = { role: 'normal', user: { username: 'amal' } }
+    const brahim = { role: 'normal', user: { username: 'brahim' } }
+    expect(resolveLandingFromAuth(amal)).toBe('/apps')
+    localStorage.setItem('taqinor.lastModule', 'stock')
+    expect(resolveLandingFromAuth(amal)).toBe('/stock/produits')
+    expect(resolveLandingFromAuth(brahim)).toBe('/apps')
+    expect(resolveLandingFromAuth(amal)).toBe('/stock/produits')
+  })
 })
 
 describe('La grille des VRAIS moduleConfigs (E9) — mêmes tuiles, même ordre', () => {

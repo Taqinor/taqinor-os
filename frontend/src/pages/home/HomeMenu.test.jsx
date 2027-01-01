@@ -470,6 +470,68 @@ describe('ODY29 — reprise par app', () => {
   })
 })
 
+// ── Poste partagé — les listes suivent le compte, pas le navigateur ─────────
+describe('Poste partagé — favoris, récents et ordre propres à chaque compte', () => {
+  const amal = { user: { id: 7, username: 'amal' } }
+  const brahim = { user: { id: 8, username: 'brahim' } }
+  const titres = () => screen.queryAllByRole('heading', { level: 3 }).map((n) => n.textContent)
+  const ordreAffiche = () => screen.getAllByRole('listitem').map((n) => n.getAttribute('data-app'))
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    _resetBadgeCache()
+  })
+
+  it('le compte suivant ne voit rien du précédent, qui retrouve tout en revenant', () => {
+    renderHome(amal).unmount()
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    window.localStorage.setItem(RECENT_KEY, '["ventes"]')
+    window.localStorage.setItem(ORDER_KEY, '["rh","ventes","crm"]')
+    window.sessionStorage.setItem(LAST_APP_KEY, 'ventes')
+
+    const vueBrahim = renderHome(brahim)
+    expect(titres()).not.toContain('Favoris')
+    expect(titres()).not.toContain('Récents')
+    expect(ordreAffiche()).toEqual(['crm', 'ventes', 'rh'])
+    expect(window.sessionStorage.getItem(LAST_APP_KEY)).toBeNull()
+    vueBrahim.unmount()
+
+    renderHome(amal)
+    expect(titres()).toEqual(['Favoris', 'Récents', 'Toutes les applications'])
+    expect(ordreAffiche()).toEqual(['rh', 'ventes', 'crm'])
+  })
+
+  it('première fois sans propriétaire : le compte présent garde les listes', () => {
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    renderHome(amal)
+    expect(titres()).toContain('Favoris')
+  })
+
+  it('les surfaces déjà montées (barre latérale, lanceur) sont prévenues', async () => {
+    renderHome(amal).unmount()
+    const prevenu = vi.fn()
+    window.addEventListener('taqinor:pinned-changed', prevenu)
+    window.addEventListener('taqinor:apps-order-changed', prevenu)
+    renderHome(brahim)
+    await waitFor(() => expect(prevenu).toHaveBeenCalledTimes(2))
+    window.removeEventListener('taqinor:pinned-changed', prevenu)
+    window.removeEventListener('taqinor:apps-order-changed', prevenu)
+  })
+
+  it('même compte : aucune écriture', () => {
+    window.localStorage.setItem(PINNED_KEY, '["rh"]')
+    renderHome(amal).unmount()
+    const ecrire = vi.spyOn(Storage.prototype, 'setItem')
+    const retirer = vi.spyOn(Storage.prototype, 'removeItem')
+    renderHome(amal)
+    expect(ecrire).not.toHaveBeenCalled()
+    expect(retirer).not.toHaveBeenCalled()
+    ecrire.mockRestore()
+    retirer.mockRestore()
+  })
+})
+
 // ── ODY32 — le focus fait l'aller-retour ────────────────────────────────────
 describe('ODY32 — retour de focus sur la tuile d’origine', () => {
   const champ = () => screen.getByRole('searchbox', { name: /Rechercher une application/ })
