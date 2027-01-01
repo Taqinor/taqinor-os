@@ -2,11 +2,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   render, screen, cleanup, within, fireEvent, waitFor, act,
 } from '@testing-library/react'
-import { readFileSync } from 'node:fs'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
 
-/* L5 CRM fiche — le dessin du fil du lead (L5F-262). */
+/* L5 CRM fiche — le dessin du fil du lead (L5F-262). Sa forme (colonnes, tailles, couleurs, sens
+   du texte) se mesure dans le navigateur : e2e/fiche-forme.spec.js. */
 
 vi.mock('../../../api/axios', () => ({
   default: { get: vi.fn(() => Promise.resolve({ data: [] })), post: vi.fn(() => Promise.resolve({ data: {} })) },
@@ -94,13 +94,6 @@ describe('L5F-262 — le dessin du fil', () => {
     expect(screen.getByRole('link', { name: /toit\.png/ })).toHaveAttribute('href', '/x/toit.png')
     expect(lignes()[0].textContent).toContain('en masse')
   })
-
-  it('la feuille pose la colonne de date, la ligne de temps fine et aucune couleur en dur', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
-    expect(css).toMatch(/grid-template-columns: 44px 28px minmax\(0, 1fr\)/)
-    expect(css).toMatch(/\.lw-fil__ev::before[^}]*width: 2px/)
-    expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|\bwhite\b(?!-)|\bblack\b/i)
-  })
 })
 
 const a = (id, extra) => ({
@@ -171,12 +164,6 @@ describe('L5F-222 — quatre filtres, « Échanges » par défaut, l’automatiq
     expect([...document.querySelectorAll('.lw-fil__puce')].map((p) => p.textContent))
       .toEqual(['Échanges', 'Notes', 'Appels', 'Tout le détail'])
   })
-
-  it('les puces tiennent la cible au doigt', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
-    expect(css).toMatch(/\.lw-fil__puce \{[^}]*min-height: 32px/)
-    expect(css).toMatch(/max-width: 767px[\s\S]*\.lw-fil__puce[^}]*min-height: var\(--cible\)/)
-  })
 })
 
 const bloc = () => document.querySelector('.lw-fil__epingle')
@@ -222,11 +209,6 @@ describe('L5F-223 — la note épinglée, sinon la dernière note, en haut du fi
     expect(bloc().textContent).not.toContain('Note')
     expect(within(bloc()).getByRole('button', { name: 'Désépingler cette note' })).toBeInTheDocument()
   })
-
-  it('la feuille pose le bloc sur le fond « à surveiller »', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
-    expect(css).toMatch(/\.lw-fil__epingle \{[^}]*background: var\(--surveiller-fond\)/)
-  })
 })
 
 describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
@@ -257,14 +239,6 @@ describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
   it('un texte français n’est pas découpé', () => {
     monter([a(3, { kind: 'note', body: 'Rappeler au 06 00 11 22 33' })])
     expect(lignes()[0].querySelector('[dir="ltr"]')).toBeNull()
-  })
-
-  it('la feuille suit le sens du texte (droite pour l’arabe) et garde les retours à la ligne', () => {
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
-    const regle = css.match(/\.lw-fil__texte \{([^}]*)\}/)?.[1] ?? ''
-    expect(regle).toContain('text-align: start')
-    expect(regle).toContain('unicode-bidi: plaintext')
-    expect(regle).toContain('white-space: pre-wrap')
   })
 })
 
