@@ -91,6 +91,14 @@ class SaisieManuelleTests(_Base):
         # Aucune case cochée : on ne fabrique pas un consentement.
         self.assertFalse(entree.granted)
 
+    def test_un_telephone_en_nombre_porte_l_opposition(self):
+        """ASTK349 — un fichier donne le téléphone en nombre : l'opposition
+        s'inscrit sous ce numéro, comme la fiche l'écrit."""
+        lead = Lead.objects.create(company=self.company, nom='Nombre', telephone=612345678)
+        self.assertIsNotNone(leads_consentement._ecrire_registre_contact(
+            lead, granted=False, source='opposition'))
+        self.assertEqual(len(self._entrees('612345678')), len(leads_consentement.FINALITES_CONTACT))
+
     def test_le_lead_est_cree_meme_si_le_registre_echoue(self):
         """Un registre en panne ne fait jamais perdre une demande client.
 

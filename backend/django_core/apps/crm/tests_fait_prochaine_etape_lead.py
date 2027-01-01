@@ -7,8 +7,8 @@ ailleurs : « Visite acceptée » sur un appel de prise de contact pose
 « Planifier la visite technique convenue » (cadence du suivi de proposition),
 « Client joint » pose « Préparer et envoyer le devis » (cadence générique).
 La réponse annonçait « rien » alors qu'une étape du jour attendait — l'écran
-se taisait. Elle lit désormais la MÊME prochaine étape que
-``Lead.relance_date`` (``services._prochaine_touche_a_faire``).
+se taisait. Elle lit désormais, toutes cadences confondues, la prochaine étape
+À VENIR de la fiche (D-SUIVI-27, ``cadence_plan.prochaine_touche_annoncee``).
 
 Horloge FIXE : mercredi 23/09/2026, 10 h à Casablanca.
 """
@@ -22,7 +22,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import cadence_config
+from apps.crm import cadence_config, cadence_plan
 from apps.crm import horaires, stages, cadence_reperes
 from apps.crm.models import Lead, RelanceEtape
 from apps.parametres.models import CompanyProfile
@@ -92,3 +92,35 @@ class ProchaineEtapeDuLeadTests(TestCase):
             libelle=cadence_reperes.FILET_JOINT_LIBELLE, statut=A_FAIRE)
         self.assertEqual(resp.data['prochaine_touche']['due_date'],
                          devis.due_date.isoformat())
+
+    def test_une_vieille_etape_en_retard_ne_s_annonce_pas(self):
+        """D-SUIVI-27 — la réponse annonce la prochaine étape À VENIR ; s'il ne
+        reste que du retard, la plus ancienne."""
+        hier = GEL - datetime.timedelta(days=6)
+        vieille = RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='apres_devis',
+            ordre=1, canal=RelanceEtape.Canal.APPEL, libelle='Vieille étape',
+            due_at=hier, due_date=hier.date(), cadence_depart=hier)
+        demain = GEL + datetime.timedelta(days=1)
+        suite = RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='apres_devis',
+            ordre=2, canal=RelanceEtape.Canal.APPEL, libelle='Suite',
+            due_at=demain, due_date=demain.date(), cadence_depart=hier)
+        corps = {'rappel_le': (GEL.date() + datetime.timedelta(days=5)
+                               ).isoformat(), 'note': 'Essai'}
+
+        def annoncee():
+            resp = self.api.post(
+                f'/api/django/crm/relance-etapes/{self.appel.pk}/reporter/',
+                corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+            return resp.data['prochaine_touche']['libelle']
+
+        self.assertEqual(annoncee(), suite.libelle)
+        RelanceEtape.objects.filter(pk=suite.pk).delete()
+        self.assertEqual(
+            cadence_plan.prochaine_touche_annoncee(self.lead).pk,
+            self.appel.pk)
+        RelanceEtape.objects.filter(pk=self.appel.pk).delete()
+        self.assertEqual(
+            cadence_plan.prochaine_touche_annoncee(self.lead).pk, vieille.pk)

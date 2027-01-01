@@ -20,12 +20,74 @@
   ]
  },
  {
+  "action": "absence_retirer",
+  "methode": "DELETE",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
+   }
+  ]
+ },
+ {
+  "action": "absences",
+  "methode": "GET",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_voir"
+   }
+  ]
+ },
+ {
+  "action": "absences",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
+   }
+  ]
+ },
+ {
+  "action": "absences_apercu",
+  "methode": "GET",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_voir"
+   }
+  ]
+ },
+ {
   "action": "annuler",
   "methode": "POST",
   "permissions": [
    {
     "attrs": {},
     "classe": "IsResponsableOrAdmin"
+   }
+  ]
+ },
+ {
+  "action": "annuler_report",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },

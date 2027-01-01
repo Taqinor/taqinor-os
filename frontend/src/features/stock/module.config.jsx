@@ -201,7 +201,7 @@ const config = {
     // Même écran, adresse stable des outils rangés sous « Plus » (`?ouvrir=import`, `archives`, `valeur`…).
     { path: '/stock/catalogue', component: StockList, plein: 'bureau' },
     { path: '/stock/plus', component: PlusStock, plein: true },
-    { path: '/stock/mouvements', component: EcranMouvements, plein: 'bureau' },
+    { path: '/stock/mouvements', component: EcranMouvements, plein: true },
     // Le journal d'avant (transferts, groupé par article ou par mois), ouvert depuis Mouvements.
     { path: '/stock/mouvements/detail', component: MouvementsPage, plein: 'bureau' },
     { path: '/stock/categories', component: CategoriesStock, plein: 'bureau' },

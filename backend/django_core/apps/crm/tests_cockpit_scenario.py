@@ -12,10 +12,10 @@ base, sans une ligne du module mesuré).
 Les dossiers (chacun son cas de la vie réelle) : des réguliers traités le jour même ; une
 étape rattrapée le lendemain ; une étape sautée ; une étape reportée deux fois ; des retards
 de plusieurs jours ; une tâche « préparer le devis » laissée en attente (et une autre posée
-la veille, pas encore « en attente ») ; une cadence arrêtée à la main (dossier sans prochaine
-étape) ; un lead jamais contacté ; un devis envoyé puis accepté ; une visite planifiée ; une
-deuxième commerciale en congé déclaré (une étape rattrapée au retour : excusée ; une autre
-laissée ouverte : en retard à partir du retour seulement).
+la veille, pas encore « en attente ») ; une cadence arrêtée à la main, comme avant L5S-050
+(dossier sans prochaine étape) ; un lead jamais contacté ; un devis envoyé puis accepté ;
+une visite planifiée ; une deuxième commerciale en congé déclaré (une étape rattrapée au
+retour : excusée ; une autre laissée ouverte : en retard à partir du retour seulement).
 
 COMMENT LE RELANCER. La CI le joue à chaque merge (job ``backend-tests``). En local :
 ``manage.py test apps.crm.tests_cockpit_scenario --keepdb`` (base de test migrée). Un échec
@@ -27,6 +27,7 @@ mercredi 21/10/2026 14 h ; lundi 12/10/2026 est férié pour la société du tes
 import datetime
 
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm import horaires
@@ -232,6 +233,15 @@ class ControleDuSuiviScenarioTests(ParcoursBase):
         if self.jour == self.J(2):
             if self.ouvertes(lead):
                 self.arreter(lead)
+                # L5S-050 — l'arrêt à la main laisse « Décider la suite ». Le
+                # dossier SANS étape que le contrôle doit trouver est donc une
+                # fiche arrêtée AVANT cette règle : aucun geste n'y mène plus.
+                self.assertEqual([etape.cle for etape in self.ouvertes(lead)],
+                                 ['decider_suite'], self.msg('suite après arrêt', lead))
+                lead.relance_etapes.filter(
+                    statut=RelanceEtape.Statut.A_FAIRE).update(
+                        statut=RelanceEtape.Statut.ANNULEE, traite_le=timezone.now(),
+                        note='Scénario — fiche arrêtée avant L5S-050')
         elif self.jour < self.J(2):
             self.traiter_dues(lead)
 
