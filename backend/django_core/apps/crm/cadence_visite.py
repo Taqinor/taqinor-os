@@ -190,7 +190,7 @@ AVERTISSEMENT_VISITE_SANS_DEVIS = (
 #: CAD123 × CAD122 — l'effet de bord juridique, rappelé à côté : un bon de
 #: commande signé pendant la visite, chez le client, est un démarchage à
 #: domicile (loi 31-08, art. 45) ; les mentions viennent de la décision
-#: CAD122 (`docs/crm/messages_meryem.md`), rien n'est ajouté.
+#: CAD122 (le catalogue des messages), rien n'est ajouté.
 RAPPEL_JURIDIQUE_VISITE_DOMICILE = (
     'Si le bon de commande se signe pendant la visite, chez le client : '
     'démarchage à domicile (loi 31-08, art. 45) — cocher « signé au '

@@ -407,6 +407,22 @@
  },
  {
   "actions_map": {
+   "post": "poser_suite"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/relance/poser-suite/$",
+  "nom": "lead-poser-suite",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "poser_suite"
+  },
+  "motif": "^leads/(?P<pk>[^/.]+)/relance/poser-suite\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "lead-poser-suite",
+  "vue": "LeadViewSet"
+ },
+ {
+  "actions_map": {
    "post": "restaurer"
   },
   "motif": "^leads/(?P<pk>[^/.]+)/restaurer/$",

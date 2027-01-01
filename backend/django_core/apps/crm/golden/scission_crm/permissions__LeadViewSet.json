@@ -460,6 +460,20 @@
   ]
  },
  {
+  "action": "poser_suite",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
+   }
+  ]
+ },
+ {
   "action": "questionnaire_lien",
   "methode": "POST",
   "permissions": [

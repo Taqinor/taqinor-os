@@ -9,6 +9,22 @@
  },
  {
   "actions_map": {
+   "post": "annuler_report"
+  },
+  "motif": "^relance-etapes/(?P<pk>[^/.]+)/annuler-report/$",
+  "nom": "relance-etape-annuler-report",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "post": "annuler_report"
+  },
+  "motif": "^relance-etapes/(?P<pk>[^/.]+)/annuler-report\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "relance-etape-annuler-report",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
    "post": "annuler"
   },
   "motif": "^relance-etapes/(?P<pk>[^/.]+)/annuler/$",
@@ -149,6 +165,56 @@
   },
   "motif": "^relance-etapes/(?P<pk>[^/.]+)/whatsapp\\.(?P<format>[a-z0-9]+)/?$",
   "nom": "relance-etape-whatsapp",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "get": "absences",
+   "post": "absences"
+  },
+  "motif": "^relance-etapes/absences/$",
+  "nom": "relance-etape-absences",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "delete": "absence_retirer"
+  },
+  "motif": "^relance-etapes/absences/(?P<absence_id>[0-9]{1,18})/$",
+  "nom": "relance-etape-absence-retirer",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "delete": "absence_retirer"
+  },
+  "motif": "^relance-etapes/absences/(?P<absence_id>[0-9]{1,18})\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "relance-etape-absence-retirer",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "get": "absences_apercu"
+  },
+  "motif": "^relance-etapes/absences/apercu/$",
+  "nom": "relance-etape-absences-apercu",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "get": "absences_apercu"
+  },
+  "motif": "^relance-etapes/absences/apercu\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "relance-etape-absences-apercu",
+  "vue": "RelanceEtapeViewSet"
+ },
+ {
+  "actions_map": {
+   "get": "absences",
+   "post": "absences"
+  },
+  "motif": "^relance-etapes/absences\\.(?P<format>[a-z0-9]+)/?$",
+  "nom": "relance-etape-absences",
   "vue": "RelanceEtapeViewSet"
  },
  {

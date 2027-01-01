@@ -26,6 +26,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.geste_touche import CLES_DU_GESTE
 from apps.crm.models import Client, Lead, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
 from apps.parametres.models import CompanyProfile
@@ -164,7 +165,7 @@ class ContratPartageTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         contrat = json.loads((CONTRATS / 'relance_etape_v2.json')
                              .read_text(encoding='utf-8'))
-        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'},
+        self.assertEqual(set(resp.data) - CLES_DU_GESTE,
                          set(contrat['exemple']['results'][0]))
         self.assertEqual(resp.data['prochaine_touche']['canal'],
                          RelanceEtape.Canal.WHATSAPP)
