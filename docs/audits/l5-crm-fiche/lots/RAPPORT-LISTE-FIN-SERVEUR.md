@@ -131,11 +131,14 @@ Chemins des tests : sous `backend/django_core/apps/crm/`.
   Le refus « injoignable exige N appels tracés » garde son texte et reçoit aussi `champ`. Le texte de
   l'exception du moteur (« aucun parcage à 0 touche ») ne bouge pas : il n'est plus servi par cette route, et
   `tests_suivi_e19_parquer_au_froid` le lit encore. `docs/api-contracts.md` régénéré (une ligne : `erreurs`).
-  Après le rouge `FONCTION_MUR` de la CI (c2ce4eab0c) : `apply_bulk_action` est revenue à sa taille d'avant. Le
-  saut vit dans `fiche_bulk._sauter_froid_refuse`, le nombre dans `fiche_bulk.erreurs_par_champ`, et c'est la vue
-  (`masse_export_views.py`, `LeadViewSet.bulk`) qui pose la clé `erreurs`. Même réponse, mêmes tests. Une
-  empreinte du gel mise à jour à la main pour cette vue (`golden/scission_crm/ast__views.py.json`,
-  `LeadViewSet.bulk`) ; aucune capture de réponse ne change.
+  Après les deux rouges de la CI à c2ce4eab0c (`FONCTION_MUR`, puis le gel `tests_services_split_golden`) : le
+  corps de `apply_bulk_action` est IDENTIQUE à `origin/main`, son empreinte n'a pas changé. La mise en forme se
+  fait après lui, dans `fiche_bulk.habiller_refus_du_froid`, appelée par la vue (`masse_export_views.py`,
+  `LeadViewSet.bulk`), qui pose aussi la clé `erreurs`. Une fiche sautée est reconnue quand son motif est celui
+  que le moteur rend pour elle (`_refus_parcage`), jamais par un texte recopié. Coût : une lecture des fiches
+  sautées, puis le contrôle du moteur rejoué pour chacune — seulement sur un lot « mettre au Froid » qui a des
+  refus. Même réponse, mêmes tests. Seule empreinte mise à jour : celle de la vue `LeadViewSet.bulk`
+  (`golden/scission_crm/ast__views.py.json`), dont le corps porte l'appel ; aucune capture de réponse ne change.
 - **L5F-300 — le mot « échange »** : un appel non joint n'est plus un échange (même règle que
   `dernier_contact_le`), et « Dernier échange … » n'est servi que si le dernier échange réel a bien l'âge annoncé.
   Sinon : « Dernière activité il y a N jours » (un échange plus ancien existe) ou « …, jamais contacté » (aucun).

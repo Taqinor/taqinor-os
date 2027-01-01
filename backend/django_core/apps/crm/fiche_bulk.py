@@ -26,6 +26,7 @@ from .fiche_funnel import (
     _resolve_owner,
     appliquer_stage_lead,
     desaccepter_devis_du_lead,
+    _refus_parcage,
     parquer_lead,
     refus_lead_jamais_contacte,
     refus_mise_au_froid,
@@ -103,24 +104,34 @@ def archiver_lead(lead, user, *, note=None):
     return lead
 
 
-def _sauter_froid_refuse(skipped, lead, raison, refus):
-    """L5F-308 — la fiche refusée au Froid est sautée avec la phrase d'une
-    fiche seule et le champ en cause : l'écran l'affiche sous la raison."""
-    clair = refus_mise_au_froid(lead, raison)
-    skipped.append({'id': lead.id, 'nom': str(lead),
-                    'reason': clair or str(refus), 'champ': 'parc_raison'})
+def habiller_refus_du_froid(company, params, resultat):
+    """L5F-308 — met en forme, APRÈS ``apply_bulk_action`` (corps figé), les
+    fiches qu'un lot « mettre au Froid » a sautées parce que le moteur a
+    refusé : la phrase d'une fiche seule à la place du mot du moteur, et le
+    champ en cause (``champ``), pour que l'écran l'affiche sous la raison.
+    Une fiche est reconnue quand son motif EST celui que le moteur rend pour
+    elle (``_refus_parcage``), jamais par un texte recopié ici.
 
-
-def erreurs_par_champ(skipped):
-    """L5F-308 — les erreurs du lot PAR CHAMP : les fiches jamais contactées
-    refusées au Froid, avec leur nombre ; ``{}`` sans refus de ce genre (la
-    vue ne sert alors pas la clé ``erreurs``)."""
-    phrase = refus_lead_jamais_contacte()
-    nombre = sum(s.get('champ') == 'parc_raison' and s['reason'] == phrase
-                 for s in skipped)
-    if not nombre:
+    Renvoie les erreurs PAR CHAMP : les fiches jamais contactées, avec leur
+    nombre ; ``{}`` sans refus de ce genre."""
+    raison = params.get('parc_raison')
+    sautes = resultat.get('skipped') or []
+    if (params.get('action') != 'set_stage' or not sautes
+            or params.get('stage') != stages.COLD):
         return {}
-    return {'parc_raison': [refus_lead_jamais_contacte(nombre)]}
+    leads = Lead.objects.filter(
+        company=company, id__in=[s['id'] for s in sautes]).in_bulk()
+    jamais = 0
+    for saute in sautes:
+        lead = leads.get(saute['id'])
+        if lead is None or saute['reason'] != _refus_parcage(lead, raison, True):
+            continue
+        saute['reason'] = refus_mise_au_froid(lead, raison) or saute['reason']
+        saute['champ'] = 'parc_raison'
+        jamais += saute['reason'] == refus_lead_jamais_contacte()
+    if not jamais:
+        return {}
+    return {'parc_raison': [refus_lead_jamais_contacte(jamais)]}
 
 
 def _sauter_archivage(skip, skipped, lead, detail):
@@ -564,7 +575,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     continue
                 except ParcRefuse as exc:
                     lead.refresh_from_db()
-                    _sauter_froid_refuse(skipped, lead, parc_raison, exc)
+                    skip(lead, str(exc))
                     continue
                 # QJ9 — entrée manuelle en masse dans SIGNED : pas de CAPI ici
                 # (pas de devis accepté associé ni d'attribution UTM disponible).
