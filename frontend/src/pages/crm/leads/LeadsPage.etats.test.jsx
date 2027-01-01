@@ -530,6 +530,8 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Formulaire complet' }, LONG))
     const creation = await screen.findByRole('dialog', { name: 'Nouveau lead' }, LONG)
     await userEvent.type(within(creation).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 — un moyen de contact est exigé à la création.
+    await userEvent.type(within(creation).getByRole('textbox', { name: /^Téléphone/ }), '0600000003')
     await userEvent.click(within(creation).getByRole('button', { name: 'Créer le lead' }))
     await waitFor(() => expect(lectures()).toBe(avant + 1))
   })

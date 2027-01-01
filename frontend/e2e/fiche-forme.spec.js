@@ -343,3 +343,23 @@ for (const taille of BUREAUX) {
     })
   })
 }
+
+// L5F-242 — sur un écran tactile, aucune cible de la fiche sous 44 px de haut.
+for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
+  test.describe(`les cibles tactiles à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille, hasTouch: true, isMobile: true })
+
+    test('aucune cible visible de la fiche ne fait moins de 44 px de haut', async ({ page }) => {
+      await ouvrirFiche(page)
+      const petites = await page.locator('.lw-root').first().evaluate((racine) => {
+        const cibles = racine.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="checkbox"]')
+        return [...cibles]
+          .filter((el) => el.checkVisibility?.() !== false)
+          .map((el) => ({ el, r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.height > 0 && r.height < 43.5)
+          .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(r.height)} px`)
+      })
+      expect(petites).toEqual([])
+    })
+  })
+}
