@@ -42,6 +42,7 @@ import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusion
 import RelancesEquipePanel from './RelancesEquipePanel'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
 import api from '../../api/axios'
+import { oublier } from '../../features/onboarding/priseEnMain/viser'
 import moi from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 import { jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
 
@@ -55,7 +56,7 @@ beforeEach(() => {
       ? { fiche: null } : exempleContrat('onboarding', 'prise_en_main_moi', 'exemple_non_accorde'),
   }))
 })
-afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
+afterEach(() => { oublier(); cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
 // Bornes Casablanca — recalculées ICI indépendamment de l'écran (jamais un
 // import de son détail interne) pour que le test reste une vraie preuve, pas
