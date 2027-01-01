@@ -495,14 +495,27 @@ class ReverificationTests(_Base):
         tache.refresh_from_db()
         self.assertEqual((tache.lien_etat, tache.lien_libelle), (LienEtat.EFFACE, ''))
 
-    def test_ni_fermees_ni_effacees_ni_autre_societe(self):
-        faite = _liee(self.u1, CibleLiable.CLIENT, 999999, statut=StatutTache.FAIT, fait_le=self.MAINTENANT)
+    def test_faites_et_abandonnees_reverifiees(self):
+        ouverte = _liee(self.u1, CibleLiable.LEAD, LEAD)
+        faite = _liee(self.u1, CibleLiable.LEAD, LEAD, statut=StatutTache.FAIT, fait_le=self.MAINTENANT)
+        abandonnee = _liee(self.u1, CibleLiable.LEAD, LEAD, statut=StatutTache.ANNULE,
+                           annule_le=self.MAINTENANT)
+        present = (_type(CibleLiable.LEAD), SimpleNamespace(is_archived=False))
+        with mock.patch('apps.records.serializers.resolve_target', return_value=present), \
+                mock.patch('apps.taches.selectors.liens._par_la_porte', return_value={}):  # u1 dessaisi
+            self.assertEqual(self._reverifier(), 3)
+        for tache in (ouverte, faite, abandonnee):
+            tache.refresh_from_db()
+            self.assertEqual((tache.lien_etat, tache.lien_libelle), (LienEtat.INTROUVABLE, ''))
+        lien = lien_de_tache(faite)
+        self.assertEqual((lien['libelle'], lien['url']), ('', None))
+
+    def test_ni_effacees_ni_autre_societe(self):
         effacee = fabriques.tache(self.u1, content_type=_type(CibleLiable.LEAD), object_id=LEAD,
                                   lien_etat=LienEtat.EFFACE)
         ailleurs = _liee(self.ailleurs, CibleLiable.CLIENT, 999999)
         sans_lien = fabriques.tache(self.u1)
         self.assertEqual(self._reverifier(), 0)
-        for tache, etat in ((faite, LienEtat.OK), (effacee, LienEtat.EFFACE), (ailleurs, LienEtat.OK),
-                            (sans_lien, '')):
+        for tache, etat in ((effacee, LienEtat.EFFACE), (ailleurs, LienEtat.OK), (sans_lien, '')):
             tache.refresh_from_db()
             self.assertEqual((tache.lien_etat, tache.lien_verifie_le), (etat, None))

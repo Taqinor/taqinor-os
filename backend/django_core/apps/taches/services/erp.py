@@ -7,7 +7,7 @@
   `records.services.cloturer_a_faire_personnel` ; 200 partiel, une raison par refus ; UN geste.
 
 - `reverifier_liens` (TCH75) : étape de nuit appelée par `nocturne.executer` (TCH37) : l'état et le
-  libellé du lien de chaque tâche ouverte, tels que son propriétaire les voit.
+  libellé du lien de chaque tâche liée, tels que son propriétaire les voit.
 
 Activités lues par les SEULES portes de `records` (`selectors.py`, `services.py`).
 
@@ -28,7 +28,7 @@ from django.utils import timezone
 
 from apps.records.selectors import a_faire_personnels_de, activite_ouverte_de
 from apps.records.services import cloturer_a_faire_personnel
-from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion, StatutTache
+from apps.taches.choix import CibleLiable, LienEtat, Source, StatutSuggestion
 from apps.taches.models.erp import SuggestionTache
 from apps.taches.models.rythme import ReglagesRythme
 from apps.taches.models.taches import Tache
@@ -51,8 +51,6 @@ PLAFOND_CONVERSION = 200
 #: Titre d'un à-faire sans résumé ni note (le nom que l'ERP lui donne, textes.md « Bandeau »).
 TITRE_A_FAIRE = 'À-faire personnel'
 LONGUEUR_TITRE = 280
-#: Tâches dont la nuit revérifie le lien (invariant 23 : « les tâches ouvertes »).
-OUVERTES = (StatutTache.A_FAIRE, StatutTache.EN_ATTENTE)
 #: `suggestions/` sert au plus 20 suggestions (api.md §3.2).
 PLAFOND_SUGGESTIONS = 20
 #: Texte du geste « Pas utile » (le libellé du bouton, textes.md §2.5 ; aucun toast dédié).
@@ -205,14 +203,13 @@ def _verdict(user, cible, object_id):
 
 
 def reverifier_liens(company_id, jour, *, maintenant=None):
-    """Nuit du `jour` : revérifie le lien ERP des tâches OUVERTES de la société (`lien_etat`,
+    """Nuit du `jour` : revérifie le lien ERP de toutes les tâches de la société (`lien_etat`,
     `lien_libelle`, `lien_verifie_le` ; invariant 23). Un lien `efface` (lead effacé) le reste. Écrit
     sans toucher `lock_version` ni `updated_at` (aucun conflit pour une fiche ouverte) → nombre de
     tâches revérifiées."""
     maintenant = maintenant or timezone.now()
     taches = list(
-        Tache.objects.filter(company_id=company_id, statut__in=OUVERTES, content_type__isnull=False,
-                             object_id__isnull=False)
+        Tache.objects.filter(company_id=company_id, content_type__isnull=False, object_id__isnull=False)
         .exclude(lien_etat=LienEtat.EFFACE)
         .select_related('content_type', 'proprietaire', 'proprietaire__company'))
     verdicts, revues = {}, {}  # revues : verdict → ids
