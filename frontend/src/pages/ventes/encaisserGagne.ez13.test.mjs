@@ -25,10 +25,11 @@ test('« Payée » a quitté la rangée d’actions rapides', () => {
 })
 
 test('« Encaisser » est l’unique action rapide d’encaissement', () => {
-  // Une seule formulation, en action primaire (`variant="default"`).
+  // Une seule formulation : le geste du moment de la ligne, et celui de la fiche.
   assert.doesNotMatch(code, /Enregistrer paiement/)
-  const encaisser = code.match(/<Zap className="size-3\.5" aria-hidden="true" \/> Encaisser/g) || []
-  assert.equal(encaisser.length, 2, 'action recommandée + repli, tous deux « Encaisser »')
+  assert.match(code, /openPayModal\(f\)\}>Encaisser<\/Button>/)
+  const gestes = code.match(/<Button[^\n]*openPayModal\(f\)[^\n]*/g) || []
+  for (const geste of gestes) assert.match(geste, /Encaisser/)
 })
 
 test('le marquage sec vit dans le menu ⋯, derrière une confirmation qui EXPLIQUE', () => {

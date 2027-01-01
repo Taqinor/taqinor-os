@@ -2,9 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-/* AFAC63 — « Total encaissé » est calculé sur TOUTES les pages de /paiements/
+/* AFAC63 — le total de l'en-tête est calculé sur TOUTES les pages de /paiements/
    (forme DRF réelle {count, next, results}, 50 par page) : 56 paiements
-   encaissés dont 1 rejeté ⇒ le pied de tableau compte 55 et somme tout le
+   encaissés dont 1 rejeté ⇒ l'en-tête compte 55 et somme tout le
    monde sauf le rejeté. */
 
 vi.mock('../../hooks/useHasPermission', () => ({
@@ -36,11 +36,12 @@ vi.mock('../../api/ventesApi', () => ({
   },
 }))
 
+import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import PaiementsPage from './PaiementsPage'
 
 describe('PaiementsPage — AFAC63 : toutes les pages', () => {
-  it('« Total encaissé (55) » sur les 56 paiements (le rejeté est exclu)', async () => {
-    render(<MemoryRouter><PaiementsPage /></MemoryRouter>)
-    expect(await screen.findByText(/Total encaissé \(55\)/)).toBeInTheDocument()
+  it('« 55 paiements reçus » sur les 56 paiements (le rejeté est exclu)', async () => {
+    render(<ThemeProvider><MemoryRouter><PaiementsPage /></MemoryRouter></ThemeProvider>)
+    expect(await screen.findByTestId('paiements-total')).toHaveTextContent(/^55 paiements reçus, 550\sMAD au total$/)
   })
 })

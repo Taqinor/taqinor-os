@@ -22,9 +22,10 @@ const ENTETE = read('../../features/ventes/EnteteVentes.jsx')
 
 // Les 5 écrans de FLUX nommés par la tâche + les 4 autres pages du dossier :
 // la clause « zéro en-tête legacy dans pages/ventes/ » vaut pour tout le dossier.
-// SPL206 — l'en-tête de la liste des devis vit dans devisList/DevisListChrome.jsx.
+// SPL206 — l'en-tête de la liste des devis vit dans devisList/DevisListChrome.jsx,
+// celui des factures dans factureList/EnteteFactures.jsx.
 const FLUX = [
-  'devisList/DevisListChrome.jsx', 'DevisGenerator.jsx', 'FactureList.jsx',
+  'devisList/DevisListChrome.jsx', 'DevisGenerator.jsx', 'factureList/EnteteFactures.jsx',
   'RelancesPage.jsx', 'BonCommandeList.jsx',
 ]
 
@@ -63,8 +64,9 @@ test('l’accent Ventes vient de la source unique, jamais d’une couleur en dur
   }
 })
 
-test('l’icône du module accompagne le titre sur les 5 écrans de flux', () => {
-  for (const f of FLUX) {
+test('l’icône du module accompagne le titre, sauf sur les listes dessinées sans elle', () => {
+  // Maquette L5 Ventes : le titre des factures est nu.
+  for (const f of FLUX.filter((x) => x !== 'factureList/EnteteFactures.jsx')) {
     assert.match(read(f), /<EnteteVentes[\s\S]{0,400}?icon=\{/, `${f} : icône absente`)
   }
 })

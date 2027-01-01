@@ -9,7 +9,7 @@ import { useEstDirecteur, useHasPermission } from '../../../hooks/useHasPermissi
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import ventesApi from '../../../api/ventesApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
-import { fetchFactures, fetchFacturesKpis, annulerFacture } from '../../../features/ventes/store/ventesSlice'
+import { fetchFactures, annulerFacture } from '../../../features/ventes/store/ventesSlice'
 import { frenchError } from '../../../lib/frenchError'
 import { errorMessageFrom } from '../../../lib/toast'
 import { toNumber } from '../../../lib/format'
@@ -17,16 +17,13 @@ import { toast } from '../../../ui'
 import { todayLocalIso } from '../../../lib/dateLocale.js'
 import { estRefusFranchissable } from '../../../lib/passeOutre'
 
-// AERR3 — LE point « relire après un geste d'argent » : la liste PUIS les
-// tuiles (lues seulement au montage avant) ; `surEchec(true)` si les tuiles
-// n'ont pas pu être relues (anciennes valeurs gardées, dites « pas à jour »).
+// AERR3 — LE point « relire après un geste d'argent » : compteurs, total de la vue et
+// fiche ouverte viennent tous de cette liste ; un échec la dit « pas à jour ».
 // ACNC3 — clé d'envoi d'un geste rejouable (créée à l'ouverture du dialogue).
 const nouvelleCle = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`
 
-export function relireApresGeste(dispatch, surEchec) {
-  dispatch(fetchFactures())
-  return Promise.resolve(dispatch(fetchFacturesKpis()))
-    .then((a) => surEchec?.(Boolean(a?.error)), () => surEchec?.(true))
+export function relireApresGeste(dispatch) {
+  return dispatch(fetchFactures())
 }
 
 export default function useFactureGestes({ dispatch, confirm, lot, relire = () => relireApresGeste(dispatch) }) {

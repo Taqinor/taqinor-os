@@ -14,9 +14,11 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 // SPL211 — FactureList.jsx + factureList/*.{js,jsx} (la ligne et ses aides y vivent).
 const SRC = lireSourcesFactureList()
 
-test('Reste à encaisser (onglet) exclut brouillon, annulée et payée', () => {
+test('« reste à payer » de la vue exclut brouillon, annulée et payée', () => {
   assert.match(SRC, /const STATUTS_HORS_ENCAISSEMENT = \['brouillon', 'annulee', 'payee'\]/)
-  assert.match(SRC, /filtered\.reduce\(\(s, f\) => \(STATUTS_HORS_ENCAISSEMENT\.includes\(f\.statut\)/)
+  // Le comportement (sommes, onglets) est prouvé par factureList/vueFactures.test.mjs.
+  assert.match(SRC, /const estVivante = \(f\) => !STATUTS_HORS_ENCAISSEMENT\.includes\(f\.statut\)/)
+  assert.match(SRC, /const resteAPayer = \(f\) => \(estVivante\(f\) \? f\.montant_du : 0\)/)
 })
 
 test('isOverdue couvre le statut « en_retard » (onglet En retard = lignes En retard)', () => {

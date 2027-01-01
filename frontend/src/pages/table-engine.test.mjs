@@ -14,7 +14,6 @@ const here = dirname(fileURLToPath(import.meta.url))
 // Pages migrées vers le moteur partagé par P167.
 const MIGRATED = [
   'crm/ParrainagePage.jsx',
-  'ventes/PaiementsPage.jsx',
   'ventes/AvoirsPage.jsx',
   'activities/MesActivitesPage.jsx',
 ]
@@ -37,3 +36,9 @@ for (const rel of MIGRATED) {
     )
   })
 }
+
+// L5 Ventes — la liste des encaissements emploie le frame `ui/datatable`, comme les factures.
+test('TablePaiements : passe par le moteur ui/datatable', () => {
+  const src = readFileSync(join(here, 'ventes/paiements/TablePaiements.jsx'), 'utf8')
+  assert.ok(src.includes("from '../../../ui/datatable'") && !/<table\b/.test(src))
+})

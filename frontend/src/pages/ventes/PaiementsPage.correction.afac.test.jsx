@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
@@ -28,6 +28,7 @@ vi.mock('../../hooks/useHasPermission', () => ({
   useIsAdminOrResponsable: () => true,
 }))
 import ventesApi from '../../api/ventesApi'
+import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import PaiementsPage from './PaiementsPage'
 
 const ICI = dirname(fileURLToPath(import.meta.url))
@@ -60,8 +61,16 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
 const renderPage = () => render(
-  <MemoryRouter initialEntries={['/ventes/paiements']}><PaiementsPage /></MemoryRouter>,
+  <ThemeProvider><MemoryRouter initialEntries={['/ventes/paiements']}><PaiementsPage /></MemoryRouter></ThemeProvider>,
 )
+
+/** Les gestes d'un paiement vivent dans le menu « … » de sa ligne. */
+const ouvrirMenu = async (user, reference) => {
+  const ligne = (await screen.findByText(reference)).closest('tr')
+  await user.click(within(ligne).getByRole('button', { name: /^Actions sur le paiement/ }))
+  return screen.findByRole('menu')
+}
+const geste = async (user, reference, name) => user.click(within(await ouvrirMenu(user, reference)).getByRole('menuitem', { name }))
 
 describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => {
   it('badge « Annulé (saisie) » distinct de « Rejeté », hors du total', async () => {
@@ -69,15 +78,14 @@ describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => 
     expect(await screen.findByText('FAC-2026-10-0008')).toBeInTheDocument()
     const badge = screen.getByText('Annulé (saisie)')
     expect(badge).toHaveAttribute('title', ANNULER.exemple.motif_annulation)
-    expect(screen.queryByText('Rejeté')).toBeNull()
-    expect(screen.getByText('Total encaissé (1)')).toBeInTheDocument()
+    expect(screen.queryByText('Chèque rejeté')).toBeNull()
+    expect(screen.getByTestId('paiements-total')).toHaveTextContent(/^1 paiement reçu, 5\s000\sMAD au total$/)
   })
 
   it('Réaffecter : envoie facture_cible au contrat, factures du même client seulement', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-10-0007')
-    await user.click(screen.getByRole('button', { name: /Réaffecter/ }))
+    await geste(user, 'FAC-2026-10-0007', 'Réaffecter')
     const select = await screen.findByLabelText('Facture cible')
     await waitFor(() => expect(screen.getByRole('option', { name: 'FAC-2026-10-0009' })).toBeInTheDocument())
     expect(screen.queryByRole('option', { name: 'FAC-AUTRE-CLIENT' })).toBeNull()
@@ -92,8 +100,7 @@ describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => 
     http.post.mockRejectedValueOnce({ response: { data: REAFFECTER.exemple_refus_autre_client } })
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-10-0007')
-    await user.click(screen.getByRole('button', { name: /Réaffecter/ }))
+    await geste(user, 'FAC-2026-10-0007', 'Réaffecter')
     const select = await screen.findByLabelText('Facture cible')
     await waitFor(() => screen.getByRole('option', { name: 'FAC-2026-10-0009' }))
     fireEvent.change(select, { target: { value: '121' } })
@@ -105,8 +112,7 @@ describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => 
   it('Annuler (erreur de saisie) : motif obligatoire puis envoi au contrat', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-10-0007')
-    await user.click(screen.getByRole('button', { name: /Annuler \(erreur de saisie\)/ }))
+    await geste(user, 'FAC-2026-10-0007', 'Annuler (erreur de saisie)')
     const confirmer = screen.getByRole('button', { name: 'Annuler la saisie' })
     expect(confirmer).toBeDisabled()
     await user.type(screen.getByLabelText(/Motif/), ANNULER.requete.motif)
@@ -119,8 +125,7 @@ describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => 
     http.post.mockRejectedValueOnce({ response: { data: ANNULER.exemple_refus } })
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-10-0007')
-    await user.click(screen.getByRole('button', { name: /Annuler \(erreur de saisie\)/ }))
+    await geste(user, 'FAC-2026-10-0007', 'Annuler (erreur de saisie)')
     await user.type(screen.getByLabelText(/Motif/), 'x')
     await user.click(screen.getByRole('button', { name: 'Annuler la saisie' }))
     expect(await screen.findByTestId('annulation-saisie-erreur'))
@@ -129,9 +134,11 @@ describe('PaiementsPage — AFAC18 correction d’un paiement mal saisi', () => 
 
   it('un paiement déjà annulé (saisie) n’offre plus de geste', async () => {
     ventesApi.getPaiements.mockResolvedValue({ data: [ANNULE] })
+    const user = userEvent.setup()
     renderPage()
-    await screen.findByText('FAC-2026-10-0008')
-    expect(screen.queryByRole('button', { name: /Réaffecter/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Rejeter/ })).toBeNull()
+    const menu = await ouvrirMenu(user, 'FAC-2026-10-0008')
+    for (const name of ['Rejeter', 'Réaffecter', 'Annuler (erreur de saisie)']) {
+      expect(within(menu).queryByRole('menuitem', { name })).toBeNull()
+    }
   })
 })

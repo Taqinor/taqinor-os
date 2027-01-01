@@ -1,7 +1,7 @@
 # CODEMAP — TAQINOR OS
 
 Generated from commit `dev-qah1-20260928` on 2026-09-28, regenerated from source by SOLMVP51 for the **MVP solaire** perimeter (Groupe SOLMVP: 47 backend apps left the code as migration shells, 36 frontend feature folders moved to `frontend/parked/`).
-Structure fingerprint: a116d62fecca039ccc2b6ac0dd58e2240ea7fd4a3502472cf423217231fc38cd
+Structure fingerprint: 557c73116614842126e3c8d9e12bd723ea1d7fa273ad9f436213c66439da6866
 Plan fingerprint: 7d827af704344a044c43baf8cfefe07ef22a81ca4cf56f3a5a1436a4aadfa15a
 
 
@@ -568,8 +568,10 @@ Core routes are declared in `router/index.jsx`; every module's routes come from 
 ### Pages (`frontend/src/pages`) — 23 folders
 
 `crm/` (ClientList, LeadsPage, ParrainagePage + `leads/`), `ventes/` (DevisList,
-DevisGenerator, FactureList, FactureForm, AvoirsPage, RelancesPage,
-BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
+DevisGenerator, FactureList + `factureList/` (TableFactures, FacturePanneau, `vueFactures.js`),
+PaiementsPage « Encaissements » + `paiements/` (TablePaiements, NoterPaiement, `vuePaiements.js`),
+gabarit commun des deux listes `gabaritListe.jsx` + `triListe.js`, FactureForm, AvoirsPage,
+RelancesPage, BonCommandeList), `stock/`, `installations/`, `interventions/`, `outillage/`, `sav/`,
 `monitoring/`, `ged/`, `reporting/`, `approbations/`, `activities/`, `admin/`,
 `parametres/`, `preferences/`, `onboarding/`, `aide/`, `tiers/`, `visites/`, `ia/`,
 `taches/`, `home/`, `ui/`. Top-level: `Dashboard.jsx`, `Journal.jsx`, `CalendarPage.jsx`,

@@ -21,19 +21,6 @@ export const DOC_STATUT_TRACK = [
   { key: 'chantier', label: 'Chantier' },
 ]
 
-/* Position de la piste vue depuis une FACTURE.
-   Une facture existe → l'amont (devis accepté, éventuel BC) est franchi par
-   construction ; la puce courante est « Facturé ». Une facture ANNULÉE est
-   une anomalie de la chaîne, pas un recul : la puce « Facturé » passe en
-   rouge (`blocked`) au lieu de faire remonter la piste en arrière. */
-export function factureTrack(facture) {
-  const annulee = facture?.statut === 'annulee'
-  return {
-    current: 'facture',
-    blocked: annulee ? ['facture'] : [],
-  }
-}
-
 /* Position de la piste vue depuis un BON DE COMMANDE.
    `has_facture` est déjà servi par `BonCommandeSerializer` (aucun champ
    nouveau) : BC facturé → la piste avance d'un cran. Un BC annulé marque la

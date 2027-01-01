@@ -10,7 +10,7 @@ import { lireSourcesFactureList } from './factureList/lireSources.mjs'
 const src = lireSourcesFactureList()
 
 test('création d\'avoir et échéance : frenchError, plus de detail ?? texte fixe', () => {
-  assert.match(src, /import \{ frenchError \} from '..\/..\/lib\/frenchError'/)
+  assert.match(src, /import \{ frenchError \} from '(..\/)+lib\/frenchError'/)
   assert.match(src, /toast\.error\(frenchError\(err, "Création de l'avoir impossible\."\)\)/)
   assert.match(src, /toast\.error\(frenchError\(err, 'Mise à jour de l’échéance impossible\.'\)\)/)
   assert.doesNotMatch(src, /err\?\.response\?\.data\?\.detail \?\? "Création de l'avoir/)

@@ -3,8 +3,9 @@
    flux d'export comptable (handleExportComptable, handleJournalComptable,
    handleAuditNumerotation, sondage pollExportJobAndDownload).
 
-   Les golden vivent dans `factureList/__golden__/` ; ils ne sont JAMAIS
-   régénérés après capture (`CI=true vitest run` : toMatchFileSnapshot n'écrit
+   Les golden vivent dans `factureList/__golden__/`. Régénérés le 01/01/2027 avec la
+   nouvelle liste (onglets, filtres, fiche de côté) ; entre deux refontes voulues on ne
+   les régénère pas (`CI=true vitest run` : toMatchFileSnapshot n'écrit
    alors rien et échoue au moindre écart). SPL211/SPL212 doivent passer sans
    aucune mise à jour.
 
@@ -114,10 +115,7 @@ const normaliser = (html) => html
 
 const snap = () => normaliser(document.body.innerHTML)
 
-// T4-X4-010 — la tuile « À échoir ≤ 7 j » lit le nombre SERVI (`nb_a_echoir_7j`,
-// contrat factures_kpis.json) ; la fixture le sert tel que l'ancien décompte
-// client le comptait (2), sans toucher aux autres chiffres : DOM inchangé.
-const renderList = (opts) => renderFactureList(FactureList, { facturesKpis: { nb_a_echoir_7j: 2 }, ...opts })
+const renderList = (opts) => renderFactureList(FactureList, opts)
 
 const base = {
   client: 9, client_nom: 'ACME', client_telephone: '+212600000000', date_emission: '2026-07-01',
@@ -135,7 +133,7 @@ const FACTURES = [
 
 const menuLigne = async (user, reference) => {
   const row = screen.getByText(reference).closest('tr')
-  await user.click(within(row).getByRole('button', { name: /Actions/ }))
+  await user.click(within(row).getByRole('button', { name: /Autres actions/ }))
 }
 const menuExporter = async (user) => {
   await user.click(screen.getByRole('button', { name: /Exporter/ }))
@@ -177,7 +175,9 @@ describe('FactureList — golden DOM', () => {
   it('kanban', async () => {
     const user = userEvent.setup()
     renderList({ factures: FACTURES })
+    await user.click(screen.getByRole('button', { name: 'Filtres' }))
     await user.click(screen.getByRole('button', { name: /Kanban/ }))
+    await user.keyboard('{Escape}')
     await expect(snap()).toMatchFileSnapshot(`${GOLDEN}factureList.kanban.html`)
   })
 
@@ -200,8 +200,8 @@ describe('FactureList — golden DOM', () => {
     }, dialogue)
 
     await capter('avoir', async (user) => {
-      const row = screen.getByText('FAC-2026-07-0001').closest('tr')
-      await user.click(within(row).getByRole('button', { name: /^Avoir$/ }))
+      await menuLigne(user, 'FAC-2026-07-0001')
+      await user.click(await screen.findByRole('menuitem', { name: 'Créer un avoir' }))
     }, dialogue)
 
     await capter('abandon', async (user) => {
@@ -215,7 +215,8 @@ describe('FactureList — golden DOM', () => {
     }, async () => { await dialogue(); await screen.findByText('Panneau 550 W') })
 
     await capter('consolider', async (user) => {
-      await user.click(screen.getByRole('button', { name: 'Consolider des devis' }))
+      await menuExporter(user)
+      await user.click(await screen.findByRole('menuitem', { name: 'Consolider des devis' }))
     }, async () => { await dialogue(); await screen.findByText('DEV-1') })
 
     await capter('encaissement-groupe', async (user) => {

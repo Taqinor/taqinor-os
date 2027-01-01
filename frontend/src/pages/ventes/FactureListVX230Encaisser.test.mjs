@@ -1,7 +1,7 @@
 // VX230 — Encaisser LÀ où on chasse l'impayé + total « reste à encaisser ».
 // La modale de paiement est extraite en PaiementDialog PARTAGÉ, montée depuis
-// FactureList ET RelancesPage ; une carte « Reste à encaisser (onglet) » dérive
-// de `filtered` (zéro appel réseau). Test SOURCE (aucun node_modules ici).
+// FactureList ET RelancesPage ; le reste à payer de la vue entière se lit
+// dans l'en-tête (zéro appel réseau). Test SOURCE (aucun node_modules ici).
 //   node --test src/pages/ventes/FactureListVX230Encaisser.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -35,19 +35,18 @@ test('VX230 : FactureList monte le PaiementDialog partagé et rafraîchit la lis
   assert.match(FACTURE_LIST, /<PaiementDialog[\s\S]{0,160}facture=\{payTarget\}/)
   // EZ12 — le save rafraîchit TOUJOURS la liste ; il arme en plus le bandeau
   // « Voir l'encaissement » (l'action suivante offerte).
-  // AERR3 — le rafraîchissement passe par `relire()` (liste ET tuiles) : la
-  // relecture commence TOUJOURS par fetchFactures.
+  // AERR3 — le rafraîchissement passe par `relire()`, qui relit la liste.
   assert.match(FACTURE_LIST, /onSaved=\{\(\) => \{ relire\(\); setDernierEncaissement\(payTarget\) \}\}/)
-  assert.match(FACTURE_LIST, /const relire = \(\) => relireApresGeste\(dispatch, setTuilesPasAJour\)/)
-  assert.match(FACTURE_LIST, /export function relireApresGeste\(dispatch, surEchec\) \{\s*dispatch\(fetchFactures\(\)\)/)
+  assert.match(FACTURE_LIST, /const relire = \(\) => relireApresGeste\(dispatch\)/)
+  assert.match(FACTURE_LIST, /export function relireApresGeste\(dispatch\) \{\s*(return )?dispatch\(fetchFactures\(\)\)/)
   // La modale locale (et ses constantes) ne vit plus ici.
   assert.doesNotMatch(FACTURE_LIST, /const handleEnregistrerPaiement/)
   assert.doesNotMatch(FACTURE_LIST, /const MODES_PAIEMENT/)
 })
 
-test('VX230 : carte « Reste à encaisser (onglet) » dérivée de `filtered` (zéro réseau)', () => {
-  assert.match(FACTURE_LIST, /const resteAEncaisserOnglet = useMemo\(\s*\(\) => filtered\.reduce/)
-  assert.match(FACTURE_LIST, /Reste à encaisser \(onglet\)/)
+test('VX230 : le reste à payer de la vue entière est en tête, sans appel réseau', () => {
+  assert.match(FACTURE_LIST, /total: totalReste\(visibles\)/)
+  assert.match(FACTURE_LIST, /data-testid="factures-total"/)
 })
 
 test('VX230 : RelancesPage propose « Encaisser » et monte la MÊME modale, rechargée au save', () => {

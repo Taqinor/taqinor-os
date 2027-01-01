@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
-import { DOC_STATUT_TRACK, factureTrack, bonCommandeTrack } from './documentChain.js'
+import { DOC_STATUT_TRACK, bonCommandeTrack } from './documentChain.js'
 import { lireSourcesDevisList } from '../../pages/ventes/devisList/lireSources.mjs'
 import { lireSourcesFactureList } from '../../pages/ventes/factureList/lireSources.mjs'
 
@@ -30,15 +30,6 @@ test('la piste est la chaîne DOCUMENT, jamais le funnel STAGES.py (règles #2/#
   }
 })
 
-test('une facture pose la piste sur « Facturé »', () => {
-  assert.deepEqual(factureTrack({ statut: 'emise' }), { current: 'facture', blocked: [] })
-  assert.deepEqual(factureTrack({ statut: 'payee' }), { current: 'facture', blocked: [] })
-})
-
-test('une facture ANNULÉE marque l’anomalie sans faire reculer la piste', () => {
-  assert.deepEqual(factureTrack({ statut: 'annulee' }), { current: 'facture', blocked: ['facture'] })
-})
-
 test('un bon de commande avance d’un cran une fois facturé', () => {
   assert.deepEqual(bonCommandeTrack({ statut: 'confirme' }), { current: 'bc', blocked: [] })
   assert.deepEqual(
@@ -51,12 +42,12 @@ test('un bon de commande annulé marque la puce BC en anomalie', () => {
   assert.deepEqual(bonCommandeTrack({ statut: 'annule' }), { current: 'bc', blocked: ['bc'] })
 })
 
-test('la piste est réellement rendue sur les factures ET les bons de commande', () => {
-  for (const [file, helper] of [['FactureList.jsx', 'factureTrack'], ['BonCommandeList.jsx', 'bonCommandeTrack']]) {
-    const src = page(file)
-    assert.match(src, /import DocumentStageTrack from '\.\.\/\.\.\/ui\/DocumentStageTrack'/, `${file}`)
-    assert.match(src, new RegExp(`\\{\\.\\.\\.${helper}\\(`), `${file} : piste non dérivée`)
-  }
+test('la piste est réellement rendue sur les bons de commande', () => {
+  // L5 Ventes lot 9 — la facture montre « Toute la vente » dans sa fiche, plus la piste.
+  const src = page('BonCommandeList.jsx')
+  assert.match(src, /import DocumentStageTrack from '\.\.\/\.\.\/ui\/DocumentStageTrack'/)
+  assert.match(src, /\{\.\.\.bonCommandeTrack\(/, 'piste non dérivée')
+  assert.match(page('factureList/FacturePanneau.jsx'), /Toute la vente/)
 })
 
 test('l’amont est cliquable et pointe sur le paramètre que DevisList lit vraiment', () => {
