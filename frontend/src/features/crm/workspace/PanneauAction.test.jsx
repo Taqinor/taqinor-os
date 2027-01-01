@@ -64,11 +64,12 @@ describe('L5F-258 le panneau', () => {
     expect(container.querySelector('.cs-action__retard')).toBeNull()
   })
 
-  it('« ne plus contacter » : son dessin, aucun geste de contact', async () => {
+  it('« ne plus contacter » : son dessin, « Appeler » reste (L5F-217)', async () => {
     servir()
     rendre({ nePlusContacter: true })
     expect(await screen.findByText('Ne plus contacter')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Appeler/ })).toBeNull()
+    expect(screen.getByRole('button', { name: /Appeler/ })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /WhatsApp/ })).toBeNull()
   })
 
   it('sans numéro : aucun bouton mort, la raison est écrite', async () => {
@@ -185,7 +186,7 @@ describe('L5F-259 les sept gestes', () => {
     servir(etape({ lead_ne_plus_contacter: true }))
     rendre({ nePlusContacter: true })
     await titre()
-    for (const nom of [/^Appeler/, /^WhatsApp/, /^Message préparé/, /^Script/]) {
+    for (const nom of [/^WhatsApp/, /^Message préparé/, /^Script/]) {
       expect(screen.queryByRole('button', { name: nom })).toBeNull()
     }
     expect(geste(/^Reporter/)).toBeEnabled()

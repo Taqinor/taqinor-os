@@ -159,8 +159,10 @@ export default function PanneauAction({
   const terminer = (action) => { setOuverte(null); relire(action) }
 
   const ouvrirAppel = () => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))
+  // L5F-217 — sur la fiche, « Ne plus contacter » retire les messages et laisse l'appel. `ProchaineAction`
+  // retire tout geste codé « appeler » : ici l'appel prend alors son propre code, pour rester.
   const appeler = !compact && appelable && {
-    code: 'appeler',
+    code: interdit ? 'appel-de-voix' : 'appeler',
     libelle: aides?.appeler ? <span data-aide={aides.appeler}>Appeler</span> : 'Appeler',
     icone: <Phone size={18} strokeWidth={1.8} aria-hidden="true" focusable="false" />,
     onClick: ouvrirAppel,
