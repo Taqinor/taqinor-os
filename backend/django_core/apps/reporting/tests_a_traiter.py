@@ -12,6 +12,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -292,3 +293,36 @@ class TestPanneDUneSource(ATraiterBase):
                 self.assertEqual(corps['non_charge'], [cle])
                 self.assertEqual([x['cle'] for x in corps['lignes']],
                                  [c for c in toutes if c != cle])
+
+
+class TestRequetesBornees(ATraiterBase):
+    def _compter(self, user):
+        self._lire(user)  # caches de droits et de réglages posés
+        with CaptureQueriesContext(connection) as requetes:
+            corps = self._lire(user)
+        return len(requetes), {x['cle']: x['n'] for x in corps['lignes']}
+
+    def test_nombre_de_requetes_constant(self):
+        self._remplir()
+        # Un retard dès le départ : les deux lectures de visites sont servies.
+        self._visite(self.moi, il_y_a=2)
+        self._etape(self.collegue, 5)
+        avant, petit = self._compter(self.moi)
+        equipe_avant, _ = self._compter(self.directeur)
+        for _ in range(5):
+            self._etape(self.moi, 5)
+            self._etape(self.collegue, 5)
+            self._lead(self.moi, relance_date=self.jour)
+            self._visite(self.moi)
+            self._visite(self.moi, il_y_a=2, gabarit='ci')
+            self._tache(self.moi)
+        apres, grand = self._compter(self.moi)
+        equipe_apres, _ = self._compter(self.directeur)
+        self.assertEqual(petit, {
+            'approbations': 2, 'relances_retard': 1, 'relances_jour': 1,
+            'visites': 2, 'taches': 1})
+        self.assertEqual(grand, {
+            'approbations': 2, 'relances_retard': 6, 'relances_jour': 6,
+            'visites': 12, 'taches': 6})
+        self.assertEqual(apres, avant)
+        self.assertEqual(equipe_apres, equipe_avant)
