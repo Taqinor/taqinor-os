@@ -851,12 +851,12 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
 #: Ce que la réponse d'un geste ajoute à la touche (``relance_etape_v2``).
 CLES_DU_GESTE = frozenset(
     {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees',
-     'annulation_report'})
+     'relances_arretees', 'annulation_report'})
 
 
 def _etapes_ouvertes(company, lead_id):
-    """``{id: libellé}`` des étapes à faire de la fiche, file ou non."""
-    return {e.pk: _nom_de_l_etape(e) for e in RelanceEtape.objects.filter(
+    """``{id: étape}`` des étapes à faire de la fiche, file ou non."""
+    return {e.pk: e for e in RelanceEtape.objects.filter(
         company=company, lead_id=lead_id, statut=RelanceEtape.Statut.A_FAIRE)}
 
 
@@ -864,21 +864,50 @@ def _nom_de_l_etape(etape):
     return (etape.libelle or '').strip() or etape.get_canal_display()
 
 
+#: Le nom français de chaque suivi automatique, tel que l'écran l'affiche.
+NOMS_DES_SUIVIS = {
+    'contact': 'Prise de contact',
+    'deuxieme_affaire': 'Nouvelle affaire',
+    'apres_devis': 'Suivi de la proposition',
+    'reveil': 'Réveil',
+    'generique': 'Ancien plan de relance',
+}
+
+
+def _plans_ouverts(etapes):
+    """Les suivis automatiques en cours parmi ces étapes à faire : ``{clé:
+    nom}``. Une étape posée à côté (filet, visite, passation) n'en est pas."""
+    from .suite_touche import NATURE_BARREAU, nature_touche
+
+    return {e.cadence: NOMS_DES_SUIVIS.get(e.cadence, '') for e in etapes
+            if nature_touche(e) == NATURE_BARREAU}
+
+
 def etapes_closes_par_le_geste(etape, ouvertes_avant):
     """L5S-054 — ``etape_fermee`` : ``{id, libelle}`` de l'étape que le geste a
     close, ``None`` s'il l'a seulement déplacée. ``etapes_retirees`` : les
     AUTRES étapes qu'il a retirées du suivi (« joint », refus, ne plus
-    contacter…), ``[]`` d'ordinaire."""
+    contacter…), ``[]`` d'ordinaire.
+
+    L5S-077 — ``relances_arretees`` : les suivis automatiques qui avaient une
+    étape à faire avant le geste et n'en ont plus, ``[{cle, nom}]``."""
     close = etape.statut != RelanceEtape.Statut.A_FAIRE
     autres = [pk for pk in ouvertes_avant if pk != etape.pk]
     retirees = RelanceEtape.objects.filter(
         company=etape.company_id, pk__in=autres,
         statut=RelanceEtape.Statut.ANNULEE,
     ).order_by('due_at', 'pk').values_list('pk', flat=True) if autres else []
+    avant = _plans_ouverts(ouvertes_avant.values())
+    apres = _plans_ouverts(_etapes_ouvertes(
+        etape.company_id, etape.lead_id).values()) if avant else {}
     return {'etape_fermee': ({'id': etape.pk, 'libelle': _nom_de_l_etape(etape)}
                              if close else None),
             'etapes_retirees': [
-                {'id': pk, 'libelle': ouvertes_avant[pk]} for pk in retirees]}
+                {'id': pk, 'libelle': _nom_de_l_etape(ouvertes_avant[pk])}
+                for pk in retirees],
+            'relances_arretees': [
+                {'cle': cle, 'nom': nom} for cle, nom in sorted(avant.items())
+                if cle not in apres]}
 
 
 class FicheRendueApresLeGeste:

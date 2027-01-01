@@ -410,7 +410,10 @@ REPONSES_TOUCHE = {
         # rappeler » + la note typée (le client n'a dit ni oui ni non).
         'outcome': 'rappel',
         'note': 'Question de prix — veut négocier',
-        'cadences': ('apres_devis',),
+        # L5S-077 — sur toute étape où le client répond, plan ou non ; jamais
+        # sur une TÂCHE (personne au bout du fil, décision du 17/11/2026).
+        'cadences': _TOUTES_CADENCES,
+        'hors_taches': True,
         # Aucun texte proposé : ni `annonce_appel_reda` ni `offre_reda` ne
         # partent avant la décision du fondateur (CAD60).
         'message': None,
@@ -523,6 +526,10 @@ def refus_reponse_touche(etape, cle):
                     'proposition (après envoi du devis).')
         return (f'« {libelle} » ne vaut pas sur une étape du suivi '
                 f'« {etape.cadence} ».')
+    if spec.get('hors_taches') and _est_tache(etape):
+        return (f'« {libelle} » ne vaut pas sur une tâche à faire : elle se '
+                'saisit sur une étape où le client répond (appel, message, '
+                'visite, réveil).')
     # SUIVI-PARCOURS (30/09/2026) — une réponse peut ne valoir que sur
     # certaines ÉTAPES (reconnues par leur CLÉ, jamais leur libellé) ou sur
     # certains CANAUX : le message nomme la réponse et dit où elle vaut.
@@ -546,6 +553,14 @@ def refus_reponse_touche(etape, cle):
         return (f'« {libelle} » ne vaut que sur une étape du protocole '
                 '(prise de contact, suivi de proposition, réveil).')
     return None
+
+
+def _est_tache(etape):
+    """Import à la demande : ``suite_touche`` lit ce module, jamais l'inverse
+    au chargement."""
+    from .suite_touche import est_tache
+
+    return est_tache(etape)
 
 
 def _libelle_par_defaut_de_la_cle(cle):
@@ -1061,8 +1076,12 @@ def repondre_attente_accord(etape, user, quand, *, raison=None, note='',
 
 
 def repondre_question_prix(etape, user, *, note='', body=''):
-    """CAD7 — le client NÉGOCIE le prix, sur une touche du suivi de
-    proposition.
+    """CAD7 — le client NÉGOCIE le prix, sur une étape où il répond.
+
+    L5S-077 — hors du suivi de proposition (prise de contact, filet, visite,
+    réveil), la même étape est posée : la prise de contact et les réveils
+    s'arrêtent, un dossier au Froid en sort, et la traiter reprend le suivi
+    pendant ou pose l'étape devis.
 
     Avant, la réponse la plus fréquente sur une proposition n'avait pas de
     bouton : « Intéressé » était faux (il n'a pas dit oui), « Refuse la
@@ -1086,11 +1105,21 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=_note_reponse(spec, note),
         outcome=spec['outcome'], body=body, suite=False)
+    en_suivi = etape.cadence == 'apres_devis'
+    if not en_suivi:
+        arreter_cadence(
+            lead, user=user, cadences=[*CADENCES_PRISE_DE_CONTACT, 'reveil'],
+            motif='question de prix')
+        lead.refresh_from_db(fields=['stage'])
+        avancer_stage_lead_vers(lead, user, stages.CONTACTED)
+    quoi = 'Suivi de proposition' if en_suivi else 'Relances'
     pause = _poser_etape_de_filet(
         lead, libelle=QUESTION_PRIX_LIBELLE, canal=RelanceEtape.Canal.APPEL,
         vise=timezone.now() + datetime.timedelta(days=FILET_JOINT_DELAI_JOURS),
-        note='Posée automatiquement : question de prix — le suivi de '
-             'proposition est en pause.', exemple_admis=True)
+        note=('Posée automatiquement : question de prix — le suivi de '
+              'proposition est en pause.' if en_suivi else
+              'Posée automatiquement : question de prix.'),
+        exemple_admis=True)
     _recaler_file(lead, user)
     if pause is None:
         return etape
@@ -1098,7 +1127,7 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     activity.journal_systeme(
         company=lead.company, lead=lead,
         kind=LeadActivity.Kind.NOTE,
-        body=(f'Suivi de proposition en pause (question de prix) : étape « '
+        body=(f'{quoi} en pause (question de prix) : étape « '
               f'{QUESTION_PRIX_LIBELLE} » posée pour le '
               f'{pause.due_date:%d/%m/%Y}. Aucun message de relance ne part '
               'tant qu’elle n’est pas traitée.'))

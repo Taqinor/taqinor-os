@@ -636,7 +636,7 @@ _REFUS_REPONDRE = [
     _R('déjà traitée', _faite(_APPEL), 'ne_plus_contacter', 409,
        'erreurs.etape', message='deja'),
     _R('réponse inconnue', _APPEL, 'zzz', 400, 'erreurs.reponse'),
-    _R('réponse sans valeur ici', _APPEL, 'question_prix', 409,
+    _R('réponse sans valeur ici', _DECIDER, 'question_prix', 409,
        'erreurs.reponse'),
     _R('motif de perte absent', _DECIDER, 'perdu', 409,
        'erreurs.motif_perte'),
@@ -755,6 +755,73 @@ class TableDesEffetsTests(_Effets):
         self.assertEqual({ligne['corps']['reponse']
                           for ligne in _EFFETS_REPONDRE},
                          set(cadence_reponses.REPONSES_TOUCHE))
+
+
+# ── L5S-077 — les quatre réponses du client, sur chaque type d'étape ───────
+
+_QUATRE = {
+    'intéressé': {'outcome': 'joint'},
+    'à rappeler': dict(outcome='rappel', **_RAPPEL),
+    'question de prix': {'reponse': 'question_prix'},
+    'ne veut plus': {'outcome': 'refuse'},
+}
+_TYPES_OU_LE_CLIENT_REPOND = {
+    'contact_appel': _APPEL,
+    'contact_message': {'ordre': 1},
+    'suivi_appel': _SUIVI,
+    'suivi_message': {'cadence': 'apres_devis', 'ordre': 1},
+    'reveil_appel': {'cadence': 'reveil', 'ordre': 1},
+    'reveil_message': {'cadence': 'reveil', 'ordre': 2},
+    'generique': {'cadence': 'generique', 'ordre': 1},
+    **{cle: {'cadence': 'generique', 'cle': cle} for cle in (
+        'appel_apres_reponse', 'message_creneau', 'dernier_appel',
+        'rappel_convenu')},
+    # Clés du moteur hors gabarit : posées par leur clé.
+    'pieces_recues': {'cadence': 'generique', 'ordre': 1,
+                      'canal': 'whatsapp'},
+    'infos_devis': {'cadence': 'generique', 'ordre': 1},
+    'confirmation': {'cadence': 'apres_devis', 'cle': 'confirmation'},
+    'debrief': {'cadence': 'apres_devis', 'cle': 'debrief'},
+}
+
+
+class QuatreReponsesPartoutTests(_Effets):
+
+    def test_reponse_x_type_d_etape(self):
+        self.assertEqual(set(_TYPES_OU_LE_CLIENT_REPOND),
+                         set(st.REPONSES_PAR_TYPE) - st.TYPES_TACHE)
+        for type_id, spec in _TYPES_OU_LE_CLIENT_REPOND.items():
+            for nom, corps in _QUATRE.items():
+                with self.subTest(type=type_id, reponse=nom):
+                    lead, etape = self._touche(spec)
+                    if type_id in ('infos_devis', 'pieces_recues'):
+                        etape.cle = type_id
+                        etape.save(update_fields=['cle'])
+                    self.assertEqual(st.type_etape(etape), type_id)
+                    cle = corps.get('reponse') or corps['outcome']
+                    # « Fait — passer à la suite » tient lieu d'« intéressé »
+                    # sur une étape générique.
+                    if (type_id, cle) != ('generique', 'joint'):
+                        self.assertIn(cle, st.REPONSES_PAR_TYPE[type_id])
+                    resp = self.api.post(
+                        f'/api/django/crm/relance-etapes/{etape.pk}/fait/',
+                        corps, format='json')
+                    self.assertEqual(resp.status_code, 200, resp.data)
+                    lead.refresh_from_db()
+                    ouvertes = lead.relance_etapes.filter(statut=_A_FAIRE)
+                    self.assertTrue(ouvertes.exists()
+                                    or lead.stage == stages.COLD)
+                    encore = {e.cadence for e in ouvertes
+                              if st.nature_touche(e) == st.NATURE_BARREAU}
+                    etait = ({etape.cadence} if st.nature_touche(etape)
+                             == st.NATURE_BARREAU else set())
+                    self.assertEqual(
+                        {a['cle'] for a in resp.data['relances_arretees']},
+                        etait - encore)
+                    self.assertTrue(all(
+                        a['nom'] for a in resp.data['relances_arretees']))
+                    if nom in ('question de prix', 'ne veut plus'):
+                        self.assertFalse(encore)
 
 
 # ── L5S-053 — un appel « fait » porte toujours une issue ────────────────────
