@@ -39,6 +39,7 @@ from .vitals import collect_vital, vitals_p75
 from .demo_views import demo_resume_view, kpi_onboarding_interne  # NTDMO21/41
 from .assistant_diagnostic import DiagnosticAssistantView
 from .views_assistant import ca_trois_chiffres  # RPT3
+from .regard_matin import regard_du_matin, regard_du_matin_detail  # L5 D8
 from .journal_problemes import resume_problemes_service, signaler_probleme
 
 # N79 — CRUD des rapports sauvegardés (router DRF, ajouté en additif).
@@ -185,4 +186,8 @@ urlpatterns = [
     # (carte « chiffres_ca » de l'assistant).
     path('assistant/ca/', ca_trois_chiffres,
          name='reporting-assistant-ca'),
+    # L5 D8 — « Le regard du matin » et la liste derrière chacun de ses chiffres.
+    path('regard-du-matin/', regard_du_matin, name='reporting-regard-matin'),
+    path('regard-du-matin/detail/', regard_du_matin_detail,
+         name='reporting-regard-matin-detail'),
 ]
