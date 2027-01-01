@@ -627,6 +627,24 @@ def relances_du_jour(company, user, scope='today', today=None):
 
 # ── RELANCE FOUNDATION — file des étapes de cadence de relance dues ─────────
 
+#: L5S-286 — la portée « Fait aujourd'hui » de la liste des étapes.
+SCOPE_FAITES = 'faites'
+
+
+def _traitee_ce_jour(today):
+    """Bornes de ``traite_le`` pour le jour ``today`` (Africa/Casablanca) :
+    le compte ``traitees_aujourdhui`` et la liste ``scope=faites`` les
+    partagent."""
+    import datetime as _dt
+
+    from . import horaires
+
+    debut = _dt.datetime.combine(today, _dt.time(0, 0),
+                                 tzinfo=horaires.CASABLANCA)
+    return {'traite_le__gte': debut,
+            'traite_le__lt': debut + _dt.timedelta(days=1)}
+
+
 def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
                         exemple=False):
     """RELANCE FOUNDATION — étapes de relance (``RelanceEtape``) DUES, pour le
@@ -658,6 +676,10 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
 
     PEM21 — ``exemple=True`` : les étapes de la fiche d'exemple de ``user``
     seulement, jamais mêlées aux vraies ni à leur compte.
+
+    L5S-286 — ``faites`` : les étapes closes « fait » aujourd'hui (jour de
+    Casablanca), la plus récente d'abord ; même société, même portée, même
+    ``owner`` : la liste que compte ``file.traitees_aujourdhui``.
     """
     import datetime as _dt
 
@@ -670,12 +692,18 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
     today = today or aujourd_hui_local()
     # ERR-PERF-CRM-N1 — ``canal_adapte`` d'une touche convertie (fixe) lit la
     # langue du lead : ``lead.client`` et ``lead.company``, joints ici.
+    faites = scope == SCOPE_FAITES
     qs = RelanceEtape.objects.filter(
-        company=company, statut=RelanceEtape.Statut.A_FAIRE,
-        lead__is_archived=False,
+        company=company, lead__is_archived=False,
+        statut=(RelanceEtape.Statut.FAIT if faites
+                else RelanceEtape.Statut.A_FAIRE),
     ).select_related('lead', 'lead__owner', 'lead__client', 'lead__company',
                      'devis').defer('devis__etude_params')  # ACVI77
-    if scope == 'overdue':
+    if faites:
+        # ``traite_par_nom`` : l'auteur du geste, joint (jamais une requête
+        # par ligne).
+        qs = qs.filter(**_traitee_ce_jour(today)).select_related('traite_par')
+    elif scope == 'overdue':
         # ALEA32 — « en retard » = au moins un jour COMPTÉ depuis l'échéance
         # (le seuil unique, ``controle_suivi.seuil_retard``).
         from .controle_suivi import seuil_retard
@@ -705,6 +733,8 @@ def relance_etapes_dues(company, user, *, scope='today', owner=None, today=None,
     # `trier_file_du_jour` (priorité puis score), sans jamais précéder
     # l'heure cible. COCKPIT-CONTRÔLE — le jour D'ABORD : en retard (la plus
     # ancienne d'abord), puis aujourd'hui à l'heure, puis les tâches à venir.
+    if faites:
+        return qs.order_by('-traite_le', '-pk')
     return trier_file_du_jour(qs)
 
 
@@ -729,16 +759,12 @@ def file_du_cockpit(company, user, *, owner=None, today=None,
     from django.db.models import Count, Q
 
     from core.dates import aujourd_hui_local
-    from . import horaires
     from .models import RelanceEtape
 
     today = today or aujourd_hui_local()
-    debut = _dt.datetime.combine(today, _dt.time(0, 0),
-                                 tzinfo=horaires.CASABLANCA)
     faites = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.FAIT,
-        lead__is_archived=False,
-        traite_le__gte=debut, traite_le__lt=debut + _dt.timedelta(days=1),
+        lead__is_archived=False, **_traitee_ce_jour(today),
         # ACRM28 — portée propriétaire ET périmètre d'entités.
         lead_id__in=leads_visibles(user, company).values('id'))
     if owner:
@@ -1044,8 +1070,8 @@ def journal_relance(company, user, lead_id):
         lignes.append({
             'quand': etape.traite_le,
             'type': nature,
-            'titre': (f'Touche « {libelle} » ({etape.get_canal_display()}, '
-                      f'cadence {etape.cadence}) '
+            'titre': (f'Étape « {libelle} » ({etape.get_canal_display()}, '
+                      f'suivi {etape.cadence}) '
                       + ('faite' if nature == 'touche_faite'
                          else 'sautée' if nature == 'touche_sautee'
                          else 'retirée du plan')),
@@ -1144,17 +1170,17 @@ def _journal_phrase(etat):
 
     morceaux = [f'Étape {etat["stage_libelle"]}']
     if etat['cadence_active']:
-        morceaux.append(f'cadence « {etat["cadence_active"]} » active')
+        morceaux.append(f'suivi « {etat["cadence_active"]} » actif')
     prochaine = etat['prochaine_touche']
     if prochaine:
         quand = prochaine['due_at']
         moment = (f'{quand.astimezone(horaires.CASABLANCA):%d/%m à %H:%M}'
                   if quand else f'{prochaine["due_date"]:%d/%m}')
         morceaux.append(
-            f'prochaine touche « {prochaine["libelle"]} » le {moment}'
+            f'prochaine étape « {prochaine["libelle"]} » le {moment}'
             + (' (en retard)' if prochaine['en_retard'] else ''))
     else:
-        morceaux.append('aucune touche ouverte')
+        morceaux.append('aucune étape ouverte')
     echange = etat['dernier_echange']
     if echange:
         quand = echange['quand'].astimezone(horaires.CASABLANCA)

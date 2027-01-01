@@ -78,7 +78,7 @@ class GardeCadenceUniqueTests(CadxBase):
         contact.refresh_from_db()
         self.assertEqual(contact.statut, RelanceEtape.Statut.ANNULEE)
         self.assertIsNone(contact.traite_par)
-        self.assertIn('remplacée par la cadence « apres_devis »',
+        self.assertIn('remplacée par le suivi « apres_devis »',
                       contact.note)
 
     def test_reveil_refuse_sous_toute_cadence_active(self):
@@ -103,7 +103,7 @@ class GardeCadenceUniqueTests(CadxBase):
         self.assertEqual(resultat, [])
         self.assertTrue(LeadActivity.objects.filter(
             lead=self.lead,
-            body__icontains='Une seule cadence à la fois').exists())
+            body__icontains='Un seul suivi à la fois').exists())
 
     def test_le_refus_de_la_vue_nomme_le_champ(self):
         from rest_framework.test import APIClient

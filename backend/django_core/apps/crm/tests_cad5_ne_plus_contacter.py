@@ -359,7 +359,7 @@ class ContratPartageTests(_Base):
         resp = self._repondre(self._touche())
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche'}, attendu)
+        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
         self.assertIsNone(resp.data['prochaine_touche'])
 
     def test_l_accuse_stop_contact_est_propose_a_la_forme_du_contrat(self):

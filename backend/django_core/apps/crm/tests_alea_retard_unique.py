@@ -27,7 +27,7 @@ from apps.crm import horaires, stages
 from apps.crm.cadence_selectors import retard_max_par_lead
 from apps.crm.cockpit_equipe import _relances_en_retard
 from apps.crm.controle_suivi import (
-    compter_en_retard, controle_suivi, seuil_retard)
+    compter_en_retard, controle_suivi, retard_ouvre_des_fiches, seuil_retard)
 from apps.crm.delegation import apercu_delegation
 from apps.crm.management.commands.notifier_relances_dues import (
     _ligne_dossier)
@@ -372,3 +372,201 @@ class ComptageCommunTests(TestCase):
             ecrans = self._ecrans()
         self.assertEqual(pastilles, 1)
         self.assertEqual(ecrans, {nom: pastilles for nom in ecrans})
+
+
+class JoursRetardServiTests(TestCase):
+    """L5S-202 — ``jours_retard`` sur chaque étape servie : LA règle
+    ``_jours_comptes``, 0 hors retard, jamais contre la pastille."""
+
+    URL = '/api/django/crm/relance-etapes/'
+
+    def setUp(self):
+        gel = frozen(MERCREDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = Company.objects.create(
+            nom='Retard Servi', slug='l5s202-retard')
+        CompanyProfile.objects.get_or_create(company=self.company)
+        role, _ = Role.objects.get_or_create(
+            company=self.company, nom='Commercial responsable',
+            defaults={'permissions': list(COMMERCIAL_PERMISSIONS)})
+        self.resp = User.objects.create_user(
+            username='l5s202-resp', password='x', company=self.company,
+            role=role, role_legacy='responsable')
+        self.api = APIClient()
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.resp)}')
+
+    def _lead(self):
+        return Lead.objects.create(
+            company=self.company, nom='Essai suivi 002', owner=self.resp,
+            stage=stages.CONTACTED)
+
+    def _etape(self, lead, jour, *, ordre=1, **champs):
+        return RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence='generique',
+            ordre=ordre, canal=RelanceEtape.Canal.APPEL, libelle='Appel',
+            due_date=jour, **champs)
+
+    def _servies(self, **params):
+        resp = self.api.get(self.URL, params)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return {ligne['id']: ligne
+                for ligne in resp.data.get('results', resp.data)}
+
+    def test_pastille_et_nombre_vont_ensemble(self):
+        lead = self._lead()
+        # Lundi 5 → mercredi 14 : 7 jours ouvrés, moins le 8 en congé.
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        vieille = self._etape(lead, LUNDI_5)
+        recente = self._etape(lead, MARDI.date(), ordre=2)
+        du_jour = self._etape(lead, MERCREDI.date(), ordre=3)
+        close = self._etape(
+            lead, LUNDI_5, ordre=4, statut=RelanceEtape.Statut.FAIT)
+        lignes = self._servies(lead=lead.pk)
+        self.assertEqual(
+            {e.pk: lignes[e.pk]['jours_retard']
+             for e in (vieille, recente, du_jour, close)},
+            {vieille.pk: 6, recente.pk: 1, du_jour.pk: 0, close.pk: 0})
+        for ligne in lignes.values():
+            self.assertEqual(ligne['overdue'], ligne['jours_retard'] > 0)
+        self.assertEqual(
+            max(ligne['jours_retard'] for ligne in lignes.values()),
+            retard_max_par_lead(
+                [lead.pk], self.company, MERCREDI.date())[lead.pk])
+
+    def test_pas_une_requete_de_plus_par_ligne(self):
+        def mesurer(nombre):
+            for _ in range(nombre):
+                self._etape(self._lead(), LUNDI_5)
+            self._servies(scope='all')  # échauffement
+            with CaptureQueriesContext(connection) as ctx:
+                lignes = self._servies(scope='all')
+            self.assertEqual({ligne['jours_retard']
+                              for ligne in lignes.values()}, {7})
+            return len(ctx.captured_queries)
+
+        self.assertEqual(mesurer(2), mesurer(18))
+
+
+class JoursOuvresRetardFicheTests(JoursRetardServiTests):
+    """L5S-262(a) — ``jours_ouvres_retard`` : un nombre par FICHE, depuis sa
+    plus ancienne échéance dépassée (étape ouverte OU date de relance posée à
+    la main), jours ouvrés, congés du responsable déduits."""
+
+    # La classe mère sert de fixtures : ses deux tests ne sont pas rejoués.
+    test_pastille_et_nombre_vont_ensemble = None
+    test_pas_une_requete_de_plus_par_ligne = None
+
+    def _fiche(self, *, etape=None, **champs):
+        lead = self._lead()
+        Lead.objects.filter(pk=lead.pk).update(**champs)
+        lead.refresh_from_db()
+        ligne = self._etape(lead, etape or MERCREDI.date())
+        return lead, ligne
+
+    def _nombres(self):
+        lignes = self._servies(scope='all')
+        return {ligne['lead']: ligne['jours_ouvres_retard']
+                for ligne in lignes.values()}
+
+    def test_etape_date_manuelle_et_les_deux(self):
+        etape, _ = self._fiche(etape=LUNDI_5)
+        date_seule, _ = self._fiche(relance_date=LUNDI_5)
+        les_deux, _ = self._fiche(etape=MARDI.date(), relance_date=LUNDI_5)
+        rien, _ = self._fiche(relance_date=MERCREDI.date())
+        # Lundi 5 → mercredi 14, week-end déduit.
+        self.assertEqual(self._nombres(), {
+            etape.pk: 7, date_seule.pk: 7, les_deux.pk: 7, rien.pk: 0})
+
+    def test_un_rappel_manuel_en_retard_compte_dans_le_retard_de_la_fiche(self):
+        """L5S-290 (D-SUIVI-21) — une date de relance posée à la main et
+        dépassée compte comme une étape en retard : même nombre de jours, que
+        la fiche ait une étape ouverte à l'heure, plus récente, ou aucune."""
+        temoin, _ = self._fiche(etape=LUNDI_5)
+        a_l_heure, _ = self._fiche(relance_date=LUNDI_5)
+        plus_ancien, _ = self._fiche(etape=MARDI.date(), relance_date=LUNDI_5)
+        nombres = self._nombres()
+        self.assertEqual(nombres[temoin.pk], 7)
+        self.assertEqual(nombres[a_l_heure.pk], nombres[temoin.pk])
+        self.assertEqual(nombres[plus_ancien.pk], nombres[temoin.pk])
+        sans_etape = self._lead()
+        Lead.objects.filter(pk=sans_etape.pk).update(relance_date=LUNDI_5)
+        sans_etape.refresh_from_db()
+        self.assertEqual(retard_ouvre_des_fiches(
+            [sans_etape], self.company, MERCREDI.date()), {sans_etape.pk: 7})
+
+    def test_la_file_sert_le_retard_ouvre_de_chaque_ligne_comme_le_contrat(self):
+        """L5S-292 — chaque ligne de la file (``?scope=all``) porte
+        ``jours_ouvres_retard``, un entier, tel que le contrat le publie ; le
+        seuil du vieux retard (5 jours ouvrés, congé du responsable déduit,
+        D-SUIVI-8) se lit dessus."""
+        import json
+        import pathlib
+
+        contrat = json.loads((
+            pathlib.Path(__file__).parent / 'contract_samples'
+            / 'relance_etape_v2.json').read_text(encoding='utf-8'))
+        self.assertIn('jours_ouvres_retard', contrat['notes'])
+        publiees = [ligne for cle, bloc in contrat.items()
+                    if cle.startswith('exemple') and isinstance(bloc, dict)
+                    for ligne in bloc.get('results', ())]
+        self.assertTrue(publiees)
+        for ligne in publiees:
+            self.assertIs(type(ligne['jours_ouvres_retard']), int, ligne['id'])
+
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        # Mardi 6 → mercredi 14 : 6 jours ouvrés, moins le 8 en congé = 5.
+        au_seuil, _ = self._fiche(etape=datetime.date(2026, 10, 6))
+        # Mercredi 7 → mercredi 14 : 5 jours ouvrés, moins le congé = 4.
+        dessous, _ = self._fiche(etape=datetime.date(2026, 10, 7))
+        a_l_heure, _ = self._fiche()
+        lignes = self._servies(scope='all')
+        self.assertEqual(len(lignes), 3)
+        for ligne in lignes.values():
+            self.assertIs(type(ligne['jours_ouvres_retard']), int)
+        self.assertEqual(self._nombres(), {
+            au_seuil.pk: 5, dessous.pk: 4, a_l_heure.pk: 0})
+
+    def test_conge_et_toutes_les_etapes_de_la_fiche(self):
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        lead, vieille = self._fiche(etape=LUNDI_5)
+        recente = self._etape(lead, MARDI.date(), ordre=2)
+        lignes = self._servies(lead=lead.pk)
+        self.assertEqual(
+            [(lignes[e.pk]['jours_retard'], lignes[e.pk]['jours_ouvres_retard'])
+             for e in (vieille, recente)], [(6, 6), (1, 6)])
+
+    def test_zero_quand_la_fiche_ne_se_relance_plus_ou_autre_societe(self):
+        attendus = {}
+        for champs in ({'perdu': True}, {'ne_plus_contacter': True},
+                       {'stage': stages.SIGNED}, {'stage': stages.COLD}):
+            lead, _ = self._fiche(
+                etape=LUNDI_5, relance_date=LUNDI_5, **champs)
+            attendus[lead.pk] = 0
+        autre = Company.objects.create(nom='Voisine', slug='l5s262-voisine')
+        voisin = Lead.objects.create(
+            company=autre, nom='Essai suivi 003', relance_date=LUNDI_5)
+        self.assertEqual(retard_ouvre_des_fiches(
+            [voisin], self.company, MERCREDI.date()), {voisin.pk: 0})
+        self.assertEqual(self._nombres(), attendus)
+
+    def test_requetes_constantes(self):
+        def mesurer(nombre):
+            for _ in range(nombre):
+                self._fiche(etape=LUNDI_5, relance_date=LUNDI_5)
+            self._servies(scope='all')  # échauffement
+            with CaptureQueriesContext(connection) as ctx:
+                self._servies(scope='all')
+            return len(ctx.captured_queries)
+
+        self.assertEqual(mesurer(2), mesurer(18))

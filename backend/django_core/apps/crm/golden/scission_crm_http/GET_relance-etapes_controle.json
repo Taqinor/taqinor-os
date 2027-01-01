@@ -171,6 +171,7 @@
   ],
   "par_type": [],
   "periode_jours": 7,
+  "portee": "toute_la_societe",
   "premier_contact": {
    "dans_le_delai": 0,
    "delai_heures": 24,
