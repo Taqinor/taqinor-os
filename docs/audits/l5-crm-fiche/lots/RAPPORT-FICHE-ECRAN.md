@@ -12,7 +12,7 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 - **Ce qui n'y est pas encore** : l'ASSEMBLAGE. La page affiche encore l'ancienne mise en page (rail, sections, onglets) ;
   les pièces neuves ne sont pas posées. À l'écran, seuls le fil et les barres d'étape ont changé. Ne pas juger l'écran
   sur cette poussée : elle sert à montrer l'avancement.
-- En cours : L5F-211, 212, 213, 214 (une lane) ; puis l'assemblage en quatre passes (bandeau et pose des pièces ; note,
+- Rangement TERMINÉ (L5F-211, 212, 213, 214 fusionnés). En cours : l'assemblage en quatre passes (bandeau et pose des pièces ; note,
   enregistrement, responsable ; téléphone ; finitions et thème sombre).
 - PR : pas encore ouverte (elle attend la fusion de la PR 1819, en file de fusion à 15:41 UTC).
 - Refusions : `l5-crm-fiche/fiche-moteur`, `lot-3-serveur`, `lot-3-liste` : aucune encore (branches absentes de GitHub à
@@ -35,6 +35,10 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 | L5F-206 | fait | `choixPipeline.js`, `BlocCadence.jsx` ; props de `RelanceEtapeRow` figées par test (8321af90) ; `CadenceFrise.jsx` non modifié | — |
 | L5F-207 | fait | 6e6762e9 ; `LeadWorkspace.toiture3d.test.jsx` : 5 garanties réécrites sur le chemin vivant (page Conception 3D, `createAutoQuote`) + 1 test d'absence | commentaires périmés dans `frontend/e2e/calepinage-parite-crm.spec.js:3-13` (hors de mes fichiers) |
 | L5F-209 | part `ContextRail` faite | dc5ce44b (test : changer de lead vide la note et le WhatsApp en cours), b08556e2 ; `git grep localComposer localWa` : 0 | `patchServer` et les commentaires `LeadForm` du moteur : demande à la session moteur (plus bas) |
+| L5F-211 | fait | d8943caf8c (test), f2840058d2, 4affe3d18e ; `SEGMENTS_PRO` n'a plus qu'une définition (`draftCore.js:247`) | listes de sections gardées différentes là où l'écran diffère aujourd'hui (palette : 6 repères ; registre de `SectionsPane` : sections conditionnelles) |
+| L5F-212 | fait | 3f95009f26 (test), a1e8749c19, 95657f965f : un seul appel à `check-duplicates` à l'ouverture, même numéro WhatsApp aux deux boutons | relevé réseau réel à jouer à l'écran |
+| L5F-213 | fait | 3d4e4b53c5 (rouge), 4e682ad7f6 : `useRelanceCadence.js` + `QuestionsRelance.jsx`, même question du 409 depuis le menu et depuis la section | accord de la session suivi : rien n'est écrit dans `relances/` |
+| L5F-214 | fait, sans changer le code | 419586d77f : 5 tests « une saisie en cours survit » (segment, relance, relance après envoi de devis, CIN, recontact froid) ; raisons une par une en tête de `LeadWorkspace.ecrituresACote.test.jsx` | — |
 | L5F-210 | prête, NON livrée | branche locale `l5f-210-en-attente` (c65c9646 rouge, 207dbb12 vert) | le serveur refuse encore un canal ajouté aux Paramètres sur un point de contact : demande à la session serveur (plus bas). Livrée dès que le serveur l'accepte |
 | L5F-230 | fait côté code | `StageControl.parcours.test.jsx` (:45 à :109), `StageControl.gestes.test.jsx` (:51) | contrôle E à jouer à l'écran |
 | L5F-231 | fait côté code | `StageControl.gestes.test.jsx` (:67, :74, :95-125), `useLeadDraft.changeStage.test.jsx:834` | « réponse en 1 s » et « Annuler rétablit » à jouer à l'écran |
@@ -53,6 +57,14 @@ Les autres tâches de la consigne ne sont pas commencées ou sont en cours : ell
 ## Contrôles joués
 
 (lignes de résultat collées à chaque poussée)
+
+- Poussée du 01/01 vers 16:10 UTC, tête ceee7310a1 (avant 211-214), copie propre de la branche :
+  `vitest run src/features/crm src/providers` : « Test Files 133 passed (133) / Tests 2176 passed (2176) » ;
+  `eslint src/features/crm src/providers` : aucune erreur ; `node --test "src/**/*.test.mjs"` : « pass 4594 / fail 0 ».
+  Non joués à cette poussée : build, specs Playwright (pile locale pas prête), `ci_guards.py stage-names` en entier.
+- Gardes connues rouges sur cette poussée, corrigées par l'assemblage : `check_ecrans_atteignables.py` (ChiffresDossier,
+  TableFiche, ReglageRaccourcis pas encore posés dans la page), `check_duplicats_litteraux.py` (6 lignes recopiées entre
+  deux tests), `codemap_fingerprint.py --check` (carte du code à rafraîchir avant l'ouverture de la PR).
 
 - `python scripts/ci_guards.py stage-names` : la garde `test_ci_guards.py::TestControleBranche` (2 cas,
   « node:test interrompu ») est rouge DANS CET ENVIRONNEMENT aussi sur `origin/main` sans aucun de mes commits
