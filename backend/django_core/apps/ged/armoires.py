@@ -5,7 +5,8 @@ posée par les vues) puis l'ACL GED19 (``selectors.folders_visibles``).
 
 « Documents clients » et « Importé » sont rangées par l'ERP (Reda, 23/11/2026,
 ``docs/claude-memory/ged-organisation-2311.md`` : « on n'y touche pas »), comme
-« Chantiers » et « Portail client » (Reda, 01/01/2027). Le palier « normal » (commercial, technicien…) n'y crée, n'y renomme,
+« Chantiers » et « Portail client » (Reda, 01/01/2027). Le palier « normal »
+(commercial, technicien…) n'y crée, n'y renomme,
 n'y déplace et n'y supprime aucun dossier ; responsable et direction, oui.
 """
 from rest_framework.exceptions import PermissionDenied

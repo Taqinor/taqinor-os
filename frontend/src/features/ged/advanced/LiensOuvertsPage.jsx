@@ -7,7 +7,7 @@
  * jeton, pas de bouton « Copier ».
  */
 import { useMemo, useState } from 'react'
-import { Copy, Inbox, Share2, X } from 'lucide-react'
+import { CalendarClock, Copy, Inbox, Share2, X } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import { Badge, Button, Segmented } from '../../../ui'
 import { toast, useConfirmDialog } from '../../../ui/confirm'
@@ -16,6 +16,8 @@ import gedApi from '../../../api/gedApi'
 import { toutesLesPages, useChargementGed } from './shared.js'
 import { toastSiMuet } from '../listesGed'
 import { useDroitGed } from '../droits'
+import { copierAdresse } from '../dureeLien'
+import { FenetreDateDeFin } from '../LienPublic'
 
 const JOUR_MS = 86400000
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
@@ -70,12 +72,17 @@ function Ouvert({ lien }) {
   )
 }
 
-function Gestes({ lien, onCopier, onCouper }) {
+function Gestes({ lien, onCopier, onCouper, onDate }) {
   return (
     <span className="flex flex-wrap justify-end gap-2">
       {lien.adresse && (
         <Button size="sm" variant="outline" aria-label={`Copier le lien : ${lien.titre}`} onClick={() => onCopier(lien)}>
           <Copy className="size-4" aria-hidden="true" /> Copier
+        </Button>
+      )}
+      {onDate && lien.type === 'depot' && (
+        <Button size="sm" variant="outline" aria-label={`Changer la date de fin : ${lien.titre}`} onClick={() => onDate(lien)}>
+          <CalendarClock className="size-4" aria-hidden="true" /> {lien.fin ? 'Changer la date' : 'Donner une date'}
         </Button>
       )}
       {onCouper && (
@@ -89,24 +96,20 @@ function Gestes({ lien, onCopier, onCouper }) {
 
 async function copier(lien) {
   const url = `${window.location.origin}${lien.adresse}`
-  try {
-    await navigator.clipboard.writeText(url)
-    toast.success('Lien copié.')
-  } catch {
-    // Presse-papiers refusé par le navigateur : l'adresse se lit et se copie à la main.
-    toast.message(`Copie impossible ici. Adresse : ${url}`)
-  }
+  if (await copierAdresse(url)) toast.success('Lien copié.')
+  // Presse-papiers refusé par le navigateur : l'adresse se lit et se copie à la main.
+  else toast.message(`Copie impossible ici. Adresse : ${url}`)
 }
 
-function colonnes(onCouper) {
+function colonnes(onCouper, onDate) {
   return [
     { id: 'titre', header: 'Ce qui est ouvert', accessor: (l) => l.titre, cell: (_, l) => <Ouvert lien={l} /> },
     { id: 'auteur', header: 'Créé par', accessor: (l) => l.auteur || '—', width: 140 },
     { id: 'passe', header: "Ce qui s'est passé", accessor: (l) => l.passe, width: 170 },
     { id: 'fin', header: 'Se termine le', accessor: (l) => l.fin || '', width: 200, cell: (_, l) => <Fin fin={l.fin} /> },
     {
-      id: 'gestes', header: '', accessor: () => '', sortable: false, width: 220,
-      cell: (_, l) => <Gestes lien={l} onCopier={copier} onCouper={onCouper} />,
+      id: 'gestes', header: '', accessor: () => '', sortable: false, width: 330,
+      cell: (_, l) => <Gestes lien={l} onCopier={copier} onCouper={onCouper} onDate={onDate} />,
     },
   ]
 }
@@ -114,6 +117,7 @@ function colonnes(onCouper) {
 export default function LiensOuvertsPage() {
   const [liens, setLiens] = useState([])
   const [filtre, setFiltre] = useState('tous')
+  const [aDater, setADater] = useState(null)
   const peutCouper = useDroitGed('ged_gerer')
   const { confirm } = useConfirmDialog()
 
@@ -155,7 +159,7 @@ export default function LiensOuvertsPage() {
           { value: 'depot', label: `Dépôts de fichiers · ${compte('depot')}` },
         ]} />
       )}
-      columns={colonnes(peutCouper ? couper : null)}
+      columns={peutCouper ? colonnes(couper, setADater) : colonnes()}
       rows={visibles}
       loading={loading}
       error={error}
@@ -167,6 +171,14 @@ export default function LiensOuvertsPage() {
         Vous voyez les liens des fichiers auxquels vous avez accès. L&apos;adresse d&apos;un lien n&apos;est montrée
         qu&apos;à la personne qui l&apos;a créé et à la direction.
       </p>
+      {aDater && (
+        <FenetreDateDeFin
+          titre={`${aDater.nature}, ${aDater.titre}`}
+          enregistrer={(fin) => gedApi.updateDepotPublic(aDater.cle, { expires_at: fin })}
+          onClose={() => setADater(null)}
+          onDone={() => { setADater(null); load() }}
+        />
+      )}
     </ListShell>
   )
 }

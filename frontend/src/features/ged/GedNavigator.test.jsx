@@ -22,6 +22,7 @@ vi.mock('../../api/gedApi', () => ({
     searchDocuments: vi.fn(() => Promise.resolve({ data: [] })),
     semanticSearch: vi.fn(() => Promise.resolve({ data: [] })),
     // ZGED7/8/13 — favoris/récents/vues (rendus par GedSearch, monté ici).
+    createDepotPublic: vi.fn(() => Promise.resolve({ data: { id: 3, token: 'dep-9' } })),
     getMesFavoris: vi.fn(() => Promise.resolve({ data: { dossiers: [], documents: [] } })),
     getMesRecents: vi.fn(() => Promise.resolve({ data: { consultes: [], deposes: [] } })),
     getVues: vi.fn(() => Promise.resolve({ data: [] })),
@@ -84,6 +85,7 @@ vi.mock('../../ui/Toaster', () => ({
 import gedApi from '../../api/gedApi'
 import { toast } from '../../ui/Toaster'
 import GedNavigator from './GedNavigator'
+import { formatDate } from '../../lib/format'
 // VX152 — GedNavigator rend désormais le moteur DataTable partagé, qui lit la
 // densité via useTheme : comme tout écran consommant DataTable, le test doit
 // fournir le ThemeProvider (cf. flotte/*Screen.test.jsx, RolesManagement.test.jsx).
@@ -564,6 +566,27 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Extraire facture\.pdf/i }))
 
     await waitFor(() => expect(gedApi.checkOutDocument).toHaveBeenCalledWith(8))
+  })
+
+  it('DT-03 — lien de dépôt : la date de fin se lit avant la création, 30 jours sans rien régler', async () => {
+    const ecrire = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: ecrire }, configurable: true })
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cabinet A' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Contrats', parent: null }]))
+    renderGed()
+    await userEvent.click(await screen.findByRole('treeitem', { name: /Contrats/ }).then((n) => within(n).getByRole('button')))
+    await userEvent.click(await screen.findByRole('button', { name: 'Lien de dépôt' }))
+    const fenetre = await screen.findByRole('dialog')
+    const prevu = new Date(); prevu.setDate(prevu.getDate() + 30)
+    expect(within(fenetre).getByText(`jusqu'au ${formatDate(prevu, { long: true })}`)).toBeInTheDocument()
+    expect(gedApi.createDepotPublic).not.toHaveBeenCalled()
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Créer et copier le lien' }))
+    const adresse = `${window.location.origin}/ged/depot/dep-9`
+    expect(await within(fenetre).findByText(adresse)).toBeInTheDocument()
+    const envoye = gedApi.createDepotPublic.mock.calls[0][0]
+    expect(envoye.folder).toBe(5)
+    expect(new Date(envoye.expires_at).toDateString()).toBe(prevu.toDateString())
+    expect(ecrire).toHaveBeenCalledWith(adresse)
   })
 
   it('XGED14 — sélection + mise en corbeille par lot', async () => {

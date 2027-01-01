@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import gedApi from '../../../api/gedApi'
 import { ConfirmProvider } from '../../../providers/ConfirmProvider'
@@ -19,6 +19,7 @@ vi.mock('../../../api/gedApi', () => ({
     purgerDocument: vi.fn(() => Promise.resolve({ data: {} })),
     getPartages: vi.fn(),
     getDepotsPublics: vi.fn(),
+    updateDepotPublic: vi.fn(() => Promise.resolve({ data: {} })),
     revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
     revoquerDepotPublic: vi.fn(() => Promise.resolve({ data: {} })),
   },
@@ -140,6 +141,23 @@ describe('DT-04 LiensOuvertsPage', () => {
     await waitFor(() => expect(gedApi.revoquerDepotPublic).toHaveBeenCalledWith(7))
     expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
     expect(await screen.findByText('Liens ouverts · 1')).toBeInTheDocument()
+  })
+
+  it('DT-03 — un dépôt sans date en reçoit une ; un jour passé est refusé', async () => {
+    renderLiens()
+    await screen.findByText('Liens ouverts · 2')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Changer la date de fin : Dossier « Pièces clients »' })[0])
+    const fenetre = await screen.findByRole('dialog')
+    await userEvent.click(within(fenetre).getByRole('radio', { name: 'Autre date' }))
+    const jour = within(fenetre).getByLabelText('Dernier jour du lien')
+    const enregistrer = within(fenetre).getByRole('button', { name: 'Enregistrer la date' })
+    fireEvent.change(jour, { target: { value: '2020-01-01' } })
+    expect(enregistrer).toBeDisabled()
+    fireEvent.change(jour, { target: { value: '2098-02-03' } })
+    await userEvent.click(enregistrer)
+    await waitFor(() => expect(gedApi.updateDepotPublic).toHaveBeenCalledTimes(1))
+    const [id, corps] = gedApi.updateDepotPublic.mock.calls[0]
+    expect([id, new Date(corps.expires_at).toDateString()]).toEqual([7, new Date(2098, 1, 3).toDateString()])
   })
 
   it('« Copier » donne l’adresse entière, et seulement si le serveur la rend', async () => {

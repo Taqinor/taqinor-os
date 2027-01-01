@@ -125,6 +125,26 @@ class LiensOuvertsTests(XGed7Base):
         self.assertEqual(public.status_code, 404)
         self.assertIn('révoqué', public.data['detail'])
 
+    def test_dt03_depot_sans_date_dure_trente_jours_puis_se_ferme(self):
+        """D-PP-12 — rien de réglé : 30 jours ; passée, la page refuse ; la
+        date se change sur le lien."""
+        api = auth(self.admin_a)
+        cree = api.post('/api/django/ged/depots-publics/',
+                        {'folder': self.folder_a.pk}, format='json')
+        self.assertEqual(cree.status_code, 201)
+        depot = DepotPublic.objects.get(pk=cree.data['id'])
+        self.assertIsNotNone(depot.expires_at)
+        reste = depot.expires_at - timezone.now()
+        self.assertTrue(timedelta(days=29) < reste <= timedelta(days=31), reste)
+        lien = f'/api/django/ged/depots-publics/{depot.pk}/'
+        public = f'/api/django/ged/depot/{depot.token}/'
+        for jours, attendu in ((-1, 410), (7, 200)):
+            change = api.patch(lien, {
+                'expires_at': (timezone.now() + timedelta(days=jours)).isoformat(),
+            }, format='json')
+            self.assertEqual(change.status_code, 200, change.content)
+            self.assertEqual(APIClient().get(public).status_code, attendu)
+
     def test_dt04_depot_d_un_dossier_illisible_non_liste(self):
         """Un dépôt vise un dossier : qui ne lit pas ce dossier ne voit ni son
         nom ni son lien (même règle que les partages, ADOC6)."""

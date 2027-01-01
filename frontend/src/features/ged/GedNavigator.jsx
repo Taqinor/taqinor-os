@@ -40,6 +40,7 @@ import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
+import DepotLienDialog from './DepotLienDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -84,22 +85,8 @@ export default function GedNavigator() {
   // WIR70 — panneau « Détails » (timeline + ACL) d'un document.
   const [insightsDoc, setInsightsDoc] = useState(null)
 
-  // WIR70 — crée un lien de dépôt public pour le dossier sélectionné et copie
-  // l'URL publique (la page PublicDepotPage fonctionne déjà côté public).
-  const createDepotLink = async () => {
-    if (!selected) return
-    try {
-      const r = await gedApi.createDepotPublic({ folder: selected.id })
-      const token = r.data?.token
-      const url = token ? `${window.location.origin}/ged/depot/${token}` : null
-      if (url && navigator.clipboard) {
-        try { await navigator.clipboard.writeText(url) } catch { console.warn('GedNavigator (createDepotLink) : best-effort') }
-      }
-      toast.success(url ? `Lien de dépôt créé et copié : ${url}` : 'Lien de dépôt créé.')
-    } catch (e) {
-      toast.error(e?.response?.data?.detail ?? 'Création du lien impossible.')
-    }
-  }
+  // DT-03 — fenêtre « lien de dépôt » du dossier sélectionné.
+  const [depotDlg, setDepotDlg] = useState(false)
   // XGED14 — multi-sélection de documents pour les opérations en lot.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -494,7 +481,7 @@ export default function GedNavigator() {
                       <MoveRight className="size-4" aria-hidden="true" /> Déplacer
                     </Button>}
                     {/* WIR70 — lien de dépôt public tokenisé pour ce dossier. */}
-                    <Button size="sm" variant="ghost" onClick={createDepotLink}>
+                    <Button size="sm" variant="ghost" onClick={() => setDepotDlg(true)}>
                       <Link2 className="size-4" aria-hidden="true" /> Lien de dépôt
                     </Button>
                     {/* GED32/WIR249 — import en masse depuis un CSV de métadonnées. */}
@@ -732,6 +719,7 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
+      {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}
       {/* WIR70 — panneau Détails (timeline + rapport ACL + favori). */}

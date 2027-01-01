@@ -17,6 +17,7 @@ from core.conflit_etat import ConflitEtat
 from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
+from .liens import fin_de_lien
 from .models import LIFECYCLE_OBSOLETE, Cabinet, Document, DocumentVersion, Folder, RoutageDocumentaire
 from .pdf_etat import ouvrir_pdf_exploitable
 from .pieces_comptables import nature as nature_comptable
@@ -5033,7 +5034,7 @@ def create_depot_public(*, folder, company, created_by=None, message='',
         raise ValueError("Le dossier doit appartenir à la même société.")
     return DepotPublic.objects.create(
         company=company, folder=folder, created_by=created_by,
-        message=message or '', expires_at=expires_at,
+        message=message or '', expires_at=fin_de_lien(expires_at),
         quota_fichiers=quota_fichiers, quota_octets=quota_octets)
 
 
