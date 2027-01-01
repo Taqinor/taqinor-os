@@ -13,6 +13,8 @@ stock — même pour un administrateur. Chaque paramètre est borné et publié 
 paramètre inconnu, répété ou hors borne répond 400 en le nommant (aussi quand
 le contrôle de plateforme ``API_QUERY_PARAMS_STRICT`` est éteint).
 """
+from decimal import Decimal
+
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -165,12 +167,14 @@ class CatalogueAssistantView(APIView):
             entrees = [e for e in entrees if e.genre == rc.GENRE_ONDULEUR
                        and (not lus['phase'] or e.phase == lus['phase'])
                        and (not lus['famille'] or e.famille == lus['famille'])]
-        statut, raison = '', ''
+        statut, raison, nombre = '', '', None
         taille = lus.get(TAILLE_DU_GENRE.get(genre, ''), None) if genre else None
         if taille:
             resolution = self._resoudre(company, genre, entrees, taille, lus)
             statut, raison = resolution.statut, resolution.raison
             entrees = resolution.candidats
+            if statut == rc.STATUT_UNIQUE:
+                nombre = resolution.nombre
         else:
             entrees = sorted(entrees, key=lambda e: (
                 _ORDRE_GENRE.get(e.genre, 9),
@@ -178,6 +182,9 @@ class CatalogueAssistantView(APIView):
         total = len(entrees)
         lignes = [rc.ligne_catalogue(e, company)
                   for e in entrees[:lus['limite']]]
+        # ADNV3 — la banque retenue : le nombre que la composition pose, et son prix.
+        prix_total = (SA.texte_montant(Decimal(lignes[0]['prix_ttc']) * nombre)
+                      if nombre else None)
         return Response({
             'q': lus['q'],
             'genre': genre,
@@ -185,6 +192,8 @@ class CatalogueAssistantView(APIView):
             'limite': lus['limite'],
             'statut': statut,
             'raison': raison,
+            'nombre': nombre,
+            'prix_ttc_total': prix_total,
             'lignes': lignes,
         })
 
