@@ -276,11 +276,15 @@ class TestAttachments(TestCase):
         from apps.adsengine.models import CreativeAsset
         from apps.ged.models import Cabinet, Document, DocumentVersion, Folder
         from apps.records.storage import delete_attachment
-        ct = ContentType.objects.get_for_model(Lead)
+        # Une fiche sans corbeille (DT-08 : lead et client gardent le fichier).
+        from apps.stock.models import Produit
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', prix_vente=1)
+        ct = ContentType.objects.get_for_model(Produit)
 
         def piece(cle):
             return Attachment.objects.create(
-                company=self.company, content_type=ct, object_id=self.lead.id,
+                company=self.company, content_type=ct, object_id=produit.id,
                 uploaded_by=self.user, file_key=cle, filename='f.pdf',
                 size=1, mime='application/pdf')
 

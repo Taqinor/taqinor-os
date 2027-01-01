@@ -71,6 +71,8 @@ const recordsApi = {
     return api.post('/records/attachments/', fd)
   },
   deleteAttachment: (id) => api.delete(`/records/attachments/${id}/`),
+  // DT-08 — remet sur sa fiche une pièce retirée d'un lead ou d'un client.
+  restaurerAttachment: (id) => api.post(`/records/attachments/${id}/restaurer/`),
   // N5/L5 — re-tague la phase (avant/pendant/après) sans ré-uploader.
   setAttachmentPhase: (id, phase) =>
     api.patch(`/records/attachments/${id}/phase/`, { phase }),

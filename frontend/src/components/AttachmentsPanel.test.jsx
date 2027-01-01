@@ -5,12 +5,17 @@ vi.mock('../api/recordsApi', () => ({
   default: {
     getAttachments: vi.fn(),
     uploadAttachment: vi.fn(),
-    deleteAttachment: vi.fn(),
+    deleteAttachment: vi.fn(() => Promise.resolve({})),
+    restaurerAttachment: vi.fn(() => Promise.resolve({})),
   },
+}))
+vi.mock('../ui/Toaster', () => ({
+  Toaster: () => null, toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
 }))
 vi.mock('../hooks/useHasPermission', () => ({ useIsAdmin: () => true }))
 
 import recordsApi from '../api/recordsApi'
+import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
@@ -47,5 +52,33 @@ describe('AttachmentsPanel (AERR68)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(screen.queryByText('Supprimer cette pièce jointe ?')).not.toBeInTheDocument())
     expect(recordsApi.deleteAttachment).not.toHaveBeenCalled()
+  })
+})
+
+describe('AttachmentsPanel (DT-08)', () => {
+  const PIECE = { id: 7, filename: 'cin.pdf', mime: 'application/pdf', size: 10, url: '/x' }
+  const supprimer = async (model) => {
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [PIECE] }).mockResolvedValueOnce({ data: [] })
+    render(<ConfirmProvider><AttachmentsPanel model={model} id={1} /></ConfirmProvider>)
+    fireEvent.click(await screen.findByLabelText('Supprimer cin.pdf'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
+    await screen.findByText('Aucune pièce jointe.')
+  }
+
+  it('lead : la pièce part à la corbeille et « Annuler » la remet sur la fiche', async () => {
+    await supprimer('crm.lead')
+    await waitFor(() => expect(toast.success).toHaveBeenCalled())
+    const [message, options] = toast.success.mock.calls[0]
+    expect(message).toContain('cin.pdf')
+    expect(options.action.label).toBe('Annuler')
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [PIECE] })
+    await options.action.onClick()
+    expect(recordsApi.restaurerAttachment).toHaveBeenCalledWith(7)
+    expect(await screen.findByText('cin.pdf')).toBeInTheDocument()
+  })
+
+  it('une fiche sans corbeille ne promet pas de retour', async () => {
+    await supprimer('ventes.devis')
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })
