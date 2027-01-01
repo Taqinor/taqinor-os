@@ -69,6 +69,40 @@ ne couvre que les sections qui l'écrivent : une section absente de ce tableau n
 `/api/django/ged/`, `/api/django/portail/`, `/api/django/documents/` : aucun appel dans cette fenêtre. Fenêtre courte et
 en période de fêtes : un indice, pas une mesure.
 
+## Notifications — beaucoup d'envois, presque rien de lu
+12 105 notifications pour 9 destinataires, dont 6 921 depuis 90 jours ; **27 marquées lues, 12 078 non lues**. Par
+destinataire (sans nom) : 4 547, 3 162, 2 575, 879, 476, 327, 127, 11, 1. Réglages personnels enregistrés : 3 ; abonnements
+push : 6 ; règle de routage : 1. 10 modèles sur 18 sont vides.
+
+| Type | Envois |
+|---|---|
+| devis_opened | 3 067 |
+| visiteur_concurrent_suspecte | 1 634 |
+| lead_new | 1 575 |
+| lead_assigned | 1 386 |
+| digest | 815 |
+| stock_low | 662 |
+| premier_contact_depasse | 504 |
+| devis_nudge_due | 462 |
+| relance_due | 329 |
+| hot_lead_unread | 308 |
+| lead_non_contacte | 214 |
+| devis_expired | 192 |
+| adsengine_alert | 167 |
+| fetes_mobiles_a_saisir | 127 |
+| facture_overdue | 111 |
+
+« Non lue » veut dire que la ligne n'a pas été marquée lue dans l'application ; une notification vue par e-mail ou par
+push n'est pas comptée comme lue ici.
+
+## Tâches et agenda — à peine servi
+10 tâches en tout (7 à faire, 3 faites ; 7 saisies rapides, 3 captures), 44 plans de journée, 44 incitations du coach,
+6 gestes annulables, 2 jetons d'accès, 1 réglage de rythme, 1 suggestion. 14 modèles sur 21 sont vides.
+
+## Rôles et connexion
+33 rôles, 3 départements, 3 postes ; 9 comptes dont 6 actifs, 2 jamais connectés ; 6 appartenances à une société ;
+477 sessions enregistrées dont 138 depuis 90 jours. Rappel : 66 des 133 changements de réglages portent sur les rôles.
+
 ## Non lu
 Les journaux du serveur web sur une durée longue (ils repartent de zéro à chaque deploy) ; le poids et le type des 42
 documents (le modèle ne porte pas de champ de type lisible directement).

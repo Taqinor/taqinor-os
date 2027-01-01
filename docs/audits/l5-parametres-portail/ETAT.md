@@ -3,9 +3,16 @@
 Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche de notes `l5-pp/notes`.
 
 ## Reprendre ici
-- **Prochaine action unique** : lire `recherche/<module>-SYNTHESE.md` sur les branches `origin/l5-pp/recherche-parametres`,
-  `origin/l5-pp/recherche-portail` et `origin/l5-pp/recherche-documents`, les plier dans `l5-pp/notes`, puis ouvrir UNE
-  session neuve par module pour l'étape 0 à l'écran (ERP d'essai, un compte par rôle) et les maquettes.
+- **Prochaine action unique** : la recherche se fait AU POSTE (la recherche web et l'ouverture de pages y marchent ;
+  vérifié le 01/01/2027), par lanes sonnet `general-purpose`, 30 recherches au plus par lane, six lanes par vague (plafond
+  de 200 recherches par tour). Tour 1 lancé le 01/01 pour Paramètres et Portail client (fichiers
+  `recherche/<module>-T1-<lane>.md`). Ensuite, dans l'ordre : tour 1 de Documents et Notifications, puis de Tâches et de
+  Rôles ; puis tours 2 et 3 (lanes neuves sur les « Zones minces » de chaque fichier), recontrôle par un agent neuf, et
+  `recherche/<module>-SYNTHESE.md`. Trois tours au moins par module avant toute tâche et toute maquette.
+- **Sessions cloud : n'en démarrer AUCUNE de plus** (Reda, 01/01 : « why 6 sessions ?? thats tooo much the idea is that
+  you keep reusing every session you start now »). Les six « L5 research — <module> » démarrées le 01/01 ne peuvent pas
+  ouvrir de pages (environnement par défaut) : elles sont gardées et RÉUTILISÉES pour les lots suivants, qui n'ont pas
+  besoin du web (tâches au plan, tests serveur, corrections). Leur écrire, ne pas en ouvrir d'autres.
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
@@ -25,28 +32,31 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   `origin/main@6376250dd` : `PLAN_AUDIT_PARAMETRES.md` 183 cochées / 0 ouverte ; le portail appartient au plan
   `PLAN_AUDIT_DOCUMENTS.md` (229 / 1). Aucune tâche écrite à finir : la campagne commence par la recherche.
 - Quota au départ : 30 % (« Weekly · all models », remise à zéro le 02/01/2027 à 11:00 UTC).
-- Sessions cloud (règle de Reda, 01/01/2027 : « you always keep using those same cloud sessions, you dont start new one
-  and let those die ») : la recherche est confiée à trois sessions cloud qui EXISTAIENT déjà, jamais à des neuves ; les
-  tours suivants leur sont envoyés à elles. Paramètres → « Parallel web scraping agents: local vs cloud » ; Portail client →
-  « Research (Fable, open web) » ; Documents → « Employee onboarding design L5 ». Leurs lanes tournent sur sonnet. Le
-  message du 01/01 est parti ; sa lecture n'est pas confirmée : la preuve est la branche `l5-pp/recherche-<module>` sur
-  origin (ou un fichier `recherche/<module>-BLOQUE.md` si la session ne peut pas ouvrir de pages).
-
-- La session des Paramètres ne peut pousser que sur sa propre branche : sa recherche est sur
-  `origin/claude/brave-goldberg-bgiwb2` (partie de `l5-pp/notes`), pas sur `l5-pp/recherche-parametres`. Une autre session
-  peut faire de même : chercher le dossier `recherche/` sur les branches `claude/*` récentes.
-- Recherche des trois modules ajoutés : Tâches → « Tâches task manager continuation » ; Notifications → « Stock module L5
-  redesign » ; Rôles et connexion → « Stock item creation permissions issue ».
+- Sessions cloud : SIX sessions NEUVES, une par module, demandées le 01/01/2027 dans l'environnement cloud par défaut
+  (l'application ne lisait pas les environnements nommés) : « L5 research — Paramètres / Portail client / Documents /
+  Notifications / Tâches et agenda / Rôles et connexion ». Leurs lanes tournent sur sonnet. Chacune pousse sur
+  `l5-pp/recherche-<module>` ou, si elle ne peut pousser que sa propre branche, sur celle-ci (chercher alors le dossier
+  `recherche/` sur les branches `claude/*` récentes). Une session qui ne peut pas ouvrir de pages écrit
+  `recherche/<module>-BLOQUE.md` et s'arrête : la relancer alors dans l'environnement « Research (open web) ».
+- **01/01/2027, 15:05 UTC : les six sessions neuves se sont arrêtées au premier contrôle.** L'environnement cloud par
+  défaut n'ouvre que quelques sites ; chacune a poussé `recherche/<module>-BLOQUE.md` sur `l5-pp/recherche-<module>`.
+  Aucune recherche n'existe. À relancer dans l'environnement « Research open web » (accès complet ; il n'accepte que les
+  sessions démarrées chez lui), avec le même brief, en continuant ces branches.
+- Erreur à ne pas refaire : la recherche avait d'abord été envoyée à six ANCIENNES sessions cloud d'autres campagnes ;
+  Reda : « you were supposed to start your own cloud sessions ». Elles ont reçu un message d'arrêt ; ce qu'elles auraient
+  poussé (par exemple `origin/claude/brave-goldberg-bgiwb2` pour les Paramètres) n'est pas la recherche de la campagne.
+- Pour les tours suivants : écrire aux sessions NEUVES de cette campagne, jamais à une vieille session d'une autre.
 
 ## Où sont les choses
 - Notes : `docs/audits/l5-parametres-portail/` sur `l5-pp/notes` (poussée, sans PR).
 - Brief des sessions de recherche : `brief-recherche.md`. Inventaires tirés du code : `inventaire-parametres.md`,
-  `inventaire-portail.md`, `inventaire-documents.md`. Usage réel lu en production : `usage-prod.md`.
+  `inventaire-portail.md`, `inventaire-documents.md`, `inventaire-notifications.md`, `inventaire-taches.md`,
+  `inventaire-roles.md`. Usage réel lu en production : `usage-prod.md`.
 - Claims : `app:parametres`, `app:portail`, `app:ged`, `app:documents`, `app:notifications`, `app:taches`, `app:roles`, `app:authentication` (bail 6 h, à renouveler à chaque reprise ; relâcher après le dernier merge).
 - Préfixe des branches : `l5-pp/`. Une seule PR ouverte à la fois pour la campagne.
 
 ## Lots prévus (à confirmer après la recherche)
-1. Recherche (cette session + trois sessions cloud existantes) — sans code.
+1. Recherche (cette session + six sessions cloud neuves) — sans code.
 2. Paramètres : étape 0 à l'écran, maquette de la coque (rangement, recherche, enregistrement), décisions de Reda.
 3. Portail client : étape 0 à l'écran et au téléphone, maquette du parcours client, décisions de Reda.
 4. Documents, puis Notifications, Tâches et agenda, Rôles et connexion (un lot chacun) : étape 0 à l'écran et au téléphone, maquette, décisions de Reda.
