@@ -2,8 +2,11 @@
 
 ## Reprendre ici
 
-**Où en est-on.** Branche `l5-reporting/campagne`, une seule PR : Taqinor/taqinor-os#1824
-(https://github.com/Taqinor/taqinor-os/pull/1824). Régime EXISTANT, lu sur `origin/main@6376250d`.
+**Où en est-on.** Branche `l5-reporting/campagne`. PR Taqinor/taqinor-os#1824
+(https://github.com/Taqinor/taqinor-os/pull/1824) FERMÉE par le bureau le 01/01/2027, sans merge, branche gardée :
+une seule PR à la fois pour toute la campagne L5. Ne pas la rouvrir, ne pas en ouvrir une autre : le bureau la rouvre à
+son tour (ventes lot 1 = #1827, ventes lot 2, SAV, PUIS Reporting, puis accueil). RIEN de ce code n'est sur `main`.
+Régime EXISTANT, lu sur `origin/main@6376250d`.
 Fait par la session cloud : inventaire, tri, recherche (2 tours) avec recoupement, synthèse, contrat de sortie,
 5 maquettes, liste des décisions, et deux lots de corrections que la CI peut prouver seule. Aucun tour de relecture
 sur écran n'a eu lieu : la session cloud n'a pas d'écran.
@@ -18,7 +21,7 @@ sur écran n'a eu lieu : la session cloud n'a pas d'écran.
 | `SYNTHESE.md` | 44 exigences (34 gardées, 4 à confirmer, 6 rejetées) ; § 8 constats pour Ventes ; § 9 contre-lecture |
 | `contrat-de-sortie.md` | K1 à K16 ; rien n'est encore mesuré |
 | `maquettes/01…05-*.html`, `LANGAGE.md`, `captures/` | les 5 écrans à refaire, fichiers autonomes, clair et sombre, 1440 et 390 |
-| `decisions-a-poser.md` | D1 à D20, recommandation en premier ; RIEN n'a été demandé à Reda |
+| `decisions-a-poser.md` | D1 à D19, recommandation en premier ; RIEN n'a été demandé à Reda |
 | `critique-diff-serveur.md` | critique adverse du diff serveur (lots 1 et 2) |
 
 ### Ce qui est construit sur la branche (code)
@@ -33,8 +36,8 @@ Aucune définition de chiffre servi n'a changé, sauf les trois corrections nomm
 Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 454 migrations) : seule la CI juge.
 
 ### Ce qui attend le BUREAU
-1. **Claims** : cette session n'a pas pu les poser (le proxy refuse `refs/plan-claims/*`). À poser : `app:reporting`
-   et `file:docs/plans/PLAN_AUDIT_ANALYSE.md`.
+1. **Rouvrir la PR #1824 à son tour**, puis lire la CI. Claims `app:reporting` et `PLAN_AUDIT_ANALYSE.md` : tenus par
+   le bureau.
 2. **Preuve sur écran avant ou après merge** : le lot 1 change ce que voient Magasinier, Commercial terrain et
    Admin RH (plus de visites / contrats / garanties dans la cloche et le calendrier) — décision D17. Les écrans
    `ClasseurPage.jsx` / `ClasseursListPage.jsx` montrent encore « Enregistrer » / « Supprimer » à un lecteur (le serveur
@@ -51,20 +54,20 @@ Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 
    `apps/records/xlsx.coerce_cell` met les dates en texte ; ADNV38 (copilote : `ventes.devis.accepter` encore dans
    `ACTIONS_DIRECTES`).
 6. **Cases à cocher proposées** (catégorie A, code présent, jamais cochées par cette session) : ADEV46, ADEV116.
-7. **Lecture des pages web** (D20) : toute la recherche est « résumé seul ». Cette session tournait dans
-   l'environnement « Default » (4 hôtes autorisés) ; l'environnement « taqinor-os » autorise les sites utiles mais la
-   session ne pouvait pas y passer. Une session ouverte dans « taqinor-os », ou le bureau, peut lire les pages.
+7. **Lecture des pages web** : faite par une session à part sur la branche `l5-reporting/recherche`. Ne pas la
+   refaire ; fusionner cette branche ici quand `SYNTHESE-RECHERCHE.md` y est (absent le 01/01/2027 à 16 h 30 UTC), puis
+   corriger `SYNTHESE.md`, le contrat et les maquettes là où une page lue contredit un résumé.
 8. **Tours de relecture L5** (relecteurs sur le produit réel, K1 à K9) : pas commencés.
 9. **Maquettes** : à montrer à Reda avec les décisions D8 à D14 ; le verdict exigence par exigence est dans
    `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
 
 ### Ce qui attend le FONDATEUR
-Les 20 questions de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
+Les 19 questions de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
 le regard du matin, Mes chiffres, le paquet comptable, les envois programmés, et toute redéfinition d'un chiffre
 (encaissé à la date du paiement, valeur d'un lead signé, définitions uniques, alerte d'encours, marge par chantier).
 
 ### Limites de cette session (voulues, non contournées)
-Pas de claims ; aucune page web lisible ; pas d'écran ni de pile de revue ; `check_forme_code.py` et
+Pas de claims posés d'ici ; aucune page web lisible ; pas d'écran ni de pile de revue ; `check_forme_code.py` et
 `check_test_placement.py` inopérants en local (clone superficiel) — la CI les joue.
 
 ### État de la PR
@@ -75,3 +78,7 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — contre-lecture, contrat, décisions, maquettes, lot 2 ajoutés ; critique du diff serveur : 3 bloquants corrigés
   (dont `scripts/check_exports_bornes.py`, seul fichier touché hors périmètre : la garde exige que le propriétaire des
   exports retire ses exceptions mortes). Un export de plus de 5 000 lignes répond maintenant 413.
+- 01/01/2027 — CI : sur `4e17a313`, 1 contrôle rouge (`stage-names` : paramètre `bucket` absent du schéma OpenAPI),
+  corrigé dans `bd05e1a1` ; les tests serveur des lots 1 + 2 n'avaient pas encore tourné. Le lot 2 n'a donc AUCUNE
+  preuve de CI complète ; le lot 1 seul avait tout vert sauf le shard 3, jamais fini (run annulé par la poussée).
+- 01/01/2027 — PR #1824 fermée par le bureau (une seule PR à la fois).

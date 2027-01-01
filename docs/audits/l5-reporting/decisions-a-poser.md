@@ -106,6 +106,5 @@ Commercial, Technicien, Responsable et Viewer les gardent.
 ## E. Hors Reporting, pour mémoire
 
 - **D19 — NTMKT46 et NTMKT47** (module marketing parqué) : les garder parquées (recommandé) ou les retirer du plan.
-- **D20 — Recherche « pages lues ».** Toute la recherche repose sur des résumés de moteur : cette session ne pouvait
-  ouvrir aucune page. 1. Un tour de lecture des pages par le bureau (ou une session ouverte dans l'environnement
-  « taqinor-os ») avant de construire les écrans. 2. Construire sur les maquettes et corriger à l'usage.
+- **D20 — Recherche « pages lues »** : SANS OBJET, ne pas poser. Une session à part lit les pages sur la branche
+  `l5-reporting/recherche` (01/01/2027).

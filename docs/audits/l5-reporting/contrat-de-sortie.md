@@ -52,7 +52,7 @@ Critères sans outil ici : K5 à K9, K14 (rejeu) et la mesure réelle de K10 exi
 - Arrêt : le premier de « K1-K15 atteints », « plafond de tours », « plafond de quota ».
 
 ## 3. Décisions de produit
-Le lot est dans `decisions-a-poser.md` (D1 à D20) ; le bureau le pose à Reda. Aucune réponse reçue à ce jour.
+Le lot est dans `decisions-a-poser.md` (D1 à D19) ; le bureau le pose à Reda. Aucune réponse reçue à ce jour.
 
 ## 4. Journal du contrat (ajout seulement)
 - 01/01/2027 — contrat écrit après la recherche (et non avant) : la session cloud n'a eu ni écran ni relecteur ;
