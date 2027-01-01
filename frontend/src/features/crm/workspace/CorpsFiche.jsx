@@ -1,0 +1,254 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useInRouterContext, useSearchParams } from 'react-router-dom'
+import { Button } from '../../../ui'
+import ActivitiesPanel from '../../../components/ActivitiesPanel'
+import AttachmentsPanel from '../../../components/AttachmentsPanel'
+import recordsApi from '../../../api/recordsApi'
+import fetchAllPages from '../../../utils/fetchAllPages'
+import PlaybookChecklistPanel from '../../../pages/crm/leads/PlaybookChecklistPanel'
+import TimelineTab from './TimelineTab'
+import NonCharge from './NonCharge'
+import DevisTab from './DevisTab'
+import VisiteTab from './VisiteTab'
+import CarteConception from './CarteConception'
+import PucesIdentite from './PucesIdentite'
+import FaitsIdentite from './FaitsIdentite'
+import { LiensContact, ProchaineActivite, ScoreExplique } from './PiecesIdentite'
+import SectionsPane from './SectionsPane'
+import useGroupesOuverts from './useGroupesOuverts'
+import etatDevisAuto from './etatDevisAuto'
+import lireConception from './lectureConception'
+import { getField } from './draftCore'
+
+const COMPTES = ['nombre d’activités', 'nombre de pièces']
+const TOUS = ['contact', 'toit', 'origine', 'documents', 'devis', 'visite', 'type']
+// T2-02 — un lien de notification ouvre un endroit précis (`?onglet=visite`). Les noms des
+// anciens onglets sont gardés : ce sont eux que portent les liens déjà envoyés.
+const GROUPE_DU_LIEN = {
+  historique: null, devis: 'devis', visite: 'visite', activites: 'origine', pieces: 'documents',
+}
+const lireLien = () => new URLSearchParams(window.location.search).get('onglet')
+
+const montrer = (selecteur) => requestAnimationFrame(() => {
+  const el = document.querySelector(selecteur)
+  el?.scrollIntoView?.({ block: 'center' })
+  el?.focus()
+})
+const ZONE_NOTE = '.lw-context-timeline .chatter-note-box textarea.chatter-note-input'
+
+// F2 (revue r4) — retire `?onglet=` par le routeur, une seule fois au montage.
+function RetirerOngletDuLien() {
+  const [params, setParams] = useSearchParams()
+  const aOnglet = params.has('onglet')
+  const fait = useRef(false)
+  useEffect(() => {
+    if (fait.current) return
+    fait.current = true
+    if (!aOnglet) return
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.delete('onglet')
+      return next
+    }, { replace: true })
+  }, [aOnglet, setParams])
+  return null
+}
+
+/* Le BAS de la fiche : le fil du client à gauche ; l'énergie et « Le reste de la fiche »
+   à droite. Il ouvre le bon groupe pour `?onglet=`, `lw:open-onglet`,
+   `lw:show-kwc-cible`, `lw:open-note-composer` et `lw:open-whatsapp-composer`.
+
+   La note en cours et la sélection WhatsApp vivent dans le moteur (`state.composer`,
+   `state.wa`) : changer de lead les vide d'un coup.
+
+   Props : state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
+   noteEnFeuille, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange ;
+   `sections` = les props de SectionsPane (setField, errors, focusSection, refData…). */
+export default function CorpsFiche({
+  state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
+  kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false, sections = {},
+}) {
+  const leadId = state.leadId
+  const server = state.server || {}
+  const groupes = useGroupesOuverts(leadId, TOUS)
+  const { ouvrir, vus } = groupes
+
+  // T3 — le lien ne sert qu'une fois : lu au montage, puis retiré de l'adresse.
+  const [lien] = useState(lireLien)
+  const dansRouteur = useInRouterContext()
+  useEffect(() => {
+    const cle = GROUPE_DU_LIEN[lien]
+    if (cle) {
+      Promise.resolve().then(() => ouvrir(cle)).then(() => montrer(`[data-groupe="${cle}"]`))
+    }
+  }, [lien, ouvrir])
+  useEffect(() => {
+    if (dansRouteur) return
+    const url = new URL(window.location.href)
+    if (!url.searchParams.has('onglet')) return
+    url.searchParams.delete('onglet')
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
+  }, [dansRouteur])
+
+  useEffect(() => {
+    const openNote = () => {
+      // Au téléphone, `NoteFeuille` répond à cet événement : la page ne bouge pas.
+      // Sans le droit d'écrire il n'y a pas de zone de note : on montre le fil.
+      if (!noteEnFeuille) montrer(document.querySelector(ZONE_NOTE) ? ZONE_NOTE : '.lw-context-timeline')
+    }
+    const openWa = () => {
+      ouvrir('devis')
+      montrer('.lw-context-devis [role="checkbox"]') // LW44 — bouton Radix, jamais un <input>
+    }
+    // Devis retenu par une cible refusée : le groupe Devis, sur le champ fautif.
+    const montrerCible = () => { ouvrir('devis'); montrer('#lw-devis-kwc') }
+    const ouvrirOnglet = (e) => {
+      const cle = GROUPE_DU_LIEN[e.detail?.onglet]
+      if (!cle) return
+      ouvrir(cle)
+      if (e.detail.montrer) montrer(`[data-groupe="${cle}"]`)
+    }
+    window.addEventListener('lw:open-onglet', ouvrirOnglet)
+    window.addEventListener('lw:show-kwc-cible', montrerCible)
+    window.addEventListener('lw:open-note-composer', openNote)
+    window.addEventListener('lw:open-whatsapp-composer', openWa)
+    return () => {
+      window.removeEventListener('lw:open-onglet', ouvrirOnglet)
+      window.removeEventListener('lw:show-kwc-cible', montrerCible)
+      window.removeEventListener('lw:open-note-composer', openNote)
+      window.removeEventListener('lw:open-whatsapp-composer', openWa)
+    }
+  }, [ouvrir, noteEnFeuille])
+
+  const [openActivites, setOpenActivites] = useState(0)
+  const [nbPieces, setNbPieces] = useState(0)
+  // Nombres dont la lecture a échoué : nommés sous la table, jamais tus.
+  const [nonComptes, setNonComptes] = useState([])
+  const noterCompte = useCallback((nom, rate) => setNonComptes((l) => {
+    const autres = l.filter((x) => x !== nom)
+    return rate ? COMPTES.filter((x) => x === nom || autres.includes(x)) : autres
+  }), [])
+
+  // LW43 — les nombres du lead A en vol ne peignent jamais le lead B.
+  const leadIdRef = useRef(leadId)
+  useEffect(() => { leadIdRef.current = leadId })
+  const loadCounts = useCallback(() => {
+    if (!leadId) return
+    const requestedId = leadId
+    const compter = (nom, lire, poser) => {
+      fetchAllPages((page, { page_size: pageSize } = {}) =>
+        lire('crm.lead', requestedId, { page, page_size: pageSize }).then((r) => r.data))
+        .then((rows) => {
+          if (leadIdRef.current !== requestedId) return
+          poser(Array.isArray(rows) ? rows : (rows?.results ?? []))
+          noterCompte(nom, false)
+        })
+        .catch(() => { if (leadIdRef.current === requestedId) noterCompte(nom, true) })
+    }
+    compter('nombre d’activités', recordsApi.getActivities, (l) => setOpenActivites(l.filter((a) => !a.done).length))
+    compter('nombre de pièces', recordsApi.getAttachments, (l) => setNbPieces(l.length))
+  }, [leadId, noterCompte])
+  useEffect(() => { loadCounts() }, [loadCounts])
+
+  // Les nombres du lead précédent ne sont pas ceux de celui-ci.
+  const [comptesPour, setComptesPour] = useState(leadId)
+  if (comptesPour !== leadId) {
+    setComptesPour(leadId)
+    setOpenActivites(0)
+    setNbPieces(0)
+    setNonComptes([])
+  }
+
+  const setComposer = useCallback((patch) => dispatch({ type: 'SET_COMPOSER', patch }), [dispatch])
+  const resetComposer = useCallback(() => dispatch({ type: 'RESET_COMPOSER' }), [dispatch])
+
+  const nbDevis = (server.devis ?? []).length
+  const lecture = lireConception(server)
+  const devisAuto = etatDevisAuto(server)
+
+  // Les listes lues au serveur ne se montent qu'à la première ouverture de leur groupe.
+  const pieces = {
+    contact: { avant: <LiensContact state={state} /> },
+    origine: {
+      avant: <><ScoreExplique server={server} /><ProchaineActivite server={server} onAction={onAction} /></>,
+      apres: vus.has('origine') && (
+        <>
+          <div className="lw-piece-groupe" data-testid="lw-activites">
+            <div className="lw-context-activites-head">
+              <h4 className="lw-piece-titre">Activités{openActivites ? ` (${openActivites})` : ''}</h4>
+              <Button type="button" size="sm" variant="outline" onClick={() => onAction?.('plan')}>
+                Appliquer un plan
+              </Button>
+            </div>
+            <ActivitiesPanel model="crm.lead" id={leadId} users={users} onChange={loadCounts} />
+          </div>
+          <div className="lw-piece-groupe" data-testid="lw-playbook">
+            <h4 className="lw-piece-titre">Playbook</h4>
+            <PlaybookChecklistPanel leadId={leadId} />
+          </div>
+        </>
+      ),
+    },
+    documents: {
+      compte: { nombre: nbPieces },
+      apres: vus.has('documents') && <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />,
+    },
+    devis: {
+      // `.lead-devis-badge` + « N devis » : contrat du spec e2e devis.spec.js E4.
+      compte: { texte: nbDevis ? `${nbDevis} devis` : 'Aucun', classe: `lead-devis-badge${nbDevis ? '' : ' is-zero'}` },
+      apres: vus.has('devis') && (
+        <>
+          <DevisTab
+            state={state} onAction={onAction} wa={state.wa}
+            onWaToggle={(id) => dispatch({ type: 'WA_TOGGLE', id })}
+            onWaLangue={(langue) => dispatch({ type: 'WA_LANGUE', langue })}
+            onWaPreview={(preview) => dispatch({ type: 'WA_PREVIEW', preview })}
+            onWaReset={() => dispatch({ type: 'WA_RESET' })}
+            kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
+            kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
+          />
+          <PucesIdentite
+            server={server} pompage={getField(state, 'type_installation') === 'agricole'} lecture={lecture}
+            devisReady={devisAuto.pret} devisNotReadyMsg={devisAuto.raison}
+          />
+          <FaitsIdentite state={state} conceptionCalepinage={lecture.conceptionCalepinage} />
+          {/* ALEA71 — la conception RANGÉE du lead, lue, jamais calculée. */}
+          <div className="lw-context-conception">
+            <CarteConception
+              key={leadId} leadId={leadId} creeLe={server.date_creation ?? null}
+              calepinage={server.conception?.calepinage ?? null}
+            />
+          </div>
+        </>
+      ),
+    },
+    visite: {
+      apres: vus.has('visite') && (
+        <VisiteTab
+          leadId={leadId} exemple={!!server.exemple} datePrevue={server.visite_prevue_le ?? null}
+          onConstat={() => onAction?.('refresh')}
+        />
+      ),
+    },
+  }
+
+  return (
+    <div className="lw-bas" data-testid="lw-context-rail">
+      {dansRouteur && <RetirerOngletDuLien />}
+      <div className="lw-piece lw-bas-gauche">
+        <TimelineTab
+          state={state} historique={historique} historiqueNonLu={historiqueNonLu}
+          refreshHistorique={refreshHistorique} onAction={onAction}
+          composer={state.composer} setComposer={setComposer} resetComposer={resetComposer}
+        />
+      </div>
+      <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}>
+        {nonComptes.length > 0 && (
+          <div className="lw-context-nonlu">
+            <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />
+          </div>
+        )}
+      </SectionsPane>
+    </div>
+  )
+}
