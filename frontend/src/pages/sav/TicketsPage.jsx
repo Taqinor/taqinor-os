@@ -92,7 +92,7 @@ import {
   toast,
 } from '../../ui'
 import {
-  annulerEditionStatut, assistantRequis, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
+  ACTION_DU_STATUT, annulerEditionStatut, assistantRequis, chargeFicheTicket, executerEditionStatut, formatDateFR, frError, messageRefusFiche,
   parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
@@ -487,22 +487,6 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     }
   }, [piecesCompatibles, produits])
 
-  // YDOCF1 — `statut` par action guardée dédiée (POST) : plus de PATCH
-  // direct. On mappe le statut cible choisi dans le formulaire vers l'action
-  // serveur correspondante ; une transition hors machine d'états renvoie 400
-  // (message clair remonté par `frError`).
-  const STATUT_ACTION = {
-    // XSAV11 — « nouveau » est une RÉOUVERTURE gardée (pas un PATCH direct),
-    // sinon le choix « Nouveau » était un no-op silencieux qui laissait l'UI
-    // afficher un statut périmé. Le backend refuse (400) une transition
-    // illégale (ex. en_cours → nouveau), remontée dans setSaveError.
-    nouveau: savApi.reouvrirTicket,
-    planifie: savApi.planifierTicket,
-    en_cours: savApi.demarrerTicket,
-    resolu: savApi.resoudreTicket,
-    cloture: savApi.cloturerTicket,
-  }
-
   // Envoie les champs CHANGÉS (`chargeFicheTicket`) et reprend le ticket servi.
   const envoyerChamps = async (data = chargeFicheTicket(fields, current)) => {
     const servi = await dispatch(updateTicket({ id, data })).unwrap()
@@ -526,7 +510,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       await envoyerChamps()
       champsEnregistres = true
       if (assistant) { setClotureCible(fields.statut); return }
-      const action = fields.statut && fields.statut !== current.statut ? STATUT_ACTION[fields.statut] : null
+      const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
       loadHistorique()

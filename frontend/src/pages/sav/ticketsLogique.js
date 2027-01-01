@@ -190,6 +190,16 @@ export function chargeFicheTicket(fields, current) {
   return data
 }
 
+// YDOCF1 — `statut` ne se PATCHe pas : chaque cible a son action gardée côté serveur
+// (méthode de `savApi`). XSAV11 — « nouveau » est une réouverture gardée.
+export const ACTION_DU_STATUT = {
+  nouveau: 'reouvrirTicket',
+  planifie: 'planifierTicket',
+  en_cours: 'demarrerTicket',
+  resolu: 'resoudreTicket',
+  cloture: 'cloturerTicket',
+}
+
 /** ASAV54 — passage à Résolu / Clôturé sans cause ET remède : l'assistant s'impose. */
 export const assistantRequis = (fields, current) => fields.statut !== current.statut
   && ['resolu', 'cloture'].includes(fields.statut) && !(fields.cause && fields.remede)
