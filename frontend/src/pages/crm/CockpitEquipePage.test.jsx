@@ -428,7 +428,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
       expect(await within(boite).findByTestId('absence-apercu')).toHaveTextContent('3 rappels promis et 12 étapes tombent pendant ces dates.')
       expect(absences.apercuAbsence.mock.calls).toEqual([[{ utilisateur: '102', date_debut: '2026-10-05', date_fin: '2026-10-09' }]])
       expect(within(within(boite).getByTestId('absence-a-traiter')).getAllByRole('listitem')).toHaveLength(3)
-      remplir(boite, { 'Remplacé par (facultatif)': '101' })
+      remplir(boite, { 'Remplacé par': '101' })
       expect(within(boite).getByTestId('absence-a-traiter')).toHaveTextContent('À faire à la main, avec Commerciale A')
       absences.absences.mockResolvedValue({ data: { absences: [PRISE] } })
       // Le report ne compte que les étapes déplaçables : aucun rappel promis.

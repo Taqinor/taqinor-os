@@ -14,6 +14,7 @@ const NOMS = {
   utilisateur: 'Personne absente', date_debut: 'Premier jour', date_fin: 'Dernier jour', remplacant: 'Remplacé par', motif: 'Motif',
 }
 const CHAMP = 'h-11 rounded-md border border-input bg-background px-2 text-base sm:h-9 sm:text-sm'
+const TOUCHER = 'min-h-11 sm:min-h-0'
 const compte = (n, un, plusieurs) => `${n} ${n > 1 ? plusieurs : un}`
 
 /** Les refus du serveur par champ montré ; tout le reste sous `general`. */
@@ -98,7 +99,7 @@ export default function AbsenceDialog({ membres, personne = '', onFerme, onDecla
     const id = `absence-${nom}`
     return (
       <div className="flex min-w-0 flex-1 flex-col gap-1">
-        <label htmlFor={id} className="text-sm font-medium">{NOMS[nom]}{nom === 'remplacant' && ' (facultatif)'}</label>
+        <label htmlFor={id} className="text-sm font-medium">{NOMS[nom]}</label>
         {enfant({
           id, value: valeurs[nom], onChange: changer(nom), className: CHAMP,
           'aria-invalid': Boolean(refus[nom]), 'aria-describedby': refus[nom] ? `${id}-refus` : undefined,
@@ -134,13 +135,13 @@ export default function AbsenceDialog({ membres, personne = '', onFerme, onDecla
           </>
         )}
         {refus.general && <p role="alert" className="text-sm text-destructive">{refus.general}</p>}
-        <DialogFooter>
-          <Button type="button" variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>
-          <Button type="button" variant={deplacables ? 'outline' : 'default'} disabled={occupe || !apercu} onClick={() => declarer(false)}>
+        <DialogFooter className="sm:flex-wrap">
+          <Button type="button" className={TOUCHER} variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>
+          <Button type="button" className={TOUCHER} variant={deplacables ? 'outline' : 'default'} disabled={occupe || !apercu} onClick={() => declarer(false)}>
             {deplacables ? 'Enregistrer sans reporter' : 'Enregistrer l’absence'}
           </Button>
           {deplacables > 0 && (
-            <Button type="button" disabled={occupe} onClick={() => declarer(true)}>
+            <Button type="button" className={TOUCHER} disabled={occupe} onClick={() => declarer(true)}>
               Reporter {compte(deplacables, 'étape', 'étapes')} au {jourCourt(apercu.retour_le)}
             </Button>
           )}
