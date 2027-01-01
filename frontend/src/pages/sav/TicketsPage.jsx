@@ -3,14 +3,12 @@ import useStatutConfig from '../../features/parametres/useStatutConfig'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Ticket as TicketIcon, AlertTriangle, RotateCcw,
-  Wrench,
-  Zap, Link2,
+  CalendarDays,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 // APX31 — MÊME garde champ-de-saisie que la file J/K des leads (LW) : une
 // seule définition dans tout l'ERP, jamais une copie locale.
 import { isTypingTarget } from '../../providers/shortcuts'
-import NouveauTicket from '../../components/sav/NouveauTicketDialog'
 import { dialogueParDessus } from '../../providers/focusedRecordShortcuts'
 import { fetchTickets } from '../../features/sav/store/ticketsSlice'
 import savApi from '../../api/savApi'
@@ -22,19 +20,11 @@ import { notifyBulkUpdateWithUndo } from '../../ui/datatable/notifyBulkUpdateWit
 import {
   EMPTY_TICKET_FILTERS,
   TICKET_STATUSES,
-  TICKET_STATUS_COLORS,
-  // APX30 — la liste des statuts OUVERTS vient de la source unique
-  // (features/sav/ticketStatuses), jamais d'un littéral recopié ici.
-  TICKET_OPEN_STATUSES,
-  TICKET_TYPES,
   TICKET_PRIORITES,
-  TICKET_PRIORITE_LABELS, prioriteBulkLabel,
-  SOUS_GARANTIE_OPTIONS,
-  SOUS_GARANTIE_LABELS,
+  prioriteBulkLabel,
   filterTickets,
   sortTickets,
   statusLabel,
-  ticketAgeDays,
   statusCountsIndependants,
   filtresPourStatut, descriptionListeVide,
 } from '../../features/sav/ticketStatuses'
@@ -43,19 +33,15 @@ import {
   Button,
   Badge,
   EmptyState,
-  Input,
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  Segmented,
   confirmLeaveIfDirty, isAnyFormDirty,
   DataTable,
   toast,
 } from '../../ui'
 import {
   annulerEditionStatut, executerEditionStatut,
-  parseBulkResult, ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { BandeauListePasAJour, BoutonExportExcel, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
+import { BandeauListePasAJour, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
@@ -63,28 +49,42 @@ import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import {
   StatutPill,
   PrioriteBadge,
-  TicketSlaBadge,
-  TicketSlaEcheanceChip,
-  TicketPremiereReponseChip,
+  TicketDelai,
 } from '../../components/sav/TicketBadges'
 import { TicketDetail } from '../../components/sav/TicketDetail'
+import { VuesTickets, ComptesStatut } from '../../components/sav/VuesTickets'
+import { EnteteTickets } from '../../components/sav/EnteteTickets'
+import { COLONNES_TICKETS, COLONNES_AU_DEPART } from '../../components/sav/colonnesTickets'
+import { useVuesTickets } from '../../components/sav/vuesTickets'
+import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
+import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
+import { appliquerLot } from '../../components/sav/actionsLotTickets'
+import { AffecterDaterDialog } from '../../components/sav/AffecterDaterDialog'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
 
+// XS-S9 — cibles de la table partagée, agrandies depuis cet écran : 24 px
+// partout, 44 px au téléphone (la case garde 24 px, sa zone tactile déborde).
+const CIBLES_TABLE = [
+  '[&_th_button]:min-h-6 [&_[role=checkbox]]:relative [&_[role=checkbox]]:size-6',
+  'max-sm:[&_[role=checkbox]]:min-h-6 max-sm:[&_[role=checkbox]]:after:absolute',
+  'max-sm:[&_[role=checkbox]]:after:-inset-2.5 max-sm:[&_button:not([role=checkbox])]:min-w-11',
+  // Marges de cellule resserrées : toutes les colonnes tiennent à 1440 px.
+  '[&_td]:px-2 [&_th]:px-2',
+  // Carte du téléphone : les libellés répétés restent pour les lecteurs d'écran.
+  '[&_[data-dt-cards]_.justify-between>span:first-child]:sr-only',
+].join(' ')
+
 // L295 — colonne Kanban (un statut) : cartes ticket cliquables, couleur de
-// statut (TICKET_STATUS_COLORS) en bandeau de tête. Ordre funnel garanti par
+// statut (mot + icône) en bandeau de tête. Ordre funnel garanti par
 // l'appelant (TICKET_STATUSES). Couleur jamais le seul signal — le libellé reste.
 export function KanbanColumn({ statut, tickets, onSelect }) {
   return (
     <div className="flex w-64 shrink-0 flex-col gap-2">
-      <div className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm font-semibold"
-           style={{ background: `${TICKET_STATUS_COLORS[statut]}1a`, color: TICKET_STATUS_COLORS[statut] }}>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[statut] }} />
-          {statusLabel(statut)}
-        </span>
-        <span className="rounded-full bg-card px-1.5 text-xs text-muted-foreground">{tickets.length}</span>
+      <div className="flex items-center justify-between rounded-lg border border-border bg-card px-2.5 py-1.5">
+        <StatutPill statut={statut} />
+        <span className="text-xs text-muted-foreground">{tickets.length}</span>
       </div>
       <div className="flex flex-col gap-2">
         {tickets.length === 0 && <p className="px-1 text-xs text-muted-foreground">—</p>}
@@ -93,16 +93,14 @@ export function KanbanColumn({ statut, tickets, onSelect }) {
                   className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-2.5 text-left text-sm hover:border-primary/40">
             <span className="flex items-center gap-1.5 font-medium">
               {t.reference}
-              {t.annule && <Badge tone="danger">Annulé</Badge>}
+              {t.annule && <Badge tone="neutral">Annulé</Badge>}
             </span>
             <span className="text-xs text-muted-foreground">{t.client_nom ?? '—'}</span>
             <span className="flex flex-wrap items-center gap-1">
               <PrioriteBadge value={t.priorite} />
-              <TicketSlaBadge ticket={t} />
               {/* APX30 — l'échéance est visible sur la CARTE aussi, pas
                   seulement en ligne : c'est la vue du terrain. */}
-              <TicketPremiereReponseChip ticket={t} />
-              <TicketSlaEcheanceChip ticket={t} />
+              <TicketDelai ticket={t} />
             </span>
           </button>
         ))}
@@ -118,9 +116,10 @@ export default function TicketsPage() {
   useStatutConfig('sav')
   const dispatch = useDispatch()
   const { items, loading, error, refuse } = useSelector((s) => s.tickets)
-  const [filters, setFilters] = useState(EMPTY_TICKET_FILTERS)
   const [selected, setSelected] = useState(null)
   const [searchParams, setSearchParams] = useSearchParams()
+  // XS-S3 / XS-S8 — vue et filtres lus dans l'adresse (retour de fiche, rechargement).
+  const { filtres: filters, setFilters, setF, effacer, actifs: hasFilters, vue, choisirVue } = useFiltresTickets(searchParams, setSearchParams)
   const [view, setView] = useState('table') // L295/ZMFG3 — 'table' | 'kanban' | 'calendrier'
   // VX172 — pending visible sur « Exporter Excel » (VX49 pose déjà le toast
   // d'erreur ; ceci ajoute juste l'état chargement manquant).
@@ -159,36 +158,19 @@ export default function TicketsPage() {
   const detailTicket = selected ?? deepTicket
   const closeDetail = () => { setSelected(null); clearDeepLink() }
 
-  // VX79 — « Copier le lien » : URL INTERNE de l'ERP (jamais un lien public) que
-  // l'on peut envoyer à un collègue — /sav?id=<pk> rouvre le même ticket.
-  const copierLien = async (t) => {
-    const url = `${window.location.origin}/sav?id=${t.id}`
-    try { await navigator.clipboard?.writeText(url) } catch { console.warn('TicketsPage (copierLien) : presse-papier indispo') }
-    toast.success('Lien du ticket copié.')
-  }
-
-  const setF = (k, v) => setFilters((f) => ({ ...f, [k]: v }))
-
   const technicienOptions = useMemo(
     () => [...new Set(items.map((it) => it.technicien_nom).filter(Boolean))].sort(),
     [items])
-  // L317 — pour l'assignation en lot : techniciens (id+nom) disponibles.
-  const technicienById = useMemo(() => {
-    const m = new Map()
-    for (const it of items) {
-      if (it.technicien_responsable && it.technicien_nom) {
-        m.set(String(it.technicien_responsable), it.technicien_nom)
-      }
-    }
-    return m
-  }, [items])
+  // XS-S3 — les lignes d'une vue et ses nombres viennent du serveur.
+  const { lignes, compteurs, enCours: vueEnCours, enErreur: vueEnErreur, relire: relireVue } = useVuesTickets(vue, items)
 
+  // Une vue fixe son propre périmètre : le filtre « ouverts » par défaut ne la rogne pas.
   const rows = useMemo(
-    () => sortTickets(filterTickets(items, filters), 'statut', 'asc'),
-    [items, filters])
+    () => sortTickets(filterTickets(lignes, vue ? { ...filters, ouvert: 'tous' } : filters), 'statut', 'asc'),
+    [lignes, vue, filters])
 
   // L306/L314 — comptes par statut (ordre funnel) ; ACSV106 : hors filtres statut/ouverts.
-  const counts = useMemo(() => statusCountsIndependants(items, filters), [items, filters])
+  const counts = useMemo(() => statusCountsIndependants(lignes, filters), [lignes, filters])
 
   /* APX31 — J/K + Entrée/Échap sur la liste des tickets.
      -------------------------------------------------------------------------
@@ -244,31 +226,14 @@ export default function TicketsPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [deplacerSelection, detailTicket, rows, searchParams])
 
-  const hasFilters = filters.q || filters.statut || filters.type || filters.priorite
-    || filters.technicien || filters.sous_garantie || filters.ouvert !== 'ouverts'
-    || filters.annule || filters.urgent_garantie
-
-  // ZSAV10 — action groupée atomique (une seule requête serveur), remplace le
-  // fan-out de PATCH par ligne (ERR64). `operation` ∈ statut/technicien/
-  // priorite/annuler ; `extra` porte la valeur (ex. {statut: 'planifie'}).
-  const bulkAction = async (selectedKeys, operation, extra, clear) => {
-    try {
-      const { data } = await savApi.actionsGroupeesTickets(selectedKeys, operation, extra)
-      const res = parseBulkResult(data)
-      if (res.nbEchecs === 0) {
-        toast.success('Tickets mis à jour')
-        clear?.()
-      } else if (res.nbTraites === 0) {
-        toast.error('Mise à jour groupée impossible.')
-      } else {
-        toast.error(`${res.nbEchecs} ticket(s) sur ${selectedKeys.length} n'ont pas pu être mis à jour.`)
-      }
-    } catch {
-      toast.error('Mise à jour groupée impossible.')
-    }
+  // ZSAV10 — action groupée atomique par opération ; XS-S11 : échecs nommés.
+  const bulkAction = async (ids, lignesLot, operations, clear) => {
+    if (await appliquerLot(ids, lignesLot, operations)) clear?.()
     // Toujours recharger : certains tickets ont pu changer côté serveur.
     reload()
   }
+  // XS-S11 — sélection en cours d'affectation / datation.
+  const [lot, setLot] = useState(null)
 
   /* PACT174 — le changement de STATUT en lot passe désormais par l'aperçu
      AVANT/APRÈS du moteur (BulkEditDialog/NTUX5) : même requête atomique
@@ -370,128 +335,19 @@ export default function TicketsPage() {
     }).then(() => toast.success('Vue enregistrée.')),
   }
 
-  const columns = useMemo(() => [
-    {
-      id: 'reference',
-      header: 'Référence',
-      width: 150,
-      cell: (_v, row) => (
-        <span className="flex items-center gap-1.5 font-medium">
-          {row.reference}
-          {row.annule && <Badge tone="danger">Annulé</Badge>}
-        </span>
-      ),
-      accessor: (r) => r.reference,
-    },
-    { id: 'client_nom', header: 'Client', width: 160, accessor: (r) => r.client_nom ?? '—' },
-    { id: 'installation_reference', header: 'Chantier', width: 140, accessor: (r) => r.installation_reference ?? '—' },
-    {
-      id: 'statut',
-      header: 'Statut',
-      width: 130,
-      searchable: false,
-      cell: (_v, row) => <StatutPill statut={row.statut} />,
-      exportValue: (row) => statusLabel(row.statut),
-    },
-    {
-      // L298 — colonne SLA/âge (badge escaladé pour les ouverts en retard).
-      // APX30 — la colonne porte désormais les DEUX horloges et devient
-      // TRIABLE PAR ÉCHÉANCE : `accessor` renvoie le nombre de jours restants
-      // (négatif = retard), donc un tri croissant remonte les dépassements en
-      // premier et laisse les tickets sans SLA en fin de liste.
-      id: 'sla',
-      header: 'SLA',
-      width: 200,
-      searchable: false,
-      sortable: true,
-      accessor: (row) => ticketSlaTri(row),
-      cell: (_v, row) => (
-        <span className="flex flex-wrap items-center gap-1">
-          <TicketSlaBadge ticket={row} />
-          <TicketPremiereReponseChip ticket={row} />
-          <TicketSlaEcheanceChip ticket={row} />
-        </span>
-      ),
-      exportValue: (row) => {
-        const e = ticketSlaEcheance(row)
-        const age = ticketAgeDays(row)
-        const ageTxt = age != null && TICKET_OPEN_STATUSES.includes(row.statut) && !row.annule
-          ? `${age} j` : '—'
-        if (!e) return ageTxt
-        if (e.depasse) return `${ageTxt} · SLA dépassé`
-        return `${ageTxt} · échéance ${e.dueIso}`
-      },
-    },
-    { id: 'type', header: 'Type', width: 110, accessor: (r) => r.type_display ?? r.type },
-    {
-      id: 'priorite',
-      header: 'Priorité',
-      width: 110,
-      searchable: false,
-      cell: (_v, row) => <PrioriteBadge value={row.priorite} />,
-      exportValue: (row) => TICKET_PRIORITE_LABELS[row.priorite] ?? row.priorite,
-    },
-    {
-      id: 'garantie',
-      header: 'Garantie',
-      width: 120,
-      searchable: false,
-      accessor: (r) => r.sous_garantie_effectif_display ?? SOUS_GARANTIE_LABELS[r.sous_garantie_effectif] ?? '—',
-    },
-    { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
-  ], [])
-
   return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
-      <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight">Tickets SAV</h1>
-            <p className="text-sm text-muted-foreground">
-              {rows.length} ticket{rows.length > 1 ? 's' : ''}
-            </p>
-          </div>
-          {/* MB5 — segmenté + bouton export : deux lignes sous 375px au lieu de déborder horizontalement. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {peutGerer && <NouveauTicket onOuvrir={selectionner} />}{/* T4-V2-025 */}
-            {/* L295 — bascule Table / Kanban. */}
-            <Segmented
-              size="sm"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'table', label: 'Table' },
-                { value: 'kanban', label: 'Kanban' },
-                { value: 'calendrier', label: 'Calendrier' },
-              ]}
-            />
-            {/* VX79 — « Copier le lien » du ticket ouvert : URL INTERNE partageable (/sav?id=<pk>), pour un collègue. */}
-            {detailTicket && (
-              <Button variant="ghost" size="sm"
-                      onClick={() => copierLien(detailTicket)}
-                      title="Copier le lien interne de ce ticket (à envoyer à un collègue)">
-                <Link2 /> Copier le lien
-              </Button>
-            )}
-            <BoutonExportExcel cible="tickets" ids={rows.map((r) => r.id)} />
-          </div>
-        </header>
+      <div ref={racineRef} className="ui-root flex flex-col gap-3 p-1 tabular-nums">
+        <EnteteTickets nombre={rows.length} affichage={view} onAffichage={setView} peutCreer={peutGerer}
+          onOuvrir={selectionner} ticketOuvert={detailTicket} ids={rows.map((r) => r.id)} />
 
-        {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
-        {!loading && !error && (
-          <div className="flex flex-wrap gap-2">
-            {counts.map((c) => (
-              <button key={c.key} type="button"
-                      onClick={() => setFilters((f) => filtresPourStatut(f, c.key))}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                        filters.statut === c.key ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
-                <span className="size-2 rounded-full" style={{ background: TICKET_STATUS_COLORS[c.key] }} />
-                {c.label}
-                <span className="font-semibold">{c.count}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VuesTickets vue={vue} compteurs={compteurs} onChange={choisirVue} />
+          {!loading && !error && (
+            <ComptesStatut comptes={counts} actif={filters.statut}
+              onChoisir={(statut) => setFilters((f) => filtresPourStatut(f, statut))} />
+          )}
+        </div>
 
         {/* VX79 — lien profond ?id=<pk> pointant vers un ticket introuvable :
             EmptyState inline (jamais une page blanche). */}
@@ -504,97 +360,31 @@ export default function TicketsPage() {
           />
         )}
 
-        {/* ── Filtres ── */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="min-w-[220px] flex-1">
-            <Input placeholder="Rechercher (référence, client, chantier, description)…"
-                   value={filters.q} onChange={(e) => setF('q', e.target.value)} />
-          </div>
-          {/* L305 — puce rapide « urgent & sous garantie ». */}
-          <Button variant={filters.urgent_garantie ? 'default' : 'outline'} size="sm"
-                  onClick={() => setF('urgent_garantie', !filters.urgent_garantie)}>
-            <Zap /> Urgent & sous garantie
-          </Button>
-          <Select value={filters.statut || '__all'}
-                  onValueChange={(v) => setF('statut', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Tous statuts" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous statuts</SelectItem>
-              {TICKET_STATUSES.map((k) => <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.type || '__all'}
-                  onValueChange={(v) => setF('type', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[120px]"><SelectValue placeholder="Tous types" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous types</SelectItem>
-              {TICKET_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.priorite || '__all'}
-                  onValueChange={(v) => setF('priorite', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[130px]"><SelectValue placeholder="Toutes priorités" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Toutes priorités</SelectItem>
-              {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.technicien || '__all'}
-                  onValueChange={(v) => setF('technicien', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[140px]"><SelectValue placeholder="Tous techniciens" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Tous techniciens</SelectItem>
-              {technicienOptions.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filters.sous_garantie || '__all'}
-                  onValueChange={(v) => setF('sous_garantie', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Garantie (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Garantie (tous)</SelectItem>
-              {SOUS_GARANTIE_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>Sous garantie : {o.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={filters.ouvert} onValueChange={(v) => setF('ouvert', v)}>
-            <SelectTrigger className="w-auto min-w-[170px]"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ouverts">Ouverts seulement</SelectItem>
-              <SelectItem value="tous">Tous (incl. clôturés/annulés)</SelectItem>
-            </SelectContent>
-          </Select>
-          {/* L304 — filtre d'annulation (le backend supporte ?annule=only|sans). */}
-          <Select value={filters.annule || '__all'}
-                  onValueChange={(v) => setF('annule', v === '__all' ? '' : v)}>
-            <SelectTrigger className="w-auto min-w-[150px]"><SelectValue placeholder="Annulés (tous)" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Annulés (tous)</SelectItem>
-              <SelectItem value="only">Annulés seulement</SelectItem>
-              <SelectItem value="sans">Sans annulés</SelectItem>
-            </SelectContent>
-          </Select>
+        <BarreFiltresTickets filtres={filters} setF={setF} effacer={effacer} techniciens={technicienOptions}>
           <div className="flex items-center gap-1.5">
-            <Button type="button" variant="link" size="sm" onClick={saveCurrentTicketView}>
+            <Button type="button" variant="link" size="sm" className="max-sm:min-h-11" onClick={saveCurrentTicketView}>
               ⭐ Enregistrer cette vue
             </Button>
             <ViewsManagerPopover ecran={TP_ECRAN} onApply={applyTicketView} />
           </div>
-        </div>
+        </BarreFiltresTickets>
 
         {/* VX31 — boîte de réception SAV : à partir de 1280px (xl), la liste et
             le panneau de détail vivent CÔTE À CÔTE (pattern inbox Linear/Plain) —
             la liste ne disparaît jamais derrière un tiroir. Sous ce seuil,
             `TicketDetail` retombe seul sur son `Sheet` plein-tiroir (fallback
             mobile/tablette inchangé), donc pas de wrapper flex nécessaire ici. */}
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
+          <div className={`min-w-0 flex-1 ${CIBLES_TABLE}`}>
             {/* AERR32 — une relecture en cours ou ratée garde les lignes chargées. */}
             {error && items.length > 0 && <BandeauListePasAJour onRetry={reload} className="mb-3" />}
-            {loading && items.length === 0 ? (
+            {(loading && items.length === 0) || vueEnCours ? (
               <SqueletteListe lignes={6} />
-            ) : error && items.length === 0 ? (
-              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={reload} retryIcon={<RotateCcw />} />
+            ) : (error && items.length === 0) || vueEnErreur ? (
+              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={vueEnErreur ? relireVue : reload} retryIcon={<RotateCcw />} />
+            ) : rows.length === 0 && vue && !hasFilters ? (
+              <EmptyState icon={TicketIcon} title="Aucun ticket dans cette vue" description="Rien à traiter ici pour le moment."
+                action={<Button size="sm" variant="outline" onClick={() => choisirVue('')}>Voir tous les tickets</Button>} />
             ) : rows.length === 0 ? (
               // L315 — distinguer « aucun ticket ouvert » de « aucun match ».
               <EmptyState
@@ -602,7 +392,7 @@ export default function TicketsPage() {
                 title={hasFilters ? 'Aucun résultat' : 'Aucun ticket ouvert'}
                 description={descriptionListeVide(hasFilters, peutGerer)} // T4-U2-016 — où (avec le droit), qui (sans)
                 action={hasFilters
-                  ? <Button size="sm" variant="outline" onClick={() => setFilters(EMPTY_TICKET_FILTERS)}><RotateCcw /> Réinitialiser</Button>
+                  ? <Button size="sm" variant="outline" onClick={effacer}><RotateCcw /> Tout effacer</Button>
                   : (peutGerer && peutLireChantiersListe ? <Button size="sm" variant="outline" asChild><Link to="/chantiers">Choisir le chantier</Link></Button> : undefined)}
               />
             ) : view === 'kanban' ? (
@@ -621,7 +411,8 @@ export default function TicketsPage() {
             ) : (
               <DataTable codeExport="sav_export"
                 data={rows}
-                columns={columns}
+                columns={COLONNES_TICKETS}
+                initialColumnState={COLONNES_AU_DEPART}
                 getRowId={(row) => row.id}
                 searchable={false}
                 selectable
@@ -631,25 +422,25 @@ export default function TicketsPage() {
                 emptyDescription="Aucun ticket ne correspond à votre recherche."
                 bulkActions={(selRows, selKeys, clear) => [
                   // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
-                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns }),
-                  // L317 — assignation technicien en lot.
-                  ...(peutGerer && peutReassigner ? [...technicienById.entries()] : []).map(([tid, nom]) => ({
-                    id: `tech-${tid}`,
-                    label: `Assigner à ${nom}`,
-                    icon: Wrench,
-                    onClick: () => bulkAction(selKeys, 'technicien', { technicien: tid }, clear),
-                  })),
+                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns: COLONNES_TICKETS }),
+                  // XS-S11 — technicien et date de tournée, une confirmation.
+                  ...(peutGerer ? [{
+                    id: 'affecter',
+                    label: peutReassigner ? 'Affecter et dater' : 'Date de tournée',
+                    icon: CalendarDays,
+                    onClick: () => setLot({ ids: selKeys, lignes: selRows, clear }),
+                  }] : []),
                   // ZSAV10 — priorité en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? TICKET_PRIORITES : []).map((p) => ({
                     id: `priorite-${p.value}`,
                     label: prioriteBulkLabel(p),
-                    onClick: () => bulkAction(selKeys, 'priorite', { priorite: p.value }, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['priorite', { priorite: p.value }]], clear),
                   })),
                   // ZSAV10 — annulation en lot (nouveau, n'existait pas avant).
                   ...(peutGerer ? [{
                     id: 'annuler',
                     label: 'Annuler',
-                    onClick: () => bulkAction(selKeys, 'annuler', {}, clear),
+                    onClick: () => bulkAction(selKeys, selRows, [['annuler', {}]], clear),
                   }] : []),
                 ]}
                 bulkEdit={peutGerer ? ticketsBulkEdit : undefined}
@@ -658,6 +449,12 @@ export default function TicketsPage() {
               />
             )}
           </div>
+
+          {lot && (
+            <AffecterDaterDialog nombre={lot.ids.length} items={items} peutReassigner={peutReassigner}
+              onFermer={() => setLot(null)}
+              onAppliquer={(operations) => { setLot(null); bulkAction(lot.ids, lot.lignes, operations, lot.clear) }} />
+          )}
 
           {detailTicket && (
             <TicketDetail ticket={detailTicket} onClose={closeDetail} onSaved={reload} />

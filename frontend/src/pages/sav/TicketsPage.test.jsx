@@ -3,13 +3,14 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import savApi from '../../api/savApi'
-import installationsApi from '../../api/installationsApi'
 import api from '../../api/axios'
+import { toast } from '../../ui'
+import installationsApi from '../../api/installationsApi'
 
 // ADRG22 — doublures réseau de la fiche et de la liste (aucun effet sur les
 // briques de présentation testées plus bas, qui n'appellent aucune API).
@@ -35,6 +36,7 @@ import {
   TicketSlaBadge,
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
+  TicketDelai,
 } from '../../components/sav/TicketBadges.jsx'
 import {
   TICKET_STATUSES,
@@ -47,44 +49,45 @@ import {
    présentation (ton de statut, badge SLA, colonne Kanban) qui encodent cette
    refonte — la couleur n'est jamais le seul signal : le LIBELLÉ reste toujours. */
 
-// Le point coloré du StatusPill encode le ton (bg-success/bg-warning/…) : on
-// l'utilise pour vérifier le mapping statut → ton sans dépendre du thème.
-const DOT_CLASS = {
-  neutral: 'bg-muted-foreground', info: 'bg-info', success: 'bg-success',
-  warning: 'bg-warning', danger: 'bg-destructive',
+// XS-B3 — un état se lit par le mot, l'icône ET la couleur (jetons partagés).
+const CLASSE_TON = {
+  nouveau: 'bg-muted', planifie: 'text-info', en_cours: 'text-warning-text',
+  resolu: 'text-success-text', cloture: 'bg-muted',
 }
 
 describe('StatutPill (J144 — statut ticket → ton + libellé FR)', () => {
-  it('chaque statut canonique rend un libellé FR et un point coloré défini', () => {
+  it('XS-B3 — chaque statut : mot FR, icône et ton (clôturé en gris)', () => {
+    const icones = new Set()
     for (const k of TICKET_STATUSES) {
       const { container, unmount } = render(<StatutPill statut={k} />)
       // Libellé FR visible (jamais la clé brute).
       expect(screen.getByText(TICKET_STATUS_LABELS[k])).toBeInTheDocument()
-      // Un point coloré d'un ton CONNU est rendu (la couleur n'est jamais seule).
-      const hasKnownDot = Object.values(DOT_CLASS)
-        .some((cls) => container.querySelector(`.${cls}`))
-      expect(hasKnownDot).toBe(true)
+      expect(container.firstChild.className).toContain(CLASSE_TON[k])
+      expect(container.firstChild.className).not.toMatch(/destructive/)
+      icones.add(container.querySelector('svg')?.getAttribute('class'))
       unmount()
     }
-  })
-
-  it('affiche le libellé FR du statut (jamais la clé brute)', () => {
-    render(<StatutPill statut="en_cours" />)
-    expect(screen.getByText(TICKET_STATUS_LABELS.en_cours)).toBeInTheDocument()
-  })
-
-  it('résolu → point coloré succès', () => {
-    const { container } = render(<StatutPill statut="resolu" />)
-    expect(container.querySelector(`.${DOT_CLASS.success}`)).toBeTruthy()
+    expect(icones.size).toBe(TICKET_STATUSES.length)
   })
 
   it('statut inconnu → ton neutre (jamais une erreur)', () => {
     const { container } = render(<StatutPill statut="zzz" />)
-    expect(container.querySelector(`.${DOT_CLASS.neutral}`)).toBeTruthy()
+    expect(container.firstChild.className).toContain('bg-muted')
   })
 })
 
 describe('PrioriteBadge (J144)', () => {
+  it('XS-B3 — la priorité se lit par un signe propre, jamais en rouge', () => {
+    const signes = new Set()
+    for (const k of Object.keys(TICKET_PRIORITE_LABELS)) {
+      const { container, unmount } = render(<PrioriteBadge value={k} />)
+      expect(container.firstChild.className).not.toMatch(/destructive/)
+      signes.add(container.querySelector('svg')?.getAttribute('class'))
+      unmount()
+    }
+    expect(signes.size).toBe(Object.keys(TICKET_PRIORITE_LABELS).length)
+  })
+
   it('affiche le libellé FR de la priorité', () => {
     render(<PrioriteBadge value="urgente" />)
     expect(screen.getByText(TICKET_PRIORITE_LABELS.urgente)).toBeInTheDocument()
@@ -163,16 +166,16 @@ describe('TicketSlaEcheanceChip (APX30 — échéance de résolution)', () => {
 
   it('passe en dépassement avec le nombre de jours de retard', () => {
     render(<TicketSlaEcheanceChip ticket={{ ...ouvert, sla_due_at: dansNJours(-2) }} />)
-    expect(screen.getByText(/SLA dépassé — 2 j/i)).toBeInTheDocument()
+    expect(screen.getByText(/En retard de 2 j/)).toBeInTheDocument()
   })
 
-  it('GARDE la marque « SLA dépassé » après résolution (traçabilité)', () => {
+  it('GARDE la marque « Hors délai » après résolution (traçabilité)', () => {
     render(
       <TicketSlaEcheanceChip
         ticket={{ ...ouvert, statut: 'resolu', sla_due_at: dansNJours(-9), sla_breach: true }}
       />,
     )
-    expect(screen.getByText(/SLA dépassé/i)).toBeInTheDocument()
+    expect(screen.getByText(/Hors délai/)).toBeInTheDocument()
   })
 
   it('ne marque JAMAIS un ticket résolu dans les temps', () => {
@@ -196,7 +199,7 @@ describe('TicketSlaEcheanceChip (APX30 — échéance de résolution)', () => {
       />,
     )
     expect(screen.getByText(/en pause/i)).toBeInTheDocument()
-    expect(screen.queryByText(/SLA dépassé/i)).toBeNull()
+    expect(screen.queryByText(/En retard/)).toBeNull()
   })
 })
 
@@ -334,7 +337,8 @@ describe("TicketDetail — ADRG22 gestes d'écriture selon les droits de la rout
   }, 60000)
 })
 
-async function actionsGroupees(permissions, role) {
+// Coche les deux tickets et rend la barre d'actions groupées.
+async function barreDeLot(permissions, role) {
   const user = userEvent.setup()
   render(<ThemeProvider><Provider store={storeAdrg22(permissions, role)}><MemoryRouter>
     <TicketsPage />
@@ -343,19 +347,90 @@ async function actionsGroupees(permissions, role) {
   await user.click(cases[0])
   await user.click(cases[1])
   const barre = await screen.findByRole('region', { name: /ligne\(s\) sélectionnée\(s\)/ })
-  const plus = within(barre).queryByRole('button', { name: /Plus/ })
-  if (plus) await user.click(plus)
-  return document.body.textContent
+  return { user, barre }
+}
+async function boiteDeLot(permissions, role, action = 'Affecter et dater') {
+  const { user, barre } = await barreDeLot(permissions, role)
+  await user.click(within(barre).getByRole('button', { name: action }))
+  return { user, boite: await screen.findByRole('dialog') }
+}
+async function techniciensProposes(user, boite) {
+  await user.click(within(boite).getByRole('combobox', { name: 'Technicien' }))
+  return (await screen.findAllByRole('option')).map((o) => o.textContent)
 }
 
-describe('TicketsPage — ADRG22 « Assigner à … » en masse', () => {
-  it('responsable (palier) : « Assigner à » proposé', async () => {
-    expect(await actionsGroupees([], 'responsable')).toContain('Assigner à Karim')
+describe('TicketsPage — ADRG22 affectation en masse', () => {
+  it('responsable (palier) : le technicien se choisit', async () => {
+    const { user, boite } = await boiteDeLot([], 'responsable')
+    expect(await techniciensProposes(user, boite)).toContain('Karim')
   }, 60000)
 
-  it('sans sav_reassign : aucun « Assigner à »', async () => {
-    const texte = await actionsGroupees(TECHNICIEN)
-    expect(texte).not.toContain('Assigner à')
+  it('sans sav_reassign : la date seule, aucun technicien à choisir', async () => {
+    const { boite } = await boiteDeLot(TECHNICIEN, 'normal', 'Date de tournée')
+    expect(within(boite).queryByRole('combobox', { name: 'Technicien' })).toBeNull()
+    expect(within(boite).getByLabelText('Date de tournée')).toBeInTheDocument()
+  }, 60000)
+})
+
+/* XS-S11 — le lot propose tous les techniciens actifs et une date de tournée ;
+   les échecs sont nommés par référence. */
+describe('TicketsPage — XS-S11 affecter et dater en lot', () => {
+  const UTILISATEURS = [
+    { id: 9, username: 'Amine', is_active: true },
+    { id: 7, username: 'Karim', is_active: true },
+    { id: 5, username: 'Ancien', is_active: false },
+    // `GET /users/` rend aussi les comptes de portail : jamais techniciens.
+    { id: 11, username: 'ClientPortail', is_active: true, portee: 'client' },
+  ]
+  beforeEach(() => {
+    api.get.mockImplementation((url) => Promise.resolve({ data: url === '/users/' ? UTILISATEURS : [] }))
+    savApi.actionsGroupeesTickets = vi.fn(() => Promise.resolve({ data: { traites: [1, 2], echecs: [] } }))
+  })
+  afterEach(() => {
+    api.get.mockImplementation(() => Promise.resolve({ data: [] }))
+    delete savApi.actionsGroupeesTickets
+    vi.restoreAllMocks()
+  })
+
+  it('tous les techniciens actifs, une date, une seule confirmation', async () => {
+    const { user, boite } = await boiteDeLot([], 'admin')
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/users/', expect.anything()))
+    expect(await techniciensProposes(user, boite)).toEqual(['Ne pas changer', 'Amine', 'Karim'])
+    await user.click(screen.getByRole('option', { name: 'Amine' }))
+    fireEvent.change(within(boite).getByLabelText('Date de tournée'), { target: { value: '2027-01-05' } })
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(savApi.actionsGroupeesTickets).toHaveBeenCalledTimes(2))
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledWith(['1', '2'], 'technicien', { technicien: '9' })
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledWith(['1', '2'], 'date_tournee', { date_tournee: '2027-01-05' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  }, 60000)
+
+  it('« Retirer la date » envoie null', async () => {
+    const { user, boite } = await boiteDeLot([], 'admin')
+    await user.click(within(boite).getByRole('checkbox', { name: 'Retirer la date de tournée' }))
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(savApi.actionsGroupeesTickets)
+      .toHaveBeenCalledWith(['1', '2'], 'date_tournee', { date_tournee: null }))
+    expect(savApi.actionsGroupeesTickets).toHaveBeenCalledTimes(1)
+  }, 60000)
+
+  it('un échec est nommé par la référence du ticket', async () => {
+    const erreur = vi.spyOn(toast, 'error')
+    savApi.actionsGroupeesTickets = vi.fn(() => Promise.resolve({
+      data: { traites: [1], echecs: [{ id: 2, raison: 'Ticket clôturé.' }] } }))
+    const { user, boite } = await boiteDeLot([], 'admin')
+    fireEvent.change(within(boite).getByLabelText('Date de tournée'), { target: { value: '2027-01-05' } })
+    await user.click(within(boite).getByRole('button', { name: 'Appliquer' }))
+    await waitFor(() => expect(erreur).toHaveBeenCalled())
+    expect(erreur.mock.calls[0][0]).toBe('1 ticket(s) sur 2 non mis à jour : SAV-2.')
+    expect(erreur.mock.calls[0][1].description).toBe('SAV-2 : Ticket clôturé.')
+  }, 60000)
+
+  it('sans droit de lister les comptes : les techniciens des tickets chargés', async () => {
+    api.get.mockClear()
+    const { user, boite } = await boiteDeLot([], 'responsable')
+    expect(await techniciensProposes(user, boite)).toEqual(['Ne pas changer', 'Karim', 'Yassine'])
+    expect(api.get).not.toHaveBeenCalledWith('/users/', expect.anything())
   }, 60000)
 })
 
@@ -691,5 +766,246 @@ describe('TicketDetail — ACNC26 retrait de pièce non doublé', () => {
     finir({ data: {} })
     savApi.getTicketPieces.mockReset()
     savApi.getTicketPieces.mockImplementation(() => Promise.resolve({ data: [] }))
+  }, 60000)
+})
+
+/* Liste des tickets montée à une adresse donnée ; `adresse()` rend la
+   recherche courante de l'URL (vues et filtres y vivent). */
+function SondeAdresse() {
+  return <output data-testid="adresse">{useLocation().search}</output>
+}
+const adresse = () => screen.getByTestId('adresse').textContent
+function rendreListe(url = '/sav', role = 'admin') {
+  mockMatchMedia(true)
+  return render(<ThemeProvider><Provider store={storeAdrg22([], role)}>
+    <MemoryRouter initialEntries={[url]}><TicketsPage /><SondeAdresse /></MemoryRouter>
+  </Provider></ThemeProvider>)
+}
+const visibles = (ref) => screen.queryAllByText(ref, { exact: false }).length > 0
+
+/* XS-S3 — les vues « En retard », « À risque », « Aujourd'hui », « En
+   attente » : le serveur seul définit chaque vue et son nombre. */
+describe('TicketsPage — XS-S3 vues en un clic', () => {
+  const vues = () => screen.getByRole('group', { name: 'Vues des tickets' })
+  const vueBouton = (nom) => within(vues()).getByRole('button', { name: nom })
+
+  beforeEach(() => {
+    savApi.getCompteursVuesTickets = vi.fn(() => Promise.resolve({
+      data: { en_retard: 3, a_risque: 0, aujourdhui: 1, en_attente: 12 } }))
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T2] }))
+  })
+  afterEach(() => { delete savApi.getCompteursVuesTickets; delete savApi.getTickets })
+
+  it('chaque vue porte le nombre du serveur, « Tous » sans nombre', async () => {
+    rendreListe()
+    await waitFor(() => expect(vueBouton(/En retard/)).toHaveTextContent('3'))
+    expect(vueBouton(/À risque/)).toHaveTextContent('0')
+    expect(vueBouton(/Aujourd/)).toHaveTextContent('1')
+    expect(vueBouton(/En attente/)).toHaveTextContent('12')
+    expect(vueBouton(/^Tous$/)).toHaveAttribute('aria-pressed', 'true')
+  }, 60000)
+
+  it('un clic : la liste est celle du serveur et l’adresse garde la vue', async () => {
+    rendreListe()
+    fireEvent.click(vueBouton(/En retard/))
+    expect(adresse()).toBe('?vue=en_retard')
+    await waitFor(() => expect(visibles('SAV-1')).toBe(false))
+    await waitFor(() => expect(visibles('SAV-2')).toBe(true))
+    expect(savApi.getTickets).toHaveBeenCalledWith(expect.objectContaining({ vue: 'en_retard' }))
+    expect(vueBouton(/En retard/)).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(vueBouton(/^Tous$/))
+    expect(adresse()).toBe('')
+    await waitFor(() => expect(visibles('SAV-1')).toBe(true))
+  }, 60000)
+
+  it('nombres indisponibles : la vue reste cliquable, sans nombre inventé', async () => {
+    savApi.getCompteursVuesTickets = vi.fn(() => Promise.reject(new Error('500')))
+    rendreListe()
+    await waitFor(() => expect(savApi.getCompteursVuesTickets).toHaveBeenCalled())
+    expect(vues().textContent).not.toMatch(/\d/)
+    fireEvent.click(vueBouton(/À risque/))
+    expect(adresse()).toBe('?vue=a_risque')
+  }, 60000)
+
+  it('la vue compose avec la recherche et garde /sav?id=', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T1, T2] }))
+    rendreListe('/sav?vue=en_retard&id=2')
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-2/))
+    expect(adresse()).toContain('vue=en_retard')
+    expect(adresse()).toContain('id=2')
+    fireEvent.change(screen.getByPlaceholderText(/^Rechercher/), { target: { value: 'SAV-2' } })
+    await waitFor(() => expect(visibles('SAV-1')).toBe(false))
+  }, 60000)
+
+  it('vue en échec : une erreur et « Réessayer », jamais « aucun ticket »', async () => {
+    savApi.getTickets = vi.fn(() => Promise.reject(new Error('500')))
+    rendreListe('/sav?vue=aujourdhui')
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun ticket/)).toBeNull()
+  }, 60000)
+
+  it('vue vide : le dit et ramène à tous les tickets', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [] }))
+    rendreListe('/sav?vue=en_attente')
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir tous les tickets' }))
+    expect(adresse()).toBe('')
+  }, 60000)
+})
+
+/* XS-S8 — filtres actifs visibles en étiquettes, gardés dans l'adresse. */
+describe('TicketsPage — XS-S8 filtres actifs', () => {
+  const actifs = () => screen.getByRole('group', { name: 'Filtres actifs' })
+  const saisir = (valeur) => fireEvent.change(
+    screen.getByPlaceholderText(/^Rechercher/), { target: { value: valeur } })
+
+  it('un filtre posé va dans l’adresse et devient une étiquette', () => {
+    rendreListe()
+    expect(screen.queryByRole('group', { name: 'Filtres actifs' })).toBeNull()
+    saisir('SAV-2')
+    expect(adresse()).toBe('?q=SAV-2')
+    expect(actifs()).toHaveTextContent('Recherche : « SAV-2 »')
+    fireEvent.click(screen.getByRole('button', { name: /Urgent & sous garantie/ }))
+    expect(adresse()).toContain('urgent_garantie=1')
+    expect(actifs()).toHaveTextContent('Urgent et sous garantie')
+  }, 60000)
+
+  it('au rechargement l’adresse rend les mêmes filtres, qu’on retire un à un', () => {
+    rendreListe('/sav?statut=en_cours&priorite=normale&ouvert=tous')
+    expect(actifs()).toHaveTextContent('Statut : En cours')
+    expect(actifs()).toHaveTextContent('Priorité : Normale')
+    expect(actifs()).toHaveTextContent('Clôturés et annulés inclus')
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le filtre Statut : En cours' }))
+    expect(adresse()).toBe('?priorite=normale&ouvert=tous')
+    expect(actifs()).not.toHaveTextContent('Statut :')
+  }, 60000)
+
+  it('« Tout effacer » garde la vue et la fiche ouverte', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T1, T2] }))
+    rendreListe('/sav?vue=a_risque&id=1&q=SAV&technicien=Karim')
+    fireEvent.click(within(actifs()).getByRole('button', { name: 'Tout effacer' }))
+    expect(adresse()).toBe('?vue=a_risque&id=1')
+    delete savApi.getTickets
+  }, 60000)
+
+  it('liste vide à cause d’un filtre : le dit et propose « Tout effacer »', () => {
+    rendreListe('/sav?q=introuvable')
+    expect(screen.getByText('Aucun ticket ne correspond aux filtres.')).toBeInTheDocument()
+    const boutons = screen.getAllByRole('button', { name: 'Tout effacer' })
+    fireEvent.click(boutons[boutons.length - 1])
+    expect(adresse()).toBe('')
+    expect(visibles('SAV-1')).toBe(true)
+  }, 60000)
+
+  it('ouvrir puis fermer la fiche : les mêmes filtres', async () => {
+    rendreListe('/sav?priorite=normale')
+    fireEvent.keyDown(document.body, { key: 'j' })
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-1/))
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(document.querySelector('aside')).toBeNull())
+    expect(adresse()).toBe('?priorite=normale')
+  }, 60000)
+})
+
+describe('TicketsPage — XS-B1/B3 lisibilité de la liste', () => {
+  it('un ticket annulé est marqué en gris, jamais en rouge', () => {
+    render(<KanbanColumn statut="nouveau" onSelect={() => {}}
+      tickets={[{ id: 3, reference: 'SAV-3', statut: 'nouveau', priorite: 'urgente', annule: true }]} />)
+    expect(screen.getByText('Annulé').className).not.toMatch(/destructive/)
+  })
+
+  it('en-tête de colonne Kanban : icône et jetons, aucune couleur posée à la main', () => {
+    const { container } = render(<KanbanColumn statut="en_cours" tickets={[]} onSelect={() => {}} />)
+    expect(container.querySelector('[style]')).toBeNull()
+    expect(container.querySelector('svg')).not.toBeNull()
+  })
+
+  it('comptes par statut avec icône ; chiffres de même largeur ; « Délai » en français', async () => {
+    rendreListe()
+    expect(await screen.findByRole('columnheader', { name: /Délai/ })).toBeInTheDocument()
+    const groupe = screen.getByRole('group', { name: 'Comptes par statut' })
+    for (const puce of within(groupe).getAllByRole('button')) {
+      expect(puce.querySelector('svg')).not.toBeNull()
+    }
+    expect(groupe.querySelector('[style]')).toBeNull()
+    expect(document.querySelector('.ui-root').className).toMatch(/tabular-nums/)
+  }, 60000)
+})
+
+describe('TicketsPage — XS-S9 filtres repliés sur téléphone', () => {
+  it('un bouton « Filtres » déplie les listes et compte les filtres actifs', async () => {
+    rendreListe('/sav?priorite=urgente&type=correctif')
+    const bouton = await screen.findByRole('button', { name: 'Filtres (2)' })
+    expect(bouton.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(bouton)
+    expect(bouton.getAttribute('aria-expanded')).toBe('true')
+  }, 60000)
+})
+
+/* Densité — une ligne de ticket = une pastille de délai, filtres sur une ligne. */
+describe('TicketsPage — densité de la liste', () => {
+  const dansNJours = (n) => {
+    const d = new Date()
+    d.setDate(d.getDate() + n)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const ouvert = { statut: 'en_cours', priorite: 'normale', annule: false, date_ouverture: '2000-01-01' }
+
+  it('une pastille de délai, la 1ʳᵉ réponse seulement si elle est due, ni âge ni jargon', () => {
+    const { container, rerender } = render(<TicketDelai ticket={{ ...ouvert, sla_due_at: dansNJours(-3), sla_breach: true }} />)
+    expect(screen.getByText(/En retard de 3 j/)).toBeInTheDocument()
+    expect(screen.getByText(/1ʳᵉ réponse à faire/)).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/ouvert depuis|SLA/)
+    rerender(<TicketDelai ticket={{ ...ouvert, sla_due_at: dansNJours(2), date_premiere_reponse: 'x' }} />)
+    expect(container.textContent.trim()).toBe('À résoudre sous 2 j')
+    rerender(<TicketDelai ticket={{ ...ouvert, date_premiere_reponse: 'x' }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('retard marqué par le serveur sans date à compter : « En retard »', () => {
+    render(<TicketDelai ticket={{ ...ouvert, sla_breach: true, date_premiere_reponse: 'x' }} />)
+    expect(screen.getByText('En retard')).toBeInTheDocument()
+  })
+
+  function rendreAvec(url, tickets, mobile = false) {
+    mockMatchMedia(mobile)
+    const store = configureStore({ reducer: {
+      tickets: (state = { items: tickets, loading: false, error: null }) => state,
+      auth: (state = { role: 'admin', permissions: [] }) => state } })
+    return render(<ThemeProvider><Provider store={store}>
+      <MemoryRouter initialEntries={[url]}><TicketsPage /><SondeAdresse /></MemoryRouter>
+    </Provider></ThemeProvider>)
+  }
+
+  it('« Type » et « Garantie » masquées par défaut, « Technicien » affiché, âge en infobulle de la référence', async () => {
+    rendreAvec('/sav', [{ ...T1, date_ouverture: dansNJours(-4) }])
+    expect(await screen.findByRole('columnheader', { name: /Technicien/ })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /^Type/ })).toBeNull()
+    expect(document.querySelector('[title="Ouvert depuis 4 j"]')).not.toBeNull()
+    expect(screen.queryByRole('columnheader', { name: /^Garantie/ })).toBeNull()
+  }, 60000)
+
+  it('« Plus de filtres » porte le nombre actif et se déplie', async () => {
+    rendreAvec('/sav?type=correctif&annule=only&priorite=normale', [T1])
+    const bouton = await screen.findByRole('button', { name: 'Plus de filtres (2)' })
+    expect(bouton.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(bouton)
+    expect(bouton.getAttribute('aria-expanded')).toBe('true')
+  }, 60000)
+
+  it('choisir « Clôturé » dans « Statut » élargit le périmètre comme la pastille', async () => {
+    const user = userEvent.setup()
+    rendreAvec('/sav', [T1, { ...T2, statut: 'cloture' }])
+    await user.click(await screen.findByRole('combobox', { name: 'Statut' }))
+    await user.click(await screen.findByRole('option', { name: TICKET_STATUS_LABELS.cloture }))
+    expect(adresse()).toBe('?statut=cloture&ouvert=tous')
+    expect(visibles('SAV-2')).toBe(true)
+  }, 60000)
+
+  it('téléphone : affichage et export dans « Autres actions »', async () => {
+    rendreAvec('/sav', [T1], true)
+    expect(screen.queryByText('Calendrier')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Autres actions' }))
+    expect(await screen.findByText('Calendrier')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
   }, 60000)
 })

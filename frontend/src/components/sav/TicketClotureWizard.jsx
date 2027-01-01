@@ -60,12 +60,6 @@ export default function TicketClotureWizard(props) {
 
   return (
     <section ref={racine} aria-label="Assistant de clôture" className="flex min-w-0 flex-col gap-5">
-      <header>
-        <h2 className="text-base font-semibold">
-          {statutCible === 'resolu' ? 'Résoudre' : 'Clôturer'} {ticket?.reference}
-        </h2>
-        {ticket?.equipement_nom && <p className="text-sm text-muted-foreground">{ticket.equipement_nom}</p>}
-      </header>
       {referentiels.erreur && <p role="alert" className="text-sm text-destructive">{referentiels.erreur}</p>}
       <SectionPhotos {...terrain} />
       {peutGerer && <SectionPieces {...terrain} produits={produits} peutStock={peutStock} />}

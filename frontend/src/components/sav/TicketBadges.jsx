@@ -1,7 +1,7 @@
 // Pastilles et badges d'un ticket SAV (statut, garantie, priorité, horloges SLA),
 // partagés par la liste (TicketsPage) et la fiche (TicketDetail).
 import {
-  Clock,
+  CalendarClock, Check, ChevronDown, ChevronUp, ChevronsUp, CircleDashed, Clock, Lock, Minus, Wrench,
 } from 'lucide-react'
 import {
   // APX30 — la liste des statuts OUVERTS vient de la source unique
@@ -22,21 +22,31 @@ import {
 
 // L298 — niveau SLA → présentation (badge ton + libellé « ouvert depuis X j »).
 
-// Statut de ticket → ton StatusPill (cycle de vie ticketStatuses.js : couche
-// indépendante du funnel lead et des statuts de document). La couleur n'est
-// jamais le seul signal — le libellé reste explicite.
-const TICKET_STATUS_TONES = {
-  nouveau: 'neutral',
-  planifie: 'info',
-  en_cours: 'warning',
-  resolu: 'success',
-  cloture: 'success',
+// XS-B3 — un état = le mot, une icône et la couleur d'un jeton. Le rouge est
+// réservé au retard et à l'erreur : un ticket clôturé est gris.
+const STATUT_SIGNES = {
+  nouveau: { tone: 'neutral', Icone: CircleDashed, texte: 'text-muted-foreground' },
+  planifie: { tone: 'info', Icone: CalendarClock, texte: 'text-info' },
+  en_cours: { tone: 'warning', Icone: Wrench, texte: 'text-warning-text' },
+  resolu: { tone: 'success', Icone: Check, texte: 'text-success-text' },
+  cloture: { tone: 'neutral', Icone: Lock, texte: 'text-muted-foreground' },
 }
-export function StatutPill({ statut }) {
-  return <StatusPill tone={TICKET_STATUS_TONES[statut] ?? 'neutral'} label={statusLabel(statut)} />
+const signeStatut = (statut) => STATUT_SIGNES[statut] ?? STATUT_SIGNES.nouveau
+
+export function StatutIcone({ statut }) {
+  const { Icone, texte } = signeStatut(statut)
+  return <Icone className={`size-3.5 ${texte}`} aria-hidden="true" />
 }
 
-const GARANTIE_TONES = { oui: 'success', non: 'danger', a_determiner: 'neutral' }
+export function StatutPill({ statut }) {
+  const { tone, Icone } = signeStatut(statut)
+  return (
+    <StatusPill tone={tone} dot={false}
+      label={<><Icone className="size-3" aria-hidden="true" /> {statusLabel(statut)}</>} />
+  )
+}
+
+const GARANTIE_TONES = { oui: 'success', non: 'neutral', a_determiner: 'neutral' }
 export function GarantieIndicator({ value, display }) {
   return (
     <Badge tone={GARANTIE_TONES[value] ?? 'neutral'}>
@@ -45,9 +55,20 @@ export function GarantieIndicator({ value, display }) {
   )
 }
 
-const PRIORITE_TONES = { basse: 'neutral', normale: 'info', haute: 'warning', urgente: 'danger' }
+// XS-B3 — la priorité se lit par un signe (chevrons), pas par du rouge.
+const PRIORITE_SIGNES = {
+  basse: { tone: 'neutral', Icone: ChevronDown },
+  normale: { tone: 'neutral', Icone: Minus },
+  haute: { tone: 'warning', Icone: ChevronUp },
+  urgente: { tone: 'warning', Icone: ChevronsUp },
+}
 export function PrioriteBadge({ value }) {
-  return <Badge tone={PRIORITE_TONES[value] ?? 'neutral'}>{TICKET_PRIORITE_LABELS[value] ?? value}</Badge>
+  const { tone, Icone } = PRIORITE_SIGNES[value] ?? PRIORITE_SIGNES.normale
+  return (
+    <Badge tone={tone} className={value === 'urgente' ? 'font-bold' : undefined}>
+      <Icone className="size-3" aria-hidden="true" /> {TICKET_PRIORITE_LABELS[value] ?? value}
+    </Badge>
+  )
 }
 
 // L298/L6 — badge SLA/âge des tickets ouverts (calculé à la lecture, sans
@@ -63,7 +84,7 @@ export function TicketSlaBadge({ ticket }) {
   return (
     <Badge tone={enRetard ? 'danger' : 'neutral'}>
       <Clock className="size-3" aria-hidden="true" /> ouvert depuis {age} j
-      {enRetard ? ' · SLA dépassé' : ''}
+      {enRetard ? ' · en retard' : ''}
     </Badge>
   )
 }
@@ -91,7 +112,7 @@ export function TicketSlaBadge({ ticket }) {
    pas. Inventer une heure serait mentir sur une donnée d'engagement.
 
    LE ROUGE PERSISTE APRÈS RÉSOLUTION : `sla_breach` reste vrai une fois le
-   ticket résolu/clôturé, et le chip « SLA dépassé » reste rendu. C'est la
+   ticket résolu/clôturé, et le chip « Hors délai » reste rendu. C'est la
    traçabilité — un dépassement ne s'efface pas parce qu'on a fini par
    répondre.
    ========================================================================== */
@@ -105,7 +126,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
     return (
       <Badge tone="danger">
         <Clock className="size-3" aria-hidden="true" />
-        {e.ouvert ? `SLA dépassé — ${Math.abs(e.jours)} j` : 'SLA dépassé'}
+        {e.ouvert ? `En retard de ${Math.abs(e.jours)} j` : 'Hors délai'}
       </Badge>
     )
   }
@@ -113,7 +134,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
   if (e.enPause) {
     return (
       <Badge tone="neutral" title={`Horloge en pause (attente client) — échéance décalée au ${e.dueIso}`}>
-        <Clock className="size-3" aria-hidden="true" /> en pause
+        <Clock className="size-3" aria-hidden="true" /> En pause
       </Badge>
     )
   }
@@ -123,7 +144,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
       title={`À résoudre avant le ${e.dueIso}`}
     >
       <Clock className="size-3" aria-hidden="true" />
-      {e.jours === 0 ? "à résoudre aujourd'hui" : `à résoudre sous ${e.jours} j`}
+      {e.jours === 0 ? "À résoudre aujourd'hui" : `À résoudre sous ${e.jours} j`}
     </Badge>
   )
 }
@@ -138,5 +159,21 @@ export function TicketPremiereReponseChip({ ticket }) {
     <Badge tone="warning" title="Aucune première réponse n’a encore été enregistrée pour ce ticket">
       1ʳᵉ réponse à faire
     </Badge>
+  )
+}
+
+// Liste et Kanban : UNE pastille de délai (la plus urgente), et la 1ʳᵉ réponse
+// à côté seulement si elle est due. La fiche garde le détail.
+export function TicketDelai({ ticket }) {
+  // ASAV46 — le verdict « en retard » du serveur vaut même sans date à compter.
+  const retardSansDate = !!ticket?.sla_breach && !ticket.annule
+    && TICKET_OPEN_STATUSES.includes(ticket.statut) && !ticketSlaEcheance(ticket)?.depasse
+  return (
+    <>
+      {retardSansDate
+        ? <Badge tone="danger"><Clock className="size-3" aria-hidden="true" /> En retard</Badge>
+        : <TicketSlaEcheanceChip ticket={ticket} />}
+      <TicketPremiereReponseChip ticket={ticket} />
+    </>
   )
 }

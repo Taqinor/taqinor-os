@@ -60,7 +60,8 @@ const TICKET = {
   id: 9,
   reference: 'SAV-2026-0009',
   description: 'Onduleur en défaut.',
-  equipement_nom: 'Onduleur X',
+  equipement_produit: 'Onduleur X',
+  equipement_serie: 'SN-1',
 }
 const CASE_ENQUETE = "Préparer le lien d'enquête à envoyer au client"
 
@@ -260,7 +261,47 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
   })
 })
 
+describe('Retouches après essai sur le serveur', () => {
+  it('sans intervention, le compte rendu part en note, à part des motifs, et ne repart pas', async () => {
+    installationsApi.getInterventions.mockResolvedValueOnce({ data: [] })
+    savApi.addTicketPiece.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Stock insuffisant.' } } })
+    const onTermine = vi.fn()
+    await rendreEtChargerReferentiels({ onTermine })
+    cliquer('Cause non trouvée')
+    saisir('Pourquoi la cause n\'est pas trouvée', 'panne disparue')
+    cliquer('Remplacement pièce')
+    await remplirTerrain()
+    expect(screen.getByText(/sera écrit en note sur le ticket/)).toBeInTheDocument()
+    cliquer('Clôturer le ticket')
+    await screen.findByText(/Stock insuffisant\./)
+    cliquer('Réessayer l\'envoi')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    expect(savApi.noterTicket.mock.calls).toEqual([
+      [9, 'Cause non trouvée : panne disparue'],
+      [9, 'Compte rendu : Fusible remplacé.'],
+    ])
+    expect(installationsApi.updateIntervention).not.toHaveBeenCalled()
+  })
+
+  it('la case « Décrémenter le stock » n\'est pas étirée par la règle tactile des boutons', async () => {
+    await rendreEtChargerReferentiels()
+    await screen.findByRole('option', { name: 'Fusible 16A (F16)' })
+    saisir('Produit de la pièce', '31')
+    for (const name of [/Décrémenter le stock/, /lien d'enquête/]) {
+      expect(screen.getByRole('checkbox', { name })).toHaveClass('min-h-0')
+    }
+  })
+})
+
 describe('ClotureTicket (dialogue de la fiche)', () => {
+  it('un seul titre, nom accessible du dialogue, avec l\'appareil dessous', async () => {
+    render(<ClotureTicket ticket={TICKET} cible="resolu" onFermer={vi.fn()} onTermine={vi.fn()} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    expect(screen.getByRole('dialog', { name: 'Résoudre SAV-2026-0009' })).toBeInTheDocument()
+    expect(screen.getAllByRole('heading', { name: /SAV-2026-0009|Assistant/ })).toHaveLength(1)
+    expect(screen.getAllByText('Onduleur X — SN-1')).toHaveLength(1)
+  })
+
   it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {
     savApi.addTicketPiece.mockRejectedValueOnce({
       response: { status: 409, data: { detail: 'Stock insuffisant : 0 en main.' } },

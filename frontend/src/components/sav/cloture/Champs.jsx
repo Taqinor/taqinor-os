@@ -100,7 +100,7 @@ export function SectionEnquete({ saisie, maj, verrou, lien }) {
     <section className="flex flex-col gap-1">
       <Titre texte="Enquête client" />
       <label className="flex min-h-11 items-center gap-3 text-sm">
-        <Checkbox checked={saisie.enquete} disabled={verrou}
+        <Checkbox className="min-h-0" checked={saisie.enquete} disabled={verrou}
           onCheckedChange={(v) => maj({ enquete: !!v })} />
         <span>Préparer le lien d&apos;enquête à envoyer au client</span>
       </label>
