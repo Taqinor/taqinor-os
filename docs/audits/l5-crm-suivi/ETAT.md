@@ -292,3 +292,13 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - **Besoins serveur de l'écran** transmis à la session serveur à 13:05 UTC (dix points : cockpit-equipe membres, comptes derrière les pourcentages, décisions attendues, période d'avant, jours_ouvres, poser une étape datée, liste froide en lecture, absences, annuler un report).
 - **Rien n'est jugé sur l'ERP d'essai** pour Contrôle et Équipe ; aucune tâche cochée depuis la 1818.
 - Baux `plan_claims` renouvelés à 11:20 UTC (sept fichiers).
+
+## 01/01/2027, ~15:30 UTC — branche écran `suivi/groupe7-ecran` poussée, relue, jugée : PAS PRÊTE
+
+- Poussée à 14:03 UTC (`3a4894bb54`). Branche de PR `suivi/groupe7-pr` = groupe7 + main (`0a7ab8a76a`), poussée, **pas de PR ouverte**.
+- `controle_branche.py` : aucun rouge neuf (AGNR38 rouge aussi sur la base ; 58 gardes longues laissées à la CI).
+- Relecture code (opus, contexte neuf) : 1 bloquant — « Classer » du Contrôle offert sur fiche signée (`GestesControle.jsx:22-29`) → dés-accepte le devis. 21 tâches prouvées par test, 13 en partie. Commits mêlant rangement et comportement : `40b971785e`, `9716d257a4`, `bd31a36f3b`, `1b4125180c`. Rapport : scratchpad `RELECTURE-ECRAN-G7-0a7ab8a7.md`.
+- Jugement ERP d'essai (opus) : prouvés à l'écran D1, D2, N5, L5S-279, 280, motif au refus, Contrôle page entière. 4 bloquants : « Reporter » annonce une fausse date (Contrôle et `/crm/relances`) ; panneau Contrôle illisible en sombre ; bandeau « Dernier geste » couvre « Confier » à 390 ; plusieurs boutons dorés avec « Reporter » ouvert. Équipe NON JUGÉE (aucune équipe dans les données d'essai). Rapport : scratchpad `JUGEMENT-ECRAN-G7-0a7ab8a7.md`.
+- Corrections envoyées à la session écran A ; `lead_stage` sur les lignes du contrôle + refus serveur demandés à la session serveur A.
+- Deux sessions cloud de plus demandées à 14:10 UTC : écran B (`suivi/ecran-b` : SE17, SE18, SE23, SE24) et serveur B (`suivi/serveur-b` : SS24, SS23, SS25, SS31, SS22).
+- ERP d'essai rendu à « fiche ». Aucune tâche cochée (rien n'est fusionné).
