@@ -736,25 +736,27 @@
 }
 
 /* La liste se lit page après page : la phrase qui le dit, au-dessus de la vue. */
-/* Posée PAR-DESSUS le coin de la vue, hors du flux : dans le flux, ses 28 px
-   poussaient la liste, qui remontait d'autant sous le doigt à la fin de la
-   lecture (MB6 : la ligne visée n'était plus sous le point touché). */
+/* « Lecture des leads en cours… » vit dans l'en-tête, à côté du titre : elle ne
+   pousse pas la liste (MB6) et ne recouvre ni bouton ni titre de colonne. */
 .lp-lecture {
-  position: absolute;
-  inset-block-start: 4px;
-  inset-inline-end: 8px;
-  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
-  gap: 8px;
-  max-width: calc(100% - 16px);
-  margin: 0;
-  padding: 2px 10px;
-  border: 1px solid var(--filet, var(--border));
-  border-radius: 999px;
-  background: var(--card);
-  box-shadow: var(--ombre-menu, var(--shadow-ui-md));
+  gap: 6px;
+  flex: 1 1 0; /* la place libre, jamais plus */
+  min-width: 0;
+  overflow: hidden;
   font-size: var(--t-13, 0.8rem);
   color: var(--texte-2, var(--muted-foreground));
-  pointer-events: none;
+  white-space: nowrap;
+}
+.lp-lecture > :first-child { flex: none; }
+.lp-lecture > :last-child { overflow: hidden; text-overflow: ellipsis; }
+/* Au bureau elle prend la place de la date, qui garde sa largeur. */
+@media (min-width: 769px) {
+  .lp-bandeau-date { position: relative; }
+  .lp-bandeau-date:has(> .lp-lecture) > :first-child { visibility: hidden; }
+  .lp-bandeau-date > .lp-lecture { position: absolute; inset: 0 -12px 0 0; }
+}
+@media (min-width: 1340px) {
+  .lp-bandeau-date > .lp-lecture { inset-inline-end: auto; }
 }

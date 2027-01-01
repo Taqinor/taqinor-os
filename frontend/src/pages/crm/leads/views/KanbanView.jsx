@@ -232,6 +232,10 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
           {exact && <span className="kb-col-count">{col.count}</span>}
         </div>
         {!collapsed && enRetard != null && <span className="kb-col-retard">{enRetard} en retard</span>}
+        {/* Sa ligne est gardée pendant la lecture : les cartes ne bougent pas à la fin. */}
+        {!collapsed && !exact && !HORS_URGENCE.includes(col.key) && (
+          <span className="kb-col-retard-place" aria-hidden="true">&nbsp;</span>
+        )}
       </header>
       {collapsed ? (
         <div className="kb-col-rail-label">{col.label}</div>

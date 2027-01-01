@@ -422,7 +422,7 @@ export default function LeadsPage() {
       <BarreLeads
         activeViewName={activeViewName} error={error} savedViews={savedViews}
         choisirFiltres={choisirFiltres} menuListes={menuListes}
-        listeComplete={complet}
+        listeComplete={complet} lecture={!complet && !leadsError && leads.length > 0}
         applySavedView={applySavedView} saveCurrentView={saveCurrentView} moveSavedView={moveSavedView}
         deleteSavedView={deleteSavedView} buildShareUrl={buildShareUrl} verifierVues={verifierVues}
         erreurVues={erreurVues} filters={filters} setFilters={setFilters} leads={leads} isMobile={isMobile}
@@ -477,10 +477,6 @@ export default function LeadsPage() {
         )}
         {showSpinner && (
           <div className="lp-view-loading"><Spinner /> Chargement des leads…</div>
-        )}
-        {/* La liste arrive page après page : tant qu'elle n'est pas entière, l'écran le dit en toutes lettres. */}
-        {!complet && !leadsError && leads.length > 0 && (
-          <p className="lp-lecture" role="status"><Spinner /> Lecture des leads en cours : la liste se complète…</p>
         )}
         {pasEncoreLu && !showSpinner && !showSkeleton && (
           <div className="lp-view-loading" role="status"><Spinner /> Lecture des leads…</div>

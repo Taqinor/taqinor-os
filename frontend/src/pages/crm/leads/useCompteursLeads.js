@@ -64,7 +64,7 @@ async function compter(filters, params) {
   // Liste sans vue : les archivés sont hors de `total` ; une fiche perdue ET
   // opposée serait comptée deux fois, le nombre n'est alors pas écrit.
   else if (!(perdus && opposes)) nombre = perdus + opposes + archives
-  return { nombre, raisons: raisons.filter(([n]) => n > 0).map(([, mot]) => mot) }
+  return { nombre, archives, raisons: raisons.filter(([n]) => n > 0).map(([, mot]) => mot) }
 }
 
 export default function useCompteursLeads({ filters, actif = true, ...options }) {

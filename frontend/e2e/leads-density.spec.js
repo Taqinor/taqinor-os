@@ -196,6 +196,61 @@ async function mesurerKanban(page) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+// PENDANT LA LECTURE — la mention ne recouvre rien, la liste ne bouge pas
+// ═══════════════════════════════════════════════════════════════════════════
+
+for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
+  test.describe(`lecture en cours — ${nom}`, () => {
+    test.use({ viewport })
+    for (const vue of ['kanban', 'liste']) {
+      test(`${vue} : mention lisible, rien de recouvert, rien ne bouge à la fin`, async ({ page }) => {
+        // La base e2e tient sur une page : on en annonce une deuxième, retenue.
+        let finir
+        const fin = new Promise((ok) => { finir = ok })
+        await page.route(/\/crm\/leads\/\?/, async (route) => {
+          const n = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+          if (n > 1) await fin
+          const reponse = await route.fetch()
+          if (!reponse.ok()) { // la page annoncée en trop
+            await route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } })
+            return
+          }
+          const corps = await reponse.json()
+          if (n === 1 && !corps.next) { corps.count += 1; corps.next = 'page=2' }
+          await route.fulfill({ response: reponse, json: corps })
+        })
+        await ouvrirLeads(page, vue)
+        const mention = page.getByText('Lecture des leads en cours')
+        await expect(mention).toBeVisible()
+        const premier = page.locator('article.kb-card, .lv-lead-name').first()
+        await expect(premier).toBeVisible()
+        // « Fiches masquées · Tout montrer » arrive à part : on l'attend si elle vient.
+        await page.waitForTimeout(1500)
+        const recouverts = await page.locator('.lp-lecture').evaluate((m) => {
+          const r = m.getBoundingClientRect()
+          const cibles = '.lp-page :is(button, a, input, [role="button"], [role="checkbox"], h1, h2, h3, .kb-col-title, .lv-etat, .kb-card)'
+          return [...document.querySelectorAll(cibles)].filter((e) => {
+            const c = e.getBoundingClientRect()
+            return c.width && c.height && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top
+          }).map((e) => e.textContent.slice(0, 40) || e.className)
+        })
+        expect(recouverts, 'la mention ne recouvre aucun bouton ni titre').toEqual([])
+        // Chaque image jusqu'à deux secondes après la fin : aucun saut, même bref.
+        await premier.evaluate((el) => {
+          window.__hauts = new Set()
+          const suivre = () => { window.__hauts.add(Math.round(el.getBoundingClientRect().top)); window.__suivi = requestAnimationFrame(suivre) }
+          suivre()
+        })
+        finir()
+        await expect(mention).toHaveCount(0, { timeout: 45_000 })
+        await page.waitForTimeout(2000)
+        expect(await page.evaluate(() => [...window.__hauts]), 'hauteurs du premier lead').toHaveLength(1)
+      })
+    }
+  })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 1440×900 — LE VIEWPORT DE RÉFÉRENCE (celui où les chiffres ont été promis)
 // ═══════════════════════════════════════════════════════════════════════════
 test.describe('APX8 — densité, viewport de référence 1440×900', () => {

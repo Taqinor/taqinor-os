@@ -215,11 +215,21 @@ test('liste au bureau : la mention des fiches masquées ne replie pas le pied', 
   assert.equal(valeur('.lp-pied .lp-masquees > span', 'text-overflow', o), 'ellipsis')
 })
 
-/* MB6 — « Lecture des leads en cours » ne pousse pas la liste : dans le flux,
-   la liste remontait de 28 px sous le doigt quand la mention disparaissait. */
-test('la mention de lecture en cours est hors du flux : la liste ne saute pas à la fin', () => {
-  assert.equal(valeur('.lp-lecture', 'position'), 'absolute')
-  assert.equal(valeur('.lp-lecture', 'margin'), '0')
-  assert.equal(valeur('.lp-lecture', 'pointer-events'), 'none')
-  assert.equal(valeur('.lp-page[data-view] > .lp-view-area', 'position'), 'relative')
+/* MB6 — « Lecture des leads en cours » vit dans l'en-tête, hors de la vue : elle
+   ne pousse pas la liste et, au bureau, garde la largeur de la date. */
+test('la mention de lecture en cours ne prend que la place libre de l’en-tête', () => {
+  assert.equal(valeur('.lp-lecture', 'flex'), '1 1 0')
+  assert.equal(valeur('.lp-lecture', 'min-width'), '0')
+  const o = { medias: ['(min-width: 769px)'] }
+  assert.equal(valeur('.lp-bandeau-date > .lp-lecture', 'position', o), 'absolute')
+  assert.equal(valeur('.lp-bandeau-date:has(> .lp-lecture) > :first-child', 'visibility', o), 'hidden')
+})
+
+/* L5F-303 — le pied garde ses 28 px quand des fiches sont masquées : le bouton
+   « Tout montrer » (32 px) le portait à 32, et le chrome de « Par étape » à 319. */
+test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  const pied = valeur('.lp-pied', 'min-height', o)
+  assert.equal(pied, '28px')
+  assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
 })

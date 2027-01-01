@@ -253,6 +253,9 @@
      doublait le pied et coûtait une ligne de la liste à 1366×768. */
   .lp-pied .lp-masquees { flex-wrap: nowrap; min-width: 0; }
   .lp-pied .lp-masquees > span { overflow: hidden; text-overflow: ellipsis; }
+  /* L5F-303 — « Tout montrer » tient dans les 28 px du pied : à 32, le tableau
+     perdait 4 px dès qu'une fiche était masquée. */
+  .lp-pied .lp-masquees button { height: 28px; }
   .lp-pied {
     display: flex;
     align-items: center;

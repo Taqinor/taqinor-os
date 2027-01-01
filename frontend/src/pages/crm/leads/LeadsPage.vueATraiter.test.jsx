@@ -394,6 +394,24 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
     if (!appels) expect(crmApi.leadCompteurs).not.toHaveBeenCalled()
   })
 
+  // `?view=` seul n'allume pas « À traiter » : des perdus ET des opposés laissaient
+  // la mention sans nombre, même lecture finie. Un lead est ici les deux à la fois.
+  it.each([
+    ['l’ouverture normale', undefined, '9 fiches masquées : Archivées, Perdues, Ne plus contacter'],
+    ['?view=kanban', '/crm/leads?view=kanban', '7 fiches masquées : Archivées, Perdues, Ne plus contacter'],
+    ['?view=liste', '/crm/leads?view=liste', '7 fiches masquées : Archivées, Perdues, Ne plus contacter'],
+  ])('%s : le nombre est là une fois la liste lue', async (_cas, url, phrase) => {
+    const results = [
+      lead(1, 'Alpha'), lead(2, 'Perdu Seul', { perdu: true }),
+      lead(3, 'Oppose Seul', { ne_plus_contacter: true }),
+      lead(4, 'Les Deux', { perdu: true, ne_plus_contacter: true }),
+    ]
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, count: 4, next: null, results } })
+    repondre(() => compte({ archives: 4, perdus: 2, opposes: 2, fiches_masquees: 9 }))
+    await servir(url)
+    await dit(phrase)
+  })
+
   it('le responsable choisi part en identifiant ; la frappe ne redemande rien', async () => {
     premierePage([lead(1, 'Alpha', { owner: 7, owner_nom: 'moi' })])
     repondre(() => compte({ archives: 4, fiches_masquees: 4 }))

@@ -661,7 +661,8 @@
   font-weight: var(--graisse-forte);
   color: var(--texte-2);
 }
-.lp-page.crm-jetons[data-view] .kb-col-retard {
+.lp-page.crm-jetons[data-view] .kb-col-title-row { min-height: 1.35rem; } /* la ligne du nombre, lu ou non */
+.lp-page.crm-jetons[data-view] :is(.kb-col-retard, .kb-col-retard-place) {
   display: block;
   margin-top: 2px;
   font-size: var(--t-12);

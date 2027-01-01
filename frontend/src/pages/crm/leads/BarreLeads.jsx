@@ -8,7 +8,7 @@ import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-re
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
 import { formatNumber } from '../../../lib/format'
 import {
-  Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
+  Button, DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, Spinner,
 } from '../../../ui'
 // LB47 — le menu ⋯ porte le changement de vue sur mobile (une seule ligne
 // de chrome) : même liste VIEWS que le sélecteur desktop, jamais une 2e.
@@ -58,7 +58,12 @@ function FichesMasquees({
     filters: appliques, actif: VUES_TRIEES.includes(view), leads, myUsername, lienOwner, lienEquipe,
   })
   const { tout } = local
-  const { raisons, nombre } = servi ?? local
+  const { raisons } = servi ?? local
+  // Sans la vue « À traiter » (adresse `?view=…`), le serveur ne sait pas ôter
+  // les fiches à la fois perdues et opposées : la liste lue, l'écran compte les
+  // actives lui-même et le serveur donne les archivées.
+  const nombre = (servi ? servi.nombre : null) ?? local.nombre
+    ?? (servi && local.actives != null ? local.actives + servi.archives : null)
   if (!VUES_TRIEES.includes(view)) return null
   const montre = retour != null && JSON.stringify(retour.tout) === JSON.stringify(filters)
   if (!montre && raisons.length === 0) return null
@@ -104,7 +109,7 @@ export function PiedLeads({ view, filters, setFilters, hoteRef, masquees, colonn
 }
 
 export default function BarreLeads({
-  activeViewName, error, choisirFiltres, menuListes, listeComplete, savedViews, applySavedView, saveCurrentView, moveSavedView,
+  activeViewName, error, choisirFiltres, menuListes, listeComplete, lecture, savedViews, applySavedView, saveCurrentView, moveSavedView,
   deleteSavedView, buildShareUrl, verifierVues, erreurVues, filters, setFilters, leads, isMobile,
   voletFiltres, kpiPool, currentUser, menuPlus, setMenuPlus, doublonsCount, setShowExpressModal,
   setShowDoublons, setShowImport, canExport, exportFiltered, boardFullscreen, toggleBoardFullscreen,
@@ -119,6 +124,11 @@ export default function BarreLeads({
       myUsername: currentUser?.username, complet: !error && listeComplete,
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
+  )
+  // La liste arrive page après page : tant qu'elle n'est pas entière, l'en-tête
+  // le dit, là où rien ne se touche et sans rien déplacer.
+  const mentionLecture = lecture && (
+    <span className="lp-lecture" role="status"><Spinner /><span>Lecture des leads en cours…</span></span>
   )
   const choisirVue = (cle) => choisirFiltres((f) => filtresDeVue(f, cle))
   const basculerMesLeads = () => setFilters((f) => ({ ...f, mesLeads: !f.mesLeads }))
@@ -265,6 +275,7 @@ export default function BarreLeads({
         <>
           <div className="page-header lp-header lp-controlbar">
             <h1 className="lp-bandeau-titre">Leads</h1>
+            {mentionLecture}
             {barreFiltres}
             <div className="page-header-actions lp-header-actions">{menuSecondaire}</div>
           </div>
@@ -278,7 +289,10 @@ export default function BarreLeads({
               ⋯, création), puis les vues et filtres de la liste. */}
           <div className="lp-bandeau">
             <h1 className="lp-bandeau-titre">Leads</h1>
-            <span className="lp-bandeau-date">{dateDuJour()}</span>
+            <span className="lp-bandeau-date">
+              <span>{dateDuJour()}</span>
+              {mentionLecture}
+            </span>
             <div className="lp-bandeau-recherche" ref={setRechercheHote} />
             <div className="page-header-actions lp-header-actions">
               {menuSecondaire}
