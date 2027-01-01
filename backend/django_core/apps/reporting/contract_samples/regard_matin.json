@@ -17,7 +17,7 @@
       {"cle": "a_encaisser", "famille": "argent", "nombre": 19, "montant": "689836.00", "base": "TTC", "solde": true, "avant": null, "en_retard": {"nombre": 12, "montant": "513844.00"}},
       {"cle": "chantiers_en_cours", "famille": "chantiers", "nombre": 3, "montant": null, "base": null, "solde": true, "avant": null}
     ],
-    "absents": [{"cle": "chantiers_en_cours", "motif": "Votre rôle ne lit pas les chantiers."}],
+    "absents": [],
     "encaisse_cumule": {
       "periode": [{"jour": "2027-01-02", "cumul": "10000.00"}, {"jour": "2027-01-08", "cumul": "87088.00"}],
       "avant": [{"jour": "2026-12-08", "cumul": "54000.00"}]

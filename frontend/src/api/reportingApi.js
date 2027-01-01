@@ -3,6 +3,12 @@ import api from './axios'
 // Reporting + recherche globale + notifications in-app (lecture seule).
 const reportingApi = {
   getDashboard: () => api.get('/reporting/dashboard/'),
+  // L5 lot 7 — « Regard du matin » et « Mes chiffres » : la page et la liste
+  // DERRIÈRE un chiffre (`detail/?chiffre=`), même période et même portée.
+  regardMatin: (params) => api.get('/reporting/regard-du-matin/', { params }),
+  regardMatinDetail: (params) => api.get('/reporting/regard-du-matin/detail/', { params }),
+  mesChiffres: (params) => api.get('/reporting/mes-chiffres/', { params }),
+  mesChiffresDetail: (params) => api.get('/reporting/mes-chiffres/detail/', { params }),
   // Recherche transverse : ?q=<terme> → résultats groupés par type.
   search: (q) => api.get('/reporting/search/', { params: { q } }),
   // Cloche de notifications (activités en retard, garanties, impayés).
