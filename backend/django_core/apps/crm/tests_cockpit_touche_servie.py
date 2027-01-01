@@ -285,7 +285,7 @@ class RequetesDeLaFileTests(TestCase):
         self.assertEqual(
             self._a_deux_tailles(
                 f'{URL}suivi/', {'date_debut': jour, 'date_fin': jour}),
-            (22, 23))
+            (26, 27))
 
 
 class JeuDEssaiFileTests(TestCase):

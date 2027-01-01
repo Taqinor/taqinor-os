@@ -365,6 +365,11 @@ def jours_ouvres(calendrier):
     return servis
 
 
+def jours_ouvres_de(company):
+    """``jours_ouvres`` pour une route qui ne range pas la file (``suivi/``)."""
+    return jours_ouvres(_Calendrier(company, timezone.now()))
+
+
 def bloc_des_groupes(rangees, calendrier):
     """Ce que le bloc ``file`` ajoute pour les ``rangees`` de la file."""
     comptes = dict.fromkeys(TITRES, 0)

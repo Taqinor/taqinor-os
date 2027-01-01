@@ -447,6 +447,7 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
             'date_debut': date_debut.isoformat(),
             'date_fin': date_fin.isoformat(),
             'resume': resume,
+            'jours_ouvres': file_suivi.jours_ouvres_de(request.user.company),
             'results': self.avec_exemple(lignes, **filtres),
         })
 
