@@ -265,3 +265,25 @@ describe('RolesManagement — suppression refusée par le serveur', () => {
     expect(screen.queryByText(detail)).toBeNull()
   })
 })
+
+describe('RolesManagement — rôle plus large que le sien', () => {
+  it('se lit avec la raison : rien à cocher, ni Modifier ni Supprimer', async () => {
+    const raison = 'Ce rôle porte des droits que vous n\'avez pas.'
+    rolesApiMock.getRoles.mockResolvedValue({ data: [{ ...ROLES[0], refus_gestion: raison }, ROLES[2]] })
+    rolesApiMock.getPermissionsDisponibles.mockResolvedValue({ data: { permissions: ['crm_voir', 'crm_creer'] } })
+    const user = userEvent.setup()
+    renderPage({ role: 'responsable' })
+    const ligne = (nom) => screen.getByText(nom).closest('tr')
+    await screen.findByText('Commercial')
+    expect(within(ligne('Commercial')).queryByRole('button', { name: 'Supprimer' })).toBeNull()
+    expect(within(ligne('Commercial')).queryByRole('button', { name: 'Modifier' })).toBeNull()
+    expect(within(ligne('Lecteur')).getByRole('button', { name: 'Modifier' })).toBeInTheDocument()
+
+    await user.click(within(ligne('Commercial')).getByRole('button', { name: 'Voir' }))
+    expect(screen.getByText(raison)).toBeInTheDocument()
+    expect(screen.getByLabelText('Créer')).toBeChecked()
+    expect(screen.getByLabelText('Créer')).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Mettre à jour' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Fermer' })).toBeEnabled()
+  })
+})

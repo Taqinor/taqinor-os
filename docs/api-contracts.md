@@ -1705,23 +1705,23 @@
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, sales, service, stock}
 - frontend/src/api/rolesApi.js :: createRole -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: deleteDepartement -> /api/django/roles/departements/<>  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: deleteRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getDepartements -> /api/django/roles/departements  [DepartementSerializer]
     champs: actif, est_direction, id, nom, ordre, responsable, responsable_nom
 - frontend/src/api/rolesApi.js :: getPostes -> /api/django/roles/postes  [PosteSerializer]
     champs: actif, departement, departement_nom, id, intitule, nb_titulaires, role, role_nom
 - frontend/src/api/rolesApi.js :: getRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: getRoles -> /api/django/roles  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: patchRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/rolesApi.js :: updateRole -> /api/django/roles/<>  [RoleSerializer]
-    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, users, users_count
+    champs: entites_visibles, est_systeme, id, nom, perimetre, permissions, refus_gestion, users, users_count
 - frontend/src/api/savApi.js :: deleteCategorieEquipement -> /api/django/sav/categories-equipement/<>  [CategorieEquipementSerializer]
     champs: alias_email, commentaire, equipe_responsable, equipe_responsable_nom, id, nb_equipements, nom, responsable, responsable_nom
 - frontend/src/api/savApi.js :: deleteCategorieTicket -> /api/django/sav/categories-ticket/<>  [CategorieTicketSerializer]

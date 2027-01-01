@@ -74,11 +74,13 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
     # Liste légère des utilisateurs portant ce rôle (id + nom d'affichage), pour
     # l'expansion « Utilisateurs » dans l'éditeur de rôles (Feature RBAC).
     users = serializers.SerializerMethodField()
+    refus_gestion = serializers.SerializerMethodField()
 
     class Meta:
         model = Role
         fields = ('id', 'nom', 'permissions', 'est_systeme',
-                  'users_count', 'users', 'entites_visibles', 'perimetre')
+                  'users_count', 'users', 'entites_visibles', 'perimetre',
+                  'refus_gestion')
         read_only_fields = ('id', 'est_systeme', 'users_count', 'users')
         extra_kwargs = {
             'entites_visibles': {'required': False},
@@ -108,6 +110,21 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             {'id': u.id, 'username': u.username}
             for u in obj.users.all()
         ]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_refus_gestion(self, obj):
+        """TR-10 — pourquoi la personne connectée ne peut ni modifier ni
+        supprimer ce rôle, ou ``null`` : l'écran le dit avant le geste."""
+        from authentication.role_tiers import role_plus_large
+        user = self._request_user()
+        if user is None or getattr(user, 'is_admin_role', False):
+            return None
+        if role_plus_large(user, obj.permissions):
+            return ("Ce rôle porte des droits que vous n'avez pas : vous pouvez "
+                    "le lire, pas le modifier ni le supprimer.")
+        if obj.est_systeme:
+            return 'Seul un administrateur peut modifier un rôle système.'
+        return None
 
     def _request_user(self):
         request = self.context.get('request')

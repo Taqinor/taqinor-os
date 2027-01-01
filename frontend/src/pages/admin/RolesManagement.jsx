@@ -332,6 +332,8 @@ export default function RolesManagement() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement initial : setState dans le callback async, jamais synchrone (D-ENF22)
   useEffect(() => { load() }, [])
 
+  const raisonLecture = editing?.refus_gestion || null
+
   const openCreate = () => {
     setEditing(null)
     setForm(EMPTY_FORM)
@@ -541,6 +543,8 @@ export default function RolesManagement() {
   ], [expandedUsers])
 
   const rowActions = (r) => {
+    // TR-10 — la raison vient du serveur : ce rôle se lit, ne se change pas.
+    if (r.refus_gestion) return [{ id: 'view', label: 'Voir', icon: Eye, onClick: () => openEdit(r) }]
     const actions = [
       { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(r) },
     ]
@@ -575,7 +579,7 @@ export default function RolesManagement() {
         <Card className="p-4 sm:p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <CardTitle>
-              {editing ? `Modifier : ${editing.nom}` : 'Nouveau rôle'}
+              {editing ? `${raisonLecture ? 'Voir' : 'Modifier'} : ${editing.nom}` : 'Nouveau rôle'}
             </CardTitle>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <span>
@@ -584,7 +588,13 @@ export default function RolesManagement() {
               {isDirty && <Badge tone="warning">Modifié</Badge>}
             </div>
           </div>
+          {raisonLecture && (
+            <p className="mb-4 flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {raisonLecture}
+            </p>
+          )}
           <Form onSubmit={handleSave} className="gap-5">
+            <fieldset disabled={!!raisonLecture} className="contents">
             <div className="flex flex-col gap-1.5 sm:max-w-xs">
               <Label htmlFor="role-nom" required={!editing?.est_systeme}>Nom du rôle</Label>
               <Input
@@ -595,7 +605,7 @@ export default function RolesManagement() {
                 disabled={!!editing?.est_systeme}
                 onChange={e => setForm(f => ({ ...f, nom: e.target.value }))}
               />
-              {editing?.est_systeme && (
+              {editing?.est_systeme && !raisonLecture && (
                 <p className="text-xs text-muted-foreground">
                   Nom verrouillé (rôle système) — les permissions restent éditables.
                 </p>
@@ -717,12 +727,15 @@ export default function RolesManagement() {
             {formError && (
               <p role="alert" className="text-sm text-destructive">{formError}</p>
             )}
+            </fieldset>
 
             <FormActions sticky={false}>
-              <Button type="button" variant="ghost" onClick={cancel}>Annuler</Button>
-              <Button type="submit" variant="success" loading={saving}>
-                {editing ? 'Mettre à jour' : 'Créer le rôle'}
-              </Button>
+              <Button type="button" variant="ghost" onClick={cancel}>{raisonLecture ? 'Fermer' : 'Annuler'}</Button>
+              {!raisonLecture && (
+                <Button type="submit" variant="success" loading={saving}>
+                  {editing ? 'Mettre à jour' : 'Créer le rôle'}
+                </Button>
+              )}
             </FormActions>
           </Form>
         </Card>

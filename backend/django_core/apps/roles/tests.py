@@ -429,6 +429,15 @@ class RolesEscalationGuardTest(TestCase):
         etroit = Role.objects.create(
             company=self.company, nom='TR10 étroit', permissions=['crm_voir'])
         url = f'/api/django/roles/{large.id}/'
+        # La raison est servie avec le rôle, avant tout geste.
+        self.assertIn("des droits que vous n'avez pas",
+                      responsable.get(url).data['refus_gestion'])
+        self.assertIsNone(directeur.get(url).data['refus_gestion'])
+        self.assertIsNone(responsable.get(
+            f'/api/django/roles/{etroit.id}/').data['refus_gestion'])
+        propre = Role.objects.get(company=self.company, nom='Commercial responsable')
+        self.assertIn('rôle système', responsable.get(
+            f'/api/django/roles/{propre.id}/').data['refus_gestion'])
         for geste, appel in (
                 ('réduire', lambda: responsable.patch(
                     url, {'permissions': ['crm_voir']}, format='json')),
