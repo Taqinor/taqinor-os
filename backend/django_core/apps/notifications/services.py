@@ -199,12 +199,6 @@ def _whatsapp_link(user, title, body):
         return None
 
 
-#: APAR19 — statut journalisé d'une diffusion WhatsApp : aucun transport
-#: serveur n'existe (BSP GATED fondateur, ``whatsapp_bsp.py``) ; le lien wa.me
-#: est seulement PRÉPARÉ, jamais « envoyé ».
-STATUT_WHATSAPP_NON_ENVOYE = 'non envoyé : canal non configuré'
-
-
 def _dispatch_whatsapp(user, title, body):
     """Prépare le lien WhatsApp (no-op si numéro absent) — n'ENVOIE rien.
 
@@ -280,7 +274,7 @@ def _vapid_private_for_push(private_key):
 
 
 def _dispatch_webpush(user, title, body, link=None, approval_action=None,
-                      badge=None, notification=None):
+                      badge=None, notification=None, essai=None):
     """Best-effort : envoie un Web Push à TOUS les appareils de l'utilisateur.
 
     NO-OP silencieux si les clés VAPID sont absentes OU si l'utilisateur n'a
@@ -300,7 +294,10 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
         return 0
     try:
         from .models import PushSubscription
-        subs = list(PushSubscription.objects.filter(user=user))
+        subs = PushSubscription.objects.filter(user=user)
+        if essai:  # NT-43 — l'essai ne vise que l'appareil qui le demande
+            subs = subs.filter(endpoint=essai)
+        subs = list(subs)
     except Exception as exc:  # pragma: no cover - défensif
         logger.warning('Chargement des abonnements push échoué : %s', exc)
         return 0
@@ -322,6 +319,8 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None,
     }
     if notification is not None:  # NT-22 — pour la retirer de l'appareil
         payload_dict['id'] = notification.pk
+    if essai:
+        payload_dict['essai'] = True
     if badge is not None:  # TCH21 — pastille d'icône (Badging API), sinon aucun champ
         payload_dict['badge'] = int(badge)
     source = (approval_action or {}).get('source')
@@ -587,42 +586,46 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    from . import envois
     from .liens import lien_a_ouvrir
     link = lien_a_ouvrir(user, event_type, link) or None
-    if prefs.get('email') and not skip_email:
-        email_ok = False
-        try:
-            email_ok = _dispatch_email(user, str(title), str(body or ''))
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch email notification échoué : %s', exc)
+    resultats = {}
+    for canal in ('email', 'whatsapp', 'push'):
+        if not prefs.get(canal):
+            if canal != 'whatsapp':
+                resultats[canal] = (envois.NON_ENVOYE, envois.COUPE)
+            continue
+        if canal == 'email' and skip_email:
+            resultats[canal] = (envois.PARTI, envois.PAR_L_EMETTEUR)
+            continue
+        resultats[canal] = resultat = envois.etat(user, canal, envoyer_par(
+            canal, user, event_type, title, body, link, instance,
+            approval_action=approval_action, badge=badge))
         _audit_notify(
-            user, company, event_type, channel='email', ok=email_ok,
-            instance=instance)
-    if prefs.get('whatsapp'):
-        wa_ok = False
-        try:
-            wa_ok = _dispatch_whatsapp(user, str(title), str(body or ''))
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch WhatsApp notification échoué : %s', exc)
-        _audit_notify(
-            user, company, event_type, channel='whatsapp', ok=wa_ok,
-            instance=instance,
-            statut=None if wa_ok else STATUT_WHATSAPP_NON_ENVOYE)
+            user, company, event_type, channel=canal,
+            ok=resultat[0] == envois.PARTI, instance=instance,
+            statut=envois.statut_du_journal(*resultat))
+    envois.noter(instance, **resultats)
 
-    # Web push (N92) : best-effort, opt-in par APPAREIL (pas seulement un
-    # toggle d'événement). NO-OP total sans clés VAPID ni abonnement — donc
-    # aucun changement de comportement tant que rien n'est configuré.
-    # NTMOB8 — en plus de l'opt-in device, la CATÉGORIE d'événement doit
-    # rester activée pour cet utilisateur (défaut True = comportement
-    # historique inchangé pour qui n'a jamais touché ce réglage).
-    if prefs.get('push'):
-        try:
-            _dispatch_webpush(
-                user, *push_discret(event_type, title, body), link=link,
-                approval_action=approval_action, badge=badge,
-                notification=instance)
-        except Exception as exc:  # pragma: no cover - défensif
-            logger.warning('Dispatch web push notification échoué : %s', exc)
+
+def envoyer_par(canal, user, event_type, title, body, link, instance=None,
+                approval_action=None, badge=None):
+    """Un envoi par UN canal, sans jamais d'exception ; vrai s'il est parti.
+
+    Push (N92) : chaque appareil s'active à part ; sans clé ni appareil, rien
+    ne part. Son texte ne montre ni nom de client ni montant (NT-15)."""
+    try:
+        if canal == 'email':
+            return _dispatch_email(user, str(title), str(body or ''))
+        if canal == 'whatsapp':
+            return _dispatch_whatsapp(user, str(title), str(body or ''))
+        return bool(_dispatch_webpush(
+            user, *push_discret(event_type, title, body), link=link,
+            approval_action=approval_action, badge=badge,
+            notification=instance))
+    except Exception as exc:  # pragma: no cover - défensif
+        logger.warning('Envoi %s de notification échoué : %s', canal, exc)
+        return False
 
 
 def destinataire_actif(user, *, lead=None):

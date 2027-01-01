@@ -79,11 +79,11 @@ export default function NotificationsPreferences() {
       <PageHeader title="Mes notifications"
                   subtitle="Les changements s’enregistrent au moment du geste." />
       <div role="status" className={enregistre
-        ? 'sticky top-2 z-10 flex flex-wrap items-center gap-x-3 rounded-lg border border-success/40 bg-card px-4 py-1 text-sm text-success shadow-sm'
+        ? 'sticky top-2 z-10 flex flex-wrap items-center gap-x-3 rounded-lg border border-success/40 bg-card px-4 py-1 text-sm shadow-sm'
         : 'sr-only'}>
         {enregistre && (
           <>
-            <Check className="size-4 shrink-0" aria-hidden="true" />
+            <Check className="size-4 shrink-0 text-success" aria-hidden="true" />
             <span className="min-w-0 flex-1 py-2 font-medium">Enregistré : {enregistre.texte}</span>
             {enregistre.annuler && (
               <Button variant="ghost" className="min-h-11"

@@ -6,7 +6,7 @@ nuit absorbe toutes les répétitions de la nuit.
 
 NT-28 — ce qui se retouche n'envoie qu'une fois, à la fin : la ligne est tout
 de suite dans la cloche, l'envoi hors de l'application attend une minute sans
-nouvelle retouche, puis relit le dossier. Une ligne classée ou lue entre-temps
+nouvelle retouche, puis relit le dossier. Une ligne classée ou vue entre-temps
 n'envoie rien.
 """
 from __future__ import annotations
@@ -76,7 +76,7 @@ def regrouper(ligne, maintenant=None):
         if deja.programmee_pour is None:
             deja.retenue_le = None
         deja.created_at = maintenant
-        deja.read, deja.read_at = False, None
+        deja.read, deja.read_at, deja.vue_le = False, None, None
         deja.save()
         return deja
 
@@ -127,7 +127,7 @@ def envoyer(pk, touchee):
     ``touchee``, lue ou classée. Rend True s'il est parti."""
     from .services import _diffuser_hors_app, resolve_prefs
     ligne = Notification.objects.select_related('recipient', 'company').filter(
-        pk=pk, read=False, terminee_le__isnull=True,
+        pk=pk, read=False, vue_le__isnull=True, terminee_le__isnull=True,
         programmee_pour__isnull=True).first()
     if ligne is None or ligne.created_at.isoformat() != touchee:
         return False

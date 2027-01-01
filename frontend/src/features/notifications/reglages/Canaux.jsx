@@ -4,6 +4,7 @@ import {
   lireCanaux, noterChoixPush, unsubscribeFromPush,
 } from '../../pwa/pushSubscribe'
 import { activerPush, surTelephone } from './activerPush'
+import { essayer } from './essai'
 
 const ETATS = {
   actif: ['Actives : vous êtes prévenu même quand l’application est fermée.', 'Couper'],
@@ -25,6 +26,32 @@ function Canal({ titre, texte, children }) {
       </div>
       {children}
     </li>
+  )
+}
+
+/* NT-43 — l'essai, et ce qu'il est devenu. */
+function Essai({ canal, adresse, nom }) {
+  const [texte, setTexte] = useState('')
+  const [occupe, setOccupe] = useState(false)
+  const envoyer = () => {
+    setOccupe(true)
+    setTexte('Essai en cours…')
+    essayer(canal, adresse)
+      .then(setTexte)
+      .catch((err) => {
+        console.warn('Essai : échec', err)
+        setTexte('L’essai n’a pas abouti. Réessayez dans un instant.')
+      })
+      .finally(() => setOccupe(false))
+  }
+  return (
+    <div className="basis-full">
+      <Button variant="ghost" className="min-h-11 px-0" aria-label={`M’envoyer un essai ${nom}`}
+              disabled={occupe} onClick={envoyer}>
+        M’envoyer un essai
+      </Button>
+      <p role="status" className="text-sm">{texte}</p>
+    </div>
   )
 }
 
@@ -61,6 +88,7 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
             {geste}
           </Button>
         )}
+        {canaux.push === 'actif' && <Essai canal="push" nom="sur cet appareil" />}
       </Canal>
       <Canal titre="Dans l’application" texte="Toujours actif : la cloche garde la liste complète." />
       {canaux.email_configure !== undefined && (
@@ -74,6 +102,9 @@ export default function Canaux({ canaux, setCanaux, emailActif, basculerEmail })
                     onClick={basculerEmail}>
               {emailActif ? 'Couper' : 'Activer'}
             </Button>
+          )}
+          {canaux.email_configure && canaux.adresse && (
+            <Essai canal="email" adresse={canaux.adresse} nom="par e-mail" />
           )}
         </Canal>
       )}

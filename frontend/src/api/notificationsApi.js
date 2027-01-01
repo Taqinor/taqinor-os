@@ -32,6 +32,9 @@ const notificationsApi = {
   mesHeures: () => api.get('/notifications/mes-heures/'),
   reglerMesHeures: (heures) => api.put('/notifications/mes-heures/', heures),
 
+  // NT-43 — { etat: 'parti' | 'echec' | 'non_envoye', motif }.
+  essai: (canal, endpoint = '') => api.post('/notifications/essai/', { canal, endpoint }),
+
   // VX207 — décompte canonique unique d'attention (cloche/badge sidebar/
   // en-tête Ma file convergent tous sur ce seul endpoint) :
   // { actions_dues, en_retard, aujourdhui, approbations, mentions_non_lues }.

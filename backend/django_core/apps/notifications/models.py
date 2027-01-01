@@ -123,6 +123,9 @@ class Notification(models.Model):
     premiere_le = models.DateTimeField(null=True, blank=True)
     # NT-39 — envoyée pendant les heures calmes de la personne, à cet instant.
     retenue_le = models.DateTimeField(null=True, blank=True)
+    # NT-43 — ce que chaque canal a fait : ``{'push': {'etat', 'motif', 'le'}}``
+    # (``envois.py``). Vide = rien n'a encore été tenté.
+    envois = models.JSONField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Notification'

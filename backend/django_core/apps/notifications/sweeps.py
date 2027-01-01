@@ -890,7 +890,9 @@ def livrer_differees(now=None):
     5 minutes : une notification de nuit arrive au plus 5 minutes après
     l'ouverture. Idempotent (réclamation atomique par ligne), best-effort."""
     from .services import livrer_notifications_differees
+    from .envois import relayer
     total = livrer_notifications_differees(now=now)
+    relayer(now)  # NT-42
     logger.info('livrer_differees: %s notification(s) livrée(s)', total)
     return total
 

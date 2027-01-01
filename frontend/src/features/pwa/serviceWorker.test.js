@@ -44,6 +44,24 @@ async function approuver() {
   await Promise.all(attentes)
 }
 
+describe('sw.js — essai depuis les réglages (NT-43)', () => {
+  const recevoir = async (corps) => {
+    const attentes = []
+    ecouteurs.push({ data: { json: () => corps }, waitUntil: (p) => attentes.push(p) })
+    await Promise.all(attentes)
+  }
+  it('dit à la page qu’il est arrivé, une fois affiché ; une vraie notification ne dit rien', async () => {
+    const page = { postMessage: vi.fn() }
+    self.clients.matchAll.mockResolvedValue([page])
+    await recevoir({ title: 'Ticket confié' })
+    expect(page.postMessage).not.toHaveBeenCalled()
+    await recevoir({ title: 'Essai de notification', essai: true })
+    expect(showNotification).toHaveBeenCalledTimes(2)
+    expect(page.postMessage).toHaveBeenCalledWith({ type: 'ESSAI_ARRIVE' })
+    self.clients.matchAll.mockResolvedValue([])
+  })
+})
+
 describe('sw.js — decider-push (AERR123)', () => {
   it('decider-push 401 : notification d’échec vers /approbations', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 401 })

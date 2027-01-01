@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from authentication.permissions import IsAnyRole
 
-from . import heures
+from . import envois, heures
 
 _HEURE = {'format': '%H:%M', 'input_formats': ['%H:%M']}
 
@@ -42,3 +42,26 @@ def mes_heures(request):
             return Response(
                 {'detail': refus}, status=status.HTTP_400_BAD_REQUEST)
     return Response(MesHeuresSerializer(heures.lire(user, company)).data)
+
+
+class EssaiSerializer(serializers.Serializer):
+    canal = serializers.ChoiceField(choices=['push', 'email'])
+    endpoint = serializers.CharField(
+        required=False, allow_blank=True, max_length=1000, default='')
+
+
+@extend_schema(request=EssaiSerializer, responses=inline_serializer(
+    'EssaiResultat', {
+        'etat': serializers.ChoiceField(
+            choices=[envois.PARTI, envois.ECHEC, envois.NON_ENVOYE]),
+        'motif': serializers.CharField(allow_blank=True)}))
+@api_view(['POST'])
+@permission_classes([IsAnyRole])
+@parser_classes([JSONParser])
+def essai(request):
+    """NT-43 — « M'envoyer un essai » : à soi seul, et l'état réel de l'envoi.
+    L'arrivée d'un push est confirmée par l'appareil lui-même (``sw.js``)."""
+    corps = EssaiSerializer(data=request.data)
+    corps.is_valid(raise_exception=True)
+    etat, motif = envois.essayer(request.user, **corps.validated_data)
+    return Response({'etat': etat, 'motif': motif})

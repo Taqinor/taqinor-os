@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../lib/monitoring', () => ({
@@ -11,6 +11,7 @@ vi.mock('../../lib/monitoring', () => ({
 vi.mock('../../api/notificationsApi', () => ({
   default: {
     getPreferences: vi.fn(), regler: vi.fn(), mesHeures: vi.fn(), reglerMesHeures: vi.fn(),
+    essai: vi.fn(),
   },
 }))
 vi.mock('../../features/pwa/pushSubscribe', () => ({
@@ -152,5 +153,49 @@ describe('Mes heures calmes (NT-40)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     expect(await screen.findByText(/Heures calmes : de 19 h à 8 h 30/)).toBeInTheDocument()
     expect(notificationsApi.reglerMesHeures).toHaveBeenLastCalledWith({})
+  })
+})
+
+describe('M’envoyer un essai (NT-43)', () => {
+  const pages = new EventTarget()
+  const brancher = () => Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: Object.assign(pages, {
+      getRegistration: () => Promise.resolve({ pushManager: {
+        getSubscription: () => Promise.resolve({ endpoint: 'https://push.example/ici' }) } }),
+    }),
+  })
+  const essayer = async (nom) => {
+    ouvrir()
+    fireEvent.click(await screen.findByRole('button', { name: nom }))
+  }
+  afterEach(() => { vi.useRealTimers(); delete navigator.serviceWorker })
+
+  it('dit « arrivé » seulement quand l’appareil le confirme', async () => {
+    brancher()
+    lireCanaux.mockResolvedValue({ ...CANAUX, push: 'actif' })
+    notificationsApi.essai.mockResolvedValue({ data: { etat: 'parti', motif: '' } })
+    await essayer('M’envoyer un essai sur cet appareil')
+    await waitFor(() => expect(notificationsApi.essai).toHaveBeenCalledWith('push', 'https://push.example/ici'))
+    expect(screen.getByText('Essai en cours…')).toBeInTheDocument()
+    pages.dispatchEvent(new MessageEvent('message', { data: { type: 'ESSAI_ARRIVE' } }))
+    expect(await screen.findByText(/^Essai arrivé sur cet appareil/)).toBeInTheDocument()
+  })
+
+  it('dit que rien n’est arrivé au bout de vingt secondes', async () => {
+    brancher()
+    lireCanaux.mockResolvedValue({ ...CANAUX, push: 'actif' })
+    notificationsApi.essai.mockResolvedValue({ data: { etat: 'parti', motif: '' } })
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    await essayer('M’envoyer un essai sur cet appareil')
+    await waitFor(() => expect(notificationsApi.essai).toHaveBeenCalled())
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+    expect(screen.getByText(/cet appareil ne l’a pas reçu/)).toBeInTheDocument()
+  })
+
+  it('donne le motif quand l’e-mail n’est pas parti', async () => {
+    notificationsApi.essai.mockResolvedValue({ data: { etat: 'non_envoye', motif: 'canal non configuré' } })
+    await essayer('M’envoyer un essai par e-mail')
+    expect(await screen.findByText('L’essai n’est pas parti : canal non configuré.')).toBeInTheDocument()
   })
 })
