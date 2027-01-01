@@ -90,6 +90,27 @@ describe("LW16-wire — onAction('set-field'/'change-stage')", () => {
     expect(toast.error).not.toHaveBeenCalled()
   })
 
+  // L5F-302 — 409 de version : la fiche a changé, sans dire par qui.
+  const VERSION = {
+    response: {
+      status: 409,
+      data: {
+        detail: 'Cet enregistrement a été modifié par quelqu\'un d\'autre depuis son ouverture. '
+          + 'Rechargez-le avant d\'enregistrer.',
+        code: 'conflit_version', lock_version: 4, actuel: {},
+        champs_changes: [{ champ: 'ville', libelle: 'Ville', valeur_actuelle: 'Fès' }],
+      },
+    },
+  }
+  const FICHE_CHANGEE = 'La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.'
+
+  it('409 de version au changement d\'étape : le même texte', async () => {
+    crmApi.updateLead.mockRejectedValueOnce(VERSION)
+    renderEdit()
+    fireEvent.click(screen.getByText('change-stage-contacted'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(FICHE_CHANGEE))
+  })
+
   // DEV-202611-0061 (13/11/2026) — choix batterie changé puis « devis
   // automatique » 1 s après : le devis partait avant l'autosauvegarde et le
   // serveur lisait l'ancien choix. Le panneau (qui crée le devis) n'ouvre

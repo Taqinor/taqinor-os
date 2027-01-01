@@ -8,7 +8,7 @@ import {
   toPayload, chargeCreation,
   CLES_DETAIL_CALCULEES,
 } from './draftCore'
-import { refusEtape } from '../raisonsFroid'
+import { refusEtape, ficheChangee } from '../raisonsFroid'
 import { STAGE_LABELS, CONVERSION_STAGE } from '../stages'
 import { toastWithUndo } from '../../../lib/toast'
 import { getPrefetched, clearPrefetched } from './leadPrefetch'
@@ -282,8 +282,10 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       // qu'un 400 : même message nommé, même signature « refusée » (sinon
       // l'autosauvegarde réémettrait en boucle le même corps).
       const refuse400 = err?.response?.status === 400 || err?.response?.status === 409
-      const champErreur = refuse400 ? messageChampErreur(err.response.data) : null
-      const message = champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
+      // L5F-302 — 409 de version : ni champ fautif, ni texte qui attribue le changement.
+      const versionPassee = ficheChangee(err?.response?.data)
+      const champErreur = refuse400 && !versionPassee ? messageChampErreur(err.response.data) : null
+      const message = versionPassee ?? champErreur ?? (err?.response?.data?.detail ?? "Échec d'enregistrement — réessayez.")
       agir(id, { type: 'FLUSH_ERROR', error: message, refused: refuse400 ? signature : null })
       onSavedRef.current?.(undefined, id)  // refusée ou sans réponse : le parent relit CE lead
       // AERR166 — refus de A arrivé sur la fiche de B : rien sous B (l'état de A et sa copie locale gardent sa saisie).
@@ -292,7 +294,7 @@ export function useLeadDraft(lead, { mode = lead ? 'edit' : 'create', currentUse
       if (refuse400) refusesRef.current = keys
       // Erreurs PAR CHAMP d'un 400 DRF (critique Fable #6) : sans ce relais,
       // l'utilisateur ne savait jamais QUEL champ bloquait l'autosauvegarde.
-      if (refuse400 && err.response.data) {
+      if (refuse400 && !versionPassee && err.response.data) {
         onFieldErrorsRef.current?.(err.response.data)
       }
       return false
