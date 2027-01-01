@@ -29,6 +29,7 @@ import { StateBlock } from '../components/StateBlock'
 import { toast } from '../ui/confirm'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
+import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
 const AUDIT_TYPES = [
@@ -178,6 +179,9 @@ const fmt = (n) => formatNumber(n)
 // Labels FR pour les choix server.
 const KIND_LABELS = { sales: 'Ventes', stock: 'Stock', service: 'Service' }
 const SCHEDULE_LABELS = { none: 'Aucune', daily: 'Quotidien', weekly: 'Hebdomadaire' }
+// AFFICHAGE d'un rapport existant : tous les choix du modèle (« Envois programmés »).
+const KIND_AFFICHES = Object.fromEntries(TARGET_KINDS)
+const SCHEDULE_AFFICHEES = Object.fromEntries(SCHEDULES)
 
 // Formulaire de création/édition d'un rapport sauvegardé.
 function SavedReportForm({ initial, onSave, onCancel }) {
@@ -364,9 +368,9 @@ function MesRapports() {
                     {r.name}
                   </CardTitle>
                   <CardDescription>
-                    {KIND_LABELS[r.target_kind] || r.target_kind}
+                    {KIND_AFFICHES[r.target_kind] || r.target_kind}
                     {' · '}
-                    Envoi : {SCHEDULE_LABELS[r.schedule] || r.schedule}
+                    Envoi : {SCHEDULE_AFFICHEES[r.schedule] || r.schedule}
                     {r.schedule !== 'none' && r.recipients && (
                       <span className="ml-1 inline-flex items-center gap-1">
                         <Mail className="h-3 w-3" />

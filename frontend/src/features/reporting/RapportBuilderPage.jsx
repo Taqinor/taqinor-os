@@ -6,6 +6,7 @@ import { downloadBlob, filenameFromResponse } from '../../api/importApi'
 import { frenchError } from '../../lib/frenchError'
 import { messageErreurBlob } from '../../utils/pdfBlob'
 import { toast } from '../../ui'
+import { useConfirmDialog } from '../../ui/confirm'
 
 /* ============================================================================
    PACT146 — Générateur de rapports croisés (NTEXT10,
@@ -63,6 +64,11 @@ function listeDe(reponse) {
   return []
 }
 
+/** Libellé français d'un champ servi par le catalogue (`champs`), sinon son nom. */
+function libelleChamp(dataset, champ) {
+  return dataset?.champs?.find((c) => c.name === champ)?.label || champ
+}
+
 /** Rend une valeur de cellule SANS jamais passer un objet à React. */
 function cellule(valeur) {
   if (valeur === null || valeur === undefined || valeur === '') return '—'
@@ -80,6 +86,7 @@ export default function RapportBuilderPage() {
   const [erreur, setErreur] = useState(null)
   const [rechargement, setRechargement] = useState(0)
   const [occupe, setOccupe] = useState(false)
+  const { confirmDelete } = useConfirmDialog()
 
   useEffect(() => {
     let vivant = true
@@ -98,10 +105,9 @@ export default function RapportBuilderPage() {
     return () => { vivant = false }
   }, [rechargement])
 
-  const champsDuDataset = useMemo(() => {
-    const trouve = datasets.find((d) => d.name === form.dataset)
-    return trouve?.fields ?? []
-  }, [datasets, form.dataset])
+  const datasetChoisi = useMemo(
+    () => datasets.find((d) => d.name === form.dataset), [datasets, form.dataset])
+  const champsDuDataset = datasetChoisi?.fields ?? []
 
   function basculerChamp(champ) {
     setForm((precedent) => ({
@@ -219,10 +225,15 @@ export default function RapportBuilderPage() {
     }
   }
 
-  async function supprimer(id) {
+  async function supprimer(definition) {
+    const ok = await confirmDelete({
+      title: 'Supprimer cette définition ?',
+      description: `« ${definition.titre} » sera supprimée définitivement.`,
+    })
+    if (!ok) return
     setErreur(null)
     try {
-      await reportingApi.deleteRapportDefinition(id)
+      await reportingApi.deleteRapportDefinition(definition.id)
       setResultat(null)
       setRechargement((n) => n + 1)
     } catch (err) {
@@ -233,6 +244,7 @@ export default function RapportBuilderPage() {
   const rows = resultat?.donnees?.rows ?? []
   const pivot = resultat?.donnees?.pivot
   const colonnesPlates = rows.length ? Object.keys(rows[0]) : []
+  const datasetResultat = datasets.find((d) => d.name === resultat?.definition.dataset)
 
   return (
     <div className="rapport-builder" data-testid="rapport-builder">
@@ -264,7 +276,7 @@ export default function RapportBuilderPage() {
               {definitions.map((d) => (
                 <tr key={d.id} data-testid={`rapport-definition-${d.id}`}>
                   <td>{d.titre}</td>
-                  <td>{d.dataset}</td>
+                  <td>{datasets.find((j) => j.name === d.dataset)?.label || d.dataset}</td>
                   <td>
                     {d.pivot_spec && Object.keys(d.pivot_spec).length
                       ? 'Croisé'
@@ -285,7 +297,7 @@ export default function RapportBuilderPage() {
                     <button type="button" onClick={() => exporter(d, 'xlsx')}>
                       Export XLSX
                     </button>
-                    <button type="button" onClick={() => supprimer(d.id)}>
+                    <button type="button" onClick={() => supprimer(d)}>
                       Supprimer
                     </button>
                   </td>
@@ -336,7 +348,7 @@ export default function RapportBuilderPage() {
                     checked={form.select.includes(champ)}
                     onChange={() => basculerChamp(champ)}
                   />
-                  {champ}
+                  {libelleChamp(datasetChoisi, champ)}
                 </label>
               ))}
             </fieldset>
@@ -352,7 +364,7 @@ export default function RapportBuilderPage() {
             >
               <option value="">Aucun croisement (résultat à plat)</option>
               {champsDuDataset.map((champ) => (
-                <option key={champ} value={champ}>{champ}</option>
+                <option key={champ} value={champ}>{libelleChamp(datasetChoisi, champ)}</option>
               ))}
             </select>
             <label htmlFor="pivot-columns">Colonnes</label>
@@ -363,7 +375,7 @@ export default function RapportBuilderPage() {
             >
               <option value="">Aucune</option>
               {champsDuDataset.map((champ) => (
-                <option key={champ} value={champ}>{champ}</option>
+                <option key={champ} value={champ}>{libelleChamp(datasetChoisi, champ)}</option>
               ))}
             </select>
             <label htmlFor="pivot-measure">Mesure</label>
@@ -374,7 +386,7 @@ export default function RapportBuilderPage() {
             >
               <option value="">Aucune (comptage)</option>
               {champsDuDataset.map((champ) => (
-                <option key={champ} value={champ}>{champ}</option>
+                <option key={champ} value={champ}>{libelleChamp(datasetChoisi, champ)}</option>
               ))}
             </select>
             <label htmlFor="pivot-agg">Agrégat</label>
@@ -416,7 +428,7 @@ export default function RapportBuilderPage() {
                     >
                       <option value="">Choisir un champ</option>
                       {champsDuDataset.map((champ) => (
-                        <option key={champ} value={champ}>{champ}</option>
+                        <option key={champ} value={champ}>{libelleChamp(datasetChoisi, champ)}</option>
                       ))}
                     </select>
                     <label htmlFor={`pivot-agregat-calcul-${n}`}>{`Calcul de l'agrégat ${n}`}</label>
@@ -489,7 +501,8 @@ export default function RapportBuilderPage() {
             <table data-testid="rapport-builder-croise">
               <thead>
                 <tr>
-                  <th>{(resultat.definition.pivot_spec?.rows || []).join(', ') || 'Lignes'}</th>
+                  <th>{(resultat.definition.pivot_spec?.rows || [])
+                    .map((c) => libelleChamp(datasetResultat, c)).join(', ') || 'Lignes'}</th>
                   {pivot.col_keys.map((ck) => (
                     <th key={ck.join(',')}>{ck.join(' / ') || '—'}</th>
                   ))}
@@ -526,7 +539,7 @@ export default function RapportBuilderPage() {
             <table data-testid="rapport-builder-plat">
               <thead>
                 <tr>
-                  {colonnesPlates.map((c) => <th key={c}>{c}</th>)}
+                  {colonnesPlates.map((c) => <th key={c}>{libelleChamp(datasetResultat, c)}</th>)}
                 </tr>
               </thead>
               <tbody>

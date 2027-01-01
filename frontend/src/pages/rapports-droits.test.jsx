@@ -32,6 +32,7 @@ vi.mock('../api/crmApi', () => ({
 vi.mock('../utils/fetchAllPages', () => ({ default: vi.fn(() => Promise.resolve([])) }))
 
 import crmApi from '../api/crmApi'
+import fetchAllPages from '../utils/fetchAllPages'
 import { Component as Rapports } from './Rapports'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
@@ -189,5 +190,17 @@ describe('Rapports — un export raté le dit (S4)', () => {
     await userEvent.setup().click(boutons[0])
     await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
     expect(reporting.insightXlsx).toHaveBeenCalled()
+  })
+})
+
+describe('Rapports — « Mes rapports » sans code brut (S8)', () => {
+  it('type et cadence en français', async () => {
+    fetchAllPages.mockResolvedValueOnce([
+      { id: 1, name: 'Synthèse', target_kind: 'dashboard', schedule: 'monthly' },
+    ])
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: [] })
+    await ouvrir('Mes rapports')
+    expect(await screen.findByText(/Envoi : Mensuel/)).toBeInTheDocument()
+    expect(screen.getByText(/Tableau de bord/)).toBeInTheDocument()
   })
 })
