@@ -71,22 +71,22 @@ repo yet, the rule still applies to any future integration.
   react to another app's state change by subscribing in their `apps.py` `ready()`
   (e.g. `ventes` emits `devis_accepted`, `crm` subscribes in `apps/crm/receivers.py`
   to advance the lead stage).
-- **Deploys — Claude STOPS AT THE MERGE (règle fondateur 2026-09-08, supersedes the 02/09 « Claude fait
-  TOUT » rule and every older wording).** EXCEPTION (règle fondateur 2026-12-06): the calepinage L5 campaign session deploys its own lots right after their merge (`scripts/deploy-prod.ps1`, up-to-date script from `origin/main`, one deploy per lot, then a short READ-ONLY check of the real ERP) — see `docs/claude-memory/deploy-manuel-1711.md`; every other session still stops at the merge. Reda, 08/09: « stop deploying yourself, it takes you ages to
-  deploy while when I deploy locally it only takes me 2 min ». After a merge to `main`, Claude runs NO
-  deploy and NO server wait/verification loop: it says « mergé — à déployer par toi :
-  `scripts/deploy-prod.ps1`, ~2 min » and moves on. Only on Reda's explicit request does Claude
-  run `scripts/deploy-prod.ps1` or verify the server. Facts that stay true: the public site (`apps/web`)
+- **Deploys — Claude DEPLOYS ITSELF after the merge (règle fondateur 2027-01-01, supersedes the 08/09/2026
+  « Claude stops at the merge » rule and every older wording).** Reda, 01/01/2027: « deploy yourself and keep this in
+  memory and supress the old i deploy ». After a merge to `main`, Claude runs `scripts/deploy-prod.ps1` itself (the
+  up-to-date script from `origin/main`, never an old local copy), one deploy per merge, then a short READ-ONLY check
+  from outside that the BACKEND serves the merged commit (see `docs/claude-memory/deploy-manuel-1711.md`), and only
+  then writes « en ligne ». Never launch a deploy while another is running; if one is running, wait for it and deploy
+  the newer commit after. Facts that stay true: the public site (`apps/web`)
   auto-deploys via **Cloudflare Workers Builds** on every merge to `main` (NEVER ask for a Cloudflare API
   token, NEVER run `wrangler deploy`; Worker secrets are dashboard-only); for the ERP (Django + React on
   Hetzner, `api.taqinor.ma`), `/opt/autodeploy/auto-deploy.sh` LIVES ON THE SERVER but **no longer fires by itself:
-  the ERP deploys ONLY when Reda launches it (règle fondateur 2026-11-17, supersedes « never disable it »)**.
+  the ERP deploys ONLY when the manual sequence is launched — by Claude after its merge, or by Reda (règle fondateur 2026-11-17 for the timer, 2027-01-01 for who launches)**.
   Reda, 17/11 : « stop the automatic deploy and only let me do it manually » — measured that day: 10 automatic
   deploys in one working day, each restarting the containers for 3 to 9 minutes. The systemd timer
   `taqinor-autodeploy.timer` is DISABLED on the server (`systemctl disable --now`); the service stays, and
   `scripts/deploy-prod.ps1` still starts it (`systemctl start taqinor-autodeploy.service`). NEVER re-enable the
-  timer (nor run `installer-serveur.sh` / step 9 of `docs/production.md`, which enable it) unless Reda asks; a
-  merge to `main` is therefore NOT live until he deploys — say so in every report. Known traps (for when Reda asks for a check): the
+  timer (nor run `installer-serveur.sh` / step 9 of `docs/production.md`, which enable it) unless Reda asks; a merge to `main` is therefore NOT live until the deploy has run and been checked — say which state it is in every report. Known traps: the
   « HEALTHCHECK ECHEC — rollback automatique » can be a FALSE rollback, and two
   simultaneous deploys collide (« container name already in use » on celery_worker) — so
   never launch deploy-prod.ps1 while auto-deploy is still running. Diagnose first without
@@ -193,7 +193,7 @@ binding. **Before acting on any of the commands below, invoke the `plan-run` ski
   `.claude/skills/plan-run/commandes.md` only.
 
 What stays true in every session, plan run or not: a plan run lands as ONE merge at the end and
-Claude stops at the merge (Deploys rule); an `@acceptation` task is played by the orchestrator
+Claude then deploys it (Deploys rule); an `@acceptation` task is played by the orchestrator
 itself, never by a lane; plan sessions share work through claims (`scripts/plan_claims.py`); the
 merge goes through the merge queue, never a force-push.
 
