@@ -513,6 +513,44 @@ class PeriodePrecedenteTests(_BaseControle):
         self.assertEqual(controle['periode_precedente']['mises_au_froid'], 2)
         self.assertEqual(self._avant(owner=autre.pk)['mises_au_froid'], 1)
 
+    def _ouvres(self, du, au):
+        from apps.notifications.calendar_utils import jours_ouvres_entre
+        du, au = (datetime.date.fromisoformat(x) for x in (du, au))
+        self.assertLessEqual(du, au)
+        return len(jours_ouvres_entre(self.company, du, au))
+
+    def test_trente_jours_contre_autant_de_jours_ouvres(self):
+        avant = self._avant(jours=30)
+        courant = self._ouvres(_jour(-29).isoformat(), _jour(0).isoformat())
+        self.assertEqual(avant['au'], _jour(-30).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), courant)
+
+    def test_un_ferie_d_avant_fait_reculer_le_debut(self):
+        from apps.notifications.models import Holiday
+
+        # Le mardi 15/09 : dans la période d'avant, qui finit le 16/09.
+        Holiday.objects.create(
+            company=self.company, date=_jour(-15), nom='Férié essai',
+            recurrent_annuel=False)
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-28))
+        avant = self._avant()
+        # Un mercredi de plus : le 02/09 remplace le 15/09.
+        self.assertEqual(avant['du'], _jour(-28).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), 10)
+        self.assertEqual(avant['comptes']['faites'], 1)
+
+    def test_un_ferie_de_la_periode_courante_la_raccourcit(self):
+        from apps.notifications.models import Holiday
+
+        Holiday.objects.create(
+            company=self.company, date=_jour(-2), nom='Férié essai',
+            recurrent_annuel=False)
+        avant = self._avant()
+        self.assertGreater(avant['du'], _jour(-27).isoformat())
+        self.assertEqual(self._ouvres(avant['du'], avant['au']), 9)
+
     def test_le_controle_vide_n_annonce_aucune_periode(self):
         from apps.crm.controle_suivi import controle_vide
 

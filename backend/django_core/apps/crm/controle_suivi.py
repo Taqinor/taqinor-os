@@ -11,7 +11,7 @@ est nul, jamais un 0 % inventé.
 Ce qu'il sert :
 
 * un VERDICT (niveau + les compteurs qui le justifient, comparés à la
-  période de même longueur juste avant) — le niveau se lit sur l'état
+  période d'autant de jours ouvrés juste avant) — le niveau se lit sur l'état
   ACTUEL (les exceptions), jamais sur le seul pourcentage ;
 * une FRISE d'un jour par case (jour Africa/Casablanca, échéance COURANTE) ;
 * les EXCEPTIONS de l'instant, triées par ancienneté, 10 lignes au plus par
@@ -1157,6 +1157,32 @@ def _cohorte_hebdo(company, portee, owner, debut):
     } for lundi, bloc in sorted(semaines.items())]
 
 
+#: Jusqu'où le calendrier est lu d'office (les deux périodes de 30 jours, et
+#: de quoi reculer par-dessus une longue fermeture).
+CALENDRIER_LU_JOURS = 180
+
+
+def debut_periode_precedente(debut, today, jours, ouvres):
+    """Le début de la période d'avant : elle finit la veille de ``debut`` et
+    compte autant de jours OUVRÉS que la courante. De même longueur d'abord,
+    puis allongée ou raccourcie jour par jour. Une période courante sans aucun
+    jour ouvré garde la même longueur. Pur."""
+    un_jour = datetime.timedelta(days=1)
+    voulu = sum(debut <= jour <= today for jour in ouvres)
+    depart = debut - datetime.timedelta(days=jours)
+    if not voulu:
+        return depart
+    compte = sum(depart <= jour < debut for jour in ouvres)
+    plancher = min(ouvres)
+    while compte < voulu and depart > plancher:
+        depart -= un_jour
+        compte += depart in ouvres
+    while compte > voulu:
+        compte -= depart in ouvres
+        depart += un_jour
+    return depart
+
+
 # ── Le contrôle VIDE (L5S-043) ───────────────────────────────────────────────
 
 def controle_vide(raison):
@@ -1244,7 +1270,10 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     today = aujourd_hui_local(maintenant)
     jours = int(jours)
     debut = today - datetime.timedelta(days=jours - 1)
-    debut_precedent = debut - datetime.timedelta(days=jours)
+    plancher = today - datetime.timedelta(days=CALENDRIER_LU_JOURS)
+    calendrier = jours_ouvres_entre(company, plancher, today)
+    debut_precedent = debut_periode_precedente(
+        debut, today, jours, calendrier)
     sla = lead_sla_hours(company)
 
     # L5S-271 — la hiérarchie n'est lue qu'une fois : aucune requête de plus.
@@ -1298,7 +1327,9 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
                     + [_jour_local(lead.date_creation) for lead in candidats]
                     + [lead.parc_jusqu_au for lead in standby])
         absences = cadence_absence.couverture(company, borne, today)
-        ouvres = jours_ouvres_entre(company, borne, today)
+        ouvres = ({jour for jour in calendrier if jour >= borne}
+                  if borne >= plancher
+                  else jours_ouvres_entre(company, borne, today))
 
         # D-SUIVI-24 — le plus ancien d'abord, étapes et rappels mêlés.
         en_retard = sorted(

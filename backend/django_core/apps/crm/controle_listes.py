@@ -203,7 +203,7 @@ def comptes(sorts):
 
 def periode_precedente(debut, debut_courant, sorts, contact, resultats, froids):
     """Le repère de chaque nombre du contrôle : les MÊMES mesures sur la
-    période de même longueur juste avant, lues aujourd'hui (contrat,
+    période juste avant (autant de jours ouvrés), lues aujourd'hui (contrat,
     ``notes.periode_precedente``). ``resultats`` = ``(depuis le début d'avant,
     depuis le début courant)`` : leur différence est la période d'avant. Pur."""
     depuis_avant, depuis_courant = resultats
