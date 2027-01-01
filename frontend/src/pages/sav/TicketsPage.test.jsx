@@ -3,7 +3,7 @@ import { render, screen, within, fireEvent, waitFor } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
@@ -567,5 +567,88 @@ describe('TicketDetail — ACNC26 retrait de pièce non doublé', () => {
     finir({ data: {} })
     savApi.getTicketPieces.mockReset()
     savApi.getTicketPieces.mockImplementation(() => Promise.resolve({ data: [] }))
+  }, 60000)
+})
+
+/* Liste des tickets montée à une adresse donnée ; `adresse()` rend la
+   recherche courante de l'URL (vues et filtres y vivent). */
+function SondeAdresse() {
+  return <output data-testid="adresse">{useLocation().search}</output>
+}
+const adresse = () => screen.getByTestId('adresse').textContent
+function rendreListe(url = '/sav', role = 'admin') {
+  mockMatchMedia(true)
+  return render(<ThemeProvider><Provider store={storeAdrg22([], role)}>
+    <MemoryRouter initialEntries={[url]}><TicketsPage /><SondeAdresse /></MemoryRouter>
+  </Provider></ThemeProvider>)
+}
+const visibles = (ref) => screen.queryAllByText(ref, { exact: false }).length > 0
+
+/* XS-S3 — les vues « En retard », « À risque », « Aujourd'hui », « En
+   attente » : le serveur seul définit chaque vue et son nombre. */
+describe('TicketsPage — XS-S3 vues en un clic', () => {
+  const vues = () => screen.getByRole('group', { name: 'Vues des tickets' })
+  const vueBouton = (nom) => within(vues()).getByRole('button', { name: nom })
+
+  beforeEach(() => {
+    savApi.getCompteursVuesTickets = vi.fn(() => Promise.resolve({
+      data: { en_retard: 3, a_risque: 0, aujourdhui: 1, en_attente: 12 } }))
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T2] }))
+  })
+  afterEach(() => { delete savApi.getCompteursVuesTickets; delete savApi.getTickets })
+
+  it('chaque vue porte le nombre du serveur, « Tous » sans nombre', async () => {
+    rendreListe()
+    await waitFor(() => expect(vueBouton(/En retard/)).toHaveTextContent('3'))
+    expect(vueBouton(/À risque/)).toHaveTextContent('0')
+    expect(vueBouton(/Aujourd/)).toHaveTextContent('1')
+    expect(vueBouton(/En attente/)).toHaveTextContent('12')
+    expect(vueBouton(/^Tous$/)).toHaveAttribute('aria-pressed', 'true')
+  }, 60000)
+
+  it('un clic : la liste est celle du serveur et l’adresse garde la vue', async () => {
+    rendreListe()
+    fireEvent.click(vueBouton(/En retard/))
+    expect(adresse()).toBe('?vue=en_retard')
+    await waitFor(() => expect(visibles('SAV-1')).toBe(false))
+    await waitFor(() => expect(visibles('SAV-2')).toBe(true))
+    expect(savApi.getTickets).toHaveBeenCalledWith(expect.objectContaining({ vue: 'en_retard' }))
+    expect(vueBouton(/En retard/)).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(vueBouton(/^Tous$/))
+    expect(adresse()).toBe('')
+    await waitFor(() => expect(visibles('SAV-1')).toBe(true))
+  }, 60000)
+
+  it('nombres indisponibles : la vue reste cliquable, sans nombre inventé', async () => {
+    savApi.getCompteursVuesTickets = vi.fn(() => Promise.reject(new Error('500')))
+    rendreListe()
+    await waitFor(() => expect(savApi.getCompteursVuesTickets).toHaveBeenCalled())
+    expect(vues().textContent).not.toMatch(/\d/)
+    fireEvent.click(vueBouton(/À risque/))
+    expect(adresse()).toBe('?vue=a_risque')
+  }, 60000)
+
+  it('la vue compose avec la recherche et garde /sav?id=', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [T1, T2] }))
+    rendreListe('/sav?vue=en_retard&id=2')
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-2/))
+    expect(adresse()).toContain('vue=en_retard')
+    expect(adresse()).toContain('id=2')
+    fireEvent.change(screen.getByPlaceholderText(/^Rechercher/), { target: { value: 'SAV-2' } })
+    await waitFor(() => expect(visibles('SAV-1')).toBe(false))
+  }, 60000)
+
+  it('vue en échec : une erreur et « Réessayer », jamais « aucun ticket »', async () => {
+    savApi.getTickets = vi.fn(() => Promise.reject(new Error('500')))
+    rendreListe('/sav?vue=aujourdhui')
+    expect(await screen.findByRole('button', { name: /Réessayer/ })).toBeInTheDocument()
+    expect(screen.queryByText(/Aucun ticket/)).toBeNull()
+  }, 60000)
+
+  it('vue vide : le dit et ramène à tous les tickets', async () => {
+    savApi.getTickets = vi.fn(() => Promise.resolve({ data: [] }))
+    rendreListe('/sav?vue=en_attente')
+    fireEvent.click(await screen.findByRole('button', { name: 'Voir tous les tickets' }))
+    expect(adresse()).toBe('')
   }, 60000)
 })

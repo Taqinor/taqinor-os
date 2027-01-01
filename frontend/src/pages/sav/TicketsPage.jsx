@@ -68,6 +68,8 @@ import {
   TicketPremiereReponseChip,
 } from '../../components/sav/TicketBadges'
 import { TicketDetail } from '../../components/sav/TicketDetail'
+import { VuesTickets } from '../../components/sav/VuesTickets'
+import { lireVue, useVuesTickets } from '../../components/sav/vuesTickets'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'
@@ -183,12 +185,23 @@ export default function TicketsPage() {
     return m
   }, [items])
 
+  // XS-S3 — la vue vient de l'adresse ; ses lignes et ses nombres, du serveur.
+  const vue = lireVue(searchParams)
+  const { lignes, compteurs, enCours: vueEnCours, enErreur: vueEnErreur, relire: relireVue } = useVuesTickets(vue, items)
+  const choisirVue = (v) => setSearchParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if (v) next.set('vue', v)
+    else next.delete('vue')
+    return next
+  }, { replace: true, flushSync: true })
+
+  // Une vue fixe son propre périmètre : le filtre « ouverts » par défaut ne la rogne pas.
   const rows = useMemo(
-    () => sortTickets(filterTickets(items, filters), 'statut', 'asc'),
-    [items, filters])
+    () => sortTickets(filterTickets(lignes, vue ? { ...filters, ouvert: 'tous' } : filters), 'statut', 'asc'),
+    [lignes, vue, filters])
 
   // L306/L314 — comptes par statut (ordre funnel) ; ACSV106 : hors filtres statut/ouverts.
-  const counts = useMemo(() => statusCountsIndependants(items, filters), [items, filters])
+  const counts = useMemo(() => statusCountsIndependants(lignes, filters), [lignes, filters])
 
   /* APX31 — J/K + Entrée/Échap sur la liste des tickets.
      -------------------------------------------------------------------------
@@ -477,6 +490,8 @@ export default function TicketsPage() {
           </div>
         </header>
 
+        <VuesTickets vue={vue} compteurs={compteurs} onChange={choisirVue} />
+
         {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
         {!loading && !error && (
           <div className="flex flex-wrap gap-2">
@@ -591,10 +606,13 @@ export default function TicketsPage() {
           <div className="min-w-0 flex-1">
             {/* AERR32 — une relecture en cours ou ratée garde les lignes chargées. */}
             {error && items.length > 0 && <BandeauListePasAJour onRetry={reload} className="mb-3" />}
-            {loading && items.length === 0 ? (
+            {(loading && items.length === 0) || vueEnCours ? (
               <SqueletteListe lignes={6} />
-            ) : error && items.length === 0 ? (
-              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={reload} retryIcon={<RotateCcw />} />
+            ) : (error && items.length === 0) || vueEnErreur ? (
+              <ErreurChargement description="Les tickets n'ont pas pu être chargés. Réessayez." onRetry={vueEnErreur ? relireVue : reload} retryIcon={<RotateCcw />} />
+            ) : rows.length === 0 && vue && !hasFilters ? (
+              <EmptyState icon={TicketIcon} title="Aucun ticket dans cette vue" description="Rien à traiter ici pour le moment."
+                action={<Button size="sm" variant="outline" onClick={() => choisirVue('')}>Voir tous les tickets</Button>} />
             ) : rows.length === 0 ? (
               // L315 — distinguer « aucun ticket ouvert » de « aucun match ».
               <EmptyState

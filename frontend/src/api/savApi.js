@@ -48,6 +48,8 @@ const savApi = {
 
   // ── Tickets SAV ──
   getTickets: (params, config) => api.get('/sav/tickets/', { params, ...config }),
+  // XS-S3 — nombre de tickets de chaque vue (`?vue=`), calculé par le serveur.
+  getCompteursVuesTickets: () => api.get('/sav/tickets/compteurs-vues/'),
   getTicket: (id) => api.get(`/sav/tickets/${id}/`),
   createTicket: (data) => api.post('/sav/tickets/', data),
   updateTicket: (id, data) => api.patch(`/sav/tickets/${id}/`, data),
