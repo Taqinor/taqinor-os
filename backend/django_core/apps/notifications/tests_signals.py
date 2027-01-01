@@ -511,6 +511,19 @@ class DestinatairesLiesTests(SocleRoles):
             self.company, EventType.STOCK_LOW)), [self.directeur])
         self.assertEqual(_recipients(self.company), [self.directeur])
 
+    def test_le_stock_bas_previent_qui_tient_le_magasin(self):
+        from apps.notifications.destinataires import ROLE_MAGASINIER
+        from apps.notifications.services import resolve_recipients
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        magasinier = self.compte_role(
+            'nt-magasinier', dict(CANONICAL_SYSTEM_ROLES)[ROLE_MAGASINIER],
+            ROLE_MAGASINIER)
+        self.assertEqual(
+            set(resolve_recipients(self.company, EventType.STOCK_LOW)),
+            {magasinier, self.directeur})
+        self.assertNotIn(magasinier, resolve_recipients(
+            self.company, EventType.DEVIS_EXPIRED))
+
 
 class ResumeDuDirecteurTests(SocleRoles):
     """D-PP-7 — ce qui l'attend sonne, le reste est dans le résumé."""

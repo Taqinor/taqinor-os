@@ -58,6 +58,11 @@ FILE_COMMUNE = frozenset({
 })
 
 
+#: D-PP-16 — le stock bas prévient qui tient le magasin : le rôle système
+#: « Magasinier ». Le Directeur reste ajouté (à son résumé).
+ROLE_MAGASINIER = 'Magasinier'
+
+
 def destinataires_par_defaut(internes, event_type):
     """NT-06 — sans règle de routage ni personne liée : l'équipe de décision
     pour une file commune, le Directeur sinon. Une société sans Directeur
@@ -67,9 +72,12 @@ def destinataires_par_defaut(internes, event_type):
     from .services import est_manager
     comptes = list(internes.select_related('role'))
     if event_type not in FILE_COMMUNE:
+        magasin = [u for u in comptes if u.role_id
+                   and u.role.nom == ROLE_MAGASINIER
+                   and event_type == EventType.STOCK_LOW]
         directeurs = [u for u in comptes if est_directeur(u)]
         if directeurs:
-            return directeurs
+            return magasin + directeurs
     return [u for u in comptes if est_manager(u)]
 
 
