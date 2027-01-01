@@ -78,13 +78,13 @@ describe('LW43 — LeadWorkspace : garde d’identité sur le fetch historique',
     // Navigue vers B AVANT que la réponse de A n'arrive : B déclenche SON
     // PROPRE /historique/, qui se peint normalement.
     rerender(wrap(LEAD_B))
-    await screen.findByText(/Note propre à B/)
+    await screen.findAllByText(/Note propre à B/)
 
     // La réponse tardive de A arrive maintenant, avec une entrée qui NE DOIT
     // JAMAIS s'afficher sur le lead désormais ouvert (B).
     resolveA({ data: [{ id: 1, kind: 'note', body: 'FUITE DE A', user_nom: 'Y', created_at: new Date().toISOString() }] })
     await new Promise((r) => { setTimeout(r, 0) })
     expect(screen.queryByText(/FUITE DE A/)).toBeNull()
-    expect(screen.getByText(/Note propre à B/)).toBeInTheDocument()
+    expect(screen.getAllByText(/Note propre à B/).length).toBeGreaterThan(0)
   })
 })

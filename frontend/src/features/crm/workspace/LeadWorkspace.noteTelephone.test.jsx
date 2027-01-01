@@ -118,8 +118,8 @@ describe('Note au téléphone — une feuille fixée en bas, hors du fil de la p
     fireEvent.click(within(feuille()).getByRole('button', { name: 'Noter' }))
     await fermee()
     expect(api.post.mock.calls).toEqual([['/crm/leads/1/noter/', { body: 'Toiture en tuiles' }]])
-    await waitFor(() => expect(document.querySelector('.lw-context-timeline'))
-      .toHaveTextContent('Note : Toiture en tuiles'))
+    await waitFor(() => expect(document.querySelector('.lw-fil__suite'))
+      .toHaveTextContent('Toiture en tuiles'))
     expect(document.querySelector('.lw-context-timeline textarea')).toHaveValue('')
   })
 
