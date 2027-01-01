@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
@@ -41,16 +41,30 @@ const SOURCE_LABELS = {
 
 const SOURCES = Object.keys(SOURCE_LABELS)
 
+// L5 E4 — sans choix de l'utilisateur, la file demande « urgence » : les
+// demandes en retard d'abord, puis les plus anciennes.
+const TRI_PAR_DEFAUT = 'urgence'
+
 const TRI_OPTIONS = [
-  { value: '', label: 'Par défaut (source, id)' },
-  { value: 'urgence', label: 'Urgence (en retard d’abord)' },
+  { value: TRI_PAR_DEFAUT, label: 'Par défaut : en retard d’abord, puis le plus ancien' },
   { value: 'anciennete', label: 'Ancienneté (plus vieux d’abord)' },
   { value: 'montant', label: 'Montant (décroissant)' },
 ]
 
 function fetchApprobations(params) {
   return reportingApi.approbationsEnAttente(params)
-    .then((r) => r.data?.items ?? [])
+    .then((r) => ({ items: r.data?.items ?? [], slaJours: r.data?.sla_jours }))
+}
+
+// L5 A10 — « Approuver » / « Refuser » : 48 px de haut au téléphone (au bureau
+// au doigt, la règle commune « pointer: coarse » donne 44 px).
+const CIBLE_TELEPHONE = 'max-md:min-h-12'
+
+// L5 B6 — l'attente en mots ; ancienneté non servie : rien.
+function attenteEnMots(jours) {
+  if (jours === null || jours === undefined) return ''
+  if (jours === 0) return 'demandé aujourd’hui'
+  return `attend depuis ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
 }
 
 // Échec de chargement : jamais confondu avec « rien à afficher ».
@@ -343,17 +357,19 @@ function ApprobationsFileTab() {
     return SOURCES.includes(demandee) ? demandee : ''
   })
   const [priorite, setPriorite] = useState('')
-  const [trier, setTrier] = useState('')
+  const [trier, setTrier] = useState(TRI_PAR_DEFAUT)
+  // Seuil « en retard » de la société, tel que le serveur le donne ; inconnu
+  // tant qu'il ne le donne pas (aucun nombre supposé).
+  const [slaJours, setSlaJours] = useState(null)
   const [decidingKey, setDecidingKey] = useState(null)
   // AERR59 — relecture rejetée : on garde les lignes à l'écran et on le DIT.
   const [pasAJour, setPasAJour] = useState(false)
   const [dejaCharge, setDejaCharge] = useState(false)
 
   const params = useMemo(() => {
-    const p = {}
+    const p = { trier }
     if (source) p.source = source
     if (priorite) p.priorite = priorite
-    if (trier) p.trier = trier
     return p
   }, [source, priorite, trier])
 
@@ -366,6 +382,14 @@ function ApprobationsFileTab() {
   // Sélection de la table (elle survit à la relecture), relevée à chaque rendu.
   const selection = useRef({ keys: [], clear: null })
 
+  // Une lecture réussie (seuls des setters : stable d'un rendu à l'autre).
+  const appliquer = useCallback((data) => {
+    setItems(data.items)
+    setSlaJours(Number.isInteger(data.slaJours) ? data.slaJours : null)
+    setPasAJour(false)
+    setDejaCharge(true)
+  }, [])
+
   // Recharge manuelle (bouton, après décision) : `loading` bascule à `true`
   // AVANT l'appel réseau (hors effet, aucun souci de setState synchrone).
   const reload = () => {
@@ -373,9 +397,7 @@ function ApprobationsFileTab() {
     const lecture = ++derniereLecture.current
     const aJour = () => lecture === derniereLecture.current
     return fetchApprobations(filtresCourants.current)
-      .then((data) => {
-        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
-      })
+      .then((data) => { if (aJour()) appliquer(data) })
       .catch(() => { if (aJour()) setPasAJour(true) })
       .finally(() => { if (aJour()) setLoading(false) })
   }
@@ -391,13 +413,11 @@ function ApprobationsFileTab() {
     const lecture = ++derniereLecture.current
     const aJour = () => active && lecture === derniereLecture.current
     fetchApprobations(params)
-      .then((data) => {
-        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
-      })
+      .then((data) => { if (aJour()) appliquer(data) })
       .catch(() => { if (aJour()) setPasAJour(true) })
       .finally(() => { if (aJour()) setLoading(false) })
     return () => { active = false }
-  }, [params])
+  }, [params, appliquer])
 
   // APAR41 — refus unitaire : dialogue de motif maison (plus de prompt natif).
   const [motifRefus, setMotifRefus] = useState(null) // { item, motif, ...MOTIF_REFUS } | null
@@ -514,12 +534,9 @@ function ApprobationsFileTab() {
     reload()
   }
 
+  // L5 B2 — la demande, puis qui et combien, la source ensuite. La 1re colonne
+  // est le titre de la carte au téléphone.
   const columns = useMemo(() => [
-    {
-      id: 'source', header: 'Source', width: 140,
-      accessor: (r) => SOURCE_LABELS[r.source] || r.source,
-      cell: (v, r) => <Badge tone="neutral">{SOURCE_LABELS[r.source] || r.source}</Badge>,
-    },
     {
       id: 'libelle', header: 'Demande',
       accessor: (r) => r.libelle || `#${r.id}`,
@@ -531,22 +548,37 @@ function ApprobationsFileTab() {
     },
     { id: 'demandeur', header: 'Demandeur', width: 160, accessor: (r) => r.demandeur || '—' },
     {
+      // Chiffre en grand de la carte du téléphone : sans montant, rien n'y
+      // est affiché (le tiret reste au bureau).
+      id: 'montant', header: 'Montant', width: 140, align: 'right', mobileMetric: true,
+      accessor: (r) => (r.montant ?? null),
+      cell: (v) => (v === null || v === undefined
+        ? <span className="hidden dt-desktop:inline">—</span>
+        : formatMAD(v)),
+    },
+    {
+      id: 'source', header: 'Source', width: 140,
+      accessor: (r) => SOURCE_LABELS[r.source] || r.source,
+      cell: (v, r) => <Badge tone="neutral">{SOURCE_LABELS[r.source] || r.source}</Badge>,
+    },
+    {
       id: 'priorite', header: 'Priorité', width: 110,
       accessor: (r) => r.priorite || '—',
-      cell: (v, r) => (r.priorite ? <Badge tone="warning">{r.priorite}</Badge> : '—'),
+      // L5 B3 — le rouge est réservé au retard et à l'urgent.
+      cell: (v, r) => (r.priorite
+        ? <Badge tone={r.priorite === 'urgente' ? 'danger' : 'warning'}>{r.priorite}</Badge>
+        : '—'),
     },
     {
-      id: 'montant', header: 'Montant', width: 140, align: 'right',
-      accessor: (r) => (r.montant ?? null),
-      cell: (v) => (v === null || v === undefined ? '—' : formatMAD(v)),
-    },
-    {
-      id: 'anciennete', header: 'Ancienneté', width: 140,
+      id: 'anciennete', header: 'Ancienneté', width: 190,
       accessor: (r) => r.anciennete_jours ?? 0,
+      // Aucune couleur tant que ce n'est pas en retard. `whitespace-normal` :
+      // la carte du téléphone tronquerait la phrase sur une ligne.
       cell: (v, r) => (
-        <span className="flex items-center gap-1.5">
-          {r.anciennete_jours ?? 0} j ouvré(s)
-          {r.en_retard && <Badge tone="danger">En retard</Badge>}
+        <span className={r.en_retard ? 'whitespace-normal font-medium text-destructive' : 'whitespace-normal'}>
+          {r.en_retard
+            ? `En retard · ${attenteEnMots(r.anciennete_jours)}`
+            : attenteEnMots(r.anciennete_jours)}
         </span>
       ),
     },
@@ -561,8 +593,7 @@ function ApprobationsFileTab() {
       cell: (v, r) => {
         if (!r.niveau_escalade) return '—'
         const label = r.niveau_escalade === 'escalade' ? 'Escaladée' : 'Relancée'
-        const tone = r.niveau_escalade === 'escalade' ? 'danger' : 'warning'
-        return <Badge tone={tone}>{label}</Badge>
+        return <Badge tone="warning">{label}</Badge>
       },
     },
     {
@@ -573,7 +604,7 @@ function ApprobationsFileTab() {
         return (
           <div className="flex justify-end gap-2">
             <Button
-              size="sm" variant="secondary"
+              size="sm" variant="secondary" className={CIBLE_TELEPHONE}
               disabled={decidingKey === key}
               onClick={() => decider(r, 'approuver')}
               data-testid={`approbation-approve-${key}`}
@@ -581,7 +612,7 @@ function ApprobationsFileTab() {
               <CheckCircle2 /> Approuver
             </Button>
             <Button
-              size="sm" variant="ghost"
+              size="sm" variant="ghost" className={CIBLE_TELEPHONE}
               disabled={decidingKey === key}
               onClick={() => decider(r, 'refuser')}
               data-testid={`approbation-reject-${key}`}
@@ -637,11 +668,11 @@ function ApprobationsFileTab() {
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">Tri</span>
-          <Select value={trier || 'default'} onValueChange={(v) => setTrier(v === 'default' ? '' : v)}>
-            <SelectTrigger className="w-64" aria-label="Trier"><SelectValue /></SelectTrigger>
+          <Select value={trier} onValueChange={setTrier}>
+            <SelectTrigger className="w-80 max-w-full" aria-label="Trier"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TRI_OPTIONS.map((o) => (
-                <SelectItem key={o.value || 'default'} value={o.value || 'default'}>{o.label}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -656,6 +687,12 @@ function ApprobationsFileTab() {
           </span>
           <Button type="button" size="sm" variant="outline" onClick={reload}>Réessayer</Button>
         </div>
+      )}
+
+      {slaJours !== null && items.length > 0 && (
+        <p className="mb-2 text-sm text-muted-foreground">
+          En retard : {slaJours} {slaJours > 1 ? 'jours ouvrés' : 'jour ouvré'} ou plus
+        </p>
       )}
 
       {loading && items.length === 0 ? (
@@ -1033,7 +1070,7 @@ function DemandesAdHocTab() {
                         {d.min_approbations > 1 && ` · ${d.approvals_count}/${d.min_approbations} approbations`}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       {infoRequested ? (
                         <>
                           <Badge tone="warning">{d.status_display || 'Complément demandé'}</Badge>
@@ -1050,10 +1087,12 @@ function DemandesAdHocTab() {
                       ) : (
                         <>
                           <Button type="button" variant="outline" size="sm" disabled={busy}
+                                  className={CIBLE_TELEPHONE}
                                   onClick={() => decider(d.id, true)}>
                             <CheckCircle2 className="size-3.5" /> Approuver
                           </Button>
                           <Button type="button" variant="outline" size="sm" disabled={busy}
+                                  className={CIBLE_TELEPHONE}
                                   onClick={() => decider(d.id, false)}>
                             <XCircle className="size-3.5" /> Refuser
                           </Button>
