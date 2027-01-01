@@ -208,6 +208,31 @@ def rank_of_next_approver(req):
     return _distinct_favorable_approvers(req) + 1
 
 
+MOTIF_DEJA_DECIDE = 'Vous avez déjà décidé pour cette demande.'
+MOTIF_TYPE_ADMIN = ('Décision réservée au palier administrateur '
+                    'pour ce type de demande.')
+
+
+def obstacle_demande(req, personne):
+    """L5 (H6) — ce qui empêche ``personne`` de décider cette demande libre :
+    l'exception à lever, ou ``None``. Lecture pure, lue par
+    :func:`decide_request` et par la boîte d'approbations ; la séparation des
+    tâches (journalisée) n'y est pas."""
+    from core.workflow import MOTIF_PALIER, a_palier_approbateur
+
+    if any(d.decided_by_id == personne.pk for d in req.decisions.all()):
+        return ApprovalError(MOTIF_DEJA_DECIDE)
+    # APFS111 — le palier du TYPE : « admin » n'est décidé que par un admin
+    # (superutilisateur compris) ; 403 sans décision ni changement d'état.
+    if (req.request_type.palier_approbateur
+            == req.request_type.ApproverTier.ADMIN
+            and not getattr(personne, 'is_admin_role', False)):
+        return DecisionInterdite(MOTIF_TYPE_ADMIN)
+    if not a_palier_approbateur(personne):
+        return DecisionInterdite(MOTIF_PALIER)
+    return None
+
+
 def decide_request(req, *, decider, approve, note=''):
     """Enregistre UNE décision d'approbateur (ZCTR7 : ``ApprovalDecision``),
     en posant automatiquement la mention « au nom de » (XKB3) si ``decider``
@@ -231,23 +256,14 @@ def decide_request(req, *, decider, approve, note=''):
     if req.status != ApprovalRequest.Status.PENDING:
         raise ApprovalError('Décision déjà prise.')
 
-    from . import engine
-    # Laisse `SodViolation` remonter TELLE QUELLE (distincte d'`ApprovalError`)
-    # pour que l'appelant (vue) puisse répondre 403 plutôt que 400.
-    engine.enforce_requester_not_approver(
-        requester=req.demandeur, approver=decider, company=req.company,
-        label=f'approval_request#{req.pk}')
-    # APFS111 — le palier du TYPE : « admin » n'est décidé que par un admin
-    # (superutilisateur compris) ; 403 sans décision ni changement d'état.
-    if (req.request_type.palier_approbateur
-            == req.request_type.ApproverTier.ADMIN
-            and not getattr(decider, 'is_admin_role', False)):
-        raise DecisionInterdite('Décision réservée au palier administrateur '
-                                'pour ce type de demande.')
+    if len(note or '') > ApprovalDecision._meta.get_field('note').max_length:
+        raise ApprovalError('Le motif dépasse 255 caractères.')
 
-    already_decided = req.decisions.filter(decided_by=decider).exists()
-    if already_decided:
-        raise ApprovalError('Vous avez déjà décidé pour cette demande.')
+    _refuser_sa_propre_demande(
+        req.demandeur, decider, req.company, f'approval_request#{req.pk}')
+    obstacle = obstacle_demande(req, decider)
+    if obstacle is not None:
+        raise obstacle
 
     on_behalf_of = None
     demandeur = req.demandeur
@@ -435,6 +451,18 @@ class DecisionInterdite(PermissionDenied):
     demandeur lui-même (séparation des tâches). Traduit en 403."""
 
 
+def _refuser_sa_propre_demande(demandeur, user, company, label):
+    """YEVNT11 — séparation des tâches : ``DecisionInterdite`` (403) si
+    ``user`` est le demandeur ; l'override administrateur est journalisé."""
+    from . import engine
+
+    try:
+        engine.enforce_requester_not_approver(
+            requester=demandeur, approver=user, company=company, label=label)
+    except engine.SodViolation as exc:
+        raise DecisionInterdite(str(exc)) from exc
+
+
 def verifier_decideur_approval(approval, user):
     """APAR46 — « qui peut décider » une ``AutomationApproval`` : palier
     Responsable/Admin ET séparation des tâches (le demandeur ne décide pas sa
@@ -442,18 +470,13 @@ def verifier_decideur_approval(approval, user):
     système (jamais refusée)."""
     from core.workflow import MOTIF_PALIER, a_palier_approbateur
 
-    from . import engine
-
     if user is None:
         return
     if not a_palier_approbateur(user):
         raise DecisionInterdite(MOTIF_PALIER)
-    try:
-        engine.enforce_requester_not_approver(
-            requester=approval.requested_by, approver=user,
-            company=approval.company, label=f'approval#{approval.pk}')
-    except engine.SodViolation as exc:
-        raise DecisionInterdite(str(exc)) from exc
+    _refuser_sa_propre_demande(
+        approval.requested_by, user, approval.company,
+        f'approval#{approval.pk}')
 
 
 def decider_approval(approval, *, approve, user):

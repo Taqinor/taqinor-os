@@ -85,6 +85,11 @@ def _approbations_automatisation(company):
         'rule', 'requested_by')
 
 
+def _demandes_libres(company):
+    from apps.automation import selectors as automation_selectors
+    return automation_selectors.demandes_libres_en_attente(company)
+
+
 def _demandes_ged(company):
     from apps.ged import selectors as ged_selectors
     return ged_selectors.demandes_approbation_en_attente(company)
@@ -99,6 +104,7 @@ def _demandes_achat(company):
 #: source -> lecture de ses demandes en attente (bornée à la société).
 _LECTURES = {
     'automation': _approbations_automatisation,
+    'demande_libre': _demandes_libres,
     'ged': _demandes_ged,
     'installations': _demandes_achat,
     'workflow': etapes_actives,
@@ -135,6 +141,19 @@ def _droit_automation(approval, decideur):
     return _droit_palier(approval.requested_by_id, decideur)
 
 
+def _droit_demande_libre(req, decideur):
+    """``automation.services.decide_request`` : le palier (celui du type
+    quand il est réservé aux administrateurs), jamais sa propre demande, et
+    une seule décision par personne."""
+    from apps.automation import services as automation_services
+
+    droit = _droit_palier(req.demandeur_id, decideur)
+    if not droit.peut:
+        return droit
+    obstacle = automation_services.obstacle_demande(req, decideur.user)
+    return _OUI if obstacle is None else Droit(False, str(obstacle))
+
+
 def _droit_workflow(step, decideur):
     return _droit_palier(step.instance.demandeur_id, decideur)
 
@@ -166,6 +185,7 @@ def _droit_installations(da, decideur):
 
 _DROITS = {
     'automation': _droit_automation,
+    'demande_libre': _droit_demande_libre,
     'ged': _droit_ged,
     'installations': _droit_installations,
     'workflow': _droit_workflow,

@@ -30,6 +30,18 @@ def approvals_en_attente(company):
             .order_by('date_creation', 'id'))
 
 
+def demandes_libres_en_attente(company):
+    """L5 (H6) — demandes d'approbation libres (note de frais, achat, congé…)
+    EN ATTENTE d'une société, avec les décisions déjà prises de chacune. Une
+    demande renvoyée pour complément n'y est plus. Lecture seule."""
+    from .models import ApprovalRequest
+    return (ApprovalRequest.objects
+            .filter(company=company, status=ApprovalRequest.Status.PENDING)
+            .select_related('request_type', 'demandeur')
+            .prefetch_related('decisions')
+            .order_by('date_creation', 'id'))
+
+
 def closed_rule_catalogue():
     """XPLT18 — catalogue FERMÉ des déclencheurs/actions/champs-date valides
     pour une ``AutomationRule``, exposé aux AUTRES apps (ex. ``apps.agent``,

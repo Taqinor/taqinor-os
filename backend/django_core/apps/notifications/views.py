@@ -869,8 +869,8 @@ def attention_summary(request):
     """VX207 — décompte canonique UNIQUE des approbations décidables pour l'utilisateur courant.
 
     Lu par ``useApprobationsCount`` (badge de la barre, en-tête « Ma file », cloche) : le nombre de
-    lignes décidables de la boîte (``reporting.approbations_droits``, jamais recompté ici). ASUP64 (D-ASUP-7 = retirer) —
-    ``actions_dues``/``en_retard``/``aujourdhui``/``mentions_non_lues`` retirés : aucun lecteur ; « Ma file »
+    lignes décidables de la boîte (``reporting.approbations_droits``, jamais recompté ici).
+    ASUP64 (D-ASUP-7 = retirer) — ``actions_dues``/``en_retard``/``aujourdhui``/``mentions_non_lues`` retirés : aucun lecteur ; « Ma file »
     (``records.views.ActivityViewSet.ma_file``) compte déjà les paniers d'à-faire à l'écran."""
     nb_approbations = 0
     company = request.user.company if request.user.company_id else None

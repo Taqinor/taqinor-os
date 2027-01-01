@@ -7,6 +7,9 @@ attente » existantes :
   * ``automation.AutomationApproval`` (status pending) — via
     ``apps.automation.selectors.approvals_en_attente`` +
     ``apps.automation.services.decider_approval`` ;
+  * ``automation.ApprovalRequest`` (demande libre, status pending) — via
+    ``apps.automation.selectors.demandes_libres_en_attente`` +
+    ``apps.automation.services.decide_request`` ;
   * ``ged.DemandeApprobation`` (statut en_attente) — via
     ``apps.ged.selectors.demandes_approbation_en_attente`` +
     ``apps.ged.services.avancer_chaine_approbation_ged``/``reject_demande`` ;
@@ -26,6 +29,7 @@ EXCLUSIVEMENT via leurs services. Jamais d'import de ``models``/``views``
 d'une autre app (contrat import-linter). ``core`` est fondation, importable
 directement (``core.workflow``)."""
 import datetime
+from decimal import Decimal, InvalidOperation
 from functools import partial
 
 from django.core.exceptions import PermissionDenied
@@ -80,6 +84,25 @@ def _ligne_automation(approval):
     }
 
 
+def _montant_demande(payload):
+    """Le montant écrit par le demandeur, ou ``None`` s'il n'y en a pas de
+    lisible (champ libre du formulaire)."""
+    try:
+        montant = Decimal(str((payload or {}).get('montant')))
+    except InvalidOperation:
+        return None
+    return montant if montant.is_finite() else None
+
+
+def _ligne_demande_libre(req):
+    return {
+        'id': req.id,
+        'libelle': req.request_type.nom,
+        'cree_le': req.date_creation,
+        'montant': _montant_demande(req.payload),
+    }
+
+
 def _ligne_ged(demande):
     return {
         'id': demande.id,
@@ -117,6 +140,7 @@ def _ligne_workflow(step):
 
 _LIGNES = {
     'automation': _ligne_automation,
+    'demande_libre': _ligne_demande_libre,
     'ged': _ligne_ged,
     'installations': _ligne_installations,
     'workflow': _ligne_workflow,
@@ -168,6 +192,8 @@ def _lignes_a_decider(user, sources, voit_tout):
             'motif_blocage': droit.motif,
             'ma_demande': decideur.est(getattr(demandeur, 'pk', None)),
             'au_nom_de': None,
+            # Seule une demande libre peut être renvoyée à son demandeur.
+            'complement_possible': source == 'demande_libre' and droit.peut,
         })
     return lignes
 
@@ -337,8 +363,8 @@ def approbations_en_attente(request):
     demande qu'il ne peut pas décider porte ``peut_decider: false`` et la
     phrase ``motif_blocage``. Filtres :
       - ``?vue=a_decider`` — la seule vue servie (défaut).
-      - ``?source=`` — une seule source (``automation``/``ged``/
-        ``installations``/``workflow``).
+      - ``?source=`` — une seule source (``automation``/
+        ``demande_libre``/``ged``/``installations``/``workflow``).
       - ``?categorie=`` — ZCTR9, alias de ``source`` (la seule facette de
         catégorie homogène à travers les sources aujourd'hui).
       - ``?priorite=`` — ZCTR9, ne retient que les items portant cette
@@ -437,6 +463,16 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                 return 404, {'detail': 'Introuvable.'}
             automation_services.decider_approval(
                 approval, approve=approve, user=user)
+
+        elif source == 'demande_libre':
+            from apps.automation import selectors as automation_selectors
+            from apps.automation import services as automation_services
+            req = (automation_selectors.demandes_libres_en_attente(company)
+                   .filter(id=obj_id).first())
+            if req is None:
+                return 404, {'detail': 'Introuvable.'}
+            automation_services.decide_request(
+                req, decider=user, approve=approve, note=motif)
 
         elif source == 'ged':
             from apps.ged import selectors as ged_selectors
