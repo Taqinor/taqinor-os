@@ -266,20 +266,23 @@ def _ligne_devis(devis):
     }
 
 
-def devis_cherches(qs, company_id, *, statut='', depuis=None, jusqu_a=None,
+def devis_cherches(qs, company, *, statut='', depuis=None, jusqu_a=None,
                    q='', limite=DEVIS_LIMITE_DEFAUT):
     """Les devis de ``qs`` — le queryset DÉJÀ borné par ``DevisViewSet.
     get_queryset()`` (société + visibilité du rôle + règle du responsable de
     lead : exactement les lignes de l'écran) — qui répondent aux filtres ; les
     plus récents d'abord. ``{total, limite, lignes}`` (contrat
-    ``assistant_devis_liste.json``). Jamais de prix d'achat ni de marge."""
+    ``assistant_devis_liste.json``). Jamais de prix d'achat ni de marge.
+    ADNV34 — statut EFFECTIF et versions remplacées : le filtre de l'écran."""
+    from .selectors_listes import filtrer_liste_devis
+
     limite = max(1, min(int(limite or DEVIS_LIMITE_DEFAUT), DEVIS_LIMITE_MAX))
     qs = qs.prefetch_related(None)
-    if statut:
-        qs = qs.filter(statut=statut)
+    qs = filtrer_liste_devis(qs, company, statut_effectif=statut or None,
+                             actifs=True, recherche=bool(q))
     qs = _devis_de_la_periode(qs, statut, depuis, jusqu_a)
     if q:
-        qs = _devis_du_texte(qs, company_id, q)
+        qs = _devis_du_texte(qs, company.pk, q)
     total = qs.count()
     page = (qs.select_related('client')
             .prefetch_related('lignes', 'lignes__produit')

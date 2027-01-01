@@ -524,7 +524,7 @@ class DevisAssistantActionsMixin:
         ``contract_samples/assistant_devis_liste.json``."""
         lus = _lire_liste_devis(request)
         return Response(SA.devis_cherches(
-            self.get_queryset(), request.user.company_id, statut=lus['statut'],
+            self.get_queryset(), request.user.company, statut=lus['statut'],
             depuis=lus['depuis'], jusqu_a=lus['jusqu_a'], q=lus['q'],
             limite=lus['limite']))
 

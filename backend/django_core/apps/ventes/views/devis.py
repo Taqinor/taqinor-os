@@ -374,6 +374,10 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # ?statut= (consolidation de factures : devis ACCEPTÉS) était publié
         # mais ignoré — la liste rendait tous les statuts.
         statut = choix_requete(self.request, 'statut', Devis.Statut.values)
+        # ADNV34 — la liste de l'assistant filtre elle-même le statut EFFECTIF
+        # (``devis_cherches``) : le statut RANGÉ écartait les expirés.
+        if self.action == 'assistant_liste':
+            return qs
         return qs.filter(statut=statut) if statut else qs
 
     def get_serializer_class(self):
