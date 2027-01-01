@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from 'vitest'
 import { renderLeadWorkspace, echecReseauAutosaveVille } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
-import { screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import LeadWorkspace from './LeadWorkspace'
+import fieldLabels from './fieldLabels'
 
 /* RÈGLE FONDATEUR 08/09/2026 — « all the errors should point at the field
    creating this error and even say what is exactly the error so it is easy
@@ -105,7 +106,8 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     await waitFor(() => expect(crmApi.updateLead).toHaveBeenCalledTimes(2))
   })
 
-  it('plusieurs champs en erreur : le message porte la 1re erreur + « (+ N autre(s)) »', async () => {
+  // L5F-238 — tous les champs faux sont nommés, et chacun mène à son champ.
+  it('deux champs faux : deux noms, le nombre exact, texte entier ; un clic met le curseur dans le champ', async () => {
     crmApi.updateLead.mockRejectedValueOnce({
       response: {
         status: 400,
@@ -118,11 +120,15 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     renderEdit()
     await settled()
     await saisirVilleEtLaisserPartir('Agadir')
-    const chip = await waitFor(
-      () => screen.getByRole('button', { name: /Puissance totale climatisation/ }),
-      { timeout: 3000 },
-    )
-    expect(chip).toHaveTextContent('(+ 1 autre)')
+    const titre = await screen.findByText('2 champs à corriger')
+    const bandeau = titre.closest('[role="alert"]')
+    const liens = within(bandeau).getAllByRole('button')
+    expect(liens).toHaveLength(2)
+    expect(liens[0]).toHaveTextContent("Puissance totale climatisation (kW) » : Assurez-vous qu'il n'y a pas plus de 3 chiffres avant la virgule.")
+    expect(liens[1]).toHaveTextContent('Valeur trop grande.')
+
+    fireEvent.click(liens[1])
+    await waitFor(() => expect(document.activeElement?.id).toBe(fieldLabels.equip_ve_km_semaine.inputId))
   })
 
   it('un échec SANS champ exploitable (réseau) garde le chip générique historique « Non enregistré — Réessayer »', async () => {
