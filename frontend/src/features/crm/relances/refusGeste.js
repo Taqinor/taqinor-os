@@ -65,10 +65,10 @@ export function nommerRefus(champ, message) {
  *  signale au même endroit que la date, sous son propre nom. */
 export function nommerErreurs(erreurs, libelleDate) {
   if (!erreurs) return erreurs
-  const champs = { ...CHAMPS_REFUSES, rappel_le: libelleDate, rappel_heure: 'Heure' }
+  const champs = { ...CHAMPS_REFUSES, rappel_le: libelleDate, rappel_heure: 'Heure', due_at: libelleDate }
   const nommees = Object.fromEntries(Object.entries(erreurs).map(([cle, message]) => (
     [cle, champs[cle] && message ? nommerRefus(champs[cle], message) : message])))
-  const date = [nommees.rappel_le, nommees.rappel_heure].filter(Boolean)
+  const date = [...new Set([nommees.rappel_le, nommees.rappel_heure, nommees.due_at].filter(Boolean))]
   if (date.length) nommees.rappel_le = date.join(' ')
   return nommees
 }
@@ -94,7 +94,7 @@ export function repartirRefus(erreurs, panneau, reponse) {
   const places = {}
   const general = []
   for (const [cle, message] of Object.entries(erreurs ?? {})) {
-    if (cle === 'rappel_heure') continue // déjà joint à la date
+    if (cle === 'rappel_heure' || cle === 'due_at') continue // déjà joint à la date
     const textes = [message].flat().filter((m) => typeof m === 'string' && m)
     const place = EMPLACEMENTS[cle]
     if (!textes.length) continue

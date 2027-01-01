@@ -1239,6 +1239,34 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     ouvrir.mockRestore()
   })
 
+  // E1, N7 — les jours viennent de la racine de la réponse ; la date dite est celle que le serveur rend.
+  const reporterDemain = async (reponse) => {
+    const date = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
+    const plage = { debut: '00:00', fin: '23:59', pause: null }
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({ data: { ...DONNEES, results: [ligneE1], jours_ouvres: [{ date, appel: plage, message: plage }] } })
+    crmApi.reporterRelanceEtape.mockImplementationOnce(reponse)
+    mount()
+    await ouvrirLaFile()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    const p = within(await screen.findByTestId('panneau-reporter'))
+    fireEvent.click(within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button')[0])
+    await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalled())
+  }
+  const ligneE1 = { ...ETAPES[0], id: 951, statut: 'a_faire', due_date: casaISO(new Date()), overdue: false }
+
+  it('E1 « Reporter » : « Dernier geste » dit la date rendue par le serveur, pas celle qui a été choisie', async () => {
+    await reporterDemain(() => Promise.resolve({ data: { ...ligneE1, due_date: '2099-01-05', due_at: '2099-01-05T09:00:00Z' } }))
+    expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent(/lundi 5/)
+  })
+
+  it('E1 un report refusé (409 sur `due_at`) se lit une fois sous le champ, le panneau reste ouvert', async () => {
+    const dit = 'Le dimanche est fermé : choisissez un jour travaillé.'
+    await reporterDemain(() => Promise.reject({ response: { status: 409, data: { erreurs: { rappel_le: dit, due_at: dit } } } }))
+    expect(await screen.findByTestId('refus-report')).toHaveTextContent(`« Reporter au » : ${dit}`)
+    expect(screen.getByTestId('refus-report').textContent.split(dit)).toHaveLength(2)
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+  })
+
   it('« Annuler » sur une étape faite aujourd\'hui', async () => {
     await ouvrirSuivi()
     fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
