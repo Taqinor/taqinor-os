@@ -689,6 +689,23 @@ describe('SuiviClient — ACHT1406 / ACHT1903, nouvelles, photos relues et garan
     expect(container.textContent).not.toMatch(/\bDH\b|MAD|€|prix|marge|montant/i)
   })
 
+  it('PT-14 — dossier réseau après la pose : déposé le, réponse de qui, accepté le ; rien sans dossier', () => {
+    const DOSSIER = exempleContrat('installations', 'chantier_suivi_client', 'exemple_dossier_reseau')
+    const ligne = (d) => {
+      cleanup()
+      const { container } = render(<SuiviClient suivi={{ ...SUIVI, dossier_reseau: d }} />)
+      return container.querySelector('.ch-suivi__dossier')
+    }
+    expect(ligne(DOSSIER)).toHaveTextContent(
+      "Dossier réseau (loi 82-21) : déposé le lundi 28 décembre. En attente de la réponse de l'organisme (ONEE).")
+    expect(ligne({ ...DOSSIER, depose_le: null, organisme: null })).toHaveTextContent(
+      "déposé. En attente de la réponse de l'organisme.")
+    expect(ligne({ ...DOSSIER, etat: 'complement' })).toHaveTextContent('Un complément est demandé (ONEE).')
+    expect(ligne({ ...DOSSIER, etat: 'accepte', accepte_le: '2026-12-30' })).toHaveTextContent(
+      'accepté le mercredi 30 décembre (ONEE), déposé le lundi 28 décembre.')
+    expect(ligne(null)).toBeNull()
+  })
+
   it('ACHT1903 — une photo relue par le bureau paraît en vignette, par son lien à jeton', () => {
     render(<SuiviClient suivi={{ ...SUIVI, nouvelles: NOUVELLES }} />)
     const lien = screen.getByRole('link', { name: /^Voir la photo du samedi 5\sdécembre$/ })

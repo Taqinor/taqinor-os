@@ -235,6 +235,15 @@
   font-weight: 600;
 }
 
+/* PT-14 — le dossier réseau, sous les étapes */
+.chantiers-v2 .ch-suivi__carte > .ch-suivi__dossier {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--ch-filet);
+  color: var(--ch-texte-2);
+}
+.chantiers-v2 .ch-suivi__dossier > strong { font-weight: 600; color: var(--ch-texte-1); }
+
 /* Dernières nouvelles (ACHT1406, ACHT1903) : date, phrase, vignettes de 44 px */
 .chantiers-v2 .ch-suivi__nouvelles {
   display: flex;

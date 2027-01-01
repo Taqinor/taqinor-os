@@ -788,6 +788,26 @@ class SuiviClientTests(TestCase):
         self.assertEqual(alerter_poses_depassees(), 0)
         self.assertEqual(taches.count(), 1)
 
+    def test_pt14_dossier_apres_la_pose_depose_le_aupres_de_qui_accepte_le(self):
+        def servi(**champs):
+            Installation.objects.filter(pk=self.inst.pk).update(**champs)
+            return self._public().json()['suivi_client']['dossier_reseau']
+
+        depose = {'dossier_statut': Installation.DossierStatut.DEPOSE, 'dossier_reference': 'REF-SECRETE',
+                  'dossier_operateur': 'ONEE', 'dossier_date_depot': date(2026, 12, 28)}
+        self.assertIsNone(servi(**depose))  # la pose n'est pas faite
+        lu = servi(statut=Installation.Statut.INSTALLE)
+        self.assertEqual(lu, CONTRAT['exemple_dossier_reseau'])
+        self.assertNotIn('REF-SECRETE', self._public().content.decode())
+        # Rien d'inventé quand rien n'est saisi.
+        self.assertEqual(servi(dossier_operateur=' ', dossier_date_depot=None),
+                         {'etat': 'depose', 'depose_le': None, 'organisme': None, 'accepte_le': None})
+        lu = servi(dossier_statut=Installation.DossierStatut.APPROUVE,
+                   dossier_date_approbation=date(2026, 12, 30))
+        self.assertEqual((lu['etat'], lu['accepte_le']), ('accepte', '2026-12-30'))
+        for vide in (Installation.DossierStatut.A_DEPOSER, Installation.DossierStatut.NON_CONCERNE):
+            self.assertIsNone(servi(dossier_statut=vide))
+
     def test_jamais_une_arrivee_prevue_dans_le_passe(self):
         """Pose datée d'hier (lien encore servi) : ``a_venir`` faux, aucune
         fenêtre d'arrivée, ni dans ``pose`` ni à la racine publique."""

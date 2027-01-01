@@ -57,7 +57,7 @@ LIBELLE_DEVIS = 'Devis accepté'
 
 CLES = ('societe', 'client_nom', 'salutation_client', 'etape_courante', 'etapes',
         'pose', 'prochain_passage', 'equipe', 'nouvelles', 'garanties', 'documents',
-        'conseiller')
+        'conseiller', 'dossier_reseau')
 
 #: ACHT1520 — un passage d'étape dit au client (« Dernières nouvelles »).
 NOUVELLE_D_ETAPE = {
@@ -492,6 +492,7 @@ def suivi_client(installation):
     """Le suivi du chantier tel que le client le voit (liste blanche ``CLES``)."""
     from .alerte_pose_depassee import raison_au_client
     from .confirmation_pose import confirmation_client
+    from .dossier_reseau import dossier_du_client
     from .photos_client import nouvelles_du_chantier
     from .selectors_recette import pv_reception_signe
 
@@ -540,5 +541,6 @@ def suivi_client(installation):
         'garanties': garanties(installation),
         'documents': _comptes_rendus(installation),
         'conseiller': _conseiller(installation),
+        'dossier_reseau': dossier_du_client(installation),  # PT-14
     }
     return {cle: data[cle] for cle in CLES}

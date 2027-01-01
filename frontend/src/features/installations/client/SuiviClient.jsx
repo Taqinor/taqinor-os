@@ -206,6 +206,22 @@ function ligneGaranties(garanties) {
   return morceaux.length > 0 ? morceaux.join(' · ') : null
 }
 
+/* PT-14 — le dossier de la loi 82-21 après la pose : ce que le serveur sait, rien de
+   plus (ni date d'accord promise, ni organisme deviné). */
+function ligneDossier(d) {
+  if (!['depose', 'complement', 'accepte'].includes(d?.etat)) return null
+  const depose = dateLongue(d.depose_le)
+  const accepte = dateLongue(d.accepte_le)
+  const chez = d.organisme ? ` (${d.organisme})` : ''
+  const depot = depose ? `déposé le ${depose}` : 'déposé'
+  if (d.etat === 'accepte') {
+    return `${accepte ? `accepté le ${accepte}` : 'accepté'}${chez}${depose ? `, ${depot}` : ''}.`
+  }
+  return d.etat === 'complement'
+    ? `${depot}. Un complément est demandé${chez}.`
+    : `${depot}. En attente de la réponse de l'organisme${chez}.`
+}
+
 /* ACHT1902 — la réponse du client à sa date de pose. États servis :
    a_confirmer / confirmee / autre_date_proposee (rien à confirmer = `null`, le
    bloc n'existe pas). Le serveur écrit tout : la confirmation, ou la tâche du
@@ -419,6 +435,7 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
   const documents = Array.isArray(s.documents) ? s.documents : []
   const nouvelles = lignesNouvelles(servies)
   const garanties = ligneGaranties(s.garanties)
+  const dossier = ligneDossier(s.dossier_reseau)
   const idx = etapes.findIndex((e) => e.etat === 'en_cours')
   // PC3-05 — une seule clé : l'étape marquée « Vous êtes ici », à défaut le rang servi.
   const rang = idx >= 0 ? idx + 1 : Number.isInteger(s.etape_courante) ? s.etape_courante : null
@@ -535,6 +552,11 @@ export default function SuiviClient({ suivi, niveauTitre = 1, children = null, a
             )
           })}
         </ol>
+        {dossier && (
+          <p className="ch-suivi__dossier">
+            <strong>Dossier réseau (loi{NB}82-21)</strong>{NB}: {dossier}
+          </p>
+        )}
       </section>
 
       {children}
