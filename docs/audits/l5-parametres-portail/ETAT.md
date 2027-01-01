@@ -19,6 +19,14 @@
   revenir »), une seule PR à la fois pour toute la campagne.
 - **Restes du lot Rôles 1 non faits dans #1828** : TR-06 (confier les dossiers avant de couper, grande tâche), TR-07
   (clé d'accès d'un compte désactivé), TR-08 (= ATCH64, plan des Tâches), TR-11 (rôle à deux droits, lectures annexes).
+- **Sessions cloud au travail (01/01, soir ; Reda : « keep building other tasks most of cloud sessions are doing
+  nothing »)** : les six sessions « L5 research — <module> » ont reçu chacune un lot de construction, brief commun
+  `lots/BRIEF-CLOUD.md`, AUCUNE PR (le poste plie). Branches attendues : `l5-pp/portail-lot1` (PT-01 à 04, 18, 20, 21,
+  22), `l5-pp/documents-lot1` (DT-02, 04 à 10), `l5-pp/parametres-lot1` (TP-01 à 16), `l5-pp/notifications-lot1`
+  (NT-01 à 10), `l5-pp/taches-lot1` (ATCH64 puis 10 tâches du lot 1), `l5-pp/roles-lot2` (TR-12 à 22, 78, 79, 07, 11 ;
+  base `l5-pp/roles-lot1`). Rapport de chacune : `lots/rapports/<branche>.md` sur SA branche. Elles ne préviennent pas :
+  regarder par `git fetch` + `git branch -r | grep l5-pp/`. Ordre de pliage en PR, une à la fois : #1828, puis
+  roles-lot2, puis portail, puis les autres ; critique finale avant chaque merge.
 - La ligne plus bas sur `origin/claude/brave-goldberg-bgiwb2` est périmée : cette branche n'appartient pas à la campagne.
 
 
