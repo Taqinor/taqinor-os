@@ -302,7 +302,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fragment attendu | Fichier | Fois | Lu par |
 |---|---|---|---|---|
-| `opacity-50` | `'opacity-50'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
+| `border-dashed` | `'border-dashed'` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `ring-2` | `'ring-2 ` | `features/crm/relances/controle/ListesControle.jsx` | 1 | `pages/ControleSuiviPanel.test.jsx` |
 | `is-invalid` | `is-invalid` | `features/crm/relances/PanneauFait.jsx` | 5 | `relances/RelanceEtapeRow.test.jsx` |
 | `overflow-x-auto` | `"overflow-x-auto"` | `features/crm/relances/MesureCadence.jsx` | 2 | `pages/RelancesSuiviPage.test.jsx` |

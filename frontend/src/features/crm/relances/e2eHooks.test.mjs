@@ -210,7 +210,7 @@ export const ALL_HOOKS = [
   'data-niveau',
   'data-etat',
   'data-serie',
-  'opacity-50',
+  'border-dashed',
   'ring-2',
   'is-invalid',
   'overflow-x-auto',
