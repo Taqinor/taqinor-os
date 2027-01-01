@@ -727,3 +727,20 @@ class JetonRefuseAvantLaRegleTests(TestCase):
                        '/api/django/stock/emplacements/'):
             with self.subTest(chemin=chemin):
                 self.assertIn(api.get(chemin).status_code, (401, 403, 404))
+
+
+class VueSansSerialiseurTests(DroitsDuMagasinBase):
+    """Une vue du routeur sans ``get_serializer`` (annuaire des sous-traitants)
+    répond à OPTIONS : la règle ne lui en prête pas un (fuzz de la file, 01/01/2027)."""
+
+    def test_options_ne_rend_pas_500(self):
+        from apps.installations.views.soustraitant import SousTraitantViewSet
+        from apps.stock.chantiers_tus import vue_qui_tait
+        from apps.stock.views import ProduitViewSet
+        self.assertFalse(hasattr(vue_qui_tait(SousTraitantViewSet), 'get_serializer'))
+        self.assertTrue(hasattr(vue_qui_tait(ProduitViewSet), 'get_serializer'))
+        api = APIClient(raise_request_exception=False)
+        api.force_authenticate(self._compte('directeur', 'Administrateur'))
+        for chemin in ('/api/django/installations/sous-traitants/', '/api/django/stock/produits/'):
+            with self.subTest(chemin=chemin):
+                self.assertEqual(api.options(chemin, {'raison_sociale': '0'}, format='json').status_code, 200)

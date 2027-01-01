@@ -59,6 +59,9 @@ fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, 
 - Premier passage en file refusé le 01/01/2027 par le fuzz de l'API : la règle lisait le compte à la sortie de la vue ; sur une demande déjà refusée
   avant l'authentification (suffixe de format inconnu, `…/0.5/`), un jeton refusé rendait une erreur 500 sur toutes les routes du routeur. Corrigé dans
   `chantiers_tus.py` (la réponse déjà décidée est rendue telle quelle) ; tenu par `JetonRefuseAvantLaRegleTests`, rouge avant, vert après.
+- Deuxième passage refusé le 01/01/2027, même contrôle, deux constats : `OPTIONS` sur l'annuaire des sous-traitants rendait 500, la règle prêtant
+  `get_serializer` à une vue qui n'en a pas. Corrigé : `get_object` et `get_serializer` ne sont posés que sur une vue qui les a déjà ; tenu par
+  `VueSansSerialiseurTests` (non joué rouge avant la correction : la preuve du rouge est le constat de la file).
 - Sur ce poste, les copies parallèles de la base de test (`test_erp_db_1` à `_4`) étaient périmées : supprimées puis reconstruites par le harnais.
 
 ## Décisions prises sans question à Reda (D11 à D39)

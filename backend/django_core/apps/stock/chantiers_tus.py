@@ -96,8 +96,17 @@ class ChantiersDesAutresTus:
         leve = getattr(self, 'lit_tous_les_chantiers', None)
         return bool(getattr(user, 'company_id', None)) and not gere_le_magasin(user) and not (leve and leve(user))
 
-    def get_object(self):
-        self._objet = super().get_object()
+    def __init_subclass__(cls, **kwargs):
+        """``get_object`` et ``get_serializer`` ne sont posés que sur une vue qui les
+        a déjà : en donner un à une vue qui n'en a pas ferait chercher à DRF
+        (réponse à OPTIONS) un sérialiseur qui n'existe pas."""
+        super().__init_subclass__(**kwargs)
+        for nom in ('get_object', 'get_serializer'):
+            if nom not in cls.__dict__ and hasattr(super(ChantiersDesAutresTus, cls), nom):
+                setattr(cls, nom, getattr(ChantiersDesAutresTus, f'_tus_{nom}'))
+
+    def _tus_get_object(self):
+        self._objet = super(ChantiersDesAutresTus, self).get_object()
         return self._objet
 
     def _fichier_d_un_autre(self, user):
@@ -121,18 +130,18 @@ class ChantiersDesAutresTus:
                 response = Response({'detail': 'Introuvable.'}, status=status.HTTP_404_NOT_FOUND)
         return super().finalize_response(request, response, *args, **kwargs)
 
-    def get_serializer(self, *args, **kwargs):
+    def _tus_get_serializer(self, *args, **kwargs):
         """Une valeur tue renvoyée telle quelle est remplacée par la vraie :
         modifier une ligne n'efface pas ce que le lecteur n'a pas pu lire."""
         user, corps = self.request.user, kwargs.get('data')
         instance = args[0] if args else kwargs.get('instance')
         if instance is not None and isinstance(corps, dict) and self._tait(user):
-            reel = dict(super().get_serializer(instance).data)
+            reel = dict(super(ChantiersDesAutresTus, self).get_serializer(instance).data)
             tu = taire(user.company, user, reel)
             kwargs['data'] = {
                 champ: reel[champ] if champ in reel and tu[champ] != reel[champ] and valeur == tu[champ] else valeur
                 for champ, valeur in corps.items()}
-        return super().get_serializer(*args, **kwargs)
+        return super(ChantiersDesAutresTus, self).get_serializer(*args, **kwargs)
 
 
 @lru_cache(maxsize=None)
