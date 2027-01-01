@@ -11,7 +11,7 @@ from . import schema_docs as sd
 from .models import SavedView
 from .params_requete import (
     CORPS_REORDER_VUE, corps_objet, liste_ids, refus_page_reorder, texte_param)
-from .serializers import SavedViewSerializer
+from .serializers_referentiels import SavedViewSerializer
 
 
 # ── LB48 — Vues enregistrées par compte ────────────────────────────────────

@@ -21,7 +21,7 @@ from core.parseurs import ChoixDocumente
 from core.viewsets import CompanyScopedModelViewSet
 from authentication.scoping import scope_queryset
 from .models import Appointment, Lead, RelanceEtape
-from .serializers import AppointmentSerializer
+from .serializers_journal import AppointmentSerializer
 from .exemple_prise_en_main import GESTE_REFUSE
 from .actions_crud import READ_ACTIONS
 from .cadence_messages import (

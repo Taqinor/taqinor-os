@@ -340,12 +340,62 @@ class TestScoreReasons(TestCase):
         self.assertEqual(reasons[0]['points'], 20)
 
     def test_reasons_are_pure_exposition_of_components(self):
-        """La somme des points bornée à 100 == compute_score : aucune
-        pondération différente n'est introduite."""
+        """La somme des points == compute_score : aucune pondération
+        différente n'est introduite."""
         from apps.crm.scoring import score_reasons
         lead = _make_lead(facture_hiver=3000, canal='site_web')
         total = sum(r['points'] for r in score_reasons(lead))
-        self.assertEqual(min(total, 100), compute_score(lead))
+        self.assertEqual(total, compute_score(lead))
+
+    def test_le_detail_somme_toujours_au_score_affiche(self):
+        """L'écran montrait « 69/100 » et un détail qui faisait 57 : les
+        signaux de comportement, le bornage 0–100 et l'écart avec un score
+        enregistré plus tôt ont chacun leur ligne."""
+        from unittest.mock import patch
+
+        from apps.crm import signaux
+        from apps.crm.scoring import (
+            _FACTEUR_LABELS, _W_COMPORTEMENT, score_reasons)
+
+        tous = dict.fromkeys(_W_COMPORTEMENT, True)
+        riche = dict(facture_hiver=10000, canal='reference',
+                     type_installation='industriel')
+        profils = {
+            'vide': ({}, {}, None),
+            'comportement': (dict(facture_hiver=3000), tous, None),
+            'un seul signal': ({}, {'client_joint': True}, None),
+            'au-dessus de 100': (dict(riche, score_ajustement=90), tous, None),
+            'sous 0': (dict(score_ajustement=-90), {}, None),
+            'enregistré plus haut': (riche, tous, 99),
+            'enregistré plus bas': (riche, tous, 3),
+        }
+        for nom, (champs, faits, affiche) in profils.items():
+            with self.subTest(profil=nom), patch.object(
+                    signaux, 'signaux_comportement', return_value=faits):
+                lead = _make_lead(**champs)
+                lead.score = affiche
+                raisons = score_reasons(lead)
+                attendu = compute_score(lead) if affiche is None else affiche
+                self.assertEqual(sum(r['points'] for r in raisons), attendu)
+                facteurs = [r['facteur'] for r in raisons]
+                self.assertEqual(len(facteurs), len(set(facteurs)))
+                self.assertTrue({c for c, v in faits.items() if v}
+                                <= set(facteurs))
+                self.assertNotIn(0, [r['points'] for r in raisons])
+        self.assertLessEqual(set(_W_COMPORTEMENT), set(_FACTEUR_LABELS))
+
+    def test_le_detail_servi_somme_au_score_servi(self):
+        """Par le sérialiseur : le score est la colonne enregistrée."""
+        from apps.crm.serializers_lead import LeadSerializer
+
+        for enregistre in (None, 0, 42, 100):
+            with self.subTest(enregistre=enregistre):
+                lead = _make_lead(facture_hiver=3000, canal='site_web')
+                lead.score = enregistre
+                s = LeadSerializer()
+                self.assertEqual(
+                    sum(r['points'] for r in s.get_score_reasons(lead)),
+                    s.get_score(lead))
 
     def test_empty_lead_has_some_reasons_or_none(self):
         """Un lead quasi vide n'expose que ses facteurs positifs (recency)."""

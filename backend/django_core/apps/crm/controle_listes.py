@@ -55,10 +55,27 @@ def mises_au_froid(company, portee_ids, today):
     return [(note.lead.owner_id, {
         'lead': note.lead_id,
         'lead_nom': nom_affichable_lead(note.lead),
+        'lead_stage': note.lead.stage,
         'owner_nom': nom_affichable_responsable(note.lead.owner),
         'date': note.created_at.astimezone(horaires.CASABLANCA).date().isoformat(),
         'raison': raison_froid_servie(note.new_value),
     }) for note in dernieres.values()]
+
+
+def passages_au_froid_avant(company, portee_ids, owner, today):
+    """Combien de fiches, encore au Froid, y sont passées pendant les
+    ``MISES_AU_FROID_JOURS`` jours juste AVANT la liste ``mises_au_froid`` :
+    même règle, même longueur. UN COUNT."""
+    fin = datetime.datetime.combine(
+        today - datetime.timedelta(days=MISES_AU_FROID_JOURS - 1),
+        datetime.time(0, 0), tzinfo=horaires.CASABLANCA)
+    notes = LeadActivity.objects.filter(
+        company=company, field=CHAMP_MISE_AU_FROID, lead_id__in=portee_ids,
+        lead__stage=stages.COLD, created_at__lt=fin,
+        created_at__gte=fin - datetime.timedelta(days=MISES_AU_FROID_JOURS))
+    if owner is not None:
+        notes = notes.filter(lead__owner_id=owner)
+    return notes.values('lead_id').distinct().count()
 
 
 def _ranges_avec_raison(company):
@@ -124,6 +141,7 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
         lignes.append((lead.owner_id, {
             'lead': lead.pk,
             'lead_nom': nom_affichable_lead(lead),
+            'lead_stage': lead.stage,
             'owner_nom': nom_affichable_responsable(lead.owner),
             'stage': lead.stage,
             'derniere_etape_le': jour.isoformat() if jour else None,
@@ -133,6 +151,18 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
                                    -(paire[1]['depuis_jours'] or 0),
                                    paire[1]['lead']))
     return lignes
+
+
+#: L5S-079 — sous ce nombre de cas, un pourcentage ne dit rien de sûr.
+CAS_MIN = 20
+
+
+def repere(cas, precedent):
+    """L5S-079 — ce qui permet de LIRE un pourcentage : ``cas`` (son
+    dénominateur), ``precedent`` (le même pourcentage sur la période de même
+    longueur juste avant, ``None`` sans étape jugée) et ``assez_de_cas``."""
+    return {'cas': cas, 'precedent': precedent,
+            'assez_de_cas': cas >= CAS_MIN}
 
 
 #: L5S-067 — les comptes disjoints de ``verdict.comptes`` (une étape, un sort).
@@ -169,6 +199,24 @@ def comptes(sorts):
     """``verdict.comptes`` : les six nombres, et leur somme ``total``."""
     nombres = {sort: len(ids) for sort, ids in sorts.items()}
     return {'total': sum(nombres.values()), **nombres}
+
+
+def periode_precedente(debut, debut_courant, sorts, contact, resultats, froids):
+    """Le repère de chaque nombre du contrôle : les MÊMES mesures sur la
+    période juste avant (autant de jours ouvrés), lues aujourd'hui (contrat,
+    ``notes.periode_precedente``). ``resultats`` = ``(depuis le début d'avant,
+    depuis le début courant)`` : leur différence est la période d'avant. Pur."""
+    depuis_avant, depuis_courant = resultats
+    return {
+        'du': debut.isoformat(),
+        'au': (debut_courant - datetime.timedelta(days=1)).isoformat(),
+        'comptes': comptes(sorts),
+        'premier_contact': {cle: contact[cle] for cle in (
+            'nouveaux', 'dans_le_delai', 'mediane_minutes')},
+        'resultats': {cle: nombre - depuis_courant[cle]
+                      for cle, nombre in depuis_avant.items()},
+        'mises_au_froid': froids,
+    }
 
 
 #: L5S-068 — les listes qu'on ouvre (``?liste=``) : celles des exceptions, puis

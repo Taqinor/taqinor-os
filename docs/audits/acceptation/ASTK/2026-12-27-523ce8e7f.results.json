@@ -1,0 +1,59 @@
+{
+ "sha": "523ce8e7f11a65a0abc5840e471364aa616f2827",
+ "date": "2026-12-27",
+ "groupe": "ASTK",
+ "verdict": "PASS",
+ "couvre": [
+  "ASTK348",
+  "ASTK350"
+ ],
+ "couvre_avec_ecart": [],
+ "etapes": [
+  {
+   "id": "R1-ASTK348-chantier-d-un-autre",
+   "taches": [
+    "ASTK348"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/qa-explorer/captures/2026-12-27/ACCEPTATION-ASTK-R1-ASTK348-chantier-d-un-autre.jpg",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Deux techniciens et un Magasinier : liste, ligne et écran d'un numéro au bureau et au téléphone ; le chantier de l'autre n'est ni nommé, ni lié, ni dans les réponses ; le sien est nommé, le Magasinier voit tout ; bon de pose d'un autre : 404."
+  },
+  {
+   "id": "R2-ASTK350-mouvements-au-telephone",
+   "taches": [
+    "ASTK350"
+   ],
+   "verdict": "PASS",
+   "base_verdict": null,
+   "corps": "PASS",
+   "trace": "docs/qa-explorer/captures/2026-12-27/ACCEPTATION-ASTK-R2-ASTK350-mouvements-au-telephone.jpg",
+   "oracles": {
+    "1": "PASS",
+    "2": "PASS",
+    "3": "PASS",
+    "4": "NA",
+    "5": "NA",
+    "6": "NA",
+    "7": "NA",
+    "8": "PASS",
+    "9": "NA",
+    "10": "NA"
+   },
+   "notes": "Journal en cartes à 390 px : chargement, retour, pose, annulation, nom très long ; bon de pose ouvert en PDF, refus dit, « Réessayer » après une panne, adresses de gestes redirigées, aucun prix ; bureau inchangé à l'écran."
+  }
+ ]
+}

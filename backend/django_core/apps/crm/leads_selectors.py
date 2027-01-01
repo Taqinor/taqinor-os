@@ -699,6 +699,8 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     ``fiches_masquees`` : les fiches que la vue « À traiter » ne montre pas —
     archivée, Froid, Signé, perdue ou « ne plus contacter » — chacune comptée
     UNE fois ; comme ``archives``, quel que soit ``archived``.
+    ``perdus_ou_opposes`` : ce que masque toute autre vue, parmi les leads de
+    ``total`` ; une fiche qui est les deux compte UNE fois.
     """
     from django.db.models import Count, Q
 
@@ -738,6 +740,7 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
             | Q(stage__in=(COLD, SIGNED)))),
         perdus=compte(Q(perdu=True)),
         opposes=compte(Q(ne_plus_contacter=True)),
+        perdus_ou_opposes=compte(Q(perdu=True) | Q(ne_plus_contacter=True)),
         sans_responsable=compte(Q(owner__isnull=True)),
         en_retard=compte(echus('overdue')),
         aujourdhui=compte(echus('today')),
@@ -748,7 +751,7 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
 
 def trier_par_urgence(leads, company, aujourd_hui=None):
     """L5F-311 — ``leads`` (le queryset de la liste, déjà annoté par
-    ``_annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
+    ``annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
     l'ordre que l'écran calcule (``frontend/src/pages/crm/leads/views/
     groupesUrgence.js``) : En retard, Aujourd'hui, Rien de prévu, Plus tard,
     puis les fiches hors « À traiter » (Froid, Signé, perdues, archivées).

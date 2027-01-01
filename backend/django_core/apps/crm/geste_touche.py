@@ -7,6 +7,7 @@ Les phrases de refus que d'autres lisent restent définies dans
 lisent par un import LOCAL, jamais au chargement (``cadence_views`` importe ce
 module).
 """
+import datetime
 import logging
 from typing import NamedTuple
 
@@ -634,6 +635,7 @@ def executer_reponse(etape, user, reponse, saisie):
                      r.REPONSE_DECISION_PROPRIETAIRE):
         etape = r.repondre_decision_a_plusieurs(etape, user, reponse, **mots)
     elif reponse == r.REPONSE_PERDU:
+        r.refuser_fiche_signee(etape.lead, 'la classer perdue')
         etape = r.repondre_perdu(etape, user, saisie.motif_perte, **mots)
     elif reponse == r.REPONSE_VISITE_ABANDONNEE:
         etape = r.repondre_visite_abandonnee(etape, user, **mots)
@@ -670,11 +672,11 @@ def controler_note_report(data):
     return note, None
 
 
-def controler_echeance(data):
+def controler_echeance(data, libelle='Reporter au'):
     """La date d'un report : ``{due_at}`` (ISO) ou ``{rappel_le,
     rappel_heure?}``. Rend ``(quand, champ, None)`` ou ``(None, champ,
     refus)`` — ``champ`` est celui du corps reçu. Une date déjà passée lève
-    ``ConflitEtat`` (409)."""
+    ``ConflitEtat`` (409). ``libelle`` : le champ tel que l'écran l'affiche."""
     brut = (data.get('due_at') or '').strip()
     champ = 'due_at' if brut else 'rappel_le'
     quand = None
@@ -696,7 +698,7 @@ def controler_echeance(data):
         quand, trop_ancien = instant_utc(quand)
         if trop_ancien:
             raise ConflitEtat({'erreurs': {champ: (
-                '« Reporter au » : cette date est déjà passée — '
+                f'« {libelle} » : cette date est déjà passée — '
                 'choisissez aujourd’hui ou une date à venir.')}})
     if quand is None:
         return None, champ, Refus(
@@ -707,10 +709,54 @@ def controler_echeance(data):
     # ENF11 (api-fuzz-full 24/10) — « pas dans le passé » dépend de
     # l'horloge du serveur, pas du corps (un date-heure ISO ancien est
     # conforme au schéma) : refus d'ÉTAT, 409, même corps ``erreurs``.
-    refus = _refus_date_passee(quand, 'Reporter au')
+    refus = _refus_date_passee(quand, libelle)
     if refus:
         raise ConflitEtat({'erreurs': {champ: refus}})
     return quand, champ, None
+
+
+#: L'heure que l'écran envoie quand la case « Heure » reste vide.
+HEURE_PAR_DEFAUT = '09:00'
+
+
+def horaire_du_report(etape, quand, champ, data, libelle='Reporter au'):
+    """Un report choisi à la main sur un jour fermé (férié, week-end non
+    travaillé, fermeture de la société) ou à une heure fermée pour le canal de
+    l'étape : refusé, jamais déplacé en silence. Rend l'instant retenu : sans
+    heure donnée (ou ``HEURE_PAR_DEFAUT`` avant l'ouverture), la première heure
+    ouverte du jour, que la réponse montre. Le calendrier et les horaires sont des réglages de la
+    société, pas une faute du corps : ``ConflitEtat`` (409, ENF11), sous le
+    champ fautif. Les recalages du moteur ne passent pas par ici."""
+    from . import cadence_absence, horaires
+
+    company = etape.company
+    local = quand.astimezone(horaires.fuseau(company))
+    jour = local.date()
+    fenetre = horaires.fenetre_du_jour(jour, company, canal=etape.canal)
+    if fenetre is None or cadence_absence.couverture(
+            company, jour, jour, utilisateurs=()).couvre(None, jour):
+        raise ConflitEtat({'erreurs': {champ: (
+            f'« {libelle} » : le {jour:%d/%m/%Y} n’est pas un jour '
+            'travaillé (férié, week-end ou fermeture) — choisissez un autre '
+            'jour.')}})
+    if champ == 'rappel_le':
+        heure = (data.get('rappel_heure') or '').strip()
+        if not heure or (heure == HEURE_PAR_DEFAUT
+                         and local.time() < fenetre[0]):
+            return max(quand, datetime.datetime.combine(
+                jour, fenetre[0], tzinfo=local.tzinfo))
+        champ = 'rappel_heure'
+    if horaires.est_dans_fenetre(quand, company, canal=etape.canal):
+        return quand
+    debut, fin, pause = fenetre
+    heures = f'de {debut:%H:%M} à {fin:%H:%M}'
+    if pause:
+        heures += f', sauf de {pause[0]:%H:%M} à {pause[1]:%H:%M}'
+    quoi = ('les messages partent' if horaires.est_un_message(etape.canal)
+            else 'les appels se font')
+    raise ConflitEtat({'erreurs': {champ: (
+        f'« {libelle} » : {local:%H:%M} est une heure fermée. Le '
+        f'{jour:%d/%m/%Y}, {quoi} {heures} — choisissez une autre heure.')}})
 
 
 def appliquer_report(etape, user, quand, mode, champ, note=''):
@@ -746,7 +792,8 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
 
 #: Les actions dont la réponse porte le bloc ``file``.
 GESTES_QUI_RENDENT_LA_FICHE = frozenset(
-    {'fait', 'sauter', 'reporter', 'annuler', 'piece_recue'})
+    {'fait', 'sauter', 'reporter', 'annuler', 'annuler_report',
+     'piece_recue'})
 
 
 def _dues(request, **options):
@@ -794,8 +841,44 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
         owner=entier_param(request, 'owner', tolerant=True),
         maintenant=len(rangees))}
     comptes.update(file_suivi.bloc_des_groupes(rangees, calendrier))
+    comptes['rappels_manuels'] = file_suivi.rappels_manuels(
+        company, request.user, entier_param(request, 'owner', tolerant=True),
+        rangees)
     return {'lignes_retirees': avant, 'lignes_ajoutees': ajouts,
             'comptes': comptes}
+
+
+#: Ce que la réponse d'un geste ajoute à la touche (``relance_etape_v2``).
+CLES_DU_GESTE = frozenset(
+    {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees',
+     'annulation_report'})
+
+
+def _etapes_ouvertes(company, lead_id):
+    """``{id: libellé}`` des étapes à faire de la fiche, file ou non."""
+    return {e.pk: _nom_de_l_etape(e) for e in RelanceEtape.objects.filter(
+        company=company, lead_id=lead_id, statut=RelanceEtape.Statut.A_FAIRE)}
+
+
+def _nom_de_l_etape(etape):
+    return (etape.libelle or '').strip() or etape.get_canal_display()
+
+
+def etapes_closes_par_le_geste(etape, ouvertes_avant):
+    """L5S-054 — ``etape_fermee`` : ``{id, libelle}`` de l'étape que le geste a
+    close, ``None`` s'il l'a seulement déplacée. ``etapes_retirees`` : les
+    AUTRES étapes qu'il a retirées du suivi (« joint », refus, ne plus
+    contacter…), ``[]`` d'ordinaire."""
+    close = etape.statut != RelanceEtape.Statut.A_FAIRE
+    autres = [pk for pk in ouvertes_avant if pk != etape.pk]
+    retirees = RelanceEtape.objects.filter(
+        company=etape.company_id, pk__in=autres,
+        statut=RelanceEtape.Statut.ANNULEE,
+    ).order_by('due_at', 'pk').values_list('pk', flat=True) if autres else []
+    return {'etape_fermee': ({'id': etape.pk, 'libelle': _nom_de_l_etape(etape)}
+                             if close else None),
+            'etapes_retirees': [
+                {'id': pk, 'libelle': ouvertes_avant[pk]} for pk in retirees]}
 
 
 class FicheRendueApresLeGeste:
@@ -806,9 +889,12 @@ class FicheRendueApresLeGeste:
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         self._fiche = None
+        self._ouvertes_avant = {}
         if self.action in GESTES_QUI_RENDENT_LA_FICHE:
             lead_id = self.lead_de_la_route()
             if lead_id is not None:
+                self._ouvertes_avant = _etapes_ouvertes(
+                    request.user.company, lead_id)
                 with fermee():
                     self._fiche = (
                         lead_id, _lignes_de_la_fiche(request, lead_id))

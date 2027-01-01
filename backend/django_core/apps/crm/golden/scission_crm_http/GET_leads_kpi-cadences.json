@@ -5,7 +5,11 @@
   "cadences_completes": 0,
   "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
   "devis_envoyes": 0,
+  "joints_sous_5j": 0,
   "joints_sous_5j_pct": 0.0,
+  "leads_crees": 3,
+  "perdus": 0,
+  "perdus_avec_motif": 0,
   "perdus_avec_motif_pct": null,
   "signatures": 0,
   "tentatives_moy_avant_abandon": null
