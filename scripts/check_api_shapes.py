@@ -95,6 +95,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import copy
 import re
 from pathlib import Path
 
@@ -132,6 +133,47 @@ MUTATIONS_OPAQUES = ("update", "pop", "popitem", "clear", "setdefault")
 # ===========================================================================
 # 1. Forme renvoyee par une vue (lecture du code serveur)
 # ===========================================================================
+
+def _verbe_teste(test):
+    """`get` pour `request.method == 'GET'` ; None pour toute autre condition."""
+    if (isinstance(test, ast.Compare) and len(test.ops) == 1
+            and isinstance(test.ops[0], ast.Eq)
+            and isinstance(test.left, ast.Attribute) and test.left.attr == "method"
+            and isinstance(test.left.value, ast.Name) and test.left.value.id == "request"
+            and isinstance(test.comparators[0], ast.Constant)
+            and isinstance(test.comparators[0].value, str)):
+        return test.comparators[0].value.lower()
+    return None
+
+
+def pour_ce_verbe(found, verb: str):
+    """La vue reduite a ce qu'elle execute pour CE verbe (L5S-172).
+
+    Une seule fonction sert parfois deux verbes, separes en tete par
+    `if request.method == 'GET': … return …`. Sans ce tri, la liste (GET) et la
+    creation (POST) etaient lues comme UNE reponse, et l'exemple juste de l'une
+    etait accuse d'omettre les cles de l'autre. Seules les egalites litterales
+    de PREMIER niveau sont triees ; toute autre condition garde l'union.
+    """
+    if found is None:
+        return None
+    module, node = found
+    corps = []
+    for statement in node.body:
+        teste = _verbe_teste(statement.test) if isinstance(statement, ast.If) else None
+        if teste is None:
+            corps.append(statement)
+            continue
+        branche = statement.body if teste == verb.lower() else statement.orelse
+        corps.extend(branche)
+        if branche and isinstance(branche[-1], (ast.Return, ast.Raise)):
+            break
+    if len(corps) == len(node.body) and all(a is b for a, b in zip(corps, node.body)):
+        return found
+    reduite = copy.copy(node)
+    reduite.body = corps or [ast.Pass()]
+    return module, reduite
+
 
 class ShapeReader:
     """Lecteur AST d'une vue.
@@ -277,13 +319,14 @@ class ShapeReader:
             if reference:
                 target = reference[0]
                 if target == "fonction":
-                    found = self._find_function(module, reference[1])
+                    found = pour_ce_verbe(self._find_function(module, reference[1]), verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "classe":
                     found = self._find_method(module, reference[1], verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "action":
-                    found = self._find_method(module, reference[1], reference[2])
+                    found = pour_ce_verbe(
+                        self._find_method(module, reference[1], reference[2]), verb)
                     result = self._shape_of_node(found, 0) if found else None
                 elif target == "viewset":
                     # PACT175 (a) — route de liste / de detail d'un routeur DRF.
