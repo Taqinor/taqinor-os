@@ -341,7 +341,7 @@ etape('P172.3', ['TCH172', 'TCH156', 'TCH166'], async (f) => {
   expect((await lireTache(p, rails.id)).etiquettes.map((e) => e.nom), 'étiquette posée').toEqual(['magasin'])
   // Oracle (plan) : « filtre par étiquette »
   await aller(p, '/taches/recherche', 'recherche')
-  await p.getByRole('button', { name: 'Plus de filtres', exact: true }).click()
+  await p.getByRole('button', { name: 'Autres filtres', exact: true }).click()
   const choix = p.locator('label.champ-etiquette').filter({ hasText: /^Étiquette/ }).locator('select')
   await expect(choix).toBeVisible()
   await choix.selectOption({ label: 'magasin' })
@@ -362,7 +362,7 @@ etape('P172.4', ['TCH172', 'TCH156', 'TCH166'], async (f) => {
   await expect(ouvertes.locator('.titre').first()).toBeVisible({ timeout: 30_000 })
   const avant = await ouvertes.locator('.titre').allTextContents()
   // « → Enregistrer la vue »
-  await p.getByRole('button', { name: 'Plus de filtres', exact: true }).click()
+  await p.getByRole('button', { name: 'Autres filtres', exact: true }).click()
   await p.getByRole('textbox', { name: 'Nom de la vue' }).fill('Mes devis')
   await p.getByRole('button', { name: 'Enregistrer cette vue', exact: true }).click()
   await expect(toast(p)).toContainText('Vue enregistrée')
@@ -372,7 +372,7 @@ etape('P172.4', ['TCH172', 'TCH156', 'TCH166'], async (f) => {
   // « → rouvrir = mêmes filtres »
   await aller(p, '/taches/recherche', 'recherche')
   await expect(p.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('')
-  await p.getByRole('button', { name: 'Plus de filtres', exact: true }).click()
+  await p.getByRole('button', { name: 'Autres filtres', exact: true }).click()
   await p.getByRole('group', { name: 'Mes vues' }).getByRole('button', { name: 'Mes devis', exact: true }).click()
   await expect(p.getByRole('searchbox', { name: 'Chercher dans mes tâches' })).toHaveValue('devis')
   for (const nom of ['Faites aussi', 'Priorité haute']) await expect(p.getByRole('checkbox', { name: nom })).toHaveAttribute('aria-checked', 'false')

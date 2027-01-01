@@ -984,9 +984,9 @@ describe('TicketsPage — densité de la liste', () => {
     expect(screen.queryByRole('columnheader', { name: /^Garantie/ })).toBeNull()
   }, 60000)
 
-  it('« Plus de filtres » porte le nombre actif et se déplie', async () => {
+  it('« Autres filtres » porte le nombre actif et se déplie', async () => {
     rendreAvec('/sav?type=correctif&annule=only&priorite=normale', [T1])
-    const bouton = await screen.findByRole('button', { name: 'Plus de filtres (2)' })
+    const bouton = await screen.findByRole('button', { name: 'Autres filtres (2)' })
     expect(bouton.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(bouton)
     expect(bouton.getAttribute('aria-expanded')).toBe('true')

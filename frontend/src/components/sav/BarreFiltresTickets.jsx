@@ -55,7 +55,7 @@ function Etiquettes({ filtres, onRetirer, onEffacer }) {
   )
 }
 
-// Toujours sur la ligne de recherche ; le reste est sous « Plus de filtres ».
+// Toujours sur la ligne de recherche ; le reste est sous « Autres filtres ».
 const PRINCIPAUX = ['statut', 'technicien', 'priorite']
 const SECONDAIRES = ['type', 'sous_garantie', 'ouvert', 'annule', 'urgent_garantie']
 
@@ -88,7 +88,7 @@ export function BarreFiltresTickets({ filtres, setF, effacer, techniciens, child
           {PRINCIPAUX.map(liste)}
           <Button type="button" variant="outline" size="sm" className="max-sm:hidden"
                   aria-expanded={plus} onClick={() => setPlus((p) => !p)}>
-            <SlidersHorizontal /> {nombrePlus ? `Plus de filtres (${nombrePlus})` : 'Plus de filtres'}
+            <SlidersHorizontal /> {nombrePlus ? `Autres filtres (${nombrePlus})` : 'Autres filtres'}
           </Button>
           <div className="ml-auto flex items-center gap-1.5">{children}</div>
         </div>
