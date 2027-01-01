@@ -73,7 +73,7 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
 
   it('domaine générique : le bouton est en BRASS, jamais le bleu générique', async () => {
     renderLogin()
-    const bouton = await screen.findByRole('button', { name: 'Se connecter →' })
+    const bouton = await screen.findByRole('button', { name: 'Se connecter' })
     expect(bouton.style.background).toContain('--login-brass')
     expect(bouton.style.background).not.toContain('--login-azur')
   })
@@ -87,7 +87,7 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     expect(container.textContent).not.toMatch(/taqinor/i)
     expect(container.querySelector('svg.taqinor-mark')).toBeNull()
     // Et son bouton reste EXACTEMENT celui d'avant (azur), pas notre brass.
-    const bouton = screen.getByRole('button', { name: 'Se connecter →' })
+    const bouton = screen.getByRole('button', { name: 'Se connecter' })
     expect(bouton.style.background).toContain('--login-azur')
   })
 
@@ -105,14 +105,14 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     renderLogin()
     expect(screen.getByPlaceholderText('Entrez votre identifiant')).toBeInTheDocument()
     expect(document.querySelector('input[type="password"]')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Se connecter →' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Se connecter' })).toBeInTheDocument()
   })
 
   it('UI en français préservée (libellés du formulaire)', () => {
     renderLogin()
-    expect(screen.getByText("Nom d'utilisateur")).toBeInTheDocument()
+    expect(screen.getByText('Identifiant')).toBeInTheDocument()
     expect(screen.getByText('Mot de passe')).toBeInTheDocument()
-    expect(screen.getByText('Connectez-vous à votre espace de gestion')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Connectez-vous' })).toBeInTheDocument()
   })
 
   // VX150 — le wordmark utilise la police de marque (var(--font-display)), pas
@@ -121,6 +121,37 @@ describe('Login (SCA24/ODY33 — marque résolue par le domaine)', () => {
     renderLogin()
     const wordmark = await screen.findByText('Taqinor')
     expect(wordmark.style.fontFamily).toContain('--font-display')
+  })
+})
+
+// TR-12 — l'écran s'utilise au clavier et se remplit tout seul.
+describe('Login — champs reliés et clavier', () => {
+  afterEach(() => cleanup())
+
+  it('le curseur est dans l’identifiant et chaque étiquette désigne son champ', () => {
+    renderLogin()
+    const identifiant = screen.getByLabelText('Identifiant')
+    expect(identifiant).toHaveFocus()
+    expect(identifiant).toHaveAttribute('autocomplete', 'username')
+    expect(screen.getByLabelText('Mot de passe')).toHaveAttribute('autocomplete', 'current-password')
+  })
+
+  it('« Afficher » est un vrai bouton, atteint au clavier', () => {
+    renderLogin()
+    const champ = screen.getByLabelText('Mot de passe')
+    const bouton = screen.getByRole('button', { name: 'Afficher le mot de passe' })
+    expect(bouton).toHaveTextContent('Afficher')
+    expect(bouton.tabIndex).toBe(0)
+    fireEvent.click(bouton)
+    expect(champ).toHaveAttribute('type', 'text')
+    fireEvent.click(screen.getByRole('button', { name: 'Masquer le mot de passe' }))
+    expect(champ).toHaveAttribute('type', 'password')
+  })
+
+  it('sans compte, l’écran dit qui envoie l’invitation', () => {
+    renderLogin()
+    expect(screen.getByText(/La personne qui gère Taqinor dans votre\s+entreprise vous envoie une invitation/))
+      .toBeInTheDocument()
   })
 })
 
@@ -172,7 +203,7 @@ describe('Login — retour à l’adresse d’origine', () => {
     )
     fireEvent.change(screen.getByPlaceholderText('Entrez votre identifiant'), { target: { value: 'reda' } })
     fireEvent.change(document.querySelector('input[type="password"]'), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Se connecter →' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Se connecter' }))
     return (await screen.findByTestId('arrivee')).textContent
   }
 

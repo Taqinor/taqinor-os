@@ -1,0 +1,125 @@
+/* Écrans sans session : connexion, mot de passe oublié, nouveau mot de passe. */
+.cnx {
+  /* Pré-auth : la marque d'une société n'est connue que par son domaine. */
+  --login-azur: oklch(53.1% 0.1985 260.25);
+  --login-brass: var(--color-brass-400);
+  --cnx-fond: oklch(96.5% 0.006 91);
+  --cnx-pale: oklch(93.2% 0.011 91);
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 56px 20px 20px;
+  background: var(--cnx-fond);
+  color: var(--foreground);
+  font-family: var(--font-brand);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.dark .cnx { --cnx-fond: var(--background); --cnx-pale: var(--muted); }
+.cnx-page {
+  width: 100%;
+  max-width: 420px;
+  min-height: calc(100dvh - 76px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 640px) {
+  .cnx { padding-top: 12vh; }
+  .cnx-page { min-height: calc(88vh - 20px); }
+}
+.cnx-marque { display: flex; align-items: center; gap: 10px; height: 44px; }
+.cnx-marque img { max-width: 220px; max-height: 44px; object-fit: contain; }
+.cnx-tuile {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 44px; height: 44px; border-radius: 13px;
+  background: var(--color-encre); color: var(--color-brass-400);
+  font-size: 20px; font-weight: 700;
+}
+.cnx-tuile--initiale { background: var(--login-azur); color: white; }
+.cnx-tuile--grande { width: 60px; height: 60px; border-radius: 18px; }
+.cnx-nom { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.cnx h1 {
+  margin: 36px 0 0; font-family: var(--font-display);
+  font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em;
+}
+.cnx-form { margin-top: 24px; display: flex; flex-direction: column; }
+.cnx-champ + .cnx-champ { margin-top: 18px; }
+.cnx-champ label { display: block; font-size: 14px; font-weight: 600; }
+.cnx-saisie { position: relative; margin-top: 8px; }
+.cnx-saisie input {
+  box-sizing: border-box; width: 100%; height: 52px; padding: 0 14px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 50%, transparent);
+  border-radius: 12px; background: var(--card); color: var(--card-foreground);
+  font: inherit;
+}
+.cnx-saisie input::placeholder { color: var(--muted-foreground); opacity: 1; }
+.cnx-saisie--secret input { padding-right: 124px; }
+.cnx-saisie input[aria-invalid='true'] {
+  border-color: var(--destructive); box-shadow: inset 0 0 0 1px var(--destructive);
+}
+.cnx-voir {
+  position: absolute; top: 2px; right: 2px; height: 48px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 0; border-radius: 10px; background: transparent; color: var(--card-foreground);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.cnx :is(input, button, a):focus-visible { outline: 3px solid var(--info); outline-offset: 2px; }
+/* La place du message est gardée : rien ne saute quand il apparaît. */
+.cnx-message { margin-top: 8px; min-height: 84px; font-size: 14px; }
+.cnx-message--courte { min-height: 44px; }
+.cnx-message > div { display: flex; gap: 8px; color: var(--destructive); }
+.cnx-message svg { flex: none; }
+.cnx-message p { margin: 0; }
+.cnx-message p:first-child { font-weight: 600; }
+.cnx-message p + p, .cnx-aide { margin-top: 2px; color: var(--muted-foreground); }
+.cnx-aide { margin-bottom: 0; font-size: 14px; }
+.cnx-principal, .cnx-second {
+  display: flex; align-items: center; justify-content: center; flex: none;
+  width: 100%; box-sizing: border-box; cursor: pointer; text-decoration: none;
+  font: inherit;
+}
+.cnx-principal {
+  height: 56px; margin-top: 14px; border: 0; border-radius: 13px;
+  color: var(--color-encre); font-weight: 700;
+  box-shadow: 0 8px 20px color-mix(in oklch, var(--login-brass) 36%, transparent);
+}
+.cnx-principal--societe { color: white; box-shadow: none; }
+.cnx-principal[aria-busy='true'] { cursor: progress; opacity: 0.8; }
+.cnx-second {
+  height: 48px; margin-top: 12px; border-radius: 12px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 50%, transparent);
+  background: var(--card); color: var(--card-foreground); font-size: 15px; font-weight: 600;
+}
+.cnx-lien {
+  min-height: 48px; margin-top: 10px; display: flex; align-items: center; justify-content: center;
+  color: var(--info); font-size: 15px; font-weight: 600; text-decoration: underline;
+}
+.cnx-retour {
+  align-self: flex-start; min-height: 48px; margin-top: -36px; padding-right: 12px;
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--muted-foreground); font-size: 15px; font-weight: 600; text-decoration: none;
+}
+.cnx-note {
+  margin: 20px 0 0; padding: 12px 14px; border-radius: 12px;
+  background: var(--card); font-size: 14px; white-space: pre-wrap;
+}
+.cnx-note--bien { border: 1px solid var(--success); }
+.cnx-texte { margin: 10px 0 0; color: var(--muted-foreground); }
+.cnx-texte strong { color: var(--foreground); overflow-wrap: anywhere; }
+.cnx-etapes {
+  margin: 20px 0 6px; padding: 4px 16px; list-style: none; border-radius: 18px;
+  background: var(--card); box-shadow: 0 8px 24px color-mix(in oklch, var(--color-encre) 7%, transparent);
+}
+.cnx-etapes li { display: flex; gap: 12px; padding: 13px 0; font-size: 14px; }
+.cnx-etapes li + li { border-top: 1px solid color-mix(in oklch, var(--foreground) 10%, transparent); }
+.cnx-etapes span {
+  flex: none; width: 28px; height: 28px; border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--muted); font-weight: 700;
+}
+.cnx-etapes h2, .cnx-rien h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.cnx-etapes p, .cnx-rien p { margin: 0; color: var(--muted-foreground); font-size: 14px; }
+.cnx-pied { margin-top: auto; padding-top: 28px; }
+.cnx-pied > p { margin: 0; color: var(--muted-foreground); font-size: 14px; text-align: center; }
+.cnx-rien { padding: 16px; border-radius: 18px; background: var(--cnx-pale); }
+.cnx-rien p { margin-top: 4px; color: color-mix(in oklch, var(--foreground) 78%, transparent); }
