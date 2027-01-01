@@ -1,5 +1,14 @@
 import { normalizePhoneE164 } from '../../../lib/format'
-import { getField } from './draftCore'
+import { getField, leadOppose } from './draftCore'
+import { RAISON_WHATSAPP_OPPOSE } from '../stages'
+
+// La garde de contact à l'écran, miroir de `garde_contact_du_lead` (409 serveur) : la raison du refus, ou null.
+export function refusWhatsApp(state) {
+  if (leadOppose(state)) return RAISON_WHATSAPP_OPPOSE
+  if (getField(state, 'perdu') || state.server?.perdu) return 'Lead perdu : pas de message WhatsApp.'
+  if (state.server?.is_archived) return 'Lead archivé : pas de message WhatsApp.'
+  return null
+}
 
 // L5F-212 — les numéros de la fiche, calculés UNE fois (rail et barre-pouce).
 export function contactDuLead(state) {

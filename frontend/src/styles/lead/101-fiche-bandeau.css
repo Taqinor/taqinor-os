@@ -17,6 +17,9 @@
   font-family: var(--police);
 }
 .lw-bandeau > .sg-rond { flex: none; }
+/* Maquette : le retour à la liste à gauche, « Autres actions » en bouton plein. */
+.lw-bandeau > .lw-retour-liste { flex: none; }
+.lw-bandeau .lw-rail-actions-more { background: var(--surface-3); border-radius: var(--r-bouton); }
 .lw-bandeau-qui { flex: 1; min-width: 0; }
 .lw-bandeau-ligne1 {
   display: flex;
@@ -171,3 +174,6 @@
     min-height: var(--cible);
   }
 }
+
+/* La puissance affichée n'est plus celle de la facture enregistrée : dit sous le chiffre. */
+.lw-chiffre-perime { display: block; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); white-space: normal; }

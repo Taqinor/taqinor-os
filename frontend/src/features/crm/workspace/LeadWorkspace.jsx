@@ -20,6 +20,7 @@ import { pushRecentEntity } from '../../../providers/commandActions'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { regleChangementEtape } from './regleEtape'
 import { validerCreation } from './validationCreation'
+import './refusVersionMuet'
 import { useRaisonFroid } from '../useRaisonFroid'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question que sur le board (elle nomme le
 // lead et les deux étapes) : une seule formulation pour tous les gestes qui
@@ -29,7 +30,7 @@ import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
-import { contactDuLead } from './contactLead'
+import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
@@ -430,10 +431,10 @@ export default function LeadWorkspace({
     if (Object.keys(ve).length) { setErrors(ve); return }
     setSaving(true)
     try {
-      await dispatch(createLead(draft.createPayload())).unwrap()
+      const cree = await dispatch(createLead(draft.createPayload())).unwrap()
       rememberVille(field('ville')) // VX93 — mémorise la ville pour le prochain lead
-      onSaved?.()
       if (creerUnAutre) {
+        onSaved?.()
         // Reset COMPLET vers les défauts VX93 frais (owner=moi, ville mémorisée,
         // canal walk_in) — customData INCLUS (parité LW4, purgé par LOAD_LEAD) —
         // puis refocus #lf-nom, au lieu de fermer.
@@ -444,7 +445,10 @@ export default function LeadWorkspace({
         savedConfirmTimer.current = setTimeout(() => setSavedConfirm(false), 2000)
         setTimeout(() => document.getElementById('lf-nom')?.focus(), 0)
       } else {
+        // L5F-184 — le formulaire se ferme PUIS la page reçoit le lead créé (3e argument) : ce qu'elle ouvre reste
+        // ouvert ; sans identifiant en 1er ni 2e argument, la liste est relue comme avant.
         onClose?.()
+        onSaved?.(undefined, undefined, { cree })
       }
     } catch (err) {
       setFromResponse(err)
@@ -474,7 +478,7 @@ export default function LeadWorkspace({
       {mode === 'edit' ? (
         <BandeauFiche
           state={state} users={users} contact={contact} onAction={onAction} archiveBusy={archiveBusy}
-          TitleComp={TitleComp} onFermer={requestClose}
+          TitleComp={TitleComp} onFermer={requestClose} pleinePage={variant === 'page'}
           file={leadsQueue?.length && queueIndex >= 0 ? {
             rang: queueIndex + 1, total: leadsQueueComplete ? leadsQueue.length : null,
             precedent: prevInQueue, suivant: nextInQueue, onAller: goToLead,
@@ -631,7 +635,7 @@ export default function LeadWorkspace({
       )}
       {mode === 'edit' && isMobile && (
         <BarrePouce
-          leadId={leadId} callPhone={callPhone} waPhone={waPhone} oppose={oppose}
+          leadId={leadId} callPhone={callPhone} waPhone={waPhone} refus={refusWhatsApp(state)}
           exemple={leadExemple} boutonNoteRef={boutonNoteRef}
         />
       )}

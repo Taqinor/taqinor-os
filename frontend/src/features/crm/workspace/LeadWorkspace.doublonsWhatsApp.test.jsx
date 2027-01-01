@@ -29,6 +29,9 @@ vi.mock('../../../api/crmApi', () => {
       getLead: objet(), getLeadDuplicates: vide(), getLeadClientMatch: vide(),
       getLeadPointsContact: objet(), getLeadJalonsDevis: objet(),
       getRelanceEtapesLead: objet(), getLeadPhotoToit: objet(), updateLead: objet(),
+      getMessageTemplates: vi.fn(() => Promise.resolve({ data: [{ id: 3, nom: 'Premier contact', corps: 'Bonjour', langue: 'fr' }] })),
+      renderMessageTemplate: vi.fn(() => Promise.resolve({ data: { texte: 'Bonjour' } })),
+      journaliserDiscussionOuverte: objet(),
       checkDuplicates: vi.fn(() => Promise.resolve({ data: [{ id: 99, nom: 'Doublon', prenom: 'Test' }] })),
     },
   }
@@ -90,6 +93,14 @@ describe('L5F-212 — doublons et WhatsApp de la fiche', () => {
     expect(crmApi.checkDuplicates).not.toHaveBeenCalled()
   })
 
+  // L5F-069 — chaque bouton ouvre le message préparé : le modèle, puis « Ouvrir WhatsApp ».
+  const ouvrirParLeMessagePrepare = async () => {
+    const dialogue = await screen.findByRole('dialog', { name: 'Message préparé, relu avant l’ouverture' })
+    fireEvent.click(await within(dialogue).findByRole('button', { name: 'Premier contact' }))
+    await within(dialogue).findByRole('textbox', { name: 'Message' })
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir WhatsApp' }))
+  }
+
   it('les deux boutons WhatsApp ouvrent le même numéro', async () => {
     // Un seul bouton à la fois : le panneau d'action à l'ordinateur, la barre du pouce au téléphone.
     const telephone = window.matchMedia
@@ -97,12 +108,14 @@ describe('L5F-212 — doublons et WhatsApp de la fiche', () => {
     const ordinateur = monter()
     await attendreDoublons()
     fireEvent.click(await within(screen.getByTestId('lw-identity-rail')).findByRole('button', { name: 'WhatsApp' }))
+    await ouvrirParLeMessagePrepare()
     ordinateur.unmount()
     window.matchMedia = telephone
     monter()
     await attendreDoublons()
     const barre = screen.getByRole('toolbar', { name: 'Actions rapides', hidden: true })
     fireEvent.click(within(barre).getByRole('button', { name: /WhatsApp/, hidden: true }))
+    await ouvrirParLeMessagePrepare()
     expect(ouvrir).toHaveBeenCalledTimes(2)
     expect(ouvrir.mock.calls[0][0]).toContain('212612345678')
     expect(ouvrir.mock.calls[1][0]).toBe(ouvrir.mock.calls[0][0])

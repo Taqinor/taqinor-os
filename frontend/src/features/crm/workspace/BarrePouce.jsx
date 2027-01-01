@@ -1,11 +1,10 @@
 import { useEffect } from 'react'
 import { MessageCircle, Pencil, Phone } from 'lucide-react'
-import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 
 /* LW34 / L5F-241 — la barre du pouce du téléphone : Note, WhatsApp, puis Appeler (le seul or).
    « Appeler » ouvre la MÊME fenêtre d'appel que le rail (`lw:open-appel`, jamais un `tel:` nu),
-   WhatsApp le même chemin que le bouton du rail, « Note » la feuille `NoteFeuille`.
-   Props : leadId, callPhone, waPhone, oppose, exemple (gestes guidés), boutonNoteRef. */
+   WhatsApp le même chemin que celui du panneau, « Note » la feuille `NoteFeuille`.
+   Props : leadId, callPhone, waPhone, refus (raison de ne pas écrire), exemple (gestes guidés), boutonNoteRef. */
 
 const SAISIE = '.lw-body textarea, .lw-body input:not([type="checkbox"], [type="radio"], [type="file"])'
 
@@ -31,7 +30,7 @@ function useChampVisible() {
   }, [])
 }
 
-export default function BarrePouce({ leadId, callPhone, waPhone, oppose, exemple, boutonNoteRef }) {
+export default function BarrePouce({ leadId, callPhone, waPhone, refus, exemple, boutonNoteRef }) {
   useChampVisible()
   return (
     <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
@@ -42,8 +41,8 @@ export default function BarrePouce({ leadId, callPhone, waPhone, oppose, exemple
         <Pencil size={20} strokeWidth={1.8} aria-hidden="true" />
         <span>Note</span>
       </button>
-      {oppose ? (
-        <p className="gen-hint flex-1 self-center px-2 text-center">{RAISON_WHATSAPP_OPPOSE}</p>
+      {refus ? (
+        <p className="gen-hint flex-1 self-center px-2 text-center">{refus}</p>
       ) : (
         <button
           type="button" className="lw-thumbbar-btn lw-pouce--whatsapp" disabled={!waPhone}

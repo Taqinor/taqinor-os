@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup, within } from '@testing-library/rea
 vi.mock('./useConceptionLead', () => ({ default: vi.fn() }))
 
 import useConceptionLead from './useConceptionLead'
-import ChiffresDossier from './ChiffresDossier'
+import ChiffresDossier, { ResumeDevis } from './ChiffresDossier'
 import { formatKwc, formatNumber } from '../../../lib/format'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 import { devisRetenu } from '../stages'
@@ -89,6 +89,23 @@ describe('ChiffresDossier — valeurs absentes', () => {
       expect(norm(chiffre('puissance').textContent)).toBe(`Puissance${texte}`)
       cleanup()
     }
+  })
+
+  // Le serveur sert l'ancienne version avec `perimee: true` tant que le recalcul n'a pas rendu la nouvelle.
+  it('conception périmée (facture changée) : la puissance est dite ancienne, recalcul en cours', () => {
+    lire({ ...conception, perimee: true })
+    render(<ChiffresDossier state={etat()} />)
+    expect(norm(chiffre('puissance').textContent)).toContain('ancien chiffre, recalcul en cours…')
+    cleanup()
+    lire({ ...conception, perimee: false })
+    render(<ChiffresDossier state={etat()} />)
+    expect(norm(chiffre('puissance').textContent)).not.toContain('recalcul')
+  })
+
+  it('la ligne « Devis et conception » du téléphone le dit aussi', () => {
+    lire({ ...conception, perimee: true })
+    const { container } = render(<ResumeDevis server={etat().server} />)
+    expect(norm(container.textContent)).toBe(norm(`${formatKwc(5.7)} (recalcul en cours)`))
   })
 
   it('aucun prix d’achat ni marge', () => {

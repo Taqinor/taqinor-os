@@ -153,6 +153,7 @@ etape('P1.2', ['ALEA16'], async ({ page, suivi }) => {
   const fenetre = page.locator('[role="dialog"]').filter({ has: page.locator('.modal-title') })
   await expect(fenetre.getByRole('heading', { name: 'Nouveau lead' })).toBeVisible()
   await fenetre.locator('#lf-nom').fill(nom)
+  await fenetre.locator('#lf-telephone').fill(`06${String(Date.now()).slice(-8)}`)  // L5F-182 — un nom seul est refusé
   await fenetre.locator('#lf-ville').fill('Casablanca')
   await fenetre.getByRole('button', { name: 'Créer le lead' }).click()
   await expect(fenetre).toHaveCount(0, { timeout: 60_000 })

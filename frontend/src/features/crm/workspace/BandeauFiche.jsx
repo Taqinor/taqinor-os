@@ -30,10 +30,11 @@ function ligneWhatsApp({ telephone, whatsapp }) {
    - file        null sans liste ; sinon { rang, total, precedent, suivant, onAller },
                  `total` null tant que la liste n'est pas lue en entier ;
    - etat        nœud de l'état d'enregistrement ;
+   - pleinePage  fiche ouverte par son adresse : pas de liste derrière, « Retour à la liste » à gauche ;
    - onFermer() */
 export default function BandeauFiche({
   state, users = [], contact, onAction, archiveBusy = false, TitleComp = 'h2',
-  file = null, etat = null, onFermer,
+  file = null, etat = null, pleinePage = false, onFermer,
 }) {
   // L5F-240 — au téléphone l'en-tête est court : « Leads » pour revenir, la ville avec les faits, pas de rond.
   const telephoneEcran = useIsMobile()
@@ -61,6 +62,11 @@ export default function BandeauFiche({
 
   return (
     <header className="lw-bandeau" data-testid="lw-bandeau">
+      {pleinePage && !telephoneEcran && (
+        <IconButton type="button" variant="ghost" size="icon-sm" label="Retour à la liste" className="modal-close lw-retour-liste" onClick={onFermer}>
+          <ArrowLeft size={18} strokeWidth={1.8} aria-hidden="true" />
+        </IconButton>
+      )}
       {!telephoneEcran && <RondPersonne nom={nom} taille={40} />}
       <div className="lw-bandeau-qui">
         <div className="lw-bandeau-ligne1">
@@ -117,7 +123,7 @@ export default function BandeauFiche({
             <ArrowLeft size={18} strokeWidth={1.8} aria-hidden="true" />
             Leads
           </button>
-        ) : (
+        ) : !pleinePage && (
           <IconButton type="button" variant="ghost" size="icon-sm" label="Fermer" className="modal-close" onClick={onFermer}>
             <X size={18} strokeWidth={1.8} aria-hidden="true" />
           </IconButton>
