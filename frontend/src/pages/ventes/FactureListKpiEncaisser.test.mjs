@@ -1,14 +1,14 @@
 // ERR-QAH-VENTES-FACTURES-KPI-ENCAISSER — l'écran Factures ne se contredit plus :
 // « Reste à encaisser » ignore brouillons/annulées/payées, et une facture au
 // statut « en_retard » (même sans échéance) tombe dans l'onglet « En retard ».
-// Test SOURCE (aucun node_modules requis) :
+// Logique pure, exécutée (aucun node_modules requis) :
 //   node --test src/pages/ventes/FactureListKpiEncaisser.test.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
-import { lireSourcesFactureList } from './factureList/lireSources.mjs'
+import { isOverdue } from './factureList/factureHelpers.js'
 import { decimalesDe, lireMontantCherche, lireTri, triSuivant } from './triListe.js'
 import {
   adresseDeVue, chercherFactures, compterVues, dansVue, lignesDecompte, lireVue, precisionStatut, resteAPayer, retenueAPart,
@@ -16,20 +16,18 @@ import {
 } from './factureList/vueFactures.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-// SPL211 — FactureList.jsx + factureList/*.{js,jsx} (la ligne et ses aides y vivent).
-const SRC = lireSourcesFactureList()
 
 test('« reste à payer » de la vue exclut brouillon, annulée et payée', () => {
-  assert.match(SRC, /const STATUTS_HORS_ENCAISSEMENT = \['brouillon', 'annulee', 'payee'\]/)
-  // Le comportement (sommes, onglets) est prouvé plus bas.
-  assert.match(SRC, /const estVivante = \(f\) => !STATUTS_HORS_ENCAISSEMENT\.includes\(f\.statut\)/)
-  assert.match(SRC, /const resteAPayer = \(f\) => \(estVivante\(f\) \? resteServi\(f\) : 0\)/)
+  const reste = (statut) => resteAPayer({ statut, montant_du: '500.00', montant_exigible: '500.00' })
+  assert.deepEqual(['brouillon', 'annulee', 'payee'].map(reste), [0, 0, 0])
+  assert.deepEqual(['emise', 'en_retard'].map(reste), ['500.00', '500.00'])
 })
 
-test('isOverdue couvre le statut « en_retard » (onglet En retard = lignes En retard)', () => {
-  const m = SRC.match(/const isOverdue = \(f, aujourdhui\) =>([\s\S]*?)\r?\n\}\r?\n/)
-  assert.ok(m, 'isOverdue introuvable')
-  assert.match(m[1], /f\?\.statut === 'en_retard'/)
+test('une facture au statut « en_retard », même sans échéance, tombe dans l’onglet En retard', () => {
+  assert.equal(isOverdue({ statut: 'en_retard', date_echeance: null }), true)
+  assert.equal(isOverdue({ statut: 'emise', date_echeance: null }), false)
+  assert.equal(isOverdue({ statut: 'emise', date_echeance: '2026-12-01' }, '2027-01-15'), true)
+  assert.equal(compterVues([{ id: 1, statut: 'en_retard', date_echeance: null }]).en_retard, 1)
 })
 
 // ── Vues, recherche, tri et total de la liste (L5 Ventes lot 9, logique pure) ──
