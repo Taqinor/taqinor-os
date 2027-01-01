@@ -225,6 +225,18 @@ class DernierContactListeTests(TestCase):
         detail = self.api.get(f'/api/django/crm/leads/{self.lead.pk}/')
         self.assertNotIn('dernier_contact_le', detail.json())
 
+    def test_le_schema_n_exige_la_cle_nulle_part(self):
+        """api-fuzz (PR 1817) : la fiche, la création, l'archivage ne servent
+        pas la clé — le schéma publié ne doit pas la dire obligatoire."""
+        from drf_spectacular.generators import SchemaGenerator
+        from apps.crm.urls import urlpatterns
+        schema = SchemaGenerator(patterns=urlpatterns).get_schema(
+            request=None, public=True)
+        lead = schema['components']['schemas']['Lead']
+        self.assertIn('dernier_contact_le', lead['properties'])
+        self.assertNotIn('dernier_contact_le', lead['required'])
+        self.assertIn('nb_tentatives', lead['required'])
+
     def test_aucune_requete_de_plus_par_ligne(self):
         self._activite(LeadActivity.Kind.APPEL, 1)
         self._servi()  # amorçage des caches de première requête
