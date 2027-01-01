@@ -400,7 +400,8 @@ export default function LeadWorkspace({
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
   const focusedHandlers = useMemo(() => ({
-    d: () => { document.querySelector('.ap-trigger')?.focus() },
+    // L5F-216 — le responsable de CETTE fiche : la liste derrière a aussi des `.ap-trigger`.
+    d: () => { rootRef.current?.querySelector('#lf-owner .ap-trigger')?.focus() },
     n: () => { window.dispatchEvent(new CustomEvent('lw:open-note-composer', { detail: { leadId } })) },
   }), [leadId])
   // `scopeRef` : les touches se taisent dès qu'un satellite (panneau devis,

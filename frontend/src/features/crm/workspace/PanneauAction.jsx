@@ -212,7 +212,11 @@ export default function PanneauAction({
     .filter(Boolean)
 
   return (
-    <div className={`lw-action${compact ? ' lw-action--compact' : ''}`}>
+    // L5F-216 — étape ouverte (ou fiche d'exemple) : « Relance le » n'est pas rendu, le panneau en tient lieu de cible.
+    <div
+      className={`lw-action${compact ? ' lw-action--compact' : ''}`}
+      {...((aUneEtape || exemple) && { 'data-field-anchor': 'lf-relance-date', tabIndex: -1 })}
+    >
       <ProchaineAction
         titre={titre}
         raison={raison}
