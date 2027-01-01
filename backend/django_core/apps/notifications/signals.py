@@ -680,3 +680,6 @@ def connect():
     post_save.connect(
         ged_demande_approbation_post_save, sender=GedDemandeApprobation,
         dispatch_uid='notifications_ged_demande_approbation_events')
+    # NT-01 / NT-03 — passations : ticket confié, collègue cité dans une note.
+    from . import passations
+    passations.connect()

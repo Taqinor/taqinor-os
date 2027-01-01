@@ -9,10 +9,13 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.crm.models import Client, Lead
 from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
+from apps.roles.models import Role
 from apps.ventes.models import Devis
 from authentication.models import Company
 
@@ -249,3 +252,66 @@ class TestNotificationProducers(TestCase):
         self.assertEqual(
             Notification.objects.filter(
                 event_type=EventType.SAV_TICKET_OPENED).count(), 0)
+
+
+class SoclePassations(TestCase):
+    def setUp(self):
+        self.company = Company.objects.create(nom='NT Co', slug='nt-co')
+        self.auteur = self.compte('nt-auteur', role_legacy='admin')
+        self.collegue = self.compte('nt-collegue', role_legacy='responsable')
+        self.tiers = self.compte('nt-tiers', role_legacy='responsable')
+
+    def compte(self, nom, **extra):
+        return User.objects.create_user(
+            username=nom, password='x', company=self.company, **extra)
+
+    def compte_role(self, nom, permissions, role='Essai'):
+        role = Role.objects.create(
+            company=self.company, nom=role, permissions=permissions)
+        return self.compte(nom, role=role)
+
+    def api(self, user):
+        api = APIClient()
+        api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return api
+
+    def recues(self, user, event_type=None):
+        qs = Notification.objects.filter(recipient=user)
+        return qs.filter(event_type=event_type) if event_type else qs
+
+
+class TicketConfieTests(SoclePassations):
+    """NT-01 — confier un ticket SAV prévient la personne, pas l'auteur."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.sav.models import Ticket
+        self.client_sav = Client.objects.create(
+            company=self.company, nom='Client NT')
+        self.ticket = Ticket.objects.create(
+            company=self.company, client=self.client_sav, reference='TCK-NT-1')
+        Notification.objects.all().delete()
+
+    def confier(self, user):
+        rep = self.api(self.auteur).patch(
+            f'/api/django/sav/tickets/{self.ticket.pk}/',
+            {'technicien_responsable': user.pk}, format='json')
+        self.assertEqual(rep.status_code, 200, rep.content)
+
+    def test_l_assigne_est_prevenu_avec_le_lien_du_ticket(self):
+        self.confier(self.collegue)
+        notif = self.recues(self.collegue, EventType.SAV_TICKET_ASSIGNE).get()
+        self.assertEqual(notif.link, f'/sav?id={self.ticket.pk}')
+        self.assertIn('TCK-NT-1', notif.body)
+        self.assertIn('Client NT', notif.body)
+        self.assertEqual(notif.reason, 'assigne_a_vous')
+        self.assertFalse(self.recues(self.auteur).exists())
+
+    def test_un_autre_changement_ne_previent_personne(self):
+        self.confier(self.collegue)
+        Notification.objects.all().delete()
+        self.ticket.refresh_from_db()
+        self.ticket.description = 'autre chose'
+        self.ticket.save()
+        self.assertFalse(Notification.objects.exists())

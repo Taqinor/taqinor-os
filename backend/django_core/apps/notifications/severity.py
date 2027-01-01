@@ -133,6 +133,7 @@ EVENT_CATEGORY = {
     EventType.WARRANTY_EXPIRING: 'sav',
     EventType.MAINTENANCE_DUE: 'sav',
     EventType.SAV_TICKET_OPENED: 'sav',
+    EventType.SAV_TICKET_ASSIGNE: 'sav',  # NT-01
     EventType.SAV_TICKET_BREACHING: 'sav',
     EventType.SAV_ACTIVITE_DUE: 'sav',
     EventType.SAV_TICKET_FOLLOWED_UPDATE: 'sav',
@@ -188,6 +189,7 @@ def category_of(event_type: str) -> str:
 
 ACTION_EVENT_TYPES = frozenset({
     EventType.LEAD_ASSIGNED,
+    EventType.SAV_TICKET_ASSIGNE,  # NT-01 — une passation se traite
     # CRX27 — les deux alertes séparées restent des ACTIONS attendues (elles
     # l'étaient déjà sous la clé ``lead_assigned``) : réactiver un compte
     # dormant et rattraper un lead non contacté sont des gestes, pas des infos.
