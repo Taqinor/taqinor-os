@@ -190,6 +190,23 @@ describe('LeadsPage — états vides', () => {
     await voir('Fiches masquées ·')
   })
 
+  it.each(['?view=kanban', '?view=liste'])(
+    '%s : avant la première page, « Lecture des leads… » et aucune phrase sur le contenu',
+    async (recherche) => {
+      crmApi.getLeads.mockImplementation(() => new Promise(() => {}))
+      const dites = new Set()
+      const guetteur = new MutationObserver(() => {
+        if (document.body.textContent.includes('Rien parmi les leads déjà lus')) dites.add('vide')
+      })
+      guetteur.observe(document.body, { childList: true, subtree: true })
+      ouvrir(recherche)
+      expect(screen.getByText('Lecture des leads…')).toBeInTheDocument()
+      // Jusqu'au squelette (500 ms) : la phrase n'est passée à aucun moment.
+      await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
+      guetteur.disconnect()
+      expect([...dites]).toEqual([])
+    })
+
   it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
     mockMatchMedia(true)
     servir([fiche(3, 'Froidin', { stage: COLD_STAGE })])
