@@ -19,6 +19,11 @@ const { apiGet, reporting } = vi.hoisted(() => {
   }
 })
 
+const toastErreur = vi.hoisted(() => vi.fn())
+vi.mock('../ui/confirm', async (importOriginal) => {
+  const reel = await importOriginal()
+  return { ...reel, toast: { ...reel.toast, error: toastErreur } }
+})
 vi.mock('../api/axios', () => ({ default: { get: apiGet } }))
 vi.mock('../api/reportingApi', () => ({ default: reporting }))
 vi.mock('../api/crmApi', () => ({
@@ -157,5 +162,32 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     await waitFor(() => expect(demandes()).toContain(SERVICE))
     await ouvrir('Service')
     expect(await screen.findByText('Service (chantiers + SAV)')).toBeInTheDocument()
+  })
+})
+
+describe('Rapports — un export raté le dit (S4)', () => {
+  const MESSAGE = "L'export n'a pas pu être fait. Réessayez."
+  const DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir'] }
+
+  it('carte de rapport : message exact', async () => {
+    apiGet.mockImplementation((url, config) => (
+      url === '/reporting/reports/stock/' && !config?.params?.export
+        ? Promise.resolve({ data: { valorisation_vente: 0, valorisation_achat: null, par_categorie: [], bas_stock: [] } })
+        : Promise.reject(new Error('500'))))
+    monter({ ...DIRECTEUR, permissions: ['stock_voir', 'stock_export'] })
+    await ouvrir('Stock')
+    await userEvent.setup().click(await screen.findByRole('button', { name: /Exporter Excel/ }))
+    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
+  })
+
+  it('carte insight : message exact', async () => {
+    apiGet.mockImplementation(() => Promise.reject(new Error('500')))
+    reporting.recurringRevenue.mockResolvedValue({ data: { upcoming: [] } })
+    monter(DIRECTEUR)
+    await ouvrir('Insights')
+    const boutons = await screen.findAllByRole('button', { name: /Exporter Excel/ })
+    await userEvent.setup().click(boutons[0])
+    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith(MESSAGE))
+    expect(reporting.insightXlsx).toHaveBeenCalled()
   })
 })

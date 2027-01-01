@@ -1,8 +1,16 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 
 beforeAll(polyfillResizeObserver)
+afterEach(cleanup)
+
+const monter = () => render(
+  <MemoryRouter>
+    <BalanceAgeePage />
+  </MemoryRouter>,
+)
 
 vi.mock('../../api/ventesApi', () => ({
   default: {
@@ -21,6 +29,7 @@ vi.mock('../../api/reportingApi', () => ({
   default: { balanceAgeeXlsx: vi.fn() },
 }))
 
+import reportingApi from '../../api/reportingApi'
 import BalanceAgeePage from './BalanceAgeePage'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
@@ -41,5 +50,14 @@ describe('BalanceAgeePage (VX112 — drill-down Relancer)', () => {
     expect(relancerLink).toHaveAttribute('href', '/ventes/relances?client=42')
 
     expect(screen.getByRole('button', { name: /Relevé/ })).toBeInTheDocument()
+  })
+})
+
+describe('BalanceAgeePage — un export raté le dit (S4)', () => {
+  it('affiche le message exact', async () => {
+    reportingApi.balanceAgeeXlsx.mockRejectedValue(new Error('500'))
+    monter()
+    await userEvent.click(await screen.findByRole('button', { name: /Exporter/ }))
+    expect(await screen.findByText("L'export n'a pas pu être fait. Réessayez.")).toBeInTheDocument()
   })
 })

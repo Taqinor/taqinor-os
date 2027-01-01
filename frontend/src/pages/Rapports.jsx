@@ -26,6 +26,7 @@ import { BarArrondie, ChartEmpty } from '../ui/charts'
 import { PageHeader } from '../ui/PageHeader'
 import { Table as SharedTable } from './reporting/Table'
 import { StateBlock } from '../components/StateBlock'
+import { toast } from '../ui/confirm'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
 
@@ -102,6 +103,9 @@ function Table({ headers, rows, footer }) {
 // formatées) — base du pied « Total » L882.
 const sumBy = (arr, key) => (arr || []).reduce((s, o) => s + Number(o[key] || 0), 0)
 
+// L5 D1 (S4) — un export raté le dit.
+const EXPORT_RATE = "L'export n'a pas pu être fait. Réessayez."
+
 // FG101 — Lien de forage (drill-down) : affiche la valeur + un lien vers la
 // liste filtrée.  Peut être utilisé comme cellule de tableau (Row[0]).
 function DrillLink({ to, children }) {
@@ -126,9 +130,9 @@ function Subhead({ children }) {
 function ReportCard({ title, kind, params, exportable = true, children }) {
   const onExport = () => api
     .get(`/reporting/reports/${kind}/`,
-      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob' })
+      { params: { ...(params || {}), export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
     .then(r => downloadXlsx(r.data, `rapport-${kind}.xlsx`))
-    .catch(() => {})
+    .catch(() => { toast.error(EXPORT_RATE) })
   return (
     <Card>
       <CardHeader className="flex-row items-start justify-between gap-3">
@@ -146,8 +150,7 @@ function ReportCard({ title, kind, params, exportable = true, children }) {
 
 // Carte « insight » avec un bouton d'export personnalisé (chemin différent des
 // rapports T13/T14/T15). onExport optionnel : pas de bouton si absent.
-// VX172 — `busy` : pending visible pendant l'export (VX49 pose déjà le toast
-// d'erreur ; ceci ajoute juste l'état chargement manquant).
+// VX172 — `busy` : pending visible pendant l'export.
 // VX189(c) — `className` passthrough (ex. `cv-auto` — content-visibility sur
 // une carte liste/texte sous le pli, jamais sur une carte à graphique).
 function InsightCard({ title, note, onExport, busy, className, children }) {
@@ -565,7 +568,8 @@ export function Component() {
     setInsightExportBusy((b) => ({ ...b, [slug]: true }))
     reportingApi.insightXlsx(slug, params)
       .then(r => pending.deliver(r.data, `${slug}.xlsx`))
-      .catch(() => {})
+      // Ferme l'onglet vide ouvert dans le geste (iOS) avant de dire l'échec.
+      .catch(() => { pending.win?.close(); toast.error(EXPORT_RATE) })
       .finally(() => setInsightExportBusy((b) => ({ ...b, [slug]: false })))
   }
 

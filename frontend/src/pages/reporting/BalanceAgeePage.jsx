@@ -77,7 +77,7 @@ export default function BalanceAgeePage() {
       const res = await reportingApi.balanceAgeeXlsx()
       downloadXlsx(res.data, 'balance-agee.xlsx')
     } catch {
-      setExportError('Export indisponible. Réessayez.')
+      setExportError("L'export n'a pas pu être fait. Réessayez.")
     } finally {
       setExporting(false)
     }

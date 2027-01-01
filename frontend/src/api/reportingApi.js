@@ -26,7 +26,8 @@ const reportingApi = {
   // Export .xlsx de la balance âgée (créances par client + tranches d'âge),
   // borné à la société côté serveur.
   balanceAgeeXlsx: () =>
-    api.get('/reporting/balance-agee/export/', { responseType: 'blob' }),
+    api.get('/reporting/balance-agee/export/',
+      { responseType: 'blob', suppressErrorToast: true }),
   // N32 — Archive documentaire (lecture seule) par client / par chantier.
   getArchiveClient: (id) => api.get(`/reporting/archive/client/${id}/`),
   getArchiveChantier: (id) => api.get(`/reporting/archive/chantier/${id}/`),

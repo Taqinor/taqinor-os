@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -26,6 +26,11 @@ vi.mock('../api/tachesApi', async (importOriginal) => ({
   ...(await importOriginal()),
   lireAujourdhui: tachesApiMock.lireAujourdhui,
 }))
+const toastErreur = vi.hoisted(() => vi.fn())
+vi.mock('../ui/confirm', async (importOriginal) => {
+  const reel = await importOriginal()
+  return { ...reel, toast: { ...reel.toast, error: toastErreur } }
+})
 vi.mock('../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })), post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('../api/ventesApi', () => ({ default: { getDashboardQuoteToCash: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('../api/reportingApi', async (importOriginal) => ({ default: { ...(await importOriginal()).default, getDashboard: vi.fn(() => Promise.resolve({ data: {} })) } }))
@@ -360,12 +365,12 @@ describe('Dashboard : ni appel refusé d\'avance, ni faux zéro', () => {
 
 /* Le serveur sert `kpis.valeur_stock: null` à un compte sans le droit aux montants du stock
    de la société : la tuile est absente, jamais « — » ni « 0 DH ». */
-const monterReporting = (valeurStock) => {
+const monterReporting = (valeurStock, droits = []) => {
   const contrat = exempleContrat('reporting', 'dashboard')
   const data = { ...contrat, kpis: { ...contrat.kpis, valeur_stock: valeurStock } }
   const store = configureStore({
     reducer: {
-      auth: (s = { user: { id: 1 }, role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir', 'ventes_creer', 'reporting_voir'] }) => s,
+      auth: (s = { user: { id: 1 }, role: 'normal', role_nom: 'Commercial', permissions: ['ventes_voir', 'ventes_creer', 'reporting_voir', ...droits] }) => s,
       reporting: (s = { data, loading: false, error: null }) => s,
       parametres: (s = { profile: null }) => s,
     },
@@ -382,5 +387,22 @@ describe('Reporting — valeur du stock selon le droit', () => {
     monterReporting(null)
     expect(screen.queryByText('Valeur du stock')).toBeNull()
     expect(screen.getByText('Clients actifs')).toBeInTheDocument()
+  })
+})
+
+// Le serveur refuse les seuls appels listés ; tout le reste répond vide.
+const refuser = (refus) => api.get.mockImplementation((url, config) => (refus(url, config)
+  ? Promise.reject(new Error('500'))
+  : Promise.resolve({ data: [] })))
+
+describe('Reporting — un export raté le dit (S4)', () => {
+  it('le message exact est affiché, sans toast global en double', async () => {
+    refuser((url, config) => url === '/reporting/pipeline/' || config?.params?.export === 'xlsx')
+    monterReporting(310000, ['reporting_export'])
+    fireEvent.click(screen.getByRole('button', { name: /Exporter Excel/ }))
+    await waitFor(() => expect(toastErreur).toHaveBeenCalledWith("L'export n'a pas pu être fait. Réessayez."))
+    expect(api.get).toHaveBeenCalledWith('/reporting/dashboard/',
+      expect.objectContaining({ suppressErrorToast: true }))
+    api.get.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 })

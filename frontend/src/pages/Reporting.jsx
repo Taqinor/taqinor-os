@@ -16,6 +16,7 @@ import {
   Button, Card, CardHeader, CardTitle, CardContent, CardDescription,
   Stat, Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
 } from '../ui'
+import { toast } from '../ui/confirm'
 // VX28 — un seul langage de graphique (kit ui/charts) + un seul PageHeader.
 // Le camembert « Répartition des factures » reste en recharts natif (le kit ne
 // fournit pas de primitive Pie) ; l'aire CA et les barres top-produits passent
@@ -242,9 +243,10 @@ export function Component() {
 
   // Export .xlsx (KPIs + créances clients), scopé société côté serveur.
   const exportDashboard = () => api
-    .get('/reporting/dashboard/', { params: { export: 'xlsx' }, responseType: 'blob' })
+    .get('/reporting/dashboard/',
+      { params: { export: 'xlsx' }, responseType: 'blob', suppressErrorToast: true })
     .then((r) => downloadXlsx(r.data, 'reporting-dashboard.xlsx'))
-    .catch(() => {})
+    .catch(() => { toast.error("L'export n'a pas pu être fait. Réessayez.") })
 
   const cartesKpiFederes = kpiFederes && kpiFederes.length > 0 && (
     <Card className="mb-4">
