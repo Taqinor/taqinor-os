@@ -115,6 +115,8 @@ class EquipementSerializer(SupervisionFicheMixin, SansMontantMixin,
             # ACSV56 - reserves a retirer_piece / mettre-au-rebut /
             # reactiver-rebut : jamais ecrits par un PATCH generique.
             'remplace_par_ticket', 'mis_au_rebut', 'date_rebut', 'motif_rebut',
+            'couverture_decisions', 'garantie_fabricant_debut',  # D3/D17
+            'garantie_fabricant_fin', 'garantie_fabricant_source',
         ]
         # L636 — l'unicité (company, numero_serie) est CONDITIONNELLE (séries
         # vides exclues). On désactive le UniqueTogetherValidator auto de DRF
@@ -676,6 +678,7 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
             # XSAV5 — la pause se pilote via les actions dédiées, jamais en
             # écriture directe du corps de requête.
             'en_attente_client', 'attente_depuis', 'jours_pause',
+            'attente_motif', 'attente_retour_le', 'couverture_decisions', 'gardes_appareil',  # D3/D5/D19
             # XSAV11 — incrémenté côté serveur uniquement (perform_update).
             'reopen_count',
             # YDOCF1 — machine d'états GARDÉE : le statut ne se change plus
@@ -1014,6 +1017,8 @@ class WarrantyClaimSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         read_only_fields = [
             'company', 'created_by', 'date_creation', 'date_modification',
             'date_envoi_fournisseur', 'date_resolution',
+            'accord_recu_le', 'piece_recue_le', 'relance_le',  # D4
+            'ancienne_piece_renvoyee_le', 'pieces_dossier',
         ]
 
 
