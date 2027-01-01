@@ -13,12 +13,14 @@ from types import SimpleNamespace
 from unittest import mock
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.notifications.models import Notification
 from apps.notifications.types_evenements import EventType
+from apps.taches import agenda_externe as lecteur
 from apps.taches import dsr
 from apps.taches.choix import (
     CanalIncitation,
@@ -40,6 +42,7 @@ from apps.taches.services.erp import reverifier_liens
 from apps.taches.services.gestes import annuler_geste, enregistrer_geste, op_suppression_douce
 from apps.taches.services.purge import purger
 from apps.taches.tests import fabriques
+from apps.taches.tests.test_agenda_externe import ics_du_jour
 from apps.taches.views.base import exemple_de
 from core import dsr as registre_dsr
 from core.events import lead_erased
@@ -48,6 +51,7 @@ from core.models import DeletionRecord
 PREFIXE = '/api/django/taches/'
 MES_DONNEES = PREFIXE + 'mes-donnees/'
 TOUT_EFFACER = PREFIXE + 'tout-effacer/'
+AUJOURDHUI = PREFIXE + 'aujourdhui/'
 JOUR = datetime.date(2026, 11, 17)
 LEAD, AUTRE_LEAD, CLIENT, AUTRE_CLIENT = 4242, 5555, 777, 778
 
@@ -259,6 +263,20 @@ class ToutEffacerTests(_Base):
         self.assertEqual(reponse.status_code, 200, reponse.content)
         self.assertEqual(reponse.json()['effacees'], {'notification': 2})
         self.assertEqual(set(Notification.objects.values_list('pk', flat=True)), {n.pk for n in restent})
+
+    def test_efface_aussi_le_cache_des_agendas_externes(self):
+        cache.clear()
+        aujourdhui = timezone.localdate()
+        agenda = fabriques.agenda_externe(self.u1)
+        with mock.patch.object(lecteur, 'telecharger', return_value=ics_du_jour(aujourdhui)):
+            self.assertEqual(len(self._api().get(AUJOURDHUI).json()['rendez_vous']), 1)  # cache chaud
+        with self.captureOnCommitCallbacks(execute=True):
+            reponse = self._api().post(TOUT_EFFACER, {'confirmation': 'EFFACER'}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        self.assertEqual(lecteur.agendas_actifs(self.u1), [])
+        self.assertIsNone(cache.get(lecteur.cle_cache(agenda)))
+        for _relecture in range(2):
+            self.assertEqual(self._api().get(AUJOURDHUI).json()['rendez_vous'], [])
 
     def test_verrou_ou_delai_depasse_409_et_rien_d_efface(self):
         """« Tout effacer » qui butait sur une ligne verrouillée (pile chargée : « canceling statement due to
