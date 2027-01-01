@@ -47,7 +47,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
             </span>
           )}
           <span className="flex flex-wrap gap-1.5 empty:hidden">
-            {r.priorite && (
+            {['urgente', 'haute'].includes(r.priorite) && (
               <Badge tone={r.priorite === 'urgente' ? 'danger' : 'warning'}>{r.priorite}</Badge>
             )}
             {/* VX218 — relance ou escalade déjà envoyée ; jamais relancée : rien. */}

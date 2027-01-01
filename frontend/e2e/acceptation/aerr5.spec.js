@@ -503,7 +503,7 @@ ApprovalDelegation.objects.filter(delegant_id__in=${J(ids)}).delete()`)
 
 /** Onglet Délégations de /approbations + choix du suppléant et d'une période d'un jour (aujourd'hui). */
 function ecranDelegations(p, sup) {
-  const periode = p.locator('#delegation-periode')
+  const periode = p.locator('#delegation-au')
   return {
     periode,
     ligneActive: p.locator('li').filter({ hasText: sup.nom }).filter({ hasText: 'Active' }),
@@ -515,11 +515,10 @@ function ecranDelegations(p, sup) {
     choisir: async () => {
       await p.locator('#delegation-suppleant').click()
       await p.getByRole('option', { name: sup.nom, exact: true }).click()
-      await periode.click()
-      const jour = p.locator('[role="gridcell"][aria-current="date"]')
-      await jour.click()
-      await jour.click()
-      await expect(periode, 'période d\'un seul jour choisie').toContainText('→')
+      const jour = await p.evaluate(() => new Date().toLocaleDateString('sv-SE'))
+      await p.locator('#delegation-du').fill(jour)
+      await periode.fill(jour)
+      await expect(periode, 'période d\'un seul jour choisie').toHaveValue(jour)
     },
   }
 }
@@ -544,19 +543,19 @@ etape('PF12.5-AERR125', ['AERR125', 'AERR153'], async ({ page, suivi, testInfo }
   await d.choisir()
   const [reqRefus] = await Promise.all([
     p.waitForRequest((q) => q.method() === 'POST' && CREER.test(q.url())),
-    p.getByRole('button', { name: 'Déléguer' }).click(),
+    p.getByRole('button', { name: 'Activer la délégation' }).click(),
   ])
   const corpsRefus = reqRefus.postDataJSON()
   expect([corpsRefus.date_debut, corpsRefus.date_fin], 'un seul jour : début 00:00 et fin 23:59:59.999 locales').toEqual(attendu)
-  await expect(p.locator('#delegation-periode-error'), 'le refus est rendu sous la période').toContainText(motif, { timeout: 30_000 })
-  await expect(d.periode, 'saisie de la période conservée').toContainText('→')
+  await expect(p.locator('#delegation-au-error'), 'le refus est rendu sous la période').toContainText(motif, { timeout: 30_000 })
+  await expect(d.periode, 'saisie de la période conservée').not.toHaveValue('')
   expect(refus.hits.n).toBe(1)
   await cliche(p, 'PF12.5-AERR125', 'refus-date-fin')
   await refus.lever()
   // 2) Création RÉELLE (serveur) avec la même saisie, corps sans `delegant` ⇒ 201, délégant = l'appelant, « Active ».
   const [req] = await Promise.all([
     p.waitForRequest((q) => q.method() === 'POST' && CREER.test(q.url())),
-    p.getByRole('button', { name: 'Déléguer' }).click(),
+    p.getByRole('button', { name: 'Activer la délégation' }).click(),
   ])
   const corps = req.postDataJSON()
   expect([corps.date_debut, corps.date_fin], 'création réelle : mêmes bornes').toEqual(attendu)
@@ -595,7 +594,7 @@ etape('PF12.5-AERR153-responsable', ['AERR153'], async ({ page, suivi, testInfo 
   await d.choisir()
   const [req] = await Promise.all([
     p.waitForRequest((q) => q.method() === 'POST' && CREER.test(q.url())),
-    p.getByRole('button', { name: 'Déléguer' }).click(),
+    p.getByRole('button', { name: 'Activer la délégation' }).click(),
   ])
   expect('delegant' in req.postDataJSON(), 'le corps envoyé ne porte pas `delegant`').toBe(false)
   const rep = await req.response()

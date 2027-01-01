@@ -35,8 +35,6 @@ export function attenteEnMots(jours) {
   return `attend depuis ${jours} ${jours > 1 ? 'jours ouvrés' : 'jour ouvré'}`
 }
 
-// Échec de chargement : jamais confondu avec « rien à afficher ».
-
 export const MOTIF_REFUS = {
   titre: 'Refuser la demande', libelle: 'Motif du refus',
   bouton: 'Confirmer le refus', destructive: true,
