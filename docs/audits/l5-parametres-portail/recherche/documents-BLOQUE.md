@@ -43,3 +43,12 @@ heure que le brief des lanes, aucun fichier de tour.
   lire les pages. Cette session-ci pourra aussi reprendre à l'étape 3 si sa machine est remplacée (reprise après une
   longue inactivité) : refaire alors l'essai des deux pages avant tout.
 - Lu depuis : `inventaire-documents.md` en entier. Toujours 0 tour, 0 page de recherche lue.
+
+## Nouvel essai demandé par le poste, 01/01/2027 à 15:12 UTC — toujours bloquée
+- Lecteur de pages, session principale, un essai par page :
+  `getaddrinfo ENOTFOUND www.odoo.com` et `getaddrinfo ENOTFOUND docs.paperless-ngx.com`.
+- Même essai par un sous-agent `sonnet` neuf, lecteur de pages seul : les deux mêmes erreurs, mot pour mot.
+- Résolution de noms de la machine (`getent hosts www.odoo.com`) : aucune réponse. L'environnement, lui, est bien « sans restriction ».
+- Les sessions Tâches et Rôles se disent débloquées dans le même environnement : ce n'est pas le cas de cette machine-ci.
+  Cause non établie (leur machine a pu être remplacée, ou elles lisent autrement) ; non vérifiable d'ici.
+- Toujours 0 tour, 0 page de recherche lue, rien tiré de résumés ni de mémoire. La session s'arrête ; le poste reprend ce module.
