@@ -13,6 +13,7 @@ Ce que ce test NE VOIT PAS :
 * une tâche classée ici à tort : le classement a été fait à la main, en lisant
   chaque tâche.
 Il ne remplace donc pas la relecture d'une modification qui écrit au client."""
+from types import SimpleNamespace
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -181,7 +182,8 @@ class ListeCompleteTests(SimpleTestCase):
 
     def test_une_tache_nouvelle_non_declaree_est_nommee(self):
         _taches_du_programme()
-        with mock.patch.dict(app.tasks, {'ventes.promo_clients': object()}):
+        promo = SimpleNamespace(__module__='apps.ventes.tasks')
+        with mock.patch.dict(app.tasks, {'ventes.promo_clients': promo}):
             self.assertEqual(
                 ecarts(), {'tâches': (['ventes.promo_clients'], [])})
 
