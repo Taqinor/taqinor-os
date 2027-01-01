@@ -113,3 +113,18 @@ describe('BalanceAgeePage — export : droit, tranche et nom du serveur (S12, F9
       .toHaveBeenCalledWith(data, 'balance-agee-2027-01-01-0-30.xlsx'))
   })
 })
+
+describe('BalanceAgeePage — le plus gros dû d’abord (F24)', () => {
+  it('trie par « Total dû » décroissant', async () => {
+    const ligne = (client_id, client_nom, total) => ({
+      client_id, client_nom, b0_30: total, b31_60: 0, b61_90: 0, b90_plus: 0, total,
+    })
+    ventesApi.getBalanceAgee.mockResolvedValueOnce({
+      data: [ligne(1, 'Petit', '100.00'), ligne(2, 'Gros', '9000.00'), ligne(3, 'Moyen', '500.00')],
+    })
+    monter()
+    await screen.findByText('Gros')
+    const noms = screen.getAllByText(/^(Petit|Gros|Moyen)$/).map((e) => e.textContent)
+    expect(noms).toEqual(['Gros', 'Moyen', 'Petit'])
+  })
+})

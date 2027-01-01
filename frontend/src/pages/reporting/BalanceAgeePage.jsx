@@ -82,10 +82,13 @@ export default function BalanceAgeePage() {
     downloadXlsx(res.data, filenameFromResponse(res, 'balance-agee.xlsx'))
   }
 
+  // F24 — le plus gros « Total dû » d'abord : la tranche 0–30 j servie mêle
+  // des factures non échues, le montant en retard n'est donc pas connu.
   const filtered = useMemo(() => {
     const seg = SEGMENTS.find(s => s.value === segment)
-    if (!seg?.key) return rows
-    return rows.filter(r => Number(r[seg.key] || 0) > 0)
+    return rows
+      .filter(r => !seg?.key || Number(r[seg.key] || 0) > 0)
+      .sort((a, b) => Number(b.total || 0) - Number(a.total || 0))
   }, [rows, segment])
 
   const sum = (k) => filtered.reduce((s, r) => s + Number(r[k] || 0), 0)
