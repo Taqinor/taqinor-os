@@ -510,6 +510,15 @@ def _etat_du_jour(case, ouvertes_en_retard):
     return ETAT_VERT
 
 
+def _prevu_au_depart(etape):
+    """L5S-081 — le jour d'ORIGINE, gardé avant tout report humain ; sans
+    origine gardée : l'échéance courante si l'étape n'a jamais été reportée,
+    sinon ``None`` (jamais une date inventée)."""
+    if etape.due_initial_at:
+        return _jour_local(etape.due_initial_at).isoformat()
+    return None if etape.nb_reports else etape.due_date.isoformat()
+
+
 def _ligne_etape(etape, extra):
     """Une ligne d'exception qui ouvre le dossier (étape, lead, noms)."""
     from .serializers import nom_affichable_lead, nom_affichable_responsable
@@ -527,6 +536,7 @@ def _ligne_etape(etape, extra):
         'due_date': etape.due_date.isoformat(),
         # Contrat v2 — toute ligne d'étape porte ses reports humains.
         'nb_reports': etape.nb_reports,
+        'prevu_au_depart': _prevu_au_depart(etape),
     }
     ligne.update(extra)
     return ligne
@@ -907,7 +917,7 @@ def _commerciaux(proprietaires):
 
 
 def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
-                    ouvres, commerciaux):
+                    ouvres, commerciaux, precedente=()):
     """``par_commercial`` (contrat, ``notes.par_commercial``) : UNE ligne par
     entrée de ``commerciaux`` — la MESURE DU VERDICT
     (``_mesure_de_la_periode``, mêmes étapes jugées, mêmes absences
@@ -919,14 +929,21 @@ def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
     calculée, non plafonnée : ``en_retard_actuel`` = ses lignes de ce
     commercial, quelle que soit la période. ``aujourdhui`` = ses étapes dues
     aujourd'hui, tous statuts (annulations du moteur déjà exclues de
-    ``periode_tous``). Pur : aucune requête. Trié par ``en_retard_actuel``
+    ``periode_tous``). ``precedente`` = les étapes dues de la période d'avant,
+    toute la portée (L5S-079, ``repere``). Pur : aucune requête. Trié par ``en_retard_actuel``
     décroissant, puis ``ouvert`` décroissant, puis ``nom``, puis ``id``."""
+    from .controle_listes import repere
     from .models import RelanceEtape
 
-    etapes_par_commercial = {}
-    for etape in periode_tous:
-        etapes_par_commercial.setdefault(
-            proprietaire.get(etape.lead_id), []).append(etape)
+    def ranger(etapes):
+        rangees = {}
+        for etape in etapes:
+            rangees.setdefault(
+                proprietaire.get(etape.lead_id), []).append(etape)
+        return rangees
+
+    etapes_par_commercial = ranger(periode_tous)
+    avant_par_commercial = ranger(precedente)
     retard_actuel = {}
     for proprietaire_id, _ligne in en_retard:
         retard_actuel[proprietaire_id] = (
@@ -952,6 +969,9 @@ def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
             OUVERT: verdict[OUVERT],
             'reportees': verdict['reportees'],
             'a_temps_pct': _pct(verdict[A_TEMPS], verdict['du']),
+            'repere': repere(verdict['du'], _a_temps_pct(
+                avant_par_commercial.get(commercial['id'], []), today,
+                absences, proprietaire, ouvres)),
             'en_retard_actuel': retard_actuel.get(commercial['id'], 0),
             'aujourdhui': sum(1 for etape in etapes
                               if etape.due_date == today),
@@ -1065,6 +1085,7 @@ def controle_vide(raison):
         'verdict': {'niveau': NIVEAU_VIDE, 'du': 0, A_TEMPS: 0, EN_RETARD: 0,
                     SAUTEES: 0, OUVERT: 0, 'reportees': 0, 'a_temps_pct': None,
                     'precedent_a_temps_pct': None,
+                    'repere': controle_listes.repere(0, None),
                     'comptes': controle_listes.comptes(
                         controle_listes.etapes_par_sort((), (), ()))},
         'jours': [], 'par_commercial': [],
@@ -1195,9 +1216,9 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         periode_tous = [e for e in dues if e.due_date >= debut]
         periode = [e for e in periode_tous
                    if owner is None or proprietaire.get(e.lead_id) == owner]
-        precedente = [e for e in dues if e.due_date < debut
-                      and (owner is None
-                           or proprietaire.get(e.lead_id) == owner)]
+        precedente_tous = [e for e in dues if e.due_date < debut]
+        precedente = [e for e in precedente_tous
+                      if owner is None or proprietaire.get(e.lead_id) == owner]
         cases, en_retard_du_jour, verdict, par_type = _mesure_de_la_periode(
             periode, today, absences, proprietaire, ouvres)
         sorts = controle_listes.etapes_par_sort(
@@ -1286,7 +1307,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         commerciaux = _commerciaux(concernes)
         par_commercial = _par_commercial(
             periode_tous, en_retard, today, absences, proprietaire, ouvres,
-            commerciaux)
+            commerciaux, precedente_tous)
 
     return {
         'periode_jours': jours,
@@ -1310,6 +1331,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
             'reportees': verdict['reportees'],
             'a_temps_pct': _pct(verdict[A_TEMPS], verdict['du']),
             'precedent_a_temps_pct': precedent_pct,
+            # L5S-079 — de quoi lire ``a_temps_pct``.
+            'repere': controle_listes.repere(verdict['du'], precedent_pct),
             'comptes': verdict['comptes'],
         },
         'jours': frise,

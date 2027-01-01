@@ -135,6 +135,18 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
     return lignes
 
 
+#: L5S-079 — sous ce nombre de cas, un pourcentage ne dit rien de sûr.
+CAS_MIN = 20
+
+
+def repere(cas, precedent):
+    """L5S-079 — ce qui permet de LIRE un pourcentage : ``cas`` (son
+    dénominateur), ``precedent`` (le même pourcentage sur la période de même
+    longueur juste avant, ``None`` sans étape jugée) et ``assez_de_cas``."""
+    return {'cas': cas, 'precedent': precedent,
+            'assez_de_cas': cas >= CAS_MIN}
+
+
 #: L5S-067 — les comptes disjoints de ``verdict.comptes`` (une étape, un sort).
 SORTS = ('faites', 'tentees_sans_joindre', 'reportees', 'sautees', 'retirees',
          'ouvertes')

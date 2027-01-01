@@ -33,6 +33,7 @@ RETARD_ALERTE_JOURS = 2
 TACHE_ATTENTE_JOURS = 2
 REPORTS_MIN = 2
 LIGNES_MAX = 10
+CAS_MIN = 20
 
 CASA = horaires.CASABLANCA
 JUGEMENTS = ('a_temps', 'en_retard', 'sautees', 'ouvert')
@@ -217,6 +218,11 @@ class Oracle:
                 _local(etape.created_at), self.proprio.get(etape.lead_id))
             if attente >= TACHE_ATTENTE_JOURS:
                 taches.append((etape.pk, etape.lead_id, attente))
+        departs = {
+            etape.pk: (_local(etape.due_initial_at).isoformat()
+                       if etape.due_initial_at else
+                       None if etape.nb_reports else etape.due_date.isoformat())
+            for etape in ouvertes}
         reports = sorted(
             (etape.pk, etape.lead_id, etape.nb_reports,
              _local(etape.due_initial_at).isoformat()
@@ -301,11 +307,18 @@ class Oracle:
                 'precedent_a_temps_pct': _pct(
                     sum(1 for j in precedente if j == 'a_temps'),
                     len(precedente)),
+                'repere': {
+                    'cas': verdict['du'],
+                    'precedent': _pct(
+                        sum(1 for j in precedente if j == 'a_temps'),
+                        len(precedente)),
+                    'assez_de_cas': verdict['du'] >= CAS_MIN},
             },
             'jours': frise,
             'en_retard': en_retard,
             'taches_en_attente': taches,
             'reports': reports,
+            'departs': departs,
             'reports_plusieurs_fois': plusieurs_fois,
             'sans_prochaine_etape': sans_etape,
             'proprietaires': self.proprio,
@@ -550,6 +563,12 @@ def ecarts(attendu, servi):
     if len(attendu['reports']) <= LIGNES_MAX:
         verifier('exceptions.reports.lignes', attendu['reports'], sorted(lignes(
             'reports', ('etape', 'lead', 'nb_reports', 'due_initial'))))
+    # L5S-081 — la date d'origine, sur toute ligne d'étape.
+    for cle in ('en_retard', 'taches_en_attente', 'reports'):
+        for ligne in exceptions[cle]['lignes']:
+            verifier(f'exceptions.{cle}[{ligne["etape"]}].prevu_au_depart',
+                     attendu['departs'].get(ligne['etape'], 'absente'),
+                     ligne.get('prevu_au_depart'))
     verifier('par_type : ordre des types',
              [ligne['type_etape'] for ligne in attendu['par_type']],
              [ligne['type_etape'] for ligne in servi['par_type']])

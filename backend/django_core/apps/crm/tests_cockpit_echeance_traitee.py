@@ -382,3 +382,98 @@ class BudgetDesListesTests(_JeuDesListes):
                 attendu = 29 if cle in cl.SORTS else 28
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
+
+
+class ReperesDesPourcentagesTests(_BaseControle):
+    """L5S-079 — ``repere`` à côté de chaque ``a_temps_pct``."""
+
+    def _reperes(self, **kw):
+        controle = self._controle(**kw)
+        ligne = next(ligne for ligne in controle['par_commercial']
+                     if ligne['id'] == self.acteur.pk)
+        return controle['verdict']['repere'], ligne['repere']
+
+    def test_dix_neuf_cas_ne_suffisent_pas_vingt_suffisent(self):
+        lead = self._lead()
+        self._suivi(lead)
+        for _ in range(19):
+            self._fait(lead, _jour(-2))
+        attendu = {'cas': 19, 'precedent': None, 'assez_de_cas': False}
+        self.assertEqual(self._reperes(), (attendu, attendu))
+        self._fait(lead, _jour(-2))
+        attendu = {'cas': 20, 'precedent': None, 'assez_de_cas': True}
+        self.assertEqual(self._reperes(), (attendu, attendu))
+
+    def test_la_periode_d_avant_de_chacun(self):
+        """Le verdict lit la portée ; chaque ligne, les dossiers de sa personne
+        — même avec ``owner``, qui ne filtre pas le tableau."""
+        autre = self._utilisateur('autre', role_legacy='responsable')
+        mien, sien = self._lead(), self._lead(owner=autre)
+        for lead in (mien, sien):
+            self._suivi(lead)
+            self._fait(lead, _jour(-2))
+            self._fait(lead, _jour(-15))
+        self._fait(mien, _jour(-16), le=_jour(-14))
+        for owner, du_verdict in ((None, 66.7), (autre.pk, 100.0)):
+            with self.subTest(owner=owner):
+                controle = self._controle(owner=owner)
+                verdict = controle['verdict']
+                self.assertEqual(verdict['repere']['precedent'], du_verdict)
+                self.assertEqual(verdict['precedent_a_temps_pct'], du_verdict)
+                self.assertEqual(
+                    {ligne['id']: ligne['repere']['precedent']
+                     for ligne in controle['par_commercial']},
+                    {self.acteur.pk: 50.0, autre.pk: 100.0})
+
+    def test_la_periode_d_avant_a_la_meme_longueur(self):
+        """Sur 14 jours sans férié : quatorze jours et dix jours ouvrés de
+        chaque côté ; la veille de la période d'avant n'y est pas."""
+        lead = self._lead()
+        self._suivi(lead)
+        self._fait(lead, _jour(-27))                     # premier jour d'avant
+        self._fait(lead, _jour(-28), le=_jour(-26))      # un jour trop tôt
+        self.assertEqual(
+            self._controle()['verdict']['repere']['precedent'], 100.0)
+        for debut, fin in ((-13, 0), (-27, -14)):
+            jours = [_jour(d) for d in range(debut, fin + 1)]
+            self.assertEqual(len(jours), 14)
+            self.assertEqual(sum(j.weekday() < 5 for j in jours), 10)
+
+
+class DateDOrigineTests(_BaseControle):
+    """L5S-081 — ``nb_reports`` et ``prevu_au_depart`` sur toute liste."""
+
+    def test_une_etape_reportee_deux_fois_garde_sa_premiere_date(self):
+        etape = self._etape(self._lead(), _jour(-2))
+        jamais = self._etape(self._lead(), _jour(-1))
+        for jour in (_jour(1), _jour(2)):
+            resp = self.api.post(
+                f'/api/django/crm/relance-etapes/{etape.pk}/reporter/',
+                {'due_at': _a((jour - AUJOURDHUI).days, 11).isoformat()},
+                format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        # Relue une fois l'échéance repoussée dépassée : elle est en retard.
+        controle = self._controle(maintenant=GEL + datetime.timedelta(days=5))
+        lignes = {
+            cle: {ligne['etape']: (ligne['nb_reports'], ligne['prevu_au_depart'])
+                  for ligne in controle['exceptions'][cle]['lignes']}
+            for cle in ('en_retard', 'reports')}
+        origine = (2, _jour(-2).isoformat())
+        self.assertEqual(lignes['en_retard'], {
+            etape.pk: origine, jamais.pk: (0, _jour(-1).isoformat())})
+        self.assertEqual(lignes['reports'], {etape.pk: origine})
+
+    def test_une_origine_perdue_n_est_pas_inventee(self):
+        etape = self._etape(self._lead(), _jour(-2), nb_reports=1)
+        RelanceEtape.objects.filter(pk=etape.pk).update(due_initial_at=None)
+        [ligne] = self._controle()['exceptions']['en_retard']['lignes']
+        self.assertEqual((ligne['nb_reports'], ligne['prevu_au_depart']),
+                         (1, None))
+
+    def test_la_date_est_aussi_dans_la_liste_ouverte(self):
+        self._fait(self._lead(), _jour(-3))
+        resp = self.api.get(URL, {'liste': 'faites'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        [ligne] = resp.data['liste']['lignes']
+        self.assertEqual((ligne['nb_reports'], ligne['prevu_au_depart']),
+                         (0, _jour(-3).isoformat()))

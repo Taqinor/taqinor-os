@@ -317,13 +317,15 @@ class MesurePureTests(SimpleTestCase):
         self.assertEqual(commerciale, {
             'id': 7, 'nom': 'commerciale', 'du': 6, 'a_temps': 2,
             'en_retard': 1, 'sautees': 1, 'ouvert': 2, 'reportees': 1,
-            'a_temps_pct': 33.3, 'en_retard_actuel': 2, 'aujourdhui': 2,
+            'a_temps_pct': 33.3, 'repere': cl.repere(6, None),
+            'en_retard_actuel': 2, 'aujourdhui': 2,
             'touches_faites': 3, 'leads_travailles': 1,
             'touches_par_lead': 3.0})
         self.assertEqual(responsable, {
             'id': 3, 'nom': 'responsable', 'du': 2, 'a_temps': 2,
             'en_retard': 0, 'sautees': 0, 'ouvert': 0, 'reportees': 0,
-            'a_temps_pct': 100.0, 'en_retard_actuel': 0, 'aujourdhui': 0,
+            'a_temps_pct': 100.0, 'repere': cl.repere(2, None),
+            'en_retard_actuel': 0, 'aujourdhui': 0,
             'touches_faites': 2, 'leads_travailles': 1,
             'touches_par_lead': 2.0})
         for ligne in lignes:
@@ -373,7 +375,8 @@ class MesurePureTests(SimpleTestCase):
         self.assertEqual(ligne, {
             'id': 7, 'nom': 'commerciale', 'du': 0, 'a_temps': 0,
             'en_retard': 0, 'sautees': 0, 'ouvert': 0, 'reportees': 0,
-            'a_temps_pct': None, 'en_retard_actuel': 0, 'aujourdhui': 0,
+            'a_temps_pct': None, 'repere': cl.repere(0, None),
+            'en_retard_actuel': 0, 'aujourdhui': 0,
             'touches_faites': 0, 'leads_travailles': 0,
             'touches_par_lead': None})
         self.assertEqual(
