@@ -141,7 +141,7 @@ export function funnelRank(stage) {
 //   - Froid → n'importe quelle étape active → oui (réactivation) ;
 //   - vers Froid → oui (mise au parking, autorisée depuis n'importe où) ;
 //   - sinon → uniquement vers une étape PLUS avancée (jamais de recul).
-// Utilisé par le garde de drag (KanbanView), les options du StageMover et
+// Utilisé par le garde de drag (KanbanView), le menu « Déplacer vers… » et
 // l'InlineEdit stage de la liste — un SEUL garde, tous les chemins (souris,
 // clavier, select) obtiennent la même réponse (bug #8 meurt avec ça).
 export function isStageMoveAllowed(current, target) {
@@ -185,11 +185,11 @@ export const devisAccepteReference = (lead) => (
   (lead?.devis ?? []).find((d) => d?.statut === 'accepte')?.reference ?? null
 )
 
-// Devis dont le montant vaut pour le lead : le plus récent (le serializer trie
-// déjà du plus récent au plus ancien) qui n'est ni refusé ni remplacé par une
-// version suivante — null si aucun.
+// Devis dont le montant vaut pour le lead : la ligne que le SERVEUR marque
+// `retenu` (L5F-284, `crm/devis_retenu.py`) — null si aucune. L5F-294 : aucune
+// règle de choix à l'écran.
 export const devisRetenu = (lead) => (
-  (lead?.devis ?? []).find((d) => d?.statut !== 'refuse' && d?.is_active !== false) ?? null
+  (lead?.devis ?? []).find((d) => d?.retenu === true) ?? null
 )
 
 // Total TTC de ce devis, tel que le serveur le sert (à deux options : celui

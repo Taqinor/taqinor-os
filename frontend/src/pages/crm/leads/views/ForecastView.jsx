@@ -123,7 +123,7 @@ function groupByMonth(leads, probas) {
 // LB5). Avant ce fix, ForecastView ne passait déjà rien (ni `onChanged` ni
 // mutation) — corriger ici évite d'introduire une régression sur cette vue.
 //
-// LB28 — équivalent clavier du glisser (parité KanbanView/StageMover) : un
+// LB28 — équivalent clavier du glisser : un
 // <select> mois par carte, MÊME hook `useOptimisticSave` (affordance
 // « Enregistrement… »/« Enregistré », rollback auto en cas d'échec réseau).
 // « Non daté » reste une cible interdite (même règle que le glisser :
@@ -177,7 +177,7 @@ function MonthMover({ lead, monthOptions, onCommitDate, busy }) {
 
 // LB28 — listeners de drag isolés sur une poignée (la carte), plus sur TOUTE
 // la ligne : le sélecteur de mois (MonthMover) vit HORS du conteneur
-// `{...listeners}`, même isolation que StageMover/KanbanView — sinon un clic
+// `{...listeners}`, isolé comme dans KanbanView — sinon un clic
 // clavier/souris sur le select démarrerait un drag au lieu d'ouvrir la liste.
 // LB35 — memo() (blueprint I4, parité KanbanView/LB6) : sans lui, CHAQUE
 // rendu de ForecastView ré-exécutait `useDraggable` et recréait la

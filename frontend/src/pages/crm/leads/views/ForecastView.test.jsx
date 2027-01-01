@@ -59,7 +59,7 @@ const leads = [
   {
     id: 1, nom: 'Ouvert daté', stage: QUOTE_SENT_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '100000' }],
+    devis: [{ total_ttc: '100000', retenu: true }],
   },
   {
     id: 2, nom: 'Ouvert sans date', stage: NEW_STAGE, perdu: false,
@@ -69,12 +69,12 @@ const leads = [
   {
     id: 3, nom: 'Perdu', stage: COLD_STAGE, perdu: true,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '50000' }],
+    devis: [{ total_ttc: '50000', retenu: true }],
   },
   {
     id: 4, nom: 'Déjà signé', stage: SIGNED_STAGE, perdu: false,
     date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '80000' }],
+    devis: [{ total_ttc: '80000', retenu: true }],
   },
 ]
 
@@ -180,12 +180,12 @@ describe('ForecastView (XSAL15)', () => {
 describe('ForecastView — voir les perdus', () => {
   const fiche = (id, nom, over = {}) => ({
     id, nom, stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate,
-    devis: [{ total_ttc: '10000' }], ...over,
+    devis: [{ total_ttc: '10000', retenu: true }], ...over,
   })
   const portefeuille = [
     fiche(31, 'Actif'),
-    fiche(32, 'Parti', { perdu: true, devis: [{ total_ttc: '50000' }] }),
-    fiche(33, 'Muet', { ne_plus_contacter: true, devis: [{ total_ttc: '7000' }] }),
+    fiche(32, 'Parti', { perdu: true, devis: [{ total_ttc: '50000', retenu: true }] }),
+    fiche(33, 'Muet', { ne_plus_contacter: true, devis: [{ total_ttc: '7000', retenu: true }] }),
     fiche(34, 'Parti sans date', { perdu: true, date_cloture_prevue: null }),
   ]
   const vue = (perdus) => render(
@@ -281,8 +281,8 @@ async function aLaSouris(nom, de, vers) {
 
 describe('ForecastView — colonnes de mois', () => {
   const fiches = [
-    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000' }] },
-    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000' }] },
+    { id: 51, nom: 'Alpha', stage: QUOTE_SENT_STAGE, date_cloture_prevue: thisMonthDate, devis: [{ total_ttc: '100000', retenu: true }] },
+    { id: 52, nom: 'Bravo', stage: QUOTE_SENT_STAGE, date_cloture_prevue: `${moisDans(1).cle}-20`, devis: [{ total_ttc: '30000', retenu: true }] },
     { id: 53, nom: 'Charlie', stage: NEW_STAGE, date_cloture_prevue: null, devis: [] },
   ]
 
@@ -478,7 +478,7 @@ const partielle = (ui) => <NombresExacts.Provider value={false}>{ui}</NombresExa
 
 describe('ForecastView — liste lue en partie', () => {
   it('ni compte ni total de colonne, « Charger plus » sans nombre', () => {
-    render(partielle(<ForecastView leads={lot(RENDER_CAP + 3).map((l) => ({ ...l, devis: [{ total_ttc: '1000' }] }))} />))
+    render(partielle(<ForecastView leads={lot(RENDER_CAP + 3).map((l) => ({ ...l, devis: [{ total_ttc: '1000', retenu: true }] }))} />))
     expect(screen.getByText(PARTIE)).toBeInTheDocument()
     expect(document.querySelectorAll('.kb-col-count, .kb-col-money, .kb-col-forecast')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Charger plus' })).toBeInTheDocument()

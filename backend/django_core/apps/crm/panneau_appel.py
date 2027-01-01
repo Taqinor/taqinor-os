@@ -203,8 +203,8 @@ QUESTIONS_PRO['facture_hiver'] = QUESTIONS_PRO['conso_mensuelle_kwh']
 
 #: CIQ427 — les questions de l'étape 5 « qui décide » quand la fiche n'a qu'un
 #: FIXE (même étape, même question : aucune sixième étape) et celle du mode de
-#: financement, posée au RAPPEL seulement. Textes ✎ dans
-#: ``docs/crm/messages_meryem.md`` (à valider par le fondateur). La question
+#: financement, posée au RAPPEL seulement. Textes ✎ dans le référentiel des
+#: messages de ``docs/crm/`` (à valider par le fondateur). La question
 #: de financement ne dit jamais « crédit-bail » (D-CIQ-15) et ne promet aucun
 #: accord (Q22).
 QUESTION_MOBILE_DIRECT = ('« Sur quel mobile ou WhatsApp puis-je vous '

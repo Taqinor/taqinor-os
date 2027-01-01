@@ -6,7 +6,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { chipsAComplete, sectionsPointees, missingFieldTarget } from './missingFields.js'
-import { sectionAutoRepliee, sectionCoeurKeys, sectionEstVide } from './draftCore.js'
+import { sectionAutoRepliee, sectionCoeurGroupes, sectionEstVide } from './draftCore.js'
 import { QUOTE_SENT_STAGE, FOLLOW_UP_STAGE, PIPELINE_STAGES } from '../stages.js'
 
 const etat = (server = {}, draft = {}) => ({ server, draft, mode: 'edit' })
@@ -26,6 +26,19 @@ test('rien ne manque → AUCUNE chip (donc aucun bandeau rendu)', () => {
   assert.deepEqual(chipsAComplete(s), [])
   // C'est l'invariant « zéro chrome quand tout va bien » : le composant ne
   // rend le bandeau QUE si ce tableau n'est pas vide.
+})
+
+// L5F-286 — « ville » après un rattachement à une ville voisine. La cause est au serveur (`devis_auto.py` ne lisait que
+// `ville`) ; l'écran, lui, ne décide rien : il montre « ville » tant que le serveur la sert manquante, et plus dès qu'il
+// ne la sert plus, même si la ville tapée reste inconnue. Ce test prouve que la correction du serveur suffit à l'écran.
+test('ville rattachée à une voisine : la puce « ville » suit le serveur, l\'écran n\'en ajoute ni n\'en garde aucune', () => {
+  const fiche = (manquants) => etat({
+    stage: PIPELINE_STAGES[0], ville: 'Douar Exemple', ville_reference: 'Casablanca',
+    devis_auto: { pret: manquants.length === 0, manquants: manquants.map(([, l]) => l), manquants_detail: detail(...manquants) },
+  })
+  assert.deepEqual(chipsAComplete(fiche([['ville', 'ville']])).map((c) => c.label), ['ville'])
+  assert.deepEqual(chipsAComplete(fiche([])), [])
+  assert.deepEqual(chipsAComplete(fiche([['facture_hiver', 'facture hiver']])).map((c) => c.label), ['facture hiver'])
 })
 
 test('les manquants du devis deviennent des chips cliquables, libellés serveur intacts', () => {
@@ -108,14 +121,14 @@ test('sectionsPointees rassemble les sections visées par le bandeau', () => {
 /* ── Repli automatique ─────────────────────────────────────────────────── */
 
 test('le cœur « énergie » LIT la règle servie (devis_auto.requis) — QJR601', () => {
-  const coeur = (requis) => sectionCoeurKeys(etat({ devis_auto: { requis } }), 'energie')
+  const coeur = (requis) => sectionCoeurGroupes(etat({ devis_auto: { requis } }), 'energie').flat()
   assert.deepEqual(coeur([['facture_hiver']]), ['facture_hiver'])
   assert.deepEqual(coeur([['facture_hiver'], ['facture_ete']]), ['facture_hiver', 'facture_ete'])
   assert.deepEqual(coeur([['conso_mensuelle_kwh', 'bill_kwh']]), ['conso_mensuelle_kwh', 'bill_kwh'])
   // En agricole l'énergie ne se saisit pas ici : tout est dans « Pompage ».
   assert.deepEqual(coeur([['pompe_cv'], ['pompe_hmt_m'], ['pompe_debit_m3h']]), [])
   // Aucune règle servie (création) : aucun cœur, jugée sur le vide.
-  assert.deepEqual(sectionCoeurKeys(etat({}), 'energie'), [])
+  assert.deepEqual(sectionCoeurGroupes(etat({}), 'energie').flat(), [])
 })
 
 test('une section dont le CŒUR est complet s’ouvre repliée', () => {
@@ -150,7 +163,7 @@ test('la zone de TRAVAIL (pipeline) n’est JAMAIS repliée automatiquement', ()
 })
 
 test('toiture : cœur = surface + orientation + type', () => {
-  assert.deepEqual(sectionCoeurKeys(etat({}), 'toiture'),
+  assert.deepEqual(sectionCoeurGroupes(etat({}), 'toiture').flat(),
     ['surface_toiture_m2', 'orientation', 'type_toiture'])
   const complete = etat({ surface_toiture_m2: 90, orientation: 'sud', type_toiture: 'terrasse' })
   assert.equal(sectionAutoRepliee(complete, 'toiture'), true)

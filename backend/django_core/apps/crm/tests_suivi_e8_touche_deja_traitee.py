@@ -409,7 +409,8 @@ class PrenomsDesModulesTests(SimpleTestCase):
         self.assertTrue(prenom.search('docs/crm/messages_meryem.md'))
         dossier = pathlib.Path(apps.crm.__file__).parent
         fichiers = [*sorted(dossier.glob('cadence_*.py')),
-                    dossier / 'suite_touche.py']
+                    dossier / 'suite_touche.py',
+                    dossier / 'panneau_appel.py']
         self.assertGreater(len(fichiers), 10)
         fautes = [
             f'{fichier.name}:{rang}: {ligne.strip()}'

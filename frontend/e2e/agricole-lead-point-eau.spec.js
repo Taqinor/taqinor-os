@@ -23,7 +23,7 @@
 import { test, expect } from '@playwright/test'
 import {
   API_DJANGO as API, lireJson, posterWebhookSite, telephoneMobileUnique,
-  isoDansJours, uniq, choisirMarche,
+  isoDansJours, uniq, choisirMarche, ouvrirGroupeFiche,
 } from './helpers.js'
 
 const CLE_REPLI = 'taqinor.lw.collapsed'
@@ -41,12 +41,6 @@ let webhookFerme = false
 
 const leadDetail = async (request, id) => lireJson(
   await request.get(`${API}/crm/leads/${id}/`), `lead ${id}`)
-
-async function sectionOuverte(page, id) {
-  const tete = page.locator(`section.lw-section[data-nav-id="${id}"] .lw-section-head`)
-  await expect(tete, `section « ${id} »`).toBeVisible({ timeout: 30_000 })
-  return tete
-}
 
 test.describe.configure({ mode: 'serial' })
 
@@ -80,11 +74,10 @@ test.describe('AGR423 — lead agricole, du site au générateur', () => {
 
     await page.addInitScript((cle) => { try { localStorage.removeItem(cle) } catch { /* sans stockage */ } }, CLE_REPLI)
     await page.goto(`/crm/leads/${lead.id}`)
-    await expect(await sectionOuverte(page, 'pompage')).toHaveAttribute('aria-expanded', 'true')
-    for (const id of ['energie', 'equipements', 'toiture']) {
-      await expect(await sectionOuverte(page, id)).toHaveAttribute('aria-expanded', 'false')
-    }
+    await ouvrirGroupeFiche(page, 'type')
+    await expect(page.locator('button[data-groupe="toit"]')).toHaveAttribute('aria-expanded', 'false')
     const pompage = page.locator('section.lw-section[data-nav-id="pompage"]')
+    await expect(pompage).toBeVisible()
     await expect.poll(async () => Number(await pompage.locator('#lf-pompe-hmt').inputValue())).toBe(60)
     await expect.poll(async () => Number(await pompage.locator('#lf-besoin-eau').inputValue())).toBe(80)
     await expect(pompage.locator('#lf-pompe-alim-actuelle')).toHaveValue('butane')
@@ -106,7 +99,7 @@ test.describe('AGR423 — lead agricole, du site au générateur', () => {
     expect((await leadDetail(request, lead.id)).devis_auto?.visite_point_eau_avant_devis?.requise,
       'visite du point d’eau requise').toBe(true)
     await page.goto(`/crm/leads/${lead.id}`)
-    await page.locator('a.lw-rail-contact-link', { hasText: '☎' }).click()
+    await page.locator('.cs-action__principal').click()
     await expect(page.getByRole('dialog', { name: /Appel —/ })).toBeVisible()
     await expect(page.getByTestId('panneau-script-appel').first()).toBeVisible({ timeout: 30_000 })
     await expect(page.getByTestId('visite-point-eau')).toBeVisible()
@@ -119,8 +112,7 @@ test.describe('AGR423 — lead agricole, du site au générateur', () => {
     test.skip(webhookFerme, 'webhook fermé : voir le temps 1')
     // L'écran de la fiche dit la règle pompage…
     await page.goto(`/crm/leads/${lead.id}`)
-    const tete = await sectionOuverte(page, 'visite')
-    if ((await tete.getAttribute('aria-expanded')) === 'false') await tete.click()
+    await ouvrirGroupeFiche(page, 'visite')
     const avertissement = page.getByTestId('visite-sans-devis')
     await expect(avertissement).toContainText('AVANT le devis')
     await expect(avertissement).not.toContainText('exception')

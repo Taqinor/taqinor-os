@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique, STAGE_LABELS } from '../helpers.js'
+import { lireJson, connexionApi, assurerSessionPage, telephoneMobileUnique, STAGE_LABELS, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('AERR', ['AERR69', 'AERR112', 'AERR132', 'AERR176', 'AERR177', 'AERR178', 'AERR179'])
 fermerDjangoApresTout()
@@ -375,7 +375,7 @@ sortie(Appointment.objects.filter(lead_id=${lead}).count())`)
     ? route.fulfill({ status: 400, contentType: 'application/json', body: J(corpsRefus.courant) })
     : route.fallback()))
   await p.goto(`/crm/leads/${lead}`)
-  await p.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: /Visite technique/ }).click({ timeout: 60_000 })
+  await ouvrirGroupeFiche(p, 'visite')
   await p.locator('summary').filter({ hasText: 'Autre rendez-vous' }).click()
   await p.getByRole('button', { name: '+ Planifier une visite' }).first().click({ timeout: 60_000 })
   const futur = new Date(); futur.setDate(futur.getDate() + 10)

@@ -80,6 +80,19 @@ describe('LW25 — squelette d’ouverture en forme de grille', () => {
   })
 })
 
+describe('L5F-245 — squelette de la forme finale', () => {
+  it('le squelette reprend les quatre zones de la fiche : étape, action, fil, table', () => {
+    crmApi.getLead.mockImplementation(() => new Promise(() => {}))
+    renderEdit({ id: 1 })
+    const squelette = document.querySelector('.lw-skeleton-swap > div:first-child')
+    for (const zone of ['.lw-haut > .lw-haut-gauche', '.lw-haut > .lw-haut-droite', '.lw-bas > .lw-bas-gauche', '.lw-bas > .lw-bas-droite']) {
+      expect(squelette.querySelector(zone), zone).not.toBeNull()
+    }
+    // Deux pièces à droite en bas : l'énergie, puis la table.
+    expect(squelette.querySelectorAll('.lw-bas-droite > *')).toHaveLength(2)
+  })
+})
+
 describe('L5F-142 — la page qui a déjà lu la fiche ne la fait pas relire', () => {
   it.each([['ouverte par la page (`ficheLue`)', { ficheLue: true }, 0], ['ouverte depuis la liste', {}, 1]])(
     '%s', async (_cas, props, lectures) => {

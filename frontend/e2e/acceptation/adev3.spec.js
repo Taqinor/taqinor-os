@@ -179,7 +179,7 @@ etape('P3.apercu_409_panneau_lead', ['ADEV112'], async ({ page, suivi }) => {
   try {
     // Panneau devis du lead → « Aperçu interne ».
     await page.goto(`/crm/leads/${x.lead.id}`)
-    await page.getByTestId('lw-context-rail').getByRole('tab', { name: /devis/i }).click()
+    await page.locator('button[data-groupe="devis"]').click()
     await page.getByRole('button', { name: /Aperçu interne/ }).first().click()
     await expect(page.getByText(x.detail).first(), 'panneau du lead : le detail du 409 affiché').toBeVisible({ timeout: 120_000 })
     await expect(page.getByText(/Request failed with status code 409/)).toHaveCount(0)

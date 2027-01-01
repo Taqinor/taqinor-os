@@ -130,9 +130,9 @@ test('groupLeadsByStage rend TOUJOURS 6 colonnes, même sans aucun lead', () => 
 
 test('groupLeadsByStage répartit, compte et totalise les devis par colonne', () => {
   const leads = [
-    { id: 1, stage: 'NEW', priorite: 'normale', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00' }] },
+    { id: 1, stage: 'NEW', priorite: 'normale', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00', retenu: true }] },
     { id: 2, stage: 'NEW', priorite: 'haute', date_creation: '2026-05-01', devis: [] },
-    { id: 3, stage: 'SIGNED', priorite: 'basse', date_creation: '2026-06-02', devis: [{ total_ttc: '2500.50' }, { total_ttc: '999.00' }] },
+    { id: 3, stage: 'SIGNED', priorite: 'basse', date_creation: '2026-06-02', devis: [{ total_ttc: '2500.50', retenu: true }, { total_ttc: '999.00' }] },
   ]
   const cols = groupLeadsByStage(leads)
   const byKey = Object.fromEntries(cols.map((c) => [c.key, c]))
@@ -148,8 +148,8 @@ test('groupLeadsByStage répartit, compte et totalise les devis par colonne', ()
 
 test('groupLeadsByStage : un lead PERDU compte dans `count` mais JAMAIS dans totalDevis (mêmes chiffres que la tuile Pipeline)', () => {
   const leads = [
-    { id: 1, stage: 'NEW', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00' }] },
-    { id: 2, stage: 'NEW', perdu: true, date_creation: '2026-06-02', devis: [{ total_ttc: '5000.00' }] },
+    { id: 1, stage: 'NEW', date_creation: '2026-06-01', devis: [{ total_ttc: '10000.00', retenu: true }] },
+    { id: 2, stage: 'NEW', perdu: true, date_creation: '2026-06-02', devis: [{ total_ttc: '5000.00', retenu: true }] },
   ]
   const byKey = Object.fromEntries(groupLeadsByStage(leads).map((c) => [c.key, c]))
   assert.equal(byKey.NEW.count, 2)
@@ -424,7 +424,7 @@ test('helpers de carte : tags, initiales, total du dernier devis', () => {
   // C-11 — des lettres seulement (la parenthèse de la fiche d'exemple n'en est pas une).
   assert.equal(initials('Exemple (votre fiche d’essai)'), 'EV')
   assert.equal(initials('z5_(essai)'), 'ZE')
-  assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56' }] }), 1234.56)
+  assert.equal(latestDevisTotal({ devis: [{ total_ttc: '1234.56', retenu: true }] }), 1234.56)
   assert.equal(latestDevisTotal({ devis: [] }), 0)
   assert.equal(latestDevisTotal({}), 0)
 })
@@ -626,14 +626,14 @@ const D = (id, total_ttc, champs = {}) => ({
 })
 
 test('montant de devis : jamais celui d’un devis refusé, même le plus récent', () => {
-  const lead = { devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '48500.00')] }
+  const lead = { devis: [D(2, '90000.00', { statut: 'refuse' }), D(1, '48500.00', { retenu: true })] }
   assert.equal(latestDevisTotal(lead), 48500)
   assert.equal(devisRetenu(lead).id, 1)
 })
 
 test('montant de devis : jamais celui d’un devis remplacé', () => {
   const lead = {
-    devis: [D(2, '47200.00', { is_active: false, superseded_by: 3 }), D(3, '48500.00')],
+    devis: [D(2, '47200.00', { is_active: false, superseded_by: 3 }), D(3, '48500.00', { retenu: true })],
   }
   assert.equal(latestDevisTotal(lead), 48500)
 })
@@ -652,7 +652,7 @@ test('montant de devis : que des devis refusés ou remplacés = aucun montant', 
 // jamais la somme. L'écran prend ce chiffre tel quel. Lu dans le code du
 // serveur, NON vérifié sur l'ERP d'essai.
 test('montant de devis à deux options : le total servi est repris tel quel', () => {
-  const lead = { devis: [D(1, '48500.00', { option_acceptee: null })] }
+  const lead = { devis: [D(1, '48500.00', { option_acceptee: null, retenu: true })] }
   assert.equal(latestDevisTotal(lead), 48500)
 })
 

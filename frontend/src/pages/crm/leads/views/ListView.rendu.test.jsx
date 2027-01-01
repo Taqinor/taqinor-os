@@ -114,7 +114,9 @@ describe('ListView — colonnes', () => {
     const [ligne] = lignes()
     expect(cellule(ligne, 'Nom')).toHaveTextContent('Bravo')
     expect(cellule(ligne, 'Étape')).toHaveTextContent(STAGE_LABELS[PIPELINE_STAGES[2]])
-    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('0600000002')
+    // L5F-189 : lisible par paires, et jamais inversé dans un texte arabe.
+    expect(cellule(ligne, 'Téléphone')).toHaveTextContent('06 00 00 00 02')
+    expect(cellule(ligne, 'Téléphone').querySelector('bdi')).toHaveAttribute('dir', 'ltr')
     expect(cellule(ligne, 'Ville')).toHaveTextContent('Cèdreville')
     expect(cellule(ligne, 'Canal')).toHaveTextContent(CANAL_LABELS[CANAL])
   })
@@ -498,8 +500,8 @@ describe('ListView — cellule Lead sur une rangée', () => {
 
 describe('ListView — groupes : tri, montant et stockage', () => {
   const MEME_ETAPE = () => [
-    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000' }] }),
-    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500' }] }),
+    lead(1, { nom: 'Bravo', ville: 'Azurville', devis: [{ total_ttc: '1000', retenu: true }] }),
+    lead(2, { nom: 'Alpha', ville: 'Cèdreville', devis: [{ total_ttc: '2500', retenu: true }] }),
   ]
 
   it('liste lue en partie : le titre de groupe n’écrit ni nombre ni montant', async () => {

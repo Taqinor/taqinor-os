@@ -668,6 +668,30 @@ class RaisonDeMiseAuFroidTests(_Base):
                 etape, self.acteur, LUNDI + datetime.timedelta(days=150))
         self._verifier('troisième « plus tard » du client')
 
+    def _geste_de_la_fiche(self, methode, chemin, corps):
+        """Un geste d'une PERSONNE, par la route de l'écran."""
+        LeadActivity.objects.create(
+            company=self.company, lead=self.lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, body='Appel essai.')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.acteur)}'))
+        resp = getattr(api, methode)(
+            f'/api/django/crm/leads/{chemin}', corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        ligne = self._verifier(corps['parc_raison'])
+        self.assertTrue(ligne.body.startswith('Mise au Froid : '))
+        self.assertNotIn(corps['parc_raison'], ligne.body)
+
+    def test_mise_au_froid_a_la_main_depuis_la_fiche(self):
+        self._geste_de_la_fiche('patch', f'{self.lead.pk}/', {
+            'stage': stages.COLD, 'parc_raison': 'trop_cher'})
+
+    def test_mise_au_froid_a_la_main_depuis_la_liste(self):
+        self._geste_de_la_fiche('post', 'bulk/', {
+            'ids': [self.lead.pk], 'action': 'set_stage',
+            'stage': stages.COLD, 'parc_raison': 'trop_cher'})
+
 
 class NombreReveilsPermisTests(_Base):
     """L5S-012 — ``nombre_reveils_permis`` : ``None`` = tous, ``0`` = aucun."""

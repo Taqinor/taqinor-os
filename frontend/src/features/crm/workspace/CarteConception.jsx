@@ -185,7 +185,7 @@ function EtatRecalcul({ perimee, epuisee, leadId }) {
 }
 
 // `calepinage` : `{id, statut, reference}` SERVI par la fiche (`conception.calepinage`), jamais relu ici.
-export default function CarteConception({ leadId, creeLe = null, calepinage = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
+export default function CarteConception({ leadId, creeLe = null, calepinage = null, optionAcceptee = null, delaiRelectureMs = 4000, maxRelectures = 30 }) {
   // R5A-N6 — la conception est lue UNE fois par fiche (useConceptionLead, partagée avec l'onglet Devis) ; un 404 est l'état
   // calme « pas encore de conception », jamais rejoué. Seule une version PÉRIMÉE (réponse 200 « recalcul en cours ») est
   // relue, bornée ; « Relire » est une lecture de plus, jamais une chaîne.
@@ -268,7 +268,8 @@ export default function CarteConception({ leadId, creeLe = null, calepinage = nu
   const colonnes = OPTIONS.filter(([cle]) => valeurs[cle])
   const deux = colonnes.length > 1
   // MAJEUR1 — l'option retenue et la livrabilité sont celles que lit l'écran de devis (`livrabilite` servi).
-  const retenue = conception.livrabilite?.option ?? conception.option_retenue
+  // Essai 2, N2 — après signature, l'option acceptée par le client commande l'étiquette.
+  const retenue = optionAcceptee ?? conception.livrabilite?.option ?? conception.option_retenue
   const nonLivrable = phraseNonLivrable(verdictOptionAvec(conception))
   const nonCalcules = phrasesNonCalcule(valeurs)
   const raison = conception.declencheur?.raison

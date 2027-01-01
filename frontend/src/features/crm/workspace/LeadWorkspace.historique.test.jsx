@@ -16,7 +16,7 @@ import crmApi from '../../../api/crmApi'
 vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
 vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 // Le rail de contexte RÉEL (onglet Historique + composer), enfants réseau neutralisés.
-vi.mock('./ContextRail', async () => (await import('../../../test/leadWorkspaceMocks')).contextRailTimelineMock())
+vi.mock('../../../api/recordsApi', async () => (await import('../../../test/recordsApiVide')).recordsApiVide())
 vi.mock('./IdentityRail', () => ({ default: () => <div data-testid="identity-rail" /> }))
 
 vi.mock('../../../api/crmApi', async () => (await import('../../../test/leadWorkspaceMocks')).crmApiLeadWorkspace({

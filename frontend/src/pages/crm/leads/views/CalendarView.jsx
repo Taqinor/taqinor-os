@@ -16,6 +16,7 @@ import CelluleCalendrier from '../../../../ui/CelluleCalendrier'
 import { NombresExacts } from '../nombresExacts'
 import AvisListeIncomplete from './AvisListeIncomplete'
 import { dateRelanceEnRetard } from './groupesUrgence'
+import { nomLead } from '../nomLeadModale'
 
 const MAX_CHIPS_PER_DAY = 3
 const MAX_UNDATED_CHIPS = 20
@@ -45,8 +46,7 @@ function ownerColor(name) {
   return OWNER_PALETTE[h % OWNER_PALETTE.length]
 }
 
-const leadName = (lead) =>
-  [lead?.nom, lead?.prenom].filter(Boolean).join(' ').trim() || '(Sans nom)'
+const leadName = (lead) => nomLead(lead) || '(Sans nom)'
 
 // Couleur de la pastille selon la dimension choisie (étape ou responsable) ;
 // un lead perdu reste rouge quelle que soit la dimension.

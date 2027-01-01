@@ -3,6 +3,7 @@
 // Zap/GitMerge (GitMerge = même icône que la section « Doublons » de
 // LeadForm.jsx, features/crm/stages : un seul vocabulaire visuel).
 import { useMemo, useState } from 'react'
+import { useSelector } from 'react-redux'
 import { createPortal } from 'react-dom'
 import { Upload, Download, MoreHorizontal, Zap, GitMerge, Move } from 'lucide-react'
 import { EMPTY_FILTERS } from '../../../features/crm/stages'
@@ -18,7 +19,7 @@ import ViewSwitcher, { VIEWS } from './ViewSwitcher'
 import LeadViewPicker from './LeadViewPicker'
 import QuickFilterChips, { RangeeVues } from './QuickFilterChips'
 import {
-  LISTES, compterVues, fichesMasquees, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
+  LISTES, compterVues, fichesMasquees, garderComptes, filtresDeListe, filtresDeVue, filtresEffaces, listeActive,
   rienAEffacer,
 } from './vuesLeads'
 import useVuesEnTrop from './useVuesEnTrop'
@@ -48,7 +49,9 @@ function FichesMasquees({
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
   // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
-  const appliques = view === 'prevision' ? { ...filters, vue: '' } : filters
+  // « En retard », « Plus tard »… : la mention est celle de « À traiter », leur somme.
+  const enListe = filters.vue ? filtresDeVue(filters, 'a_traiter') : filters
+  const appliques = view === 'prevision' ? { ...filters, vue: '' } : enListe
   const local = useMemo(
     () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
     [leads, filters, view, myUsername, complet],
@@ -119,12 +122,17 @@ export default function BarreLeads({
   // La recherche se pose dans le bandeau : FilterBar garde sa saisie différée.
   const [rechercheHote, setRechercheHote] = useState(null)
 
-  const comptes = useMemo(
+  const exacts = useMemo(
     () => compterVues(kpiPool, filters, {
       myUsername: currentUser?.username, complet: !error && listeComplete,
     }),
     [kpiPool, filters, currentUser?.username, error, listeComplete],
   )
+  const gestes = useSelector((s) => s.crm?.leadsGestes)
+  const [memoire, setMemoire] = useState(null)
+  const gardes = garderComptes(memoire, exacts, filters, { gestes, myUsername: currentUser?.username })
+  if (gardes !== memoire) setMemoire(gardes)
+  const comptes = error ? exacts : gardes.comptes
   // La liste arrive page après page : tant qu'elle n'est pas entière, l'en-tête
   // le dit, là où rien ne se touche et sans rien déplacer.
   const mentionLecture = lecture && (

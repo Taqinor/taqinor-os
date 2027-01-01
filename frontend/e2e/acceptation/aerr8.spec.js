@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
 import { RACINE, cheminCapture } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, connexionApi, lireJson, listeDe, telephoneMobileUnique } from '../helpers.js'
+import { assurerSessionPage, connexionApi, lireJson, listeDe, telephoneMobileUnique, ouvrirGroupeFiche } from '../helpers.js'
 
 const G = 'AERR'
 const etape = groupe(G, ['AERR158', 'AERR169', 'AERR173', 'AERR159', 'AERR160', 'AERR170', 'AERR172',
@@ -1131,7 +1131,7 @@ sortie(Lead.objects.get(pk=${a}).ville)`)
     await p.goto(`/crm/leads?lead=${a}`)
     await expect(fiche, 'fiche du lead ouverte').toBeVisible({ timeout: 60_000 })
     if (!(await ville.isVisible())) {
-      await fiche.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: 'Contact', exact: true }).click()
+      await ouvrirGroupeFiche(fiche, 'contact')
     }
     await expect(ville).toBeVisible({ timeout: 30_000 })
     await expect(ville, 'ville servie').toHaveValue('Rabat')

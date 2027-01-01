@@ -44,6 +44,7 @@ from .cadence_filet import (
     _poser_etape_visite,
     _visite_a_venir,
     assurer_prochaine_etape_apres_succes,
+    mettre_en_pause_le_suivi,
 )
 from .cadence_plan import (
     CADENCE_DEUXIEME_AFFAIRE,
@@ -77,7 +78,7 @@ from .cadence_reperes import (
     _CANAL_VERS_KIND,
     _lead_porte_tag,
     annuler_etapes_moteur_ouvertes,
-    prefixe_activite_touche,
+    est_etape_de_visite, prefixe_activite_touche,
 )
 from .leads_consentement import (
     BASE_LEGALE_NON_COLLECTEE, CONSENT_SOURCE_PROPRIETAIRE,
@@ -414,7 +415,10 @@ REPONSES_TOUCHE = {
         # rappeler » + la note typée (le client n'a dit ni oui ni non).
         'outcome': 'rappel',
         'note': 'Question de prix — veut négocier',
-        'cadences': ('apres_devis',),
+        # L5S-077 — sur toute étape où le client répond, plan ou non ; jamais
+        # sur une TÂCHE (personne au bout du fil, décision du 17/11/2026).
+        'cadences': _TOUTES_CADENCES,
+        'hors_taches': True,
         # Aucun texte proposé : ni `annonce_appel_reda` ni `offre_reda` ne
         # partent avant la décision du fondateur (CAD60).
         'message': None,
@@ -527,6 +531,10 @@ def refus_reponse_touche(etape, cle):
                     'proposition (après envoi du devis).')
         return (f'« {libelle} » ne vaut pas sur une étape du suivi '
                 f'« {etape.cadence} ».')
+    if spec.get('hors_taches') and _est_tache(etape):
+        return (f'« {libelle} » ne vaut pas sur une tâche à faire : elle se '
+                'saisit sur une étape où le client répond (appel, message, '
+                'visite, réveil).')
     # SUIVI-PARCOURS (30/09/2026) — une réponse peut ne valoir que sur
     # certaines ÉTAPES (reconnues par leur CLÉ, jamais leur libellé) ou sur
     # certains CANAUX : le message nomme la réponse et dit où elle vaut.
@@ -550,6 +558,14 @@ def refus_reponse_touche(etape, cle):
         return (f'« {libelle} » ne vaut que sur une étape du protocole '
                 '(prise de contact, suivi de proposition, réveil).')
     return None
+
+
+def _est_tache(etape):
+    """Import à la demande : ``suite_touche`` lit ce module, jamais l'inverse
+    au chargement."""
+    from .suite_touche import est_tache
+
+    return est_tache(etape)
 
 
 def _libelle_par_defaut_de_la_cle(cle):
@@ -1065,13 +1081,14 @@ def repondre_attente_accord(etape, user, quand, *, raison=None, note='',
 
 
 def repondre_question_prix(etape, user, *, note='', body=''):
-    """CAD7 — le client NÉGOCIE le prix, sur une touche du suivi de
-    proposition.
+    """CAD7 — le client NÉGOCIE le prix, sur une étape où il répond.
 
-    Avant, la réponse la plus fréquente sur une proposition n'avait pas de
-    bouton : « Intéressé » était faux (il n'a pas dit oui), « Refuse la
-    proposition » aussi (il négocie), et la négociation ne laissait aucune
-    trace. Version minimale, SANS nouvelle énumération :
+    L5S-077 — hors du suivi de proposition (prise de contact, filet, visite,
+    réveil), la même étape est posée : la prise de contact et les réveils
+    s'arrêtent, un dossier au Froid en sort, et la traiter reprend le suivi
+    pendant ou pose l'étape devis.
+
+    SANS nouvelle énumération :
 
       1. la touche est close avec l'issue « à rappeler » et la note typée
          « Question de prix » — sans barreau suivant (``suite=False``) ;
@@ -1079,8 +1096,8 @@ def repondre_question_prix(etape, user, *, note='', body=''):
          « Question de prix — préparer l'appel du fondateur » est posée pour
          le prochain jour ouvré, et AUCUNE touche du suivi de proposition ne
          reste ouverte tant qu'elle n'est pas traitée. La traiter rouvre le
-         suivi au barreau SUIVANT (CAD1, jamais un redémarrage) ; annuler la
-         touche (RLC1) la rouvre elle-même.
+         suivi à sa place (CAD1, jamais un redémarrage) ; annuler la touche
+         (RLC1) la rouvre elle-même.
 
     Garde-fou : RIEN n'est envoyé — ni ``annonce_appel_reda`` ni
     ``offre_reda`` : l'offre du fondateur ne part jamais avant sa décision
@@ -1090,11 +1107,23 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     etape = marquer_etape_relance(
         etape, user, RelanceEtape.Statut.FAIT, note=_note_reponse(spec, note),
         outcome=spec['outcome'], body=body, suite=False)
+    # TOUT le suivi ouvert de la fiche : l'historique l'affirme plus bas.
+    en_suivi = bool(mettre_en_pause_le_suivi(lead, user)) or (
+        etape.cadence == 'apres_devis' and not est_etape_de_visite(etape))
+    arreter_cadence(
+        lead, user=user, cadences=[*CADENCES_PRISE_DE_CONTACT, 'reveil'],
+        motif='question de prix')
+    if etape.cadence != 'apres_devis':
+        lead.refresh_from_db(fields=['stage'])
+        avancer_stage_lead_vers(lead, user, stages.CONTACTED)
+    quoi = 'Suivi de proposition' if en_suivi else 'Relances'
     pause = _poser_etape_de_filet(
         lead, libelle=QUESTION_PRIX_LIBELLE, canal=RelanceEtape.Canal.APPEL,
         vise=timezone.now() + datetime.timedelta(days=FILET_JOINT_DELAI_JOURS),
-        note='Posée automatiquement : question de prix — le suivi de '
-             'proposition est en pause.', exemple_admis=True)
+        note=('Posée automatiquement : question de prix — le suivi de '
+              'proposition est en pause.' if en_suivi else
+              'Posée automatiquement : question de prix.'),
+        exemple_admis=True)
     _recaler_file(lead, user)
     if pause is None:
         return etape
@@ -1102,7 +1131,7 @@ def repondre_question_prix(etape, user, *, note='', body=''):
     activity.journal_systeme(
         company=lead.company, lead=lead,
         kind=LeadActivity.Kind.NOTE,
-        body=(f'Suivi de proposition en pause (question de prix) : étape « '
+        body=(f'{quoi} en pause (question de prix) : étape « '
               f'{QUESTION_PRIX_LIBELLE} » posée pour le '
               f'{pause.due_date:%d/%m/%Y}. Aucun message de relance ne part '
               'tant qu’elle n’est pas traitée.'))

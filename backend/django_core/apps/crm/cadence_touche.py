@@ -893,10 +893,12 @@ def _issue_fait_naitre_la_suite(outcome, cadence):
     """CAD1 — cette ISSUE, sur une touche de CETTE cadence, doit-elle faire
     naître le barreau suivant du protocole ?
 
-    Trois cas, et rien d'autre :
+    Quatre cas, et rien d'autre :
 
     * « visite acceptée » → JAMAIS : le client a dit oui à un rendez-vous, la
       seule suite utile est de le caler (VISITE-CADENCE) ;
+    * un REFUS → jamais non plus, l'ancien plan générique compris (L5S-077) :
+      l'étape de décision est la seule suite ;
     * une issue qui ARRÊTE la cadence de la touche → non plus : le récepteur
       MRY9 vient d'annuler ce qui restait, et le filet pose la vraie suite ;
     * tout le reste (« pas de réponse », « à rappeler », aucune issue sur un
@@ -904,6 +906,6 @@ def _issue_fait_naitre_la_suite(outcome, cadence):
       issues n'arrêtent pas) → oui, le geste suivant est programmé.
     """
     issue = (outcome or '').strip()
-    if issue == OUTCOME_VISITE_ACCEPTEE:
+    if issue in (OUTCOME_VISITE_ACCEPTEE, 'refuse'):
         return False
     return cadence not in CADENCES_ARRETEES_PAR_ISSUE.get(issue, ())

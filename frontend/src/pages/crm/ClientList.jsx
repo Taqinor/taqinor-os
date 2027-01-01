@@ -43,6 +43,12 @@ const TYPE_FILTERS = [
   { value: 'entreprise', label: 'Entreprises' },
 ]
 
+const ACTIONS_PAR_DESSUS = '[@media(hover:hover)]:[&_[data-row-quick-actions]]:absolute '
+  + '[@media(hover:hover)]:[&_[data-row-quick-actions]]:end-full '
+  + '[@media(hover:hover)]:[&_[data-row-quick-actions]]:bg-card '
+  // Sous 1440 px, les marges des cellules cèdent : « Depuis » reste entier à 1366.
+  + '[@media(max-width:1439px)]:[&_td]:px-2 [@media(max-width:1439px)]:[&_th]:px-2'
+
 export default function ClientList() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
@@ -248,7 +254,7 @@ export default function ClientList() {
       header: 'Email',
       width: 220,
       cell: (value) => (
-        <a className="link-blue" href={`mailto:${value}`} onClick={(e) => e.stopPropagation()}>{value}</a>
+        <a className="link-blue block max-w-[150px] truncate" title={value} href={`mailto:${value}`} onClick={(e) => e.stopPropagation()}>{value}</a>
       ),
     },
     {
@@ -264,7 +270,7 @@ export default function ClientList() {
       searchable: false,
       accessor: (c) => (c.adresse ? c.adresse.split('\n')[0] : ''),
       cell: (value) => (
-        <span className="text-truncate" title={value}>{value || '—'}</span>
+        <span className="block max-w-[110px] truncate" title={value}>{value || '—'}</span>
       ),
     },
     {
@@ -459,6 +465,10 @@ export default function ClientList() {
             />
           </div>
 
+          {/* À la souris, les deux actions rapides se posent PAR-DESSUS la ligne
+              survolée : réservées dans la colonne figée, elles cachaient « Devis »
+              et « Depuis ». Au doigt (pas de survol), elles gardent leur place. */}
+          <div className={ACTIONS_PAR_DESSUS}>
           <DataTable
             data={visibleClients}
             columns={columns}
@@ -487,6 +497,7 @@ export default function ClientList() {
             emptyAction={<Button size="sm" onClick={openNew}><Plus className="size-4" /> Nouveau client</Button>}
             aria-label="Liste des clients"
           />
+          </div>
         </>
       )}
 

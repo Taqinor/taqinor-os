@@ -211,3 +211,21 @@ def refus_societe_non_demo(slug):
                 "l'assistant de démonstration ne touchent QUE les sociétés "
                 "est_demo=True.")
     return None
+
+
+def basculer_acces_comptes(actif, **filtre):
+    """Pose ``is_active=actif`` sur les comptes désignés par ``filtre``.
+
+    TR-02 — à la fermeture (``actif=False``), les séances ouvertes de chaque
+    compte encore actif sont fermées dans le même geste : sans cela, une
+    séance d'avant la fermeture se rouvrirait à la réouverture de l'accès.
+    ``filtre`` porte toujours la société (``company=...``). Renvoie le nombre
+    de comptes touchés.
+    """
+    from authentication.models import CustomUser
+    comptes = CustomUser.objects.filter(**filtre)
+    a_fermer = [] if actif else list(comptes.filter(is_active=True))
+    nb = comptes.update(is_active=actif)
+    for compte in a_fermer:
+        revoke_user_sessions(compte)
+    return nb

@@ -60,6 +60,7 @@ vi.mock('../../../api/importApi', () => ({
   default: fauxApi(), downloadBlob: vi.fn(), filenameFromResponse: vi.fn(),
 }))
 
+import { LIST_COLUMNS } from './views/colonnesLeads'
 import crmApi from '../../../api/crmApi'
 import importApi from '../../../api/importApi'
 import LeadsPage from './LeadsPage'
@@ -70,6 +71,7 @@ import { ThemeProvider } from '../../../design/ThemeProvider'
 import { Toaster } from '../../../ui/Toaster'
 import { mockMatchMedia } from '../../../test/matchMedia'
 import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { ouvrirGroupe } from '../../../test/ouvrirGroupe'
 
 // Vues `lazy` transformées une fois pour toutes, hors du délai des `findBy`.
 await Promise.all([
@@ -207,6 +209,17 @@ describe('LeadsPage — états vides', () => {
       expect([...dites]).toEqual([])
     })
 
+  it('L5F-188 — au téléphone, aucune ligne « Fiches masquées » avant la première page', async () => {
+    mockMatchMedia(true)
+    crmApi.getLeads.mockImplementation(() => new Promise(() => {}))
+    crmApi.leadCompteurs.mockResolvedValue({ data: {
+      total: 4, archives: 1, perdus: 0, opposes: 0, fiches_masquees: 3, par_etape: { [COLD_STAGE]: 1 },
+    } })
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
+    expect(screen.queryByText(/fiches masquées/i)).toBeNull()
+  })
+
   it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
     mockMatchMedia(true)
     servir([fiche(3, 'Froidin', { stage: COLD_STAGE })])
@@ -262,7 +275,7 @@ describe('LeadsPage — états vides', () => {
 
 describe('LeadsPage — premier chargement et erreur', () => {
   const avance = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
-  const spinner = () => screen.queryByText('Chargement des leads…')
+  const attente = () => screen.queryByText('Lecture des leads…')
   const colonnes = () => [...document.querySelectorAll('.lp-skeleton-col')]
   // FadeSwap garde les deux calques : celui du squelette n'est lu que chargement en cours.
   const squeletteVisible = () => document.querySelector('[class^="lp-skeleton-"]')
@@ -285,18 +298,16 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(champRecherche()).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Mes leads' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Autres listes/ })).toBeInTheDocument()
-    await avance(299)
-    expect(spinner()).toBeNull()
-    expect(squeletteVisible()).toBe(false)
-
-    await avance(2)
-    expect(spinner()).toBeInTheDocument()
+    // L5F-188 : aucun squelette avant 1 s, une seule phrase jusque-là.
+    await avance(990)
+    expect(attente()).toBeInTheDocument()
     expect(colonnes()).toHaveLength(0)
 
-    await avance(200)
-    expect(spinner()).toBeNull()
+    await avance(20)
+    expect(attente()).toBeNull()
     expect(squeletteVisible()).toBe(true)
-    expect(colonnes().map((c) => c.children.length)).toEqual([3, 3, 3, 3, 3, 3])
+    expect(colonnes().map((c) => c.children.length)).toEqual([3, 3, 3, 3])
+    expect(document.querySelectorAll('.lp-skeleton-bande')).toHaveLength(2)
     expect(champRecherche().closest('.lp-view-area')).toBeNull()
 
     await act(async () => { serveur.livrer() })
@@ -305,12 +316,15 @@ describe('LeadsPage — premier chargement et erreur', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument()
   })
 
-  it('vue liste : le squelette est un tableau de lignes à sept cellules', async () => {
+  it('vue liste : le squelette a les colonnes et les largeurs du tableau', async () => {
     enAttente('?view=liste')
-    await avance(600)
-    const lignes = [...document.querySelectorAll('.lp-skeleton-liste tr')]
+    await avance(1100)
+    const lignes = [...document.querySelectorAll('.lp-skeleton-liste tbody tr')]
+    const titres = [...document.querySelectorAll('.lp-skeleton-liste th')]
+    const montrees = LIST_COLUMNS.filter((c) => !c.masqueeParDefaut)
     expect(lignes).toHaveLength(8)
-    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([7]))
+    expect(titres.map((th) => [th.textContent, th.style.width])).toEqual(montrees.map((c) => [c.header, `${c.width}px`]))
+    expect(new Set(lignes.map((tr) => tr.children.length))).toEqual(new Set([montrees.length]))
     expect(colonnes()).toHaveLength(0)
     // L5F-312 — sans largeur, les barres font 0 px : le cadre reste blanc et muet.
     expect(lignes[0].closest('table')).toHaveClass('w-full')
@@ -318,8 +332,8 @@ describe('LeadsPage — premier chargement et erreur', () => {
 
   it('vue prévision : même squelette en colonnes que le kanban', async () => {
     enAttente('?view=prevision')
-    await avance(600)
-    expect(colonnes()).toHaveLength(6)
+    await avance(1100)
+    expect(colonnes()).toHaveLength(4)
   })
 
   it('échec du premier chargement : bloc d\'erreur dans la zone de la vue, la recherche reste, « Réessayer » relit', async () => {
@@ -502,14 +516,18 @@ describe('LeadsPage — aucune lecture en trop', () => {
     await waitFor(() => expect(lectures()).toBe(avant + 2))
   })
 
-  it('créer un lead relit la liste', async () => {
+  // L5F-184 — la fiche du lead créé s'ouvre : lui seul est relu, jamais la liste.
+  it('créer un lead ne relit que lui', async () => {
     const avant = await liste()
     crmApi.createLead.mockResolvedValue({ data: fiche(3, 'Charlie') })
     await userEvent.click(screen.getByRole('button', { name: '+ Nouveau lead' }))
     const creation = await screen.findByRole('dialog', {}, LONG)
     await userEvent.type(within(creation).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
+    // L5F-182 — un moyen de contact est exigé à la création.
+    await userEvent.type(within(creation).getByRole('textbox', { name: /^Téléphone/ }), '0600000003')
     await userEvent.click(within(creation).getByRole('button', { name: 'Créer le lead' }))
-    await waitFor(() => expect(lectures()).toBe(avant + 1))
+    await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(3))
+    expect(lectures()).toBe(avant)
   })
 
   it('fusionner des doublons relit la liste : les devis changent de lead', async () => {
@@ -560,6 +578,7 @@ describe('LeadsPage — aucune lecture en trop', () => {
     const avant = await liste()
     await userEvent.click(screen.getByRole('link', { name: 'Alpha' }))
     const ouverte = await screen.findByRole('dialog', {}, LONG)
+    await ouvrirGroupe('origine')
     const montant = await within(ouverte).findByRole('textbox', { name: /^Montant estimé/ })
     await userEvent.type(montant, '1000')
     await userEvent.tab()

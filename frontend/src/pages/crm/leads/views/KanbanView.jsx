@@ -43,8 +43,8 @@ const HORS_URGENCE = [SIGNED_STAGE, COLD_STAGE]
 const DROP_ANIMATION = { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }
 const DROP_ANIMATION_REDUCED = { duration: 1, easing: 'linear' }
 
-/* ORDRE FONDATEUR 2026-08-02 — le sélecteur d'étape par carte (StageMover,
-   J140/L151/LB3/LB4) est SUPPRIMÉ, pas caché : « ne la cache pas, supprime-la
+/* ORDRE FONDATEUR 2026-08-02 — le sélecteur d'étape par carte
+   (J140/L151/LB3/LB4) est SUPPRIMÉ, pas caché : « ne la cache pas, supprime-la
    complètement ». Les deux chemins restants pour changer d'étape : le
    glisser-déposer (souris/clavier via KeyboardSensor, garde LB4 + recul
    confirmé round 4) et la pilule d'étape de la fenêtre du lead. Le contrat
@@ -183,6 +183,13 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   // « N en retard » : la règle de la vue « En retard », comptée sur la colonne.
   const enRetard = !exact || HORS_URGENCE.includes(col.key)
     ? null : col.leads.filter((l) => groupeUrgence(l) === 'retard').length
+  // L5F-175 — une bande qu'on ouvre, au bord droit, se montre en entier.
+  const colonneRef = useRef(null)
+  const poser = useCallback((noeud) => { colonneRef.current = noeud; setNodeRef(noeud) }, [setNodeRef])
+  const ouverte = Boolean(bande) && !collapsed
+  useEffect(() => {
+    if (ouverte) colonneRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [ouverte])
   if (collapsed && bande) {
     // Le nom accessible commence par le texte écrit sur le bouton (libellé, puis nombre s'il est montré).
     const libelle = `${col.label}${exact ? ` ${col.count}` : ''}, hors de cette liste, ouvrir`
@@ -210,7 +217,7 @@ function StageColumn({ col, bande, collapsed, onToggleCollapse, children }) {
   }
   return (
     <section
-      ref={setNodeRef}
+      ref={poser}
       aria-label={nom}
       className={sectionClassName}
       style={{ '--kb-accent': col.color }}
@@ -321,7 +328,7 @@ export default function KanbanView({
      Sur pointeur GROSSIER on ne monte donc le sensor QUE si le « mode
      déplacement » est actif (entrée « Réorganiser par glisser » du menu ⋯
      mobile, LeadsPage). Le desktop (souris, MouseSensor) est STRICTEMENT
-     inchangé, et le StageMover sous chaque carte reste le chemin sans-drag —
+     inchangé, et « Déplacer vers… » du menu de la carte reste le chemin sans-drag —
      réordonner reste possible au doigt sans jamais activer le mode. */
   const pointerCoarse = useIsMobile('(pointer: coarse)')
   const touchDragMonte = !pointerCoarse || dragMode
@@ -414,9 +421,7 @@ export default function KanbanView({
   const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
 
   /* EZ14 — adoption n°7 : sur le board, la RÉASSIGNATION gagne l'undo.
-     (L'adoption n°8 — l'étape au clavier via StageMover — est morte avec le
-     StageMover, ordre fondateur 2026-08-02 ; l'étape se change par drag ou
-     dans la fenêtre du lead.) Un board se démonte au moindre changement de
+     L'étape se change par drag, menu de la carte ou fenêtre du lead. Un board se démonte au moindre changement de
      vue : `mutateWithUndo` applique tout de suite, jamais rien en attente. */
   const reassignAvecUndo = useCallback(async (lead, nouvelId) => {
     if (!onReassign) return

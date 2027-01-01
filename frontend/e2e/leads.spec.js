@@ -33,6 +33,7 @@ test('E5: the winter bill on a lead autosaves and reflects', async ({ page }) =>
   // LW13 — la saisie facture inline a disparu : la facture d'hiver est devenue
   // un champ normal (#lf-facture-hiver, section Énergie), AUTOSAUVÉ par le moteur
   // (plus de bouton de sauvegarde manuelle).
+  // L5F-225 — le champ vit dans la ligne « Facture » du bloc « Énergie », toujours visible.
   const bill = modal.locator('#lf-facture-hiver')
   await bill.fill('800')
   await expect(bill).toHaveValue('800')
@@ -43,24 +44,12 @@ test('E5: the winter bill on a lead autosaves and reflects', async ({ page }) =>
   // Réouverture : la valeur est bien persistée.
   await openLead(page, name)
   const reouvert = modalXl(page)
-  // ROUND 5 (draftCore.sectionAutoRepliee) — une section dont le CŒUR est
-  // complet se rouvre REPLIÉE, et un corps replié quitte le DOM
-  // (SectionsPane). Le cœur de « Profil énergétique » est justement
-  // `facture_hiver`, qu'on vient de renseigner : le champ n'est donc plus
-  // monté à la réouverture. On déplie la section par son en-tête (son
-  // affordance publique, `aria-expanded`) avant de relire la valeur — la
-  // preuve reste la MÊME : la facture saisie a bien été persistée côté
-  // serveur et se relit telle quelle.
-  const energie = reouvert.locator('.lw-section[data-nav-id="energie"]')
-  const teteEnergie = energie.locator('.lw-section-head')
-  await expect(teteEnergie).toBeVisible() // le centre est monté avant qu'on lise son état
-  if ((await teteEnergie.getAttribute('aria-expanded')) === 'false') {
-    await teteEnergie.click()
-  }
+  // L5F-225 — « Énergie » est toujours visible, sans section à déplier ; la
+  // preuve reste la même : la facture a été gardée par le serveur.
   // À la réouverture le champ lit l'écho serveur (décimal sérialisé en chaîne
   // « 800.00 ») — pendant la frappe, le texte tapé « 800 » ne snappe JAMAIS
   // (draftCore SET_FIELD garde le texte tapé, critique Fable #1).
-  await expect(energie.locator('#lf-facture-hiver')).toHaveValue(/^800([.,]00)?$/)
+  await expect(reouvert.locator('#lf-facture-hiver')).toHaveValue(/^800([.,]00)?$/)
   await closeLeadModal(page)
 })
 
@@ -76,15 +65,14 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
   await page.locator('.ap-menu .ap-item', { hasText: SECOND_USER }).click()
   await expect(card.locator('.ap-trigger')).toHaveAttribute('title', new RegExp(SECOND_USER))
 
-  // ── from the lead view (rail identité : picker → autosave) ──
+  // ── from the lead view (bandeau : picker → autosave) ──
   await openLead(page, name)
   const modal = modalXl(page)
   // VX71 — scan axe DYNAMIQUE : le lead EN ÉDITION (dialog ouvert, picker
   // assignee monté) est un état qu'un scan statique de build ne voit jamais.
   await assertNoSeriousA11yViolations(page, { include: '[role="dialog"]' })
-  // LW13 — le responsable vit dans la triade du rail identité (.lw-rail-field),
-  // plus dans un .form-group ; l'édition est AUTOSAUVÉE (aucune sauvegarde manuelle).
-  const respField = modal.locator('.lw-rail-field', { hasText: 'Responsable' })
+  // L5F-215 — le responsable vit dans le bandeau (« suivie par … ») ; l'édition est AUTOSAUVÉE (aucune sauvegarde manuelle).
+  const respField = modal.locator('.lw-bandeau-suivi')
   await respField.locator('.ap-trigger').click()
   await page.locator('.ap-menu .ap-item', { hasText: ADMIN.username }).click()
   await expect(modal.getByText('✓ Enregistré')).toBeVisible()
@@ -92,7 +80,7 @@ test('E6: reassign a lead from a kanban card and from the lead view', async ({ p
 
   await openLead(page, name)
   await expect(
-    modalXl(page).locator('.lw-rail-field', { hasText: 'Responsable' }).locator('.ap-name'),
+    modalXl(page).locator('.lw-bandeau-suivi .ap-trigger'),
   ).toContainText(ADMIN.username)
   await closeLeadModal(page)
 })

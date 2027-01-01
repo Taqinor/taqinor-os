@@ -444,11 +444,15 @@ class RetirerPremierContactAnnuleTests(TestCase):
         return retirer_premier_contact_annule(
             lead, traite_le=traite_le, cloture_pk=cloture_pk)
 
-    def _quatre_valeurs(self):
+    def _cinq_valeurs(self):
         res = self.api.get(CONTROLE_URL)
         self.assertEqual(res.status_code, 200, res.content)
         mesure = res.data['premier_contact']
+        cohorte = [s['premier_contact_median_h']
+                   for s in res.data['cohorte_hebdo']]
         return {
+            # L5S-247 — la cohorte par semaine oublie aussi le délai annulé.
+            'cohorte': [m for m in cohorte if m is not None],
             'mediane_minutes': mesure['mediane_minutes'],
             'dans_le_delai': mesure['dans_le_delai'],
             'plus_longue_attente_heures': mesure['plus_longue_attente_heures'],
@@ -459,9 +463,10 @@ class RetirerPremierContactAnnuleTests(TestCase):
     def _hors_delai(self):
         return set(leads_sla_depasse(self.company).values_list('pk', flat=True))
 
-    def test_annuler_rend_les_quatre_valeurs_et_le_hors_delai(self):
+    def test_annuler_rend_les_cinq_valeurs_et_le_hors_delai(self):
         ancien, recent = self._ancien(), self._recent()
-        avant = self._quatre_valeurs()
+        avant = self._cinq_valeurs()
+        self.assertEqual(avant['cohorte'], [])
         self.assertIsNone(avant['mediane_minutes'])
         self.assertEqual(avant['dans_le_delai'], 0)
         self.assertEqual(avant['premier_contact_hors_delai'], 1)
@@ -469,7 +474,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
 
         gestes = [(lead, *self._annuler(self._joint(lead)))
                   for lead in (ancien, recent)]
-        faux = self._quatre_valeurs()
+        faux = self._cinq_valeurs()
         for cle, valeur in avant.items():
             self.assertNotEqual(faux[cle], valeur, cle)
 
@@ -480,7 +485,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
             self.assertEqual(lead.lock_version, version + 1)
             self.assertIsNone(
                 Lead.objects.get(pk=lead.pk).first_contacted_at)
-        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._cinq_valeurs(), avant)
         self.assertEqual(self._hors_delai(), {ancien.pk})
 
     def test_un_autre_contact_le_garde(self):
@@ -547,7 +552,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
         quatre mesures et la liste « hors délai » reviennent à l'état d'avant
         le geste."""
         ancien, recent = self._ancien(), self._recent()
-        avant = self._quatre_valeurs()
+        avant = self._cinq_valeurs()
         self.assertEqual(self._hors_delai(), {ancien.pk})
         for lead in (ancien, recent):
             etape = self._joint(lead)
@@ -555,7 +560,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
                 Lead.objects.get(pk=lead.pk).first_contacted_at)
             self._annuler_par_la_route(etape, branchee=True)
             self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
-        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._cinq_valeurs(), avant)
         self.assertEqual(self._hors_delai(), {ancien.pk})
 
     def test_la_route_garde_le_premier_contact_dun_autre_contact(self):

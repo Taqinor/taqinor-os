@@ -73,10 +73,11 @@ describe('VISCAD5 SectionVisite', () => {
     expect(await screen.findByText('Aucune visite technique planifiée pour ce lead.')).toBeInTheDocument()
   })
 
-  it('échec réseau : repli honnête, jamais un plantage de la section', async () => {
+  it('échec réseau : « Non chargé » et « Réessayer », jamais « Aucune visite »', async () => {
     crmApi.getLeadVisites.mockRejectedValue(new Error('boom'))
     render(<SectionVisite state={initState({ lead: { id: 1489 }, mode: 'edit' })} {...base} />)
-    expect(await screen.findByText('Visites indisponibles pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText(/Non chargé/)).toHaveTextContent('Non chargé : visites')
+    expect(screen.queryByText(/Aucune visite/)).not.toBeInTheDocument()
   })
 
   it('le bouton principal ouvre la modale de planification PARTAGÉE', async () => {

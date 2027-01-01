@@ -16,7 +16,7 @@ import {
   tagColor,
   COLD_STAGE,
 } from '../../../../features/crm/stages'
-import { formatDate, formatNumber } from '../../../../lib/format'
+import { formatDate, formatNumber, formatPhoneMA } from '../../../../lib/format'
 import { fuseauMaroc, jourCourtMaroc, todayLocalIso } from '../../../../lib/dateLocale'
 import { telHref, waHref } from '../../../../lib/contactLinks'
 import MarqueOppose from '../../../../features/crm/signesListe/MarqueOppose'
@@ -236,7 +236,7 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
       {lead.telephone ? (
         <span className="lv-tel">
           <a href={`tel:${lead.telephone}`} onClick={() => armCallNudgeFor(lead)}>
-            {lead.telephone}
+            <bdi dir="ltr">{formatPhoneMA(lead.telephone)}</bdi>
           </a>
           <a className="lv-tel-bouton" href={`tel:${lead.telephone}`}
              aria-label={`Appeler ${fullName(lead) || 'ce lead'}`}
@@ -251,7 +251,7 @@ export function CelluleTelephone({ lead, armCallNudgeFor }) {
 
 // Cellule de texte simple : la colonne fournit `texte` (colonnesLeads.js).
 export function CelluleTexte({ texte, ...ligne }) {
-  return <td className="m-hide">{texte(ligne)}</td>
+  return <td className="m-hide lv-texte">{texte(ligne)}</td>
 }
 
 export function CelluleFacture({ lead, onInlineSave }) {
