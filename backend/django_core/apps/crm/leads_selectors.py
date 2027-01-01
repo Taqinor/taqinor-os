@@ -343,7 +343,7 @@ def _limite_rappel_du_matin(creation, company):
         jour, HEURE_RAPPEL_DU_MATIN, tzinfo=horaires.CASABLANCA)
 
 
-def kpi_premier_contact(company, *, jours=30, objectif_min=None):
+def kpi_premier_contact(company, *, jours=30, objectif_min=None, user=None):
     """MRY19 — « rappelé en moins de N minutes OUVRÉES » — forme
     `kpi_premier_contact` (contrat MRY25).
 
@@ -375,7 +375,17 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
     if objectif_min is None:
         objectif_min = _objectif_premier_contact(company)
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    leads = (Lead.objects
+    # L5F-076 (Reda, 27/12/2026) — ``user`` : seulement les leads que son rôle
+    # lui montre ; ``portee`` le dit à l'écran.
+    visibles, portee = Lead.objects.all(), 'equipe'
+    if user is not None:
+        from authentication.scoping import visible_user_ids
+
+        from .portee_selectors import portee_leads
+        visibles = portee_leads(visibles, user)
+        if visible_user_ids(user) is not None:
+            portee = 'vos_leads'
+    leads = (visibles
              .filter(company=company, is_archived=False,
                      source=Lead.Source.OS_NATIVE,
                      date_creation__gte=depuis)
@@ -426,6 +436,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
             'mediane_minutes_calendaires': None,
             'nb_nuit_rappeles_avant_930': None,
             'nb_nuit': 0,
+            'portee': portee,
         }
     sous = sum(1 for m in minutes if m <= objectif_min)
     return {
@@ -437,6 +448,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
         'mediane_minutes_calendaires': _mediane(minutes_calendaires),
         'nb_nuit_rappeles_avant_930': nb_nuit_rappeles,
         'nb_nuit': nb_nuit,
+        'portee': portee,
     }
 
 

@@ -160,10 +160,13 @@ def _ville_situee(lead):
     """ALEA67 — la ville du lead SITUE-t-elle le chantier pour le moteur ? Même
     lecteur que lui (``parametres.pvgis_profils.productible_mensuel`` : table des
     villes, orthographes courantes, gazetier) — sans coordonnées : aucun appel
-    réseau ici."""
+    réseau ici. L5F-286 — la ville de RATTACHEMENT prime, comme au calcul du
+    devis : une fiche rattachée à une ville voisine n'a plus rien à compléter."""
     from apps.parametres.pvgis_profils import productible_mensuel
 
-    ville = (getattr(lead, 'ville', '') or '').strip()
+    from .devis_selectors import ville_effective
+
+    ville = ville_effective(lead)
     return bool(ville) and productible_mensuel(ville=ville) is not None
 
 

@@ -318,6 +318,39 @@ class LeadCompteursFiltresTests(_BaseCompteurs):
         self.assertIn('owner', str(resp.data))
 
 
+class LeadListeParResponsableTests(_BaseCompteurs):
+    """Demande 3 du suivi — ``GET crm/leads/?owner=`` lit le responsable comme
+    ``compteurs`` ; avant, la liste ignorait le paramètre."""
+
+    LISTE = '/api/django/crm/leads/'
+
+    def setUp(self):
+        super().setUp()
+        self._semer(60)
+
+    def test_la_liste_rend_les_fiches_du_responsable(self):
+        for owner in (self.commercial, self.collegue):
+            recu = _api(self.direction).get(
+                self.LISTE, {'owner': owner.pk, 'page_size': 100})
+            self.assertEqual(recu.status_code, 200, recu.data)
+            self.assertEqual(
+                {ligne['id'] for ligne in recu.data['results']},
+                set(Lead.objects.filter(company=self.company, owner=owner,
+                                        is_archived=False)
+                    .values_list('pk', flat=True)))
+            self.assertEqual(
+                recu.data['count'],
+                self._lire(self.direction, owner=owner.pk)['total'])
+
+    def test_la_portee_et_les_bornes_tiennent(self):
+        recu = _api(self.commercial).get(self.LISTE, {'owner': self.collegue.pk})
+        self.assertEqual((recu.status_code, recu.data['count']), (200, 0))
+        for brut in ('0', 'x', str(10 ** 30)):
+            recu = _api(self.direction).get(self.LISTE, {'owner': brut})
+            self.assertEqual((recu.status_code, 'owner' in recu.data),
+                             (400, True), brut)
+
+
 class LeadCompteursPorteeEtBornesTests(_BaseCompteurs):
     """L5F-299 — même portée que la liste pour chaque rôle, et paramètres
     entiers bornés (400 nommant le champ, jamais un nombre faux)."""

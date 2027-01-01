@@ -1289,6 +1289,7 @@
     niveau_approbation ∈ {administrateur, direction, responsable}
 - frontend/src/api/installationsApi.js :: deleteStageChantier -> /api/django/installations/etapes-chantier/<>  [StageModeleSerializer]
     champs: actif, bloquant, checklist_pct_min, cle, exige_checklist, exige_dossier, exige_hse, exige_materiel, exige_pack, exige_photos, exige_series, exige_tests, id, libelle, ordre, photos_min, protege, statut_legacy, statut_legacy_display
+    statut_legacy ∈ {a_planifier, cloture, en_cours, installe, materiel_commande, mise_en_service, planifie, pose, pose_en_cours, raccordement_onee, receptionne, signe}
 - frontend/src/api/installationsApi.js :: deleteTransporteur -> /api/django/installations/transporteurs/<>  [TransporteurSerializer]
     champs: active, contact, created_by, date_creation, date_modification, id, nom, note, tarif_base, telephone, type_transporteur, type_transporteur_display
     type_transporteur ∈ {interne, tiers}
@@ -1418,6 +1419,7 @@
     champs: actif, date_creation, date_modification, id, seuil_responsable
 - frontend/src/api/installationsApi.js :: getStagesChantier -> /api/django/installations/etapes-chantier  [StageModeleSerializer]
     champs: actif, bloquant, checklist_pct_min, cle, exige_checklist, exige_dossier, exige_hse, exige_materiel, exige_pack, exige_photos, exige_series, exige_tests, id, libelle, ordre, photos_min, protege, statut_legacy, statut_legacy_display
+    statut_legacy ∈ {a_planifier, cloture, en_cours, installe, materiel_commande, mise_en_service, planifie, pose, pose_en_cours, raccordement_onee, receptionne, signe}
 - frontend/src/api/installationsApi.js :: getTransporteurs -> /api/django/installations/transporteurs  [TransporteurSerializer]
     champs: active, contact, created_by, date_creation, date_modification, id, nom, note, tarif_base, telephone, type_transporteur, type_transporteur_display
     type_transporteur ∈ {interne, tiers}

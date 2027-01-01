@@ -27,7 +27,7 @@ rentrée scolaire n'est PAS une fenêtre de réveil (CAD76).
 """
 import logging
 
-from .tasks import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
+from .cadence_config import REVEILS_SAISONNIERS_LIMITE_PAR_PASSAGE
 
 logger = logging.getLogger(__name__)
 

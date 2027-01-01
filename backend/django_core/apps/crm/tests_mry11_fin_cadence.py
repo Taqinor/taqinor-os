@@ -565,7 +565,8 @@ class GelDesFinsTests(_Base):
         self._epuiser('contact')
         self.assertEqual(self._etat(), (0, stages.COLD))
         self.assertTrue(self.lead.activites.filter(
-            field='parc_raison', new_value='Injoignable').exists())
+            field='parc_raison',
+            new_value='Injoignable après plusieurs essais').exists())
 
     def test_reveils_sans_reponse(self):
         """0 étape, Froid, raison écrite (note de fin des réveils)."""

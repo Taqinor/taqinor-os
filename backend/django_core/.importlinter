@@ -150,6 +150,27 @@ forbidden_modules =
     apps.stock.models
     apps.sav.models
 
+# L5F-054 — même verrou pour les modèles du CRM après leur découpe (L5F-052 à
+# 057) : aucun module ``models_*`` n'importe les modèles d'un domaine frère.
+[importlinter:contract:crm-split-models-decoupled]
+name = Split crm model modules never import a sibling domain's models (L5F-054)
+type = forbidden
+source_modules =
+    apps.crm.models_activite
+    apps.crm.models_cadence
+    apps.crm.models_clients
+    apps.crm.models_lead_pompage
+    apps.crm.models_lead_puissance
+    apps.crm.models_liens_publics
+    apps.crm.models_referentiels
+    apps.crm.models_satellites
+    apps.crm.models_validateurs
+forbidden_modules =
+    apps.ventes.models
+    apps.stock.models
+    apps.sav.models
+    apps.installations.models
+
 [importlinter:contract:ventes-does-not-import-audit]
 name = Business-core ventes never imports the audit satellite (locks the M4 back-edge removal — reactions go through core.events)
 type = forbidden
@@ -743,10 +764,15 @@ source_modules =
     apps.crm.middleware
     apps.crm.modeles_message_views
     apps.crm.models
+    apps.crm.models_activite
     apps.crm.models_cadence
     apps.crm.models_clients
     apps.crm.models_lead_pompage
     apps.crm.models_lead_puissance
+    apps.crm.models_liens_publics
+    apps.crm.models_referentiels
+    apps.crm.models_satellites
+    apps.crm.models_validateurs
     apps.crm.odoo_sync
     apps.crm.openapi_public
     apps.crm.panneau_appel
