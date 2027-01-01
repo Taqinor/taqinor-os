@@ -324,6 +324,9 @@ describe('CorpsFiche — compteurs non lus', () => {
     await ouvrirGroupe('origine')
     await waitFor(() => expect(screen.getByText(/Non chargé : nombre d’activités, nombre de pièces/)).toBeInTheDocument())
     expect(screen.getByText('Activités')).toBeInTheDocument()
+    // L5F-228 — un nombre non lu ne se dit pas « 0 ».
+    expect(ligne('documents')).toHaveTextContent('Non chargé')
+    expect(ligne('documents')).not.toHaveTextContent('0')
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     await waitFor(() => expect(screen.getByText('Activités (1)')).toBeInTheDocument())
     expect(ligne('documents')).toHaveTextContent('1')

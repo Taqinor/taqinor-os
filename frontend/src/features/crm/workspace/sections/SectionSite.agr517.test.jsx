@@ -45,6 +45,13 @@ describe('AGR517 — Références de pompage proches', () => {
     expect(crmApi.getLeadReferencesProches).toHaveBeenCalledWith(1512)
   })
 
+  it('L5F-228 — lecture ratée : « Non chargé », jamais « Aucune réalisation »', async () => {
+    crmApi.getLeadReferencesProches.mockRejectedValue(new Error('boom'))
+    monter({ id: 1512, type_installation: 'agricole' })
+    expect(await screen.findByRole('status')).toHaveTextContent('Non chargé : références de pompage proches')
+    expect(screen.queryByText(/Aucune réalisation/)).not.toBeInTheDocument()
+  })
+
   it('deux références : ordre du serveur conservé, ville/distance/mois/liens', async () => {
     crmApi.getLeadReferencesProches.mockResolvedValue({
       data: {
