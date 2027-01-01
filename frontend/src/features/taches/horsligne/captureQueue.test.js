@@ -251,6 +251,27 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     }))
   })
 
+  it('deux reports hors ligne de la même tâche : le dernier gagne sans conflit', async () => {
+    let version = 5
+    api.planifierTache.mockReset()
+    api.planifierTache.mockImplementation((id, corps) => {
+      if (corps.lock_version !== version) {
+        return Promise.reject(erreurHttp(409, { code: 'conflit_version', lock_version: version, actuel }))
+      }
+      version += 1
+      return Promise.resolve({ data: {} })
+    })
+    enLigne(false)
+    await enfilerReport(11, { ...REPORT, jour_prevu: '2026-12-07', lock_version: 5 })
+    await enfilerReport(11, { ...REPORT, jour_prevu: '2026-12-09', lock_version: 5 })
+    expect((await etatFile(file)).enAttente).toBe(1)
+    enLigne(true)
+    await rejouerFile(file)
+    expect(api.planifierTache.mock.calls.map(([id, c]) => [id, c.jour_prevu, c.lock_version])).toEqual([[11, '2026-12-09', 5]])
+    expect((await etatFile(file)).conflits).toEqual([])
+    expect(await file.count()).toBe(0)
+  })
+
   it('un 409 `conflit_version` garde l\'op en file et rend le conflit à l\'écran (jamais écrasé)', async () => {
     await enfilerReport(42, REPORT)
     await rejouerFile(file)

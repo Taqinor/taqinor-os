@@ -240,7 +240,16 @@ export const enfilerPhrase = (phrase, f) => enfiler(TYPES.AJOUTER, {
 /** Cocher une tâche (`terminer/`). */
 export const enfilerCoche = (tacheId, f) => enfiler(TYPES.COCHER, { tacheId }, tacheId, f)
 /** Reporter : `corps` = `{ jour_prevu, moment, heure_debut, quelque_jour, lock_version }` (version du cache). */
-export const enfilerReport = (tacheId, corps, f) => enfiler(TYPES.REPORTER, { tacheId, corps }, tacheId, f)
+export async function enfilerReport(tacheId, corps, f = fileTaches()) {
+  // ATCH4 — un report encore en attente (non marqué) de la même tâche est fondu : le dernier gagne, même version lue
+  const avant = (await f.pending()).filter((op) => op.op_type === TYPES.REPORTER && op.target === tacheId
+    && !op.serverError && op.payload.userId === compte?.userId)
+  const repris = avant.length ? { ...corps, lock_version: avant[0].payload.corps.lock_version } : corps
+  const id = await enfiler(TYPES.REPORTER, { tacheId, corps: repris }, tacheId, f)
+  for (const op of avant) await f.discard(op.client_op_id) // après la mise en file : jamais de report perdu
+  notifier()
+  return id
+}
 
 /**
  * `flush` s'arrête à la première op marquée (refus, conflit, 3ᵉ 5xx) : on enchaîne tant qu'il reste une op non
