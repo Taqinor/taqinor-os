@@ -108,7 +108,7 @@ describe('ApprobationsPage (XKB1/ZCTR7-9 — boîte d’approbations centralisé
     expect((await screen.findAllByText('Règle X')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Réquisition R-007').length).toBeGreaterThan(0)
 
-    await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({}))
+    await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ trier: 'urgence' }))
   })
 
   it('affiche le badge « En retard » pour les items au-delà du SLA', async () => {
@@ -238,13 +238,14 @@ describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/
     reportingApi.approbationsEnAttente.mockClear()
     renderAt('/approbations/workflow/12', chemin)
     await waitFor(() => expect(reportingApi.approbationsEnAttente)
-      .toHaveBeenCalledWith({ source: 'workflow' }))
+      .toHaveBeenCalledWith({ source: 'workflow', trier: 'urgence' }))
   })
 
   it('source inconnue : boîte non filtrée', async () => {
     reportingApi.approbationsEnAttente.mockClear()
     renderAt('/approbations/inconnue/12', chemin)
-    await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({}))
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenCalledWith({ trier: 'urgence' }))
   })
 })
 
@@ -255,7 +256,7 @@ describe('ApprobationsPage — L5 F2 priorité « Urgente »', () => {
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrer par priorité' }),
       { target: { value: 'urgente' } })
     await waitFor(() => expect(reportingApi.approbationsEnAttente)
-      .toHaveBeenCalledWith({ priorite: 'urgente' }))
+      .toHaveBeenCalledWith({ priorite: 'urgente', trier: 'urgence' }))
   })
 })
 
@@ -455,11 +456,12 @@ describe('ApprobationsPage — A9 la file se relit sans démonter la table', () 
     fireEvent.change(screen.getByRole('combobox', { name: 'Filtrer par priorité' }),
       { target: { value: 'urgente' } })
     await waitFor(() => expect(reportingApi.approbationsEnAttente)
-      .toHaveBeenLastCalledWith({ priorite: 'urgente' }))
+      .toHaveBeenLastCalledWith({ priorite: 'urgente', trier: 'urgence' }))
     const avant = reportingApi.approbationsEnAttente.mock.calls.length
     await approuver('automation-1')
     await waitFor(() => expect(reportingApi.approbationsEnAttente.mock.calls.length).toBe(avant + 1))
-    expect(reportingApi.approbationsEnAttente).toHaveBeenLastCalledWith({ priorite: 'urgente' })
+    expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenLastCalledWith({ priorite: 'urgente', trier: 'urgence' })
   })
 
   it('une ligne cochée puis décidée à l’unité ne reste pas comptée dans la sélection', async () => {
@@ -472,5 +474,42 @@ describe('ApprobationsPage — A9 la file se relit sans démonter la table', () 
     await approuver('automation-1')
     await waitFor(() => expect(screen.queryByText('Règle X')).toBeNull())
     expect(screen.queryByRole('region', { name: '1 ligne(s) sélectionnée(s)' })).toBeNull()
+  })
+})
+
+describe('ApprobationsPage — L5 E4 « en retard » d’abord, et le mot est défini', () => {
+  const reponse = (extra) => ({ data: { total: 1, ...extra,
+    items: [{ source: 'automation', id: 1, libelle: 'Règle X', anciennete_jours: 2 }] } })
+
+  it('sans choix de l’utilisateur : « trier=urgence », et l’option par défaut le dit', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({ trier: 'urgence' })
+    const tri = screen.getByRole('combobox', { name: 'Trier' })
+    expect(tri).toHaveValue('urgence')
+    expect(tri.selectedOptions[0].textContent).toBe('Par défaut : en retard d’abord, puis le plus ancien')
+    fireEvent.change(tri, { target: { value: 'anciennete' } })
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenLastCalledWith({ trier: 'anciennete' }))
+  })
+
+  it('le seuil affiché est celui du serveur (`sla_jours`)', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse({ sla_jours: 5 }))
+    renderAt('/approbations')
+    expect(await screen.findByText('En retard : 5 jours ouvrés ou plus')).toBeInTheDocument()
+  })
+
+  it('un seuil d’un jour s’écrit au singulier', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse({ sla_jours: 1 }))
+    renderAt('/approbations')
+    expect(await screen.findByText('En retard : 1 jour ouvré ou plus')).toBeInTheDocument()
+  })
+
+  it('sans `sla_jours` : aucune phrase, aucun nombre supposé', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse())
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    expect(screen.queryByText(/En retard :/)).toBeNull()
   })
 })

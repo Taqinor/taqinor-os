@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
@@ -41,16 +41,19 @@ const SOURCE_LABELS = {
 
 const SOURCES = Object.keys(SOURCE_LABELS)
 
+// L5 E4 — sans choix de l'utilisateur, la file demande « urgence » : les
+// demandes en retard d'abord, puis les plus anciennes.
+const TRI_PAR_DEFAUT = 'urgence'
+
 const TRI_OPTIONS = [
-  { value: '', label: 'Par défaut (source, id)' },
-  { value: 'urgence', label: 'Urgence (en retard d’abord)' },
+  { value: TRI_PAR_DEFAUT, label: 'Par défaut : en retard d’abord, puis le plus ancien' },
   { value: 'anciennete', label: 'Ancienneté (plus vieux d’abord)' },
   { value: 'montant', label: 'Montant (décroissant)' },
 ]
 
 function fetchApprobations(params) {
   return reportingApi.approbationsEnAttente(params)
-    .then((r) => r.data?.items ?? [])
+    .then((r) => ({ items: r.data?.items ?? [], slaJours: r.data?.sla_jours }))
 }
 
 // Échec de chargement : jamais confondu avec « rien à afficher ».
@@ -343,17 +346,19 @@ function ApprobationsFileTab() {
     return SOURCES.includes(demandee) ? demandee : ''
   })
   const [priorite, setPriorite] = useState('')
-  const [trier, setTrier] = useState('')
+  const [trier, setTrier] = useState(TRI_PAR_DEFAUT)
+  // Seuil « en retard » de la société, tel que le serveur le donne ; inconnu
+  // tant qu'il ne le donne pas (aucun nombre supposé).
+  const [slaJours, setSlaJours] = useState(null)
   const [decidingKey, setDecidingKey] = useState(null)
   // AERR59 — relecture rejetée : on garde les lignes à l'écran et on le DIT.
   const [pasAJour, setPasAJour] = useState(false)
   const [dejaCharge, setDejaCharge] = useState(false)
 
   const params = useMemo(() => {
-    const p = {}
+    const p = { trier }
     if (source) p.source = source
     if (priorite) p.priorite = priorite
-    if (trier) p.trier = trier
     return p
   }, [source, priorite, trier])
 
@@ -366,6 +371,14 @@ function ApprobationsFileTab() {
   // Sélection de la table (elle survit à la relecture), relevée à chaque rendu.
   const selection = useRef({ keys: [], clear: null })
 
+  // Une lecture réussie (seuls des setters : stable d'un rendu à l'autre).
+  const appliquer = useCallback((data) => {
+    setItems(data.items)
+    setSlaJours(Number.isInteger(data.slaJours) ? data.slaJours : null)
+    setPasAJour(false)
+    setDejaCharge(true)
+  }, [])
+
   // Recharge manuelle (bouton, après décision) : `loading` bascule à `true`
   // AVANT l'appel réseau (hors effet, aucun souci de setState synchrone).
   const reload = () => {
@@ -373,9 +386,7 @@ function ApprobationsFileTab() {
     const lecture = ++derniereLecture.current
     const aJour = () => lecture === derniereLecture.current
     return fetchApprobations(filtresCourants.current)
-      .then((data) => {
-        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
-      })
+      .then((data) => { if (aJour()) appliquer(data) })
       .catch(() => { if (aJour()) setPasAJour(true) })
       .finally(() => { if (aJour()) setLoading(false) })
   }
@@ -391,13 +402,11 @@ function ApprobationsFileTab() {
     const lecture = ++derniereLecture.current
     const aJour = () => active && lecture === derniereLecture.current
     fetchApprobations(params)
-      .then((data) => {
-        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
-      })
+      .then((data) => { if (aJour()) appliquer(data) })
       .catch(() => { if (aJour()) setPasAJour(true) })
       .finally(() => { if (aJour()) setLoading(false) })
     return () => { active = false }
-  }, [params])
+  }, [params, appliquer])
 
   // APAR41 — refus unitaire : dialogue de motif maison (plus de prompt natif).
   const [motifRefus, setMotifRefus] = useState(null) // { item, motif, ...MOTIF_REFUS } | null
@@ -637,11 +646,11 @@ function ApprobationsFileTab() {
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">Tri</span>
-          <Select value={trier || 'default'} onValueChange={(v) => setTrier(v === 'default' ? '' : v)}>
-            <SelectTrigger className="w-64" aria-label="Trier"><SelectValue /></SelectTrigger>
+          <Select value={trier} onValueChange={setTrier}>
+            <SelectTrigger className="w-80 max-w-full" aria-label="Trier"><SelectValue /></SelectTrigger>
             <SelectContent>
               {TRI_OPTIONS.map((o) => (
-                <SelectItem key={o.value || 'default'} value={o.value || 'default'}>{o.label}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -656,6 +665,12 @@ function ApprobationsFileTab() {
           </span>
           <Button type="button" size="sm" variant="outline" onClick={reload}>Réessayer</Button>
         </div>
+      )}
+
+      {slaJours !== null && items.length > 0 && (
+        <p className="mb-2 text-sm text-muted-foreground">
+          En retard : {slaJours} {slaJours > 1 ? 'jours ouvrés' : 'jour ouvré'} ou plus
+        </p>
       )}
 
       {loading && items.length === 0 ? (
