@@ -1208,6 +1208,21 @@ class DocumentFullTextSearchTests(GedBase):
         self.assertIn('Contrat de maintenance photovoltaïque', noms)
         self.assertNotIn('Facture eau', noms)
 
+    def test_dt22_un_morceau_du_nom_de_fichier_suffit(self):
+        doc = Document.objects.create(
+            company=self.co_a, folder=self.folder_a, nom='Pièce du client')
+        DocumentVersion.objects.create(
+            company=self.co_a, document=doc, version=1, file_key='k/1',
+            filename='2027-01_facture_Benzorgati_2027.pdf')
+        autre = Document.objects.create(
+            company=self.co_a, folder=self.folder_a, nom='Plan de toiture')
+        for mot in ('Benzorgati', 'fact', 'benzor fact'):
+            with self.subTest(mot=mot):
+                ids = [d.id for d in selectors.search_documents(self.admin_a, mot)]
+                self.assertEqual(ids, [doc.id])
+        ids = [d.id for d in selectors.search_documents(self.admin_a, 'toit')]
+        self.assertEqual(ids, [autre.id])
+
     def test_search_matches_description(self):
         api = auth(self.admin_a)
         api.post('/api/django/ged/documents/', {
