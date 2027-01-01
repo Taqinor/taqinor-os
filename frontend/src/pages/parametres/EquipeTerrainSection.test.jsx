@@ -441,3 +441,11 @@ describe('CockpitEquipePage (cockpit d’équipe)', () => {
     await waitFor(() => expect(saveObjectif).toHaveBeenCalledWith(31, { cible: '50.00' }))
   })
 })
+
+describe('Organisation à 320 px', () => {
+  it('les trois onglets passent à la ligne au lieu de sortir de l’écran', async () => {
+    mockMatchMedia(false)
+    monterOrg()
+    expect(await screen.findByRole('tablist', { name: 'Organisation' })).toHaveClass('flex-wrap')
+  })
+})

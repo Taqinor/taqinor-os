@@ -432,5 +432,6 @@ describe('Grille horaire au téléphone', () => {
     await rendreVierge()
     const heure = document.querySelector('input[aria-label$=" 00 h"]')
     expect(heure.closest('.grid')).toHaveClass('grid-cols-3')
+    expect(heure).toHaveClass('px-1.5')
   })
 })

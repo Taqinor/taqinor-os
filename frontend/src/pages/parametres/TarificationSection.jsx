@@ -824,7 +824,7 @@ function GrilleHoraire({ saison, onChange }) {
         {HEURES.map(h => (
           <label key={h} className="block">
             <span className="block text-[10.5px] text-muted-foreground">{hh(h)}</span>
-            <Input sanitize="off" value={saison.cellules[h]}
+            <Input sanitize="off" className="px-1.5" value={saison.cellules[h]}
               aria-label={`Tranche ${saison.label} ${hh(h)}`}
               onChange={e => onChange(h, e.target.value)} />
           </label>

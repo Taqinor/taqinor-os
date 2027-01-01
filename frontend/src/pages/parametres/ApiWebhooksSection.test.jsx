@@ -103,3 +103,11 @@ describe('Webhooks au téléphone', () => {
     expect(bouton.parentElement).toHaveClass('flex-wrap')
   })
 })
+
+describe('Nouveautés à 320 px', () => {
+  it('la date d’une nouveauté passe à la ligne', async () => {
+    render(<ApiWebhooksSection />)
+    const titre = await screen.findByText('Nouveau tableau de bord', {}, { timeout: 5000 })
+    expect(titre.parentElement).toHaveClass('flex-wrap')
+  })
+})

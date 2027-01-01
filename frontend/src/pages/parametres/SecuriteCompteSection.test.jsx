@@ -35,3 +35,11 @@ describe('SecuriteCompteSection', () => {
     expect(screen.queryByText(ua)).toBeNull()
   })
 })
+
+describe('Sessions à 320 px', () => {
+  it('le nom d’un appareil connecté n’est pas coupé', async () => {
+    servir({ sessions: [{ id: 1, user_agent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/131.0 Mobile', ip_address: '10.0.0.1', is_current: true, last_seen_at: '2027-01-01T10:00:00Z' }] })
+    render(<SecuriteCompteSection />)
+    expect(await screen.findByText(/Téléphone Android/)).not.toHaveClass('truncate')
+  })
+})
