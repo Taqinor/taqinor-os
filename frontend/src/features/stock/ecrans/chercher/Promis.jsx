@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import Icone from '../../dessin/Icone'
-import { compte, jour } from '../../commun/mots'
+import { compte, jour, majuscule } from '../../commun/mots'
 
 /** « Promis à » : les deux poses les plus proches ; toute la carte ouvre les autres. */
 export default function Promis({ lignes }) {
@@ -16,9 +16,9 @@ export default function Promis({ lignes }) {
         <span className="ch-titre">Promis à</span>
         <span>{compte(lignes.length, 'chantier')}</span>
       </span>
-      {vues.map((l) => (
-        <span className="ch-promis__ligne" key={l.installation_id}>
-          <strong>{l.nom}</strong>
+      {vues.map((l, i) => (
+        <span className="ch-promis__ligne" key={l.installation_id ?? `autre-${i}`}>
+          <strong>{l.installation_id ? l.nom : majuscule(l.nom)}</strong>
           {l.votre_chantier ? <span className="ch-mien">votre chantier</span> : null}
           <span className="ch-date">{jour(l.date_pose, { relatif: false }) ?? 'sans date'}</span>
         </span>

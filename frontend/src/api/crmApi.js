@@ -565,6 +565,10 @@ const crmApi = {
   // `contract_samples/lead_message_visite_ouvert.json` (PACT10).
   journaliserMessageVisiteOuvert: (leadId, payload) =>
     api.post(`/crm/leads/${leadId}/message-visite/ouvert/`, payload),
+  // L5F-069 — un message préparé (modèle des Paramètres) vient d'ouvrir WhatsApp : « Discussion ouverte »
+  // au journal, jamais « envoyé ». En best-effort APRÈS l'ouverture, donc sans message d'erreur.
+  journaliserDiscussionOuverte: (leadId, modele) =>
+    api.post(`/crm/leads/${leadId}/discussion-ouverte/`, { modele }, { suppressErrorToast: true }),
   // CAD152 — le PANNEAU D'APPEL GUIDÉ d'un lead : LECTURE PURE (segment,
   // touche en cours, script rendu, questions encore à poser, pré-remplissage,
   // drapeaux d'équipement). Aucun effet de bord, aucun « WhatsApp ouvert ».

@@ -118,7 +118,7 @@ describe('L5F-230 — les barres d’étape', () => {
   })
 
   it('feuille : vert, bleu nuit, gris et Froid en pointillé, par les jetons', () => {
-    const css = readFileSync('src/styles/lead/93-fiche-etapes.css', 'utf8')
+    const css = readFileSync('src/styles/lead/102-fiche-etapes.css', 'utf8')
     for (const jeton of ['--ok', '--nuit', '--a-venir']) expect(css).toContain(`var(${jeton})`)
     expect(css).toMatch(/--froid::before\s*\{[^}]*dashed/)
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i)

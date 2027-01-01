@@ -135,6 +135,8 @@ export default function LeadWorkspace({
   onOpenDuplicate = null,
   onSigneRefuse = null,
   variant = 'dialog',
+  // L5F-142 — la page `/crm/leads/<id>` vient de lire la fiche complète : pas de seconde lecture à l'ouverture.
+  ficheLue = false,
 }) {
   const dispatch = useDispatch()
   const isMobile = useIsMobile()
@@ -311,7 +313,7 @@ export default function LeadWorkspace({
   // jamais de spinner nu (recon 03 #23).
   const [leadLoading, setLeadLoading] = useState(false)
   useEffect(() => {
-    if (mode !== 'edit' || !leadId) return undefined
+    if (mode !== 'edit' || !leadId || ficheLue) return undefined
     let cancelled = false
     // Synchronise le squelette avec le GET en vol (même patron que
     // LeadDevisPanel.jsx setPreviewLoading) : ce n'est pas un dérivé de
@@ -321,7 +323,7 @@ export default function LeadWorkspace({
     setLeadLoading(true)
     loadFresh(leadId).finally(() => { if (!cancelled) setLeadLoading(false) })
     return () => { cancelled = true }
-  }, [mode, leadId, loadFresh])
+  }, [mode, leadId, loadFresh, ficheLue])
   const { showSkeleton } = useDelayedLoading(leadLoading)
 
   // ── LW26 : actions contextuelles ⌘K tant que CE lead est ouvert ───────────

@@ -15,6 +15,20 @@
     "prise_proposee": 0,
     "peut_prendre": false,
     "raison": "Vous avez déjà 30 appels de la liste froide ouverts : appelez-les avant d’en prendre d’autres.",
+    "dossiers": [
+      {
+        "lead": 1512,
+        "nom": "Prospect Exemple",
+        "groupe": "O",
+        "deja_appele": true,
+        "appels_passes": 2,
+        "dernier_signe": {
+          "code": "proposition",
+          "texte": "a ouvert sa proposition le 02/08/2026",
+          "le": "2026-08-02"
+        }
+      }
+    ],
     "places": [
       {
         "lead": 1512,
@@ -37,7 +51,17 @@
     "prise_max": 30,
     "prise_proposee": 10,
     "peut_prendre": true,
-    "raison": ""
+    "raison": "",
+    "dossiers": [
+      {
+        "lead": 1513,
+        "nom": "Essai suivi 002",
+        "groupe": "B",
+        "deja_appele": false,
+        "appels_passes": 0,
+        "dernier_signe": null
+      }
+    ]
   },
   "exemple_vide": {
     "restes_odoo": 0,
@@ -48,7 +72,8 @@
     "prise_max": 0,
     "prise_proposee": 0,
     "peut_prendre": false,
-    "raison": "Aucun dossier de la liste froide ne vous attend aujourd’hui."
+    "raison": "Aucun dossier de la liste froide ne vous attend aujourd’hui.",
+    "dossiers": []
   },
   "exemple_refus": {
     "nombre": ["Vous avez déjà 30 appels de la liste froide ouverts : appelez-les avant d’en prendre d’autres."],
@@ -64,8 +89,9 @@
     "prise_proposee": "Ce que la carte propose avant tout choix : min(10, prise_max). L'appelant le change librement entre 1 et prise_max ; le bouton s'écrit « Prendre <nombre choisi> dossiers ».",
     "peut_prendre": "Vrai ssi prise_max > 0.",
     "raison": "Une phrase en français quand la prise est refusée (plafond atteint, vivier vide), chaîne vide sinon.",
-    "places": "POST seulement : les étapes posées, dans l'ordre de prise ; `due_at` ISO Africa/Casablanca.",
-    "nombre_places": "POST seulement : longueur de `places` (un dossier changé entre-temps est sauté, jamais doublé).",
+    "dossiers": "L5S-084 — la liste derrière les comptes, dans l'ORDRE DE PRISE (O, A, B ; le plus récent d'abord), 30 lignes au plus : sa longueur = min(30, restes_odoo + dossiers_chiffres + demandes_sans_reponse). Lecture seule : lire ne prend rien. `deja_appele` / `appels_passes` : appels notés par une personne. `dernier_signe` : le plus récent signe du client gardé par l'ERP, `{code, texte, le}` avec `code` = `demande` (fiche née du site ou de Meta), `questionnaire`, `proposition` (ouverte) ou `joint` ; `null` si aucun (une fiche importée jamais jointe). Après une prise (POST), `dossiers` = ce qui RESTE.",
+    "places": "L5S-085 — les premiers de la liste montrée ; un dossier qu'une autre personne vient de prendre est passé et le suivant prend sa place. POST seulement : les étapes posées, dans l'ordre de prise ; `due_at` ISO Africa/Casablanca.",
+    "nombre_places": "POST seulement : longueur de `places` (un dossier changé entre-temps est remplacé par le suivant, jamais doublé ; moins que `nombre` seulement si la liste s'épuise).",
     "pour_le": "POST seulement : date locale du créneau d'appel des étapes posées.",
     "du_jour": "POST seulement : vrai si ce créneau tombe aujourd'hui (l'écran écrit « ajoutés à vos étapes du jour »).",
     "corps": "`{nombre}` entier 1..30 (absent : 10) ; un nombre hors bornes ou non entier = 400 sous `nombre`. Au-delà de `prise_max`, la prise pose `prise_max` dossiers.",

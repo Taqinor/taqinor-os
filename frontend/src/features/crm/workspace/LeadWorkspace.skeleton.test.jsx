@@ -92,3 +92,14 @@ describe('L5F-245 — squelette de la forme finale', () => {
     expect(squelette.querySelectorAll('.lw-bas-droite > *')).toHaveLength(2)
   })
 })
+
+describe('L5F-142 — la page qui a déjà lu la fiche ne la fait pas relire', () => {
+  it.each([['ouverte par la page (`ficheLue`)', { ficheLue: true }, 0], ['ouverte depuis la liste', {}, 1]])(
+    '%s', async (_cas, props, lectures) => {
+      crmApi.getLead.mockResolvedValue({ data: LEAD_A })
+      renderLeadWorkspace({ lead: LEAD_A, ...props })
+      await act(async () => {})
+      expect(crmApi.getLead).toHaveBeenCalledTimes(lectures)
+    },
+  )
+})

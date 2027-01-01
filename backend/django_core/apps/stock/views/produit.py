@@ -35,6 +35,7 @@ from ..serializers import ProduitSerializer, PrixFournisseurSerializer
 from ..permissions import (MasqueAchatRapportsProduitMixin, MasquePrixVenteProduitMixin, PeutSupprimerStock,
                            PeutVoirPrixAchat, cache_montants_achat, cache_prix_vente)  # D-ACAL-152
 from apps.roles.permissions import DroitDeLaGrille, droits_de_la_grille  # ASEC70
+from ..droits_gestes import chantier_montre
 from ..droits_magasin import PeutSortirDuStock
 from ..rebut_produit import rebuter_le_produit
 from authentication.permissions import (
@@ -1365,7 +1366,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         result = trace_serie(
             request.user.company,
             numero_serie=numero_serie or None,
-            numero_lot=numero_lot or None)
+            numero_lot=numero_lot or None, lecteur=request.user)
         if result is None:
             return Response(
                 {'detail': 'Aucune traçabilité trouvée pour ce numéro.'},
@@ -1421,7 +1422,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
             return Response({'detail': 'Aucune traçabilité sans numéro de lot ou de série.'},
                             status=status.HTTP_404_NOT_FOUND)
         chaine = tracabilite_produit(
-            request.user.company, lot=lot or None, serie=serie or None)
+            request.user.company, lot=lot or None, serie=serie or None, lecteur=request.user)
         if chaine is None:
             return Response(
                 {'detail': 'Aucune traçabilité trouvée pour ce numéro.'},
@@ -1683,7 +1684,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
         if prefix == labels.SYSTEME_PREFIX:
             # Import paresseux : résolution en LECTURE SEULE, jamais d'écriture.
             from apps.installations.selectors import installation_scoped
-            inst = installation_scoped(request.user.company, obj_id)
+            inst = chantier_montre(
+                request.user.company, request.user, installation_scoped(request.user.company, obj_id))
             if inst is None:
                 return Response(
                     {'detail': 'Système installé introuvable.'},
@@ -1708,7 +1710,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 return Response(
                     {'detail': 'Intervention introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
-            inst = itv.installation
+            inst = chantier_montre(request.user.company, request.user, itv.installation)
             client_nom = (getattr(inst.client, 'nom', '')
                           if inst and inst.client_id else '')
             return Response({
@@ -1733,10 +1735,8 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                     {'detail': 'Équipement introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
             produit_nom = equip.produit.nom if equip.produit_id else '—'
-            client_nom = ''
-            if equip.installation_id and equip.installation.client_id:
-                c = equip.installation.client
-                client_nom = f'{c.nom} {c.prenom or ""}'.strip()
+            c = getattr(chantier_montre(request.user.company, request.user, equip.installation), 'client', None)
+            client_nom = f'{c.nom} {c.prenom or ""}'.strip() if c else ''
             nb_tickets_ouverts = equip.tickets.filter(
                 statut__in=Ticket.OPEN_STATUTS, annule=False).count()
             return Response({
@@ -1762,7 +1762,7 @@ class ProduitViewSet(QuantitesProduitMixin, MasquePrixVenteProduitMixin,  # D-AC
                 return Response(
                     {'detail': 'Colis introuvable.'},
                     status=status.HTTP_404_NOT_FOUND)
-            inst = colis.installation
+            inst = chantier_montre(request.user.company, request.user, colis.installation)
             client_nom = (getattr(inst.client, 'nom', '')
                           if inst and inst.client_id else '')
             return Response({

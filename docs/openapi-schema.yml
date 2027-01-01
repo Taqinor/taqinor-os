@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5559, operations: 8445, components: 4352}
+counts: {paths: 5569, operations: 8457, components: 4362}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1102,6 +1102,7 @@ operations:
 - get /api/django/crm/leads/{id}/references-proches/ -> django_crm_leads_references_proches_retrieve
 - post /api/django/crm/leads/{id}/relance/arreter/ -> django_crm_leads_relance_arreter_create
 - post /api/django/crm/leads/{id}/relance/initialiser/ -> django_crm_leads_relance_initialiser_create
+- post /api/django/crm/leads/{id}/relance/poser-suite/ -> django_crm_leads_relance_poser_suite_create
 - post /api/django/crm/leads/{id}/restaurer/ -> django_crm_leads_restaurer_create
 - post /api/django/crm/leads/{id}/resume-associe/ -> django_crm_leads_resume_associe_create
 - get /api/django/crm/leads/{id}/salle-vente-analytics/ -> django_crm_leads_salle_vente_analytics_retrieve
@@ -1210,11 +1211,16 @@ operations:
 - patch /api/django/crm/regles-attribution/{id}/ -> django_crm_regles_attribution_partial_update
 - put /api/django/crm/regles-attribution/{id}/ -> django_crm_regles_attribution_update
 - get /api/django/crm/relance-etapes/ -> django_crm_relance_etapes_retrieve
+- get /api/django/crm/relance-etapes/absences/ -> django_crm_relance_etapes_absences_retrieve
+- post /api/django/crm/relance-etapes/absences/ -> django_crm_relance_etapes_absences_create
+- get /api/django/crm/relance-etapes/absences/apercu/ -> django_crm_relance_etapes_absences_apercu_retrieve
+- delete /api/django/crm/relance-etapes/absences/{absence_id}/ -> django_crm_relance_etapes_absences_destroy
 - get /api/django/crm/relance-etapes/cadences-echues/ -> django_crm_relance_etapes_cadences_echues_retrieve
 - get /api/django/crm/relance-etapes/chaine-commerciale/ -> django_crm_relance_etapes_chaine_commerciale_retrieve
 - get /api/django/crm/relance-etapes/controle/ -> django_crm_relance_etapes_controle_retrieve
 - get /api/django/crm/relance-etapes/journal/ -> django_crm_relance_etapes_journal_retrieve
 - get /api/django/crm/relance-etapes/suivi/ -> django_crm_relance_etapes_suivi_retrieve
+- post /api/django/crm/relance-etapes/{id}/annuler-report/ -> django_crm_relance_etapes_annuler_report_create
 - post /api/django/crm/relance-etapes/{id}/annuler/ -> django_crm_relance_etapes_annuler_create
 - post /api/django/crm/relance-etapes/{id}/appel-compose/ -> django_crm_relance_etapes_appel_compose_create
 - post /api/django/crm/relance-etapes/{id}/fait/ -> django_crm_relance_etapes_fait_create
@@ -5371,6 +5377,7 @@ operations:
 - get /api/v1/crm/leads/{id}/references-proches/ -> v1_crm_leads_references_proches_retrieve
 - post /api/v1/crm/leads/{id}/relance/arreter/ -> v1_crm_leads_relance_arreter_create
 - post /api/v1/crm/leads/{id}/relance/initialiser/ -> v1_crm_leads_relance_initialiser_create
+- post /api/v1/crm/leads/{id}/relance/poser-suite/ -> v1_crm_leads_relance_poser_suite_create
 - post /api/v1/crm/leads/{id}/restaurer/ -> v1_crm_leads_restaurer_create
 - post /api/v1/crm/leads/{id}/resume-associe/ -> v1_crm_leads_resume_associe_create
 - get /api/v1/crm/leads/{id}/salle-vente-analytics/ -> v1_crm_leads_salle_vente_analytics_retrieve
@@ -5479,11 +5486,16 @@ operations:
 - patch /api/v1/crm/regles-attribution/{id}/ -> v1_crm_regles_attribution_partial_update
 - put /api/v1/crm/regles-attribution/{id}/ -> v1_crm_regles_attribution_update
 - get /api/v1/crm/relance-etapes/ -> v1_crm_relance_etapes_retrieve
+- get /api/v1/crm/relance-etapes/absences/ -> v1_crm_relance_etapes_absences_retrieve
+- post /api/v1/crm/relance-etapes/absences/ -> v1_crm_relance_etapes_absences_create
+- get /api/v1/crm/relance-etapes/absences/apercu/ -> v1_crm_relance_etapes_absences_apercu_retrieve
+- delete /api/v1/crm/relance-etapes/absences/{absence_id}/ -> v1_crm_relance_etapes_absences_destroy
 - get /api/v1/crm/relance-etapes/cadences-echues/ -> v1_crm_relance_etapes_cadences_echues_retrieve
 - get /api/v1/crm/relance-etapes/chaine-commerciale/ -> v1_crm_relance_etapes_chaine_commerciale_retrieve
 - get /api/v1/crm/relance-etapes/controle/ -> v1_crm_relance_etapes_controle_retrieve
 - get /api/v1/crm/relance-etapes/journal/ -> v1_crm_relance_etapes_journal_retrieve
 - get /api/v1/crm/relance-etapes/suivi/ -> v1_crm_relance_etapes_suivi_retrieve
+- post /api/v1/crm/relance-etapes/{id}/annuler-report/ -> v1_crm_relance_etapes_annuler_report_create
 - post /api/v1/crm/relance-etapes/{id}/annuler/ -> v1_crm_relance_etapes_annuler_create
 - post /api/v1/crm/relance-etapes/{id}/appel-compose/ -> v1_crm_relance_etapes_appel_compose_create
 - post /api/v1/crm/relance-etapes/{id}/fait/ -> v1_crm_relance_etapes_fait_create
@@ -8706,6 +8718,7 @@ query_params:
   get /api/django/crm/rapports/attribution/: debut fin
   get /api/django/crm/regles-attribution/: equipe ordering page page_size search
   get /api/django/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
+  get /api/django/crm/relance-etapes/absences/apercu/: date_debut date_fin utilisateur
   get /api/django/crm/relance-etapes/cadences-echues/: jours
   get /api/django/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/django/crm/relance-etapes/journal/: lead
@@ -9584,6 +9597,7 @@ query_params:
   get /api/v1/crm/rapports/attribution/: debut fin
   get /api/v1/crm/regles-attribution/: equipe ordering page page_size search
   get /api/v1/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
+  get /api/v1/crm/relance-etapes/absences/apercu/: date_debut date_fin utilisateur
   get /api/v1/crm/relance-etapes/cadences-echues/: jours
   get /api/v1/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/v1/crm/relance-etapes/journal/: lead
@@ -10219,6 +10233,10 @@ components:
 - AbonnementMonitoringPeriodiciteEnum
 - AbonnementMonitoringRequest
 - AbonnementMonitoringStatutEnum
+- AbsenceDemandeRequest
+- AbsenceEtapeATraiter
+- AbsenceEtapeATraiterRaisonEnum
+- AbsenceServie
 - AcceptationDevisPortail
 - AccepterDevisPortailReponse
 - AccepterDevisPortailRequeteRequest
@@ -10983,6 +11001,7 @@ components:
 - ComponentStatusLog
 - ComponentStatusPublic
 - ComptageLigne
+- ComptageLigneRaisonEnum
 - ComptageLigneRequest
 - ComptePortailClient
 - ComptePortailClientRequest
@@ -11075,6 +11094,10 @@ components:
 - CreerMultiSignatairesRoutageEnum
 - CreneauEquipementEnum
 - CritereEnum
+- CrmAbsenceApercu
+- CrmAbsenceDeclaree
+- CrmAbsences
+- CrmAnnulerReportRequestRequest
 - CrmAppliquerPlanRequestRequest
 - CrmArreterRelanceRequestRequest
 - CrmAssistantBrouillonSuiviRequestRequest
@@ -11132,6 +11155,8 @@ components:
 - CrmPieceRecueRequestRequest
 - CrmPlacementCadencesRequestRequest
 - CrmPlanifierVisiteRequestRequest
+- CrmPoserSuiteRequestRequest
+- CrmPoserSuiteRequestTypeEnum
 - CrmPublicDetail
 - CrmQuestionnaireLienRequestRequest
 - CrmRelanceFaitRequestRequest
@@ -13394,7 +13419,6 @@ components:
 - RaccordementInstallationEnum
 - RaccordementLeadEnum
 - RaccordementReseauEnum
-- RaisonEnum
 - RangerPutAwayRequeteRequest
 - RapportConformiteResponse
 - RapportDefinition

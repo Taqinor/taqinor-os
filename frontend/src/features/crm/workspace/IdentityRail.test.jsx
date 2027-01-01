@@ -503,6 +503,7 @@ describe('LW17 — score expliqué (popover des raisons)', () => {
         { facteur: 'facture', label: 'Facture élevée', points: 20 },
         { facteur: 'canal', label: 'Canal direct', points: 15 },
         { facteur: 'recence', label: 'Lead récent', points: -8 },
+        { facteur: 'completude', label: 'Profil complété', points: 45 },
       ],
     })
     render(<IdentityRail state={state} onAction={onAction} users={[]} />)
@@ -511,6 +512,10 @@ describe('LW17 — score expliqué (popover des raisons)', () => {
     expect(screen.getByText('Canal direct')).toBeInTheDocument()
     expect(screen.getByText('Lead récent')).toBeInTheDocument()
     expect(screen.getByText(/Le score se recalcule/)).toBeInTheDocument()
+    // Chaque raison servie a sa ligne, et la somme des points écrits est le score écrit.
+    const points = [...document.querySelectorAll('.lw-rail-score-reasons li')].map((li) => Number.parseInt(li.textContent, 10))
+    expect(points).toEqual([20, 15, -8, 45])
+    expect(points.reduce((a, b) => a + b, 0)).toBe(72)
   })
 
   it('n\'affiche pas le bloc score quand le lead n\'a pas de score', () => {

@@ -13,7 +13,7 @@ import { etapePrincipale, retardAction, verrousEtape } from './prochaineActionFi
 
 // L5F-258 — le panneau « Prochaine action » de la fiche. Il pose le composant du
 // suivi (`relances/ProchaineAction`) et lui passe les gestes de la fiche. La mise
-// en page propre à la fiche est dans `styles/lead/94-fiche-action.css`.
+// en page propre à la fiche est dans `styles/lead/103-fiche-action.css`.
 
 /* Les étapes du lead, relues quand `jeton` change. Une relecture garde ce qui est
    affiché ; un autre lead repart de zéro. */

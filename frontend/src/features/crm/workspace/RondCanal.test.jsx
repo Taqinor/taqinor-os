@@ -54,7 +54,7 @@ describe('L5F-262 — un rond par type d’entrée', () => {
     repondu.unmount()
     const sans = render(<RondCanal canal="appel-sans-reponse" />)
     expect(sans.container.querySelector('svg').innerHTML).not.toBe(a)
-    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/104-fiche-fil.css`, 'utf8')
     const regle = (sel) => new RegExp(`\\.${sel}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? ''
     expect(regle('lw-rond--appel-sans-reponse')).toMatch(/dashed/)
     expect(regle('lw-rond--appel-repondu')).not.toMatch(/dashed|border/)

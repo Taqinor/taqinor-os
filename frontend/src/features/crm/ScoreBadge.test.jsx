@@ -30,7 +30,7 @@ describe('LW17 — ScoreBadge (prop additive asTrigger)', () => {
     expect(el).toHaveTextContent('—')
   })
 
-  it('scoreTooltip garde ses 3 facteurs dominants', () => {
+  it('scoreTooltip écrit les facteurs servis', () => {
     const tip = scoreTooltip({
       score: 72,
       score_reasons: [

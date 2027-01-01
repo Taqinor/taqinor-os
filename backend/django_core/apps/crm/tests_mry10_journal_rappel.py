@@ -294,16 +294,18 @@ class ReporterTests(_Base):
             {'due_at': 'jeudi prochain'}, format='json')
         self.assertEqual(resp.status_code, 400)
 
-    def test_report_recale_sur_la_fenetre_dappel(self):
-        """Un rappel demandé « samedi » ne peut pas tomber un samedi."""
+    def test_un_report_au_samedi_est_refuse_sous_le_champ(self):
+        """Un rappel demandé « samedi » ne peut pas tomber un samedi : refusé
+        (il glissait au lundi sans le dire)."""
+        avant = RelanceEtape.objects.get(pk=self.etapes[0].pk).due_at
         resp = self.api.post(
             f'/api/django/crm/relance-etapes/{self.etapes[0].pk}/reporter/',
             {'rappel_le': '2026-09-12', 'rappel_heure': '10:00'},
             format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.status_code, 409, resp.data)
+        self.assertIn('12/09/2026', resp.data['erreurs']['rappel_le'])
         etape = RelanceEtape.objects.get(pk=self.etapes[0].pk)
-        self.assertEqual(
-            etape.due_at.astimezone(CASA).date(), datetime.date(2026, 9, 14))
+        self.assertEqual(etape.due_at, avant)
 
     def _reporter(self, **corps):
         return self.api.post(
@@ -628,7 +630,8 @@ class ReportOrdreDesDatesTests(TestCase):
              (2, 'appel', _le(2026, 10, 5, 18)),
              (3, 'whatsapp', _le(2026, 10, 4, 16)),
              (6, 'appel', _le(2026, 10, 9, 18))],
-            _le(2026, 10, 11, 9))
+            # Lundi, à l'ouverture des messages.
+            _le(2026, 10, 12, 8, 30))
 
         self.assertEqual(suite, [
             _le(2026, 10, 12, 17), _le(2026, 10, 18, 16),
@@ -911,6 +914,30 @@ class InteractionEtapeEtRelanceTests(TestCase):
                 self._rien_ecrit(lead, {'stage': stages.COLD, **raison},
                                  400, 'parc_raison')
 
+    def test_froid_raison_valable_mais_lead_pas_pret_409(self):
+        """Le corps est conforme au schéma ; c'est l'état du lead qui refuse
+        (« injoignable » exige plusieurs appels) : 409, jamais 400."""
+        r = self._rien_ecrit(
+            self._lead(), {'stage': stages.COLD, 'parc_raison': 'injoignable'},
+            409, 'parc_raison')
+        self.assertIn('injoignable exige', str(r.data['parc_raison'][0]))
+
+    def test_schema_du_froid_suit_la_regle_du_serveur(self):
+        """api-fuzz-pr : toute raison que le schéma publie est une raison que
+        le serveur reconnaît, et aucune autre."""
+        from apps.crm.fiche_funnel import ETAT_PAR_RAISON
+        from apps.crm.schema_docs import interaction_vers_le_froid
+        (regle,) = interaction_vers_le_froid().values()
+        sans_froid, froid = regle['anyOf']
+        self.assertEqual(
+            set(sans_froid['properties']['stage']['enum']) | {stages.COLD},
+            set(stages.STAGES))
+        self.assertEqual(set(froid['required']), {'stage', 'parc_raison'})
+        self.assertEqual(
+            set(froid['properties']['parc_raison']['enum']),
+            {r for r, etat in ETAT_PAR_RAISON.items()
+             if etat in ('nurture', 'archive')})
+
     def test_perdu_n_est_pas_une_etape(self):
         lead = self._lead(plan=True)
         for valeur in ('', None, {}, 3, 'INCONNUE'):
@@ -957,12 +984,12 @@ class InteractionEtapeEtRelanceTests(TestCase):
                        lead.relance_date and lead.relance_date.isoformat()):
             with self.subTest(valeur=valeur):
                 r = self._rien_ecrit(
-                    lead, {'relance_date': valeur}, 400, 'relance_date')
+                    lead, {'relance_date': valeur}, 409, 'relance_date')
                 self.assertIn('« Reporter »', str(r.data['relance_date'][0]))
         # Avec une étape valable aussi : tout ou rien.
         self._rien_ecrit(lead, {'stage': stages.QUOTE_SENT,
                                 'relance_date': '2026-09-21'},
-                         400, 'relance_date')
+                         409, 'relance_date')
 
     def test_relance_libre_sans_suivi_actif(self):
         lead = self._comme_la_fiche({'relance_date': '2026-09-21'})

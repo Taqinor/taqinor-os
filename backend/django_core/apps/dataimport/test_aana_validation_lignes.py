@@ -11,6 +11,7 @@ import zipfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+from core.models import ConsentRecord
 from apps.crm.models import Lead
 from apps.stock.models import Produit
 
@@ -122,3 +123,6 @@ class TestXlsxEntierSansPointZero(ImportBase):
         self.assertEqual(resp.data['created'], 1, resp.data)
         lead = Lead.objects.get(company=self.company, nom='Xlsx Lead')
         self.assertEqual(lead.telephone, '612345678')
+        # ASTK349 — le téléphone lu en nombre entre aussi au registre CNDP.
+        registre = ConsentRecord.objects.filter(company=self.company, subject_identifier='612345678')
+        self.assertEqual(registre.count(), 1)

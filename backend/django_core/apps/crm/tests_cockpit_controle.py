@@ -317,13 +317,15 @@ class MesurePureTests(SimpleTestCase):
         self.assertEqual(commerciale, {
             'id': 7, 'nom': 'commerciale', 'du': 6, 'a_temps': 2,
             'en_retard': 1, 'sautees': 1, 'ouvert': 2, 'reportees': 1,
-            'a_temps_pct': 33.3, 'en_retard_actuel': 2, 'aujourdhui': 2,
+            'a_temps_pct': 33.3, 'repere': cl.repere(6, None),
+            'en_retard_actuel': 2, 'aujourdhui': 2,
             'touches_faites': 3, 'leads_travailles': 1,
             'touches_par_lead': 3.0})
         self.assertEqual(responsable, {
             'id': 3, 'nom': 'responsable', 'du': 2, 'a_temps': 2,
             'en_retard': 0, 'sautees': 0, 'ouvert': 0, 'reportees': 0,
-            'a_temps_pct': 100.0, 'en_retard_actuel': 0, 'aujourdhui': 0,
+            'a_temps_pct': 100.0, 'repere': cl.repere(2, None),
+            'en_retard_actuel': 0, 'aujourdhui': 0,
             'touches_faites': 2, 'leads_travailles': 1,
             'touches_par_lead': 2.0})
         for ligne in lignes:
@@ -373,7 +375,8 @@ class MesurePureTests(SimpleTestCase):
         self.assertEqual(ligne, {
             'id': 7, 'nom': 'commerciale', 'du': 0, 'a_temps': 0,
             'en_retard': 0, 'sautees': 0, 'ouvert': 0, 'reportees': 0,
-            'a_temps_pct': None, 'en_retard_actuel': 0, 'aujourdhui': 0,
+            'a_temps_pct': None, 'repere': cl.repere(0, None),
+            'en_retard_actuel': 0, 'aujourdhui': 0,
             'touches_faites': 0, 'leads_travailles': 0,
             'touches_par_lead': None})
         self.assertEqual(
@@ -631,7 +634,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [27, 27])
+        self.assertEqual(comptes, [37, 37])
         self.assertEqual(self._froid_liste(), 40)
 
 
@@ -668,6 +671,9 @@ class FormeTests(_Base):
         sorti = self._lead()
         self._fait(sorti, _jour(-8))                          # sans suite
         self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))   # hors délai
+        orpheline = self._lead()                              # sans responsable
+        self._etape(orpheline, _jour(-3))
+        Lead.objects.filter(pk=orpheline.pk).update(owner=None)
         self._lead(parc_etat='standby', parc_raison='plus_tard_date',
                    parc_jusqu_au=_jour(-9))                   # Standby échu
         journaliser_mise_au_froid(                            # mise au Froid
@@ -1038,6 +1044,7 @@ class ExceptionsTests(_Base):
         [ligne] = liste['lignes']
         self.assertEqual(ligne, {
             'lead': echu.pk, 'lead_nom': ligne['lead_nom'],
+            'lead_stage': stages.CONTACTED,
             'owner_nom': self.acteur.username, 'parc_jusqu_au': '2026-09-24',
             'depuis_jours_ouvres': 4})
         self.assertEqual(controle['verdict']['niveau'], cs.NIVEAU_ATTENTION)

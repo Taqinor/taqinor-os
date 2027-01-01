@@ -724,10 +724,11 @@ def refuser_perdu_dans_interaction(data):
 
 def refuser_relance_si_suivi_actif(lead):
     """L5F-068 — même règle que l'action en masse (CAD49) : avec une relance à
-    faire, la date vient du plan. 400 sous ``relance_date``, vers « Reporter »."""
+    faire, la date vient du plan. 409 sous ``relance_date`` (le corps est
+    conforme, c'est l'état du lead qui refuse), vers « Reporter »."""
     from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
     if leads_avec_cadence_active(lead.company, [lead.pk]):
-        raise DRFValidationError({'relance_date': [
+        raise ConflitEtat({'relance_date': [
             MOTIF_BULK_CADENCE_ACTIVE[0].upper() + MOTIF_BULK_CADENCE_ACTIVE[1:] + '.']})
 
 

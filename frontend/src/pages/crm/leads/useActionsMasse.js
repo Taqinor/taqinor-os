@@ -145,6 +145,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       message: total > 1 ? `${total} fiches passées à ${STAGE_LABELS[vers] ?? vers}` : undefined,
       description: total < deplacees.length ? 'La sortie de « Signé » ne s\'annule pas.' : undefined,
       onUndo: async () => {
+        setBulkMsg(null)  // « N mis à jour » n'est plus vrai
         const refus = await remettreEtapes(dispatch, aRemettre)
         if (!refus) return
         toastError(total === 1
@@ -186,7 +187,8 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       // renvoie une file de liens wa.me à ouvrir un par un, jamais un bilan
       // de mise à jour (le bandeau `bulkMsg` habituel n'a pas de sens ici).
       if (action === 'prepare_whatsapp') {
-        setWaQueue(data?.queue ?? [])
+        // L5F-069 — chaque lien garde son modèle : l'ouvrir écrit « Discussion ouverte ».
+        setWaQueue((data?.queue ?? []).map((q) => ({ ...q, modele: Number(params.template_id) })))
         setWaSkipped(data?.skipped ?? [])
         return
       }
@@ -204,6 +206,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         toastWithUndo({
           message: action === 'archive' ? 'Leads archivés.' : 'Leads restaurés.',
           onUndo: async () => {
+            setBulkMsg(null)
             try {
               await ecrireEnMasse(ids, reverse, () => crmApi.bulkLeads({ ids, action: reverse }))
             } catch { toastError('Annulation impossible.') }
