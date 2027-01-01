@@ -215,6 +215,13 @@ class CompanyProfileSerializer(TypageStrictReglages, serializers.ModelSerializer
         error_messages={'min_value': (
             'Le délai de réception définitive (mois) doit être strictement '
             'positif.')})
+    # TP-49 — borné : au-delà, la date calculée par le rappel débordait et
+    # arrêtait la tâche pour toutes les sociétés. 0 coupe le rappel.
+    rappel_pre_echeance_jours = serializers.IntegerField(
+        required=False, min_value=0, max_value=365,
+        error_messages=dict.fromkeys(
+            ('min_value', 'max_value', 'invalid'),
+            'Le rappel se règle entre 0 et 365 jours (0 le coupe).'))
     fuseau_horaire = FuseauHoraireField(
         max_length=64, required=False,
         help_text=CompanyProfile._meta.get_field('fuseau_horaire').help_text)

@@ -1,5 +1,7 @@
 # Paramètres, lots 1 et 2 : rapport (01/01/2027)
 
+> Lots 3 à 7 : `l5-pp-parametres-lots3-7.md`.
+
 Branche `l5-pp/parametres-lot1`, partie de `origin/main` 0bf8ae99. 16 tâches faites sur 16 ; TP-14 garde une retouche hors lot. Aucune PR, aucune migration.
 
 | tâche | commit | test (rouge vu avant le correctif, sauf mention) |

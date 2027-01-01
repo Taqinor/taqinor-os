@@ -11,6 +11,7 @@ import {
 import { toast } from '../../ui/confirm'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
+import useBrouillonGarde from './useBrouillonGarde'
 import { LectureEchouee } from './SectionEnregistrement'
 import { useResultatEnregistrement } from './enregistrement'
 
@@ -26,6 +27,7 @@ const emptyForm = {
 export default function UxParametresPage() {
   const [form, setForm] = useState(emptyForm)
   const { resultat, reussir, refuser } = useResultatEnregistrement(form)
+  const recaler = useBrouillonGarde(form) // TP-08
   const [roleOptions, setRoleOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -48,6 +50,7 @@ export default function UxParametresPage() {
           max_vues_par_utilisateur: data.max_vues_par_utilisateur ?? 50,
           max_favoris_par_utilisateur: data.max_favoris_par_utilisateur ?? 30,
         })
+        recaler()
         setRoleOptions(roles.map((r) => ({ value: r.id, label: r.nom })))
       })
       .catch(() => {
@@ -56,7 +59,7 @@ export default function UxParametresPage() {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [essai])
+  }, [recaler, essai])
 
   const setField = (k, v) => setForm((f) => ({ ...f, [k]: v }))
 
@@ -68,6 +71,7 @@ export default function UxParametresPage() {
       .then((r) => {
         const data = r.data ?? {}
         setForm((f) => ({ ...f, ...data }))
+        recaler()
         reussir()
         toast.success('Réglages UX enregistrés.')
       })

@@ -112,6 +112,7 @@ export const TABS = [
   { key: 'securite',   label: 'Sécurité & terrain',       group: 'equipe' },
   { key: 'equipe',     label: 'Équipe & rôles',           group: 'equipe' },
   { key: 'messages',   label: 'Messages & relances',      group: 'ventes' },
+  { key: 'envois',     label: 'Ce que vos clients reçoivent', group: 'automatisation' },
   { key: 'email',      label: 'Email',                    group: 'automatisation' },
   { key: 'api',        label: 'API & Webhooks',           group: 'avance' },
   { key: 'avance',     label: 'Avancé',                   group: 'avance' },
@@ -125,7 +126,7 @@ const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du comp
 // Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
 const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'avance' }
 // NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture i18n', group: 'avance' }
+const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture des traductions', group: 'avance' }
 // XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
 // concernées). Ajouté localement, même logique que N96/N94.
 const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
@@ -192,7 +193,23 @@ export function saveModelForTab(tab) {
 // L790 — index de recherche : { tab, libellés/mots-clés }. Une saisie qui
 // correspond à un mot-clé propose de sauter à l'onglet concerné. Liste
 // volontairement large mais simple à maintenir (un onglet par entrée).
+// TP-25 — famille « État du système » : les pages qu'on ne fait que LIRE (aucun
+// enregistrement dedans), à leur adresse propre. `sections` : celles de la page
+// Paramètres rangées dans la même famille.
+export const ETAT_SYSTEME = { key: 'etat_systeme', label: 'État du système', sections: ['i18n_couverture'] }
+export const PAGES_CONSULTATION = [
+  { to: '/parametres/sauvegardes', label: 'Sauvegardes', terms: ['sauvegardes', 'restauration'] },
+  { to: '/parametres/limites-usage', label: 'Limites et usage', terms: ['limites', 'usage', 'consommation'] },
+  { to: '/parametres/etat-dependances', label: 'État des dépendances', terms: ['dépendances', 'services externes'] },
+  { to: '/parametres/sla', label: 'Délais de service', terms: ['délais de service', 'sla'] },
+  { to: '/parametres/tiers-doublons', label: 'Doublons de tiers', terms: ['doublons', 'tiers en double'] },
+  { to: '/parametres/pieces-jointes', label: 'Pièces jointes', terms: ['pièces jointes', 'fichiers joints'] },
+  { to: '/parametres/ia', label: 'Diagnostic IA', terms: ['diagnostic ia', 'intelligence artificielle'] },
+  { to: '/parametres/journal', label: 'Journal des changements', terms: ['journal des changements', 'qui a changé un réglage'] },
+]
+
 export const SETTINGS_SEARCH_INDEX = [
+  ...PAGES_CONSULTATION.map(({ to, terms }) => ({ tab: to, terms })),
   { tab: 'onboarding', terms: ['prise en main', 'onboarding', 'guide', 'démarrage', 'checklist de configuration'] },
   { tab: 'societe', terms: ['nom', 'entreprise', 'adresse', 'email', 'téléphone', 'logo', 'signature', 'couleur', 'ice', 'if', 'identifiant fiscal', 'rc', 'registre de commerce', 'patente', 'cnss', 'rib', 'iban', 'banque', 'siret', 'tva intracommunautaire', 'instructions de paiement', 'conditions générales'],
     champs: {
@@ -240,7 +257,9 @@ export const SETTINGS_SEARCH_INDEX = [
     champs: { 'mot de passe': '[aria-label="Mot de passe actuel"]' } },
   { tab: 'equipe', terms: ['équipe', 'rôles', 'utilisateurs', 'départements', 'fonctions', 'organisation'] },
   { tab: 'confidentialite', terms: ['confidentialité', 'CNDP', 'données personnelles', 'registre des traitements', 'consentement', 'demandes de personnes'] },
-  { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'] },
+  { tab: 'messages', terms: ['relances des impayés', 'niveaux de relance', 'message', 'whatsapp', 'darija', 'rappel'],
+    champs: { 'niveaux de relance': '[id^="pe-niv-jours-"]' } },
+  { tab: 'envois', terms: ['ce que vos clients reçoivent', 'envois automatiques', "rappel avant la date limite", 'rappel de rendez-vous', 'messages automatiques aux clients'] },
   { tab: 'email', terms: ['email', "compte d'envoi", 'capture entrante'] },
   { tab: 'api', terms: ['api', 'webhooks', "clés d'api"] },
   { tab: 'referentiels', terms: ['cadences de relance commerciale', 'relances des leads', 'référentiels', 'taux de tva', 'conditions de paiement', 'unités de mesure'],
@@ -292,7 +311,8 @@ export function searchSettings(query) {
     .map(({ tab, terms, champs }) => {
       const hits = terms.filter(t => motsNus(t).includes(requete))
       if (!hits.length) return null
-      return { tab, hits, champ: hits.map(h => champs?.[h]).find(Boolean) }
+      const vises = [...new Set(hits.map(h => champs?.[h]).filter(Boolean))]
+      return { tab, hits, champs: vises, champ: vises[0] }
     })
     .filter(Boolean)
 }

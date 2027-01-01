@@ -103,3 +103,28 @@ describe('Société : les réglages de démonstration se changent dans Démo & O
       .not.toBeInTheDocument()
   })
 })
+
+describe('Interface en arabe : coordonnées et identifiants de gauche à droite', () => {
+  afterEach(cleanup)
+
+  it('les champs e-mail, téléphone, RIB et ICE sont marqués dir="ltr"', () => {
+    const { container } = renderSection()
+    for (const id of ['pe-email', 'pe-telephone', 'pe-rib', 'pe-ice']) {
+      expect(container.querySelector(`#${id}`)).toHaveAttribute('dir', 'ltr')
+    }
+  })
+})
+
+// TP-40 — le logo et la signature partent dès le choix du fichier : leur portée
+// est dite sous la zone de dépôt.
+describe('TP-40 — portée du logo et de la signature', () => {
+  afterEach(cleanup)
+
+  it('dit que le logo change aussi les devis envoyés, pas la signature', () => {
+    renderSection()
+    expect(screen.getByText(/nouveau logo paraît aussi sur les devis déjà envoyés/))
+      .toBeInTheDocument()
+    expect(screen.getByText(/garde la signature du jour de son émission/))
+      .toBeInTheDocument()
+  })
+})

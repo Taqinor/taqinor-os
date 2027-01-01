@@ -287,6 +287,42 @@ class ToucheJamaisNeeEchueTests(TestCase):
         self.assertIsNotNone(nee)
         self.assertGreaterEqual(nee.due_at, MERCREDI)  # horloge GELÉE
 
+    def test_portee_les_suivantes_suivent_le_reglage_pas_la_prevue(self):
+        """La phrase de portée des cadences : la relance déjà prévue garde sa
+        date et son canal ; celle d'après, sur ce lead déjà en cours, suit les
+        nouveaux réglages."""
+        from apps.crm.cadence_initialisation import initialiser_plan_relance
+        from apps.parametres.models_relance import CadenceRelanceEtape
+
+        def regler(ordre, **valeurs):
+            # Comme l'écran : un enregistrement par étape (signaux compris).
+            etape = CadenceRelanceEtape.objects.get(
+                company=self.company, cadence='contact', ordre=ordre)
+            for champ, valeur in valeurs.items():
+                setattr(etape, champ, valeur)
+            etape.save()
+            return etape
+        initialiser_plan_relance(
+            self.lead, self.acteur, depart=MERCREDI, cadence='contact')
+        prevue = RelanceEtape.objects.filter(
+            lead=self.lead, statut=RelanceEtape.Statut.A_FAIRE).latest('ordre')
+        avant = (prevue.due_at, prevue.canal, prevue.libelle)
+        regler(prevue.ordre, canal=RelanceEtape.Canal.EMAIL, delai_jours=9,
+               libelle='Prévue, réglage neuf')
+        prevue.refresh_from_db()
+        self.assertEqual(
+            (prevue.due_at, prevue.canal, prevue.libelle), avant)
+        regler(prevue.ordre + 1, canal=RelanceEtape.Canal.EMAIL,
+               delai_jours=20, libelle='Suivante, réglage neuf')
+        prevue.statut = RelanceEtape.Statut.FAIT
+        prevue.traite_par, prevue.traite_le = self.acteur, prevue.due_at
+        prevue.save()
+        nee = materialiser_touche_suivante(prevue, self.acteur)
+        self.assertEqual((nee.canal, nee.libelle),
+                         (RelanceEtape.Canal.EMAIL, 'Suivante, réglage neuf'))
+        self.assertGreaterEqual(
+            nee.due_at, MERCREDI + datetime.timedelta(days=19))
+
 
 class RappelPasAvantLendemainTests(TestCase):
     """RAPPEL-LENDEMAIN (incident Asmaa du 09/11/2026) — sur un suivi après

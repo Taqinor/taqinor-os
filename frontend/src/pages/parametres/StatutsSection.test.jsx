@@ -78,3 +78,17 @@ describe('TP-42 StatutsSection en lecture seule', () => {
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
   })
 })
+
+// TP-40 — le bon de commande n'a pas de phrase : aucun écran ne lit encore ces
+// libellés, sa portée n'est donc pas établie.
+describe('TP-40 — portée des statuts', () => {
+  afterEach(cleanup)
+
+  it('paraît pour les chantiers et le SAV seulement', async () => {
+    parametresApi.getStatutsEffective.mockImplementation(
+      () => Promise.resolve({ data: { results: [] } }))
+    afficher(<StatutsSection />)
+    expect(await screen.findAllByRole('button', { name: /^Enregistrer$/ })).toHaveLength(3)
+    expect(screen.getAllByText(/Les dossiers gardent leur statut/)).toHaveLength(2)
+  })
+})

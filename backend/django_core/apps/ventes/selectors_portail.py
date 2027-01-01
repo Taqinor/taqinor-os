@@ -470,3 +470,10 @@ def pdf_recu_acompte(devis_id, company):
     from .utils.pdf import generate_recu_pdf
     octets = generate_recu_pdf(acompte)
     return octets, f"Recu_acompte_{acompte.numero_recu or 'client'}.pdf"
+
+
+def code_signature_actif():
+    """TP-47 — vrai quand signer un devis en ligne demande un code (réglage du
+    serveur, lu par son propriétaire ``domain.cycle_vie``)."""
+    from .domain.cycle_vie import _esign_otp_enabled
+    return _esign_otp_enabled()

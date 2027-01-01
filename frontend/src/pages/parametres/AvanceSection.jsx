@@ -108,6 +108,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
   const garantieMessage = erreurDuChamp(erreur, CHAMP_GARANTIE_VALIDATION) || garantieLocale
   return (
     <>
+      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Seuils de la loi 82-21</h4>
       {CHAMPS_SEUILS_8221.map(({ champ, cle, label }) => {
         const source = seuilsSources?.[cle]
         const message = erreurDuChamp(erreur, champ)
@@ -127,6 +128,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
           </Field>
         )
       })}
+      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Recette et suivi des chantiers</h4>
       {REGLAGES_CI_NOMBRES.map(({ champ, label, aide }) => {
         const message = erreurDuChamp(erreur, champ)
         const id = `pe-${champ}`
@@ -232,7 +234,7 @@ export default function AvanceSection({
           ne change tant que vous ne les modifiez pas.
         </p>
         <div className="pe-grid-2">
-          <Field label="Tarif ONEE moyen (MAD/kWh) — repli sans distributeur" htmlFor="pe-onee">
+          <Field label="Tarif ONEE moyen (MAD/kWh)" aide="Utilisé quand le distributeur n’est pas connu." htmlFor="pe-onee">
             <Input id="pe-onee" type="number" step="any"
                    name="onee_tarif_kwh" value={form.onee_tarif_kwh} onChange={set} />
           </Field>
@@ -261,6 +263,7 @@ export default function AvanceSection({
             Le tarif ONEE ne sert que de repli quand le client n'a pas de
             distributeur connu (sinon la grille du distributeur s'applique).
           </p>
+          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Remise</h4>
           <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr">
             <Input id="pe-discount-thr" type="number" step="any"
                    name="discount_approval_threshold" placeholder="vide = désactivé"
@@ -268,6 +271,7 @@ export default function AvanceSection({
           </ChampMontant>
           <SeuilsEtReglagesCiFields form={form} set={set} erreur={profileError}
                                     seuilsSources={profile?.seuils_sources} />
+          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Pompage</h4>
           <EcartRecettePompageField form={form} set={set} erreur={profileError} />
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
@@ -302,7 +306,7 @@ export default function AvanceSection({
                      name="password_min_length"
                      value={form.password_min_length} onChange={set} />
             </Field>
-            <Field label="Verrouillage après N échecs (0 = désactivé)" htmlFor="pe-lockout-n">
+            <Field label="Échecs avant verrouillage" aide="0 : jamais de verrouillage." htmlFor="pe-lockout-n">
               <Input id="pe-lockout-n" type="number" step="1" min="0"
                      name="lockout_max_attempts"
                      value={form.lockout_max_attempts} onChange={set} />
@@ -312,13 +316,13 @@ export default function AvanceSection({
                      name="lockout_duration_minutes"
                      value={form.lockout_duration_minutes} onChange={set} />
             </Field>
-            <Field label="Expiration du mot de passe (jours, 0 = jamais)" htmlFor="pe-pw-expiry">
+            <Field label="Expiration du mot de passe (jours)" aide="0 : jamais." htmlFor="pe-pw-expiry">
               <Input id="pe-pw-expiry" type="number" step="1" min="0"
                      name="password_expiry_days"
                      value={form.password_expiry_days} onChange={set} />
             </Field>
             {/* FG26 — rétention RGPD du journal d'audit (0 = illimité). */}
-            <Field label="Rétention du journal d'audit (jours, 0 = illimité)" htmlFor="pe-audit-retention">
+            <Field label="Conservation du journal (jours)" aide="0 : sans limite." htmlFor="pe-audit-retention">
               <Input id="pe-audit-retention" type="number" step="1" min="0"
                      name="audit_retention_days"
                      value={form.audit_retention_days} onChange={set} />
@@ -524,7 +528,7 @@ export default function AvanceSection({
             </div>
           ) : (
             <div key={d.id}
-                 className={`mb-1.5 flex items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
+                 className={`mb-1.5 flex flex-wrap items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
               {/* L813 — réordonner (haut/bas). */}
               <div className="flex flex-col">
                 <IconButton size="sm" variant="ghost" label="Monter"
@@ -536,7 +540,7 @@ export default function AvanceSection({
                   <ChevronDown className="size-3.5" aria-hidden="true" />
                 </IconButton>
               </div>
-              <span className="flex-1 text-sm text-foreground">
+              <span className="min-w-[8rem] flex-1 text-sm text-foreground">
                 {d.libelle}{d.obligatoire ? ' *' : ''}
               </span>
               {d.visible_liste && <Badge tone="outline">Liste</Badge>}

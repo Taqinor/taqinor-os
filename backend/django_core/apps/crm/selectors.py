@@ -390,3 +390,11 @@ def rang_etape(stage_key):
     apps (Froid se range sous Nouveau) ; la règle vit dans ``fiche_funnel``."""
     from .fiche_funnel import _rang_funnel
     return _rang_funnel(stage_key)
+
+
+def nb_clients_releve_mensuel(company):
+    """TP-47 — combien de clients de ``company`` ont choisi le relevé de compte
+    envoyé chaque mois."""
+    from .models import Client
+    return Client.objects.filter(
+        company=company, releve_mensuel_auto=True).count()
