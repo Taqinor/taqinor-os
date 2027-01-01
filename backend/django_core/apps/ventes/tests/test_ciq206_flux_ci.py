@@ -1222,6 +1222,22 @@ class DepartUneBatterieRemiseTests(ciq120.RecomposerBatteriesTests):
         # Rien d'autre n'a changé : empreinte, utile, totaux.
         self.assertEqual(apres, avant)
 
+    def test_recalcul_force_d_un_envoye_complete_le_depart_repris(self):
+        """Le bloc du départ d'un envoyé est REPRIS, jamais recalculé : il
+        reçoit la seule clé nominale, ses totaux et son utile restent."""
+        self._publier_nominaux()
+        devis = self._devis_coche()
+        params = ciq120.Devis.objects.get(pk=devis.pk).etude_params
+        avant = params['etude_ci']['depart_une_batterie']
+        unitaire = avant.pop('capacite_nominale_kwh')
+        ciq120.Devis.objects.filter(pk=devis.pk).update(
+            etude_params=params, statut=ciq120.Devis.Statut.ENVOYE)
+        relu = ciq120.Devis.objects.get(pk=devis.pk)
+        with mock.patch.object(ciq120.tarif_ci, 'tarif_applicable', side_effect=ciq120._tarif_grille):
+            ciq120.etude_ci.rafraichir_etude_ci_devis(relu, force=True)
+        self.assertEqual(self._etude(devis)['depart_une_batterie'],
+                         dict(avant, capacite_nominale_kwh=unitaire))
+
 
 class DevisFinalEnregistreTests(ciq120.RecomposerBatteriesTests):
     """Fondateur 19/11/2026 (« where is final quote button ») — la case
