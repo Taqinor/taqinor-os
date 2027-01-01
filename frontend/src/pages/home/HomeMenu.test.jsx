@@ -5,13 +5,14 @@
 //     grille, Échap efface.
 //   • Favoris : MÊME clé localStorage que VX9/VX10, jamais une seconde.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
 
 // Registre mocké — même patron que useInstalledApps.test.jsx (vi.mock hoisté).
 vi.mock('../../router/moduleRoutes', () => ({
+  moduleNavSections: [],
   moduleConfigs: [
     {
       key: 'crm',
@@ -61,6 +62,30 @@ vi.mock('../../api/reportingApi', () => ({ default: { kpiBadges: badgesMock } })
 const { maJourneeMock } = vi.hoisted(() => ({ maJourneeMock: vi.fn() }))
 vi.mock('../../api/visitesApi', () => ({ default: { getMaJournee: maJourneeMock } }))
 
+// E12 — sources réseau mises en panne une à une (bloc en fin de fichier).
+const { mobileMock, lireBadgeMock, lireAujourdhuiMock, priseMock, ficheMock } = vi.hoisted(() => ({
+  mobileMock: vi.fn(() => false),
+  lireBadgeMock: vi.fn(),
+  lireAujourdhuiMock: vi.fn(),
+  priseMock: vi.fn(),
+  ficheMock: vi.fn(),
+}))
+vi.mock('../../ui/ResponsiveDialog', async () => ({
+  ...(await vi.importActual('../../ui/ResponsiveDialog')),
+  useIsMobile: () => mobileMock(),
+}))
+vi.mock('../../api/tachesApi', async () => ({
+  ...(await vi.importActual('../../api/tachesApi')),
+  lireBadge: lireBadgeMock,
+  lireAujourdhui: lireAujourdhuiMock,
+}))
+vi.mock('../../features/onboarding/priseEnMain/priseEnMainApi', async () => ({
+  ...(await vi.importActual('../../features/onboarding/priseEnMain/priseEnMainApi')),
+  lirePriseEnMain: priseMock,
+  lireFicheExemple: ficheMock,
+  signalerOuverture: vi.fn(() => Promise.resolve()),
+}))
+
 const navigateMock = vi.fn()
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual('react-router-dom')
@@ -75,6 +100,8 @@ import {
 } from '../../lib/apps/appPrefs'
 import { APP_RESUME_KEY, APP_RESUME_ALWAYS, APP_RESUME_NEVER } from '../preferences/prefs'
 import { _resetBadgeCache } from '../../lib/apps/useAppBadges'
+import { reinitialiserBadgeTaches } from '../../features/taches/useBadgeTaches'
+import contratPriseEnMain from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_moi.json'
 
 function renderHome({
   role = 'admin', permissions = [], modulesDesactives = [], user = null,
@@ -602,5 +629,90 @@ describe('AVIS62 — HomeMenu : reprendre la visite commencée', () => {
     await waitFor(() => expect(maJourneeMock).toHaveBeenCalled())
     expect(screen.queryByRole('button', { name: /Reprendre la visite/ })).toBeNull()
     expect(screen.getByTestId('home-menu')).toBeTruthy()
+  })
+})
+
+describe('E12 — une source en panne ne vide jamais l’accueil', () => {
+  const visitesApp = {
+    key: 'visites',
+    order: 40,
+    nav: {
+      label: 'Visites',
+      items: [{ to: '/visites', label: 'Ma journée', icon: null, roles: ['normal', 'responsable', 'admin'] }],
+    },
+  }
+  const panne = () => Promise.reject(Object.assign(new Error('panne'), { response: { status: 500 } }))
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    _resetBadgeCache()
+    reinitialiserBadgeTaches()
+    navigateMock.mockReset()
+    badgesMock.mockClear()
+    maJourneeMock.mockReset()
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+    mobileMock.mockReturnValue(false)
+    lireBadgeMock.mockReset()
+    lireBadgeMock.mockResolvedValue({ data: { n: 0, a_trier: 0 } })
+    lireAujourdhuiMock.mockReset()
+    priseMock.mockReset()
+    ficheMock.mockReset()
+  })
+  afterEach(() => {
+    mobileMock.mockReturnValue(false)
+    const i = moduleConfigs.indexOf(visitesApp)
+    if (i >= 0) moduleConfigs.splice(i, 1)
+  })
+
+  // La panne est arrivée ET a été traitée ; la grille est là et sa tuile ouvre.
+  const grilleIntacte = async (appel) => {
+    await waitFor(() => expect(appel).toHaveBeenCalled())
+    await act(() => new Promise((r) => { setTimeout(r, 20) }))
+    expect(tuiles().join('|')).toContain('CRM')
+    expect(tuiles().join('|')).toContain('Ventes')
+    fireEvent.click(ouvreur(celluleDe('CRM')))
+    expect(navigateMock).toHaveBeenCalledWith('/crm')
+  }
+
+  it('pastilles fédérées en erreur', async () => {
+    badgesMock.mockImplementationOnce(panne)
+    renderHome()
+    await grilleIntacte(badgesMock)
+  })
+
+  it('pastille Tâches en erreur', async () => {
+    lireBadgeMock.mockImplementation(panne)
+    renderHome({ permissions: ['taches_voir'] })
+    await grilleIntacte(lireBadgeMock)
+  })
+
+  it('pastille Tâches : la seconde lecture (Aujourd’hui) en erreur', async () => {
+    lireBadgeMock.mockResolvedValue({ data: { n: 2 } })
+    lireAujourdhuiMock.mockImplementation(panne)
+    renderHome({ permissions: ['taches_voir'] })
+    await grilleIntacte(lireAujourdhuiMock)
+  })
+
+  it('journée des visites en erreur', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockImplementation(panne)
+    renderHome()
+    await grilleIntacte(maJourneeMock)
+  })
+
+  it('téléphone : carte « Ma prise en main » en erreur', async () => {
+    mobileMock.mockReturnValue(true)
+    priseMock.mockImplementation(panne)
+    renderHome({ role: 'normal' })
+    await grilleIntacte(priseMock)
+  })
+
+  it('téléphone : la fiche d’exemple de la carte en erreur', async () => {
+    mobileMock.mockReturnValue(true)
+    priseMock.mockResolvedValue(contratPriseEnMain.exemple)
+    ficheMock.mockImplementation(panne)
+    renderHome({ role: 'normal' })
+    await grilleIntacte(ficheMock)
+    expect(screen.getByRole('complementary', { name: 'Ma prise en main' })).toBeInTheDocument()
   })
 })

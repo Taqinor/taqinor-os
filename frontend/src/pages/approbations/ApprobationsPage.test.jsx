@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, waitFor, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { Provider } from 'react-redux'
@@ -404,5 +404,60 @@ describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limit�
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     await screen.findByText('Chargement des délégations impossible')
     expect(screen.queryByText(INDISPONIBLE)).toBeNull()
+  })
+})
+
+describe('ApprobationsPage — A9 la file se relit sans démonter la table', () => {
+  const NOM = 'Approbations en attente'
+  const recherche = () => screen.getByPlaceholderText('Rechercher une demande…')
+  const approuver = async (cle) => userEvent.click(
+    (await screen.findAllByTestId(`approbation-approve-${cle}`))[0])
+  const reponse = (...items) => ({ data: { items, total: items.length } })
+  const A = { source: 'automation', id: 1, libelle: 'Règle X', anciennete_jours: 2 }
+  const B = { source: 'installations', id: 7, libelle: 'Réquisition R-007', anciennete_jours: 5 }
+  const C = { source: 'installations', id: 8, libelle: 'Réquisition R-008', anciennete_jours: 1 }
+
+  it('après « Approuver » : la recherche saisie reste et la table est le même nœud', async () => {
+    renderPage(<ApprobationsPage />)
+    await screen.findAllByText('Règle X')
+    await userEvent.type(recherche(), 'Règle')
+    const table = screen.getAllByLabelText(NOM)[0]
+    // La relecture est retenue : on regarde l'écran PENDANT puis APRÈS elle.
+    let livrer
+    reportingApi.approbationsEnAttente.mockImplementationOnce(() => new Promise((r) => { livrer = r }))
+    await approuver('automation-1')
+    await waitFor(() => expect(livrer).toBeDefined())
+    expect(screen.getAllByLabelText(NOM)[0]).toBe(table)
+    await act(async () => { livrer(reponse(A, B)) })
+    expect(screen.getAllByLabelText(NOM)[0]).toBe(table)
+    expect(recherche()).toHaveValue('Règle')
+  })
+
+  it('une relecture en retard ne ramène pas une demande décidée ensuite', async () => {
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse(A, B, C))
+    renderPage(<ApprobationsPage />)
+    await screen.findAllByText('Règle X')
+    let livrer
+    reportingApi.approbationsEnAttente
+      .mockImplementationOnce(() => new Promise((r) => { livrer = r }))
+      .mockResolvedValueOnce(reponse(C))
+    await approuver('automation-1')
+    await approuver('installations-7')
+    await waitFor(() => expect(screen.queryByText('Réquisition R-007')).toBeNull())
+    await act(async () => { livrer(reponse(B, C)) })
+    expect(screen.queryByText('Réquisition R-007')).toBeNull()
+    expect(screen.getAllByText('Réquisition R-008').length).toBeGreaterThan(0)
+  })
+
+  it('une ligne cochée puis décidée à l’unité ne reste pas comptée dans la sélection', async () => {
+    renderPage(<ApprobationsPage />)
+    await screen.findAllByText('Règle X')
+    // La 1re case est « tout sélectionner » ; la 2e est la 1re ligne (Règle X).
+    await userEvent.click(screen.getAllByRole('checkbox')[1])
+    await screen.findByRole('region', { name: '1 ligne(s) sélectionnée(s)' })
+    reportingApi.approbationsEnAttente.mockResolvedValueOnce(reponse(B))
+    await approuver('automation-1')
+    await waitFor(() => expect(screen.queryByText('Règle X')).toBeNull())
+    expect(screen.queryByRole('region', { name: '1 ligne(s) sélectionnée(s)' })).toBeNull()
   })
 })

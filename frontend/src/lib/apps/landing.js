@@ -36,7 +36,11 @@ export function resolveLandingFromAuth(auth) {
     permissions: auth?.permissions || [],
     roleNom: auth?.role_nom || null,
   })
-  return resolveLandingPath(moduleConfigs, getLastModuleSegment(), { apps })
+  // E8 — la préférence et le « dernier module visité » ne voient que les modules
+  // de CE compte, chacun réduit à sa première entrée visible (`to`). Un module
+  // interdit ou désactivé est introuvable : jamais une page interdite.
+  const visibles = apps.map((a) => ({ key: a.key, nav: { items: [{ to: a.to }] } }))
+  return resolveLandingPath(visibles, getLastModuleSegment(), { apps })
 }
 
 /**
