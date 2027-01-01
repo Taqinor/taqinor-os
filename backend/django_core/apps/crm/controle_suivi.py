@@ -394,23 +394,26 @@ def etapes_echues_des_leads(lead_ids, company, today):
 def rappels_manuels_echus(leads, company, today):
     """D-SUIVI-24 — les fiches de ``leads`` dont le SEUL retard est un rappel
     posé à la main (``relance_date`` passée, aucune étape ouverte échue), la
-    plus ancienne date d'abord. Ni perdue, ni opposée, ni signée, ni froide,
+    plus ancienne date d'abord. La date d'une étape close ou retirée, restée
+    sur la fiche, n'est pas un rappel posé à la main. Ni perdue, ni opposée, ni signée, ni froide,
     ni reste d'import sans responsable. UNE requête."""
-    from django.db.models import Exists, OuterRef
+    from django.db.models import Exists, OuterRef, Q
 
     from . import stages
     from .liste_froide import _q_restes_odoo
     from .models import RelanceEtape
 
-    echues = RelanceEtape.objects.filter(
-        company=company, lead_id=OuterRef('pk'),
-        statut=RelanceEtape.Statut.A_FAIRE, due_date__lt=today)
+    a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    expliquee = RelanceEtape.objects.filter(
+        Q(a_faire, due_date__lt=today)
+        | Q(~a_faire, due_date=OuterRef('relance_date')),
+        company=company, lead_id=OuterRef('pk'))
     return list(
         leads.filter(company=company, relance_date__lt=today, perdu=False,
                      is_archived=False, ne_plus_contacter=False)
         .exclude(stage__in=(stages.SIGNED, stages.COLD))
         .exclude(_q_restes_odoo(None))
-        .filter(~Exists(echues)).select_related('owner')
+        .filter(~Exists(expliquee)).select_related('owner')
         .only('id', 'nom', 'prenom', 'stage', 'company', 'relance_date',
               'perdu', 'ne_plus_contacter', 'owner', 'owner__username',
               'owner__first_name', 'owner__last_name')

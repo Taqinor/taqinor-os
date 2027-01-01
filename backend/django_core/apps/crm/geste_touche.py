@@ -634,6 +634,7 @@ def executer_reponse(etape, user, reponse, saisie):
                      r.REPONSE_DECISION_PROPRIETAIRE):
         etape = r.repondre_decision_a_plusieurs(etape, user, reponse, **mots)
     elif reponse == r.REPONSE_PERDU:
+        r.refuser_fiche_signee(etape.lead, 'la classer perdue')
         etape = r.repondre_perdu(etape, user, saisie.motif_perte, **mots)
     elif reponse == r.REPONSE_VISITE_ABANDONNEE:
         etape = r.repondre_visite_abandonnee(etape, user, **mots)
@@ -832,6 +833,9 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
         owner=entier_param(request, 'owner', tolerant=True),
         maintenant=len(rangees))}
     comptes.update(file_suivi.bloc_des_groupes(rangees, calendrier))
+    comptes['rappels_manuels'] = file_suivi.rappels_manuels(
+        company, request.user, entier_param(request, 'owner', tolerant=True),
+        rangees)
     return {'lignes_retirees': avant, 'lignes_ajoutees': ajouts,
             'comptes': comptes}
 

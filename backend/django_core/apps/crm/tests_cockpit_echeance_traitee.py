@@ -577,6 +577,10 @@ class RappelManuelTests(_BaseControle):
         self._etape(deja_en_retard, _jour(-1))
         du_jour = self._fiche(-1)
         self._etape(du_jour, _jour(0))
+        # Un suivi arrêté laisse sa date sur la fiche : ce n'est pas un rappel.
+        arretee = self._fiche(-4)
+        self._etape(arretee, _jour(-4),
+                    statut=RelanceEtape.Statut.ANNULEE)
         for jour, champs in ((0, {}), (-3, {'stage': stages.COLD}),
                              (-3, {'stage': stages.SIGNED}),
                              (-3, {'perdu': True}),

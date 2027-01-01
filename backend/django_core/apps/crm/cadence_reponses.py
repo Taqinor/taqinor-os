@@ -797,7 +797,7 @@ def _basculer_veille_en_reveil(lead, user, cible, quand, *, journaliser=True,
 
 # ── CAD-A ── CAD6 — « Plus tard — pas maintenant » ──────────────────────────
 
-def _refuser_fiche_signee(lead, geste):
+def refuser_fiche_signee(lead, geste):
     """Un geste du suivi ne classe jamais une fiche signée, ni au Froid ni
     perdue : elle porte un devis accepté. 409 (état de la fiche, ENF11), sous
     ``reponse`` ; rien n'est écrit."""
@@ -840,7 +840,7 @@ def repondre_plus_tard(etape, user, quand, *, note='', body=''):
                 and (jour_convenu.year, (jour_convenu.month - 1) // 3)
                 != (aujourd_hui.year, (aujourd_hui.month - 1) // 3))
     if au_froid:
-        _refuser_fiche_signee(lead, 'la ranger au Froid')
+        refuser_fiche_signee(lead, 'la ranger au Froid')
     reprise = (None if au_froid else mettre_en_veille(
         lead, user, quand, etape=etape, journaliser=False))
     if au_froid:
@@ -1770,7 +1770,6 @@ def repondre_perdu(etape, user, motif, *, note='', body=''):
     Aucune étape n'est posée ensuite : le lead sort des files, il reste
     rouvrable depuis sa fiche (CAD107). Renvoie la touche close."""
     lead = etape.lead
-    _refuser_fiche_signee(lead, 'la classer perdue')
     marquer_lead_perdu(lead, user, motif, exclure=etape)
     note_typee = f'{REPONSES_TOUCHE[REPONSE_PERDU]["note"]} — {motif}'
     if (note or '').strip():

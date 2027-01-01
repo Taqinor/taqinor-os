@@ -28,7 +28,8 @@ from . import cadence_absence, horaires, schema_docs as sd, stages
 from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
-    LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue, etapes_en_retard,
+    LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue,
+    etapes_en_retard,
     heure_passee, jours_de_retard_par_etape, rappels_manuels_en_retard,
     retard_ouvre_des_fiches,
 )
@@ -410,11 +411,11 @@ def completer(file, rangee, request, owner):
             company, request.user, scope='all', owner=owner),
             company, timezone.now())
     file.update(bloc_des_groupes(*rangee))
-    file['rappels_manuels'] = _rappels_manuels(
+    file['rappels_manuels'] = rappels_manuels(
         company, request.user, owner, rangee[0])
 
 
-def _rappels_manuels(company, user, owner, rangees):
+def rappels_manuels(company, user, owner, rangees):
     """D-SUIVI-24 — les fiches à rappeler « maintenant » dont le seul retard
     est un rappel posé à la main : sans étape, donc hors des lignes et de
     ``count`` ; une fiche qui a déjà une ligne dans la file n'y revient pas."""
