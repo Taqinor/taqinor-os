@@ -45,7 +45,6 @@ from apps.crm.cadence_config import (
     CADENCE_DE_LA_CLE, CLE_DEBRIEF, CLE_DEVIS, CLE_PLANIFIER)
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.selectors import relance_etapes_dues
-from apps.crm.views import LeadViewSet
 from apps.onboarding.models import PriseEnMainAccord
 from apps.parametres.models import CompanyProfile
 from apps.parametres.models_relance import Cadence, barreau_par_defaut
@@ -316,8 +315,8 @@ class OrdreNeufCopiesTests(_Base):
             return ligne['prochaine_etape']
 
         def annotation():
-            annote = LeadViewSet._annoter_prochaine_touche(
-                Lead.objects.filter(pk=lead.pk), company).get()
+            annote = cadence_selectors.annoter_prochaine_touche(
+                Lead.objects.filter(pk=lead.pk)).get()
             return par_cle[(annote.prochaine_touche_at,
                             annote.prochaine_touche_canal)]
 
@@ -414,7 +413,7 @@ class OrdreNeufCopiesTests(_Base):
 
 
 class AnnoterProchaineToucheTests(_Base):
-    """L5S-026 — le sélecteur annote comme ``LeadViewSet``, en UNE requête."""
+    """L5S-026 — le sélecteur que lit ``LeadViewSet``, en UNE requête."""
 
     CHAMPS = ('pk', 'prochaine_touche_at', 'prochaine_touche_canal',
               'plus_ancienne_touche_ouverte')
@@ -438,8 +437,14 @@ class AnnoterProchaineToucheTests(_Base):
 
     def test_memes_valeurs_que_la_liste_des_leads_en_une_requete(self):
         fiches = self._jeu()
-        attendu = list(LeadViewSet._annoter_prochaine_touche(
-            fiches, self.company).order_by('pk').values(*self.CHAMPS))
+        # L5F-046 — la liste lit ce sélecteur : les valeurs sont écrites ici.
+        attendu = [
+            dict(zip(self.CHAMPS, (fiche.pk, *valeurs)))
+            for fiche, valeurs in zip(fiches.order_by('pk'), (
+                (_a(1, 15), 'appel', _a(-6).date()),
+                (None, None, None),
+                (None, None, None),
+                (None, 'email', _a(-1).date())))]
         with self.assertNumQueries(1):
             rendu = list(cadence_selectors.annoter_prochaine_touche(
                 fiches).order_by('pk').values(*self.CHAMPS))

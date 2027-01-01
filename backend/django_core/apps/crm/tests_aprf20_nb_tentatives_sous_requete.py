@@ -52,15 +52,15 @@ class NbTentativesSousRequeteTests(TestCase):
             self.attendu[lead.pk] = n
 
     def test_sql_sans_jointure(self):
-        qs = LeadViewSet._annoter_prochaine_touche(
-            Lead.objects.filter(company=self.company), self.company)
+        qs = LeadViewSet._annoter_nb_tentatives(
+            Lead.objects.filter(company=self.company))
         sql = str(qs.query)
         self.assertNotIn('LEFT OUTER JOIN "crm_leadactivity"', sql)
         self.assertIn('crm_leadactivity', sql)  # bien via la sous-requête
 
     def test_valeurs(self):
-        qs = LeadViewSet._annoter_prochaine_touche(
-            Lead.objects.filter(company=self.company), self.company)
+        qs = LeadViewSet._annoter_nb_tentatives(
+            Lead.objects.filter(company=self.company))
         obtenu = dict(qs.values_list('pk', 'nb_tentatives'))
         self.assertEqual(obtenu, self.attendu)
         self.assertTrue(any(self.attendu.values()))
