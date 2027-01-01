@@ -1,6 +1,6 @@
 """Rangement S13 (L5F-045) — la liste des leads et ses lectures en lot
 (prochaine activité, chantiers, ancienneté d'étape, liens de partage,
-lectures, prochaine touche).
+lectures, nombre de tentatives).
 
 Mixin hérité par ``views.LeadViewSet`` ; ``get_queryset`` reste sur le
 viewset.
@@ -111,9 +111,7 @@ class LeadListeMixin:
         devis_ids = [d.id for lead in leads for d in lead.devis.all()]
         if not devis_ids:
             return {}
-        from apps.ventes.models import Devis
-        rows = Devis.objects.filter(id__in=devis_ids)
-        return installation_summaries_for_devis(rows)
+        return installation_summaries_for_devis(devis_ids)
 
     @staticmethod
     def _share_link_map(leads):
@@ -181,62 +179,33 @@ class LeadListeMixin:
                 .order_by('-date_realisee').values('date_realisee')[:1])))
 
     @staticmethod
-    def _annoter_prochaine_touche(qs, company):
-        """MRY5 — la prochaine touche de cadence, EN UNE requête.
+    def _annoter_nb_tentatives(qs):
+        """MRY20 — combien de fois a-t-on VRAIMENT essayé ? Seules les
+        tentatives HUMAINES comptent (appel / WhatsApp / e-mail avec un
+        auteur) : compter les lignes système gonflerait le chiffre jusqu'à le
+        rendre inutilisable, et c'est lui qui décide quand un dossier a été
+        assez travaillé pour être classé.
 
-        Le badge « touche due » et la chip « À relancer » (MRY16) doivent
-        s'afficher sur 50 cartes sans coûter 50 requêtes : ces trois valeurs
-        arrivent donc par Subquery/Exists dans le queryset, jamais par un
-        `SerializerMethodField` qui interrogerait la base par lead.
-        """
-        from django.db.models import (
-            Count, DateTimeField, F, IntegerField, OuterRef, Subquery)
+        APRF20 — sous-requête CORRÉLÉE (et non un ``Count`` joint) : la page
+        de leads ne joint pas ``crm_leadactivity`` au niveau principal, le
+        tri/limite ne porte pas sur leads × activités."""
+        from django.db.models import Count, IntegerField, OuterRef, Subquery
         from django.db.models.functions import Coalesce
 
-        from .models import LeadActivity, RelanceEtape
+        from .models import LeadActivity
 
-        ouvertes = RelanceEtape.objects.filter(
-            lead=OuterRef('pk'), statut=RelanceEtape.Statut.A_FAIRE)
-        prochaines = ouvertes.order_by(
-            F('due_at').asc(nulls_last=True), 'due_date', 'ordre')
-        return qs.annotate(
-            prochaine_touche_at=Subquery(
-                prochaines.values('due_at')[:1],
-                output_field=DateTimeField()),
-            prochaine_touche_canal=Subquery(
-                prochaines.values('canal')[:1]),
-            # ALEA32 — « en retard » = au moins un jour COMPTÉ (calendrier
-            # de la société) depuis l'échéance. Le queryset ne porte que la
-            # PLUS ANCIENNE échéance ouverte (même requête) ; le sérialiseur
-            # la compare au seuil unique ``seuil_retard``, lu UNE fois par
-            # requête et SEULEMENT si une échéance est déjà passée :
-            # « ∃ échéance < seuil » ⇔ « min(échéances) < seuil ». Une action
-            # qui ne sérialise pas le lead (historique…) ne lit plus le
-            # calendrier pour rien.
-            plus_ancienne_touche_ouverte=Subquery(
-                ouvertes.filter(due_date__isnull=False)
-                .order_by('due_date').values('due_date')[:1]),
-            # MRY20 — combien de fois a-t-on VRAIMENT essayé ? Seules les
-            # tentatives HUMAINES comptent (appel / WhatsApp / e-mail avec un
-            # auteur) : compter les lignes système gonflerait le chiffre
-            # jusqu'à le rendre inutilisable, et c'est lui qui décide quand
-            # un dossier a été assez travaillé pour être classé.
-            # APRF20 — sous-requête CORRÉLÉE (et non un ``Count`` joint) : la
-            # page de leads ne joint plus ``crm_leadactivity`` au niveau
-            # principal, le tri/limite ne porte plus sur leads × activités.
-            nb_tentatives=Coalesce(
-                Subquery(
-                    LeadActivity.objects
-                    .filter(lead=OuterRef('pk'), user__isnull=False,
-                            kind__in=[
-                                LeadActivity.Kind.APPEL,
-                                LeadActivity.Kind.WHATSAPP,
-                                LeadActivity.Kind.EMAIL,
-                            ])
-                    .order_by()
-                    .values('lead')
-                    .annotate(n=Count('pk'))
-                    .values('n')[:1],
-                    output_field=IntegerField()),
-                0),
-        )
+        return qs.annotate(nb_tentatives=Coalesce(
+            Subquery(
+                LeadActivity.objects
+                .filter(lead=OuterRef('pk'), user__isnull=False,
+                        kind__in=[
+                            LeadActivity.Kind.APPEL,
+                            LeadActivity.Kind.WHATSAPP,
+                            LeadActivity.Kind.EMAIL,
+                        ])
+                .order_by()
+                .values('lead')
+                .annotate(n=Count('pk'))
+                .values('n')[:1],
+                output_field=IntegerField()),
+            0))

@@ -177,7 +177,8 @@ def comptes_demandes_achat_par_statut(company, *, debut=None, fin=None):
 
 def installation_summaries_for_devis(devis_qs):
     """Map {devis_id: {id, reference, statut}} des chantiers liés à un lot de
-    devis — une seule requête (évite un N+1 sur la fiche lead)."""
+    devis (queryset ou identifiants) — une seule requête (évite un N+1 sur la
+    fiche lead)."""
     from .models import Installation
     return {
         i.devis_id: {'id': i.id, 'reference': i.reference, 'statut': i.statut}

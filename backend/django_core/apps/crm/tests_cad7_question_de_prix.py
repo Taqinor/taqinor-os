@@ -25,6 +25,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.geste_touche import CLES_DU_GESTE
 from apps.crm.models import Client, Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_plan import calculer_echeances_cadence
 from apps.crm.cadence_reperes import QUESTION_PRIX_LIBELLE
@@ -149,15 +150,37 @@ class QuestionDePrixTests(_Base):
         # Le barreau SUIVANT, jamais le barreau 1 (CAD1) : le suivi reprend.
         self.assertGreater(suivantes[0].ordre, self.touche.ordre)
 
-    def test_hors_suivi_de_proposition_la_reponse_est_refusee(self):
+    def test_hors_suivi_de_proposition_la_question_arrete_la_prise_de_contact(
+            self):
+        """L5S-077 — la même étape se pose, et la fiche avance « Contacté »."""
+        self.lead.relance_etapes.all().delete()
+        Lead.objects.filter(pk=self.lead.pk).update(stage=stages.NEW)
         quand = MERCREDI + datetime.timedelta(hours=2)
-        contact = RelanceEtape.objects.create(
+        contact, suivante = (RelanceEtape.objects.create(
             company=self.company, lead=self.lead, cadence='contact',
-            ordre=4, canal=RelanceEtape.Canal.APPEL, libelle='Appel 3',
-            due_at=quand, due_date=quand.date())
+            ordre=ordre, canal=RelanceEtape.Canal.APPEL, libelle='Appel 3',
+            due_at=quand, due_date=quand.date()) for ordre in (4, 5))
         resp = self._repondre(etape=contact)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['relances_arretees'],
+                         [{'cle': 'contact', 'nom': 'Prise de contact'}])
+        suivante.refresh_from_db()
+        self.assertEqual(suivante.statut, RelanceEtape.Statut.ANNULEE)
+        ouverte = self.lead.relance_etapes.get(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(ouverte.libelle, QUESTION_PRIX_LIBELLE)
+        self.lead.refresh_from_db()
+        self.assertEqual(self.lead.stage, stages.CONTACTED)
+
+    def test_refusee_sur_une_tache(self):
+        quand = MERCREDI + datetime.timedelta(hours=2)
+        tache = RelanceEtape.objects.create(
+            company=self.company, lead=self.lead, cadence='generique',
+            ordre=1, canal=RelanceEtape.Canal.APPEL, cle='decider_suite',
+            libelle='Décider la suite', due_at=quand, due_date=quand.date())
+        resp = self._repondre(etape=tache)
         self.assertEqual(resp.status_code, 409)
-        self.assertIn('suivi de proposition', resp.data['erreurs']['reponse'])
+        self.assertIn('tâche', resp.data['erreurs']['reponse'])
 
 
 class ContratPartageTests(_Base):
@@ -168,7 +191,7 @@ class ContratPartageTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         contrat = json.loads((CONTRATS / 'relance_etape_v2.json')
                              .read_text(encoding='utf-8'))
-        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'},
+        self.assertEqual(set(resp.data) - CLES_DU_GESTE,
                          set(contrat['exemple']['results'][0]))
         # Plus rien d'ouvert dans le suivi de proposition : la prochaine
         # étape annoncée est celle du LEAD (toutes cadences confondues,

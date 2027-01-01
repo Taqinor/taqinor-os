@@ -133,7 +133,9 @@ def desaccepter_devis_du_lead(lead, user, *, motif=''):
     chemins AUTOMATIQUES (recyclage système) n'appellent jamais cette
     fonction. Rend le nombre de devis dés-acceptés (0 = comportement
     inchangé pour un lead « Signé » sans devis accepté)."""
-    from apps.ventes.selectors import devis_signes_en_vigueur
+    from apps.ventes.selectors import (
+        devis_for_lead, devis_predecesseurs_revision_ids,
+        devis_signes_en_vigueur)
     from apps.ventes.services import (
         AnnulationAcceptationBloquee, annuler_acceptation,
     )
@@ -142,9 +144,14 @@ def desaccepter_devis_du_lead(lead, user, *, motif=''):
     # VNT86 — les VENTES EN VIGUEUR (une V1 acceptée, inactive pendant sa
     # révision, en est une), relues jusqu'à épuisement : dés-accepter une V2
     # peut rendre sa V1 de nouveau en vigueur. Chaque devis une fois au plus.
+    # L5F-295 — une V2 SIGNÉE garde sa V1 hors vigueur même dés-acceptée : les
+    # versions qu'elle remplace, encore « accepté », la suivent ici.
     while en_vigueur := [d for d in devis_signes_en_vigueur(
             lead.company, lead_ids=[lead.pk]) if d.pk not in vus]:
-        for devis in en_vigueur:
+        remplaces = [d for devis in en_vigueur for d in devis_for_lead(
+                         lead, devis_predecesseurs_revision_ids(devis))
+                     if d.statut == 'accepte' and d.pk not in vus]
+        for devis in [*en_vigueur, *remplaces]:
             vus.add(devis.pk)
             try:
                 annuler_acceptation(

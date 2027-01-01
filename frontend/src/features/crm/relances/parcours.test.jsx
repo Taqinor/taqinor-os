@@ -237,7 +237,7 @@ describe('organiserReponses — pastilles, groupes et « Autre réponse »', () 
   const sur = (id, etape = {}) => organiserReponses(reponsesDeLEtape(type(id), { ...TOUCHE, ...etape }))
   const etiquettes = (items) => items.map((it) => (it.genre === 'reponse' ? it.reponse.label : it.label))
 
-  it('premier contact (appel) : 6 pastilles dont « Pas joint » (5), « Plus tard… » (3) et « Autre réponse » (1)', () => {
+  it('premier contact (appel) : 6 pastilles dont « Pas joint » (5), « Plus tard… » (3) et « Autre réponse » (2)', () => {
     const items = sur('contact_appel', { canal: 'appel' })
     expect(etiquettes(items)).toEqual([
       'Client joint', 'Visite acceptée', 'Pas joint', 'Plus tard…', 'Client refuse', 'Autre réponse'])
@@ -245,8 +245,9 @@ describe('organiserReponses — pastilles, groupes et « Autre réponse »', () 
       'Pas de réponse', 'Répondeur', 'Occupé', 'Numéro invalide', 'A bloqué / signalé'])
     expect(items.find((i) => i.cle === 'plus_tard').membres.map((m) => m.reponse.label)).toEqual([
       'À rappeler le…', 'Plus tard — pas maintenant', "En attente d'un accord (banque)"])
+    // Table 2.0 (L5S-077) : la question de prix vaut dès le premier contact.
     expect(items.find((i) => i.genre === 'autre').membres.map((m) => m.reponse.label))
-      .toEqual(['Ne plus me contacter'])
+      .toEqual(['Question de prix — veut négocier', 'Ne plus me contacter'])
   })
 
   it('après devis (appel) : 6 pastilles ; Numéro invalide dans « Pas joint », A bloqué absent', () => {
@@ -289,9 +290,10 @@ describe('organiserReponses — pastilles, groupes et « Autre réponse »', () 
       'Devis envoyé — passer à la suite', 'Visite d’abord', 'Pas encore — à rappeler le…',
       'Client refuse'])
     expect(items.some((i) => i.genre === 'groupe')).toBe(false)
-    // « Autre réponse » même avec UNE seule réponse derrière (premier contact).
-    expect(sur('contact_appel', { canal: 'appel' }).find((i) => i.genre === 'autre').membres)
-      .toHaveLength(1)
+    // « Autre réponse » même avec UNE seule réponse derrière (planifier la
+    // visite : le premier contact en a deux depuis la table 2.0).
+    expect(sur('planifier', { canal: 'appel' }).find((i) => i.genre === 'autre').membres
+      .map((m) => m.reponse.label)).toEqual(['Ne plus me contacter'])
     expect(etiquettes(sur('planifier', { canal: 'appel' }))).toContain('Pas de réponse')
   })
 
@@ -533,11 +535,12 @@ describe('« Relancer le client pour ses pièces » — type propre de la table'
     expect(generique.exemples.join(' ')).not.toMatch(/Pièces reçues/)
   })
 
-  it('la question et les six réponses, dans l’ordre', () => {
+  it('la question et les huit réponses, dans l’ordre', () => {
     expect(type.question).toBe('Le client a-t-il envoyé ses pièces ?')
     expect(reponsesDeLEtape(type, touche).map((r) => r.label)).toEqual([
       'Oui — pièce reçue', 'Relance envoyée — pas encore de pièce', 'À rappeler le…',
-      'Visite acceptée', 'Client refuse', 'Ne plus me contacter',
+      'Le client a répondu', 'Visite acceptée', 'Question de prix — veut négocier',
+      'Client refuse', 'Ne plus me contacter',
     ])
   })
 

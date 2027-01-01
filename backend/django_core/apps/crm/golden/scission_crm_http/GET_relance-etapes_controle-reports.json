@@ -1,0 +1,476 @@
+{
+ "appel": "GET relance-etapes controle-reports",
+ "corps": {
+  "cohorte_hebdo": [
+   {
+    "acceptes": 0,
+    "crees": 4,
+    "devis_21j": 0,
+    "joints_14j": 1,
+    "premier_contact_median_h": 0.0,
+    "semaine": "2026-09-28"
+   }
+  ],
+  "commerciaux": [
+   {
+    "id": "user#2",
+    "nom": "golden-http-comm"
+   },
+   {
+    "id": "user#1",
+    "nom": "golden-http-resp"
+   }
+  ],
+  "definition_joint": "Un client est « joint » quand il a répondu : issue « joint », « intéressé » ou « visite acceptée ».",
+  "exceptions": {
+   "en_retard": {
+    "lignes": [
+     {
+      "ancien": false,
+      "canal": "appel",
+      "due_date": "2026-09-28",
+      "est_tache": false,
+      "etape": "etape#5",
+      "jours_de_retard": 2,
+      "lead": "lead#3",
+      "lead_nom": "Prospect Golden Trois",
+      "lead_stage": "QUOTE_SENT",
+      "libelle": "Appel de relance",
+      "nb_reports": 2,
+      "owner": "user#2",
+      "owner_nom": "golden-http-comm",
+      "prevu_au_depart": "2026-09-21",
+      "type_etape": "contact_appel"
+     }
+    ],
+    "total": 1
+   },
+   "mises_au_froid": {
+    "lignes": [],
+    "total": 0
+   },
+   "premier_contact_hors_delai": {
+    "lignes": [],
+    "total": 0
+   },
+   "reports": {
+    "lignes": [
+     {
+      "canal": "appel",
+      "due_date": "2026-09-28",
+      "due_initial": "2026-09-21",
+      "est_tache": false,
+      "etape": "etape#5",
+      "lead": "lead#3",
+      "lead_nom": "Prospect Golden Trois",
+      "lead_stage": "QUOTE_SENT",
+      "libelle": "Appel de relance",
+      "nb_reports": 2,
+      "owner_nom": "golden-http-comm",
+      "prevu_au_depart": "2026-09-21",
+      "type_etape": "contact_appel"
+     }
+    ],
+    "plusieurs_fois": 1,
+    "total": 1
+   },
+   "sans_prochaine_etape": {
+    "lignes": [],
+    "sans_responsable": 0,
+    "total": 0
+   },
+   "standby_echus": {
+    "lignes": [],
+    "total": 0
+   },
+   "taches_en_attente": {
+    "lignes": [],
+    "total": 0
+   }
+  },
+  "jours": [
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-24",
+    "du": 0,
+    "en_retard": 0,
+    "etat": "vide",
+    "ouvert": 0,
+    "ouvre": true,
+    "sautees": 0
+   },
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-25",
+    "du": 0,
+    "en_retard": 0,
+    "etat": "vide",
+    "ouvert": 0,
+    "ouvre": true,
+    "sautees": 0
+   },
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-26",
+    "du": 0,
+    "en_retard": 0,
+    "etat": "vide",
+    "ouvert": 0,
+    "ouvre": false,
+    "sautees": 0
+   },
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-27",
+    "du": 0,
+    "en_retard": 0,
+    "etat": "vide",
+    "ouvert": 0,
+    "ouvre": false,
+    "sautees": 0
+   },
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-28",
+    "du": 1,
+    "en_retard": 0,
+    "etat": "rouge",
+    "ouvert": 1,
+    "ouvre": true,
+    "sautees": 0
+   },
+   {
+    "a_temps": 0,
+    "aujourdhui": false,
+    "date": "2026-09-29",
+    "du": 0,
+    "en_retard": 0,
+    "etat": "vide",
+    "ouvert": 0,
+    "ouvre": true,
+    "sautees": 0
+   },
+   {
+    "a_temps": 1,
+    "aujourdhui": true,
+    "date": "2026-09-30",
+    "du": 3,
+    "en_retard": 0,
+    "etat": "en_cours",
+    "ouvert": 1,
+    "ouvre": true,
+    "sautees": 1
+   }
+  ],
+  "jours_ouvres": [
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-09-30",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-01",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-02",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-05",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-06",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-07",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-08",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": {
+      "debut": "11:30",
+      "fin": "15:00"
+     }
+    },
+    "date": "2026-10-09",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-12",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   },
+   {
+    "appel": {
+     "debut": "09:00",
+     "fin": "20:00",
+     "pause": null
+    },
+    "date": "2026-10-13",
+    "message": {
+     "debut": "08:30",
+     "fin": "20:00",
+     "pause": null
+    }
+   }
+  ],
+  "liste": {
+   "cle": "en_retard",
+   "lignes": [
+    {
+     "ancien": false,
+     "canal": "appel",
+     "due_date": "2026-09-28",
+     "est_tache": false,
+     "etape": "etape#5",
+     "jours_de_retard": 2,
+     "lead": "lead#3",
+     "lead_nom": "Prospect Golden Trois",
+     "lead_stage": "QUOTE_SENT",
+     "libelle": "Appel de relance",
+     "nb_reports": 2,
+     "owner": "user#2",
+     "owner_nom": "golden-http-comm",
+     "prevu_au_depart": "2026-09-21",
+     "type_etape": "contact_appel"
+    }
+   ],
+   "page": 1,
+   "par_page": 50,
+   "total": 1
+  },
+  "owner": null,
+  "par_commercial": [
+   {
+    "a_temps": 1,
+    "a_temps_pct": 33.3,
+    "aujourdhui": 2,
+    "du": 3,
+    "en_retard": 0,
+    "en_retard_actuel": 1,
+    "id": "user#2",
+    "leads_travailles": 2,
+    "nom": "golden-http-comm",
+    "ouvert": 1,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 3,
+     "precedent": null
+    },
+    "reportees": 1,
+    "sautees": 1,
+    "touches_faites": 1,
+    "touches_par_lead": 0.5
+   },
+   {
+    "a_temps": 0,
+    "a_temps_pct": null,
+    "aujourdhui": 1,
+    "du": 0,
+    "en_retard": 0,
+    "en_retard_actuel": 0,
+    "id": "user#1",
+    "leads_travailles": 1,
+    "nom": "golden-http-resp",
+    "ouvert": 0,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 0,
+     "precedent": null
+    },
+    "reportees": 0,
+    "sautees": 0,
+    "touches_faites": 0,
+    "touches_par_lead": null
+   }
+  ],
+  "par_type": [
+   {
+    "a_temps": 1,
+    "a_temps_pct": 33.3,
+    "du": 3,
+    "en_retard": 0,
+    "est_tache": false,
+    "ouvert": 1,
+    "repere": {
+     "assez_de_cas": false,
+     "cas": 3,
+     "precedent": null
+    },
+    "reponses": [
+     {
+      "cle": "joint",
+      "n": 1
+     }
+    ],
+    "reportees": 1,
+    "sautees": 1,
+    "type_etape": "contact_appel"
+   }
+  ],
+  "periode_jours": 7,
+  "periode_precedente": {
+   "au": "2026-09-23",
+   "comptes": {
+    "faites": 0,
+    "ouvertes": 0,
+    "reportees": 1,
+    "retirees": 0,
+    "sautees": 0,
+    "tentees_sans_joindre": 0,
+    "total": 1
+   },
+   "du": "2026-09-17",
+   "mises_au_froid": 0,
+   "premier_contact": {
+    "dans_le_delai": 0,
+    "mediane_minutes": null,
+    "nouveaux": 0
+   },
+   "resultats": {
+    "devis_acceptes": 0,
+    "devis_envoyes": 0,
+    "visites_planifiees": 0
+   }
+  },
+  "portee": "toute_la_societe",
+  "premier_contact": {
+   "dans_le_delai": 1,
+   "delai_heures": 24,
+   "mediane_minutes": 0,
+   "nouveaux": 4,
+   "plus_longue_attente_heures": 0.0
+  },
+  "raison": null,
+  "resultats": {
+   "devis_acceptes": 0,
+   "devis_envoyes": 0,
+   "visites_planifiees": 0
+  },
+  "sans_responsable": null,
+  "segment": null,
+  "seuils": {
+   "premier_contact_heures": 24,
+   "reports_min": 2,
+   "retard_alerte_jours": 2,
+   "tache_attente_jours": 2
+  },
+  "verdict": {
+   "a_temps": 1,
+   "a_temps_pct": 33.3,
+   "comptes": {
+    "faites": 1,
+    "ouvertes": 1,
+    "reportees": 1,
+    "retirees": 1,
+    "sautees": 1,
+    "tentees_sans_joindre": 0,
+    "total": 5
+   },
+   "du": 3,
+   "en_retard": 0,
+   "niveau": "alerte",
+   "ouvert": 1,
+   "precedent_a_temps_pct": null,
+   "repere": {
+    "assez_de_cas": false,
+    "cas": 3,
+    "precedent": null
+   },
+   "reportees": 1,
+   "sautees": 1
+  }
+ },
+ "statut": 200
+}

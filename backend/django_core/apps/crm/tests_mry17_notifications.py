@@ -136,6 +136,24 @@ class DigestRelancesTests(TestCase):
             recipient=self.meryem, event_type=EventType.RELANCE_DUE)
         self.assertEqual(notif.title, "Aucune relance due aujourd'hui")
 
+    def test_le_message_ouvre_la_file(self):
+        self._touche(self.meryem)
+        notifier_relances_dues(today=self.aujourdhui)
+        notif = Notification.objects.get(
+            recipient=self.meryem, event_type=EventType.RELANCE_DUE)
+        self.assertEqual(notif.link, '/crm/cockpit')
+
+    def test_rien_sans_dossier_ni_un_jour_non_ouvre(self):
+        """L5S-098 — sami n'a aucun dossier ; dimanche, personne n'est servi
+        même avec un retard."""
+        self._touche(self.meryem, jours=4)
+        dimanche = datetime.date(2026, 9, 27)
+        self.assertEqual(
+            notifier_relances_dues(today=dimanche)[0], 0)
+        self.assertEqual(notifier_relances_dues(today=self.aujourdhui), (1, 1))
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.sami, event_type=EventType.RELANCE_DUE).exists())
+
     def test_dry_run_ne_notifie_pas(self):
         self._touche(self.meryem)
         digests, _ = notifier_relances_dues(

@@ -52,7 +52,7 @@ export function monter({ role = 'responsable', url = '/crm/leads', permissions =
     reducer: { crm: crmReducer, auth: (s = auth) => s },
     middleware: (gdm) => gdm({ serializableCheck: false, immutableCheck: false }),
   })
-  return render(
+  const rendu = render(
     <Provider store={store}>
       <ThemeProvider>
         <MemoryRouter initialEntries={[url]}>
@@ -65,6 +65,7 @@ export function monter({ role = 'responsable', url = '/crm/leads', permissions =
       </ThemeProvider>
     </Provider>,
   )
+  return { ...rendu, store }
 }
 
 // Le premier montage à froid de la page dépasse la seconde par défaut.

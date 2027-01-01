@@ -28,8 +28,9 @@ from . import cadence_absence, horaires, schema_docs as sd, stages
 from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
-    annoter_echeance_echue, anciennete, etape_echue, etapes_en_retard,
-    heure_passee, jours_de_retard_par_etape, retard_ouvre_des_fiches,
+    LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue,
+    etapes_en_retard,
+    heure_passee, jours_de_retard_par_etape, rappels_manuels_en_retard,
 )
 from .models import LeadActivity, RelanceEtape
 from .params_requete import entier_param
@@ -365,6 +366,11 @@ def jours_ouvres(calendrier):
     return servis
 
 
+def jours_ouvres_de(company):
+    """``jours_ouvres`` pour une route qui ne range pas la file (``suivi/``)."""
+    return jours_ouvres(_Calendrier(company, timezone.now()))
+
+
 def bloc_des_groupes(rangees, calendrier):
     """Ce que le bloc ``file`` ajoute pour les ``rangees`` de la file."""
     comptes = dict.fromkeys(TITRES, 0)
@@ -398,12 +404,36 @@ def completer(file, rangee, request, owner):
     ``rangee`` à ``None`` : la liste servie n'était pas la file."""
     from .cadence_selectors import relance_etapes_dues
 
+    company = request.user.company
     if rangee is None:
-        company = request.user.company
         rangee = ranger_la_file_entiere(relance_etapes_dues(
             company, request.user, scope='all', owner=owner),
             company, timezone.now())
     file.update(bloc_des_groupes(*rangee))
+    file['rappels_manuels'] = rappels_manuels(
+        company, request.user, owner, rangee[0])
+
+
+def rappels_manuels(company, user, owner, rangees):
+    """D-SUIVI-24 — les fiches à rappeler « maintenant » dont le seul retard
+    est un rappel posé à la main : sans étape, donc hors des lignes et de
+    ``count`` ; une fiche qui a déjà une ligne dans la file n'y revient pas."""
+    from .portee_selectors import leads_visibles
+    from .serializers import nom_affichable_lead, nom_affichable_responsable
+
+    leads = leads_visibles(user, company)
+    if owner:
+        leads = leads.filter(owner_id=owner)
+    deja = {etape.lead_id for _groupe, etape in rangees}
+    return [{
+        'lead': lead.pk, 'lead_nom': nom_affichable_lead(lead),
+        'lead_stage': lead.stage,
+        'owner_nom': nom_affichable_responsable(lead.owner),
+        'libelle': LIBELLE_RAPPEL_MANUEL,
+        'relance_date': lead.relance_date.isoformat(),
+        'jours_ouvres_retard': retard,
+    } for lead, retard in rappels_manuels_en_retard(
+        leads, company, aujourd_hui_local()) if lead.pk not in deja]
 
 
 # ── L5S-070 — la phrase de la ligne ─────────────────────────────────────────
@@ -643,14 +673,15 @@ def jours_retard_par_etape(contexte, etapes):
 
 def jours_ouvres_retard_par_etape(contexte, etapes):
     """L5S-262 — ``{id de fiche: retard de la FICHE}`` pour les lignes
-    ``etapes`` (d'une seule société) : ``retard_ouvre_des_fiches``. Les
+    ``etapes`` : ``cadence_selectors.jours_ouvres_retard_par_lead``. Les
     échéances lues par ``annoter_lignes`` évitent de les relire."""
+    from .cadence_selectors import jours_ouvres_retard_par_lead
+
     echues = None
     if all(hasattr(e, 'echue_depuis') for e in etapes):
         echues = {e.lead_id: e.echue_depuis for e in etapes if e.echue_depuis}
-    return retard_ouvre_des_fiches(
-        list({e.lead_id: e.lead for e in etapes}.values()),
-        etapes[0].company_id, aujourd_hui_local(),
+    return jours_ouvres_retard_par_lead(
+        {e.lead_id: e.lead for e in etapes}.values(),
         memo=contexte.setdefault('_alea32_retard', {}), echues=echues)
 
 
@@ -676,13 +707,17 @@ _INSTANT = re.compile(
 #: Les paramètres facultatifs de la file, publiés au schéma.
 #: ``verifier_les_parametres`` refuse tout ce qui en sort.
 PARAMETRES = [
+    sd.param('scope', description=(
+        'Portée de la liste : overdue, today (défaut), all (la file), '
+        'tomorrow, week, faites (les étapes faites aujourd’hui).')),
     sd.param_entier_borne(
-        'limite', 1, PAGE_MAXI, 'Lignes par page (scope=all).'),
+        'limite', 1, PAGE_MAXI, 'Lignes par page (scope=all ou faites).'),
     sd.param_texte_motif(
         'curseur', MOTIF_CURSEUR, CURSEUR_MAXI,
         'Le curseur_suivant d’une page reçue, tel quel : toute autre valeur '
         'est refusée en 400 quand la page est demandée (limite).'),
-    sd.param_enum_ou_vide('canal', CANAUX, 'Un seul type de geste.'),
+    sd.param_enum_ou_vide(
+        'canal', CANAUX, 'Un seul type de geste (scope=all ou faites).'),
     sd.param_instant_ou_vide(
         'depuis', 'Instant de la dernière lecture, avec fuseau (compte=1).'),
     sd.param_enum_ou_vide(
@@ -710,9 +745,12 @@ def _cle_de_rang(groupe, etape):
     return (list(TITRES).index(groupe), *place, etape.pk)
 
 
+def _encoder(cle):
+    return base64.urlsafe_b64encode(json.dumps(cle).encode()).decode()
+
+
 def _ecrire_curseur(paire):
-    brut = json.dumps(_cle_de_rang(*paire)).encode()
-    return base64.urlsafe_b64encode(brut).decode()
+    return _encoder(_cle_de_rang(*paire))
 
 
 #: Les places d'une clé après son groupe, selon ``_cle_de_rang`` : ``i``
@@ -754,28 +792,39 @@ def _cle_possible(cle):
         map(_place_possible, places, cle[1:]))
 
 
-def _lire_curseur(brut):
+def _cle_de_faite(etape):
+    """La place d'une étape faite : la plus récente d'abord."""
+    return (-etape.traite_le.timestamp(), -etape.pk)
+
+
+def _cle_de_faite_possible(cle):
+    """``cle`` a-t-elle la forme d'une clé de ``_cle_de_faite`` ?"""
+    return (isinstance(cle, list) and len(cle) == 2
+            and type(cle[0]) is float and _place_possible('f', cle[0])
+            and _place_possible('i', cle[1]))
+
+
+def _lire_curseur(brut, possible=_cle_possible):
     """La clé portée par ``curseur`` ; ``None`` pour la première page. Tout ce
-    qu'``_ecrire_curseur`` n'aurait pas pu écrire est refusé."""
+    qu'``_encoder`` n'aurait pas pu écrire est refusé."""
     if not brut:
         return None
     if len(brut) <= CURSEUR_MAXI:
         try:
             cle = json.loads(base64.urlsafe_b64decode(brut.encode()))
-            if (_cle_possible(cle) and brut == base64.urlsafe_b64encode(
-                    json.dumps(cle).encode()).decode()):
+            if possible(cle) and brut == _encoder(cle):
                 return tuple(cle)
         except (ValueError, RecursionError):
             pass
     raise serializers.ValidationError({'curseur': 'Curseur illisible.'})
 
 
-def _coupe_demandee(request):
+def _coupe_demandee(request, possible=_cle_possible):
     """``(limite, curseur lu, canal)`` de la requête (déjà vérifiée par
     ``verifier_les_parametres``)."""
     limite = entier_param(request, 'limite')
     apres = None if limite is None else _lire_curseur(
-        request.query_params.get('curseur'))
+        request.query_params.get('curseur'), possible)
     canal = request.query_params.get('canal') or None
     return limite, apres, canal
 
@@ -820,6 +869,24 @@ def lire_la_file(qs, serialiser, request, exemples):
     if limite is not None:
         reponse['curseur_suivant'] = suite
     return reponse, (rangees, calendrier)
+
+
+def lire_les_faites(qs, serialiser, request, exemples):
+    """L5S-286 — ``(réponse, None)`` de ``scope=faites`` : ``canal``, ``limite`` et
+    ``curseur`` y agissent comme sur la file, ``count`` reste celui de la
+    liste ENTIÈRE ; seules les lignes de la page sont sérialisées."""
+    limite, apres, canal = _coupe_demandee(request, _cle_de_faite_possible)
+    etapes = list(annoter_lignes(qs))
+    voulues = [e for e in etapes if canal in (None, _canal(e))
+               and (apres is None or _cle_de_faite(e) > apres)]
+    page = voulues[:limite]
+    reponse = {'count': len(etapes), 'results': ([] if apres else exemples)
+               + list(serialiser(page, many=True).data)}
+    if limite is not None:
+        reponse['curseur_suivant'] = (
+            _encoder(_cle_de_faite(page[-1])) if len(voulues) > limite
+            else None)
+    return reponse, None
 
 
 # ── L5S-076 — ce qui est arrivé depuis la dernière lecture ─────────────────

@@ -1,0 +1,375 @@
+{
+ "appel": "POST relance-etapes annuler-report",
+ "corps": {
+  "annulation": {
+   "jusqu_a": null,
+   "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+   "possible": false
+  },
+  "appel_decision": false,
+  "cadence": "contact",
+  "canal": "appel",
+  "canal_adapte": "",
+  "cle": "",
+  "conditions_suite": {},
+  "devis": null,
+  "devis_reference": "",
+  "due_at": "2026-09-30T11:00:00Z",
+  "due_date": "2026-09-30",
+  "due_initial_at": "2026-09-30T11:00:00Z",
+  "est_tache": false,
+  "exemple": false,
+  "file": {
+   "comptes": {
+    "canaux": {
+     "appel": 2,
+     "email": 0,
+     "message": 0,
+     "tache": 0
+    },
+    "count": 2,
+    "demain": 1,
+    "faites_aujourdhui": 1,
+    "groupes": [
+     {
+      "cle": "aujourd_hui",
+      "compte": 2,
+      "titre": "Aujourd'hui"
+     }
+    ],
+    "jours_ouvres": [
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-09-30",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-01",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-02",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-05",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-06",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-07",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-08",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": {
+        "debut": "11:30",
+        "fin": "15:00"
+       }
+      },
+      "date": "2026-10-09",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-12",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     },
+     {
+      "appel": {
+       "debut": "09:00",
+       "fin": "20:00",
+       "pause": null
+      },
+      "date": "2026-10-13",
+      "message": {
+       "debut": "08:30",
+       "fin": "20:00",
+       "pause": null
+      }
+     }
+    ],
+    "maintenant": 2,
+    "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
+    "prochain_rappel_promis_a": null,
+    "rappels_manuels": [],
+    "restantes": 2,
+    "semaine": 1,
+    "suite_demain": 1,
+    "traitees_aujourdhui": 1
+   },
+   "lignes_ajoutees": [
+    {
+     "apres": null,
+     "ligne": {
+      "annulation": {
+       "jusqu_a": null,
+       "motif": "Cette étape n'a pas été traitée par quelqu'un : il n'y a rien à annuler.",
+       "possible": false
+      },
+      "appel_decision": false,
+      "cadence": "contact",
+      "canal": "appel",
+      "canal_adapte": "",
+      "cle": "",
+      "conditions_suite": {},
+      "devis": null,
+      "devis_reference": "",
+      "due_at": "2026-09-30T11:00:00Z",
+      "due_date": "2026-09-30",
+      "due_initial_at": "2026-09-30T11:00:00Z",
+      "est_tache": false,
+      "exemple": false,
+      "groupe": "aujourd_hui",
+      "id": "etape#1",
+      "jours_ouvres_retard": 0,
+      "jours_retard": 0,
+      "lead": "lead#1",
+      "lead_contact_preference": "",
+      "lead_devis_envoye": false,
+      "lead_email": "",
+      "lead_est_junk": false,
+      "lead_frein_principal": "",
+      "lead_langue": "fr",
+      "lead_ne_plus_contacter": false,
+      "lead_nom": "Prospect Golden Un",
+      "lead_owner_nom": "golden-http-resp",
+      "lead_pii_masquee": false,
+      "lead_priorite": "normale",
+      "lead_score": null,
+      "lead_segment": "",
+      "lead_stage": "NEW",
+      "lead_telephone": "+212661000001",
+      "lead_visite_prevue_ou_faite": false,
+      "lead_whatsapp": "",
+      "libelle": "Premier appel",
+      "message_ouvert_le": null,
+      "nb_reports": 0,
+      "note": "",
+      "ordre": 1,
+      "overdue": false,
+      "phrase": {
+       "code": "ordinaire",
+       "texte": "Premier contact à établir : appelez le client."
+      },
+      "posee_le": "2026-09-30T10:00:00Z",
+      "promis_le": null,
+      "rappel_convenu_le": null,
+      "statut": "a_faire",
+      "statut_libelle": "À faire",
+      "suites": {
+       "attente_accord": [
+        "veille_meme_touche"
+       ],
+       "joint": [
+        "contact_arretee",
+        "etape_infos_devis"
+       ],
+       "ne_plus_contacter": [
+        "ne_plus_contacter"
+       ],
+       "non_joint": [
+        "touche_suivante"
+       ],
+       "plus_tard": [
+        "veille_meme_touche"
+       ],
+       "question_prix": [
+        "contact_arretee",
+        "question_prix_etape"
+       ],
+       "rappel": [
+        "touche_suivante_a_la_date"
+       ],
+       "refuse": [
+        "relances_arretees",
+        "etape_decider_suite"
+       ],
+       "sauter": [
+        "touche_suivante"
+       ],
+       "visite_acceptee": [
+        "contact_arretee",
+        "etape_planifier_visite"
+       ]
+      },
+      "template_cle": "",
+      "traite_le": null,
+      "traite_par_nom": "",
+      "type_etape": "contact_appel",
+      "visite_id": null,
+      "visite_prevue_le": null,
+      "visite_retour_disponible": false
+     }
+    }
+   ],
+   "lignes_retirees": []
+  },
+  "id": "etape#1",
+  "jours_ouvres_retard": 0,
+  "jours_retard": 0,
+  "lead": "lead#1",
+  "lead_contact_preference": "",
+  "lead_devis_envoye": false,
+  "lead_email": "",
+  "lead_est_junk": false,
+  "lead_frein_principal": "",
+  "lead_langue": "fr",
+  "lead_ne_plus_contacter": false,
+  "lead_nom": "Prospect Golden Un",
+  "lead_owner_nom": "golden-http-resp",
+  "lead_pii_masquee": false,
+  "lead_priorite": "normale",
+  "lead_score": null,
+  "lead_segment": "",
+  "lead_stage": "NEW",
+  "lead_telephone": "+212661000001",
+  "lead_visite_prevue_ou_faite": false,
+  "lead_whatsapp": "",
+  "libelle": "Premier appel",
+  "message_ouvert_le": null,
+  "nb_reports": 0,
+  "note": "",
+  "ordre": 1,
+  "overdue": false,
+  "passage": null,
+  "phrase": {
+   "code": "ordinaire",
+   "texte": "Premier contact à établir : appelez le client."
+  },
+  "posee_le": "2026-09-30T10:00:00Z",
+  "rappel_convenu_le": null,
+  "statut": "a_faire",
+  "statut_libelle": "À faire",
+  "suites": {
+   "attente_accord": [
+    "veille_meme_touche"
+   ],
+   "joint": [
+    "contact_arretee",
+    "etape_infos_devis"
+   ],
+   "ne_plus_contacter": [
+    "ne_plus_contacter"
+   ],
+   "non_joint": [
+    "touche_suivante"
+   ],
+   "plus_tard": [
+    "veille_meme_touche"
+   ],
+   "question_prix": [
+    "contact_arretee",
+    "question_prix_etape"
+   ],
+   "rappel": [
+    "touche_suivante_a_la_date"
+   ],
+   "refuse": [
+    "relances_arretees",
+    "etape_decider_suite"
+   ],
+   "sauter": [
+    "touche_suivante"
+   ],
+   "visite_acceptee": [
+    "contact_arretee",
+    "etape_planifier_visite"
+   ]
+  },
+  "template_cle": "",
+  "traite_le": null,
+  "traite_par_nom": "",
+  "type_etape": "contact_appel",
+  "visite_id": null,
+  "visite_prevue_le": null,
+  "visite_retour_disponible": false
+ },
+ "statut": 200
+}

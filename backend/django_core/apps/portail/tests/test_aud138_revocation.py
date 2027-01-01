@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from django.test import TestCase
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.crm.models import Client
 from apps.portail.models import ComptePortailClient
@@ -33,7 +33,7 @@ from apps.roles.permissions_registre import (
     ROLE_PORTAIL_CLIENT,
 )
 from apps.ventes.models import Devis
-from authentication.models import Company, CustomUser
+from authentication.models import Company, CustomUser, UserSession
 
 _seq = itertools.count(1)
 
@@ -128,6 +128,23 @@ class RevocationAccesPortailTests(TestCase):
         self.assertFalse(self.compte.actif)
         self.assertFalse(self.user.is_active)
         self.assertIsNotNone(compte)
+
+    def test_fermer_l_acces_ferme_les_seances_ouvertes(self):
+        """TR-02 — une séance d'avant la fermeture ne se rouvre pas après."""
+        jeton = RefreshToken.for_user(self.user)
+        seance = UserSession.objects.create(
+            company=self.company, user=self.user, jti=jeton['jti'])
+
+        revoquer_acces_client(self.company, self.client_crm.id)
+
+        seance.refresh_from_db()
+        self.assertTrue(seance.revoked)
+
+        reactiver_acces_client(self.company, self.client_crm.id)
+        reponse = APIClient().post(
+            '/api/django/token/refresh/', {'refresh': str(jeton)},
+            format='json')
+        self.assertEqual(reponse.status_code, 401, reponse.content)
 
     def test_la_reactivation_est_symetrique_et_explicite(self):
         revoquer_acces_client(self.company, self.client_crm.id)

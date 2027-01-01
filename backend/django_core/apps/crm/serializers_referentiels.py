@@ -4,10 +4,16 @@ from django.db.models import Count, Q
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from core.champs_stricts import ChampsStrictsMixin
 from core.conflit_etat import ConflitEtat
+from core.parseurs import ObjetJSON
 
-from .champs_api import MAPPING_TEXTE_STRICT
-from .models import WebsiteLeadPayload
+from .champs_api import MAPPING_TEXTE_STRICT, CoordonneeGps
+from .models import SavedView, SiteProfile, WebsiteLeadPayload
+from .params_requete import UniciteEn409Mixin
+from .serializers_communs import (
+    _ClientEnPorteeMixin, _CompanyScopedRelationsMixin, _CurrentCompanyDefault,
+)
 
 
 def _tag_en_usage(company, nom):
@@ -218,3 +224,66 @@ class WebsiteLeadPayloadSerializer(serializers.ModelSerializer):
             'remote_addr', 'received_at', 'processed', 'error', 'lead',
             'lead_nom',
         ]
+
+
+# DC12 — Profil site/énergie réutilisable par client
+class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
+                            _CompanyScopedRelationsMixin, ChampsStrictsMixin,
+                            serializers.ModelSerializer):
+    """DC12 — profil site/énergie réutilisable, attaché au client.
+
+    Société posée CÔTÉ SERVEUR (HiddenField — jamais lue du corps de requête,
+    multi-tenant). Le client référencé doit appartenir à la même société
+    (``scoped_relations``). Une seule fiche par client (OneToOne).
+
+    CI #997 api-fuzz : décimaux / textes / booléens STRICTS (``ChampsStrictsMixin``)
+    — un nombre JSON pour un décimal-chaîne (``pompe_debit_m3h: 0``) est un 400,
+    et ``""`` (non renseigné) est publié au schéma d'un décimal nullable."""
+    scoped_relations = ('client',)
+    company = serializers.HiddenField(default=_CurrentCompanyDefault())
+    gps_lat = CoordonneeGps(90)
+    gps_lng = CoordonneeGps(180)
+
+    class Meta:
+        model = SiteProfile
+        fields = [
+            'id', 'company', 'client',
+            'facture_hiver', 'facture_ete', 'ete_differente',
+            'conso_mensuelle_kwh', 'tranche_onee', 'raccordement',
+            'regularisation_8221', 'type_installation',
+            'pompe_actuelle_cv', 'pompe_hmt_m', 'pompe_debit_m3h',
+            'type_toiture', 'surface_toiture_m2', 'orientation',
+            'inclinaison_deg', 'ombrage', 'ombrage_notes',
+            'gps_lat', 'gps_lng',
+            'date_creation', 'date_modification',
+        ]
+        read_only_fields = ['date_creation', 'date_modification']
+
+
+# LB48 — Vues enregistrées par compte
+class SavedViewSerializer(UniciteEn409Mixin, _CompanyScopedRelationsMixin,
+                          ChampsStrictsMixin, serializers.ModelSerializer):
+    """LB48 — vue enregistrée personnelle (filtres + disposition d'une page).
+
+    ``company`` n'est PAS exposé : toujours posé côté serveur
+    (``SavedViewViewSet.perform_create`` — jamais lu du corps de requête),
+    comme ``MessageTemplateSerializer``. ``user`` est un ``HiddenField``
+    (jamais lisible/écrivable par le client — ``write_only`` implicite) posé
+    depuis l'utilisateur courant : nécessaire pour que le validateur
+    d'unicité auto-généré par DRF sur la contrainte ``(user, page, name)``
+    s'active (DRF n'ajoute le ``UniqueTogetherValidator`` que si TOUS les
+    champs de la contrainte sont représentés dans le serializer — sans ce
+    champ cachée, un doublon lèverait une ``IntegrityError`` (500) au lieu
+    d'un 400 propre).
+    """
+    # Champ caché : rien à borner, l'utilisateur courant est le seul possible.
+    scoped_relations = ('user',)
+    user = serializers.HiddenField(default=serializers.CurrentUserDefault())
+    # Nocturne 24/10 : un NUL dans le JSON libre est retiré (jsonb le refuse :
+    # 500) ; ``ObjetJSON`` publie ``type: object``.
+    payload = ObjetJSON(required=False)
+
+    class Meta:
+        model = SavedView
+        fields = ['id', 'page', 'name', 'rank', 'payload', 'created_at', 'user']
+        read_only_fields = ['created_at']
