@@ -255,3 +255,10 @@
 
 /* Dans le bloc, le bouton est toujours montré, à sa place dans la ligne. */
 .lw-fil__epingle .lw-fil__epingler { position: static; flex: none; opacity: 1; color: var(--surveiller-texte); }
+
+/* L5F-224 — le texte suit son propre sens : un texte arabe s'aligne à droite, un paragraphe après l'autre. */
+.lw-fil__texte {
+  text-align: start;
+  unicode-bidi: plaintext;
+  white-space: pre-wrap;
+}

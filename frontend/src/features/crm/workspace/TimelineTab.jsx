@@ -52,6 +52,21 @@ const LIBELLES_DEVIS = {
   devis_engagement: 'Engagement proposition',
 }
 
+// L5F-224 — dans un texte écrit de droite à gauche, les groupes d'un numéro (« 06 00 11 22 33 ») seraient remis dans
+// l'autre ordre : chaque nombre est isolé de gauche à droite. Un texte sans lettre arabe ni hébraïque reste tel quel.
+const DROITE_A_GAUCHE = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/
+const NOMBRE = /(\+?\d(?:[\d .\u00a0/-]*\d)?)/
+
+function nombresIsoles(texte) {
+  if (!DROITE_A_GAUCHE.test(texte ?? '')) return texte
+  return texte.split(NOMBRE).map((morceau, i) => (
+    i % 2 ? <span key={i} dir="ltr">{morceau}</span> : morceau
+  ))
+}
+
+// Le même texte posé au milieu d'un titre français : isolé, avec son propre sens.
+const dansLaLigne = (texte) => (DROITE_A_GAUCHE.test(texte ?? '') ? <bdi>{nombresIsoles(texte)}</bdi> : texte)
+
 function PieceJointe({ a }) {
   if (!a.attachment_url) return null
   return (
@@ -64,7 +79,7 @@ function PieceJointe({ a }) {
 // Titre et détail d'une entrée. `note` : le titre est le texte d'une note (bulle).
 function lireEntree(a) {
   const resultat = OUTCOME_LABELS[a.outcome]
-  const avec = (mot) => (a.body ? `${mot} : ${a.body}` : mot)
+  const avec = (mot) => (a.body ? <>{mot} : {dansLaLigne(a.body)}</> : mot)
   switch (a.kind) {
     case 'note':
       if (parseMarketingTouch(a.body)) {
@@ -72,13 +87,13 @@ function lireEntree(a) {
           titre: <><Megaphone size={14} strokeWidth={1.8} aria-hidden="true" /> <strong>Marketing&nbsp;:</strong> {a.body}</>,
         }
       }
-      return { titre: a.body, note: true, detail: ['Note'] }
+      return { titre: nombresIsoles(a.body), note: true, detail: ['Note'] }
     case 'appel': {
       const canal = canalDeEntree(a)
       const mot = { 'appel-repondu': 'Appel répondu', 'appel-sans-reponse': 'Appel sans réponse' }[canal] ?? 'Appel'
       return { titre: avec(mot), detail: ['joint', 'non_joint'].includes(a.outcome) ? [] : [resultat] }
     }
-    case 'whatsapp': return { titre: a.body || 'Message WhatsApp', detail: ['WhatsApp', resultat] }
+    case 'whatsapp': return { titre: dansLaLigne(a.body) || 'Message WhatsApp', detail: ['WhatsApp', resultat] }
     case 'email': return { titre: avec('E-mail'), detail: [resultat] }
     case 'creation': return { titre: a.body || 'Lead créé' }
     case 'modification':
@@ -126,7 +141,9 @@ function EnHaut({ entrees, fuseau, onTogglePin }) {
             <Pin size={14} strokeWidth={1.8} aria-hidden="true" />
             <div>
               <strong>{nom} · {dateEnColonne(a.created_at, fuseau).court}</strong>
-              <div>{a.body || a.attachment_filename || lireEntree(a).titre}</div>
+              <div className="lw-fil__texte" dir="auto">
+                {nombresIsoles(a.body) || a.attachment_filename || lireEntree(a).titre}
+              </div>
             </div>
             {a.pinned && <BoutonEpingle a={a} onTogglePin={onTogglePin} />}
           </div>
@@ -149,7 +166,12 @@ function Entree({ a, date, onTogglePin }) {
       </div>
       <RondCanal canal={canalDeEntree(a)} />
       <div className="lw-fil__corps">
-        <div className={`lw-fil__titre${note ? ' lw-fil__dit' : ''}`}>{titre}</div>
+        <div
+          className={`lw-fil__titre${note ? ' lw-fil__dit lw-fil__texte' : ''}`}
+          dir={note ? 'auto' : undefined}
+        >
+          {titre}
+        </div>
         <div className="lw-fil__detail">
           {morceaux.map((m) => <Fragment key={m}>{m} · </Fragment>)}
           {a.user_nom ? <>par <bdi>{a.user_nom}</bdi></> : 'automatique'}
