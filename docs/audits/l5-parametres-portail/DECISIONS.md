@@ -22,6 +22,8 @@
 | D-PP-16 | Notifications | Qui d'autre que le Directeur reçoit « stock bas » ? | **Ceux qui tiennent le stock** (rôle stock), dans leur cloche ; le Directeur le garde dans le résumé de 7 h 30. |
 | D-PP-17 | Notifications | « Concurrent suspect » et « appareil partagé » : résumé ou tout de suite ? | **Tout de suite** au Directeur. |
 | D-PP-18 | Notifications / Rôles | Une page pour voir et fermer ses propres séances ? | **Oui, « Mes appareils »** dans le menu du compte ; l'alerte « nouvel appareil » y mène. |
+| D-PP-19 | Documents | Un système de fichiers ou deux ? | **Une vue commune** : chaque fiche montre ses fichiers des deux endroits dans une seule liste ; rien n'est déplacé. |
+| D-PP-20 | Documents | Qui ajoute et qui partage depuis le terrain ? | **Tout rôle qui voit la fiche ajoute ; les responsables et le Directeur partagent** avec le client. |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT
