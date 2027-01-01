@@ -26,14 +26,16 @@ import {
   formatDateFR,
 } from '../../pages/sav/ticketsLogique'
 import { SectionRepliee } from './SectionRepliee'
+import { MessagesARetrouver } from './MessageClient'
 
 /** WR11/FG81+FG86 — SLA première réponse et suivi client. */
 export function SectionSuiviClient({
-  current, setCurrent, loadHistorique, onSaved,
+  current, setCurrent, loadHistorique, onSaved, proposer, peutGerer,
 }) {
   return (
     <SectionRepliee icon={Clock} title="Suivi client & SLA"
                     resume={current.en_attente_client ? 'en attente client' : null}>
+      {peutGerer && <MessagesARetrouver ticket={current} proposer={proposer} />}
       <TicketSuiviClientPanel
         ticket={current}
         onUpdated={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}

@@ -706,7 +706,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
       <SectionSuiviClient
         current={current} setCurrent={setCurrent} loadHistorique={loadHistorique}
-        onSaved={onSaved}
+        onSaved={onSaved} proposer={proposer} peutGerer={peutGerer}
       />
 
       {/* ── WR11/FG82 — checklist de visite de maintenance ── */}

@@ -223,7 +223,7 @@ export default function WarrantyClaimsPage() {
       accessor: (r) => formatDateFR(r.date_resolution),
     },
     {
-      id: 'actions', header: '', width: 210, sortable: false, searchable: false, hideable: false,
+      id: 'actions', header: '', width: 210, pinned: 'right', sortable: false, searchable: false, hideable: false,
       cell: (_v, row) => (edit?.id === row.id ? (
         <span className="flex items-center gap-1.5">
           <Button variant="outline" size="sm" onClick={saveEdit}><Check /> Enregistrer</Button>

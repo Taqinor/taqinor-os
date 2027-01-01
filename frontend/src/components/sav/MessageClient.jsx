@@ -1,13 +1,14 @@
 // D1 / D18 — brouillon WhatsApp proposé après un geste sur un ticket. Le texte
 // vient des réglages de la société (servi par le serveur) ; rien ne part seul :
 // un clic humain ouvre WhatsApp, puis la trace « ouvert » est notée.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import savApi from '../../api/savApi'
 import { Button } from '../../ui'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/Dialog'
 import { toast } from '../../ui/confirm'
 import { frErrRapide } from '../../lib/frErr'
 import { formatDateFR } from '../../pages/sav/ticketsLogique'
+import { TICKET_OPEN_STATUSES } from '../../features/sav/ticketStatuses'
 
 const LIBELLES = {
   recue: 'demande reçue',
@@ -166,4 +167,31 @@ export function FileMessages({ messages, setMessages, onEnvoye }) {
   }
   if (messages.length === 0) return null
   return <ListeMessages messages={messages} onOuvrir={setChoisi} onFermer={() => setMessages([])} />
+}
+
+// Message retenu la nuit, ou fermé sans envoyer : il se reprend depuis la fiche.
+// Le serveur tranche ; rien ne s'affiche sans texte réglé ni une fois ouvert.
+export function MessagesARetrouver({ ticket, proposer }) {
+  const { id, reference, statut, annule, date_tournee: jour } = ticket
+  const messages = useMemo(() => {
+    const aVenir = jour && jour >= new Date().toLocaleDateString('en-CA')
+    if (annule) return aVenir ? [{ id, reference, cas: 'rdv_annule', ancienne: jour }] : []
+    return [
+      statut === 'nouveau' && { id, reference, cas: 'recue' },
+      aVenir && TICKET_OPEN_STATUSES.includes(statut)
+        && { id, reference, cas: 'rdv_pose', nouvelle: jour },
+    ].filter(Boolean)
+  }, [id, reference, statut, annule, jour])
+  const lignes = useBrouillons(messages).filter((l) => l.texte)
+  if (lignes.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-2">
+      {lignes.map(({ message: m }) => (
+        <Button key={cleDe(m)} type="button" variant="outline" size="sm" className={BOUTON}
+                onClick={() => proposer(m)}>
+          Message « {LIBELLES[m.cas]} »
+        </Button>
+      ))}
+    </div>
+  )
 }

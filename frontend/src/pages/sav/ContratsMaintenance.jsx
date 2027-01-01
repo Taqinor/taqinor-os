@@ -918,7 +918,7 @@ export function Component() {
               ? 'Aucun contrat n’a de visite due pour le moment.'
               : vue === 'renouveler'
                 ? 'Aucun contrat n’atteint sa date de renouvellement.'
-                : 'Ajoutez un contrat de maintenance ci-dessus pour planifier les visites préventives.'}
+                : !peutEcrire ? 'Aucun contrat de maintenance enregistré.' : 'Ajoutez un contrat de maintenance ci-dessus pour planifier les visites préventives.'}
           />
         ) : (
           <DataTable codeExport="sav_export"

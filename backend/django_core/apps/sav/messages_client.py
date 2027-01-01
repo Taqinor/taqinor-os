@@ -190,7 +190,11 @@ def brouillon(ticket, cas, *, ancienne=None, request=None):
     if _traces(ticket, _marque(ticket, cas, ancienne)).exists():
         return _refus('deja_envoye')
     if not fenetre_notifications(ticket.company, timezone.now()).ouverte:
-        return _refus('nuit')
+        # Rendez-vous retiré : la date n'est plus sur le ticket, rien à reprendre.
+        perdu = cas == 'rdv_annule' and not ticket.annule
+        return _refus('nuit', RAISONS['nuit'] + (
+            ' Prévenez le client autrement.' if perdu
+            else ' Il se reprend plus tard dans « Suivi client ».'))
     valeurs = _valeurs(ticket, cas, ancienne, gabarit, request)
     manquantes = [v for v in _VARIABLE.findall(gabarit) if not valeurs.get(v)]
     if manquantes:
