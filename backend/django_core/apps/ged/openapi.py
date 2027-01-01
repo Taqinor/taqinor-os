@@ -342,9 +342,24 @@ ANALYTIQUE = S('AnalytiqueGed', {
     'approbations': s.DictField(),
     'signatures': s.DictField(),
 })
+_PUBLIC_DE_QUI = {
+    'societe': s.CharField(),
+    'telephone': s.CharField(allow_blank=True),
+    'envoye_par': s.CharField(allow_blank=True),
+    'expires_at': s.DateTimeField(allow_null=True),
+}
 PUBLIC_DEPOT_INFO = S('DepotPublicInfo', {
+    **_PUBLIC_DE_QUI,
     'message': s.CharField(allow_blank=True),
     'quota_fichiers_restant': s.IntegerField(allow_null=True),
+    'formats': s.ListField(child=s.CharField()),
+    'taille_max_octets': s.IntegerField(),
+})
+PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
+    **_PUBLIC_DE_QUI,
+    'mot_de_passe_requis': s.BooleanField(),
+    'document_nom': s.CharField(allow_blank=True),
+    'mime': s.CharField(allow_blank=True),
 })
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),

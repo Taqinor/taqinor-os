@@ -15,13 +15,17 @@ import api from '../api/axios'
 import { FileUpload } from '../ui/FileUpload'
 import { formatFileSize, compressImage } from '../ui/file-utils'
 import { formatDate } from '../lib/format'
-import { useConfirmDialog } from '../ui/confirm'
+import { toast, useConfirmDialog } from '../ui/confirm'
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
 const MAX_SIZE = 10 * 1024 * 1024 // 10 Mo
 // L867 — contraintes affichées AVANT tout upload (en plus de la validation
 // client-side du dropzone), pour qu'on les connaisse sans déclencher un rejet.
 const CONSTRAINTS = 'PDF/PNG/JPEG/WebP — 10 Mo max'
+
+// DT-08 — fiches dont une pièce retirée va à la corbeille (serveur :
+// `records/corbeille_pieces.py::FICHES`) ; ailleurs, la suppression est définitive.
+const AVEC_CORBEILLE = ['crm.lead', 'crm.client']
 
 const isImage = (mime) => typeof mime === 'string' && mime.startsWith('image/')
 
@@ -104,8 +108,22 @@ export default function AttachmentsPanel({ model, id, onChange }) {
 
   const remove = async (att) => {
     // AERR68 — boîte maison qui nomme le fichier.
-    if (!(await confirmDelete({ title: 'Supprimer cette pièce jointe ?', description: `${att.filename} sera supprimé.` }))) return
-    try { await recordsApi.deleteAttachment(att.id); load(); onChange?.() } catch { /* */ }
+    const corbeille = AVEC_CORBEILLE.includes(model)
+    const suite = corbeille ? ' et restera 30 jours dans la corbeille' : ''
+    if (!(await confirmDelete({ title: 'Supprimer cette pièce jointe ?', description: `${att.filename} sera supprimé${suite}.` }))) return
+    try { await recordsApi.deleteAttachment(att.id); load(); onChange?.() } catch { return }
+    if (corbeille) {
+      toast.success(`« ${att.filename} » est dans la corbeille.`, {
+        duration: 10000, action: { label: 'Annuler', onClick: () => remettre(att) },
+      })
+    }
+  }
+
+  const remettre = async (att) => {
+    // Un refus du serveur est déjà annoncé par l'intercepteur axios (AERR55).
+    try { await recordsApi.restaurerAttachment(att.id) } catch { return }
+    toast.success('Pièce jointe remise sur la fiche.')
+    load(); onChange?.()
   }
 
   return (

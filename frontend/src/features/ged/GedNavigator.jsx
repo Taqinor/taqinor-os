@@ -10,13 +10,11 @@
 // scopées société côté serveur (jamais lues du corps de requête) ; les
 // permissions (responsable/admin) sont appliquées côté backend — un refus 403 se
 // traduit par un toast d'erreur, comme partout dans l'ERP.
-import { useEffect, useMemo, useState } from 'react'
-import { useSelector } from 'react-redux'
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react'
 import {
   Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
-  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Eye, Lock, LockOpen,
-  Trash2, Info, Link2, EyeOff, X, Download, History, RotateCcw, Tag as TagIcon,
-  FileUp, MoreVertical, ScanText, ShieldAlert, ShieldOff, Workflow, AppWindow,
+  RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Lock, Trash2, Link2,
+  EyeOff, X, Download, History, RotateCcw, Tag as TagIcon, FileUp,
   MessageCircleQuestion,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
@@ -30,25 +28,22 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
   DialogFooter, DialogClose, Input, Textarea, FileUpload, toast,
-  DropdownMenuItem,
   CarteContenu,
 } from '../../ui'
 import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
 import GedSearch from './GedSearch.jsx'
 import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
-import MenuActionsLigne from '../../ui/MenuActionsLigne'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import ExternalLink from '../../ui/ExternalLink'
-import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
-
-// ADRG23/ADRG89 — un geste n'est offert qu'avec le code que sa route exige
-// (`HasPermissionOrLegacy` : un compte hérité sans rôle fin suit son palier).
-function useDroitGed(code) {
-  const droit = useHasPermission(code)
-  const palier = useHasRole(['admin', 'responsable'])
-  const roleNom = useSelector((s) => s.auth.role_nom)
-  return droit || (palier && !roleNom)
-}
+import { useDroitGed } from './droits'
+import { annoncerCorbeille } from './annulerCorbeille'
+import DepotLienDialog from './DepotLienDialog'
+import EtatErreur from './EtatErreur'
+import LierDialog from './LierDialog'
+import LigneDocument, { EnteteDocuments, LISTE_ETROITE } from './LigneDocument'
+import useDocumentCible from './useDocumentCible'
+import PartageDialog from './PartageDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -83,6 +78,7 @@ export default function GedNavigator() {
   const [loadingTree, setLoadingTree] = useState(true)
   const [loadingDocs, setLoadingDocs] = useState(false)
   const [error, setError] = useState(null)
+  const [docsErreur, setDocsErreur] = useState(null)
 
   // ── État des dialogues d'écriture (U14) ──
   const [cabinetDlg, setCabinetDlg] = useState(false)
@@ -93,22 +89,10 @@ export default function GedNavigator() {
   // WIR70 — panneau « Détails » (timeline + ACL) d'un document.
   const [insightsDoc, setInsightsDoc] = useState(null)
 
-  // WIR70 — crée un lien de dépôt public pour le dossier sélectionné et copie
-  // l'URL publique (la page PublicDepotPage fonctionne déjà côté public).
-  const createDepotLink = async () => {
-    if (!selected) return
-    try {
-      const r = await gedApi.createDepotPublic({ folder: selected.id })
-      const token = r.data?.token
-      const url = token ? `${window.location.origin}/ged/depot/${token}` : null
-      if (url && navigator.clipboard) {
-        try { await navigator.clipboard.writeText(url) } catch { console.warn('GedNavigator (createDepotLink) : best-effort') }
-      }
-      toast.success(url ? `Lien de dépôt créé et copié : ${url}` : 'Lien de dépôt créé.')
-    } catch (e) {
-      toast.error(e?.response?.data?.detail ?? 'Création du lien impossible.')
-    }
-  }
+  // DT-03 — fenêtre « lien de dépôt » du dossier sélectionné.
+  const [depotDlg, setDepotDlg] = useState(false)
+  const [partageDoc, setPartageDoc] = useState(null)
+  const [lierDoc, setLierDoc] = useState(null)
   // XGED14 — multi-sélection de documents pour les opérations en lot.
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [bulkBusy, setBulkBusy] = useState(false)
@@ -137,7 +121,7 @@ export default function GedNavigator() {
         setError(null)
         return list
       })
-      .catch(() => { setError('Impossible de charger la GED. Réessayez.'); setLoadingTree(false) })
+      .catch((err) => { setError(err); setLoadingTree(false) })
   }
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-mount loading state (D-ENF22)
@@ -145,12 +129,15 @@ export default function GedNavigator() {
   }, [])
 
   // ── Chargement des dossiers du cabinet courant ──
+  // Une réponse en retard d'une autre armoire ne remplace pas celle affichée.
+  const armoireLue = useRef(null)
   const loadFolders = (cid) => {
     if (!cid) return
+    armoireLue.current = cid
     setLoadingTree(true)
     toutesLesPages(gedApi.getDossiers, { cabinet: cid })
-      .then((list) => { setFolders(list); setError(null) })
-      .catch(() => setError('Impossible de charger les dossiers. Réessayez.'))
+      .then((list) => { if (armoireLue.current === cid) { setFolders(list); setError(null) } })
+      .catch(setError)
       .finally(() => setLoadingTree(false))
   }
   useEffect(() => {
@@ -169,22 +156,30 @@ export default function GedNavigator() {
   }
 
   // ── Chargement des documents du dossier sélectionné ──
-  const reloadDocuments = () => {
-    if (!selected) return
-    setLoadingDocs(true)
-    toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => setDocuments(list))
-      .catch(() => setDocuments([]))
-      .finally(() => setLoadingDocs(false))
+  // Relit le dossier AFFICHÉ (DT-05 : pas celui d'où un document est parti).
+  const reloadDocuments = () => setSelected((s) => (s ? { ...s } : s))
+  // DT-21 — « Actualiser » et « Réessayer » relisent tout, armoires comprises.
+  const recharger = () => {
+    loadCabinets().then((list) => { if (list?.length && cabinetId != null) loadFolders(cabinetId) })
+    reloadDocuments()
   }
+  useDocumentCible({
+    ouvrirDossier: useCallback((dossier, parents) => {
+      setCabinetId(dossier.cabinet)
+      setExpanded(new Set(parents))
+      setDocuments([])
+      setSelected(dossier)
+    }, []),
+    ouvrirApercu: setPreviewDoc,
+  })
   useEffect(() => {
     if (!selected) return
     let alive = true
     // eslint-disable-next-line react-hooks/set-state-in-effect -- load-on-select loading state (D-ENF22)
     setLoadingDocs(true)
     toutesLesPages(gedApi.getDocuments, { folder: selected.id })
-      .then((list) => { if (alive) setDocuments(list) })
-      .catch(() => { if (alive) setDocuments([]) })
+      .then((list) => { if (alive) { setDocuments(list); setDocsErreur(null) } })
+      .catch((err) => { if (alive) setDocsErreur(err) })
       .finally(() => { if (alive) setLoadingDocs(false) })
     return () => { alive = false }
   }, [selected])
@@ -197,7 +192,7 @@ export default function GedNavigator() {
   })
 
   const selectFolder = (node) => {
-    if (selected?.id !== node.id) { setDocuments([]); setSelectedIds(new Set()) }
+    if (selected?.id !== node.id) { setDocuments([]); setDocsErreur(null); setSelectedIds(new Set()) }
     setSelected(node)
     if (node.hasChildren) toggle(node.id)
   }
@@ -224,11 +219,9 @@ export default function GedNavigator() {
         documents: [...selectedIds], operation: 'corbeille',
       })
       const erreurs = res?.data?.erreurs || []
-      if (erreurs.length) {
-        toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
-      } else {
-        toast.success(`${selectedIds.size} document(s) mis en corbeille.`)
-      }
+      if (erreurs.length) toast.error(`${erreurs.length} document(s) non traité(s) (protégés).`)
+      const mis = [...selectedIds].filter((id) => !erreurs.some((e) => e.document === id))
+      if (mis.length) annoncerCorbeille(mis, `${mis.length} document(s) mis en corbeille.`, reloadDocuments)
       setSelectedIds(new Set())
       reloadDocuments()
     } catch (err) {
@@ -274,21 +267,21 @@ export default function GedNavigator() {
   const checkOut = async (d) => {
     try {
       await gedApi.checkOutDocument(d.id)
-      toast.success('Document extrait (verrouillé).')
+      toast.success('Document réservé : vous seul pouvez le remplacer.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Extraction impossible.') }
+    } catch (err) { toastSiMuet(err, 'Réservation impossible.') }
   }
   const checkIn = async (d) => {
     try {
       await gedApi.checkInDocument(d.id)
-      toast.success('Document archivé (verrou levé).')
+      toast.success('Document libéré.')
       reloadDocuments()
-    } catch (err) { toastSiMuet(err, 'Archivage impossible.') }
+    } catch (err) { toastSiMuet(err, 'Libération impossible.') }
   }
   const mettreEnCorbeille = async (d) => {
     try {
       await gedApi.mettreEnCorbeille(d.id)
-      toast.success('Document mis en corbeille.')
+      annoncerCorbeille([d.id], `« ${d.nom} » est dans la corbeille.`, reloadDocuments)
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Mise en corbeille impossible.') }
   }
@@ -321,10 +314,10 @@ export default function GedNavigator() {
     try {
       if (d.est_verrouille_avertissement) {
         await gedApi.deverrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) levé.')
+        toast.success('Avertissement retiré.')
       } else {
         await gedApi.verrouillerDocument(d.id)
-        toast.success('Verrou (avertissement) posé.')
+        toast.success('Avertissement affiché à tous.')
       }
       reloadDocuments()
     } catch (err) { toastSiMuet(err, 'Opération impossible.') }
@@ -354,7 +347,17 @@ export default function GedNavigator() {
   // réellement été faite (réponse `ocr_enabled` du serveur).
   const [ocrActif, setOcrActif] = useState(false)
 
+  const gestes = {
+    partager: setPartageDoc, lier: setLierDoc, apercu: setPreviewDoc, details: setInsightsDoc,
+    modifier: setModifierDoc, nouvelleVersion: setNouvelleVersionDoc, office: officeOuvrirAction,
+    ocr: ocrPieceAction, cycleVie: setCycleVieDoc, reserver: checkOut, liberer: checkIn,
+    prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
+  }
+
+  const etroit = useIsMobile(LISTE_ETROITE)
   const hasCabinet = cabinetId != null
+  // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
+  const peutRanger = peutGerer && cabinets.find((c) => c.id === cabinetId)?.dossiers_modifiables !== false
 
   return (
     <div className="page">
@@ -380,7 +383,7 @@ export default function GedNavigator() {
         {peutGerer && <Button variant="secondary" onClick={() => setCabinetDlg(true)}>
           <Plus className="size-4" aria-hidden="true" /> Nouvelle armoire
         </Button>}
-        <Button variant="secondary" onClick={() => loadFolders(cabinetId)} disabled={!hasCabinet}>
+        <Button variant="secondary" onClick={recharger}>
           <RefreshCw className="size-4" aria-hidden="true" /> Actualiser
         </Button>
           </>
@@ -389,8 +392,8 @@ export default function GedNavigator() {
 
       {/* GED13 — Filtres & recherche avancée (plein-texte/sémantique + tags).
           ZGED7/13 — favoris/récents ouvrent l'aperçu inline GED14. */}
-      <div className="mb-4 flex items-start gap-2">
-        <div className="flex-1">
+      <div className="mb-4 flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-80">
           <GedSearch onOpenDocument={setPreviewDoc} ocrActif={ocrActif} />
         </div>
         {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments
@@ -401,8 +404,7 @@ export default function GedNavigator() {
       </div>
 
       {error ? (
-        <EmptyState title="Erreur" description={error}
-          action={<Button onClick={() => loadFolders(cabinetId)}>Réessayer</Button>} />
+        <EtatErreur erreur={error} onReessayer={recharger} />
       ) : loadingTree ? (
         <div className="flex flex-col gap-2">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
@@ -417,14 +419,14 @@ export default function GedNavigator() {
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-[minmax(240px,360px)_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(240px,360px)_minmax(0,1fr)]">
           {/* ── Arborescence des dossiers ── */}
           <CarteContenu contenu="p-2">
             <div className="mb-2 flex items-center gap-1 px-1">
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {total} dossier{total > 1 ? 's' : ''}
               </span>
-              {peutGerer && <Button size="sm" variant="ghost" className="ml-auto"
+              {peutRanger && <Button size="sm" variant="ghost" className="ml-auto"
                 onClick={() => setFolderDlg({ mode: 'create' })}
                 disabled={!hasCabinet}>
                 <FolderPlus className="size-4" aria-hidden="true" /> Dossier
@@ -436,7 +438,7 @@ export default function GedNavigator() {
                 <p className="text-sm text-muted-foreground">
                   Aucun dossier dans cette armoire.
                 </p>
-                {peutGerer && <Button size="sm" variant="secondary" className="mt-2"
+                {peutRanger && <Button size="sm" variant="secondary" className="mt-2"
                   onClick={() => setFolderDlg({ mode: 'create' })}>
                   <FolderPlus className="size-4" aria-hidden="true" /> Créer un dossier
                 </Button>}
@@ -485,22 +487,22 @@ export default function GedNavigator() {
                   <FolderOpen className="size-4 text-primary" aria-hidden="true" />
                   <span className="text-sm font-medium">{selected.nom}</span>
                   {/* ADOC30 — total réel (toutes les pages chargées). */}
-                  {!loadingDocs && (
+                  {!loadingDocs && !docsErreur && (
                     <span className="text-xs text-muted-foreground">
                       {documents.length} document{documents.length > 1 ? 's' : ''}
                     </span>
                   )}
-                  {peutGerer && <div className="ml-auto flex items-center gap-1">
-                    <Button size="sm" variant="ghost"
+                  {peutGerer && <div className="ml-auto flex flex-wrap items-center gap-1">
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'rename', folder: selected })}>
                       <Pencil className="size-4" aria-hidden="true" /> Renommer
-                    </Button>
-                    <Button size="sm" variant="ghost"
+                    </Button>}
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'move', folder: selected })}>
                       <MoveRight className="size-4" aria-hidden="true" /> Déplacer
-                    </Button>
+                    </Button>}
                     {/* WIR70 — lien de dépôt public tokenisé pour ce dossier. */}
-                    <Button size="sm" variant="ghost" onClick={createDepotLink}>
+                    <Button size="sm" variant="ghost" onClick={() => setDepotDlg(true)}>
                       <Link2 className="size-4" aria-hidden="true" /> Lien de dépôt
                     </Button>
                     {/* GED32/WIR249 — import en masse depuis un CSV de métadonnées. */}
@@ -519,7 +521,7 @@ export default function GedNavigator() {
                     <span className="text-sm font-medium">
                       {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
                     </span>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
                         Désélectionner
                       </Button>
@@ -556,6 +558,8 @@ export default function GedNavigator() {
                   <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Chargement des documents…
                   </div>
+                ) : docsErreur ? (
+                  <EtatErreur erreur={docsErreur} onReessayer={reloadDocuments} />
                 ) : documents.length === 0 ? (
                   // U14 — état vide du dossier : CTA pour téléverser le premier document.
                   <EmptyState icon={Inbox}
@@ -581,120 +585,12 @@ export default function GedNavigator() {
                     tableRole="table"
                     aria-label="Documents du dossier"
                     renderHeaderRow={() => (
-                      <>
-                        <th scope="col" className="w-8">
-                          {/* XGED14 — tout sélectionner. */}
-                          <input type="checkbox"
-                            aria-label="Tout sélectionner"
-                            checked={selectedIds.size === documents.length && documents.length > 0}
-                            onChange={toggleSelectAll} />
-                        </th>
-                        <th scope="col">Document</th>
-                        <th scope="col" className="m-hide">Versions</th>
-                        <th scope="col" className="m-hide">Créé par</th>
-                        <th scope="col">Mis à jour</th>
-                        <th scope="col" aria-label="Actions" />
-                      </>
+                      <EnteteDocuments etroit={etroit} onToutCocher={toggleSelectAll}
+                        toutCoche={selectedIds.size === documents.length && documents.length > 0} />
                     )}
                     renderRow={(d) => (
-                      <tr key={d.id}>
-                        <td data-label="" className="w-8">
-                          <input type="checkbox"
-                            aria-label={`Sélectionner ${d.nom}`}
-                            checked={selectedIds.has(d.id)}
-                            onChange={() => toggleSelect(d.id)} />
-                        </td>
-                        <td data-label="Document" className="font-medium">
-                          {/* GED14 — clic sur le nom → aperçu du document. */}
-                          <button type="button"
-                            className="flex items-center gap-1.5 text-left hover:underline"
-                            onClick={() => setPreviewDoc(d)}>
-                            <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            {d.nom}
-                          </button>
-                        </td>
-                        <td data-label="Versions" className="m-hide">
-                          {d.version_count ?? 0}
-                          {d.derniere_version ? ` (v${d.derniere_version})` : ''}
-                        </td>
-                        <td data-label="Créé par" className="m-hide">
-                          {d.created_by_nom || '—'}
-                          {d.is_locked && (
-                            <Badge tone="warning" className="ml-1.5 inline-flex items-center gap-0.5">
-                              <Lock className="size-3" aria-hidden="true" />
-                              {d.locked_by_nom ? d.locked_by_nom : 'extrait'}
-                            </Badge>
-                          )}
-                        </td>
-                        <td data-label="Mis à jour">{formatDate(d.updated_at)}</td>
-                        <td data-label="Actions" className="text-right">
-                          <div className="flex items-center justify-end gap-0.5">
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Aperçu de ${d.nom}`}
-                              onClick={() => setPreviewDoc(d)}>
-                              <Eye className="size-4" aria-hidden="true" /> Aperçu
-                            </Button>
-                            {/* WIR70 — timeline + « qui voit ce document et pourquoi ». */}
-                            <Button size="sm" variant="ghost"
-                              aria-label={`Détails de ${d.nom}`}
-                              onClick={() => setInsightsDoc(d)}>
-                              <Info className="size-4" aria-hidden="true" /> Détails
-                            </Button>
-                            {d.is_locked ? (
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Archiver ${d.nom}`}
-                                onClick={() => checkIn(d)}>
-                                <LockOpen className="size-4" aria-hidden="true" /> Archiver
-                              </Button>
-                            ) : peutGerer && (
-                              // ADRG75 — extraire exige `ged_gerer` (D-ADRG-7).
-                              <Button size="sm" variant="ghost"
-                                aria-label={`Extraire ${d.nom}`}
-                                onClick={() => checkOut(d)}>
-                                <Lock className="size-4" aria-hidden="true" /> Extraire
-                              </Button>
-                            )}
-                            {peutGerer && <Button size="sm" variant="ghost"
-                              aria-label={`Mettre ${d.nom} en corbeille`}
-                              onClick={() => mettreEnCorbeille(d)}>
-                              <Trash2 className="size-4" aria-hidden="true" />
-                            </Button>}
-                            {/* GED33/ZGED9/GED17/XGED30/WIR249 — actions secondaires
-                                regroupées (OCR pièce, verrou d'avertissement, cycle de
-                                vie, éditeur Office) : la ligne reste lisible. */}
-                            <MenuActionsLigne declencheur={
-                                <Button size="sm" variant="ghost"
-                                  aria-label={`Plus d'actions pour ${d.nom}`}>
-                                  <MoreVertical className="size-4" aria-hidden="true" />
-                                </Button>
-                            }>
-                                {peutGerer && <>
-                                  <DropdownMenuItem onSelect={() => setModifierDoc(d)}>
-                                    <Pencil /> Modifier…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => setNouvelleVersionDoc(d)}>
-                                    <FileUp /> Nouvelle version…
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem onSelect={() => ocrPieceAction(d)}>
-                                    <ScanText /> Extraire l'OCR
-                                  </DropdownMenuItem>
-                                </>}
-                                {/* ADRG75 — poser le verrou exige `ged_gerer` ; le lever reste ouvert. */}
-                                {(peutGerer || d.est_verrouille_avertissement) && (
-                                <DropdownMenuItem onSelect={() => toggleVerrouAvertissement(d)}>
-                                  {d.est_verrouille_avertissement ? <ShieldOff /> : <ShieldAlert />}
-                                  {d.est_verrouille_avertissement ? 'Lever le verrou (avertissement)' : 'Verrouiller (avertissement)'}
-                                </DropdownMenuItem>)}
-                                {peutGerer && <DropdownMenuItem onSelect={() => setCycleVieDoc(d)}>
-                                  <Workflow /> Cycle de vie…
-                                </DropdownMenuItem>}
-                                {peutGerer && <DropdownMenuItem onSelect={() => officeOuvrirAction(d)}>
-                                  <AppWindow /> Ouvrir dans l'éditeur (Office)
-                                </DropdownMenuItem>}
-                            </MenuActionsLigne>
-                          </div>
-                        </td>
-                      </tr>
+                      <LigneDocument key={d.id} doc={d} etroit={etroit} gestes={gestes} peutGerer={peutGerer}
+                        coche={selectedIds.has(d.id)} onCocher={toggleSelect} />
                     )}
                   />
                 )}
@@ -738,6 +634,9 @@ export default function GedNavigator() {
           onDone={() => { setImportMasseDlg(false); reloadDocuments() }}
         />
       )}
+      {partageDoc && <PartageDialog document={partageDoc} onClose={() => setPartageDoc(null)} />}
+      {lierDoc && <LierDialog document={lierDoc} onClose={() => setLierDoc(null)} />}
+      {depotDlg && selected && <DepotLienDialog folder={selected} onClose={() => setDepotDlg(false)} />}
       {/* FG352/XKB20/WIR249 — assistant documentaire (DocQA, GED+KB). */}
       {docQaOpen && <DocQaDialog onClose={() => setDocQaOpen(false)} />}
       {/* WIR70 — panneau Détails (timeline + rapport ACL + favori). */}
@@ -927,9 +826,9 @@ function DocumentPreviewDialog({ document: doc, onClose, onCaviarde }) {
 
   return (
     <Dialog open={!!doc} onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl grid-cols-[minmax(0,1fr)]">
         <DialogHeader>
-          <DialogTitle className="truncate">{doc?.nom || 'Aperçu'}</DialogTitle>
+          <DialogTitle className="[overflow-wrap:anywhere]">{doc?.nom || 'Aperçu'}</DialogTitle>
         </DialogHeader>
         {loading ? (
           <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
