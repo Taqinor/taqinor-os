@@ -191,7 +191,7 @@ export function chargeFicheTicket(fields, current) {
 }
 
 // YDOCF1 — `statut` ne se PATCHe pas : chaque cible a son action gardée côté serveur
-// (méthode de `savApi`). XSAV11 — « nouveau » est une réouverture gardée.
+// (nom de la méthode du client SAV). XSAV11 — « nouveau » est une réouverture gardée.
 export const ACTION_DU_STATUT = {
   nouveau: 'reouvrirTicket',
   planifie: 'planifierTicket',
