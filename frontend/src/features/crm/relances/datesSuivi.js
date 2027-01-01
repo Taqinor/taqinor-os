@@ -77,7 +77,7 @@ export function jourTitre(yyyyMmDd) {
 export function decalerJour(yyyyMmDd, n) {
   const d = new Date(`${yyyyMmDd}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d)
 }
 
 /** « lundi 4 », avec le mois quand ce n'est pas celui d'aujourd'hui. */

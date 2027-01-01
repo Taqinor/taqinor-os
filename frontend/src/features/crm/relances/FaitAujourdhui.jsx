@@ -15,7 +15,8 @@ import { erreursDuRefus } from './refusGeste'
 // La fiche d'exemple de la prise en main peut précéder la liste : hors compteurs, elle n'y figure pas. Un
 // serveur qui ne connaît pas `faites` répond la file DUE : jamais présentée comme faite.
 async function lireFaites() {
-  const lues = await fetchAllPages(() => crmApi.getRelanceEtapesDues({ scope: 'faites' }).then((r) => r.data))
+  const lues = await fetchAllPages((page, { page_size: pageSize } = {}) => (
+    crmApi.getRelanceEtapesDues({ scope: 'faites', page, page_size: pageSize }).then((r) => r.data)))
   const lignes = (Array.isArray(lues) ? lues : []).filter((l) => !l.exemple)
   if (lignes.some((l) => l.statut !== 'fait')) throw new Error('scope=faites non servi')
   return lignes

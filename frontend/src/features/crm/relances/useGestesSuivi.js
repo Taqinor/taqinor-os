@@ -70,8 +70,8 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
   const relire = async (id, action, payload) => {
     const etape = trouver(id)
     direEchec(id, { etat: 'verif', action, payload, texte: direGeste(etape, action, payload) })
-    const lues = await fetchAllPages(() => crmApi.getRelanceEtapesDues(
-      { lead: etape.lead, scope: 'lead' }, { suppressErrorToast: true }).then((r) => r.data))
+    const lues = await fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getRelanceEtapesDues(
+      { lead: etape.lead, scope: 'lead', page, page_size: pageSize }, { suppressErrorToast: true }).then((r) => r.data))
     const servie = lues.find((e) => e.id === id)
     const inchangee = servie?.statut === 'a_faire'
       && (action !== 'reporter' || (servie.due_at === etape.due_at && servie.due_date === etape.due_date))
