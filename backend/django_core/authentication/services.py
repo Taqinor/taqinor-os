@@ -219,6 +219,10 @@ REFUS_SORTIE_DIRECTEUR = (
 REFUS_COMPTE_PROTEGE = (
     'Ce compte propriétaire est protégé : il ne peut pas être rétrogradé ni '
     'désactivé.')
+REFUS_PROPRE_COMPTE = (
+    'Vous ne pouvez pas désactiver votre propre compte : demandez à une autre '
+    'personne habilitée de le faire.')
+CODE_PROPRE_COMPTE = 'propre_compte'
 REFUS_DERNIER_PROPRIETAIRE = (
     'Impossible de rétrograder le dernier propriétaire : le système doit '
     'toujours garder un administrateur.')
@@ -237,13 +241,17 @@ def exiger_sortie_directeur(acteur, cible):
 def exiger_compte_conserve(acteur, cible, *, desactive, role_apres=None):
     """LA garde de toute écriture qui désactive un compte (``desactive``) ou lui
     retire son rôle d'administrateur (il porterait ``role_apres``) : compte
-    protégé, Directeur, puis dernier propriétaire."""
+    protégé, Directeur, son propre compte (TR-01, D-PP-5 : personne ne se
+    désactive soi-même, quel que soit son rôle), puis dernier propriétaire."""
     from rest_framework.exceptions import PermissionDenied
     from .role_tiers import exiger_retrait_directeur
     if cible.is_protected:
         raise PermissionDenied({'detail': REFUS_COMPTE_PROTEGE})
     if desactive:
         exiger_sortie_directeur(acteur, cible)
+        if acteur is not None and acteur.pk == cible.pk:
+            raise PermissionDenied(
+                {'detail': REFUS_PROPRE_COMPTE, 'code': CODE_PROPRE_COMPTE})
     else:
         exiger_retrait_directeur(acteur, cible, role_apres)
     if cible.est_dernier_proprietaire():
@@ -295,3 +303,24 @@ def reinitialiser_mot_de_passe(acteur, cible, nouveau):
     except Exception:
         logger.exception('ASEC3 : journal de réinitialisation non écrit')
     return []
+
+
+def refus_de_rafraichir(user):
+    """Dit si le rafraîchissement du jeton de ``user`` est refusé.
+
+    Renvoie ``None`` (autorisé) ou ``(message, code HTTP)``. Deux refus, dans
+    l'ordre :
+
+    - TR-02 — compte désactivé → 401. Vaut aussi pour un jeton sans ligne
+      ``UserSession``, que la révocation des séances ne peut pas atteindre.
+    - SCA18 — société suspendue ou en fermeture → 403 (le superuser du
+      support reste exempté).
+    """
+    if user is None:
+        return None
+    if not user.is_active:
+        return 'Ce compte est désactivé.', 401
+    if (not user.is_superuser and user.company is not None
+            and not user.company.est_operationnel):
+        return 'Ce compte société est suspendu.', 403
+    return None

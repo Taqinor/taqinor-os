@@ -8334,7 +8334,7 @@ def _basculer_acces_compte_fournisseur(company, fournisseur_id, *, actif,
     """
     from django.db import transaction
 
-    from authentication.models import CustomUser
+    from authentication.selectors import basculer_acces_comptes
 
     from .models import CompteFournisseurPortail, PortailFournisseurToken
 
@@ -8356,11 +8356,10 @@ def _basculer_acces_compte_fournisseur(company, fournisseur_id, *, actif,
         if compte.actif != actif:
             compte.actif = actif
             compte.save(update_fields=['actif', 'updated_at'])
-        nb = CustomUser.objects.filter(
-            company=company,
-            portee=CustomUser.PORTEE_PORTAIL_FOURNISSEUR,
-            portail_fournisseur_id=fournisseur_id,
-        ).update(is_active=actif)
+        # TR-02 — fermer l'accès ferme aussi les séances ouvertes.
+        nb = basculer_acces_comptes(
+            actif, company=company, portee='portail_fournisseur',
+            portail_fournisseur_id=fournisseur_id)
     if avec_jetons:
         return compte, nb, jetons_revoques
     return compte, nb
