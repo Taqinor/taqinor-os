@@ -157,11 +157,13 @@ export default function DevisRow({ d, ctx }) {
         Option : {d.option_acceptee === 'avec_batterie' ? 'Avec batterie' : 'Sans batterie'}
       </span>
     ) : null,
-    /* QJ22 — « Proposition signée » : un DevisSignature (loi 53-05) existe. */
+    /* QJ22 — un DevisSignature (loi 53-05) existe : signé par le client, ou
+       acceptation saisie au bureau (`signee_par_client` servi à false). */
     d.est_signe ? (
       <span className="inline-flex items-center gap-1 font-medium text-success">
         <Check className="size-3" aria-hidden="true" />
-        Proposition signée
+        {d.signature_info?.signee_par_client === false
+          ? 'Acceptation saisie par l’équipe' : 'Proposition signée'}
         {d.signature_info?.signataire_nom ? ` — ${d.signature_info.signataire_nom}` : ''}
         {d.signature_info?.signed_at ? ` le ${formatDateTime(d.signature_info.signed_at)}` : ''}
       </span>
@@ -313,7 +315,7 @@ export default function DevisRow({ d, ctx }) {
             {d.bon_commande_etat?.exists && (
               <button
                 type="button"
-                onClick={() => navigate('/ventes/bons-commande')}
+                onClick={() => navigate(`/ventes/bons-commande?q=${encodeURIComponent(d.bon_commande_etat.reference)}`)}
                 title={`Bon de commande ${d.bon_commande_etat.reference} — ${d.bon_commande_etat.statut_display}`}
                 className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-xs font-medium hover:bg-muted"
               >
@@ -325,7 +327,7 @@ export default function DevisRow({ d, ctx }) {
               <button
                 key={f.id}
                 type="button"
-                onClick={() => navigate('/ventes/factures')}
+                onClick={() => navigate(`/ventes/factures?q=${encodeURIComponent(f.reference)}`)}
                 title={`Facture ${f.reference} — ${f.statut_display}`}
                 className="inline-flex items-center gap-1 rounded-full border border-success/40 bg-success/10 px-2 py-0.5 text-xs font-medium text-success hover:bg-success/20"
               >
