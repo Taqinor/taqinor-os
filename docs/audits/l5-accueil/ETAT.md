@@ -4,7 +4,10 @@
 
 Branche `l5-accueil/campagne` (partie de `origin/main@6376250dd`). PR unique de la campagne :
 https://github.com/Taqinor/taqinor-os/pull/1822 (brouillon). Régime : EXISTANT, niveau L5.
-**Rien n'est en ligne : une fusion n'est pas en ligne tant que Reda n'a pas déployé.**
+**PR 1822 FERMÉE sans fusion le 01/01/2027 à 16:26 UTC, depuis le compte du dépôt** (commentaire : une seule PR à la
+fois pour toute la campagne L5 ; elle sera rouverte à son tour, après la fusion de la PR 1827). Sa CI était verte sur
+`201f416954` (tests serveur compris) et elle était dans la file de fusion. La session cloud ne la rouvre pas et n'en
+ouvre pas d'autre : c'est le poste qui la rouvre. **Rien n'est fusionné, rien n'est en ligne.**
 
 ### 1. Fait
 | Étape | Fichier | État |
@@ -18,7 +21,7 @@ https://github.com/Taqinor/taqinor-os/pull/1822 (brouillon). Régime : EXISTANT,
 | Contrat de sortie | `contrat-de-sortie.md` | BROUILLON (K1-K14) ; ferme seulement après H1-H10 et la ligne de base à l'écran |
 | Maquettes | `maquettes/` (+ `BRIEF-MAQUETTES.md`, `captures/`) | voir § 6 |
 | Décisions à poser | `decisions-a-poser.md` | H1 à H11, recommandation en premier |
-| Lot 1 (corrections) | code, voir § 2 | sur la branche, CI en cours |
+| Lots 1 et 2 (corrections) | code, voir § 2 et § 7 | sur la branche, CI verte, PR fermée en attente de son tour |
 
 ### 2. Lot 1 — ce que contient la PR (corrections de défauts, prouvées par des tests)
 Serveur : le demandeur affiché d'une réquisition est son auteur (il était toujours vide) ; celui d'une étape de circuit
