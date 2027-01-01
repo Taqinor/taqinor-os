@@ -26,6 +26,10 @@
    {
     "attrs": {},
     "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },
@@ -46,6 +50,10 @@
    {
     "attrs": {},
     "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },
@@ -76,6 +84,10 @@
    {
     "attrs": {},
     "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },

@@ -89,8 +89,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from testkit.time import frozen
 from apps.crm import activity, horaires, stages
 from apps.crm.models import (
-    Appointment, Client, Lead, Playbook, PlaybookEtape, RelanceEtape,
-    SalleVente)
+    Appointment, Client, Lead, PeriodeAbsence, Playbook, PlaybookEtape,
+    RelanceEtape, SalleVente)
 from apps.parametres.models import CompanyProfile
 
 User = get_user_model()
@@ -653,13 +653,15 @@ _FAMILLE_PAR_CLE = {
     'responsable': 'user', 'user': 'user', 'created_by': 'user',
     'traite_par': 'user', 'playbook': 'playbook',
     'playbook_id': 'playbook', 'company': 'company',
-    'company_id': 'company', 'lignes_retirees': 'etape', 'apres': 'etape'}
+    'company_id': 'company', 'utilisateur': 'user', 'remplacant': 'user',
+    'lignes_retirees': 'etape', 'apres': 'etape'}
 _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
     'touche': 'etape', 'etape_courante': 'etape', 'prochaine_touche': 'etape',
     'derniere_touche': 'etape', 'appointment': 'rdv', 'rdv': 'rdv',
-    'commerciaux': 'user', 'par_commercial': 'user'}
+    'commerciaux': 'user', 'par_commercial': 'user',
+    'absences': 'absence', 'absence': 'absence'}
 
 
 class _Fixture:
@@ -766,6 +768,8 @@ def _lire(nom):
 
 
 class ScissionGoldenHttpTests(TestCase):
+    #: Le dernier ``annulation_report`` rendu par « reporter ».
+    jeton = None
 
     def setUp(self):
         gel = frozen(GEL)
@@ -865,6 +869,7 @@ class ScissionGoldenHttpTests(TestCase):
             ('GET salles-vente', 'salles-vente/', 'salle'),
         ]
         # Les écritures viennent APRÈS les lectures (elles changent la file).
+        absence = {'date_debut': '2026-10-05', 'date_fin': '2026-10-09'}
         posts = [
             ('POST relance-etapes fait',
              f'relance-etapes/{e[1]}/fait/', 'etape', {'outcome': 'joint'}),
@@ -875,14 +880,52 @@ class ScissionGoldenHttpTests(TestCase):
              f'relance-etapes/{e[0]}/reporter/', 'etape',
              {'mode': 'decaler', 'note': 'report golden',
               'due_at': '2026-10-02T10:00:00+01:00'}),
+            # Le jeton est celui que « reporter » vient de rendre.
+            ('POST relance-etapes annuler-report',
+             f'relance-etapes/{e[0]}/annuler-report/', 'etape',
+             lambda: {'jeton': self.jeton}),
+            ('POST leads poser-suite', self._chemin_sans_suite, 'etape',
+             {'type': 'appel', 'rappel_le': '2026-10-02',
+              'rappel_heure': '11:00', 'note': 'suite golden'}),
+            ('POST relance-etapes absences', 'relance-etapes/absences/',
+             'absence', {'utilisateur': self.resp.pk, **absence,
+                         'remplacant': self.commerciale.pk}),
+        ]
+        gets_apres = [
+            ('GET relance-etapes absences', 'relance-etapes/absences/',
+             'absence'),
+            ('GET relance-etapes absences-apercu',
+             'relance-etapes/absences/apercu/?utilisateur='
+             f'{self.resp.pk}&date_debut=2026-10-05'
+             '&date_fin=2026-10-09', 'absence'),
         ]
         return ([(n, 'get', p, f, None) for n, p, f in gets]
-                + [(n, 'post', p, f, corps) for n, p, f, corps in posts])
+                + [(n, 'post', p, f, corps) for n, p, f, corps in posts]
+                + [(n, 'get', p, f, None) for n, p, f in gets_apres]
+                + [('DELETE relance-etapes absences', 'delete',
+                    self._chemin_de_l_absence, 'absence', None)])
+
+    def _chemin_sans_suite(self):
+        """Une fiche neuve sans étape, créée APRÈS les lectures figées."""
+        lead = self.fx.noter('lead', Lead.objects.create(
+            company=self.company, nom='Prospect Golden Quatre',
+            stage=stages.CONTACTED, owner=self.resp,
+            telephone='+212661000004'))
+        lead.relance_etapes.all().delete()
+        return f'leads/{lead.pk}/relance/poser-suite/'
+
+    def _chemin_de_l_absence(self):
+        absence = PeriodeAbsence.objects.get(company=self.company)
+        return f'relance-etapes/absences/{absence.pk}/'
 
     def _jouer(self, methode, chemin, corps):
         if methode == 'get':
             return self.api.get(BASE + chemin)
-        return self.api.post(BASE + chemin, corps, format='json')
+        if methode == 'delete':
+            return self.api.delete(BASE + chemin)
+        resp = self.api.post(BASE + chemin, corps, format='json')
+        self.jeton = resp.data.get('annulation_report') or self.jeton
+        return resp
 
     def _reponse_normalisee(self, resp, famille):
         try:
@@ -907,7 +950,9 @@ class ScissionGoldenHttpTests(TestCase):
         for libelle, methode, chemin, famille, corps in appels:
             nom = _nom_fichier(libelle)
             with self.subTest(appel=libelle):
-                resp = self._jouer(methode, chemin, corps)
+                resp = self._jouer(
+                    methode, chemin() if callable(chemin) else chemin,
+                    corps() if callable(corps) else corps)
                 # Le libellé (jamais l'URL) : aucun id brut dans le json.
                 obtenu = {'appel': libelle,
                           **self._reponse_normalisee(resp, famille)}
