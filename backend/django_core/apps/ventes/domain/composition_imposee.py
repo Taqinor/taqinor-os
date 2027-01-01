@@ -380,7 +380,8 @@ def _onduleur(imposes, entrees, *, company, famille, hors_reseau,
         resolution = _resolu_ou_409(
             rc.resoudre_onduleur(
                 company, entrees, kw=imposes['onduleur_kw'],
-                phase=imposes.get('onduleur_phase') or None,
+                # ADNV5 — un lead monophasé ne reçoit que du monophasé : la taille se résout dans SA phase.
+                phase=imposes.get('onduleur_phase') or (phase_lead if phase_lead == rc.PHASE_MONO else None),
                 famille=None if hors_reseau else famille,
                 hors_reseau=hors_reseau),
             champ_id='onduleur_produit_id', champ_taille='onduleur_kw',
