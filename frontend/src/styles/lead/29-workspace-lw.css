@@ -370,6 +370,23 @@
 @media (min-width: 1024px) {
   .lw-haut,
   .lw-bas { grid-template-columns: minmax(0, 1fr) 500px; }
+  /* Le haut est UNE pièce : le panneau bleu nuit en est la partie droite (maquette `.haut`). */
+  .lw-haut.lw-haut {
+    gap: 0;
+    border-radius: var(--r-carte);
+    background: var(--surface);
+    box-shadow: var(--ombre-posee);
+  }
+  .lw-haut > .lw-haut-gauche {
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .lw-haut-droite { gap: 0; }
+  .lw-haut-droite > .lw-action { border-radius: 0 var(--r-carte) var(--r-carte) 0; }
+  /* Fiche d'exemple : le champ de rappel reste sous le panneau, dans la même pièce. */
+  .lw-haut-droite > .lw-action:not(:last-child) { border-bottom-right-radius: 0; }
+  .lw-haut-droite > .lw-rail-triade { padding: 8px 16px 12px; }
   .lw-bas {
     flex: 1 0 380px;
     grid-template-rows: minmax(0, 1fr);

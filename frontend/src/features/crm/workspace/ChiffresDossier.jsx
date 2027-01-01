@@ -16,7 +16,6 @@
    La facture rangée est toujours MENSUELLE (la section Énergie convertit une saisie
    bimestrielle avant de l'écrire) : « MAD / mois » est donc exact. */
 import { useId } from 'react'
-import { Box, Zap } from 'lucide-react'
 import useConceptionLead from './useConceptionLead'
 import { getField } from './draftCore'
 import { formatKwc, formatNumber } from '../../../lib/format'
@@ -60,9 +59,9 @@ export default function ChiffresDossier({
   const devis = devisDe(server)
   const id = useId()
   const gestes = [
-    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', icone: <Zap size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onDevisAuto, refus: devisAutoRefus },
+    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', agir: onDevisAuto, refus: devisAutoRefus },
     // Un lead d'exemple n'a pas de calepinage (même règle que le rail).
-    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, icone: <Box size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onCalepinage, refus: calepinageRefus },
+    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', nom: calepinageNom ? `Calepinage — ${calepinageNom}` : undefined, agir: onCalepinage, refus: calepinageRefus },
   ].filter(Boolean)
 
   return (
@@ -100,14 +99,13 @@ export default function ChiffresDossier({
         </button>
       </div>
       <div className="lw-chiffres-gestes">
-        {gestes.map(({ cle, texte, nom, icone, agir, refus }) => (
+        {gestes.map(({ cle, texte, nom, agir, refus }) => (
           <button
             key={cle} type="button" className="lw-chiffres-geste" aria-label={nom}
             disabled={!!refus} title={refus ?? nom}
             aria-describedby={refus ? `${id}-${cle}` : undefined}
             onClick={() => agir?.()}
           >
-            {icone}
             {texte}
           </button>
         ))}

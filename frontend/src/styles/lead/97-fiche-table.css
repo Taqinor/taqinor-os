@@ -13,14 +13,15 @@
 .lw-chiffre-ajouter, .lw-chiffre-lien { display: block; min-height: 28px; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
 .lw-chiffre-lien { color: var(--texte-1); }
 .lw-chiffres-gestes { display: flex; gap: 8px; margin-left: auto; }
-.lw-chiffres-geste { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--filet-fort); border-radius: var(--r-bouton); background: var(--surface); color: var(--texte-1); font-size: var(--t-14); cursor: pointer; white-space: nowrap; }
+.lw-chiffres-geste { display: inline-flex; align-items: center; min-height: 32px; padding: 0 11px; border: 0; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--texte-1); font-size: var(--t-13); cursor: pointer; white-space: nowrap; }
 .lw-chiffres-geste:disabled { color: var(--texte-3); cursor: not-allowed; }
 .lw-chiffres-refus { flex-basis: 100%; margin: 0; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); text-align: right; }
 .lw-chiffres button:focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
 @media (hover: hover) { .lw-chiffres-geste:enabled:hover { background: var(--surface-2); } }
-@media (max-width: 1366px) {
-  .lw-chiffres { column-gap: 16px; }
-  .lw-chiffre + .lw-chiffre { padding-left: 16px; }
+@media (max-width: 1500px) {
+  .lw-chiffres { column-gap: 14px; }
+  .lw-chiffre + .lw-chiffre { padding-left: 14px; }
+  .lw-chiffre-n { font-size: var(--t-20); }
 }
 @media (max-width: 767px) {
   .lw-chiffres-gestes { flex-basis: 100%; margin-left: 0; }
