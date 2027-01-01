@@ -173,7 +173,7 @@ export const champsRelus = (fields, avant, apres) => Object.fromEntries(
 const TEXTES_FICHE = ['description', 'instructions'] // jamais null (blank=True côté serveur)
 
 /**
- * La charge du bouton « Mettre à jour » : SEULEMENT les champs qui diffèrent du
+ * La charge du bouton « Enregistrer » : SEULEMENT les champs qui diffèrent du
  * ticket chargé. Un texte servi masqué (montant réservé au bureau) et renvoyé tel
  * quel était refusé par le serveur, et tout l'enregistrement avec lui. Le statut
  * passe par son action dédiée.

@@ -1,6 +1,6 @@
 // Fiche ticket — la barre d'actions et ses deux dialogues.
 import {
-  AlertTriangle, Save, FileText,
+  AlertTriangle, FileText,
   Trash2,
 } from 'lucide-react'
 import TicketClotureWizard from './TicketClotureWizard'
@@ -18,7 +18,7 @@ import { SupprimerTicketDirecteur } from '../../pages/sav/SavCommun'
 /** Barre d'actions de la fiche. */
 export function ActionsTicket({
   current, onClose, onSaved, peutGerer, peutVentes, peutTaguer, setAnnulerOpen, devisBusy,
-  creerDevis, factureBusy, facturer, overrideRequis, telechargerRapport, saving, save,
+  creerDevis, factureBusy, facturer, overrideRequis, telechargerRapport,
 }) {
   return (
     <FormActions sticky={false} className="sm:flex-wrap" data-testid="ticket-actions">
@@ -58,7 +58,6 @@ export function ActionsTicket({
         <FileText /> Rapport d'intervention (PDF)
       </Button>
       <Button type="button" variant="ghost" onClick={() => confirmLeaveIfDirty(isAnyFormDirty()).then((ok) => ok && onClose())}>Fermer</Button>
-      {peutGerer && <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
     </FormActions>
   )
 }

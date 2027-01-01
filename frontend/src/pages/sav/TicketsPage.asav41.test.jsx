@@ -44,7 +44,7 @@ describe('TicketDetail — ASAV41 coût interne en lecture seule', () => {
     expect(screen.queryByLabelText(/Coût \(interne\)/)).toBeNull()
     expect(screen.queryByText('Coût (interne)')).toBeNull()
     fireEvent.change(screen.getByDisplayValue('avant'), { target: { value: 'après' } })
-    fireEvent.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(serveur.patchs).toHaveLength(1))
     expect('cout' in serveur.patchs[0]).toBe(false)
     expect(serveur.ticket.description).toBe('après')

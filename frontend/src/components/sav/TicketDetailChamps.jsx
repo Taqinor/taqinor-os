@@ -1,6 +1,6 @@
-// Fiche ticket — les sections du formulaire principal (bouton « Mettre à jour »).
+// Fiche ticket — les sections du formulaire principal (bouton « Enregistrer »,
+// dans l'en-tête de décision : TicketDetailDecision.jsx).
 import {
-  AlertTriangle,
   ExternalLink, ScanLine,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -11,9 +11,7 @@ import {
 import { formatMAD } from '../../lib/format'
 import { telHref } from '../../lib/contactLinks'
 import {
-  TICKET_PRIORITES,
   SOUS_GARANTIE_OPTIONS,
-  statusLabel,
 } from '../../features/sav/ticketStatuses'
 import {
   Button,
@@ -31,7 +29,7 @@ import { GarantieIndicator } from './TicketBadges'
 
 /** Infos du ticket. */
 export function SectionTicket({
-  current, fields, set, resolvingIntervention, statutsProposes, peutGerer, enregistree,
+  current, fields, set, resolvingIntervention, enregistree,
 }) {
   return (
     <FormSection title="Ticket">
@@ -85,25 +83,7 @@ export function SectionTicket({
       <FormField label="Ouvert le">
         <Input value={formatDateFR(current.date_ouverture)} readOnly />
       </FormField>
-      <FormField label="Statut">
-        <Select value={fields.statut} onValueChange={(v) => set('statut', v)} disabled={!peutGerer}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {statutsProposes.map((k) => (
-              <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
       <ChampTypeTicket value={fields.type} onValueChange={(v) => set('type', v)} />
-      <FormField label="Priorité">
-        <Select value={fields.priorite} onValueChange={(v) => set('priorite', v)}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </FormField>
       <FormField label="Description" fullWidth>
         {/* EZ15 — dictée inline au BUREAU (le TERRAIN appartient à
             NTMOB30 : jamais deux boutons micro sur un même champ). Le
@@ -190,26 +170,12 @@ export function SectionEquipement({
   )
 }
 
-/** Suivi : technicien, cause, remède, refus d'enregistrement. */
+/** Suivi : cause, remède, résolution. */
 export function SectionSuivi({
-  current, fields, set, technicienOptions, causes, remedes, peutReassigner, peutTaguer,
-  saveError, forcerSansFacture, motifSansFacture, setMotifSansFacture, saving,
-  cloturerSansFacture,
+  current, fields, set, causes, remedes, peutTaguer,
 }) {
   return (
     <FormSection title="Suivi">
-      <FormField label="Technicien responsable">
-        <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
-                onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)} disabled={!peutReassigner}>
-          <SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none">— Non assigné —</SelectItem>
-            {technicienOptions.map((u) => (
-              <SelectItem key={u.id} value={String(u.id)}>{u.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </FormField>
       <FormField label="Cause">
         <Select value={fields.cause || '__none'}
                 onValueChange={(v) => set('cause', v === '__none' ? '' : v)}>
@@ -239,24 +205,6 @@ export function SectionSuivi({
         <p className="text-sm text-muted-foreground" data-testid="cout-interne">
           Coût interne : {formatMAD(current.cout)}
         </p>
-      )}
-      {saveError && (
-        <div role="alert" className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          <span className="break-all">{saveError}</span>
-        </div>
-      )}
-      {forcerSansFacture && peutTaguer && (
-        <div className="sm:col-span-2 flex flex-col gap-2 rounded-lg border p-3 text-sm" data-testid="cloture-sans-facture">
-          <label htmlFor="motif-sans-facture" className="font-medium">Motif de la clôture sans facture</label>
-          <Textarea id="motif-sans-facture" rows={2} value={motifSansFacture}
-                    onChange={(e) => setMotifSansFacture(e.target.value)}
-                    placeholder="Ex. : geste commercial" />
-          <Button type="button" variant="outline" loading={saving}
-                  disabled={!motifSansFacture.trim()} onClick={cloturerSansFacture}>
-            Clôturer sans facture
-          </Button>
-        </div>
       )}
     </FormSection>
   )

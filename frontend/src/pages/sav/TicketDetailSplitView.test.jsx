@@ -10,7 +10,7 @@ import { Provider } from 'react-redux'
    `ResponsiveDialog.test.jsx` (M158) le fait déjà pour le même mécanisme. */
 
 vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailTestKit')).savApiDetailMock({
-  // AERR25 — le PATCH de « Mettre à jour » (thunk updateTicket réel).
+  // AERR25 — le PATCH de « Enregistrer » (thunk updateTicket réel).
   updateTicket: vi.fn((id, data) => Promise.resolve({ data: { id, ...data } })),
 }))
 
@@ -94,7 +94,7 @@ describe('TicketDetail — VX31 split-view desktop vs Sheet mobile/tablette', ()
 })
 
 describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => {
-  it('rerender A → B puis Mettre à jour : PATCH de B avec les champs de B', async () => {
+  it('rerender A → B puis Enregistrer : PATCH de B avec les champs de B', async () => {
     mockMatchMedia(true)
     const ticketA = {
       ...baseTicket, id: 1, reference: 'SAV-1', priorite: 'urgente', description: 'Onduleur HS',
@@ -113,7 +113,7 @@ describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => 
     rerender(fiche(ticketB))
     await screen.findByText('SAV-2', { exact: false })
     expect(document.querySelector('aside').getAttribute('aria-label')).toMatch(/SAV-2/)
-    fireEvent.click(screen.getByRole('button', { name: /Mettre à jour/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
     await waitFor(() => expect(savApi.updateTicket).toHaveBeenCalled())
     const [id, data] = savApi.updateTicket.mock.calls[0]
     expect(id).toBe(2)
@@ -188,5 +188,23 @@ describe('TicketDetail — AERR25 la fiche suit le ticket sélectionné', () => 
     const boite = await screen.findByRole('alertdialog')
     expect(boite.textContent).toContain('Annuler ce ticket ?')
     expect(boite.textContent).toContain('SAV-2')
+  })
+})
+
+describe('TicketDetail — XS-S4 en-tête de décision', () => {
+  it('statut, priorité, technicien et Enregistrer sont en tête, une seule fois chacun', async () => {
+    mockMatchMedia(true)
+    renderDetail()
+    await screen.findByText('SAV-1', { exact: false })
+    const decision = screen.getByRole('region', { name: 'Décision' })
+    for (const nom of ['Statut', 'Priorité', 'Technicien responsable']) {
+      expect(within(decision).getByRole('combobox', { name: nom })).toBeInTheDocument()
+    }
+    expect(within(decision).getByRole('button', { name: 'Enregistrer' })).toBeInTheDocument()
+    // Pas de doublon dans le corps : un seul de chaque dans toute la fiche.
+    expect(screen.getAllByRole('combobox').filter((c) => c.textContent === 'Normale')).toHaveLength(1)
+    expect(screen.getAllByRole('combobox').filter((c) => c.textContent === 'En cours')).toHaveLength(1)
+    expect(screen.getAllByRole('combobox').filter((c) => c.textContent === '— Non assigné —')).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: /Mettre à jour/ })).not.toBeInTheDocument()
   })
 })

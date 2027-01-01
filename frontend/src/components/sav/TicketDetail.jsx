@@ -47,6 +47,7 @@ import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation, DialogueCloture } from './TicketDetailActions'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
+import { EnTeteDecision } from './TicketDetailDecision'
 import { SectionEquipement, SectionSuivi, SectionTicket } from './TicketDetailChamps'
 import { SectionPiecesConsommees, SectionPiecesUnifiees } from './TicketDetailPieces'
 
@@ -617,12 +618,19 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     >
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
+      <EnTeteDecision
+        isDesktopSplit={isDesktopSplit} fields={fields} set={set} statutsProposes={statutsProposes}
+        technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
+        saving={saving} save={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
+        peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}
+        setMotifSansFacture={setMotifSansFacture} cloturerSansFacture={cloturerSansFacture}
+      />
+
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
         {/* ── Infos ── */}
         <SectionTicket
           current={current} fields={fields} set={set}
-          resolvingIntervention={resolvingIntervention} statutsProposes={statutsProposes}
-          peutGerer={peutGerer} enregistree={enregistree}
+          resolvingIntervention={resolvingIntervention} enregistree={enregistree}
         />
 
         {/* ── Équipement & garantie ── */}
@@ -635,11 +643,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
         {/* ── Suivi ── */}
         <SectionSuivi
-          current={current} fields={fields} set={set} technicienOptions={technicienOptions}
-          causes={causes} remedes={remedes} peutReassigner={peutReassigner}
-          peutTaguer={peutTaguer} saveError={saveError} forcerSansFacture={forcerSansFacture}
-          motifSansFacture={motifSansFacture} setMotifSansFacture={setMotifSansFacture}
-          saving={saving} cloturerSansFacture={cloturerSansFacture}
+          current={current} fields={fields} set={set} causes={causes} remedes={remedes}
+          peutTaguer={peutTaguer}
         />
       </Form>
 
@@ -742,7 +747,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         peutVentes={peutVentes} peutTaguer={peutTaguer} setAnnulerOpen={setAnnulerOpen}
         devisBusy={devisBusy} creerDevis={creerDevis} factureBusy={factureBusy}
         facturer={facturer} overrideRequis={overrideRequis}
-        telechargerRapport={telechargerRapport} saving={saving} save={save}
+        telechargerRapport={telechargerRapport}
       />
 
       <DialogueCloture
