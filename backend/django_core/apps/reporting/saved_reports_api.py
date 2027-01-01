@@ -56,10 +56,6 @@ class EnvoiRapportSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class EnvoiImmediatLigne(EnvoiRapportSerializer):
-    """Ligne d'historique renvoyée par « Envoyer maintenant »."""
-
-
 class AncienEnvoi(serializers.Serializer):
     id = serializers.IntegerField()
     titre = serializers.CharField()
@@ -311,7 +307,7 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
 
     @extend_schema(request=None, responses=inline_serializer(
         'SavedReportEnvoiImmediat', {
-            'envois': EnvoiImmediatLigne(many=True)}))
+            'envois': EnvoiRapportSerializer(many=True)}))
     @action(detail=True, methods=['post'], url_path='envoyer-maintenant',
             permission_classes=[IsResponsableOrAdmin])
     def envoyer_maintenant(self, request, pk=None):

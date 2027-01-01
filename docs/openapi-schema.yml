@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5581, operations: 8469, components: 4403}
+counts: {paths: 5589, operations: 8477, components: 4411}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -2933,11 +2933,15 @@ operations:
 - get /api/django/reporting/reports/stock/ -> django_reporting_reports_stock_retrieve
 - get /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_list
 - post /api/django/reporting/saved-reports/ -> django_reporting_saved_reports_create
+- get /api/django/reporting/saved-reports/anciens/ -> django_reporting_saved_reports_anciens_list
+- get /api/django/reporting/saved-reports/apercu/ -> django_reporting_saved_reports_apercu_retrieve
+- get /api/django/reporting/saved-reports/destinataires/ -> django_reporting_saved_reports_destinataires_list
 - delete /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_destroy
 - get /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_retrieve
 - patch /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_partial_update
 - put /api/django/reporting/saved-reports/{id}/ -> django_reporting_saved_reports_update
 - post /api/django/reporting/saved-reports/{id}/couper-partage/ -> django_reporting_saved_reports_couper_partage_create
+- post /api/django/reporting/saved-reports/{id}/envoyer-maintenant/ -> django_reporting_saved_reports_envoyer_maintenant_create
 - get /api/django/reporting/search/ -> django_reporting_search_retrieve
 - get /api/django/reporting/search/suggest/ -> django_reporting_search_suggest_retrieve
 - post /api/django/reporting/vitals/ -> django_reporting_vitals_create
@@ -7169,11 +7173,15 @@ operations:
 - get /api/v1/reporting/reports/stock/ -> v1_reporting_reports_stock_retrieve
 - get /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_list
 - post /api/v1/reporting/saved-reports/ -> v1_reporting_saved_reports_create
+- get /api/v1/reporting/saved-reports/anciens/ -> v1_reporting_saved_reports_anciens_list
+- get /api/v1/reporting/saved-reports/apercu/ -> v1_reporting_saved_reports_apercu_retrieve
+- get /api/v1/reporting/saved-reports/destinataires/ -> v1_reporting_saved_reports_destinataires_list
 - delete /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_destroy
 - get /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_retrieve
 - patch /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_partial_update
 - put /api/v1/reporting/saved-reports/{id}/ -> v1_reporting_saved_reports_update
 - post /api/v1/reporting/saved-reports/{id}/couper-partage/ -> v1_reporting_saved_reports_couper_partage_create
+- post /api/v1/reporting/saved-reports/{id}/envoyer-maintenant/ -> v1_reporting_saved_reports_envoyer_maintenant_create
 - get /api/v1/reporting/search/ -> v1_reporting_search_retrieve
 - get /api/v1/reporting/search/suggest/ -> v1_reporting_search_suggest_retrieve
 - post /api/v1/reporting/vitals/ -> v1_reporting_vitals_create
@@ -9086,6 +9094,9 @@ query_params:
   get /api/django/reporting/reports/service/: export from sortie to
   get /api/django/reporting/reports/stock/: export from sortie to
   get /api/django/reporting/saved-reports/: ordering page page_size search
+  get /api/django/reporting/saved-reports/anciens/: ordering page page_size search
+  get /api/django/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/django/reporting/saved-reports/destinataires/: ordering page page_size search
   get /api/django/reporting/search/: q
   get /api/django/reporting/search/suggest/: q
   get /api/django/reporting/vitals/p75/: route
@@ -9973,6 +9984,9 @@ query_params:
   get /api/v1/reporting/reports/service/: export from sortie to
   get /api/v1/reporting/reports/stock/: export from sortie to
   get /api/v1/reporting/saved-reports/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/anciens/: ordering page page_size search
+  get /api/v1/reporting/saved-reports/apercu/: cible_id heure_envoi jour_du_mois schedule target_kind
+  get /api/v1/reporting/saved-reports/destinataires/: ordering page page_size search
   get /api/v1/reporting/search/: q
   get /api/v1/reporting/search/suggest/: q
   get /api/v1/reporting/vitals/p75/: route
@@ -10477,6 +10491,7 @@ components:
 - AmortissementModeEnum
 - AnalyseFacturationLigne
 - AnalyseGoulotsResponse
+- AncienEnvoi
 - Annonce
 - AnnonceAccuseLecture
 - AnnonceConformite
@@ -12360,6 +12375,7 @@ components:
 - PaginatedAdsTestLeadList
 - PaginatedAlarmeOnduleurList
 - PaginatedAlerteRappelList
+- PaginatedAncienEnvoiList
 - PaginatedAnnonceList
 - PaginatedAnnotationDocumentList
 - PaginatedAnnotationList
@@ -12670,6 +12686,7 @@ components:
 - PaginatedSafetyChecklistSlotList
 - PaginatedSalleVenteList
 - PaginatedSandboxEnvironmentList
+- PaginatedSavedReportDestinataireList
 - PaginatedSavedReportList
 - PaginatedSerieNommeeList
 - PaginatedServiceAccountList
@@ -13820,7 +13837,12 @@ components:
 - SavedQueryRequest
 - SavedQueryRows
 - SavedReport
+- SavedReportApercu
+- SavedReportDernierEnvoi
+- SavedReportDestinataire
+- SavedReportEnvoiImmediat
 - SavedReportPartageCoupe
+- SavedReportPeriode
 - SavedReportRequest
 - SavedView
 - SavedViewImportRequeteRequest
