@@ -58,6 +58,7 @@ from .models import (
     WorksheetMaintenanceModele, TicketWorksheet, Probleme, ProblemeIncident,
 )
 from .dateutils import add_months
+from .selectors_assistant import LIEN_TICKET
 from .query_params import (
     CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE, CORPS_TICKET_CLIENT_OU_EQUIPEMENT,
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, LIMITE_MAX, ORDRES_PROBLEME, ORDRES_PROBLEME_SCHEMA, ou_vide,
@@ -1771,7 +1772,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         sav_services.notify_followers(
             ticket, event_type=EventType.SAV_TICKET_FOLLOWED_UPDATE,
             title=f'Nouvelle note — {ticket.reference}',
-            body=body, link=f'/sav/tickets/{ticket.pk}',
+            body=body, link=LIEN_TICKET.format(ticket.pk),
             exclude_user=request.user)
         return Response(TicketActivitySerializer(act).data,
                         status=status.HTTP_201_CREATED)

@@ -252,6 +252,7 @@ def scan_sla_breaches():
 
     Appelé par le scan journalier (management command ou Celery-beat).
     Aucune modification si sla_breach_enabled est False pour la société."""
+    from .selectors_assistant import LIEN_TICKET
     from apps.notifications.sweeps import _notify_user_or_managers
     from apps.notifications.types_evenements import EventType
 
@@ -301,7 +302,7 @@ def scan_sla_breaches():
                 f'SLA dépassé — {ticket.reference}',
                 (f'Le ticket {ticket.reference} a dépassé son délai SLA '
                  f'({ticket.sla_due_at.strftime("%d/%m/%Y")}).'),
-                f'/sav/tickets/{ticket.pk}')
+                LIEN_TICKET.format(ticket.pk))
     return updated
 
 
@@ -357,6 +358,7 @@ def _notifier_paliers(ticket, paliers, due_effectif, today):
     ``échéance + N jours`` — JAMAIS avant. IDEMPOTENT : l'id du palier est
     mémorisé sur le ticket (``sla_escalade_paliers_notifies``), donc le
     balayage du lendemain ne le rejoue pas."""
+    from .selectors_assistant import LIEN_TICKET
     from apps.notifications.types_evenements import EventType
     from apps.notifications.services import notify
 
@@ -381,7 +383,7 @@ def _notifier_paliers(ticket, paliers, due_effectif, today):
                 body=(f'Le ticket {ticket.reference} a atteint le palier '
                       f'{libelle} après son échéance SLA '
                       f'({due_effectif.strftime("%d/%m/%Y")}).'),
-                link=f'/sav/tickets/{ticket.pk}',
+                link=LIEN_TICKET.format(ticket.pk),
                 company=ticket.company,
             )
         deja.append(palier.pk)
@@ -415,6 +417,7 @@ def scan_sla_pre_alerts_and_escalations():
     idempotente via ``Ticket.sla_escalade_paliers_notifies``. AUCUN palier
     configuré = comportement XSAV6 strictement inchangé.
     """
+    from .selectors_assistant import LIEN_TICKET
     from authentication.selectors import active_company_ids
 
     from apps.notifications.services import notify, resolve_recipients
@@ -463,7 +466,7 @@ def scan_sla_pre_alerts_and_escalations():
                     title=f'SLA bientôt dépassé — {ticket.reference}',
                     body=(f'Le ticket {ticket.reference} approche son '
                           f'échéance SLA ({due_effectif.strftime("%d/%m/%Y")}).'),
-                    link=f'/sav/tickets/{ticket.pk}',
+                    link=LIEN_TICKET.format(ticket.pk),
                     company=ticket.company,
                 )
                 ticket.sla_pre_alert_notifiee = True
@@ -494,7 +497,7 @@ def scan_sla_pre_alerts_and_escalations():
                     body=(f'Le ticket {ticket.reference} a dépassé son '
                           f'échéance SLA ({due_effectif.strftime("%d/%m/%Y")}) '
                           'et requiert une attention immédiate.'),
-                    link=f'/sav/tickets/{ticket.pk}',
+                    link=LIEN_TICKET.format(ticket.pk),
                     company=ticket.company,
                 )
             ticket.sla_escalade_notifiee = True
