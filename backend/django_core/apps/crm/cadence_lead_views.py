@@ -242,6 +242,7 @@ class LeadCadenceActionsMixin:
                                     motif=ChaineStricte()), responses=sd.OBJ)
     @action(detail=True, methods=['post'], url_path='relance/arreter',
             permission_classes=[IsResponsableOrAdmin])
+    @_geste_atomique
     def arreter_relance(self, request, pk=None):
         """MRY9 — Arrête les cadences en cours du lead. Corps : ``{motif}``
         OBLIGATOIRE (400 sinon) et ``{cadences: [...]}`` optionnel.
@@ -269,9 +270,16 @@ class LeadCadenceActionsMixin:
             return Response(
                 {'cadences': 'Liste de textes (sans caractère nul) attendue.'},
                 status=status.HTTP_400_BAD_REQUEST)
+        from .cadence_config import CLE_DECIDER_SUITE
+        from .cadence_filet import assurer_prochaine_etape_apres_succes
         from .cadence_plan import arreter_cadence
         arretees = arreter_cadence(
             lead, user=request.user, motif=motif, cadences=cadences)
+        # L5S-050 — arrêter n'est pas décider : une fiche encore ouverte garde
+        # une suite. Le filet ne pose rien sur une fiche close ni quand une
+        # étape reste ouverte, et un devis envoyé ne relance pas le suivi.
+        assurer_prochaine_etape_apres_succes(
+            lead, request.user, cle=CLE_DECIDER_SUITE, avec_plan_devis=False)
         return Response({'arretees': arretees}, status=status.HTTP_200_OK)
 
     @extend_schema(request=sd.corps('CrmLeadRecontactRequest', canal=ChoixDocumente(choices=CANAUX_RECONTACT_API),
