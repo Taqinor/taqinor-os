@@ -558,9 +558,11 @@ class Demandeur:
     """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
 
     Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
+    un rôle dont la portée est toute la société (« Commercial responsable »),
     un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
     responsable d'une équipe commerciale active dont l'auteur est membre
-    (``cockpit_equipe.equipes_pilotees``). Lu en base une seule fois, et
+    (``cockpit_equipe.equipes_pilotees``). Un compte SANS rôle fin voit toute
+    la société par héritage : cela n'en fait le responsable de personne. Lu en base une seule fois, et
     seulement si un geste d'un autre que le demandeur est à juger."""
 
     def __init__(self, user):
@@ -569,12 +571,14 @@ class Demandeur:
     @cached_property
     def _encadres(self):
         """Les comptes encadrés ; ``None`` = toute la société."""
-        from core.scoping import subtree_user_ids
+        from core.scoping import record_scope_for, subtree_user_ids
 
         from .cockpit_equipe import equipes_pilotees
 
         user = self.user
         if getattr(user, 'is_admin_role', False):
+            return None
+        if user.role_id and record_scope_for(user) == 'all':
             return None
         encadres = subtree_user_ids(user) - {user.pk}
         for equipe in equipes_pilotees(user):

@@ -720,6 +720,46 @@ class QuiPeutAnnulerTests(_Base):
                     f'Annulation par {compte.username} :', note.body)
                 etape = self._geste()
 
+    def test_avec_les_roles_livres(self):
+        """Les rôles livrés : la « Commercial responsable » (toute la société)
+        annule le geste d'une commerciale ; une autre « Commercial », même
+        avec la portée d'équipe, non ; sans cette portée la fiche lui est
+        introuvable."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, COMMERCIAL_RESP_PERMISSIONS, SCOPE_SELF,
+            SCOPE_TEAM)
+
+        def role(nom, permissions):
+            return Role.objects.create(
+                company=self.company, nom=nom, permissions=list(permissions))
+
+        chef = self._compte('chef')
+        seule = role('Commercial', COMMERCIAL_PERMISSIONS)
+        en_equipe = role('Commercial en équipe', [
+            p for p in COMMERCIAL_PERMISSIONS if p != SCOPE_SELF]
+            + [SCOPE_TEAM])
+        type(self.acteur).objects.filter(pk=self.acteur.pk).update(
+            role=seule, supervisor=chef)
+        self.acteur.refresh_from_db()
+        etape = self._geste()
+
+        def compte(nom, son_role, **champs):
+            return User.objects.create_user(
+                username=f'{self.slug}-{nom}', password='x',
+                company=self.company, role=son_role, **champs)
+
+        attendus = (
+            (compte('seule', seule, supervisor=chef), 404),
+            (compte('pair', en_equipe, supervisor=chef), 403),
+            (compte('resp', role(
+                'Commercial responsable', COMMERCIAL_RESP_PERMISSIONS)), 200),
+        )
+        for compte, statut in attendus:
+            with self.subTest(compte=compte.username):
+                self.assertEqual(
+                    self._annule(compte, etape).status_code, statut)
+
     def test_le_service_refuse_le_collegue_sans_rien_ecrire(self):
         collegue = self._compte('collegue')
         etape = self._geste()
