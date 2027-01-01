@@ -614,6 +614,12 @@ def kpi_federes(request):
 
 # ── ODY10 — dérivation des badges d'app (aucune requête, aucun modèle) ───────
 
+#: Providers hébergés hors de leur app : la clé de la tuile qu'ils nourrissent.
+_APP_DU_PROVIDER = {
+    'apps.reporting.calepinage_kpis.kpi_calepinage': 'calepinage',
+}
+
+
 def _cle_app_depuis_provider(dotted):
     """``apps.stock.selectors.kpi_x`` → ``'stock'`` (la clé de module du
     manifest).
@@ -624,6 +630,8 @@ def _cle_app_depuis_provider(dotted):
     ne suit pas la forme ``apps.<label>....`` (provider hors app métier)
     renvoie ``None`` et n'a donc pas de badge : jamais une clé inventée.
     """
+    if dotted in _APP_DU_PROVIDER:
+        return _APP_DU_PROVIDER[dotted]
     parties = dotted.split('.')
     if len(parties) >= 3 and parties[0] == 'apps' and parties[1]:
         return parties[1]

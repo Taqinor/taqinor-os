@@ -40,6 +40,11 @@ class BadgeDerivationTests(TestCase):
         self.assertEqual(
             _cle_app_depuis_provider('apps.installations.selectors.kpi_y'),
             'installations')
+        # Les KPI calepinage vivent côté reporting : tuile « calepinage ».
+        self.assertEqual(
+            _cle_app_depuis_provider(
+                'apps.reporting.calepinage_kpis.kpi_calepinage'),
+            'calepinage')
         # Formes hors convention : pas de badge, jamais une clé inventée.
         self.assertIsNone(_cle_app_depuis_provider('crm_sales_report'))
         self.assertIsNone(_cle_app_depuis_provider('core.platform.x'))
@@ -152,9 +157,10 @@ class BadgeEndpointTests(TestCase):
             company=self.company, module='crm', actif=False)
         badges = self._badges(self.api.get(URL, {'vue': 'badges'}))
         self.assertNotIn('crm', badges)
-        # calepinage, resté actif, garde son badge (déclaré côté reporting,
-        # cf. apps/reporting/calepinage_kpis.py).
-        self.assertIn('reporting', badges)
+        # calepinage, resté actif, garde son badge sous SA clé (déclaré côté
+        # reporting, cf. apps/reporting/calepinage_kpis.py).
+        self.assertIn('calepinage', badges)
+        self.assertNotIn('reporting', badges)
 
     def test_un_provider_en_erreur_ne_fait_pas_tomber_les_autres(self):
         self._seed_leads(self.company, 2)
