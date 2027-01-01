@@ -5,8 +5,8 @@
 // rend ces deux gestes VISIBLES sans les rendre obligatoires à la création
 // rapide d'un ticket :
 //   (1) cause + remède — exigés SEULEMENT ici, jamais à la création ;
-//   (2) canal de résolution + déclenchement de l'enquête (lien share_token
-//       déjà existant, FG86/XSAV10).
+//   (2) canal de résolution + préparation du lien d'enquête (share_token
+//       déjà existant, FG86/XSAV10) ; rien n'est envoyé au client.
 // SOLMVP41 — l'étape « Créer un article KB » (branchée sur NTSRV19) est
 // partie avec l'app kb (Groupe SOLMVP) : son endpoint `creerArticleDepuisTicket`
 // n'existe plus côté serveur.
@@ -224,7 +224,7 @@ export default function TicketClotureWizard({
               checked={enquete}
               onChange={(e) => setEnquete(e.target.checked)}
             />
-            Envoyer l'enquête de satisfaction au client
+            Préparer le lien d'enquête à envoyer au client
           </label>
           {lienEnquete && (
             <code className="break-all text-xs text-muted-foreground">

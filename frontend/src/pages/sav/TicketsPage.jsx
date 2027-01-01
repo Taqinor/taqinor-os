@@ -29,7 +29,7 @@ import { downloadBlob } from '../../utils/downloadBlob'
 import { formatMAD, timeAgo } from '../../lib/format'
 import installationsApi from '../../api/installationsApi'
 import { fetchAllPages, lireToutesLesPages } from '../../utils/fetchAllPages'
-import TicketClotureWizard from '../../components/sav/TicketClotureWizard'
+import ClotureTicket from '../../components/sav/ClotureTicket'
 import AttachmentsPanel from '../../components/AttachmentsPanel'
 // PACT174 — tags de l'enregistrement (records.TaggedItem, FG9), voisin direct
 // d'AttachmentsPanel : même contrat `model`/`id`, même feuille de style
@@ -1432,32 +1432,25 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           {peutGerer && <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}><Save /> Mettre à jour</Button>}
         </FormActions>
 
-        <Dialog open={!!clotureCible} onOpenChange={(o) => { if (!o) setClotureCible(null) }}>
-          <DialogContent className="sm:max-w-lg">
-            <DialogHeader><DialogTitle>Assistant de {clotureCible === 'resolu' ? 'résolution' : 'clôture'}</DialogTitle></DialogHeader>
-            {clotureCible && (
-              <TicketClotureWizard
-                ticket={current}
-                statutCible={clotureCible}
-                onAnnuler={() => setClotureCible(null)}
-                onRefusNonFacture={(message) => {
-                  // ACSV105 — refus « non facturé » : forçage dans la fiche.
-                  setClotureCible(null)
-                  setSaveError(message)
-                  setForcerSansFacture(true)
-                  set('statut', current.statut)
-                }}
-                onTermine={async () => {
-                  setClotureCible(null)
-                  toast.success('Ticket mis à jour')
-                  await reloadAll()
-                  loadHistorique()
-                  onSaved?.()
-                }}
-              />
-            )}
-          </DialogContent>
-        </Dialog>
+        <ClotureTicket
+          key={current.id}
+          ticket={current}
+          cible={clotureCible}
+          onFermer={() => setClotureCible(null)}
+          onRefusNonFacture={(message) => {
+            // ACSV105 — refus « non facturé » : forçage dans la fiche.
+            setClotureCible(null)
+            setSaveError(message)
+            setForcerSansFacture(true)
+            set('statut', current.statut)
+          }}
+          onTermine={async () => {
+            toast.success('Ticket mis à jour')
+            await reloadAll()
+            loadHistorique()
+            onSaved?.()
+          }}
+        />
 
         <AlertDialog open={annulerOpen} onOpenChange={setAnnulerOpen}>
           <AlertDialogContent>

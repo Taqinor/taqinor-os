@@ -93,6 +93,11 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await waitFor(() => expect(serveur.tickets[1].cause).toBe(11))
     expect(serveur.journal.slice(0, 2)).toEqual(['POST resoudre 1', 'PATCH-wizard 1'])
     expect(serveur.tickets[1].remede).toBe(21)
+    // Le lien d'enquête préparé reste visible et copiable assistant fermé.
+    await waitFor(() => expect(screen.queryByText(/étape 2 sur 2/)).not.toBeInTheDocument())
+    expect(await screen.findByText('https://x.test/s')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: "Copier le lien d'enquête" }))
+    expect(await navigator.clipboard.readText()).toBe('https://x.test/s')
     cleanup()
 
     // Tickets 2 et 3 : la cause se renseigne sur la fiche.
