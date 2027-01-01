@@ -379,8 +379,8 @@ def apercu_conception(lead, company, *, calepinage_id=None, calepinage=None, sai
     lignes de l'écran, le prix du payback de chaque option (``valeurs._payback``).
     MAJEUR1i : ``devis`` = le devis ouvert ; la pose écartée par la saisie, le calcul se fait sur SA
     production (celle de son étude et de son document), pas sur le plan par défaut d'un toit supposé.
-    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options : « sans » y garde les
-    journées types de son document (D-ACAL-416 : plus tard)."""
+    L93K-4 : ``deux_options`` = l'option imposée est la colonne d'un devis à deux options. D-ACAL-416 : « sans »
+    y lit la simulation heure par heure du calepinage, comme son document et comme un devis sans batterie."""
     import copy
 
     from django.core.exceptions import ValidationError
