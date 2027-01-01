@@ -103,6 +103,26 @@ def archiver_lead(lead, user, *, note=None):
     return lead
 
 
+def _sauter_froid_refuse(skipped, lead, raison, refus):
+    """L5F-308 — la fiche refusée au Froid est sautée avec la phrase d'une
+    fiche seule et le champ en cause : l'écran l'affiche sous la raison."""
+    clair = refus_mise_au_froid(lead, raison)
+    skipped.append({'id': lead.id, 'nom': str(lead),
+                    'reason': clair or str(refus), 'champ': 'parc_raison'})
+
+
+def _avec_erreurs_par_champ(resultat):
+    """L5F-308 — clé d'erreur PAR CHAMP quand des fiches jamais contactées
+    sont refusées au Froid, avec leur nombre ; absente sinon."""
+    phrase = refus_lead_jamais_contacte()
+    nombre = sum(s.get('champ') == 'parc_raison' and s['reason'] == phrase
+                 for s in resultat['skipped'])
+    if nombre:
+        resultat['erreurs'] = {
+            'parc_raison': [refus_lead_jamais_contacte(nombre)]}
+    return resultat
+
+
 def _sauter_archivage(skip, skipped, lead, detail):
     """ASUP48 — le lead signé à suite réelle est sauté avec sa raison. Pour le
     seul Directeur (passe-outre, 03/12/2026), le saut porte la marque
@@ -400,7 +420,6 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     leads = list(
         base.filter(company=company, id__in=lead_ids).order_by('id'))
     updated, unchanged, skipped = 0, 0, []
-    jamais_contactes = 0
 
     def skip(lead, reason):
         skipped.append({'id': lead.id, 'nom': str(lead), 'reason': reason})
@@ -545,12 +564,7 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
                     continue
                 except ParcRefuse as exc:
                     lead.refresh_from_db()
-                    # L5F-308 — la phrase d'une fiche seule, et le champ en
-                    # cause : l'écran l'affiche sous la raison.
-                    clair = refus_mise_au_froid(lead, parc_raison)
-                    skip(lead, clair or str(exc))
-                    skipped[-1]['champ'] = 'parc_raison'
-                    jamais_contactes += clair == refus_lead_jamais_contacte()
+                    _sauter_froid_refuse(skipped, lead, parc_raison, exc)
                     continue
                 # QJ9 — entrée manuelle en masse dans SIGNED : pas de CAPI ici
                 # (pas de devis accepté associé ni d'attribution UTM disponible).
@@ -719,15 +733,10 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     if op == 'prepare_whatsapp':
         return _file_whatsapp_en_masse(company, user, leads, params, skip, skipped)
 
-    resultat = {
+    return _avec_erreurs_par_champ({
         'ok': True,
         'updated': updated,
         'unchanged': unchanged,
         'skipped': skipped,
         'total': len(leads),
-    }
-    if jamais_contactes:
-        # L5F-308 — clé d'erreur PAR CHAMP, avec le nombre de fiches refusées.
-        resultat['erreurs'] = {
-            'parc_raison': [refus_lead_jamais_contacte(jamais_contactes)]}
-    return resultat
+    })
