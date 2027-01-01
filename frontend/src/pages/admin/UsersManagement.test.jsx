@@ -601,6 +601,7 @@ describe('UsersManagement — DataTable (J145)', () => {
 
     expect(await screen.findByText(motif, { exact: false })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Désactiver le compte' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Désactiver' }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/11/', { is_active: false }))
     await waitFor(() => {
       const ligne = [...container.querySelectorAll('table tbody tr')]
@@ -608,6 +609,104 @@ describe('UsersManagement — DataTable (J145)', () => {
       expect(ligne.textContent).toContain('Inactif')
     })
     expect(screen.queryByRole('button', { name: 'Désactiver le compte' })).toBeNull()
+  })
+})
+
+// ── TR-04 — couper l'accès de quelqu'un se confirme toujours ──
+describe('UsersManagement — désactiver un compte (TR-04)', () => {
+  const KARIM = { ...USERS[1], first_name: 'Karim', last_name: 'Alami' }
+  const ligneDe = (container, nom) => [...container.querySelectorAll('table tbody tr')]
+    .find((tr) => tr.textContent.includes(nom))
+  const choisir = async (user, container, nom, action) => {
+    await user.click(within(ligneDe(container, nom)).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(await screen.findByRole('menuitem', { name: action }))
+  }
+  const repondre = async (user, bouton) => user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: bouton }))
+  let succes
+  beforeEach(() => { succes = vi.spyOn(toast, 'success').mockImplementation(() => {}) })
+  afterEach(() => succes.mockRestore())
+
+  it('TR-04 — le premier clic n’écrit rien ; confirmer désactive et le dit', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+
+    await choisir(user, container, 'sami', 'Désactiver')
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver le compte de Karim Alami ?')
+    expect(boite).toHaveTextContent(/déconnectée tout de suite de tous ses appareils et ne peut plus se connecter/)
+    expect(boite).toHaveTextContent(/reste en place/)
+    expect(apiMock.patch).not.toHaveBeenCalled()
+
+    // Annuler n'écrit rien et ne dit rien.
+    await repondre(user, 'Annuler')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(apiMock.patch).not.toHaveBeenCalled()
+    expect(succes).not.toHaveBeenCalled()
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
+
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.'))
+    expect(apiMock.patch.mock.calls).toEqual([['/users/11/', { is_active: false }]])
+    expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
+  })
+
+  it('TR-04 — refusé par le serveur : rien n’est annoncé, le compte reste actif', async () => {
+    apiMock.patch.mockRejectedValue({ response: { status: 403, data: { detail: 'Refus.' } } })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(succes).not.toHaveBeenCalled()
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
+  })
+
+  it('TR-04 — en groupe : une seule question, les personnes y sont nommées', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM, { ...USERS[1], id: 15, username: 'nour' }] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('nour')
+    for (const nom of ['sami', 'nour']) {
+      await user.click(within(ligneDe(container, nom)).getByRole('checkbox', { name: /Sélectionner la ligne/ }))
+    }
+    const barre = screen.getByRole('region', { name: '2 ligne(s) sélectionnée(s)' })
+    await user.click(within(barre).getByRole('button', { name: 'Désactiver' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver 2 comptes ?')
+    expect(boite).toHaveTextContent('Karim Alami')
+    expect(boite).toHaveTextContent('nour')
+    expect(apiMock.patch).not.toHaveBeenCalled()
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.'))
+    expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
+  })
+
+  it('TR-04 — depuis la fiche : rien ne part, mot de passe compris, avant la confirmation', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog')
+    fireEvent.change(fiche.querySelector('#edit-password'), { target: { value: 'Nouveau-mdp-456!' } })
+    fireEvent.change(fiche.querySelector('#edit-password2'), { target: { value: 'Nouveau-mdp-456!' } })
+    await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Annuler')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(apiMock.post).not.toHaveBeenCalled()
+    expect(apiMock.patch).not.toHaveBeenCalled()
+
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
+      '/users/11/', expect.objectContaining({ is_active: false })))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.'))
   })
 })
 
