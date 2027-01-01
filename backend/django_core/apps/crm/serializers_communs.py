@@ -104,6 +104,20 @@ class _CompanyScopedRelationsMixin:
         return fields
 
 
+class _LeadDeLaSocieteMixin(_CompanyScopedRelationsMixin):
+    """L5F-033 — ``lead`` appartient à la société de la requête. Le re-scope
+    laisse passer un superutilisateur SANS société : il reste refusé ici, comme
+    avant, jamais une ligne écrite chez une société au hasard."""
+
+    scoped_relations = ('lead',)
+
+    def validate_lead(self, value):
+        req = self.context.get('request')
+        if req and value.company_id != getattr(req.user, 'company_id', None):
+            raise serializers.ValidationError('Lead inconnu.')
+        return value
+
+
 #: ACRM8 — la réponse d'un lead hors portée, IDENTIQUE à un id inexistant.
 LEAD_INTROUVABLE = 'Lead introuvable.'
 

@@ -13,7 +13,8 @@ from .champs_api import (
 )
 from .models import Appointment, PointContact, SavedView, SiteProfile
 from .serializers_communs import (
-    _CurrentCompanyDefault, _LeadEnPorteeMixin, _ClientEnPorteeMixin,
+    _ClientEnPorteeMixin, _CompanyScopedRelationsMixin, _CurrentCompanyDefault,
+    _LeadDeLaSocieteMixin, _LeadEnPorteeMixin,
 )
 # Ré-exports : lus par des fichiers d'une autre campagne (webhooks.py,
 # cadence_selectors.py, cadence_messages.py) et par les tests d'autres
@@ -43,16 +44,18 @@ def nom_affichable_responsable(user) -> str | None:
 # DC12 — Profil site/énergie réutilisable par client ─────────────────────────
 
 class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
-                            ChampsStrictsMixin, serializers.ModelSerializer):
+                            _CompanyScopedRelationsMixin, ChampsStrictsMixin,
+                            serializers.ModelSerializer):
     """DC12 — profil site/énergie réutilisable, attaché au client.
 
     Société posée CÔTÉ SERVEUR (HiddenField — jamais lue du corps de requête,
     multi-tenant). Le client référencé doit appartenir à la même société
-    (validate_client). Une seule fiche par client (OneToOne).
+    (``scoped_relations``). Une seule fiche par client (OneToOne).
 
     CI #997 api-fuzz : décimaux / textes / booléens STRICTS (``ChampsStrictsMixin``)
     — un nombre JSON pour un décimal-chaîne (``pompe_debit_m3h: 0``) est un 400,
     et ``""`` (non renseigné) est publié au schéma d'un décimal nullable."""
+    scoped_relations = ('client',)
     company = serializers.HiddenField(default=_CurrentCompanyDefault())
     gps_lat = CoordonneeGps(90)
     gps_lng = CoordonneeGps(180)
@@ -72,26 +75,22 @@ class SiteProfileSerializer(UniciteEn409Mixin, _ClientEnPorteeMixin,
         ]
         read_only_fields = ['date_creation', 'date_modification']
 
-    def validate_client(self, value):
-        req = self.context.get('request')
-        if req and value and value.company_id != req.user.company_id:
-            raise serializers.ValidationError('Client inconnu.')
-        return value
-
 
 # FG36 — Modèles de messages WhatsApp/SMS ─────────────────────────────────────
 
 
 # QJ20 — Rendez-vous (visites commerciales/techniques) ───────────────────────
 
-class AppointmentSerializer(_LeadEnPorteeMixin, serializers.ModelSerializer):
+class AppointmentSerializer(_LeadEnPorteeMixin, _LeadDeLaSocieteMixin,
+                            serializers.ModelSerializer):
     """QJ20 — Rendez-vous sur un lead.
 
     La société est posée côté serveur (HiddenField depuis l'utilisateur courant
     — multi-tenant, jamais lu du corps de requête). Le lead doit appartenir à la
-    même société (validate_lead).
+    même société (``scoped_relations``).
     ``statut_display`` et ``lead_nom`` sont en lecture seule pour l'UI.
     """
+    scoped_relations = ('lead',)
     serializer_field_mapping = MAPPING_DATE_HEURE_RFC3339  # ENF11
     company = serializers.HiddenField(default=_CurrentCompanyDefault())
     statut_display = serializers.CharField(
@@ -118,12 +117,6 @@ class AppointmentSerializer(_LeadEnPorteeMixin, serializers.ModelSerializer):
         if self.instance is not None:
             self.fields.pop('replanifier', None)
 
-    def validate_lead(self, value):
-        req = self.context.get('request')
-        if req and value.company_id != getattr(req.user, 'company_id', None):
-            raise serializers.ValidationError('Lead inconnu.')
-        return value
-
 
 # ── FG39 — ObjectifCommercial / KPI Target ────────────────────────────────────
 
@@ -132,14 +125,16 @@ class AppointmentSerializer(_LeadEnPorteeMixin, serializers.ModelSerializer):
 
 
 class PointContactSerializer(IdInconnu404Mixin, ChampsStrictsBornesMixin,
-                             _LeadEnPorteeMixin, serializers.ModelSerializer):
+                             _LeadEnPorteeMixin, _LeadDeLaSocieteMixin,
+                             serializers.ModelSerializer):
     """FG204 — point de contact du parcours multi-touch d'un lead.
 
     La société est posée côté serveur (HiddenField depuis l'utilisateur courant
     — multi-tenant, jamais lue du corps de requête) ; ``saisi_par`` est forcé
     dans ``perform_create``. Le lead doit appartenir à la même société
-    (validate_lead). ``date_contact`` est optionnel à la saisie (défaut : now).
+    (``scoped_relations``). ``date_contact`` est optionnel à la saisie (défaut : now).
     """
+    scoped_relations = ('lead',)
     company = serializers.HiddenField(default=_CurrentCompanyDefault())
     saisi_par = serializers.PrimaryKeyRelatedField(read_only=True)
     saisi_par_nom = serializers.SerializerMethodField()
@@ -165,12 +160,6 @@ class PointContactSerializer(IdInconnu404Mixin, ChampsStrictsBornesMixin,
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_saisi_par_nom(self, obj):
         return getattr(obj.saisi_par, 'username', None)
-
-    def validate_lead(self, value):
-        req = self.context.get('request')
-        if req and value.company_id != getattr(req.user, 'company_id', None):
-            raise serializers.ValidationError('Lead inconnu.')
-        return value
 
     def validate_cout(self, value):
         # Coût optionnel mais jamais négatif (garde Decimal explicite en plus du
@@ -207,8 +196,8 @@ class PointContactSerializer(IdInconnu404Mixin, ChampsStrictsBornesMixin,
 
 # ── LB48 — Vues enregistrées par compte ────────────────────────────────────
 
-class SavedViewSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
-                          serializers.ModelSerializer):
+class SavedViewSerializer(UniciteEn409Mixin, _CompanyScopedRelationsMixin,
+                          ChampsStrictsMixin, serializers.ModelSerializer):
     """LB48 — vue enregistrée personnelle (filtres + disposition d'une page).
 
     ``company`` n'est PAS exposé : toujours posé côté serveur
@@ -222,6 +211,8 @@ class SavedViewSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
     champ cachée, un doublon lèverait une ``IntegrityError`` (500) au lieu
     d'un 400 propre).
     """
+    # Champ caché : rien à borner, l'utilisateur courant est le seul possible.
+    scoped_relations = ('user',)
     user = serializers.HiddenField(default=serializers.CurrentUserDefault())
     # Nocturne 24/10 : un NUL dans le JSON libre est retiré (jsonb le refuse :
     # 500) ; ``ObjetJSON`` publie ``type: object``.
@@ -231,16 +222,6 @@ class SavedViewSerializer(UniciteEn409Mixin, ChampsStrictsMixin,
         model = SavedView
         fields = ['id', 'page', 'name', 'rank', 'payload', 'created_at', 'user']
         read_only_fields = ['created_at']
-
-    def validate_user(self, value):
-        # ENF17 — `user` est un `HiddenField` (utilisateur courant, jamais
-        # lu du corps) : filet même-société, au cas où le défaut changerait.
-        request = self.context.get('request')
-        company_id = getattr(getattr(request, 'user', None), 'company_id', None)
-        if (company_id is not None
-                and getattr(value, 'company_id', company_id) != company_id):
-            raise serializers.ValidationError('Utilisateur introuvable.')
-        return value
 
 
 # ── QJ-EQUIPE-2 (14/09/2026) — visiteurs externes + registre appareils équipe ──
