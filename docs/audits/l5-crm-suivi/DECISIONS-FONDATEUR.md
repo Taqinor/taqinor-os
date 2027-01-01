@@ -46,3 +46,12 @@ Recommandation de l'orchestrateur appliquée sans question ; chacune est révers
 - **D-SUIVI-26** — « Le client nous attend », cas « Joint » : la deuxième étape sort du groupe.
 - **D-SUIVI-27** — Après un geste, `prochaine_touche` sert la prochaine étape à venir, jamais une vieille étape en retard déjà traitée.
 - **L5S-276** — Aucune heure de rappel n'est annoncée nulle part : la phrase sort du cahier.
+
+## Décisions prises par défaut le 01/01/2027 après les lectures de production (réversibles ; Reda a demandé de ne plus être interrogé)
+
+Source : `LECTURES-PROD-192-195-2027-01-01.md` (lecture seule, nombres seulement).
+
+- **D-SUIVI-28 (L5S-192)** — Les deux signaux « appeler » (« Proposition rouverte, appeler », devis modifié) exigent une issue à la fermeture, comme les appels du suivi : 37 des 94 appels fermés sans issue en 90 jours viennent de là. À construire (tâche à ouvrir côté serveur).
+- **D-SUIVI-29 (L5S-193)** — Les 258 fiches passées au Froid avant le journal des raisons (28/12) sont montrées à part au contrôle (« rangées avant la règle »), sans raison inventée. Hors Froid il reste 5 fiches réellement sans suite.
+- **D-SUIVI-30 (L5S-194)** — La reconstruction est acceptée et la tâche close : 0 étape ouverte hors des heures après un report (sur 203), 1 seul cas en 90 jours, antérieur à la correction.
+- **D-SUIVI-31 (L5S-195)** — Séparer « numéro faux » de « pas sur WhatsApp » dans le bouton des messages : 12 fiches sûres, 24 au plus large, environ 3 % des fiches appelées (plancher).

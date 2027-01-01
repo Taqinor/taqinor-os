@@ -1372,18 +1372,18 @@ Aucune de ces tâches ne bloque un lot de code, et aucune n'est cochée par une 
   À faire : Une personne, une fois, sur l'ERP d'essai : appeler un numéro à elle, raccrocher, noter, dicter une note.
   Fini quand : cinq points notés oui ou non, avec une capture ; chaque « non » devient un défaut. Preuve : vrai téléphone.
   Dépend : lot SE23. Attention : ne jamais appeler ni écrire à un client.
-- [ ] **L5S-192** Lire d'où viennent les appels fermés sans issue. (à part · EX-12)
+- [x] **L5S-192** Lire d'où viennent les appels fermés sans issue. (à part · EX-12)
   À faire : Lecture seule en production, par l'ORM : pour les appels « faits » sans issue des 90 derniers jours, quel chemin les a fermés. Aucun nom dans la note.
   Fini quand : une note d'une page donne le compte par chemin. Preuve : production, lecture seule.
-- [ ] **L5S-193** Expliquer l'écart entre les deux comptes de fiches sans suite. (à part · EX-05)
+- [x] **L5S-193** Expliquer l'écart entre les deux comptes de fiches sans suite. (à part · EX-05)
   À faire : Lecture seule : comparer la règle de SS26 au compte du contrôle actuel.
   Fini quand : l'écart est expliqué cas par cas, en nombres seulement. Preuve : production, lecture seule.
   Dépend : lot SS26, avant sa fusion si possible.
-- [ ] **L5S-194** Compter les étapes tombées la nuit après un report. (à part · EX-71)
+- [x] **L5S-194** Compter les étapes tombées la nuit après un report. (à part · EX-71)
   À faire : Lecture seule : nombre d'étapes ouvertes hors des heures de travail avec un report. Réparer les anciennes est un geste à part, après une liste à blanc relue.
   Fini quand : le nombre est écrit avant et après le déploiement de SS17. Preuve : production, lecture seule.
   Dépend : lot SS17 déployé par le fondateur.
-- [ ] **L5S-195** Compter les numéros faux. (à part · EX-75)
+- [x] **L5S-195** Compter les numéros faux. (à part · EX-75)
   À faire : Lecture seule : l'issue ne permet pas de les compter aujourd'hui ; chercher dans les notes, sans copier aucun numéro.
   Fini quand : un ordre de grandeur, avec la méthode écrite. Preuve : production, lecture seule.
 - [ ] **L5S-196** Vérifier en production les heures des appels d'après devis. (à part · EX-07)
