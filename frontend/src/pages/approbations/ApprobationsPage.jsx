@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSelector } from 'react-redux'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import automationApi from '../../api/automationApi'
@@ -53,6 +53,20 @@ function fetchApprobations(params) {
     .then((r) => r.data?.items ?? [])
 }
 
+// Échec de chargement : jamais confondu avec « rien à afficher ».
+function EchecChargement({ titre, onReessayer, ...props }) {
+  return (
+    <EmptyState
+      icon={XCircle}
+      tone="error"
+      title={titre}
+      description="Le serveur n’a pas répondu."
+      action={<Button type="button" variant="outline" onClick={onReessayer}>Réessayer</Button>}
+      {...props}
+    />
+  )
+}
+
 /* ============================================================================
    VX103 — Onglet « Délégations » : suppléant + plage de dates, pur câblage sur
    l'API existante (`automation/approval-delegations/`, XKB3). Pendant que la
@@ -72,6 +86,7 @@ function DelegationsTab() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [echec, setEchec] = useState(false)
   const [suppleant, setSuppleant] = useState('')
   const [range, setRange] = useState({ start: null, end: null })
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
@@ -86,8 +101,9 @@ function DelegationsTab() {
       .then(([delegRows, userRows]) => {
         setDelegations(delegRows?.results ?? delegRows ?? [])
         setUsers(userRows?.results ?? userRows ?? [])
+        setEchec(false)
       })
-      .catch(() => toast.error('Chargement des délégations impossible.'))
+      .catch(() => setEchec(true))
       .finally(() => setLoading(false))
   }
 
@@ -212,6 +228,8 @@ function DelegationsTab() {
 
       {loading ? (
         <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> Chargement…</p>
+      ) : echec ? (
+        <EchecChargement titre="Chargement des délégations impossible" onReessayer={load} />
       ) : delegations.length === 0 ? (
         <EmptyState
           icon={UserCog}
@@ -291,16 +309,23 @@ function ApprobationsFileTab() {
   // WIR176 — les liens de notification approbation atterrissent ici via
   // `/approbations?source=<automation|installations|ged|…>` : le filtre
   // « Source » se pré-règle sur le paramètre d'URL au premier rendu (jamais
-  // relu après, comme les autres filtres de cet onglet).
+  // relu après, comme les autres filtres de cet onglet). Les relances serveur
+  // pointent sur `/approbations/<source>/<id>` : même pré-réglage, par le
+  // chemin. Une source inconnue ouvre la boîte non filtrée.
   const [searchParams] = useSearchParams()
+  const { source: sourceChemin } = useParams()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
-  const [source, setSource] = useState(() => searchParams.get('source') || '')
+  const [source, setSource] = useState(() => {
+    const demandee = sourceChemin || searchParams.get('source')
+    return SOURCES.includes(demandee) ? demandee : ''
+  })
   const [priorite, setPriorite] = useState('')
   const [trier, setTrier] = useState('')
   const [decidingKey, setDecidingKey] = useState(null)
   // AERR59 — relecture rejetée : on garde les lignes à l'écran et on le DIT.
   const [pasAJour, setPasAJour] = useState(false)
+  const [dejaCharge, setDejaCharge] = useState(false)
 
   const params = useMemo(() => {
     const p = {}
@@ -315,7 +340,7 @@ function ApprobationsFileTab() {
   const reload = () => {
     setLoading(true)
     return fetchApprobations(params)
-      .then((data) => { setItems(data); setPasAJour(false) })
+      .then((data) => { setItems(data); setPasAJour(false); setDejaCharge(true) })
       .catch(() => setPasAJour(true))
       .finally(() => setLoading(false))
   }
@@ -328,7 +353,9 @@ function ApprobationsFileTab() {
   useEffect(() => {
     let active = true
     fetchApprobations(params)
-      .then((data) => { if (active) { setItems(data); setPasAJour(false) } })
+      .then((data) => {
+        if (active) { setItems(data); setPasAJour(false); setDejaCharge(true) }
+      })
       .catch(() => { if (active) setPasAJour(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -379,11 +406,18 @@ function ApprobationsFileTab() {
       const res = await reportingApi.deciderApprobationsEnMasse(payload, decision, '')
       const resultats = res.data?.resultats ?? []
       const ok = resultats.filter((r) => r.ok).length
-      const ko = resultats.length - ok
-      if (ko === 0) {
+      const echecs = resultats.filter((r) => !r.ok)
+      if (echecs.length === 0) {
         toast.success(`${ok} demande(s) traitée(s).`)
       } else {
-        toast.error(`${ok} traitée(s), ${ko} échec(s).`)
+        const raisons = echecs.map((r) => {
+          const ligne = selectedRows.find(
+            (it) => it.source === r.source && String(it.id) === String(r.id))
+          return `${ligne?.libelle || `#${r.id}`} : ${r.detail || 'Action impossible.'}`
+        })
+        toast.error(`${ok} traitée(s), ${echecs.length} échec(s). ${raisons.join(' · ')}`)
+        // Rien n'a abouti : rien à relire, la sélection reste telle quelle.
+        if (ok === 0) return
       }
       clear?.()
       reload()
@@ -412,7 +446,7 @@ function ApprobationsFileTab() {
       const key = `${it.source}-${it.id}`
       return reportingApi.deciderApprobation(it.source, it.id, 'refuser', motifs[key].trim())
         .then(() => ({ ok: true }))
-        .catch(() => ({ ok: false }))
+        .catch((err) => ({ ok: false, detail: err?.response?.data?.detail || 'Action impossible.' }))
     }))
     const ok = resultats.filter((r) => r.ok).length
     const ko = resultats.length - ok
@@ -422,7 +456,20 @@ function ApprobationsFileTab() {
       toast.error(`${ok} refusée(s), ${ko} échec(s).`)
     }
     clear?.()
-    setRefuserMasse(null)
+    if (ko === 0) {
+      setRefuserMasse(null)
+    } else {
+      // Le dialogue reste ouvert sur les seuls échecs : motifs conservés,
+      // raison affichée sous chaque demande.
+      const raisons = Object.fromEntries(
+        items.map((it, i) => [`${it.source}-${it.id}`, resultats[i].detail]))
+      setRefuserMasse((s) => (s ? {
+        ...s,
+        items: items.filter((_, i) => !resultats[i].ok),
+        raisons,
+        submitting: false,
+      } : s))
+    }
     reload()
   }
 
@@ -537,6 +584,7 @@ function ApprobationsFileTab() {
             <SelectTrigger className="w-40" aria-label="Filtrer par priorité"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Toutes</SelectItem>
+              <SelectItem value="urgente">Urgente</SelectItem>
               <SelectItem value="haute">Haute</SelectItem>
               <SelectItem value="normale">Normale</SelectItem>
               <SelectItem value="basse">Basse</SelectItem>
@@ -556,7 +604,7 @@ function ApprobationsFileTab() {
         </div>
       </div>
 
-      {pasAJour && !loading && (
+      {pasAJour && dejaCharge && !loading && (
         <div className="flex flex-wrap items-center gap-2" role="status" data-testid="approbations-pas-a-jour">
           <span className="text-sm text-muted-foreground">
             Liste pas à jour — le serveur n’a pas répondu. Les demandes affichées
@@ -568,6 +616,13 @@ function ApprobationsFileTab() {
 
       {loading ? (
         <ChargementPage />
+      ) : pasAJour && !dejaCharge ? (
+        <EchecChargement
+          titre="Chargement des approbations impossible"
+          onReessayer={reload}
+          className="my-6"
+          data-testid="approbations-echec-chargement"
+        />
       ) : items.length === 0 && !pasAJour ? (
         <EmptyState
           icon={Inbox}
@@ -646,6 +701,11 @@ function ApprobationsFileTab() {
                       } : s))}
                       rows={2}
                     />
+                    {refuserMasse.raisons?.[key] && (
+                      <span role="alert" className="text-xs text-destructive">
+                        {refuserMasse.raisons[key]}
+                      </span>
+                    )}
                   </li>
                 )
               })}
@@ -668,6 +728,7 @@ function DemandesAdHocTab() {
   const [demandes, setDemandes] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [echec, setEchec] = useState(false)
   // Formulaire « définir un type » (admin ; le backend 403 les non-admins).
   const [typeForm, setTypeForm] = useState({ nom: '', champs: '', palier: 'responsable' })
   // Formulaire « soumettre une demande ».
@@ -697,8 +758,9 @@ function DemandesAdHocTab() {
         const pending = liste(d)
         const infoRequested = liste(di)
         setDemandes([...pending, ...infoRequested])
+        setEchec(false)
       })
-      .catch(() => toast.error('Chargement impossible.'))
+      .catch(() => setEchec(true))
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -719,7 +781,7 @@ function DemandesAdHocTab() {
       toast.success('Type créé.')
       setTypeForm({ nom: '', champs: '', palier: 'responsable' })
       load()
-    } catch { toast.error('Création impossible (réservé admin ?).') }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Création impossible.') }
     finally { setBusy(false) }
   }
 
@@ -735,7 +797,11 @@ function DemandesAdHocTab() {
       toast.success('Demande soumise.')
       setDemTypeId(''); setDemValues({})
       load()
-    } catch { toast.error('Soumission impossible (champs requis manquants ?).') }
+    } catch (err) {
+      const refus = err?.response?.data
+      // Le serveur nomme les champs manquants sous `payload`, sans `detail`.
+      toast.error(refus?.detail || refus?.payload?.[0] || 'Soumission impossible.')
+    }
     finally { setBusy(false) }
   }
 
@@ -751,7 +817,7 @@ function DemandesAdHocTab() {
       else await automationApi.rejectApprovalRequest(id, motif.trim())
       toast.success('Décision enregistrée.')
       load()
-    } catch { toast.error('Décision impossible (séparation des tâches ?).') }
+    } catch (err) { toast.error(err?.response?.data?.detail || 'Décision impossible.') }
     finally { setBusy(false) }
   }
 
@@ -816,6 +882,9 @@ function DemandesAdHocTab() {
   }
 
   if (loading) return <Spinner />
+  if (echec) {
+    return <EchecChargement titre="Chargement des demandes impossible" onReessayer={load} />
+  }
 
   return (
     <div className="flex flex-col gap-5">

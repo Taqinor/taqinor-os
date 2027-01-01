@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 
@@ -94,6 +96,7 @@ vi.mock('../../api/axios', () => ({
 import reportingApi from '../../api/reportingApi'
 import automationApi from '../../api/automationApi'
 import ApprobationsPage from './ApprobationsPage'
+import reportingConfig from '../../features/reporting/module.config'
 import { toast } from '../../ui/confirm'
 import { polyfillResizeObserver } from '../../test/selectNatif'
 
@@ -198,5 +201,153 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
     await userEvent.click(confirmBtn)
 
     await waitFor(() => expect(automationApi.deleteDelegation).toHaveBeenCalledWith(5))
+  })
+})
+
+/* L5 accueil — chemins d'erreur et options manquantes. */
+function renderAt(url, chemin = '/approbations') {
+  const store = configureStore({
+    reducer: { auth: (st = { user: { id: 1 }, role: 'admin', permissions: [] }) => st },
+  })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[url]}>
+        <ThemeProvider>
+          <ConfirmProvider>
+            <Routes><Route path={chemin} element={<ApprobationsPage />} /></Routes>
+          </ConfirmProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/:id', () => {
+  const chemin = '/approbations/:source/:id'
+
+  it('la route est déclarée et ouvre la même page', () => {
+    const base = reportingConfig.routes.find((r) => r.path === '/approbations')
+    const lien = reportingConfig.routes.find((r) => r.path === chemin)
+    expect(lien?.component).toBe(base.component)
+  })
+
+  it('pré-règle le filtre « Source » sur la source du chemin', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations/workflow/12', chemin)
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenCalledWith({ source: 'workflow' }))
+  })
+
+  it('source inconnue : boîte non filtrée', async () => {
+    reportingApi.approbationsEnAttente.mockClear()
+    renderAt('/approbations/inconnue/12', chemin)
+    await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({}))
+  })
+})
+
+describe('ApprobationsPage — L5 F2 priorité « Urgente »', () => {
+  it('le filtre Priorité propose « Urgente » et l’envoie au serveur', async () => {
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrer par priorité' }),
+      { target: { value: 'urgente' } })
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenCalledWith({ priorite: 'urgente' }))
+  })
+})
+
+describe('ApprobationsPage — L5 F3 chargement en échec', () => {
+  it('file : un premier chargement raté ne parle pas d’un chargement réussi', async () => {
+    reportingApi.approbationsEnAttente.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    expect(await screen.findByTestId('approbations-echec-chargement')).toBeInTheDocument()
+    expect(screen.queryByText(/dernier chargement réussi/)).toBeNull()
+    expect(screen.queryByText('Aucune demande en attente')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect((await screen.findAllByText('Règle X')).length).toBeGreaterThan(0)
+  })
+
+  it('demandes ad-hoc : échec ≠ « Aucune demande »', async () => {
+    automationApi.getApprovalRequestTypes.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
+    await screen.findByText('Chargement des demandes impossible')
+    expect(screen.queryByText('Aucune demande en attente')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Soumettre une demande')).toBeInTheDocument()
+  })
+
+  it('délégations : échec ≠ « Aucune délégation »', async () => {
+    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByText('Chargement des délégations impossible')
+    expect(screen.queryByText('Aucune délégation')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
+  })
+})
+
+describe('ApprobationsPage — L5 F4 le message du serveur est affiché', () => {
+  const pending = (p) => Promise.resolve({ data: { results: p?.status === 'pending'
+    ? [{ id: 9, status: 'pending', request_type_nom: 'Achat', payload: {} }] : [] } })
+
+  async function approuver(erreurServeur) {
+    automationApi.getApprovalRequests.mockImplementationOnce(pending)
+      .mockImplementationOnce(pending)
+    automationApi.approveApprovalRequest.mockRejectedValueOnce(erreurServeur)
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Approuver/ }))
+    await waitFor(() => expect(erreur).toHaveBeenCalled())
+    const message = erreur.mock.calls[0][0]
+    erreur.mockRestore()
+    return message
+  }
+
+  it('detail du serveur repris tel quel', async () => {
+    expect(await approuver({ response: { data: { detail: 'Réservé à un autre approbateur.' } } }))
+      .toBe('Réservé à un autre approbateur.')
+  })
+
+  it('sans detail : phrase générique, sans hypothèse entre parenthèses', async () => {
+    expect(await approuver(new Error('boom'))).toBe('Décision impossible.')
+  })
+})
+
+describe('ApprobationsPage — L5 F5 échec partiel d’une décision en masse', () => {
+  async function toutSelectionner() {
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    await userEvent.click(screen.getAllByRole('checkbox', { name: /Tout sélectionner/i })[0])
+  }
+
+  it('approbation : le motif de chaque échec est montré', async () => {
+    reportingApi.deciderApprobationsEnMasse.mockResolvedValueOnce({ data: { resultats: [
+      { source: 'automation', id: 1, ok: true },
+      { source: 'installations', id: 7, ok: false, detail: 'Accès refusé.' },
+    ] } })
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    await toutSelectionner()
+    await userEvent.click(screen.getByRole('button', { name: /Approuver la sélection/ }))
+    await waitFor(() => expect(erreur).toHaveBeenCalledWith(
+      '1 traitée(s), 1 échec(s). Réquisition R-007 : Accès refusé.'))
+    erreur.mockRestore()
+  })
+
+  it('refus : la ligne en échec reste ouverte avec son motif saisi et la raison', async () => {
+    reportingApi.deciderApprobation.mockImplementationOnce(() => Promise.resolve({ data: {} }))
+      .mockImplementationOnce(() => Promise.reject({ response: { data: { detail: 'Accès refusé.' } } }))
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    await toutSelectionner()
+    await userEvent.click(screen.getByRole('button', { name: /Refuser la sélection/ }))
+    await userEvent.type(screen.getByLabelText('Motif du refus — Règle X'), 'Doublon')
+    await userEvent.type(screen.getByLabelText('Motif du refus — Réquisition R-007'), 'Hors budget')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmer le refus' }))
+    expect(await screen.findByText('Accès refusé.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motif du refus — Règle X')).toBeNull()
+    expect(screen.getByLabelText('Motif du refus — Réquisition R-007')).toHaveValue('Hors budget')
+    erreur.mockRestore()
   })
 })
