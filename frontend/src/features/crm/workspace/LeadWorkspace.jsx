@@ -18,7 +18,6 @@ import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
-import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { regleChangementEtape } from './regleEtape'
 import { validerCreation } from './validationCreation'
 import { useRaisonFroid } from '../useRaisonFroid'
@@ -43,6 +42,7 @@ import { numeroCherchable } from './numeroCherchable'
 import BandeauConflit from './BandeauConflit'
 import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
+import BarrePouce from './BarrePouce'
 import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
 // SigneDialog/PlanActiviteDialog/ConvertirClientDialog ci-dessous.
@@ -610,54 +610,15 @@ export default function LeadWorkspace({
         </div>
       )}
 
-      {/* LW34 — barre-pouce mobile (<768) : les 3 actions rapides du rail
-          identité (☎/🟢 déjà là, plus « Note ») en sticky bas safe-area,
-          toujours atteignables sans défiler le formulaire. La « Note »
-          émet `lw:open-note-composer`, que `NoteFeuille` écoute au téléphone. */}
+      {/* LW34 — barre du pouce du téléphone, sous le corps qui défile. */}
       {mode === 'edit' && isMobile && !leadLoading && raisonNumero && (
         <p className="lw-raison-numero lw-raison-numero--pouce">{raisonNumero}</p>
       )}
       {mode === 'edit' && isMobile && (
-        <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
-          {/* SUIVI-BLOCAGE (30/09/2026) — plus un `tel:` nu : le bouton ouvre la
-              MÊME fenêtre d'appel que le rail (script, questions, issue) via
-              l'événement `lw:open-appel` que IdentityRail écoute ; on compose
-              depuis la fenêtre. Sans numéro, rien ne s'ouvre (le rail le dit). */}
-          <button
-            type="button"
-            className="lw-thumbbar-btn"
-            disabled={!callPhone}
-            data-aide={leadExemple ? 'geste-noter-appel' : undefined}
-            onClick={() => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))}
-          >
-            <span aria-hidden="true">☎</span>
-            <span>Appeler</span>
-          </button>
-          {oppose ? (
-            <p className="gen-hint flex-1 self-center px-2 text-center">{RAISON_WHATSAPP_OPPOSE}</p>
-          ) : (
-            <button
-              type="button"
-              className="lw-thumbbar-btn"
-              disabled={!waPhone}
-              // Z11 A2-07 — même chemin que le bouton du rail (IdentityRail).
-              data-aide={leadExemple ? 'geste-envoyer-whatsapp' : undefined}
-              onClick={() => window.dispatchEvent(new Event('lw:open-whatsapp'))}
-            >
-              <span aria-hidden="true">🟢</span>
-              <span>WhatsApp</span>
-            </button>
-          )}
-          <button
-            ref={boutonNoteRef}
-            type="button"
-            className="lw-thumbbar-btn"
-            onClick={() => window.dispatchEvent(new Event('lw:open-note-composer'))}
-          >
-            <span aria-hidden="true">📝</span>
-            <span>Note</span>
-          </button>
-        </div>
+        <BarrePouce
+          leadId={leadId} callPhone={callPhone} waPhone={waPhone} oppose={oppose}
+          exemple={leadExemple} boutonNoteRef={boutonNoteRef}
+        />
       )}
 
       {mode === 'create' && (
