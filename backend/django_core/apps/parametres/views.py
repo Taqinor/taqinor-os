@@ -14,6 +14,7 @@ from .views_uploads import (
 from .views_messages import messages_endpoint
 from .views_audit import (
     settings_audit_log, settings_audit_sections, purge_audit_retention,
+    settings_audit_dernieres,
 )
 from .views_config import config_export, config_import
 from .views_documents import (
@@ -37,6 +38,7 @@ __all__ = [
     'messages_endpoint',
     'settings_audit_log',
     'settings_audit_sections',
+    'settings_audit_dernieres',
     'purge_audit_retention',
     'config_export',
     'config_import',

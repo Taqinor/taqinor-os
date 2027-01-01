@@ -6,6 +6,8 @@ ajouter au journal une ligne au nom de l'utilisateur, avec un avant différent
 de l'après. Une route ajoutée demain sans geste, ou sans trace, est NOMMÉE
 dans l'échec. Les exceptions sont ci-dessous, chacune avec sa raison."""
 import datetime
+import json
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -20,6 +22,7 @@ from apps.parametres.fetes_mobiles import enregistrer_fetes_mobiles
 from apps.parametres.models_audit import SettingsAuditLog
 from apps.parametres.models_email import EmailTemplate
 from apps.parametres.models_translations import TranslationOverride
+from apps.parametres.selectors import derniere_modification_par_onglet
 from apps.parametres.serializers_company import CompanyProfileSerializer
 from apps.parametres.serializers_documents import DocumentTemplatesSerializer
 from apps.parametres.serializers_tariff import TariffSettingsSerializer
@@ -74,6 +77,121 @@ class JournalDesReglagesTests(TestCase):
     def _traces(self):
         return SettingsAuditLog.objects.filter(
             company=self.company, user=self.user).order_by('id')
+
+    def _lire(self, **params):
+        r = self.api.get(f'{BASE}audit/', params)
+        self.assertEqual(r.status_code, 200, r.data)
+        return r.data['results']
+
+    def _ecrire(self, section, field, label, old, new, company=None):
+        SettingsAuditLog.log_change(
+            company=company or self.company, user=self.user, section=section,
+            field=field, field_label=label, old=old, new=new)
+
+    def test_chaque_section_ecrite_a_un_nom_francais(self):
+        sans_nom = set()
+        for base, methode, route in _ecritures():
+            if (methode, route) in SANS_TRACE:
+                continue
+            with transaction.atomic(), sans_stockage_de_fichiers():
+                jouer(self.api, base, self.company, methode, route)
+                sans_nom |= {
+                    ligne['section'] for ligne in self._lire()
+                    if ligne.get('section_label') in (None, ligne['section'])}
+                transaction.set_rollback(True)
+        # Sections écrites par d'autres apps (hors du catalogue de gestes).
+        for section in ('roles', 'utilisateurs', 'automatisations', 'champs',
+                        'plateforme', 'calepinage', 'relances', 'credit_hold',
+                        'audit', 'sav'):
+            self._ecrire(section, 'x', 'Essai', 'a', 'b')
+        sans_nom |= {
+            ligne['section'] for ligne in self._lire()
+            if ligne.get('section_label') in (None, ligne['section'])}
+        self.assertEqual(sans_nom, set(), 'sections sans nom français')
+
+    def test_mot_de_passe_et_secret_ne_montrent_aucune_valeur(self):
+        self._ecrire('utilisateurs', 'user:hamza:mot_de_passe',
+                     'Mot de passe réinitialisé', None, 'réinitialisé')
+        self._ecrire('parametres', 'parametres:1', 'Réglage modifié',
+                     'api_key=ancienne-cle', 'api_key=nouvelle-cle')
+        secret, passe = self._lire()
+        self.assertEqual(passe['reglage'],
+                         'Mot de passe de hamza réinitialisé')
+        self.assertEqual((passe['avant'], passe['apres']), ('', ''))
+        self.assertIn("n'est jamais affiché", passe['note'])
+        self.assertNotIn('cle', ' '.join(
+            str(secret[k]) for k in
+            ('avant', 'apres', 'old_value', 'new_value')))
+
+    def test_avant_et_apres_en_mots_de_l_equipe(self):
+        self._ecrire('referentiels', 'referentiels:4',
+                     'Condition de paiement modifié',
+                     'libelle=30 jours; actif=True',
+                     'libelle=45 jours; actif=False')
+        ligne, = self._lire()
+        self.assertEqual(ligne['reglage'],
+                         'Condition de paiement : modification')
+        self.assertEqual(ligne['avant'], 'Libellé : 30 jours, Actif : oui')
+        self.assertEqual(ligne['apres'], 'Libellé : 45 jours, Actif : non')
+
+    def test_texte_long_la_difference_se_voit(self):
+        debut = 'Bonjour ' * 40
+        self._ecrire('messages', 'facture', 'Message facture (FR)',
+                     debut + 'fin A', debut + 'fin B')
+        ligne, = self._lire()
+        self.assertTrue(ligne['avant'].endswith('fin A'), ligne['avant'])
+        self.assertTrue(ligne['apres'].endswith('fin B'), ligne['apres'])
+        self.assertLessEqual(len(ligne['apres']), 152)
+
+    def test_filtres_famille_personne_periode_par_societe(self):
+        ailleurs = Company.objects.create(nom='Autre', slug='tp45-autre')
+        self._ecrire('roles', 'role:x', 'Rôle', 'a', 'b')
+        self._ecrire('tarification', 'x', 'Tarif', 'a', 'b')
+        self._ecrire('roles', 'role:y', 'Rôle ailleurs', 'a', 'b',
+                     company=ailleurs)
+        self.assertEqual(
+            [x['field'] for x in self._lire(famille='equipe')], ['role:x'])
+        self.assertEqual(len(self._lire(user=self.user.pk)), 2)
+        self.assertEqual(self._lire(date_fin='2000-01-01'), [])
+        r = self.api.get(f'{BASE}audit/', {'famille': 'inconnue'})
+        self.assertEqual(r.status_code, 400, r.data)
+        options = self.api.get(f'{BASE}audit/sections/').data
+        self.assertEqual(options['personnes'],
+                         [{'value': self.user.pk, 'label': 'tp07'}])
+        self.assertIn({'value': 'equipe', 'label': 'Équipe & Sécurité'},
+                      options['familles'])
+
+    def test_derniere_modification_de_chaque_ecran(self):
+        ailleurs = Company.objects.create(nom='Autre', slug='tp46-autre')
+        self.user.first_name = 'Reda'
+        self.user.save()
+        self._ecrire('profil', 'nom', 'Nom', 'a', 'b')
+        self._ecrire('profil', 'quote_validity_days', 'Validité', '15', '30')
+        self._ecrire('statuts', 'chantier.x', 'Statut', 'a', 'b',
+                     company=ailleurs)
+        with self.assertNumQueries(1):
+            lu = derniere_modification_par_onglet(self.company)
+        self.assertEqual(sorted(lu), ['devis', 'societe'])
+        r = self.api.get(f'{BASE}audit/dernieres/')
+        self.assertEqual(r.status_code, 200, r.data)
+        self.assertEqual(r.data['onglets']['devis']['qui'], 'Reda')
+        contrat = json.loads((
+            Path(__file__).parent / 'contract_samples'
+            / 'journal_dernieres.json').read_text(encoding='utf-8'))
+        exemple = contrat['exemple']['onglets']['societe']
+        self.assertEqual(set(r.data), set(contrat['exemple']))
+        self.assertEqual(set(r.data['onglets']['societe']), set(exemple))
+        # « Voir l'historique » : le journal filtré sur ce seul écran.
+        self.assertEqual(
+            [x['field'] for x in self._lire(onglet='devis')],
+            ['quote_validity_days'])
+
+    def test_derniere_modification_sans_le_droit_de_lire_le_journal(self):
+        self.user.role.permissions = [
+            p for p in DIRECTEUR_PERMISSIONS if p != 'journal_activite_voir']
+        self.user.role.save()
+        r = self.api.get(f'{BASE}audit/dernieres/')
+        self.assertEqual(r.status_code, 403, r.data)
 
     def test_les_niveaux_de_relance_sont_parcourus(self):
         routes = {r for b, _m, r in _ecritures() if b == BASE_FACTURATION}

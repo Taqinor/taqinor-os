@@ -19,7 +19,11 @@ from apps.audit.views import CanViewActivityLog
 from authentication.permissions import (
     HasPermissionOrLegacy, IsAdminOrResponsableTier, IsAdminRole,
 )
+from .journal_lisible import (
+    FAMILLES, filtre_onglet, nom_section, sections_de_famille,
+)
 from .models import SettingsAuditLog
+from .selectors import derniere_modification_par_onglet
 from .serializers import SettingsAuditLogSerializer
 
 
@@ -85,6 +89,9 @@ def _entier_borne(nom, description, mini):
 @extend_schema(
     parameters=[
         _q('section', OpenApiTypes.STR, 'Section du journal.'),
+        _q('famille', OpenApiTypes.STR, 'Famille de réglages.',
+           enum=list(FAMILLES)),
+        _q('onglet', OpenApiTypes.STR, 'Écran des Paramètres.'),
         _q('field', OpenApiTypes.STR, 'Champ modifié.'),
         _entier_borne('user', "Identifiant de l'auteur.", 0),
         _q('date_debut', DATE_OU_VIDE, 'Date de début (incluse).'),
@@ -102,7 +109,7 @@ def _entier_borne(nom, description, mini):
 def settings_audit_log(request):
     """Journal des changements de paramètres (qui, quoi, quand).
 
-    Filtres : `?section=...`, `?user=<id>`, `?field=<champ>`,
+    Filtres : `?famille=...`, `?section=...`, `?user=<id>`, `?field=<champ>`,
     `?date_debut=AAAA-MM-JJ`, `?date_fin=AAAA-MM-JJ` (incluses).
     Pagination (APAR32) : `?limit=N` (défaut 100, max 500) + `?offset=N` ;
     `count` = total RÉEL filtré (plus la taille de la page), `next` = offset
@@ -126,11 +133,26 @@ def settings_audit_log(request):
             {'detail': 'Paramètre de filtre invalide'
                        + (f' : « {cle} ».' if cle else '.')},
             status=status.HTTP_400_BAD_REQUEST)
+    famille = request.GET.get('famille')
+    if famille is not None and famille not in FAMILLES:
+        return Response(
+            {'detail': 'Paramètre de filtre invalide : « famille ».'},
+            status=status.HTTP_400_BAD_REQUEST)
     company = request.user.company if request.user.company_id else None
     qs = SettingsAuditLog.objects.filter(company=company)
+    if famille == 'avance':
+        # « Avancé » reçoit aussi toute section encore inconnue.
+        qs = qs.exclude(section__in=[
+            s for f in FAMILLES if f != 'avance'
+            for s in sections_de_famille(f)])
+    elif famille:
+        qs = qs.filter(section__in=sections_de_famille(famille))
     section = request.GET.get('section')
     if section:
         qs = qs.filter(section=section)
+    onglet = request.GET.get('onglet')
+    if onglet:
+        qs = qs.filter(filtre_onglet(onglet))
     if user_id is not None:
         qs = qs.filter(user_id=user_id)
     champ = request.GET.get('field')
@@ -150,41 +172,62 @@ def settings_audit_log(request):
 
 
 # FG18 — sections connues du journal d'audit (pour alimenter le filtre UI).
-# Curées (ordre d'affichage) + complétées par celles réellement présentes en
-# base pour la société, afin que le filtre n'omette jamais une section.
-KNOWN_AUDIT_SECTIONS = [
-    {'value': 'profil', 'label': 'Profil entreprise'},
-    {'value': 'messages', 'label': 'Modèles de message'},
-    {'value': 'roles', 'label': 'Rôles & permissions'},
-    {'value': 'utilisateurs', 'label': 'Utilisateurs'},
-    {'value': 'automatisations', 'label': 'Automatisations'},
-    {'value': 'tarification', 'label': 'Tarification & ROI'},
-    {'value': 'relances', 'label': 'Niveaux de relance'},
-]
+# Toujours proposées, même vides ; complétées par celles réellement présentes
+# en base pour la société, toutes nommées par ``journal_lisible``.
+KNOWN_AUDIT_SECTIONS = (
+    'profil', 'messages', 'roles', 'utilisateurs', 'automatisations',
+    'tarification', 'relances',
+)
+
+
+def _choix(nom, type_valeur):
+    return inline_serializer(nom, {
+        'value': type_valeur, 'label': serializers.CharField(),
+    }, many=True)
 
 
 @extend_schema(responses=inline_serializer('JournalAuditSections', {
-    'sections': inline_serializer('JournalAuditSection', {
-        'value': serializers.CharField(),
-        'label': serializers.CharField(),
-    }, many=True),
+    'sections': _choix('JournalAuditSection', serializers.CharField()),
+    'familles': _choix('JournalAuditFamille', serializers.CharField()),
+    'personnes': _choix('JournalAuditPersonne', serializers.IntegerField()),
 }))
 @api_view(['GET'])
 @permission_classes([IsAdminOrResponsableTier, CanViewActivityLog])
 def settings_audit_sections(request):
-    """Liste des sections du journal d'audit (filtre UI). Company-scopée.
-
-    Renvoie les sections curées connues + toute section supplémentaire
-    réellement présente en base (libellée par sa valeur brute)."""
+    """Les listes des filtres du journal (sections, familles, personnes).
+    Company-scopé ; ``personnes`` = les seuls auteurs présents au journal."""
     company = request.user.company if request.user.company_id else None
-    present = set(
-        SettingsAuditLog.objects.filter(company=company)
-        .values_list('section', flat=True).distinct())
-    known_values = {s['value'] for s in KNOWN_AUDIT_SECTIONS}
-    sections = list(KNOWN_AUDIT_SECTIONS)
-    for extra in sorted(present - known_values):
-        sections.append({'value': extra, 'label': extra})
-    return Response({'sections': sections})
+    journal = SettingsAuditLog.objects.filter(company=company)
+    present = set(journal.values_list('section', flat=True).distinct())
+    auteurs = journal.exclude(user=None).order_by('user__username').values_list(
+        'user_id', 'user__first_name', 'user__last_name',
+        'user__username').distinct()
+    return Response({
+        'sections': [
+            {'value': code, 'label': nom_section(code)}
+            for code in (*KNOWN_AUDIT_SECTIONS,
+                         *sorted(present - set(KNOWN_AUDIT_SECTIONS)))],
+        'familles': [{'value': v, 'label': n} for v, n in FAMILLES.items()],
+        'personnes': [
+            {'value': pk, 'label': f'{prenom} {nom}'.strip() or login}
+            for pk, prenom, nom, login in auteurs],
+    })
+
+
+@extend_schema(responses=inline_serializer('JournalAuditDernieres', {
+    'onglets': serializers.DictField(child=inline_serializer(
+        'JournalAuditDerniere', {
+            'qui': serializers.CharField(allow_null=True),
+            'timestamp': serializers.DateTimeField(),
+        })),
+}))
+@api_view(['GET'])
+@permission_classes([IsAdminOrResponsableTier, CanViewActivityLog])
+def settings_audit_dernieres(request):
+    """TP-46 — dernière modification de chaque écran des Paramètres (qui,
+    quand). Mêmes droits que le journal ; company-scopé."""
+    company = request.user.company if request.user.company_id else None
+    return Response({'onglets': derniere_modification_par_onglet(company)})
 
 
 @extend_schema(request=None, responses=inline_serializer('PurgeAudit', {

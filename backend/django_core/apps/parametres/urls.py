@@ -74,6 +74,8 @@ urlpatterns = [
     path('audit/', views.settings_audit_log),
     # FG18 — sections connues du journal d'audit (filtre UI).
     path('audit/sections/', views.settings_audit_sections),
+    # TP-46 — dernière modification par écran des Paramètres.
+    path('audit/dernieres/', views.settings_audit_dernieres),
     # FG26 — purge RGPD du journal d'audit selon la fenêtre de rétention.
     path('audit/purge/', views.purge_audit_retention),
     # FG24 — export/import de la configuration entre sociétés (admin).
