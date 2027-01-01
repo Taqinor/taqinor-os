@@ -564,10 +564,9 @@ def scan_auto_cloture_tickets_resolus():
     par erreur. IDEMPOTENT : un ticket déjà CLÔTURÉ n'est plus repris par le
     sweep suivant (il ne filtre que sur ``statut=RESOLU``).
 
-    Notification client optionnelle réutilisée via XSAV4
-    (``notify_ticket_transition``, best-effort, n'envoie rien sans le toggle
-    société ``notifications_client_sav`` — indépendant du toggle
-    ``auto_cloture_jours``)."""
+    AUCUN message au client à la clôture (``STATUT_TO_CLE`` n'a pas de
+    ``cloture``) ; les suiveurs internes sont prévenus par le service de
+    transition."""
     from authentication.selectors import active_company_ids
 
     from . import activity
@@ -602,8 +601,8 @@ def scan_auto_cloture_tickets_resolus():
             continue
 
         # ASAV33 — la clôture passe par LE service gardé (graphe, garde
-        # YSERV2 des interventions ouvertes, suiveurs, ARC34, notification
-        # client XSAV4) ; un refus laisse le ticket résolu.
+        # YSERV2 des interventions ouvertes, suiveurs, ARC34 ; aucun message
+        # client à la clôture) ; un refus laisse le ticket résolu.
         try:
             appliquer_transition_ticket(ticket, Ticket.Statut.CLOTURE, None)
         except TransitionTicketRefusee as exc:
