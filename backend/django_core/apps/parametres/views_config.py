@@ -592,7 +592,8 @@ _CREE_MAJ = inline_serializer('ConfigImportCompte', {
         'document_template_fields_changed': serializers.JSONField(),
     }))
 @api_view(['POST'])
-@permission_classes([IsAdminRole])
+# TP-16 — gérer les rôles ne suffit pas : l'import écrit des réglages.
+@permission_classes([IsAdminRole, HasPermissionOrLegacy('parametres_modifier')])
 @parser_classes([JSONParser])  # ENF8 (D2) — aucun upload
 def config_import(request):
     """Importe une configuration dans la société de l'appelant (additif).
