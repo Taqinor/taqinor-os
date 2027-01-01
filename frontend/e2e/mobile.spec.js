@@ -588,4 +588,12 @@ test('L5S-177: au suivi, 0 cible sous 44 px et 0 écart sous 8 px', async ({ pag
   await expect(feuille).toHaveCount(0)
   await page.locator('.cs-file .cs-geste[data-code="reporter"]').first().click()
   expect((await ciblesFautives(page, '.cs-coque')).fautes, 'report').toEqual([])
+  // Les réponses : « Il a répondu » ouvre toujours un panneau (jamais un envoi d'un toucher) ; on le mesure ouvert.
+  await page.goto('/crm/relances')
+  await page.waitForLoadState('networkidle').catch(() => {})
+  const repondu = page.locator('.cs-file .cs-geste[data-code="repondu"]')
+  if (await repondu.count() === 0) return
+  await repondu.first().click()
+  await expect(page.locator('.cs-file [data-testid="panneau-repondu"]')).toBeVisible()
+  expect((await ciblesFautives(page, '.cs-coque')).fautes, 'réponses').toEqual([])
 })
