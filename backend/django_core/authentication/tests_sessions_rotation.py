@@ -153,6 +153,22 @@ class TestActiveSessions(TestCase):
             {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
         self.assertEqual(len(rep.data), 2)
 
+    def test_ses_seances_restent_siennes_apres_un_changement_de_societe(self):
+        """Passé à une autre société, on voit et on ferme encore tout."""
+        self._login()
+        perdu = UserSession.objects.create(
+            user=self.user, company=self.company, jti='telephone-perdu')
+        User.objects.filter(pk=self.user.pk).update(company=self.other_company)
+        for route in ('mes-appareils', 'sessions'):
+            rep = self.api.get(f'/api/django/auth/{route}/')
+            self.assertEqual(rep.status_code, 200, rep.data)
+            self.assertEqual(
+                sorted(s['is_current'] for s in rep.data), [False, True])
+        rep = self.api.post(f'/api/django/auth/sessions/{perdu.pk}/revoke/')
+        self.assertEqual(rep.status_code, 200, rep.data)
+        perdu.refresh_from_db()
+        self.assertTrue(perdu.revoked)
+
 
 @override_settings(CACHES=_LOCMEM_CACHE)
 class TestForcedRotation(TestCase):
