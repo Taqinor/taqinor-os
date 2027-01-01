@@ -471,9 +471,47 @@ class RetraitDirecteurRouteTests(TestCase):
         self.assertEqual(reponse.status_code, 409, reponse.data)
         self.assertEqual(reponse.data['code'], 'dernier_directeur')
         self.assertTrue(User.objects.get(pk=self.directeur.pk).is_active)
-        # Un super-administrateur de la société compte : le Directeur peut partir.
-        self._compte('su', 'Administrateur', is_superuser=True)
-        self.assertEqual(self._sortir(self.directeur, self.directeur).status_code, 200)
+        # Un super-administrateur de la société compte : le Directeur peut partir,
+        # mais c'est l'autre qui le désactive (D-PP-5), jamais lui-même.
+        superadmin = self._compte('su', 'Administrateur', is_superuser=True)
+        reponse = self._sortir(self.directeur, self.directeur)
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+        self.assertEqual(reponse.data['code'], 'propre_compte')
+        self.assertEqual(self._sortir(superadmin, self.directeur).status_code, 200)
+
+    def test_personne_ne_desactive_son_propre_compte(self):
+        """TR-01 (D-PP-5) — refusé pour tous les rôles, avec la raison ; le
+        Directeur désactive toujours n'importe qui d'autre."""
+        self.roles['Commercial responsable'] = Role.objects.create(
+            company=self.societe, nom='Commercial responsable', est_systeme=True,
+            permissions=[*COMMERCIAL_PERMISSIONS, 'users_voir', 'users_gerer'])
+        second = self._compte('dir2', 'Directeur')
+        responsable = self._compte('resp', 'Commercial responsable')
+        superadmin = self._compte('su', 'Administrateur', is_superuser=True)
+        for compte in (self.directeur, self.admin, responsable, superadmin):
+            with self.subTest(compte=compte.username):
+                reponse = self._sortir(compte, compte)
+                self.assertEqual(reponse.status_code, 403, reponse.data)
+                self.assertEqual(reponse.data['code'], 'propre_compte')
+                self.assertEqual(reponse.data['detail'], services.REFUS_PROPRE_COMPTE)
+                self.assertTrue(User.objects.get(pk=compte.pk).is_active)
+        commercial = self._compte('com', 'Commercial')
+        self.assertEqual(self._sortir(commercial, commercial).status_code, 403)
+        self.assertTrue(User.objects.get(pk=commercial.pk).is_active)
+        for cible in (self.admin, responsable, commercial, second):
+            with self.subTest(cible=cible.username):
+                self.assertEqual(self._sortir(self.directeur, cible).status_code, 200)
+
+    def test_l_administration_django_verrouille_son_propre_compte(self):
+        """TR-01 — même interdit dans /admin/ : « actif » n'y est pas modifiable
+        sur sa propre fiche, il le reste sur celle d'un autre."""
+        from django.contrib import admin
+        from django.test import RequestFactory
+        requete = RequestFactory().get('/admin/')
+        requete.user = self._compte('su', 'Administrateur', is_superuser=True)
+        ecran = admin.site._registry[User]
+        self.assertIn('is_active', ecran.get_readonly_fields(requete, requete.user))
+        self.assertNotIn('is_active', ecran.get_readonly_fields(requete, self.admin))
 
     def test_une_autre_societe_reste_introuvable(self):
         ailleurs = Company.objects.create(nom='Ailleurs', slug='retrait-ailleurs')
