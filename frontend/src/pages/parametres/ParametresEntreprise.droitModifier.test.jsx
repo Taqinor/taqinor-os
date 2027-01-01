@@ -1,9 +1,11 @@
-import { definirProfil, rendreParametresEntreprise, updateProfile } from '../../test/parametresEntrepriseHarness'
+import {
+  definirProfil, rendreParametresAvecRouteur, rendreParametresEntreprise, updateProfile,
+} from '../../test/parametresEntrepriseHarness'
 import crmApi from '../../api/crmApi'
 import installationsApi from '../../api/installationsApi'
 import notificationsApi from '../../api/notificationsApi'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { fireEvent, screen, cleanup, waitFor } from '@testing-library/react'
+import { fireEvent, screen, cleanup, waitFor, act } from '@testing-library/react'
 import { toast } from '../../ui/confirm'
 
 // AERR169 — panneaux de l'onglet Notifications : chaque lecture répond vide (le
@@ -75,6 +77,43 @@ describe("CCAT101 — ?onglet=<clé> ouvre l'onglet demandé", () => {
     const autre = rendreParametresEntreprise({ role: 'admin', permissions: [] })
     await waitFor(() => expect(autre.container.querySelector('input[name="nom"]')).not.toBeNull())
     expect(screen.queryByTestId('prestations-ci')).toBeNull()
+  })
+})
+
+describe("TP-19 — l'adresse suit la section choisie", () => {
+  beforeEach(() => definirProfil(PROFIL))
+  afterEach(cleanup)
+
+  const adresse = (router) => `${router.state.location.pathname}${router.state.location.search}`
+  const choisir = (nom) => fireEvent.click(screen.getByRole('button', { name: nom }))
+  const ouverte = () => screen.getByRole('navigation', { name: 'Sections des paramètres' })
+    .querySelector('[aria-current="page"]').textContent
+
+  it('choisir une section écrit l\'adresse ; Retour et Avancer changent de section', async () => {
+    const { router } = rendreParametresAvecRouteur()
+    await screen.findByRole('navigation', { name: 'Sections des paramètres' })
+    choisir('Devis & Factures')
+    expect(adresse(router)).toBe('/parametres?onglet=devis')
+    choisir('Leads')
+    expect(adresse(router)).toBe('/parametres?onglet=leads')
+    await act(() => router.navigate(-1))
+    expect(ouverte()).toBe('Devis & Factures')
+    await act(() => router.navigate(1))
+    expect(ouverte()).toBe('Leads')
+  })
+
+  it('saisie non enregistrée : rien au changement de section, question en quittant la page', async () => {
+    const { container, router } = rendreParametresAvecRouteur()
+    await waitFor(() => expect(container.querySelector('input[name="nom"]')).not.toBeNull())
+    fireEvent.change(container.querySelector('input[name="nom"]'), { target: { value: 'Nouveau nom' } })
+    choisir('Devis & Factures')
+    expect(adresse(router)).toBe('/parametres?onglet=devis')
+    await act(() => router.navigate(-1))
+    expect(container.querySelector('input[name="nom"]').value).toBe('Nouveau nom')
+    expect(screen.queryByText('Modifications non enregistrées')).toBeNull()
+    await act(() => router.navigate('/ailleurs'))
+    expect(await screen.findByText('Modifications non enregistrées')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/parametres')
   })
 })
 

@@ -155,14 +155,6 @@ export default function ParametresEntreprise() {
   // `parametres_modifier` (calcul dans useCanModifierParametres).
   const canModifier = useCanModifierParametres()
 
-  // Onglet actif (D1). Société & identité par défaut ; CCAT101 — `?onglet=<clé>`
-  // ouvre directement l'onglet demandé (lien depuis le catalogue stock) s'il
-  // existe, sinon retombe sur « societe ».
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(() => {
-    const demande = searchParams.get('onglet')
-    return demande && TOUS_LES_ONGLETS.some(t => t.key === demande) ? demande : 'societe'
-  })
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
   const searchResults = searchSettings(search)
@@ -171,6 +163,20 @@ export default function ParametresEntreprise() {
   // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
   const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
   const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t !== DEMO_ONBOARDING_TAB)
+  // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
+  // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
+  // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const demande = searchParams.get('onglet')
+  const tab = allTabs.some(t => t.key === demande) ? demande : 'societe'
+  const setTab = (key) => {
+    if (key === tab) return
+    setSearchParams((prev) => {
+      const suite = new URLSearchParams(prev)
+      suite.set('onglet', key)
+      return suite
+    })
+  }
   // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
   const tabGroups = groupTabs(allTabs)
