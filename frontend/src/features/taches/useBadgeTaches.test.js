@@ -111,6 +111,21 @@ describe('TCH101 — useBadgeTaches', () => {
   })
 })
 
+describe('ATCH11 — à la déconnexion, la pastille oublie l\'ancien compte', () => {
+  it('la déconnexion vide la pastille et efface l\'icône', async () => {
+    servir({ badge: { n: 4, jour: '2026-11-17', a_trier: 2 } })
+    const { result } = renderHook(() => useBadgeTaches())
+    await waitFor(() => expect(result.current.n).toBe(4))
+    act(() => { window.dispatchEvent(new CustomEvent('taqinor:auth-logout')) })
+    expect(result.current).toMatchObject({ n: 0, aTrier: 0, jour: null })
+    expect(navigator.clearAppBadge).toHaveBeenCalled()
+    // le cache est vidé : le compte suivant relit le serveur, même dans les 60 s
+    servir({ badge: { n: 1, jour: '2026-11-17', a_trier: 0 } })
+    await act(async () => { await chargerBadgeTaches() })
+    expect(result.current.n).toBe(1)
+  })
+})
+
 describe('R2-024 — la pastille d\'À trier suit les gestes tout de suite', () => {
   it('ajusterBadgeATrier corrige la pastille aussitôt, la relecture forcée confirme', async () => {
     servir({ badge: { n: 2, jour: '2026-11-17', a_trier: 4 } })

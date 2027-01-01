@@ -216,6 +216,7 @@ if (typeof window !== 'undefined') {
     file = null
     memoire = null
     jetees.length = 0
+    definirCompteFile(null)
   })
 }
 

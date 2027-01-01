@@ -209,6 +209,13 @@ describe('TCH42 — conventions', () => {
     expect(api.post.mock.calls[4][1]).toEqual({})
   })
 
+  it('la déconnexion oublie le propriétaire attendu', async () => {
+    client.definirProprietaire(7)
+    window.dispatchEvent(new CustomEvent('taqinor:auth-logout'))
+    await client.terminerTache(20)
+    expect(api.post.mock.calls[0][1]).toEqual({})
+  })
+
   it('les trois routes à jeton envoient le jeton, jamais le cookie seul', async () => {
     await client.capturer({ titre: 'appeler' }, 'tqc_abc')
     expect(api.post.mock.calls[0][2].headers.Authorization).toBe('Bearer tqc_abc')

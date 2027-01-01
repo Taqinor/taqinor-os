@@ -112,6 +112,8 @@ let proprietaireAttendu = null
 export function definirProprietaire(userId) {
   proprietaireAttendu = Number.isInteger(userId) ? userId : null
 }
+// ATCH11 — à la déconnexion, le compte qui part est oublié (un geste fait hors coquille ne l'envoie plus)
+if (typeof window !== 'undefined') window.addEventListener('taqinor:auth-logout', () => definirProprietaire(null))
 
 /** Une clé d'idempotence neuve (UUID v4). */
 export function nouvelleCle() {
