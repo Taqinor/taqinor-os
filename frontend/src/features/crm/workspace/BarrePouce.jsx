@@ -4,7 +4,7 @@ import { MessageCircle, Pencil, Phone } from 'lucide-react'
 /* LW34 / L5F-241 — la barre du pouce du téléphone : Note, WhatsApp, puis Appeler (le seul or).
    « Appeler » ouvre la MÊME fenêtre d'appel que le rail (`lw:open-appel`, jamais un `tel:` nu),
    WhatsApp le même chemin que celui du panneau, « Note » la feuille `NoteFeuille`.
-   Props : leadId, callPhone, waPhone, refus (raison de ne pas écrire), exemple (gestes guidés), boutonNoteRef. */
+   Props : leadId, callPhone, waPhone, refus (raison de ne pas écrire), oppose (« ne plus contacter » : l'appel n'est plus en or), exemple (gestes guidés), boutonNoteRef. */
 
 const SAISIE = '.lw-body textarea, .lw-body input:not([type="checkbox"], [type="radio"], [type="file"])'
 
@@ -30,7 +30,7 @@ function useChampVisible() {
   }, [])
 }
 
-export default function BarrePouce({ leadId, callPhone, waPhone, refus, exemple, boutonNoteRef }) {
+export default function BarrePouce({ leadId, callPhone, waPhone, refus, exemple, boutonNoteRef, oppose }) {
   useChampVisible()
   return (
     <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
@@ -54,7 +54,7 @@ export default function BarrePouce({ leadId, callPhone, waPhone, refus, exemple,
         </button>
       )}
       <button
-        type="button" className="lw-thumbbar-btn lw-pouce--appeler" disabled={!callPhone}
+        type="button" className={oppose ? 'lw-thumbbar-btn' : 'lw-thumbbar-btn lw-pouce--appeler'} disabled={!callPhone}
         data-aide={exemple ? 'geste-noter-appel' : undefined}
         onClick={() => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))}
       >

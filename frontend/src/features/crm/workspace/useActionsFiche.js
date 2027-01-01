@@ -3,6 +3,7 @@ import { useDispatch } from 'react-redux'
 import crmApi from '../../../api/crmApi'
 import { toast, toastPromise, useConfirmDialog } from '../../../ui/confirm'
 import { toastWithUndo } from '../../../lib/toast'
+import useOppositionContact from './useOppositionContact'
 import { archiveLead, restoreLead } from '../store/crmSlice'
 import { useSaisieCourte } from '../useSaisieCourte'
 import useRelanceCadence from './useRelanceCadence'
@@ -135,6 +136,8 @@ export default function useActionsFiche({
     })
   }, [leadId, leadArchived, leadNom, confirmer, leaveGuard, dispatch, onSaved, onClose])
 
+  const basculerOpposition = useOppositionContact({ draft, leadId, leadNom, apresGeste: apresGesteRelance })
+
   // Contrat d'action des rails (IdentityRail/CorpsFiche — autres lanes) :
   // toutes les sorties/points de mutation passent par ici.
   const onAction = useCallback((type, payload) => {
@@ -183,6 +186,7 @@ export default function useActionsFiche({
       // LW16-wire — édition rapide du rail (responsable/relance) : un simple
       // SET_FIELD, débouncé/flushé par le moteur comme toute autre frappe.
       case 'set-field': return setField(payload.key, payload.value)
+      case 'opposition': return basculerOpposition(payload)
       // LW16-wire — StageControl (transitions non-SIGNED) : passe TOUJOURS par
       // le moteur `changeStage` (flush-puis-PATCH dédié) ; un recul de funnel
       // refusé (400) surface un toast — géré à l'INTÉRIEUR de `changeStage`
@@ -230,7 +234,7 @@ export default function useActionsFiche({
     }
   }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible, cibleRefusee,
     changeStageConfirme, demanderSaisie, apresGesteRelance, refreshHistorique, draft,
-    relancerDepuisLeMenu])
+    relancerDepuisLeMenu, basculerOpposition])
 
   return {
     onAction, apresGesteRelance, apresSigne, relanceVersion, archiveBusy,

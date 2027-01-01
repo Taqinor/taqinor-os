@@ -640,7 +640,7 @@ export default function LeadWorkspace({
       {mode === 'edit' && isMobile && (
         <BarrePouce
           leadId={leadId} callPhone={callPhone} waPhone={waPhone} refus={refusWhatsApp(state)}
-          exemple={leadExemple} boutonNoteRef={boutonNoteRef}
+          exemple={leadExemple} boutonNoteRef={boutonNoteRef} oppose={oppose}
         />
       )}
 

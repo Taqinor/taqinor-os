@@ -182,6 +182,7 @@ export default function PanneauAction({
   // retire tout geste codé « appeler » : ici l'appel prend alors son propre code, pour rester.
   const appeler = !compact && appelable && {
     code: interdit ? 'appel-de-voix' : 'appeler',
+    dore: !interdit,
     libelle: aides?.appeler ? <span data-aide={aides.appeler}>Appeler</span> : 'Appeler',
     icone: <Phone size={18} strokeWidth={1.8} aria-hidden="true" focusable="false" />,
     onClick: ouvrirAppel,

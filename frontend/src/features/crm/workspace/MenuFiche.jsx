@@ -77,7 +77,7 @@ export default function MenuFiche({
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={!peutModifier}
-              onSelect={() => onAction('set-field', { key: 'ne_plus_contacter', value: !oppose })}
+              onSelect={() => onAction('opposition', !oppose)}
             >
               {oppose ? 'Autoriser de nouveau le contact' : 'Ne plus contacter'}
             </DropdownMenuItem>
