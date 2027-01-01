@@ -1,0 +1,65 @@
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
+import authReducer from '../auth/store/authSlice'
+
+/* PT-01 à PT-04 — la coquille commune des trois portails. jsdom ne mesure
+   rien : les tests tiennent les classes qui portent la mise en page, mesurée
+   dans un vrai navigateur (360, 390 et 1440 px, FR et AR) le 01/01/2027. */
+
+const api = vi.hoisted(() => ({
+  theme: vi.fn(), langue: vi.fn(), setLangue: vi.fn(), recherche: vi.fn(),
+}))
+vi.mock('../../api/coreApi', () => ({ default: { theme: { getCourant: api.theme } } }))
+vi.mock('../../api/portailApi', () => ({
+  default: { preference: { get: api.langue, set: api.setLangue }, recherche: api.recherche },
+}))
+
+import PortalClientLayout from './client/PortalClientLayout.jsx'
+
+const defiler = vi.fn()
+beforeEach(() => {
+  api.theme.mockResolvedValue({ data: {} })
+  api.langue.mockResolvedValue({ data: { langue: 'fr' } })
+  Element.prototype.scrollIntoView = defiler
+})
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+  delete Element.prototype.scrollIntoView
+})
+
+function renderCoquille({ chemin = '/portail/client', user = {} } = {}) {
+  const store = configureStore({
+    reducer: { auth: authReducer },
+    preloadedState: {
+      auth: {
+        user: { id: 1, portee: 'portail_client', ...user }, role: 'normal', role_nom: null,
+        permissions: [], modulesDesactives: [], isAuthenticated: true, loading: false,
+      },
+    },
+  })
+  return render(
+    <Provider store={store}>
+      <MemoryRouter initialEntries={[chemin]}>
+        <PortalClientLayout><h1>Contenu</h1></PortalClientLayout>
+      </MemoryRouter>
+    </Provider>,
+  )
+}
+
+const classes = (el) => el.className.split(/\s+/)
+
+describe('Coquille du portail', () => {
+  it('PT-01 : la page prend la largeur du téléphone, jamais celle de ses onglets', async () => {
+    const { container } = renderCoquille({ chemin: '/portail/client/mes-donnees' })
+    expect(classes(container.firstChild)).toEqual(expect.arrayContaining(['w-full', 'min-w-0', 'self-start']))
+    expect(classes(screen.getByRole('navigation'))).toContain('overflow-x-auto')
+    expect(screen.getAllByRole('link')).toHaveLength(11)
+    // L'onglet ouvert, le dernier de la barre, est amené à l'écran.
+    await waitFor(() => expect(defiler).toHaveBeenCalled())
+    expect(defiler.mock.contexts[0].textContent).toBe('Mes données')
+  })
+})

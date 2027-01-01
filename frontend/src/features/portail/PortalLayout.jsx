@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { logoutUser } from '../auth/store/authSlice'
 import {
@@ -40,6 +40,8 @@ import { Button } from '../../ui'
 export default function PortalLayout({ titre, titreAr, items, children }) {
   const dispatch = useDispatch()
   const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const ongletsRef = useRef(null)
   const [marque, setMarque] = useState(getCurrentTenantTheme)
   const [langue, setLangue] = useState(LANGUE_PAR_DEFAUT)
 
@@ -72,6 +74,13 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
     return () => { annule = true }
   }, [])
 
+  // PT-01 — au téléphone la barre d'onglets défile : l'onglet ouvert y est
+  // toujours visible.
+  useEffect(() => {
+    ongletsRef.current?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView?.({ block: 'nearest', inline: 'center' })
+  }, [pathname, langue])
+
   const changerLangue = (code) => {
     const precedente = langue
     setLangue(code)
@@ -85,8 +94,11 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
     navigate('/login')
   }
 
+  // PT-01 — `#root` est une boîte flex à la hauteur de l'écran : sans
+  // `w-full min-w-0` la page prenait la largeur de ses onglets (1024 px) et la
+  // moitié sortait du téléphone ; `self-start` la laisse grandir vers le bas.
   return (
-    <div className="min-h-screen bg-background text-foreground"
+    <div className="min-h-screen w-full min-w-0 self-start bg-background text-foreground"
          lang={langue} dir={directionLangue(langue)}>
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-3">
@@ -107,6 +119,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
                 key={code}
                 variant={code === langue ? 'secondary' : 'ghost'}
                 size="sm"
+                className="pointer-coarse:min-h-12 pointer-coarse:min-w-12"
                 aria-pressed={code === langue}
                 onClick={() => changerLangue(code)}
               >
@@ -114,21 +127,22 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
               </Button>
             ))}
           </div>
-          <Button variant="ghost" size="sm" onClick={handleLogout}>
+          <Button variant="ghost" size="sm" className="pointer-coarse:min-h-12"
+                  onClick={handleLogout}>
             <LogOut className="size-4" aria-hidden="true" />
             {chrome(langue, 'deconnexion')}
           </Button>
         </div>
         <nav aria-label={chrome(langue, 'navigation')}
-             className="mx-auto max-w-5xl overflow-x-auto px-4">
-          <ul className="flex min-w-max items-center gap-1 pb-2">
+             className="scroll-x-touch mx-auto max-w-5xl overflow-x-auto px-4">
+          <ul ref={ongletsRef} className="flex min-w-max items-center gap-1 pb-2">
             {(items || []).map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) => [
-                    'inline-flex items-center rounded-md px-3 py-1.5 text-sm',
+                    'inline-flex items-center rounded-md px-3 py-1.5 text-sm pointer-coarse:min-h-12',
                     isActive
                       ? 'bg-muted font-medium text-foreground'
                       : 'text-muted-foreground hover:text-foreground',
@@ -142,7 +156,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
         </nav>
       </header>
       <main id="contenu" tabIndex={-1}
-            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6">
+            className="mx-auto flex max-w-5xl flex-col gap-4 px-4 py-6 pointer-coarse:[&_:is(a,button).bg-primary]:min-h-14">
         {children}
       </main>
     </div>
