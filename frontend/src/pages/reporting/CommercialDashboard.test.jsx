@@ -2,11 +2,8 @@ import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-/* VX29 — CommercialDashboard restylé sur le kit (Card/Stat/Table/BarArrondie).
-   Couvre : rendu des KPIs et, surtout, la correction du bug EmptyState — la
-   version d'avant passait `message=` (ignoré par l'API réelle title/description),
-   donc le texte ne s'affichait pas. Ici on prouve que title + description
-   s'affichent, et que l'export est désactivé sans données. */
+/* VX29 — CommercialDashboard sur le kit : indicateurs, états vides, période,
+   et (D10, 01/01/2027) aucun classement des personnes. */
 
 vi.mock('../../api/reportingApi', () => ({
   default: {
@@ -55,18 +52,19 @@ describe('CommercialDashboard (VX29)', () => {
     expect(screen.getByText('Aucun lead à placer dans le pipeline. Leads créés depuis le début')).toBeInTheDocument()
   })
 
-  it('rend un EmptyState avec title + description quand le classement est vide (bug corrigé)', async () => {
+  it('aucun classement des personnes : ni onglet, ni tableau, même si le serveur en renvoie un', async () => {
+    reportingApi.commercialDashboard.mockResolvedValueOnce({
+      data: {
+        total_leads: 3, total_signes: 1, win_rate_pct: 33,
+        sales_velocity: { avg_days: null, sample_count: 0 }, funnel: [], time_in_stage: [],
+        leaderboard: [{ commercial: 'Personne A', ca_ht: '1000', nb_devis_signes: 1 }],
+      },
+    })
     monter()
-    fireEvent.click(await screen.findByText('Classement'))
-    expect(await screen.findByText('Aucun devis signé')).toBeInTheDocument()
-    expect(screen.getByText('Aucun devis signé. Devis acceptés depuis le début')).toBeInTheDocument()
-  })
-
-  it('désactive le bouton Exporter quand le classement est vide', async () => {
-    monter()
-    fireEvent.click(await screen.findByText('Classement'))
-    const btn = await screen.findByRole('button', { name: /Exporter/i })
-    expect(btn).toBeDisabled()
+    expect(await screen.findByText('Gains / Pertes')).toBeInTheDocument()
+    await screen.findByText('33 %')
+    expect(screen.queryByText(/classement/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('Personne A')).not.toBeInTheDocument()
   })
 
   it('la période de l’adresse part aux deux appels qui la lisent, pas à la vélocité par étape', async () => {

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { PageHeader } from '../../ui/PageHeader'
-import { TrendingUp, Award, Target, Clock, AlertCircle, Download } from 'lucide-react'
+import { TrendingUp, Award, Target, Clock, AlertCircle } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
-import { formatMAD, formatNumber } from '../../lib/format'
+import { formatNumber } from '../../lib/format'
 import {
-  Card, CardContent, CardTitle, Skeleton, EmptyState, Segmented, Button, Badge, toast,
+  Card, CardContent, CardTitle, Skeleton, EmptyState, Segmented, Badge,
   ErrorBoundary,
 } from '../../ui'
 // VX148 — `ChartEmpty` sur la carte de graphe vide (entonnoir) : 0 site
@@ -19,10 +19,6 @@ import { usePeriode } from '../../features/reporting/socle/usePeriode'
 import { pct, jours } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
 import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
-import { rowsToCSV, exportFileName } from '../../ui/datatable/csv'
-
-// ── Utilitaires d'affichage ────────────────────────────────────────────────
-const mad = (v) => formatMAD(v, { decimals: 0 })
 
 // Ton de barre d'entonnoir selon le taux de conversion (tokens du kit charts).
 const barTone = (pctVal) => {
@@ -33,7 +29,6 @@ const barTone = (pctVal) => {
 
 const TABS = [
   { value: 'funnel', label: 'Entonnoir & vélocité' },
-  { value: 'leaderboard', label: 'Classement' },
   { value: 'winloss', label: 'Gains / Pertes' },
 ]
 
@@ -64,37 +59,6 @@ export default function CommercialDashboard() {
     })),
     [dash],
   )
-
-  // VX29 — Export du classement (frontend-only : pas d'endpoint xlsx pour ce
-  // tableau de bord ; le kit CSV est ouvert nativement par Excel via le BOM
-  // UTF-8, sans dépendance ni changement backend). `prix_achat` jamais exposé.
-  const exportLeaderboard = () => {
-    const rows = dash?.leaderboard || []
-    if (rows.length === 0) {
-      toast.error('Aucun commercial à exporter.')
-      return
-    }
-    const columns = [
-      { id: 'rang', header: 'Rang', exportValue: (_r, i) => i + 1 },
-      { id: 'commercial', header: 'Commercial' },
-      { id: 'ca_ht', header: 'CA HT signé' },
-      { id: 'nb_devis_signes', header: 'Devis signés' },
-      { id: 'avg_deal_ht', header: 'Deal moyen HT' },
-      { id: 'win_rate_pct', header: 'Taux victoire (%)' },
-      { id: 'kwc', header: 'kWc' },
-    ]
-    const csv = rowsToCSV(rows.map((r, i) => ({ ...r, rang: i + 1 })), columns)
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = exportFileName('classement-commercial', { ext: 'csv' })
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-    toast.success('Classement exporté.')
-  }
 
   return (
     <div className="ui-root page flex flex-col gap-6">
@@ -244,64 +208,6 @@ export default function CommercialDashboard() {
                 </CardContent>
               </Card>
           </div>
-        </ErrorBoundary>
-      )}
-
-      {/* ── Onglet Classement ─────────────────────────────────────────────── */}
-      {tab === 'leaderboard' && (
-        <ErrorBoundary>
-          <StateBlock loading={tableau.loading} error={tableau.error} onRetry={tableau.recharger}
-            errorText="Impossible de charger le classement." />
-          {dash && (
-            <Card>
-              <CardContent className="pt-4 sm:pt-5">
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">
-                    Classement commerciaux
-                  </CardTitle>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={exportLeaderboard}
-                    disabled={(dash.leaderboard || []).length === 0}
-                  >
-                    <Download className="size-3.5" />
-                    Exporter
-                  </Button>
-                </div>
-                <p className="mb-3 text-xs text-muted-foreground">
-                  Devis signés et montants : {devisAcceptes}. Taux de victoire : {leadsCrees}.
-                </p>
-                {dash.leaderboard.length === 0 ? (
-                  <EmptyState
-                    icon={Award}
-                    title="Aucun devis signé"
-                    description={`Aucun devis signé. ${devisAcceptes}`}
-                  />
-                ) : (
-                  <Table
-                    aria-label="Classement commerciaux"
-                    columns={[
-                      { key: 'rang', header: '#', cell: (_r, i) => <span className="text-muted-foreground">{i + 1}</span> },
-                      { key: 'commercial', header: 'Commercial', cell: (r) => <span className="font-medium">{r.commercial}</span> },
-                      { key: 'ca_ht', header: 'CA HT signé', align: 'right', cell: (r) => mad(r.ca_ht) },
-                      { key: 'nb_devis_signes', header: 'Devis signés', align: 'right', cell: (r) => r.nb_devis_signes ?? '—' },
-                      { key: 'avg_deal_ht', header: 'Deal moyen HT', align: 'right', cell: (r) => mad(r.avg_deal_ht) },
-                      { key: 'win_rate_pct', header: 'Taux victoire', align: 'right', cell: (r) => pct(r.win_rate_pct) },
-                      {
-                        key: 'kwc',
-                        header: 'kWc',
-                        align: 'right',
-                        cell: (r) => (parseFloat(r.kwc || 0) > 0 ? `${formatNumber(r.kwc, { decimals: 1 })} kWc` : '—'),
-                      },
-                    ]}
-                    rows={dash.leaderboard}
-                    getRowKey={(r) => r.commercial}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          )}
         </ErrorBoundary>
       )}
 

@@ -1,6 +1,6 @@
 import { createElement, lazy } from 'react'
 import {
-  Banknote, BarChart3, FileText, HardHat, Inbox, LayoutDashboard, Mail, Scale, ScrollText,
+  Banknote, BarChart3, FileText, HardHat, Inbox, Mail, Scale, ScrollText,
   Share2, Sheet, Table2, Timer, TrendingUp, Tv, UserCheck, Users, Wrench,
 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
@@ -114,11 +114,6 @@ const config = {
       // CHT27 — cockpit KPI chantier (cycle time, taux de reprise post-MES,
       // chantiers en retard, tranches à facturer en attente).
       { to: '/reporting/pilotage-chantiers', label: 'Pilotage chantiers', k: 'nav.pilotage_chantiers', icon: navIcon(HardHat), roles: ['responsable','admin'] },
-      // WIR283 — `/reporting/dashboards` (DashboardConfigPage) existait comme
-      // ROUTE sans aucune entrée de menu : c'est l'écran QUI CRÉE les dashboards
-      // que le kiosque TV et le partage ci-dessous consomment, donc il vient
-      // AVANT eux. Mêmes rôles que les deux entrées voisines.
-      { to: '/reporting/dashboards', label: 'Tableaux de bord', k: 'nav.dashboards', icon: navIcon(LayoutDashboard), roles: ['responsable','admin'] },
       // XPLT10 — kiosque TV plein écran des dashboards partagés.
       { to: '/dashboards-tv',        label: 'Dashboards TV',    k: 'nav.dashboards_tv', icon: navIcon(Tv), roles: ['responsable','admin'] },
       // XPLT10 — gestion des liens de partage (créer/révoquer).
@@ -153,7 +148,7 @@ const config = {
     { path: '/reporting/commercial', component: CommercialDashboard, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/quote-to-cash', component: QuoteToCashPage, roles: RESPONSABLE_ADMIN, perm: 'ventes_voir', permRepliPalier: true },
     { path: '/reporting/cohortes', component: CohortsPage, roles: RESPONSABLE_ADMIN },
-    { path: '/reporting/dashboards', component: DashboardConfigPage, roles: RESPONSABLE_ADMIN },
+    { path: '/reporting/dashboards', component: DashboardConfigPage, roles: RESPONSABLE_ADMIN }, // contextuelle: retirée du menu par le fondateur (D11, 01/01/2027), ses réglages ne changent aucun chiffre
     { path: '/reporting/dashboards/partage', component: DashboardSharePage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/rapport-builder', component: RapportBuilderPage, roles: RESPONSABLE_ADMIN },
     { path: '/reporting/envois-programmes', component: EnvoisProgrammesPage, roles: RESPONSABLE_ADMIN },
