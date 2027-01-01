@@ -14,6 +14,8 @@ import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
 import EchecLecture from './EchecLecture'
+import useDroitsReglages from './useDroitsReglages'
+import { PhraseLectureSeule } from './SectionEnregistrement'
 
 // Sentinel pour l'option « aucun » : Radix Select n'autorise pas la valeur ''.
 const NONE = '__none__'
@@ -46,6 +48,10 @@ export default function LeadsSection({
   canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
   refLoading = {}, echecs = {}, relire = {},
 }) {
+  // TP-42 — étiquettes, motifs et canaux s'écrivent par l'administrateur seul.
+  // Sans `parametres_modifier`, la page dit déjà la lecture seule.
+  const { admin, reglages } = useDroitsReglages()
+
   // ── CIQ417 ── responsable des leads commerciaux et industriels ───────────
   // Enregistré à part (PATCH de CE champ seul) : il ne voyage jamais avec le
   // reste du profil, donc ne peut ni être écrasé ni écraser un autre réglage.
@@ -340,6 +346,7 @@ export default function LeadsSection({
             Étiquettes et motifs de perte proposés sur les leads. Le texte
             libre reste possible ; les leads existants ne changent pas.
           </p>
+          {!admin && reglages && <PhraseLectureSeule />}
           <Label className="mb-1 block">Étiquettes</Label>
           <EchecLecture erreur={echecs.tags} onRetry={relire.tags} />
           <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
@@ -349,40 +356,48 @@ export default function LeadsSection({
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
                 <input type="color" aria-label={`Couleur de l'étiquette ${t.nom}`}
+                       disabled={!admin}
                        value={t.couleur || '#6b7280'}
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
                 <Input key={t.nom} className="flex-1" defaultValue={t.nom}
+                       disabled={!admin}
                        onBlur={e => renameTag(t, e.target.value)} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
                 {t.en_usage > 0 && <Badge tone="neutral">{t.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
-                <IconButton size="md" variant="outline"
-                            label={t.archived ? "Réactiver l'étiquette" : "Archiver l'étiquette"}
-                            onClick={() => archiveTag(t)}>
-                  {t.archived
-                    ? <ArchiveRestore className="size-4" aria-hidden="true" />
-                    : <Archive className="size-4" aria-hidden="true" />}
-                </IconButton>
-                <IconButton size="md" variant="outline" label="Supprimer l'étiquette"
-                            className="text-destructive hover:text-destructive disabled:text-muted-foreground"
-                            disabled={t.en_usage > 0}
-                            title={t.en_usage > 0
-                              ? `${t.en_usage} lead(s) utilisent cette étiquette — archivez-la`
-                              : 'Supprimer'}
-                            onClick={() => delTag(t)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
+                {admin && (
+                  <>
+                    <IconButton size="md" variant="outline"
+                                label={t.archived ? "Réactiver l'étiquette" : "Archiver l'étiquette"}
+                                onClick={() => archiveTag(t)}>
+                      {t.archived
+                        ? <ArchiveRestore className="size-4" aria-hidden="true" />
+                        : <Archive className="size-4" aria-hidden="true" />}
+                    </IconButton>
+                    <IconButton size="md" variant="outline" label="Supprimer l'étiquette"
+                                className="text-destructive hover:text-destructive disabled:text-muted-foreground"
+                                disabled={t.en_usage > 0}
+                                title={t.en_usage > 0
+                                  ? `${t.en_usage} lead(s) utilisent cette étiquette — archivez-la`
+                                  : 'Supprimer'}
+                                onClick={() => delTag(t)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </IconButton>
+                  </>
+                )}
               </div>
             ))}
           </ListState>
-          <div className="mb-3.5 mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
-                   onChange={e => setNewTag(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }} />
-            <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mb-3.5 mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouvelle étiquette" value={newTag}
+                     onChange={e => setNewTag(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag() } }} />
+              <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
           <Label className="mb-1 block">Motifs de perte</Label>
           <EchecLecture erreur={echecs.motifs} onRetry={relire.motifs} />
           <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
@@ -392,35 +407,42 @@ export default function LeadsSection({
                      m.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
                 <Input key={m.nom} className="flex-1" defaultValue={m.nom}
+                       disabled={!admin}
                        onBlur={e => renameMotif(m, e.target.value)} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
                 {m.en_usage > 0 && <Badge tone="neutral">{m.en_usage} lead(s)</Badge>}
                 {/* L778 — archiver/réactiver. */}
-                <IconButton size="md" variant="outline"
-                            label={m.archived ? 'Réactiver le motif' : 'Archiver le motif'}
-                            onClick={() => archiveMotif(m)}>
-                  {m.archived
-                    ? <ArchiveRestore className="size-4" aria-hidden="true" />
-                    : <Archive className="size-4" aria-hidden="true" />}
-                </IconButton>
-                <IconButton size="md" variant="outline" label="Supprimer le motif"
-                            className="text-destructive hover:text-destructive disabled:text-muted-foreground"
-                            disabled={m.en_usage > 0}
-                            title={m.en_usage > 0
-                              ? `${m.en_usage} lead(s) utilisent ce motif — archivez-le`
-                              : 'Supprimer'}
-                            onClick={() => delMotif(m)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
+                {admin && (
+                  <>
+                    <IconButton size="md" variant="outline"
+                                label={m.archived ? 'Réactiver le motif' : 'Archiver le motif'}
+                                onClick={() => archiveMotif(m)}>
+                      {m.archived
+                        ? <ArchiveRestore className="size-4" aria-hidden="true" />
+                        : <Archive className="size-4" aria-hidden="true" />}
+                    </IconButton>
+                    <IconButton size="md" variant="outline" label="Supprimer le motif"
+                                className="text-destructive hover:text-destructive disabled:text-muted-foreground"
+                                disabled={m.en_usage > 0}
+                                title={m.en_usage > 0
+                                  ? `${m.en_usage} lead(s) utilisent ce motif — archivez-le`
+                                  : 'Supprimer'}
+                                onClick={() => delMotif(m)}>
+                      <Trash2 className="size-4" aria-hidden="true" />
+                    </IconButton>
+                  </>
+                )}
               </div>
             ))}
           </ListState>
-          <div className="mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
-                   onChange={e => setNewMotif(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMotif() } }} />
-            <Button type="button" onClick={addMotif}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouveau motif" value={newMotif}
+                     onChange={e => setNewMotif(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addMotif() } }} />
+              <Button type="button" onClick={addMotif}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -433,6 +455,7 @@ export default function LeadsSection({
             par le formulaire du site) et ne peut être ni renommé ni supprimé.
             Un canal déjà utilisé par des leads ne peut pas être supprimé.
           </p>
+          {!admin && reglages && <PhraseLectureSeule />}
           <EchecLecture erreur={echecs.canaux} onRetry={relire.canaux} />
           <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
@@ -444,6 +467,7 @@ export default function LeadsSection({
                   {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
                   <Input key={c.libelle} className="w-full" defaultValue={c.libelle}
                          readOnly={c.protege}
+                         disabled={!admin}
                          title={c.protege ? 'protégé (webhook site)' : undefined}
                          onBlur={c.protege ? undefined : e => renameCanal(c, e.target.value)} />
                 </div>
@@ -455,7 +479,7 @@ export default function LeadsSection({
                       <Lock className="mr-0.5 size-3" aria-hidden="true" /> protégé
                     </Badge>
                   )
-                  : (
+                  : admin && (
                     <>
                       {/* L778 — archiver/réactiver. */}
                       <IconButton size="md" variant="outline"
@@ -477,12 +501,14 @@ export default function LeadsSection({
               </div>
             ))}
           </ListState>
-          <div className="mt-1.5 flex gap-1.5">
-            <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}
-                   onChange={e => setNewCanal(e.target.value)}
-                   onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCanal() } }} />
-            <Button type="button" onClick={addCanal}><Plus className="size-4" aria-hidden="true" /></Button>
-          </div>
+          {admin && (
+            <div className="mt-1.5 flex gap-1.5">
+              <Input className="flex-1" placeholder="Nouveau canal" value={newCanal}
+                     onChange={e => setNewCanal(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addCanal() } }} />
+              <Button type="button" onClick={addCanal}><Plus className="size-4" aria-hidden="true" /></Button>
+            </div>
+          )}
         </CardContent>
       </Card>
 

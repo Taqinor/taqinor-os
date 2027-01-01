@@ -165,7 +165,7 @@ describe('ReferentielsSection — escompte selon le profil (D-CHL5-69)', () => {
     return within(await screen.findByTestId('ref-conditions'))
   }
   it('Technicien responsable : « réservé », sans champ de saisie, et rien d’envoyé', async () => {
-    const bloc = await conditions({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir'] })
+    const bloc = await conditions({ role: 'responsable', role_nom: 'Technicien responsable', permissions: ['parametres_voir', 'parametres_modifier'] })
     expect(bloc.getByText(/30 j — escompte réservé/)).toBeInTheDocument()
     expect(bloc.queryByPlaceholderText('Escompte %')).toBeNull()
     fireEvent.change(bloc.getByPlaceholderText('Libellé'), { target: { value: 'Comptant' } })
@@ -196,5 +196,40 @@ describe('TP-11 référentiels illisibles', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText(ligne)).toBeInTheDocument()
     expect(screen.queryByText('Chargement impossible.')).toBeNull()
+  })
+})
+
+// TP-42 — sans le droit d'écrire, la section le dit et n'offre aucun geste.
+describe('TP-42 référentiels en lecture seule', () => {
+  const monter = async (permissions) => {
+    parametresApi.getCadenceRelance.mockResolvedValueOnce({
+      data: [{ id: 5, cadence: 'devis_envoye', position: 1, libelle: 'Rappel', jours: 2, canal: 'appel', actif: true }],
+    })
+    // Les tests de pagination ci-dessus laissent leurs propres réponses.
+    parametresApi.getTauxTva.mockResolvedValueOnce({
+      data: [{ id: 1, code: 'tva20', libelle: 'Normal', taux: '20', actif: true }],
+    })
+    await act(async () => {
+      renderAvecAuth(<ReferentielsSection />,
+        { role: 'responsable', role_nom: 'Chef', permissions }, { theme: true })
+    })
+    await screen.findByText('Normal')
+    await screen.findByDisplayValue('Rappel')
+  }
+
+  it('lecteur : phrase, ni ajout ni suppression, interrupteurs figés', async () => {
+    await monter(['parametres_voir'])
+    expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Supprimer/ })).toBeNull()
+    for (const s of screen.getAllByRole('switch')) expect(s).toBeDisabled()
+    expect(screen.getByDisplayValue('Rappel')).toBeDisabled()
+  })
+
+  it('avec le droit de modifier les paramètres : rien ne change', async () => {
+    await monter(['parametres_voir', 'parametres_modifier'])
+    expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+    expect(screen.getAllByRole('button', { name: /Ajouter/ }).length).toBeGreaterThan(3)
+    expect(screen.getByDisplayValue('Rappel')).toBeEnabled()
   })
 })

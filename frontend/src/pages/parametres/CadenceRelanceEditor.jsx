@@ -145,7 +145,7 @@ function ErreurChamp({ id, message }) {
   )
 }
 
-function CadenceTable({ cadence, gabarits }) {
+function CadenceTable({ cadence, gabarits, lectureSeule }) {
   const [rows, setRows] = useState(null)
   // CAD53 — suppression d'un barreau : confirmation explicite, jamais un
   // `window.confirm` (patron maison `ConfirmDialog`).
@@ -270,7 +270,7 @@ function CadenceTable({ cadence, gabarits }) {
         {/* D3 — ces deux cadences n'acceptent plus l'ajout à la main (le
             serveur le refuse, 400 nommé sur `cadence`) : le bouton n'a plus
             sa place ici. */}
-        {!avecCle && (
+        {!avecCle && !lectureSeule && (
           <Button size="sm" variant="outline" onClick={ajouter} disabled={ajout}>
             <Plus className="size-3.5" /> Ajouter un barreau
           </Button>
@@ -303,6 +303,8 @@ function CadenceTable({ cadence, gabarits }) {
           {AVERTISSEMENT_CADENCE_MUETTE}
         </p>
       )}
+      {/* TP-42 — lecture seule : tout est figé, les onglets restent ouverts. */}
+      <fieldset disabled={lectureSeule} className="contents">
       {rows.map(row => (
         <div key={row.id} onInput={() => setLigneEnregistree(null)}
              className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
@@ -438,11 +440,13 @@ function CadenceTable({ cadence, gabarits }) {
                     aria-label={`Active — étape ${row.ordre}`} />
             Active
           </label>
-          <IconButton className="mb-1" variant="ghost" size="sm"
-                      aria-label={`Supprimer le barreau ${row.ordre}`}
-                      onClick={() => setASupprimer(row)}>
-            <Trash2 className="size-4" />
-          </IconButton>
+          {!lectureSeule && (
+            <IconButton className="mb-1" variant="ghost" size="sm"
+                        aria-label={`Supprimer le barreau ${row.ordre}`}
+                        onClick={() => setASupprimer(row)}>
+              <Trash2 className="size-4" />
+            </IconButton>
+          )}
           {row.samedi_ok && !CANAUX_SILENCIEUX.includes(row.canal) && (
             <p data-testid={`cre-samedi-appel-${row.id}`}
                className="w-full text-[12.5px] text-amber-700 dark:text-amber-300">
@@ -454,6 +458,7 @@ function CadenceTable({ cadence, gabarits }) {
           )}
         </div>
       ))}
+      </fieldset>
       {/* CAD24 — la case « Dimanche » ci-dessus (ouverte à l'édition par
           CAD53) ne dit pas la RÈGLE qu'elle commande : une seule touche par
           cadence, une fenêtre de trois heures, et une heure cible qui n'est
@@ -527,7 +532,7 @@ function CadenceTableReadOnly({ cadence }) {
   )
 }
 
-export default function CadenceRelanceEditor() {
+export default function CadenceRelanceEditor({ lectureSeule = false }) {
   const [tab, setTab] = useState('contact')
   const [gabarits, setGabarits] = useState([])
 
@@ -558,7 +563,8 @@ export default function CadenceRelanceEditor() {
               « reveil_a3 » — le gabarit réglé ici pour la ligne J60 ne part jamais tel quel.
             </p>
           )}
-          <CadenceTable cadence={c.value} gabarits={gabarits} />
+          <CadenceTable cadence={c.value} gabarits={gabarits}
+                        lectureSeule={lectureSeule} />
         </TabsContent>
       ))}
       <TabsContent value={CADENCE_GENERIQUE.value}>
