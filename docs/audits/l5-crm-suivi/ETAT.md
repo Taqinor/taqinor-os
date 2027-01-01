@@ -256,3 +256,19 @@ Rapports entiers, hors dépôt : scratchpad de la session, `RELECTURE-ECRAN-G5-8
 - Serveur : lot L5S-050, 054, 055, 086, 087, 204, 089, 090 en cours sur `suivi/serveur-suite` (locale).
 - ERP d'essai : tour demandé à « fiche », refusé pour l'instant (serveur d'essai à court de mémoire, sa PR 1817 passe d'abord). Assemblage local écran + serveur sans conflit (`d979a1c4bf`, worktree `suivi-relu-ecran`, non poussé).
 - Décision d'orchestration : plus de nouveau lot à la session écran tant que ses trois branches ne sont pas poussées et relues.
+
+### 01/01/2027, ~07:30 UTC : jugement sur l'ERP d'essai du code `d979a1c4b` (écran `50c66b75ee` + serveur `120d8f97fa`)
+
+Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. Rapport entier hors dépôt (scratchpad, `JUGEMENT-ECRAN-G5-d979a1c4.md`, captures `essai-g5/`).
+- PROUVÉ À L'ÉCRAN (sur branche, pas encore fusionné, donc pas encore coché) : « Classer » au Froid avec sa raison (3 raisons sur 4 ; « Injoignable » refusé faute de 5 appels), absent sur fiche signée ; L5S-212, 281, 282, 284, 285, 291, 294 ; 283 (pourcentages d'équipe sur réponse simulée).
+- EN PARTIE : 279 (phrase du refus jamais vue), 286 (ni « Fait aujourd'hui » ni « Contrôle »), 292 (« En retard » sans jours dans « Prochaine action »), 293 (étape oui, montant non : attend L5S-072), 138/211.
+- NON PROUVÉ : 280. Non jugé : vrais tableaux d'équipe (aucune équipe dans les données), 287, 208, 136.
+- D1 (bloquant) : après « Sans réponse » + « Confirmer », plus d'« Annuler » sur ces écrans ; le filtre annonce « Faites : 3 » et n'affiche rien.
+- D2 (bloquant) : « Prochain appel programmé le 26 novembre à 16:41 » affiché le 1er janvier.
+- N1 : refus « aucun parcage à 0 touche » sur une fiche jamais contactée (phrase du serveur, fichier de « fiche » : demande à écrire).
+- N2 : libellés relus dans l'historique : « Déjà équipé » → « Acheté ailleurs », « Projet repoussé » → « Pas maintenant (sans date) », « Trop cher pour lui » → « Trop cher » (demande à « fiche »).
+- N3 : ligne ancienne dépliée, « Classer » et « Confier » disparaissent. N4 : titre coupé à 390. N5 : cockpit d'équipe, le technicien lit « Vous ne dirigez aucune équipe ».
+- Thème sombre : les trois écrans restent clairs sur cette branche (attendu : le sombre est sur `suivi/groupe5-sombre`, locale).
+- Des 502 fréquents au chargement (mémoire du serveur d'essai). Écart du relecteur : deux navigateurs pendant 13 secondes.
+- Fiches de test modifiées : 1269, 1270, 1271 (étape faite, classées Froid ; 1269 confiée à un autre compte de test).
+- D1, D2, N3, N4, N5 renvoyés à la session cloud écran (sur `suivi/groupe6-ecran`). ERP d'essai rendu à « fiche ».
