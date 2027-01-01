@@ -334,6 +334,12 @@ export default function TimelineTab({
   }
   // Rien à montrer ET le fil n'a pas été lu en entier : jamais « Aucune activité ».
   const videNonLu = entries.length === 0 && (historiqueNonLu || rate('jalons'))
+  // L5F-287 — un fil sans entrée n'est « vide » qu'une fois LU : la lecture de la fiche (`chatter_recent`) et les
+  // jalons sont arrivés. Avant, on écrit « Chargement du journal… » et aucune puce n'annonce de nombre.
+  const [ficheLue, setFicheLue] = useState(null)
+  if (Array.isArray(chatterRecent) && ficheLue !== leadId) setFicheLue(leadId)
+  const enAttente = Boolean(leadId) && entries.length === 0 && !videNonLu
+    && !(ficheLue === leadId && lectures.pour === leadId && lectures.jalons === 'lu')
 
   // Le mois est redit dès qu'on remonte sur un mois passé : la colonne ne porte que le jour.
   const ceMois = dateEnColonne(new Date().toISOString(), fuseau).mois
@@ -398,7 +404,7 @@ export default function TimelineTab({
               onClick={() => changeFilter(f.key)}
             >
               {f.label}
-              {f.compte && !videNonLu && <> <b>{compterFiltre(entries, f.key)}</b></>}
+              {f.compte && !videNonLu && !enAttente && <> <b>{compterFiltre(entries, f.key)}</b></>}
             </button>
           ))}
         </div>
@@ -462,7 +468,11 @@ export default function TimelineTab({
 
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
       {!videNonLu && (filtered.length === 0 && autos.length === 0
-        ? <p className="gen-hint chatter-empty">Aucune activité pour le moment.</p>
+        ? (
+          <p className="gen-hint chatter-empty">
+            {enAttente ? 'Chargement du journal…' : 'Aucune activité pour le moment.'}
+          </p>
+        )
         : <div className="lw-fil__suite">{lignes(filtered)}</div>
       )}
       {/* Fondateur 9 — une seule ligne discrète : le nombre d'entrées que le filtre cache (rien à 0). */}

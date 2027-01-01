@@ -42,6 +42,8 @@ vi.mock('../../../lib/toast', () => ({
 afterEach(() => { cleanup(); vi.clearAllMocks(); try { localStorage.clear() } catch { /* noop */ } })
 
 const leadState = () => initState({ lead: { id: 7, nom: 'Karim' }, mode: 'edit' })
+// La fiche lue avec un journal vide (`chatter_recent`) : le seul cas où « Aucune activité » est vrai (L5F-287).
+const leadLu = () => initState({ lead: { id: 7, nom: 'Karim', chatter_recent: [] }, mode: 'edit' })
 
 const composerBase = (overrides = {}) => ({ note: '', file: null, ...overrides })
 
@@ -457,7 +459,7 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
   it('jalons et points de contact non lus : les deux sont nommés, « Réessayer » les relit', async () => {
     getLeadJalonsDevis.mockImplementationOnce(panne)
     getLeadPointsContact.mockImplementationOnce(panne)
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(screen.getByRole('status'))
       .toHaveTextContent('Non chargé : jalons des devis, points de contact'))
     expect(screen.queryByText(/Aucune activité/)).not.toBeInTheDocument()
@@ -465,13 +467,13 @@ describe('TimelineTab — une lecture ratée ne ressemble pas à du vide', () =>
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument())
     expect(getLeadJalonsDevis).toHaveBeenCalledTimes(2)
     expect(getLeadPointsContact).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
   })
 
   it('un vrai vide garde son texte, sans « Non chargé »', async () => {
-    renderTab()
+    renderTab({ state: leadLu() })
     await waitFor(() => expect(getLeadJalonsDevis).toHaveBeenCalled())
-    expect(screen.getByText('Aucune activité pour le moment.')).toBeInTheDocument()
+    expect(await screen.findByText('Aucune activité pour le moment.')).toBeInTheDocument()
     expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument()
   })
 })
