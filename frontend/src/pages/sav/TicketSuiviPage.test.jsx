@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 /* XSAV10/FG86 — page publique de suivi (statut) + enquête CSAT, sans login.
@@ -31,17 +32,56 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
       },
     })
     renderPage('tok-1')
-    expect(api.get).toHaveBeenCalledWith('/public/sav/ticket/tok-1/')
+    expect(api.get).toHaveBeenCalledWith('/public/sav/ticket/tok-1/', { suppressErrorToast: true })
     expect(await screen.findByText('SAV-2026-001')).toBeInTheDocument()
     expect(screen.getByText('En cours')).toBeInTheDocument()
   })
 
-  it("affiche un message honnête si le lien est invalide", async () => {
+  it('lien inconnu (404) : « Ce lien n’est pas valide », sans bouton réessayer', async () => {
     api.get.mockRejectedValueOnce({
       response: { status: 404, data: { detail: 'Introuvable.' } },
     })
     renderPage('bad-token')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Introuvable.')
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent("Ce lien n'est pas valide")
+    expect(alerte).toHaveTextContent('Redemandez le lien à TAQINOR')
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it.each([
+    ['réseau coupé', {}],
+    ['erreur serveur', { response: { status: 502 } }],
+    ['trop de demandes', { response: { status: 429 } }],
+  ])('%s : « Réessayer » relance sans recharger', async (_nom, erreur) => {
+    api.get.mockRejectedValueOnce(erreur)
+    api.get.mockResolvedValueOnce({ data: { reference: 'SAV-8', statut: 'nouveau' } })
+    renderPage()
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.queryByText("Ce lien n'est pas valide")).toBeNull()
+    fireEvent.click(bouton)
+    expect(await screen.findByText('SAV-8')).toBeInTheDocument()
+    expect(api.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('le chargement est annoncé', () => {
+    api.get.mockReturnValueOnce(new Promise(() => {}))
+    renderPage()
+    expect(screen.getByRole('status')).toHaveTextContent('Chargement')
+  })
+
+  it('envoi de la note sans réseau : la saisie reste et « Réessayer » renvoie', async () => {
+    api.get.mockResolvedValueOnce({ data: { reference: 'SAV-2', statut: 'resolu' } })
+    api.post.mockRejectedValueOnce({})
+    api.post.mockResolvedValueOnce({ data: { note: 5 } })
+    renderPage()
+    await screen.findByText('SAV-2')
+    fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }))
+    fireEvent.change(screen.getByPlaceholderText('Commentaire (optionnel)'), { target: { value: 'Bien' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent("Votre réponse n'est pas partie")
+    expect(screen.getByPlaceholderText('Commentaire (optionnel)').value).toBe('Bien')
+    fireEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Merci pour votre retour !')).toBeInTheDocument()
   })
 
   it('propose le CSAT pour un ticket résolu et envoie la note', async () => {
@@ -51,10 +91,10 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     api.post.mockResolvedValueOnce({ data: { note: 5, commentaire: '' } })
     renderPage('tok-2')
     await screen.findByText('SAV-2')
-    fireEvent.click(screen.getByRole('button', { name: '5 étoiles' }))
+    fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/public/sav/ticket/tok-2/satisfaction/', { note: 5, commentaire: undefined }))
+      '/public/sav/ticket/tok-2/satisfaction/', { note: 5, commentaire: undefined }, { suppressErrorToast: true }))
     expect(await screen.findByText('Merci pour votre retour !')).toBeInTheDocument()
   })
 
@@ -65,5 +105,30 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     renderPage('tok-3')
     await screen.findByText('SAV-3')
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+  })
+})
+
+describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
+  it('étoiles : un groupe de boutons radio nommé, choisi au clavier et annoncé', async () => {
+    api.get.mockResolvedValueOnce({ data: { reference: 'SAV-2', statut: 'resolu' } })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findByText('SAV-2')
+    expect(screen.getByRole('group', { name: 'Note de satisfaction' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(5)
+    const trois = screen.getByRole('radio', { name: '3 étoiles' })
+    await user.click(trois)
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: '4 étoiles' })).toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent('4 étoiles sur 5')
+    // Couleurs en jetons seulement : aucune couleur posée à la main.
+    expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,6}|style="[^"]*color/i)
+  })
+
+  it('porte la marque et un titre principal', () => {
+    api.get.mockReturnValueOnce(new Promise(() => {}))
+    renderPage()
+    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Suivi de votre demande')
   })
 })

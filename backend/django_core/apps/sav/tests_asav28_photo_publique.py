@@ -88,3 +88,49 @@ class PhotoPubliqueTests(TestCase):
         r = self._post('photo.png', PNG, description='Même panne')
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(self._nb(), (1, 1))
+
+
+class LienPublicVerifierTests(TestCase):
+    """XS-F18 — un lien mort se voit à l'ouverture de la page, sans qu'aucune
+    donnée de l'appareil ni du client ne sorte."""
+
+    def setUp(self):
+        cache.clear()
+        company, _ = Company.objects.get_or_create(
+            slug='xsf18-co', defaults={'nom': 'XSF18 Co'})
+        client = Client.objects.create(
+            company=company, nom='Client', prenom='XSF18')
+        inst = Installation.objects.create(
+            company=company, reference='CHT-XSF18', client=client)
+        produit = Produit.objects.create(
+            company=company, nom='Onduleur', sku='OND-XSF18',
+            prix_achat=0, prix_vente=100)
+        self.equip = Equipement.objects.create(
+            company=company, produit=produit, installation=inst,
+            numero_serie='SN-XSF18')
+        self.token = self.equip.ensure_public_token()
+        self.api = APIClient()
+
+    def _get(self, token):
+        return self.api.get(f'/api/django/public/sav/equipement/{token}/')
+
+    def test_lien_bon(self):
+        r = self._get(self.token)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json(), {'valide': True})
+        self.assertIn('noindex', r['X-Robots-Tag'])
+        self.assertEqual(Ticket.objects.count(), 0)
+
+    def test_lien_mort(self):
+        r = self._get('inconnu')
+        self.assertEqual(r.status_code, 404)
+        self.assertEqual(list(r.json()), ['detail'])
+        self.assertIn('noindex', r['X-Robots-Tag'])
+
+    def test_appareil_retire_410(self):
+        """Même réponse qu'à l'envoi (ACSV71) : 410 et quoi faire."""
+        Equipement.objects.filter(pk=self.equip.pk).update(mis_au_rebut=True)
+        r = self._get(self.token)
+        self.assertEqual(r.status_code, 410, r.content)
+        self.assertIn('contactez-nous', r.json()['detail'])
+        self.assertIn('noindex', r['X-Robots-Tag'])

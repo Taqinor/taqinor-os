@@ -3,7 +3,6 @@ import re
 from datetime import timedelta
 from decimal import Decimal
 
-from django.contrib.auth import get_user_model
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction, IntegrityError
 from django.db.models import Count, Q
@@ -41,7 +40,10 @@ from apps.ventes.utils.references import create_with_reference
 
 from apps.records.champs_stricts import RegexStricte
 
-from . import activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket, textes_reserves
+from . import (
+    actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
+    textes_reserves, vues_file,
+)
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
     refus_stock_en_conflit,
@@ -64,6 +66,8 @@ from .query_params import (
     actifs_en_liste, archives_incluses, choix_param, date_param, entier_param,
 )
 from .pdf import fiche_synthese_ticket_pdf, rapport_intervention_pdf
+from .pieces_ticket import lignes_devis_reparation, pieces_facturables
+from .selectors_historique import HistoriqueLigneSerializer, historique_equipement
 from .serializers import (
     DowntimeEntreeSerializer, EquipementSerializer, TicketSerializer, TicketActivitySerializer,
     PieceConsommeeSerializer, PieceRetireeSerializer, PretEquipementSerializer,
@@ -258,23 +262,6 @@ _CreerLeadReponse = _sch('SavCreerLeadReponse', {
     'created': drf_serializers.BooleanField(),
 })
 
-_MOTIF_STATUT = '^(' + '|'.join(c for c, _ in Ticket.Statut.choices) + ')$'
-_MOTIF_PRIORITE = '^(' + '|'.join(c for c, _ in Ticket.Priorite.choices) + ')$'
-
-# Corps de ``actions-groupees`` : déclaré ET appliqué (CI #997 api-fuzz, 2e passe :
-# ``technicien: {}`` était lu faux, donc « désassigner », au lieu d'être refusé).
-_SCHEMA_ACTIONS_GROUPEES = _sch('SavActionsGroupeesRequete', {
-    'ids': drf_serializers.ListField(child=drf_serializers.IntegerField(
-        min_value=1, max_value=ID_MAX), min_length=1),
-    'operation': drf_serializers.RegexField(
-        r'^(technicien|priorite|statut|annuler)$'),
-    'statut': drf_serializers.RegexField(_MOTIF_STATUT, required=False),
-    'technicien': drf_serializers.IntegerField(
-        required=False, allow_null=True, min_value=1, max_value=ID_MAX),
-    'priorite': drf_serializers.RegexField(_MOTIF_PRIORITE, required=False),
-    'motif': ChaineStricte(required=False, allow_blank=True),
-})
-
 _RegistreGaranties = _sch('SavRegistreGaranties', {
     'today': drf_serializers.DateField(),
     'expiring_soon_days': drf_serializers.IntegerField(),
@@ -425,7 +412,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
                 # NTMOB23 — QR de partage : une LECTURE (le jeton public
                 # existait déjà pour les étiquettes imprimées).
                 'partage_qr',
-                'etiquettes', 'registre_garanties',
+                'etiquettes', 'registre_garanties', 'historique',
                 'estimations_maintenance', 'disponibilite']:
             return [HasPermissionOrLegacy('equipement_voir')()]
         elif self.action in WRITE_ACTIONS + [
@@ -439,6 +426,14 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
+
+    @extend_schema(responses=HistoriqueLigneSerializer(many=True))
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def historique(self, request, pk=None):
+        """XS-F15 — ce qui a déjà été fait sur l'appareil."""
+        return Response(HistoriqueLigneSerializer(
+            historique_equipement(self.get_object(), request.user),
+            many=True).data)
 
     def _check_tenant(self, serializer):
         company = self.request.user.company
@@ -968,6 +963,7 @@ class TicketEnDoubleError(APIException):
         OpenApiParameter('equipe', OpenApiTypes.INT, required=False),
         OpenApiParameter('ouvert', OpenApiTypes.STR, required=False, enum=['tous']),
         OpenApiParameter('annule', OpenApiTypes.STR, required=False, enum=['only', 'sans']),
+        OpenApiParameter('vue', OpenApiTypes.STR, required=False, enum=list(vues_file.VUES)),
     ]))
 class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScopedModelViewSet):  # ACNC26
     """Tickets SAV + historique « chatter ». Cycle de vie propre (liste fermée
@@ -1050,6 +1046,8 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             raise ValidationError({'annule': ['Valeur attendue : only ou sans.']})
         if self.action == 'list' and annule:
             qs = qs.filter(annule=(annule == 'only'))
+        if self.action == 'list':  # XS-S3 — ``?vue=``
+            qs = vues_file.filtrer_selon_requete(qs, self.request)
         return qs
 
     def get_permissions(self):
@@ -1467,8 +1465,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         ticket = self.get_object()
         entree = SavReplanifierRequete(data=request.data)
         entree.is_valid(raise_exception=True)
-        ticket.date_tournee = entree.validated_data['date_tournee']
-        ticket.save(update_fields=['date_tournee'])
+        actions_lot.replanifier(ticket, entree.validated_data['date_tournee'])
         return Response(
             TicketSerializer(ticket, context={'request': request}).data)
 
@@ -1478,10 +1475,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         'priorite': {c for c, _ in Ticket.Priorite.choices},
         'statut': {c for c, _ in Ticket.Statut.choices},
         'annuler': None,  # pas de valeur — motif optionnel.
+        'date_tournee': None,  # date ou null, validée par le schéma.
     }
 
     @extend_schema(
-        request=_SCHEMA_ACTIONS_GROUPEES,
+        request=actions_lot.SCHEMA_ACTIONS_GROUPEES,
         extensions=CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE,
         responses=_sch('SavActionsGroupeesReponse', {
             'traites': drf_serializers.ListField(
@@ -1495,7 +1493,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                 'sav_reassign', operation='technicien', cle='operation')])
     def actions_groupees(self, request):
         """ZSAV10 — Applique UNE opération (statut/technicien/priorite/
-        annuler) à un LOT de tickets en une seule requête, atomiquement PAR
+        annuler/date_tournee) à un LOT de tickets en une seule requête, atomiquement PAR
         TICKET (chaque ticket journalisé) mais tolérante : les ids d'une
         autre société sont silencieusement ignorés (jamais un 404/500 qui
         casserait tout le lot). ``statut`` respecte la machine d'états
@@ -1528,12 +1526,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     or valeur not in self._ACTIONS_GROUPEES_VALEURS[cle]):
                 return Response({cle: 'Valeur inconnue.'}, status=400)
 
-        _valider_corps(_SCHEMA_ACTIONS_GROUPEES, request.data)
+        corps = _valider_corps(actions_lot.SCHEMA_ACTIONS_GROUPEES, request.data)
 
         # ASAV25 — seuls les tickets VISIBLES (portée de l'utilisateur) sont
         # traités ; les autres ids sortent en échec « introuvable », sans
         # dire s'ils existent.
-        company = request.user.company
         tickets = list(_tickets_visibles(request).filter(id__in=ids))
         traites = []
         echecs = []
@@ -1560,19 +1557,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     echecs.append({'id': ticket.id, 'raison': str(exc)})
 
         elif operation == 'technicien':
-            technicien_id = request.data.get('technicien')
-            technicien = None
-            if technicien_id:
-                technicien = get_user_model().objects.filter(
-                    id=technicien_id, company=company).first()
-                if technicien is None:
-                    raise NotFound({'technicien': 'Technicien inconnu.'})
-            for ticket in tickets:
-                old = Ticket.objects.get(pk=ticket.pk)
-                ticket.technicien_responsable = technicien
-                ticket.save(update_fields=['technicien_responsable'])
-                activity.log_changes(old, ticket, request.user)
-                traites.append(ticket.id)
+            traites += actions_lot.affecter_technicien(
+                tickets, request.data.get('technicien'), request)
+
+        elif operation == 'date_tournee':
+            traites += actions_lot.dater(tickets, corps)
 
         elif operation == 'priorite':
             priorite = request.data.get('priorite')
@@ -1602,6 +1591,15 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
             'traites': traites, 'echecs': echecs,
             'nb_traites': len(traites), 'nb_echecs': len(echecs),
         })
+
+    @extend_schema(responses=vues_file.SCHEMA_COMPTEURS)
+    @action(detail=False, methods=['get'], url_path='compteurs-vues',
+            pagination_class=None,
+            permission_classes=[HasPermissionOrLegacy('sav_voir')])
+    def compteurs_vues(self, request):
+        """XS-S3 — le nombre de tickets de chaque vue du matin."""
+        return Response(vues_file.compteurs(
+            self.filter_queryset(self.get_queryset()), request.user.company))
 
     @extend_schema(responses=TicketActivitySerializer(many=True))
     @action(detail=True, methods=['get'], url_path='historique', pagination_class=None,
@@ -2357,12 +2355,9 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                             status=decision['http'])
         couverture = decision['couverture']
         sous_garantie = decision['couvert']
-        from apps.installations.selectors import consommations_appliquees_du_ticket
-        pieces = list(ticket.pieces.select_related('produit')) + (  # ACSV53 — F11 appliquée
-            consommations_appliquees_du_ticket(ticket.company, ticket.id))
         facture = generer_facture_ticket_sav(
-            ticket=ticket, sous_garantie=sous_garantie, pieces=pieces,
-            user=request.user)
+            ticket=ticket, sous_garantie=sous_garantie,
+            pieces=pieces_facturables(ticket), user=request.user)
         activity.log_note(
             ticket, request.user,
             f'Facture {facture.reference} générée depuis le ticket '
@@ -2890,17 +2885,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         lignes = request.data.get('lignes')
         if lignes is None:
-            # Pré-remplissage depuis les pièces consommées du ticket,
-            # valorisées au prix de VENTE catalogue (jamais prix_achat).
-            lignes = []
-            for piece in ticket.pieces.select_related('produit'):
-                produit = piece.produit
-                lignes.append({
-                    'produit_id': produit.id,
-                    'designation': produit.nom,
-                    'quantite': piece.quantite,
-                    'prix_unitaire': produit.prix_vente,
-                })
+            lignes = lignes_devis_reparation(ticket)  # ACSV53 — comme la facture
         else:
             erreurs = self._produits_lignes_hors_societe(ticket.company, lignes)
             if erreurs:

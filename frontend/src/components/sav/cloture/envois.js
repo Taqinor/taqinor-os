@@ -1,0 +1,75 @@
+// Les envois de la clôture, un par un. Ce qui est parti est retenu : un nouvel
+// essai ne le renvoie pas (rien n'est saisi deux fois, rien n'est perdu).
+import savApi from '../../../api/savApi'
+import recordsApi from '../../../api/recordsApi'
+import installationsApi from '../../../api/installationsApi'
+import { compressImage } from '../../../ui/file-utils'
+import { champsDuTicket, texteMotifs } from './saisie'
+
+function envoisTicket({ ticket, saisie, cible, rapide }) {
+  const id = ticket.id
+  const liste = [{
+    cle: 'statut',
+    bloquant: true, // refus serveur : rien d'autre n'est écrit (ASAV42/54)
+    libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
+    envoyer: () => (cible === 'resolu' ? savApi.resoudreTicket(id) : savApi.cloturerTicket(id)),
+  }]
+  const champs = champsDuTicket(ticket, saisie, rapide)
+  if (champs) {
+    liste.push({ cle: 'champs', libelle: 'Cause, remède et lieu', envoyer: () => savApi.updateTicket(id, champs) })
+  }
+  const motifs = texteMotifs(saisie)
+  if (motifs) {
+    liste.push({ cle: 'motifs', libelle: 'Motif écrit sur le ticket', envoyer: () => savApi.noterTicket(id, motifs) })
+  }
+  return liste
+}
+
+function envoisTerrain({ ticket, saisie, produits, intervention }) {
+  const id = ticket.id
+  const pieces = saisie.pieces.filter((p) => p.produit).map((p) => ({
+    cle: `piece-${p.cle}`,
+    libelle: `Pièce : ${produits.find((x) => x.id === p.produit)?.nom ?? p.produit}`,
+    // ACNC26 — même clé à chaque essai : le serveur ne pose qu'une pièce.
+    envoyer: () => savApi.addTicketPiece(id,
+      { produit: p.produit, quantite: p.quantite || '1', decrement: p.decrement },
+      { idempotencyKey: p.cle }),
+  }))
+  const photos = saisie.photos.map((ph) => ({
+    cle: `photo-${ph.cle}`,
+    libelle: `Photo : ${ph.fichier.name}`,
+    envoyer: async () => recordsApi.uploadAttachment('sav.ticket', id, await compressImage(ph.fichier)),
+  }))
+  const texte = saisie.compteRendu
+  const compteRendu = intervention && texte !== null && texte !== (intervention.compte_rendu || '')
+    ? [{
+      cle: 'compte-rendu',
+      libelle: 'Compte rendu',
+      envoyer: () => installationsApi.updateIntervention(intervention.id, { compte_rendu: texte }),
+    }] : []
+  return [...pieces, ...photos, ...compteRendu]
+}
+
+export function construireEnvois(contexte) {
+  const { ticket, saisie, rapide } = contexte
+  const lien = !rapide && saisie.enquete
+    ? [{ cle: 'lien', libelle: 'Lien d\'enquête', envoyer: () => savApi.lienClientTicket(ticket.id) }]
+    : []
+  return [...envoisTicket(contexte), ...envoisTerrain(contexte), ...lien]
+}
+
+// Joue les envois pas encore partis ; `partis` (clé → { libelle, reponse }) est
+// complété au fil de l'eau. Rend les échecs.
+export async function lancerEnvois(envois, partis) {
+  const echecs = []
+  for (const envoi of envois) {
+    if (partis[envoi.cle]) continue
+    try {
+      partis[envoi.cle] = { libelle: envoi.libelle, reponse: await envoi.envoyer() }
+    } catch (erreur) {
+      echecs.push({ cle: envoi.cle, libelle: envoi.libelle, erreur })
+      if (envoi.bloquant) break
+    }
+  }
+  return echecs
+}
