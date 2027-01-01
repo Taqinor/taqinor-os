@@ -543,6 +543,7 @@ function ApprobationsFileTab() {
             <SelectTrigger className="w-40" aria-label="Filtrer par priorité"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Toutes</SelectItem>
+              <SelectItem value="urgente">Urgente</SelectItem>
               <SelectItem value="haute">Haute</SelectItem>
               <SelectItem value="normale">Normale</SelectItem>
               <SelectItem value="basse">Basse</SelectItem>

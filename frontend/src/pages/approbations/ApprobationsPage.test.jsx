@@ -244,3 +244,14 @@ describe('ApprobationsPage — L5 F1 lien de notification /approbations/:source/
     await waitFor(() => expect(reportingApi.approbationsEnAttente).toHaveBeenCalledWith({}))
   })
 })
+
+describe('ApprobationsPage — L5 F2 priorité « Urgente »', () => {
+  it('le filtre Priorité propose « Urgente » et l’envoie au serveur', async () => {
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filtrer par priorité' }),
+      { target: { value: 'urgente' } })
+    await waitFor(() => expect(reportingApi.approbationsEnAttente)
+      .toHaveBeenCalledWith({ priorite: 'urgente' }))
+  })
+})
