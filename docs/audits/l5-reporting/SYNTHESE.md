@@ -359,3 +359,30 @@ Argent et droits d'abord. Lus dans le code, non mesurés.
 - **Accueils mobiles** (`features/offlinesync/mobile/`) : aucun chiffre pour la commerciale, ni impayés ni encaissements pour le fondateur (S5).
 
 Correspondance avec I4 : V1, V2 = V1, V2 ; V3 et V4 = V3 ; V5 = V6 ; V6 = V5 ; V7 = V4 ; V8 = V7 ; V9 et V10 viennent d'I3.
+
+## 9. Contre-lecture (01/01/2027, trois agents neufs)
+
+Méthode réelle : recoupement par recherches indépendantes (170 recherches), AUCUNE page ouverte — la session ne peut
+pas lire le web. Ce n'est donc pas la contre-lecture « page lue » de `L5.md` § 3 bis ; elle reste due (décision D20).
+Détail : `recherche/CONTRE-LECTURE-1.md`, `-2.md`, `-3.md`.
+
+| Tranche | Affirmations | Recoupées | Recoupées ailleurs | Déformées | Adresse douteuse | Non recoupées |
+|---|---|---|---|---|---|---|
+| 1 (n° 1-45) | 45 | 31 | 9 | 4 | 0 | 1 |
+| 2 (n° 46-90) | 45 | 31 | 5 | 3 | 0 | 6 |
+| 3 (n° 91-129 + 20 % du reste) | 54 | 39 | 10 | 1 | 0 | 4 |
+| Total | 144 | 101 | 24 | 8 | 0 | 11 |
+
+Déformées, et ce que cela change :
+- n° 9 (Jobber : un nombre de rendez-vous, pas un montant) — retirée de l'appui de F1 et F19 ; F1 garde 5 sites.
+- n° 17 (QuickBooks : fil sur les rapports de la version bureau) — retirée de l'appui de F2 ; F2 reste N2.
+- n° 19 (« TTC » non retrouvé) — S1 : l'appui web porte sur « le chiffre dit ce qu'il contient », pas sur HT/TTC ;
+  la mention HT/TTC repose sur notre inventaire (N1).
+- n° 39 et n° 124 (Pipedrive : la visibilité des objectifs dépend des droits) — F10 : ne rien affirmer sur « chacun
+  voit son objectif par défaut » ; la règle de portée vient de nos décisions (D-ALEC-2).
+- n° 70 (barre de filtres : Odoo 19, pas 18) — S2 : référence à citer en version 19.
+- n° 64 (thème sombre : une source dit d'inverser toutes les couleurs, l'autre non) — B7 : sources en désaccord ;
+  seule la règle de contraste (W3C) est retenue.
+- n° 63 (liseré « 1 px », optionnel) — détail de B3, sans effet sur l'exigence.
+Non recoupées notables : n° 53 (« 5 à 6 couleurs au plus ») et n° 57, 99 (B4) ; n° 127 (Sage 100, F7) ; n° 125
+(pages par rôle, F19 déjà rejetée). B4 garde ses autres sites ; aucune exigence ne change de statut.
