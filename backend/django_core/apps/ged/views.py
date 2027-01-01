@@ -3754,7 +3754,7 @@ class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
     `company`/`created_by`/`token` posés côté serveur. L'accès public au dépôt
     passe par l'endpoint token-only `public_depot` (AllowAny), jamais par ce
-    viewset. Lecture : tout rôle. Création/révocation : responsable/admin."""
+    viewset. Lecture : un code du module. Création/révocation : responsable/admin."""
     queryset = DepotPublic.objects.select_related('folder', 'created_by').all()
     serializer_class = DepotPublicSerializer
     parser_classes = [JSONParser]
@@ -3767,7 +3767,10 @@ class DepotPublicViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
         return [IsResponsableOrAdmin()]
 
     def get_queryset(self):
-        qs = super().get_queryset().filter(company=self.request.user.company)
+        # DT-04 — dépôts des seuls dossiers lisibles (règle ADOC6 des partages).
+        user = self.request.user
+        qs = super().get_queryset().filter(folder__in=selectors.folders_visibles(
+            Folder.objects.filter(company=user.company), user))
         folder = self.request.query_params.get('folder')
         if folder:
             qs = qs.filter(folder_id=folder)

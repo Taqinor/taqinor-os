@@ -100,6 +100,54 @@ class ServiceDepositTests(XGed7Base):
         self.assertEqual(statut, services.DEPOT_INTROUVABLE)
 
 
+class LiensOuvertsTests(XGed7Base):
+    """DT-04 — ce que l'écran « Liens ouverts » lit et coupe."""
+
+    def lignes(self, user, chemin='depots-publics/'):
+        resp = auth(user).get(f'/api/django/ged/{chemin}')
+        self.assertEqual(resp.status_code, 200)
+        return resp.data['results'] if isinstance(resp.data, dict) else resp.data
+
+    def test_dt04_depot_cree_liste_puis_coupe(self):
+        api = auth(self.admin_a)
+        cree = api.post('/api/django/ged/depots-publics/',
+                        {'folder': self.folder_a.pk}, format='json')
+        self.assertEqual(cree.status_code, 201)
+        ligne = [x for x in self.lignes(self.admin_a) if x['id'] == cree.data['id']]
+        self.assertEqual([x['is_accessible'] for x in ligne], [True])
+        url = f"/api/django/ged/depot/{cree.data['token']}/"
+        self.assertEqual(APIClient().get(url).status_code, 200)
+        coupe = api.post(
+            f"/api/django/ged/depots-publics/{cree.data['id']}/revoquer/")
+        self.assertEqual(coupe.status_code, 200)
+        self.assertFalse(coupe.data['is_accessible'])
+        public = APIClient().get(url)
+        self.assertEqual(public.status_code, 404)
+        self.assertIn('révoqué', public.data['detail'])
+
+    def test_dt04_depot_d_un_dossier_illisible_non_liste(self):
+        """Un dépôt vise un dossier : qui ne lit pas ce dossier ne voit ni son
+        nom ni son lien (même règle que les partages, ADOC6)."""
+        from apps.ged.models import AclGed
+        from apps.roles.models import Role
+        reserve = Folder.objects.create(
+            company=self.co_a, cabinet=self.cab_a, nom='Paie')
+        AclGed.objects.create(
+            company=self.co_a, folder=reserve, niveau='lecture',
+            role=Role.objects.create(company=self.co_a, nom='RH dt04'))
+        ouvert = services.create_depot_public(
+            folder=self.folder_a, company=self.co_a, created_by=self.admin_a)
+        ferme = services.create_depot_public(
+            folder=reserve, company=self.co_a, created_by=self.admin_a)
+        lecteur = User.objects.create_user(
+            username='dt04-lecteur', password='x', company=self.co_a,
+            role=Role.objects.create(
+                company=self.co_a, nom='Lecteur dt04', permissions=['ged_voir']))
+        self.assertEqual([x['id'] for x in self.lignes(lecteur)], [ouvert.pk])
+        self.assertEqual({x['id'] for x in self.lignes(self.admin_a)},
+                         {ouvert.pk, ferme.pk})
+
+
 class PublicEndpointTests(XGed7Base):
     def test_get_returns_message_without_leaking_existing_documents(self):
         depot = services.create_depot_public(

@@ -515,6 +515,8 @@ const gedApi = {
   // Lien de dépôt public tokenisé (la page publique PublicDepotPage fonctionne).
   getDepotsPublics: (params) => api.get('/ged/depots-publics/', { params }),
   createDepotPublic: (data) => api.post('/ged/depots-publics/', data),
+  // DT-04 — coupe un lien de dépôt (la page publique le dit révoqué).
+  revoquerDepotPublic: (id) => api.post(`/ged/depots-publics/${id}/revoquer/`),
 
   // ══════════════════════════════════════════════════════════════════════
   // PACT131 — Coffres-forts documentaires (GED8, employé OU client).

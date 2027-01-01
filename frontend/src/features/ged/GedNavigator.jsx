@@ -11,7 +11,6 @@
 // permissions (responsable/admin) sont appliquées côté backend — un refus 403 se
 // traduit par un toast d'erreur, comme partout dans l'ERP.
 import { useEffect, useMemo, useState } from 'react'
-import { useSelector } from 'react-redux'
 import {
   Folder, FolderOpen, ChevronRight, ChevronDown, FileText, Loader2, Inbox,
   RefreshCw, Plus, FolderPlus, Pencil, Upload, MoveRight, Eye, Lock, LockOpen,
@@ -39,16 +38,7 @@ import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
 import MenuActionsLigne from '../../ui/MenuActionsLigne'
 import ExternalLink from '../../ui/ExternalLink'
-import { useHasPermission, useHasRole } from '../../hooks/useHasPermission'
-
-// ADRG23/ADRG89 — un geste n'est offert qu'avec le code que sa route exige
-// (`HasPermissionOrLegacy` : un compte hérité sans rôle fin suit son palier).
-function useDroitGed(code) {
-  const droit = useHasPermission(code)
-  const palier = useHasRole(['admin', 'responsable'])
-  const roleNom = useSelector((s) => s.auth.role_nom)
-  return droit || (palier && !roleNom)
-}
+import { useDroitGed } from './droits'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
