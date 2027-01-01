@@ -30,7 +30,8 @@ import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboa
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
-  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_RETRAIT_RESERVE,
+  motDePasseReserve, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
+  RAISON_RETRAIT_RESERVE,
   raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { isPortalUser } from '../../features/portail/portalScope'
@@ -486,24 +487,27 @@ export default function UsersManagement() {
     },
   ], [])
 
-  const raisonActif = editUser?.is_active ? raisonCompteGarde(editUser, estDirecteur, users) : null // D-CHL5-95
+  const soiMeme = editUser?.username === currentUsername
+  const raisonActif = editUser?.is_active
+    ? (soiMeme ? RAISON_PROPRE_COMPTE : raisonCompteGarde(editUser, estDirecteur, users)) : null // TR-05, D-CHL5-95
   const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
 
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
   const rowActions = (u) => {
+    const soi = u.username === currentUsername // TR-05 : sa propre ligne n'offre ni l'un ni l'autre
     const isLastAdmin = isAdminUser(u) && adminCount <= 1
     const garde = raisonCompteGarde(u, estDirecteur, users) // D-CHL5-95 : la fiche dit la raison
     const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
       { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
     ]
-    if (!u.is_active || !garde) actions.push(
+    if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
         ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => askDeactivate(u) }
         : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => setActive(u, true) },
     )
-    if (u.username !== currentUsername && !deleteLocked) {
+    if (!soi && !deleteLocked) {
       actions.push({
         id: 'delete',
         label: 'Supprimer',

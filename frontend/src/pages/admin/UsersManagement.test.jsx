@@ -50,6 +50,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
+import { errorMessageFrom } from '../../lib/toast'
 import { mockMatchMedia } from '../../test/matchMedia'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
@@ -707,6 +708,57 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
       '/users/11/', expect.objectContaining({ is_active: false })))
     await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.'))
+  })
+
+  it('TR-05 — sa propre ligne n’offre ni Désactiver ni Supprimer, sa fiche dit pourquoi', async () => {
+    // Rien d'autre ne protège ce compte : ni propriétaire protégé, ni dernier administrateur ou Directeur.
+    const MOI = { ...USERS[0], is_superuser: false, is_protected: false }
+    apiMock.get.mockResolvedValue({ data: [MOI, { ...MOI, id: 16, username: 'associee' }, KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('associee')
+    const sorties = async (nom) => {
+      const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: "Plus d'actions sur la ligne" })
+      if (kebab) await user.click(kebab)
+      const noms = screen.queryAllByRole('menuitem', { name: /Désactiver|Supprimer/ }).map((m) => m.textContent.trim())
+      if (kebab) await user.keyboard('{Escape}')
+      return noms
+    }
+    expect(await sorties('associee')).toEqual(['Désactiver', 'Supprimer'])
+    expect(await sorties('demo_admin')).toEqual([])
+
+    await user.click(within(ligneDe(container, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    const actif = within(await screen.findByRole('dialog')).getByRole('switch', { name: /Compte actif/ })
+    expect(actif).toBeDisabled()
+    expect(actif).toHaveAccessibleDescription(/pas désactiver votre propre compte/)
+  })
+
+  it('TR-05 — refus « propre_compte » du serveur : son message, une seule fois', async () => {
+    const detail = 'Vous ne pouvez pas désactiver votre propre compte : demandez à une autre personne habilitée de le faire.'
+    const refus = { response: { status: 403, data: { detail, code: 'propre_compte' } } }
+    apiMock.patch.mockRejectedValue(refus)
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+
+    // Depuis la ligne : `api/axios` affiche déjà ce texte ; la page n'en ajoute pas un second.
+    expect(errorMessageFrom(refus)).toBe(detail)
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(erreur).not.toHaveBeenCalled()
+    expect(succes).not.toHaveBeenCalled()
+
+    // Depuis la fiche : le message est écrit dans le formulaire.
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog')
+    await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Désactiver')
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    erreur.mockRestore()
   })
 })
 
