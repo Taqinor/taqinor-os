@@ -64,7 +64,7 @@ function Panne({ titre, detail, enCours, onReessayer }) {
 }
 
 export default function BandeATraiter({
-  etat, lignes, nonCharge, tactile, sansBoutonPlein, onReessayer,
+  etat, lignes, nonCharge, tactile, sansBoutonPlein, onReessayer, onMasquer,
 }) {
   const [toutVoir, setToutVoir] = useState(false)
   // Rien la première seconde.
@@ -80,6 +80,9 @@ export default function BandeATraiter({
     <section className="home-menu-bande" data-testid="bande-a-traiter" aria-labelledby="a-traiter">
       <div className="home-menu-bande-tete">
         <h3 id="a-traiter" className="home-menu-bande-titre">À traiter</h3>
+        <Button type="button" variant="ghost" className="home-menu-bande-masquer" onClick={onMasquer}>
+          Masquer
+        </Button>
       </div>
 
       {etat === 'lente' && (

@@ -948,3 +948,51 @@ describe('L5 H9 — la tuile « Approbations »', () => {
     expect(noms()).not.toContain('reporting')
   })
 })
+
+describe('L5 E10 — l’interrupteur de la bande', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    mobileMock.mockReturnValue(false)
+    maJourneeMock.mockReset()
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+    aTraiterMock.mockImplementation(() => servir([ligne('relances_retard', 7)]))
+  })
+  const compte = (id) => ({ id, username: `u${id}` })
+
+  it('« Masquer » rend l’accueil sans bande, pour ce compte, et il se remet depuis l’accueil', async () => {
+    const vue = renderHome({ user: compte(1) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Masquer' }))
+    expect(screen.queryByTestId('bande-a-traiter')).toBeNull()
+    // Les chiffres des tuiles restent.
+    expect(celluleDe('CRM')).toHaveTextContent('7 en retard')
+    vue.unmount()
+    renderHome({ user: compte(1) })
+    await waitFor(() => expect(celluleDe('CRM')).toHaveTextContent('7 en retard'))
+    expect(screen.queryByTestId('bande-a-traiter')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher « À traiter »' }))
+    expect(screen.getByTestId('bande-a-traiter')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Afficher « À traiter »' })).toBeNull()
+  })
+
+  it('poste partagé : le compte suivant garde sa bande', async () => {
+    const vue = renderHome({ user: compte(1) })
+    fireEvent.click(await screen.findByRole('button', { name: 'Masquer' }))
+    vue.unmount()
+    renderHome({ user: compte(2) })
+    expect(await screen.findByTestId('bande-a-traiter')).toBeInTheDocument()
+  })
+
+  it('bande masquée : la panne des visites est de nouveau dite par l’accueil', async () => {
+    moduleConfigs.push({ key: 'visites', nav: { label: 'Visites', items: [{ to: '/visites', roles: ['admin'] }] } })
+    maJourneeMock.mockRejectedValue(new Error('boom'))
+    aTraiterMock.mockImplementation(() => servir([], ['visites']))
+    try {
+      renderHome({ user: compte(1) })
+      fireEvent.click(await screen.findByRole('button', { name: 'Masquer' }))
+      expect(await screen.findByText('Visites du jour : non chargé')).toBeInTheDocument()
+    } finally {
+      moduleConfigs.pop()
+    }
+  })
+})

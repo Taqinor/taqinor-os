@@ -104,7 +104,12 @@ export function writeOrder(list) {
 export const OWNER_KEY = 'taqinor.apps.proprietaire'
 
 // La dernière est le « dernier module visité » (VX11, écrit par Breadcrumbs).
-const CLES_DU_COMPTE = [PINNED_KEY, RECENT_KEY, ORDER_KEY, 'taqinor.lastModule']
+/** L5 E10 — la bande « À traiter » de l'accueil, masquée par ce compte. */
+export const BANDE_MASQUEE_KEY = 'taqinor.accueil.bandeMasquee'
+export const readBandeMasquee = () => readList(BANDE_MASQUEE_KEY).length > 0
+export const writeBandeMasquee = (masquee) => writeList(BANDE_MASQUEE_KEY, masquee ? ['1'] : [])
+
+const CLES_DU_COMPTE = [PINNED_KEY, RECENT_KEY, ORDER_KEY, 'taqinor.lastModule', BANDE_MASQUEE_KEY]
 
 // Retirer AVANT d'écrire : si l'écriture échoue (quota), la liste est perdue
 // plutôt que laissée au compte suivant.
