@@ -222,14 +222,17 @@ def canaux_adaptes_par_etape(contexte, etapes):
 
 def _lire_ordres(contexte, etapes):
     """Les barreaux actifs de chaque (société, cadence) des touches À FAIRE,
-    posés dans ``_cad17_ordres`` avant les suites ET les conditions."""
-    from .suite_touche import ordres_de_la_cadence
+    posés dans ``_cad17_ordres`` avant les suites ET les conditions. Toutes
+    les cadences d'une société se lisent d'un coup (L5S-220)."""
+    from .suite_touche import ordres_des_cadences
 
     ordres = contexte.setdefault('_cad17_ordres', {})
     for etape in etapes:
         cle = (etape.company_id, etape.cadence)
         if etape.statut == RelanceEtape.Statut.A_FAIRE and cle not in ordres:
-            ordres[cle] = ordres_de_la_cadence(*cle)
+            ordres[cle] = frozenset()  # une cadence hors référentiel
+            ordres.update({(etape.company_id, cadence): actifs for cadence, actifs
+                           in ordres_des_cadences(etape.company_id).items()})
     return ordres
 
 

@@ -37,6 +37,7 @@ from .serializers import (
 from rest_framework.settings import api_settings
 from .services import (
     exiger_compte_conserve, exiger_identifiant, exiger_sortie_directeur,
+    refus_de_rafraichir,
 )
 from .throttles import (
     ChangementMotDePasseThrottle,
@@ -527,6 +528,7 @@ def _rafraichir(refresh_raw):
 
     Renvoie ``(access, nouveau_refresh, None)`` ou ``(None, None, réponse de
     refus)``. Contrôles, dans l'ordre : jeton valide et non blacklisté ;
+    compte désactivé (TR-02, 401) ;
     société suspendue (SCA18, 403) ; politique de session société (NTSEC10 :
     durée absolue / inactivité, session révoquée → 401). Puis ROTATION
     (``ROTATE_REFRESH_TOKENS``) : l'ancien refresh est mis en liste noire, un
@@ -552,13 +554,12 @@ def _rafraichir(refresh_raw):
         uid = token.get('user_id')
         u = CustomUser.objects.select_related('company').filter(
             pk=uid).first() if uid else None
-        if (u is not None and not u.is_superuser
-                and u.company is not None
-                and not u.company.est_operationnel):
+        # TR-02 puis SCA18 : les deux refus sont décidés par
+        # ``services.refus_de_rafraichir`` (compte désactivé 401, société
+        # suspendue 403).
+        if (refus := refus_de_rafraichir(u)) is not None:
             return None, None, Response(
-                {'detail': 'Ce compte société est suspendu.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+                {'detail': refus[0]}, status=refus[1])
     except Exception:
         pass
     # NTSEC10 — politique de session : refuser le refresh au-delà de la
@@ -1298,10 +1299,14 @@ class UserViewSet(viewsets.ModelViewSet):
 
         Authentifié par le cookie ; la clé est bornée au préfixe ``avatars/``
         (``is_avatar_key``) pour ne jamais relayer un objet arbitraire du
-        bucket. Servi en ligne (inline) pour s'afficher dans un ``<img>``."""
+        bucket. TR-09 — et à la photo d'un compte que l'appelant peut lire
+        (``get_queryset`` : sa société) : celle d'une autre société répond 404,
+        comme une photo absente. Servi en ligne (inline) pour s'afficher dans
+        un ``<img>``."""
         from .avatars import avatar_mime_for_key, fetch_avatar, is_avatar_key
         key = request.query_params.get('key', '')
-        if not is_avatar_key(key):
+        if not is_avatar_key(key) \
+                or not self.get_queryset().filter(avatar_key=key).exists():
             return Response({'detail': 'Photo introuvable.'},
                             status=status.HTTP_404_NOT_FOUND)
         data = fetch_avatar(key)

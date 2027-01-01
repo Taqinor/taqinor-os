@@ -26,6 +26,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
+from apps.crm.geste_touche import CLES_DU_GESTE
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_reperes import FILET_JOINT_LIBELLE
 from apps.parametres.models import CompanyProfile
@@ -103,7 +104,7 @@ class PieceRecueTests(_Base):
         contrat = _contrat('relance_piece_recue')
         self.assertEqual(set(resp.data), set(contrat['exemple']))
         self.assertEqual(
-            set(resp.data) - {'prochaine_touche', 'file'},
+            set(resp.data) - CLES_DU_GESTE,
             set(_contrat('relance_etape_v2')['exemple']['results'][0]))
 
     def test_le_document_est_attache_a_la_ligne_de_la_touche(self):

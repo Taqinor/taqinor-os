@@ -82,3 +82,14 @@ def decompte_facture(facture):
     lignes['ecart'] = (termes['facture'] + termes['notes_debit']
                        - credits - reste)
     return {**lignes, 'reste': reste}
+
+
+def factures_ouvertes_du_client(client):
+    """L5F-059 — les factures OUVERTES (émises ou en retard) d'un client,
+    paiements et avoirs préchargés : l'encours et le retard que lit ``crm``
+    (``client_credit_warning``, ``credit_hold_check``)."""
+    from .models import Facture
+    return Facture.objects.filter(
+        client=client,
+        statut__in=(Facture.Statut.EMISE, Facture.Statut.EN_RETARD),
+    ).prefetch_related('paiements', 'avoirs')

@@ -146,6 +146,7 @@ class Scenario:
     devis: bool = False       # la touche porte-t-elle un devis ?
     stage: str = stages.CONTACTED
     famille: str = SIMPLE
+    cle: str = ''             # étape du moteur hors gabarit
 
 
 SCENARIOS = (
@@ -203,6 +204,11 @@ SCENARIOS = (
              LIB_DERNIER_APPEL),
     Scenario('filet_rappel_convenu', 'generique', 1, APPEL,
              LIB_RAPPEL),
+    # L5S-078 — les deux étapes du moteur reconnues par leur seule clé.
+    Scenario('filet_pieces_recues', 'generique', 1, WHATSAPP,
+             'Pièces reçues ?', cle=CLE_PIECES_RECUES),
+    Scenario('filet_infos_devis', 'generique', 1, APPEL,
+             'Compléter les informations', cle=CLE_INFOS_DEVIS),
     Scenario('filet_decider', 'generique', 1, APPEL, LIB_REFUS),
     Scenario('filet_question_prix', 'generique', 1, APPEL,
              QUESTION_PRIX_LIBELLE, stage=stages.QUOTE_SENT),
@@ -238,6 +244,8 @@ VARIANTES = {
     # qui reste ouvert à côté d'elle.
     st.VISITE_ABANDONNEE: ('base', 'avec_autre', 'seule_epuise'),
     st.VEILLE_MEME_TOUCHE: ('base', 'loin'),
+    # L5S-077 — un suivi de proposition ouvert À CÔTÉ de l'étape répondue.
+    st.QUESTION_PRIX_ETAPE: ('base', 'avec_autre'),
     # CAD15 — le journal d'appel : la suite dépend de ce qui reste ouvert et
     # de l'étape du dossier (Froid ou non).
     st.JOURNAL_SUITE_SI_RIEN_OUVERT: ('base', 'avec_autre', 'froid'),
@@ -278,7 +286,7 @@ def _etape_non_enregistree(scenario):
     etape = RelanceEtape(
         cadence=scenario.cadence, ordre=scenario.ordre, canal=scenario.canal,
         libelle=_libelle_du_gabarit(scenario), statut=A_FAIRE,
-        devis_id=903 if scenario.devis else None)
+        cle=scenario.cle, devis_id=903 if scenario.devis else None)
     etape.lead = Lead(nom='témoin', stage=scenario.stage)
     return etape
 
@@ -620,6 +628,9 @@ def _veille_meme_touche(c):
 def _question_prix(c):
     c.vrai(c.ouvertes(libelle=QUESTION_PRIX_LIBELLE, due_date=DEMAIN).exists(),
            'aucune étape « question de prix » demain')
+    c.vrai(not c.barreaux(c.ouvertes(
+        cadence__in=('contact', 'apres_devis', 'reveil'))).exists(),
+        'une relance continue pendant la question de prix')
 
 
 def _question_prix_pause(c):
@@ -951,9 +962,9 @@ class PariteBase(TestCase):
                 for _ in range(appels)])
         devis = None
         if scenario.devis or scenario.famille == A_COTE or variante in (
-                'devis_ouvert', 'devis_epuise'):
+                'devis_ouvert', 'devis_epuise', 'avec_autre'):
             devis = self._devis(lead)
-        if scenario.famille == A_COTE:
+        if scenario.famille == A_COTE or variante == 'avec_autre':
             self._suivi_consomme(
                 lead, devis, 11 if variante == 'seule_epuise' else 2)
             if variante == 'avec_autre':
@@ -996,6 +1007,9 @@ class PariteBase(TestCase):
             devis=devis if (scenario.devis or scenario.famille == A_COTE
                             and scenario.cadence == 'apres_devis') else None,
             depart=depart)
+        if scenario.cle:
+            etape.cle = scenario.cle
+            etape.save(update_fields=['cle'])
         return lead, etape
 
     # ── rejeu ──
@@ -1113,6 +1127,7 @@ class PariteGeneriqueTests(PariteBase):
         self._garder('generique_barreau', 'generique_dernier',
                      'filet_envoi_devis', 'filet_appeler', 'filet_creneau',
                      'filet_dernier_appel', 'filet_rappel_convenu',
+                     'filet_pieces_recues', 'filet_infos_devis',
                      'filet_decider', 'filet_question_prix',
                      'filet_passation', 'filet_signe')
 

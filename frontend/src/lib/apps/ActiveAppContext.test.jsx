@@ -97,6 +97,24 @@ describe('ODY4 — appNavItems (rôle + permission)', () => {
       .toEqual(['/ventes/devis', '/ventes/remises'])
   })
 
+  // L5F-291 — le serveur dit si les pages d'équipe ont un contenu pour ce compte.
+  it.each([
+    ['rien à y voir', { cockpit_equipe_visible: false, attribution_leads_visible: false }, []],
+    ['membre d’une équipe « À prendre »', { cockpit_equipe_visible: false, attribution_leads_visible: true }, ['/crm/attribution']],
+    ['responsable d’équipe', { cockpit_equipe_visible: true, attribution_leads_visible: true }, ['/crm/attribution', '/crm/cockpit-equipe']],
+    ['profil sans ces clés : rien ne disparaît', {}, ['/crm/attribution', '/crm/cockpit-equipe']],
+  ])('pages d’équipe du CRM, %s', (_cas, profil, attendu) => {
+    const crm = moduleConfigs.find((c) => c.key === 'crm')
+    const equipe = ['/crm/attribution', '/crm/cockpit-equipe']
+    for (const role of ['normal', 'responsable', 'admin']) {
+      const sans = appNavItems(crm, role).map((i) => i.to)
+      const avec = appNavItems(crm, role, [], null, profil).map((i) => i.to)
+      expect(avec.filter((to) => equipe.includes(to))).toEqual(attendu)
+      expect(avec.filter((to) => !equipe.includes(to))).toEqual(sans.filter((to) => !equipe.includes(to)))
+    }
+    for (const to of equipe) expect(crm.routes.some((r) => r.path === to)).toBe(true)
+  })
+
   it('tolère une config absente', () => {
     expect(appNavItems(null, 'admin')).toEqual([])
   })

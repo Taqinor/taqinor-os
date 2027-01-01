@@ -50,6 +50,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 import { confirmerSuppression } from './confirmation.testHelpers.js'
 import { toast } from '../../ui/confirm'
+import { errorMessageFrom } from '../../lib/toast'
 import { mockMatchMedia } from '../../test/matchMedia'
 import registre from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_registre.json'
 import referents from '../../../../backend/django_core/apps/onboarding/contract_samples/prise_en_main_referents.json'
@@ -601,6 +602,7 @@ describe('UsersManagement — DataTable (J145)', () => {
 
     expect(await screen.findByText(motif, { exact: false })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Désactiver le compte' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Désactiver' }))
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/11/', { is_active: false }))
     await waitFor(() => {
       const ligne = [...container.querySelectorAll('table tbody tr')]
@@ -608,6 +610,158 @@ describe('UsersManagement — DataTable (J145)', () => {
       expect(ligne.textContent).toContain('Inactif')
     })
     expect(screen.queryByRole('button', { name: 'Désactiver le compte' })).toBeNull()
+  })
+})
+
+// ── TR-04 — couper l'accès de quelqu'un se confirme toujours ──
+describe('UsersManagement — désactiver un compte (TR-04)', () => {
+  const KARIM = { ...USERS[1], first_name: 'Karim', last_name: 'Alami' }
+  const ligneDe = (container, nom) => [...container.querySelectorAll('table tbody tr')]
+    .find((tr) => tr.textContent.includes(nom))
+  const choisir = async (user, container, nom, action) => {
+    await user.click(within(ligneDe(container, nom)).getByRole('button', { name: "Plus d'actions sur la ligne" }))
+    await user.click(await screen.findByRole('menuitem', { name: action }))
+  }
+  const repondre = async (user, bouton) => user.click(
+    within(await screen.findByRole('alertdialog')).getByRole('button', { name: bouton }))
+  let succes
+  beforeEach(() => { succes = vi.spyOn(toast, 'success').mockImplementation(() => {}) })
+  afterEach(() => succes.mockRestore())
+
+  it('TR-04 — le premier clic n’écrit rien ; confirmer désactive et le dit', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+
+    await choisir(user, container, 'sami', 'Désactiver')
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver le compte de Karim Alami ?')
+    expect(boite).toHaveTextContent(/déconnectée tout de suite de tous ses appareils et ne peut plus se connecter/)
+    expect(boite).toHaveTextContent(/reste en place/)
+    expect(apiMock.patch).not.toHaveBeenCalled()
+
+    // Annuler n'écrit rien et ne dit rien.
+    await repondre(user, 'Annuler')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(apiMock.patch).not.toHaveBeenCalled()
+    expect(succes).not.toHaveBeenCalled()
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
+
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.'))
+    expect(apiMock.patch.mock.calls).toEqual([['/users/11/', { is_active: false }]])
+    expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
+  })
+
+  it('TR-04 — refusé par le serveur : rien n’est annoncé, le compte reste actif', async () => {
+    apiMock.patch.mockRejectedValue({ response: { status: 403, data: { detail: 'Refus.' } } })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(succes).not.toHaveBeenCalled()
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
+  })
+
+  it('TR-04 — en groupe : une seule question, les personnes y sont nommées', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], KARIM, { ...USERS[1], id: 15, username: 'nour' }] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('nour')
+    for (const nom of ['sami', 'nour']) {
+      await user.click(within(ligneDe(container, nom)).getByRole('checkbox', { name: /Sélectionner la ligne/ }))
+    }
+    const barre = screen.getByRole('region', { name: '2 ligne(s) sélectionnée(s)' })
+    await user.click(within(barre).getByRole('button', { name: 'Désactiver' }))
+    const boite = await screen.findByRole('alertdialog')
+    expect(boite).toHaveTextContent('Désactiver 2 comptes ?')
+    expect(boite).toHaveTextContent('Karim Alami')
+    expect(boite).toHaveTextContent('nour')
+    expect(apiMock.patch).not.toHaveBeenCalled()
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.'))
+    expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
+  })
+
+  it('TR-04 — depuis la fiche : rien ne part, mot de passe compris, avant la confirmation', async () => {
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog')
+    fireEvent.change(fiche.querySelector('#edit-password'), { target: { value: 'Nouveau-mdp-456!' } })
+    fireEvent.change(fiche.querySelector('#edit-password2'), { target: { value: 'Nouveau-mdp-456!' } })
+    await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Annuler')
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(apiMock.post).not.toHaveBeenCalled()
+    expect(apiMock.patch).not.toHaveBeenCalled()
+
+    // Le bouton ignore un second clic pendant 400 ms (garde anti-double-clic de `ui/Button`, VX66/CAD177) :
+    // une personne qui annule puis recommence met plus longtemps ; l'essai attend donc cette fenêtre.
+    await new Promise((resolve) => setTimeout(resolve, 450))
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
+      '/users/11/', expect.objectContaining({ is_active: false })))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.'))
+  })
+
+  it('TR-05 — sa propre ligne n’offre ni Désactiver ni Supprimer, sa fiche dit pourquoi', async () => {
+    // Rien d'autre ne protège ce compte : ni propriétaire protégé, ni dernier administrateur ou Directeur.
+    const MOI = { ...USERS[0], is_superuser: false, is_protected: false }
+    apiMock.get.mockResolvedValue({ data: [MOI, { ...MOI, id: 16, username: 'associee' }, KARIM] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('associee')
+    const sorties = async (nom) => {
+      const kebab = within(ligneDe(container, nom)).queryByRole('button', { name: "Plus d'actions sur la ligne" })
+      if (kebab) await user.click(kebab)
+      const noms = screen.queryAllByRole('menuitem', { name: /Désactiver|Supprimer/ }).map((m) => m.textContent.trim())
+      if (kebab) await user.keyboard('{Escape}')
+      return noms
+    }
+    expect(await sorties('associee')).toEqual(['Désactiver', 'Supprimer'])
+    expect(await sorties('demo_admin')).toEqual([])
+
+    await user.click(within(ligneDe(container, 'demo_admin')).getByRole('button', { name: 'Modifier' }))
+    const actif = within(await screen.findByRole('dialog')).getByRole('switch', { name: /Compte actif/ })
+    expect(actif).toBeDisabled()
+    expect(actif).toHaveAccessibleDescription(/pas désactiver votre propre compte/)
+  })
+
+  it('TR-05 — refus « propre_compte » du serveur : son message, une seule fois', async () => {
+    const detail = 'Vous ne pouvez pas désactiver votre propre compte : demandez à une autre personne habilitée de le faire.'
+    const refus = { response: { status: 403, data: { detail, code: 'propre_compte' } } }
+    apiMock.patch.mockRejectedValue(refus)
+    const erreur = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+
+    // Depuis la ligne : `api/axios` affiche déjà ce texte ; la page n'en ajoute pas un second.
+    expect(errorMessageFrom(refus)).toBe(detail)
+    await choisir(user, container, 'sami', 'Désactiver')
+    await repondre(user, 'Désactiver')
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalled())
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    expect(erreur).not.toHaveBeenCalled()
+    expect(succes).not.toHaveBeenCalled()
+
+    // Depuis la fiche : le message est écrit dans le formulaire.
+    await user.click(within(ligneDe(container, 'sami')).getByRole('button', { name: 'Modifier' }))
+    const fiche = await screen.findByRole('dialog')
+    await user.click(within(fiche).getByRole('switch', { name: /Compte actif/ }))
+    await user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+    await repondre(user, 'Désactiver')
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    erreur.mockRestore()
   })
 })
 

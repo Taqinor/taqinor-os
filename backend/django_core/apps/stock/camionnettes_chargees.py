@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from core.conflit_etat import ConflitEtat
 
-from .droits_gestes import chantiers_lus
+from .droits_gestes import autres_chantiers, chantiers_lus
 
 
 class ChantierRequis(ConflitEtat):
@@ -210,11 +210,6 @@ def dont_charges_pour(company, autres, lecteur=None):
     parts = [f'{q}{(" chargé" if q == 1 else " chargés") if rang == 0 else ""} pour {nom}'
              for rang, (nom, q) in enumerate(pour)]
     return parts[0] if len(parts) == 1 else f'{", ".join(parts[:-1])} et {parts[-1]}'
-
-
-def autres_chantiers(n):
-    """Ce qu'un refus dit des ``n`` chantiers que son lecteur ne lit pas."""
-    return 'un autre chantier' if n == 1 else 'd’autres chantiers'
 
 
 def chantiers_nommes(company, ids):

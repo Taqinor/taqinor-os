@@ -416,11 +416,15 @@ class RetirerPremierContactAnnuleTests(TestCase):
         return retirer_premier_contact_annule(
             lead, traite_le=traite_le, cloture_pk=cloture_pk)
 
-    def _quatre_valeurs(self):
+    def _cinq_valeurs(self):
         res = self.api.get(CONTROLE_URL)
         self.assertEqual(res.status_code, 200, res.content)
         mesure = res.data['premier_contact']
+        cohorte = [s['premier_contact_median_h']
+                   for s in res.data['cohorte_hebdo']]
         return {
+            # L5S-247 — la cohorte par semaine oublie aussi le délai annulé.
+            'cohorte': [m for m in cohorte if m is not None],
             'mediane_minutes': mesure['mediane_minutes'],
             'dans_le_delai': mesure['dans_le_delai'],
             'plus_longue_attente_heures': mesure['plus_longue_attente_heures'],
@@ -431,9 +435,10 @@ class RetirerPremierContactAnnuleTests(TestCase):
     def _hors_delai(self):
         return set(leads_sla_depasse(self.company).values_list('pk', flat=True))
 
-    def test_annuler_rend_les_quatre_valeurs_et_le_hors_delai(self):
+    def test_annuler_rend_les_cinq_valeurs_et_le_hors_delai(self):
         ancien, recent = self._ancien(), self._recent()
-        avant = self._quatre_valeurs()
+        avant = self._cinq_valeurs()
+        self.assertEqual(avant['cohorte'], [])
         self.assertIsNone(avant['mediane_minutes'])
         self.assertEqual(avant['dans_le_delai'], 0)
         self.assertEqual(avant['premier_contact_hors_delai'], 1)
@@ -441,7 +446,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
 
         gestes = [(lead, *self._annuler(self._joint(lead)))
                   for lead in (ancien, recent)]
-        faux = self._quatre_valeurs()
+        faux = self._cinq_valeurs()
         for cle, valeur in avant.items():
             self.assertNotEqual(faux[cle], valeur, cle)
 
@@ -452,7 +457,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
             self.assertEqual(lead.lock_version, version + 1)
             self.assertIsNone(
                 Lead.objects.get(pk=lead.pk).first_contacted_at)
-        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._cinq_valeurs(), avant)
         self.assertEqual(self._hors_delai(), {ancien.pk})
 
     def test_un_autre_contact_le_garde(self):
@@ -519,7 +524,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
         quatre mesures et la liste « hors délai » reviennent à l'état d'avant
         le geste."""
         ancien, recent = self._ancien(), self._recent()
-        avant = self._quatre_valeurs()
+        avant = self._cinq_valeurs()
         self.assertEqual(self._hors_delai(), {ancien.pk})
         for lead in (ancien, recent):
             etape = self._joint(lead)
@@ -527,7 +532,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
                 Lead.objects.get(pk=lead.pk).first_contacted_at)
             self._annuler_par_la_route(etape, branchee=True)
             self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
-        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._cinq_valeurs(), avant)
         self.assertEqual(self._hors_delai(), {ancien.pk})
 
     def test_la_route_garde_le_premier_contact_dun_autre_contact(self):
@@ -568,6 +573,23 @@ class RetirerPremierContactAnnuleTests(TestCase):
         self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
         self.assertIsNone(lead.first_contacted_at)
 
+    def test_annulation_dite_avec_le_mot_etape_reconnue(self):
+        """L5S-273 — « Annulation par … : étape « X » » défait la ligne de
+        clôture comme « : touche « X » »."""
+        lead, premiere, seconde, lignes = self._deux_jointes()
+        traite_premiere = premiere.traite_le
+        self._annuler_par_la_route(premiere)
+        self._annuler_par_la_route(seconde)
+        notes = LeadActivity.objects.filter(
+            lead=lead, body__startswith='Annulation par ')
+        self.assertEqual(notes.count(), 2)
+        for note in notes:
+            corps = note.body.replace(' : touche « ', ' : étape « ', 1)
+            self.assertNotEqual(corps, note.body)
+            LeadActivity.objects.filter(pk=note.pk).update(body=corps)
+        self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
+        self.assertIsNone(lead.first_contacted_at)
+
     def test_hors_de_la_fenetre_il_reste(self):
         lead = self._ancien()
         traite_le, cloture_pk = self._annuler(self._joint(lead))
@@ -595,3 +617,36 @@ class RetirerPremierContactAnnuleTests(TestCase):
         version = Lead.objects.get(pk=lead.pk).lock_version
         self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
         self.assertEqual(Lead.objects.get(pk=lead.pk).lock_version, version)
+
+
+class UneSeulePoseTests(TestCase):
+    """L5F-070 — une seule fonction pose ``first_contacted_at``."""
+
+    def test_aucune_autre_ecriture_dans_le_crm(self):
+        import ast
+        from pathlib import Path
+
+        racine = Path(__file__).resolve().parent
+        ecrivains = set()
+        for chemin in racine.rglob('*.py'):
+            if chemin.name.startswith('test') or 'migrations' in chemin.parts:
+                continue
+            for fonction in ast.walk(ast.parse(
+                    chemin.read_text(encoding='utf-8'))):
+                if not isinstance(fonction, ast.FunctionDef):
+                    continue
+                for n in ast.walk(fonction):
+                    cibles = n.targets if isinstance(n, ast.Assign) else []
+                    if any(isinstance(c, ast.Attribute)
+                           and c.attr == 'first_contacted_at' for c in cibles):
+                        ecrivains.add((chemin.stem, fonction.name))
+                    if (isinstance(n, ast.Call)
+                            and isinstance(n.func, ast.Attribute)
+                            and n.func.attr in ('update', 'create')
+                            and any(k.arg == 'first_contacted_at'
+                                    for k in n.keywords)):
+                        ecrivains.add((chemin.stem, fonction.name))
+        self.assertEqual(ecrivains, {
+            ('leads_premier_contact', 'marquer_premier_contact'),
+            # Annulation d'une étape (L5F-292) : elle efface, ne pose pas.
+            ('leads_premier_contact', 'retirer_premier_contact_annule')})

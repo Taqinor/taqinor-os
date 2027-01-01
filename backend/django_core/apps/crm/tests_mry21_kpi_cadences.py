@@ -86,7 +86,8 @@ class KpiVideTests(TestCase):
             'joints_sous_5j_pct', 'cadences_completes',
             'cadences_arretees_joint', 'perdus_avec_motif_pct', 'signatures',
             'devis_envoyes', 'tentatives_moy_avant_abandon',
-            'definition_joint']))
+            'definition_joint', 'joints_sous_5j', 'leads_crees',
+            'perdus_avec_motif', 'perdus']))
 
 
 class KpiChiffresTests(TestCase):

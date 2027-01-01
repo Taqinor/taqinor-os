@@ -33,6 +33,7 @@ RETARD_ALERTE_JOURS = 2
 TACHE_ATTENTE_JOURS = 2
 REPORTS_MIN = 2
 LIGNES_MAX = 10
+CAS_MIN = 20
 
 CASA = horaires.CASABLANCA
 JUGEMENTS = ('a_temps', 'en_retard', 'sautees', 'ouvert')
@@ -159,7 +160,7 @@ class Oracle:
     def _attendu(self, *, jours=14, owner=None):
         today = self.today
         debut = today - datetime.timedelta(days=jours - 1)
-        debut_precedent = debut - datetime.timedelta(days=jours)
+        debut_precedent = self._debut_d_avant(debut, jours)
 
         def du_commercial(etape):
             return owner is None or self.proprio.get(etape.lead_id) == owner
@@ -193,10 +194,17 @@ class Oracle:
                 cle = (etape.outcome or '').strip() or 'sans_issue'
                 ligne['reponses'][cle] = ligne['reponses'].get(cle, 0) + 1
 
-        precedente = [self.juger(etape) for etape in self.etapes
-                      if debut_precedent <= etape.due_date < debut
-                      and du_commercial(etape)]
-        precedente = [j for j in precedente if j not in ('hors', None)]
+        d_avant = [(type_de(etape), self.juger(etape)) for etape in self.etapes
+                   if debut_precedent <= etape.due_date < debut
+                   and du_commercial(etape)]
+        d_avant = [(t, j) for t, j in d_avant if j not in ('hors', None)]
+        precedente = [j for _type, j in d_avant]
+
+        def repere_du_type(type_id):
+            avant = [j for t, j in d_avant if t == type_id]
+            cas = par_type[type_id]['du']
+            return {'cas': cas, 'assez_de_cas': cas >= CAS_MIN,
+                    'precedent': _pct(avant.count('a_temps'), len(avant))}
 
         ouvertes = [etape for etape in self.etapes
                     if etape.statut == RelanceEtape.Statut.A_FAIRE
@@ -217,6 +225,11 @@ class Oracle:
                 _local(etape.created_at), self.proprio.get(etape.lead_id))
             if attente >= TACHE_ATTENTE_JOURS:
                 taches.append((etape.pk, etape.lead_id, attente))
+        departs = {
+            etape.pk: (_local(etape.due_initial_at).isoformat()
+                       if etape.due_initial_at else
+                       None if etape.nb_reports else etape.due_date.isoformat())
+            for etape in ouvertes}
         reports = sorted(
             (etape.pk, etape.lead_id, etape.nb_reports,
              _local(etape.due_initial_at).isoformat()
@@ -301,11 +314,18 @@ class Oracle:
                 'precedent_a_temps_pct': _pct(
                     sum(1 for j in precedente if j == 'a_temps'),
                     len(precedente)),
+                'repere': {
+                    'cas': verdict['du'],
+                    'precedent': _pct(
+                        sum(1 for j in precedente if j == 'a_temps'),
+                        len(precedente)),
+                    'assez_de_cas': verdict['du'] >= CAS_MIN},
             },
             'jours': frise,
             'en_retard': en_retard,
             'taches_en_attente': taches,
             'reports': reports,
+            'departs': departs,
             'reports_plusieurs_fois': plusieurs_fois,
             'sans_prochaine_etape': sans_etape,
             'proprietaires': self.proprio,
@@ -317,6 +337,9 @@ class Oracle:
                 {'type_etape': type_id, 'est_tache': type_id in self.taches,
                  **{cle: par_type[type_id][cle]
                     for cle in ('du',) + JUGEMENTS + ('reportees',)},
+                 'a_temps_pct': _pct(par_type[type_id]['a_temps'],
+                                     par_type[type_id]['du']),
+                 'repere': repere_du_type(type_id),
                  'reponses': par_type[type_id]['reponses']}
                 for type_id in self.ordre_des_types
                 if type_id in par_type and par_type[type_id]['du']],
@@ -331,22 +354,67 @@ class Oracle:
                     round(max(attentes) / 60.0, 1) if attentes else None),
             },
             'resultats': self._resultats(ids_des_leads, debut, debut_instant),
+            'periode_precedente': self._precedente(
+                debut_precedent, debut, du_commercial, du_lead, ids_des_leads),
             'commerciaux': self._commerciaux(debut),
         }
 
-    def _comptes(self, debut, du_commercial):
+    def _debut_d_avant(self, debut, jours):
+        """Autant de jours ouvrés avant ``debut`` que de ``debut`` à aujourd'hui
+        (contrat, ``notes.periode_precedente``) ; ``jours`` jours à nombre égal."""
+        def ouvres(du, n):
+            return sum(self.ouvre(du + datetime.timedelta(days=k)) for k in range(n))
+
+        voulu = ouvres(debut, jours)
+        # Toutes les longueurs possibles ; la plus proche de ``jours`` gagne.
+        longueurs = [n for n in range(1, 4 * jours + 60)
+                     if ouvres(debut - datetime.timedelta(days=n), n) == voulu]
+        n = min(longueurs, key=lambda n: abs(n - jours)) if voulu else jours
+        return debut - datetime.timedelta(days=n)
+
+    def _precedente(self, debut, debut_courant, du_commercial, du_lead, ids):
+        """La période d'avant, recomptée ligne à ligne sur sa propre fenêtre."""
+        from apps.ventes.models import Devis
+        from apps.visites.models import VisiteTerrain
+
+        fin = debut_courant - datetime.timedelta(days=1)
+
+        def dans(jour):
+            return jour is not None and debut <= jour <= fin
+
+        nouveaux = [lead for lead in self.leads.values()
+                    if dans(_local(lead.date_creation)) and du_lead(lead)]
+        devis = list(Devis.objects.filter(company=self.company, lead_id__in=ids))
+        visites = VisiteTerrain.objects.filter(
+            company=self.company, lead_id__in=ids, date_prevue__isnull=False)
+        return {
+            'du': debut.isoformat(), 'au': fin.isoformat(),
+            'comptes': self._comptes(debut, du_commercial, fin),
+            'nouveaux': len(nouveaux),
+            'resultats': {
+                'visites_planifiees': sum(
+                    dans(_local(v.created_at)) for v in visites),
+                'devis_envoyes': sum(
+                    bool(d.date_envoi) and dans(_local(d.date_envoi))
+                    for d in devis),
+                'devis_acceptes': sum(dans(d.date_acceptation) for d in devis)},
+        }
+
+    def _comptes(self, debut, du_commercial, fin=None):
         """L5S-067 — chaque étape a UN sort ; une ouverte déjà reportée compte
         si son échéance d'origine ou courante tombe sur la période, une retirée
         si son retrait y est daté."""
+        fin = fin or self.today
         comptes = dict.fromkeys(('faites', 'tentees_sans_joindre', 'reportees',
                                  'sautees', 'retirees', 'ouvertes'), 0)
         for etape in self.etapes:
             if not du_commercial(etape):
                 continue
-            dans = debut <= etape.due_date <= self.today
+            dans = debut <= etape.due_date <= fin
             if etape.statut == RelanceEtape.Statut.ANNULEE:
                 retrait = etape.traite_le and _local(etape.traite_le)
-                comptes['retirees'] += bool(retrait and retrait >= debut)
+                comptes['retirees'] += bool(
+                    retrait and debut <= retrait <= fin)
             elif etape.statut == RelanceEtape.Statut.FAIT:
                 sort = ('tentees_sans_joindre' if etape.outcome == 'non_joint'
                         else 'faites')
@@ -356,7 +424,7 @@ class Oracle:
             elif etape.nb_reports:
                 origine = etape.due_initial_at
                 comptes['reportees'] += dans or bool(
-                    origine and debut <= _local(origine) <= self.today)
+                    origine and debut <= _local(origine) <= fin)
             else:
                 comptes['ouvertes'] += dans
         return {'total': sum(comptes.values()), **comptes}
@@ -522,6 +590,11 @@ def ecarts(attendu, servi):
     for a, s in zip(attendu['jours'], servi['jours']):
         for cle, valeur in a.items():
             verifier(f'jours[{a["date"]}].{cle}', valeur, s.get(cle))
+    avant = servi['periode_precedente']
+    for cle, valeur in attendu['periode_precedente'].items():
+        verifier(f'periode_precedente.{cle}', valeur,
+                 avant['premier_contact'][cle] if cle == 'nouveaux'
+                 else avant.get(cle))
     exceptions = servi['exceptions']
 
     def lignes(cle, champs):
@@ -550,6 +623,12 @@ def ecarts(attendu, servi):
     if len(attendu['reports']) <= LIGNES_MAX:
         verifier('exceptions.reports.lignes', attendu['reports'], sorted(lignes(
             'reports', ('etape', 'lead', 'nb_reports', 'due_initial'))))
+    # L5S-081 — la date d'origine, sur toute ligne d'étape.
+    for cle in ('en_retard', 'taches_en_attente', 'reports'):
+        for ligne in exceptions[cle]['lignes']:
+            verifier(f'exceptions.{cle}[{ligne["etape"]}].prevu_au_depart',
+                     attendu['departs'].get(ligne['etape'], 'absente'),
+                     ligne.get('prevu_au_depart'))
     verifier('par_type : ordre des types',
              [ligne['type_etape'] for ligne in attendu['par_type']],
              [ligne['type_etape'] for ligne in servi['par_type']])
