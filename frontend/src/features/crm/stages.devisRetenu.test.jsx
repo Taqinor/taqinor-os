@@ -10,7 +10,7 @@ import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import crmReducer from './store/crmSlice'
 import { devisRetenu, latestDevisTotal, formatMAD, SIGNED_STAGE, STAGE_LABELS } from './stages'
 import { initState } from './workspace/draftCore'
-import IdentityRail from './workspace/IdentityRail'
+import FaitsIdentite from './workspace/FaitsIdentite'
 import ListView from '../../pages/crm/leads/views/ListView'
 import LeadCard from '../../pages/crm/leads/views/LeadCard'
 import { NombresExacts } from '../../pages/crm/leads/nombresExacts'
@@ -94,7 +94,7 @@ describe('signé puis brouillon plus récent : le montant de l’accepté partou
     expect(container.querySelector('.kb-card-devis')).toBeNull()
   })
   it('en fiche (montant estimé, statut et référence du même devis)', () => {
-    render(dansLApplication(<IdentityRail state={initState({ lead: LEAD() })} onAction={vi.fn()} users={[]} />))
+    render(dansLApplication(<FaitsIdentite state={initState({ lead: LEAD() })} conceptionCalepinage={null} />))
     const montant = document.querySelector('.lw-facts-amount')
     expect(plat(montant.textContent)).toBe(plat(formatMAD(48500)))
     expect(screen.getByRole('link', { name: 'DEV-1' })).toBeInTheDocument()

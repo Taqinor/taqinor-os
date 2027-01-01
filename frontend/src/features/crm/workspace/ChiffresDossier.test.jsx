@@ -40,7 +40,7 @@ describe('ChiffresDossier — sources', () => {
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
     const server = { devis: [
       { id: 1, statut: 'refuse' },
-      { id: 2, statut: 'brouillon' },
+      { id: 2, statut: 'brouillon', retenu: true },
       { id: 3, statut: 'brouillon', is_active: false },
     ] }
     render(<ChiffresDossier state={etat(server)} />)
