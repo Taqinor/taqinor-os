@@ -17,6 +17,9 @@
   font-family: var(--police);
 }
 .lw-bandeau > .sg-rond { flex: none; }
+/* Maquette : le retour à la liste à gauche, « Autres actions » en bouton plein. */
+.lw-bandeau > .lw-retour-liste { flex: none; }
+.lw-bandeau .lw-rail-actions-more { background: var(--surface-3); border-radius: var(--r-bouton); }
 .lw-bandeau-qui { flex: 1; min-width: 0; }
 .lw-bandeau-ligne1 {
   display: flex;

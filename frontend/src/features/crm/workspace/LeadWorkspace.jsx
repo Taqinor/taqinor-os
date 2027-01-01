@@ -477,7 +477,7 @@ export default function LeadWorkspace({
       {mode === 'edit' ? (
         <BandeauFiche
           state={state} users={users} contact={contact} onAction={onAction} archiveBusy={archiveBusy}
-          TitleComp={TitleComp} onFermer={requestClose}
+          TitleComp={TitleComp} onFermer={requestClose} pleinePage={variant === 'page'}
           file={leadsQueue?.length && queueIndex >= 0 ? {
             rang: queueIndex + 1, total: leadsQueueComplete ? leadsQueue.length : null,
             precedent: prevInQueue, suivant: nextInQueue, onAller: goToLead,
