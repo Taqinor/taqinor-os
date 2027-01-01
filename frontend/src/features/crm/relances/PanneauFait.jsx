@@ -5,6 +5,7 @@ import { Phone } from 'lucide-react'
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import { suiteAnnoncee } from './suite'
 import { FREINS_DECISION } from './parcours'
 import { GLISSEMENT_DU_PLAN } from './envoiFait'
@@ -413,13 +414,13 @@ export default function PanneauFait({
         <Button size="sm" variant="outline" disabled={busy} onClick={fermer}>
           Annuler
         </Button>
-        <Button
+        <BoutonDore
           size="sm"
           disabled={busy || Boolean(raisonConfirmerGrise)}
           onClick={confirmerFait}
         >
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
       {/* SUIVI-BLOCAGE — un bouton grisé dit pourquoi (règle fondateur du
           08/09 : le champ fautif, le message exact). */}

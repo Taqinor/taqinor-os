@@ -3,6 +3,7 @@
 // section qui les liste. Aucun état ici : tout descend du panneau par
 // propriétés.
 import { Button, Input } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import fieldLabels from '../workspace/fieldLabels'
 import { COMMERCIAL_CATEGORY_QUESTIONS } from '../../ventes/solar'
 import {
@@ -131,9 +132,9 @@ function SousQuestions({
                     h
                   </label>
                 ))}
-                <Button type="button" size="sm" disabled={occupe} onClick={() => enregistrerPlage(sous)}>
+                <BoutonDore type="button" size="sm" disabled={occupe} onClick={() => enregistrerPlage(sous)}>
                   Enregistrer
-                </Button>
+                </BoutonDore>
               </div>
             ) : CLES_DATE.includes(sous.cle) ? (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -143,12 +144,12 @@ function SousQuestions({
                     ? saisies[`${entree.champ}.${sous.cle}`] : ''}
                   onChange={(e) => onSaisie(`${entree.champ}.${sous.cle}`, e.target.value)}
                 />
-                <Button
+                <BoutonDore
                   type="button" size="sm" disabled={occupe}
                   onClick={() => enregistrerLibre(sous, { type: 'date' })}
                 >
                   Enregistrer
-                </Button>
+                </BoutonDore>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-1.5">
@@ -159,12 +160,12 @@ function SousQuestions({
                   inputMode={def.type === 'number' ? 'decimal' : undefined}
                   onChange={(e) => onSaisie(`${entree.champ}.${sous.cle}`, e.target.value)}
                 />
-                <Button
+                <BoutonDore
                   type="button" size="sm" disabled={occupe}
                   onClick={() => enregistrerLibre(sous, def)}
                 >
                   Enregistrer
-                </Button>
+                </BoutonDore>
               </div>
             )}
           </div>
@@ -232,12 +233,12 @@ function Question({
               </Button>
             ))}
           </div>
-          <Button
+          <BoutonDore
             type="button" size="sm" disabled={occupe || coches.length === 0}
             onClick={() => onChoix(coches)}
           >
             Enregistrer
-          </Button>
+          </BoutonDore>
           {/* Rejeu CSV11 — « aucun mois de fermeture » est une réponse (`[]`) :
               sans ce bouton l'étape restait ouverte et cachait les questions
               d'activité qui la suivent. */}
@@ -293,9 +294,9 @@ function Question({
               {UNITES_SAISIE[entree.champ]}
             </span>
           )}
-          <Button type="button" size="sm" disabled={occupe} onClick={onEnregistrer}>
+          <BoutonDore type="button" size="sm" disabled={occupe} onClick={onEnregistrer}>
             Enregistrer
-          </Button>
+          </BoutonDore>
         </div>
       )}
       {entree.complements?.length > 0 && (

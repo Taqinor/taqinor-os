@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
@@ -7,11 +7,12 @@ import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
-import { MarqueSuivi } from './marqueSuivi'
+import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { CANAL_LABELS } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import {
   PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
 } from './parcours'
@@ -104,6 +105,8 @@ function catalogue(etape, type, props) {
   }
 }
 
+const sansAbonnement = () => () => {}
+
 export default function LigneSuivi(props) {
   const {
     etape, whatsappExemple = false, readOnly = false, porteAncres = false, busyId,
@@ -117,6 +120,7 @@ export default function LigneSuivi(props) {
   const [appel, setAppel] = useState(false)
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
+  const carteDoree = useCarteDoree()
   const [montage, setMontage] = useState(0)
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [hors, setHors] = useState(null)
@@ -197,9 +201,12 @@ export default function LigneSuivi(props) {
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
-  // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
+  // La disposition sait qu'un panneau de la ligne est ouvert (« Noter », « Confier » et « Classer »
+  // compris) : elle éteint son doré. Elle demande aussi son appel à la ligne.
   const disposition = useContext(MarqueSuivi)
-  useEffect(() => (ouvert ? disposition?.ouverte() : undefined), [ouvert, disposition])
+  const occupee = ouvert || Boolean(hors && actif)
+  useEffect(() => (occupee ? disposition?.ouverte(etape.id) : undefined), [occupee, disposition, etape.id])
+  const tientDore = useSyncExternalStore(disposition?.suivreDore ?? sansAbonnement, () => disposition?.tientDore(etape.id) ?? true)
   // L5S-286 — avec son appel, la ligne confie à « Prochaine action » ses gestes d'après le premier (ceux
   // de ses colonnes) : mêmes gestionnaires que les boutons de la ligne, aucun envoi ajouté.
   useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
@@ -249,7 +256,8 @@ export default function LigneSuivi(props) {
               nom={etape.lead_nom}
               entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
-              {pied}
+              {/* « Arrêter le suivi » n'est jamais l'action suivante : il ne porte pas le doré. */}
+              <SansDore.Provider value>{pied}</SansDore.Provider>
             </MenuPlus>
           </div>
         )}
@@ -258,10 +266,12 @@ export default function LigneSuivi(props) {
       </div>
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
       {hors && actif && (
-        <NoterConfier
-          key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
-          onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
-        />
+        <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
+          <NoterConfier
+            key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
+            onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
+          />
+        </SansDore.Provider>
       )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
@@ -270,7 +280,7 @@ export default function LigneSuivi(props) {
             key={montage}
             {...props} porteAncres={porteAncres}
             panneauAppelInitial={appel}
-            dansLigne
+            dansLigne sansDore={!tientDore}
           />
         </ul>
       )}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { Button, Label, Textarea } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import { toastSuccess } from '../../../lib/toast'
 import { RAISONS_CLASSER } from './libellesSuivi'
 import { refusEtape } from '../raisonsFroid'
@@ -109,7 +110,7 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
       <p className="text-xs text-muted-foreground">{geste.suite}</p>
       {refus && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger">{refus}</p>}
       <div className="flex flex-wrap gap-2">
-        {geste.bouton && <Button type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={() => envoyer()}>{geste.bouton}</Button>}
+        {geste.bouton && <BoutonDore type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={() => envoyer()}>{geste.bouton}</BoutonDore>}
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Annuler</Button>
       </div>
     </div>

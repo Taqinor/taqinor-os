@@ -3,6 +3,7 @@
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
 
 // CAD101 — les pièces qu'un client envoie spontanément (clés servies par le
 // serveur, `services.TYPES_PIECE_RECUE`).
@@ -57,9 +58,9 @@ export default function PanneauPiece({
         <Button size="sm" variant="outline" disabled={envoiPiece} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={!typePiece || envoiPiece} loading={envoiPiece} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )

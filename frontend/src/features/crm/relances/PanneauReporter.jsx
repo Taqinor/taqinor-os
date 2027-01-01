@@ -3,6 +3,7 @@
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
 import { suiteDuSaut } from './suite'
 import { GLISSEMENT_DU_PLAN, VEILLE_PROPOSEE_APRES_JOURS } from './envoiFait'
 
@@ -94,9 +95,9 @@ export default function PanneauReporter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )
@@ -131,9 +132,9 @@ export function PanneauSauter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )

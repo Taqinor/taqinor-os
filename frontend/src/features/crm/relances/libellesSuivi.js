@@ -15,7 +15,7 @@ export const PERIODES_SUIVI = [
   { value: 30, label: '30 jours' },
 ]
 
-// Les quatre raisons de « Classer » (maquette) (D-SUIVI-15), chacune avec son code serveur (`Lead.ParcRaison`).
+// Les quatre raisons de « Classer » (maquette, D-SUIVI-15), chacune avec son code serveur (`Lead.ParcRaison`).
 export const RAISONS_CLASSER = [
   ['pas_maintenant_sans_date', 'Projet repoussé'],
   ['trop_cher', 'Trop cher pour lui'],
