@@ -8,6 +8,7 @@ présent dans le rapport stock (usage interne), jamais dans un export client.
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import Count, Sum, F, DecimalField
 from django.db.models.functions import Coalesce
 from rest_framework.decorators import api_view, permission_classes
@@ -579,7 +580,15 @@ def kpi_federes(request):
         except (ImportError, AttributeError):
             # Provider déclaré mais introuvable : ignoré, jamais un 500.
             continue
-        for tuile in (provider(company) or []):
+        try:
+            # Savepoint : une requête en échec ne casse pas la transaction
+            # des providers suivants.
+            with transaction.atomic():
+                resultats = list(provider(company) or [])
+        except Exception:  # noqa: BLE001 — un module en panne se tait seul
+            logger.exception('kpi_federes : provider %s en erreur', dotted)
+            continue
+        for tuile in resultats:
             if (not isinstance(tuile, dict) or 'id' not in tuile
                     or 'label' not in tuile or 'valeur' not in tuile):
                 continue  # tuile non conforme à la forme normalisée : ignorée

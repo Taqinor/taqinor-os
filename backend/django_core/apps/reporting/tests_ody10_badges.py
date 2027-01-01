@@ -6,6 +6,8 @@ ré-agrégation à la main, aucun nouveau modèle ni migration), ``?vue=badges``
 pour une charge utile légère, et un cloisonnement société ABSOLU : la société A
 ne voit jamais les compteurs de B.
 """
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
@@ -153,6 +155,17 @@ class BadgeEndpointTests(TestCase):
         # calepinage, resté actif, garde son badge (déclaré côté reporting,
         # cf. apps/reporting/calepinage_kpis.py).
         self.assertIn('reporting', badges)
+
+    def test_un_provider_en_erreur_ne_fait_pas_tomber_les_autres(self):
+        self._seed_leads(self.company, 2)
+        with mock.patch(
+                'apps.reporting.calepinage_kpis.kpi_calepinage',
+                side_effect=RuntimeError('panne')):
+            with self.assertLogs('apps.reporting.reports', 'ERROR') as logs:
+                resp = self.api.get(URL, {'vue': 'badges'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._badges(resp)['crm']['valeur'], 2)
+        self.assertIn('kpi_calepinage', logs.output[0])
 
     def test_superuser_sans_societe_recoit_une_liste_vide(self):
         su = User.objects.create_superuser(
