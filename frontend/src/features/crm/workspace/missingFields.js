@@ -31,7 +31,6 @@ import fieldLabels from './fieldLabels.js'
 // (`raccordement`) n'est montée que dans la section « pro » (la section énergie
 // n'affiche qu'un renvoi) : « Compléter » doit ouvrir CETTE section, sinon il ne
 // fait que défiler vers l'énergie quand « pro » est repliée.
-const MARCHES_PRO = ['commercial', 'industriel']
 const CHAMPS_SECTION_PRO = ['raccordement']
 
 // L'ICE vit dans « Professionnel » pour un lead commercial/industriel, et sous
@@ -46,7 +45,7 @@ export function sectionDuChamp(champ, typeInstallation = null) {
 export function missingFieldTarget(champ, typeInstallation = null) {
   const entree = fieldLabels[champ]
   if (!entree) return null
-  const section = CHAMPS_SECTION_PRO.includes(champ) && MARCHES_PRO.includes(typeInstallation)
+  const section = CHAMPS_SECTION_PRO.includes(champ) && SEGMENTS_PRO.includes(typeInstallation)
     ? 'pro'
     : sectionDuChamp(champ, typeInstallation)
   return { field: entree.inputId, section }
