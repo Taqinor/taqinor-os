@@ -36,7 +36,7 @@ export default function EnTete({ titre, reglages, donnees, ancien, complement, c
         </p>
         <p className="flex gap-4 text-xs text-muted-foreground">
           <span>{aJour(donnees?.calcule_le)}</span>
-          {ancien && <Link to={ancien} className="text-foreground underline underline-offset-4">Ancien écran</Link>}
+          {ancien && <Link to={ancien} className="inline-flex min-h-6 items-center text-foreground underline underline-offset-4">Ancien écran</Link>}
         </p>
       </div>
     </PageHeader>

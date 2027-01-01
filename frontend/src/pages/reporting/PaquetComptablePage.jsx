@@ -4,7 +4,6 @@
 import { useMemo, useState } from 'react'
 import reportingApi from '../../api/reportingApi'
 import { useChargementRapport } from './useChargementRapport'
-import { Table } from './Table'
 import { Badge, Button, Card, Skeleton, Spinner } from '../../ui'
 import { PageHeader } from '../../ui/PageHeader'
 import { Bloc, Erreur } from '../../features/reporting/matin/Etats'
@@ -48,36 +47,32 @@ function Controle({ controle }) {
   )
 }
 
-const COLONNES = [
-  {
-    key: 'titre',
-    header: 'Pièce',
-    cell: (p) => (
-      <>
-        <span className="font-medium">{p.titre}</span>
-        <span className="block break-all text-xs text-muted-foreground">{p.fichier}</span>
-        <span className="block text-xs text-muted-foreground">{p.note}</span>
-      </>
-    ),
-  },
-  { key: 'lignes', header: 'Lignes', align: 'right' },
-  {
-    key: 'ttc',
-    header: 'Total',
-    align: 'right',
-    cell: (p) => (
-      <>
-        <span className="whitespace-nowrap">{formatMAD(p.ttc)} TTC</span>
+// Au téléphone : une pièce sous l'autre, contrôle compris (une colonne hors
+// écran cacherait « À vérifier »). Au bureau : quatre colonnes.
+function Piece({ p }) {
+  return (
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 py-3 text-sm md:grid-cols-[minmax(0,5fr)_5rem_minmax(0,3fr)_minmax(0,4fr)]">
+      <div className="min-w-0 max-md:col-span-2">
+        <h3 className="font-medium text-foreground">{p.titre}</h3>
+        <p className="break-all text-xs text-muted-foreground">{p.fichier}</p>
+        <p className="text-xs text-muted-foreground">{p.note}</p>
+      </div>
+      <p className="num text-muted-foreground md:text-right">
+        {`${p.lignes} ${p.cle === 'factures_pdf' ? 'PDF' : `ligne${p.lignes > 1 ? 's' : ''}`}`}
+      </p>
+      <div className="num text-right text-foreground">
+        <p className="whitespace-nowrap">{formatMAD(p.ttc)} TTC</p>
         {p.ht != null && (
-          <span className="block text-xs text-muted-foreground">
-            {`HT ${formatMAD(p.ht)} · TVA ${formatMAD(p.tva)}`}
-          </span>
+          <p className="text-xs text-muted-foreground">
+            <span className="whitespace-nowrap">{`HT ${formatMAD(p.ht)}`}</span>{' · '}
+            <span className="whitespace-nowrap">{`TVA ${formatMAD(p.tva)}`}</span>
+          </p>
         )}
-      </>
-    ),
-  },
-  { key: 'controle', header: 'Contrôle', cell: (p) => <Controle controle={p.controle} /> },
-]
+      </div>
+      <div className="min-w-0 max-md:col-span-2"><Controle controle={p.controle} /></div>
+    </li>
+  )
+}
 
 function Rapprochement({ r }) {
   return (
@@ -141,7 +136,9 @@ function Paquet({ donnees }) {
       </Card>
       <Bloc titre="Paquet du mois pour le comptable">
         <div className="mb-3"><Preparer key={mois} mois={mois} fichier={donnees.fichier} /></div>
-        <Table columns={COLONNES} rows={pieces} getRowKey={(p) => p.cle} caption="Pièces du paquet" />
+        <ul aria-label="Pièces du paquet" className="divide-y divide-border border-t border-border">
+          {pieces.map((p) => <Piece key={p.cle} p={p} />)}
+        </ul>
       </Bloc>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {rapprochements.map((r) => <Rapprochement key={r.cle} r={r} />)}
