@@ -176,3 +176,53 @@ describe('L5F-222 — quatre filtres, « Échanges » par défaut, l’automatiq
     expect(css).toMatch(/max-width: 767px[\s\S]*\.lw-fil__puce[^}]*min-height: var\(--cible\)/)
   })
 })
+
+const bloc = () => document.querySelector('.lw-fil__epingle')
+
+describe('L5F-223 — la note épinglée, sinon la dernière note, en haut du fil', () => {
+  const epinglee = a(2, { kind: 'note', body: 'Rappeler après 18 h', pinned: true })
+  const recente = a(20, { kind: 'note', body: 'note récente' })
+  const appel = a(21, { kind: 'appel', outcome: 'joint', body: 'appel du jour' })
+
+  it('note épinglée : en haut, hors du défilement, et aussi à sa date avec le signe et la mention', () => {
+    monter([epinglee, appel, recente])
+    expect(bloc().textContent).toContain('Note épinglée · 2 déc.')
+    expect(bloc().textContent).toContain('Rappeler après 18 h')
+    expect(bloc().closest('.lw-fil__suite')).toBeNull()
+    expect(bloc().compareDocumentPosition(document.querySelector('.lw-fil__suite')))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    const aSaDate = lignes()[2]
+    expect(within(aSaDate).getByRole('img', { name: 'Note épinglée' })).toBeInTheDocument()
+    expect(aSaDate.querySelector('.lw-fil__detail').textContent).toContain('Note épinglée en haut du fil · par Commercial 1')
+    expect(puce('Notes').textContent).toBe('Notes 2')
+    expect(puce('Échanges').textContent).toBe('Échanges 3')
+  })
+
+  it('sans note épinglée : la dernière note, jamais un appel ni une note du système', () => {
+    monter([appel, recente, a(22, { kind: 'note', body: 'Score recalculé', user_nom: null })])
+    expect(bloc().textContent).toContain('Dernière note · 20 déc.')
+    expect(bloc().textContent).toContain('note récente')
+    expect(bloc().textContent).not.toContain('appel du jour')
+  })
+
+  it('le bloc reste sous chaque filtre ; sans aucune note, pas de bloc', () => {
+    monter([epinglee, appel])
+    fireEvent.click(puce('Appels'))
+    expect(bloc().textContent).toContain('Rappeler après 18 h')
+    cleanup()
+    monter([appel])
+    expect(bloc()).toBeNull()
+  })
+
+  it('un appel épinglé est nommé comme un appel, et on le désépingle depuis le haut', () => {
+    monter([a(3, { kind: 'appel', outcome: 'joint', body: 'accord verbal', pinned: true })])
+    expect(bloc().textContent).toContain('Appel épinglé · 3 déc.')
+    expect(bloc().textContent).not.toContain('Note')
+    expect(within(bloc()).getByRole('button', { name: 'Désépingler cette note' })).toBeInTheDocument()
+  })
+
+  it('la feuille pose le bloc sur le fond « à surveiller »', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
+    expect(css).toMatch(/\.lw-fil__epingle \{[^}]*background: var\(--surveiller-fond\)/)
+  })
+})
