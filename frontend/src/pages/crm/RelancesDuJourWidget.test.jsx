@@ -167,7 +167,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     expect(screen.getByTestId('bandeau-geste')).toHaveTextContent(PREMIERE.lead_nom)
   })
 
-  it('F1 — Reporter sans heure saisie retombe sur 09:00 (jamais un due_at calculé côté écran)', async () => {
+  it('F1 — Reporter sans heure saisie n’en envoie aucune : le serveur la choisit', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
     await ouvrirLaFile()
@@ -175,7 +175,7 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      PREMIERE.id, { rappel_le: DEMAIN, rappel_heure: '09:00' }))
+      PREMIERE.id, { rappel_le: DEMAIN }))
   })
 
   it('Sauter ouvre une note optionnelle puis confirme', async () => {

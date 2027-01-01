@@ -225,7 +225,7 @@ describe('RelancesSuiviPage — SUIVI-REFUS (Sauter / Reporter refusés)', () =>
     confirmer()
     expect(await screen.findByTestId('erreur-outcome')).toHaveTextContent(DEJA_TRAITEE)
     expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
-      780, { rappel_le: demain(), rappel_heure: '09:00' })
+      780, { rappel_le: demain() })
     expect(screen.getByLabelText('Reporter au')).toHaveValue(demain())
     expect(toastError).not.toHaveBeenCalled()
     expect(crmApi.getRelanceEtapesSuivi).toHaveBeenCalledTimes(1)
@@ -1219,7 +1219,7 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
     choisir('Confirmer')
     await waitFor(() => expect(crmApi.reporterRelanceEtape)
-      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '09:00' }))
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date }))
   })
 
   it.each([

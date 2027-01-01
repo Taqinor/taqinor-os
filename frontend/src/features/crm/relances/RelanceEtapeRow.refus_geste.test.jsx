@@ -182,7 +182,7 @@ describe('SUIVI-REFUS — « Reporter » refusé par le serveur', () => {
     ouvrirReporter()
     confirmer()
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
-      ETAPE_APPEL.id, { rappel_le: DEMAIN, rappel_heure: '09:00' }))
+      ETAPE_APPEL.id, { rappel_le: DEMAIN }))
     await waitFor(() => expect(screen.queryByLabelText('Reporter au')).not.toBeInTheDocument())
     expect(screen.getByRole('button', { name: /Reporter/ })).toBeInTheDocument()
     expect(screen.queryByTestId('erreur-outcome')).not.toBeInTheDocument()
