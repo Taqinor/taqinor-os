@@ -51,7 +51,7 @@ export default function PanneauPiece({
         value={note} onChange={(e) => setNote(e.target.value)}
       />
       {erreurPiece && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-piece-recue">
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-piece-recue">
           {erreurPiece}
         </p>
       )}

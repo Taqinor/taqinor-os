@@ -104,7 +104,7 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
         </div>
       )}
       {precise && !precise.heure && <p className="text-xs text-muted-foreground">Sans heure : l’étape se pose à la première heure ouverte de ce jour.</p>}
-      {dit && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger" data-testid="refus-report">{dit}</p>}
+      {dit && <p id={`${champ}-refus`} role="alert" className="text-xs cs-refus" data-testid="refus-report">{dit}</p>}
       {!precise && (
         <div className="cs-report__heures" role="group" aria-label="Heure">
           {heures.map((h) => (

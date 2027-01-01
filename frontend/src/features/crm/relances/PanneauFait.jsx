@@ -150,7 +150,7 @@ export default function PanneauFait({
       {/* Un avertissement DÉCLARÉ par la table sur la réponse choisie (ex.
           « Ne plus me contacter » : opposition légale, irréversible). */}
       {reponseChoisie?.avertissement && (
-        <p className="text-xs font-medium text-danger" data-testid="avertissement-reponse">
+        <p className="text-xs font-medium cs-refus" data-testid="avertissement-reponse">
           {reponseChoisie.avertissement}
         </p>
       )}
@@ -176,7 +176,7 @@ export default function PanneauFait({
         </p>
       )}
       {erreurOutcome && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-outcome"
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-outcome"
                id={`erreur-outcome-${etape.id}`}>
           {erreurOutcome}
         </p>
@@ -210,7 +210,7 @@ export default function PanneauFait({
         </p>
       )}
       {reponseChoisie?.date && messageRappel && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-rappel-le"
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-rappel-le"
                id={`erreur-rappel-le-${etape.id}`}>
           {messageRappel}
         </p>
@@ -236,7 +236,7 @@ export default function PanneauFait({
             ))}
           </select>
           {messageRaison && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-raison-attente"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-raison-attente"
                id={`erreur-raison-attente-${etape.id}`}>
               {messageRaison}
             </p>
@@ -264,7 +264,7 @@ export default function PanneauFait({
             ))}
           </select>
           {messageFrein && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-frein-principal"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-frein-principal"
                id={`erreur-frein-principal-${etape.id}`}>
               {messageFrein}
             </p>
@@ -294,7 +294,7 @@ export default function PanneauFait({
             ))}
           </select>
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-refus"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-motif-refus"
                id={`erreur-motif-refus-${etape.id}`}>
               {erreurMotif}
             </p>
@@ -337,7 +337,7 @@ export default function PanneauFait({
             </p>
           )}
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-motif-perte"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-motif-perte"
                id={`erreur-motif-perte-${etape.id}`}>
               {erreurMotif}
             </p>
@@ -371,7 +371,7 @@ export default function PanneauFait({
             </select>
           )}
           {erreurMotif && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-perdu-junk"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-perdu-junk"
                id={`erreur-perdu-junk-${etape.id}`}>
               {erreurMotif}
             </p>
@@ -391,7 +391,7 @@ export default function PanneauFait({
             <span>Le client ne parle que darija — enregistrer sa langue sur la fiche</span>
           </label>
           {erreurLangue && (
-            <p className="text-xs text-danger" role="alert" data-testid="erreur-langue"
+            <p className="text-xs cs-refus" role="alert" data-testid="erreur-langue"
                id={`erreur-langue-${etape.id}`}>
               {erreurLangue}
             </p>

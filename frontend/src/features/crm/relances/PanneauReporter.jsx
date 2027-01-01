@@ -112,7 +112,7 @@ export default function PanneauReporter({
           `erreurs.rappel_le`, message qui nomme « Reporter au ») s'affiche
           dans le MÊME emplacement que le refus d'écran, sous son champ. */}
       {(reportPasse || erreurRappel) && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-report-date"
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-report-date"
            id={`erreur-report-date-${etape.id}`}>
           {reportPasse
             ? '« Reporter au » : cette date est déjà passée — choisissez aujourd’hui ou une date à venir.'
@@ -122,7 +122,7 @@ export default function PanneauReporter({
       {/* SUIVI-REFUS — les autres refus (touche déjà traitée, rôle,
           réseau…) : sous le geste, le même `erreur-outcome` que « Fait ». */}
       {erreurOutcome && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-outcome">
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-outcome">
           {erreurOutcome}
         </p>
       )}
@@ -159,7 +159,7 @@ export function PanneauSauter({
           rôle, réseau…), SOUS le geste et en clair : le même `erreur-outcome`
           que le panneau « Fait » (un seul panneau est ouvert à la fois). */}
       {erreurOutcome && (
-        <p className="text-xs text-danger" role="alert" data-testid="erreur-outcome">
+        <p className="text-xs cs-refus" role="alert" data-testid="erreur-outcome">
           {erreurOutcome}
         </p>
       )}

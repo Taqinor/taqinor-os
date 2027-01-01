@@ -130,7 +130,7 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
         <p className="text-xs text-muted-foreground">Aucun contact n’est noté sur cette fiche : les autres raisons demandent un premier contact.</p>
       )}
       <p className="text-xs text-muted-foreground">{geste.suite}</p>
-      {refus && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger">{refus}</p>}
+      {refus && <p id={`${champ}-refus`} role="alert" className="text-xs cs-refus">{refus}</p>}
       <div className="flex flex-wrap gap-2">
         {geste.bouton && <BoutonDore type="button" size="sm" disabled={valeur.trim() === '' || occupe} onClick={() => envoyer()}>{geste.bouton}</BoutonDore>}
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Annuler</Button>

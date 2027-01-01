@@ -161,7 +161,7 @@ export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEc
           />
         )}
       </SansDore.Provider></ChoixSobres.Provider>
-      {refus && !avecDate && <p role="alert" className="text-xs text-danger">{refus}</p>}
+      {refus && !avecDate && <p role="alert" className="text-xs cs-refus">{refus}</p>}
     </div>
   )
 }

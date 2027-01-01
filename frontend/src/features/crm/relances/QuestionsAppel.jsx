@@ -179,7 +179,7 @@ function SousQuestions({
         )
       })}
       {erreur && (
-        <p className="text-xs text-danger" role="alert" data-testid={`erreur-question-${entree.champ}`}>
+        <p className="text-xs cs-refus" role="alert" data-testid={`erreur-question-${entree.champ}`}>
           {erreur}
         </p>
       )}
@@ -317,7 +317,7 @@ function Question({
         </p>
       )}
       {erreur && (
-        <p className="text-xs text-danger" role="alert" data-testid={`erreur-question-${entree.champ}`}>
+        <p className="text-xs cs-refus" role="alert" data-testid={`erreur-question-${entree.champ}`}>
           {erreur}
         </p>
       )}

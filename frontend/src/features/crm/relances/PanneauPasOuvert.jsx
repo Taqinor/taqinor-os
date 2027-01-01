@@ -21,7 +21,7 @@ export default function PanneauPasOuvert({ etape, libelle, geste, occupe, refus,
         « {geste} » paraît ici, en un seul geste, dès que vous ouvrez le message depuis l’ERP. Pas encore fait pour ce message.
       </p>
       <CaseOuverture cochee={cochee} onCocher={setCochee} />
-      {refus && <p role="alert" className="text-xs text-danger">{refus}</p>}
+      {refus && <p role="alert" className="text-xs cs-refus">{refus}</p>}
       <div className="flex flex-wrap gap-2">
         <BoutonDore type="button" size="sm" disabled={!cochee || occupe} onClick={onEnvoyer}>{geste}</BoutonDore>
         <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>

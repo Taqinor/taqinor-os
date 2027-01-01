@@ -60,7 +60,7 @@ export default function Absences({ membres, onEcrit }) {
           ))}
         </ul>
       )}
-      {refus && <p role="alert" className="text-sm text-danger">{refus}</p>}
+      {refus && <p role="alert" className="text-sm cs-refus">{refus}</p>}
       <div><Button type="button" size="sm" variant="secondary" onClick={() => setOuvert(true)}>Déclarer une absence</Button></div>
       {ouvert && <AbsenceDialog membres={membres} onFerme={() => setOuvert(false)} onDeclaree={relire} />}
     </>

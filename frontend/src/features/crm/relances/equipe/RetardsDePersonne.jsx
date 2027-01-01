@@ -57,7 +57,7 @@ function ConfierChoisies({ choisies, de, collegues, onConfie }) {
         {autres.map((u) => <option key={u.id} value={String(u.id)}>{u.nom}</option>)}
       </select>
       <Button type="button" size="sm" variant="secondary" disabled={occupe || !vers || choisies.length === 0} onClick={confier}>Confier</Button>
-      {refus && <p id={`${id}-refus`} role="alert" className="text-danger">{refus}</p>}
+      {refus && <p id={`${id}-refus`} role="alert" className="cs-refus">{refus}</p>}
     </div>
   )
 }

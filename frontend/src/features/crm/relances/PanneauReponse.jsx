@@ -63,7 +63,7 @@ export default function PanneauReponse({
       )}
       {choisie?.confirmation && (
         <>
-          <p className="text-xs font-medium text-danger">{choisie.avertissement}</p>
+          <p className="text-xs font-medium cs-refus">{choisie.avertissement}</p>
           <label className="cs-ligne__case">
             <input type="checkbox" checked={confirmee} onChange={(e) => setConfirmee(e.target.checked)} />
             <span>{choisie.confirmation}</span>
@@ -75,7 +75,7 @@ export default function PanneauReponse({
           </div>
         </>
       )}
-      {refus && !choisie?.date && <p role="alert" className="text-xs text-danger">{refus}</p>}
+      {refus && !choisie?.date && <p role="alert" className="text-xs cs-refus">{refus}</p>}
       {!choisie && (
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" disabled={occupe} onClick={() => onAutre(null)}>Autre réponse</Button>

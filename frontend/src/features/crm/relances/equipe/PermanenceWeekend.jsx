@@ -78,7 +78,7 @@ export default function PermanenceWeekend({ equipeId, membres }) {
               {nommee && <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={() => nommer(null)}>Personne</Button>}
             </div>
           )}
-          {refus && <p role="alert" className="text-sm text-danger">{refus}</p>}
+          {refus && <p role="alert" className="text-sm cs-refus">{refus}</p>}
         </>
       )}
     </>
