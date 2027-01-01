@@ -1,6 +1,6 @@
-"""Ventes L5 (V-F-01, V-E-16) — la page « À faire » : trois groupes servis en UN
-appel (factures en retard, devis acceptés à facturer, devis envoyés sans suite
-prévue). Lecture seule : aucun statut touché, aucun prix d'achat ni marge."""
+"""Ventes L5 (V-F-01, V-E-16) — la page « À faire » : quatre groupes servis en UN
+appel (factures en retard, devis acceptés à facturer, chantiers terminés à facturer,
+devis envoyés sans suite prévue). Lecture seule : aucun statut touché, aucun prix d'achat ni marge."""
 from datetime import timedelta
 from decimal import Decimal
 
@@ -14,7 +14,7 @@ from .selectors_cadence import _CHAMPS_PORTEE, _lead_refuse
 from .vente_facturation import STATUTS_EMIS, plan_facturation, ventes_prechargees
 
 #: Les groupes, dans l'ordre de la page ; ``?groupe=`` rend toutes les lignes de l'un.
-GROUPES = ('factures_en_retard', 'devis_a_facturer', 'devis_sans_suite')
+GROUPES = ('factures_en_retard', 'devis_a_facturer', 'chantiers_a_facturer', 'devis_sans_suite')
 #: Lignes servies par groupe ; ``count`` et ``total`` portent sur TOUT le groupe.
 LIGNES_MAX = 20
 #: Un devis relancé depuis moins de N jours a sa suite : il quitte la page, puis y
@@ -27,20 +27,23 @@ MARQUE_PREPAREE = 'préparée'
 
 
 def a_faire(user, *, today=None, groupe=None):
-    """Les trois groupes de la page, bornés à la société de ``user`` et à sa portée.
+    """Les groupes de la page, bornés à la société de ``user`` et à sa portée.
     ``groupe`` : « Voir la liste » de ce groupe, toutes ses lignes sont servies. Sa
     liste est la page elle-même : même lecture, donc toujours le même compte."""
     today = today or timezone.localdate()
     factures = _factures_en_retard(user)
-    acceptes = _devis_a_facturer(user)
+    chantiers = _chantiers_a_facturer(user)
+    acceptes = _devis_a_facturer(user, {d.pk for d in chantiers})
     sans_suite = _devis_sans_suite(user, today)
     return {
         'date': today.isoformat(),
-        'total': len(factures) + len(acceptes) + len(sans_suite),
+        'total': len(factures) + len(acceptes) + len(chantiers) + len(sans_suite),
         'factures_en_retard': _groupe(
             'factures_en_retard', factures, lambda f: f.montant_exigible, _lignes_factures, groupe),
         'devis_a_facturer': _groupe(
             'devis_a_facturer', acceptes, lambda d: d.reste_a_facturer, _lignes_acceptes, groupe),
+        'chantiers_a_facturer': _groupe(
+            'chantiers_a_facturer', chantiers, lambda d: d.reste_a_facturer, _lignes_chantiers, groupe),
         'devis_sans_suite': _groupe(
             'devis_sans_suite', sans_suite, lambda d: d.total_ttc, _lignes_sans_suite, groupe),
     }
@@ -121,12 +124,56 @@ def _ligne_devis(d):
             'client_nom': _nom(d.client if d.client_id else d.lead), 'total_ttc': str(d.total_ttc)}
 
 
-def _devis_a_facturer(user):
+def _avec_reste(devis):
+    """Pose ``reste_a_facturer`` (prix convenu moins le net ÉMIS), ``emis_net`` et
+    ``en_brouillon`` : ``plan_facturation``, la lecture unique de la vente."""
+    with ventes_prechargees(devis):
+        for d in devis:
+            plan = plan_facturation(d)
+            d.emis_net, d.en_brouillon = plan['emis_net'], plan['brouillons']
+            d.reste_a_facturer = plan['prix_convenu_ttc'] - plan['emis_net']
+    return [d for d in devis if d.reste_a_facturer > 0]
+
+
+def _chantiers_a_facturer(user):
+    """Ventes en vigueur dont le chantier est terminé et la facturation non finie, le
+    chantier fini depuis le plus longtemps d'abord. Lesquelles : la lecture des
+    Chantiers (``chantiers_termines_a_facturer``), jamais refaite ici."""
+    from apps.installations.selectors_a_facturer import chantiers_termines_a_facturer
+
+    from .selectors import devis_signes_en_vigueur
+    visibles = scope_queryset(devis_signes_en_vigueur(user.company), user, _CHAMPS_PORTEE)
+    chantiers = {c['devis_id']: c for c in chantiers_termines_a_facturer(
+        user.company, visibles.values('pk'), user)}
+    if not chantiers:
+        return []
+    rows = _avec_reste(list(_pour_la_page(
+        devis_signes_en_vigueur(user.company).filter(pk__in=chantiers), user)))
+    for d in rows:
+        d.chantier_fini = chantiers[d.pk]
+    return sorted(rows, key=lambda d: (
+        d.chantier_fini['termine_le'] is None, d.chantier_fini['termine_le'] or d.pk, d.pk))
+
+
+def _lignes_chantiers(devis):
+    return [{
+        'id': d.chantier_fini['installation_id'], 'reference': d.chantier_fini['reference'],
+        'client_nom': _nom(d.client if d.client_id else d.lead),
+        'devis_id': d.pk, 'devis_reference': d.reference or '',
+        'statut_libelle': d.chantier_fini['statut_libelle'],
+        'termine_le': _iso(d.chantier_fini['termine_le']),
+        'tranches': d.chantier_fini['tranches'],
+        'reste_a_facturer': str(d.reste_a_facturer),
+        'brouillon': str(d.en_brouillon) if d.en_brouillon > 0 else None,
+    } for d in devis]
+
+
+def _devis_a_facturer(user, deja_dits):
     """Ventes en vigueur dont RIEN n'est encore facturé, la plus ancienne acceptation
     d'abord. Facturé = les factures ÉMISES de la vente (directes, du bon de commande,
-    part d'une consolidée), nettes des avoirs de correction : ``plan_facturation``, la
-    lecture unique de la vente. Un BROUILLON (l'acompte créé à l'acceptation) n'est pas
-    facturé. Le montant est le prix convenu moins ce net émis."""
+    part d'une consolidée), nettes des avoirs de correction. Un BROUILLON (l'acompte
+    créé à l'acceptation) n'est pas facturé. ``deja_dits`` : les ventes au chantier
+    terminé, montrées dans leur groupe ; une vente n'a qu'une ligne."""
     from django.db.models import Exists, OuterRef
 
     from .models import Facture
@@ -135,16 +182,8 @@ def _devis_a_facturer(user):
     emises = Facture.objects.filter(
         devis=OuterRef('pk'), statut__in=STATUTS_EMIS, avoirs__isnull=True, montant_ttc__gt=0)
     candidats = list(_pour_la_page(
-        devis_signes_en_vigueur(user.company).exclude(Exists(emises)), user))
-    rows = []
-    with ventes_prechargees(candidats):
-        for d in candidats:
-            plan = plan_facturation(d)
-            if plan['emis_net'] > 0 or plan['prix_convenu_ttc'] <= 0:
-                continue
-            d.reste_a_facturer = plan['prix_convenu_ttc'] - plan['emis_net']
-            d.en_brouillon = plan['brouillons']
-            rows.append(d)
+        devis_signes_en_vigueur(user.company).exclude(Exists(emises)).exclude(pk__in=deja_dits), user))
+    rows = [d for d in _avec_reste(candidats) if d.emis_net <= 0]
     return sorted(rows, key=lambda d: (d.date_acceptation is None, d.date_acceptation or d.pk, d.pk))
 
 

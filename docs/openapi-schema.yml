@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4361}
+counts: {paths: 5571, operations: 8459, components: 4370}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -10227,6 +10227,8 @@ query_params:
   get /api/v1/visites/visites/{id}/photos/{media_id}/fichier/: taille
 components:
 - AFaireAcceptes
+- AFaireChantier
+- AFaireChantiers
 - AFaireDevisAccepte
 - AFaireDevisSansSuite
 - AFaireFacture

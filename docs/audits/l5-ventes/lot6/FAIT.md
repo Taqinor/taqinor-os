@@ -1,13 +1,13 @@
 # Ventes L5, lot 6 : « À faire » et le menu
 
-- [x] L5V-601 Serveur, `GET ventes/a-faire/` : trois groupes en un appel. Nouveau fichier car : `backend/django_core/apps/ventes/tests/test_a_faire.py` ; le sélecteur et la vue sont des modules neufs. Exclusion : un devis dont le lead a une touche À FAIRE dans la file du CRM.
+- [x] L5V-601 Serveur, `GET ventes/a-faire/` : trois groupes en un appel (quatre depuis L5V-610). Nouveau fichier car : `backend/django_core/apps/ventes/tests/test_a_faire.py` ; le sélecteur et la vue sont des modules neufs. Exclusion : un devis dont le lead a une touche À FAIRE dans la file du CRM.
 - [x] L5V-602 Page « À faire », quatre états, gestes existants. Nouveau fichier car : `frontend/src/pages/ventes/AFairePage.test.jsx` ; l'écran est neuf, les tests des écrans remplacés partent avec eux.
 - [x] L5V-603 « Il a dit non » depuis la page : motif facultatif, les cinq plus utilisés d'abord, « Je ne sais pas » (D-VENTES-5). Testé dans le fichier de L5V-602.
 - [x] L5V-604 Menu Ventes avec « Plus », pastille, barre du téléphone. Nouveau fichier car : `frontend/src/components/layout/menuVentes.test.jsx` ; le comportement porte à la fois sur `Sidebar` et `BottomTabBar`.
 
 ## À savoir pour la fusion
 
-- Retirés, remplacés par « À faire » (D-VENTES-1) : `VentesCockpit.jsx`, `DevisActionBoardPage.jsx` et leurs tests. Leurs adresses y mènent. La carte « Chantiers à facturer » du cockpit n'a pas d'équivalent sur la page ; `getChantiersAFacturer` n'a plus d'appelant.
+- Retirés, remplacés par « À faire » (D-VENTES-1) : `VentesCockpit.jsx`, `DevisActionBoardPage.jsx` et leurs tests. Leurs adresses y mènent. `getChantiersAFacturer` n'a plus d'appelant.
 - Gardé : l'endpoint `devis/action-requise/`.
 - Un devis relancé quitte la page trois jours, puis y revient sans réponse. Une facture en retard y reste jusqu'au paiement. Une facture contestée ou exclue des relances n'y figure pas.
 - « Voir la liste » ouvre `/ventes/a-faire?groupe=<groupe>` : la même page, ce groupe seul, toutes ses lignes (`GET ventes/a-faire/?groupe=`). Même lecture, donc même compte ; aucun filtre n'est demandé aux listes des lots 7 et 9.
@@ -20,10 +20,11 @@
 - [x] L5V-608 Retenue de garantie nommée sur la ligne : le montant est ce qui est à régler maintenant.
 - [x] L5V-609 `amsg.spec.js` : témoin positif rétabli (son devis est sur la page avec « Relancer »).
 
-## Décisions à prendre par le fondateur
+## Chantiers à facturer (décision du fondateur, 01/01/2027)
 
-- « Chantiers à facturer » (ancien cockpit) a disparu avec l'écran et n'est pas dans la maquette : le remettre, ailleurs ou pas du tout ?
-- « Refusés sans motif » (ancien tableau « Action requise ») : même question, le motif étant facultatif depuis D-VENTES-5.
+- [x] L5V-610 Groupe « Chantiers à facturer ». Nouveau fichier car : `backend/django_core/apps/installations/selectors_a_facturer.py` ; la lecture appartient aux Chantiers et `selectors.py` dépasse 2000 lignes. Un chantier réceptionné ou clôturé, non annulé, d'un devis accepté en vigueur, dont une échéance due n'a pas sa facture ÉMISE (brouillon compris). Les mêmes chantiers que « À facturer » d'« Aujourd'hui » (testé). Montant = prix convenu moins les factures émises, comme « Devis acceptés à facturer ».
+- Une vente n'a qu'une ligne : chantier terminé, elle quitte « Devis acceptés à facturer ».
+- « Refusés sans motif » n'est pas repris : le motif est facultatif (D-VENTES-5).
 
 ## Vu en passant, hors de ce lot
 

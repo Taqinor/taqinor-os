@@ -18,11 +18,11 @@ import {
 import PaiementDialog from './PaiementDialog'
 
 /* Ventes L5 (V-F-01, D-VENTES-1) — la page « À faire » : l'argent à recevoir, ce qui
-   reste à facturer, les devis que personne ne suit. Un appel (`ventes/a-faire/`), et
+   reste à facturer (chantiers terminés compris), les devis que personne ne suit. Un appel (`ventes/a-faire/`), et
    chaque ligne se règle en deux clics sans quitter la page. La relance des clients reste
    dans la file du CRM : un devis qui y a une étape n'apparaît jamais ici. */
 
-const GROUPES = ['factures_en_retard', 'devis_a_facturer', 'devis_sans_suite']
+const GROUPES = ['factures_en_retard', 'devis_a_facturer', 'chantiers_a_facturer', 'devis_sans_suite']
 const entier = (v) => formatMAD(v, { decimals: 0 })
 
 function EnTete({ texte }) {
@@ -106,16 +106,20 @@ function PleinePage({ icone, titre, lignes, principal, role }) {
 
 const jourPrepare = (groupe) => groupe.lignes.find((l) => l.message_prepare_le)?.id
 
+/** Le seul montant d'un brouillon ne dit pas qu'il n'est pas parti : la phrase le dit. */
+const enBrouillon = (l) => (l.brouillon ? `Facture de ${entier(l.brouillon)} en brouillon, pas encore émise` : null)
+
 function Groupes({ donnees, recharger, seul }) {
   const peutRelancer = useSelector((s) => estResponsable(s.auth.role, s.auth.role_nom, s.auth.permissions || []))
   const peutEncaisser = useDroitMetier('encaisser')
   const peutRefuser = useDroitMetier('ventes_valider')
   const relances = useRelances(recharger)
+  const navigate = useNavigate()
   const [aPayer, setAPayer] = useState(null)
   const [aFacturer, setAFacturer] = useState(null)
   const [aRefuser, setARefuser] = useState(null)
   const jour = donnees.date
-  const [factures, acceptes, oublies] = GROUPES.map(
+  const [factures, acceptes, chantiers, oublies] = GROUPES.map(
     (cle) => (seul && seul !== cle ? { count: 0, lignes: [] } : donnees[cle]))
 
   // Un seul bouton doré : la première confirmation qui attend.
@@ -154,10 +158,28 @@ function Groupes({ donnees, recharger, seul }) {
             pastille={{ ton: 'success',
               texte: d.date_acceptation ? `Accepté le ${dateCourte(d.date_acceptation, jour)}` : 'Accepté' }}
             suivi={d.signee_par_client ? 'Signé par le client' : "Accord saisi par l'équipe"}
-            precision={d.brouillon ? `Facture de ${entier(d.brouillon)} en brouillon, pas encore émise` : null}
+            precision={enBrouillon(d)}
             ouvrir={{ texte: 'Ouvrir le devis', vers: `/ventes/devis?devis=${d.id}` }}
             actions={peutRelancer && (
               <Button className={CIBLE} variant="outline" onClick={() => setAFacturer(d)}>
+                <Receipt aria-hidden="true" />Facturer
+              </Button>
+            )} />
+        ))}
+      </Groupe>
+
+      <Groupe titre="Chantiers à facturer" groupe={chantiers} seul={seul} resume={`${entier(chantiers.total)} à facturer`}>
+        {chantiers.lignes.map((c) => (
+          <LigneAFaire key={c.id} ligne={c} montant={c.reste_a_facturer}
+            pastille={{ ton: 'success',
+              texte: c.termine_le ? `${c.statut_libelle} le ${dateCourte(c.termine_le, jour)}` : c.statut_libelle }}
+            suivi={`Pas encore facturé : ${c.tranches.join(', ')}`}
+            precision={enBrouillon(c)}
+            ouvrir={{ texte: 'Ouvrir le chantier', vers: `/chantiers?id=${c.id}` }}
+            extras={[{ texte: 'Ouvrir le devis', faire: () => navigate(`/ventes/devis?devis=${c.devis_id}`) }]}
+            actions={peutRelancer && (
+              <Button className={CIBLE} variant="outline"
+                onClick={() => setAFacturer({ id: c.devis_id, reference: c.devis_reference, client_nom: c.client_nom })}>
                 <Receipt aria-hidden="true" />Facturer
               </Button>
             )} />

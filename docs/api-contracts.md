@@ -699,7 +699,7 @@
 - frontend/src/api/ventesApi.js :: genererPdfFacture -> /api/django/ventes/factures/<>/generer-pdf
     detail:texte, task_id:inconnu
 - frontend/src/api/ventesApi.js :: getAFaire -> /api/django/ventes/a-faire
-    date:texte, devis_a_facturer:objet, devis_sans_suite:objet, factures_en_retard:objet, total:inconnu
+    chantiers_a_facturer:objet, date:texte, devis_a_facturer:objet, devis_sans_suite:objet, factures_en_retard:objet, total:inconnu
 - frontend/src/api/ventesApi.js :: getCashFlowForecast -> /api/django/ventes/insights/cash-flow
     buckets:inconnu, mode:texte, rows:inconnu, total_en_cours:inconnu
 - frontend/src/api/ventesApi.js :: getDevisSynthese -> /api/django/ventes/devis/synthese

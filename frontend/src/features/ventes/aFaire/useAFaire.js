@@ -49,7 +49,7 @@ export function chargerAFaire({ force = false, compte = null } = {}) {
 }
 
 /** `{ donnees, erreur, recharger }`. `actif: false` (autre app, rôle sans les ventes) : aucune requête.
-    `groupe` : la page seule le donne (`null` = les trois groupes, bornés). */
+    `groupe` : la page seule le donne (`null` = tous les groupes, bornés). */
 export default function useAFaire({ actif = true, frais = false, groupe } = {}) {
   const compte = useSelector((s) => s.auth?.user?.id ?? null)
   const [etat, setEtat] = useState(() => cache)

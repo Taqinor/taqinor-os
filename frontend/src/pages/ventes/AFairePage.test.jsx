@@ -17,7 +17,8 @@ const PLEINE = exempleContrat('ventes', 'ventes_a_faire')
 const vide = (g) => ({ ...g, count: 0, total: '0.00', lignes: [] })
 const VIDE = {
   ...PLEINE, total: 0, factures_en_retard: vide(PLEINE.factures_en_retard),
-  devis_a_facturer: vide(PLEINE.devis_a_facturer), devis_sans_suite: vide(PLEINE.devis_sans_suite),
+  devis_a_facturer: vide(PLEINE.devis_a_facturer), chantiers_a_facturer: vide(PLEINE.chantiers_a_facturer),
+  devis_sans_suite: vide(PLEINE.devis_sans_suite),
 }
 const MOTIFS = [
   { id: 1, nom: 'Spam/bot', archived: false, est_junk: true, en_usage: 90 },
@@ -48,12 +49,13 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('À faire — les quatre états', () => {
-  it('remplie : trois groupes, leurs comptes, leurs montants et leur liste, en un seul appel', async () => {
+  it('remplie : quatre groupes, leurs comptes, leurs montants et leur liste, en un seul appel', async () => {
     monter()
-    expect(await screen.findByText('Jeudi 14 janvier, 9 choses à régler')).toBeInTheDocument()
+    expect(await screen.findByText('Jeudi 14 janvier, 11 choses à régler')).toBeInTheDocument()
     const attendu = [
       ['Factures en retard', '3', /107.150 MAD à recevoir/, '/ventes/a-faire?groupe=factures_en_retard'],
       ['Devis acceptés à facturer', '2', /241.200 MAD à facturer/, '/ventes/a-faire?groupe=devis_a_facturer'],
+      ['Chantiers à facturer', '2', /52.300 MAD à facturer/, '/ventes/a-faire?groupe=chantiers_a_facturer'],
       ['Devis sans suite prévue', '4', /rien dans la file du CRM/, '/ventes/a-faire?groupe=devis_sans_suite'],
     ]
     for (const [titre, compte, resume, lien] of attendu) {
@@ -73,6 +75,8 @@ describe('À faire — les quatre états', () => {
       'Karim Tazi': ['En retard de 1 jour', 'Jamais relancée'],
       'Villa Anfa': ['Accepté le 12/01', 'Signé par le client', /^Facture de 44.400 MAD en brouillon, pas encore émise$/],
       'Hind Bennis': ['Accepté le 13/01', "Accord saisi par l'équipe"],
+      'Hicham Lahlou': ['Réceptionné le 18/12', 'Pas encore facturé : Solde', /^Facture de 9.300 MAD en brouillon, pas encore émise$/],
+      'Sara Benjelloun': ['Clôturé', 'Pas encore facturé : Matériel, Solde'],
       'Omar Alaoui': ['Envoyé le 08/01', 'Ouvert 1 fois, le 09/01. A lu : économies, options'],
       'Nadia Fassi': ['Expire dans 6 jours', "Pas d'ouverture vue. Relancé le 05/01"],
       'Leila Berrada': ['Envoyé le 10/01', "Pas d'ouverture vue"],
@@ -136,7 +140,7 @@ describe('À faire — les quatre états', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent("La page n'a pas pu s'ouvrir")
     expect(screen.queryByText('Tout est réglé')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
-    expect(await screen.findByText('Jeudi 14 janvier, 9 choses à régler')).toBeInTheDocument()
+    expect(await screen.findByText('Jeudi 14 janvier, 11 choses à régler')).toBeInTheDocument()
   })
 
   it('en chargement : la place est tenue', () => {
@@ -209,6 +213,20 @@ describe('À faire — chaque ligne se règle en deux clics', () => {
     await userEvent.click(bouton(await ligne('Hind Bennis'), 'Facturer'))
     expect(await screen.findByRole('dialog')).toHaveTextContent('DEV-202701-0005')
     expect(ventesApi.apercuFacturerVente).toHaveBeenCalledWith(22)
+  })
+
+  it('chantier terminé : « Facturer » ouvre la vente, le menu ouvre le chantier ou le devis', async () => {
+    vi.spyOn(ventesApi, 'apercuFacturerVente').mockReturnValue(new Promise(() => {}))
+    monter({}, '/ventes/a-faire?groupe=chantiers_a_facturer')
+    const zone = await screen.findByRole('region', { name: 'Chantiers à facturer' })
+    expect(within(zone).getAllByRole('listitem')).toHaveLength(PLEINE.chantiers_a_facturer.count)
+    await userEvent.click(bouton(zone, 'Autres actions pour Hicham Lahlou'))
+    expect(await screen.findByRole('menuitem', { name: 'Ouvrir le chantier' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Ouvrir le devis' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(bouton(await ligne('Hicham Lahlou'), 'Facturer'))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('DEV-202610-0014')
+    expect(ventesApi.apercuFacturerVente).toHaveBeenCalledWith(24)
   })
 })
 

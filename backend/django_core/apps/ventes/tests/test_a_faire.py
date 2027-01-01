@@ -7,6 +7,7 @@ from pathlib import Path
 
 from django.apps import apps as django_apps
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -21,7 +22,7 @@ from core.test_utils import AssertQueryBudgetMixin
 
 URL = '/api/django/ventes/a-faire/'
 CONTRAT = Path(__file__).resolve().parent.parent / 'contract_samples' / 'ventes_a_faire.json'
-GROUPES = ('factures_en_retard', 'devis_a_facturer', 'devis_sans_suite')
+GROUPES = ('factures_en_retard', 'devis_a_facturer', 'chantiers_a_facturer', 'devis_sans_suite')
 
 
 class AFaireTests(AssertQueryBudgetMixin, TestCase):
@@ -207,6 +208,73 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
                          {signe.pk: True, saisi.pk: False})
         self.assertEqual(groupe['lignes'][0]['date_acceptation'], self.today.isoformat())
 
+    # ── Chantiers à facturer ─────────────────────────────────────────────────
+
+    def _chantier(self, devis=None, statut='receptionne', **k):
+        """Le chantier que l'acceptation a créé (un seul par devis), amené à ``statut``."""
+        devis = devis or self._accepte(prix='10000')
+        chantiers = django_apps.get_model('installations', 'Installation').objects.filter(devis=devis)
+        self.assertEqual(chantiers.update(statut=statut, **k), 1)
+        return chantiers.get()
+
+    def _emettre(self, devis):
+        """Émet le brouillon de la vente, sinon facture la tranche suivante : vrais endpoints."""
+        brouillon = Facture.objects.filter(devis=devis, statut=Facture.Statut.BROUILLON).first()
+        if brouillon is None:
+            reponse = self.api.post(f'/api/django/ventes/devis/{devis.pk}/generer-facture/', {}, format='json')
+            self.assertEqual(reponse.status_code, 201, reponse.content)
+            return Facture.objects.get(pk=reponse.json()['id'])
+        reponse = self.api.post(f'/api/django/ventes/factures/{brouillon.pk}/emettre/', {}, format='json')
+        self.assertEqual(reponse.status_code, 200, reponse.content)
+        return Facture.objects.get(pk=brouillon.pk)
+
+    def _chantiers(self):
+        groupe = self._lire()['chantiers_a_facturer']
+        self.assertEqual(groupe['count'], len(groupe['lignes']))
+        return {x['id']: (x['reste_a_facturer'], x['brouillon']) for x in groupe['lignes']}
+
+    def test_chantier_termine_reste_jusqu_a_la_derniere_facture_emise(self):
+        devis = self._accepte(prix='10000')
+        chantier = self._chantier(devis, statut='installe')
+        acompte = Facture.objects.get(devis=devis)
+        self.assertEqual(self._chantiers(), {})  # pas terminé : la vente est dans l'autre groupe
+        self.assertEqual(self._ids('devis_a_facturer'), [devis.pk])
+        type(chantier).objects.filter(pk=chantier.pk).update(
+            statut='receptionne', date_reception=self.today)
+        self.assertEqual(self._chantiers(), {chantier.pk: ('12000.00', str(acompte.total_ttc))})
+        self.assertEqual(self._ids('devis_a_facturer'), [])  # une vente, une ligne
+        ligne = self._lire()['chantiers_a_facturer']['lignes'][0]
+        self.assertEqual((ligne['devis_id'], ligne['statut_libelle'], ligne['termine_le']),
+                         (devis.pk, 'Réceptionné', self.today.isoformat()))
+        emis = Decimal('0')
+        for _ in range(6):
+            emis += self._emettre(devis).total_ttc
+            if emis == Decimal('12000'):
+                break
+            self.assertEqual(self._chantiers(), {chantier.pk: (str(Decimal('12000.00') - emis), None)})
+        self.assertEqual(emis, Decimal('12000'))
+        self.assertEqual((self._chantiers(), self._ids('devis_a_facturer')), ({}, []))
+
+    def test_chantier_annule_ou_d_un_devis_non_accepte_absent_cloture_present(self):
+        self._chantier(annule=True)
+        refuse = self._chantier()
+        Devis.objects.filter(pk=refuse.devis_id).update(statut=Devis.Statut.REFUSE)
+        cloture = self._chantier(statut='cloture')
+        self.assertEqual(list(self._chantiers()), [cloture.pk])
+
+    def test_memes_chantiers_que_l_ecran_aujourd_hui(self):
+        """La page et « Aujourd'hui » des Chantiers disent « à facturer » des mêmes."""
+        fini, autre = self._chantier(), self._accepte(prix='10000')
+        solde = self._chantier(autre)
+        while Facture.objects.filter(devis=autre).aggregate(
+                t=models.Sum('montant_ttc', filter=~models.Q(statut='brouillon')))['t'] != Decimal('12000'):
+            self._emettre(autre)
+        corps = self.api.get('/api/django/installations/chantiers/aujourdhui/').json()
+        dits = {x['installation_id'] for x in corps['a_regler'] if x.get('cles_a_facturer')}
+        self.assertEqual(dits, {fini.pk})
+        self.assertEqual(set(self._chantiers()), dits)
+        self.assertNotIn(solde.pk, dits)
+
     # ── Factures en retard ───────────────────────────────────────────────────
 
     def test_factures_en_retard_montants_et_deja_paye(self):
@@ -257,8 +325,9 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         self._devis(**chez_b)
         self._accepte(**chez_b)
         self._facture(**chez_b)
+        self._chantier(self._accepte(**chez_b))
         self.assertEqual(self._lire()['total'], 0)
-        self.assertEqual(self._lire(self._api(user_b))['total'], 3)
+        self.assertEqual(self._lire(self._api(user_b))['total'], 4)
 
     def test_anonyme_et_role_sans_ventes_refuses(self):
         self.assertEqual(APIClient().get(URL).status_code, 401)
@@ -270,6 +339,7 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
 
     def test_le_compte_depasse_les_lignes_servies_sans_requete_par_ligne(self):
         for _ in range(3):
+            self._chantier()
             self._devis(lead=self._lead())
             self._accepte()
             self._facture()
@@ -278,6 +348,7 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         with CaptureQueriesContext(connection) as ctx:
             self._lire()
         for _ in range(LIGNES_MAX):
+            self._chantier()
             self._devis(lead=self._lead())
             self._accepte()
             self._facture()
@@ -286,10 +357,11 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         for groupe in GROUPES:
             self.assertEqual(corps[groupe]['count'], LIGNES_MAX + 3)
             self.assertEqual(len(corps[groupe]['lignes']), LIGNES_MAX)
-        self.assertEqual(corps['total'], 3 * (LIGNES_MAX + 3))
+        self.assertEqual(corps['total'], 4 * (LIGNES_MAX + 3))
 
     def test_la_liste_d_un_groupe_rend_toutes_ses_lignes(self):
         for _ in range(LIGNES_MAX + 2):
+            self._chantier()
             self._devis()
             self._facture()
             self._accepte()
@@ -298,7 +370,7 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
             self.assertEqual(corps[groupe]['lien'], f'/ventes/a-faire?groupe={groupe}')
             self.assertEqual(len(corps[groupe]['lignes']), corps[groupe]['count'])
             self.assertEqual(corps[groupe]['count'], LIGNES_MAX + 2)
-            self.assertEqual(corps['total'], 3 * (LIGNES_MAX + 2))
+            self.assertEqual(corps['total'], 4 * (LIGNES_MAX + 2))
         self.assertEqual(self.api.get(URL, {'groupe': 'inconnu'}).status_code, 400)
 
     def test_forme_du_contrat_partage(self):
@@ -306,6 +378,7 @@ class AFaireTests(AssertQueryBudgetMixin, TestCase):
         self._devis()
         self._accepte()
         self._facture()
+        self._chantier()
         corps = self._lire()
         self.assertEqual(sorted(corps), sorted(exemple))
         for groupe in GROUPES:
