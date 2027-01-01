@@ -110,6 +110,8 @@ NON_APPLICABLES_DETAIL_LEAD = {
     'locataire': 'fiche propriétaire saisie sur le lead de l’URL, aucun id',
     'log_interaction': 'interaction du lead de l’URL, aucun id du corps',
     'message_visite_ouvert': 'journalise une ouverture sur le lead de l’URL',
+    'discussion_ouverte': 'journalise une ouverture sur le lead de l’URL ; l’id du '
+                          'corps est un modèle de message, borné à la société',
     'planifier_visite': 'visite du lead de l’URL ; le commercial du corps est '
                         'un utilisateur, pas un lead/client',
     'questionnaire_lien': 'lien public du lead de l’URL (aucun id du corps)',
