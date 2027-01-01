@@ -449,7 +449,10 @@ async function compterCibles(page, portee = '.lp-page') {
     const aUnCarre = (el, r) => {
       const cx = r.left + r.width / 2
       const cy = r.top + r.height / 2
-      const xs = [cx, r.left + demi, r.right - demi, cx - 16, cx + 16]
+      // ± 8 : zone de 44 px calée sur le bord de la carte (case de « Par étape »,
+      // L5F-181) — son centre n'est ni celui de la case ni à 16 px. Le seuil de
+      // 44 px ne change pas : seuls des centres de plus sont essayés.
+      const xs = [cx, r.left + demi, r.right - demi, cx - 16, cx + 16, cx - 8, cx + 8]
       return ecarts.some((dy) => xs.some((x) =>
         points.every(([i, j]) => repond(el, x + i, cy + dy + j))))
     }

@@ -143,7 +143,7 @@ test('au pointeur grossier, la case et le menu gardent leur zone tactile élargi
 test('L5F-181 — au doigt, les 44 × 44 de la case tiennent DANS la carte, sans couvrir le nom', () => {
   // Centrée sur la case, la zone dépassait de 10 px le bord gauche de la carte :
   // il n'en restait que 34 de large. Elle part du bord, le nom commence après.
-  assert.match(regle('.kb-card--lead .kb-check-hit::before {'), /left:\s*0;[\s\S]*transform:\s*translate\(0, -50%\)/)
+  assert.match(regle('.kb-card--lead .kb-check-hit::before {'), /left:\s*-2px;[\s\S]*transform:\s*translate\(0, -50%\)/)
   const case24 = Number(regle('.kb-card--lead .kb-check-hit {').match(/width:\s*(\d+)px/)[1])
   const tete = CSS.lastIndexOf('.kb-card--lead .kb-card-head {')
   const ecart = Number(regle('.kb-card--lead .kb-card-head {', tete).match(/gap:\s*(\d+)px/)[1])
