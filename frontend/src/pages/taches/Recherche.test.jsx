@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamples'
+import { signalerEcrite } from '../../features/taches/lib/fiche'
 import { reinitialiserGestes } from '../../features/taches/lib/gestes'
 import Layout from '../../components/layout/Layout'
 import { I18nProvider, useI18n } from '../../i18n'
@@ -74,6 +75,26 @@ afterEach(() => {
 })
 
 describe('TCH87 — Recherche', () => {
+  it('C6 — une tâche supprimée depuis sa fiche quitte les résultats sans nouvelle recherche, et revient par « Annuler »', async () => {
+    monter()
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+    api.rechercher.mockResolvedValue({ data: { ...MIXTE, taches: MIXTE.taches.filter((t) => t.id !== 21) } })
+    act(() => signalerEcrite()) // ce que la fiche émet après « Supprimer »
+    await waitFor(() => expect(screen.queryByText('Déclaration TVA')).not.toBeInTheDocument())
+    api.rechercher.mockResolvedValue({ data: MIXTE })
+    act(() => signalerEcrite())
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+  })
+
+  it('C6 — les résultats approchants suivent aussi la suppression', async () => {
+    api.rechercher.mockResolvedValue({ data: { projets: [], taches: [] } })
+    monter('/taches/recherche?q=declaratoin')
+    expect(await screen.findByText('Déclaration TVA')).toBeInTheDocument()
+    api.listerToutesLesTaches.mockResolvedValue([])
+    act(() => signalerEcrite())
+    await waitFor(() => expect(screen.queryByText('Déclaration TVA')).not.toBeInTheDocument())
+  })
+
   it('deux groupes « Ouvertes (n) » puis « Faites (n) », et les projets trouvés', async () => {
     monter()
     expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()

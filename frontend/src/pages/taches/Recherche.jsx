@@ -16,7 +16,7 @@ import { annulerEtRecaler, versionDe } from '../../features/taches/lib/versions'
 import { ABR_JOURS, accord, aujourdhuiIso, ecartJours } from '../../features/taches/lib/textes'
 import LigneTache from '../../features/taches/ui/LigneTache'
 import { useActionsLigne } from '../../features/taches/ui/ActionsLigne'
-import { useOuvrirFiche } from '../../features/taches/lib/fiche'
+import { useApresCreation, useOuvrirFiche } from '../../features/taches/lib/fiche'
 import { ajouterJours } from '../../features/taches/ui/SelecteurQuand'
 
 /* ============================================================================
@@ -229,6 +229,8 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const [echecLecture, setEchecLecture] = useState(false)
   const [derniere, setDerniere] = useState('')
   const [relire, setRelire] = useState(0)
+  // une écriture de la fiche (Supprimer, son « Annuler »…) ou un ajout : les résultats se relisent, comme sur les autres écrans
+  useApresCreation(useCallback(() => setRelire((n) => n + 1), []))
   const enLigne = useEnLigne()
   const [vues, setVues] = useState([])
   const [nomVue, setNomVue] = useState('')
@@ -312,7 +314,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       .then((toutes) => { if (courant) setProches({ pour: mots, lignes: toutes.filter((t) => correspondDePres(t, mots)) }) })
       .catch(() => { if (courant) setProches({ pour: mots, lignes: [] }) })
     return () => { courant = false }
-  }, [cherchePres, mots])
+  }, [cherchePres, mots, relire])
   const proches = cherchePres && prochesLues?.pour === mots ? prochesLues.lignes : null
 
   const chargerProjets = useCallback(() => {
