@@ -31,6 +31,7 @@ from apps.installations.models import (
 )
 from apps.installations.models_equipe import Equipe
 from apps.installations.services import create_installation_from_devis
+from apps.notifications.models import Notification
 from apps.records.models import Activity
 from apps.roles.models import Role
 from apps.stock.models import Produit
@@ -275,6 +276,52 @@ class SuiviClientTests(TestCase):
         Intervention.objects.filter(pk=self.interv.pk).update(lien_client_token=None)
         r = self._public()
         self.assertEqual((r.status_code, r.json()), (404, NEUTRE))
+
+    # ── PT-18 — « Demander un nouveau lien » depuis un lien mort ───────────
+    def _demander_lien(self, token=None):
+        return APIClient().post(f'{PUBLIC}{token or self.token}/nouveau-lien/')
+
+    def _demandes(self):
+        return Activity.objects.filter(
+            object_id=self.inst.pk, summary='Le client demande un nouveau lien de suivi')
+
+    def _tuer_le_lien(self):
+        Intervention.objects.filter(pk=self.interv.pk).update(date_prevue=date.today() - timedelta(days=5))
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.RECEPTIONNE, date_reception=date.today() - timedelta(days=5))
+
+    def test_pt18_lien_mort_un_appui_cree_une_tache_et_previent_le_responsable(self):
+        Installation.objects.filter(pk=self.inst.pk).update(technicien_responsable=self.chef)
+        self._tuer_le_lien()
+        r = self._demander_lien()
+        self.assertEqual((r.status_code, r.json()), (200, {'detail': 'Demande envoyée.'}))
+        tache = self._demandes().get()
+        self.assertEqual((tache.assigned_to, tache.company, tache.done), (self.chef, self.company, False))
+        recues = Notification.objects.filter(recipient=self.chef, link=f'/chantiers?id={self.inst.pk}')
+        self.assertEqual(recues.count(), 1)
+        # un deuxième appui : même réponse, rien de plus
+        self.assertEqual(self._demander_lien().json(), r.json())
+        self.assertEqual((self._demandes().count(), recues.count()), (1, 1))
+
+    def test_pt18_jeton_inconnu_ou_lien_encore_servi_meme_reponse_et_rien_de_cree(self):
+        self._tuer_le_lien()
+        mort = self._demander_lien()
+        inconnu = self._demander_lien('inconnu-xyz')
+        self.assertEqual((inconnu.status_code, inconnu.json()), (mort.status_code, mort.json()))
+        self.assertEqual(Activity.objects.filter(summary__contains='nouveau lien').count(), 1)
+        self._demandes().delete()
+        Installation.objects.filter(pk=self.inst.pk).update(
+            statut=Installation.Statut.PLANIFIE, date_reception=None)
+        vivant = self._demander_lien()
+        self.assertEqual((vivant.status_code, vivant.json()), (mort.status_code, mort.json()))
+        self.assertFalse(self._demandes().exists())
+
+    def test_pt18_sans_responsable_ni_createur_actif_la_demande_va_au_conseiller(self):
+        self._tuer_le_lien()
+        User.objects.filter(pk=self.directeur.pk).update(is_active=False)
+        Lead.objects.filter(pk=self.inst.lead_id).update(owner=self.commercial)
+        self._demander_lien()
+        self.assertEqual(self._demandes().get().assigned_to, self.commercial)
 
     def test_autre_societe_404(self):
         autre = _company()

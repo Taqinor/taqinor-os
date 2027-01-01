@@ -16,6 +16,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 const api = vi.hoisted(() => ({
   getInterventionPublique: vi.fn(),
   getInterventionRapportPublic: vi.fn(),
+  demanderNouveauLienPublic: vi.fn(),
   getLienClientIntervention: vi.fn(),
   getLienRapportIntervention: vi.fn(),
 }))
@@ -87,10 +88,38 @@ describe('InterventionSuiviPublicPage — WIR264/XFSM7', () => {
   it('jeton invalide → message FRANÇAIS, jamais du JSON', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
     renderRoute('/intervention/NOPE', '/intervention/:token', <InterventionSuiviPublicPage />)
-    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
     // un moyen de joindre l'installateur, sans numéro inventé
-    expect(screen.getByText(/répondez simplement au message/)).toBeInTheDocument()
+    expect(screen.getByText(/répondre au message qui vous a apporté ce lien/)).toBeInTheDocument()
     expect(screen.queryByRole('link')).toBeNull()
+  })
+
+  it('PT-18 — lien mort : un appui demande un nouveau lien, sans rien saisir ni nommer', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.' } } })
+    api.demanderNouveauLienPublic.mockResolvedValue({ data: { detail: 'Demande envoyée.' } })
+    const user = userEvent.setup()
+    const { container } = renderRoute('/intervention/MORT', '/intervention/:token', <InterventionSuiviPublicPage />)
+    const bouton = await screen.findByRole('button', { name: 'Demander un nouveau lien' })
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+    expect(container.querySelector('input, select, textarea')).toBeNull()
+    expect(container.textContent).not.toMatch(/taqinor/i)
+    expect(api.demanderNouveauLienPublic).not.toHaveBeenCalled()
+    await user.click(bouton)
+    expect(await screen.findByRole('heading', { name: 'Demande envoyée' })).toBeInTheDocument()
+    expect(api.demanderNouveauLienPublic).toHaveBeenCalledExactlyOnceWith('MORT')
+    expect(screen.queryByRole('button')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent(/Si votre dossier est reconnu/)
+  })
+
+  it('PT-18 — la demande échoue : la page le dit et le bouton reste', async () => {
+    api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
+    api.demanderNouveauLienPublic.mockRejectedValue(new Error('Network Error'))
+    const user = userEvent.setup()
+    renderRoute('/intervention/MORT', '/intervention/:token', <InterventionSuiviPublicPage />)
+    await user.click(await screen.findByRole('button', { name: 'Demander un nouveau lien' }))
+    expect(await screen.findByText(/Votre demande n'est pas partie/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Demander un nouveau lien' })).toBeEnabled()
+    expect(screen.queryByText('Demande envoyée')).toBeNull()
   })
 
   it('distance à la française : « 12,4 km », jamais « 12.4 km »', async () => {

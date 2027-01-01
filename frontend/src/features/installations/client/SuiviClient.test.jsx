@@ -930,7 +930,7 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   it('lien expiré : la marque est affichée seulement si le serveur la sert', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404, data: { detail: 'Lien invalide ou expiré.', societe: { nom: 'Taqinor Solar' } } } })
     rendre()
-    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
     expect(screen.getByText('Taqinor Solar')).toBeInTheDocument()
   })
 
@@ -960,6 +960,6 @@ describe('InterventionSuiviPublicPage — ACHT1371', () => {
   it('jeton invalide → le message neutre existant', async () => {
     api.getInterventionPublique.mockRejectedValue({ response: { status: 404 } })
     rendre()
-    expect(await screen.findByRole('alert')).toHaveTextContent(/introuvable ou a expiré/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop ancien ou incomplet/)
   })
 })

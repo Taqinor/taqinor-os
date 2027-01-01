@@ -274,6 +274,8 @@
     created:inconnu, detail:texte, existants:inconnu
 - frontend/src/api/installationsApi.js :: declarerRebutAssemblage -> /api/django/installations/ordres-assemblage/<>/declarer-rebut
     id:inconnu, motif_rebut:inconnu, produit:inconnu, quantite:inconnu, reference:inconnu
+- frontend/src/api/installationsApi.js :: demanderNouveauLienPublic -> /api/django/public/installations/intervention/<>/nouveau-lien
+    detail:texte
 - frontend/src/api/installationsApi.js :: deplacerPose -> /api/django/installations/chantiers/<>/deplacer-pose
     a_faire:inconnu, acompte:inconnu, annule:booleen, client_nom:inconnu, etape_courante:inconnu, id:inconnu, lien:inconnu, liens:objet, materiel:inconnu, planning:objet, pret_a_poser:booleen, prochaine_etape:inconnu, raisons:liste, reference:inconnu, statut:inconnu, statut_libelle:inconnu
 - frontend/src/api/installationsApi.js :: deposerAsBuilt -> /api/django/installations/chantiers/<>/dossier-as-built
