@@ -194,10 +194,17 @@ class Oracle:
                 cle = (etape.outcome or '').strip() or 'sans_issue'
                 ligne['reponses'][cle] = ligne['reponses'].get(cle, 0) + 1
 
-        precedente = [self.juger(etape) for etape in self.etapes
-                      if debut_precedent <= etape.due_date < debut
-                      and du_commercial(etape)]
-        precedente = [j for j in precedente if j not in ('hors', None)]
+        d_avant = [(type_de(etape), self.juger(etape)) for etape in self.etapes
+                   if debut_precedent <= etape.due_date < debut
+                   and du_commercial(etape)]
+        d_avant = [(t, j) for t, j in d_avant if j not in ('hors', None)]
+        precedente = [j for _type, j in d_avant]
+
+        def repere_du_type(type_id):
+            avant = [j for t, j in d_avant if t == type_id]
+            cas = par_type[type_id]['du']
+            return {'cas': cas, 'assez_de_cas': cas >= CAS_MIN,
+                    'precedent': _pct(avant.count('a_temps'), len(avant))}
 
         ouvertes = [etape for etape in self.etapes
                     if etape.statut == RelanceEtape.Statut.A_FAIRE
@@ -330,6 +337,9 @@ class Oracle:
                 {'type_etape': type_id, 'est_tache': type_id in self.taches,
                  **{cle: par_type[type_id][cle]
                     for cle in ('du',) + JUGEMENTS + ('reportees',)},
+                 'a_temps_pct': _pct(par_type[type_id]['a_temps'],
+                                     par_type[type_id]['du']),
+                 'repere': repere_du_type(type_id),
                  'reponses': par_type[type_id]['reponses']}
                 for type_id in self.ordre_des_types
                 if type_id in par_type and par_type[type_id]['du']],

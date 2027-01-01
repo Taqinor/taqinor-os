@@ -547,9 +547,8 @@ class PlanCompletParJourTests(TestCase):
 
     Les heures sont posées en RÉGLAGE D'ESSAI (L5S-204 : les réglages livrés
     attendent la demande D17) : appels de 10 h à 18 h, pause du vendredi
-    jusqu'à 16 h, barreaux livrés à 18 h ramenés à 16 h. Aucun réglage ne dit
-    « pas d'appel de 14 h à 16 h » les autres jours : le départ est donc fixé à
-    10 h, et le 2e appel (2 h 30 après le premier) tombe à 12 h 30."""
+    jusqu'à 16 h, barreaux livrés à 18 h ramenés à 16 h. Le creux de
+    14 h à 16 h n'a pas de réglage : ``cadence_echeances.CREUX_APPELS``."""
 
     def setUp(self):
         from apps.crm.models import Lead
@@ -570,13 +569,13 @@ class PlanCompletParJourTests(TestCase):
             company=self.company, nom='Essai suivi 001',
             telephone='+212600000001')
 
-    def _appels(self, cadence, depart):
+    def _appels(self, cadence, depart, **options):
         from apps.crm.cadence_echeances import calculer_echeances_cadence
 
         return [(f'{cadence}, départ {depart:%a %d}, étape {gabarit.ordre}',
                  echeance.astimezone(CASA))
                 for gabarit, echeance in calculer_echeances_cadence(
-                    self.lead, cadence, depart)
+                    self.lead, cadence, depart, **options)
                 if gabarit.canal == 'appel']
 
     def test_quatorze_plans_aucun_appel_hors_des_heures(self):
@@ -590,6 +589,103 @@ class PlanCompletParJourTests(TestCase):
                 if not any(debut <= quand.time() < fin
                            for debut, fin in HEURES_DECIDEES)]
         self.assertEqual((len(hors), hors), (0, []))
+
+    def test_aucun_appel_hors_des_heures_quelle_que_soit_l_arrivee(self):
+        """Une arrivée toutes les demi-heures, sept jours sur sept (672
+        plans). Seule exception voulue : le PREMIER appel d'une demande
+        arrivée entre 14 h et 16 h part tout de suite."""
+        hors, immediats = [], 0
+        for demi_heure in range(7 * 48):
+            depart = _dt(2026, 9, 7, 0, 0) + datetime.timedelta(
+                minutes=30 * demi_heure)
+            for cadence in ('contact', 'apres_devis'):
+                for rang, (nom, quand) in enumerate(
+                        self._appels(cadence, depart)):
+                    if any(debut <= quand.time() < fin
+                           for debut, fin in HEURES_DECIDEES):
+                        continue
+                    if (cadence == 'contact' and rang == 0
+                            and datetime.timedelta(0) <= quand - depart
+                            <= datetime.timedelta(minutes=5)
+                            and 14 <= quand.hour < 16):
+                        immediats += 1
+                        continue
+                    hors.append(f'{depart:%a %H:%M} {nom} : {quand:%a %H:%M}')
+        self.assertEqual((len(hors), hors[:20]), (0, []))
+        self.assertGreater(immediats, 0)
+
+    def test_le_deuxieme_appel_saute_le_creux_de_l_apres_midi(self):
+        """L5S-087 — départ entre 11 h 30 et 13 h 30 : le 2e appel, 2 h 30 après
+        le premier, tombait entre 14 h et 16 h. Il passe à 16 h."""
+        for heure, minute in ((11, 30), (12, 30), (13, 30)):
+            for jour in range(7, 14):
+                with self.subTest(heure=f'{heure} h {minute}', jour=jour):
+                    for cadence in ('contact', 'apres_devis'):
+                        hors = [
+                            f'{nom} : {quand:%a %d/%m %H:%M}'
+                            for nom, quand in self._appels(
+                                cadence, _dt(2026, 9, jour, heure, minute))
+                            if not any(debut <= quand.time() < fin
+                                       for debut, fin in HEURES_DECIDEES)]
+                        self.assertEqual(hors, [])
+
+    def test_le_deuxieme_appel_qui_nait_du_premier_saute_le_creux(self):
+        """Le vrai chemin : clore le 1er appel à 12 h fait naître le 2e."""
+        from django.contrib.auth import get_user_model
+
+        from apps.crm.cadence_plan import (
+            initialiser_plan_relance, materialiser_touche_suivante,
+        )
+        from testkit.time import frozen
+
+        acteur = get_user_model().objects.create_user(
+            username='mry8-creux-u', password='x',
+            role_legacy='responsable', company=self.company)
+        with frozen(_dt(2026, 9, 7, 12, 0)):
+            initialiser_plan_relance(self.lead, acteur, cadence='contact')
+            for _ in range(2):  # le message, puis le premier appel
+                etape = self.lead.relance_etapes.filter(
+                    statut='a_faire').order_by('ordre').first()
+                etape.statut, etape.traite_le = 'fait', timezone.now()
+                etape.save(update_fields=['statut', 'traite_le'])
+                materialiser_touche_suivante(etape, acteur)
+            suite = self.lead.relance_etapes.get(statut='a_faire')
+        self.assertEqual(
+            (suite.canal, suite.due_at), ('appel', _dt(2026, 9, 7, 16, 0)))
+
+    def test_le_premier_appel_d_un_reveil_saute_le_creux(self):
+        """Un réveil ou un suivi ne répond pas à une demande qui attend."""
+        for cadence in ('reveil', 'apres_devis'):
+            for jour in range(7, 14):
+                with self.subTest(cadence=cadence, jour=jour):
+                    appels = self._appels(
+                        cadence, _dt(2026, 9, jour, 14, 20),
+                        reveil_justifie=True)
+                    self.assertTrue(appels)
+                    self.assertEqual([
+                        f'{nom} : {quand:%a %d/%m %H:%M}'
+                        for nom, quand in appels
+                        if not any(debut <= quand.time() < fin
+                                   for debut, fin in HEURES_DECIDEES)], [])
+
+        [(_nom, premier), *_reste] = self._appels(
+            'reveil', _dt(2026, 9, 7, 14, 20), reveil_justifie=True)
+        self.assertEqual(premier, _dt(2026, 10, 7, 16, 0))
+
+    def test_le_premier_appel_et_le_ramadan_ne_bougent_pas(self):
+        from apps.crm.cadence_echeances import (
+            calculer_echeances_cadence, hors_du_creux,
+        )
+
+        depart = _dt(2026, 9, 7, 14, 20)
+        appels = [(g, e.astimezone(CASA)) for g, e in calculer_echeances_cadence(
+            self.lead, 'contact', depart) if g.canal == 'appel']
+        self.assertEqual(appels[0][1], depart + datetime.timedelta(minutes=3))
+        CompanyProfile.objects.filter(company=self.company).update(
+            appel_heure_fin=datetime.time(15, 0))
+        quand = _dt(2026, 9, 8, 14, 20)
+        self.assertEqual(hors_du_creux(
+            appels[1][0], [g for g, _e in appels], quand, self.company), quand)
 
 
 class RappelPromisGardeSonHeureTests(TestCase):

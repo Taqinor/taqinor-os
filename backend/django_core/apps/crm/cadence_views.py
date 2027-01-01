@@ -636,10 +636,8 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
 
     def _refus(self, refus):
         """Rend un refus des contrôles de ``geste_touche``."""
-        corps = {refus.champ: refus.phrase}
-        if not refus.a_plat:
-            corps = {'erreurs': corps}
-        return Response(corps, status=refus.statut)
+        return Response({'erreurs': {refus.champ: refus.phrase}},
+                        status=refus.statut)
 
     @_geste_atomique
     def _marquer(self, request, statut):

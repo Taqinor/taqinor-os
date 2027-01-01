@@ -88,7 +88,8 @@ const AVEC_CLIENT = [
   ['message_creneau', TOUS_CANAUX, { appel: [null, 'Il a répondu'], message: [null, 'Il a répondu'] }],
   ['dernier_appel', TOUS_CANAUX, APPEL_CLIENT],
   ['rappel_convenu', TOUS_CANAUX, APPEL_CLIENT],
-  ['pieces_recues', TOUS_CANAUX, { appel: [null, null], message: [null, null] }],
+  // Table 2.0 (L5S-077) : « Le client a répondu » existe aussi sur les pièces.
+  ['pieces_recues', TOUS_CANAUX, { appel: [null, 'Le client a répondu'], message: [null, 'Le client a répondu'] }],
   ['infos_devis', TOUS_CANAUX, APPEL_CLIENT],
   ['suivi_appel', ['appel'], APPEL_CLIENT],
   ['suivi_message', ECRITS, MESSAGE_CLIENT],
