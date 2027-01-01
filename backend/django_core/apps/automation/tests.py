@@ -1099,23 +1099,28 @@ class ApprovalDelegationTests(TestCase):
         self.assertIn(req.pk, ids)
 
     def test_substitute_decision_marks_on_behalf_of(self):
+        """L5 (H5) — c'est l'APPROBATEUR absent qui délègue, jamais le
+        demandeur : le suppléant décide la demande d'un employé au nom du
+        délégant, et rien de ce que le délégant a lui-même demandé."""
+        from apps.automation import services
         now = timezone.now()
+        suppleant = make_user(self.co, 'xkb3-suppleant-simple', 'normal')
         ApprovalDelegation.objects.create(
-            company=self.co, delegant=self.delegant,
-            suppleant=self.suppleant,
+            company=self.co, delegant=self.delegant, suppleant=suppleant,
             date_debut=now - timedelta(days=1),
             date_fin=now + timedelta(days=1))
-        req = self._pending_request(demandeur=self.delegant)
-
-        api = auth(self.suppleant)
-        resp = api.post(
-            f'/api/django/automation/approval-requests/{req.pk}/approve/',
-            {}, format='json')
-        self.assertEqual(resp.status_code, 200, resp.data)
+        req = self._pending_request()
+        services.decide_request(req, decider=suppleant, approve=True)
         req.refresh_from_db()
         self.assertEqual(req.status, ApprovalRequest.Status.APPROVED)
-        self.assertEqual(req.decided_by, self.suppleant)
+        self.assertEqual(req.decided_by, suppleant)
         self.assertEqual(req.decided_on_behalf_of, self.delegant)
+        for demandeur in (self.delegant, suppleant):
+            refusee = self._pending_request(demandeur=demandeur)
+            with self.assertRaises(services.DecisionInterdite):
+                services.decide_request(
+                    refusee, decider=suppleant, approve=True)
+            self.assertEqual(refusee.decisions.count(), 0)
 
     def test_outside_range_nothing_changes(self):
         """Hors plage de délégation, une décision prise par l'ex-suppléant ne

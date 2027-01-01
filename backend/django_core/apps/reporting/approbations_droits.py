@@ -27,6 +27,8 @@ class Droit:
     """Réponse à « ce compte peut-il décider cette demande ? »."""
     peut: bool
     motif: str | None = None
+    #: Le compte absent que le décideur remplace pour CETTE demande.
+    au_nom_de: object = None
 
 
 _OUI = Droit(True)
@@ -44,6 +46,14 @@ class Decideur:
         self.approbateur = a_palier_approbateur(user)
         self.admin = bool(getattr(user, 'is_admin_role', False))
         self._separation_achats = None
+        self._delegants = None
+
+    def delegants(self):
+        """Les comptes absents qu'il remplace en ce moment (H5)."""
+        if self._delegants is None:
+            from apps.automation.selectors import delegants_actifs
+            self._delegants = delegants_actifs(self.user)
+        return self._delegants
 
     def est(self, user_id):
         return user_id is not None and user_id == self.user.pk
@@ -137,25 +147,45 @@ def _droit_palier(demandeur_id, decideur):
     return _OUI
 
 
+def _droit_palier_ou_suppleant(objet, demandeur_id, decideur):
+    """``_droit_palier``, sinon celui d'un absent qu'il remplace (H5)."""
+    from apps.automation.services import delegant_pour
+    from core.workflow import a_palier_approbateur
+
+    droit = _droit_palier(demandeur_id, decideur)
+    if droit.peut:
+        return droit
+    absent = delegant_pour(
+        decideur.user, company_id=objet.company_id, demandeur_id=demandeur_id,
+        peut=a_palier_approbateur, delegants=decideur.delegants())
+    return droit if absent is None else Droit(True, au_nom_de=absent)
+
+
 def _droit_automation(approval, decideur):
-    return _droit_palier(approval.requested_by_id, decideur)
+    return _droit_palier_ou_suppleant(
+        approval, approval.requested_by_id, decideur)
 
 
 def _droit_demande_libre(req, decideur):
     """``automation.services.decide_request`` : le palier (celui du type
     quand il est réservé aux administrateurs), jamais sa propre demande, et
-    une seule décision par personne."""
+    une seule décision par personne ; sinon le droit d'un absent (H5)."""
     from apps.automation import services as automation_services
 
     droit = _droit_palier(req.demandeur_id, decideur)
-    if not droit.peut:
-        return droit
-    obstacle = automation_services.obstacle_demande(req, decideur.user)
-    return _OUI if obstacle is None else Droit(False, str(obstacle))
+    if droit.peut:
+        obstacle = automation_services.obstacle_demande(req, decideur.user)
+        if obstacle is None:
+            return droit
+        droit = Droit(False, str(obstacle))
+    absent = automation_services.delegant_demande(
+        req, decideur.user, delegants=decideur.delegants())
+    return droit if absent is None else Droit(True, au_nom_de=absent)
 
 
 def _droit_workflow(step, decideur):
-    return _droit_palier(step.instance.demandeur_id, decideur)
+    return _droit_palier_ou_suppleant(
+        step.instance, step.instance.demandeur_id, decideur)
 
 
 def _droit_ged(demande, decideur):

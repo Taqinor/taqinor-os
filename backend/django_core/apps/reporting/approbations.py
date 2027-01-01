@@ -176,6 +176,12 @@ _SOURCE_LOADERS = {
     source: partial(_lignes_en_attente, source) for source in _LIGNES}
 
 
+def _au_nom_de(absent):
+    if absent is None:
+        return None
+    return {'id': absent.pk, 'nom': absent.get_full_name() or absent.username}
+
+
 def _lignes_a_decider(user, sources, voit_tout):
     """Ce que ``user`` peut décider ; tout ce qui attend pour le Directeur,
     chaque demande qu'il ne peut pas décider portant son motif."""
@@ -191,7 +197,7 @@ def _lignes_a_decider(user, sources, voit_tout):
             'peut_decider': droit.peut,
             'motif_blocage': droit.motif,
             'ma_demande': decideur.est(getattr(demandeur, 'pk', None)),
-            'au_nom_de': None,
+            'au_nom_de': _au_nom_de(droit.au_nom_de),
             # Seule une demande libre peut être renvoyée à son demandeur.
             'complement_possible': source == 'demande_libre' and droit.peut,
         })
@@ -505,8 +511,11 @@ def _decider_approbation_core(company, user, source, obj_id, decision, motif):
                  if s.id == int(obj_id)), None) if obj_id else None
             if step is None:
                 return 404, {'detail': 'Introuvable.'}
+            droit = approbations_droits.droit_sur(
+                source, step, approbations_droits.Decideur(user))
             core_workflow.decide_step(
-                step, approve=approve, user=user, commentaire=motif)
+                step, approve=approve, user=user, commentaire=motif,
+                on_behalf_of=droit.au_nom_de)
     except (PermissionDenied, PermissionError) as exc:
         # APAR46 — « qui peut décider » est porté par le SERVICE source
         # (palier approbateur + séparation des tâches) : 403, jamais 400.
@@ -600,6 +609,35 @@ def decider_approbation(request):
     return Response(body, status=status_code)
 
 
+MOTIF_LOT_MELANGE = (
+    "Le lot mélange des demandes de natures différentes : choisissez des "
+    "demandes du même type et de la même étape.")
+MOTIF_FORMULAIRE_SEUL = 'Cette étape porte un formulaire : décidez-la seule.'
+
+
+def _approuver_en_masse_suppleant(company, user, steps, motif):
+    """L5 (H5) — le lot d'un suppléant sans palier propre, que
+    ``core.workflow.approuver_en_masse`` refuse en entier : mêmes bornes (une
+    seule nature de demande), chaque étape décidée « au nom de » par le chemin
+    d'une décision seule."""
+    from core.workflow import cohorte_approbation
+
+    melange = len({cohorte_approbation(s) for s in steps}) > 1
+    resultats = []
+    for step in steps:
+        if melange:
+            ok, detail = False, MOTIF_LOT_MELANGE
+        elif step.step_def.formulaire_id:
+            ok, detail = False, MOTIF_FORMULAIRE_SEUL
+        else:
+            code, corps = _decider_approbation_core(
+                company, user, 'workflow', step.id, 'approuver', motif)
+            ok, detail = code == 200, corps['detail']
+        resultats.append({
+            'source': 'workflow', 'id': step.id, 'ok': ok, 'detail': detail})
+    return resultats
+
+
 def _approuver_en_masse_workflow(company, user, workflow_items, motif):
     """WFL16-INBOX — route les items ``source='workflow'`` d'une approbation
     groupée via ``core.workflow.approuver_en_masse`` (NTWFL16, livré) au lieu
@@ -639,6 +677,10 @@ def _approuver_en_masse_workflow(company, user, workflow_items, motif):
 
     if not steps:
         return resultats
+
+    if not core_workflow.a_palier_approbateur(user):
+        return resultats + _approuver_en_masse_suppleant(
+            company, user, steps, motif)
 
     try:
         rapport = core_workflow.approuver_en_masse(

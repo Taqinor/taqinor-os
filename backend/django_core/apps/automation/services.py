@@ -185,6 +185,22 @@ def visible_demandeur_ids_for(user, *, at=None):
     return ids
 
 
+def delegant_pour(suppleant, *, company_id, demandeur_id, peut,
+                  delegants=None):
+    """L5 (H5) — l'absent AU NOM DUQUEL ``suppleant`` peut décider, ou
+    ``None``. ``peut(delegant)`` : la règle de la source, appliquée au délégant
+    (le suppléant n'a jamais plus que lui). Jamais sa propre demande, jamais
+    celle d'une personne qu'il remplace, jamais hors de sa société."""
+    if delegants is None:
+        from .selectors import delegants_actifs
+        delegants = delegants_actifs(suppleant)
+    if not delegants or company_id != suppleant.company_id:
+        return None
+    if demandeur_id in {suppleant.pk, *(d.pk for d in delegants)}:
+        return None
+    return next((d for d in delegants if peut(d)), None)
+
+
 def demande_figee(req):
     """ASEC69 / APFS44 — une demande DÉCIDÉE ou portant déjà une décision
     est figée : ni PATCH de son contenu, ni suppression (409)."""
@@ -220,7 +236,9 @@ def obstacle_demande(req, personne):
     tâches (journalisée) n'y est pas."""
     from core.workflow import MOTIF_PALIER, a_palier_approbateur
 
-    if any(d.decided_by_id == personne.pk for d in req.decisions.all()):
+    # Une personne, une voix : celle donnée par son suppléant compte pour elle.
+    if any(personne.pk in (d.decided_by_id, d.on_behalf_of_id)
+           for d in req.decisions.all()):
         return ApprovalError(MOTIF_DEJA_DECIDE)
     # APFS111 — le palier du TYPE : « admin » n'est décidé que par un admin
     # (superutilisateur compris) ; 403 sans décision ni changement d'état.
@@ -233,11 +251,22 @@ def obstacle_demande(req, personne):
     return None
 
 
+def delegant_demande(req, suppleant, delegants=None):
+    """L5 (H5) — l'absent au nom duquel ``suppleant`` peut décider cette
+    demande libre, ou ``None``. Qui a déjà décidé n'a pas de seconde voix."""
+    if any(d.decided_by_id == suppleant.pk for d in req.decisions.all()):
+        return None
+    return delegant_pour(
+        suppleant, company_id=req.company_id, demandeur_id=req.demandeur_id,
+        peut=lambda personne: obstacle_demande(req, personne) is None,
+        delegants=delegants)
+
+
 def decide_request(req, *, decider, approve, note=''):
     """Enregistre UNE décision d'approbateur (ZCTR7 : ``ApprovalDecision``),
-    en posant automatiquement la mention « au nom de » (XKB3) si ``decider``
-    agit comme suppléant actif du demandeur au moment de la décision. Hors
-    plage de délégation, rien ne change (comportement XKB2 identique).
+    en posant automatiquement la mention « au nom de » (XKB3, L5/H5) quand
+    ``decider`` ne peut pas décider lui-même mais remplace en ce moment un
+    approbateur absent qui le pourrait (:func:`delegant_demande`).
 
     ZCTR7 — la demande ne passe APPROVED qu'après ``min_approbations``
     décisions FAVORABLES d'approbateurs DISTINCTS (rétrocompat : min=1 = un
@@ -262,15 +291,10 @@ def decide_request(req, *, decider, approve, note=''):
     _refuser_sa_propre_demande(
         req.demandeur, decider, req.company, f'approval_request#{req.pk}')
     obstacle = obstacle_demande(req, decider)
-    if obstacle is not None:
+    on_behalf_of = (
+        None if obstacle is None else delegant_demande(req, decider))
+    if obstacle is not None and on_behalf_of is None:
         raise obstacle
-
-    on_behalf_of = None
-    demandeur = req.demandeur
-    if demandeur is not None and decider.pk != demandeur.pk:
-        deleg = active_delegation_for(demandeur)
-        if deleg is not None and deleg.suppleant_id == decider.pk:
-            on_behalf_of = demandeur
 
     ApprovalDecision.objects.create(
         request=req, decided_by=decider,
@@ -467,16 +491,23 @@ def verifier_decideur_approval(approval, user):
     """APAR46 — « qui peut décider » une ``AutomationApproval`` : palier
     Responsable/Admin ET séparation des tâches (le demandeur ne décide pas sa
     propre demande ; override admin audité, YEVNT11). ``user=None`` = décision
-    système (jamais refusée)."""
+    système (jamais refusée). L5 (H5) — rend l'approbateur absent AU NOM DUQUEL
+    ``user`` décide, ``None`` quand il décide pour lui-même."""
     from core.workflow import MOTIF_PALIER, a_palier_approbateur
 
     if user is None:
-        return
+        return None
     if not a_palier_approbateur(user):
-        raise DecisionInterdite(MOTIF_PALIER)
+        delegant = delegant_pour(
+            user, company_id=approval.company_id,
+            demandeur_id=approval.requested_by_id, peut=a_palier_approbateur)
+        if delegant is None:
+            raise DecisionInterdite(MOTIF_PALIER)
+        return delegant
     _refuser_sa_propre_demande(
         approval.requested_by, user, approval.company,
         f'approval#{approval.pk}')
+    return None
 
 
 def decider_approval(approval, *, approve, user):
@@ -498,7 +529,7 @@ def decider_approval(approval, *, approve, user):
         raise DecisionError('Décision déjà prise.')
     # APAR46 — « qui peut décider » AVANT la transaction : la ligne d'audit
     # SOD (refus ou override) ne doit pas être annulée avec elle.
-    verifier_decideur_approval(approval, user)
+    on_behalf_of = verifier_decideur_approval(approval, user)
     # APAR17 — la décision est VERROUILLÉE : la ligne est relue PENDING sous
     # ``select_for_update`` dans une transaction. Deux décisions concurrentes
     # (approuver + refuser lues avant la première) ne donnent plus qu'UNE
@@ -516,6 +547,11 @@ def decider_approval(approval, *, approve, user):
         verrou.decided_by = user
         verrou.decided_at = timezone.now()
         verrou.save(update_fields=['status', 'decided_by', 'decided_at'])
+        if on_behalf_of is not None:
+            from core import audit_registry
+            audit_registry.record(
+                'status', instance=verrou, user=user, company=verrou.company,
+                detail=f'Décidé par {user} au nom de {on_behalf_of}')
         if approve:
             # L'action différée part APRÈS le commit de la décision.
             transaction.on_commit(

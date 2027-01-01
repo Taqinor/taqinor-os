@@ -1,5 +1,6 @@
 """XKB1 — boîte d'approbations centralisée cross-app (tests + anti-fuite)."""
 import datetime
+from collections import Counter
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -11,13 +12,15 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.automation.models import (
-    ApprovalRequest, ApprovalRequestType, AutomationApproval)
+    ApprovalDelegation, ApprovalRequest, ApprovalRequestType,
+    AutomationApproval)
 from apps.ged.models import Cabinet, Document, Folder
 from apps.installations.models import Installation
 from apps.installations.models_demande_achat import DemandeAchat, DemandeAchatLigne
 from apps.reporting.models import ApprobationSlaConfig
 from authentication.models import Company
-from core.models import WorkflowDefinition, WorkflowStepDefinition
+from core.models import (
+    WorkflowDefinition, WorkflowStepDefinition, WorkflowStepInstance)
 from core import workflow as core_workflow
 
 User = get_user_model()
@@ -1139,6 +1142,189 @@ class TestDroitEgalDecision(ApprobationsBase):
     def test_vue_inconnue_refusee(self):
         resp = self.resp_api.get(self._url() + '?vue=autre')
         self.assertEqual(resp.status_code, 400)
+
+    def _deleguer(self, delegant, suppleant, debut=-1, fin=1, societe=None):
+        maintenant = timezone.now()
+        return ApprovalDelegation.objects.create(
+            company=societe or self.company, delegant=delegant,
+            suppleant=suppleant,
+            date_debut=maintenant + datetime.timedelta(days=debut),
+            date_fin=maintenant + datetime.timedelta(days=fin))
+
+    def _confiees(self, compte):
+        """Ce que la file confie à ``compte`` au nom d'un absent."""
+        return [it for it in self._api(compte).get(self._url()).data['items']
+                if it['au_nom_de']]
+
+    def test_suppleant_de_chaque_role(self):
+        suppleant = self.comptes['Commercial']
+        for demandeur in (self.tiers, suppleant, None):
+            self._demandes(demandeur, self.tiers)
+        for nom, delegant in self.comptes.items():
+            if delegant == suppleant:
+                continue
+            with self.subTest(delegant=nom), transaction.atomic():
+                self._demandes(delegant, self.tiers)
+                self._deleguer(delegant, suppleant)
+                self._file_egale_decision(suppleant)
+                confiees = self._confiees(suppleant)
+                # Deux demandes étrangères (tiers, système) par source.
+                attendu = {'automation': 2, 'workflow': 2, 'demande_libre': (
+                    4 if delegant.is_admin_role else 2)}
+                if delegant.menu_tier not in ('admin', 'responsable'):
+                    attendu = {}
+                self.assertEqual(
+                    Counter(it['source'] for it in confiees), attendu)
+                for it in confiees:
+                    self.assertEqual(it['au_nom_de'], {
+                        'id': delegant.pk, 'nom': delegant.username})
+                    self.assertFalse(it['ma_demande'])
+                    self.assertNotEqual(it['demandeur'], delegant.username)
+                transaction.set_rollback(True)
+
+    def test_suppleant_seulement_pendant_la_periode_et_dans_la_societe(self):
+        suppleant = self.comptes['Commercial']
+        absent = self.comptes['Responsable']
+        self._demandes(self.tiers, self.tiers)
+        ailleurs = User.objects.create_user(
+            username='l5_ailleurs', password='x', company=self.other_company,
+            role_legacy='admin')
+        for nom, delegation in {
+                'terminée': {'debut': -9, 'fin': -1},
+                'à venir': {'debut': 1, 'fin': 9},
+                'ligne d’une autre société': {'societe': self.other_company},
+                'délégant d’une autre société': {'delegant': ailleurs},
+                }.items():
+            with self.subTest(nom), transaction.atomic():
+                self._deleguer(**{
+                    'delegant': absent, 'suppleant': suppleant, **delegation})
+                self.assertEqual(self._confiees(suppleant), [])
+                self._file_egale_decision(suppleant)
+                transaction.set_rollback(True)
+        self._deleguer(absent, suppleant)
+        self.assertTrue(self._confiees(suppleant))
+        absent.is_active = False
+        absent.save()
+        self.assertEqual(self._confiees(suppleant), [])
+        self._file_egale_decision(suppleant)
+
+    def test_delegation_ne_se_transmet_pas(self):
+        self._demandes(self.tiers, self.tiers)
+        relais, dernier = self.comptes['Commercial'], self.comptes['Technicien']
+        self._deleguer(self.comptes['Responsable'], relais)
+        self._deleguer(relais, dernier)
+        self.assertTrue(self._confiees(relais))
+        self.assertEqual(self._confiees(dernier), [])
+
+    def test_decision_notee_au_nom_de(self):
+        from apps.audit.models import AuditLog
+        suppleant = self.comptes['Commercial']
+        absent = self.comptes['Directeur']
+        self._demandes(self.tiers, self.tiers)
+        self._deleguer(absent, suppleant)
+        for it in self._confiees(suppleant):
+            resp = self._api(suppleant).post(self._url() + 'decider/', {
+                'source': it['source'], 'id': it['id'],
+                'decision': 'approuver'}, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        for req in ApprovalRequest.objects.all():
+            self.assertEqual((req.status, req.decided_by,
+                              req.decided_on_behalf_of),
+                             ('approved', suppleant, absent))
+        etape = WorkflowStepInstance.objects.get()
+        mention = f'{suppleant} au nom de {absent}'
+        self.assertIn(mention, etape.commentaire)
+        approval = AutomationApproval.objects.get()
+        self.assertEqual(approval.decided_by, suppleant)
+        ligne = AuditLog.objects.get(
+            detail__contains=mention, object_id=str(approval.pk))
+        self.assertEqual((ligne.user, ligne.company),
+                         (suppleant, self.company))
+
+    def test_une_seule_voix_par_personne(self):
+        suppleant = self.comptes['Commercial']
+        absent = self.comptes['Responsable']
+        self._deleguer(absent, suppleant)
+        self._demandes(self.tiers, self.tiers)
+        ApprovalRequestType.objects.update(min_approbations=2)
+        req = ApprovalRequest.objects.get(
+            request_type__palier_approbateur='responsable')
+
+        def decider(compte):
+            return self._api(compte).post(self._url() + 'decider/', {
+                'source': 'demande_libre', 'id': req.pk,
+                'decision': 'approuver'}, format='json').status_code
+        self.assertEqual(decider(suppleant), 200)
+        self.assertNotEqual(decider(suppleant), 200)
+        # La voix de l'absent a servi : ni lui ni un autre suppléant.
+        self.assertEqual(decider(absent), 400)
+        self._deleguer(absent, self.comptes['Technicien'])
+        self.assertNotEqual(decider(self.comptes['Technicien']), 200)
+        req.refresh_from_db()
+        self.assertEqual(req.status, 'pending')
+        self.assertEqual(decider(self.comptes['Directeur']), 200)
+
+    def test_suppleant_en_lot(self):
+        suppleant = self.comptes['Commercial']
+        absent = self.comptes['Responsable']
+        self._deleguer(absent, suppleant)
+        for demandeur in (self.tiers, self.tiers, suppleant, absent):
+            self._demandes(demandeur, self.tiers)
+        confiees = {(it['source'], it['id'])
+                    for it in self._confiees(suppleant)}
+        from apps.reporting import approbations
+        items = [{'source': source, 'id': it['id']}
+                 for source in ('automation', 'demande_libre', 'workflow')
+                 for it in approbations._SOURCE_LOADERS[source](self.company)]
+        resp = self._api(suppleant).post(
+            self._url() + 'decider-en-masse/',
+            {'items': items, 'decision': 'approuver'}, format='json')
+        self.assertEqual(
+            {(r['source'], r['id']) for r in resp.data['resultats']
+             if r['ok']}, confiees)
+        self.assertEqual(len(resp.data['resultats']), len(items))
+        self.assertEqual(WorkflowStepInstance.objects.filter(
+            commentaire__contains=f'au nom de {absent}').count(), 2)
+
+    def test_lot_du_suppleant_garde_ses_bornes(self):
+        """Comme pour un responsable : jamais deux natures dans un même geste,
+        jamais une étape à formulaire décidée sans la lire."""
+        from core.models import FormulaireDefinition
+        suppleant = self.comptes['Commercial']
+        self._deleguer(self.comptes['Responsable'], suppleant)
+        for cible in (self.company, self.dossier):
+            core_workflow.demarrer_workflow(
+                self.circuit, cible, self.company, user=self.tiers)
+
+        def lot():
+            return self._api(suppleant).post(
+                self._url() + 'decider-en-masse/', {
+                    'items': [{'source': 'workflow', 'id': s.pk} for s in
+                              WorkflowStepInstance.objects.order_by('pk')],
+                    'decision': 'approuver'}, format='json').data['resultats']
+        self.assertEqual([r['ok'] for r in lot()], [False, False])
+        WorkflowStepInstance.objects.order_by('pk').last().delete()
+        formulaire = FormulaireDefinition.objects.create(
+            company=self.company, nom='L5', schema=[])
+        WorkflowStepDefinition.objects.update(formulaire=formulaire)
+        (refus,) = lot()
+        self.assertFalse(refus['ok'])
+        self.assertIn('seule', refus['detail'])
+
+    def test_suppleant_en_nombre_constant_de_requetes(self):
+        from apps.reporting.approbations_droits import compter_a_decider
+        self._deleguer(self.comptes['Responsable'], self.comptes['Commercial'])
+
+        def mesurer():
+            compte = User.objects.get(pk=self.comptes['Commercial'].pk)
+            with CaptureQueriesContext(connection) as requetes:
+                nombre = compter_a_decider(compte)
+            return nombre, len(requetes)
+        self._demandes(self.tiers, self.tiers)
+        nombre, requetes = mesurer()
+        for _ in range(4):
+            self._demandes(self.tiers, self.tiers)
+        self.assertEqual(mesurer(), (nombre * 5, requetes))
 
 
 class TestDemandesLibres(ApprobationsBase):
