@@ -144,6 +144,7 @@ function renderPage(route = '/chantiers', auth, coque = null, sonde = null) {
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.useRealTimers()
   try { localStorage.clear() } catch { /* indisponible */ }
 })
 
@@ -723,6 +724,9 @@ describe('InstallationsPage (CHT28)', () => {
 
   // ACHT1400 — « Liste » ouvre la liste de la maquette ; l'ancien écran est « Tableau ».
   it('« Liste » : une ligne par chantier en ordre d’étape, sans Exporter Excel ; « Tableau » garde tout l’ancien écran', async () => {
+    // Horloge figée à la date que les données supposent : l'écran écrit l'année
+    // (ou le mois) dès que la date n'est plus dans l'année (le mois) en cours.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-15T10:00:00Z') })
     mocks.getInstallations.mockResolvedValue({ data: { count: 2, results: [
       { id: 61, reference: 'CH-L-061', client_nom: 'Posé Bis', statut: 'installe', date_pose: null, equipe_nom: null },
       { id: 62, reference: 'CH-L-062', client_nom: 'Signé Un', statut: 'signe', ville: 'Ville Essai', type_libelle: 'Commerce',

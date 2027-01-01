@@ -26,7 +26,10 @@ from .fiche_funnel import (
     _resolve_owner,
     appliquer_stage_lead,
     desaccepter_devis_du_lead,
+    _refus_parcage,
     parquer_lead,
+    refus_lead_jamais_contacte,
+    refus_mise_au_froid,
 )
 from .cadence_reponses import reattribuer_lead
 from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
@@ -99,6 +102,36 @@ def archiver_lead(lead, user, *, note=None):
                 lead, ', '.join(ref for ref, _ in retenus)), user=user)
     annuler_rendez_vous_sur_arret(lead, user, cause='le lead est archivé')
     return lead
+
+
+def habiller_refus_du_froid(company, params, resultat):
+    """L5F-308 — met en forme, APRÈS ``apply_bulk_action`` (corps figé), les
+    fiches qu'un lot « mettre au Froid » a sautées parce que le moteur a
+    refusé : la phrase d'une fiche seule à la place du mot du moteur, et le
+    champ en cause (``champ``), pour que l'écran l'affiche sous la raison.
+    Une fiche est reconnue quand son motif EST celui que le moteur rend pour
+    elle (``_refus_parcage``), jamais par un texte recopié ici.
+
+    Renvoie les erreurs PAR CHAMP : les fiches jamais contactées, avec leur
+    nombre ; ``{}`` sans refus de ce genre."""
+    raison = params.get('parc_raison')
+    sautes = resultat.get('skipped') or []
+    if (params.get('action') != 'set_stage' or not sautes
+            or params.get('stage') != stages.COLD):
+        return {}
+    leads = Lead.objects.filter(
+        company=company, id__in=[s['id'] for s in sautes]).in_bulk()
+    jamais = 0
+    for saute in sautes:
+        lead = leads.get(saute['id'])
+        if lead is None or saute['reason'] != _refus_parcage(lead, raison, True):
+            continue
+        saute['reason'] = refus_mise_au_froid(lead, raison) or saute['reason']
+        saute['champ'] = 'parc_raison'
+        jamais += saute['reason'] == refus_lead_jamais_contacte()
+    if not jamais:
+        return {}
+    return {'parc_raison': [refus_lead_jamais_contacte(jamais)]}
 
 
 def _sauter_archivage(skip, skipped, lead, detail):

@@ -620,7 +620,7 @@ etape('PF4.4-ADRG20', ['ADRG20'], async ({ page, suivi, testInfo }) => {
     await expect(barre.getByRole('button', { name: 'Archiver', exact: true }), `${nomRole} : Archiver`).toHaveCount(ecrit ? 1 : 0)
     await expect(barre.getByRole('button', { name: /Exporter Excel/ }), `${nomRole} : Exporter Excel (masse)`).toHaveCount(ecrit ? 1 : 0)
     // En-tête ⋯ : « Exporter » sous crm_export.
-    await s.p.getByRole('button', { name: 'Autres actions de la liste', exact: true }).click()
+    await s.p.getByRole('button', { name: /^Autres actions de la liste/ }).click()
     const entete = await entreesMenu(s.p)
     expect(entete.some((x) => /^Exporter/.test(x.trim())), `${nomRole} : Exporter (en-tête) ${J(entete)}`).toBe(ecrit)
     // Persistance : aucun lead réaffecté (owner relu = le compte).

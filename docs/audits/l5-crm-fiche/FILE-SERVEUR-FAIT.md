@@ -23,3 +23,7 @@ n'est posée pour lui. À retirer quand ces trois fichiers auront réorienté le
 ## Lot S24 : retrait de `TerritoireCommercial`
 
 - [x] L5F-075 — Exception C20 : BASELINE_GROSSIT `scripts/exceptions_permanentes.yml` car : la migration `crm/0168_retire_territoirecommercial.py` ne contient que le retrait d'un modèle sans lecteur, approuvé par le fondateur le 27/12/2026 ; la garde des migrations destructives n'a pas d'autre issue qu'une entrée nominative.
+
+## Lot « finir la liste des leads » (31/12/2026)
+
+- [x] L5F-301 — les libellés des raisons de mise au Froid, serveur et écran, sont comparés en CI par `scripts/check_raisons_froid.py` : aucune garde de la même famille ne lit à la fois `apps/crm/models.py` et `frontend/src/features/crm/raisonsFroid.js`. Nouveau fichier car : `scripts/tests/test_check_raisons_froid.py` prouve que la garde rougit sur un libellé modifié d'un seul côté, et aucun module de test existant ne porte sur ce script neuf.

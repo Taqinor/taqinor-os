@@ -7,7 +7,8 @@ import reducer, {
 } from './crmSlice'
 import crmApi from '../../../api/crmApi'
 import { dedupeInFlight } from '../../../lib/thunkHelpers'
-import { NEW_STAGE, CONTACTED_STAGE } from '../stages'
+import { NEW_STAGE, CONTACTED_STAGE, COLD_STAGE, EMPTY_FILTERS, sortLeads } from '../stages'
+import { filtrerLeads } from '../../../pages/crm/leads/vuesLeads'
 import { reponseContrat } from '../../../test/fixtures/contractSamples'
 
 /* ALEA21 — `crmSlice` fusionne les pages de `fetchLeads` sans écraser un lead
@@ -704,5 +705,96 @@ describe('relecture d’un lead dépassée par un changement plus récent', () =
     reponses[0].refuser(404)
     await fin
     expect(store.getState().crm.leads.map((l) => l.id)).toEqual([2])
+  })
+})
+
+describe('L5F-311 — la lecture complète sous « la plus urgente d’abord »', () => {
+  const fiche = (id, cree, plus = {}) => ({ ...lead(id), date_creation: cree, ...plus })
+  // L'ordre du serveur par défaut : ['-date_creation', 'id'] (ex æquo et microsecondes compris).
+  const PAR_DEFAUT = [
+    fiche(6, '2026-03-01T10:00:00.000500Z'),
+    fiche(2, '2026-03-01T10:00:00Z'),
+    fiche(5, '2026-03-01T10:00:00Z'),
+    fiche(1, '2026-02-01T10:00:00Z', { relance_date: '2020-01-01' }),
+    fiche(3, '2026-02-01T10:00:00Z', { relance_date: '2020-01-01' }),
+    fiche(4, '2026-01-01T10:00:00Z', { stage: COLD_STAGE }),
+  ]
+  const EN_URGENCE = [3, 1, 5, 6, 2, 4].map((id) => PAR_DEFAUT.find((l) => l.id === id))
+  const page = (liste, p) => ({ data: {
+    results: liste.slice((p - 1) * 2, p * 2), count: 6, next: p < 3 ? 'suite' : null,
+  } })
+  const servir = (urgence = EN_URGENCE) => crmApi.getLeads.mockImplementation(
+    async ({ page: p, ordering }) => page(ordering === 'urgence' ? urgence : PAR_DEFAUT, p))
+  const ids = (liste) => liste.map((l) => l.id)
+  const demandes = () => crmApi.getLeads.mock.calls.map(([p]) => [p.page, p.ordering ?? null])
+  const lire = async (urgent) => {
+    const store = configureStore({ reducer: { crm: reducer } })
+    store.dispatch({ type: 'crm/leadsUrgenceDAbord', payload: urgent })
+    await store.dispatch(fetchLeads())
+    return store
+  }
+  const affichages = (leads) => [
+    ids(sortLeads(leads, 'recent')), ids(sortLeads(leads, 'score')),
+    ids(filtrerLeads(leads, { ...EMPTY_FILTERS, tri: 'urgence' }, {})),
+  ]
+
+  beforeEach(() => { crmApi.getLeads.mockReset() })
+
+  it('mêmes fiches dans les deux ordres : même magasin, même affichage, même nombre d’appels', async () => {
+    servir()
+    const parDefaut = (await lire(false)).getState().crm.leads
+    expect(demandes()).toEqual([[1, null], [2, null], [3, null]])
+    crmApi.getLeads.mockClear()
+    const urgent = (await lire(true)).getState().crm.leads
+    expect(demandes()).toEqual([[1, 'urgence'], [2, 'urgence'], [3, 'urgence']])
+    expect(ids(parDefaut)).toEqual([6, 2, 5, 1, 3, 4])
+    expect(ids(urgent)).toEqual(ids(parDefaut))
+    expect(affichages(urgent)).toEqual(affichages(parDefaut))
+  })
+
+  it('une fiche reçue deux fois (l’ordre a bougé pendant la lecture) : relue dans l’ordre par défaut', async () => {
+    servir([3, 1, 1, 6, 2, 4].map((id) => PAR_DEFAUT.find((l) => l.id === id)))
+    const store = await lire(true)
+    expect(ids(store.getState().crm.leads)).toEqual([6, 2, 5, 1, 3, 4])
+    expect(demandes().slice(3)).toEqual([[1, null], [2, null], [3, null]])
+  })
+
+  it('une page en échec : la liste partielle repasse dans l’ordre par défaut', async () => {
+    crmApi.getLeads.mockImplementation(async ({ page: p }) => {
+      if (p > 1) throw Object.assign(new Error('panne'), { response: { status: 500, data: {} } })
+      return page(EN_URGENCE, p)
+    })
+    const store = await lire(true)
+    expect(ids(store.getState().crm.leads)).toEqual([1, 3])
+  })
+})
+
+describe('« Dernier contact » d’une ligne relue seule', () => {
+  const relue = async (connu, champs) => {
+    const { default: reducer, leadRelu } = await import('./crmSlice')
+    const avant = { ...reducer(undefined, { type: '@@init' }), leads: [{ id: 1, dernier_contact_le: connu }], leadsParams: '{}' }
+    return reducer(avant, leadRelu({ id: 1, stage: 'X', ...champs })).leads[0].dernier_contact_le
+  }
+  const ligne = (kind, created_at, outcome = '') => ({ kind, created_at, outcome })
+
+  it('la réponse ne le porte pas : la valeur connue reste', async () => {
+    expect(await relue(null, {})).toBeNull()
+    expect(await relue('2026-12-01T10:00:00Z', {})).toBe('2026-12-01T10:00:00Z')
+    expect(await relue(undefined, {})).toBeUndefined()
+  })
+
+  it('un contact réel vient d’être noté : « Jamais » ne reste pas écrit', async () => {
+    const appel = ligne('appel', '2026-12-30T10:00:00Z', 'joint')
+    expect(await relue(null, { chatter_recent: [ligne('note', '2026-12-31T10:00:00Z'), appel] })).toBe(appel.created_at)
+  })
+
+  it('ni une note ni un appel non joint ne comptent', async () => {
+    expect(await relue(null, {
+      chatter_recent: [ligne('note', '2026-12-31T10:00:00Z'), ligne('appel', '2026-12-30T10:00:00Z', 'non_joint')],
+    })).toBeNull()
+  })
+
+  it('la réponse le porte : elle fait foi', async () => {
+    expect(await relue('2026-12-01T10:00:00Z', { dernier_contact_le: null })).toBeNull()
   })
 })

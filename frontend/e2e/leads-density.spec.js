@@ -75,8 +75,21 @@ const CARTE_MAX = 160
 const CHROME_MAQUETTE = 261
 // En-tête de l'ERP gardé autour de la maquette (décision du 28/12) : 52 px de
 // hauteur minimale + 1 px de filet (`.header`, styles/deploy/02-coquille.css).
+// Seuil = maquette + 53 : en-tête de l'ERP gardé, décision du 28/12 ; cahier
+// L5F-167/171/178 amendé le 31/12.
 const ENTETE_ERP = 53
 const CARTES_MIN_1440 = 3
+// L5F-304 — LA CARTE AU DOIGT. La maquette ne dessine pas « Par étape » au
+// téléphone (ses écrans : « Fiche, téléphone » et « Liste, téléphone ») et le
+// téléphone s'ouvre sur la liste (décision de Reda du 31/12/2026, L5F-307). Le
+// plafond se déduit donc de la carte de la maquette au bureau : mêmes trois
+// lignes, la deuxième (`.l2`, 16 px mesurés dans maquette.html) portée à la
+// cible de 44 px des boutons du téléphone de la maquette (`.b44`, 44 × 44 ;
+// L5F-181). Mesuré le 31/12 sur pile d'essai : 138 px à 390 × 844 (carte à un
+// rang de nom : 108 − 16 + 44 = 136 dans la maquette), 160 px à 1024 × 768.
+const LIGNE2_MAQUETTE = 16
+const CIBLE_DOIGT = 44
+const CARTE_DOIGT_MAX = CARTE_MAX - LIGNE2_MAQUETTE + CIBLE_DOIGT
 const CARTES_MIN_1280 = 2
 // Liste compacte : une ligne à un rang fait 34 px (styles/lead/24-liste.css,
 // `[data-density='compact']`), la ligne à deux rangs d'un rappel dépassé 46 px
@@ -135,6 +148,13 @@ async function ouvrirLeads(page, vue) {
 async function mesurerKanban(page) {
   const board = page.locator('.kb-board')
   await expect(board).toBeVisible()
+  // Tant que la liste se complète, la mention « Lecture des leads en cours : la
+  // liste se complète… » occupe 27 px au-dessus des colonnes et leurs têtes
+  // n'ont pas encore leur ligne « N en retard » : mesurée à cet instant, la
+  // première carte est 5 px plus bas (272 au lieu de 267 px, relevé le 31/12
+  // sur pile d'essai avec 307 leads). On mesure l'écran au repos, liste lue.
+  await expect(board.locator('article.kb-card').first()).toBeVisible()
+  await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
   // On vise la colonne qui porte le plus de cartes — c'est elle qui incarne la
   // promesse « je vois mon pipeline d'un regard ».
   const geo = await board.evaluate((b) => {
@@ -173,6 +193,68 @@ async function mesurerKanban(page) {
     // Combien de slots entiers tiennent (le dernier n'a pas de gouttière après).
     capacite: Math.floor((geo.dispo + geo.gap) / slot),
   }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PENDANT LA LECTURE — la mention ne recouvre rien, la liste ne bouge pas
+// ═══════════════════════════════════════════════════════════════════════════
+
+for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['téléphone', { width: 390, height: 844 }]]) {
+  test.describe(`lecture en cours — ${nom}`, () => {
+    test.use({ viewport })
+    for (const vue of ['kanban', 'liste']) {
+      test(`${vue} : mention lisible, rien de recouvert, rien ne bouge à la fin`, async ({ page }) => {
+        // La base e2e tient sur une page : on en annonce une deuxième, retenue.
+        let finir
+        const fin = new Promise((ok) => { finir = ok })
+        await page.route(/\/crm\/leads\/\?/, async (route) => {
+          const n = Number(new URL(route.request().url()).searchParams.get('page') ?? 1)
+          if (n > 1) await fin
+          const reponse = await route.fetch()
+          if (!reponse.ok()) { // la page annoncée en trop
+            await route.fulfill({ json: { count: 0, next: null, previous: null, results: [] } })
+            return
+          }
+          const corps = await reponse.json()
+          if (n === 1 && !corps.next) { corps.count += 1; corps.next = 'page=2' }
+          await route.fulfill({ response: reponse, json: corps })
+        })
+        // « Fiches masquées · Tout montrer » arrive avec ce nombre, à part.
+        const compteurs = page.waitForResponse((r) => r.url().includes('/crm/leads/compteurs/'))
+        await ouvrirLeads(page, vue)
+        const mention = page.getByText('Lecture des leads en cours')
+        await expect(mention).toBeVisible()
+        const premier = page.locator('article.kb-card, .lv-lead-name').first()
+        await expect(premier).toBeVisible()
+        await (await compteurs).finished()
+        if (await page.locator('.lp-masquees').count()) await expect(page.locator('.lp-masquees')).toBeVisible()
+        const recouverts = await page.locator('.lp-lecture').evaluate((m) => {
+          const r = m.getBoundingClientRect()
+          const cibles = '.lp-page :is(button, a, input, [role="button"], [role="checkbox"], h1, h2, h3, .kb-col-title, .lv-etat, .kb-card)'
+          return [...document.querySelectorAll(cibles)].filter((e) => {
+            const c = e.getBoundingClientRect()
+            return c.width && c.height && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top
+          }).map((e) => e.textContent.slice(0, 40) || e.className)
+        })
+        expect(recouverts, 'la mention ne recouvre aucun bouton ni titre').toEqual([])
+        // Chaque image, et 120 de plus après la fin : aucun saut, même bref.
+        await premier.evaluate((el) => {
+          window.__hauts = new Set()
+          window.__apres = 0
+          const suivre = () => {
+            window.__hauts.add(Math.round(el.getBoundingClientRect().top))
+            if (!document.querySelector('.lp-lecture')) window.__apres += 1
+            requestAnimationFrame(suivre)
+          }
+          suivre()
+        })
+        finir()
+        await expect(mention).toHaveCount(0, { timeout: 45_000 })
+        await page.waitForFunction(() => window.__apres >= 120)
+        expect(await page.evaluate(() => [...window.__hauts]), 'hauteurs du premier lead').toHaveLength(1)
+      })
+    }
+  })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -367,6 +449,143 @@ test.describe('APX8 — plancher CI 1280×720', () => {
   })
 })
 
+// L5F-181 — cible quotidienne au doigt (maquette `.b44`, 44 × 44).
+const FRAPPE_MIN = 44
+const CIBLES = 'a[href], button, [role="button"], [role="checkbox"], input, select, '
+  + '[role="tab"], [role="radio"], [role="menuitem"]'
+
+/**
+ * Compte, dans la page des leads (`.lp-page`, jamais la coque de l'ERP), les
+ * cibles visibles qui ne possèdent aucun carré de 44 × 44 px : chaque point du
+ * carré, sondé par `elementFromPoint`, doit répondre à la cible elle-même (sa
+ * boîte, son `::before`/`::after` ou son `label`). Une zone rognée ou prise
+ * par une voisine ne compte donc pas. Vérifie aussi que la boîte visible
+ * répond à sa propre cible (aucune frappe volée).
+ */
+async function compterCibles(page, portee = '.lp-page') {
+  return page.locator(portee).evaluate((racine, { sel, mini }) => {
+    const decrire = (el) => {
+      const classes = [...el.classList].slice(0, 3).join('.')
+      const texte = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('placeholder') || '')
+        .trim().replace(/\s+/g, ' ').slice(0, 40)
+      return `${el.tagName.toLowerCase()}${classes ? `.${classes}` : ''} « ${texte} »`
+    }
+    const visible = (el) => {
+      const r = el.getBoundingClientRect()
+      const cs = getComputedStyle(el)
+      return r.width > 1 && r.height > 1 && cs.pointerEvents !== 'none'
+        && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    }
+    // WCAG 2.5.8 : un lien pris dans une phrase est exempté.
+    const dansUnePhrase = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline'
+      && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 2)
+    const demi = mini / 2 - 1 // 1 px de jeu : bord posé sur un demi-pixel
+    // Croix + coins rentrés : un bouton aux coins ronds reste une cible de 44 px.
+    const coin = demi * 0.7
+    const points = [[0, 0], [-demi, 0], [demi, 0], [0, -demi], [0, demi],
+      [-coin, -coin], [coin, -coin], [-coin, coin], [coin, coin]]
+    const repond = (el, x, y) => {
+      const touche = document.elementFromPoint(x, y)
+      return Boolean(touche) && (el.closest('label') || el).contains(touche)
+    }
+    // Borne haute sans sonder : boîte, pseudo-éléments absolus et label.
+    const zone = (el) => {
+      let l = 0
+      let h = 0
+      for (const n of [el, el.closest('label')]) {
+        if (!n) continue
+        const r = n.getBoundingClientRect()
+        l = Math.max(l, r.width)
+        h = Math.max(h, r.height)
+        for (const p of ['::before', '::after']) {
+          const cs = getComputedStyle(n, p)
+          if (cs.content === 'none' || cs.position !== 'absolute') continue
+          l = Math.max(l, parseFloat(cs.width) || 0)
+          h = Math.max(h, parseFloat(cs.height) || 0)
+        }
+      }
+      return { l, h }
+    }
+    // Centres essayés : le milieu d'abord, puis les bords (zone décalée).
+    const ecarts = [0, -8, 8, -16, 16, -21, 21, -4, 4, -12, 12]
+    const aUnCarre = (el, r) => {
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      // ± 8 : zone de 44 px calée sur le bord de la carte (case de « Par étape »,
+      // L5F-181) — son centre n'est ni celui de la case ni à 16 px. Le seuil de
+      // 44 px ne change pas : seuls des centres de plus sont essayés.
+      const xs = [cx, r.left + demi, r.right - demi, cx - 16, cx + 16, cx - 8, cx + 8]
+      return ecarts.some((dy) => xs.some((x) =>
+        points.every(([i, j]) => repond(el, x + i, cy + dy + j))))
+    }
+    // La liste répète les mêmes rangées : 12 cibles de chaque sorte suffisent
+    // (chaque sondage coûte une passe de mise en page).
+    const vues = new Map()
+    const cibles = [...racine.querySelectorAll(sel)].filter(visible).filter((el) => {
+      const sorte = `${el.tagName}.${el.className}.${el.getAttribute('type')}.${el.parentElement.className}`
+      vues.set(sorte, (vues.get(sorte) || 0) + 1)
+      return vues.get(sorte) <= 12
+    })
+    const petites = []
+    const exemptes = []
+    const volees = []
+    for (const el of cibles) {
+      if (dansUnePhrase(el)) { exemptes.push(decrire(el)); continue }
+      el.scrollIntoView({ block: 'center', inline: 'center' })
+      const r = el.getBoundingClientRect()
+      const z = zone(el)
+      if (z.l < mini - 0.5 || z.h < mini - 0.5 || !aUnCarre(el, r)) petites.push(`${decrire(el)} ${Math.round(r.width)}×${Math.round(r.height)}`)
+      const cx = r.left + r.width / 2
+      const cy = r.top + r.height / 2
+      for (const [x, y] of [[cx, cy], [r.left + r.width * 0.15, cy], [r.left + r.width * 0.85, cy],
+        [cx, r.top + r.height * 0.15], [cx, r.top + r.height * 0.85]]) {
+        const autre = document.elementFromPoint(x, y)?.closest(sel)
+        if (autre && autre !== el && !el.contains(autre) && !autre.contains(el)) {
+          volees.push(`${decrire(el)} ← ${decrire(autre)}`)
+          break
+        }
+      }
+    }
+    return { total: cibles.length, petites, exemptes, volees }
+  }, { sel: CIBLES, mini: FRAPPE_MIN })
+}
+
+/**
+ * Lignes et cartes recouvertes par la barre de sélection : leur part VISIBLE
+ * (rognée par les conteneurs qui défilent) ne doit pas la croiser.
+ */
+async function recouvrements(page) {
+  return page.evaluate(() => {
+    const barre = document.querySelector('.lp-selection').getBoundingClientRect()
+    return [...document.querySelectorAll('.lp-page :is(tr.lv-row, tr.lv-titre, article.kb-card)')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        let { top, bottom, left, right } = r
+        for (let p = el.parentElement; p; p = p.parentElement) {
+          if (getComputedStyle(p).overflowY === 'visible') continue
+          const rp = p.getBoundingClientRect()
+          top = Math.max(top, rp.top)
+          bottom = Math.min(bottom, rp.bottom)
+          left = Math.max(left, rp.left)
+          right = Math.min(right, rp.right)
+        }
+        return Math.min(right, barre.right) - Math.max(left, barre.left) > 1
+          && Math.min(bottom, barre.bottom) - Math.max(top, barre.top) > 1
+      })
+      .map((el) => el.textContent.trim().slice(0, 40))
+  })
+}
+
+/** Fait défiler jusqu'en bas tout ce qui défile verticalement autour de la liste. */
+async function toutEnBas(page) {
+  await page.evaluate(() => {
+    for (const el of [document.scrollingElement, ...document.querySelectorAll('*')]) {
+      const oy = getComputedStyle(el).overflowY
+      if (el === document.scrollingElement || oy === 'auto' || oy === 'scroll') el.scrollTop = el.scrollHeight
+    }
+  })
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // TACTILE — c'est `hover:none` qui décide, JAMAIS une largeur (contrat APX7)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -375,8 +594,8 @@ test.describe('APX8 — plancher CI 1280×720', () => {
 // `hasTouch` + `isMobile` font matcher `(hover: none)` / `(pointer: coarse)`
 // dans Chromium — le mécanisme exact du projet `mobile` de la config.
 for (const appareil of [
-  { nom: 'téléphone 390×844', viewport: { width: 390, height: 844 }, mini: 4 },
-  { nom: 'tablette 1024×768', viewport: { width: 1024, height: 768 }, mini: 4 },
+  { nom: 'téléphone 390×844', viewport: { width: 390, height: 844 } },
+  { nom: 'tablette 1024×768', viewport: { width: 1024, height: 768 } },
 ]) {
   test.describe(`APX8 — anatomie tactile, ${appareil.nom}`, () => {
     test.use({ viewport: appareil.viewport, hasTouch: true, isMobile: true })
@@ -395,13 +614,12 @@ for (const appareil of [
       noter(info, `${appareil.nom} — carte au repos (px)`, m.carteMax)
       noter(info, `${appareil.nom} — cartes par colonne`, m.capacite)
 
-      // La rangée d'actions 44×44 d'APX7 vit SUR la ligne du montant : la carte
-      // tactile passe d'environ 125 px à environ 90 px. Le plafond capte un
-      // retour à l'ancienne anatomie (où `.kb-quick` ajoutait +36 px permanents).
-      expect(m.carteMax, 'la carte tactile ne retrouve pas son épaisseur d’avant (~125 px)')
-        .toBeLessThanOrEqual(112)
-      expect(m.capacite, `cartes visibles par étape sur ${appareil.nom}`)
-        .toBeGreaterThanOrEqual(appareil.mini)
+      // L5F-304 — plafond déduit de la maquette (voir CARTE_DOIGT_MAX). L'ancien
+      // plafond (112 px) et le plancher « 4 cartes par étape » venaient de la
+      // carte d'avant la maquette : aucune source ne donne un nombre de cartes
+      // au doigt, il est donc NOTÉ ci-dessus et n'est plus exigé.
+      expect(m.carteMax, 'la carte au doigt : celle de la maquette, deuxième ligne à 44 px')
+        .toBeLessThanOrEqual(CARTE_DOIGT_MAX + PX)
 
       // Atteignabilité SANS survol (VX68) : la rangée d'actions rapides est
       // visible dès le rendu, sans qu'aucun hover n'ait été déclenché.
@@ -421,6 +639,134 @@ for (const appareil of [
         expect(Math.min(box.width, box.height), 'cible tactile de l’action rapide')
           .toBeGreaterThanOrEqual(40)
       }
+    })
+
+    for (const vue of ['liste', 'kanban']) {
+      test(`0 cible sous 44 px au doigt, vue ${vue}`, async ({ page }, info) => {
+        test.setTimeout(180_000)
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Cible Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+        await ouvrirLeads(page, vue)
+        await expect(page.locator(vue === 'liste' ? 'tr.lv-row' : 'article.kb-card').first()).toBeVisible()
+        await page.waitForLoadState('networkidle').catch(() => {})
+
+        const c = await compterCibles(page)
+        const sansDoublon = (l) => [...new Set(l)].join(' | ') || 'aucune'
+        noter(info, `${appareil.nom} ${vue} — cibles mesurées`, c.total)
+        noter(info, `${appareil.nom} ${vue} — sous 44 px (${c.petites.length})`, sansDoublon(c.petites))
+        noter(info, `${appareil.nom} ${vue} — liens de texte exemptés`, sansDoublon(c.exemptes))
+        noter(info, `${appareil.nom} ${vue} — frappes volées (${c.volees.length})`, sansDoublon(c.volees))
+        expect(c.petites, 'cibles quotidiennes sous 44 px').toEqual([])
+        expect(c.volees, 'aucune zone de frappe ne recouvre sa voisine').toEqual([])
+      })
+    }
+
+    test('L5F-310 — par étape, sans geste : 20 cartes par colonne au plus', async ({ page }) => {
+      // Au téléphone seulement : c'est la colonne qui y défile.
+      test.skip(appareil.viewport.width > 768, 'à la tablette, c’est le tableau qui défile')
+      test.setTimeout(180_000)
+      for (let i = 0; i < 25; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Paquet Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'kanban')
+      await expect(page.locator('article.kb-card').first()).toBeVisible()
+      await expect(page.getByText('Lecture des leads en cours')).toHaveCount(0, { timeout: 45_000 })
+      // Un montage en cascade, lui, se produit après la lecture : on attend que
+      // le nombre de cartes ne bouge plus entre deux relevés espacés d'une seconde.
+      let avant = -1
+      await expect.poll(async () => {
+        const n = await page.locator('article.kb-card').count()
+        const stable = n === avant
+        avant = n
+        return stable
+      }, { intervals: [1000], timeout: 30_000, message: 'le nombre de cartes se stabilise' }).toBe(true)
+      const colonnes = await page.locator('.kb-col').evaluateAll((cols) => cols.map((c) => ({
+        cartes: c.querySelectorAll('article.kb-card').length, vu: c.clientHeight, haut: c.scrollHeight,
+      })))
+      for (const col of colonnes) expect(col.cartes, 'cartes montées sans geste').toBeLessThanOrEqual(20)
+      const pleine = colonnes.find((col) => col.cartes === 20)
+      expect(pleine, 'une colonne de plus de 20 leads').toBeTruthy()
+      expect(pleine.haut, 'la colonne défile elle-même').toBeGreaterThan(pleine.vu)
+    })
+
+    test('la barre de sélection ne recouvre aucune ligne, Échap désélectionne', async ({ page }, info) => {
+      // De quoi défiler : la base e2e n'a que quelques leads.
+      for (let i = 0; i < 8; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Selection Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'liste')
+      await page.locator('tr.lv-row [role="checkbox"]').first().click()
+      const barre = page.getByRole('region', { name: 'Actions en masse' })
+      await expect(barre).toBeVisible()
+      expect(await recouvrements(page), 'en haut de liste').toEqual([])
+
+      await toutEnBas(page)
+      expect(await recouvrements(page), 'après défilement jusqu’en bas').toEqual([])
+      // La dernière ligne reste atteignable : ni la barre ni le bouton flottant
+      // « Nouveau lead » ne sont sur elle.
+      const libre = await page.locator('tr.lv-row').last().evaluate((tr) => {
+        const r = tr.getBoundingClientRect()
+        // Le tableau peut défiler en largeur : seule la part visible compte.
+        const cadre = tr.closest('.lv-wrap').getBoundingClientRect()
+        const gauche = Math.max(r.left, cadre.left)
+        const large = Math.min(r.right, cadre.right) - gauche
+        return [0.1, 0.5, 0.9].every((fx) => tr.contains(
+          document.elementFromPoint(gauche + large * fx, r.top + r.height / 2)))
+      })
+      expect(libre, 'la dernière ligne est entièrement atteignable').toBe(true)
+
+      // Les actions de la barre restent là, chacune sur 44 px.
+      for (const nom of [/Responsable/, /Étape/, /Archiver/]) {
+        await expect(barre.getByRole('button', { name: nom }).first()).toBeVisible()
+      }
+      const c = await compterCibles(page, '.lp-selection')
+      noter(info, `${appareil.nom} — barre de sélection (px de haut, cibles)`,
+        `${Math.round((await barre.boundingBox()).height)} px, ${c.total} cibles`)
+      expect(c.total, 'des cibles dans la barre').toBeGreaterThan(3)
+      expect(c.petites, 'les boutons de la barre font 44 px').toEqual([])
+
+      await page.keyboard.press('Escape')
+      await expect(barre).toHaveCount(0)
+    })
+  })
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BUREAU — la barre de sélection prend sa place dans la page (L5F-173)
+// ═══════════════════════════════════════════════════════════════════════════
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+  test.describe(`APX8 — sélection au bureau, ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('la barre de sélection ne recouvre aucune ligne, Échap désélectionne', async ({ page }, info) => {
+      for (let i = 0; i < 8; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Selection Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'liste')
+      await page.locator('tr.lv-row [role="checkbox"]').first().click()
+      const barre = page.getByRole('region', { name: 'Actions en masse' })
+      await expect(barre).toBeVisible()
+      noter(info, 'barre de sélection (px de haut)', Math.round((await barre.boundingBox()).height))
+      expect(await recouvrements(page), 'en haut de liste').toEqual([])
+
+      await toutEnBas(page)
+      expect(await recouvrements(page), 'après défilement jusqu’en bas').toEqual([])
+      await expect(page.locator('tr.lv-row').last(), 'la dernière ligne reste atteignable')
+        .toBeInViewport({ ratio: 0.9 })
+
+      await page.keyboard.press('Escape')
+      await expect(barre).toHaveCount(0)
     })
   })
 }

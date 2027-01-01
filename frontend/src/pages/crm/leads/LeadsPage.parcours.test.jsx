@@ -120,6 +120,7 @@ describe('LeadsPage — adresse et session', () => {
 
   it.each([
     ['un tri déjà en session', () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ tri: 'score' })), '/crm/leads', 'score'],
+    ['un tri « Dernier contact » en session', () => sessionStorage.setItem('taqinor.leads.filters', JSON.stringify({ tri: 'contact' })), '/crm/leads', 'contact'],
     ['un tri dans la vue enregistrée de rang 1', () => crmApi.listSavedViews.mockResolvedValue({
       data: [{ id: 8, rank: 0, name: 'Ma vue', payload: { filters: { tri: 'ancien' }, view: 'kanban' } }],
     }), '/crm/leads', 'ancien'],
@@ -133,6 +134,20 @@ describe('LeadsPage — adresse et session', () => {
     await new Promise((fin) => setTimeout(fin, 600))
     expect(params().get('tri')).toBe(tri)
     expect(params().get('vue')).toBeNull()
+  })
+
+  it('L5F-164 : le menu « Tri » propose « Dernier contact », les « Jamais » en tête', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: [
+      { ...LEADS[0], dernier_contact_le: '2026-12-20T09:00:00Z' },
+      { ...LEADS[1], dernier_contact_le: null },
+    ] })
+    monter({ url: '/crm/leads?view=liste' })
+    await attendreLead('Alpha')
+    const noms = () => [...document.querySelectorAll('tr.lv-row .lv-lead-name')].map((n) => n.textContent)
+    await userEvent.click(screen.getByRole('combobox', { name: 'Trier les leads' }))
+    await userEvent.click(await screen.findByRole('option', { name: /^Dernier contact/ }))
+    await waitFor(() => expect(params().get('tri')).toBe('contact'))
+    expect(noms()).toEqual(['Bravo', 'Alpha'])
   })
 
   it('L5F-165 : « Tout montrer » lève ce qui est masqué en un clic, un clic revient', async () => {
@@ -578,6 +593,42 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
     vueCochee('Par étape')
   })
 
+  // L5F-307 (décision de Reda du 31/12/2026) : liste au téléphone, « Par étape » au bureau.
+  const vueOuverte = (tableau) => waitFor(() => {
+    expect(Boolean(document.querySelector('.lv-wrap'))).toBe(tableau === 'liste')
+    expect(Boolean(document.querySelector('.kb-board'))).toBe(tableau === 'kanban')
+  }, { timeout: 10000 })
+  const TAILLES = [['téléphone', true, 'liste'], ['bureau', false, 'kanban']]
+
+  it.each(TAILLES)('au %s, sans choix, la page s\'ouvre sur la vue de la taille, sans `view` dans l\'adresse', async (_, mobile, ouverte) => {
+    mockMatchMedia(mobile)
+    monter()
+    await vueOuverte(ouverte)
+    await waitFor(() => expect(params().get('vue')).toBe('a_traiter'))
+    expect(params().has('view')).toBe(false)
+  })
+
+  // Le choix de la personne : l'autre vue que celle de la taille.
+  const CHOIX = [
+    ['l\'adresse `?view=`', (autre) => ({ url: `/crm/leads?view=${autre}` })],
+    ['la session `taqinor.leads.view`', (autre) => { sessionStorage.setItem('taqinor.leads.view', autre) }],
+    ['la vue enregistrée de rang 1', (autre) => {
+      crmApi.listSavedViews.mockResolvedValue({ data: [{ id: 7, name: 'Ma vue', rank: 0, payload: { filters: {}, view: autre } }] })
+    }],
+  ]
+
+  it.each(TAILLES.flatMap(([nom, mobile, ouverte]) => CHOIX.map(([source, poser]) => [nom, source, mobile, ouverte, poser])))(
+    'au %s, %s l\'emporte sur la vue de la taille',
+    async (_, __, mobile, ouverte, poser) => {
+      mockMatchMedia(mobile)
+      const autre = ouverte === 'liste' ? 'kanban' : 'liste'
+      monter(poser(autre) ?? {})
+      await vueOuverte(autre)
+      // Différente de la vue de la taille : l'adresse la porte, un rechargement la garde.
+      await waitFor(() => expect(params().get('view')).toBe(autre), { timeout: 10000 })
+    },
+  )
+
   it('`?score=froid` ne montre que les leads au score froid, avec une facette qui le retire', async () => {
     const tiede = lead(3, 'Charlie', { owner_nom: 'moi', score_label: 'Tiède' })
     crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, results: [...LEADS, tiede], next: null } })
@@ -662,7 +713,7 @@ describe('LeadsPage — filtres et vue dans l\'adresse', () => {
 })
 
 describe('LeadsPage — au téléphone', () => {
-  const plus = () => userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+  const plus = () => userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
   const express = () => screen.findByRole('menuitem', { name: 'Saisie express' })
 
   it.each([['au téléphone', true], ['sur grand écran', false]])(
@@ -826,7 +877,7 @@ describe('LeadsPage — habillage du board', () => {
     }))
     monter()
     await attendreCarte('Alpha')
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await screen.findByRole('alertdialog')
@@ -982,5 +1033,40 @@ describe('LeadsPage — score dans le panneau « Filtres »', () => {
     expect(carte(1)).not.toBeNull()
     await ouvrirFiltres()
     expect(choix('Score froid')).toBeChecked()
+  })
+})
+
+describe('L5F-311 — sous « la plus urgente d’abord », la première page porte les retards', () => {
+  const recent = lead(7, 'Recent', { date_creation: '2026-03-03T10:00:00Z' })
+  const moyen = lead(8, 'Moyen', { date_creation: '2026-02-02T10:00:00Z', relance_date: '2020-01-01' })
+  const vieux = lead(9, 'Vieux', { date_creation: '2026-01-01T10:00:00Z', relance_date: '2019-01-01' })
+  const NOMS = ['Recent', 'Moyen', 'Vieux']
+  const page = (results, suite = null) => ({ data: { ...LISTE, count: 3, results, next: suite } })
+  const affiches = () => screen.getAllByRole('link').map((l) => l.textContent).filter((t) => NOMS.includes(t))
+
+  it('la lecture de la liste demande « urgence » : les retards arrivent avec la 1re page, sans appel en plus', async () => {
+    let livrer
+    crmApi.getLeads.mockImplementation((p) => (p.page === 1
+      ? Promise.resolve(page([vieux, moyen], 'suite'))
+      : new Promise((oui) => { livrer = () => oui(page([recent])) })))
+    monter({ url: '/crm/leads?view=liste&tri=urgence' })
+
+    await attendreLead('Vieux')
+    expect(screen.queryByRole('link', { name: 'Recent' })).toBeNull()
+    expect(affiches()).toEqual(['Vieux', 'Moyen'])
+
+    await act(async () => { livrer() })
+    await attendreLead('Recent')
+    expect(affiches()).toEqual(['Vieux', 'Moyen', 'Recent'])
+    expect(crmApi.getLeads.mock.calls.map(([p]) => [p.page, p.ordering]))
+      .toEqual([[1, 'urgence'], [2, 'urgence']])
+  })
+
+  it('un autre tri n’envoie aucun paramètre de plus', async () => {
+    crmApi.getLeads.mockResolvedValue({ data: { ...LISTE, count: 3, results: [recent, moyen, vieux], next: null } })
+    monter({ url: '/crm/leads?view=liste&tri=recent' })
+    await attendreLead('Recent')
+    expect(crmApi.getLeads.mock.calls.map(([p]) => Object.keys(p).sort())).toEqual([['page', 'page_size']])
+    expect(affiches()).toEqual(['Recent', 'Moyen', 'Vieux'])
   })
 })

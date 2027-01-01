@@ -1,6 +1,7 @@
 /* Mesure la rangée des vues et dit lesquelles passent dans « Autres listes »
    (règle : `vuesEnTrop`, vuesLeads.js). */
 import { useLayoutEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { vuesEnTrop } from './vuesLeads'
 
 // Ce que la rangée pose côte à côte ; `data-vue-cle` = peut en sortir.
@@ -29,7 +30,9 @@ export default function useVuesEnTrop() {
   // place change (fenêtre, menu latéral, police chargée).
   useLayoutEffect(() => {
     if (!barre || typeof ResizeObserver === 'undefined') return undefined
-    const relire = () => setCles(mesurer(barre))
+    // Appliqué avant l'affichage : sinon la rangée passait sur deux lignes le
+    // temps d'une image, et la liste sautait de 48 px à la fin de la lecture.
+    const relire = () => { const suivantes = mesurer(barre); flushSync(() => setCles(suivantes)) }
     const taille = new ResizeObserver(relire)
     const contenu = new MutationObserver(relire)
     taille.observe(barre)

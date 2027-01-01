@@ -250,6 +250,7 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
                 qs = qs.filter(is_archived=True)
             elif archived != 'all':
                 qs = qs.filter(is_archived=False)
+            qs = self._annoter_dernier_contact(qs, self.request.user.company)
         qs = self._annoter_prochaine_touche(qs, self.request.user.company)
         # CAD133 (correctif de budget) — le score d'une ligne lit désormais
         # des signaux de COMPORTEMENT (proposition ouverte/rouverte/lue,

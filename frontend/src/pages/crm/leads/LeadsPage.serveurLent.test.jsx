@@ -248,6 +248,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
     await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
     await waitFor(() => expect(fiches.get(201).stage).toBe(COLD_STAGE))
+    // L5F-308 — le dialogue attend la réponse ; serveur lent, on le ferme et l'envoi continue.
+    await userEvent.click(motif.getByRole('button', { name: 'Fermer' }))
     await leadSuivant()
     await lente.ouvrir()
     await reposer(200)
@@ -335,7 +337,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await attendreCarte('Fiche 3')
     // Page 2 en route : ni nombre ni total.
     expect(document.querySelectorAll('.kb-col-count, .kb-col-money')).toHaveLength(0)
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Saisie express' }))
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Neuf')
@@ -404,7 +406,7 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
   })
 
   const fusionnerLeGroupe = async () => {
-    await userEvent.click(screen.getByRole('button', { name: 'Autres actions de la liste' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Autres actions de la liste/ }))
     await userEvent.click(await screen.findByRole('menuitem', { name: /doublons/i }))
     await userEvent.click(await screen.findByRole('button', { name: /Fusionner le groupe/ }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Fusionner' }))

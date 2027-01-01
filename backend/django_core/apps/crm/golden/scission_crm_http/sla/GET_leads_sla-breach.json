@@ -64,6 +64,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
@@ -239,7 +240,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 9 jours, jamais contacté",
       "points": 7
      },
      {
@@ -359,6 +360,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
@@ -539,7 +541,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 5 jours, jamais contacté",
       "points": 10
      },
      {
@@ -659,6 +661,7 @@
     "depense_carburant_mad_mois": null,
     "depense_electricite_pompe_mad_mois": null,
     "depense_electricite_pompe_part_fixe_mad_mois": null,
+    "dernier_contact_le": null,
     "devis": [],
     "devis_auto": {
      "catalogue_ci": null,
@@ -839,7 +842,7 @@
     "score_reasons": [
      {
       "facteur": "recency",
-      "label": "Lead récent",
+      "label": "Créé il y a 3 jours, jamais contacté",
       "points": 10
      },
      {

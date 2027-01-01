@@ -42,7 +42,9 @@ export function SqueletteVue({ view }) {
   if (view === 'liste') {
     return (
       <div className="lp-skeleton-liste" aria-hidden="true">
-        <table className="lv-table">
+        {/* L5F-312 — `w-full` : sans largeur, chaque cellule ne garde que ses
+            marges et les barres font 0 px (cadre blanc, sans un mot). */}
+        <table className="lv-table w-full">
           <tbody>
             {Array.from({ length: 8 }).map((unused, i) => (
               <SkeletonTableRow key={i} columns={7} />

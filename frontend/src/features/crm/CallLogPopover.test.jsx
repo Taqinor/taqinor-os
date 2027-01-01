@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import CallLogPopover from './CallLogPopover'
 
 /* VX87 — CallLogPopover : journal d'appel en un geste (issue + note +
@@ -374,5 +375,29 @@ describe('AERR156 — reprise bornée à la même saisie', () => {
     expect(screen.getByText('À rappeler').closest('button')).toHaveClass('clp-outcome-btn-active')
     rerender(<CallLogPopover leadId={43} open onOpenChange={() => {}} />)
     expect(screen.getByPlaceholderText('Note (facultative)…')).toHaveValue('')
+  })
+})
+
+// L5F-305 — à 1440 × 900 le panneau dépassait de l'écran : « Enregistrer »
+// hors d'atteinte à la souris. jsdom ne met rien en page : le rendu prouve les
+// accroches, la feuille prouve les règles (hauteur bornée + pied collant).
+describe('L5F-305 — « Enregistrer » reste à portée de souris', () => {
+  const regle = (selecteur) => {
+    const css = readFileSync('src/styles/lead/15-call-log-popover.css', 'utf8')
+    return css.match(new RegExp(`(?:^|\\n)\\${selecteur} \\{([^}]*)\\}`))?.[1] ?? ''
+  }
+
+  it('le panneau porte la classe bornée et « Enregistrer » est dans le pied collant', () => {
+    render(<CallLogPopover leadId={42} open onOpenChange={() => {}} />)
+    const bouton = screen.getByRole('button', { name: 'Enregistrer' })
+    expect(bouton.closest('[data-call-log-popover]')).toHaveClass('clp-popover')
+    expect(bouton.parentElement).toHaveClass('clp-actions')
+  })
+
+  it('la feuille borne la hauteur à la place libre, fait défiler et colle le pied', () => {
+    expect(regle('.clp-popover')).toContain('max-height: var(--radix-popover-content-available-height)')
+    expect(regle('.clp-popover')).toContain('overflow-y: auto')
+    expect(regle('.clp-actions')).toContain('position: sticky')
+    expect(regle('.clp-actions')).toMatch(/bottom: /)
   })
 })

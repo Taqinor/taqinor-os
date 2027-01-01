@@ -51,6 +51,26 @@ def entier_param(request, nom, defaut=None, *, mini=None, maxi=None,
     return valeur
 
 
+#: Plus grande clé primaire possible (``bigint``).
+ID_MAXI = 2**63 - 1
+
+
+def entier_borne_param(request, nom, mini=1, maxi=ID_MAXI):
+    """Entier de requête REFUSÉ hors de [``mini``, ``maxi``] (400 nommant le
+    paramètre, jamais borné en silence) ; absent ou vide → ``None``. La forme
+    publiée est ``schema_docs.param_entier_borne``."""
+    brut = (request.query_params.get(nom) or '').strip()
+    if not brut:
+        return None
+    # La longueur est lue AVANT ``int`` : au-delà de 4300 chiffres il lève
+    # ``ValueError`` (500).
+    if (not _ENTIER.match(brut) or len(brut) > len(str(maxi)) + 1
+            or not mini <= int(brut) <= maxi):
+        raise ValidationError(
+            {nom: f'Un nombre entier de {mini} à {maxi} est attendu.'})
+    return int(brut)
+
+
 def date_param(request, nom):
     """Date ISO (AAAA-MM-JJ) du paramètre ``nom`` ; ``None`` si absent.
 

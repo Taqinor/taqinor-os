@@ -31,7 +31,7 @@ const DEBRIEF = exempleContrat('crm', 'relance_etape_v2', 'exemple_debrief_visit
 
 const famille = (typeId) => PARCOURS.etapes.find((t) => t.id === typeId).famille
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); vi.useRealTimers() })
 
 function noop() {}
 
@@ -116,6 +116,9 @@ describe('F3 — badge « Reportée N× »', () => {
   })
 
   it('« Reportée 2× », avec l\'échéance d\'origine en titre (JJ/MM à Casablanca)', () => {
+    // Horloge figée à la date que les données supposent : l'écran écrit l'année
+    // (ou le mois) dès que la date n'est plus dans l'année (le mois) en cours.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-15T10:00:00Z') })
     monter({ ...APPEL, nb_reports: 2, due_initial_at: '2026-09-03T09:00:00Z' })
     const badge = screen.getByTestId('badge-reportee')
     expect(badge).toHaveTextContent('Reportée 2×')
@@ -128,6 +131,7 @@ describe('F3 — badge « Reportée N× »', () => {
   })
 
   it('l\'échéance d\'origine se lit à l\'heure de Casablanca, pas en UTC (23:30 UTC = le lendemain)', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-09-15T10:00:00Z') })
     monter({ ...APPEL, nb_reports: 3, due_initial_at: '2026-09-03T23:30:00Z' })
     expect(screen.getByTestId('badge-reportee')).toHaveAttribute('title', 'Prévue à l\'origine le 04/09')
   })

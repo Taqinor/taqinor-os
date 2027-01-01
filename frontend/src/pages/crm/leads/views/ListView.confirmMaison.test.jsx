@@ -179,7 +179,7 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.blur(select)
   }
 
-  it('Froid : la raison choisie part avec le PATCH, sans « Annuler »', async () => {
+  it('Froid : la raison choisie part avec le PATCH, « Annuler » renvoie l’étape d’avant', async () => {
     const onInlineSave = vi.fn(() => Promise.resolve({}))
     const user = userEvent.setup()
     rendre({ onInlineSave })
@@ -189,6 +189,24 @@ describe('ListView : marqueurs de la cellule Stade à travers l’undo', () => {
     fireEvent.click(bouton)
     await waitFor(() => expect(onInlineSave).toHaveBeenCalledWith(
       LEAD, 'stage', 'COLD', expect.objectContaining({ parcRaison: 'budget' })))
+    await waitFor(() => expect(toastWithUndo).toHaveBeenCalledTimes(1))
+    await toastWithUndo.mock.calls[0][0].onUndo()
+    expect(onInlineSave).toHaveBeenLastCalledWith(LEAD, 'stage', 'NEW', { undo: true })
+  })
+
+  it('Froid refusé par le serveur : aucun « Annuler » pour un changement qui n’a pas eu lieu', async () => {
+    const onInlineSave = vi.fn(() => Promise.reject({ detail: 'Refusé.' }))
+    const user = userEvent.setup()
+    rendre({ onInlineSave })
+    await choisirEtape(user, 'COLD')
+    const bouton = await screen.findByRole('button', { name: 'Mettre au Froid' })
+    fireEvent.change(screen.getByLabelText('Raison de mise au Froid'), { target: { value: 'budget' } })
+    fireEvent.click(bouton)
+    await waitFor(() => expect(onInlineSave).toHaveBeenCalledTimes(1))
+    // L5F-308 — le refus reste sous la raison ; le dialogue quitté, la cellule n'a pas bougé.
+    expect(await screen.findByText('Refusé.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nouveau/ })).toBeInTheDocument())
     expect(toastWithUndo).not.toHaveBeenCalled()
   })
 
