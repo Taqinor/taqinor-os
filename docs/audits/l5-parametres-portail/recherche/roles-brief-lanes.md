@@ -65,3 +65,11 @@ page d'aide ou une étude de cas) : `curl -sS -L -m 40 -o /tmp/claude-0/s/661930
 (une image à la fois, même règle de refus), puis l'outil `Read` sur ce fichier. Un point de donnée tiré d'une image dit
 « capture vue » et donne l'URL de l'image ET celle de la page. Décrivez ce que vous voyez (disposition, hiérarchie, densité,
 nombre de tailles de texte, couleurs d'accent), jamais ce que vous supposez.
+
+## Tours 5 et suivants (ajout) — mesurer la saturation
+Au lieu des fichiers des tours précédents, lisez EN ENTIER `/tmp/claude-0/s/661930099060/scratchpad/themes-T1-T4.md`
+(tous les thèmes déjà relevés, TOUS axes confondus). Avant d'ouvrir une adresse, vérifiez par
+`grep -F "<domaine/chemin>" /tmp/claude-0/s/661930099060/scratchpad/urls-T1-T4.txt` qu'elle n'a pas déjà été ouverte ou
+refusée. Votre section `## Thèmes neufs` compare à TOUT ce fichier, quel que soit l'axe : un thème n'est NEUF que si
+aucune ligne ne l'énonce, même en d'autres mots ; une précision, un produit de plus ou un chiffre de plus sur un thème
+connu est « déjà vu ». Plafond de 40 recherches STRICT : comptez à chaque recherche, arrêtez à 40.
