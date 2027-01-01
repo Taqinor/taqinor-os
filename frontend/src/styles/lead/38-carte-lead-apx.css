@@ -722,6 +722,10 @@
 @media (pointer: coarse) {
   .kb-card--lead .kb-card-head { min-height: 44px; align-items: center; gap: 10px; margin: -8px -10px 0; }
   .kb-card--lead .kb-check-hit { top: calc(50% - 12px); }
+  /* La zone de 44 × 44 part du bord de la carte (centrée sur la case, elle en
+     sortait de 10 px) ; le nom lui laisse la place. Le dessin ne grossit pas. */
+  .kb-card--lead .kb-check-hit::before { left: 0; transform: translate(0, -50%); }
+  .kb-card--lead .kb-check-hit + .kb-card-name { margin-left: 10px; }
   .kb-card--lead .kb-card-name { min-width: 44px; border-block: 10px solid transparent; }
   .kb-card--lead .kb-card-assignee .ap-trigger::before { height: 44px; }
   .kb-card--lead :is(.kb-call-nudge-log, .kb-call-nudge-dismiss) { min-width: 44px; min-height: 44px; }
