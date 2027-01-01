@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 
 /* XSAV10/FG86 — page publique de suivi (statut) + enquête CSAT, sans login.
@@ -74,7 +75,7 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     api.post.mockResolvedValueOnce({ data: { note: 5 } })
     renderPage()
     await screen.findByText('SAV-2')
-    fireEvent.click(screen.getByRole('button', { name: '5 étoiles' }))
+    fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }))
     fireEvent.change(screen.getByPlaceholderText('Commentaire (optionnel)'), { target: { value: 'Bien' } })
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     expect(await screen.findByRole('alert')).toHaveTextContent("Votre réponse n'est pas partie")
@@ -90,7 +91,7 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     api.post.mockResolvedValueOnce({ data: { note: 5, commentaire: '' } })
     renderPage('tok-2')
     await screen.findByText('SAV-2')
-    fireEvent.click(screen.getByRole('button', { name: '5 étoiles' }))
+    fireEvent.click(screen.getByRole('radio', { name: '5 étoiles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
       '/public/sav/ticket/tok-2/satisfaction/', { note: 5, commentaire: undefined }, { suppressErrorToast: true }))
@@ -104,5 +105,30 @@ describe('TicketSuiviPage (public, XSAV10/FG86)', () => {
     renderPage('tok-3')
     await screen.findByText('SAV-3')
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
+  })
+})
+
+describe('TicketSuiviPage — mise en page publique (XS-S9, XS-B5)', () => {
+  it('étoiles : un groupe de boutons radio nommé, choisi au clavier et annoncé', async () => {
+    api.get.mockResolvedValueOnce({ data: { reference: 'SAV-2', statut: 'resolu' } })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findByText('SAV-2')
+    expect(screen.getByRole('group', { name: 'Note de satisfaction' })).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(5)
+    const trois = screen.getByRole('radio', { name: '3 étoiles' })
+    await user.click(trois)
+    await user.keyboard('{ArrowRight}')
+    expect(screen.getByRole('radio', { name: '4 étoiles' })).toBeChecked()
+    expect(screen.getByRole('status')).toHaveTextContent('4 étoiles sur 5')
+    // Couleurs en jetons seulement : aucune couleur posée à la main.
+    expect(container.innerHTML).not.toMatch(/#[0-9a-f]{3,6}|style="[^"]*color/i)
+  })
+
+  it('porte la marque et un titre principal', () => {
+    api.get.mockReturnValueOnce(new Promise(() => {}))
+    renderPage()
+    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Suivi de votre demande')
   })
 })

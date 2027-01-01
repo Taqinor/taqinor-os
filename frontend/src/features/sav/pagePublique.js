@@ -11,3 +11,7 @@ export const pannePassagere = (err) => {
   const statut = err?.response?.status
   return !statut || statut >= 500 || statut === 429
 }
+
+// Cibles tactiles de 44 px au moins (XS-S9).
+export const BOUTON = 'h-auto min-h-12 w-full whitespace-normal text-base'
+export const CARTE = 'rounded-2xl border border-border bg-card p-4 shadow-ui-xs'

@@ -123,3 +123,15 @@ describe('EquipementSignalerPage — lien vérifié à l’ouverture (XS-F18)', 
     expect(screen.getByText('Voyant rouge')).toBeInTheDocument()
   })
 })
+
+describe('EquipementSignalerPage — mise en page publique (XS-B5)', () => {
+  it('porte la marque ; la photo choisie est nommée en français', () => {
+    renderPage()
+    expect(screen.getByText('TAQINOR')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Signaler un problème')
+    fireEvent.change(screen.getByLabelText(/Ajouter une photo/), {
+      target: { files: [new File(['x'], 'panne.png', { type: 'image/png' })] },
+    })
+    expect(screen.getByText(/panne\.png/)).toBeInTheDocument()
+  })
+})

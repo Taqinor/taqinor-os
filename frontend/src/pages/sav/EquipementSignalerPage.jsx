@@ -14,8 +14,9 @@ import { useParams } from 'react-router-dom'
 import api from '../../api/axios'
 import { Button, Textarea, Input } from '../../ui'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-import { LienInvalide } from '../../components/sav/PagePublique'
-import { SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
+import { Camera } from 'lucide-react'
+import { CadrePublic, LienInvalide } from '../../components/sav/PagePublique'
+import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
 
 export default function EquipementSignalerPage() {
   const { token } = useParams()
@@ -92,15 +93,13 @@ export default function EquipementSignalerPage() {
   }
 
   return (
-    <div className="ui-root page" style={{ maxWidth: 480, margin: '40px auto' }}>
-      <h2>Signaler un problème</h2>
-
+    <CadrePublic titre="Signaler un problème">
       {invalide && (
         <>
           <LienInvalide />
           {description && (
-            <div>
-              <p>Ce que vous aviez écrit :</p>
+            <div className={CARTE}>
+              <p className="text-sm text-muted-foreground">Ce que vous aviez écrit :</p>
               <p className="whitespace-pre-wrap">{description}</p>
             </div>
           )}
@@ -108,13 +107,13 @@ export default function EquipementSignalerPage() {
       )}
 
       {status === 'done' && replay && (
-        <p role="status">
+        <p role="status" className={CARTE}>
           Signalement déjà enregistré : {reference}
         </p>
       )}
 
       {status === 'done' && !replay && (
-        <p role="status">
+        <p role="status" className={CARTE}>
           Merci, votre signalement a bien été enregistré
           {reference ? ` (référence ${reference})` : ''}. Notre équipe SAV va
           le traiter et vous recontacter.
@@ -122,47 +121,62 @@ export default function EquipementSignalerPage() {
       )}
 
       {saisie && (
-        <form onSubmit={handleSubmit} noValidate>
-          {verification === 'en_cours' && <p role="status">Vérification du lien…</p>}
-          <p className="text-sm text-muted-foreground">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          <p className="text-muted-foreground">
             Décrivez le problème rencontré avec cet équipement — notre équipe
             après-vente sera notifiée.
           </p>
+          {verification === 'en_cours' && (
+            <p role="status" className="text-sm text-muted-foreground">Vérification du lien…</p>
+          )}
 
-          <label className="form-label" htmlFor="es-description">
-            Description du problème
-          </label>
-          <Textarea
-            id="es-description"
-            className="form-control"
-            rows={5}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            required
-          />
+          <div className="flex flex-col gap-1.5">
+            <label className="font-semibold" htmlFor="es-description">
+              Description du problème
+            </label>
+            <Textarea
+              id="es-description"
+              className="text-base sm:text-base"
+              rows={5}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              required
+            />
+          </div>
 
-          <label className="form-label" htmlFor="es-telephone">
-            Téléphone (optionnel)
-          </label>
-          <Input
-            id="es-telephone"
-            type="tel"
-            className="form-control"
-            value={telephone}
-            onChange={(e) => setTelephone(e.target.value)}
-          />
+          <div className="flex flex-col gap-1.5">
+            <label className="font-semibold" htmlFor="es-telephone">
+              Téléphone (optionnel)
+            </label>
+            <Input
+              id="es-telephone"
+              type="tel"
+              autoComplete="tel"
+              className="h-12 text-base sm:text-base"
+              value={telephone}
+              onChange={(e) => setTelephone(e.target.value)}
+            />
+          </div>
 
-          <label className="form-label" htmlFor="es-photo">
-            Photo (optionnel)
-          </label>
-          <input
-            id="es-photo"
-            type="file"
-            accept="image/*"
-            className="form-control"
-            onChange={(e) => setPhoto(e.target.files?.[0] || null)}
-          />
-          {photoError && <p role="alert" className="page-error">{photoError}</p>}
+          {/* Le champ natif parle la langue du navigateur : on le remplace par
+              un libellé français, le champ restant accessible au clavier. */}
+          <div className="flex flex-col gap-1.5">
+            <input
+              id="es-photo"
+              type="file"
+              accept="image/*"
+              className="peer sr-only"
+              onChange={(e) => setPhoto(e.target.files?.[0] || null)}
+            />
+            <label
+              htmlFor="es-photo"
+              className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-muted-foreground/60 bg-card px-4 py-2 text-center font-medium peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring"
+            >
+              <Camera className="size-5 shrink-0" aria-hidden="true" />
+              {photo ? `Photo choisie : ${photo.name}` : 'Ajouter une photo (optionnel)'}
+            </label>
+            {photoError && <p role="alert" className="text-destructive">{photoError}</p>}
+          </div>
 
           {/* Honeypot anti-spam — champ caché, invisible pour un humain. */}
           <input
@@ -176,14 +190,14 @@ export default function EquipementSignalerPage() {
             aria-hidden="true"
           />
 
-          {error && <p role="alert" className="page-error">{error}</p>}
+          {error && <p role="alert" className="text-destructive">{error}</p>}
 
-          <Button type="submit" disabled={status === 'submitting' || !description.trim()}>
+          <Button type="submit" className={BOUTON} disabled={status === 'submitting' || !description.trim()}>
             {status === 'submitting' ? 'Envoi…'
               : panne ? 'Réessayer' : 'Envoyer le signalement'}
           </Button>
         </form>
       )}
-    </div>
+    </CadrePublic>
   )
 }
