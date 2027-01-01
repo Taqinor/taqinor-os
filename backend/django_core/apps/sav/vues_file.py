@@ -13,6 +13,7 @@ from rest_framework import serializers
 from core.parametres_requete import choix_ou_400
 
 from . import selectors
+from .dossier_fabricant import tickets_dossiers_a_traiter
 from .models import SavSlaSettings, Ticket
 
 VUES = ('en_retard', 'a_risque', 'aujourdhui', 'action_requise',
@@ -66,7 +67,8 @@ def _ids_attente_a_revoir(ouverts, company):
 
 # « Action requise » : l'union de ces sources ``(ouverts, company) -> ids``.
 # Ajouter une raison d'agir = ajouter sa fonction ici, rien d'autre.
-SOURCES_ACTION_REQUISE = (_ids_attente_a_revoir,)
+SOURCES_ACTION_REQUISE = (
+    _ids_attente_a_revoir, tickets_dossiers_a_traiter)
 
 
 def filtrer_vue(qs, vue, company):

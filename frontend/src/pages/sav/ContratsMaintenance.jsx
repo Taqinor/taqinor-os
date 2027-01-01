@@ -18,6 +18,7 @@ import api from '../../api/axios'
 import { openPdfBlob } from '../../utils/pdfBlob'
 import { useCanListUsers, useHasPermission } from '../../hooks/useHasPermission'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useDroitBureau from '../../features/sav/useDroitBureau'
 import {
   TooltipProvider,
   Button,
@@ -268,6 +269,10 @@ export function Component() {
   const peutListerUsers = useCanListUsers() // ADRG114 — /users/ : palier admin ou users_gerer (ASEC10)
   // ADRG40 — affecter un technicien à la tournée = `sav_reassign` (serveur).
   const peutReassigner = useDroitMetier('sav_reassign')
+  // D8 — le technicien lit sans prix : aucun geste d'écriture à l'écran.
+  const peutEcrire = useDroitBureau()
+  const voitPrix = useDroitMetier('prix_vente_voir')
+  const peutEditerRapport = useDroitMetier('sav_gerer')
 
   // WIR230 — Tournée préventive (FG88) : file des visites dues avec GPS,
   // triée par proximité SERVEUR (jamais recalculée côté écran).
@@ -481,7 +486,7 @@ export function Component() {
     } catch { toast.error('Génération impossible.') } finally { setEnvoiGeneration(false) }
   }
 
-  const columns = [
+  const colonnes = [
     { id: 'client_nom', header: 'Client', width: 180, accessor: (r) => r.client_nom },
     {
       id: 'periodicite', header: 'Périodicité', width: 130,
@@ -616,9 +621,10 @@ export function Component() {
         </span>
       ) : (
         <span className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => openRapport(row)}>
+          {peutEditerRapport && <Button variant="outline" size="sm" onClick={() => openRapport(row)}>
             <Download /> Rapport PDF
-          </Button>
+          </Button>}
+          {peutEcrire && <>
           <Button variant="ghost" size="sm" onClick={() => setOmDialog(row)}
                   title="Prestations O&M et délai d'intervention">
             O&amp;M
@@ -630,10 +636,12 @@ export function Component() {
                   title={row.actif ? 'Désactiver' : 'Activer'}>
             {row.actif ? 'Désactiver' : 'Activer'}
           </Button>
+          </>}
         </span>
       )),
     },
   ]
+  const columns = voitPrix ? colonnes : colonnes.filter((col) => !['prix', 'recurrent'].includes(col.id))
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -663,14 +671,14 @@ export function Component() {
                 ...(canSeeCouts ? [{ value: 'rentabilite', label: 'Rentabilité' }] : []),
               ]}
             />
-            <Button variant="outline" size="sm" loading={envoiGeneration} onClick={generer}>
+            {peutEcrire && <Button variant="outline" size="sm" loading={envoiGeneration} onClick={generer}>
               <Cog /> Générer les visites dues
-            </Button>
+            </Button>}
           </div>
         </header>
 
         {/* ── Création ── */}
-        <Card className="p-4">
+        {peutEcrire && <Card className="p-4">
           <Form onSubmit={(e) => { e.preventDefault(); create() }}
                 className="grid items-end gap-3 sm:grid-cols-[2fr_1fr_1fr_1fr] lg:grid-cols-[2fr_1fr_1fr_1fr_1fr_1fr_auto]">
             <FormField label="Client">
@@ -785,7 +793,7 @@ export function Component() {
           </details>
 
           <ErreurFormulaire message={formError} />
-        </Card>
+        </Card>}
 
         {vue === 'tournee' ? (
           // WIR230 — Tournée préventive (FG88) : ordre SERVEUR (proximité
@@ -824,7 +832,7 @@ export function Component() {
                 ))}
               </ul>
             )}
-            <div className="flex flex-wrap items-end gap-3">
+            {peutEcrire && <div className="flex flex-wrap items-end gap-3">
               {/* Fable review — FormField ne relie PAS label→enfant
                   (ui/Form.jsx) : aria-label explicite comme VehiculeDetail.jsx,
                   sinon `getByLabelText` échoue en CI (« no form control
@@ -854,7 +862,7 @@ export function Component() {
               >
                 Planifier la tournée
               </Button>
-            </div>
+            </div>}
           </Card>
         ) : vue === 'rentabilite' && canSeeCouts ? (
           // WIR231 — revenu/coût/marge par contrat, triés par le SERVEUR

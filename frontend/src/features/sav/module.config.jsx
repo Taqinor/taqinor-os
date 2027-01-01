@@ -85,6 +85,10 @@ const ProblemesPage = lazy(() => import('../../pages/sav/ProblemesPage'))
 const SavMonitoringPage = lazy(() => import('./monitoring/SavMonitoringPage'))
 
 const RESPONSABLE_ADMIN = ['responsable', 'admin']
+// D8 — contrats et retours fabricant : LUS par le module (technicien compris),
+// comme le serveur (`LectureDuModule`). L'écriture reste au bureau.
+const LECTEURS = ['normal', 'responsable', 'admin']
+const LECTURE_SAV = { perm: 'sav_voir', permRepliPalier: REPLI_ROLES }
 
 const config = {
   key: 'sav',
@@ -106,8 +110,8 @@ const config = {
       { to: '/sav/cockpit',          label: 'Cockpit',          icon: navIcon(LayoutDashboard), roles: ['normal','responsable','admin'] },
       { to: '/equipements',          label: 'Équipements',      k: 'nav.equipements', icon: navIcon(Boxes), roles: ['normal','responsable','admin'] },
       { to: '/sav',                  label: 'Tickets SAV',      k: 'nav.tickets_sav', icon: navIcon(Wrench),         roles: ['normal','responsable','admin'], perm: 'sav_voir', permRepliPalier: REPLI_ROLES }, // P49-03
-      { to: '/sav/contrats',         label: 'Contrats maintenance', k: 'nav.contrats_maintenance', icon: navIcon(Wrench), roles: ['responsable','admin'] },
-      { to: '/sav/warranty-claims',  label: 'Garanties fournisseur (RMA)', k: 'nav.warranty_claims', icon: navIcon(Wrench), roles: ['responsable','admin'] },
+      { to: '/sav/contrats',         label: 'Contrats maintenance', k: 'nav.contrats_maintenance', icon: navIcon(Wrench), roles: ['normal','responsable','admin'], ...LECTURE_SAV },
+      { to: '/sav/warranty-claims',  label: 'Garanties fournisseur (RMA)', k: 'nav.warranty_claims', icon: navIcon(Wrench), roles: ['normal','responsable','admin'], ...LECTURE_SAV },
       { to: '/sav/kb',               label: 'Base de connaissances SAV', k: 'nav.sav_kb', icon: navIcon(Wrench), roles: ['normal','responsable','admin'] },
       // NTSRV16 — Problèmes (pannes systémiques derrière N tickets).
       { to: '/sav/problemes',        label: 'Problèmes',         icon: navIcon(Wrench), roles: ['normal','responsable','admin'] },
@@ -123,8 +127,8 @@ const config = {
     { path: '/sav/cockpit', component: SavCockpitPage },
     { path: '/equipements', component: EquipementsPage },
     { path: '/sav', component: TicketsPage },
-    { path: '/sav/contrats', component: ContratsMaintenance },
-    { path: '/sav/warranty-claims', component: WarrantyClaimsPage },
+    { path: '/sav/contrats', component: ContratsMaintenance, roles: LECTEURS, ...LECTURE_SAV },
+    { path: '/sav/warranty-claims', component: WarrantyClaimsPage, roles: LECTEURS, ...LECTURE_SAV },
     { path: '/sav/parametres', component: SavParametresPage, roles: RESPONSABLE_ADMIN },
     { path: '/sav/sla-rapport', component: SavSlaReportPage, roles: RESPONSABLE_ADMIN },
     { path: '/sav/alarmes', component: SavAlarmesPage },

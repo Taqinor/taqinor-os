@@ -14,6 +14,8 @@ export function saisieInitiale(ticket) {
     motifRemede: '',
     canal: ticket?.canal_resolution || 'sur_site',
     enquete: true,
+    // D9 — jamais cochées d'avance : { idAlarme: code }.
+    alarmes: {},
     pieces: [lignePiece()],
     photos: [],
     // null = compte rendu non touché (rien à renvoyer).

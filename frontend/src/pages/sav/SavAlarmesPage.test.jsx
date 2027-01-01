@@ -12,6 +12,7 @@ vi.mock('../../api/savApi', () => ({
     getAlarmes: vi.fn(),
     acquitterAlarme: vi.fn(),
     escaladerAlarme: vi.fn(),
+    resoudreAlarme: vi.fn(),
   },
 }))
 
@@ -61,6 +62,17 @@ describe('SavAlarmesPage', () => {
     savApi.getAlarmes.mockResolvedValue({ data: [] })
     render(<SavAlarmesPage />)
     expect(await screen.findByText('Aucune alarme')).toBeInTheDocument()
+  })
+
+  it('D9 — marque une alarme escaladée comme résolue, à la main', async () => {
+    savApi.getAlarmes.mockResolvedValue({
+      data: [{ id: 4, code: 'E09', statut: 'escaladee', statut_display: 'Escaladée' }],
+    })
+    savApi.resoudreAlarme.mockResolvedValue({ data: {} })
+    render(<SavAlarmesPage />)
+    await screen.findByText('E09')
+    fireEvent.click(screen.getByRole('button', { name: 'Marquer résolue' }))
+    await waitFor(() => expect(savApi.resoudreAlarme).toHaveBeenCalledWith(4))
   })
 
   describe('WIR31 — formulaire « Créer une alarme »', () => {

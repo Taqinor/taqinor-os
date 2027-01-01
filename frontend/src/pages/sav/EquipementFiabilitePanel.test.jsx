@@ -50,7 +50,7 @@ const RECUL = exempleContrat('sav', 'releves_compteur', 'exemple_400_recul')
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
-// ADRG116 — palier admin par défaut : downtime/ et releves-compteur/ sont IsAdminRole.
+// Compte hérité « admin » par défaut : il saisit relevés et immobilisations (D7).
 function makeStore(permissions = [], role = 'admin') {
   return configureStore({
     reducer: { auth: (state = { role_nom: 'Technicien', role, permissions }) => state },
@@ -142,11 +142,11 @@ describe('EquipementFiabilitePanel — XSAV16 disponibilité + immobilisation', 
     await waitFor(() => expect(savApi.cloturerEquipementDowntime).toHaveBeenCalledWith(1, 9))
   })
 
-  it("hors palier admin : ni journal d'immobilisation ni relevés lus", async () => {
+  it("D7 — sans droit de gérer (lecture seule, sans rôle) : rien n'est lu ni proposé", async () => {
     savApi.getEquipementFiabilite.mockResolvedValue({ data: { mtbf_jours: 12, mttr_jours: 3 } })
     savApi.getEquipementDisponibilite.mockResolvedValue({ data: { disponibilite_pct: 97.3 } })
-    for (const role of ['normal', 'responsable']) {
-      renderPanel([], role)
+    for (const [droits, role] of [[[], 'normal'], [['sav_voir', 'equipement_voir'], 'responsable']]) {
+      renderPanel(droits, role)
       expect(await screen.findByText(/97,3\s?%/)).toBeInTheDocument()
       expect(screen.getByText('12 j')).toBeInTheDocument()
       expect(screen.queryByText('Immobilisation')).toBeNull()
@@ -155,6 +155,16 @@ describe('EquipementFiabilitePanel — XSAV16 disponibilité + immobilisation', 
     }
     expect(savApi.getEquipementDowntime).not.toHaveBeenCalled()
     expect(savApi.getEquipementReleves).not.toHaveBeenCalled()
+  })
+
+  it('D7 — le technicien saisit relevés et immobilisations', async () => {
+    savApi.getEquipementFiabilite.mockResolvedValue({ data: { mtbf_jours: 12, mttr_jours: 3 } })
+    savApi.getEquipementDisponibilite.mockResolvedValue({ data: { disponibilite_pct: 97.3 } })
+    savApi.getEquipementDowntime.mockResolvedValue({ data: [] })
+    savApi.getEquipementReleves.mockResolvedValue({ data: [] })
+    renderPanel(['sav_voir', 'sav_gerer', 'equipement_voir'], 'normal')
+    expect(await screen.findByText('Relevés compteur')).toBeInTheDocument()
+    expect(screen.getByText('Immobilisation')).toBeInTheDocument()
   })
 })
 

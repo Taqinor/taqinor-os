@@ -210,6 +210,16 @@ const savApi = {
     ? api.patch(`/sav/warranty-claims/${id}/`, data)
     : api.post('/sav/warranty-claims/', data),
   deleteWarrantyClaim: (id) => api.delete(`/sav/warranty-claims/${id}/`),
+  // D9 / XS-F8 — résolue à la main seulement.
+  resoudreAlarme: (id) => api.post(`/sav/alarmes-onduleur/${id}/resoudre/`),
+  getAlarmesDuTicket: (id) => api.get(`/sav/tickets/${id}/alarmes-ouvertes/`),
+  // XS-F10 / D4 — dossier de retour au fabricant.
+  getDossiersFabricant: (params) => api.get('/sav/dossiers-fabricant/', { params }),
+  noterEtapeDossier: (id, data) => api.post(`/sav/warranty-claims/${id}/etape/`, data),
+  cocherPiecesDossier: (id, data) => api.post(`/sav/warranty-claims/${id}/pieces/`, data),
+  relancerDossier: (id, date) => api.post(`/sav/warranty-claims/${id}/relance/`, { date }),
+  getMarquesParc: () => api.get('/sav/marques-du-parc/'),
+  saveSlaSettings: (data) => api.post('/sav/sla-settings/', data),
 
   // FG87 — base de connaissances SAV (articles KB).
   getKbArticles: (params) => api.get('/sav/kb-articles/', { params }),

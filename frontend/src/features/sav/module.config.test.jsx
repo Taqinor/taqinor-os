@@ -230,3 +230,20 @@ describe('SavMonitoringPage — ASAV103 pertes catégorisées', () => {
     expect(PERTES.exemple.ombrage_pct).toBeNull()
   }, 60000)
 })
+describe('sav — D8 contrats et retours fabricant au menu et à la page', () => {
+  const TECHNICIEN = ['sav_voir', 'sav_gerer', 'equipement_voir']
+
+  it.each(['/sav/contrats', '/sav/warranty-claims'])('%s : même droit au menu et à la page', async (chemin) => {
+    const { default: config } = await import('./module.config.jsx')
+    const { estAutoriseEntree } = await import('../../router/moduleGating')
+    const menu = config.nav.items.find((i) => i.to === chemin)
+    const page = config.routes.find((r) => r.path === chemin)
+    for (const entree of [menu, page]) {
+      expect(estAutoriseEntree(entree, 'normal', TECHNICIEN)).toBe(true)
+      expect(estAutoriseEntree(entree, 'responsable', ['sav_voir', 'prix_vente_voir'])).toBe(true)
+      expect(estAutoriseEntree(entree, 'normal', ['crm_voir'])).toBe(false)
+      expect(estAutoriseEntree(entree, 'responsable', [])).toBe(true) // compte hérité
+    }
+    expect(page.perm).toBe(menu.perm)
+  })
+})

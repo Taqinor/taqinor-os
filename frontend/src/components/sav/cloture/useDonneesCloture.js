@@ -60,3 +60,18 @@ export function useInterventions(ticketId, actif) {
   }, [ticketId, actif])
   return etat
 }
+
+// D9 / XS-F8 — les alarmes non résolues liées au ticket (case de clôture).
+export function useAlarmesOuvertes(ticketId, actif) {
+  const [alarmes, setAlarmes] = useState([])
+  useEffect(() => {
+    if (!actif) return undefined
+    let vivant = true
+    Promise.resolve()
+      .then(() => savApi.getAlarmesDuTicket(ticketId))
+      .then((r) => { if (vivant) setAlarmes(Array.isArray(r.data) ? r.data : []) })
+      .catch(() => {})
+    return () => { vivant = false }
+  }, [ticketId, actif])
+  return alarmes
+}

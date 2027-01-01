@@ -13,6 +13,7 @@ import { Button, confirmLeaveIfDirty } from '../../ui'
 import DeuxGaranties from './DeuxGaranties'
 import QuiPaie from './QuiPaie'
 import { useLecture } from './useLecture'
+import DossierFabricant from './DossierFabricant'
 
 const LIGNES_VISIBLES = 5
 const DELAI_SYNCHRO_MS = 48 * 3600 * 1000
@@ -172,6 +173,7 @@ export default function EquipementSuivi({ equipementId, dirty = false }) {
       <QuiPaie cible="equipement" id={equipementId} />
       <DeuxGaranties equipementId={equipementId} />
       <Supervision equipementId={equipementId} />
+      <DossierFabricant equipementId={equipementId} />
       <Historique equipementId={equipementId} dirty={dirty} />
     </div>
   )

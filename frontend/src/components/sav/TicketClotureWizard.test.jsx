@@ -28,6 +28,8 @@ vi.mock('../../api/savApi', () => ({
     updateTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
     cloturerTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
     resoudreTicket: vi.fn(() => Promise.resolve({ data: { id: 9 } })),
+    getAlarmesDuTicket: vi.fn(() => Promise.resolve({ data: [] })),
+    resoudreAlarme: vi.fn(() => Promise.resolve({ data: { id: 4 } })),
     noterTicket: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     addTicketPiece: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     lienClientTicket: vi.fn(() => Promise.resolve({
@@ -510,5 +512,28 @@ describe('D11 / XS-S7 — brouillon gardé sur le téléphone', () => {
     expect(screen.getByRole('list', { name: 'Déjà parti' })).toHaveTextContent('Ticket résolu : envoyé')
     // Déjà parti : plus rien à garder pour lui (pas de note écrite deux fois).
     await waitFor(() => expect(localStorage.getItem(CLE)).toBeNull())
+  })
+})
+
+describe('D9 / XS-F8 — alarme liée à la clôture', () => {
+  const CASE = /Marquer aussi l'alarme E07 comme résolue/
+  const ALARME = { data: [{ id: 4, code: 'E07' }] }
+
+  it('la case n’est pas cochée et rien n’est résolu tout seul', async () => {
+    savApi.getAlarmesDuTicket.mockResolvedValueOnce(ALARME)
+    render(<TicketClotureWizard ticket={TICKET} />)
+    expect(await screen.findByRole('checkbox', { name: CASE })).not.toBeChecked()
+    expect(screen.getByText('Cochez seulement si l’alarme a disparu.')).toBeTruthy()
+    cliquer('Clôture rapide')
+    await waitFor(() => expect(savApi.cloturerTicket).toHaveBeenCalled())
+    expect(savApi.resoudreAlarme).not.toHaveBeenCalled()
+  })
+
+  it('cochée, l’alarme est résolue après la clôture', async () => {
+    savApi.getAlarmesDuTicket.mockResolvedValueOnce(ALARME)
+    render(<TicketClotureWizard ticket={TICKET} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: CASE }))
+    cliquer('Clôture rapide')
+    await waitFor(() => expect(savApi.resoudreAlarme).toHaveBeenCalledWith(4))
   })
 })

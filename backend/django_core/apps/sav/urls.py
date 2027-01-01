@@ -23,6 +23,7 @@ from .views import (
     sav_fcr_insight, sav_performance_agent_insight,
 )
 from .public_views import portail_creer_ticket, whatsapp_inbound_webhook
+from . import dossier_fabricant, resolution_alarme
 from .views_assistant import (
     parc_client, ticket_fiche, ticket_resoudre, ticket_transition,
     tickets_a_traiter,
@@ -290,6 +291,14 @@ urlpatterns = [
          name='sav-message-client'),
     path('tickets/<int:pk>/message-client/envoye/', message_client_envoye,
          name='sav-message-client-envoye'),
+    # XS-F10 / D4 — retour au fabricant et délais par marque.
+    path('alarmes-onduleur/<int:pk>/resoudre/', resolution_alarme.resoudre_alarme),
+    path('tickets/<int:pk>/alarmes-ouvertes/', resolution_alarme.alarmes_ouvertes),
+    path('dossiers-fabricant/', dossier_fabricant.dossiers),
+    path('marques-du-parc/', dossier_fabricant.marques_du_parc),
+    path('warranty-claims/<int:pk>/etape/', dossier_fabricant.noter_etape),
+    path('warranty-claims/<int:pk>/pieces/', dossier_fabricant.cocher_pieces),
+    path('warranty-claims/<int:pk>/relance/', dossier_fabricant.poser_relance),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),
