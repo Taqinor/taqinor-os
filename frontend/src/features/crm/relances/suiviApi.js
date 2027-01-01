@@ -12,6 +12,8 @@ const suiviApi = {
   // `jeton` : la clé `annulation_report` que `reporter/` vient de rendre.
   annulerReport: (id, jeton) => api.post(`/crm/relance-etapes/${id}/annuler-report/`, { jeton }, SILENCE),
   poserSuite: (lead, corps) => api.post(`/crm/leads/${lead}/relance/poser-suite/`, corps, SILENCE),
+  // L5S-137 — des nombres seulement, aucune ligne : ce qui est arrivé dans la file depuis `depuis`.
+  depuisLaLecture: (depuis) => api.get('/crm/relance-etapes/', { params: { scope: 'all', depuis, compte: 1 }, ...SILENCE }),
   absences: () => api.get('/crm/relance-etapes/absences/', SILENCE),
   apercuAbsence: ({ utilisateur, date_debut, date_fin }) => api.get(
     '/crm/relance-etapes/absences/apercu/', { params: { utilisateur, date_debut, date_fin }, ...SILENCE }),

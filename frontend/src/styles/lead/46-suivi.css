@@ -482,6 +482,38 @@ span.cs-action__forme::before { content: none; }
 .cs-replie > svg { margin-left: auto; flex: none; }
 .cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
 /* L5S-286 — « Fait aujourd'hui », sous la file. */
+/* L5S-135/137 — la rangée de tête garde sa hauteur : phrase de l'ordre, ou avis à sa place. */
+.cs-ordre { display: flex; box-sizing: border-box; height: 44px; align-items: center; gap: 12px; overflow: hidden; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
+.cs-ordre:has(.cs-ordre__avis) { padding: 0 4px 0 14px; border-radius: var(--r-bouton); background: var(--surveiller-fond); box-shadow: inset 0 0 0 1px var(--surveiller-filet); color: var(--surveiller-texte); }
+.cs-ordre p { margin: 0; }
+.cs-ordre__avis { min-width: 0; flex: 1 1 auto; }
+.cs-ordre__bouton { flex: none; min-height: 36px; padding: 0 14px; border-radius: var(--r-bouton); background: var(--surface); color: var(--texte-1); font-weight: 600; }
+.cs-groupe + .cs-groupe { margin-top: 14px; }
+.cs-groupe__tete { display: flex; min-height: 32px; align-items: center; }
+.cs-groupe__plier { display: inline-flex; min-height: 32px; align-items: center; gap: 10px; border-radius: var(--r-bouton); color: var(--texte-1); }
+.cs-groupe__plier[aria-expanded='false'] > svg { transform: rotate(-90deg); }
+.cs-groupe__titre { margin: 0; color: var(--texte-1); font-size: var(--t-18); font-weight: 700; line-height: 24px; }
+.cs-groupe__compte { color: var(--texte-2); font-size: var(--t-13); font-weight: 400; }
+/* Première ligne entière sous 320 px : au large, l'ordre ou l'avis tient sur la rangée du premier titre, à sa droite. */
+@container zone (min-width: 640px) {
+  .cs-ordre { height: 30px; font-size: var(--t-12); line-height: 15px; }
+  .cs-ordre__bouton { min-height: 24px; }
+  .cs-ordre[data-titree] { position: relative; width: calc(100% - 270px); margin: 0 0 -30px auto; justify-content: flex-end; }
+  .cs-groupe__tete { min-height: 30px; }
+  .cs-groupe__plier { min-height: 30px; }
+}
+@container zone (max-width: 639px) {
+  .cs-ordre__bouton, .cs-groupe__plier { min-height: var(--cible); }
+  .cs-groupe__tete { min-height: 26px; }
+  .cs-groupe__tete:has(.cs-groupe__plier) { padding-bottom: 4px; }
+  /* La cible de 44 px remonte à gauche du bouton « Afficher » : le titre reste contre ses lignes. */
+  .cs-ordre + .cs-groupe .cs-groupe__plier { margin-top: -21px; align-items: flex-end; }
+  .cs-groupe__plier > svg { margin-bottom: 4px; }
+}
+.cs-manuels { margin-top: 16px; }
+.cs-manuels__fiche { display: flex; min-height: var(--cible); flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 4px 8px; border-radius: var(--r-bouton); color: var(--texte-1); font-size: var(--t-14); }
+.cs-manuels__fiche > span { color: var(--retard-texte); font-size: var(--t-13); }
+
 .cs-faites { margin-top: 16px; border-top: 1px solid var(--filet); }
 .cs-faites__titre { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; text-align: left; font-size: var(--t-14); font-weight: 700; color: var(--texte-1); }
 .cs-faites__titre > svg { margin-left: auto; flex: none; }
@@ -834,7 +866,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-file [data-testid='suivi-pas-a-jour'] { gap: 0; margin-bottom: 0; }
   .cs-coque #suivi-liste:has([data-testid='suivi-pas-a-jour']) > div { padding-top: 0; }
   /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
-  .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 8px; }
+  .cs-file .cs-file__entete { padding: 4px 0; gap: 8px; }
+  .cs-file__entete .cs-filtres { margin-bottom: 4px; padding-bottom: 0; }
   .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; gap: 8px; padding: 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
   .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
@@ -878,9 +911,11 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 /* L5S-294 — disposition étroite : Contrôle et Équipe sont au-dessus de la file (L5S-286) ; la tête de la
    file se resserre d'autant, la première ligne reste entière sous 320 px à 1279 et sous 420 px à 390. */
 .cs-suivi[data-disposition='etroite'] { gap: 8px; }
-.cs-suivi[data-disposition='etroite'] .cs-file__cadre { padding-top: 8px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__cadre { padding-top: 4px; }
 @media (min-width: 768px) {
-  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
+  .cs-suivi [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
+  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 0 4px; }
+  .cs-suivi [data-testid='cockpit-file'] .cs-file__reglages { margin-bottom: 4px; }
 }
 @media (min-width: 768px) { .cs-coque #suivi-liste { margin-top: 4px; } }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }
