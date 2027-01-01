@@ -29,8 +29,10 @@ SONNE_CHEZ_LE_DIRECTEUR = frozenset({
     EventType.APPOINTMENT_REMINDER, EventType.DIGEST,
     EventType.TACHES_PLAN_DU_JOUR, EventType.TACHES_BILAN_SOIR,
     EventType.TACHES_RELANCE, EventType.TACHES_RAPPEL,
-    # Sécurité
+    # Sécurité, dont les deux alertes de visiteurs (D-PP-17)
     EventType.SECURITY_ALERT, EventType.SECURITY_CHANGE,
+    EventType.VISITEUR_CONCURRENT_SUSPECTE,
+    EventType.VISITEUR_APPAREIL_PARTAGE,
 })
 
 

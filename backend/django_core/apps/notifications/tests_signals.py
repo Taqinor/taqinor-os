@@ -547,6 +547,13 @@ class ResumeDuDirecteurTests(SocleRoles):
             self.cloche(self.directeur), [EventType.APPROVAL_REQUESTED])
         self.assertEqual(self.cloche(self.commercial), [EventType.DEVIS_OPENED])
 
+    def test_les_deux_alertes_de_visiteurs_sonnent_tout_de_suite(self):
+        types = {EventType.VISITEUR_CONCURRENT_SUSPECTE,
+                 EventType.VISITEUR_APPAREIL_PARTAGE}
+        for event_type in types:
+            self.prevenir(event_type)
+        self.assertEqual(set(self.cloche(self.directeur)), types)
+
     def test_le_balayage_ne_livre_pas_les_lignes_du_resume(self):
         from apps.notifications.services import livrer_notifications_differees
         self.prevenir(EventType.DEVIS_OPENED)
