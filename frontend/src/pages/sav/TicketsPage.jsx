@@ -4,13 +4,11 @@ import { useDispatch, useSelector } from 'react-redux'
 import {
   Ticket as TicketIcon, AlertTriangle, RotateCcw,
   CalendarDays,
-  Link2,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 // APX31 — MÊME garde champ-de-saisie que la file J/K des leads (LW) : une
 // seule définition dans tout l'ERP, jamais une copie locale.
 import { isTypingTarget } from '../../providers/shortcuts'
-import NouveauTicket from '../../components/sav/NouveauTicketDialog'
 import { dialogueParDessus } from '../../providers/focusedRecordShortcuts'
 import { fetchTickets } from '../../features/sav/store/ticketsSlice'
 import savApi from '../../api/savApi'
@@ -22,16 +20,11 @@ import { notifyBulkUpdateWithUndo } from '../../ui/datatable/notifyBulkUpdateWit
 import {
   EMPTY_TICKET_FILTERS,
   TICKET_STATUSES,
-  // APX30 — la liste des statuts OUVERTS vient de la source unique
-  // (features/sav/ticketStatuses), jamais d'un littéral recopié ici.
-  TICKET_OPEN_STATUSES,
   TICKET_PRIORITES,
-  TICKET_PRIORITE_LABELS, prioriteBulkLabel,
-  SOUS_GARANTIE_LABELS,
+  prioriteBulkLabel,
   filterTickets,
   sortTickets,
   statusLabel,
-  ticketAgeDays,
   statusCountsIndependants,
   filtresPourStatut, descriptionListeVide,
 } from '../../features/sav/ticketStatuses'
@@ -40,31 +33,28 @@ import {
   Button,
   Badge,
   EmptyState,
-  Segmented,
   confirmLeaveIfDirty, isAnyFormDirty,
   DataTable,
   toast,
 } from '../../ui'
 import {
   annulerEditionStatut, executerEditionStatut,
-  ticketSlaEcheance, ticketSlaTri,
 } from './ticketsLogique'
 import { TicketCalendarView } from './TicketCalendarView'
-import { BandeauListePasAJour, BoutonExportExcel, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
+import { BandeauListePasAJour, ErreurChargement, SqueletteListe, TicketsReserves } from './SavCommun'
 import { useServerSavedViews } from '../../features/uxviews/useServerSavedViews'
 import ViewsManagerPopover from '../../features/uxviews/ViewsManagerPopover'
 import useDocumentTitle from '../../hooks/useDocumentTitle'
 import { useDeepLinkId } from '../../hooks/useDeepLinkId'
 import {
-  StatutIcone,
   StatutPill,
   PrioriteBadge,
-  TicketSlaBadge,
-  TicketSlaEcheanceChip,
-  TicketPremiereReponseChip,
+  TicketDelai,
 } from '../../components/sav/TicketBadges'
 import { TicketDetail } from '../../components/sav/TicketDetail'
-import { VuesTickets } from '../../components/sav/VuesTickets'
+import { VuesTickets, ComptesStatut } from '../../components/sav/VuesTickets'
+import { EnteteTickets } from '../../components/sav/EnteteTickets'
+import { COLONNES_TICKETS, COLONNES_AU_DEPART } from '../../components/sav/colonnesTickets'
 import { useVuesTickets } from '../../components/sav/vuesTickets'
 import { useFiltresTickets } from '../../components/sav/useFiltresTickets'
 import { BarreFiltresTickets } from '../../components/sav/BarreFiltresTickets'
@@ -80,6 +70,10 @@ const CIBLES_TABLE = [
   '[&_th_button]:min-h-6 [&_[role=checkbox]]:relative [&_[role=checkbox]]:size-6',
   'max-sm:[&_[role=checkbox]]:min-h-6 max-sm:[&_[role=checkbox]]:after:absolute',
   'max-sm:[&_[role=checkbox]]:after:-inset-2.5 max-sm:[&_button:not([role=checkbox])]:min-w-11',
+  // Marges de cellule resserrées : toutes les colonnes tiennent à 1440 px.
+  '[&_td]:px-2 [&_th]:px-2',
+  // Carte du téléphone : les libellés répétés restent pour les lecteurs d'écran.
+  '[&_[data-dt-cards]_.justify-between>span:first-child]:sr-only',
 ].join(' ')
 
 // L295 — colonne Kanban (un statut) : cartes ticket cliquables, couleur de
@@ -104,11 +98,9 @@ export function KanbanColumn({ statut, tickets, onSelect }) {
             <span className="text-xs text-muted-foreground">{t.client_nom ?? '—'}</span>
             <span className="flex flex-wrap items-center gap-1">
               <PrioriteBadge value={t.priorite} />
-              <TicketSlaBadge ticket={t} />
               {/* APX30 — l'échéance est visible sur la CARTE aussi, pas
                   seulement en ligne : c'est la vue du terrain. */}
-              <TicketPremiereReponseChip ticket={t} />
-              <TicketSlaEcheanceChip ticket={t} />
+              <TicketDelai ticket={t} />
             </span>
           </button>
         ))}
@@ -165,14 +157,6 @@ export default function TicketsPage() {
   // Panneau ouvert : sélection manuelle OU ticket ciblé par le lien profond.
   const detailTicket = selected ?? deepTicket
   const closeDetail = () => { setSelected(null); clearDeepLink() }
-
-  // VX79 — « Copier le lien » : URL INTERNE de l'ERP (jamais un lien public) que
-  // l'on peut envoyer à un collègue — /sav?id=<pk> rouvre le même ticket.
-  const copierLien = async (t) => {
-    const url = `${window.location.origin}/sav?id=${t.id}`
-    try { await navigator.clipboard?.writeText(url) } catch { console.warn('TicketsPage (copierLien) : presse-papier indispo') }
-    toast.success('Lien du ticket copié.')
-  }
 
   const technicienOptions = useMemo(
     () => [...new Set(items.map((it) => it.technicien_nom).filter(Boolean))].sort(),
@@ -351,131 +335,19 @@ export default function TicketsPage() {
     }).then(() => toast.success('Vue enregistrée.')),
   }
 
-  const columns = useMemo(() => [
-    {
-      id: 'reference',
-      header: 'Référence',
-      width: 150,
-      cell: (_v, row) => (
-        <span className="flex items-center gap-1.5 font-medium">
-          {row.reference}
-          {row.annule && <Badge tone="neutral">Annulé</Badge>}
-        </span>
-      ),
-      accessor: (r) => r.reference,
-    },
-    { id: 'client_nom', header: 'Client', width: 160, minWidth: 180, accessor: (r) => r.client_nom ?? '—' },
-    { id: 'installation_reference', header: 'Chantier', width: 140, accessor: (r) => r.installation_reference ?? '—' },
-    {
-      id: 'statut',
-      header: 'Statut',
-      width: 130,
-      searchable: false,
-      cell: (_v, row) => <StatutPill statut={row.statut} />,
-      exportValue: (row) => statusLabel(row.statut),
-    },
-    {
-      // L298 — colonne SLA/âge (badge escaladé pour les ouverts en retard).
-      // APX30 — la colonne porte désormais les DEUX horloges et devient
-      // TRIABLE PAR ÉCHÉANCE : `accessor` renvoie le nombre de jours restants
-      // (négatif = retard), donc un tri croissant remonte les dépassements en
-      // premier et laisse les tickets sans SLA en fin de liste.
-      id: 'sla',
-      header: 'Délai',
-      width: 200,
-      searchable: false,
-      sortable: true,
-      accessor: (row) => ticketSlaTri(row),
-      cell: (_v, row) => (
-        <span className="flex flex-col items-start gap-1 [&>span]:whitespace-nowrap">
-          <TicketSlaBadge ticket={row} />
-          <TicketPremiereReponseChip ticket={row} />
-          <TicketSlaEcheanceChip ticket={row} />
-        </span>
-      ),
-      exportValue: (row) => {
-        const e = ticketSlaEcheance(row)
-        const age = ticketAgeDays(row)
-        const ageTxt = age != null && TICKET_OPEN_STATUSES.includes(row.statut) && !row.annule
-          ? `${age} j` : '—'
-        if (!e) return ageTxt
-        if (e.depasse) return `${ageTxt} · SLA dépassé`
-        return `${ageTxt} · échéance ${e.dueIso}`
-      },
-    },
-    { id: 'type', header: 'Type', width: 110, accessor: (r) => r.type_display ?? r.type },
-    {
-      id: 'priorite',
-      header: 'Priorité',
-      width: 110,
-      searchable: false,
-      cell: (_v, row) => <PrioriteBadge value={row.priorite} />,
-      exportValue: (row) => TICKET_PRIORITE_LABELS[row.priorite] ?? row.priorite,
-    },
-    {
-      id: 'garantie',
-      header: 'Garantie',
-      width: 120,
-      searchable: false,
-      accessor: (r) => r.sous_garantie_effectif_display ?? SOUS_GARANTIE_LABELS[r.sous_garantie_effectif] ?? '—',
-    },
-    { id: 'technicien_nom', header: 'Technicien', width: 140, accessor: (r) => r.technicien_nom ?? '—' },
-  ], [])
-
   return refuse && !peutLire ? <TicketsReserves /> : ( // P49-03 — un refus de droit n'est pas une panne
     <TooltipProvider delayDuration={200}>
-      <div ref={racineRef} className="ui-root flex flex-col gap-5 p-1 tabular-nums">
-        <header className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight">Tickets SAV</h1>
-            <p className="text-sm text-muted-foreground">
-              {rows.length} ticket{rows.length > 1 ? 's' : ''}
-            </p>
-          </div>
-          {/* MB5 — segmenté + bouton export : deux lignes sous 375px au lieu de déborder horizontalement. */}
-          <div className="flex flex-wrap items-center gap-2">
-            {peutGerer && <NouveauTicket onOuvrir={selectionner} />}{/* T4-V2-025 */}
-            {/* L295 — bascule Table / Kanban. */}
-            <Segmented
-              size="sm"
-              className="max-sm:[&_button]:min-h-11"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: 'table', label: 'Table' },
-                { value: 'kanban', label: 'Kanban' },
-                { value: 'calendrier', label: 'Calendrier' },
-              ]}
-            />
-            {/* VX79 — « Copier le lien » du ticket ouvert : URL INTERNE partageable (/sav?id=<pk>), pour un collègue. */}
-            {detailTicket && (
-              <Button variant="ghost" size="sm" className="max-sm:min-h-11"
-                      onClick={() => copierLien(detailTicket)}
-                      title="Copier le lien interne de ce ticket (à envoyer à un collègue)">
-                <Link2 /> Copier le lien
-              </Button>
-            )}
-            <BoutonExportExcel cible="tickets" ids={rows.map((r) => r.id)} />
-          </div>
-        </header>
+      <div ref={racineRef} className="ui-root flex flex-col gap-3 p-1 tabular-nums">
+        <EnteteTickets nombre={rows.length} affichage={view} onAffichage={setView} peutCreer={peutGerer}
+          onOuvrir={selectionner} ticketOuvert={detailTicket} ids={rows.map((r) => r.id)} />
 
-        <VuesTickets vue={vue} compteurs={compteurs} onChange={choisirVue} />
-
-        {/* L306/L314 — rangée de comptes par statut (ordre funnel). */}
-        {!loading && !error && (
-          <div role="group" aria-label="Comptes par statut" className="flex flex-wrap gap-2 max-sm:flex-nowrap max-sm:overflow-x-auto">
-            {counts.map((c) => (
-              <button key={c.key} type="button" aria-pressed={filters.statut === c.key}
-                      onClick={() => setFilters((f) => filtresPourStatut(f, c.key))}
-                      className={`flex min-h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors max-sm:min-h-11 ${
-                        filters.statut === c.key ? 'border-primary bg-primary/10' : 'border-border bg-card'}`}>
-                <StatutIcone statut={c.key} />
-                {c.label}
-                <span className="font-semibold">{c.count}</span>
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <VuesTickets vue={vue} compteurs={compteurs} onChange={choisirVue} />
+          {!loading && !error && (
+            <ComptesStatut comptes={counts} actif={filters.statut}
+              onChoisir={(statut) => setFilters((f) => filtresPourStatut(f, statut))} />
+          )}
+        </div>
 
         {/* VX79 — lien profond ?id=<pk> pointant vers un ticket introuvable :
             EmptyState inline (jamais une page blanche). */}
@@ -502,7 +374,7 @@ export default function TicketsPage() {
             la liste ne disparaît jamais derrière un tiroir. Sous ce seuil,
             `TicketDetail` retombe seul sur son `Sheet` plein-tiroir (fallback
             mobile/tablette inchangé), donc pas de wrapper flex nécessaire ici. */}
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start">
           <div className={`min-w-0 flex-1 ${CIBLES_TABLE}`}>
             {/* AERR32 — une relecture en cours ou ratée garde les lignes chargées. */}
             {error && items.length > 0 && <BandeauListePasAJour onRetry={reload} className="mb-3" />}
@@ -539,7 +411,8 @@ export default function TicketsPage() {
             ) : (
               <DataTable codeExport="sav_export"
                 data={rows}
-                columns={columns}
+                columns={COLONNES_TICKETS}
+                initialColumnState={COLONNES_AU_DEPART}
                 getRowId={(row) => row.id}
                 searchable={false}
                 selectable
@@ -549,7 +422,7 @@ export default function TicketsPage() {
                 emptyDescription="Aucun ticket ne correspond à votre recherche."
                 bulkActions={(selRows, selKeys, clear) => [
                   // VX246(c) — « Copier » la sélection en TSV (colle en colonnes dans Excel).
-                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns }),
+                  buildCopyTSVAction({ rows: selRows, filteredRows: selRows, columns: COLONNES_TICKETS }),
                   // XS-S11 — technicien et date de tournée, une confirmation.
                   ...(peutGerer ? [{
                     id: 'affecter',

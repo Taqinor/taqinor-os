@@ -84,7 +84,7 @@ export function TicketSlaBadge({ ticket }) {
   return (
     <Badge tone={enRetard ? 'danger' : 'neutral'}>
       <Clock className="size-3" aria-hidden="true" /> ouvert depuis {age} j
-      {enRetard ? ' · SLA dépassé' : ''}
+      {enRetard ? ' · en retard' : ''}
     </Badge>
   )
 }
@@ -112,7 +112,7 @@ export function TicketSlaBadge({ ticket }) {
    pas. Inventer une heure serait mentir sur une donnée d'engagement.
 
    LE ROUGE PERSISTE APRÈS RÉSOLUTION : `sla_breach` reste vrai une fois le
-   ticket résolu/clôturé, et le chip « SLA dépassé » reste rendu. C'est la
+   ticket résolu/clôturé, et le chip « Hors délai » reste rendu. C'est la
    traçabilité — un dépassement ne s'efface pas parce qu'on a fini par
    répondre.
    ========================================================================== */
@@ -126,7 +126,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
     return (
       <Badge tone="danger">
         <Clock className="size-3" aria-hidden="true" />
-        {e.ouvert ? `SLA dépassé — ${Math.abs(e.jours)} j` : 'SLA dépassé'}
+        {e.ouvert ? `En retard de ${Math.abs(e.jours)} j` : 'Hors délai'}
       </Badge>
     )
   }
@@ -134,7 +134,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
   if (e.enPause) {
     return (
       <Badge tone="neutral" title={`Horloge en pause (attente client) — échéance décalée au ${e.dueIso}`}>
-        <Clock className="size-3" aria-hidden="true" /> en pause
+        <Clock className="size-3" aria-hidden="true" /> En pause
       </Badge>
     )
   }
@@ -144,7 +144,7 @@ export function TicketSlaEcheanceChip({ ticket }) {
       title={`À résoudre avant le ${e.dueIso}`}
     >
       <Clock className="size-3" aria-hidden="true" />
-      {e.jours === 0 ? "à résoudre aujourd'hui" : `à résoudre sous ${e.jours} j`}
+      {e.jours === 0 ? "À résoudre aujourd'hui" : `À résoudre sous ${e.jours} j`}
     </Badge>
   )
 }
@@ -159,5 +159,21 @@ export function TicketPremiereReponseChip({ ticket }) {
     <Badge tone="warning" title="Aucune première réponse n’a encore été enregistrée pour ce ticket">
       1ʳᵉ réponse à faire
     </Badge>
+  )
+}
+
+// Liste et Kanban : UNE pastille de délai (la plus urgente), et la 1ʳᵉ réponse
+// à côté seulement si elle est due. La fiche garde le détail.
+export function TicketDelai({ ticket }) {
+  // ASAV46 — le verdict « en retard » du serveur vaut même sans date à compter.
+  const retardSansDate = !!ticket?.sla_breach && !ticket.annule
+    && TICKET_OPEN_STATUSES.includes(ticket.statut) && !ticketSlaEcheance(ticket)?.depasse
+  return (
+    <>
+      {retardSansDate
+        ? <Badge tone="danger"><Clock className="size-3" aria-hidden="true" /> En retard</Badge>
+        : <TicketSlaEcheanceChip ticket={ticket} />}
+      <TicketPremiereReponseChip ticket={ticket} />
+    </>
   )
 }

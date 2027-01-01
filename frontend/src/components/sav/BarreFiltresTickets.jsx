@@ -7,6 +7,7 @@ import {
 import {
   Button, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import { cn } from '../../lib/cn'
 import { etiquettesFiltres } from './useFiltresTickets'
 
 // Une liste à choix unique ; `vide` ajoute l'option « aucun filtre ».
@@ -54,11 +55,24 @@ function Etiquettes({ filtres, onRetirer, onEffacer }) {
   )
 }
 
-// Sur téléphone, les listes se déplient à la demande : la liste des tickets
-// reste à l'écran. Au-delà, elles sont toujours visibles.
+// Toujours sur la ligne de recherche ; le reste est sous « Plus de filtres ».
+const PRINCIPAUX = ['statut', 'technicien', 'priorite']
+const SECONDAIRES = ['type', 'sous_garantie', 'ouvert', 'annule', 'urgent_garantie']
+
+// Une seule ligne sur grand écran. Sur téléphone, « Filtres » déplie tout :
+// la liste des tickets reste à l'écran.
 export function BarreFiltresTickets({ filtres, setF, effacer, techniciens, children }) {
   const [deplie, setDeplie] = useState(false)
-  const nombre = etiquettesFiltres(filtres).filter((e) => e.cle !== 'q').length
+  const [plus, setPlus] = useState(false)
+  const actives = etiquettesFiltres(filtres)
+  const nombre = actives.filter((e) => e.cle !== 'q').length
+  const nombrePlus = actives.filter((e) => SECONDAIRES.includes(e.cle)).length
+  const toutes = listes(techniciens)
+  const liste = (cle) => {
+    const l = toutes.find((x) => x.cle === cle)
+    return <ListeFiltre key={cle} nom={l.nom} vide={l.vide} options={l.options}
+                        valeur={filtres[cle]} onChange={(v) => setF(cle, v)} />
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
@@ -71,17 +85,21 @@ export function BarreFiltresTickets({ filtres, setF, effacer, techniciens, child
           <SlidersHorizontal /> {nombre ? `Filtres (${nombre})` : 'Filtres'}
         </Button>
         <div className={deplie ? 'contents' : 'contents max-sm:hidden'}>
-          {/* L305 — puce rapide « urgent & sous garantie ». */}
-          <Button variant={filtres.urgent_garantie ? 'default' : 'outline'} size="sm" className="max-sm:min-h-11"
-                  onClick={() => setF('urgent_garantie', !filtres.urgent_garantie)}>
-            <Zap /> Urgent & sous garantie
+          {PRINCIPAUX.map(liste)}
+          <Button type="button" variant="outline" size="sm" className="max-sm:hidden"
+                  aria-expanded={plus} onClick={() => setPlus((p) => !p)}>
+            <SlidersHorizontal /> {nombrePlus ? `Plus de filtres (${nombrePlus})` : 'Plus de filtres'}
           </Button>
-          {listes(techniciens).map((l) => (
-            <ListeFiltre key={l.cle} nom={l.nom} vide={l.vide} options={l.options}
-                         valeur={filtres[l.cle]} onChange={(v) => setF(l.cle, v)} />
-          ))}
-          {children}
+          <div className="ml-auto flex items-center gap-1.5">{children}</div>
         </div>
+      </div>
+      <div className={cn('flex flex-wrap items-center gap-2', !plus && 'sm:hidden', !deplie && 'max-sm:hidden')}>
+        {SECONDAIRES.slice(0, -1).map(liste)}
+        {/* L305 — puce rapide « urgent & sous garantie ». */}
+        <Button variant={filtres.urgent_garantie ? 'default' : 'outline'} size="sm" className="max-sm:min-h-11"
+                onClick={() => setF('urgent_garantie', !filtres.urgent_garantie)}>
+          <Zap /> Urgent & sous garantie
+        </Button>
       </div>
       <Etiquettes filtres={filtres} onRetirer={setF} onEffacer={effacer} />
     </div>

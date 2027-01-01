@@ -3,6 +3,7 @@
 import { useMemo } from 'react'
 import {
   EMPTY_TICKET_FILTERS, SOUS_GARANTIE_LABELS, TICKET_PRIORITE_LABELS, TICKET_TYPES, statusLabel,
+  filtresPourStatut,
 } from '../../features/sav/ticketStatuses'
 import { lireVue } from './vuesTickets'
 
@@ -64,7 +65,9 @@ export function useFiltresTickets(searchParams, setSearchParams) {
   return {
     filtres,
     setFilters,
-    setF: (cle, valeur) => setFilters((f) => ({ ...f, [cle]: valeur })),
+    // Un statut fermé choisi élargit le périmètre, sinon la liste serait vide.
+    setF: (cle, valeur) => setFilters((f) => (cle === 'statut' && valeur
+      ? filtresPourStatut({ ...f, statut: '' }, valeur) : { ...f, [cle]: valeur })),
     effacer: () => setFilters(EMPTY_TICKET_FILTERS),
     actifs: etiquettesFiltres(filtres).length > 0,
     vue: lireVue(searchParams),

@@ -36,6 +36,7 @@ import {
   TicketSlaBadge,
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
+  TicketDelai,
 } from '../../components/sav/TicketBadges.jsx'
 import {
   TICKET_STATUSES,
@@ -165,16 +166,16 @@ describe('TicketSlaEcheanceChip (APX30 — échéance de résolution)', () => {
 
   it('passe en dépassement avec le nombre de jours de retard', () => {
     render(<TicketSlaEcheanceChip ticket={{ ...ouvert, sla_due_at: dansNJours(-2) }} />)
-    expect(screen.getByText(/SLA dépassé — 2 j/i)).toBeInTheDocument()
+    expect(screen.getByText(/En retard de 2 j/)).toBeInTheDocument()
   })
 
-  it('GARDE la marque « SLA dépassé » après résolution (traçabilité)', () => {
+  it('GARDE la marque « Hors délai » après résolution (traçabilité)', () => {
     render(
       <TicketSlaEcheanceChip
         ticket={{ ...ouvert, statut: 'resolu', sla_due_at: dansNJours(-9), sla_breach: true }}
       />,
     )
-    expect(screen.getByText(/SLA dépassé/i)).toBeInTheDocument()
+    expect(screen.getByText(/Hors délai/)).toBeInTheDocument()
   })
 
   it('ne marque JAMAIS un ticket résolu dans les temps', () => {
@@ -198,7 +199,7 @@ describe('TicketSlaEcheanceChip (APX30 — échéance de résolution)', () => {
       />,
     )
     expect(screen.getByText(/en pause/i)).toBeInTheDocument()
-    expect(screen.queryByText(/SLA dépassé/i)).toBeNull()
+    expect(screen.queryByText(/En retard/)).toBeNull()
   })
 })
 
@@ -937,5 +938,74 @@ describe('TicketsPage — XS-S9 filtres repliés sur téléphone', () => {
     expect(bouton.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(bouton)
     expect(bouton.getAttribute('aria-expanded')).toBe('true')
+  }, 60000)
+})
+
+/* Densité — une ligne de ticket = une pastille de délai, filtres sur une ligne. */
+describe('TicketsPage — densité de la liste', () => {
+  const dansNJours = (n) => {
+    const d = new Date()
+    d.setDate(d.getDate() + n)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const ouvert = { statut: 'en_cours', priorite: 'normale', annule: false, date_ouverture: '2000-01-01' }
+
+  it('une pastille de délai, la 1ʳᵉ réponse seulement si elle est due, ni âge ni jargon', () => {
+    const { container, rerender } = render(<TicketDelai ticket={{ ...ouvert, sla_due_at: dansNJours(-3), sla_breach: true }} />)
+    expect(screen.getByText(/En retard de 3 j/)).toBeInTheDocument()
+    expect(screen.getByText(/1ʳᵉ réponse à faire/)).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/ouvert depuis|SLA/)
+    rerender(<TicketDelai ticket={{ ...ouvert, sla_due_at: dansNJours(2), date_premiere_reponse: 'x' }} />)
+    expect(container.textContent.trim()).toBe('À résoudre sous 2 j')
+    rerender(<TicketDelai ticket={{ ...ouvert, date_premiere_reponse: 'x' }} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('retard marqué par le serveur sans date à compter : « En retard »', () => {
+    render(<TicketDelai ticket={{ ...ouvert, sla_breach: true, date_premiere_reponse: 'x' }} />)
+    expect(screen.getByText('En retard')).toBeInTheDocument()
+  })
+
+  function rendreAvec(url, tickets, mobile = false) {
+    mockMatchMedia(mobile)
+    const store = configureStore({ reducer: {
+      tickets: (state = { items: tickets, loading: false, error: null }) => state,
+      auth: (state = { role: 'admin', permissions: [] }) => state } })
+    return render(<ThemeProvider><Provider store={store}>
+      <MemoryRouter initialEntries={[url]}><TicketsPage /><SondeAdresse /></MemoryRouter>
+    </Provider></ThemeProvider>)
+  }
+
+  it('« Type » et « Garantie » masquées par défaut, « Technicien » affiché, âge en infobulle de la référence', async () => {
+    rendreAvec('/sav', [{ ...T1, date_ouverture: dansNJours(-4) }])
+    expect(await screen.findByRole('columnheader', { name: /Technicien/ })).toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /^Type/ })).toBeNull()
+    expect(document.querySelector('[title="Ouvert depuis 4 j"]')).not.toBeNull()
+    expect(screen.queryByRole('columnheader', { name: /^Garantie/ })).toBeNull()
+  }, 60000)
+
+  it('« Plus de filtres » porte le nombre actif et se déplie', async () => {
+    rendreAvec('/sav?type=correctif&annule=only&priorite=normale', [T1])
+    const bouton = await screen.findByRole('button', { name: 'Plus de filtres (2)' })
+    expect(bouton.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(bouton)
+    expect(bouton.getAttribute('aria-expanded')).toBe('true')
+  }, 60000)
+
+  it('choisir « Clôturé » dans « Statut » élargit le périmètre comme la pastille', async () => {
+    const user = userEvent.setup()
+    rendreAvec('/sav', [T1, { ...T2, statut: 'cloture' }])
+    await user.click(await screen.findByRole('combobox', { name: 'Statut' }))
+    await user.click(await screen.findByRole('option', { name: TICKET_STATUS_LABELS.cloture }))
+    expect(adresse()).toBe('?statut=cloture&ouvert=tous')
+    expect(visibles('SAV-2')).toBe(true)
+  }, 60000)
+
+  it('téléphone : affichage et export dans « Autres actions »', async () => {
+    rendreAvec('/sav', [T1], true)
+    expect(screen.queryByText('Calendrier')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Autres actions' }))
+    expect(await screen.findByText('Calendrier')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
   }, 60000)
 })
