@@ -17,7 +17,7 @@ https://github.com/Taqinor/taqinor-os/pull/1822 (brouillon). Régime : EXISTANT,
 | Synthèse et exigences | `SYNTHESE.md` | faite (E1-E7, A1-A10, B1), **limites écrites en tête** |
 | Contrat de sortie | `contrat-de-sortie.md` | BROUILLON (K1-K14) ; ferme seulement après H1-H10 et la ligne de base à l'écran |
 | Maquettes | `maquettes/` (+ `BRIEF-MAQUETTES.md`, `captures/`) | voir § 6 |
-| Décisions à poser | `decisions-a-poser.md` | H1 à H10, recommandation en premier |
+| Décisions à poser | `decisions-a-poser.md` | H1 à H11, recommandation en premier |
 | Lot 1 (corrections) | code, voir § 2 | sur la branche, CI en cours |
 
 ### 2. Lot 1 — ce que contient la PR (corrections de défauts, prouvées par des tests)
@@ -57,13 +57,14 @@ Rien dans ce lot ne change un écran au-delà d'une correction de défaut.
    Le quota n'est pas lisible d'ici (k du contrat § 2 à fixer au poste).
 
 ### 4. Attend le fondateur
-- H1 à H10 (`decisions-a-poser.md`). La plus lourde : **H1** — une bande « À traiter » en tête de l'accueil revient sur
+- H1 à H11 (`decisions-a-poser.md`). La plus lourde : **H1** — une bande « À traiter » en tête de l'accueil revient sur
   D-ASUP-7 (17/11/2026 : retirer les compteurs plutôt qu'une tuile « à faire »). Rien de ce qui en dépend n'est construit.
 - Le déploiement, après fusion.
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
-- Délégation : modification et suppression réservées au délégant et à l'administrateur. Effet de bord : un
-  « responsable » non administrateur qui crée une délégation pour un tiers ne peut plus la modifier ensuite.
+- Délégation : le suppléant ne fait plus que la lire. La modifient ou la révoquent : le délégant, l'administrateur, et
+  un responsable qui n'en est pas lui-même le suppléant (corrigé après la critique adverse : la première version
+  bloquait le responsable qui gère les délégations de l'équipe). L'écran montre « Révoquer » selon la même règle.
 - Étape de circuit lancée par le système : `demandeur` vide plutôt que la personne assignée.
 - Route `/approbations/<source>/<id>` : ouvre la boîte filtrée sur la source, sans ouvrir la ligne (la fiche sur place
   dépend de H10).
@@ -74,12 +75,21 @@ Rien dans ce lot ne change un écran au-delà d'une correction de défaut.
 ### 6. Maquettes
 `maquettes/*.html` (autonomes, jetons de la maison) + `maquettes/captures/*.png` + `capturer.cjs` (mesures : tailles
 de texte, espacements hors grille de 4, cibles trop petites, débordement). Ce sont des PROPOSITIONS : chaque vue porte
-les numéros H dont elle dépend. État et mesures : voir la fin de ce fichier, § 8.
+les numéros H dont elle dépend. Onze vues, dessinées le 01/01/2027 : accueil du Directeur, de la commerciale et du technicien (bureau et téléphone),
+accueil vide au téléphone ; boîte d'approbations au bureau (file + fiche ouverte sur place), au téléphone (cartes), fiche
+au téléphone, refus avec motif. Mesures de `capturer.cjs` sur les onze : 3 tailles de texte, 0 espacement hors grille,
+0 cible trop petite, 0 débordement, un seul bouton laiton plein (zéro sur l'écran de refus, bouton inactif).
+Non fait : le verdict exigence par exigence par un agent autre que l'auteur (à faire sur les vues que Reda retient) ;
+contraste mesuré par les auteurs sur l'accueil seulement ; aucun essai sur un vrai téléphone. Détails inventés pour
+l'exemple (noms, message, pièce jointe) : à ne pas lire comme des données.
 
 ### 7. Reste à construire (lot 2, même branche, même PR tant qu'elle est ouverte ; sinon nouvelle PR de campagne)
-Prouvable par la CI, sans décision : le motif d'un refus d'automatisation est jeté côté serveur ; l'onglet Délégations
-offre encore « supprimer » au suppléant (désormais 403) ; l'onglet Délégations casse pour un compte qui ne peut pas
-lire `/users/` ; préférences d'accueil (favoris, récents, ordre) partagées entre comptes d'un même navigateur
+FAIT et poussé dans la même PR (lot 2) : « Révoquer » n'est plus offert au suppléant ; l'onglet Délégations s'affiche
+pour un compte qui ne peut pas lire la liste des comptes (une phrase remplace le formulaire).
+IMPOSSIBLE sans accord : le motif d'un refus de source « automatisation » est jeté côté serveur, et il n'existe aucun
+champ où le ranger — il faut un champ de plus, donc une migration (H11 dans `decisions-a-poser.md`). D'ici là le
+dialogue de refus dit à tort « transmis tel quel au demandeur » pour cette source.
+Reste, prouvable par la CI, sans décision : préférences d'accueil (favoris, récents, ordre) partagées entre comptes d'un même navigateur
 (demande `components/layout/PinnedApps.jsx` et `AppLauncher.jsx`, clés codées en dur) ; libellé périmé « contrats »
 dans `components/ApprobationsAttentionCard.jsx`.
 Visible à l'écran, donc à construire puis à NE PAS fusionner avant preuve au poste : A9 (la ligne disparaît sur place,
