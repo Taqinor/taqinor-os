@@ -24,6 +24,14 @@
 | D-PP-18 | Notifications / Rôles | Une page pour voir et fermer ses propres séances ? | **Oui, « Mes appareils »** dans le menu du compte ; l'alerte « nouvel appareil » y mène. |
 | D-PP-19 | Documents | Un système de fichiers ou deux ? | **Une vue commune** : chaque fiche montre ses fichiers des deux endroits dans une seule liste ; rien n'est déplacé. |
 | D-PP-20 | Documents | Qui ajoute et qui partage depuis le terrain ? | **Tout rôle qui voit la fiche ajoute ; les responsables et le Directeur partagent** avec le client. |
+| D-PP-21 | Portail client | Un client qui ne peut plus entrer ? | **Le bureau renvoie l'accès** (PT-06) ; ni lien par e-mail ni code par téléphone. |
+| D-PP-22 | Portail client | « Mes chantiers » ou la page de suivi : laquelle fait foi ? | **« Mes chantiers » montre la page de suivi** ; l'ancien écran disparaît. |
+| D-PP-23 | Portail client | Afficher « Prochaine nouvelle le … » ? | **Oui, seulement si une personne a saisi la date**, et elle est rappelée ce jour-là. |
+| D-PP-24 | Portail client | Les cinq ajouts prévus dans les onglets (PDF de facture, « À faire », documents rangés, refuser ou faire modifier un devis, panne avec photo) ? | **Les construire en pages par lien**, la panne avec photo d'abord. |
+| D-PP-25 | Portail client | Réduire les 11 onglets à 3 à 5 au téléphone ? | **Non**, la barre défile. |
+| D-PP-26 | Portail client | « J'ai effectué le virement » : que remplit le client ? | **Date, montant, photo du reçu facultative** ; la facture reste due jusqu'à la confirmation du bureau. |
+| D-PP-27 | Portail client | Quel délai de réponse afficher ? | **Aucun**, tant que personne ne s'engage à le tenir. |
+| D-PP-28 | Portail client | Jusqu'où va l'arabe ? | **Les pages par lien seulement**, relues par une personne arabophone avant la mise en ligne. |
 
 ## Décisions encore à poser
 Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT

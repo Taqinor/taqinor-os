@@ -27,6 +27,14 @@
   base `l5-pp/roles-lot1`). Rapport de chacune : `lots/rapports/<branche>.md` sur SA branche. Elles ne préviennent pas :
   regarder par `git fetch` + `git branch -r | grep l5-pp/`. Ordre de pliage en PR, une à la fois : #1828, puis
   roles-lot2, puis portail, puis les autres ; critique finale avant chaque merge.
+- **01/01/2027, minuit** : #1828 EN LIGNE (déployée à 22 h 20 UTC, `dernier_demarrage.sha` = 2ec2f39288). #1831 (Rôles lot 2)
+  sortie de brouillon, merge automatique armé, critique finale et revue en direct faites (aucun bloquant). **PR suivante déjà
+  assemblée : branche `l5-pp/pr3-lots`** (main + Portail + Documents + Paramètres + Notifications + Tâches, worktree
+  `.claude/worktrees/l5pp-pr3`, conflits des fichiers générés résolus par `scratchpad/resoudre_generes.py`). NE PAS l'ouvrir
+  avant deux correctifs bloquants, demandés aux sessions cloud : Documents C1 (« Restaurer » ne rend pas la pièce jointe) et
+  Notifications (ligne reportée venue du résumé jamais rendue). Puis re-fusionner les cinq branches dans `pr3-lots`, ouvrir la
+  PR, rejouer en direct les deux correctifs. Rapports : `revues/pr3/*.md`. La pile du serveur `essai-*` a été arrêtée à la
+  demande de Reda (conteneurs gardés).
 - **01/01/2027, 22 h 45** : #1828 (Rôles lot 1) MERGÉE à 21 h 30, déploiement lancé par le bureau. PR ouverte : **#1831**
   (`l5-pp/pr2-roles` = `l5-pp/roles-lot2` + main + règle de déploiement), brouillon, critique finale opus en cours
   (`revues/roles-lot2/critique-finale.md`), revue en direct à faire avant le merge. Revue en direct du lot 1 faite
