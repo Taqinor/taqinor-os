@@ -9,6 +9,8 @@
 import { useEffect, useState } from 'react'
 import { ShieldCheck, ShieldAlert, KeyRound, Copy, CheckCircle2, Monitor, LogOut, Lock } from 'lucide-react'
 import api from '../../api/axios'
+import { attenteDemandee } from '../../features/auth/refusConnexion'
+import { frenchError } from '../../lib/frenchError'
 import { formatDateTime } from '../../lib/format'
 import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
@@ -129,10 +131,12 @@ function MotDePasse() {
       await api.post('/auth/change-password/', {
         current_password: current,
         new_password: next,
-      })
+      }, { suppressErrorToast: true }) // le refus se lit au-dessus du formulaire, une fois
       setCurrent(''); setNext(''); setConfirm(''); setDone(true)
     } catch (err) {
-      setError(err?.response?.data?.detail || 'Impossible de changer le mot de passe.')
+      setError(err?.response?.status === 429
+        ? `Trop d'essais. Recommencez dans ${attenteDemandee(err)}.`
+        : frenchError(err, "Le mot de passe n'a pas changé. Recommencez dans une minute."))
     } finally { setBusy(false) }
   }
 
@@ -160,25 +164,22 @@ function MotDePasse() {
 
         <form onSubmit={submit} className="flex max-w-sm flex-col gap-3">
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Mot de passe actuel</div>
-            <Input type="password" value={current}
+            <label htmlFor="mdp-actuel" className="mb-1 block text-[11px] text-muted-foreground">Mot de passe actuel</label>
+            <Input id="mdp-actuel" type="password" value={current}
                    onChange={e => setCurrent(e.target.value)}
-                   autoComplete="current-password" placeholder="••••••••"
-                   aria-label="Mot de passe actuel" />
+                   autoComplete="current-password" placeholder="••••••••" />
           </div>
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Nouveau mot de passe</div>
-            <Input type="password" value={next}
+            <label htmlFor="mdp-nouveau" className="mb-1 block text-[11px] text-muted-foreground">Nouveau mot de passe</label>
+            <Input id="mdp-nouveau" type="password" value={next}
                    onChange={e => setNext(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
-                   aria-label="Nouveau mot de passe" />
+                   autoComplete="new-password" placeholder="••••••••" />
           </div>
           <div>
-            <div className="mb-1 text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</div>
-            <Input type="password" value={confirm}
+            <label htmlFor="mdp-confirmation" className="mb-1 block text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</label>
+            <Input id="mdp-confirmation" type="password" value={confirm}
                    onChange={e => setConfirm(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
-                   aria-label="Confirmer le nouveau mot de passe" />
+                   autoComplete="new-password" placeholder="••••••••" />
           </div>
           <div>
             <Button type="submit" loading={busy}
