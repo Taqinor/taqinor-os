@@ -147,13 +147,14 @@ function ReportCard({ title, kind, params, exportable = true, children }) {
 // rapports T13/T14/T15). onExport optionnel : pas de bouton si absent.
 // VX189(c) — `className` passthrough (ex. `cv-auto` — content-visibility sur
 // une carte liste/texte sous le pli, jamais sur une carte à graphique).
-function InsightCard({ title, note, onExport, className, children }) {
+function InsightCard({ title, note, portee, onExport, className, children }) {
   return (
     <Card className={className}>
       <CardHeader className="flex-row items-start justify-between gap-3">
         <div className="space-y-1">
           <CardTitle>{title}</CardTitle>
           {note && <CardDescription>{note}</CardDescription>}
+          {portee && <CardDescription>{portee}</CardDescription>}
         </div>
         {onExport && <BoutonExport onExporter={onExport} />}
       </CardHeader>
@@ -163,6 +164,11 @@ function InsightCard({ title, note, onExport, className, children }) {
 }
 
 const fmt = (n) => formatNumber(n)
+
+// S2 — ce que chaque carte Insights écrit sur la période.
+const TOUT_HISTORIQUE = 'La période ne s’applique pas : tout l’historique.'
+const ETAT_ACTUEL = 'La période ne s’applique pas : situation actuelle.'
+const FILTRE_PROPRE = 'La période ne s’applique pas : voir le filtre « Depuis » ci-dessous.'
 
 // ── FG91 — Mes rapports sauvegardés ─────────────────────────────────────────
 // Labels FR pour les choix server.
@@ -452,7 +458,7 @@ export function Component() {
   const [profitability, setProfitability] = useState(null)
   // État par carte : 'loading' | 'ok' | 'error'.
   const [status, setStatus] = useState({})
-  // Période optionnelle (?from=&to=) appliquée à ventes/stock/service.
+  // Période optionnelle (?from=&to=) : ventes, service, commissions, rentabilité.
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [onglet, setOnglet] = useState('ventes')
@@ -490,8 +496,13 @@ export function Component() {
       delete next.stock
       delete next.service
       delete next.attribution
+      delete next.commissions
+      delete next.profitability
       return next
     })
+    // Jamais les montants de l'ancienne période sous les nouvelles dates.
+    setCommissions(null)
+    setProfitability(null)
   }
   const onFrom = (e) => { resetPeriodCards(); setFrom(e.target.value) }
   const onTo = (e) => { resetPeriodCards(); setTo(e.target.value) }
@@ -521,18 +532,28 @@ export function Component() {
     if (peutAttribution) load('attribution', crmApi.getAttributionLeads(attrParams), setAttribution)
   }, [from, to, load, peutLireChantiers, peutVentes, peutStock, peutAttribution])
 
-  // Les insights (all-time) ne sont chargés qu'une fois.
+  // Commissions (admin) et rentabilité (admin, WIR100c) suivent la période ;
+  // une réponse d'une période dépassée est jetée.
+  useEffect(() => {
+    if (!estAdmin) return undefined
+    let actuel = true
+    const params = { ...(from && { from }), ...(to && { to }) }
+    const suivre = (key, promise, setter) => promise
+      .then((r) => { if (actuel) { setter(r.data); setCardStatus(key, 'ok') } })
+      .catch(() => { if (actuel) { setter(null); setCardStatus(key, 'error') } })
+    suivre('commissions', reportingApi.commissions(params), setCommissions)
+    suivre('profitability', reportingApi.profitability(params), setProfitability)
+    return () => { actuel = false }
+  }, [from, to, estAdmin, setCardStatus])
+
+  // Les autres insights (tout l'historique) ne sont chargés qu'une fois.
   useEffect(() => {
     if (peutRecurrent) load('recurring', reportingApi.recurringRevenue(), setRecurring)
     // Réservé owner/responsable — un refus (403) est traité comme « erreur ».
     if (estAdmin) load('jobCosting', reportingApi.jobCosting(), setJobCosting)
     if (peutAnalytics) load('analytics', reportingApi.analytics(), setAnalytics)
-    // N99 — réservé admin.
-    if (estAdmin) load('commissions', reportingApi.commissions(), setCommissions)
     // WIR22 — réservé responsable/admin (backend IsResponsableOrAdmin).
     load('integrite', reportingApi.integriteInsight(), setIntegrite)
-    // WIR100(c) — réservé admin (un 403 est traité comme « erreur »).
-    if (estAdmin) load('profitability', reportingApi.profitability(), setProfitability)
   }, [load, estAdmin, peutRecurrent, peutAnalytics])
 
   // Paramètres de filtre du Journal (envoyés à l'endpoint et à l'export).
@@ -606,7 +627,7 @@ export function Component() {
     } else if (key === 'analytics') {
       load('analytics', reportingApi.analytics(), setAnalytics)
     } else if (key === 'commissions') {
-      load('commissions', reportingApi.commissions(), setCommissions)
+      load('commissions', reportingApi.commissions(periodParams), setCommissions)
     } else if (key === 'integrite') {
       load('integrite', reportingApi.integriteInsight(), setIntegrite)
     } else if (key === 'audit') {
@@ -641,7 +662,7 @@ export function Component() {
 
         {/* ── Filtre de période (ventes / service). S2 — là où le rapport
             l'ignore, le filtre est retiré et l'écran le dit. ── */}
-        {(onglet === 'ventes' || onglet === 'service') && (
+        {(onglet === 'ventes' || onglet === 'service' || onglet === 'insights') && (
           <>
             <div className="mt-3 flex flex-wrap items-end gap-3">
               <label className="text-sm">
@@ -661,11 +682,9 @@ export function Component() {
             <p className="mb-3 mt-1 text-sm text-muted-foreground">{libellePeriode({ from, to })}</p>
           </>
         )}
-        {(onglet === 'stock' || onglet === 'insights') && (
+        {onglet === 'stock' && (
           <p className="my-3 text-sm text-muted-foreground">
-            {onglet === 'stock'
-              ? 'La période ne change pas ce rapport : il montre le stock actuel.'
-              : 'La période des onglets Ventes et Service ne s’applique pas à ces cartes.'}
+            La période ne change pas ce rapport : il montre le stock actuel.
           </p>
         )}
 
@@ -862,6 +881,7 @@ export function Component() {
         <TabsContent value="insights">
           <div className="space-y-6">
             {peutRecurrent && <InsightCard title="Revenu récurrent (contrats de maintenance)"
+                         portee={ETAT_ACTUEL}
                          onExport={exportInsight('recurring-revenue')}>
               {status.recurring === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('recurring')} />
@@ -882,6 +902,7 @@ export function Component() {
             </InsightCard>}
 
             {peutJournal && <InsightCard title="Journal d'activité (qui a fait quoi)"
+                         portee={FILTRE_PROPRE}
                          onExport={exportInsight('audit-log', auditParams)}>
               {/* L9 — filtres user / type / depuis pilotant l'endpoint et l'export. */}
               <div className="mb-3 flex flex-wrap items-end gap-2">
@@ -917,6 +938,7 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Coût de revient par chantier"
                          note="(interne — visible owner/responsable)"
+                         portee={TOUT_HISTORIQUE}
                          onExport={jobCosting ? exportInsight('job-costing') : undefined}>
               {status.jobCosting === 'error' ? (
                 <p className="text-sm text-muted-foreground">Réservé admin / responsable.</p>
@@ -941,6 +963,7 @@ export function Component() {
             </InsightCard>}
 
             {peutAnalytics && <InsightCard title="Analytics (délais & kWc installés)"
+                         portee={TOUT_HISTORIQUE}
                          onExport={exportInsight('analytics')}>
               {status.analytics === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('analytics')} />
@@ -970,10 +993,14 @@ export function Component() {
 
             {estAdmin && <InsightCard title="Commissions commerciales"
                          note="(interne — visible admin ; configuré dans Paramètres)"
+                         portee={`Période sur la date d’acceptation du devis : ${libellePeriode({ from, to })}.`}
                          onExport={commissions?.enabled
-                           ? exportInsight('commissions') : undefined}>
+                           ? exportInsight('commissions', periodParams) : undefined}>
               {status.commissions === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!commissions && status.commissions !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {commissions && !commissions.enabled && (
                 <p className="text-sm text-muted-foreground">
@@ -1003,10 +1030,14 @@ export function Component() {
                 jamais client-facing), export xlsx. */}
             {estAdmin && <InsightCard title="Rentabilité par segment"
                          note="(interne — visible admin)"
+                         portee={`Période sur la date de création du chantier : ${libellePeriode({ from, to })}.`}
                          onExport={profitability?.rows?.length
-                           ? exportInsight('profitability') : undefined}>
+                           ? exportInsight('profitability', periodParams) : undefined}>
               {status.profitability === 'error' && (
                 <p className="text-sm text-muted-foreground">Réservé admin.</p>
+              )}
+              {!profitability && status.profitability !== 'error' && (
+                <p className="text-sm text-muted-foreground">Chargement…</p>
               )}
               {profitability && (profitability.rows || []).length === 0 && (
                 <p className="text-sm text-muted-foreground">Aucune donnée.</p>
@@ -1027,6 +1058,7 @@ export function Component() {
                 texte (badge + liste), jamais un graphique recharts. */}
             <InsightCard title="Contrôle d'intégrité"
                          note="Anomalies inter-documents (YSERV13)"
+                         portee={ETAT_ACTUEL}
                          className="cv-auto">
               {status.integrite === 'error' ? (
                 <StateBlock error="Rapport indisponible" onRetry={() => reloadCard('integrite')} />

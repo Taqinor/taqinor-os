@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -207,17 +207,47 @@ describe('Rapports — « Mes rapports » sans code brut (S8)', () => {
 })
 
 describe('Rapports — la période posée est écrite (S2)', () => {
-  it('écrite sur Ventes ; retirée et annoncée sans effet sur Stock et Insights', async () => {
+  it('écrite sur Ventes et Insights ; retirée et annoncée sans effet sur Stock', async () => {
     monter({ role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir'] })
     expect(screen.getByText('Depuis le début')).toBeInTheDocument()
     await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
     expect(screen.getByText('Depuis le 01/03/2026')).toBeInTheDocument()
     await ouvrir('Insights')
-    expect(screen.queryByLabelText('Du')).toBeNull()
-    expect(screen.getByText(/ne s’applique pas à ces cartes/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Du')).toHaveValue('2026-03-01')
+    expect(screen.getByText('Depuis le 01/03/2026')).toBeInTheDocument()
     await ouvrir('Stock')
     expect(screen.queryByLabelText('Du')).toBeNull()
     expect(screen.getByText(/il montre le stock actuel/)).toBeInTheDocument()
+  })
+})
+
+describe('Rapports — la période sur Insights (S2)', () => {
+  const ADMIN = { role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir'] }
+
+  it('commissions et rentabilité suivent la période, leur export aussi', async () => {
+    reporting.commissions.mockResolvedValue({ data: { enabled: true, rows: [], total: '0', base_label: 'HT signé' } })
+    reporting.profitability.mockResolvedValue({ data: {
+      rows: [{ segment_value: 'residentiel', count: 1, revenue_ht: '0', margin: '0', margin_pct: 0 }],
+    } })
+    reporting.insightXlsx.mockRejectedValue(new Error('500'))
+    monter({ ...ADMIN, permissions: ['journal_activite_voir'] })
+    await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
+    const periode = { from: '2026-03-01' }
+    await waitFor(() => expect(reporting.commissions).toHaveBeenLastCalledWith(periode))
+    expect(reporting.profitability).toHaveBeenLastCalledWith(periode)
+    await ouvrir('Insights')
+    expect(screen.getByText(/Période sur la date d’acceptation du devis/)).toBeInTheDocument()
+    expect(screen.getByText(/Période sur la date de création du chantier/)).toBeInTheDocument()
+    // Les autres cartes disent qu'elles l'ignorent.
+    expect(screen.getAllByText(/La période ne s’applique pas/).length).toBe(5)
+    for (const [titre, slug] of [['Commissions commerciales', 'commissions'],
+      ['Rentabilité par segment', 'profitability']]) {
+      // Le plus proche ancêtre du titre qui porte le bouton : SA carte.
+      let carte = screen.getByText(titre)
+      while (!within(carte).queryByRole('button', { name: /Exporter Excel/ })) carte = carte.parentElement
+      await exporter(within(carte).getByRole('button', { name: /Exporter Excel/ }))
+      expect(reporting.insightXlsx).toHaveBeenLastCalledWith(slug, periode, 'lire')
+    }
   })
 })
 
