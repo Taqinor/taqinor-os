@@ -1,39 +1,22 @@
 /* Nouveau fichier car : la saisie de note au téléphone traverse la barre du bas, la fiche, le rail et le brouillon ;
    `LeadWorkspace.test.jsx` et `LeadWorkspace.shortcuts.test.jsx` (regardés) neutralisent le rail, donc la note. */
 import {
-  installerHooksLeadWorkspace, crmApiLeadWorkspace, LEAD_A, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
+  LEAD_A, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import {
   describe, it, expect, vi, beforeEach, afterEach,
 } from 'vitest'
 import {
   screen, waitFor, fireEvent, within, act,
 } from '@testing-library/react'
+import { arriverAuTelephone, ecran } from '../../../test/ficheAuTelephone'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
-vi.mock('../../../api/crmApi', () => crmApiLeadWorkspace())
-
-installerHooksLeadWorkspace()
-
-const TELEPHONE = '(max-width: 767px)'
-const ecran = (telephone) => {
-  window.matchMedia = (media) => ({
-    media,
-    matches: telephone && media === TELEPHONE,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  })
-}
-
 const fil = [{ id: 1, kind: 'note', body: 'Premier appel fait', created_at: '2026-03-02T09:00:00Z' }]
 let journal
 beforeEach(() => {
-  ecran(true)
-  sessionStorage.clear()
-  window.history.replaceState({ fiche: 'ouverte' }, '')
+  arriverAuTelephone()
   journal = [...fil]
   api.get.mockImplementation((url) => Promise.resolve({ data: String(url).includes('/historique/') ? journal : [] }))
   api.post = vi.fn((url, corps) => {
