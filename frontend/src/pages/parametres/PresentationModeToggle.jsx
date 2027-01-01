@@ -1,4 +1,4 @@
-// NTDMO10 — toggle « Mode présentation » dans Paramètres → Société.
+// NTDMO10 — toggle « Mode présentation » dans Paramètres → Démo & Onboarding.
 // Visible UNIQUEMENT si la société courante est une société de démonstration
 // (`company_est_demo`). L'état est persisté côté serveur (PATCH company) puis
 // re-synchronisé via /auth/me → il survit au rafraîchissement.

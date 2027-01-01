@@ -5,14 +5,45 @@ import { Button, Spinner } from '../../ui'
    bloc (Statuts, Documents, Tarification) : bouton « Enregistrer / Enregistré ! »
    et état de chargement. Un seul endroit — jamais recopiés section par section. */
 
-export function BoutonEnregistrer({ save, saving, saved, desactive = false }) {
+/* TP-39 — ce qu'est devenu le dernier enregistrement, dit à côté du bouton et
+   gardé jusqu'à la prochaine modification (`useResultatEnregistrement`). */
+export function EtatEnregistrement({ resultat }) {
+  if (!resultat) return null
+  return resultat.ok ? (
+    <span role="status" className="inline-flex items-center gap-1 text-sm text-success">
+      <CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré
+    </span>
+  ) : (
+    <span role="alert" className="text-sm text-destructive">{resultat.phrase}</span>
+  )
+}
+
+/* TP-42 — en lecture seule, la phrase prend la place du bouton. Les onglets de
+   `TABS_ECRITURE_PARAMETRES` la disent déjà en tête de page : là, la section
+   retire seulement son bouton. */
+export function PhraseLectureSeule() {
   return (
-    <Button type="button" size="sm" onClick={save} loading={saving}
-      disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
-      {saved
-        ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
-        : <><Save className="size-4" aria-hidden="true" /> Enregistrer</>}
-    </Button>
+    <p data-testid="section-lecture-seule" className="text-sm text-muted-foreground">
+      Lecture seule : votre rôle ne permet pas de modifier ces réglages.
+    </p>
+  )
+}
+
+/* Après un succès le bouton lui-même dit « Enregistré ! » (pas de second
+   message) ; après un échec la phrase paraît à côté de lui. */
+export function BoutonEnregistrer({ save, saving, resultat, desactive = false, lectureSeule = false }) {
+  if (lectureSeule) return <PhraseLectureSeule />
+  const saved = Boolean(resultat?.ok)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" onClick={save} loading={saving}
+        disabled={saving || desactive} variant={saved ? 'success' : 'default'}>
+        {saved
+          ? <><CheckCircle2 className="size-4" aria-hidden="true" /> Enregistré !</>
+          : <><Save className="size-4" aria-hidden="true" /> Enregistrer</>}
+      </Button>
+      {!saved && <EtatEnregistrement resultat={resultat} />}
+    </span>
   )
 }
 

@@ -81,3 +81,25 @@ describe('ERR-PAR-LOGO-APERCU-MINIO-CSP — mediaUrl (aperçu du logo)', () => {
     )
   })
 })
+
+describe('Société : les réglages de démonstration se changent dans Démo & Onboarding', () => {
+  afterEach(cleanup)
+
+  it('société démo : la valeur en lecture et un lien, sans les commandes', () => {
+    renderSection({
+      user: { company_est_demo: true, company_mode_presentation_actif: true },
+    })
+    expect(screen.getByText('Mode présentation : activé')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modifier dans Démo & Onboarding' }))
+      .toHaveAttribute('href', '/parametres?onglet=demo_onboarding')
+    expect(screen.queryByTestId('presentation-mode-card')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('demo-reset-card')).not.toBeInTheDocument()
+  })
+
+  it("société qui n'est pas une démo : rien sur la démonstration", () => {
+    renderSection()
+    expect(screen.queryByText(/Mode présentation/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /Démo & Onboarding/ }))
+      .not.toBeInTheDocument()
+  })
+})

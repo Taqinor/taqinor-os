@@ -107,6 +107,7 @@ const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 // depuis les notifications « annonce publiée » et « relance de lecture », dont
 // le lien porte désormais `/annonces?annonce=<pk>`.
 const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage'))
+const MonCompte = lazy(() => import('../pages/parametres/MonCompte'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
 const PortalClientLayout = lazy(() => import('../features/portail/client/PortalClientLayout'))
 const PortailClientAccueil = lazy(() => import('../features/portail/client/PortailClientAccueil'))
@@ -673,6 +674,9 @@ const router = createBrowserRouter([
   // WIR177 — annonces internes reçues (`?annonce=<pk>` déplie celle visée).
   // contextuelle: atteinte depuis la cloche de notifications (annonce publiée / relance de lecture), pas depuis le menu
   { path: '/annonces', loader: authLoader, element: <WithLayout><AnnoncesPage /></WithLayout> },
+  // TP-01 — « Mon compte » : mot de passe, double vérification, appareils ; tout compte connecté.
+  // contextuelle: ouverte par le menu de l'avatar (en haut à droite), pas depuis le menu
+  { path: '/mon-compte', loader: authLoader, element: <WithLayout><MonCompte /></WithLayout> },
 
   // Stock — migré vers frontend/src/features/stock/module.config.jsx (ARC48).
 

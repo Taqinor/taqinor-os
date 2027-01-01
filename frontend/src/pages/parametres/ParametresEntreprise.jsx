@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useSearchParams } from 'react-router-dom'
-import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useIsAdmin, useIsAdminOrResponsable, useCanListAssignableUsers, useHasPermission } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import useEchecsLecture from './useEchecsLecture'
+import viserChamp from './viserChamp'
+import DerniereModification from './DerniereModification'
+import ResteARegler from './ResteARegler'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -27,7 +32,7 @@ import {
 } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import {
-  TABS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
+  TOUS_LES_ONGLETS, DEFAULT_PAYMENT_TERMS, DEFAULT_PREFIXES, DEFAULT_NUMBERING,
   searchSettings, groupTabs, saveModelForTab, SAVE_MODEL_HINTS,
   formReglagesPompage, payloadReglagesPompage, formReperes, payloadReperes,
   CHAMP_ECART_RECETTE, nombreOuNull, payloadTermes, diffProfilePayload,
@@ -73,43 +78,6 @@ import { frenchError } from '../../lib/frenchError'
 import { slugifyCode } from '../../lib/champsPerso'
 import { toastErreurNonAffichee } from '../../lib/toast'
 
-// N96 — onglet « Sécurité du compte » (double authentification 2FA, opt-in).
-// Ajouté localement (sans modifier la liste partagée peConstants.TABS) pour
-// rester dans le périmètre de ce fichier.
-const SECURITE_COMPTE_TAB = { key: 'securite_compte', label: 'Sécurité du compte', group: 'equipe' }
-// N94 — onglet « Traductions » (surcharges d'interface par langue, sans code).
-// Ajouté localement, même logique que l'onglet N96 (hors peConstants.TABS).
-const TRADUCTIONS_TAB = { key: 'traductions', label: 'Traductions', group: 'avance' }
-// NTI18N28 — rapport de couverture i18n (lecture seule), à côté de « Traductions ».
-const I18N_COUVERTURE_TAB = { key: 'i18n_couverture', label: 'Couverture i18n', group: 'avance' }
-// XPLT23 — onglet « Confidentialité » (registre CNDP + demandes de personnes
-// concernées). Ajouté localement, même logique que N96/N94.
-const CONFIDENTIALITE_TAB = { key: 'confidentialite', label: 'Confidentialité', group: 'equipe' }
-// ODX5 — onglet « Applications » (catalogue de modules ODX3, admin-gated).
-// Ajouté localement, même logique que N96/N94/XPLT23.
-const APPLICATIONS_TAB = { key: 'applications', label: 'Applications', group: 'avance' }
-// WIR66 — onglet « Référentiels » (taux de TVA / conditions de paiement /
-// unités de mesure). Ajouté localement, même logique que N96/N94/XPLT23/ODX5.
-const REFERENTIELS_TAB = { key: 'referentiels', label: 'Référentiels', group: 'avance' }
-// Catalogue « Réalisations » (08/09/2026) — installations réelles + page
-// publique, source de la preuve envoyée par la touche J4 du suivi après devis.
-// Rangé dans « Ventes & Devis » : c'est un argument commercial, pas un réglage
-// technique. Ajouté localement, même logique que N96/N94/XPLT23/ODX5/WIR66.
-const REALISATIONS_TAB = { key: 'realisations', label: 'Réalisations', group: 'ventes' }
-// WIR157 — l'onglet « Rétention (Discuter) » (politique de rétention chat +
-// historique des purges) est retiré (SOLMVP42, 2026-09-21) : `chat` est sorti
-// du MVP solaire (Groupe SOLMVP), `chat.RetentionPolicy` n'existe plus.
-// PACT117 — onglet « Modèles brandés » (core.BrandedTemplate FG393 : modèles
-// PDF/email/WhatsApp + aperçu serveur). Ajouté localement, même logique que
-// N96/N94/XPLT23/ODX5/WIR159/WIR66.
-const MODELES_BRANDES_TAB = { key: 'modeles_brandes', label: 'Modèles brandés', group: 'ventes' }
-// PACT123 — onglet « Exports planifiés » (core.ScheduledExport FG383 : livraison
-// récurrente SFTP/S3, distincte de l'export manuel de l'onglet « Données »).
-const EXPORTS_PLANIFIES_TAB = { key: 'exports_planifies', label: 'Exports planifiés', group: 'avance' }
-// NTDMO27 — onglet « Démo & Onboarding » (mode présentation NTDMO10, reset
-// démo NTDMO7). Ajouté localement, même logique que N96/N94/etc.
-const DEMO_ONBOARDING_TAB = { key: 'demo_onboarding', label: 'Démo & Onboarding', group: 'general' }
-
 // APAR38 — onglets qui ÉCRIVENT des réglages de la société (garde serveur
 // `parametres_modifier`) : en lecture seule pour un rôle qui ne le porte pas.
 // Les onglets personnels (2FA) ou gouvernés par d'autres droits (équipe,
@@ -127,9 +95,6 @@ const TABS_ECRITURE_PARAMETRES = [
 // même les champs des onglets masqués (comportement inchangé). Chaque onglet est
 // rendu par son propre composant de section ; les briques de présentation et les
 // constantes sont partagées via ./peComponents et ./peConstants.
-// Liste complète des onglets (partagés + ajouts locaux) ; sert aussi à valider `?onglet=` (CCAT101).
-const TOUS_LES_ONGLETS = [...TABS, SECURITE_COMPTE_TAB, TRADUCTIONS_TAB, I18N_COUVERTURE_TAB, CONFIDENTIALITE_TAB, APPLICATIONS_TAB, REFERENTIELS_TAB, REALISATIONS_TAB, MODELES_BRANDES_TAB, EXPORTS_PLANIFIES_TAB, DEMO_ONBOARDING_TAB]
-
 // AERR72 — une section AUTONOME déjà visitée reste montée (masquée) : changer
 // d'onglet n'efface plus la saisie non enregistrée de son brouillon local.
 function SectionGardee({ actif, vue, children }) {
@@ -153,27 +118,58 @@ export default function ParametresEntreprise() {
   // `parametres_modifier` (calcul dans useCanModifierParametres).
   const canModifier = useCanModifierParametres()
 
-  // Onglet actif (D1). Société & identité par défaut ; CCAT101 — `?onglet=<clé>`
-  // ouvre directement l'onglet demandé (lien depuis le catalogue stock) s'il
-  // existe, sinon retombe sur « societe ».
-  const [searchParams] = useSearchParams()
-  const [tab, setTab] = useState(() => {
-    const demande = searchParams.get('onglet')
-    return demande && TOUS_LES_ONGLETS.some(t => t.key === demande) ? demande : 'societe'
-  })
+  // TP-45 — mêmes droits que la lecture du journal côté serveur.
+  const droitJournal = useHasPermission('journal_activite_voir')
+  const palierJournal = useIsAdminOrResponsable()
+
   // L790 — recherche de réglage : saute à l'onglet contenant un libellé.
   const [search, setSearch] = useState('')
-  const searchResults = searchSettings(search)
   // Liste d'onglets affichée = onglets partagés + N96 (2FA) + N94 (traductions)
   // + XPLT23 (confidentialité) + ODX5 (applications).
   // PEM50 — l'onglet « Démo » n'a de contenu que sur une société de démonstration.
   const estDemo = useSelector(s => Boolean(s.auth?.user?.company_est_demo))
-  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t !== DEMO_ONBOARDING_TAB)
+  const allTabs = estDemo ? TOUS_LES_ONGLETS : TOUS_LES_ONGLETS.filter(t => t.key !== 'demo_onboarding')
+  // TP-19 — la section ouverte EST celle de l'adresse (`?onglet=<clé>`, liens
+  // déjà partagés) : Retour et Avancer la changent. Absente, inconnue ou non
+  // proposée : « societe ». Le chemin ne bouge pas, la garde de saisie non plus.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const demande = searchParams.get('onglet')
+  const tab = allTabs.some(t => t.key === demande) ? demande : 'societe'
+  const setTab = (key) => {
+    if (key === tab) return
+    setSearchParams((prev) => {
+      const suite = new URLSearchParams(prev)
+      suite.set('onglet', key)
+      return suite
+    })
+  }
   // VX35 — onglets rangés en familles pour la sidebar verticale (ordre =
   // SETTINGS_GROUPS). groupTabs garantit qu'aucun onglet ne disparaît.
   const tabGroups = groupTabs(allTabs)
   const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
-  const jumpToTab = (key) => { setTab(key); setSearch('') }
+  // TP-18 — seules les sections que la personne voit sont proposées
+  // (« Applications » est fermée à qui n'est pas administrateur).
+  const searchResults = searchSettings(search).filter(r =>
+    allTabs.some(t => t.key === r.tab) && (r.tab !== 'applications' || canManageSensitive))
+  // Champ à viser une fois sa section ouverte (résultat de recherche ; TP-12).
+  const cible = useRef(null)
+  const [viseeDemandee, setViseeDemandee] = useState(0)
+  const ouvrir = (key, champ) => {
+    cible.current = champ ? { tab: key, champ } : null
+    setViseeDemandee(n => n + 1)
+    setTab(key)
+  }
+  const jumpToTab = (key, champ) => { ouvrir(key, champ); setSearch('') }
+  const ouvrirTvaDefaut = () => ouvrir('devis', '#pe-tva-standard')
+  useEffect(() => {
+    if (cible.current?.tab !== tab) return undefined
+    const { champ } = cible.current
+    cible.current = null
+    return viserChamp(champ)
+  }, [tab, viseeDemandee])
+  // TP-21 — au bureau, le contenu choisi se montre depuis le haut de la page.
+  const pageRef = useRef(null)
+  const remonter = () => pageRef.current?.scrollIntoView?.({ block: 'start' })
   // Onglets déjà visités (état dérivé pendant le rendu — patron React).
   const [vues, setVues] = useState({})
   if (!vues[tab]) setVues((v) => ({ ...v, [tab]: true }))
@@ -245,6 +241,7 @@ export default function ParametresEntreprise() {
   const [saved, setSaved] = useState(false)
   const [assignables, setAssignables] = useState([])
   const [niveaux, setNiveaux] = useState([])
+  const [niveauxLus, setNiveauxLus] = useState([])
   const [niveauxSaved, setNiveauxSaved] = useState(false)
   // ERR63 — message d'erreur par-ligne de l'enregistrement des niveaux.
   const [niveauxError, setNiveauxError] = useState('')
@@ -253,6 +250,7 @@ export default function ParametresEntreprise() {
   const [newTag, setNewTag] = useState('')
   const [newMotif, setNewMotif] = useState('')
   const [messages, setMessages] = useState([])
+  const [messagesLus, setMessagesLus] = useState([])
   const [msgSavedCle, setMsgSavedCle] = useState(null)
   // Listes gérées additives (T6) : canaux, types d'intervention, marques.
   const [canaux, setCanaux] = useState([])
@@ -261,7 +259,6 @@ export default function ParametresEntreprise() {
   const [marques, setMarques] = useState([])
   const [newCanal, setNewCanal] = useState('')
   const [newType, setNewType] = useState('')
-  const [newEtape, setNewEtape] = useState('')
   const [newMarque, setNewMarque] = useState('')
   // L777 — états de chargement par liste de référentiel (spinner pendant fetch).
   const [refLoading, setRefLoading] = useState({
@@ -269,20 +266,21 @@ export default function ParametresEntreprise() {
   })
   const setRefDone = (key) =>
     setRefLoading(p => (p[key] ? { ...p, [key]: false } : p))
+  const [echecs, suivre] = useEchecsLecture() // TP-10
   // L770/L786 — aperçu du prochain numéro RÉEL par type de pièce (serveur).
   const [numberingNext, setNumberingNext] = useState(null)
-  const loadNumberingPreview = () => ventesApi.numerotationPreview()
-    .then(r => setNumberingNext(r.data)).catch(() => setNumberingNext(null))
-  const loadCanaux = () => toutesLesPages((params) => crmApi.getCanaux(params))
-    .then(setCanaux).catch(() => {})
+  const loadNumberingPreview = () => suivre('numerotation', ventesApi.numerotationPreview()
+    .then(r => setNumberingNext(r.data)))
+  const loadCanaux = () => suivre('canaux', toutesLesPages((params) => crmApi.getCanaux(params))
+    .then(setCanaux))
     .finally(() => setRefDone('canaux'))
-  const loadTypesItv = () => toutesLesPages((params) => installationsApi.getTypesIntervention(params))
-    .then(setTypesItv).catch(() => {})
+  const loadTypesItv = () => suivre('typesItv', toutesLesPages((params) => installationsApi.getTypesIntervention(params))
+    .then(setTypesItv))
     .finally(() => setRefDone('typesItv'))
-  const loadChecklistEtapes = () => toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
-    .then(setChecklistEtapes).catch(() => {})
-  const loadMarques = () => toutesLesPages((params) => stockApi.getMarques(params))
-    .then(setMarques).catch(() => {})
+  const loadChecklistEtapes = () => suivre('checklist', toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
+    .then(setChecklistEtapes))
+  const loadMarques = () => suivre('marques', toutesLesPages((params) => stockApi.getMarques(params))
+    .then(setMarques))
   // Champs personnalisés (T11) — module choisi (lead/client/produit).
   const [cfModule, setCfModule] = useState('lead')
   const [cfDefs, setCfDefs] = useState([])
@@ -293,8 +291,10 @@ export default function ParametresEntreprise() {
   // L809 — édition inline d'un champ existant : id en cours + brouillon.
   const [cfEditId, setCfEditId] = useState(null)
   const [cfEdit, setCfEdit] = useState(null)
-  const loadCfDefs = (mod) => toutesLesPages((params) => customFieldsApi.getDefs(mod, params))
-    .then(setCfDefs).catch(() => {})
+  const [cfEditDepart, setCfEditDepart] = useState(null)
+  const loadCfDefs = (mod) => suivre('cf',
+    toutesLesPages((params) => customFieldsApi.getDefs(mod, params)).then(setCfDefs,
+      (e) => { setCfDefs([]); throw e })) // jamais les champs d'un autre module
   const addCf = async () => {
     const libelle = newCf.libelle.trim()
     if (!libelle) return
@@ -315,11 +315,13 @@ export default function ParametresEntreprise() {
   // L809/L811/L812 — ouvre/ferme l'éditeur inline d'un champ existant.
   const openCfEdit = (d) => {
     setCfEditId(d.id)
-    setCfEdit({
+    const depart = {
       libelle: d.libelle, type: d.type, obligatoire: !!d.obligatoire,
       visible_liste: !!d.visible_liste,
       options: Array.isArray(d.options) ? d.options.join(', ') : '',
-    })
+    }
+    setCfEdit(depart)
+    setCfEditDepart(JSON.stringify(depart))
   }
   const cancelCfEdit = () => { setCfEditId(null); setCfEdit(null) }
   const saveCfEdit = async (d) => {
@@ -365,26 +367,25 @@ export default function ParametresEntreprise() {
   const slugify = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
   const loadNiveaux = () => {
-    toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
-      .then(setNiveaux).catch(() => {})
+    suivre('niveaux', toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
+      .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }))
   }
-  const loadTags = () => toutesLesPages((params) => crmApi.getTags(params))
-    .then(setTags).catch(() => {})
+  const loadTags = () => suivre('tags', toutesLesPages((params) => crmApi.getTags(params))
+    .then(setTags))
     .finally(() => setRefDone('tags'))
-  const loadMotifs = () => toutesLesPages((params) => crmApi.getMotifsPerte(params))
-    .then(setMotifs).catch(() => {})
+  const loadMotifs = () => suivre('motifs', toutesLesPages((params) => crmApi.getMotifsPerte(params))
+    .then(setMotifs))
     .finally(() => setRefDone('motifs'))
-  const loadMessages = () => parametresApi.getMessages()
-    .then(r => setMessages(r.data)).catch(() => {})
+  const loadMessages = () => suivre('messages', parametresApi.getMessages()
+    .then(r => { setMessages(r.data); setMessagesLus(r.data) }))
+  const loadAssignables = () => suivre('assignables', crmApi.getAssignableUsers()
+    .then(r => setAssignables(r.data)))
 
   useEffect(() => {
     dispatch(fetchProfile())
     dispatch(fetchCategories())
     dispatch(fetchFournisseurs())
-    if (canListAssignables) {
-      crmApi.getAssignableUsers()
-        .then(r => setAssignables(r.data)).catch(() => {})
-    }
+    if (canListAssignables) loadAssignables()
     loadNiveaux()
     loadTags()
     loadMotifs()
@@ -399,50 +400,6 @@ export default function ParametresEntreprise() {
     // re-run every fetch on every render instead of once at mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chargement unique au montage ; les helpers `load*` sont recréés à chaque rendu (D-ENF22)
   }, [dispatch])
-
-  const addEtape = async () => {
-    const libelle = newEtape.trim()
-    if (!libelle) return
-    try {
-      await installationsApi.saveChecklistEtape(null, {
-        cle: slugify(libelle), libelle, ordre: checklistEtapes.length })
-      setNewEtape(''); loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Ajout impossible.') }
-  }
-  const renameEtape = async (et, libelle) => {
-    // ERR102 — recharger pour refléter une normalisation serveur du libellé.
-    try { await installationsApi.saveChecklistEtape(et.id, { libelle }); loadChecklistEtapes() } catch (e) { toastErreurNonAffichee(e, 'Renommage impossible.') }
-  }
-  const toggleEtapeActif = async (et) => {
-    try { await installationsApi.saveChecklistEtape(et.id, { actif: !et.actif }); loadChecklistEtapes() }
-    catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
-  }
-  // L785 — bascule capture_serie (saisie de n° de série) sur une étape.
-  const toggleEtapeCapture = async (et) => {
-    try {
-      await installationsApi.saveChecklistEtape(et.id, { capture_serie: !et.capture_serie })
-      loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Modification impossible.') }
-  }
-  // L784 — réordonne une étape d'un cran (haut/bas) en échangeant les ordres.
-  const moveEtape = async (et, dir) => {
-    const i = checklistEtapes.findIndex(x => x.id === et.id)
-    const j = i + dir
-    if (i < 0 || j < 0 || j >= checklistEtapes.length) return
-    const a = checklistEtapes[i]; const b = checklistEtapes[j]
-    try {
-      await Promise.all([
-        installationsApi.saveChecklistEtape(a.id, { ordre: b.ordre }),
-        installationsApi.saveChecklistEtape(b.id, { ordre: a.ordre }),
-      ])
-      loadChecklistEtapes()
-    } catch (e) { toastErreurNonAffichee(e, 'Réordonnancement impossible.') }
-  }
-  const delEtape = async (et) => {
-    if (!(await confirmerSuppression({ title: `Supprimer l'étape « ${et.libelle} » ?` }))) return
-    try { await installationsApi.deleteChecklistEtape(et.id); loadChecklistEtapes() }
-    catch (e) { toastErreurNonAffichee(e, 'Suppression impossible (étape protégée ?).') }
-  }
 
   const addCanal = async () => {
     const libelle = newCanal.trim()
@@ -502,6 +459,7 @@ export default function ParametresEntreprise() {
       await parametresApi.saveMessage({
         cle: m.cle, corps_fr: m.corps_fr, corps_darija: m.corps_darija,
       })
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle ? m : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
@@ -514,6 +472,8 @@ export default function ParametresEntreprise() {
     try {
       const r = await parametresApi.saveMessage({ cle: m.cle, reset: true })
       setMessages(ms => ms.map(x => (x.cle === m.cle
+        ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle
         ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
@@ -625,6 +585,16 @@ export default function ParametresEntreprise() {
   const dirty = initialSnapshot != null
     && isDirty(initialSnapshot, form)
   useNavigationGuard(dirty)
+  // TP-08 — fermeture ou rechargement : le formulaire, et les saisies des
+  // blocs dont l'état vit ici (messages, niveaux, champ personnalisé ouvert).
+  useDirtyGuard(dirty
+    || messages.some(m => {
+      const lu = messagesLus.find(x => x.cle === m.cle)
+      return lu != null
+        && (lu.corps_fr !== m.corps_fr || lu.corps_darija !== m.corps_darija)
+    })
+    || JSON.stringify(niveaux) !== JSON.stringify(niveauxLus)
+    || (cfEdit != null && JSON.stringify(cfEdit) !== cfEditDepart))
   // APAR74 — saisie de l'utilisateur mise de côté le temps de relire le profil
   // serveur après un 409 ; la resynchro ci-dessous la ré-applique par-dessus.
   const saisieARetablir = useRef(null)
@@ -958,9 +928,15 @@ export default function ParametresEntreprise() {
     messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
     canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
     refLoading,
+    echecs,
+    relire: {
+      assignables: loadAssignables, canaux: loadCanaux, tags: loadTags,
+      motifs: loadMotifs, typesItv: loadTypesItv, checklist: loadChecklistEtapes,
+      marques: loadMarques, cf: () => loadCfDefs(cfModule), niveaux: loadNiveaux,
+      messages: loadMessages, numerotation: loadNumberingPreview,
+    },
     typesItv, newType, setNewType, addType, renameType, delType,
-    checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
-    toggleEtapeCapture, moveEtape,
+    checklistEtapes,
     marques, newMarque, setNewMarque, addMarque, delMarque,
     cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
     cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
@@ -976,14 +952,14 @@ export default function ParametresEntreprise() {
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         type="search" value={search} onChange={e => setSearch(e.target.value)}
-        placeholder="Rechercher un réglage (ex. « TVA », « ICE », « relance »)…"
+        placeholder="Rechercher un réglage"
         aria-label="Rechercher un réglage"
-        className="pl-9 pr-9"
+        className="pl-9 pr-9 max-md:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {search && (
         <button type="button" onClick={() => setSearch('')}
                 aria-label="Effacer la recherche"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground max-md:right-0 max-md:flex max-md:size-11 max-md:items-center max-md:justify-center">
           <X className="size-4" aria-hidden="true" />
         </button>
       )}
@@ -992,8 +968,8 @@ export default function ParametresEntreprise() {
           {searchResults.length === 0 ? (
             <p className="px-3 py-2.5 text-xs text-muted-foreground">Aucun réglage correspondant.</p>
           ) : (
-            searchResults.slice(0, 8).map(({ tab: rt, hits }) => (
-              <button key={rt} type="button" onClick={() => jumpToTab(rt)}
+            searchResults.slice(0, 8).map(({ tab: rt, hits, champ }) => (
+              <button key={rt} type="button" onClick={() => jumpToTab(rt, champ)} data-resultat-reglage
                       className="flex w-full flex-col items-start gap-0.5 border-b border-border px-3 py-2 text-left last:border-0 hover:bg-accent">
                 <span className="text-sm font-medium text-foreground">{tabLabel(rt)}</span>
                 <span className="text-[11px] text-muted-foreground">{hits.slice(0, 4).join(' · ')}</span>
@@ -1007,16 +983,19 @@ export default function ParametresEntreprise() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="mx-auto max-w-[1100px] p-6">
+      <div ref={pageRef} className="mx-auto max-w-[1100px] p-6">
 
         {/* ── Titre de page ── */}
         <div className="mb-4">
           <h2 className="font-display text-xl font-bold tracking-tight text-foreground">
             Paramètres de l'entreprise
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
-          </p>
+          {/* TP-22 — vrai pour cette section seulement : c'est elle qui remplit l'en-tête. */}
+          {tab === 'societe' && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Ces informations apparaissent dans l'en-tête de vos devis et factures PDF.
+            </p>
+          )}
         </div>
 
         {/* ── VX35 — sidebar verticale groupée + colonne de contenu ── */}
@@ -1026,7 +1005,14 @@ export default function ParametresEntreprise() {
             groups={tabGroups}
             activeTab={tab}
             onSelect={setTab}
+            onRemonter={remonter}
             searchSlot={searchBlock}
+            pied={droitJournal && palierJournal && (
+              <Link to="/parametres/journal"
+                className="mt-4 flex min-h-11 items-center rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:bg-accent/60 hover:text-foreground md:min-h-0">
+                Journal des changements
+              </Link>
+            )}
           />
 
           <div className="min-w-0 flex-1">
@@ -1062,6 +1048,10 @@ export default function ParametresEntreprise() {
           <Info className="size-3.5 shrink-0" aria-hidden="true" />
           {SAVE_MODEL_HINTS[saveModelForTab(tab)]}
         </p>
+        <div className="mb-4 flex flex-col gap-3 empty:hidden">
+          <DerniereModification onglet={tab} />
+          {tab === 'societe' && canModifier && <ResteARegler profile={profile} onOuvrir={ouvrir} />}
+        </div>
 
         {/* ── Formulaire (un seul <form> couvre tous les onglets ; les champs
               masqués restent dans l'état React, donc Enregistrer sauve tout).
@@ -1146,7 +1136,7 @@ export default function ParametresEntreprise() {
           {/* ODX5 — catalogue de modules (admin-gated, autonome). */}
           {tab === 'applications' && <ApplicationsSection />}
           {/* WIR66 — référentiels société : TVA / conditions / unités. */}
-          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection /></SectionGardee>
+          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection onOuvrirTvaDefaut={ouvrirTvaDefaut} /></SectionGardee>
           {/* Catalogue des installations réelles (preuve de la touche J4). */}
           <SectionGardee actif={tab === 'realisations'} vue={vues.realisations}><RealisationsSection /></SectionGardee>
           {/* PACT117 — modèles brandés PDF/email/WhatsApp + aperçu serveur. */}
@@ -1155,7 +1145,7 @@ export default function ParametresEntreprise() {
           <SectionGardee actif={tab === 'exports_planifies'} vue={vues.exports_planifies}><ExportsPlanifiesSection /></SectionGardee>
 
           {/* Bouton d'enregistrement du profil (onglets porteurs de champs) */}
-          {showSave && saveButton}
+          {showSave && !lectureSeule && saveButton}
           </fieldset>
         </form>
 

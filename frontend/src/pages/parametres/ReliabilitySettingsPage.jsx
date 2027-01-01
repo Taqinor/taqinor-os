@@ -3,6 +3,7 @@
 // `/core/fiabilite/reglages/`). Lecture `fiabilite_voir`, écriture
 // `fiabilite_administration` (Directeur/Administrateur toujours) — un refus
 // d'écriture s'affiche comme tel, sans casser l'écran.
+import { useHasPermission, useIsAdmin } from '../../hooks/useHasPermission'
 import { useEffect, useState } from 'react'
 import { BellRing } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
@@ -51,7 +52,13 @@ function depuisServeur(data) {
 export default function ReliabilitySettingsPage() {
   const {
     form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
   } = useFormulaireReglages(DEFAUTS)
+  // TP-42 — droit d'écriture du serveur (`core.maintenance_windows.FiabilitePermission`).
+  const estAdmin = useIsAdmin()
+  const direction = useHasPermission(null, ['Directeur', 'Administrateur'])
+  const administre = useHasPermission('fiabilite_administration')
+  const peutAdministrer = estAdmin || direction || administre
   // AERR56 — lecture rejetée : jamais de formulaire par défaut enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const [essai, setEssai] = useState(0)
@@ -76,9 +83,10 @@ export default function ReliabilitySettingsPage() {
     parametresApi.saveReliabilitySettings(form)
       .then((r) => {
         setForm(depuisServeur(r.data))
+        reussir()
         toast.success('Réglages de fiabilité enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
@@ -88,7 +96,8 @@ export default function ReliabilitySettingsPage() {
     <PageReglages titre="Réglages fiabilité"
       sousTitre="Ce que votre société reçoit et affiche au sujet de la disponibilité du service.">
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}
+        lectureSeule={!peutAdministrer}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

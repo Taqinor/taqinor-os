@@ -35,6 +35,7 @@ import { majVerrouProfil } from '../../features/parametres/store/parametresSlice
 import toutesLesPages from './toutesLesPages'
 import { ChargementTexte, ErreurChargementListe } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import useBrouillonGarde from './useBrouillonGarde'
 
 const KIND_LABELS = {
   acces: 'Accès (export)',
@@ -60,6 +61,7 @@ function RegistreTraitements() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState({ code: '', finalite: '', base_legale: '' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
   const [busy, setBusy] = useState(false)
 
   // RegistreTraitementViewSet : pagination_class=None (core/views.py:1580) — liste complète, jamais de ?page=.
@@ -187,6 +189,7 @@ function DsrRequests() {
   const [loading, setLoading] = useState(peutTraiter)
   const [loadError, setLoadError] = useState(peutTraiter ? false : 'refus')
   const [draft, setDraft] = useState({ subject_identifier: '', kind: 'acces' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
   const [busy, setBusy] = useState(false)
   const [traitingId, setTraitingId] = useState(null)
 
@@ -346,6 +349,7 @@ function ConsentRecords() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [draft, setDraft] = useState({ subject_identifier: '', purpose: '', version_texte: '' })
+  useBrouillonGarde(draft, { depuisLeDepart: true }) // TP-08
   const [busy, setBusy] = useState(false)
 
   const load = () => toutesLesPages((params) => api.get('/core/consent-records/', { params }))

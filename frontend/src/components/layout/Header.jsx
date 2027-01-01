@@ -41,6 +41,8 @@ import { useEtatEntete } from './placeEntete'
 import AppLauncher from './AppLauncher'
 // ODY4/ODY5 — app active (identité + sections) et chemin du Menu d'accueil.
 import { useActiveApp, HOME_MENU_PATH } from '../../lib/apps/ActiveAppContext'
+import { moduleConfigs } from '../../router/moduleRoutes'
+import { estAutoriseEntree } from '../../router/moduleGating'
 import { titleFor, breadcrumbsFor } from './routes.meta'
 import { useLibelleFilCourant } from './libelleFil'
 import { ThemeToggle } from '../../design/ThemeToggle'
@@ -70,6 +72,8 @@ function fireCommandPalette() {
   } catch { /* environnement sans window : silencieux */ }
 }
 
+const ROUTES_DU_MENU_COMPTE = moduleConfigs.flatMap((c) => c.routes ?? [])
+
 export default function Header({ onMenu, priseEnMain }) {
   // PEM33 — « ? Aide » : rien sans accord (compte portail, interrupteur éteint).
   const [aideOuverte, setAideOuverte] = useState(false)
@@ -78,6 +82,14 @@ export default function Header({ onMenu, priseEnMain }) {
   const navigate = useNavigate()
   const dispatch = useDispatch()
   const user = useSelector((state) => state.auth.user)
+  const palier = useSelector((state) => state.auth.role)
+  const droits = useSelector((state) => state.auth.permissions)
+  const nomDeRole = useSelector((state) => state.auth.role_nom)
+  // TP-03 — une entrée du menu n'est proposée que si la garde de sa route
+  // laisse passer ce compte (même déclaration, même règle, jamais recopiée).
+  const ouvre = (chemin) => estAutoriseEntree(
+    ROUTES_DU_MENU_COMPTE.find((r) => r.path === chemin), palier || 'normal', droits, nomDeRole,
+  )
   // QJ-EQUIPE-3 (14-16/09/2026) — Reda/Meryem ouvraient le vrai lien client
   // depuis leur téléphone pour vérifier un devis, ce qui déclenchait la
   // notification « devis ouvert » comme si c'était le prospect. Désormais
@@ -314,16 +326,24 @@ export default function Header({ onMenu, priseEnMain }) {
                 <Moon aria-hidden="true" /> Sombre
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator className="md:hidden" />
+              {/* TP-01 — « Mon compte » : ouvert à tout compte connecté. */}
+              <DropdownMenuItem onSelect={() => navigate('/mon-compte')}>
+                <UserIcon aria-hidden="true" /> Mon compte
+              </DropdownMenuItem>
               {/* VX46 — « Mes préférences » : thème/densité/atterrissage/mouvement. */}
               <DropdownMenuItem onSelect={() => setPrefsOpen(true)}>
                 <SlidersHorizontal aria-hidden="true" /> Mes préférences
               </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => navigate('/parametres')}>
-                <Settings aria-hidden="true" /> Paramètres
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => navigate('/admin/users')}>
-                <UserIcon aria-hidden="true" /> Utilisateurs
-              </DropdownMenuItem>
+              {ouvre('/parametres') && (
+                <DropdownMenuItem onSelect={() => navigate('/parametres')}>
+                  <Settings aria-hidden="true" /> Paramètres
+                </DropdownMenuItem>
+              )}
+              {ouvre('/admin/users') && (
+                <DropdownMenuItem onSelect={() => navigate('/admin/users')}>
+                  <UserIcon aria-hidden="true" /> Utilisateurs
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem destructive onSelect={handleLogout}>
                 <LogOut aria-hidden="true" /> Déconnexion

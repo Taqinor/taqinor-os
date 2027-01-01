@@ -9,10 +9,10 @@ import {
   Card, CardContent, Input, Label, MultiSelect, Switch,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import { LectureEchouee } from './SectionEnregistrement'
+import { useResultatEnregistrement } from './enregistrement'
 
 const emptyForm = {
   duree_hover_peek_ms: 400,
@@ -25,6 +25,7 @@ const emptyForm = {
 
 export default function UxParametresPage() {
   const [form, setForm] = useState(emptyForm)
+  const { resultat, reussir, refuser } = useResultatEnregistrement(form)
   const [roleOptions, setRoleOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -67,9 +68,10 @@ export default function UxParametresPage() {
       .then((r) => {
         const data = r.data ?? {}
         setForm((f) => ({ ...f, ...data }))
+        reussir()
         toast.success('Réglages UX enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
@@ -85,7 +87,7 @@ export default function UxParametresPage() {
       }>
 
       {lectureEchouee ? <LectureEchouee onRetry={reessayer} /> : (
-      <FormulaireReglages onSubmit={submit} saving={saving}>
+      <FormulaireReglages onSubmit={submit} saving={saving} resultat={resultat}>
         <Card>
           <CardContent className="flex flex-col gap-3 pt-4 sm:pt-5">
             <h2 className="flex items-center gap-1.5 text-sm font-semibold">

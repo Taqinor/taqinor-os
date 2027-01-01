@@ -9,6 +9,7 @@ import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
+import { MemoryRouter } from 'react-router-dom'
 import AvanceSection, { EcartRecettePompageField } from './AvanceSection'
 import { CHAMP_ECART_RECETTE, nombreOuNull } from './peConstants'
 
@@ -28,6 +29,7 @@ describe('ALEC49 — sections chantiers selon le droit', () => {
         <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={[]} cfDefs={[]}
           newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" newEtape="" />
       </Provider>,
+      { wrapper: MemoryRouter },
     )
   }
   it('Commercial responsable (aucun code installation_*) : ni équipes ni modèles', () => {
@@ -97,5 +99,38 @@ describe('AGR607 — écart de recette pompage toléré', () => {
       expect(premier).toBe(servi)
       cleanup()
     }
+  })
+})
+
+describe('Avancé : la liste de contrôle des chantiers se change dans Checklists', () => {
+  const rendre = (checklistEtapes) => {
+    const admin = { role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] }
+    const store = configureStore({ reducer: { auth: (s = admin) => s } })
+    return render(
+      <Provider store={store}>
+        <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={checklistEtapes}
+          cfDefs={[]} newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" />
+      </Provider>,
+      { wrapper: MemoryRouter },
+    )
+  }
+
+  it('le nombre d\'étapes actives en lecture et un lien, sans saisie', () => {
+    rendre([
+      { id: 1, libelle: 'Pose des rails', actif: true },
+      { id: 2, libelle: 'Mise en service', actif: true },
+      { id: 3, libelle: 'Ancienne étape', actif: false },
+    ])
+    expect(screen.getByText('Étapes actives, tous modèles confondus : 2')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Modifier dans Checklists' }))
+      .toHaveAttribute('href', '/parametres?onglet=checklists')
+    expect(screen.queryByPlaceholderText('Nouvelle étape')).toBeNull()
+    expect(screen.queryByDisplayValue('Pose des rails')).toBeNull()
+  })
+
+  it('rien de lu : aucun chiffre affiché', () => {
+    rendre([])
+    expect(screen.queryByText(/Étapes actives/)).toBeNull()
+    expect(screen.getByRole('link', { name: 'Modifier dans Checklists' })).toBeInTheDocument()
   })
 })
