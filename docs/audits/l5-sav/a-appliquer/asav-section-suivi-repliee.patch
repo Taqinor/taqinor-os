@@ -1,0 +1,20 @@
+diff --git a/frontend/e2e/acceptation/asav.spec.js b/frontend/e2e/acceptation/asav.spec.js
+index 89082cde6b..320852672d 100644
+--- a/frontend/e2e/acceptation/asav.spec.js
++++ b/frontend/e2e/acceptation/asav.spec.js
+@@ -361,6 +361,7 @@ etape('P114.6', ['ASAV109', 'ASAV114'], async ({ page }) => {
+     const client = await creerClient(page.request, t)
+     const tk = await creerTicket(page.request, t, { client: client.id })
+     await ouvrirTicket(page, tk.id)
++    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
+     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
+     await page.getByRole('button', { name: 'Mettre en attente client' }).click()
+     await expect(page.getByRole('button', { name: 'Reprendre après attente client' })).toBeVisible()
+@@ -385,6 +386,7 @@ etape('P114.7', ['ASAV110', 'ASAV114'], async ({ page }) => {
+     await lireJson(await page.request.post(`${SAV}/tickets/${tk.id}/resoudre/`, { data: {} }), 'résoudre')
+     await ouvrirTicket(page, tk.id)
+     // Section « Suivi client & SLA » OUVERTE (sinon l'absence du bouton serait creuse).
++    await sectionSuivi(page).locator('summary').click() // repliée à l'ouverture (XS-B4)
+     await expect(sectionSuivi(page)).toHaveAttribute('open', '')
+     await expect(sectionSuivi(page).getByRole('button').first()).toBeVisible()
+     await expect(page.getByRole('button', { name: 'Mettre en attente client' })).toHaveCount(0)
