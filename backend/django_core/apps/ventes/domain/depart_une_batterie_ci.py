@@ -50,6 +50,8 @@ OPTION = 'phrase_une_batterie'
 #: Le bloc servi dans ``etude_params.etude_ci`` et son refus nommé (interne).
 CLE = 'depart_une_batterie'
 CLE_REFUS = 'depart_une_batterie_refus'
+#: L'option « avec batterie » de l'étude (même clé que ``etude_ci_batterie.CLE``).
+from .etude_ci_batterie import CLE as CLE_OPTION_AVEC  # noqa: E402
 
 _PREFIXE = 'Phrase « démarrer avec une seule batterie » non imprimée : '
 MESSAGES = {
@@ -286,3 +288,33 @@ def poser_depart(devis, bloc, existant=None):
         logger.warning('Devis %s : prix « une seule batterie » non calculé',
                        getattr(devis, 'reference', '?'), exc_info=True)
         return dict(bloc, **{CLE_REFUS: {'code': 'erreur', 'message': MESSAGES['erreur']}})
+
+
+def avec_nominal(existant, imposee):
+    """ADNV32 — l'``etude_ci`` rangée complétée de la SEULE ``capacite_nominale_kwh``
+    (option « avec » et départ à une batterie) quand la fiche des batteries des
+    lignes la publie ; ``existant`` lui-même quand il n'y a rien à poser."""
+    unite = ((imposee or {}).get('banque') or {}).get('kwh_nominal')
+    bloc = dict(existant)
+    for cle, batterie, quantite in (
+            (CLE_OPTION_AVEC, 'batterie', None), (CLE, None, 1)):
+        porteur = existant.get(cle) or {}
+        cible = (porteur.get(batterie) or {}) if batterie else porteur
+        nombre = quantite or cible.get('quantite')
+        if not unite or not cible or not nombre or cible.get('capacite_nominale_kwh') is not None:
+            continue
+        cible = dict(cible, capacite_nominale_kwh=round(unite * nombre, 2))
+        bloc[cle] = dict(porteur, **{batterie: cible}) if batterie else cible
+    return bloc if bloc != existant else existant
+
+
+def completer_nominal(devis, existant, imposee):
+    """ADNV32 — empreinte égale : pose la SEULE capacité nominale manquante
+    (aucun recalcul, aucune autre clé) et rend l'``etude_ci`` ; ``existant``
+    tel quel, sans écriture, quand il n'y a rien à poser."""
+    from .etude_ci import CLE_ETUDE_CI
+    from .etude_schema import MOTEUR_CI, ecrire
+    bloc = avec_nominal(existant, imposee)
+    if bloc is not existant:
+        ecrire(devis, proprietaire=MOTEUR_CI, **{CLE_ETUDE_CI: bloc})
+    return bloc
