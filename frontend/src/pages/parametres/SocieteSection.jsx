@@ -15,6 +15,7 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { Card, CardContent, Input, Textarea } from '../../ui'
 import { Ic, SectionTitle, Field, UploadZone } from './peComponents'
 import { mediaUrl } from './peConstants'
+import { PhrasePortee } from './SectionEnregistrement'
 
 // L773 — indice de format des identifiants marocains affiché pendant la
 // saisie (longueur en chiffres). APAR31 : l'ICE est NORMALISÉ par le serveur
@@ -378,6 +379,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 onDelete={() => dispatch(deleteLogo())}
                 uploading={uploading}
               />
+              <PhrasePortee section="logo" className="mt-2" />
             </CardContent>
           </Card>
 
@@ -393,6 +395,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 onDelete={() => dispatch(deleteSignature())}
                 uploading={uploading}
               />
+              <PhrasePortee section="signature" className="mt-2" />
             </CardContent>
           </Card>
 

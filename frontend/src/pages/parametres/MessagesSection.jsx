@@ -7,6 +7,7 @@ import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui
 import { SectionTitle, Field } from './peComponents'
 import EchecLecture from './EchecLecture'
 import { garderLeSens } from './sensLecture'
+import { PhrasePortee } from './SectionEnregistrement'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
 // TP-13 — une valeur pour CHAQUE variable permise par le serveur.
@@ -105,6 +106,7 @@ export default function MessagesSection({
               </Button>
             )}
           </div>
+          {peutModifier && <PhrasePortee section="niveaux" className="mt-2" />}
           {/* ERR63 — échec par-ligne remonté en français (au lieu d'être avalé). */}
           {niveauxError && (
             <div className="mt-2 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12px] text-destructive">
@@ -127,6 +129,7 @@ export default function MessagesSection({
             <code>{'{n}'}</code>. Le lien envoyé est public, en lecture seule,
             expire après 30 jours et ne montre que le PDF client.
           </p>
+          {peutModifier && <PhrasePortee section="messages" />}
           {messages.map(m => (
             <div key={m.cle} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">

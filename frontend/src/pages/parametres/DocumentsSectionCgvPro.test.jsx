@@ -144,3 +144,10 @@ describe('TP-42 DocumentsSection en lecture seule', () => {
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
+
+describe('TP-40 — portée des modèles de documents', () => {
+  it('dit qu’un devis déjà envoyé garde ses textes', async () => {
+    await rendre()
+    expect(screen.getByText(/garde les textes du jour de son envoi/)).toBeInTheDocument()
+  })
+})

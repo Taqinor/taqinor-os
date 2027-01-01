@@ -8,6 +8,7 @@ import useDirtyGuard from '../../ui/useDirtyGuard'
 import useEchecsLecture from './useEchecsLecture'
 import viserChamp from './viserChamp'
 import DerniereModification from './DerniereModification'
+import { PhrasePortee } from './SectionEnregistrement'
 import ResteARegler from './ResteARegler'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
@@ -1188,6 +1189,7 @@ export default function ParametresEntreprise() {
 
           {/* Bouton d'enregistrement du profil (onglets porteurs de champs) */}
           {showSave && !lectureSeule && saveButton}
+          {showSave && !lectureSeule && <PhrasePortee section={tab} className="mt-2" />}
           </fieldset>
         </form>
 

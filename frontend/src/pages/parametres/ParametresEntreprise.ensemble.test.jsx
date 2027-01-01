@@ -44,3 +44,22 @@ describe('TP-27 — ce qui va ensemble se voit ensemble', () => {
     expect(champ.parentElement.textContent).toContain(phrase)
   })
 })
+
+// TP-40 — la portée du réglage est dite sur la page, jamais en lecture seule.
+describe('TP-40 — la page dit ce que le réglage change', () => {
+  beforeEach(() => definirProfil({ id: 1, nom: 'Démo', updated_at: '2026-10-08T10:00:00Z' }))
+  afterEach(cleanup)
+
+  it.each(['societe', 'devis', 'avance', 'cadences'])('%s', async (section) => {
+    const onglet = section === 'cadences' ? 'referentiels' : section
+    rendreParametresEntreprise(ADMIN, `/parametres?onglet=${onglet}`)
+    const phrase = await screen.findByTestId(`portee-${section}`)
+    expect(phrase.textContent).toMatch(section === 'cadences' ? /relances déjà prévues/ : /devis déjà envoyé/)
+  })
+
+  it('rien en lecture seule', async () => {
+    rendreParametresEntreprise({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }, '/parametres?onglet=societe')
+    await waitFor(() => expect(document.getElementById('pe-ice')).not.toBeNull())
+    expect(screen.queryByTestId('portee-societe')).toBeNull()
+  })
+})

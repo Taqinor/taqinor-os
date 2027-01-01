@@ -18,7 +18,7 @@ import useDirtyGuard from '../../ui/useDirtyGuard'
 import EchecLecture from './EchecLecture'
 import useEchecsLecture from './useEchecsLecture'
 import { useResultatEnregistrement } from './enregistrement'
-import { EtatEnregistrement } from './SectionEnregistrement'
+import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
 import EmailApercu from './EmailApercu'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
@@ -208,6 +208,7 @@ export default function EmailSection() {
             le comportement d'envoi actuel reste inchangé tant que rien n'est
             personnalisé ici.
           </p>
+          {peutModifier && <PhrasePortee section="messages" />}
           {templates.map(t => (
             <div key={t.cle} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">

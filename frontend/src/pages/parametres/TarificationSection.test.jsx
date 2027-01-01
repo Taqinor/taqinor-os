@@ -456,3 +456,18 @@ describe('Grille horaire au téléphone', () => {
     expect(heure).toHaveClass('px-1.5')
   })
 })
+
+describe('TP-40 — portée de la tarification', () => {
+  const phrase = /règle de l’aide FDA changent aussi sur les devis agricoles déjà envoyés/
+
+  it('paraît à côté du bouton, et pas en lecture seule', async () => {
+    await rendreVierge()
+    expect(screen.getByText(phrase)).toBeInTheDocument()
+    expect(screen.getByText(/^Barème ONEE résidentiel et redevance compteur/))
+      .toBeInTheDocument()
+    cleanup()
+    rendreEcran({ role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] })
+    expect(await screen.findByTestId('section-lecture-seule')).toBeInTheDocument()
+    expect(screen.queryByText(phrase)).toBeNull()
+  })
+})

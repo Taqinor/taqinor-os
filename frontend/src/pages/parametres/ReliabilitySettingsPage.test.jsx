@@ -15,7 +15,8 @@ vi.mock('../../api/parametresApi', () => ({ default: apiMock }))
 
 const toastError = vi.hoisted(() => vi.fn())
 const toastSuccess = vi.hoisted(() => vi.fn())
-vi.mock('../../ui/confirm', () => ({
+vi.mock('../../ui/confirm', async (importOriginal) => ({
+  ...(await importOriginal()),
   toast: { success: (...a) => toastSuccess(...a), error: (...a) => toastError(...a) },
 }))
 

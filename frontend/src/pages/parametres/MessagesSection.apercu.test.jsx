@@ -98,3 +98,17 @@ describe('Aperçu en arabe : numéros lisibles de gauche à droite', () => {
     expect(rendu).toBe('Tél. +212 661 23 45 67')
   })
 })
+
+describe('TP-40 — portée des messages et des niveaux de relance', () => {
+  afterEach(cleanup)
+  const phrases = [/Un message déjà envoyé ne change pas/, /Les relances déjà faites gardent leur trace/]
+
+  it('une phrase par groupe ; aucune en lecture seule', () => {
+    const ecran = <MessagesSection niveaux={[]} messages={[message('relance', {})]} />
+    const { unmount } = afficher(ecran)
+    phrases.forEach((p) => expect(screen.getByText(p)).toBeInTheDocument())
+    unmount()
+    afficher(ecran, LECTEUR)
+    phrases.forEach((p) => expect(screen.queryByText(p)).toBeNull())
+  })
+})

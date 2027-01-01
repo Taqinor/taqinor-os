@@ -27,7 +27,7 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { toast } from '../../ui/confirm'
 import { phraseNonEnregistre } from './enregistrement'
-import { EtatEnregistrement } from './SectionEnregistrement'
+import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
 
 const CADENCES = [
   { value: 'contact', label: 'Contact' },
@@ -550,6 +550,7 @@ export default function CadenceRelanceEditor({ lectureSeule = false }) {
         ))}
         <TabsTrigger value={CADENCE_GENERIQUE.value} className="whitespace-normal text-left">{CADENCE_GENERIQUE.label}</TabsTrigger>
       </TabsList>
+      {!lectureSeule && <PhrasePortee section="cadences" className="my-2" />}
       {CADENCES.map(c => (
         <TabsContent key={c.value} value={c.value}>
           {c.value === 'reveil' && (
