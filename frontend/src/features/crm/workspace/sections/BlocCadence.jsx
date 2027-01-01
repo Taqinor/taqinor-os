@@ -8,12 +8,6 @@ import { toastPromise } from '../../../../ui/confirm'
 import useRelanceCadence from '../useRelanceCadence'
 import QuestionsRelance from '../QuestionsRelance'
 import CadenceFrise from './CadenceFrise'
-// QJ-ARBRE — l'historique condensé du client, colonne droite du Suivi
-// commercial (données déjà chargées par le shell — aucun appel réseau ici).
-import ArbreHistorique from './ArbreHistorique'
-// RLC2 — le journal « ce qui s'est passé » du PLAN DE RELANCE (avec la cause de
-// chaque ligne) + l'état courant en une phrase. Lecture serveur dédiée.
-import JournalRelance from './JournalRelance'
 import { CADENCE_CHOICES } from './choixPipeline'
 
 // MRY15 — remplace l'ancien « Initialiser le plan de relance » (fondation
@@ -117,46 +111,25 @@ function RelanceCadenceControls({ leadId, onChanged, exemple = false }) {
   )
 }
 
-/* QJ-ARBRE (fondateur 09/09/2026) — le Suivi commercial se scinde en
- deux : à GAUCHE la cadence (contrôles + frise des touches, DOM
- inchangé — mêmes composants, seul l'emplacement bouge), à DROITE
- l'arbre « Historique en un coup d'œil » (ce qui s'est passé avec ce
- client, condensé — recherche marché dans ArbreHistorique.jsx). Sur
- panneau étroit les deux colonnes s'empilent (auto-fit). */
+/* La cadence : contrôles puis plan des touches. La prochaine action a son panneau
+   et l'histoire a le fil : rien d'elles n'est répété ici. */
 export default function BlocCadence({ state, refData, reloadToken, onCadenceChanged, onFriseChanged }) {
   return (
-    <div className="lw-suivi-split">
-      <div className="lw-suivi-split-col">
-        <RelanceCadenceControls
-          leadId={state.leadId} exemple={!!state.server?.exemple}
-          onChanged={onCadenceChanged}
-        />
-        {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}
-        {state.server?.parc_etat === 'standby' && state.server?.parc_jusqu_au && (
-          <p className="mt-1.5 text-xs font-medium text-warning" data-testid="parc-standby">
-            Standby jusqu’au {formatDate(state.server.parc_jusqu_au)}
-          </p>
-        )}
-        <div className="mt-1.5">
-          <CadenceFrise
-            leadId={state.leadId} reloadToken={reloadToken}
-            onChanged={onFriseChanged}
-          />
-        </div>
-      </div>
-      <div className="lw-suivi-split-col">
-        <ArbreHistorique
-          historique={refData.historique}
-          chatterRecent={state.server?.chatter_recent}
-          nonLu={refData.historiqueNonLu}
-          onReessayer={refData.onRelireHistorique}
-        />
-        {/* RLC2 — sous l'arbre du client, l'histoire du PLAN : chaque
-            ligne dit sa cause. Même jeton de rechargement que la frise
-            (un geste de relance change les deux). */}
-        <JournalRelance
-          leadId={state.leadId}
-          reloadToken={reloadToken}
+    <div>
+      <RelanceCadenceControls
+        leadId={state.leadId} exemple={!!state.server?.exemple}
+        onChanged={onCadenceChanged}
+      />
+      {/* ERR-CADV-STANDBY-FICHE (CADV77) — le parcage daté se lit sur la fiche : lecture seule. */}
+      {state.server?.parc_etat === 'standby' && state.server?.parc_jusqu_au && (
+        <p className="mt-1.5 text-xs font-medium text-warning" data-testid="parc-standby">
+          Standby jusqu’au {formatDate(state.server.parc_jusqu_au)}
+        </p>
+      )}
+      <div className="mt-1.5">
+        <CadenceFrise
+          leadId={state.leadId} reloadToken={reloadToken}
+          onChanged={onFriseChanged} sansGestes={!!refData.sansRelance}
         />
       </div>
     </div>

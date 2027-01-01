@@ -1,5 +1,4 @@
 import { Badge, Popover, PopoverTrigger, PopoverContent } from '../../../ui'
-import { formatDate } from '../../../lib/format'
 import ScoreBadge from '../ScoreBadge'
 import { getField } from './draftCore'
 import { contactDuLead } from './contactLead'
@@ -34,26 +33,6 @@ export function ScoreExplique({ server }) {
           <p className="lw-rail-score-foot">Le score se recalcule à chaque modification.</p>
         </PopoverContent>
       </Popover>
-    </div>
-  )
-}
-
-// LW15 — la prochaine activité prévue, ou le bouton pour en prévoir une (« Origine et suivi »).
-export function ProchaineActivite({ server, onAction }) {
-  const activite = server.next_activity
-  return (
-    <div className="lw-rail-field">
-      <span className="lw-rail-label">Prochaine activité</span>
-      {activite ? (
-        <span className="lw-rail-nextact" data-state={activite.state}>
-          {activite.summary} — {formatDate(activite.due_date)}
-        </span>
-      ) : (
-        <button type="button" className="lw-rail-nextact-empty" onClick={() => onAction('plan')}>
-          <Badge tone="warning" className="lw-badge-aa">Sans prochaine action</Badge>
-          <span className="lw-rail-nextact-cta">Planifier</span>
-        </button>
-      )}
     </div>
   )
 }

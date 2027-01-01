@@ -86,7 +86,7 @@ export default function BandeauFiche({
               value={owner ?? ''} nomServi={server.owner_nom}
               declencheur={responsable
                 ? <Responsable nom={responsable} moi={moi} taille={20} />
-                : <span className="lw-bandeau-sans">Non assigné</span>}
+                : <span className="lw-vide">+ Ajouter<span className="sr-only"> un responsable</span></span>}
               onChange={(id) => onAction('set-field', { key: 'owner', value: id ?? '' })}
             />
           </span>

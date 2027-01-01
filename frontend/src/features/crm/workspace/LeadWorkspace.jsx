@@ -418,6 +418,8 @@ export default function LeadWorkspace({
 
   // ── Création : le formulaire rapide (défauts VX93, « créer un autre ») ────
   const [saving, setSaving] = useState(false)
+  // Les bandeaux tardifs se posent en tête de la colonne de droite (CorpsFiche la rend).
+  const [emplacementBandeaux, setEmplacementBandeaux] = useState(null)
   const [creerUnAutre, changerCreerUnAutre] = useCreerUnAutre(CREER_UN_AUTRE_KEY, mode === 'create')
   const [savedConfirm, setSavedConfirm] = useState(false)
   const savedConfirmTimer = useRef(null)
@@ -593,6 +595,7 @@ export default function LeadWorkspace({
               placeChiffres={isMobile ? placeChiffres : undefined}
               reloadToken={relanceVersion} onRelanceChanged={apresGesteRelance}
               onFusion={() => { if (variant !== 'page') onSaved?.() }}
+              emplacementBandeaux={emplacementBandeaux}
             />
             <CorpsFiche
               state={state} users={users} onAction={onAction}
@@ -602,6 +605,7 @@ export default function LeadWorkspace({
               telephone={isMobile} placeChiffres={setPlaceChiffres}
               kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
               kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
+              poserEmplacementBandeaux={setEmplacementBandeaux}
               sections={{
                 setField, errors: erreursDesChamps(errors, draft.conflits), focusSection,
                 refData: {

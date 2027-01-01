@@ -29,10 +29,13 @@ import { jumpToField } from './jumpToField'
 
    Props : state, onAction, onFusion, contact, doublonsEnDirect, historique ;
    compact (téléphone : Appeler et WhatsApp sont dans la barre du pouce) ;
-   reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau). */
+   reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau) ;
+   emplacementBandeaux : où poser les bandeaux d'identité, qui arrivent après la fiche —
+   un nœud hors du haut, pour qu'ils ne poussent ni la note ni le fil (`null` tant qu'il
+   n'est pas monté ; absent : ils restent dans les alertes). */
 export default function IdentityRail({
   state, onAction, onFusion, contact, doublonsEnDirect, historique,
-  compact = false, reloadToken = 0, onRelanceChanged, onEtape, placeChiffres,
+  compact = false, reloadToken = 0, onRelanceChanged, onEtape, placeChiffres, emplacementBandeaux,
 }) {
   const server = state.server || {}
   const leadId = server.id ?? null
@@ -52,6 +55,12 @@ export default function IdentityRail({
   const nomCalepinage = conceptionCalepinage ? 'Ouvrir le calepinage' : aDessiner
 
   const appel = useAppelLead({ leadId, callPhone })
+  const bandeaux = (
+    <BandeauxIdentite
+      state={state} leadId={leadId} exemple={exemple} peutModifier={peutModifier}
+      onAction={onAction} onFusion={onFusion} doublonsEnDirect={doublonsEnDirect}
+    />
+  )
 
   // L5F-240 — au téléphone, la même pièce est posée dans le groupe « Devis et conception ».
   const chiffres = (
@@ -74,10 +83,7 @@ export default function IdentityRail({
             <strong>Ne plus contacter.</strong> {RAISON_WHATSAPP_OPPOSE}
           </p>
         )}
-        <BandeauxIdentite
-          state={state} leadId={leadId} exemple={exemple} peutModifier={peutModifier}
-          onAction={onAction} onFusion={onFusion} doublonsEnDirect={doublonsEnDirect}
-        />
+        {emplacementBandeaux === undefined && bandeaux}
         <BadgeParcage lead={server} />
         {/* Le client d'un lead au Froid répond : un bouton, le serveur rouvre le dossier. */}
         <RecontactFroid lead={server} onDone={() => onAction('cadence-refresh')} />
@@ -88,6 +94,8 @@ export default function IdentityRail({
           </div>
         )}
       </div>
+
+      {emplacementBandeaux && createPortal(bandeaux, emplacementBandeaux)}
 
       <div className="lw-haut">
         <div className="lw-piece lw-haut-gauche">

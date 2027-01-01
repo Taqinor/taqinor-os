@@ -112,6 +112,30 @@
 :root[data-sunlight='1'] .lw-root.crm-jetons .lw-action { --nuit-texte: var(--card); }
 /* Mes initiales : ici « nuit » est l'or, l'encre du rond ne peut pas être l'or. */
 :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .sg-rond-moi { color: var(--nuit-texte); }
+/* Panneaux partagés (activités, pièces jointes, aides) : leurs couleurs d'origine sont écrites
+   en clair, la carte « Relance » restait blanche en sombre. Dans la fiche, ils suivent les jetons. */
+.lw-root.crm-jetons :is(.act-item, .att-item) {
+  border-color: var(--filet);
+  background: var(--surface);
+  color: var(--texte-1);
+}
+.lw-root.crm-jetons .act-form {
+  border-color: var(--filet);
+  background: var(--surface-2);
+  color: var(--texte-1);
+}
+.lw-root.crm-jetons .act-form .form-label { color: var(--texte-1); }
+.lw-root.crm-jetons :is(.act-count, .act-meta, .att-meta, .act-done-sep, .gen-hint, .btn-icon-danger) {
+  color: var(--texte-2);
+}
+/* Une activité faite se dit par son encre, pas par une opacité qui efface le texte. */
+.lw-root.crm-jetons .act-item-done { opacity: 1; color: var(--texte-2); }
+.lw-root.crm-jetons :is(.act-item, .act-form) .btn-outline {
+  border-color: var(--filet-fort);
+  background: var(--surface);
+  color: var(--texte-1);
+}
+.lw-root.crm-jetons .att-name { color: var(--lien); }
 /* « 3 devis » : la couleur marine de l'ERP ne se lit pas sur une carte sombre. */
 .lw-root.crm-jetons .lead-devis-badge {
   padding: 2px 10px;
@@ -294,6 +318,17 @@
   gap: 8px;
 }
 .lw-alertes:empty { display: none; }
+/* Les bandeaux qui arrivent après la fiche : en tête de la colonne de droite, ils ne
+   poussent ni la note ni le fil. */
+.lw-bandeaux-tardifs {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lw-bandeaux-tardifs:empty { display: none; }
+/* L'écart vient de la colonne, pas du bandeau. */
+.lw-bandeaux-tardifs > .lw-banner-card { margin: 0; }
 .lw-alerte-oppose {
   margin: 0;
   padding: 10px 16px;
@@ -1291,116 +1326,6 @@ div:has(+ .lw-note-feuille) {
   color: var(--foreground);
   font-weight: 500;
 }
-/* QJ-ARBRE (fondateur 09/09/2026) — Suivi commercial scindé : cadence à
-   gauche, arbre « Historique en un coup d'œil » à droite. auto-fit : les deux
-   colonnes s'empilent d'elles-mêmes sur panneau étroit, sans media query. */
-.lw-suivi-split {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 1rem;
-  align-items: start;
-  margin-top: 0.25rem;
-}
-.lw-suivi-split-col {
-  min-width: 0;
-}
-/* L'arbre : rail vertical + une icône par type, une ligne par événement,
-   groupé par jour — le détail complet reste dans l'onglet Historique. */
-.lw-arbre {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.6rem 0.75rem;
-  background: var(--card);
-}
-.lw-arbre-head {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.35rem;
-}
-.lw-arbre-titre {
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-.lw-arbre-compte {
-  font-size: 0.7rem;
-  padding: 0 0.4rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--muted-foreground);
-}
-.lw-arbre-defile {
-  max-height: 22rem;
-  overflow-y: auto;
-  padding-right: 0.25rem;
-}
-.lw-arbre-jour-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--muted-foreground);
-  margin: 0.5rem 0 0.2rem;
-}
-.lw-arbre-jour:first-child .lw-arbre-jour-label {
-  margin-top: 0;
-}
-.lw-arbre-liste {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-left: 1px solid var(--border);
-}
-.lw-arbre-ligne {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.18rem 0 0.18rem 0.55rem;
-  margin-left: -1px;
-  border-left: 2px solid transparent;
-  font-size: 0.8rem;
-  min-width: 0;
-}
-.lw-arbre-ligne.is-jalon {
-  border-left-color: var(--primary);
-}
-.lw-arbre-ligne.is-gagne {
-  border-left-color: var(--success, #16a34a);
-}
-.lw-arbre-ligne.is-perdu {
-  border-left-color: var(--destructive);
-}
-.lw-arbre-puce {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted-foreground);
-}
-.lw-arbre-ligne.is-jalon .lw-arbre-puce { color: var(--primary); }
-.lw-arbre-ligne.is-gagne .lw-arbre-puce { color: var(--success, #16a34a); }
-.lw-arbre-ligne.is-perdu .lw-arbre-puce { color: var(--destructive); }
-.lw-arbre-texte {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.lw-arbre-corps {
-  color: var(--muted-foreground);
-}
-.lw-arbre-badge {
-  margin-left: 0.3rem;
-  font-size: 0.7rem;
-  padding: 0 0.35rem;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--muted-foreground);
-}
-.lw-arbre-heure {
-  flex: none;
-  font-size: 0.7rem;
-  color: var(--muted-foreground);
-  font-variant-numeric: tabular-nums;
-}
 .lw-context-devis-track {
   margin: 0.1rem 0;
 }
@@ -1673,7 +1598,9 @@ div:has(+ .lw-note-feuille) {
 /* L5F-245 — les blocs d'attente prennent la taille des pièces qu'ils annoncent. */
 .lw-skeleton-swap .lw-haut > * { min-height: 220px; }
 .lw-skeleton-swap .lw-haut-gauche { gap: 12px; }
-.lw-skeleton-swap .lw-bas-droite > :first-child { min-height: 265px; }
+/* La place des bandeaux tardifs n'est pas une pièce : le plancher va à la suivante. */
+.lw-skeleton-swap .lw-bas-droite > :first-child:not(.lw-bandeaux-tardifs),
+.lw-skeleton-swap .lw-bas-droite > .lw-bandeaux-tardifs + * { min-height: 265px; }
 .lw-skeleton-swap .lw-bas-droite > :last-child { min-height: 210px; padding: 16px; }
 .lw-skeleton-swap .lw-bas-droite > :first-child > * { border: 0; }
 /* Fiche affichée : la couche d'attente, devenue invisible, ne continue pas à scintiller. */

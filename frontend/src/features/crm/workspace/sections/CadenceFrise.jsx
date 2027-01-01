@@ -87,6 +87,8 @@ function annulable(etape) {
  * @param {number|string|null} leadId
  * @param {number} [reloadToken]  Incrémenté par le parent (Relancer/Arrêter
  *   la cadence) pour forcer un rechargement — jamais un polling.
+ * @param {boolean} [sansGestes]  la fiche porte déjà les gestes au panneau « Prochaine
+ *   action » : la frise n'est alors que le plan (« Annuler » reste).
  * @param {() => void} [onChanged]  MRY32 — appelé après Fait/Sauter/Reporter/
  *   WhatsApp sur une touche rendue ICI en mode compact (la prochaine à faire,
  *   ou toute touche en retard). Le parent (`SectionPipeline.jsx`) l'utilise
@@ -109,7 +111,7 @@ function annulable(etape) {
  *     script seul et renvoie vers « Journaliser »).
  */
 export default function CadenceFrise({
-  leadId, reloadToken = 0, onChanged,
+  leadId, reloadToken = 0, onChanged, sansGestes = false,
   seulementActionnable = false, appelOuvert = false, onEtapes,
 }) {
   const [loading, setLoading] = useState(true)
@@ -378,7 +380,7 @@ export default function CadenceFrise({
           // MRY32 — actionnable : la prochaine touche à faire, OU toute
           // touche à faire déjà en retard (les deux peuvent coïncider — le OU
           // logique ne rend alors qu'UNE seule ligne d'action, jamais deux).
-          const actionnable = etape.statut === 'a_faire' && (estProchaine || etape.overdue)
+          const actionnable = !sansGestes && etape.statut === 'a_faire' && (estProchaine || etape.overdue)
           return (
             <Fragment key={item.id}>
               <li

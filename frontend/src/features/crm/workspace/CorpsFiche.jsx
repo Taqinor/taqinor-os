@@ -15,7 +15,7 @@ import VisiteTab from './VisiteTab'
 import CarteConception from './CarteConception'
 import PucesIdentite from './PucesIdentite'
 import FaitsIdentite from './FaitsIdentite'
-import { LiensContact, ProchaineActivite, ScoreExplique } from './PiecesIdentite'
+import { LiensContact, ScoreExplique } from './PiecesIdentite'
 import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
@@ -93,11 +93,14 @@ function RetirerOngletDuLien() {
 
    Props : state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
    noteEnFeuille, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange ;
-   `sections` = les props de SectionsPane (setField, errors, focusSection, refData…). */
+   `sections` = les props de SectionsPane (setField, errors, focusSection, refData…) ;
+   poserEmplacementBandeaux : reçoit le nœud, en tête de la colonne de droite, des bandeaux
+   d'identité tardifs. */
 export default function CorpsFiche({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false, sections = {},
   telephone = false, placeChiffres,
+  poserEmplacementBandeaux,
 }) {
   const leadId = state.leadId
   const server = state.server || {}
@@ -211,7 +214,7 @@ export default function CorpsFiche({
   const pieces = {
     contact: { avant: <LiensContact state={state} /> },
     origine: {
-      avant: <><ScoreExplique server={server} /><ProchaineActivite server={server} onAction={onAction} /></>,
+      avant: <ScoreExplique server={server} />,
       apres: vus.has('origine') && (
         <>
           <div className="lw-piece-groupe" data-testid="lw-activites">
@@ -313,7 +316,9 @@ export default function CorpsFiche({
           sansEnHaut={telephone}
         />
       </div>
-      <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}>
+      <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}
+        tete={<div ref={poserEmplacementBandeaux} className="lw-bandeaux-tardifs" />}
+      >
         {nonComptes.length > 0 && (
           <div className="lw-context-nonlu">
             <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />

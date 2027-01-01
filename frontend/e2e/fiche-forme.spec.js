@@ -344,6 +344,128 @@ for (const taille of BUREAUX) {
   })
 }
 
+// Le relevé de ce qui se voit dans la fiche : les fonds presque blancs, et les textes sous 4,5:1
+// sur le fond réellement peint (les transparences sont composées, du fond vers le dessus).
+const releverSombre = (page) => page.evaluate(() => {
+  const toile = document.createElement('canvas')
+  toile.width = toile.height = 1
+  const cx = toile.getContext('2d', { willReadFrequently: true })
+  const rgba = (couleur) => {
+    cx.clearRect(0, 0, 1, 1)
+    cx.fillStyle = couleur
+    cx.fillRect(0, 0, 1, 1)
+    const d = cx.getImageData(0, 0, 1, 1).data
+    return [d[0], d[1], d[2], d[3] / 255]
+  }
+  const lum = (c) => {
+    const [r, g, b] = c.slice(0, 3).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const poser = (dessus, dessous) => [0, 1, 2].map((i) => dessus[i] * dessus[3] + dessous[i] * (1 - dessus[3])).concat(1)
+  const fondDe = (el) => {
+    const couches = []
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e)
+      if (s.backgroundImage.includes('gradient')) return null
+      const c = rgba(s.backgroundColor)
+      if (c[3] > 0) couches.push(c)
+      if (c[3] >= 1) break
+    }
+    return couches.reduceRight((dessous, c) => poser(c, dessous), rgba('black'))
+  }
+  const nom = (e) => `${e.tagName.toLowerCase()}.${String(e.className?.baseVal ?? e.className).trim().split(/\s+/).slice(0, 3).join('.')}`
+  const clairs = []
+  const faibles = []
+  for (const e of document.querySelectorAll('.lw-root *')) {
+    const r = e.getBoundingClientRect()
+    const s = getComputedStyle(e)
+    if (!r.width || !r.height || s.visibility === 'hidden' || Number(s.opacity) === 0) continue
+    if (e.closest('[aria-hidden="true"]:not(svg)') || e.closest('[disabled]')) continue
+    if (rgba(s.backgroundColor)[3] > 0.5 && r.width > 40 && r.height > 16 && lum(rgba(s.backgroundColor)) > 0.85) {
+      clairs.push(nom(e))
+    }
+    const ecrit = [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+      || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.tagName)
+    const fond = ecrit ? fondDe(e) : null
+    if (!fond) continue
+    const [haut, bas] = [lum(poser(rgba(s.color), fond)), lum(fond)].sort((a, b) => b - a)
+    const contraste = (haut + 0.05) / (bas + 0.05)
+    if (contraste < 4.5) faibles.push(`${nom(e)} ${contraste.toFixed(2)}`)
+  }
+  return { clairs, faibles }
+})
+
+test.describe('la fiche en sombre, groupes ouverts', () => {
+  test.use({ viewport: BUREAUX[0] })
+
+  test('aucun bloc blanc et aucun texte sous 4,5:1', async ({ page }) => {
+    const deja = await lireJson(await page.request.get(`${API_DJANGO}/records/activity-types/`), 'types')
+    const type = (deja.results ?? deja)[0]?.id
+    expect(type, 'un type d’activité dans la base d’essai').toBeTruthy()
+    for (const summary of ['Relance à faire', 'Relance faite']) {
+      const a = await lireJson(await page.request.post(`${API_DJANGO}/records/activities/`, {
+        data: { model: 'crm.lead', id: leadId, activity_type: type, summary, due_date: '2030-01-07' },
+      }), 'activité')
+      if (summary === 'Relance faite') {
+        await lireJson(await page.request.post(`${API_DJANGO}/records/activities/${a.id}/done/`, { data: {} }), 'fait')
+      }
+    }
+    await ouvrirFiche(page)
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    await expect(page.locator(`${CORPS} .act-item`).first()).toBeVisible()
+    await page.locator(`${CORPS} .act-head button`, { hasText: 'Planifier une activité' }).click()
+    await expect(page.locator(`${CORPS} .act-form`)).toBeVisible()
+    expect(await releverSombre(page)).toEqual({ clairs: [], faibles: [] })
+  })
+})
+
+// Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
+for (const taille of BUREAUX) {
+  test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('« doublon probable » arrive sans déplacer la note, le fil ni la page', async ({ page }) => {
+      const telephone = telephoneMobileUnique()
+      const creer = async (nomLead) => lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq(nomLead), telephone, ville: 'Casablanca' },
+      }), nomLead)
+      await creer('Jumeau E2E')
+      const lead = await creer('Doublé E2E')
+      // La réponse est la vraie, seulement retardée : la fiche est déjà là quand elle arrive.
+      await page.route(/\/crm\/leads\/\d+\/duplicates\//, async (route) => {
+        await new Promise((fin) => setTimeout(fin, 2000))
+        await route.continue()
+      })
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-fil__suite`)).toBeVisible()
+      await expect(page.locator(`${CORPS} .lw-bas-gauche textarea`)).toBeVisible()
+      const releves = new Set()
+      for (let i = 0; i < 50; i += 1) {
+        releves.add(await page.evaluate((corps) => {
+          const c = document.querySelector(corps)
+          const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
+          const zone = document.querySelector('.layout-content')
+          return `note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`
+        }, CORPS))
+        await page.waitForTimeout(100)
+      }
+      await expect(page.getByText(/doublon probable/).first()).toBeVisible()
+      expect([...releves]).toHaveLength(1)
+      expect([...releves][0]).toMatch(/page 0$/)
+      // Le bandeau posé ne laisse pas de trou : le bloc suivant le suit de près.
+      const trou = await page.evaluate((corps) => {
+        const pose = document.querySelector(`${corps} .lw-bandeaux-tardifs`)
+        const dernier = pose.lastElementChild.getBoundingClientRect()
+        // Comparé à l'écart ordinaire entre deux pièces de la colonne.
+        const ecart = parseFloat(getComputedStyle(pose.parentElement).rowGap) || 0
+        return Math.round(pose.nextElementSibling.getBoundingClientRect().top - dernier.bottom - ecart)
+      }, CORPS)
+      expect(trou).toBeLessThanOrEqual(4)
+    })
+  })
+}
+
 // L5F-242 — sur un écran tactile, aucune cible de la fiche sous 44 px de haut.
 for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
   test.describe(`les cibles tactiles à ${taille.width}×${taille.height}`, () => {

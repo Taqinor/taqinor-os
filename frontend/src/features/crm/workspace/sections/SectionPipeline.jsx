@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { Button, FormField, Input } from '../../../../ui'
+import NonCharge from '../NonCharge'
 import AssigneePicker from '../../../../components/AssigneePicker'
 import useDroitMetier from '../../../sav/useDroitMetier' // ADRG20 — code fin, sinon palier
 import crmApi from '../../../../api/crmApi'
@@ -18,6 +19,8 @@ import {
 } from './choixPipeline'
 import fetchAllPages from '../../../../utils/fetchAllPages'
 import ChampDecimal from '../ChampDecimal'
+import ValeurLue from '../ValeurLue'
+import { dateLue, montantLu } from '../lectureValeur'
 
 // AGR535 (contrat lead_resume_associe.json) — « Envoyer le résumé à un
 // associé » : le client a demandé ou accepté ce partage (case), on choisit le
@@ -151,6 +154,8 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
   // AGR535 — devis ENVOYÉS du lead (lecture seule), pour choisir celui à
   // partager avec l'associé ; chargés seulement si un contact secondaire existe.
   const [devisEnvoyes, setDevisEnvoyes] = useState([])
+  const [devisRates, setDevisRates] = useState(false)
+  const [essaiDevis, setEssaiDevis] = useState(0)
   const [erreursResume, setErreursResume] = useState({})
   const aSecondaire = !!(String(v('contact_secondaire_nom')).trim()
     || String(v('contact_secondaire_telephone')).trim())
@@ -161,12 +166,13 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
       Promise.resolve(ventesApi.getDevis({ lead: state.leadId, page, page_size: pageSize })).then((r) => r?.data))
       .then((rows) => {
         if (!actif) return
+        setDevisRates(false)
         const liste = Array.isArray(rows) ? rows : (rows?.results ?? [])
         setDevisEnvoyes(Array.isArray(liste) ? liste.filter((d) => d.statut && d.statut !== 'brouillon') : [])
       })
-      .catch(() => { if (actif) setDevisEnvoyes([]) })
+      .catch(() => { if (actif) { setDevisEnvoyes([]); setDevisRates(true) } })
     return () => { actif = false }
-  }, [state.mode, state.leadId, aSecondaire])
+  }, [state.mode, state.leadId, aSecondaire, essaiDevis])
   const suggereTag = getField(state, 'type_installation') === 'agricole'
     && !!String(v('contact_secondaire_nom')).trim()
     && !String(v('tags')).split(',').some((t) => sansAccent(t) === sansAccent(TAG_DECISION_A_PLUSIEURS))
@@ -196,6 +202,7 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
               <AssigneePicker
                 users={users} disabled={!peutReassigner}
                 value={v('owner')}
+                declencheur={v('owner') ? null : <span className="lw-vide">+ Ajouter<span className="sr-only"> un responsable</span></span>}
                 onChange={(id) => setField('owner', id ?? '')}
               />
             </div>
@@ -207,10 +214,12 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
         {!refData.sansRelance && (
           <div className="form-group">
             <FormField label="Relance le" htmlFor="lf-relance-date" error={errors.relance_date}>
-              <Input
-                id="lf-relance-date" type="date" min={todayLocalIso()} invalid={!!errors.relance_date}
-                value={v('relance_date')} onChange={(e) => setField('relance_date', e.target.value)}
-              />
+              <ValeurLue texte={dateLue(v('relance_date'))}>
+                <Input
+                  id="lf-relance-date" type="date" min={todayLocalIso()} invalid={!!errors.relance_date}
+                  value={v('relance_date')} onChange={(e) => setField('relance_date', e.target.value)}
+                />
+              </ValeurLue>
             </FormField>
             {v('relance_date') && (
               <p className="mt-1 text-xs text-muted-foreground" data-testid="relance-en-clair">
@@ -240,16 +249,20 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
       <div className="form-row">
         {/* XSAL7 — pipeline pondéré pré-devis. */}
         <FormField label="Montant estimé (MAD)" htmlFor="lf-montant-estime" error={errors.montant_estime}>
-          <ChampDecimal
-            id="lf-montant-estime" invalid={!!errors.montant_estime}
-            value={v('montant_estime')} onValue={(x) => setField('montant_estime', x)}
-          />
+          <ValeurLue texte={montantLu(v('montant_estime'))}>
+            <ChampDecimal
+              id="lf-montant-estime" invalid={!!errors.montant_estime}
+              value={v('montant_estime')} onValue={(x) => setField('montant_estime', x)}
+            />
+          </ValeurLue>
         </FormField>
         <FormField label="Clôture prévue le" htmlFor="lf-date-cloture" error={errors.date_cloture_prevue}>
-          <Input
-            id="lf-date-cloture" type="date" invalid={!!errors.date_cloture_prevue}
-            value={v('date_cloture_prevue')} onChange={(e) => setField('date_cloture_prevue', e.target.value)}
-          />
+          <ValeurLue texte={dateLue(v('date_cloture_prevue'))}>
+            <Input
+              id="lf-date-cloture" type="date" invalid={!!errors.date_cloture_prevue}
+              value={v('date_cloture_prevue')} onChange={(e) => setField('date_cloture_prevue', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
       </div>
       <div className="form-row">
@@ -370,10 +383,15 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
           </div>
         )}
         {state.mode === 'edit' && state.leadId != null && aSecondaire && (
+          <>
+          {devisRates && (
+            <NonCharge quoi="les devis envoyés" onReessayer={() => setEssaiDevis((n) => n + 1)} />
+          )}
           <ResumeAssocie
             leadId={state.leadId} devis={devisEnvoyes}
             erreurs={erreursResume} setErreurs={setErreursResume}
           />
+          </>
         )}
       </div>
       {/* CAD150 — `contact_preference` était déjà suivie (TRACKED_KEYS,

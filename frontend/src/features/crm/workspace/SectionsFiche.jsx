@@ -47,7 +47,7 @@ function SectionDeGroupe({ id, label, Icon, ouverte, seule, onBascule, lectureSe
    `pieces` ({ [groupe]: { avant, apres, compte } }) et `children`, posé sous la table. */
 export default function SectionsFiche({
   state, setField, errors = {}, focusSection = null, refData = {}, scrollRef,
-  groupes: groupesRecus, pieces = {}, children,
+  groupes: groupesRecus, pieces = {}, children, tete,
 }) {
   const peutModifier = useDroitMetier('crm_modifier')
   const locaux = useGroupesOuverts(state.leadId, TOUS)
@@ -122,6 +122,7 @@ export default function SectionsFiche({
 
   return (
     <div className="lw-zone lw-center lw-bas-droite" ref={scrollRef}>
+      {tete}
       {chips.length > 0 && (
         <div className="lw-todo" role="group" aria-label="Informations à compléter">
           <span className="lw-todo-label">À compléter</span>
