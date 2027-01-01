@@ -31,27 +31,27 @@ def a_faire(user, *, today=None, groupe=None):
     ``groupe`` : « Voir la liste » de ce groupe, toutes ses lignes sont servies. Sa
     liste est la page elle-même : même lecture, donc toujours le même compte."""
     today = today or timezone.localdate()
-    lus = {
-        'factures_en_retard': (
-            _factures_en_retard(user), lambda f: f.montant_exigible, _lignes_factures),
-        'devis_a_facturer': (
-            _devis_a_facturer(user), lambda d: d.reste_a_facturer, _lignes_acceptes),
-        'devis_sans_suite': (
-            _devis_sans_suite(user, today), lambda d: d.total_ttc, _lignes_sans_suite),
-    }
+    factures = _factures_en_retard(user)
+    acceptes = _devis_a_facturer(user)
+    sans_suite = _devis_sans_suite(user, today)
     return {
         'date': today.isoformat(),
-        'total': sum(len(lus[cle][0]) for cle in GROUPES),
-        **{cle: _groupe(cle, *lus[cle], entier=cle == groupe) for cle in GROUPES},
+        'total': len(factures) + len(acceptes) + len(sans_suite),
+        'factures_en_retard': _groupe(
+            'factures_en_retard', factures, lambda f: f.montant_exigible, _lignes_factures, groupe),
+        'devis_a_facturer': _groupe(
+            'devis_a_facturer', acceptes, lambda d: d.reste_a_facturer, _lignes_acceptes, groupe),
+        'devis_sans_suite': _groupe(
+            'devis_sans_suite', sans_suite, lambda d: d.total_ttc, _lignes_sans_suite, groupe),
     }
 
 
-def _groupe(cle, objets, montant, lignes, *, entier):
+def _groupe(cle, objets, montant, lignes, entier):
     return {
         'count': len(objets),
         'total': str(quantize_mad(sum((montant(o) for o in objets), Decimal('0')))),
         'lien': f'/ventes/a-faire?groupe={cle}',
-        'lignes': lignes(objets if entier else objets[:LIGNES_MAX]),
+        'lignes': lignes(objets if entier == cle else objets[:LIGNES_MAX]),
     }
 
 
