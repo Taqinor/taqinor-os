@@ -33,7 +33,6 @@ button[data-or],a.btn[data-or]{background:var(--or);border-color:var(--or);color
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 footer{position:sticky;bottom:0;display:flex;flex-direction:column;gap:8px;padding:10px 16px 14px;
 background:var(--carte);border-top:1px solid var(--bord)}
-.centre{text-align:center}
 .num{font-variant-numeric:tabular-nums}
 
 .etat{display:inline-flex;align-items:center;gap:6px;background:var(--doux-attention);border:1px solid var(--attention);
@@ -55,11 +54,6 @@ ol li:last-child::before{display:none}
 .ici .rond{background:var(--doux-attention);border-color:var(--attention);color:var(--texte)}
 .nom{display:block;font-weight:700;line-height:1.3}
 .avenir .nom{font-weight:500;color:var(--second)}
-.couvert h2{margin-bottom:6px}
-.ligne{display:flex;gap:10px;align-items:flex-start}
-.ligne+.ligne{border-top:1px solid var(--bord);margin-top:6px;padding-top:6px}
-.ligne svg{margin-top:1px}
-.ok{color:var(--succes)}.aconf{color:var(--focus)}
 </style>
 </head>
 <body>
@@ -69,28 +63,26 @@ ol li:last-child::before{display:none}
 </header>
 <main>
   <section class="carte principal" aria-label="Où en est votre demande">
-    <span class="etat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>En attente d'une pièce</span>
-    <h1>Nous attendons une pièce du fabricant.</h1>
-    <p class="retour">La pièce est attendue jeudi 7 janvier.</p>
-    <p class="detail">Votre signalement&nbsp;: onduleur éteint<br>Dernière mise à jour&nbsp;: jeudi 31 décembre à 16:40</p>
+    <span class="etat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>En attente du fabricant</span>
+    <h1>Nous attendons l'accord du fabricant.</h1>
+    <p class="retour">Nous revenons vers vous dès sa réponse.</p>
+    <p class="detail">Votre signalement&nbsp;: onduleur éteint<br>Dernière mise à jour&nbsp;: mercredi 30 décembre à 16:40</p>
   </section>
 
   <section class="carte" aria-label="Les étapes de votre demande">
     <ol>
       <li class="fait"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><span class="nom">Demande reçue</span><span class="detail">Fait mardi 29 décembre</span></div></li>
       <li class="fait"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><span class="nom">Prise en charge</span><span class="detail">Fait mardi 29 décembre</span></div></li>
-      <li class="ici" aria-current="step"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><div><span class="nom">Intervention</span><span class="detail">En attente de la pièce</span></div></li>
+      <li class="ici" aria-current="step"><span class="rond"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span><div><span class="nom">Intervention</span><span class="detail">Visite faite mercredi 30 décembre</span></div></li>
       <li class="avenir"><span class="rond"></span><div><span class="nom">Résolu</span><span class="detail">À venir</span></div></li>
     </ol>
   </section>
 
-  <section class="carte couvert" aria-labelledby="t-couvert">
-    <h2 id="t-couvert">Ce qui est couvert</h2>
-    <div class="ligne"><span class="ok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><p><strong>Matériel&nbsp;:</strong> couvert par la garantie du fabricant.</p></div>
-    <div class="ligne"><span class="aconf"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg></span><p><strong>Main-d'œuvre et déplacement&nbsp;:</strong> nous vous le confirmons avant toute facture.</p></div>
+  <section class="carte" aria-label="La garantie">
+    <p>Avant toute facture, nous vous disons ce qui est couvert par la garantie.</p>
   </section>
 
-  <p class="detail centre">Ce lien reste actif 90 jours après la clôture.</p>
+  <!-- D2, à décider : « Ce lien reste actif 90 jours après la clôture. » (retiré de l'écran) -->
 </main>
 <footer>
   <a class="btn" data-or href="https://wa.me/212661850410?text=Bonjour%2C%20au%20sujet%20de%20ma%20demande%20SAV-2027-0007"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8.2 18.800z"/><path d="M8.800 12h.01M12 12h.01M15.200 12h.01"/></svg>Nous écrire sur WhatsApp</a>

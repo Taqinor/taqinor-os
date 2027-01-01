@@ -44,6 +44,16 @@ neuf, `apps/sav/regles_vues.py`.
 Contrôles passés ici : `check_forme_code`, `check_test_placement`, `check_acceptation`, `codemap_fingerprint --check`,
 flake8, compilation. **État de la CI et du merge : voir la dernière ligne de cette section.**
 
+Ajout au lot 1 après la contre-vérification V2 (`inventaire/V2-constats-i3.md` : 7 constats de parcours, 4 confirmés,
+3 partiels, 0 faux) :
+8. Dans la fiche, passer à « Résolu » n'enregistrait pas les autres champs modifiés (priorité…) et affichait quand même
+   « Ticket mis à jour » ; ils sont maintenant enregistrés avant l'ouverture de l'assistant de clôture.
+9. Au cockpit, les quatre chiffres menaient un technicien vers une page qui lui est refusée ; le chiffre reste, sans lien.
+10. « Ma file » : chaque ligne ouvre LE ticket, « en retard » suit le vrai retard, les tickets annulés n'y sont plus.
+Tests de page joués ici : 164 sur 164 et 119 sur 119 verts. Le test serveur du point 10 n'a pas pu être lancé ici.
+Restent hors périmètre, non touchés : le même lien `/sav` sans numéro dans `apps/records/views.py` et
+`apps/records/services.py` ; le raccourci « Rapport SLA » du cockpit mène lui aussi à une page réservée.
+
 ### Construit mais NON fusionné : à prouver à l'écran par le poste
 Branche `l5-sav/a-prouver` (poussée, sans pull request) :
 - **Affectation automatique à toutes les portes d'entrée** (constat V1 n° 9). Le correctif affecte un technicien à
@@ -58,10 +68,15 @@ Mesurées par `maquettes/capturer.cjs` : 3 tailles de texte, 0 texte trop petit,
 
 | Écran | Fichiers | Exigences montrées | Manque |
 |---|---|---|---|
-| Clôture sur téléphone | `ClotureTel.html`, `-suite`, `-horsreseau` | XS-S5, S7, S9, F6, F9 (deux lignes sur trois) | La ligne « déplacement » ; compte des clics non fait |
-| Suivi client | `SuiviClient.html`, `-erreur`, `SignalerPanne.html` | XS-F2, F9, F18, B5, B6, S9 | L'état « lien invalide » n'est pas dessiné |
+| Clôture sur téléphone | `ClotureTel.html`, `-suite`, `-suite-envoyee`, `-horsreseau` | XS-S5, S7, S9, F6, F9 | Ouverture de la clôture depuis la fiche non dessinée |
+| Suivi client | `SuiviClient.html`, `-erreur`, `-lien-invalide`, `SignalerPanne.html` | XS-F2, F18, B5, B6, S9 | La couverture n'est plus promise au client : une phrase seulement |
 | Équipement, garantie, retour au fabricant | `Equipement.html`, `-decider` | XS-F9, F10, F11, F15 | « Échéance dépassée » non montrée (aucun délai réglé, D4) |
-| `/sav`, file et fiche | `Tickets.html`, `Tickets-nouveau.html` | voir dernière ligne de cette section | |
+| `/sav`, file et fiche | `Tickets.html`, `Tickets-nouveau.html` | XS-S1 à S4, S8, F3, F4, F5, F9, F16, B1 à B4 | Non dessiné à 375 px |
+
+Un relecteur neuf a jugé les maquettes (`maquettes/VERDICTS.md`) : 25 exigences, 9 tenues, 15 en partie, 0 non tenue,
+1 non jugeable sur image. Ses 7 corrections ont été faites le même jour (même fichier, dernière section) ; elles n'ont
+PAS été rejugées par un autre agent. Gestes comptés SUR MAQUETTE : ouvrir un ticket 7 (budget 8), trier 5 (budget 5,
+6 si la date n'est pas un des raccourcis), clôturer 9 (budget 10 ; 11 avec l'ouverture et l'envoi du message).
 
 Limites communes : thème sombre non dessiné ; polices maison absentes de cette machine (captures en police de
 repli) ; les bordures des jetons maison font 1,3 à 1,6 pour 1 sur blanc, sous le 3 pour 1 demandé par XS-B2 :
@@ -76,9 +91,14 @@ Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni
 5. Lire la production : tickets par mois et par canal, part sans chantier, part en retard, réglage des messages au client.
 6. Prouver à l'écran puis fusionner la branche `l5-sav/a-prouver` (la case d'enquête ; l'affectation après D16).
 7. Revue des maquettes avec le fondateur, avec le lot de décisions D1 à D16.
-8. Lignes à déposer dans le plan d'autres propriétaires (non écrites ici : claims impossibles) :
+8. Exigences confirmées par V2 qui changent l'écran, à construire après la revue des maquettes : vues de retard
+   (XS-S3), tickets ouverts du même client à la création (XS-F16), date et tout technicien en lot (XS-S11), clôture
+   en un écran (XS-S5). Attention : `TicketsPage.jsx` (2 131 lignes) et `sav/selectors.py` (2 119) sont au plafond de
+   taille, le code neuf va dans des fichiers voisins.
+9. Lignes à déposer dans le plan d'autres propriétaires (non écrites ici : claims impossibles) :
    - CRM : la recherche de client (`apps/crm/clients_views.py`, action `search`) ne cherche que par nom et ICE ;
      XS-S2 demande aussi le téléphone (06…, +212…, avec espaces), portée du rôle respectée.
+   - Records (`apps/records/views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
    - Chantiers : la signature du client sur place dépend de `pages/interventions` ; rien dans la fiche du ticket.
    - Système de design : contraste des bordures des jetons (voir « Maquettes »).
 
@@ -87,5 +107,4 @@ Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 
 ### Dernier état
-- CI de la PR 1823 : EN COURS au moment de cette écriture (voir la PR).
-- Maquette `/sav` et contre-vérification V2 des constats de parcours : EN COURS au moment de cette écriture.
+- CI de la PR 1823 : EN COURS au moment de cette écriture (voir la PR). Si elle est verte, la PR part en file de merge.
