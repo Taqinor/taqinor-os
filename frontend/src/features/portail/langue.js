@@ -25,11 +25,13 @@ const CHROME = {
     deconnexion: 'Se déconnecter',
     navigation: 'Navigation du portail',
     langue: 'Langue',
+    motDePasse: 'Mon mot de passe',
   },
   ar: {
     deconnexion: 'تسجيل الخروج',
     navigation: 'تصفح البوابة',
     langue: 'اللغة',
+    motDePasse: 'كلمة المرور',
   },
 }
 

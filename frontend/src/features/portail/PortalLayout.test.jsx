@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter } from 'react-router-dom'
@@ -57,7 +57,7 @@ describe('Coquille du portail', () => {
     const { container } = renderCoquille({ chemin: '/portail/client/mes-donnees' })
     expect(classes(container.firstChild)).toEqual(expect.arrayContaining(['w-full', 'min-w-0', 'self-start']))
     expect(classes(screen.getByRole('navigation'))).toContain('overflow-x-auto')
-    expect(screen.getAllByRole('link')).toHaveLength(11)
+    expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(11)
     // L'onglet ouvert, le dernier de la barre, est amené à l'écran.
     await waitFor(() => expect(defiler).toHaveBeenCalled())
     expect(defiler.mock.contexts[0].textContent).toBe('Mes données')
@@ -83,9 +83,20 @@ describe('Coquille du portail', () => {
     expect(screen.getByRole('heading', { name: 'Contenu' })).toBeTruthy()
     expect(screen.queryByRole('navigation')).toBeNull()
     expect(screen.queryByRole('search')).toBeNull()
+    expect(screen.queryByRole('link')).toBeNull()
     expect(screen.getAllByRole('button')).toHaveLength(1) // « Se déconnecter »
     await Promise.resolve()
     expect(api.theme).not.toHaveBeenCalled()
     expect(api.langue).not.toHaveBeenCalled()
+  })
+
+  it('PT-08 : un lien de l’en-tête ouvre la page du mot de passe, dans la langue', async () => {
+    renderCoquille()
+    expect(screen.getByRole('link', { name: 'Mon mot de passe' }).getAttribute('href'))
+      .toBe('/portail/client/mot-de-passe')
+    cleanup()
+    api.langue.mockResolvedValue({ data: { langue: 'ar' } })
+    renderCoquille()
+    expect(await screen.findByRole('link', { name: 'كلمة المرور' })).toBeTruthy()
   })
 })

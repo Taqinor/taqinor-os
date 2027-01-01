@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { KeyRound, LogOut } from 'lucide-react'
 import { logoutUser } from '../auth/store/authSlice'
 import {
   getCurrentTenantTheme, resetTenantTheme, setTenantTheme,
@@ -12,6 +12,7 @@ import portailApi from '../../api/portailApi'
 import {
   LANGUE_PAR_DEFAUT, LANGUES, chrome, directionLangue, libelle,
 } from './langue'
+import { cheminMotDePassePortail, porteeDe } from './portalScope'
 import { Button } from '../../ui'
 
 /* ============================================================================
@@ -46,6 +47,7 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
   // refuse tout le portail : ni onglet, ni langue, ni lecture vouée au refus
   // (chacune affichait le même avertissement). La page du mot de passe le dit.
   const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
+  const motDePasse = useSelector((s) => cheminMotDePassePortail(porteeDe(s.auth.user)))
   const [marque, setMarque] = useState(getCurrentTenantTheme)
   const [langue, setLangue] = useState(LANGUE_PAR_DEFAUT)
 
@@ -134,6 +136,15 @@ export default function PortalLayout({ titre, titreAr, items, children }) {
                 </Button>
               ))}
             </div>
+          )}
+          {/* PT-08 — la page du mot de passe n'avait aucun lien qui y mène. */}
+          {!doitChanger && motDePasse && (
+            <Button asChild variant="ghost" size="sm" className="pointer-coarse:min-h-12">
+              <Link to={motDePasse}>
+                <KeyRound className="size-4" aria-hidden="true" />
+                {chrome(langue, 'motDePasse')}
+              </Link>
+            </Button>
           )}
           <Button variant="ghost" size="sm" className="pointer-coarse:min-h-12"
                   onClick={handleLogout}>

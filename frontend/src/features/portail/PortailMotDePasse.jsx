@@ -35,6 +35,8 @@ export default function PortailMotDePasse() {
   const navigate = useNavigate()
   const user = useSelector((s) => s.auth.user)
   const doitChanger = useSelector((s) => !!s.auth.user?.must_change_password)
+  // PT-08 — « temporaire » seulement quand il l'est.
+  const libelleActuel = doitChanger ? 'Mot de passe temporaire' : 'Mot de passe actuel'
   const [actuel, setActuel] = useState('')
   const [nouveau, setNouveau] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -88,8 +90,8 @@ export default function PortailMotDePasse() {
 
       <Card className="p-4">
         <Form onSubmit={submit} className="flex flex-col gap-3">
-          <FormField label="Mot de passe temporaire">
-            <Input type="password" aria-label="Mot de passe temporaire" value={actuel} autoComplete="current-password"
+          <FormField label={libelleActuel}>
+            <Input type="password" aria-label={libelleActuel} value={actuel} autoComplete="current-password"
                    onChange={(e) => setActuel(e.target.value)} required />
           </FormField>
           <FormField label="Nouveau mot de passe">
