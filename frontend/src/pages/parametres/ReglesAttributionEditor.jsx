@@ -11,6 +11,7 @@ import { Button, Checkbox, IconButton, Input, Label, Switch } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { phraseNonEnregistre } from './enregistrement'
+import useBrouillonGarde from './useBrouillonGarde'
 import { EtatEnregistrement } from './SectionEnregistrement'
 
 const VIDE = {
@@ -47,13 +48,14 @@ function LigneRegle({
   resultat, onModif,
 }) {
   const [r, setR] = useState(regle)
+  const recaler = useBrouillonGarde(r, { depuisLeDepart: true }) // TP-08
   // « Enregistré » ne couvre jamais une modification faite après coup.
   const maj = (k, v) => { onModif(); setR((cur) => ({ ...cur, [k]: v })) }
   const enregistrer = () => onSave({
     ...r, types_installation: r.types_installation ?? [], sources: r.sources ?? [],
     facture_min: num(r.facture_min), facture_max: num(r.facture_max),
     membre: r.membre ? Number(r.membre) : null,
-  })
+  }).then((ok) => { if (ok) recaler() })
   return (
     <div className="mb-2 grid grid-cols-2 items-end gap-2 rounded-md border border-border p-2 sm:grid-cols-4"
          data-testid="regle-attribution">
@@ -148,12 +150,16 @@ export default function ReglesAttributionEditor({
   const enregistrer = (regle, ordre) => {
     setRetour(null)
     return crmApi.saveRegleAttribution(regle.id ?? null, { ...regle, equipe: equipe.id, ordre })
-      .then((res) => charger().then(() => setRetour({
-        cle: regle.id ?? res?.data?.id, resultat: { ok: true },
-      })))
-      .catch((e) => setRetour({
-        cle: cleDe(regle), resultat: { ok: false, phrase: phraseNonEnregistre(e) },
+      .then((res) => charger().then(() => {
+        setRetour({ cle: regle.id ?? res?.data?.id, resultat: { ok: true } })
+        return true
       }))
+      .catch((e) => {
+        setRetour({
+          cle: cleDe(regle), resultat: { ok: false, phrase: phraseNonEnregistre(e) },
+        })
+        return false
+      })
   }
 
   const deplacer = (i, delta) => {

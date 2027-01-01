@@ -25,7 +25,7 @@ import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
-const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth)
 
 const REGLAGES = {
   notifier_maintenance_email: true,
