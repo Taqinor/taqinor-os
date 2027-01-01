@@ -14,6 +14,7 @@ import { renderTrustedSvg } from '../../lib/trustedSvg'
 import { Card, CardContent, Button, Input, Spinner } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { SectionTitle, CarteSection, ChargementCarte } from './peComponents'
+import { lireAppareil } from './lireAppareil'
 
 // ── Sessions actives (N96) — liste des appareils connectés + révocation ──────
 function SessionsActives() {
@@ -81,7 +82,7 @@ function SessionsActives() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="truncate text-[12.5px] font-medium">
-                        {s.user_agent || 'Appareil inconnu'}
+                        {lireAppareil(s.user_agent)}
                       </span>
                       {s.is_current && (
                         <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">

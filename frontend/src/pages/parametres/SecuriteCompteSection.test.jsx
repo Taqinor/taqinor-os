@@ -26,4 +26,12 @@ describe('SecuriteCompteSection', () => {
       expect(champ.getAttribute('placeholder') || '').toBe('')
     }
   })
+
+  it('TP-05 — un appareil connecté se lit en clair, jamais la chaîne technique', async () => {
+    const ua = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
+    servir({ sessions: [{ id: 1, user_agent: ua, ip_address: '10.0.0.1', is_current: true, last_seen_at: '2027-01-01T10:00:00Z' }] })
+    render(<SecuriteCompteSection />)
+    expect(await screen.findByText('Téléphone Android, Chrome')).toBeInTheDocument()
+    expect(screen.queryByText(ua)).toBeNull()
+  })
 })
