@@ -16,13 +16,19 @@ const read = (rel) => readFileSync(join(HERE, rel), 'utf8')
 // vers SectionContact du cockpit ; LeadExpressModal/ClientForm/ClientQuick sont
 // inchangés.
 const SECTION_CONTACT = read('../features/crm/workspace/sections/SectionContact.jsx')
+const LEAD_WORKSPACE = read('../features/crm/workspace/LeadWorkspace.jsx')
 const LEAD_EXPRESS = read('../pages/crm/leads/LeadExpressModal.jsx')
 const CLIENT_FORM = read('../pages/crm/ClientForm.jsx')
 const CLIENT_QUICK = read('../pages/ventes/ClientQuickCreateModal.jsx')
 
 test('VX239 : SectionContact utilise le hook extrait useDuplicateCheck (exclut son propre lead en édition)', () => {
   assert.match(SECTION_CONTACT, /import \{ useDuplicateCheck \} from '\.\.\/\.\.\/\.\.\/\.\.\/hooks\/useDuplicateCheck'/)
-  assert.match(SECTION_CONTACT, /const dupMatches = useDuplicateCheck\(v\('telephone'\), v\('email'\), \{/)
+  // L5F-212 — la fiche cherche UNE fois (saisie en cours, lead courant exclu) et
+  // passe le résultat ; montée seule, la section cherche elle-même.
+  assert.match(LEAD_WORKSPACE, /const doublonsEnDirect = useDuplicateCheck\(\s*getField\(state, 'telephone'\), getField\(state, 'email'\),\s*\{ exclude: state\.leadId \?\? undefined \},?\s*\)/)
+  assert.match(LEAD_WORKSPACE, /refData=\{\{[\s\S]*?\bdoublonsEnDirect\b/)
+  assert.match(SECTION_CONTACT, /const propres = useDuplicateCheck\(recus \? '' : v\('telephone'\), recus \? '' : v\('email'\), \{/)
+  assert.match(SECTION_CONTACT, /const dupMatches = doublonsEnDirect \?\? propres/)
   assert.match(SECTION_CONTACT, /exclude: mode === 'edit' \? leadId : undefined/)
 })
 
