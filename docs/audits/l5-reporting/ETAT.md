@@ -34,7 +34,8 @@ annoncée ; balance âgée exportée avec date d'arrêté, tranche, feuille de d
 raté annoncé, erreur avec « Réessayer », bouton d'export selon le droit, libellés vrais de « Encaissé » et « En
 attente », libellés français et confirmation de suppression.
 Aucune définition de chiffre servi n'a changé, sauf les trois corrections nommées au contrat (K11).
-Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 454 migrations) : seule la CI juge.
+Tests joués EN LOCAL sur la branche (Postgres, Redis) : tout `apps.reporting` et les 22 fichiers de test d'autres apps qui
+s'en servent, verts ; 21 fichiers de test d'écran, 151 verts. Non joués : e2e, fuzz d'API, RLS, le reste du dépôt (CI).
 
 ### Écart connu entre le lot 2 et la recherche
 F27 (nouvelle) veut une sortie « données » sans ligne au-dessus des en-têtes. Le lot 2 écrit les filtres reçus sur une
@@ -88,3 +89,5 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — PR #1824 fermée par le bureau (une seule PR à la fois).
 - 01/01/2027 — branche `l5-reporting/recherche` fusionnée (57 exigences sur pages lues) ; contrat, décisions et maquettes
   alignés.
+- 01/01/2027 — tests joués en local, tous verts : 1 386 côté serveur (lots 1 et 2), 151 côté écran ; gardes des exports et du
+  schéma OpenAPI vertes. La CI complète reste due à la réouverture de la PR.
