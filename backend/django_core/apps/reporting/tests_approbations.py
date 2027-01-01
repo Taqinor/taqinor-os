@@ -787,3 +787,40 @@ class TestSlaJoursServi(ApprobationsBase):
         self.assertEqual(resp.data, {
             'items': [], 'total': 0,
             'sla_jours': ApprobationSlaConfig.DEFAULT_SLA_JOURS})
+
+
+class TestTriUrgenceOrdre(ApprobationsBase):
+    """E4 — ``trier=urgence`` : en retard d'abord, puis le plus ancien."""
+
+    def _dater(self, obj, mois):
+        type(obj).objects.filter(pk=obj.pk).update(
+            date_creation=timezone.make_aware(
+                datetime.datetime(2026, mois, 1, 8, 0, 0)))
+
+    def test_ordre_complet_toutes_sources_confondues(self):
+        ApprobationSlaConfig.objects.create(company=self.company, sla_jours=2)
+        # Créés du plus récent au plus ancien : ni l'ordre des identifiants
+        # ni celui des sources ne donne le résultat attendu.
+        auto_fraiche = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        auto_juin = AutomationApproval.objects.create(
+            company=self.company, status=AutomationApproval.Status.PENDING)
+        self._dater(auto_juin, 6)
+        da_fraiche, da_septembre, da_mars = (
+            DemandeAchat.objects.create(
+                company=self.company, reference=reference, objet='X',
+                statut=DemandeAchat.Statut.SOUMISE)
+            for reference in ('DA-E4-NEW', 'DA-E4-SEP', 'DA-E4-MAR'))
+        self._dater(da_septembre, 9)
+        self._dater(da_mars, 3)
+
+        resp = self.api.get(self._url() + '?trier=urgence')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [(it['source'], it['id'], it['en_retard'])
+             for it in resp.data['items']],
+            [('installations', da_mars.pk, True),
+             ('automation', auto_juin.pk, True),
+             ('installations', da_septembre.pk, True),
+             ('automation', auto_fraiche.pk, False),
+             ('installations', da_fraiche.pk, False)])
