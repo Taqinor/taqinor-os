@@ -5,8 +5,8 @@ import automationApi from '../../api/automationApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import api from '../../api/axios'
 import {
-  Badge, Button, Card, DateRangePicker, EmptyState, Form, FormActions, FormField,
-  FormSection, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Spinner,
+  Badge, Button, Card, EmptyState, Form, FormActions, FormField,
+  FormSection, Input, Select, SelectTrigger, SelectValue, SelectContent, SelectItem, Spinner,
   toast,
 } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
@@ -38,7 +38,8 @@ export default function DelegationsTab() {
   const [saving, setSaving] = useState(false)
   const [echec, setEchec] = useState(false)
   const [suppleant, setSuppleant] = useState('')
-  const [range, setRange] = useState({ start: null, end: null })
+  // Jours « AAAA-MM-JJ » des deux champs date.
+  const [periode, setPeriode] = useState({ du: '', au: '' })
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
 
   const load = () => {
@@ -70,18 +71,16 @@ export default function DelegationsTab() {
 
   const create = async (e) => {
     e.preventDefault()
-    if (!suppleant || !range.start || !range.end) {
-      toast.error('Choisissez un suppléant et une plage de dates.')
+    if (!suppleant || !periode.du || !periode.au) {
+      toast.error('Choisissez un suppléant et les deux dates.')
       return
     }
     setSaving(true)
     clearAll()
-    // AERR125 — le sélecteur ramène `end` à 00:00 : la délégation couvre tout le
-    // dernier jour choisi (fin 23:59:59.999 locale), un seul jour compris.
-    const debut = new Date(range.start)
-    debut.setHours(0, 0, 0, 0)
-    const fin = new Date(range.end)
-    fin.setHours(23, 59, 59, 999)
+    // AERR125 — la délégation couvre tout le dernier jour choisi (heure locale,
+    // fin 23:59:59.999), un seul jour compris.
+    const debut = new Date(`${periode.du}T00:00:00.000`)
+    const fin = new Date(`${periode.au}T23:59:59.999`)
     try {
       await automationApi.createDelegation({
         suppleant: Number(suppleant),
@@ -90,7 +89,7 @@ export default function DelegationsTab() {
       })
       toast.success('Délégation créée.')
       setSuppleant('')
-      setRange({ start: null, end: null })
+      setPeriode({ du: '', au: '' })
       load()
     } catch (err) {
       const refus = err?.response?.data
@@ -171,7 +170,7 @@ export default function DelegationsTab() {
           </p>
         ) : (
           <Form onSubmit={create} className="gap-4">
-            <FormSection title="Nouvelle délégation" description="Pendant votre absence, votre suppléant voit et décide vos demandes en attente.">
+            <FormSection title="Mon suppléant" description="Pendant la période, il voit et décide les demandes qui m’attendent.">
               <FormField label="Suppléant" required htmlFor="delegation-suppleant">
                 <Select value={suppleant ? String(suppleant) : undefined} onValueChange={setSuppleant}>
                   <SelectTrigger id="delegation-suppleant"><SelectValue placeholder="Choisir un suppléant…" /></SelectTrigger>
@@ -182,13 +181,23 @@ export default function DelegationsTab() {
                   </SelectContent>
                 </Select>
               </FormField>
-              <FormField label="Période" required htmlFor="delegation-periode"
-                         error={errors.date_fin || errors.date_debut}>
-                <DateRangePicker id="delegation-periode" value={range} onChange={setRange} />
+              <FormField label="Du" required htmlFor="delegation-du" error={errors.date_debut}>
+                <Input id="delegation-du" type="date" value={periode.du}
+                       onChange={(e) => setPeriode((p) => ({ ...p, du: e.target.value }))} />
+              </FormField>
+              <FormField label="Au (obligatoire)" required htmlFor="delegation-au" error={errors.date_fin}>
+                <Input id="delegation-au" type="date" value={periode.au} min={periode.du || undefined}
+                       onChange={(e) => setPeriode((p) => ({ ...p, au: e.target.value }))} />
               </FormField>
             </FormSection>
+            <p className="text-sm text-muted-foreground">
+              Sans date de fin, la délégation ne peut pas être activée. Elle s’arrête seule le soir
+              de cette date.
+            </p>
             <FormActions sticky={false}>
-              <Button type="submit" loading={saving}>Déléguer</Button>
+              <Button type="submit" loading={saving} disabled={!suppleant || !periode.du || !periode.au}>
+                Activer la délégation
+              </Button>
             </FormActions>
           </Form>
         )}

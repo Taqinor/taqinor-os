@@ -18,12 +18,17 @@ async function approuverEtLaisserPartir(bouton) {
 }
 
 function renderPage(ui) {
+  const store = configureStore({
+    reducer: { auth: (s = { user: { id: 1 }, role: 'admin', permissions: [] }) => s },
+  })
   return render(
-    <MemoryRouter>
-      <ThemeProvider>
-        <ConfirmProvider>{ui}</ConfirmProvider>
-      </ThemeProvider>
-    </MemoryRouter>,
+    <Provider store={store}>
+      <MemoryRouter>
+        <ThemeProvider>
+          <ConfirmProvider>{ui}</ConfirmProvider>
+        </ThemeProvider>
+      </MemoryRouter>
+    </Provider>,
   )
 }
 
@@ -31,17 +36,9 @@ function renderPage(ui) {
    sources (aucun filtre `source=` par défaut), contrairement à la vue étroite
    de WorkflowsScreen (source=workflow uniquement). */
 
-// AERR125 — Select natif (Radix ne s'ouvre pas sous jsdom) et sélecteur de
-// période réduit à un bouton qui choisit « du 10 au 12 novembre » (début de
-// jour, comme le vrai DateRangePicker).
+// AERR125 — Select natif (Radix ne s'ouvre pas sous jsdom).
 vi.mock('../../ui', async (importActual) => ({
   ...(await import('../../test/selectNatif')).avecSelectNatif(await importActual()),
-  DateRangePicker: ({ onChange }) => (
-    <button type="button" onClick={() => onChange({
-      start: new Date(2026, 10, 10), end: new Date(2026, 10, 12) })}>
-      Choisir la période
-    </button>
-  ),
 }))
 
 vi.mock('../../api/reportingApi', () => ({
@@ -163,8 +160,9 @@ describe('ApprobationsPage — AERR125 période de délégation', () => {
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     await screen.findByTestId('delegation-revoke-5')
     fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
-    await userEvent.click(screen.getByRole('button', { name: 'Choisir la période' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
+    fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
+    fireEvent.change(screen.getByLabelText(/^Au \(obligatoire\)/), { target: { value: '2026-11-12' } })
+    await userEvent.click(screen.getByRole('button', { name: 'Activer la délégation' }))
   }
 
   it('délégation du 10 au 12 : date_fin en fin de journée locale', async () => {
@@ -304,9 +302,10 @@ describe('ApprobationsPage — L5 F3 chargement en échec', () => {
   })
 
   it('délégations : échec ≠ « Aucune délégation »', async () => {
-    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
     renderAt('/approbations')
-    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findAllByText('Règle X')
+    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
+    await userEvent.click(screen.getByRole('tab', { name: 'Délégations' }))
     await screen.findByText('Chargement des délégations impossible')
     expect(screen.queryByText('Aucune délégation')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
@@ -413,7 +412,7 @@ describe('ApprobationsPage — L5 L2-2 liste des comptes refusée (palier limit�
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
     expect(screen.getByText(INDISPONIBLE)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Déléguer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Activer la délégation' })).toBeNull()
     expect(screen.queryByText('Chargement des délégations impossible')).toBeNull()
   })
 
@@ -926,5 +925,44 @@ describe('ApprobationsPage — L5 H10 la fiche', () => {
     expect(boite).not.toHaveTextContent('pas visible')
     expect(boite).not.toHaveTextContent('Aucune alerte')
     expect(within(boite).getByRole('button', { name: 'Approuver' })).toBeInTheDocument()
+  })
+})
+
+// L5 H5 — le suppléant sait qui il remplace ; la délégation a toujours une fin.
+describe('ApprobationsPage — L5 H5 suppléant', () => {
+  const parDefaut = reportingApi.approbationsEnAttente.getMockImplementation()
+  afterEach(() => reportingApi.approbationsEnAttente.mockImplementation(parDefaut))
+  const compte = (id) => ({ user: { id }, role: 'responsable', permissions: [] })
+
+  it('bandeau « Vous remplacez … du … au … » pour le suppléant en titre', async () => {
+    renderAt('/approbations', '/approbations', compte(2))
+    const bandeau = await screen.findByTestId('approbations-remplacement')
+    expect(bandeau).toHaveTextContent(/Vous remplacez reda du .+ au .+/)
+    expect(bandeau).toHaveTextContent('« au nom de reda »')
+  })
+
+  it('le délégant ne voit aucun bandeau', async () => {
+    renderAt('/approbations', '/approbations', compte(1))
+    await screen.findByText('Règle X')
+    expect(screen.queryByTestId('approbations-remplacement')).toBeNull()
+  })
+
+  it('« Au nom de … » sur la ligne et sur la fiche', async () => {
+    reportingApi.approbationsEnAttente.mockImplementation(() => Promise.resolve({ data: { total: 1,
+      items: [{ source: 'workflow', id: 3, libelle: 'Bon 3', au_nom_de: { id: 1, nom: 'Reda' } }] } }))
+    renderAt('/approbations', '/approbations', compte(2))
+    expect(await screen.findByTestId('approbation-ligne-workflow-3')).toHaveTextContent('Au nom de Reda')
+    await userEvent.click(screen.getByRole('button', { name: 'Bon 3' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Au nom de Reda')
+  })
+
+  it('sans date de fin, la délégation ne peut pas être activée', async () => {
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByTestId('delegation-revoke-5')
+    fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
+    fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
+    expect(screen.getByRole('button', { name: 'Activer la délégation' })).toBeDisabled()
+    expect(screen.getByText(/Sans date de fin, la délégation ne peut pas être activée/)).toBeInTheDocument()
   })
 })

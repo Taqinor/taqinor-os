@@ -3,7 +3,7 @@ import { Badge, Button, Card, Checkbox } from '../../ui'
 import { formatMAD } from '../../lib/format'
 import BandeAnnulation from './BandeAnnulation'
 import {
-  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, cleDe, titreDe,
+  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, cleDe, nomDe, titreDe,
 } from './mots'
 
 /* La liste « À décider » : une carte par demande, le même DOM au bureau et au
@@ -55,6 +55,7 @@ function Ligne({ r, cochee, onCocher, occupee, onDecider, onOuvrir, raison }) {
               <Badge tone="warning">{r.niveau_escalade === 'escalade' ? 'Escaladée' : 'Relancée'}</Badge>
             )}
             {r.ma_demande && <Badge tone="neutral">Ma demande</Badge>}
+            {nomDe(r.au_nom_de) && <Badge tone="info">Au nom de {nomDe(r.au_nom_de)}</Badge>}
           </span>
         </div>
         {aUnMontant(r) && (

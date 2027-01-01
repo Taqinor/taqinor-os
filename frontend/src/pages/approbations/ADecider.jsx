@@ -10,6 +10,7 @@ import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { ChargementPage } from '../../ui/ChargementPage'
 import Liste from './Liste'
 import Fiche from './Fiche'
+import Remplacements from './Remplacements'
 import ConfirmationApprobation from './ConfirmationApprobation'
 import useEnvoiDiffere, { envoisEnCours } from './useEnvoiDiffere'
 import { EchecChargement, MotifDialog } from './commun'
@@ -335,6 +336,7 @@ export default function ADecider({ onCompte, onRetrait }) {
 
   return (
     <div>
+      <Remplacements />
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <span className="text-xs font-medium text-muted-foreground">Source</span>

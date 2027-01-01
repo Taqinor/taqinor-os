@@ -8,7 +8,7 @@ import { useIsMobile } from '../../ui/ResponsiveDialog'
 import { formatDateTime, formatMAD } from '../../lib/format'
 import { EchecChargement } from './commun'
 import {
-  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, jourEnMots, titreDe,
+  SOURCE_LABELS, CIBLE_TELEPHONE, aUnMontant, attenteEnMots, jourEnMots, nomDe, titreDe,
 } from './mots'
 
 /* L5 H10 / A17 — la fiche d'une demande : volet au bureau, feuille au
@@ -48,6 +48,7 @@ function Corps({ d }) {
   const attente = attenteEnMots(d.anciennete_jours)
   return (
     <div className="flex flex-col gap-4 text-sm">
+      {nomDe(d.au_nom_de) && <span><Badge tone="info">Au nom de {nomDe(d.au_nom_de)}</Badge></span>}
       {d.en_retard && (
         <span><Badge tone="danger">{['En retard', attente].filter(Boolean).join(' · ')}</Badge></span>
       )}
