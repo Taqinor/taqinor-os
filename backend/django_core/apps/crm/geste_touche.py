@@ -19,7 +19,7 @@ from core.exemple_ouverture import fermee
 
 from . import file_suivi
 from .cadence_temps import instant_utc
-from .models import LeadActivity, RelanceEtape
+from .models import Lead, LeadActivity, RelanceEtape
 from .params_requete import entier_param
 
 logger = logging.getLogger(__name__)
@@ -851,7 +851,7 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
 #: Ce que la réponse d'un geste ajoute à la touche (``relance_etape_v2``).
 CLES_DU_GESTE = frozenset(
     {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees',
-     'relances_arretees', 'annulation_report'})
+     'relances_arretees', 'annulation_report', 'passage'})
 
 
 def _etapes_ouvertes(company, lead_id):
@@ -910,9 +910,48 @@ def etapes_closes_par_le_geste(etape, ouvertes_avant):
                 if cle not in apres]}
 
 
+def _etape_de_la_fiche(company, lead_id):
+    return Lead.objects.filter(company=company, pk=lead_id).values_list(
+        'stage', flat=True).first()
+
+
+#: Le geste, en mots, quand il ne porte ni réponse ni issue.
+RAISONS_DU_PASSAGE = {
+    'fait': 'Étape faite',
+    'sauter': 'Étape passée',
+    'reporter': 'Étape reportée',
+    'annuler': 'Geste annulé',
+    'annuler_report': 'Report annulé',
+    'piece_recue': 'Pièce reçue',
+}
+
+
+def _raison_du_passage(action, data):
+    """Ce que la personne a choisi : sa réponse, sinon l'issue, sinon le geste."""
+    from .cadence_reponses import reponse_touche
+
+    if action == 'fait':
+        spec = reponse_touche(data.get('reponse'))
+        issue = (data.get('outcome') or '').strip()
+        nom = (spec or {}).get('libelle') or (
+            issue and dict(LeadActivity.OUTCOMES).get(issue))
+        if nom:
+            return str(nom)
+    return RAISONS_DU_PASSAGE[action]
+
+
+def passage_de_la_fiche(avant, apres, action, data):
+    """L5S-088 — ``{avant, apres, raison}`` quand le geste a fait changer la
+    fiche d'étape (clés de ``STAGES.py``), ``None`` sinon."""
+    if avant is None or apres is None or avant == apres:
+        return None
+    return {'avant': avant, 'apres': apres,
+            'raison': _raison_du_passage(action, data)}
+
+
 class FicheRendueApresLeGeste:
     """Mixin de ``RelanceEtapeViewSet`` : la réponse réussie d'un geste porte
-    ``file``. Sa lecture est en PLUS : en échec, le geste reste acquis et la
+    ``passage`` et ``file``. La lecture de la file est en PLUS : en échec, le geste reste acquis et la
     réponse part sans le bloc (l'écran relit la file)."""
 
     def initial(self, request, *args, **kwargs):
@@ -924,6 +963,8 @@ class FicheRendueApresLeGeste:
             if lead_id is not None:
                 self._ouvertes_avant = _etapes_ouvertes(
                     request.user.company, lead_id)
+                self._stage_avant = _etape_de_la_fiche(
+                    request.user.company, lead_id)
                 with fermee():
                     self._fiche = (
                         lead_id, _lignes_de_la_fiche(request, lead_id))
@@ -931,6 +972,10 @@ class FicheRendueApresLeGeste:
     def finalize_response(self, request, response, *args, **kwargs):
         fiche = getattr(self, '_fiche', None)
         if fiche and response.status_code < 300:
+            response.data['passage'] = passage_de_la_fiche(
+                self._stage_avant,
+                _etape_de_la_fiche(request.user.company, fiche[0]),
+                self.action, request.data)
             try:
                 with fermee():
                     response.data['file'] = _bloc_de_la_fiche(self, *fiche)

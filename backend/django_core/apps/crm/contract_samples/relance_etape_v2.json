@@ -1285,6 +1285,18 @@
       ]
     }
   },
+  "ajout_l5s088_passage": {
+    "pourquoi": "Dire à la personne que son geste a fait avancer (ou reculer) la fiche, et pourquoi.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|annuler|annuler-report|piece-recue>/",
+    "regle": "`avant` et `apres` : clés de `STAGES.py`. `raison` : la réponse, l'issue ou le geste choisi, en mots. null quand la fiche n'a pas changé d'étape.",
+    "exemple": {
+      "passage": {
+        "avant": "NEW",
+        "apres": "CONTACTED",
+        "raison": "Joint"
+      }
+    }
+  },
   "ajout_prochaine_touche_retard": {
     "pourquoi": "D-SUIVI-27 : la prochaine étape annoncée est la première à venir (aujourd'hui compris), jamais une vieille étape en retard quand une suite existe. S'il ne reste que du retard, c'est la plus ancienne en retard : elle ne s'annonce alors pas comme un rendez-vous à venir.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|piece-recue>/",

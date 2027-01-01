@@ -824,6 +824,62 @@ class QuatreReponsesPartoutTests(_Effets):
                         self.assertFalse(encore)
 
 
+# ── L5S-088 — le passage d'étape causé par un geste ───────────────────────
+
+class PassageTests(_Effets):
+
+    def _passage(self, spec, corps, action='fait', etape=None):
+        if etape is None:
+            _lead, etape = self._touche(spec)
+        resp = self.api.post(
+            f'/api/django/crm/relance-etapes/{etape.pk}/{action}/',
+            corps, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return etape, resp.data['passage']
+
+    def test_un_geste_qui_deplace_la_fiche_dit_d_ou_vers_ou_et_pourquoi(self):
+        issues = dict(LeadActivity.OUTCOMES)
+        nouveau = dict(_APPEL, lead={'stage': stages.NEW})
+        froid = {'cadence': 'reveil', 'ordre': 1,
+                 'lead': {'stage': stages.COLD}}
+        propose = dict(_SUIVI, lead={'stage': stages.QUOTE_SENT})
+        devis = {'cadence': 'generique', 'cle': 'devis',
+                 'lead': {'stage': stages.CONTACTED}}
+        for nom, spec, corps, avant, apres, raison in (
+                ('joint', nouveau, {'outcome': 'joint'},
+                 stages.NEW, stages.CONTACTED, issues['joint']),
+                ('question de prix', nouveau, {'reponse': 'question_prix'},
+                 stages.NEW, stages.CONTACTED,
+                 'Question de prix — veut négocier'),
+                ('réveil', froid, {'outcome': 'joint'},
+                 stages.COLD, stages.CONTACTED, issues['joint']),
+                ('suivi', propose, {'outcome': 'joint'},
+                 stages.QUOTE_SENT, stages.FOLLOW_UP, issues['joint']),
+                ('devis envoyé', devis, {},
+                 stages.CONTACTED, stages.QUOTE_SENT, 'Étape faite')):
+            with self.subTest(geste=nom):
+                _etape, passage = self._passage(spec, corps)
+                self.assertEqual(passage, {
+                    'avant': avant, 'apres': apres, 'raison': raison})
+
+    def test_annuler_le_geste_rend_le_passage_inverse(self):
+        etape, _ = self._passage(
+            dict(_APPEL, lead={'stage': stages.NEW}), {'outcome': 'joint'})
+        _etape, passage = self._passage(None, {}, 'annuler', etape=etape)
+        self.assertEqual(passage, {
+            'avant': stages.CONTACTED, 'apres': stages.NEW,
+            'raison': 'Geste annulé'})
+
+    def test_un_geste_qui_ne_deplace_pas_la_fiche_rend_null(self):
+        spec = dict(_APPEL, lead={'stage': stages.CONTACTED})
+        for action, corps in (('fait', {'outcome': 'non_joint'}),
+                              ('sauter', {}),
+                              ('reporter', _RAPPEL)):
+            with self.subTest(action=action):
+                _etape, passage = self._passage(spec, corps, action)
+                self.assertIsNone(passage)
+
+
 # ── L5S-053 — un appel « fait » porte toujours une issue ────────────────────
 
 #: Les appels de filet ou de visite auxquels l'écran n'offre aucune réponse
