@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5567, operations: 8455, components: 4361}
+counts: {paths: 5567, operations: 8455, components: 4360}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -12207,7 +12207,6 @@ components:
 - MonitoringSlaDisponibiliteEcart
 - MonitoringSyncNow
 - MotRequest
-- MotifA44Enum
 - MotifPerte
 - MotifPerteRequest
 - MotifRebutEnum

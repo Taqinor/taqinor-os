@@ -36,7 +36,7 @@ class AbsenceServieSerializer(serializers.Serializer):
     utilisateur_nom = serializers.CharField(allow_null=True)
     date_debut = serializers.DateField()
     date_fin = serializers.DateField()
-    motif = serializers.ChoiceField(choices=PeriodeAbsence.Motif.choices)
+    motif = serializers.CharField()
     motif_libelle = serializers.CharField()
     remplacant = serializers.IntegerField(allow_null=True)
     remplacant_nom = serializers.CharField(allow_null=True)
@@ -47,8 +47,9 @@ class AbsenceDemandeSerializer(serializers.Serializer):
     utilisateur = _identifiant()
     date_debut = serializers.DateField()
     date_fin = serializers.DateField()
-    motif = serializers.ChoiceField(choices=PeriodeAbsence.Motif.choices,
-                                    required=False)
+    motif = serializers.RegexField(
+        rf'^({"|".join(PeriodeAbsence.Motif.values)})$', required=False,
+        error_messages={'invalid': '« Motif » : choisissez dans la liste.'})
     remplacant = _identifiant(required=False, allow_null=True)
     reporter_au_retour = serializers.BooleanField(required=False)
 
