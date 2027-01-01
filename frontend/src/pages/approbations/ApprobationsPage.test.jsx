@@ -43,6 +43,7 @@ vi.mock('../../ui', async (importActual) => ({
 
 vi.mock('../../api/reportingApi', () => ({
   default: {
+    deciderMaDemande: vi.fn(() => Promise.resolve({ data: {} })),
     approbationsEnAttente: vi.fn(() => Promise.resolve({
       data: {
         items: [
@@ -161,7 +162,7 @@ describe('ApprobationsPage — AERR125 période de délégation', () => {
     await screen.findByTestId('delegation-revoke-5')
     fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
     fireEvent.change(screen.getByLabelText(/^Du/), { target: { value: '2026-11-10' } })
-    fireEvent.change(screen.getByLabelText(/^Au \(obligatoire\)/), { target: { value: '2026-11-12' } })
+    fireEvent.change(screen.getByLabelText(/^Au(\s|\*|$)/), { target: { value: '2026-11-12' } })
     await userEvent.click(screen.getByRole('button', { name: 'Activer la délégation' }))
   }
 
@@ -824,6 +825,25 @@ describe('ApprobationsPage — L5 H8 délai d’annulation', () => {
     approuver('demande_libre-4')
     await passer(0)
     expect(parti()).toEqual([['demande_libre', 4, 'approuver', '']])
+  })
+
+  it('ma propre demande en passe-outre : rien ne part sans motif, puis il part avec l’accord', async () => {
+    await ouvrir([{
+      source: 'demande_libre', id: 4, libelle: 'Mon achat', ma_demande: true, passe_outre: true,
+    }])
+    approuver('demande_libre-4')
+    await passer(0)
+    const boite = screen.getByRole('dialog', { name: 'Approuver votre propre demande ?' })
+    const bouton = within(boite).getByRole('button', { name: 'Approuver' })
+    expect(bouton).toBeDisabled()
+    fireEvent.change(within(boite).getByLabelText('Pourquoi la décider vous-même'), {
+      target: { value: 'Seul présent cette semaine' },
+    })
+    fireEvent.click(bouton)
+    await passer(0)
+    expect(reportingApi.deciderMaDemande)
+      .toHaveBeenCalledWith('demande_libre', 4, 'approuver', 'Seul présent cette semaine')
+    expect(parti()).toEqual([])
   })
 })
 

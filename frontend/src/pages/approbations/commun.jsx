@@ -27,7 +27,7 @@ export function MotifDialog({ etat, onChange, onAnnuler, onConfirmer, submitting
       open
       onOpenChange={(o) => { if (!o) onAnnuler() }}
       title={etat.titre}
-      description="Le motif est obligatoire : il est transmis tel quel au demandeur."
+      description={etat.aide || 'Le motif est obligatoire : il est transmis tel quel au demandeur.'}
       footer={(
         <>
           <Button variant="ghost" onClick={onAnnuler} disabled={submitting}>

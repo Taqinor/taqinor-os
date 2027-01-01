@@ -16,7 +16,7 @@ import ConfirmationApprobation from './ConfirmationApprobation'
 import useEnvoiDiffere, { envoisEnCours } from './useEnvoiDiffere'
 import { EchecChargement, MotifDialog } from './commun'
 import {
-  SOURCE_LABELS, SOURCES, CIBLE_TELEPHONE, MOTIF_REFUS, MOTIF_COMPLEMENT, cleDe, titreDe,
+  SOURCE_LABELS, SOURCES, CIBLE_TELEPHONE, MOTIF_REFUS, MOTIF_MA_DEMANDE, MOTIF_COMPLEMENT, cleDe, titreDe,
 } from './mots'
 
 /* Onglet « À décider » (XKB1/ZCTR7-9, L5) : tout ce que CE compte peut décider,
@@ -183,6 +183,13 @@ export default function ADecider({ onCompte, onRetrait }) {
   const approuver = (item) => {
     const cle = cleDe(item)
     setRaisons((r) => ({ ...r, [cle]: undefined }))
+    if (item.passe_outre) {
+      setMotifRefus({
+        item, motif: '', ...MOTIF_MA_DEMANDE,
+        aide: [item.effet, MOTIF_MA_DEMANDE.aide].filter(Boolean).join(' '),
+      })
+      return
+    }
     // Approuvée depuis la fiche : la ligne doit être à l'écran pour « Annuler ».
     if (!item.irreversible && !item.ma_demande) {
       refermer()
@@ -190,7 +197,7 @@ export default function ADecider({ onCompte, onRetrait }) {
       setItems((l) => (l.some((x) => cleDe(x) === cle) ? l : [...l, item]))
     }
     if (item.irreversible) setAConfirmer({ items: [item] })
-    // Ma propre demande : le passe-outre se demande tout de suite, pas 8 s après.
+    // Ma propre demande : si le serveur demande un accord, c'est tout de suite, pas 8 s après.
     else if (item.ma_demande) decider(item, 'approuver', '', true)
     else {
       setARefocaliser(null)
@@ -209,7 +216,8 @@ export default function ADecider({ onCompte, onRetrait }) {
     }
     setDecidingKey(key)
     try {
-      await reportingApi.deciderApprobation(item.source, item.id, decision, motif.trim())
+      await (item.passe_outre ? reportingApi.deciderMaDemande : reportingApi.deciderApprobation)(
+        item.source, item.id, decision, motif.trim())
       toast.success(decision === 'approuver' ? 'Demande approuvée.' : 'Demande refusée.')
       refermer()
       retirer(key)
@@ -510,7 +518,7 @@ export default function ADecider({ onCompte, onRetrait }) {
         onConfirmer={() => {
           const { item, motif } = motifRefus
           setMotifRefus(null)
-          decider(item, 'refuser', motif)
+          decider(item, motifRefus.decision || 'refuser', motif, true)
         }}
         submitting={Boolean(decidingKey)}
       />

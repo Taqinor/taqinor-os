@@ -185,7 +185,7 @@ export default function DelegationsTab() {
                 <Input id="delegation-du" type="date" value={periode.du}
                        onChange={(e) => setPeriode((p) => ({ ...p, du: e.target.value }))} />
               </FormField>
-              <FormField label="Au (obligatoire)" required htmlFor="delegation-au" error={errors.date_fin}>
+              <FormField label="Au" required htmlFor="delegation-au" error={errors.date_fin}>
                 <Input id="delegation-au" type="date" value={periode.au} min={periode.du || undefined}
                        onChange={(e) => setPeriode((p) => ({ ...p, au: e.target.value }))} />
               </FormField>

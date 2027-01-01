@@ -23,6 +23,7 @@ Chaque ligne garde ses clés actuelles et ajoute :
 - `source` peut valoir `demande_libre` (en plus de `automation`, `ged`, `installations`, `workflow`) ;
 - `peut_decider` (bool) ; `motif_blocage` (phrase ou `null`) quand elle ne peut pas l'être par ce compte ;
 - `ma_demande` (bool : j'en suis le demandeur) ;
+- `passe_outre` (bool : ma demande, que je décide en Directeur ; l'écran demande le motif, obligatoire, avant d'envoyer l'accord) ;
 - `au_nom_de` (`{id, nom}` ou `null`) : je la décide comme suppléant de cette personne ;
 - `irreversible` (bool) et `effet` (phrase ou `null`) : ce qui part aussitôt approuvé et ne se défait pas ;
 - `complement_possible` (bool : demandes libres seulement).

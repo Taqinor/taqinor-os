@@ -81,7 +81,7 @@ def _ligne_automation(approval):
         'derniere_relance_le': derniere_relance_le,
         # Approuver lance l'action gelée de la règle (``engine.run_approved``).
         'irreversible': True,
-        'effet': "L'action part aussitôt approuvée et ne se défait pas.",
+        'effet': "Une fois approuvée, l'action de la règle part aussitôt.",
     }
 
 
@@ -197,6 +197,8 @@ def _lignes_a_decider(user, sources, voit_tout):
             **_ligne(source, objet),
             'peut_decider': droit.peut,
             'motif_blocage': droit.motif,
+            # H7 : il peut la décider, mais en écrivant pourquoi.
+            'passe_outre': droit.passe_outre,
             'ma_demande': decideur.est(getattr(demandeur, 'pk', None)),
             'au_nom_de': _au_nom_de(droit.au_nom_de),
             # Seule une demande libre peut être renvoyée à son demandeur.

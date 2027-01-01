@@ -42,6 +42,13 @@ export const MOTIF_REFUS = {
   titre: 'Refuser la demande', libelle: 'Motif du refus',
   bouton: 'Confirmer le refus', destructive: true,
 }
+// L5 H7 — la propre demande du Directeur : il la décide, en écrivant pourquoi.
+export const MOTIF_MA_DEMANDE = {
+  titre: 'Approuver votre propre demande ?', libelle: 'Pourquoi la décider vous-même',
+  bouton: 'Approuver', destructive: false, decision: 'approuver',
+  aide: 'D’habitude, une autre personne la décide. Votre motif est obligatoire et reste au journal, '
+    + '« Passe-outre du directeur ».',
+}
 export const MOTIF_COMPLEMENT = {
   titre: 'Demander un complément', libelle: 'Motif du complément demandé',
   bouton: 'Demander le complément', destructive: false,

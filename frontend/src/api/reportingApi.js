@@ -1,5 +1,6 @@
 import api from './axios'
 import { originFrom } from './origin'
+import { CHAMP_MOTIF_PASSE_OUTRE, avecPasseOutre } from '../lib/passeOutre'
 
 // Reporting + recherche globale + notifications in-app (lecture seule).
 const reportingApi = {
@@ -113,6 +114,12 @@ const reportingApi = {
     api.post('/reporting/approbations-en-attente/decider/', {
       source, id, decision, motif,
     }),
+  // L5 H7 — le Directeur sur SA demande : notre dialogue a déjà demandé le motif
+  // (obligatoire ici), l'accord de passe-outre part donc d'emblée.
+  deciderMaDemande: (source, id, decision, motif) =>
+    api.post('/reporting/approbations-en-attente/decider/', {
+      source, id, decision, motif, [CHAMP_MOTIF_PASSE_OUTRE]: motif,
+    }, avecPasseOutre()),
   // L5 H8 — approbation encore en attente quand l'écran se ferme : la requête
   // doit survivre à la page, ce qu'axios (XHR) ne permet pas. Même
   // authentification (cookies httpOnly) ; session expirée : le client axios,
