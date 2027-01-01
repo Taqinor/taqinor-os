@@ -69,6 +69,26 @@ describe('TicketDetail — ERR-SAV-TECH-USERS-403 liste des utilisateurs', () =>
     expect(appelsUsers()).toHaveLength(0)
   })
 
+  it("ne propose comme technicien ni un compte de portail ni un compte désactivé", async () => {
+    mockMatchMedia(true)
+    const avant = api.get.getMockImplementation()
+    api.get.mockImplementation((url, opts) => (url === '/users/' ? Promise.resolve({ data: [
+      { id: 1, username: 'sami', portee: 'interne' },
+      { id: 2, username: 'amal' },
+      { id: 3, username: 'client-portail', portee: 'portail_client' },
+      { id: 4, username: 'ancien', is_active: false },
+    ] }) : avant(url, opts)))
+    const user = userEvent.setup()
+    renderDetail({ role: 'normal', permissions: ['users_gerer', 'sav_gerer', 'sav_reassign'] })
+    await waitFor(() => expect(appelsUsers().length).toBeGreaterThan(0))
+    await user.click(screen.getByRole('combobox', { name: 'Technicien responsable' }))
+    await screen.findByRole('option', { name: 'sami' })
+    expect(screen.getByRole('option', { name: 'amal' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'client-portail' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'ancien' })).not.toBeInTheDocument()
+    api.get.mockImplementation(avant)
+  })
+
   it('appelle GET /users/ quand users_gerer est servie', async () => {
     mockMatchMedia(true)
     renderDetail({ role: 'normal', permissions: ['users_gerer'] })

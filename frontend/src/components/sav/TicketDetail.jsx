@@ -42,6 +42,7 @@ import {
   ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, dateAPoser, frError, messageRefusFiche,
 } from '../../pages/sav/ticketsLogique'
 import useChampsFiche from '../../pages/sav/useChampsFiche'
+import { techniciensPossibles } from './techniciens'
 import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
 import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
@@ -248,7 +249,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     if (peutGerer) savApi.getPiecesCompatibles?.(id)
       ?.then((r) => setPiecesCompatibles(r.data?.results ?? [])).catch?.(() => {})
     // Liste des techniciens — best effort (réservé admin) ; sinon dropdown vide.
-    if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then(setUsers).catch(() => {})
+    if (peutListerUsers) lireToutesLesPages((params) => api.get('/users/', { params })).then((l) => setUsers(techniciensPossibles(l))).catch(() => {})
     // ASAV54 — référentiels cause / remède (tolère les mocks partiels).
     if (savApi.getCausesDefaillance) {
       lireTout(savApi.getCausesDefaillance).then(setCauses).catch(() => {})
@@ -586,9 +587,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   // on alimente le dropdown depuis les techniciens déjà assignés sur les
   // tickets (id + nom) afin que les non-admins puissent quand même assigner.
   const technicienOptions = useMemo(() => {
-    if (users.length) return users.map((u) => ({ id: u.id, label: u.username }))
-    const seen = new Map()
-    for (const t of allTickets ?? []) {
+    const seen = new Map(users.map((u) => [String(u.id), { id: u.id, label: u.username }]))
+    for (const t of users.length ? [] : allTickets ?? []) {
       if (t.technicien_responsable && t.technicien_nom
           && !seen.has(String(t.technicien_responsable))) {
         seen.set(String(t.technicien_responsable),
