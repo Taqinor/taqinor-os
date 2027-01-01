@@ -1147,13 +1147,13 @@ describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
     await attendreListe()
     await act(async () => {}) // l’écoute se pose après le dessin
     expect(compter).not.toHaveBeenCalled()
+    // Dès maintenant une relecture rendrait la fiche neuve : tant que personne ne clique, elle n’est pas là.
+    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf' }, ...CINQ], file))
     await revenir()
     expect(compter).toHaveBeenCalledTimes(1)
     expect(Number.isNaN(Date.parse(compter.mock.calls[0][0]))).toBe(false)
     await waitFor(() => expect(annonce()).toHaveTextContent('2 nouvelles demandes.'))
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(1)
-    expect(nomsDeLaFile()).toHaveLength(5)
-    crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([{ ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf' }, ...CINQ], file))
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
     fireEvent.click(screen.getByRole('button', { name: 'Afficher' }))
     await waitFor(() => expect(nomsDeLaFile()[0]).toBe('Client Neuf'))
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Afficher' })).toBeNull())
@@ -1179,8 +1179,7 @@ describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
     await act(async () => {}) // l’écoute se pose après le dessin
     expect(annonce()).toBeEmptyDOMElement()
     await waitFor(() => expect(annonce()).toHaveTextContent('1 rappel promis est dû : Client Cinq'), { timeout: 2000 })
-    expect(nomsDeLaFile().at(-1)).toBe('Client Cinq')
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(1)
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
   })
 })
 

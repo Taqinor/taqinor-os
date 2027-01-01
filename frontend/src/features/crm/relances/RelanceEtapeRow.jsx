@@ -536,7 +536,7 @@ export default function RelanceEtapeRow({
 
   // Les envois de « Reporter », « Sauter » et « Pièce reçue » : `envoiFait.js`.
   const envoyerReporter = () => confirmerReporter({
-    etape, reportDate, reportHeure, reportPasse, modeReport,
+    etape, reportDate, reportHeure: reportHeure || (dansLigne ? '' : '09:00'), reportPasse, modeReport,
     onReporter, fermer, afficherRefus, setErreurOutcome, setErreurRappel,
   })
   const envoyerSauter = () => confirmerSauter({
