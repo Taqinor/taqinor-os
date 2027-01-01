@@ -499,6 +499,41 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
         self.assertEqual(retard_ouvre_des_fiches(
             [sans_etape], self.company, MERCREDI.date()), {sans_etape.pk: 7})
 
+    def test_la_file_sert_le_retard_ouvre_de_chaque_ligne_comme_le_contrat(self):
+        """L5S-292 — chaque ligne de la file (``?scope=all``) porte
+        ``jours_ouvres_retard``, un entier, tel que le contrat le publie ; le
+        seuil du vieux retard (5 jours ouvrés, congé du responsable déduit,
+        D-SUIVI-8) se lit dessus."""
+        import json
+        import pathlib
+
+        contrat = json.loads((
+            pathlib.Path(__file__).parent / 'contract_samples'
+            / 'relance_etape_v2.json').read_text(encoding='utf-8'))
+        self.assertIn('jours_ouvres_retard', contrat['notes'])
+        publiees = [ligne for cle, bloc in contrat.items()
+                    if cle.startswith('exemple') and isinstance(bloc, dict)
+                    for ligne in bloc.get('results', ())]
+        self.assertTrue(publiees)
+        for ligne in publiees:
+            self.assertIs(type(ligne['jours_ouvres_retard']), int, ligne['id'])
+
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        # Mardi 6 → mercredi 14 : 6 jours ouvrés, moins le 8 en congé = 5.
+        au_seuil, _ = self._fiche(etape=datetime.date(2026, 10, 6))
+        # Mercredi 7 → mercredi 14 : 5 jours ouvrés, moins le congé = 4.
+        dessous, _ = self._fiche(etape=datetime.date(2026, 10, 7))
+        a_l_heure, _ = self._fiche()
+        lignes = self._servies(scope='all')
+        self.assertEqual(len(lignes), 3)
+        for ligne in lignes.values():
+            self.assertIs(type(ligne['jours_ouvres_retard']), int)
+        self.assertEqual(self._nombres(), {
+            au_seuil.pk: 5, dessous.pk: 4, a_l_heure.pk: 0})
+
     def test_conge_et_toutes_les_etapes_de_la_fiche(self):
         PeriodeAbsence.objects.create(
             company=self.company, utilisateur=self.resp,
