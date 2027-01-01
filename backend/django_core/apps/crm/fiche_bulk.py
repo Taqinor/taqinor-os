@@ -32,7 +32,7 @@ from .fiche_funnel import (
     refus_mise_au_froid,
 )
 from .cadence_reponses import reattribuer_lead
-from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
+from .leads_socle import motifs_relance_en_lot
 from .mesure_cadence import SEAUX_REACTIVATION, trace_reactivation
 
 
@@ -494,11 +494,11 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
         activity_type = _resolve_activity_type(
             company, params.get('activity_type_id'), params.get('type_nom'))
 
-    # CAD49 — quels leads de la sélection ont une CADENCE ACTIVE ? Une seule
-    # requête, avant la boucle : le bulk traite des centaines de dossiers.
-    leads_a_cadence = (
-        leads_avec_cadence_active(company, lead_ids)
-        if op in ('set_relance', 'clear_relance') else frozenset())
+    # CAD49, L5F-265 — quels leads de la sélection ont une CADENCE ACTIVE ou un
+    # rappel PROMIS ? Une seule requête, avant la boucle.
+    relance_refusee = (
+        motifs_relance_en_lot(company, lead_ids)
+        if op in ('set_relance', 'clear_relance') else {})
 
     with transaction.atomic():
         for lead in leads:
@@ -604,8 +604,8 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
             elif op == 'set_relance':
                 # CAD49 — REFUSÉ sur un lead à cadence active : la date serait
                 # écrasée au premier geste du plan (voir le motif).
-                if lead.id in leads_a_cadence:
-                    skip(lead, MOTIF_BULK_CADENCE_ACTIVE)
+                if lead.id in relance_refusee:
+                    skip(lead, relance_refusee[lead.id])
                     continue
                 if lead.relance_date == relance:
                     unchanged += 1
@@ -620,8 +620,8 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
             elif op == 'clear_relance':
                 # CAD49 — même refus : effacer la date ne retire pas la
                 # touche, elle reviendrait au premier geste du plan.
-                if lead.id in leads_a_cadence:
-                    skip(lead, MOTIF_BULK_CADENCE_ACTIVE)
+                if lead.id in relance_refusee:
+                    skip(lead, relance_refusee[lead.id])
                     continue
                 if not lead.relance_date:
                     unchanged += 1
