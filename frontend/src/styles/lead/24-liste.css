@@ -226,6 +226,11 @@
     text-overflow: clip;
   }
   .lv-table tbody tr.lv-row { transition: background-color 0.12s; }
+  /* L5F-171 — la carte descend jusqu'au pied : à 1366×768 ces marges basses
+     coûtaient une ligne entière. */
+  .lp-page.crm-jetons[data-view="liste"] > .lp-view-area { margin-top: 0; padding-bottom: 0; }
+  .lp-page.crm-jetons[data-view="liste"] > .lp-pied { margin-top: 2px; }
+  .lv-wrap { border-radius: 0 0 var(--r-carte) var(--r-carte); }
 }
 /* La préférence « compacte » garde des lignes plus serrées à la souris. */
 @media (min-width: 769px) and (pointer: fine) {

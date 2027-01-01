@@ -194,3 +194,14 @@ test('les quatre feuilles de la liste : tailles, graisses et couleurs par jeton'
   }
   assert.deepEqual(fautes, [])
 })
+
+/* L5F-171 — à 1366×768 la liste rend au tableau les marges basses que la
+   maquette n'a pas, sans retirer d'information (en-tête ERP gardé). */
+test('liste au bureau : la carte du tableau descend jusqu’au pied, sans marge perdue', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  const vue = '.lp-page.crm-jetons[data-view="liste"] > .lp-view-area'
+  assert.equal(valeur(vue, 'margin-top', o), '0')
+  assert.equal(valeur(vue, 'padding-bottom', o), '0')
+  assert.equal(valeur('.lp-page.crm-jetons[data-view="liste"] > .lp-pied', 'margin-top', o), '2px')
+  assert.equal(valeur('.lv-wrap', 'border-radius', o), '0 0 var(--r-carte) var(--r-carte)')
+})
