@@ -1,8 +1,5 @@
 import { lazy } from 'react'
-import {
-  FolderOpen, FileSignature, ShieldCheck, Tags, ScanLine, Trash2, ClipboardList,
-  Files, Vault, Workflow, KeyRound, Route, CalendarClock, Link2,
-} from 'lucide-react'
+import { FolderOpen, Tags, Trash2, Files, Link2 } from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
 /* ============================================================================
@@ -68,22 +65,15 @@ export default {
     // par `lib/apps/appGlyph.test.jsx`.
     icon: appGlyph(Files),
     accent: 'lune', // VX8 — documentaire = accent lune (dérivé)
+    // DT-41 (D-PP-13) — le menu s'arrête à ce qui sert. Les autres écrans sont
+    // cachés, pas supprimés : routes, titres, données et droits sont inchangés ;
+    // en remettre un au menu = lui rendre sa ligne ici.
     items: [
       // ODY22 — /ged (DocumentsPage) déjà routé ailleurs (router/index.jsx) :
       // AUCUNE entrée `routes` correspondante ici (voir note d'en-tête).
-      { to: '/ged', label: 'Documents (GED)', icon: <FolderOpen size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
+      { to: '/ged', label: 'Documents', icon: <FolderOpen size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
       { to: '/ged/liens', label: 'Liens ouverts', icon: <Link2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
-      { to: '/ged/numeriser', label: 'Numériser', icon: <ScanLine size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/checklist', label: 'Checklist & tampons', icon: <ClipboardList size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/approbation', label: 'Approbation & signature', icon: <FileSignature size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/retention', label: 'Rétention & archivage', icon: <ShieldCheck size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/tags', label: 'Tags & liens', icon: <Tags size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
       { to: '/ged/corbeille', label: 'Corbeille', icon: <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />, roles: TOUS },
-      { to: '/ged/coffres', label: 'Coffres-forts', icon: <Vault size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/regles-dossier', label: 'Règles de dossier', icon: <Workflow size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/regles-acl', label: 'Règles ACL métadonnée', icon: <KeyRound size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/routages', label: 'Routage documentaire', icon: <Route size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
-      { to: '/ged/planifications', label: 'Planifications', icon: <CalendarClock size={17} strokeWidth={1.75} aria-hidden="true" />, roles: ROLES },
     ],
   },
   titles: [
