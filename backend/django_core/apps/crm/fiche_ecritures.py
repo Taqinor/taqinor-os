@@ -177,7 +177,7 @@ def appliquer_champ_automatique(lead, champ, valeur, user=None):
     creer_activite(
         company=lead.company, lead=lead, user=user,
         kind=LeadActivity.Kind.MODIFICATION, field=champ,
-        field_label=_activity.TRACKED_FIELDS.get(champ, champ),
+        field_label=_activity.libelle_du_champ(champ, lead) or champ,
         old_value=_activity._display(lead, champ, ancien),
         new_value=_activity._display(lead, champ, propre))
     if champ == 'relance_date':

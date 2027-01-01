@@ -223,17 +223,11 @@ def libelle_champ_lead(champ, lead=None):
     """Le nom d'un champ du lead tel que sa fiche l'affiche, ou ``None`` : lu par
     les phrases de la conception (ventes) sans importer ``crm.activity``.
 
-    L5F-198 (fondateur, 27/12/2026) — ``facture_hiver`` suit la case « L'été est
-    différent de l'hiver ? » (``lead.ete_differente``, ``SectionEnergie.jsx``) ;
-    sans ``lead`` : le libellé case non cochée."""
-    from .activity import TRACKED_FIELDS
+    L5F-198 — la règle vit dans ``activity.libelle_du_champ`` : le journal et
+    les phrases disent le même nom."""
+    from .activity import libelle_du_champ
 
-    if champ == 'facture_hiver':
-        return ('Facture Hiver (MAD/mois)' if getattr(lead, 'ete_differente', False)
-                else 'Facture mensuelle (MAD/mois)')
-    if champ == 'facture_ete':
-        return 'Facture Été (MAD/mois)'
-    return TRACKED_FIELDS.get(champ)
+    return libelle_du_champ(champ, lead)
 
 
 def libelle_raison_froid(code):
