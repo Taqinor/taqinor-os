@@ -533,7 +533,7 @@ test.describe('la fiche par son adresse au téléphone', () => {
     const chiffres = page.locator(`${CORPS} .lw-chiffre`)
     await expect(chiffres).toHaveCount(3)
     // Un devis et une puissance longs : le pire des libellés courants.
-    await chiffres.nth(1).locator('.lw-chiffre-n').evaluate((el) => { el.innerHTML = '12,78 <small>kWc, 18 panneaux</small>' })
+    await chiffres.nth(1).locator('.lw-chiffre-n, .lw-chiffre-vide').evaluate((el) => { el.innerHTML = '12,78 <small>kWc, 18 panneaux</small>' })
     expect(await hauts(chiffres)).toHaveLength(1)
   })
 })

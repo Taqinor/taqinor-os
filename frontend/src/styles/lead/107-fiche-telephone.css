@@ -121,6 +121,14 @@
   .lw-bas .lw-context-nonlu { order: 8; margin-top: var(--marge); }
   .lw-bas:not([data-energie]) .lw-energie-place,
   .lw-bas:not([data-fil]) .lw-bas-gauche { display: none; }
+  /* Le fil et les chiffres comme la maquette : les quatre filtres sur une rangée, les trois chiffres côte à côte. */
+  .lw-root .lw-fil__puces { flex-wrap: nowrap; gap: 4px; width: 100%; overflow-x: auto; }
+  .lw-root .lw-fil__puce { padding: 0 8px; }
+  .lw-root .lw-chiffres { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: 12px; }
+  .lw-root .lw-chiffre { white-space: normal; }
+  .lw-root .lw-chiffres-gestes,
+  .lw-root .lw-chiffres-refus { grid-column: 1 / -1; }
+
   .lw-fiche-ligne {
     display: flex;
     flex: none;
