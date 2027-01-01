@@ -39,6 +39,7 @@ import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import CorpsFiche from './CorpsFiche'
+import BandeauConflit from './BandeauConflit'
 import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
 import NonCharge from './NonCharge'
@@ -126,6 +127,13 @@ function SaveChip({ saveState, saveError, errorField, onRetry }) {
   return null
 }
 
+// L5F-280 — un champ en conflit est désigné comme les champs refusés (son groupe s'ouvre, il est marqué).
+function erreursDesChamps(errors, conflits) {
+  const champs = conflits.filter((c) => c.champ !== 'stage').flatMap((c) => c.groupe)
+  if (!champs.length) return errors
+  return { ...Object.fromEntries(champs.map((c) => [c, 'À choisir en haut de la fiche.'])), ...errors }
+}
+
 // Aides de `lireReferentiels`, posées ici (hors du composant) : une liste lue ou non lue tient le bandeau à jour.
 function lireListe(nom, charger, poser, setRefNonLus, seulement) {
   if (seulement && !seulement.includes(nom)) return
@@ -163,7 +171,7 @@ export default function LeadWorkspace({
   // ALEA18 — un autosave réussi efface l'erreur périmée des champs écrits.
   const onFieldsSaved = useCallback((keys) => { keys.forEach(clearField) }, [clearField])
   const draft = useLeadDraft(lead, {
-    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved,
+    mode, currentUserId, onSaved, onFieldErrors: setFromResponse, onFieldsSaved, conflitsMontres: true,
   })
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
@@ -522,18 +530,15 @@ export default function LeadWorkspace({
         </div>
       )}
 
-      {state.stale && (
-        <div role="alert" className="lw-banner lw-banner--warning">
-          <span>
-            Modifié par {state.stale.theirs || 'un autre utilisateur'} pendant votre édition —
-            {' '}vérifiez avant d&apos;enregistrer.
-          </span>
-          <span className="lw-banner-actions">
-            <Button type="button" size="sm" variant="outline" onClick={draft.dismissStale}>Revoir</Button>
-            <Button type="button" size="sm" variant="outline" onClick={draft.saveAnyway}>Enregistrer quand même</Button>
-          </span>
-        </div>
-      )}
+      {/* L5F-280 — un champ changé ici et ailleurs : montré, jamais écrasé. */}
+      <BandeauConflit
+        conflits={draft.conflits} users={users} onPrendre={draft.prendreLaSienne}
+        onGarder={(champ) => {
+          // L'étape se rejoue par le même geste que le menu (confirmation de recul comprise).
+          const rejouer = draft.garderLaMienne(champ)
+          if (rejouer?.stage) changeStageConfirme(rejouer.stage)
+        }}
+      />
 
       {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}
       {mode === 'edit' && state.nonRelue && (
@@ -598,7 +603,7 @@ export default function LeadWorkspace({
               kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
               kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
               sections={{
-                setField, errors, focusSection,
+                setField, errors: erreursDesChamps(errors, draft.conflits), focusSection,
                 refData: {
                   users, tagOptions, motifOptions,
                   leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined,

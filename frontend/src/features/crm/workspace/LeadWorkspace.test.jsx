@@ -61,14 +61,16 @@ describe('L5F-302 — la fiche a changé depuis son ouverture', () => {
     const annonce = vi.spyOn(toast, 'error')
     crmApi.updateLead.mockRejectedValueOnce({ response: { status: 409, data: {
       detail: 'Cet enregistrement a été modifié par quelqu\'un d\'autre depuis son ouverture.',
-      code: 'conflit_version', lock_version: 4, actuel: {},
+      code: 'conflit_version', lock_version: 4, actuel: { id: 1, ville: 'Fès', lock_version: 4 },
       champs_changes: [{ champ: 'ville', libelle: 'Ville', valeur_actuelle: 'Fès' }],
     } } })
     renderEdit()
     await settled()
     fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
-    await waitFor(() => expect(annonce.mock.calls).toEqual(
-      [['La fiche a changé depuis son ouverture. Rechargez-la avant d\'enregistrer.']]), { timeout: 4000 })
+    // L5F-280 — le bandeau de conflit remplace le message volant.
+    const dit = await screen.findByText('Cette fiche a changé pendant votre saisie.', undefined, { timeout: 4000 })
+    expect(dit.closest('[role="alert"]')).toHaveTextContent('vous avez écrit « Rabat », la fiche dit maintenant « Fès »')
+    expect(annonce).not.toHaveBeenCalled()
     expect(document.body).not.toHaveTextContent(/quelqu'un|conflit_version/)
     annonce.mockRestore()
     cleanup()

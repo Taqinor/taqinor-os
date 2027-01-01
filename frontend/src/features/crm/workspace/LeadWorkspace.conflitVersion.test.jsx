@@ -46,6 +46,11 @@ const taperEtLaisserPartir = (saisies) => laisserPasser(1600, () => {
   Object.entries(saisies).forEach(([nom, valeur]) => taper(nom, valeur))
 })
 
+/* Après un envoi raté, le moteur espace ses reprises (2 s puis 5 s) : on laisse passer le palier. */
+const taperApresPanne = (saisies) => laisserPasser(6000, () => {
+  Object.entries(saisies).forEach(([nom, valeur]) => taper(nom, valeur))
+})
+
 /* La fiche est ouverte et sa lecture d'ouverture est posée. */
 async function lue(id = 1) {
   await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(id))
@@ -239,7 +244,7 @@ describe('la fiche a changé ailleurs, sans conflit sur ce qui est tapé ici', (
     serveur.perdreReponse = true
     await ouvrir()
     await taperEtLaisserPartir({ ville: 'Rabat' })
-    await taperEtLaisserPartir({ ville: 'Fès' })
+    await taperApresPanne({ ville: 'Fès' })
     expect(serveur.fiche().ville).toBe('Fès')
     expect(serveur.corps().at(-1)).toEqual({ ville: 'Fès', lock_version: 8 })
     sansConflit()
@@ -296,7 +301,7 @@ describe('hors ligne, réouverture, navigation, étape', () => {
     await taperEtLaisserPartir({ ville: 'Fès' })
     serveur.ecrireAilleurs({ ville: 'Agadir' })
     serveur.horsLigne = false
-    await taperEtLaisserPartir({ societe: 'Rif Test' })
+    await taperApresPanne({ societe: 'Rif Test' })
     expect(serveur.fiche()).toMatchObject({ ville: 'Agadir', societe: 'Rif Test' })
     expect(champ('ville')).toHaveValue('Agadir')
     expect(serveur.corps().at(-1)).toEqual({ societe: 'Rif Test', lock_version: 8 })

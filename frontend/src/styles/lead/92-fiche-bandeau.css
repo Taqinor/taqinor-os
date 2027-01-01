@@ -64,3 +64,32 @@
   .lw-bandeau-droite button { min-width: var(--cible); min-height: var(--cible); }
   .lw-bandeau-suivi button { min-height: var(--cible); }
 }
+
+/* L5F-280 — un champ changé ici et ailleurs : une ligne par champ, la phrase entière puis ses deux gestes. */
+.lw-conflit {
+  flex-direction: column;
+  align-items: stretch;
+}
+.lw-conflit-titre {
+  margin: 0;
+  font-weight: var(--graisse-forte);
+}
+.lw-conflit-champ {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lw-conflit-phrase {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lw-conflit .lw-banner-actions {
+  flex-wrap: wrap;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-conflit button {
+    min-height: var(--cible);
+  }
+}
