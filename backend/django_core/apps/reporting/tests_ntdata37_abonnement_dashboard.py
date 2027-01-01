@@ -16,6 +16,7 @@ Le rendu PDF est remplacé par un double (WeasyPrint est une dépendance lourde
 qui n'a rien à faire dans un test de planification) ; le HTML qui l'alimente,
 lui, est vérifié tel quel.
 """
+from datetime import date
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -23,7 +24,10 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.reporting import scheduled_reports
+from apps.crm.models import Client
 from apps.reporting.models import EnvoiRapport, SavedReport
+from apps.reporting.tests_envois_periodes import prospects_sur
+from apps.sav.models import Ticket
 from authentication.models import Company
 from core import data_explorer
 from core.models import Dashboard, SavedQuery
@@ -448,6 +452,11 @@ class AbonnementDashboardTests(TestCase):
                                  target_kind=SavedReport.TargetKind.SALES)
         r_service = self._rapport(owner=admin_v, name='Service hebdo',
                                   target_kind=SavedReport.TargetKind.SERVICE)
+        # D16 — de quoi remplir les deux rapports (un rapport vide ne part pas).
+        prospects_sur(r_ventes.company, date(2026, 4, 6), date(2026, 4, 12))
+        Ticket.objects.create(
+            company=r_ventes.company, reference='T-ADRG159',
+            client=Client.objects.create(company=r_ventes.company, nom='Cli'))
         envoyer = mock.Mock(return_value=True)
         with frozen(LUNDI_06H), \
                 mock.patch.object(scheduled_reports, '_is_email_configured',

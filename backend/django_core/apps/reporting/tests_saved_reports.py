@@ -1,5 +1,6 @@
 """N79 — Tests des rapports sauvegardés : portée société + envoi planifié."""
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 from django.contrib.auth import get_user_model
@@ -12,6 +13,7 @@ from authentication.models import Company
 
 from .models import SavedReport
 from .scheduled_reports import email_saved_reports
+from .tests_envois_periodes import prospects_sur
 
 User = get_user_model()
 
@@ -145,6 +147,9 @@ class ScheduledReportSelectionTests(TestCase):
 
     def setUp(self):
         self.company = Company.objects.create(nom='DueCo')
+        hier = date.today() - timedelta(days=1)
+        prospects_sur(self.company, hier - timedelta(days=1), hier + timedelta(days=1))
+        prospects_sur(self.company, date(2026, 6, 8), date(2026, 6, 14))
 
     def test_selects_due_daily_report_and_emails_xlsx(self):
         SavedReport.objects.create(
@@ -173,7 +178,7 @@ class ScheduledReportSelectionTests(TestCase):
 
     def test_weekly_only_sent_on_monday(self):
         SavedReport.objects.create(
-            company=self.company, name='Hebdo', target_kind='service',
+            company=self.company, name='Hebdo', target_kind='sales',
             schedule='weekly', recipients='boss@example.com')
         from unittest import mock
         from datetime import datetime

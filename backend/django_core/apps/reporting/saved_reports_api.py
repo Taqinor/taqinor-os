@@ -5,6 +5,7 @@ l'utilisateur, `company` est FORCÉE côté serveur (jamais lue du corps), `owne
 est posé sur l'utilisateur courant. Aucun prix d'achat / marge n'apparaît ici
 (rien que des métadonnées de rapport).
 """
+from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
@@ -18,10 +19,53 @@ from core.conflit_etat import ConflitEtat
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parseurs import ObjetJSON
 
-from .models import EnvoiRapport, SavedReport
+from .envois_periodes import (
+    definitions_visibles_q, periode_pour, prochain_envoi, rythme_du_cron,
+)
+from .models import (
+    EnvoiRapport, RapportAbonnement, RapportDefinition, SavedReport,
+)
+from .rapport_abonnements import destinataires_emails
+from .scheduled_reports import _casablanca_now, _is_email_configured, diffuser
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
+from drf_spectacular.utils import (
+    OpenApiParameter, extend_schema, extend_schema_field, extend_schema_view,
+    inline_serializer,
+)
 from rest_framework.parsers import JSONParser
+
+
+class EnvoiRapportSerializer(serializers.ModelSerializer):
+    """NTDATA40 — une tentative de diffusion, en LECTURE seule."""
+
+    canal_label = serializers.CharField(
+        source='get_canal_display', read_only=True)
+    statut_label = serializers.CharField(
+        source='get_statut_display', read_only=True)
+    rapport_nom = serializers.CharField(
+        source='saved_report.name', read_only=True)
+
+    class Meta:
+        model = EnvoiRapport
+        fields = [
+            'id', 'saved_report', 'rapport_nom', 'canal', 'canal_label',
+            'destinataires', 'statut', 'statut_label', 'erreur', 'envoye_le',
+            'periode_du', 'periode_au',
+        ]
+        read_only_fields = fields
+
+
+class EnvoiImmediatLigne(EnvoiRapportSerializer):
+    """Ligne d'historique renvoyée par « Envoyer maintenant »."""
+
+
+class AncienEnvoi(serializers.Serializer):
+    id = serializers.IntegerField()
+    titre = serializers.CharField()
+    rythme = serializers.CharField()
+    destinataires = serializers.ListField(child=serializers.CharField())
+    dernier_statut = serializers.CharField(allow_blank=True)
+    derniere_execution_le = serializers.DateTimeField(allow_null=True)
 
 
 class SavedReportSerializer(ChampsStrictsEntiersMixin,
@@ -33,6 +77,51 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
     # ERR-ENF11-FUZZ-REPORTING — OBJET JSON non nul (``null`` était conforme
     # au schéma ``{}`` publié puis refusé par le champ de modèle : 400).
     definition = ObjetJSON(required=False)
+    prochain_envoi = serializers.SerializerMethodField()
+    periode_prochaine = serializers.SerializerMethodField()
+    dernier_envoi = serializers.SerializerMethodField()
+    email_configure = serializers.SerializerMethodField()
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_prochain_envoi(self, obj):
+        moment = prochain_envoi(obj, _casablanca_now())
+        return moment.isoformat() if moment else None
+
+    @extend_schema_field(inline_serializer('SavedReportPeriode', {
+        'du': serializers.DateField(allow_null=True),
+        'au': serializers.DateField()}, allow_null=True))
+    def get_periode_prochaine(self, obj):
+        moment = prochain_envoi(obj, _casablanca_now())
+        if moment is None:
+            return None
+        periode = periode_pour(obj, moment.date())
+        return {'du': periode.du, 'au': periode.au}
+
+    @extend_schema_field(inline_serializer('SavedReportDernierEnvoi', {
+        'statut': serializers.CharField(),
+        'statut_label': serializers.CharField(),
+        'envoye_le': serializers.DateTimeField(),
+        'periode_du': serializers.DateField(allow_null=True),
+        'periode_au': serializers.DateField(allow_null=True),
+        'erreur': serializers.CharField(allow_blank=True),
+        'destinataires': serializers.CharField(allow_blank=True)},
+        allow_null=True))
+    def get_dernier_envoi(self, obj):
+        if obj.pk is None:
+            return None
+        envois = list(EnvoiRapport.objects.filter(
+            company_id=obj.company_id, saved_report=obj)[:20])
+        if not envois:
+            return None
+        # Un envoi écrit une ligne par destinataire : l'échec prime.
+        jour = envois[0].envoye_le.date()
+        dernier = next((e for e in envois if e.statut == 'echec'
+                        and e.envoye_le.date() == jour), envois[0])
+        return EnvoiRapportSerializer(dernier).data
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_email_configure(self, obj):
+        return _is_email_configured()
 
     class Meta:
         model = SavedReport
@@ -44,6 +133,9 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
             'schedule', 'schedule_label', 'heure_envoi', 'jour_du_mois',
             'canal', 'recipients', 'destinataires_whatsapp', 'pinned',
             'last_sent_at', 'created_at', 'updated_at',
+            # D16 — ce que l'écran annonce.
+            'prochain_envoi', 'periode_prochaine', 'dernier_envoi',
+            'email_configure',
         ]
         read_only_fields = [
             'id', 'target_kind_label', 'schedule_label', 'last_sent_at',
@@ -84,8 +176,11 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
                     # ADRG124 — cible que l'acteur VOIT (la sienne, partagée, sans
                     # propriétaire : même règle que les listes Dashboard/SavedQuery).
                     from core.dashboard_partage import dashboards_visibles_q
+                    visibles = (definitions_visibles_q
+                                if kind == SavedReport.TargetKind.RAPPORT
+                                else dashboards_visibles_q)
                     if not type(cible_obj).objects.filter(
-                            dashboards_visibles_q(requete.user), pk=cible_obj.pk).exists():
+                            visibles(requete.user), pk=cible_obj.pk).exists():
                         cible_obj = None
                 if cible_obj is None:
                     # ERR-ENF11-FUZZ-REPORTING : id bien formé sans ligne de
@@ -101,7 +196,8 @@ class SavedReportSerializer(ChampsStrictsEntiersMixin,
                         raise _id_corps_inconnu_409(erreurs)
                     raise NotFound(erreurs)
                 from core import data_explorer
-                if kind == SavedReport.TargetKind.QUERY:
+                if kind in (SavedReport.TargetKind.QUERY,
+                            SavedReport.TargetKind.RAPPORT):
                     # ADRG123 — programmer l'envoi d'une requête = l'exporter :
                     # code ``*_export`` du module du jeu (403 sinon) ; ADRG147 —
                     # à CHAQUE écriture, PATCH partiel compris.
@@ -178,24 +274,49 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
             rapport.save(update_fields=['partage_revoque_le'])
         return Response({'partage_revoque_le': rapport.partage_revoque_le})
 
+    @extend_schema(request=None, responses=inline_serializer(
+        'SavedReportEnvoiImmediat', {
+            'envois': EnvoiImmediatLigne(many=True)}))
+    @action(detail=True, methods=['post'], url_path='envoyer-maintenant',
+            permission_classes=[IsResponsableOrAdmin])
+    def envoyer_maintenant(self, request, pk=None):
+        """D16 — envoie tout de suite, avec les mêmes droits que la cadence et
+        sans la décaler. Réservé au propriétaire ou à un administrateur."""
+        rapport = self.get_object()
+        if rapport.owner_id != request.user.pk and not request.user.is_admin_role:
+            raise PermissionDenied(
+                'Seuls la personne qui a programmé cet envoi et un '
+                'administrateur peuvent le lancer.')
+        if not cache.add(f'reporting:envoi-maintenant:{rapport.pk}', 1, 30):
+            raise ConflitEtat('Cet envoi vient déjà d\'être lancé : '
+                              'patientez 30 secondes.')
+        debut = EnvoiRapport.objects.filter(saved_report=rapport).order_by(
+            '-id').values_list('id', flat=True).first() or 0
+        diffuser(rapport, _casablanca_now(), rapport.recipient_list(),
+                 manuel=True)
+        lignes = EnvoiRapport.objects.filter(
+            company_id=rapport.company_id, saved_report=rapport,
+            id__gt=debut).order_by('id')
+        return Response(
+            {'envois': EnvoiRapportSerializer(lignes, many=True).data})
 
-class EnvoiRapportSerializer(serializers.ModelSerializer):
-    """NTDATA40 — une tentative de diffusion, en LECTURE seule."""
-
-    canal_label = serializers.CharField(
-        source='get_canal_display', read_only=True)
-    statut_label = serializers.CharField(
-        source='get_statut_display', read_only=True)
-    rapport_nom = serializers.CharField(
-        source='saved_report.name', read_only=True)
-
-    class Meta:
-        model = EnvoiRapport
-        fields = [
-            'id', 'saved_report', 'rapport_nom', 'canal', 'canal_label',
-            'destinataires', 'statut', 'statut_label', 'erreur', 'envoye_le',
-        ]
-        read_only_fields = fields
+    @extend_schema(request=None, responses=AncienEnvoi(many=True))
+    @action(detail=False, methods=['get'], url_path='anciens')
+    def anciens(self, request):
+        """D16 — anciens abonnements : toujours envoyés, en lecture seule."""
+        visibles = RapportDefinition.objects.filter(
+            definitions_visibles_q(request.user),
+            company=request.user.company)
+        abonnements = RapportAbonnement.objects.filter(
+            company=request.user.company, actif=True,
+            rapport_def__in=visibles).select_related('rapport_def')
+        return Response([{
+            'id': a.pk, 'titre': a.rapport_def.titre,
+            'rythme': rythme_du_cron(a.cron),
+            'destinataires': destinataires_emails(a),
+            'dernier_statut': a.dernier_statut or '',
+            'derniere_execution_le': a.derniere_execution_le,
+        } for a in abonnements.order_by('pk')])
 
 
 @extend_schema_view(list=extend_schema(parameters=[

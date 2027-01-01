@@ -30,7 +30,7 @@ LOCMEM = override_settings(
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     ANYMAIL={'SENDINBLUE_API_KEY': 'test-key'})
 COMMERCIAL = ['crm_voir', 'crm_modifier', 'crm_export', 'ventes_voir',
-              'reporting_voir', 'records_scope_soi']
+              'reporting_voir', 'reporting_export', 'records_scope_soi']
 
 
 def texte_xlsx(contenu):
@@ -54,6 +54,9 @@ class DroitsDestinataireBase(TestCase):
                 ('Prospect Badr', self.badr, 77777)):
             Lead.objects.create(company=self.company, nom=nom, owner=owner,
                                 montant_estime=montant)
+        # D16 — créés la veille de l'envoi : dans la période du rapport ventes.
+        Lead.objects.filter(company=self.company).update(
+            date_creation=MAINTENANT - timedelta(days=1))
 
     def _compte(self, nom, permissions, company=None, **kw):
         company = company or self.company
@@ -181,7 +184,8 @@ class RequeteTests(DroitsDestinataireBase):
     def test_champ_masque_au_destinataire(self):
         Produit.objects.create(company=self.company, nom='Panneau F25',
                                sku='F25-1', prix_vente=4321, prix_achat=1234)
-        self._compte('magasin', ['stock_voir', 'stock_export'])
+        self._compte('magasin',
+                     ['stock_voir', 'stock_export', 'reporting_export'])
         rapport = self._requete(
             'patron@f25.ma, magasin@f25.ma', dataset='stock_produits',
             spec={'select': ['nom', 'prix_vente']})
@@ -202,7 +206,8 @@ class RequeteTests(DroitsDestinataireBase):
     def test_projection_par_defaut_sans_champ_masque_au_proprietaire(self):
         Produit.objects.create(company=self.company, nom='Panneau F25',
                                sku='F25-1', prix_vente=4321, prix_achat=1234)
-        magasin = self._compte('magasin', ['stock_voir', 'stock_export'])
+        magasin = self._compte(
+            'magasin', ['stock_voir', 'stock_export', 'reporting_export'])
         self._requete('patron@f25.ma', dataset='stock_produits',
                       spec={'filters': {}, 'limit': 10}, owner=magasin)
         self._envoyer()
@@ -380,7 +385,7 @@ class TableauDeBordTests(DroitsDestinataireBase):
         self._compte('stock', ['stock_voir', 'stock_export'])
         rapport = self._tableau(
             'amina@f25.ma, stock@f25.ma',
-            self._metrique('f25.signe', 'reporting.ca_signe_ht'))
+            self._metrique('f25.signe', 'reporting.ca_signe_ht'), self.LEADS)
         self._envoyer()
         self.assertIsNotNone(self._recu('amina@f25.ma'))
         self.assertEqual(self._historique(rapport)['stock@f25.ma'],

@@ -248,7 +248,11 @@ def rendre_abonnement(abonnement, lecteurs=()):
     from .rapport_builder import _sans_colonnes_interdites
 
     rapport_def = abonnement.rapport_def
-    rows, pivot = executer_definition(rapport_def, lecteurs=lecteurs)
+    rows, pivot = executer_definition(
+        rapport_def, getattr(abonnement, 'lecteur', None), lecteurs)
+    if not rows and getattr(abonnement, 'refuser_vide', False):
+        from .scheduled_reports import RapportVide
+        raise RapportVide()
     entetes, lignes = (_lignes_pivot(pivot) if pivot
                        else _lignes_plates(rows))
     # AUD801 — le chemin E-MAIL n'appelait même pas le filtre de colonnes
@@ -322,8 +326,10 @@ def _envoyer_a_chacun(abonnement, adresses, now):
     suivantes, sans double message."""
     from .models import RapportAbonnement
     from .scheduled_reports import (
-        MOTIF_DESACTIVE, DestinataireRefuse, partager_destinataires,
+        MOTIF_DESACTIVE, MOTIF_SANS_EXPORT, DestinataireRefuse,
+        partager_destinataires,
     )
+    from .envois_periodes import peut_exporter_fichier
 
     externes, internes, desactives = partager_destinataires(
         abonnement.company, adresses)
@@ -353,6 +359,8 @@ def _envoyer_a_chacun(abonnement, adresses, now):
             filename, contenu, content_type = (
                 rendre_abonnement(abonnement, lecteurs) if lecteurs
                 else rendre_abonnement(abonnement))
+            if not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
+                raise DestinataireRefuse(MOTIF_SANS_EXPORT)
             _envoyer(abonnement, groupe, filename, contenu, content_type)
         except DestinataireRefuse as exc:
             ecarts.append((groupe, str(exc)))

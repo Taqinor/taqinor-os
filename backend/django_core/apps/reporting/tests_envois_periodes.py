@@ -1,0 +1,235 @@
+"""D16 / D23 — envois programmés : période couverte, rapport vide, avis
+d'échec, droit d'export, « Envoyer maintenant », rapport croisé."""
+from datetime import date, datetime, timedelta, timezone
+from unittest import mock
+from zoneinfo import ZoneInfo
+
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.cache import cache
+from django.test import TestCase, override_settings
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import AccessToken
+
+from apps.crm.models import Lead
+from apps.notifications.models import Notification
+from apps.reporting import scheduled_reports as sr
+from apps.reporting.envois_periodes import (
+    Periode, periode_de_cadence, prochain_envoi, rythme_du_cron,
+)
+from apps.reporting.models import (
+    EnvoiRapport, RapportAbonnement, RapportDefinition, SavedReport,
+)
+from apps.roles.models import Role
+from authentication.models import Company
+from testkit.time import frozen
+
+User = get_user_model()
+CASA = ZoneInfo('Africa/Casablanca')
+#: Un lundi.
+LUNDI = datetime(2027, 1, 4, 8, 0, tzinfo=CASA)
+BASE = '/api/django/reporting/saved-reports/'
+
+
+def prospects_sur(company, debut, fin):
+    """Une piste créée par jour entre ``debut`` et ``fin`` : de quoi remplir la
+    période couverte d'un envoi (D16 — un rapport vide ne part pas)."""
+    jours = [debut + timedelta(days=i) for i in range((fin - debut).days + 1)]
+    pistes = Lead.objects.bulk_create(
+        [Lead(company=company, nom=f'Piste {jour}') for jour in jours])
+    for piste, jour in zip(pistes, jours):
+        piste.date_creation = datetime(
+            jour.year, jour.month, jour.day, 12, tzinfo=CASA)
+    Lead.objects.bulk_update(pistes, ['date_creation'])
+
+
+class PeriodesTests(TestCase):
+    def test_periode_close_selon_la_cadence(self):
+        jour = date(2027, 1, 4)
+        self.assertEqual(periode_de_cadence('daily', jour),
+                         Periode(date(2027, 1, 3), date(2027, 1, 3)))
+        self.assertEqual(periode_de_cadence('weekly', jour),
+                         Periode(date(2026, 12, 28), date(2027, 1, 3)))
+        self.assertEqual(periode_de_cadence('monthly', jour),
+                         Periode(date(2026, 12, 1), date(2026, 12, 31)))
+        self.assertEqual(Periode(None, jour).libelle(), 'au 04/01/2027')
+
+    def test_prochain_envoi(self):
+        rapport = SavedReport(schedule='weekly', heure_envoi=8)
+        self.assertEqual(prochain_envoi(rapport, LUNDI + timedelta(days=1)),
+                         LUNDI + timedelta(days=7))
+        self.assertIsNone(prochain_envoi(SavedReport(schedule='none'), LUNDI))
+
+    def test_rythme_d_un_ancien_envoi(self):
+        self.assertEqual(rythme_du_cron('0 8 * * 1'), 'Chaque lundi à 8 h')
+        self.assertEqual(rythme_du_cron('*/5 * * * *'), 'Rythme personnalisé')
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    ANYMAIL={'SENDINBLUE_API_KEY': 'test-key'})
+class EnvoisTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.company = Company.objects.create(nom='D16 SA', slug='d16-sa')
+        self.patron = User.objects.create_user(
+            username='d16_patron', password='x', company=self.company,
+            role_legacy='admin', email='patron@d16.ma')
+
+    def _compte(self, nom, permissions, **kw):
+        role = Role.objects.create(
+            company=self.company, nom=nom, permissions=permissions)
+        return User.objects.create_user(
+            username=f'd16_{nom}', password='x', company=self.company,
+            role=role, email=f'{nom}@d16.ma', **kw)
+
+    def _rapport(self, **kw):
+        return SavedReport.objects.create(**{
+            'company': self.company, 'owner': self.patron, 'name': 'Ventes',
+            'target_kind': 'sales', 'schedule': 'weekly',
+            'recipients': 'compta@cabinet.ma', **kw})
+
+    def _piste(self, jour):
+        piste = Lead.objects.create(company=self.company, nom='P')
+        Lead.objects.filter(pk=piste.pk).update(
+            date_creation=datetime(jour.year, jour.month, jour.day, 12,
+                                   tzinfo=CASA))
+
+    def _passer(self, quand=LUNDI):
+        with frozen(quand.astimezone(timezone.utc)), mock.patch.object(
+                sr, '_casablanca_now', return_value=quand):
+            return sr.email_saved_reports()
+
+    def _client(self, user):
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(user)}')
+        return client
+
+    def test_la_periode_est_ecrite_dans_l_objet_le_message_et_l_historique(self):
+        self._piste(date(2026, 12, 30))
+        rapport = self._rapport()
+        self.assertEqual(self._passer(), 1)
+        message = mail.outbox[0]
+        self.assertIn('du 28/12/2026 au 03/01/2027', message.subject)
+        self.assertIn('du 28/12/2026 au 03/01/2027', message.body)
+        envoi = EnvoiRapport.objects.get(saved_report=rapport)
+        self.assertEqual((envoi.periode_du, envoi.periode_au),
+                         (date(2026, 12, 28), date(2027, 1, 3)))
+
+    def test_rapport_vide_ne_part_pas(self):
+        self._piste(date(2026, 12, 1))  # hors de la semaine couverte
+        rapport = self._rapport()
+        self.assertEqual(self._passer(), 0)
+        self.assertEqual(mail.outbox, [])
+        envoi = EnvoiRapport.objects.get(saved_report=rapport)
+        self.assertEqual((envoi.statut, envoi.erreur),
+                         ('rien_a_envoyer', sr.MOTIF_RIEN))
+        self.assertFalse(Notification.objects.filter(
+            recipient=self.patron).exists())
+        self.assertEqual(self._passer(LUNDI + timedelta(hours=1)), 0)
+        self.assertEqual(EnvoiRapport.objects.count(), 1)
+
+    def test_un_seul_avis_par_envoi_en_echec(self):
+        self._compte('un', ['reporting_voir'])
+        self._compte('deux', ['reporting_voir'])
+        self._rapport(target_kind='dashboard', cible_id=999999,
+                      recipients='un@d16.ma, deux@d16.ma')
+        self._passer()
+        avis = Notification.objects.filter(recipient=self.patron)
+        self.assertEqual(avis.count(), 1)
+        self.assertIn('Ventes', avis.get().title)
+        self.assertIn(sr.MOTIF_RENDU, avis.get().body)
+
+    def test_sans_droit_d_export_aucun_fichier(self):
+        self._piste(date(2026, 12, 30))
+        self._compte('lecteur', ['reporting_voir', 'ventes_voir', 'crm_voir'],
+                     role_legacy='responsable')
+        rapport = self._rapport(recipients='lecteur@d16.ma')
+        self.assertEqual(self._passer(), 0)
+        self.assertEqual(mail.outbox, [])
+        envoi = EnvoiRapport.objects.get(saved_report=rapport)
+        self.assertEqual(envoi.statut, 'echec')
+        self.assertIn(envoi.erreur,
+                      (sr.MOTIF_SANS_EXPORT, sr.MOTIF_SANS_DROIT))
+
+    def test_proprietaire_qui_a_perdu_l_export(self):
+        self._piste(date(2026, 12, 30))
+        auteur = self._compte('auteur', ['reporting_voir', 'ventes_voir'],
+                              role_legacy='responsable')
+        rapport = self._rapport(owner=auteur)
+        self.assertEqual(self._passer(), 0)
+        self.assertEqual(mail.outbox, [])
+        envoi = EnvoiRapport.objects.get(saved_report=rapport)
+        self.assertEqual(envoi.erreur, sr.MOTIF_PROPRIETAIRE_SANS_EXPORT)
+
+    def test_envoyer_maintenant_ne_decale_pas_la_cadence(self):
+        self._piste(date(2026, 12, 30))
+        rapport = self._rapport(schedule='monthly', jour_du_mois=4)
+        client = self._client(self.patron)
+        url = f'{BASE}{rapport.pk}/envoyer-maintenant/'
+        with mock.patch('apps.reporting.saved_reports_api._casablanca_now',
+                        return_value=LUNDI):
+            reponse = client.post(url)
+            self.assertEqual(reponse.status_code, 200, reponse.data)
+            self.assertEqual(client.post(url).status_code, 409)
+        self.assertEqual(reponse.data['envois'][0]['statut'], 'envoye')
+        rapport.refresh_from_db()
+        self.assertIsNone(rapport.last_sent_at)
+        self.assertEqual(len(mail.outbox), 1)
+        # La cadence du jour part quand même.
+        self.assertEqual(self._passer(), 1)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_envoyer_maintenant_reserve_au_proprietaire_ou_admin(self):
+        autre = self._compte('resp', ['reporting_voir', 'reporting_export'],
+                             role_legacy='responsable')
+        rapport = self._rapport()
+        reponse = self._client(autre).post(
+            f'{BASE}{rapport.pk}/envoyer-maintenant/')
+        self.assertEqual(reponse.status_code, 403, reponse.data)
+
+    def test_la_liste_donne_prochain_et_dernier_envoi(self):
+        rapport = self._rapport()
+        self._passer()  # rien à envoyer
+        with frozen(LUNDI.astimezone(timezone.utc)), \
+                mock.patch('apps.reporting.saved_reports_api._casablanca_now',
+                           return_value=LUNDI):
+            donnees = self._client(self.patron).get(
+                f'{BASE}{rapport.pk}/').data
+        self.assertTrue(donnees['prochain_envoi'].startswith('2027-01-11'))
+        self.assertEqual(donnees['periode_prochaine'],
+                         {'du': date(2027, 1, 4), 'au': date(2027, 1, 10)})
+        self.assertEqual(donnees['dernier_envoi']['statut'], 'rien_a_envoyer')
+        self.assertTrue(donnees['email_configure'])
+
+    def test_rapport_croise_filtre_sur_le_mois_ecoule(self):
+        definition = RapportDefinition.objects.create(
+            company=self.company, owner=self.patron, titre='Pistes par ville',
+            dataset='crm_leads', spec={'select': ['nom', 'mois_creation']})
+        client = self._client(self.patron)
+        reponse = client.post(BASE, {
+            'name': 'Croisé', 'target_kind': 'rapport',
+            'cible_id': definition.pk, 'schedule': 'monthly',
+            'jour_du_mois': 4, 'recipients': 'compta@cabinet.ma'},
+            format='json')
+        self.assertEqual(reponse.status_code, 201, reponse.data)
+        self._piste(date(2026, 11, 10))
+        self.assertEqual(self._passer(), 0)  # rien en décembre
+        EnvoiRapport.objects.all().delete()
+        self._piste(date(2026, 12, 10))
+        self.assertEqual(self._passer(), 1)
+        self.assertIn('du 01/12/2026 au 31/12/2026', mail.outbox[0].subject)
+
+    def test_les_anciens_abonnements_sont_lus_seulement(self):
+        definition = RapportDefinition.objects.create(
+            company=self.company, owner=self.patron, titre='Ancien',
+            dataset='crm_leads', spec={})
+        RapportAbonnement.objects.create(
+            company=self.company, rapport_def=definition, cron='0 8 * * 1',
+            destinataires=['compta@cabinet.ma'])
+        client = self._client(self.patron)
+        reponse = client.get(f'{BASE}anciens/')
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertEqual(reponse.data[0]['rythme'], 'Chaque lundi à 8 h')
+        self.assertEqual(client.post(f'{BASE}anciens/').status_code, 405)

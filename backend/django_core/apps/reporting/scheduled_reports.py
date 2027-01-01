@@ -78,6 +78,19 @@ METRIQUES_BORNEES = frozenset({
     'reporting.encaisse_ht', 'reporting.ca_signe_ht'})
 
 
+MOTIF_SANS_EXPORT = ("Le destinataire peut consulter mais n'a pas le droit "
+                     'd\'exporter (reporting) : aucun fichier envoyé.')
+MOTIF_PROPRIETAIRE_SANS_EXPORT = ("La personne qui a programmé l'envoi n'a "
+                                  "plus le droit d'export : envoi suspendu.")
+MOTIF_RIEN = 'Aucune donnée à envoyer : rien envoyé.'
+#: Préfixe des lignes d'un envoi « à la demande » : hors cadence.
+MARQUE_MANUEL = 'Envoi à la demande.'
+
+
+class RapportVide(Exception):
+    """D16 — le rapport n'a aucune donnée : il ne part pas."""
+
+
 class DestinataireRefuse(Exception):
     """Ce destinataire ne doit rien recevoir ; le message est le motif écrit."""
 
@@ -219,6 +232,10 @@ def render_sales(report, acteur=None):
     acteur = acteur or getattr(report, 'owner', None)
     if acteur is not None:
         leads = borner_portee(leads, acteur, 'leads')
+    periode = getattr(report, 'periode_envoi', None)
+    if periode is not None and periode.du:  # D16 — pistes CRÉÉES sur la période
+        leads = leads.filter(date_creation__date__gte=periode.du,
+                             date_creation__date__lte=periode.au)
     rows = []
     # AANA21 / D-AANA-1 — même funnel que reports.sales_report : un lead perdu
     # ne compte dans aucune étape (jamais « signé »).
@@ -421,6 +438,10 @@ def rendre_dashboard_html(report, dashboard, lecteurs=()):
     layout['widgets'] = widgets_purges
     donnees = executer_dashboard(
         SimpleNamespace(layout=layout), report.company, acteur)
+    if getattr(report, 'periode_envoi', None) is not None and not refus and not any(
+            w.get('rows') or w.get('erreur') or w.get('valeur')
+            for w in donnees['widgets']):
+        raise RapportVide()
     blocs = []
     for widget in donnees['widgets']:
         titre = _echappe(widget.get('titre') or widget.get('id') or '')
@@ -432,6 +453,10 @@ def rendre_dashboard_html(report, dashboard, lecteurs=()):
             continue
         lignes = sans_cles_interdites(
             widget.get('rows') or [], widget.get('dataset'))
+        if not lignes and widget.get('valeur'):  # métrique sans détail
+            blocs.append('<section><h2>%s</h2><p>%s</p></section>'
+                         % (titre, _echappe(widget['valeur'])))
+            continue
         if not lignes:
             blocs.append(
                 '<section><h2>%s</h2><p class="vide">Aucune donnée sur la '
@@ -499,6 +524,8 @@ def _rendre_saved_query(report, lecteurs=()):
                        'échec (rapport %s)', requete.pk, report.pk,
                        exc_info=True)
         return None, None, None, None
+    if not lignes and getattr(report, 'periode_envoi', None) is not None:
+        raise RapportVide()
     entetes = list(lignes[0].keys()) if lignes else []
     tableau = [[ligne.get(c, '') for c in entetes] for ligne in lignes]
     entetes, tableau = _sans_colonnes_interdites(
@@ -545,7 +572,12 @@ def _motif_du_genre(report):
     if lecture_du_genre_refusee(report.target_kind, report.owner):
         return (f"Le propriétaire n'a pas le droit de lecture du module "
                 f"{MODULE_DU_GENRE[report.target_kind]} : envoi suspendu.")
-    return MOTIF_SANS_EXPORT_STOCK if _export_du_genre_refuse(report) else ''
+    if _export_du_genre_refuse(report):
+        return MOTIF_SANS_EXPORT_STOCK
+    from .envois_periodes import peut_exporter_fichier
+    if report.owner and not peut_exporter_fichier(report.owner):  # D23
+        return MOTIF_PROPRIETAIRE_SANS_EXPORT
+    return ''
 
 
 def _export_du_genre_refuse(report):
@@ -593,6 +625,9 @@ def _rendre_legacy(report, lecteurs=()):
         logger.warning('email_saved_reports: rendu %r en échec (rapport %s)',
                        report.target_kind, report.pk, exc_info=True)
         return None, None, None, None
+    if getattr(report, 'periode_envoi', None) is not None and not (
+            rows if report.target_kind == 'stock' else any(r[1] for r in rows)):
+        raise RapportVide()
     try:
         from apps.records.xlsx import workbook_bytes
         title = report.get_target_kind_display()
@@ -602,6 +637,38 @@ def _rendre_legacy(report, lecteurs=()):
         logger.warning('email_saved_reports: sérialisation xlsx en échec '
                        '(rapport %s)', report.pk, exc_info=True)
         return None, None, None, None
+
+
+def _rendre_croise(report, lecteurs=()):
+    """D16 — rapport croisé : moteur du constructeur, mêmes droits par
+    destinataire ; filtré sur la période quand son jeu porte un mois."""
+    import copy
+
+    from core import data_explorer
+
+    from .envois_periodes import definitions_visibles_q, spec_sur_periode
+    from .models import RapportDefinition
+    from .rapport_abonnements import rendre_abonnement
+
+    definitions = RapportDefinition.objects.filter(
+        company=report.company, pk=report.cible_id)
+    if report.owner is not None:
+        definitions = definitions.filter(definitions_visibles_q(report.owner))
+    definition = definitions.first()
+    if definition is None:
+        return None, None, None, None
+    try:
+        data_explorer.exiger_export_dataset(definition.dataset, report.owner)
+    except (data_explorer.DatasetNonAutorise, data_explorer.DatasetInconnu):
+        return None, None, None, None
+    periode = getattr(report, 'periode_envoi', None)
+    lue = copy.copy(definition)
+    lue.spec = spec_sur_periode(definition, periode)
+    demande = SimpleNamespace(
+        rapport_def=lue, format='xlsx', pk=report.pk, lecteur=report.owner,
+        refuser_vide=periode is not None)
+    nom, contenu, mime = rendre_abonnement(demande, lecteurs)
+    return contenu, definition.titre or report.name, nom, mime
 
 
 CAUSE_PROPRIETAIRE_INACTIF = 'Propriétaire du rapport désactivé : envoi suspendu.'  # ADRG156
@@ -631,6 +698,8 @@ def rendre_rapport(report, lecteurs=()):
         return _rendre_dashboard(report, lecteurs)
     if report.target_kind == SavedReport.TargetKind.QUERY:
         return _rendre_saved_query(report, lecteurs)
+    if report.target_kind == SavedReport.TargetKind.RAPPORT:
+        return _rendre_croise(report, lecteurs)
     return _rendre_legacy(report, lecteurs)
 
 
@@ -669,9 +738,10 @@ def _send_report_email(report, content, title, filename=None,
         from django.core.mail import EmailMessage, get_connection
 
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', '') or 'noreply@erp.local'
-        subject = f'Rapport : {report.name}'[:300]
-        body = (f'Bonjour,\n\nVeuillez trouver ci-joint le rapport « {report.name} » '
-                f'({title}).\n\nCordialement.')
+        from .envois_periodes import textes_du_message
+        subject, body = textes_du_message(
+            report.name, title, getattr(report, 'periode_envoi', None),
+            _casablanca_now())
         # AMSG80 — un backend qui lève est un ÉCHEC journalisé, jamais un « envoyé ».
         connection = get_connection(fail_silently=False)
         msg = EmailMessage(
@@ -694,6 +764,11 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
     requête). Best-effort : un journal qui échoue ne doit jamais empêcher — ni
     faire croire à — un envoi ; il est simplement logué."""
     from .models import EnvoiRapport
+    if statut == 'echec' and getattr(report, 'echecs_envoi', None) is not None:
+        report.echecs_envoi.append(erreur)
+    if getattr(report, 'envoi_manuel', False):
+        erreur = f'{MARQUE_MANUEL} {erreur}'.strip()
+    periode = getattr(report, 'periode_envoi', None)
     try:
         return EnvoiRapport.objects.create(
             company=report.company,
@@ -702,6 +777,8 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
             destinataires=', '.join(destinataires or []),
             statut=statut,
             erreur=(erreur or '')[:2000],
+            periode_du=getattr(periode, 'du', None),
+            periode_au=getattr(periode, 'au', None),
         )
     except Exception:  # pragma: no cover - défensif
         logger.warning('journaliser_envoi: écriture impossible (rapport %s)',
@@ -711,13 +788,17 @@ def journaliser_envoi(report, canal, destinataires, statut, erreur=''):
 
 def _envoyer_un_lot(report, adresses, lecteurs=()):
     """Un rendu, un message, une ligne d'historique. Vrai si le message part."""
-    erreur = ''
+    from .envois_periodes import peut_exporter_fichier
+
+    erreur, statut = '', ''
     try:
         content, title, filename, content_type = (
             rendre_rapport(report, lecteurs) if lecteurs
             else rendre_rapport(report))
         if content is None:
             erreur = MOTIF_RENDU
+        elif not all(peut_exporter_fichier(c) for c in lecteurs):  # D23
+            erreur = MOTIF_SANS_EXPORT
         else:
             # Toute la liste : l'appel historique, inchangé.
             groupe = ({} if adresses == report.recipient_list()
@@ -727,13 +808,22 @@ def _envoyer_un_lot(report, adresses, lecteurs=()):
                 erreur = MOTIF_BACKEND
     except DestinataireRefuse as exc:
         erreur = str(exc)
+    except RapportVide:
+        erreur, statut = MOTIF_RIEN, 'rien_a_envoyer'
     except Exception:  # un destinataire en échec n'arrête pas les suivants
         logger.warning('email_saved_reports: échec sur un destinataire du '
                        'rapport %s', report.pk, exc_info=True)
         erreur = MOTIF_RENDU
     journaliser_envoi(report, 'email', adresses,
-                      'echec' if erreur else 'envoye', erreur)
+                      statut or ('echec' if erreur else 'envoye'), erreur)
     return not erreur
+
+
+def _horodater(report, now):
+    """Un envoi à la demande ne décale jamais la cadence."""
+    if not getattr(report, 'envoi_manuel', False):
+        report.last_sent_at = now
+        report.save(update_fields=['last_sent_at'])
 
 
 def _envoyer_a_chacun(report, destinataires, now):
@@ -748,8 +838,7 @@ def _envoyer_a_chacun(report, destinataires, now):
     for adresses, lecteurs in lots:
         if _envoyer_un_lot(report, adresses, lecteurs) and not parti:
             parti = True
-            report.last_sent_at = now
-            report.save(update_fields=['last_sent_at'])
+            _horodater(report, now)
     for adresse in desactives:
         journaliser_envoi(report, 'email', [adresse], 'echec', MOTIF_DESACTIVE)
     return parti
@@ -805,7 +894,7 @@ def _lignes_de_l_envoi(report, now):
     return list(EnvoiRapport.objects.filter(
         company_id=report.company_id, saved_report=report,
         envoye_le__gte=_debut_de_l_envoi(report, now), envoye_le__lt=demain
-    ).values_list('canal', 'destinataires', 'envoye_le'))
+    ).exclude(erreur__startswith=MARQUE_MANUEL).values_list('canal', 'destinataires', 'envoye_le'))
 
 
 def _adresses_restantes(report, now):
@@ -865,6 +954,63 @@ def _rapport_est_du(report, now):
     return _heure_ok(report, now) and not _deja_journalise_ce_jour(report, now)
 
 
+def diffuser(report, now, adresses, manuel=False):
+    """Un envoi complet d'un rapport (cadence ou à la demande) : période,
+    causes de suspension, canal, puis UN seul avis au propriétaire en cas
+    d'échec. Vrai si un message est parti."""
+    from .envois_periodes import periode_pour, prevenir_proprietaire
+
+    report.periode_envoi = periode_pour(report, now.date())
+    report.envoi_manuel = manuel
+    report.echecs_envoi = []
+    try:
+        return _diffuser_sur_le_canal(report, now, adresses)
+    finally:
+        if report.echecs_envoi:
+            prevenir_proprietaire(report, report.echecs_envoi)
+
+
+def _diffuser_sur_le_canal(report, now, adresses):
+    canal = getattr(report, 'canal', 'email')
+    cause = (CAUSE_PROPRIETAIRE_INACTIF if _proprietaire_inactif(report)
+             else _motif_du_genre(report))
+    if cause:  # ADRG156 / ADRG158 / ADRG159 / D23 — avant tout canal
+        journaliser_envoi(report, canal, report.whatsapp_list() if canal == 'whatsapp'
+                          else report.recipient_list(), 'echec', cause)
+        return False
+    # NTDATA39 — canal WhatsApp : un LIEN tokenisé, jamais la pièce jointe, et
+    # un NO-OP TOTAL tant que le canal n'est pas armé.
+    if canal == 'whatsapp':
+        return _diffuser_par_whatsapp(report, now)
+    destinataires = report.recipient_list()
+    if not destinataires:
+        journaliser_envoi(report, 'email', destinataires, 'sans_destinataire',
+                          'Aucune adresse destinataire configurée.')
+        return False
+    if not _is_email_configured():
+        journaliser_envoi(report, 'email', destinataires, 'non_configure',
+                          "Email non configuré (aucune clé d'envoi) — "
+                          'aucun message envoyé.')
+        return False
+    # NTDATA37 — la cible peut être un dashboard (PDF), une requête ou un
+    # rapport croisé (XLSX) ; le rendu dit sous quel nom et type MIME il part.
+    return _envoyer_a_chacun(report, adresses, now)
+
+
+def _diffuser_par_whatsapp(report, now):
+    from .diffusion_views import diffuser_whatsapp
+
+    envoyes, detail = diffuser_whatsapp(report)
+    numeros = report.whatsapp_list()
+    if envoyes:
+        _horodater(report, now)
+        journaliser_envoi(report, 'whatsapp', numeros, 'envoye')
+        return True
+    journaliser_envoi(report, 'whatsapp', numeros,
+                      'non_configure' if numeros else 'sans_destinataire', detail)
+    return False
+
+
 @shared_task(name='reporting.email_saved_reports')
 def email_saved_reports():
     """Envoie par email les rapports sauvegardés dus. Renvoie le nb d'envois.
@@ -893,47 +1039,7 @@ def email_saved_reports():
             # mensuel) par-dessus la sélection grossière par cadence.
             if not _rapport_est_du(report, now):
                 continue
-            cause = (CAUSE_PROPRIETAIRE_INACTIF if _proprietaire_inactif(report)
-                     else _motif_du_genre(report))
-            if cause:  # ADRG156 / ADRG158 / ADRG159 — avant tout canal
-                canal = getattr(report, 'canal', 'email')
-                journaliser_envoi(report, canal, report.whatsapp_list() if canal == 'whatsapp'
-                                  else report.recipient_list(), 'echec', cause)
-                continue
-            # NTDATA39 — canal WhatsApp : un LIEN tokenisé, jamais la pièce
-            # jointe, et un NO-OP TOTAL tant que le canal n'est pas armé.
-            if getattr(report, 'canal', 'email') == 'whatsapp':
-                from .diffusion_views import diffuser_whatsapp
-                envoyes, detail = diffuser_whatsapp(report)
-                numeros = report.whatsapp_list()
-                if envoyes:
-                    report.last_sent_at = now
-                    report.save(update_fields=['last_sent_at'])
-                    sent += 1
-                    journaliser_envoi(report, 'whatsapp', numeros, 'envoye')
-                elif not numeros:
-                    journaliser_envoi(report, 'whatsapp', numeros,
-                                      'sans_destinataire', detail)
-                else:
-                    journaliser_envoi(report, 'whatsapp', numeros,
-                                      'non_configure', detail)
-                continue
-            destinataires = report.recipient_list()
-            if not destinataires:
-                journaliser_envoi(report, 'email', destinataires,
-                                  'sans_destinataire',
-                                  'Aucune adresse destinataire configurée.')
-                continue
-            if not _is_email_configured():
-                journaliser_envoi(report, 'email', destinataires,
-                                  'non_configure',
-                                  "Email non configuré (aucune clé d'envoi) — "
-                                  'aucun message envoyé.')
-                continue
-            # NTDATA37 — la cible peut être un dashboard (PDF) ou une requête
-            # sauvegardée (XLSX) en plus des 3 rapports figés ; le rendu dit
-            # lui-même sous quel nom et quel type MIME il part.
-            if _envoyer_a_chacun(report, _adresses_restantes(report, now), now):
+            if diffuser(report, now, _adresses_restantes(report, now)):
                 sent += 1
         except Exception:  # pragma: no cover - défensif par rapport
             logger.warning('email_saved_reports: échec sur le rapport %s',

@@ -9,7 +9,7 @@ Couvre :
   * l'API est en LECTURE seule et filtrable par rapport et par statut.
 """
 import json
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -23,6 +23,7 @@ from authentication.models import Company
 
 from .models import EnvoiRapport, SavedReport
 from .scheduled_reports import email_saved_reports
+from .tests_envois_periodes import prospects_sur
 
 User = get_user_model()
 
@@ -56,6 +57,7 @@ def _lancer():
 class JournalDiffusionTests(TestCase):
     def setUp(self):
         self.company = Company.objects.create(nom='JournalCo')
+        prospects_sur(self.company, date(2026, 6, 16), date(2026, 6, 16))
 
     def _rapport(self, **kw):
         params = dict(company=self.company, name='Ventes',
@@ -191,7 +193,8 @@ class EnvoiRapportApiTests(TestCase):
         self.ko = EnvoiRapport.objects.create(
             company=self.company, saved_report=self.rapport, canal='email',
             destinataires='a@b.com', statut='echec',
-            erreur='Backend email injoignable.')
+            erreur='Backend email injoignable.',
+            periode_du=date(2026, 6, 16), periode_au=date(2026, 6, 16))
         EnvoiRapport.objects.create(
             company=self.autre, saved_report=self.autre_rapport,
             canal='email', destinataires='x@y.com', statut='echec')
