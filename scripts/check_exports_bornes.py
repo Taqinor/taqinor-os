@@ -68,14 +68,6 @@ EXCEPTIONS: dict = {
         '2026-10-09',
         'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
         'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/rapport_builder.py::RapportDefinitionViewSet.export': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
-    'backend/django_core/apps/reporting/sav_pivot.py::sav_tickets_pivot': (
-        '2026-10-09',
-        'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '
-        'par le propriétaire reporting'),
     'backend/django_core/apps/reporting/scheduled_reports.py::_rendre_legacy': (
         '2026-10-09',
         'rapport/agrégat de reporting : borne par période NON vérifiée au build ; à borner ou justifier '

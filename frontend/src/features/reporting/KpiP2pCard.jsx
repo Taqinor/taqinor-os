@@ -43,6 +43,32 @@ function tonePourTaux(taux) {
   return 'success'
 }
 
+// Une enveloppe de budget : part consommée, puis ses quatre montants.
+function LigneBudget({ b }) {
+  const taux = toNumber(b.taux_consommation_pct)
+  return (
+    <div data-testid={`kpi-p2p-budget-${b.budget_id}`}>
+      <div className="mb-1 flex items-center justify-between text-sm">
+        <span className="font-medium">{`Budget achats · ${periodeBudget(b)}`}</span>
+        {taux !== null && (
+          <span className="num text-muted-foreground">
+            {formatPercent(taux, { decimals: 1 })} consommé
+          </span>
+        )}
+      </div>
+      {taux !== null && <Progress value={taux} tone={tonePourTaux(taux)} />}
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {MONTANTS.map(([cle, label, definition]) => (
+          <KpiCard
+            key={cle} label={label} value={mad(b[cle])}
+            periode={periodeBudget(b)} definition={definition}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function KpiP2pCard() {
   const [data, setData] = useState(null)
   const [etat, setEtat] = useState('chargement') // chargement | ok | erreur
@@ -136,30 +162,7 @@ export default function KpiP2pCard() {
               </div>
             )}
 
-            {budgets.map((b) => {
-              const taux = toNumber(b.taux_consommation_pct)
-              return (
-                <div key={b.budget_id} data-testid={`kpi-p2p-budget-${b.budget_id}`}>
-                  <div className="mb-1 flex items-center justify-between text-sm">
-                    <span className="font-medium">{`Budget achats · ${periodeBudget(b)}`}</span>
-                    {taux !== null && (
-                      <span className="num text-muted-foreground">
-                        {formatPercent(taux, { decimals: 1 })} consommé
-                      </span>
-                    )}
-                  </div>
-                  {taux !== null && <Progress value={taux} tone={tonePourTaux(taux)} />}
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                    {MONTANTS.map(([cle, label, definition]) => (
-                      <KpiCard
-                        key={cle} label={label} value={mad(b[cle])}
-                        periode={periodeBudget(b)} definition={definition}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
+            {budgets.map((b) => <LigneBudget key={b.budget_id} b={b} />)}
           </div>
         )}
       </CardContent>

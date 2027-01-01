@@ -2,13 +2,14 @@ import { useMemo } from 'react'
 import { AlertOctagon, Clock, ShieldCheck } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { Badge } from '../../ui'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { useChargementRapport } from './useChargementRapport'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { StateBlock } from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
 import { formatMAD } from '../../lib/format'
 
@@ -21,8 +22,6 @@ import { formatMAD } from '../../lib/format'
    préventif, ponctualité des visites préventives, réouvertures. Lecture seule,
    réservé responsable/admin. ========================================================================== */
 
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
 
 // Coût réservé (permission prix_achat_voir) : un 403 cache le bloc, ce n'est pas une panne.
 const chargerCoutMoyen = () => reportingApi.savTicketsCoutMoyen()
@@ -62,7 +61,7 @@ export default function SavSlaPage() {
           <StateBlock error="Impossible de charger le rapport SLA SAV." onRetry={rapport.recharger} />
         ) : (
           <>
-            <div className="flex flex-wrap gap-3">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <KpiCard icon={<ShieldCheck />} label="Total tickets" value={data.total_tickets}
                 definition="Tickets SAV créés sur la période, hors annulés." />
               <KpiCard icon={<Clock />} label="Délai moyen 1ère réponse" value={jours(data.delai_moyen_premiere_reponse_jours)}

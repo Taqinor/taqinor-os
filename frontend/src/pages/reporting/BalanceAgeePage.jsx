@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { PageHeader } from '../../ui/PageHeader'
 import { useSelector } from 'react-redux'
 import { Link, useSearchParams } from 'react-router-dom'
 import { FileText, Send, CheckCircle2 } from 'lucide-react'
@@ -97,10 +98,7 @@ export default function BalanceAgeePage() {
 
   return (
     <div className="ui-root page">
-      {/* APX32 — la marge était un style INLINE en rem codé à la main : classe
-          utilitaire (échelle d'espacement du thème) comme partout ailleurs. */}
-      <div className="page-header mb-5">
-        <h2>Balance âgée</h2>
+      <PageHeader title="Balance âgée" actions={(
         <div className="flex flex-wrap items-center gap-2">
           {!loading && rows.length > 0 && (
             <Segmented size="sm" value={segment} onChange={setSegment} options={SEGMENTS} />
@@ -110,7 +108,7 @@ export default function BalanceAgeePage() {
               raison="Droit d'export du reporting requis" />
           )}
         </div>
-      </div>
+      )} />
 
       {!loading && !loadError && situation && (
         <p className="mb-3 text-sm text-muted-foreground">
@@ -143,7 +141,7 @@ export default function BalanceAgeePage() {
                 { key: 'b0_30', header: '0–30 j', align: 'right', cell: (r) => dh(r.b0_30) },
                 { key: 'b31_60', header: '31–60 j', align: 'right', cell: (r) => dh(r.b31_60) },
                 { key: 'b61_90', header: '61–90 j', align: 'right', cell: (r) => dh(r.b61_90) },
-                { key: 'b90_plus', header: '90+ j', align: 'right', cellClassName: 'text-destructive', cell: (r) => dh(r.b90_plus) },
+                { key: 'b90_plus', header: '90+ j', align: 'right', cell: (r) => <span className={Number(r.b90_plus) > 0 ? 'text-destructive' : undefined}>{dh(r.b90_plus)}</span> },
                 { key: 'total', header: 'Total dû', align: 'right', cell: (r) => <strong>{dh(r.total)}</strong> },
                 {
                   key: 'releve',

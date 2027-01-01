@@ -1,15 +1,16 @@
 import { Link } from 'react-router-dom'
 import { Clock, HardHat, ReceiptText, RotateCcw } from 'lucide-react'
 import api from '../../api/axios'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { formatDate } from '../../lib/format'
 import { StateBlock } from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { jours, pct } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
-import { libellePeriode } from '../../features/reporting/socle/periodes'
+import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 import { useChargementRapport } from './useChargementRapport'
 
 /* ============================================================================
@@ -24,8 +25,6 @@ import { useChargementRapport } from './useChargementRapport'
    Réservé responsable/admin. AUCUN prix d'achat / marge d'achat affiché.
    ========================================================================== */
 
-const jours = (v) => (v == null ? '—' : `${v} j`)
-const pct = (v) => (v == null ? '—' : `${v} %`)
 
 // Deux appels indépendants : la panne de l'un n'efface pas l'autre.
 const chargerRapport = (params) => api.get('/reporting/reports/chantier/', { params })
@@ -65,15 +64,14 @@ export default function PilotageChantiersPage() {
               icon={<Clock />}
               label="Chantiers en retard"
               value={report?.chantiers_en_retard?.total ?? '—'}
-              periode="tout l’historique"
-              hint="à ce jour, sur la date de pose prévue"
+              periode="à ce jour, sur la date de pose prévue"
               definition="Chantiers dont la pose prévue est dépassée et qui ne sont ni installés ni annulés."
             />
             <KpiCard className="flex-1 min-w-[200px]"
               icon={<ReceiptText />}
               label="Tranches à facturer en attente"
               value={facturation.error ? '—' : aFacturer.length}
-              periode="tout l’historique"
+              periode="à ce jour"
               definition="Tranches d’échéancier dont le jalon est atteint et qui ne sont pas encore facturées."
             />
           </div>
@@ -86,7 +84,7 @@ export default function PilotageChantiersPage() {
               <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
                 <HardHat size={16} /> Durée par étape (jours, chantier signé → réceptionné)
               </h3>
-              <p className="mb-2 text-xs text-muted-foreground">Chantiers ouverts : {libellePeriode(periode).toLowerCase()}.</p>
+              <p className="mb-2 text-xs text-muted-foreground">Chantiers ouverts {periodeEnPhrase(periode)}.</p>
               <Table
                 aria-label="Durée des étapes de chantier"
                 columns={[

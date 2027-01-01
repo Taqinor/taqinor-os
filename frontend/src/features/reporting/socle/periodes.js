@@ -41,3 +41,9 @@ export function libellePeriode({ from, to }) {
   if (to) return `Jusqu'au ${formatDate(to)}`
   return 'Depuis le début'
 }
+
+// La même chose dans une phrase : « Leads créés du 01/01/2026 au 31/01/2026 ».
+export function periodeEnPhrase(periode) {
+  const libelle = libellePeriode(periode)
+  return libelle[0].toLowerCase() + libelle.slice(1)
+}

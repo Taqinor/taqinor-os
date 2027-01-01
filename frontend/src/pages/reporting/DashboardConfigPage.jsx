@@ -15,7 +15,7 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import DashboardFilterBar from '../../features/reporting/DashboardFilterBar'
 import RepartitionLangueWidget from '../../features/reporting/RepartitionLangueWidget'
 import { ChargementPage } from '../../ui/ChargementPage'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { StateBlock } from '../../components/StateBlock'
 
 /* WR8 — Gestionnaire de configuration de tableau de bord (FG96).
@@ -43,6 +43,7 @@ const CARD_LABELS = {
   integrite: "Contrôle d'intégrité",
   // WIR100 — KPI fédérés (ARC40) : tuiles agrégées des modules actifs.
   kpi_federes: 'Indicateurs des modules',
+  sante_donnees: 'Santé des données',
 }
 const ALL_CARDS = Object.keys(CARD_LABELS)
 
@@ -103,7 +104,6 @@ export default function DashboardConfigPage() {
   const [dashboardsEnEchec, setDashboardsEnEchec] = useState(false)
   // « Réessayer » relance toutes les lectures de l'écran.
   const [essai, setEssai] = useState(0)
-  const reessayer = () => setEssai((n) => n + 1)
   useEffect(() => {
     let active = true
     coreApi.dashboards.list()
@@ -115,6 +115,7 @@ export default function DashboardConfigPage() {
       .catch(() => { if (active) setDashboardsEnEchec(true) })
     return () => { active = false }
   }, [essai])
+  const reessayer = () => setEssai((n) => n + 1)
 
   const selectDashboard = (id) => {
     setSelectedDashboardId(id)
@@ -253,7 +254,7 @@ export default function DashboardConfigPage() {
       />
       {dashboards.length > 0 && (
         <Card className="mb-4">
-          <CardContent className="flex flex-col gap-3 p-4">
+          <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
             <div className="flex flex-wrap items-center gap-3">
               <span className="text-sm font-semibold">Filtres globaux d’un tableau de bord</span>
               <Select value={selectedDashboardId} onValueChange={selectDashboard}>

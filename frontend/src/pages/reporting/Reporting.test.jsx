@@ -3,13 +3,13 @@ import { render, screen, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
-import { Component as Reporting } from './Reporting'
-import reportingApi from '../api/reportingApi'
+import { Component as Reporting } from '../Reporting'
+import reportingApi from '../../api/reportingApi'
 
-vi.mock('../api/reportingApi', () => ({
+vi.mock('../../api/reportingApi', () => ({
   default: { kpiFederes: vi.fn(), getPipeline: vi.fn() },
 }))
-vi.mock('../features/reporting/KpiP2pCard', () => ({ default: () => null }))
+vi.mock('../../features/reporting/KpiP2pCard', () => ({ default: () => null }))
 
 const ligne = { count: 2, valeur: '1200' }
 reportingApi.kpiFederes.mockResolvedValue({ data: { tuiles: [] } })

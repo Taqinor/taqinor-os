@@ -1,12 +1,13 @@
 import { Gauge, RotateCcw, Timer } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { useChargementRapport } from './useChargementRapport'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { StateBlock } from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours, minutes as min } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
 
 /* ============================================================================
@@ -16,9 +17,6 @@ import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
    temps de trajet et sur site. Lecture seule, réservé responsable/admin.
    ========================================================================== */
 
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
-const min = (v) => (v == null ? '—' : `${v} min`)
 
 export default function FieldServiceReportPage() {
   const { periode, params, changer } = usePeriode()
@@ -39,7 +37,7 @@ export default function FieldServiceReportPage() {
         <StateBlock error="Impossible de charger les analytics terrain." onRetry={recharger} />
       ) : (
         <div className="flex flex-col gap-5">
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <KpiCard icon={<Gauge />} label="Interventions" value={data.total_interventions}
               definition="Interventions prévues sur la période, hors annulées." />
             <KpiCard icon={<Gauge />} label="Résolus en une visite" value={pct(data.first_time_fix?.pct_ftf)}

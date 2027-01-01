@@ -4,7 +4,7 @@ import reportingApi from '../../api/reportingApi'
 import { getApiError } from '../../lib/apiError'
 import { formatDateTime } from '../../lib/format'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import {
   Button, Card, CardContent, CardHeader, CardTitle, EmptyState, FormField,
   Input, StatusPill, Textarea,

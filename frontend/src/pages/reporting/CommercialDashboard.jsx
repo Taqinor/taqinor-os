@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PageHeader } from '../../ui/PageHeader'
 import { TrendingUp, Award, Target, Clock, AlertCircle, Download } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { formatMAD, formatNumber } from '../../lib/format'
@@ -15,13 +16,12 @@ import VoirEnTableau from '../../features/reporting/socle/VoirEnTableau'
 import { useChargementRapport } from './useChargementRapport'
 import StateBlock from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
-import { libellePeriode } from '../../features/reporting/socle/periodes'
+import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 import { rowsToCSV, exportFileName } from '../../ui/datatable/csv'
 
 // ── Utilitaires d'affichage ────────────────────────────────────────────────
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
 const mad = (v) => formatMAD(v, { decimals: 0 })
 
 // Ton de barre d'entonnoir selon le taux de conversion (tokens du kit charts).
@@ -42,7 +42,7 @@ export default function CommercialDashboard() {
   // Seuls le tableau et les gains/pertes lisent `from`/`to` au serveur ; la
   // vélocité par étape (`pipeline/velocity/`) porte sur tout l'historique.
   const { periode, params, changer } = usePeriode()
-  const dates = libellePeriode(periode)
+  const dates = periodeEnPhrase(periode)
   // parametres-requete: from, to
   const tableau = useChargementRapport(reportingApi.commercialDashboard, params)
   // parametres-requete: from, to
@@ -51,8 +51,8 @@ export default function CommercialDashboard() {
   const dash = tableau.data
   const winLoss = gains.data
   const velocity = etapes.data?.velocity || []
-  const leadsCrees = `Leads créés : ${dates}`
-  const devisAcceptes = `Devis acceptés : ${dates}`
+  const leadsCrees = `Leads créés ${dates}`
+  const devisAcceptes = `Devis acceptés ${dates}`
 
   // Données d'entonnoir prêtes pour BarArrondie (barres horizontales, ton dérivé).
   const funnelBars = useMemo(
@@ -99,9 +99,7 @@ export default function CommercialDashboard() {
   return (
     <div className="ui-root page flex flex-col gap-6">
       {/* En-tête */}
-      <div className="page-header">
-        <h2 className="font-display text-2xl font-semibold tracking-tight">Tableau commercial</h2>
-      </div>
+      <PageHeader className="mb-0" title="Tableau commercial" />
 
       <SelecteurPeriode periode={periode} onChange={changer} />
 
@@ -142,7 +140,7 @@ export default function CommercialDashboard() {
           {dash && (
             <>
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-4 text-sm uppercase tracking-wide text-muted-foreground">
                     Entonnoir de conversion
                   </CardTitle>
@@ -178,7 +176,7 @@ export default function CommercialDashboard() {
               </Card>
 
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-4 text-sm uppercase tracking-wide text-muted-foreground">
                     Temps moyen par étape (goulots d'étranglement)
                   </CardTitle>
@@ -198,7 +196,7 @@ export default function CommercialDashboard() {
               </Card>
 
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-2 text-sm uppercase tracking-wide text-muted-foreground">
                     Vélocité de vente
                   </CardTitle>
@@ -220,7 +218,7 @@ export default function CommercialDashboard() {
               {/* WIR100(a) — Vélocité par étape (FG29) : durée moyenne de séjour
                   + leads actuellement en attente (goulots réels). */}
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-1 text-sm uppercase tracking-wide text-muted-foreground">
                     Vélocité par étape
                   </CardTitle>
@@ -256,7 +254,7 @@ export default function CommercialDashboard() {
             errorText="Impossible de charger le classement." />
           {dash && (
             <Card>
-              <CardContent className="pt-4">
+              <CardContent className="pt-4 sm:pt-5">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <CardTitle className="text-sm uppercase tracking-wide text-muted-foreground">
                     Classement commerciaux
@@ -330,7 +328,7 @@ export default function CommercialDashboard() {
 
               {/* Taux par canal marketing */}
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-4 text-sm uppercase tracking-wide text-muted-foreground">
                     Taux de clôture par canal
                   </CardTitle>
@@ -352,7 +350,7 @@ export default function CommercialDashboard() {
 
               {/* Top motifs de perte */}
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-4 text-sm uppercase tracking-wide text-muted-foreground">
                     Top motifs de perte
                   </CardTitle>
@@ -379,7 +377,7 @@ export default function CommercialDashboard() {
 
               {/* Par source technique */}
               <Card>
-                <CardContent className="pt-4">
+                <CardContent className="pt-4 sm:pt-5">
                   <CardTitle className="mb-4 text-sm uppercase tracking-wide text-muted-foreground">
                     Taux par source technique
                   </CardTitle>

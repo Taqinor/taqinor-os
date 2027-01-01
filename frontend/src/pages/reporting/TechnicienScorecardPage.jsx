@@ -7,11 +7,12 @@ import {
   Card, CardContent, EmptyState, Select, SelectTrigger, SelectValue,
   SelectContent, SelectItem,
 } from '../../ui'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import { StateBlock } from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
 import { useChargementRapport } from './useChargementRapport'
 
@@ -23,8 +24,6 @@ import { useChargementRapport } from './useChargementRapport'
    lui-même). `?technicien=<id>` est REQUIS côté backend.
    ========================================================================== */
 
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
 const nombre = (v) => (v == null ? '—' : v)
 
 // Chaque définition reprend le calcul serveur (`technicien_scorecard.py`).
@@ -50,7 +49,7 @@ function Fiche({ params }) {
   }
   return (
     <Card>
-      <CardContent className="p-0">
+      <CardContent className="p-0 sm:p-0">
         <TableauLignes enveloppe="overflow-x-auto" className="w-full border-collapse text-sm" aria-label="Scorecard technicien vs moyenne équipe"
           tete={(
             <thead>

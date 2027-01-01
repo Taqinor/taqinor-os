@@ -123,7 +123,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     await screen.findByTestId('rapport-builder-creation')
 
     await user.type(screen.getByLabelText('Titre'), 'Coût par technicien')
-    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
     // Les champs proposés viennent de la liste blanche du dataset.
     await user.click(screen.getByLabelText('technicien__username'))
     await user.click(screen.getByLabelText('cout_interne'))
@@ -215,7 +215,7 @@ describe('RapportBuilderPage (PACT146)', () => {
     expect(within(ligne).getByText('Tickets SAV')).toBeInTheDocument()
     expect(within(ligne).queryByText('sav_tickets')).toBeNull()
 
-    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
     expect(screen.getByLabelText('Technicien')).toBeInTheDocument()
     expect(screen.getAllByRole('option', { name: 'Coût interne' })[0]).toHaveValue('cout_interne')
     expect(screen.queryByText('cout_interne')).toBeNull()
@@ -304,7 +304,7 @@ describe('RapportBuilderPage — édition d’une définition (WIR253)', () => {
     expect(await screen.findByRole('heading', { name: 'Modifier la définition' }))
       .toBeInTheDocument()
     expect(screen.getByLabelText('Titre')).toHaveValue('Journal des tickets')
-    expect(screen.getByLabelText('Dataset')).toHaveValue('sav_tickets')
+    expect(screen.getByLabelText('Jeu de données')).toHaveValue('sav_tickets')
 
     await user.click(screen.getByRole('button', { name: 'Modifier la définition' }))
 
@@ -345,7 +345,7 @@ describe('RapportBuilderPage — mesure formule (FE-XPLT11)', () => {
     await screen.findByTestId('rapport-builder-creation')
 
     await user.type(screen.getByLabelText('Titre'), 'Coût moyen par ticket')
-    await user.selectOptions(screen.getByLabelText('Dataset'), 'sav_tickets')
+    await user.selectOptions(screen.getByLabelText('Jeu de données'), 'sav_tickets')
     await user.selectOptions(screen.getByLabelText('Lignes'), 'technicien__username')
     await user.click(screen.getByRole('button', { name: 'Ajouter un agrégat nommé' }))
     await user.type(screen.getByLabelText("Nom de l'agrégat 1"), 'cout')

@@ -46,7 +46,7 @@ describe('CohortsPage (WR8 — cohortes de leads)', () => {
 
   it('écrit la fenêtre renvoyée par le serveur, jamais « depuis le début »', async () => {
     renderPage(<CohortsPage />)
-    expect((await screen.findAllByText(/Leads créés : Du .*2025.*2026/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/Leads créés du .*2025.*2026/)).length).toBeGreaterThan(0)
     expect(screen.queryByText('Depuis le début')).not.toBeInTheDocument()
   })
 

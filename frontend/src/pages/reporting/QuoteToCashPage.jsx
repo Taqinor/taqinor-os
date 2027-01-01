@@ -3,14 +3,15 @@ import { Banknote, Clock, Percent, TrendingUp } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
 import { formatMAD } from '../../lib/format'
 import { Card, CardContent, EmptyState } from '../../ui'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { Table } from './Table'
 import KpiCard from './KpiCard'
 import { useChargementRapport } from './useChargementRapport'
 import StateBlock from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
+import { pct, jours } from '../../features/reporting/socle/formats'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
-import { libellePeriode } from '../../features/reporting/socle/periodes'
+import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 
 /* ============================================================================
    WIR84 — Écran consommateur des trois agrégateurs Quote-to-Cash de `ventes`.
@@ -32,8 +33,6 @@ import { libellePeriode } from '../../features/reporting/socle/periodes'
    ========================================================================== */
 
 const mad = (v) => formatMAD(v, { decimals: 0 })
-const pct = (v) => (v == null ? '—' : `${v} %`)
-const jours = (v) => (v == null ? '—' : `${v} j`)
 
 // Libellés d'affichage des buckets de cash-flow (clés serveur → français).
 const BUCKET_LABELS = [
@@ -74,7 +73,7 @@ export default function QuoteToCashPage() {
   const dash = tableau.data
   const cash = prevision.data
   const analyse = facturation.data && (Array.isArray(facturation.data) ? facturation.data : [])
-  const dates = libellePeriode(fenetre)
+  const dates = periodeEnPhrase(fenetre)
   const periodeAnalyse = choisie ? dates : 'Mois en cours'
 
   const bucketRows = useMemo(() => {
@@ -103,12 +102,12 @@ export default function QuoteToCashPage() {
         errorText="Le tableau de bord Quote-to-Cash n'a pas pu être chargé." />
       {dash && (
         <>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
             <KpiCard
               icon={<Percent size={18} aria-hidden="true" />}
               label="Taux d'acceptation"
               value={pct(dash.devis?.taux_acceptation_pct)}
-              periode={`Devis envoyés : ${dates}`}
+              periode={`Devis envoyés ${dates}`}
               hint={`${dash.devis?.acceptes_periode ?? 0} / ${dash.devis?.envoyes_periode ?? 0} devis envoyés`}
               definition="Devis acceptés divisés par les devis envoyés sur la période (date d'envoi)."
             />
@@ -117,21 +116,21 @@ export default function QuoteToCashPage() {
               label="Valeur pipeline"
               value={mad(dash.devis?.valeur_pipeline)}
               base="brut, TTC"
-              periode={`Devis créés : ${dates}`}
+              periode={`Devis créés ${dates}`}
               definition="Total TTC des devis envoyés encore ouverts, créés sur la période. Non pondéré par une probabilité."
             />
             <KpiCard
               icon={<Clock size={18} aria-hidden="true" />}
               label="DSO"
               value={jours(dash.dso_jours)}
-              periode={`Factures émises : ${dates}`}
+              periode={`Factures émises ${dates}`}
               definition="Restant dû des factures de la période, divisé par leur montant facturé, fois le nombre de jours."
             />
             <KpiCard
               icon={<Clock size={18} aria-hidden="true" />}
               label="Cycle quote-to-cash"
               value={jours(dash.cycle_moyen_jours)}
-              periode={`Devis créés : ${dates}`}
+              periode={`Devis créés ${dates}`}
               definition="Moyenne des jours entre la création d'un devis signé et son dernier paiement (200 devis au plus)."
             />
             <KpiCard
@@ -139,7 +138,7 @@ export default function QuoteToCashPage() {
               label="Facturé"
               value={mad(dash.factures?.montant_facture)}
               base="brut, TTC"
-              periode={`Factures émises : ${dates}`}
+              periode={`Factures émises ${dates}`}
               definition="Factures émises, en retard ou payées (ni brouillons ni annulées). Les avoirs ne sont pas déduits."
             />
             <KpiCard
@@ -147,16 +146,16 @@ export default function QuoteToCashPage() {
               label="Encaissé"
               value={mad(dash.factures?.montant_encaisse)}
               base="TTC"
-              periode={`Paiements reçus : ${dates}`}
+              periode={`Paiements reçus ${dates}`}
               definition="Paiements non rejetés reçus sur la période, escompte compris."
             />
           </div>
 
           <Card className="mt-4">
-            <CardContent className="p-0">
+            <CardContent className="p-0 sm:p-0">
               <Table
                 aria-label="Pipeline par commercial"
-                caption={`Devis envoyés encore ouverts par commercial. Devis créés : ${dates}`}
+                caption={`Devis envoyés encore ouverts par commercial. Devis créés ${dates}`}
                 columns={[
                   { key: 'commercial', header: 'Commercial' },
                   { key: 'devis_actifs', header: 'Devis actifs', align: 'right' },
@@ -181,7 +180,7 @@ export default function QuoteToCashPage() {
         errorText="La prévision de trésorerie n'a pas pu être chargée." />
       {cash && (
         <Card className="mt-4">
-          <CardContent className="p-0">
+          <CardContent className="p-0 sm:p-0">
             <Table
               aria-label="Prévision d'encaissement"
               caption="Restant dû par échéance, à ce jour : ne suit pas la période"
@@ -211,7 +210,7 @@ export default function QuoteToCashPage() {
         errorText="L'analyse de facturation n'a pas pu être chargée (réservée aux responsables et administrateurs)." />
       {analyse && (
         <Card className="mt-4">
-          <CardContent className="p-0">
+          <CardContent className="p-0 sm:p-0">
             <Table
               aria-label="Analyse de facturation"
               caption={`Factures non annulées (brouillons compris) par mois, client et statut. ${periodeAnalyse}`}

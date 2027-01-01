@@ -4,7 +4,7 @@ import { RefreshCw, Save } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { Button, Input } from '../../ui'
 import { toast } from '../../ui/confirm'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { ChargementPage } from '../../ui/ChargementPage'
 
 /* ============================================================================

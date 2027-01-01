@@ -8,13 +8,13 @@ import { Card, CardContent, Popover, PopoverContent, PopoverTrigger } from '../.
 
 export default function KpiCard({
   icon, label, value, base, periode, hint, definition, vers, libelleVers = 'Voir la liste',
-  className = 'flex-1 min-w-[160px]',
+  className = 'min-w-0 flex-1',
 }) {
   const precision = [base, periode].filter(Boolean).join(', ')
   return (
     <Card className={className}>
-      <CardContent className="flex items-start gap-3 p-4">
-        {icon && <div className="mt-0.5 text-muted-foreground" aria-hidden="true">{icon}</div>}
+      <CardContent className="flex items-start gap-3 p-4 sm:p-4">
+        {icon && <div className="mt-0.5 hidden text-muted-foreground sm:block" aria-hidden="true">{icon}</div>}
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <div className="text-sm font-medium text-foreground">{label}</div>
@@ -30,7 +30,7 @@ export default function KpiCard({
               </Popover>
             )}
           </div>
-          <div className="num text-2xl font-semibold leading-tight text-foreground">{value}</div>
+          <div className="num whitespace-nowrap text-xl font-semibold leading-tight text-foreground sm:text-2xl">{value}</div>
           {precision && <div className="text-xs text-muted-foreground">{precision}</div>}
           {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
           {vers && (

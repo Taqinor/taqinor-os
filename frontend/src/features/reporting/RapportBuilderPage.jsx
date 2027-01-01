@@ -8,7 +8,7 @@ import { messageErreurBlob } from '../../utils/pdfBlob'
 import { Button, Input, toast } from '../../ui'
 import { useConfirmDialog } from '../../ui/confirm'
 import BoutonExport from './socle/BoutonExport'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 import { StateBlock } from '../../components/StateBlock'
 import { Table } from '../../pages/reporting/Table'
 
@@ -289,7 +289,7 @@ export default function RapportBuilderPage() {
     },
     {
       key: 'dataset',
-      header: 'Dataset',
+      header: 'Données',
       cell: (d) => datasets.find((j) => j.name === d.dataset)?.label || d.dataset,
     },
     {
@@ -342,7 +342,7 @@ export default function RapportBuilderPage() {
       {erreur && <p className="text-sm text-destructive" role="alert">{erreur}</p>}
 
       <section data-testid="rapport-builder-definitions">
-        <h4>Définitions enregistrées</h4>
+        <h3 className="mb-2 text-base font-semibold">Définitions enregistrées</h3>
         <Table
           aria-label="Définitions enregistrées"
           columns={colonnesDefinitions}
@@ -352,9 +352,9 @@ export default function RapportBuilderPage() {
         />
       </section>
 
-      <section data-testid="rapport-builder-creation">
-        <h4>{editionId ? 'Modifier la définition' : 'Nouvelle définition'}</h4>
-        <form onSubmit={enregistrer} className="space-y-3">
+      <section className="mt-6" data-testid="rapport-builder-creation">
+        <h3 className="mb-2 text-base font-semibold">{editionId ? 'Modifier la définition' : 'Nouvelle définition'}</h3>
+        <form onSubmit={enregistrer} className="max-w-3xl space-y-3 [&_label]:text-sm [&_label]:font-medium [&_legend]:px-1 [&_legend]:text-sm [&_legend]:font-semibold">
           <label htmlFor="rapport-titre">Titre</label>
           <Input
             id="rapport-titre"
@@ -363,7 +363,7 @@ export default function RapportBuilderPage() {
             required
           />
 
-          <label htmlFor="rapport-dataset">Dataset</label>
+          <label htmlFor="rapport-dataset">Jeu de données</label>
           <select
             className={LISTE}
             id="rapport-dataset"
@@ -374,7 +374,7 @@ export default function RapportBuilderPage() {
             })}
             required
           >
-            <option value="">Choisir un dataset…</option>
+            <option value="">Choisir un jeu de données…</option>
             {datasets.map((d) => (
               <option key={d.name} value={d.name}>{d.label || d.name}</option>
             ))}
@@ -384,7 +384,7 @@ export default function RapportBuilderPage() {
             <fieldset className={GROUPE}>
               <legend>Champs à extraire</legend>
               {champsDuDataset.length === 0 ? (
-                <p>Ce dataset n’expose aucun champ interrogeable.</p>
+                <p>Ce jeu de données n’a aucun champ à extraire.</p>
               ) : champsDuDataset.map((champ) => (
                 <label key={champ} htmlFor={`champ-${champ}`} className="mr-3 inline-flex items-center gap-1 text-sm">
                   <input
@@ -517,7 +517,7 @@ export default function RapportBuilderPage() {
               >
                 Ajouter un agrégat nommé
               </Button>
-              <label htmlFor="pivot-formule">Formule (mesure calculée)</label>
+              <label htmlFor="pivot-formule" className="mt-3 block">Formule (mesure calculée)</label>
               <Input
                 id="pivot-formule"
                 value={form.pivotFormule}
@@ -552,7 +552,7 @@ export default function RapportBuilderPage() {
 
       {resultat && (
         <section data-testid="rapport-builder-resultat">
-          <h4>Résultat — {resultat.definition.titre}</h4>
+          <h3 className="mb-2 text-base font-semibold">Résultat — {resultat.definition.titre}</h3>
           {pivot ? (
             <div data-testid="rapport-builder-croise">
               <Table

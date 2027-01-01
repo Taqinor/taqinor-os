@@ -1629,7 +1629,7 @@
 - frontend/src/api/recordsApi.js :: getTags -> /api/django/records/tags  [TagSerializer]
     champs: couleur, created_at, id, nom
 - frontend/src/api/reportingApi.js :: createClasseur -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: createKpiAlerte -> /api/django/reporting/kpi-alertes  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}
@@ -1644,7 +1644,7 @@
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, sales, service, stock}
 - frontend/src/api/reportingApi.js :: deleteClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: deleteDashboardConfig -> /api/django/reporting/dashboard-config/<>  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: deleteKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
@@ -1661,9 +1661,9 @@
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, sales, service, stock}
 - frontend/src/api/reportingApi.js :: getClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: listClasseurs -> /api/django/reporting/classeurs  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: listDashboardConfigs -> /api/django/reporting/dashboard-config  [DashboardConfigSerializer]
     champs: cards, created_at, id, menu_tier, updated_at, user
 - frontend/src/api/reportingApi.js :: listEnvoisRapports -> /api/django/reporting/envois-rapports  [EnvoiRapportSerializer]
@@ -1684,7 +1684,7 @@
     schedule ∈ {daily, monthly, none, weekly}
     target_kind ∈ {dashboard, query, sales, service, stock}
 - frontend/src/api/reportingApi.js :: updateClasseur -> /api/django/reporting/classeurs/<>  [ClasseurSerializer]
-    champs: cellules, created_at, id, liens, partage, titre, updated_at
+    champs: cellules, created_at, id, liens, modifiable, partage, supprimable, titre, updated_at
 - frontend/src/api/reportingApi.js :: updateKpiAlerte -> /api/django/reporting/kpi-alertes/<>  [KpiAlerteSerializer]
     champs: actif, created_at, deja_notifie, derniere_evaluation_le, derniere_valeur, destinataire_role, destinataires_utilisateurs, id, kpi, kpi_label, metric_cle, metric_definition, mode_detection, mode_detection_label, nom, operateur, operateur_label, seuil, source, updated_at
     kpi ∈ {couverture_i18n_pct, documents_non_fr_pct, encours_echu_total, jours_depuis_dernier_drill_reussi, quota_le_plus_charge_pct, uptime_moyen_12_mois, valeur_stock_totale}

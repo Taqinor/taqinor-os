@@ -52,14 +52,14 @@ describe('CommercialDashboard (VX29)', () => {
   it('VX148 — entonnoir vide rend ChartEmpty (pas un EmptyState nu)', async () => {
     monter()
     expect(await screen.findByText("Aucune donnée d'entonnoir")).toBeInTheDocument()
-    expect(screen.getByText('Aucun lead à placer dans le pipeline. Leads créés : Depuis le début')).toBeInTheDocument()
+    expect(screen.getByText('Aucun lead à placer dans le pipeline. Leads créés depuis le début')).toBeInTheDocument()
   })
 
   it('rend un EmptyState avec title + description quand le classement est vide (bug corrigé)', async () => {
     monter()
     fireEvent.click(await screen.findByText('Classement'))
     expect(await screen.findByText('Aucun devis signé')).toBeInTheDocument()
-    expect(screen.getByText('Aucun devis signé. Devis acceptés : Depuis le début')).toBeInTheDocument()
+    expect(screen.getByText('Aucun devis signé. Devis acceptés depuis le début')).toBeInTheDocument()
   })
 
   it('désactive le bouton Exporter quand le classement est vide', async () => {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { PageHeader } from '../../ui/PageHeader'
 import { Users } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import { DataTable, EmptyState, Segmented } from '../../ui'
@@ -8,7 +9,7 @@ import VoirEnTableau from '../../features/reporting/socle/VoirEnTableau'
 import StateBlock from '../../components/StateBlock'
 import { usePeriode } from '../../features/reporting/socle/usePeriode'
 import SelecteurPeriode from '../../features/reporting/socle/SelecteurPeriode'
-import { libellePeriode } from '../../features/reporting/socle/periodes'
+import { periodeEnPhrase } from '../../features/reporting/socle/periodes'
 import { useChargementRapport } from './useChargementRapport'
 
 /* WR8 — Cohortes / saisonnalité (FG98). Leads groupés par mois d'acquisition :
@@ -31,7 +32,7 @@ export default function CohortsPage() {
   // Sans période choisie, le serveur prend douze mois glissants : on écrit les
   // dates qu'il RENVOIE, jamais « depuis le début ».
   const fenetre = data?.from && data?.to ? { from: data.from, to: data.to } : periode
-  const leadsCrees = `Leads créés : ${libellePeriode(fenetre)}`
+  const leadsCrees = `Leads créés ${periodeEnPhrase(fenetre)}`
 
   const cohorts = useMemo(() => data?.cohorts ?? [], [data])
 
@@ -66,12 +67,8 @@ export default function CohortsPage() {
 
   return (
     <div className="page">
-      <div className="page-header">
-        <h1 className="page-title">Cohortes de leads</h1>
-        <div className="page-subtitle">
-          Taux de signature et délai moyen par mois d’acquisition.
-        </div>
-      </div>
+      <PageHeader headingAs="h1" title="Cohortes de leads"
+        subtitle="Taux de signature et délai moyen par mois d’acquisition." />
 
       <SelecteurPeriode periode={fenetre} onChange={changer} />
       <p className="mb-4 text-sm text-muted-foreground">

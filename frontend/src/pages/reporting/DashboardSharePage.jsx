@@ -9,7 +9,7 @@ import {
 import { toast } from '../../ui/confirm'
 import { ChargementPage } from '../../ui/ChargementPage'
 import { TableauNu } from '../../ui/TableauDefilant'
-import PageHeader from '../../components/layout/PageHeader'
+import { PageHeader } from '../../ui/PageHeader'
 
 /* ============================================================================
    XPLT10 — Partage de dashboard : lien public tokenisé (créer/révoquer).
@@ -293,7 +293,7 @@ export default function DashboardSharePage() {
             </label>
             <select
               id="interne-dashboard"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.dashboard}
               onChange={(e) => setFormInterne({ ...formInterne, dashboard: e.target.value })}
             >
@@ -310,7 +310,7 @@ export default function DashboardSharePage() {
             </label>
             <select
               id="interne-cible"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.cible}
               onChange={(e) => setFormInterne({
                 ...formInterne, cible: e.target.value, utilisateur: '', role: '',
@@ -328,7 +328,7 @@ export default function DashboardSharePage() {
               </label>
               <select
                 id="interne-utilisateur"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm"
                 value={formInterne.utilisateur}
                 onChange={(e) => setFormInterne({ ...formInterne, utilisateur: e.target.value })}
               >
@@ -345,7 +345,7 @@ export default function DashboardSharePage() {
               </label>
               <select
                 id="interne-role"
-                className="h-9 rounded-md border bg-background px-2 text-sm"
+                className="h-9 rounded-md border border-border bg-background px-2 text-sm"
                 value={formInterne.role}
                 onChange={(e) => setFormInterne({ ...formInterne, role: e.target.value })}
               >
@@ -363,7 +363,7 @@ export default function DashboardSharePage() {
             </label>
             <select
               id="interne-niveau"
-              className="h-9 rounded-md border bg-background px-2 text-sm"
+              className="h-9 rounded-md border border-border bg-background px-2 text-sm"
               value={formInterne.niveau}
               onChange={(e) => setFormInterne({ ...formInterne, niveau: e.target.value })}
             >

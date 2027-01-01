@@ -82,7 +82,7 @@ describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () 
     expect(screen.getByText('50 %')).toBeInTheDocument()
     // AANA57 — le hint lit les deux effectifs SERVIS du taux (acceptes_periode / envoyes_periode).
     expect(screen.getByText('4 / 8 devis envoyés')).toBeInTheDocument()
-    expect(screen.getByText('21.5 j')).toBeInTheDocument()
+    expect(screen.getByText('21,5 j')).toBeInTheDocument()
 
     // FG47 — buckets d'encaissement.
     expect(screen.getByText('En retard')).toBeInTheDocument()
