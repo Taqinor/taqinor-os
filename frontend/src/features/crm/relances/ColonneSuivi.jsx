@@ -275,7 +275,7 @@ export default function DispositionSuivi({
   const racine = useRef(null)
   const [aide, setAide] = useState(false)
   const [clavier, choisirClavier] = useChoixClavier()
-  useClavierFile({ racine, actif: clavier, onPasser: () => idSuivie !== null && liaison.passer(idSuivie), onAide: () => setAide(true) })
+  useClavierFile({ racine, actif: clavier, onPasser: () => idSuivie !== null && liaison.passer(idSuivie), onPanneau: (code) => appels.get(idSuivie)?.(code), onAide: () => setAide(true) })
 
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>

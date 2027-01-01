@@ -1,4 +1,5 @@
 /* L5S-179 — la file au clavier (maquette) : flèches ou J et K parcourent, Entrée ouvre, P passe, « ? » montre l'aide.
+   A, I et R ouvrent le panneau d'un geste de la ligne marquée, sans rien envoyer ni composer.
    Échap ferme un panneau de la ligne (`LigneSuivi`), puis la fiche à côté. Muet dans un champ et sous une fenêtre ;
    aucune touche seule ne clôt une étape, ne classe ni n'arrête : ces gestes n'ont pas de touche. */
 import { useContext, useEffect, useRef, useState } from 'react'
@@ -12,6 +13,9 @@ export const TOUCHES_FILE = [
   { touches: ['↓', 'J'], effet: 'Ligne suivante' },
   { touches: ['↑', 'K'], effet: 'Ligne précédente' },
   { touches: ['Entrée'], effet: 'Ouvrir la ligne, ou la refermer' },
+  { touches: ['A'], effet: 'Ouvrir l’appel' },
+  { touches: ['I'], effet: 'Ouvrir « Il a répondu »' },
+  { touches: ['R'], effet: 'Ouvrir « Reporter »' },
   { touches: ['P'], effet: 'Passer à la ligne suivante, sans rien noter' },
   { touches: ['Échap'], effet: 'Fermer le panneau ou la fiche ouverte à côté' },
   { touches: ['Ctrl Z'], effet: 'Annuler le dernier geste' },
@@ -19,6 +23,7 @@ export const TOUCHES_FILE = [
 ]
 
 const ACTIONS = { ArrowDown: 'suivante', j: 'suivante', ArrowUp: 'precedente', k: 'precedente', p: 'passer', Enter: 'ouvrir' }
+const PANNEAUX = { a: 'appeler', i: 'repondu', r: 'reporter' }
 // Ce qui lit déjà les flèches : un choix, des onglets, un menu, un texte qui défile, la fiche à côté.
 const AUTRES = '[role="radiogroup"], [role="tablist"], [role="menu"], [role="listbox"], .cs-appel__zone, .cs-fiche'
 
@@ -39,10 +44,10 @@ function parcourir(cadre, depuis, sens) {
   phraseDe(lignes[Math.min(Math.max(rang + sens, 0), lignes.length - 1)])?.focus()
 }
 
-/** `racine` : la disposition ; `onPasser` passe la ligne marquée ; `onAide` ouvre l'aide, même clavier éteint. */
-export function useClavierFile({ racine, actif, onPasser, onAide }) {
+/** `racine` : la disposition ; `onPasser` passe la ligne marquée ; `onPanneau` ouvre le panneau d'un de ses gestes ; `onAide` ouvre l'aide, même clavier éteint. */
+export function useClavierFile({ racine, actif, onPasser, onPanneau, onAide }) {
   const rappels = useRef({})
-  useEffect(() => { rappels.current = { onPasser, onAide } })
+  useEffect(() => { rappels.current = { onPasser, onPanneau, onAide } })
   useEffect(() => {
     let avant = { touche: '', instant: 0 }
     const surTouche = (e) => {
@@ -64,9 +69,10 @@ export function useClavierFile({ racine, actif, onPasser, onAide }) {
         if (croix && !e.target.closest?.('.cs-fiche')) faire(() => croix.click())
         return
       }
-      const action = actif && !e.shiftKey ? ACTIONS[e.key] : null
+      const action = actif && !e.shiftKey ? ACTIONS[e.key] ?? PANNEAUX[e.key] : null
       if (!action || e.target.closest?.(AUTRES)) return
-      if (action === 'ouvrir') {
+      if (PANNEAUX[e.key]) faire(() => rappels.current.onPanneau(action))
+      else if (action === 'ouvrir') {
         // Sur un bouton ou un lien, Entrée l'active déjà.
         if (e.target === document.body) faire(() => phraseDe(cadre.querySelector('[data-marquee]'))?.click())
       } else if (action === 'passer') faire(rappels.current.onPasser)

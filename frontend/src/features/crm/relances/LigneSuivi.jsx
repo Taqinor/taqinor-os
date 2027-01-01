@@ -352,9 +352,12 @@ export default function LigneSuivi(props) {
   const tientDore = useSyncExternalStore(disposition?.suivreDore ?? sansAbonnement, () => disposition?.tientDore(etape.id) ?? true)
   // L5S-286 — avec son appel, la ligne confie à « Prochaine action » ses gestes d'après le premier (ceux
   // de ses colonnes) : mêmes gestionnaires que les boutons de la ligne, aucun envoi ajouté.
-  useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
-    if (ouvert) setSuite([offre.appeler.libelle])
-    else faire('appeler')
+  // L5S-179 — les touches A, I et R passent par la même demande : un panneau s'ouvre, seulement si l'étape offre ce geste.
+  useEffect(() => (actif ? disposition?.inscrire(etape.id, (code) => {
+    if (code && (busyId === etape.id || !offre[code] || (code === 'appeler' && ligne[0] !== code))) return
+    if (code && code !== 'appeler') faire(code, true)
+    else if (ouvert) setSuite([offre.appeler.libelle])
+    else faire('appeler', Boolean(code))
   }, appelEnCours ? actionsAppel.map((a) => ({ ...a, onClick: () => agirAppel(a.code) })) : ligne.slice(1).filter(Boolean).map((code) => ({
     code, libelle: offre[code].libelle, suite: !offre[code].panneau && offre[code].directe && offre[code].suite, onClick: () => faire(code),
   })), appelEnCours) : undefined))

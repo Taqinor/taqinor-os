@@ -56,6 +56,7 @@ vi.mock('../../features/crm/workspace/LeadWorkspace', () => ({
 
 import crmApi from '../../api/crmApi'
 import RelancesDuJourWidget from './RelancesDuJourWidget'
+import { TOUCHES_FILE } from '../../features/crm/relances/clavierFile'
 import suiviApi from '../../features/crm/relances/suiviApi'
 import { STAGE_LABELS } from '../../features/crm/stages'
 
@@ -1381,6 +1382,7 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
   })
 
   it('L5S-179 dans un champ, avec « g » ou sous une fenêtre, aucune lettre n’agit ; aucune touche seule n’écrit', async () => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: {} })
     await ouvrirAuClavier()
     const avant = ecritures()
     const champ = document.body.appendChild(document.createElement('textarea'))
@@ -1395,6 +1397,43 @@ describe('L5S-179/180 — la file sans souris, une annonce par geste', () => {
     touche('?')
     fireEvent.keyDown(await screen.findByTestId('aide-clavier'), { key: 'j' })
     expect(marquee()).toBe('Client Un')
+  })
+
+  it.each([['a', '[data-dessous]'], ['i', '.cs-ligne__hors'], ['r', '[data-dessous]']])('L5S-179 la touche « %s » ouvre le panneau de la ligne marquée, sans rien envoyer, composer ni masquer', async (key, panneau) => {
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: {} })
+    await ouvrirAuClavier()
+    const [avant, file] = [ecritures(), nomsDeLaFile()]
+    touche('j')
+    touche(key)
+    await waitFor(() => expect(ligneDe('Client Deux').querySelector(panneau)).not.toBeNull())
+    expect(document.querySelectorAll('.cs-ligne :is(.cs-ligne__hors, [data-dessous])')).toHaveLength(1)
+    const textes = { a: 'Script d’appel', i: 'Qu’a-t-il répondu ?', r: 'Reporter au' }
+    expect(ligneDe('Client Deux').querySelector(panneau)).toHaveTextContent(textes[key])
+    expect(ecritures()).toBe(avant)
+    expect(nomsDeLaFile()).toEqual(file)
+    // Listée dans l'aide ; muette dans un champ, et une fois les touches éteintes.
+    expect(TOUCHES_FILE.flatMap((t) => t.touches)).toContain(key.toUpperCase())
+    cleanup()
+    await ouvrirAuClavier()
+    const champ = document.body.appendChild(document.createElement('input'))
+    fireEvent.keyDown(champ, { key })
+    champ.remove()
+    expect(document.querySelector(panneau)).toBeNull()
+    touche('?')
+    fireEvent.click(within(await screen.findByTestId('aide-clavier')).getByRole('checkbox', { name: 'Utiliser ces touches dans la file' }))
+    fireEvent.keyDown(screen.getByTestId('aide-clavier'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('aide-clavier')).toBeNull())
+    touche(key)
+    expect(document.querySelector(panneau)).toBeNull()
+  })
+
+  it('L5S-179 A n’ouvre un appel que sur une étape d’appel', async () => {
+    mockMatchMedia((q) => q.includes('min-width'))
+    serveurVivant([{ ...MESSAGE, id: 790, lead_nom: 'Client Message' }])
+    monterDisposee()
+    await attendreListe()
+    touche('a')
+    expect(document.querySelector('[data-dessous]')).toBeNull()
   })
 
   it('L5S-179 « ? » montre l’aide ; on y éteint les touches, et le choix est gardé', async () => {
