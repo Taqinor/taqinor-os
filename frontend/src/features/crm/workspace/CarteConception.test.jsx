@@ -104,6 +104,16 @@ describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
     expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
   })
 
+  it('N2 : l’option acceptée par le client porte « retenue », quoi que dise la conception', async () => {
+    const deux = clone(CONCEPTION)
+    deux.option_retenue = 'avec'
+    ventesApi.getConceptionLead.mockResolvedValue({ data: deux })
+    rendre({ optionAcceptee: 'sans' })
+    await screen.findByTestId('carte-conception')
+    expect(screen.getByTestId('carte-conception-retenue-sans')).toHaveTextContent('retenue')
+    expect(screen.queryByTestId('carte-conception-retenue-avec')).toBeNull()
+  })
+
   it('MAJEUR1 — option avec batterie non livrable : jamais « retenue », ni économies ni retour, la raison du devis', async () => {
     const corps = clone(CONCEPTION)
     corps.option_retenue = 'avec'
