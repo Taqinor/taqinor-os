@@ -107,7 +107,7 @@ const LexiquePage = lazy(() => import('../pages/aide/LexiquePage'))
 // depuis les notifications « annonce publiée » et « relance de lecture », dont
 // le lien porte désormais `/annonces?annonce=<pk>`.
 const AnnoncesPage = lazy(() => import('../features/notifications/AnnoncesPage'))
-const MonCompte = lazy(() => import('../pages/compte/MonCompte'))
+const MonCompte = lazy(() => import('../pages/parametres/MonCompte'))
 // NTPRT8 — shell + écrans du PORTAIL CLIENT authentifié (hors shell ERP).
 const PortalClientLayout = lazy(() => import('../features/portail/client/PortalClientLayout'))
 const PortailClientAccueil = lazy(() => import('../features/portail/client/PortailClientAccueil'))

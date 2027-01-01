@@ -6,7 +6,7 @@ l'adresse et le corps qui la changent vraiment. Deux tests s'en servent :
 
 * TP-16 (``tests_apar5_…``) : sans ``parametres_modifier`` le geste répond 403
   et rien ne bouge ; avec le droit il passe ;
-* TP-07 (``tests_tp07_journal_reglages``) : le geste laisse une trace.
+* TP-07 (``tests_journal_reglages``) : le geste laisse une trace.
 
 Une route nouvelle sans geste est NOMMÉE dans l'échec des deux tests. Ce module
 ne contient aucun test."""

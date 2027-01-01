@@ -29,6 +29,40 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, searchSlo
     boutonRef.current?.scrollIntoView?.({ block: 'start' })
   }
 
+  const liste = (
+    <div className="flex flex-col gap-4">
+      {groups.map(group => (
+        <div key={group.key}>
+          <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            {group.label}
+          </h3>
+          <ul className="flex flex-col gap-0.5">
+            {group.tabs.map(t => {
+              const active = t.key === activeTab
+              return (
+                <li key={t.key}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(t.key)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex w-full items-center rounded-md px-3 py-1.5 max-md:min-h-11 text-left text-sm transition-colors',
+                      active
+                        ? 'bg-accent font-medium text-foreground'
+                        : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+                    )}
+                  >
+                    {t.label}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+
   return (
     <nav aria-label="Sections des paramètres" className="pe-settings-sidebar w-full shrink-0 md:w-64"
       onKeyDown={e => { if (e.key === 'Escape') refermer() }}
@@ -50,38 +84,8 @@ export default function SettingsSidebar({ groups, activeTab, onSelect, searchSlo
         className={cn('max-md:mt-3', !ouvert && 'max-md:hidden')}
         onClick={e => { if (e.target.closest('li button, [data-resultat-reglage]')) refermer() }}
       >
-      {searchSlot ? <div className="mb-3">{searchSlot}</div> : null}
-      <div className="flex flex-col gap-4">
-        {groups.map(group => (
-          <div key={group.key}>
-            <h3 className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {group.label}
-            </h3>
-            <ul className="flex flex-col gap-0.5">
-              {group.tabs.map(t => {
-                const active = t.key === activeTab
-                return (
-                  <li key={t.key}>
-                    <button
-                      type="button"
-                      onClick={() => onSelect(t.key)}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex w-full items-center rounded-md px-3 py-1.5 max-md:min-h-11 text-left text-sm transition-colors',
-                        active
-                          ? 'bg-accent font-medium text-foreground'
-                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-                      )}
-                    >
-                      {t.label}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
-      </div>
+        {searchSlot && <div className="mb-3">{searchSlot}</div>}
+        {liste}
       </div>
     </nav>
   )

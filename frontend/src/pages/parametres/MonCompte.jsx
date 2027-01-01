@@ -6,7 +6,7 @@ import { useSelector } from 'react-redux'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowLeft, ChevronRight } from 'lucide-react'
 import { Button } from '../../ui'
-import { MotDePasse, DoubleAuthentification, SessionsActives } from '../parametres/SecuriteCompteSection'
+import { MotDePasse, DoubleAuthentification, SessionsActives } from './SecuriteCompteSection'
 
 export default function MonCompte() {
   const navigate = useNavigate()

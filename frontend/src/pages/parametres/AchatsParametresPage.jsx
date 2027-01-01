@@ -46,8 +46,8 @@ export default function AchatsParametresPage() {
   } = useFormulaireReglages(emptyForm)
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
-  const recaler = useBrouillonGarde(form)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
+  const recaler = useBrouillonGarde(form)
 
   useEffect(() => {
     let active = true

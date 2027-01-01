@@ -1,7 +1,7 @@
 """TP-07 — chaque écriture de réglage laisse une trace au journal.
 
 Les routes sont celles des VRAIS ``urls.py`` (Paramètres + niveaux de relance).
-Chacune est jouée pour de bon (catalogue ``tests_outils_reglages``) et doit
+Chacune est jouée pour de bon (catalogue ``gestes_reglages_tests``) et doit
 ajouter au journal une ligne au nom de l'utilisateur, avec un avant différent
 de l'après. Une route ajoutée demain sans geste, ou sans trace, est NOMMÉE
 dans l'échec. Les exceptions sont ci-dessous, chacune avec sa raison."""
@@ -26,7 +26,7 @@ from apps.parametres.serializers_tariff import TariffSettingsSerializer
 from apps.parametres.tests_apar5_parametres_modifier_ecritures import (
     _routes_ecriture,
 )
-from apps.parametres.tests_outils_reglages import (
+from apps.parametres.gestes_reglages_tests import (
     jouer, sans_stockage_de_fichiers,
 )
 from apps.roles.models import Role
@@ -91,7 +91,7 @@ class JournalDesReglagesTests(TestCase):
                 r = jouer(self.api, base, self.company, methode, route)
                 if r is None:
                     fautes.append(f'{nom} : aucun geste au catalogue '
-                                  '(tests_outils_reglages.py)')
+                                  '(gestes_reglages_tests.py)')
                 elif not 200 <= r.status_code < 300:
                     fautes.append(f'{nom} → {r.status_code} '
                                   f'{getattr(r, "data", "")}')

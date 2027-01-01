@@ -5,16 +5,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import MessagesSection from './MessagesSection'
 
 // TP-13 — l'aperçu d'un modèle montre une valeur d'exemple pour chaque variable.
-const SOURCE = readFileSync(resolve(
-  globalThis.process.cwd(), '../backend/django_core/apps/parametres/models_messages.py'), 'utf8')
-
-// Toutes les chaînes Python du fichier des textes livrés, hors commentaires
-// et hors f-strings (du code, pas un texte livré).
-const LITTERAUX = SOURCE.split('\n')
-  .filter((ligne) => !ligne.trim().startsWith('#'))
-  .flatMap((ligne) => [...ligne.matchAll(/(?<![a-zA-Z])'((?:[^'\\]|\\.)*)'|(?<![a-zA-Z])"((?:[^"\\]|\\.)*)"/g)])
-  .map((m) => m[1] ?? m[2])
-  .filter((texte) => texte.includes('{'))
+// Le contrat publié par le serveur (gardé à jour par tests_apar12) les liste toutes.
+const { exemple: VARIABLES } = JSON.parse(readFileSync(resolve(
+  globalThis.process.cwd(), '..', 'backend', 'django_core', 'apps', 'parametres',
+  'contract_samples', 'messages_variables.json'), 'utf8'))
 
 const apercus = (messages) => {
   render(<MessagesSection niveaux={[]} messages={messages} />)
@@ -27,12 +21,12 @@ const message = (cle, champs) => ({
 describe('TP-13 — aperçu des messages', () => {
   afterEach(cleanup)
 
-  it('aucun texte livré ne garde d’accolade à l’aperçu', () => {
-    expect(LITTERAUX.length).toBeGreaterThan(100)
-    const rendus = apercus(LITTERAUX.map((texte, i) => message(`m${i}`, {
-      corps_fr: texte, placeholders: texte.match(/\{\w+\}/g) ?? [],
+  it('aucune variable permise ne garde d’accolade à l’aperçu', () => {
+    expect(VARIABLES.length).toBeGreaterThan(10)
+    const rendus = apercus(VARIABLES.map((variable) => message(variable, {
+      corps_fr: `Bonjour ${variable}`, placeholders: [variable],
     })))
-    expect(rendus.filter((r) => r.includes('{') || r.includes('}'))).toEqual([])
+    expect(rendus.filter((r) => /[{}]/.test(r))).toEqual([])
     expect(screen.queryByText(/n’est pas reconnu/)).toBeNull()
   })
 

@@ -27,7 +27,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.parametres import urls as parametres_urls
 from apps.parametres.models_messages import MessageTemplate
-from apps.parametres.tests_outils_reglages import (
+from apps.parametres.gestes_reglages_tests import (
     jouer, sans_stockage_de_fichiers,
 )
 from apps.roles.models import Role
@@ -217,7 +217,7 @@ class DroitRetireGestesReelsTests(TestCase):
                 r = jouer(_Api(), BASE, self.company, methode, route)
                 if r is None:
                     fautes.append(f'{nom} : aucun geste au catalogue '
-                                  '(tests_outils_reglages.py)')
+                                  '(gestes_reglages_tests.py)')
                 elif r.status_code != 403:
                     fautes.append(f'{nom} → {r.status_code}')
                 elif self._etat() != etats[0]:
