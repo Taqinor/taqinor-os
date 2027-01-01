@@ -55,6 +55,7 @@ function ChoixPersonne({ donnees, onChange }) {
 
 export default function MesChiffresPage() {
   const reglages = useReglages()
+  // parametres-requete: du, au, comparer, commercial (bâtis par useReglages)
   const { data, loading, error, recharger } = useChargementRapport(reportingApi.mesChiffres, reglages.params)
   const liens = useLiens()
   const [volet, setVolet] = useState(null)

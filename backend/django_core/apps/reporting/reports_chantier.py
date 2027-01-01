@@ -431,7 +431,7 @@ def _segment_serializer(name='PilotageChantiersSegment'):
         OpenApiParameter('to', DATE_OU_VIDE, required=False),
         OpenApiParameter('fenetre_jours', OpenApiTypes.STR, required=False),
     ],
-responses=inline_serializer(
+    responses=inline_serializer(
     name='PilotageChantiersReport',
     fields={
         'cycle_time': inline_serializer(

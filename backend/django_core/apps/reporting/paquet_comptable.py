@@ -28,6 +28,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
+from apps.records.storage import export_row_threshold, should_async_export
 from apps.records.xlsx import neutralize_cell
 from apps.roles.permissions import DroitDeLaGrille
 from apps.ventes.domain.instantanes_facture import acheteur_de_la_facture
@@ -42,7 +43,7 @@ from .chiffres_periode import ANNEE_MAX, ANNEE_MIN, Lecture, nom_client, texte
 from .export_fichier import _classeur
 from .gardes_lecture import lecture_source
 from .query_params import valeur_unique
-from .schemas_chiffres import montant
+from .schemas_chiffres import ERREURS, montant
 from .services import portee_du_role
 
 ZERO = Decimal('0')
@@ -69,6 +70,11 @@ class MoisVide(APIException):
     default_detail = ('Rien ce mois : aucune facture émise ni paiement reçu, '
                       'il n’y a pas de paquet à préparer.')
     default_code = 'mois_vide'
+
+
+class MoisTropVolumineux(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = 'mois_trop_volumineux'
 
 
 # ── Mois demandé ────────────────────────────────────────────────────────────
@@ -167,6 +173,11 @@ def _journal_et_tva(company, debut, fin, mois):
     « Résumé TVA » reprise dans son propre fichier."""
     from openpyxl import Workbook, load_workbook
 
+    factures = _factures(company, debut, fin).count()
+    if should_async_export(factures):  # même plafond que les autres exports
+        raise MoisTropVolumineux(
+            f'Mois trop volumineux ({factures} factures, plafond '
+            f'{export_row_threshold()}) : exportez le journal des ventes.')
     octets, _nom = build_export_xlsx_bytes(
         company.pk, 'journal', debut, fin + timedelta(days=1))
     classeur = load_workbook(io.BytesIO(octets))
@@ -448,7 +459,7 @@ def _demande(request):
 
 
 @extend_schema(parameters=[PARAM_MOIS], responses={
-    200: APERCU, 400: OpenApiTypes.OBJECT, 403: OpenApiTypes.OBJECT})
+    200: APERCU, **ERREURS})
 @api_view(['GET'])
 @permission_classes(DROITS)
 def paquet_comptable(request):
@@ -458,8 +469,7 @@ def paquet_comptable(request):
 
 
 @extend_schema(parameters=[PARAM_MOIS], responses={
-    (200, 'application/zip'): OpenApiTypes.BINARY, 400: OpenApiTypes.OBJECT,
-    403: OpenApiTypes.OBJECT, 409: OpenApiTypes.OBJECT})
+    (200, 'application/zip'): OpenApiTypes.BINARY, **ERREURS})
 @api_view(['GET'])
 @permission_classes(DROITS)
 def paquet_comptable_fichier(request):

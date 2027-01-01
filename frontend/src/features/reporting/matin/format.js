@@ -44,7 +44,9 @@ export const premierDuMois = (periode) => Boolean(periode)
   && periode.du === periode.au && periode.du.endsWith('-01')
 
 export function ajouterJours(iso, n) {
-  return new Date(utc(iso) + n * 86400000).toISOString().slice(0, 10)
+  const d = new Date(utc(iso) + n * 86400000)
+  const deux = (x) => String(x).padStart(2, '0')
+  return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`
 }
 export const ecartJours = (de, a) => Math.round((utc(a) - utc(de)) / 86400000)
 

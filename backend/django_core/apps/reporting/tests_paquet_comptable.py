@@ -198,6 +198,13 @@ class PaquetTests(PaquetBase):
         self.assertEqual(self.piece(corps, 'factures_pdf')['lignes'], 0)
         self.assertTrue(all(r['conforme'] for r in corps['rapprochements']))
 
+    def test_mois_au_dela_du_plafond_refuse(self):
+        for jour in (3, 4):
+            self.facture(emise=date(2026, 12, jour))
+        with mock.patch('apps.records.storage.export_row_threshold', return_value=1):
+            self.assertIn('trop volumineux', str(self.apercu(attendu=409)))
+            self.archive(attendu=409)
+
     def test_mois_vide_pas_de_zip(self):
         self.assertTrue(self.apercu()['vide'])
         refus = self.archive(attendu=409)
