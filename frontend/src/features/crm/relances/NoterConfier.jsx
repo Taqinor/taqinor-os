@@ -3,7 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { Button, Label, Textarea } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import { toastSuccess } from '../../../lib/toast'
-import { RAISONS_CLASSER } from './libellesSuivi'
+import { RAISONS_CLASSER, nomPersonne } from './libellesSuivi'
 import { PARCOURS } from './parcours'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { refusEtape } from '../raisonsFroid'
@@ -16,7 +16,6 @@ import { COLD_STAGE, STAGE_LABELS } from '../stages'
    toucher la raison classe, aucun envoi sans elle. « Perdu » s'atteint par « Il a répondu », jamais par « Classer ». Un refus du serveur se lit sous le champ, le panneau reste ouvert. */
 
 /** Le nom à afficher d'un collègue : celui que sert la route, sinon son prénom. */
-const nomCollegue = (u) => u.nom || u.first_name || u.username
 
 function phraseDuRefus(err, champ) {
   const donnees = err?.response?.data
@@ -41,7 +40,7 @@ const MODES = {
   confier: {
     champ: 'owner', question: 'À qui confier cette fiche ?', bouton: 'Confier la fiche', vide: 'Choisir un collègue',
     suite: 'La fiche passe à ce collègue, avec ses étapes ouvertes.',
-    choix: () => crmApi.getAssignableUsers().then((r) => liste(r.data).map((u) => ({ valeur: String(u.id), nom: nomCollegue(u) }))),
+    choix: () => crmApi.getAssignableUsers().then((r) => liste(r.data).map((u) => ({ valeur: String(u.id), nom: nomPersonne(u) }))),
     panne: 'Liste des collègues indisponible pour le moment.',
     envoyer: (lead, valeur) => crmApi.updateLead(lead, { owner: Number(valeur) }),
     fait: (nom) => `Fiche confiée à ${nom}.`,

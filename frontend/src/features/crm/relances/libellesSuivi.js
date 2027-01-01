@@ -1,4 +1,9 @@
 /* Les libellés du suivi commercial, écrits une seule fois. */
+import { formatPersonName } from '../../../lib/format'
+
+/** L5S-184 — un collègue tel qu'on l'affiche (`assignable-users`) : ses prénom et nom, sinon le `nom` servi ;
+ *  l'identifiant de connexion seulement si rien d'autre n'est servi. */
+export const nomPersonne = (u) => formatPersonName(u?.first_name, u?.last_name) || u?.nom || u?.username || ''
 
 /** Le canal d'une touche (`etape.canal`), tel qu'il s'affiche. */
 export const CANAL_LABELS = {

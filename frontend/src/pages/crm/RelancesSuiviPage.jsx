@@ -36,6 +36,7 @@ import Piece from '../../features/crm/relances/coque/Piece'
 import DispositionSuivi, { EquipeSuivi } from '../../features/crm/relances/ColonneSuivi'
 import { CompteFile, FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useEstTelephone from '../../hooks/useEstTelephone'
+import { nomPersonne } from '../../features/crm/relances/libellesSuivi'
 import MenuAfficher from '../../features/crm/relances/MenuAfficher'
 
 /* ============================================================================
@@ -293,7 +294,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   const deDelegation = /^\d+$/.test(String(owner)) && String(owner) !== String(currentUserId)
     ? Number(owner) : null
   const deNomDelegation = deDelegation
-    ? (users.find((u) => String(u.id) === String(deDelegation))?.username ?? '')
+    ? nomPersonne(users.find((u) => String(u.id) === String(deDelegation)))
     : ''
   // La fenêtre SERVEUR de l'onglet courant : celle qui est demandée, et celle
   // que `resume` compte (lue aussi par `fusionnerLignes`).
@@ -629,7 +630,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
             <SelectItem value="moi">Moi</SelectItem>
             <SelectItem value="tous">Toute l&apos;équipe</SelectItem>
             {users.map((u) => (
-              <SelectItem key={u.id} value={String(u.id)}>{u.username}</SelectItem>
+              <SelectItem key={u.id} value={String(u.id)}>{nomPersonne(u)}</SelectItem>
             ))}
           </SelectContent>
         </Select>

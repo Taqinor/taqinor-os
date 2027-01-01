@@ -10,6 +10,7 @@ import useDroitMetier from '../../sav/useDroitMetier'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import { toastSuccess } from '../../../lib/toast'
 import { nommerRefus } from './refusGeste'
+import { nomPersonne } from './libellesSuivi'
 
 /* ============================================================================
    « Déléguer mes dossiers » (fondateur, 17/11/2026) — confier d'un geste les
@@ -26,7 +27,6 @@ import { nommerRefus } from './refusGeste'
 const plurielDossier = (n) => `${n} dossier${n > 1 ? 's' : ''}`
 const plurielEtape = (n) => `${n} étape${n > 1 ? 's' : ''} ouverte${n > 1 ? 's' : ''}`
 /** Le nom d'un collègue, comme le serveur le donne dans l'aperçu (`vers_nom`). */
-const nomCollegue = (u) => u.first_name || u.username
 
 /** La phrase de l'aperçu. */
 function phraseApercu(apercu) {
@@ -120,7 +120,7 @@ export function DelegationDialog({ open, onOpenChange, de = null, deNom = '', on
           >
             <option value="">Choisir…</option>
             {users.filter((u) => String(u.id) !== String(exclureId)).map((u) => (
-              <option key={u.id} value={String(u.id)}>{nomCollegue(u)}</option>
+              <option key={u.id} value={String(u.id)}>{nomPersonne(u)}</option>
             ))}
           </select>
           {(errors.vers || errors.de) && (
