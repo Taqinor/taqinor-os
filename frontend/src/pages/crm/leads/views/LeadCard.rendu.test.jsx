@@ -22,7 +22,7 @@ const fiche = (over = {}) => ({
 })
 const rappels = () => ({
   onOpen: vi.fn(), onPlanifierRelance: vi.fn(), onAutoQuote: vi.fn(),
-  onMarkPerdu: vi.fn(), onArchive: vi.fn(),
+  onMarkPerdu: vi.fn(),
 })
 const monter = (lead, props = {}) => render(<LeadCard lead={lead} users={[]} {...props} />)
 async function ouvrirMenu(user) {
@@ -36,6 +36,14 @@ describe('LeadCard — identité et ouverture', () => {
     monter(fiche())
     expect(screen.getByText('Golf Hotel')).toBeInTheDocument()
     expect(zone('value')).toHaveTextContent('Société Inventée')
+  })
+
+  it.each([
+    ['nom seul', { prenom: '' }, 'Golf'],
+    ['prénom seul', { nom: null }, 'Hotel'],
+  ])('%s : le nom écrit seul, sans espace de trop', (_cas, champs, attendu) => {
+    monter(fiche(champs))
+    expect(screen.getByRole('link').textContent).toBe(attendu)
   })
 
   it('sans nom : la société tient lieu de nom, une seule fois', () => {
@@ -108,7 +116,7 @@ describe('LeadCard — menu de la carte', () => {
     const user = userEvent.setup()
     monter(fiche(pret), rappels())
     expect(libelles(await ouvrirMenu(user))).toEqual([
-      'Ouvrir', 'Planifier une relance', 'Devis auto', '✗ Marquer perdu', 'Archiver',
+      'Ouvrir', 'Planifier une relance', 'Devis auto', '✗ Marquer perdu',
     ])
   })
 
@@ -116,7 +124,6 @@ describe('LeadCard — menu de la carte', () => {
     ['Ouvrir', 'onOpen'],
     ['Planifier une relance', 'onPlanifierRelance'],
     ['Devis auto', 'onAutoQuote'],
-    ['Archiver', 'onArchive'],
   ])('« %s » appelle son rappel avec la fiche', async (libelle, rappel) => {
     const user = userEvent.setup()
     const r = rappels()

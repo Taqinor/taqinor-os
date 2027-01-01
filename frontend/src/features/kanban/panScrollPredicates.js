@@ -10,7 +10,7 @@
 // `.kb-drag-wrap` (KanbanView.jsx, DraggableCard) — les ignorer ici élimine
 // tout conflit par construction, sans avoir besoin de `stopPropagation`
 // nulle part. Les contrôles interactifs de la colonne (chevron de repli LB10,
-// sélecteur d'étape StageMover, cases à cocher…) sont ignorés de la même
+// menu de la carte, cases à cocher…) sont ignorés de la même
 // façon.
 export const PAN_IGNORE_SELECTOR =
   '.kb-card, .kb-drag-wrap, .kb-col-body, button, a, select, input, [role="button"]'

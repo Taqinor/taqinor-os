@@ -1,9 +1,10 @@
 import { Button } from '../../../ui'
 import { STAGE_LABELS } from '../../../features/crm/stages'
+import { nomLead } from './nomLeadModale'
 
 const NOMMES = 3
 const direLead = (l) => [
-  [l.nom, l.prenom].filter(Boolean).join(' '),
+  nomLead(l),
   ` (${[
     STAGE_LABELS[l.stage] ?? l.stage,
     l.owner_nom ? `responsable : ${l.owner_nom}` : 'sans responsable',

@@ -10,7 +10,7 @@
 //
 // Le rejet est le signal HONNÊTE : useOptimisticSave/InlineEdit font leur
 // rollback normal (l'affichage revient à l'étape réelle) — le SEUL cas
-// spécial vit dans l'`onError` de StageMover (KanbanView.jsx), qui avale la
+// spécial vit chez l'appelant (`onError`), qui avale la
 // sentinelle sans toaster (les vraies erreurs réseau toastent toujours).
 export const SIGNE_INTERCEPT = Symbol('SIGNE_INTERCEPT')
 

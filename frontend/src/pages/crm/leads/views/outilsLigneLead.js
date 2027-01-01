@@ -12,7 +12,7 @@ import {
 // ORDRE FONDATEUR 2026-08-01 — les options ARRIÈRE ne sont plus grisées :
 // reculer est légitime, sous confirmation (voir `onSave` de la cellule Stade).
 // Reste grisée la seule option qui ne veut rien dire : l'étape COURANTE.
-// L'invariant du bug #8 tient toujours — les trois surfaces (drag, StageMover,
+// L'invariant du bug #8 tient toujours — les surfaces (drag,
 // liste) composent les deux mêmes prédicats de stages.js, aucune ne redérive
 // un rang de funnel localement.
 export const stageOptionsFor = (currentStage) => PIPELINE_STAGES.map((s) => ({
@@ -26,4 +26,4 @@ export const PRIORITE_OPTIONS = [
   { value: 'haute', label: PRIORITE_LABELS.haute },
 ]
 
-export const fullName = (l) => `${l.nom ?? ''} ${l.prenom ?? ''}`.trim()
+export { nomLead as fullName } from '../nomLeadModale'
