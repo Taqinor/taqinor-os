@@ -1651,6 +1651,9 @@ describe('RelancesSuiviPage — l’en-tête de la file dit les populations', ()
     mount()
     activerOnglet('7 derniers jours')
     await waitFor(() => expect(entete()).toHaveTextContent('à faire'))
+    // L'onglet relit la file : le titre du précédent reste un instant à l'écran.
+    await waitFor(() => expect(crmApi.getRelanceEtapesSuivi.mock.calls.length).toBeGreaterThan(1))
+    await act(async () => {})
   }
 
   it('nomme chaque statut affiché, et la somme est le compte de la pastille « Tout »', async () => {

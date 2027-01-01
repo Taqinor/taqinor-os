@@ -156,7 +156,7 @@ export default function ListeFroideCard({ onPris } = {}) {
             </div>
           )}
           <Button
-            size="sm" onClick={prendre} disabled={!peutPrendre || nombre === null || busy}
+            size="sm" variant="outline" onClick={prendre} disabled={!peutPrendre || nombre === null || busy}
             aria-describedby={erreur || motif ? 'liste-froide-motif' : undefined}
           >
             {nombre !== null ? `Prendre ${pluriel(nombre, 'dossier')}` : 'Prendre des dossiers'}

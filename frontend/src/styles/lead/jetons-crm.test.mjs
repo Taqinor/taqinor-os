@@ -165,3 +165,96 @@ test('sombre : mes initiales se lisent dans le rond plein', () => {
   const r = contraste(couleur(env, rond.get('color')), couleur(env, rond.get('background')))
   assert.ok(r >= 4.5, `initiales : ${r.toFixed(2)}`)
 })
+
+// ── L5S-181/182/213 : la feuille du suivi, en clair et en sombre ──
+// Chaque couleur de texte de 46-suivi.css est écrite ici avec les fonds qui la portent. Une règle qui emploie
+// une couleur absente, ou un couple texte et fond absent, rend l'essai rouge.
+const SUIVI = sansCommentaires(lire('46-suivi.css'))
+const ENCRE_OR = 'var(--encre-or, var(--nuit))'
+const ALERTE_NUIT = 'var(--panneau-alerte, var(--retard-fort-fond))'
+const PAPIERS = ['--fond', '--surface', '--surface-2', '--surface-3']
+const COUPLES = {
+  'var(--texte-1)': [...PAPIERS, '--wa-fond'],
+  'var(--texte-2)': PAPIERS,
+  'var(--texte-3)': ['--surface'],
+  'var(--nuit-texte)': ['--nuit', '--panneau-nuit'],
+  'var(--nuit-detail)': ['--nuit', '--panneau-nuit'],
+  'var(--ok-texte)': ['--surface', '--fond', '--ok-fond'],
+  'var(--regler)': ['--surface', '--fond', '--surface-3'],
+  'var(--surveiller-texte)': ['--surface', '--fond', '--surface-3'],
+  'var(--retard-texte)': ['--surface', '--surface-3', '--retard-fond'],
+  'var(--retard-fort-texte)': ['--surface-3', '--retard-fort-fond'],
+  'var(--lien)': ['--surface', '--fond', '--surface-3'],
+  'var(--fond)': ['--regler'],
+  'var(--or)': ['--panneau-nuit'],
+  'var(--wa-nuit)': ['--panneau-nuit'],
+  [ALERTE_NUIT]: ['--panneau-nuit'],
+  [ENCRE_OR]: ['--or', '--or-haut'],
+}
+// Un pictogramme, pas du texte : 3 pour 1.
+const PICTOS = { 'var(--wa)': ['--surface', '--wa-fond'] }
+
+function environnementSuivi(sombre) {
+  const env = new Map()
+  const poser = (css, garde) => {
+    for (const b of blocs(css)) if (garde(b.selecteur)) for (const [n, v] of variables(b.declarations)) env.set(n, v)
+  }
+  poser(TOKENS, (s) => s === ':root')
+  if (sombre) poser(TOKENS, (s) => s === '.dark')
+  poser(CODE, (s) => s === '.crm-jetons')
+  if (sombre) poser(SUIVI, (s) => s.startsWith(':root.dark') && s.includes('.cs-coque'))
+  return env
+}
+const THEMES = [['clair', environnementSuivi(false)], ['sombre', environnementSuivi(true)]]
+const lireCouleur = (env, expression) => {
+  const repli = /^var\((--[\w-]+), (.+)\)$/.exec(expression)
+  return couleur(env, repli ? (env.has(repli[1]) ? `var(${repli[1]})` : repli[2]) : expression)
+}
+const rapport = (env, texte, fond) => contraste(lireCouleur(env, texte), lireCouleur(env, `var(${fond})`))
+
+for (const [theme, env] of THEMES) {
+  test(`suivi, ${theme} : chaque texte à 4,5 pour 1 sur ses fonds, chaque pictogramme à 3`, () => {
+    const rates = [[COUPLES, 4.5], [PICTOS, 3]].flatMap(([table, seuil]) => Object.entries(table).flatMap(([texte, fonds]) => fonds
+      .map((fond) => [fond, rapport(env, texte, fond)])
+      .filter(([, r]) => r < seuil)
+      .map(([fond, r]) => `${texte} sur ${fond} : ${r.toFixed(2)}`)))
+    assert.deepEqual(rates, [])
+  })
+
+  test(`suivi, ${theme} : papier, pièce et ligne marquée se distinguent ; l'or n'est pas le rouge`, () => {
+    const marches = ['--fond', '--surface', '--surface-3'].map((n) => lireCouleur(env, `var(${n})`))
+    for (const [a, b] of [[0, 1], [1, 2]]) {
+      assert.ok(Math.max(...marches[a].map((v, i) => Math.abs(v - marches[b][i]))) >= 4, `${theme} : marches ${a} et ${b}`)
+    }
+    const [or, rouge] = ['--or', '--regler'].map((n) => lireCouleur(env, `var(${n})`))
+    assert.ok(or[1] - rouge[1] >= 60, `vert de l'or ${or[1]}, du rouge ${rouge[1]}`)
+  })
+}
+
+test('suivi : aucune couleur ni aucun couple de la feuille n\'échappe à la table', () => {
+  const connus = { ...COUPLES, ...PICTOS }
+  const absents = []
+  for (const { selecteur, declarations } of blocs(SUIVI)) {
+    const d = new Map(variables(declarations))
+    const texte = d.get('color')
+    if (!texte || texte === 'inherit') continue
+    const fond = /^var\((--[\w-]+)\)/.exec(d.get('background') ?? d.get('background-color') ?? '')?.[1]
+    if (!connus[texte]) absents.push(`${selecteur} : ${texte}`)
+    else if (fond && fond !== '--panneau-lumiere' && !connus[texte].includes(fond)) absents.push(`${selecteur} : ${texte} sur ${fond}`)
+  }
+  assert.deepEqual(absents, [])
+})
+
+test('suivi : le texte 3 sur la surface 2 serait refusé', () => {
+  assert.ok(rapport(THEMES[0][1], 'var(--texte-3)', '--surface-2') < 4.5)
+})
+
+test('suivi : le cadre du clavier se voit partout, l\'or compris', () => {
+  const cadres = [...SUIVI.matchAll(/outline(?:-color)?:\s*(?:2px solid )?(var\([^;]+\))/g)].map((m) => m[1])
+  assert.ok(cadres.length > 5)
+  const fonds = { 'var(--texte-1)': PAPIERS, 'var(--nuit-texte)': ['--panneau-nuit'] }
+  const rates = THEMES.flatMap(([theme, env]) => cadres.flatMap((c) => (fonds[c] ?? [])
+    .filter((f) => rapport(env, c, f) < 3).map((f) => `${theme} : ${c} sur ${f}`)))
+  assert.deepEqual(rates, [])
+  assert.deepEqual(cadres.filter((c) => !fonds[c]), [])
+})

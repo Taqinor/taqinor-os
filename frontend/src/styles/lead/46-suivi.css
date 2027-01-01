@@ -213,7 +213,7 @@ button.cs-jauge { cursor: pointer; }
   white-space: nowrap;
   cursor: pointer;
 }
-@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } }
+@media (hover: hover) { .cs-filtre:hover { background: var(--surface-3); } .cs-filtre:hover .cs-filtre__compte { color: var(--texte-2); } }
 .cs-filtre:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-filtre__compte { color: var(--texte-3); }
 .cs-filtre[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
@@ -504,6 +504,8 @@ span.cs-action__forme::before { content: none; }
 .cs-controle__chiffres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .cs-controle__nombre { display: block; font-family: var(--police-titre); font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--texte-1); }
 .cs-controle__nom { display: block; font-size: var(--t-13); color: var(--texte-2); }
+/* L5S-181 — l'or va à l'action suivante, à rien d'autre : un lien du suivi est bleu. */
+.cs-coque a.text-primary-text { color: var(--lien); }
 .cs-carte__lien--suite { margin-left: 0; }
 /* L5S-161 — le contrôle en page entière : une tête (retards, puis deux nombres), une grille de deux colonnes. */
 .cs-pile { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--marge); min-width: 0; }
@@ -743,7 +745,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-reponse__alerte { color: var(--retard-texte); font-weight: 600; }
 .cs-reponse:disabled { opacity: 0.6; }
 @media (hover: hover) { .cs-reponse:not(:disabled):hover { background: var(--surface-3); } }
-.cs-reponse:focus-visible { outline: 2px solid var(--nuit); outline-offset: 2px; }
+.cs-reponse:focus-visible { outline: 2px solid var(--texte-1); outline-offset: 2px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
