@@ -153,6 +153,31 @@ class TestActiveSessions(TestCase):
             {('Chrome sur Windows', True), ('Safari sur iPhone', False)})
         self.assertEqual(len(rep.data), 2)
 
+    def test_deconnecter_les_autres_d_un_geste(self):
+        """Un groupe, puis tout le reste ; jamais l'appareil courant, ni les
+        séances d'un collègue."""
+        route = '/api/django/auth/mes-appareils/deconnecter/'
+        self._login()
+        collegue = User.objects.create_user(
+            username='carla', password='x', company=self.company)
+        siennes = [UserSession.objects.create(
+            user=self.user, company=self.company, jti=f'vieille-{i}')
+            for i in range(3)]
+        autre = UserSession.objects.create(
+            user=collegue, company=self.company, jti='autre')
+        rep = self.api.post(
+            route, {'ids': [siennes[0].pk, autre.pk]}, format='json')
+        self.assertEqual((rep.status_code, rep.data), (200, {'deconnectes': 1}))
+        rep = self.api.post(route, {}, format='json')
+        self.assertEqual(rep.data, {'deconnectes': 2})
+        autre.refresh_from_db()
+        self.assertFalse(autre.revoked)
+        rep = self.api.get('/api/django/auth/mes-appareils/')
+        self.assertEqual([s['is_current'] for s in rep.data], [True])
+        del self.api.cookies['refresh_token']  # courant inconnu : on refuse
+        self.assertEqual(
+            self.api.post(route, {}, format='json').status_code, 409)
+
     def test_ses_seances_restent_siennes_apres_un_changement_de_societe(self):
         """Passé à une autre société, on voit et on ferme encore tout."""
         self._login()

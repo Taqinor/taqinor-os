@@ -2,7 +2,7 @@ from django.urls import path, include
 from drf_spectacular.utils import extend_schema_view
 from rest_framework.routers import DefaultRouter
 from .corps_requetes import SCHEMA_LOGOUT, exiger_corps
-from .appareils import MesAppareilsView
+from .appareils import DeconnecterLesAutresView, MesAppareilsView
 from .views import (
     RegisterView,
     RegisterCompanyView,
@@ -77,6 +77,8 @@ urlpatterns = [
     # D-PP-18 — « Mes appareils » : les séances ouvertes, en clair.
     path('auth/mes-appareils/', MesAppareilsView.as_view(),
          name='auth_mes_appareils'),
+    path('auth/mes-appareils/deconnecter/', DeconnecterLesAutresView.as_view(),
+         name='auth_mes_appareils_deconnecter'),
     path('auth/sessions/', SessionListView.as_view(), name='auth_sessions'),
     path('auth/sessions/<int:pk>/revoke/', SessionRevokeView.as_view(),
          name='auth_session_revoke'),
