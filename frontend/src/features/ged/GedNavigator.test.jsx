@@ -153,6 +153,17 @@ describe('GedNavigator — écriture (U14)', () => {
     await waitFor(() => expect(gedApi.createCabinet).toHaveBeenCalledWith({ nom: 'Administratif' }))
   })
 
+  it('DT-09 — armoire rangée par l’ERP : aucun geste de dossier, le reste ne change pas', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Documents clients', dossiers_modifiables: false }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 9, nom: 'Fassi', parent: null, path: '/9/' }]))
+    renderGed()
+    await userEvent.click(await screen.findByRole('button', { name: 'Fassi' }))
+    expect(await screen.findByRole('button', { name: /^Téléverser$/ })).toBeInTheDocument()
+    for (const geste of ['Dossier', 'Créer un dossier', 'Renommer', 'Déplacer']) {
+      expect(screen.queryByRole('button', { name: geste })).not.toBeInTheDocument()
+    }
+  })
+
   it('crée un dossier dans le cabinet courant', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([]))

@@ -347,6 +347,8 @@ export default function GedNavigator() {
   const [ocrActif, setOcrActif] = useState(false)
 
   const hasCabinet = cabinetId != null
+  // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
+  const peutRanger = peutGerer && cabinets.find((c) => c.id === cabinetId)?.dossiers_modifiables !== false
 
   return (
     <div className="page">
@@ -416,7 +418,7 @@ export default function GedNavigator() {
               <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {total} dossier{total > 1 ? 's' : ''}
               </span>
-              {peutGerer && <Button size="sm" variant="ghost" className="ml-auto"
+              {peutRanger && <Button size="sm" variant="ghost" className="ml-auto"
                 onClick={() => setFolderDlg({ mode: 'create' })}
                 disabled={!hasCabinet}>
                 <FolderPlus className="size-4" aria-hidden="true" /> Dossier
@@ -428,7 +430,7 @@ export default function GedNavigator() {
                 <p className="text-sm text-muted-foreground">
                   Aucun dossier dans cette armoire.
                 </p>
-                {peutGerer && <Button size="sm" variant="secondary" className="mt-2"
+                {peutRanger && <Button size="sm" variant="secondary" className="mt-2"
                   onClick={() => setFolderDlg({ mode: 'create' })}>
                   <FolderPlus className="size-4" aria-hidden="true" /> Créer un dossier
                 </Button>}
@@ -483,14 +485,14 @@ export default function GedNavigator() {
                     </span>
                   )}
                   {peutGerer && <div className="ml-auto flex items-center gap-1">
-                    <Button size="sm" variant="ghost"
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'rename', folder: selected })}>
                       <Pencil className="size-4" aria-hidden="true" /> Renommer
-                    </Button>
-                    <Button size="sm" variant="ghost"
+                    </Button>}
+                    {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'move', folder: selected })}>
                       <MoveRight className="size-4" aria-hidden="true" /> Déplacer
-                    </Button>
+                    </Button>}
                     {/* WIR70 — lien de dépôt public tokenisé pour ce dossier. */}
                     <Button size="sm" variant="ghost" onClick={createDepotLink}>
                       <Link2 className="size-4" aria-hidden="true" /> Lien de dépôt

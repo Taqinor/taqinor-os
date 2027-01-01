@@ -47,6 +47,7 @@ from apps.records.openapi import (
 from apps.records.serializers import CibleIntrouvable, resolve_target
 
 from . import openapi as oa, pieces_comptables, selectors, services
+from .armoires import DroitsArmoireMixin, DroitsDossierMixin
 from .garde_ecriture import (
     ACTIONS_ECRITURE_ASEC59, LienEcritureMixin, PartageEcritureMixin, PlanificationEcritureMixin)
 from .corps_requete import (
@@ -217,7 +218,7 @@ def _refus_sous_arbre_non_vide(folder_ids):
         status=status.HTTP_409_CONFLICT)
 
 
-class CabinetViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class CabinetViewSet(DroitsArmoireMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Cabinets (armoires racines) d'une société."""
     queryset = Cabinet.objects.all()
     serializer_class = CabinetSerializer
@@ -243,7 +244,7 @@ class CabinetViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
 
 
 @extend_schema_view(list=extend_schema(parameters=oa.Q_FOLDERS))
-class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
+class FolderViewSet(DroitsDossierMixin, CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
     """Dossiers arborescents (chemin matérialisé). Filtrable par cabinet et
     parent ; expose le sous-arbre via l'action `descendants`."""
     queryset = Folder.objects.select_related('cabinet', 'parent').all()
@@ -282,10 +283,6 @@ class FolderViewSet(CorpsObjetMixin, TenantMixin, viewsets.ModelViewSet):
             qs = qs.filter(parent_id=parent)
         # ADOC5 — l'arbre ne montre que les dossiers lisibles (ACL GED19).
         return selectors.folders_visibles(qs, self.request.user)
-
-    def perform_create(self, serializer):
-        # company posée côté serveur (jamais du corps).
-        serializer.save(company=self.request.user.company)
 
     def destroy(self, request, *args, **kwargs):
         """ADOC2 — refuse (409) un dossier dont le sous-arbre contient un
