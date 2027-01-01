@@ -234,8 +234,8 @@ test('au bureau, « Tout montrer » ne grandit pas le pied', () => {
   assert.equal(valeur('.lp-pied .lp-masquees button', 'height', o), pied)
 })
 
-test('L5F-186 — la recherche a un contour qui se voit (jeton --contour-champ, 3 pour 1)', () => {
-  assert.match(valeur('.lp-page .lp-bandeau-recherche input', 'border', { medias: ['(min-width: 769px)'] }), /var\(--contour-champ\)/)
+test('L5F-186 — la recherche a un contour qui se voit (3 pour 1 sur son propre fond)', () => {
+  assert.match(valeur('.lp-page .lp-bandeau-recherche input', 'border', { medias: ['(min-width: 769px)'] }), /var\(--texte-3\)/)
 })
 
 test('L5F-187 — au téléphone aussi, « Nouveau lead » est bleu nuit, jamais or', () => {
@@ -262,4 +262,32 @@ test('pastille « N devis » : en sombre, le texte du thème, pas la nuit de mar
   const sombre = TOUTES.find((r) => r.selecteurs.includes('.dark .lead-devis-badge:not(.is-zero)'))
   assert.ok(sombre, 'règle sombre présente')
   assert.match(sombre.corps, /color: var\(--foreground\)/)
+})
+
+/* L5F-169 / L5F-251 — à 1366, « Casablanca » et « Sans responsable » se lisent
+   en entier (77 et 72 px de colonne), sans élargir le tableau. */
+test('liste à 1366 : la ville et « Sans responsable » ne sont pas coupés', () => {
+  const medias = ['(max-width: 1600px)']
+  const cellule = '.lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.lv-texte'
+  assert.equal(valeur(cellule, 'padding-right', { medias }), '0')
+  assert.equal(valeur(cellule, 'font-size', { medias }), 'var(--t-13)')
+  assert.equal(valeur('.lv-table.lv-avec-actions td .sg-resp-aucun', 'white-space', { medias }), 'normal')
+})
+
+/* L5F-186 — ces boutons réécrivent leur ombre : sans contour, leur halo de
+   focus disparaissait ; ailleurs, le contour or ne faisait que 1,92 pour 1. */
+test('L5F-186 — au clavier, chaque contrôle de la page Leads montre son contour', () => {
+  for (const cible of [
+    'a, button, [role="button"], [tabindex]):not(.focus-ring):focus-visible',
+    '.lp-bandeau, .lp-vues, .lp-pied) button.focus-ring:focus-visible',
+  ]) {
+    const i = CSS.lastIndexOf(`.lp-page.crm-jetons :is(${cible}`)
+    assert.ok(i > -1, cible)
+    assert.match(CSS.slice(i, CSS.indexOf('}', CSS.indexOf('{', i))), /outline/)
+  }
+  assert.match(CSS, /button\.focus-ring:focus-visible \{\s*outline: 2px solid var\(--ring\);/)
+})
+
+test('L5F-188 — au téléphone, par étape, la mention se pose sous les colonnes sans les pousser', () => {
+  assert.equal(valeur('.lp-page[data-view="kanban"] > .lp-masquees', 'order', { medias: ['(max-width: 768px)'] }), '1')
 })

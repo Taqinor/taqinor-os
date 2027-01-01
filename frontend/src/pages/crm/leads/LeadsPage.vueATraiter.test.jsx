@@ -365,6 +365,14 @@ describe('L5F-299 — le nombre de fiches masquées est SERVI, dès la première
 
   beforeEach(() => { crmApi.leadCompteurs.mockReset().mockResolvedValue({ data: [] }) })
 
+  it.each(['retard', 'jour', 'rien', 'plus'])('vue « %s » : la même mention que « À traiter »', async (vue) => {
+    premierePage([JEU[0], lead(41, 'Alpha')])
+    repondre(() => compte({ archives: 1, fiches_masquees: 3, par_etape: { COLD: 1, SIGNED: 1 } }))
+    installerShimsJsdom({ pointerCapture: true })
+    monter({ url: `/crm/leads?vue=${vue}` })
+    await dit('3 fiches masquées : Froid, Archivées, Signé')
+  })
+
   it('Froid, Archivées et Signé : un nombre avant la fin du chargement', async () => {
     premierePage()
     repondre(() => compte({ archives: 80, fiches_masquees: 1579, par_etape: { COLD: 1400, SIGNED: 99 } }))

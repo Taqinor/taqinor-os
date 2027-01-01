@@ -430,7 +430,7 @@
 }
 .lv-lead-cell .lv-lead-societe {
   min-width: 0;
-  flex: 0 1 auto;
+  flex: 0 1000 auto; /* faute de place, la société se coupe avant le nom */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

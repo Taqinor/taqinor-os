@@ -13,6 +13,8 @@ export { ouvrirGroupe } from './ouvrirGroupe'
 const doublons = vi.hoisted(() => ({ current: [] }))
 export const dupMatches = doublons
 vi.mock('../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => doublons.current }))
+// Le seuil des 8 chiffres (L5F-185) a son test dans `SectionsRender.test.jsx` : ici, seuls comptent les doublons rendus.
+vi.mock('../features/crm/doublonsLead', () => ({ useDoublonsLead: () => doublons.current }))
 vi.mock('../features/crm/useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 // ACAL1245 — le sélecteur de responsable est simulé, sauf si une suite pose `assigneeReel.current = true` (vrai composant).
 const assigneeReelHoist = vi.hoisted(() => ({ current: false }))

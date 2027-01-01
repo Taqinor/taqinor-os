@@ -151,5 +151,7 @@ describe('Responsable', () => {
   it.each([null, '', undefined])('sans responsable (%s), le dit en toutes lettres', (nom) => {
     render(<Responsable nom={nom} moi="compte.un" />)
     expect(screen.getByText('Sans responsable')).not.toHaveClass('sg-resp-nom')
+    // La feuille du tableau l'écrit sur deux lignes : jamais coupé.
+    expect(screen.getByText('Sans responsable')).toHaveClass('sg-resp-aucun')
   })
 })

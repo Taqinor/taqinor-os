@@ -209,6 +209,17 @@ describe('LeadsPage — états vides', () => {
       expect([...dites]).toEqual([])
     })
 
+  it('L5F-188 — au téléphone, aucune ligne « Fiches masquées » avant la première page', async () => {
+    mockMatchMedia(true)
+    crmApi.getLeads.mockImplementation(() => new Promise(() => {}))
+    crmApi.leadCompteurs.mockResolvedValue({ data: {
+      total: 4, archives: 1, perdus: 0, opposes: 0, fiches_masquees: 3, par_etape: { [COLD_STAGE]: 1 },
+    } })
+    ouvrir('?view=liste&vue=a_traiter&tri=urgence')
+    await waitFor(() => expect(document.querySelector('[class^="lp-skeleton"]')).not.toBeNull(), LONG)
+    expect(screen.queryByText(/fiches masquées/i)).toBeNull()
+  })
+
   it('au téléphone, sans aucun groupe : la mention et « Tout montrer » restent', async () => {
     mockMatchMedia(true)
     servir([fiche(3, 'Froidin', { stage: COLD_STAGE })])

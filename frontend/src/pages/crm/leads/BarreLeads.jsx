@@ -49,7 +49,9 @@ function FichesMasquees({
   // tant que rien d'autre n'a bougé.
   const [retour, setRetour] = useState(null)
   // La prévision n'est pas réduite à la vue d'urgence : sa mention non plus.
-  const appliques = view === 'prevision' ? { ...filters, vue: '' } : filters
+  // « En retard », « Plus tard »… : la mention est celle de « À traiter », leur somme.
+  const enListe = filters.vue ? filtresDeVue(filters, 'a_traiter') : filters
+  const appliques = view === 'prevision' ? { ...filters, vue: '' } : enListe
   const local = useMemo(
     () => fichesMasquees(leads, view === 'prevision' ? { ...filters, vue: '' } : filters, { myUsername, complet }),
     [leads, filters, view, myUsername, complet],
