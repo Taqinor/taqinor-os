@@ -3,39 +3,18 @@
 /* L5F-280 — deux écritures sur la même fiche : le bandeau « Cette fiche a changé » est le SEUL message.
    Avec le vrai client HTTP (son message global compris) ; seul le transport est simulé. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react'
-import { Provider } from 'react-redux'
-import { configureStore } from '@reduxjs/toolkit'
-import { MemoryRouter } from 'react-router-dom'
+import { screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react'
 import { AxiosError } from 'axios'
-import crmReducer from '../store/crmSlice'
 import crmApi from '../../../api/crmApi'
+import { monterFiche } from '../../../test/ficheEnEntier'
 import api from '../../../api/axios'
 import { toastError } from '../../../lib/toast'
-import LeadWorkspace from './LeadWorkspace'
 
-vi.mock('../useCanaux', () => ({ default: () => ({ labels: {} }) }))
 vi.mock('./IdentityRail', () => ({ default: () => null }))
-vi.mock('../../../components/AssigneePicker', () => ({ default: () => null }))
-vi.mock('../../../components/CustomFieldsInput', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/AppointmentBooker', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/PlanActiviteDialog', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/ConvertirClientDialog', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/LeadDevisPanel', () => ({ default: () => null }))
-vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 // Le client HTTP reste le VRAI (son message global compris) : pas le harnais commun, qui le simule.
-vi.mock('../../../api/crmApi', () => {
-  const vide = () => vi.fn(() => Promise.resolve({ data: [] }))
-  const objet = () => vi.fn(() => Promise.resolve({ data: {} }))
-  return {
-    default: {
-      getAssignableUsers: vide(), getTags: vide(), getMotifsPerte: vide(),
-      getLead: objet(), getLeadDuplicates: vide(), getLeadClientMatch: vide(),
-      getLeadPointsContact: objet(), getLeadJalonsDevis: objet(),
-      getRelanceEtapesLead: objet(), getLeadPhotoToit: objet(), updateLead: vi.fn(),
-      checkDuplicates: vide(), villeStatut: objet(),
-    },
-  }
+vi.mock('../../../api/crmApi', async () => {
+  const { crmApiFicheLectures, vide, objet } = await import('../../../test/crmApiFicheLectures')
+  return crmApiFicheLectures({ updateLead: vi.fn(), checkDuplicates: vide(), villeStatut: objet() })
 })
 vi.mock('../../../lib/toast', async (orig) => ({ ...(await orig()), toastError: vi.fn() }))
 
@@ -70,11 +49,7 @@ afterEach(() => {
 
 async function ecrireEnSecond() {
   crmApi.getLead.mockImplementation(() => Promise.resolve({ data: FICHE }))
-  render(
-    <Provider store={configureStore({ reducer: { crm: crmReducer, auth: (e = { user: { id: 42 }, role: 'admin' }) => e } })}>
-      <MemoryRouter><LeadWorkspace lead={FICHE} onClose={vi.fn()} onSaved={vi.fn()} /></MemoryRouter>
-    </Provider>,
-  )
+  monterFiche(FICHE)
   await waitFor(() => expect(crmApi.getLead).toHaveBeenCalledWith(1))
   await act(async () => {})
   fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Oujda' } })

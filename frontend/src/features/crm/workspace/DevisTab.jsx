@@ -34,6 +34,8 @@ import {
   DEVIS_MINI_TRACK, devisTrackCurrent, waArmed, devisIntent, lectureClientLabel,
   catalogueCiBloque, raisonCatalogueCi, noteDemandeCatalogueCi,
 } from './devisTabLogique'
+import useRegleReglages from './useRegleReglages'
+import LiensReglagesCi from './LiensReglagesCi'
 import { libelleStatutDevis } from '../../ventes/devisStatuts'
 // NTCRM19 — badge de consultation de la salle de vente digitale (NTCRM17/18).
 import { estDevisExemple } from '../../../pages/ventes/devisList/devisListHelpers'
@@ -124,6 +126,7 @@ function BoutonReviser({ devis, onRefresh }) {
 function BlocCatalogueCi({ devisAuto, leadId }) {
   const [demande, setDemande] = useState('idle') // idle | envoi | ok | erreur
   const postes = devisAuto.catalogue_ci?.manquants ?? []
+  const motif = raisonCatalogueCi(devisAuto, useRegleReglages())
   const demander = () => {
     if (!leadId || demande === 'envoi') return
     setDemande('envoi')
@@ -139,17 +142,16 @@ function BlocCatalogueCi({ devisAuto, leadId }) {
       <Button
         type="button" variant="default" disabled
         data-testid="lw-devis-auto-bloque"
-        title={raisonCatalogueCi(devisAuto)}
+        title={motif}
       >
         <Zap size={14} aria-hidden="true" /> Devis automatique
       </Button>
-      <p className="gen-hint" role="status">{raisonCatalogueCi(devisAuto)}</p>
+      <p className="gen-hint" role="status">{motif}</p>
       <ul className="lw-context-missing-list">
         {postes.map((p) => <li key={p}>{p}</li>)}
       </ul>
       <p className="gen-hint">
-        À régler dans <Link to="/parametres">Paramètres</Link> (prestations) ou{' '}
-        <Link to="/stock">Produits</Link> (articles).
+        À régler dans <LiensReglagesCi />.
       </p>
       <Button
         type="button" size="sm" variant="outline"

@@ -62,8 +62,11 @@ const CANAL_DEVIS = {
 
 // Une note « système » : le serveur sert `user_nom: null` (aucun auteur) ou un `field` (ex. conception recalculée).
 // Clé absente = on ne sait pas : traitée comme une note écrite par une personne.
+// La création du lien questionnaire est écrite au nom de qui a cliqué, mais c'est le texte du serveur.
+const LIEN_QUESTIONNAIRE_RE = /^Lien questionnaire (créé|mis à jour) \(sections : /
 export function estNoteSysteme(entree) {
-  return entree?.kind === 'note' && (Boolean(entree.field) || ('user_nom' in entree && !entree.user_nom))
+  return entree?.kind === 'note' && (Boolean(entree.field) || LIEN_QUESTIONNAIRE_RE.test(entree.body ?? '')
+    || ('user_nom' in entree && !entree.user_nom))
 }
 
 export function canalDeEntree(entree) {

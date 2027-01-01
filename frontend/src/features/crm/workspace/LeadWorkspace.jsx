@@ -88,9 +88,10 @@ function goToSection(id) {
 const MOTS_ETAT = { modifie: 'Modifié', enregistrement: 'Enregistrement…', enregistre: '✓ Enregistré' }
 
 // Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant. Les champs refusés sont nommés par
-// `BandeauChampsFaux` ; ici, l'état et « Réessayer ».
+// `BandeauChampsFaux` ; ici, l'état, et « Réessayer » après un échec. En conflit, rien à renvoyer : `BandeauConflit`
+// fait choisir, champ par champ.
 // L5F-236 — `etat` vient du moteur (`etatEnregistrement`) ; `lue` : la fiche relue au serveur peut se dire enregistrée.
-function SaveChip({ etat, saveError, lue, onRetry }) {
+function SaveChip({ etat, saveError, lue, onRetry, renvoyable }) {
   const calme = etat === 'repos' && lue ? 'enregistre' : etat
   if (MOTS_ETAT[calme]) {
     return (
@@ -101,9 +102,15 @@ function SaveChip({ etat, saveError, lue, onRetry }) {
   return (
     <span className="lw-etat lw-etat--alerte" role={etat === 'erreur' ? 'alert' : 'status'}>
       <span title={saveError ?? undefined}>{etat === 'erreur' ? '⚠ Non enregistré' : '⚠ Conflit à choisir'}</span>
-      <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
+      {etat === 'erreur' && renvoyable && <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>}
     </span>
   )
+}
+
+// Un nom vidé n'est pas parti et n'a rien à renvoyer : « Réessayer » n'y ferait rien.
+function seulNomVide(state, errors) {
+  const fautifs = Object.keys(errors).filter((c) => errors[c])
+  return fautifs.length === 1 && fautifs[0] === 'nom' && !String(getField(state, 'nom') ?? '').trim()
 }
 
 // L5F-280 — un champ en conflit est désigné comme les champs refusés (son groupe s'ouvre, il est marqué).
@@ -492,6 +499,7 @@ export default function LeadWorkspace({
               saveError={state.saveError?.replace(
                 fieldLabels.facture_hiver.label, libelleChamp('facture_hiver', getField(state, 'ete_differente')))} lue={!leadLoading && !state.nonRelue}
               onRetry={draft.retry}
+              renvoyable={!seulNomVide(state, errors)}
             />
           )}
         />
@@ -527,13 +535,6 @@ export default function LeadWorkspace({
           if (rejouer?.stage) changeStageConfirme(rejouer.stage)
         }}
       />
-
-      {mode === 'edit' && (
-        <BandeauChampsFaux
-          errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef}
-          eteDifferente={!!getField(state, 'ete_differente')}
-        />
-      )}
 
       {/* MAJEUR2 — une fiche qui n'a pas pu être relue ne reste jamais périmée en silence. */}
       {mode === 'edit' && state.nonRelue && (
@@ -625,6 +626,14 @@ export default function LeadWorkspace({
         </FadeSwap>
       )}
 
+      {/* SOUS le corps : l'avis arrive pendant la saisie et ne doit pas faire sauter le champ qu'on remplit. */}
+      {mode === 'edit' && (
+        <BandeauChampsFaux
+          errors={errors} type={getField(state, 'type_installation')} rootRef={rootRef}
+          eteDifferente={!!getField(state, 'ete_differente')}
+        />
+      )}
+
       {/* Arrive après le premier affichage : SOUS le corps, pour ne pousser ni la note ni le reste. */}
       {refNonLus.length > 0 && (
         <div className="lw-banner lw-banner--warning lw-banner--bas">
@@ -640,7 +649,7 @@ export default function LeadWorkspace({
       {mode === 'edit' && isMobile && (
         <BarrePouce
           leadId={leadId} callPhone={callPhone} waPhone={waPhone} refus={refusWhatsApp(state)}
-          exemple={leadExemple} boutonNoteRef={boutonNoteRef}
+          exemple={leadExemple} boutonNoteRef={boutonNoteRef} oppose={oppose}
         />
       )}
 
