@@ -56,6 +56,10 @@ function fetchApprobations(params) {
     .then((r) => ({ items: r.data?.items ?? [], slaJours: r.data?.sla_jours }))
 }
 
+// L5 A10 — « Approuver » / « Refuser » : 48 px de haut au téléphone (au bureau
+// au doigt, la règle commune « pointer: coarse » donne 44 px).
+const CIBLE_TELEPHONE = 'max-md:min-h-12'
+
 // L5 B6 — l'attente en mots ; ancienneté non servie : rien.
 function attenteEnMots(jours) {
   if (jours === null || jours === undefined) return ''
@@ -600,7 +604,7 @@ function ApprobationsFileTab() {
         return (
           <div className="flex justify-end gap-2">
             <Button
-              size="sm" variant="secondary"
+              size="sm" variant="secondary" className={CIBLE_TELEPHONE}
               disabled={decidingKey === key}
               onClick={() => decider(r, 'approuver')}
               data-testid={`approbation-approve-${key}`}
@@ -608,7 +612,7 @@ function ApprobationsFileTab() {
               <CheckCircle2 /> Approuver
             </Button>
             <Button
-              size="sm" variant="ghost"
+              size="sm" variant="ghost" className={CIBLE_TELEPHONE}
               disabled={decidingKey === key}
               onClick={() => decider(r, 'refuser')}
               data-testid={`approbation-reject-${key}`}
@@ -1066,7 +1070,7 @@ function DemandesAdHocTab() {
                         {d.min_approbations > 1 && ` · ${d.approvals_count}/${d.min_approbations} approbations`}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center gap-2">
                       {infoRequested ? (
                         <>
                           <Badge tone="warning">{d.status_display || 'Complément demandé'}</Badge>
@@ -1083,10 +1087,12 @@ function DemandesAdHocTab() {
                       ) : (
                         <>
                           <Button type="button" variant="outline" size="sm" disabled={busy}
+                                  className={CIBLE_TELEPHONE}
                                   onClick={() => decider(d.id, true)}>
                             <CheckCircle2 className="size-3.5" /> Approuver
                           </Button>
                           <Button type="button" variant="outline" size="sm" disabled={busy}
+                                  className={CIBLE_TELEPHONE}
                                   onClick={() => decider(d.id, false)}>
                             <XCircle className="size-3.5" /> Refuser
                           </Button>

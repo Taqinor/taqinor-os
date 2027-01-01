@@ -598,3 +598,36 @@ describe('ApprobationsPage — L5 B3 le rouge est réservé au retard et à l’
       .toHaveTextContent('Refuser')
   })
 })
+
+describe('ApprobationsPage — L5 A10 « Approuver » et « Refuser » visables au doigt', () => {
+  // jsdom ne mesure rien : on vérifie les classes. 48 px sous 768 px ; au
+  // bureau, la règle commune « pointer: coarse » donne déjà 44 px.
+  function verifier(approuver, refuser) {
+    expect(approuver).toHaveClass('max-md:min-h-12')
+    expect(refuser).toHaveClass('max-md:min-h-12')
+    expect(approuver.parentElement).toBe(refuser.parentElement)
+    expect(approuver.parentElement).toHaveClass('gap-2')
+  }
+
+  it('dans la file, à la ligne comme sur la carte', async () => {
+    renderAt('/approbations')
+    await screen.findAllByText('Règle X')
+    const approuver = screen.getAllByTestId('approbation-approve-automation-1')
+    const refuser = screen.getAllByTestId('approbation-reject-automation-1')
+    expect(approuver).toHaveLength(2)
+    approuver.forEach((bouton, i) => verifier(bouton, refuser[i]))
+  })
+
+  it('dans les demandes ad-hoc', async () => {
+    const { default: automationApi } = await import('../../api/automationApi')
+    automationApi.getApprovalRequests.mockImplementation((p) => Promise.resolve({ data: {
+      results: p?.status === 'pending'
+        ? [{ id: 9, status: 'pending', request_type_nom: 'Achat', payload: {} }] : [] } }))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
+    const approuver = await screen.findByRole('button', { name: /^Approuver$/ })
+    verifier(approuver, screen.getByRole('button', { name: /^Refuser$/ }))
+    automationApi.getApprovalRequests.mockImplementation(
+      () => Promise.resolve({ data: { results: [] } }))
+  })
+})
