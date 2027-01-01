@@ -1,5 +1,7 @@
 # Lot 3 de la liste des leads — rapport de la session « écran »
 
+**À la session « moteur » : DÉJÀ FAITES ici, ne pas les réécrire — L5F-144, 145, 146, 148, 149, 152, 153 (déjà sur `main`) ; 154, 155, 156, 158, 159, 160, 161, 184, 186, 187, 188, 189.** Reste à toi, de ta plage : L5F-157 (`src/api/crmApi.js`) et L5F-185.
+
 Branche `l5-crm-fiche/lot-3-liste`, partie de `ade4a679d6` (tête de la PR 1819). **Elle existe seulement en local : la pousser attend l'accord de Reda.**
 Mesures : ERP d'essai local, Chromium, 01/01/2027. Aucun lead d'essai n'y était en retard ce jour-là : tout ce qui dépend d'un retard affiché est « non vu à l'écran ».
 
@@ -19,7 +21,7 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Aucun lead d'essai n'y était
 | L5F-163 | fait | `groupesUrgence.test.mjs` et `LeadsPage.vueATraiter.test.jsx`, « L5F-163 » | contrôle E avec des retards |
 | L5F-165, 169, 175, 176, 180, 251, 252, 254, 255, 256 | fait sauf contrôle E | tests cités au tri | contrôle E complet |
 | L5F-167, 171, 178, 179 | mesuré, seuil non tenu | voir « Densité » | texte à faire accepter par Reda |
-| L5F-170, 249 | pas fini | l'écran lit déjà `jours_ouvres_retard` (`carteLead.js`, `prochaineActionListe.js`) | attendent L5F-248 |
+| L5F-170, 249 | pas fini | l'écran lit déjà `jours_ouvres_retard` (`carteLead.js`, `prochaineActionListe.js`) | contrôle E une fois réuni avec le serveur |
 | L5F-177, 253 | fait pour la liste et le kanban | `LeadsPage.gestes.test.jsx`, `VX95ForgivenessKanbanArchive.test.mjs` | la fiche (`useLeadDraft.js`) |
 | L5F-184 | fait | `LeadsPage.parcours.test.jsx`, « après une création » : 3 cas ; `e2e/helpers.js` | rien |
 | L5F-186 | fait en partie | 0 texte sous 4,5 pour 1 sur liste et kanban (1440, 1366, 390) ; contour de la recherche 3,19 | repère de focus et ligne survolée non mesurés ; contour à montrer à Reda |
@@ -27,7 +29,11 @@ Mesures : ERP d'essai local, Chromium, 01/01/2027. Aucun lead d'essai n'y était
 | L5F-188 | fait en partie | squelette aux colonnes réelles, rien avant 1 s : `LeadsPage.etats.test.jsx` | pas de film « aucun saut » |
 | L5F-189 | fait pour la liste, la carte et la file WhatsApp | `ListView.rendu.test.jsx`, `CallNudgeDesktop.ez2.test.jsx` ; numéro entier à 1280, 1366, 1440, 1600 et 1920 | rien dans mon périmètre |
 | L5F-205 | fait | un commit par composant ; 1 213 tests passent | les renvois d'une ligne dans `pages/crm/leads` partent quand la fiche importe le nouveau chemin |
-| L5F-248 | pas fait, côté serveur | recette plus bas | session serveur |
+| L5F-248 | fait par la session serveur, `2fba1ce86e` sur `l5-crm-fiche/lot-3-serveur` | lu dans son historique, pas rejoué ici | à réunir avec ce lot |
+| « 3 devis » en sombre | fait | `LeadsBoardFeuilleStyle.test.mjs`, « pastille « N devis » » ; relevé à l'écran : texte clair sur fond nuit | le clair ne change pas |
+| « Depuis » coupé dans Clients | fait à 1440 et 1920 | `ClientList.test.jsx`, « ne passent pas sous la colonne figée » ; mesuré : 1 134 px de tableau pour 1 134 visibles | à 1366 il manque 66 px : il faut encore faire défiler. Des noms ou ICE longs élargissent le tableau |
+| Bouton « Nouveau lead » du téléphone (78 px) | pas changé | la réserve de 78 px vient de `.layout-content` ; laisser passer les cartes dessous ne montrerait pas une carte entière de plus, le bouton (143 × 52) la couvrirait | le déplacer dans la barre du haut : au choix de Reda |
+| Trois cartes à 1366 | pas changé | voir « Densité » | retirer une information de la carte : au choix de Reda |
 | L5F-270 | périmé | note de suivi, `TACHES.md:1508` | rien |
 | L5F-291, 299 | livrés au lot 2 | `RAPPORT-LOT-2-ECRAN.md` | rien |
 
@@ -74,10 +80,6 @@ Texte proposé : « la maquette, moins les 53 px de l'en-tête de l'ERP : 15 et 
 ## Défaut trouvé en route, corrigé
 
 L'envoi WhatsApp en masse ne proposait que la première page des modèles de message. Le défaut existait avant ce lot ; la garde `check_liste_page1` l'a vu quand la lecture a changé de fichier. Toutes les pages sont lues maintenant : `LeadsPage.gestes.test.jsx`, modèles servis page par page.
-
-## Recette de L5F-248 (serveur)
-
-`file_suivi.jours_ouvres_retard_par_etape` s'appuie déjà sur `retard_ouvre_des_fiches(leads, company_id, aujourd_hui, memo=, echues=)`, public et par lead. Le sérialiseur (`serializers_lead.py`, à côté de `get_touche_en_retard`) peut le réutiliser, avec un seul calcul par page pour garder le même nombre de requêtes à 5 et 60 leads. Non essayé.
 
 ## Chez les autres sessions
 

@@ -257,3 +257,9 @@ test('L5F-189 — à 1366, la cellule du téléphone laisse voir « +212 6 12 34
   const sel = '.lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.m-hide:has(> .lv-tel)'
   assert.equal(valeur(sel, 'padding-right', { medias: ['max-width: 1439px'] }), '0')
 })
+
+test('pastille « N devis » : en sombre, le texte du thème, pas la nuit de marque sur fond nuit', () => {
+  const sombre = TOUTES.find((r) => r.selecteurs.includes('.dark .lead-devis-badge:not(.is-zero)'))
+  assert.ok(sombre, 'règle sombre présente')
+  assert.match(sombre.corps, /color: var\(--foreground\)/)
+})
