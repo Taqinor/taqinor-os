@@ -3,7 +3,9 @@
 // et copiable sur la fiche une fois le dialogue fermé. Après un envoi partiel,
 // fermer le dialogue fait relire le ticket (`onTermine`).
 import { useRef, useState } from 'react'
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, toast } from '../../ui'
+import {
+  Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, toast,
+} from '../../ui'
 import TicketClotureWizard from './TicketClotureWizard'
 
 export default function ClotureTicket({
@@ -11,6 +13,9 @@ export default function ClotureTicket({
 }) {
   const [lienEnquete, setLienEnquete] = useState('')
   const partiel = useRef(false)
+
+  // Les champs d'appareil servis par le serveur : produit et numéro de série.
+  const appareil = [ticket?.equipement_produit, ticket?.equipement_serie].filter(Boolean).join(' — ')
 
   const fermer = () => {
     onFermer()
@@ -43,7 +48,13 @@ export default function ClotureTicket({
       <Dialog open={!!cible} onOpenChange={(o) => { if (!o) fermer() }}>
         {/* XS-S9 — la croix de fermeture fait 44 px comme les autres actions. */}
         <DialogContent className="sm:max-w-lg [&>[aria-label=Fermer]]:flex [&>[aria-label=Fermer]]:size-11 [&>[aria-label=Fermer]]:items-center [&>[aria-label=Fermer]]:justify-center">
-          <DialogHeader><DialogTitle>Assistant de {cible === 'resolu' ? 'résolution' : 'clôture'}</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{cible === 'resolu' ? 'Résoudre' : 'Clôturer'} {ticket?.reference}</DialogTitle>
+            {appareil && <p className="text-sm text-muted-foreground">{appareil}</p>}
+            <DialogDescription className="sr-only">
+              Assistant de {cible === 'resolu' ? 'résolution' : 'clôture'}
+            </DialogDescription>
+          </DialogHeader>
           {cible && (
             <TicketClotureWizard
               ticket={ticket}
