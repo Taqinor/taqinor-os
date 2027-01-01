@@ -18,8 +18,8 @@ En-tête
   quelles derrière « Ancien écran ».
 - Références nommées : fonctions — Xero (accueil), Pipedrive (objectifs), Sellsy (journaux) ; simplicité — Plausible
   (un seul tableau), Odoo (filtre de période global) ; beauté — Linear (refonte 2024), Stripe (cartes et graphiques) ;
-  et les maquettes `maquettes/01…05-*.html`. Réserve : ces références ne sont connues que par des résumés de moteur
-  de recherche (aucune page lue) ; le jugement par paires se fait contre les MAQUETTES tant que les pages ne sont pas lues.
+  et les maquettes `maquettes/01…05-*.html`. Pages lues par la session de recherche (texte seulement : AUCUNE image vue) ;
+  le jugement par paires se fait contre les MAQUETTES tant que personne n'a ouvert les écrans de référence.
 - Appareils et vues : téléphone 390×844 tactile et bureau 1440×900, chacun en clair et en sombre.
 
 ## 1. Critères
@@ -40,6 +40,9 @@ En-tête
 | K13 | serveur | critique adverse du diff | 0 bloquant (sécurité, isolation société / compte, portée par rôle, perte de données) | une critique neuve par lot mergé + la finale |
 | K14 | fonction | quatre états par bloc (chargement, vide expliqué, erreur avec « Réessayer », rempli) ; jamais 0 affiché pour un échec ; un export raté le dit | 100 % des blocs des 5 écrans | tests de composant + rejeu réseau coupé |
 | K15 | fonction | exports | montants en nombres, dates en dates, ICE en texte, période dans le nom et l'en-tête, troncature annoncée — 100 % des exports de Reporting | tests serveur (lot 2) + ouverture du fichier par le bureau |
+| K17 | fonction | chiffre = sa liste (F2) | pour chaque chiffre du regard du matin et de Mes chiffres : valeur servie = total de la liste ouverte, au centime | test serveur par chiffre + rejeu |
+| K18 | simplicité | téléphone (F23, S14) | à 390×844, le total du mois lisible sans défiler ni toucher, avec son mot ; ordre des blocs identique à toutes les largeurs | script de mesure des maquettes, rejoué sur l'instrument |
+| K19 | données | envois (F25) | un même rapport envoyé à deux comptes : le compte limité à soi ne reçoit aucun montant d'un collègue | test serveur |
 | K16 | L5 | reste estimé (Chapman) | rapporté seulement | 2 relecteurs sur les écrans centraux |
 
 Critères sans outil ici : K5 à K9, K14 (rejeu) et la mesure réelle de K10 exigent l'instrument du bureau.
@@ -49,12 +52,13 @@ Critères sans outil ici : K5 à K9, K14 (rejeu) et la mesure réelle de K10 exi
 - Vérification finale (un relecteur ciblé + critique du diff serveur) : réserve à part de 10 points.
 - Quota à 90 % : committer, pousser, écrire l'état, s'arrêter.
 - Disjoncteur par constat : 3 tentatives au plus.
-- Arrêt : le premier de « K1-K15 atteints », « plafond de tours », « plafond de quota ».
+- Arrêt : le premier de « K1-K15 et K17-K19 atteints », « plafond de tours », « plafond de quota ».
 
 ## 3. Décisions de produit
-Le lot est dans `decisions-a-poser.md` (D1 à D19) ; le bureau le pose à Reda. Aucune réponse reçue à ce jour.
+Le lot est dans `decisions-a-poser.md` (D1 à D22 ; D14 et D20 sans objet) ; le bureau le pose à Reda. Aucune réponse reçue à ce jour.
 
 ## 4. Journal du contrat (ajout seulement)
 - 01/01/2027 — contrat écrit après la recherche (et non avant) : la session cloud n'a eu ni écran ni relecteur ;
   aucun tour de relecture n'a donc commencé avant lui.
 - 01/01/2027 — K10 ajouté à la demande du brief (parité avec Ventes) ; K12 ajouté sur l'inventaire I1a.
+- 01/01/2027 — K17, K18, K19 ajoutés d'après la recherche « pages lues » (F2, F23, S14, F25). Aucun seuil relâché.

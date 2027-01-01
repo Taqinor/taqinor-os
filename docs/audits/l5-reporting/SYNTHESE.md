@@ -1,5 +1,10 @@
 # L5 Reporting — synthèse de la recherche et de l'inventaire (01/01/2027)
 
+> **Tableau des exigences REMPLACÉ (01/01/2027).** Le § 6 ci-dessous reposait sur des résumés de moteur de recherche.
+> Fait foi : `recherche/SYNTHESE-RECHERCHE.md` § 7 (784 pages lues, 1 031 points rouverts, 57 exigences : 45 gardées,
+> 2 différenciateurs, 10 rejetées). Ce fichier garde sa valeur pour le § 7 (écrans à refaire) et le § 8 (constats
+> pour Ventes). Le § 9 (recoupement) est dépassé par `recherche/CONTRE-VERIFICATION.md`.
+
 But : dire, pour le module Reporting (tableaux de bord, analyses, exports), ce que font les meilleurs, ce que nous
 faisons, l'écart, et la liste fermée de ce qu'on propose de changer. Trois axes jugés à part : fonctions, facilité, beauté.
 

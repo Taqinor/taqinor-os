@@ -18,10 +18,11 @@ sur écran n'a eu lieu : la session cloud n'a pas d'écran.
 | `tri.md`, `verdicts.jsonl` | 8 tâches ouvertes triées : A 2, B 0, C 0, D 1, E 0, F 0, G 0, H 2, I 3, J 0 |
 | `recherche/T1-*`, `T2-*` | 17 lanes, 320 recherches, 573 points — TOUS « résumé seul » |
 | `recherche/CONTRE-LECTURE-1..3.md` | 144 affirmations recoupées par 3 agents neufs : 8 déformées, 11 non recoupées |
-| `SYNTHESE.md` | 44 exigences (34 gardées, 4 à confirmer, 6 rejetées) ; § 8 constats pour Ventes ; § 9 contre-lecture |
+| `recherche/SYNTHESE-RECHERCHE.md` | **fait foi** : 57 exigences sur pages lues (45 gardées, 2 différenciateurs, 10 rejetées) |
+| `SYNTHESE.md` | ancien tableau (remplacé) ; § 7 écrans à refaire ; § 8 constats pour Ventes |
 | `contrat-de-sortie.md` | K1 à K16 ; rien n'est encore mesuré |
 | `maquettes/01…05-*.html`, `LANGAGE.md`, `captures/` | les 5 écrans à refaire, fichiers autonomes, clair et sombre, 1440 et 390 |
-| `decisions-a-poser.md` | D1 à D19, recommandation en premier ; RIEN n'a été demandé à Reda |
+| `decisions-a-poser.md` | D1 à D22 (D14 et D20 sans objet), recommandation en premier ; RIEN n'a été demandé à Reda |
 | `critique-diff-serveur.md` | critique adverse du diff serveur (lots 1 et 2) |
 
 ### Ce qui est construit sur la branche (code)
@@ -34,6 +35,10 @@ raté annoncé, erreur avec « Réessayer », bouton d'export selon le droit, li
 attente », libellés français et confirmation de suppression.
 Aucune définition de chiffre servi n'a changé, sauf les trois corrections nommées au contrat (K11).
 Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 454 migrations) : seule la CI juge.
+
+### Écart connu entre le lot 2 et la recherche
+F27 (nouvelle) veut une sortie « données » sans ligne au-dessus des en-têtes. Le lot 2 écrit les filtres reçus sur une
+ligne AVANT les en-têtes. Utile à la lecture, gênant pour filtrer dans Excel : à scinder en deux sorties au lot suivant.
 
 ### Ce qui attend le BUREAU
 1. **Rouvrir la PR #1824 à son tour**, puis lire la CI. Claims `app:reporting` et `PLAN_AUDIT_ANALYSE.md` : tenus par
@@ -54,15 +59,14 @@ Les tests n'ont PAS tourné en local (la base d'essai locale n'a pas fini ses 2 
    `apps/records/xlsx.coerce_cell` met les dates en texte ; ADNV38 (copilote : `ventes.devis.accepter` encore dans
    `ACTIONS_DIRECTES`).
 6. **Cases à cocher proposées** (catégorie A, code présent, jamais cochées par cette session) : ADEV46, ADEV116.
-7. **Lecture des pages web** : faite par une session à part sur la branche `l5-reporting/recherche`. Ne pas la
-   refaire ; fusionner cette branche ici quand `SYNTHESE-RECHERCHE.md` y est (absent le 01/01/2027 à 16 h 30 UTC), puis
-   corriger `SYNTHESE.md`, le contrat et les maquettes là où une page lue contredit un résumé.
+7. **Écrans de référence** : les pages ont été lues (branche `l5-reporting/recherche`, fusionnée ici), mais aucune image
+   n'a été vue. Ouvrir à l'œil les adresses de `recherche/SYNTHESE-RECHERCHE.md` § 4.3, et trancher son § 8.
 8. **Tours de relecture L5** (relecteurs sur le produit réel, K1 à K9) : pas commencés.
 9. **Maquettes** : à montrer à Reda avec les décisions D8 à D14 ; le verdict exigence par exigence est dans
    `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
 
 ### Ce qui attend le FONDATEUR
-Les 19 questions de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
+Les 20 questions encore ouvertes de `decisions-a-poser.md`. Tant qu'elles n'ont pas de réponse, ne sont NI construits NI mergés :
 le regard du matin, Mes chiffres, le paquet comptable, les envois programmés, et toute redéfinition d'un chiffre
 (encaissé à la date du paiement, valeur d'un lead signé, définitions uniques, alerte d'encours, marge par chantier).
 
@@ -82,3 +86,5 @@ Voir la dernière ligne du journal ci-dessous.
   corrigé dans `bd05e1a1` ; les tests serveur des lots 1 + 2 n'avaient pas encore tourné. Le lot 2 n'a donc AUCUNE
   preuve de CI complète ; le lot 1 seul avait tout vert sauf le shard 3, jamais fini (run annulé par la poussée).
 - 01/01/2027 — PR #1824 fermée par le bureau (une seule PR à la fois).
+- 01/01/2027 — branche `l5-reporting/recherche` fusionnée (57 exigences sur pages lues) ; contrat, décisions et maquettes
+  alignés.

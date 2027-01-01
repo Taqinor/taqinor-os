@@ -74,22 +74,30 @@ décision du 30/09/2026 dit « pas de classement ».
 1. Le nouvel écran vit à côté de l'ancien, avec un lien « Ancien écran », jusqu'à ton accord écrit.
 2. Remplacement direct.
 
-**D14 — Bouton « masquer les montants » (S11)** quand un client regarde l'écran. Appui faible (deux pages, non lues).
-1. Ne pas le faire maintenant.
-2. Le faire.
+**D14 — Bouton « masquer les montants » (S11)** : SANS OBJET, ne pas poser. La recherche « pages lues » n'a trouvé
+qu'un seul demandeur ; rejeté pour l'instant, à rouvrir si tu montres l'écran à des clients.
 
 ## C. Comptable et envois
 
 **D15 — Paquet du mois pour le comptable (F7).** J'ai besoin de ce que TON fiduciaire attend : le modèle de fichier,
 les colonnes, et ton régime de TVA (débits ou encaissements). Sans cela le paquet serait deviné.
-1. Tu me transmets un exemple de ce qu'il reçoit aujourd'hui ; le paquet le reproduit (journal des ventes,
-   encaissements, balance âgée arrêtée au dernier jour).
-2. Construire sur le format courant (journal + encaissements + balance) et le lui faire relire.
+1. Tu me transmets un exemple de ce qu'il reçoit aujourd'hui ; le paquet le reproduit, avec les factures PDF en ZIP (les
+   cabinets marocains lus demandent des pièces, pas un fichier) et une colonne « retenue » sur les encaissements.
+2. Construire sur le format courant (journal + encaissements + balance + factures PDF) et le lui faire relire.
 
 **D16 — Envois programmés (F11).** Le serveur sait envoyer des rapports par e-mail, mais aucun écran ne permet de
 créer un envoi, et le constructeur a un second système d'envoi à part.
 1. Un seul système, créé depuis l'écran, qui écrit la période couverte et prévient en cas d'échec.
 2. Retirer les envois programmés.
+
+**D21 — Écriture des montants (B2).** « MAD » partout ; pour les milliers, les sources marocaines se contredisent.
+1. Espace : « 1 720 000 MAD » (écriture des maquettes).
+2. Point : « 1.720.000 MAD ».
+
+**D22 — Quelle date fait foi (F17).** Une phrase par mot : « signé » = date d'acceptation du devis ; « pose terminée » =
+date de fin du chantier ; un chantier sans date de pose est compté à part, jamais avec une durée inventée.
+1. D'accord avec ces phrases.
+2. Autres dates (à donner).
 
 ## D. Déjà construit sur la branche — à confirmer
 
