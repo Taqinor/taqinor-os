@@ -7,6 +7,7 @@ isolation par société (la donnée d'une 2e société n'est jamais renvoyée).
 """
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -978,6 +979,27 @@ class TestProfitability(InsightsBase):
         self.assertEqual(resp.status_code, 200)
         body = b''.join(resp.streaming_content) if resp.streaming else resp.content
         self.assertTrue(body.startswith(b'PK'))
+
+    def test_tri_par_ca_numerique(self):
+        """R7 — 100000 passe devant 90000 (tri sur le nombre, pas le texte)."""
+        cas = {'residentiel': Decimal('90000'), 'industriel': Decimal('100000')}
+        client = Client.objects.create(company=self.company, nom='TriCli')
+        montants = {}
+        for i, (segment, montant) in enumerate(cas.items()):
+            devis = Devis.objects.create(
+                company=self.company, reference=f'DEV-TRI-{i}', client=client)
+            montants[devis.pk] = montant
+            Installation.objects.create(
+                company=self.company, client=client, reference=f'TRI-{i}',
+                type_installation=segment, devis=devis)
+        with mock.patch('apps.reporting.insights._facture_ht_vente',
+                        side_effect=lambda d: montants[d.pk]):
+            resp = self.api.get('/api/django/reporting/insights/profitability/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(
+            [r['segment_value'] for r in resp.data['rows']],
+            ['industriel', 'residentiel'])
+        self.assertEqual(resp.data['rows'][0]['revenue_ht'], '100000')
 
 
 class TestCfModuleModelSingleSource(TestCase):
