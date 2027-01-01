@@ -227,9 +227,9 @@ export const modifierTache = (id, corps, options) =>
 export const supprimerTache = (id) => api.delete(`/taches/taches/${id}/`)
 export const planifierTache = (id, corps, options) =>
   api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options), avecCle(options))
-export const terminerTache = (id, corps, options) =>
-  api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options),
-    ...(options?.suppressErrorToast ? [silencieux(options)] : []))
+export const terminerTache = (id, corps, options) => (options?.suppressErrorToast
+  ? api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options), MUET)
+  : api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options)))
 export const rouvrirTache = (id) => api.post(`/taches/taches/${id}/rouvrir/`, {})
 export const trancherTache = (id, corps) => api.post(`/taches/taches/${id}/trancher/`, corps)
 export const sauterTache = (id) => api.post(`/taches/taches/${id}/sauter/`, {})
@@ -268,7 +268,7 @@ export const supprimerVue = (id) => api.delete(`/taches/vues/${id}/`)
 export const listerSupprimees = () => api.get('/taches/supprimees/')
 export const listerGestes = () => api.get('/taches/gestes/')
 export const annulerGeste = (id) => api.post(`/taches/gestes/${id}/annuler/`, {})
-export const listerSuggestions = (options) => api.get('/taches/suggestions/', ...[options && silencieux(options)].filter(Boolean))
+export const listerSuggestions = (options) => api.get('/taches/suggestions/', options?.suppressErrorToast ? MUET : undefined)
 export const accepterSuggestion = (id, corps) => api.post(`/taches/suggestions/${id}/accepter/`, corps ?? {})
 export const refuserSuggestion = (id) => api.post(`/taches/suggestions/${id}/refuser/`, {})
 
