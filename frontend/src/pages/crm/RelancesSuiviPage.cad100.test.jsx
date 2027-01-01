@@ -322,7 +322,7 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     await user.click(screen.getByRole('combobox', { name: 'Responsable' }))
     await user.click(await screen.findByRole('option', { name: 'Commercial B' }))
     const boite = await ouvrirEtChoisir(user, 'Déléguer les dossiers de Commercial B', EQUIPE[2])
-    expect(boite).toHaveTextContent('À qui confier les dossiers de commercial.b ?')
+    expect(boite).toHaveTextContent('À qui confier les dossiers de Commercial B ?')
     expect(options(boite)).toEqual(['Choisir…', 'Le responsable', 'Commerciale A', 'Commerciale C'])
     expect(crmApi.apercuDelegation.mock.calls).toEqual([[{ vers: '103', de: 102 }]])
     await user.click(within(boite).getByLabelText(PASSATION))

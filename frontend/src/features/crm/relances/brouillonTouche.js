@@ -61,7 +61,7 @@ export function messageProchaineTouche(prochaine) {
         ? ' Vous pouvez la traiter dès maintenant.' : '')
   }
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
-  if (t < Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
+  if (t <= Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
     : `Prochaine étape programmée le ${quand}.`
