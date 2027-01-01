@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
@@ -42,5 +42,20 @@ describe('CohortsPage (WR8 — cohortes de leads)', () => {
     expect(screen.getAllByText('Délai moyen').length).toBeGreaterThan(0)
 
     expect(reportingApi.cohorts).toHaveBeenCalledWith({})
+  })
+
+  it('écrit la fenêtre renvoyée par le serveur, jamais « depuis le début »', async () => {
+    renderPage(<CohortsPage />)
+    expect((await screen.findAllByText(/Leads créés : Du .*2025.*2026/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText('Depuis le début')).not.toBeInTheDocument()
+  })
+
+  it('un échec propose Réessayer puis relance', async () => {
+    reportingApi.cohorts.mockRejectedValueOnce(new Error('500'))
+    renderPage(<CohortsPage />)
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    const avant = reportingApi.cohorts.mock.calls.length
+    fireEvent.click(bouton)
+    await waitFor(() => expect(reportingApi.cohorts.mock.calls.length).toBe(avant + 1))
   })
 })
