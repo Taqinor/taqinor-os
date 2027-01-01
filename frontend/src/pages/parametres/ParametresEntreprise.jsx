@@ -5,6 +5,7 @@ import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermiss
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import useDirtyGuard from '../../ui/useDirtyGuard'
+import useEchecsLecture from './useEchecsLecture'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -272,20 +273,21 @@ export default function ParametresEntreprise() {
   })
   const setRefDone = (key) =>
     setRefLoading(p => (p[key] ? { ...p, [key]: false } : p))
+  const [echecs, suivre] = useEchecsLecture() // TP-10
   // L770/L786 — aperçu du prochain numéro RÉEL par type de pièce (serveur).
   const [numberingNext, setNumberingNext] = useState(null)
-  const loadNumberingPreview = () => ventesApi.numerotationPreview()
-    .then(r => setNumberingNext(r.data)).catch(() => setNumberingNext(null))
-  const loadCanaux = () => toutesLesPages((params) => crmApi.getCanaux(params))
-    .then(setCanaux).catch(() => {})
+  const loadNumberingPreview = () => suivre('numerotation', ventesApi.numerotationPreview()
+    .then(r => setNumberingNext(r.data)))
+  const loadCanaux = () => suivre('canaux', toutesLesPages((params) => crmApi.getCanaux(params))
+    .then(setCanaux))
     .finally(() => setRefDone('canaux'))
-  const loadTypesItv = () => toutesLesPages((params) => installationsApi.getTypesIntervention(params))
-    .then(setTypesItv).catch(() => {})
+  const loadTypesItv = () => suivre('typesItv', toutesLesPages((params) => installationsApi.getTypesIntervention(params))
+    .then(setTypesItv))
     .finally(() => setRefDone('typesItv'))
-  const loadChecklistEtapes = () => toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
-    .then(setChecklistEtapes).catch(() => {})
-  const loadMarques = () => toutesLesPages((params) => stockApi.getMarques(params))
-    .then(setMarques).catch(() => {})
+  const loadChecklistEtapes = () => suivre('checklist', toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
+    .then(setChecklistEtapes))
+  const loadMarques = () => suivre('marques', toutesLesPages((params) => stockApi.getMarques(params))
+    .then(setMarques))
   // Champs personnalisés (T11) — module choisi (lead/client/produit).
   const [cfModule, setCfModule] = useState('lead')
   const [cfDefs, setCfDefs] = useState([])
@@ -297,8 +299,9 @@ export default function ParametresEntreprise() {
   const [cfEditId, setCfEditId] = useState(null)
   const [cfEdit, setCfEdit] = useState(null)
   const [cfEditDepart, setCfEditDepart] = useState(null)
-  const loadCfDefs = (mod) => toutesLesPages((params) => customFieldsApi.getDefs(mod, params))
-    .then(setCfDefs).catch(() => {})
+  const loadCfDefs = (mod) => suivre('cf',
+    toutesLesPages((params) => customFieldsApi.getDefs(mod, params)).then(setCfDefs,
+      (e) => { setCfDefs([]); throw e })) // jamais les champs d'un autre module
   const addCf = async () => {
     const libelle = newCf.libelle.trim()
     if (!libelle) return
@@ -371,26 +374,25 @@ export default function ParametresEntreprise() {
   const slugify = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
   const loadNiveaux = () => {
-    toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
-      .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }).catch(() => {})
+    suivre('niveaux', toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
+      .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }))
   }
-  const loadTags = () => toutesLesPages((params) => crmApi.getTags(params))
-    .then(setTags).catch(() => {})
+  const loadTags = () => suivre('tags', toutesLesPages((params) => crmApi.getTags(params))
+    .then(setTags))
     .finally(() => setRefDone('tags'))
-  const loadMotifs = () => toutesLesPages((params) => crmApi.getMotifsPerte(params))
-    .then(setMotifs).catch(() => {})
+  const loadMotifs = () => suivre('motifs', toutesLesPages((params) => crmApi.getMotifsPerte(params))
+    .then(setMotifs))
     .finally(() => setRefDone('motifs'))
-  const loadMessages = () => parametresApi.getMessages()
-    .then(r => { setMessages(r.data); setMessagesLus(r.data) }).catch(() => {})
+  const loadMessages = () => suivre('messages', parametresApi.getMessages()
+    .then(r => { setMessages(r.data); setMessagesLus(r.data) }))
+  const loadAssignables = () => suivre('assignables', crmApi.getAssignableUsers()
+    .then(r => setAssignables(r.data)))
 
   useEffect(() => {
     dispatch(fetchProfile())
     dispatch(fetchCategories())
     dispatch(fetchFournisseurs())
-    if (canListAssignables) {
-      crmApi.getAssignableUsers()
-        .then(r => setAssignables(r.data)).catch(() => {})
-    }
+    if (canListAssignables) loadAssignables()
     loadNiveaux()
     loadTags()
     loadMotifs()
@@ -977,6 +979,13 @@ export default function ParametresEntreprise() {
     messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
     canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
     refLoading,
+    echecs,
+    relire: {
+      assignables: loadAssignables, canaux: loadCanaux, tags: loadTags,
+      motifs: loadMotifs, typesItv: loadTypesItv, checklist: loadChecklistEtapes,
+      marques: loadMarques, cf: () => loadCfDefs(cfModule), niveaux: loadNiveaux,
+      messages: loadMessages, numerotation: loadNumberingPreview,
+    },
     typesItv, newType, setNewType, addType, renameType, delType,
     checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
     toggleEtapeCapture, moveEtape,

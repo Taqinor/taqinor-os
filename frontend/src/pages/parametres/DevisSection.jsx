@@ -17,6 +17,7 @@ import {
   DOC_TYPES, REGLAGES_POMPAGE, REPERES_ENERGIE, joursDepuisReleve,
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
+import EchecLecture from './EchecLecture'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
    sur `CompanyProfile.variante_pct` et n'était réglable NULLE PART : le seul
@@ -43,6 +44,7 @@ const messageServeur = (erreur, champ) => {
 }
 
 export default function DevisSection({
+  echecs = {}, relire = {},
   form, set, setForm, setPrefix, setNumbering, numberingPreview,
   canManageSensitive = false, profileError = null,
 }) {
@@ -389,6 +391,8 @@ export default function DevisSection({
           <div className="mb-1 mt-3 text-xs font-semibold text-foreground">
             Numérotation des pièces
           </div>
+          <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
+                        precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
           {DOC_TYPES.map(([k, lbl]) => (
             <div key={k} className="mb-2.5">
               <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>

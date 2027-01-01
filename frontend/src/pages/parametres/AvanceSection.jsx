@@ -30,6 +30,7 @@ import { useHasPermission, useCanLireInterventions } from '../../hooks/useHasPer
 import EquipeTerrainSection from './EquipeTerrainSection'
 // WIR114 (ZFSM3) — modèles de fiche d'intervention (champs de compte-rendu).
 import FicheInterventionModelesSection from './FicheInterventionModelesSection'
+import EchecLecture from './EchecLecture'
 
 // WIR67 — modules « customfieldables » (miroir de
 // `customfields.registry` : 8 clés natives + pilotes ARC31 contrat/vehicule
@@ -171,7 +172,7 @@ export default function AvanceSection({
   form, set,
   profile = null,
   profileError = null,
-  assignables = [],
+  assignables = [], echecs = {}, relire = {},
   typesItv, newType, setNewType, addType, renameType, delType,
   checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
   toggleEtapeCapture, moveEtape,
@@ -388,6 +389,7 @@ export default function AvanceSection({
           Types d'intervention proposés sur les chantiers. Les types système
           sont protégés ; un type déjà utilisé ne peut pas être supprimé.
         </p>
+        <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
           <div key={t.id} className="mb-1.5 flex items-center gap-1.5">
             {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
@@ -415,6 +417,7 @@ export default function AvanceSection({
 
       {/* WIR112 — Chantiers — Équipes terrain canoniques (DC40), à côté des types. */}
       {/* ALEC49 — ces deux lectures exigent la lecture du module chantiers. */}
+      <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
       {lireChantiers && <EquipeTerrainSection assignables={assignables} />}
 
       {/* WIR114 — Modèles de fiche d'intervention (ZFSM3), à côté des types. */}
@@ -428,6 +431,7 @@ export default function AvanceSection({
           étape pour la retirer des nouveaux chantiers sans toucher aux
           chantiers existants ; les étapes système sont protégées.
         </p>
+        <EchecLecture erreur={echecs.checklist} onRetry={relire.checklist} />
         {checklistEtapes.map((et, idx) => (
           <div key={et.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
             {/* L784 — réordonner l'étape (haut/bas). */}
@@ -508,11 +512,12 @@ export default function AvanceSection({
           </div>
           {/* L817 — compte des champs définis pour le module courant. */}
           <span className="text-[11px] text-muted-foreground">
-            {cfDefs.length} champ{cfDefs.length > 1 ? 's' : ''}
+            {!echecs.cf && `${cfDefs.length} champ${cfDefs.length > 1 ? 's' : ''}`}
           </span>
         </div>
         {/* L817 — état vide explicite quand le module n'a aucun champ. */}
-        {cfDefs.length === 0 ? (
+        <EchecLecture erreur={echecs.cf} onRetry={relire.cf} />
+        {!echecs.cf && cfDefs.length === 0 ? (
           <div className="mb-2">
             <EmptyState
               title="Aucun champ pour ce module"
