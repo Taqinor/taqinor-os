@@ -6,7 +6,6 @@ import { useCanModifierParametres } from '../../features/parametres/useCanModifi
 import {
   Button, Card, CardContent, Input, Label, Switch,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  toast,
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'

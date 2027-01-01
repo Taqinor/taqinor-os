@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { frenchError } from '../../lib/frenchError'
+import { frErrDetail } from '../../lib/frErr'
+import { toast } from '../../ui/confirm'
 
 /* Gestes d'enregistrement PARTAGÉS des sections Paramètres : un seul endroit,
    jamais recopiés section par section. */
@@ -18,10 +20,16 @@ export function useResultatEnregistrement(saisie) {
   const [etat, setEtat] = useState(null)
   // La saisie de référence est celle du premier rendu qui suit la réponse.
   if (etat && etat.cle === null) setEtat({ ...etat, cle })
+  const echouer = (e) => setEtat({ ok: false, phrase: phraseNonEnregistre(e), cle: null })
   return {
     resultat: etat && (etat.cle === null || etat.cle === cle) ? etat : null,
     reussir: () => setEtat({ ok: true, cle: null }),
-    echouer: (e) => setEtat({ ok: false, phrase: phraseNonEnregistre(e), cle: null }),
+    echouer,
+    /** Pages de réglages : la phrase reste près du bouton, le toast est gardé. */
+    refuser: (e) => {
+      echouer(e)
+      toast.error(frErrDetail(e, "L'enregistrement a échoué."))
+    },
     effacer: () => setEtat(null),
   }
 }

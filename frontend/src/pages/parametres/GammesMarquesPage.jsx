@@ -5,12 +5,10 @@ import ventesApi from '../../api/ventesApi'
 import { PRODUCT_CATEGORIES } from '../../features/ventes/solar'
 import { Button, Input, Label, Switch, CarteContenu } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useCanModifierParametres from '../../features/parametres/useCanModifierParametres'
 import useBrouillonGarde from './useBrouillonGarde'
-import { useResultatEnregistrement } from './enregistrement'
 // ADRG13 — sans `parametres_modifier` : lecture seule, aucun bouton « Enregistrer ».
 const LectureSeule = ({ children }) => <div className="flex flex-col gap-4">{children}</div>
 
@@ -61,8 +59,8 @@ function normalizeMarques(marques) {
 export default function GammesMarquesPage() {
   const {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
   } = useFormulaireReglages(emptyForm)
-  const { resultat, reussir, echouer } = useResultatEnregistrement(form)
   // AERR124 — lecture ratée : formulaire verrouillé (jamais d'écrasement par les valeurs vides).
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
@@ -119,10 +117,7 @@ export default function GammesMarquesPage() {
         reussir()
         toast.success('Réglages « Gammes & marques » enregistrés.')
       })
-      .catch((err) => {
-        echouer(err)
-        toast.error(frErr(err, "L'enregistrement a échoué."))
-      })
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 

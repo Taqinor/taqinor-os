@@ -9,7 +9,6 @@ import {
   Card, CardContent, Input, Label, MultiSelect, Switch,
 } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import toutesLesPages from './toutesLesPages'
 import { LectureEchouee } from './SectionEnregistrement'
@@ -26,7 +25,7 @@ const emptyForm = {
 
 export default function UxParametresPage() {
   const [form, setForm] = useState(emptyForm)
-  const { resultat, reussir, echouer } = useResultatEnregistrement(form)
+  const { resultat, reussir, refuser } = useResultatEnregistrement(form)
   const [roleOptions, setRoleOptions] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -72,10 +71,7 @@ export default function UxParametresPage() {
         reussir()
         toast.success('Réglages UX enregistrés.')
       })
-      .catch((err) => {
-        echouer(err)
-        toast.error(frErr(err, "L'enregistrement a échoué."))
-      })
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 

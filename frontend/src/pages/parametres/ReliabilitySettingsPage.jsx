@@ -12,7 +12,6 @@ import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import useFormulaireReglages from './useFormulaireReglages'
 import { LectureEchouee } from './SectionEnregistrement'
-import { useResultatEnregistrement } from './enregistrement'
 
 const DEFAUTS = {
   notifier_maintenance_email: true,
@@ -52,8 +51,8 @@ function depuisServeur(data) {
 export default function ReliabilitySettingsPage() {
   const {
     form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
   } = useFormulaireReglages(DEFAUTS)
-  const { resultat, reussir, echouer } = useResultatEnregistrement(form)
   // AERR56 — lecture rejetée : jamais de formulaire par défaut enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const [essai, setEssai] = useState(0)
@@ -81,10 +80,7 @@ export default function ReliabilitySettingsPage() {
         reussir()
         toast.success('Réglages de fiabilité enregistrés.')
       })
-      .catch((err) => {
-        echouer(err)
-        toast.error(frErr(err, "L'enregistrement a échoué."))
-      })
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
