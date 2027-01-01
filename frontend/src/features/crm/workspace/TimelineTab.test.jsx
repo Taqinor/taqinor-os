@@ -263,11 +263,11 @@ describe('LW20 — composer (état MOTEUR via props, jamais local)', () => {
      une NOUVELLE LIGNE, sinon une note multiligne serait impossible à taper.
      L'envoi passe par Ctrl/⌘+Entrée (la convention de tous les composers) et
      par le bouton « Noter », qui n'a jamais bougé. */
-  it("ordre fondateur 2026-08-01 : le champ est un textarea de 3 lignes, jamais une ligne unique", () => {
+  it('L5F-220 : le champ est un textarea d’une ligne qui grandit, jamais une simple entrée', () => {
     renderTab()
     const champ = screen.getByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer')
     expect(champ.tagName).toBe('TEXTAREA')
-    expect(champ).toHaveAttribute('rows', '3')
+    expect(champ).toHaveAttribute('rows', '1')
     // Les bornes (min/max-height) vivent en CSS, en `em` — pas en JS.
     expect(champ).toHaveClass('chatter-note-input')
   })
@@ -427,7 +427,7 @@ describe('L5F-220 — la zone de note tient en UNE ligne, à place fixe', () => 
     const gestes = [...boite.querySelectorAll('textarea, button')]
       .map((el) => el.getAttribute('aria-label') || el.textContent.trim() || el.tagName)
     const rang = (nom) => gestes.indexOf(nom)
-    expect(rang('TEXTAREA')).toBe(0)
+    expect(rang('Écrire une note')).toBe(0)
     expect(rang('Attacher une pièce jointe à la note')).toBeGreaterThan(0)
     expect(rang('Journal d’appel')).toBeGreaterThan(rang('Attacher une pièce jointe à la note'))
     expect(rang('Noter')).toBeGreaterThan(rang('Journal d’appel'))

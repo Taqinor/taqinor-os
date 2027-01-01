@@ -361,11 +361,11 @@
   background: var(--nuit);
   color: var(--nuit-texte);
 }
-/* En sombre « nuit » est l'or : « Noter » prend une surface neutre pour laisser l'or à « Appeler ». */
+/* En sombre « nuit » est l'or : « Noter » prend l'encre inversée, pour laisser l'or à « Appeler ». */
 :root.dark:not([data-sunlight='1']) .lw-root.crm-jetons .chatter-note-actions > .lw-noter {
-  border-color: var(--filet-fort);
-  background: var(--surface-3);
-  color: var(--texte-1);
+  border-color: transparent;
+  background: var(--texte-1);
+  color: var(--surface);
 }
 @media (min-width: 1024px) {
   .lw-haut,

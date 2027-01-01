@@ -92,8 +92,9 @@ export default function NoteComposer({
         <textarea
           ref={noteRef}
           className="form-control chatter-note-input"
-          rows={3}
-          placeholder="Écrire une note (appel, commentaire…)"
+          rows={1}
+          aria-label="Écrire une note"
+          placeholder="Écrire une note… Ctrl + Entrée pour l’enregistrer"
           value={composer.note}
           onChange={(e) => setComposer({ note: e.target.value })}
           onKeyDown={(e) => {
@@ -103,10 +104,8 @@ export default function NoteComposer({
             }
           }}
         />
-        {/* ORDRE FONDATEUR 2026-08-02 — « il faut que ça tienne sur TOUTE la
-            ligne » : le champ occupe seul sa rangée (pleine largeur), les
-            actions (dictée · trombone · Noter) vivent sur une rangée dédiée
-            en dessous, alignées à droite sous la fin du texte. */}
+        {/* L5F-220 — une seule ligne : le champ prend la place libre, les gestes (dictée, pièce
+            jointe, journal d'appel, « Noter ») sont à sa droite ; il grandit avec le texte. */}
         <div className="chatter-note-actions">
         {/* EZ15 — dictée inline au BUREAU. Le bouton n'existe pas sur un
             navigateur sans Web Speech (Firefox) : le champ est alors
@@ -135,16 +134,24 @@ export default function NoteComposer({
         >
           <Paperclip aria-hidden="true" size={16} />
         </IconButton>
-        <Button type="button" variant="outline" className="lw-noter" disabled={posting} onClick={postNote}>
-          {posting ? '…' : 'Noter'}
-        </Button>
         <CallLogPopover
           leadId={leadId}
           open={callLogOpen}
           onOpenChange={setCallLogOpen}
           onLogged={apresAppel}
           onPartiel={apresAppel}
+          trigger={(
+            <Button
+              type="button" variant="outline" size="sm" className="lw-note-journal"
+              data-call-log-trigger title="Journaliser un appel"
+            >
+              Journal d’appel
+            </Button>
+          )}
         />
+        <Button type="button" variant="outline" className="lw-noter" disabled={posting} onClick={postNote}>
+          {posting ? '…' : 'Noter'}
+        </Button>
         </div>
       </div>
       {composer.file && (
