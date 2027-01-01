@@ -760,6 +760,28 @@ class QuiPeutAnnulerTests(_Base):
                 self.assertEqual(
                     self._annule(compte, etape).status_code, statut)
 
+    def test_un_role_sans_marqueur_de_portee_n_encadre_personne(self):
+        """Un rôle commercial sur mesure, sans marqueur ``records_scope_*``,
+        voit toute la société mais n'annule que ses propres gestes."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import (
+            COMMERCIAL_PERMISSIONS, SCOPE_SELF)
+
+        collegue = User.objects.create_user(
+            username=f'{self.slug}-sur-mesure', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom='Commercial sur mesure',
+                permissions=[
+                    p for p in COMMERCIAL_PERMISSIONS if p != SCOPE_SELF]))
+        etape = self._geste()
+        resp = self._annule(collegue, etape)
+        self.assertEqual(resp.status_code, 403, resp.data)
+        self.assertEqual(resp.data, {'erreurs': {'traite_par': self.PHRASE}})
+        etape.refresh_from_db()
+        self.assertEqual(etape.statut, RelanceEtape.Statut.FAIT)
+        RelanceEtape.objects.filter(pk=etape.pk).update(traite_par=collegue)
+        self.assertEqual(self._annule(collegue, etape).status_code, 200)
+
     def test_le_service_refuse_le_collegue_sans_rien_ecrire(self):
         collegue = self._compte('collegue')
         etape = self._geste()
