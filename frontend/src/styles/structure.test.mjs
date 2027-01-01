@@ -89,3 +89,9 @@ const regleDe = (fichier, selecteur) => {
 test('au doigt, la case et l\'interrupteur gardent leur forme (pas 44 px de haut)', () => {
   assert.match(regleDe('01-base.css', 'button:is([role="checkbox"], [role="switch"])[data-state] {'), /min-height: 0;/)
 })
+
+test('au téléphone, la barre des actions groupées passe au-dessus de la barre d\'onglets', () => {
+  const barre = readFileSync(join(HERE, '..', 'ui', 'datatable', 'BulkActionBar.jsx'), 'utf8')
+  assert.match(barre, /'dt-barre-selection fixed /)
+  assert.match(regleDe('12-progression-mobile.css', '.dt-barre-selection {'), /bottom: calc\(64px \+/)
+})
