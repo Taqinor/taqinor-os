@@ -301,3 +301,11 @@ describe('RelancesPage (AUD129 — consigner n\'envoie rien sans opt-in)', () =>
     expect(body.note).toBe('Chèque revenu impayé.')
   })
 })
+
+describe('RelancesPage — montant dû nommé au téléphone', () => {
+  it('la cellule « Dû » porte son data-label', async () => {
+    renderPage()
+    const ligne = (await screen.findByText('ACME SARL')).closest('tr')
+    expect(ligne.querySelector('td[data-label="Dû"]')).not.toBeNull()
+  })
+})

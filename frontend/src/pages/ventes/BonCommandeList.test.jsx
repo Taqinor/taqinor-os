@@ -196,3 +196,12 @@ describe('BonCommandeList — lien depuis un devis (?q=)', () => {
     expect(screen.queryByText('BC-2026-001')).toBeNull()
   })
 })
+
+describe('BonCommandeList — colonnes nommées au téléphone', () => {
+  it('chaque valeur porte son data-label', () => {
+    renderPage([BC_AVEC_RELIQUAT])
+    const ligne = screen.getByText('BC-2026-001').closest('tr')
+    expect([...ligne.querySelectorAll('td[data-label]')].map((td) => td.dataset.label))
+      .toEqual(['Client', 'Devis', 'Total TTC', 'Livraison prévue', 'Statut', 'Reliquat', 'Facture'])
+  })
+})

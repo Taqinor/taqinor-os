@@ -314,11 +314,11 @@ export default function BonCommandeList() {
               return (
                 <tr key={bc.id}>
                   <td><strong>{bc.reference}</strong></td>
-                  <td>{bc.client_nom ?? '—'}</td>
+                  <td data-label="Client">{bc.client_nom ?? '—'}</td>
                   {/* APX13 — l'AMONT du document devient cliquable :
                       `?devis=<id>` est le paramètre que DevisList lit
                       déjà (QX12) pour surligner + scroller. */}
-                  <td>
+                  <td data-label="Devis">
                     {bc.devis_reference && bc.devis
                       ? (
                         <Link to={`/ventes/devis?devis=${encodeURIComponent(bc.devis)}`}
@@ -328,17 +328,17 @@ export default function BonCommandeList() {
                       )
                       : (bc.devis_reference ?? <span className="text-muted-foreground">—</span>)}
                   </td>
-                  <td className="ta-right tabular-nums">
+                  <td className="ta-right tabular-nums" data-label="Total TTC">
                     {bc.total_ttc != null
                       ? formatMAD(bc.total_ttc)
                       : <span className="text-muted-foreground">—</span>}
                   </td>
-                  <td>
+                  <td data-label="Livraison prévue">
                     {bc.date_livraison_prevue
                       ? new Date(bc.date_livraison_prevue).toLocaleDateString('fr-FR')
                       : '—'}
                   </td>
-                  <td>
+                  <td data-label="Statut">
                     <StatusPill status={bc.statut} label={STATUT_DISPLAY[bc.statut] ?? STATUT_DISPLAY.en_attente} />
                     {/* APX13 — la chaîne devis→BC→facture, visible à
                         CETTE étape aussi (le stepper VX141 n'existait
@@ -349,13 +349,13 @@ export default function BonCommandeList() {
                       {...bonCommandeTrack(bc)}
                     />
                   </td>
-                  <td>
+                  <td data-label="Reliquat">
                     {/* XSAL12 — état dérivé de livraison partielle (lecture seule). */}
                     {bc.est_partiellement_livre
                       ? <Badge tone="warning">Partiel</Badge>
                       : <span className="text-muted-foreground">—</span>}
                   </td>
-                  <td title={bc.facturable && !bc.facturable.ok ? bc.facturable.motif : undefined}>
+                  <td data-label="Facture" title={bc.facturable && !bc.facturable.ok ? bc.facturable.motif : undefined}>
                     {bc.has_facture
                       ? <Badge tone="success">Oui</Badge>
                       : <span className="text-muted-foreground">—</span>}
