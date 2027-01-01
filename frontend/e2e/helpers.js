@@ -1192,3 +1192,29 @@ export async function repondreEnModifiant(route, modifier) {
     await route.abort().catch(() => {})
   }
 }
+
+/** L5S-177 — les cibles tactiles fautives d'une zone : sous 44 px, ou à moins de 8 px d'une voisine. La phrase
+ *  d'une ligne du suivi se mesure par le bloc de texte qu'elle couvre ; un bandeau flottant n'est le voisin
+ *  que de ses propres boutons. */
+export async function ciblesFautives(page, racine) {
+  return page.locator(racine).first().evaluate((zone) => {
+    const CHOIX = 'button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=radio], [role=tab], [role=checkbox], [role=combobox]'
+    const visible = (e) => {
+      const r = e.getBoundingClientRect()
+      return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== 'hidden' && !e.closest('[aria-hidden=true], .sr-only, [inert]')
+    }
+    const coche = (e) => e.matches('[role=checkbox], [type=checkbox], [type=radio]') && (e.closest('label') ?? document.querySelector(`label[for="${e.id}"]`))
+    const cibles = [...new Set([...zone.querySelectorAll(CHOIX)].filter(visible).map((e) => coche(e) || e))].map((e) => ({
+      e, flotte: e.closest('.cs-dernier'), r: (e.matches('.cs-ligne__phrase') ? e.closest('.cs-ligne__texte') : e).getBoundingClientRect(),
+      nom: (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 40),
+    }))
+    const fautes = cibles.filter(({ r }) => r.width < 43.9 || r.height < 43.9)
+      .map(({ nom, r }) => `${nom} : ${Math.round(r.width)} x ${Math.round(r.height)}`)
+    cibles.forEach((a, i) => cibles.slice(i + 1).forEach((b) => {
+      if (a.flotte !== b.flotte || a.e.contains(b.e) || b.e.contains(a.e)) return
+      const ecart = Math.max(a.r.left - b.r.right, b.r.left - a.r.right, a.r.top - b.r.bottom, b.r.top - a.r.bottom)
+      if (ecart < 7.9) fautes.push(`${a.nom} | ${b.nom} : ${Math.round(ecart)} px d'écart`)
+    }))
+    return { nombre: cibles.length, fautes }
+  })
+}

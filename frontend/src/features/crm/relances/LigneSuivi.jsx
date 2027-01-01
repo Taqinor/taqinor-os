@@ -325,7 +325,10 @@ export default function LigneSuivi(props) {
                   onClick={(e) => faire(code, e.detail === 0)}
                 >
                   {Icone && <Icone className="size-4" aria-hidden="true" />}
-                  <span>{offre[code].libelle}</span>
+                  {/* L5S-176 — au téléphone, « Il a répondu » s'écrit « Répondu » ; le nom lu reste entier. */}
+                  {offre[code].libelle.startsWith('Il a ')
+                    ? <span><span className="cs-geste__long">Il a</span>{' '}<span className="cs-geste__mot">{offre[code].libelle.slice(5)}</span></span>
+                    : <span>{offre[code].libelle}</span>}
                 </button>
               )
             })}

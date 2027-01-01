@@ -85,7 +85,7 @@ describe('LigneSuivi — la phrase longue', () => {
 const DEUX = [ETAPE, { ...ETAPE, id: 2, lead: 11, lead_nom: 'Client Deux' }]
 const matchMediaDorigine = window.matchMedia
 const monterDisposition = (large) => {
-  if (large) mockMatchMedia(true)
+  if (large) mockMatchMedia((q) => q.includes('min-width'))
   return render(
     <MemoryRouter>
       <DispositionSuivi
@@ -670,5 +670,39 @@ describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
     const source = readFileSync(resolve(cwd(), 'src/features/crm/relances/PanneauReponse.jsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
     const labels = Object.values(PARCOURS.modeles).map((m) => m.label)
     expect(labels.filter((l) => source.includes(l))).toEqual([])
+  })
+})
+
+describe('L5S-176/177 — la ligne au téléphone', () => {
+  const avant = window.matchMedia
+  afterEach(() => { cleanup(); window.matchMedia = avant })
+
+  it('« ⋯ » ouvre une feuille du bas qui porte les mêmes gestes ; Échap la ferme et rend le focus', async () => {
+    mockMatchMedia(true)
+    monter()
+    const plus = screen.getByRole('button', { name: `Plus de gestes pour ${ETAPE.lead_nom}` })
+    fireEvent.click(plus)
+    const feuille = screen.getByRole('dialog', { name: `Plus de gestes pour ${ETAPE.lead_nom}` })
+    expect(feuille).toHaveClass('cs-plus__feuille')
+    expect(within(feuille).getByRole('button', { name: 'Noter' })).toBeInTheDocument()
+    expect(ligne()).not.toContainElement(feuille)
+    fireEvent.keyDown(feuille, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(plus).toHaveFocus())
+  })
+
+  it('un geste choisi dans la feuille ouvre son panneau sous la ligne', async () => {
+    mockMatchMedia(true)
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: /^Plus de gestes pour/ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Noter' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(ligne().querySelector('.cs-ligne__hors')).toBeInTheDocument()
+  })
+
+  it('« Il a répondu » se raccourcit à l’œil seulement : son nom reste entier', () => {
+    monter()
+    const bouton = screen.getByRole('button', { name: 'Il a répondu' })
+    expect(bouton.querySelector('.cs-geste__mot')).toHaveTextContent('répondu')
   })
 })

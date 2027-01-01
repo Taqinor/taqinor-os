@@ -580,7 +580,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-attente__jour i { width: 190px; }
 @media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
 @keyframes cs-pouls { 50% { opacity: 0.5; } }
-@media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 96px; } .cs-attente .cs-attente__geste { width: 90px; } }
+@media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 104px; } .cs-attente .cs-attente__geste { width: 90px; } }
 /* L5S-161 — le contrôle par-dessus la file : panneau à droite, plein écran au téléphone. */
 .crm-jetons.cs-panneau { width: min(960px, calc(100% - 108px)); gap: var(--marge); padding: 16px 20px 24px; border: 0; background: var(--fond); color: var(--texte-1); }
 .cs-panneau__tete { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 32px; padding-right: 48px; }
@@ -717,9 +717,9 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-plus__menu hr { border: 0; border-top: 1px solid var(--filet); }
 /* « Arrêter le suivi », dernière entrée : même alignement et même texte que les autres, en couleur de danger. */
 .cs-plus__menu ul { margin: 0; padding: 0; list-style: none; }
-.cs-file .cs-plus__menu [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
-.cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
-@media (hover: hover) { .cs-file .cs-plus__menu [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
+:is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] { flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 0; }
+:is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child { justify-content: flex-start; min-height: 36px; height: auto; padding: 0 10px; border-radius: var(--r-puce); font-size: var(--t-13); font-weight: 400; color: var(--retard-texte); }
+@media (hover: hover) { :is(.cs-file .cs-plus__menu, .cs-plus__feuille) [data-testid^='cad50-'] > button:only-child:hover { background: var(--surface-3); } }
 .cs-ligne__effet { display: none; margin: 0; padding: 0 0 8px; color: var(--texte-2); font-size: var(--t-12); line-height: 16px; }
 .cs-suivi[data-disposition='etroite'] .cs-ligne__effet { display: block; }
 .cs-ligne__echec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 0 8px; color: var(--retard-texte); font-size: var(--t-13); line-height: 18px; }
@@ -745,23 +745,29 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @media (hover: hover) { .cs-reponse:not(:disabled):hover { background: var(--surface-3); } }
 .cs-reponse:focus-visible { outline: 2px solid var(--nuit); outline-offset: 2px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
-.cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }
+.cs-ligne__hors { display: grid; gap: 8px; padding: 8px 0 12px; max-width: 520px; }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
 }
 @container zone (max-width: 639px) {
-  .cs-ligne__rang { display: block; position: relative; padding: 2px 0; }
+  .cs-ligne__rang { display: block; position: relative; padding: 4px 0; }
   .cs-geste { min-height: var(--cible); padding: 0; }
-  .cs-plus { position: absolute; right: -4px; top: 2px; }
+  .cs-plus { position: absolute; right: -4px; top: 4px; }
+  .cs-plus__bouton { width: var(--cible); }
   /* Nom et heure ENTIERS, puis la phrase, puis les gestes. Tout le bloc de texte déplie la ligne. */
   .cs-ligne__texte { position: relative; min-height: var(--cible); }
-  .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; padding-right: 40px; }
+  .cs-ligne__tete { display: flex; align-items: baseline; gap: 8px; }
+  /* La zone qui déplie s'arrête à 8 px du « ⋯ ». */
+  .cs-ligne:not([data-traitee]) .cs-ligne__texte { margin-right: 48px; }
   .cs-ligne__nom { flex: 0 1 auto; min-width: 0; }
   .cs-ligne__quand { flex: 0 0 auto; max-width: 60%; float: none; margin-left: auto; white-space: normal; text-align: right; }
   .cs-ligne__phrase { width: 100%; min-height: 0; line-height: 18px; }
   .cs-ligne__phrase::after { content: ''; position: absolute; inset: 0; }
-  .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+  .cs-ligne__gestes { grid-template-columns: 96px repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .cs-geste__long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .cs-geste__mot { display: inline-block; }
+  .cs-geste__mot::first-letter { text-transform: uppercase; }
   .cs-geste { justify-content: center; text-align: center; font-size: var(--t-12); line-height: 14px; }
   .cs-geste--un { margin-right: 0; }
   .cs-ligne[data-traitee] > .cs-ligne__rang { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; }
@@ -808,19 +814,51 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-suivi-date { margin: 0; font-size: var(--t-13); line-height: 16px; color: var(--texte-2); }
   /* L5S-294 — les périodes sur UNE rangée de quatre : libellés entiers (sur deux lignes au besoin), aucun
      défilement de côté ; la rangée gagnée remonte la première ligne. */
-  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(4, auto); height: auto; overflow: visible; }
+  .cs-suivi-onglets [role='tablist'] { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; height: auto; padding: 0; overflow: visible; }
   .cs-suivi-onglets [role='tab'] { min-height: var(--cible); white-space: normal; line-height: 15px; text-align: center; }
-  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 4px; }
+  .cs-suivi-pile { gap: 8px; }
+  .cs-suivi-pile > .cs-file__filtres .cs-filtres { padding-bottom: 0; }
+  .cs-coque #suivi-liste { margin-top: 0; }
+  .cs-coque .cs-suivi-pile > #suivi-liste > div { padding-top: 0; }
   .cs-suivi-outils > *, .cs-suivi-outils .cs-afficher > button { min-height: var(--cible); }
   .cs-afficher__panneau { position: static; }
   .cs-coque #suivi-liste > div { padding-inline: 8px; }
   .cs-file [data-testid='suivi-pas-a-jour'] { gap: 0; margin-bottom: 0; }
   .cs-coque #suivi-liste:has([data-testid='suivi-pas-a-jour']) > div { padding-top: 0; }
   /* Cockpit : le titre court et les périodes sur une rangée, les pastilles sur la suivante. */
-  .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 4px 8px; }
-  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
-  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; justify-content: center; white-space: nowrap; }
+  .cs-file .cs-file__entete { padding: 8px 0 4px; gap: 8px; }
+  .cs-file__entete > [role='radiogroup'] { flex: 1 1 0; gap: 8px; padding: 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+  .cs-file__entete > [role='radiogroup'] > button { flex: 1 0 auto; padding-inline: 6px; justify-content: center; white-space: nowrap; }
   .cs-file__entete > .cs-file__filtres { flex: 1 1 100%; }
+}
+/* L5S-177 — au téléphone, toute cible fait 44 px, à 8 px au moins de sa voisine : ligne, panneaux, bandeau,
+   contrôle, équipe, et la feuille « Plus » qui monte du bas. */
+@media (max-width: 767px) {
+  .cs-suivi :is(button, select, textarea, input:not([type='checkbox'], [type='radio'])), .cs-suivi :is(.cs-depliee, .cs-ligne__dessous, .cs-etage, .cs-equipe, .cs-piece__tete, [data-testid='cockpit-file']) a { min-height: var(--cible); }
+  .cs-suivi :is(.cs-depliee, .cs-ligne__dessous, .cs-piece__tete, [data-testid='cockpit-file']) a { display: inline-flex; align-items: center; }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is(button:not(.cs-ligne__phrase), a, select, textarea, input:not([type='checkbox'], [type='radio'])) { min-width: var(--cible); min-height: var(--cible); }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is(a, h4 > button) { display: inline-flex; align-items: center; }
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) :is([role='radiogroup'], .cs-gestes-controle__rang, [class*='gap-1']) { gap: 8px; }
+  .cs-nuit__tout { margin-top: 8px; }
+  /* Les jours : autant par rangée qu'il en tient de 44 px, à 8 px l'un de l'autre. */
+  :is(.cs-coque[data-cadre='telephone'], .cs-panneau) ol.grid-cols-7 { grid-template-columns: repeat(auto-fill, minmax(var(--cible), 1fr)); }
+  .cs-panneau__tete { padding-right: 60px; }
+  .cs-panneau > button[class*='absolute'] { display: grid; place-items: center; }
+  .cs-suivi .cs-ligne .cs-ligne__phrase { min-height: 0; }
+  .cs-suivi :is(.cs-ligne__dessous, .cs-ligne__hors, .cs-suivi-outils) :is(.flex-wrap, [class*='gap-1'], .cs-report__heures), .cs-suivi .cs-suivi-outils { gap: 8px; }
+  .cs-suivi :is(button, a):not(.cs-ligne__phrase) { min-width: var(--cible); }
+  /* L5S-176 — la ligne marquée va jusqu'aux bords de la pièce. */
+  .cs-suivi[data-disposition='etroite'] .cs-file__cadre li[data-marquee] > .cs-ligne__rang { --bord: 29px; margin-inline: calc(-1 * var(--bord)); padding-inline: var(--bord); }
+  .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] li[data-marquee] > .cs-ligne__rang { --bord: 37px; }
+  .cs-suivi[data-disposition='etroite'] .cs-file__cadre li.cs-ligne[data-marquee][data-ouverte] > .cs-ligne__rang { --bord: 8px; }
+  .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-plus { right: calc(var(--bord) - 4px); }
+  .cs-plus__feuille { display: flex; flex-direction: column; gap: 8px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 22px 22px 0 0; background: var(--surface); color: var(--texte-1); }
+  .cs-plus__feuille > button:not([class*='absolute']), .crm-jetons.cs-plus__feuille [data-testid^='cad50-'] > button:only-child { min-height: 48px; padding: 0 10px; border: 0; border-radius: var(--r-puce); font-size: var(--t-14); text-align: left; }
+  .cs-plus__feuille > button[class*='absolute'] { display: grid; place-items: center; min-width: var(--cible); min-height: var(--cible); }
+  .cs-plus__feuille :is(button, input) { min-height: var(--cible); }
+  .cs-plus__feuille ul { margin: 0; padding: 0; list-style: none; }
+  .cs-plus__feuille hr { width: 100%; margin: 0; border: 0; border-top: 1px solid var(--filet); }
+  .cs-plus__titre { margin: 0 48px 0 0; padding: 10px; font-size: var(--t-16); }
 }
 /* L5S-294 — disposition étroite : Contrôle et Équipe sont au-dessus de la file (L5S-286) ; la tête de la
    file se resserre d'autant, la première ligne reste entière sous 320 px à 1279 et sous 420 px à 390. */
@@ -829,7 +867,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 @media (min-width: 768px) {
   .cs-suivi[data-disposition='etroite'] [data-testid='cockpit-file'] > [class*='shadow-card'] > :first-child { padding-block: 4px 8px; }
 }
-.cs-coque #suivi-liste { margin-top: 4px; }
+@media (min-width: 768px) { .cs-coque #suivi-liste { margin-top: 4px; } }
 .cs-coque #suivi-liste > div { padding-block: 4px 8px; }
 .cs-coque #suivi-liste [data-aide-tete] { gap: 4px; }
 .cs-coque #suivi-liste .cs-filtres { padding-block: 0 4px; }
@@ -842,7 +880,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
    filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
 /* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
    les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
-:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste) {
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille) {
   --fond: var(--background);
   --surface: var(--card);
   --surface-2: var(--muted);
