@@ -17,7 +17,7 @@ import { useDelayedLoading } from '../../../hooks/useDelayedLoading'
 import { isTypingTarget } from '../../../providers/shortcuts'
 import { useFocusedRecordShortcuts, dialogueParDessus } from '../../../providers/focusedRecordShortcuts'
 import { pushRecentEntity } from '../../../providers/commandActions'
-import { normalizePhoneE164 } from '../../../lib/format'
+import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { regleChangementEtape } from './regleEtape'
 import { validerCreation } from './validationCreation'
@@ -31,6 +31,7 @@ import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
 import { sectionDuChamp } from './missingFields'
+import { contactDuLead } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { LIBELLES_SECTIONS, libelleSection } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
@@ -198,6 +199,13 @@ export default function LeadWorkspace({
   const {
     state, field, setField, saveState, leaveGuard, changeStage, loadFresh,
   } = draft
+  // L5F-212 — numéros et doublons en direct : une fois pour toute la fiche
+  // (rail, section contact, barre-pouce).
+  const contact = contactDuLead(state)
+  const doublonsEnDirect = useDuplicateCheck(
+    getField(state, 'telephone'), getField(state, 'email'),
+    { exclude: state.leadId ?? undefined },
+  )
   // RÈGLE FONDATEUR 08/09/2026 — quel champ nommer sur le chip d'erreur (SaveChip) :
   // la PREMIÈRE clé de `errors` qui a une entrée dans fieldLabels.js (celles sans
   // entrée — `submit`, motif_perte posé par la validation CLIENT de création,
@@ -498,16 +506,8 @@ export default function LeadWorkspace({
     ? `Lead — ${getField(state, 'nom') || ''} ${getField(state, 'prenom') || ''}`.trim()
     : 'Nouveau lead'
 
-  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note) : même résolution
-  // téléphone que IdentityRail.jsx (callPhone/waPhone — mêmes deux lignes),
-  // dupliquée ici à dessein : deux dérivations de présentation indépendantes
-  // du même state, pas une logique métier partagée (aucune mutation).
-  const telephoneWs = (getField(state, 'telephone') || '').trim()
-  const whatsappWs = (getField(state, 'whatsapp') || '').trim()
-  const callPhone = telephoneWs || whatsappWs
-  const waPhone = normalizePhoneE164(whatsappWs || telephoneWs)
-  const raisonNumero = !callPhone ? 'Aucun numéro sur cette fiche'
-    : (!waPhone ? 'Numéro de téléphone invalide' : null)
+  // LW34 — barre-pouce mobile (Appeler · WhatsApp · Note), mêmes numéros que le rail.
+  const { callPhone, waPhone, raisonNumero } = contact
 
   const bandeauExemple = leadExemple && (
     <BandeauExemple className="mx-3 mt-2" onRetiree={() => { onSaved?.(undefined, leadId); onClose?.() }} />
@@ -620,7 +620,7 @@ export default function LeadWorkspace({
             onSubmit={handleCreateSubmit}
             refData={{
               users, tagOptions, motifOptions,
-              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
+              leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
             }}
           />
         </div>
@@ -659,6 +659,7 @@ export default function LeadWorkspace({
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
             <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
+              contact={contact} doublonsEnDirect={doublonsEnDirect}
               onFusion={() => { if (variant !== 'page') onSaved?.() }} />
             <SectionsPane
               state={state}
@@ -670,7 +671,7 @@ export default function LeadWorkspace({
               onSubmit={handleCreateSubmit}
               refData={{
                 users, tagOptions, motifOptions,
-                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested,
+                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
                 // QJ-ARBRE (09/09/2026) — l'arbre « Historique en un coup
                 // d'œil » (SectionPipeline, colonne droite du Suivi
                 // commercial) lit le MÊME historique que TimelineTab —

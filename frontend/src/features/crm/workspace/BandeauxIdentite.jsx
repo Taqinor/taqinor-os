@@ -25,7 +25,7 @@ const ECART_LABELS = {
 // L5F-202 — les bannières du haut du rail : doublons (et leur fusion), client
 // correspondant, client lié, segment. Écritures : mêmes appels qu'avant.
 export default function BandeauxIdentite({
-  state, leadId, exemple, peutModifier, onAction, onFusion,
+  state, leadId, exemple, peutModifier, onAction, onFusion, doublonsEnDirect,
 }) {
   const server = state.server || {}
 
@@ -50,10 +50,14 @@ export default function BandeauxIdentite({
     return () => { cancelled = true }
   }, [leadId])
   // VX239 — doublons EN DIRECT (téléphone/email tapés), fusionnés aux probables.
-  const liveDups = useDuplicateCheck(
-    getField(state, 'telephone'), getField(state, 'email'),
+  // L5F-212 — la fiche les cherche une fois et les passe ; monté seul, le
+  // bandeau les cherche lui-même (saisie vide = aucun appel).
+  const recus = doublonsEnDirect !== undefined
+  const propres = useDuplicateCheck(
+    recus ? '' : getField(state, 'telephone'), recus ? '' : getField(state, 'email'),
     { exclude: leadId ?? undefined },
   )
+  const liveDups = doublonsEnDirect ?? propres
   const allDups = useMemo(() => {
     const map = new Map()
     for (const d of [...dups, ...liveDups]) {

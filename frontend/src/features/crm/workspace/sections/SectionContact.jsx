@@ -25,7 +25,7 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
     ? 'Coordonnées masquées — votre rôle ne permet pas de voir/modifier les données personnelles.'
     : undefined
   const v = (k) => getField(state, k) ?? ''
-  const { leadId, onOpenDuplicate } = refData
+  const { leadId, onOpenDuplicate, doublonsEnDirect } = refData
 
   // VX237 — collage d'une carte de visite dans « Nom » : { nom, telephone }
   // détectés, JAMAIS répartis en silence — un bandeau propose « Répartir ».
@@ -47,9 +47,12 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
 
   // VX239 — avertissement doublon EN DIRECT (non bloquant). En édition on exclut
   // le lead courant de ses propres doublons.
-  const dupMatches = useDuplicateCheck(v('telephone'), v('email'), {
+  // L5F-212 — cherchés une fois par la fiche ; section montée seule, elle cherche.
+  const recus = doublonsEnDirect !== undefined
+  const propres = useDuplicateCheck(recus ? '' : v('telephone'), recus ? '' : v('email'), {
     exclude: mode === 'edit' ? leadId : undefined,
   })
+  const dupMatches = doublonsEnDirect ?? propres
 
   const villeSuggested = isSuggested(state, 'ville')
 

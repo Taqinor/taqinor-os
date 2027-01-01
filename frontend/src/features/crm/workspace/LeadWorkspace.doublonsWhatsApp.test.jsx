@@ -75,6 +75,13 @@ describe('L5F-212 — doublons et WhatsApp de la fiche', () => {
     expect(crmApi.checkDuplicates).toHaveBeenLastCalledWith({ telephone: '0612345678', exclude: 1 })
   })
 
+  it('un seul appel à check-duplicates à l’ouverture de la fiche', async () => {
+    monter()
+    await attendreDoublons()
+    await new Promise((fin) => setTimeout(fin, 600)) // au-delà du délai de saisie (400 ms)
+    expect(crmApi.checkDuplicates).toHaveBeenCalledTimes(1)
+  })
+
   it('les deux boutons WhatsApp ouvrent le même numéro', async () => {
     monter()
     await attendreDoublons()
