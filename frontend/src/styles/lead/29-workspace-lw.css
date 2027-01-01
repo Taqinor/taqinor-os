@@ -383,6 +383,7 @@
     box-shadow: none;
   }
   .lw-haut-droite { gap: 0; }
+  .lw-haut > .lw-haut-gauche { padding-inline: 20px; }
   .lw-haut-droite > .lw-action { border-radius: 0 var(--r-carte) var(--r-carte) 0; }
   /* Fiche d'exemple : le champ de rappel reste sous le panneau, dans la même pièce. */
   .lw-haut-droite > .lw-action:not(:last-child) { border-bottom-right-radius: 0; }
@@ -410,6 +411,7 @@
 @media (min-width: 1024px) and (max-width: 1366px) {
   .lw-haut,
   .lw-bas { grid-template-columns: minmax(0, 1fr) 470px; }
+  .lw-haut > .lw-haut-gauche { padding-inline: 16px; }
 }
 @media (min-width: 1024px) and (max-height: 800px) {
   .lw-body--edit,

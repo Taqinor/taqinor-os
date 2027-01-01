@@ -19,9 +19,15 @@
 .lw-chiffres button:focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
 @media (hover: hover) { .lw-chiffres-geste:enabled:hover { background: var(--surface-2); } }
 @media (max-width: 1500px) {
-  .lw-chiffres { column-gap: 14px; }
-  .lw-chiffre + .lw-chiffre { padding-left: 14px; }
+  .lw-chiffres { column-gap: 10px; }
+  .lw-chiffre + .lw-chiffre { padding-left: 10px; }
   .lw-chiffre-n { font-size: var(--t-20); }
+  .lw-chiffres-gestes { gap: 6px; }
+  .lw-chiffres-geste { padding: 0 9px; }
+}
+@media (max-width: 1366px) {
+  .lw-chiffres { column-gap: 8px; }
+  .lw-chiffre + .lw-chiffre { padding-left: 8px; }
 }
 @media (max-width: 767px) {
   .lw-chiffres-gestes { flex-basis: 100%; margin-left: 0; }
