@@ -8,6 +8,7 @@ import { toast } from '../../ui/confirm'
 import ReglesApprobationAchatSection from './ReglesApprobationAchatSection'
 import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
+import useBrouillonGarde from './useBrouillonGarde'
 
 /* ============================================================================
    WIR26 — Paramètres → Achats (`stock.AchatsParametres`, singleton par
@@ -45,6 +46,7 @@ export default function AchatsParametresPage() {
   } = useFormulaireReglages(emptyForm)
   const [echecLecture, setEchecLecture] = useState(false)
   const [essai, setEssai] = useState(0)
+  const recaler = useBrouillonGarde(form)
   const reessayer = () => { setLoading(true); setEssai((n) => n + 1) }  // AERR124 — fini le « Enregistrer » muet
 
   useEffect(() => {
@@ -67,11 +69,12 @@ export default function AchatsParametresPage() {
           relance_bcf_actif: !!data.relance_bcf_actif,
         })
         setEchecLecture(false)
+        recaler()
       })
       .catch(() => { if (active) setEchecLecture(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [setId, setForm, setLoading, essai])
+  }, [setId, setForm, setLoading, essai, recaler])
 
   const submit = (e) => {
     e.preventDefault()
@@ -87,6 +90,7 @@ export default function AchatsParametresPage() {
           tolerance_prix_absolu_mad: data.tolerance_prix_absolu_mad ?? f.tolerance_prix_absolu_mad,
           tolerance_quantite_pct: data.tolerance_quantite_pct ?? f.tolerance_quantite_pct,
         }))
+        recaler()
         toast.success('Paramètres achats enregistrés.')
       })
       .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))

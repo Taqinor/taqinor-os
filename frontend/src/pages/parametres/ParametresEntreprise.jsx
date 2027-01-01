@@ -4,6 +4,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useDirtyGuard from '../../ui/useDirtyGuard'
+import useEchecsLecture from './useEchecsLecture'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -174,6 +176,16 @@ export default function ParametresEntreprise() {
   const tabGroups = groupTabs(allTabs)
   const tabLabel = (key) => (allTabs.find(t => t.key === key)?.label ?? key)
   const jumpToTab = (key) => { setTab(key); setSearch('') }
+  // TP-12 — ouvre « Devis & Factures » puis place le curseur sur le taux standard.
+  const viserTva = useRef(false)
+  const ouvrirTvaDefaut = () => { viserTva.current = true; setTab('devis') }
+  useEffect(() => {
+    if (tab !== 'devis' || !viserTva.current) return
+    viserTva.current = false
+    const champ = document.getElementById('pe-tva-standard')
+    champ?.scrollIntoView?.({ block: 'center' })
+    champ?.focus()
+  }, [tab])
   // Onglets déjà visités (état dérivé pendant le rendu — patron React).
   const [vues, setVues] = useState({})
   if (!vues[tab]) setVues((v) => ({ ...v, [tab]: true }))
@@ -245,6 +257,7 @@ export default function ParametresEntreprise() {
   const [saved, setSaved] = useState(false)
   const [assignables, setAssignables] = useState([])
   const [niveaux, setNiveaux] = useState([])
+  const [niveauxLus, setNiveauxLus] = useState([])
   const [niveauxSaved, setNiveauxSaved] = useState(false)
   // ERR63 — message d'erreur par-ligne de l'enregistrement des niveaux.
   const [niveauxError, setNiveauxError] = useState('')
@@ -253,6 +266,7 @@ export default function ParametresEntreprise() {
   const [newTag, setNewTag] = useState('')
   const [newMotif, setNewMotif] = useState('')
   const [messages, setMessages] = useState([])
+  const [messagesLus, setMessagesLus] = useState([])
   const [msgSavedCle, setMsgSavedCle] = useState(null)
   // Listes gérées additives (T6) : canaux, types d'intervention, marques.
   const [canaux, setCanaux] = useState([])
@@ -269,20 +283,21 @@ export default function ParametresEntreprise() {
   })
   const setRefDone = (key) =>
     setRefLoading(p => (p[key] ? { ...p, [key]: false } : p))
+  const [echecs, suivre] = useEchecsLecture() // TP-10
   // L770/L786 — aperçu du prochain numéro RÉEL par type de pièce (serveur).
   const [numberingNext, setNumberingNext] = useState(null)
-  const loadNumberingPreview = () => ventesApi.numerotationPreview()
-    .then(r => setNumberingNext(r.data)).catch(() => setNumberingNext(null))
-  const loadCanaux = () => toutesLesPages((params) => crmApi.getCanaux(params))
-    .then(setCanaux).catch(() => {})
+  const loadNumberingPreview = () => suivre('numerotation', ventesApi.numerotationPreview()
+    .then(r => setNumberingNext(r.data)))
+  const loadCanaux = () => suivre('canaux', toutesLesPages((params) => crmApi.getCanaux(params))
+    .then(setCanaux))
     .finally(() => setRefDone('canaux'))
-  const loadTypesItv = () => toutesLesPages((params) => installationsApi.getTypesIntervention(params))
-    .then(setTypesItv).catch(() => {})
+  const loadTypesItv = () => suivre('typesItv', toutesLesPages((params) => installationsApi.getTypesIntervention(params))
+    .then(setTypesItv))
     .finally(() => setRefDone('typesItv'))
-  const loadChecklistEtapes = () => toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
-    .then(setChecklistEtapes).catch(() => {})
-  const loadMarques = () => toutesLesPages((params) => stockApi.getMarques(params))
-    .then(setMarques).catch(() => {})
+  const loadChecklistEtapes = () => suivre('checklist', toutesLesPages((params) => installationsApi.getChecklistEtapes(undefined, params))
+    .then(setChecklistEtapes))
+  const loadMarques = () => suivre('marques', toutesLesPages((params) => stockApi.getMarques(params))
+    .then(setMarques))
   // Champs personnalisés (T11) — module choisi (lead/client/produit).
   const [cfModule, setCfModule] = useState('lead')
   const [cfDefs, setCfDefs] = useState([])
@@ -293,8 +308,10 @@ export default function ParametresEntreprise() {
   // L809 — édition inline d'un champ existant : id en cours + brouillon.
   const [cfEditId, setCfEditId] = useState(null)
   const [cfEdit, setCfEdit] = useState(null)
-  const loadCfDefs = (mod) => toutesLesPages((params) => customFieldsApi.getDefs(mod, params))
-    .then(setCfDefs).catch(() => {})
+  const [cfEditDepart, setCfEditDepart] = useState(null)
+  const loadCfDefs = (mod) => suivre('cf',
+    toutesLesPages((params) => customFieldsApi.getDefs(mod, params)).then(setCfDefs,
+      (e) => { setCfDefs([]); throw e })) // jamais les champs d'un autre module
   const addCf = async () => {
     const libelle = newCf.libelle.trim()
     if (!libelle) return
@@ -315,11 +332,13 @@ export default function ParametresEntreprise() {
   // L809/L811/L812 — ouvre/ferme l'éditeur inline d'un champ existant.
   const openCfEdit = (d) => {
     setCfEditId(d.id)
-    setCfEdit({
+    const depart = {
       libelle: d.libelle, type: d.type, obligatoire: !!d.obligatoire,
       visible_liste: !!d.visible_liste,
       options: Array.isArray(d.options) ? d.options.join(', ') : '',
-    })
+    }
+    setCfEdit(depart)
+    setCfEditDepart(JSON.stringify(depart))
   }
   const cancelCfEdit = () => { setCfEditId(null); setCfEdit(null) }
   const saveCfEdit = async (d) => {
@@ -365,26 +384,25 @@ export default function ParametresEntreprise() {
   const slugify = (s) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
 
   const loadNiveaux = () => {
-    toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
-      .then(setNiveaux).catch(() => {})
+    suivre('niveaux', toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
+      .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }))
   }
-  const loadTags = () => toutesLesPages((params) => crmApi.getTags(params))
-    .then(setTags).catch(() => {})
+  const loadTags = () => suivre('tags', toutesLesPages((params) => crmApi.getTags(params))
+    .then(setTags))
     .finally(() => setRefDone('tags'))
-  const loadMotifs = () => toutesLesPages((params) => crmApi.getMotifsPerte(params))
-    .then(setMotifs).catch(() => {})
+  const loadMotifs = () => suivre('motifs', toutesLesPages((params) => crmApi.getMotifsPerte(params))
+    .then(setMotifs))
     .finally(() => setRefDone('motifs'))
-  const loadMessages = () => parametresApi.getMessages()
-    .then(r => setMessages(r.data)).catch(() => {})
+  const loadMessages = () => suivre('messages', parametresApi.getMessages()
+    .then(r => { setMessages(r.data); setMessagesLus(r.data) }))
+  const loadAssignables = () => suivre('assignables', crmApi.getAssignableUsers()
+    .then(r => setAssignables(r.data)))
 
   useEffect(() => {
     dispatch(fetchProfile())
     dispatch(fetchCategories())
     dispatch(fetchFournisseurs())
-    if (canListAssignables) {
-      crmApi.getAssignableUsers()
-        .then(r => setAssignables(r.data)).catch(() => {})
-    }
+    if (canListAssignables) loadAssignables()
     loadNiveaux()
     loadTags()
     loadMotifs()
@@ -502,6 +520,7 @@ export default function ParametresEntreprise() {
       await parametresApi.saveMessage({
         cle: m.cle, corps_fr: m.corps_fr, corps_darija: m.corps_darija,
       })
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle ? m : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
@@ -514,6 +533,8 @@ export default function ParametresEntreprise() {
     try {
       const r = await parametresApi.saveMessage({ cle: m.cle, reset: true })
       setMessages(ms => ms.map(x => (x.cle === m.cle
+        ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle
         ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
@@ -625,6 +646,16 @@ export default function ParametresEntreprise() {
   const dirty = initialSnapshot != null
     && isDirty(initialSnapshot, form)
   useNavigationGuard(dirty)
+  // TP-08 — fermeture ou rechargement : le formulaire, et les saisies des
+  // blocs dont l'état vit ici (messages, niveaux, champ personnalisé ouvert).
+  useDirtyGuard(dirty
+    || messages.some(m => {
+      const lu = messagesLus.find(x => x.cle === m.cle)
+      return lu != null
+        && (lu.corps_fr !== m.corps_fr || lu.corps_darija !== m.corps_darija)
+    })
+    || JSON.stringify(niveaux) !== JSON.stringify(niveauxLus)
+    || (cfEdit != null && JSON.stringify(cfEdit) !== cfEditDepart))
   // APAR74 — saisie de l'utilisateur mise de côté le temps de relire le profil
   // serveur après un 409 ; la resynchro ci-dessous la ré-applique par-dessus.
   const saisieARetablir = useRef(null)
@@ -958,6 +989,13 @@ export default function ParametresEntreprise() {
     messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
     canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
     refLoading,
+    echecs,
+    relire: {
+      assignables: loadAssignables, canaux: loadCanaux, tags: loadTags,
+      motifs: loadMotifs, typesItv: loadTypesItv, checklist: loadChecklistEtapes,
+      marques: loadMarques, cf: () => loadCfDefs(cfModule), niveaux: loadNiveaux,
+      messages: loadMessages, numerotation: loadNumberingPreview,
+    },
     typesItv, newType, setNewType, addType, renameType, delType,
     checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
     toggleEtapeCapture, moveEtape,
@@ -1146,7 +1184,7 @@ export default function ParametresEntreprise() {
           {/* ODX5 — catalogue de modules (admin-gated, autonome). */}
           {tab === 'applications' && <ApplicationsSection />}
           {/* WIR66 — référentiels société : TVA / conditions / unités. */}
-          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection /></SectionGardee>
+          <SectionGardee actif={tab === 'referentiels'} vue={vues.referentiels}><ReferentielsSection onOuvrirTvaDefaut={ouvrirTvaDefaut} /></SectionGardee>
           {/* Catalogue des installations réelles (preuve de la touche J4). */}
           <SectionGardee actif={tab === 'realisations'} vue={vues.realisations}><RealisationsSection /></SectionGardee>
           {/* PACT117 — modèles brandés PDF/email/WhatsApp + aperçu serveur. */}

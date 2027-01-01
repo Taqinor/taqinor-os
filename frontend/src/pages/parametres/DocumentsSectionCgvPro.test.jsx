@@ -15,7 +15,10 @@ const { getDocumentTemplates, updateDocumentTemplates } = vi.hoisted(() => ({
 vi.mock('../../api/parametresApi', () => ({
   default: { getDocumentTemplates, updateDocumentTemplates },
 }))
-vi.mock('../../ui/confirm', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('../../ui/confirm', () => ({
+  useConfirmDialog: () => ({ confirm: () => Promise.resolve(true) }),
+  toast: { error: vi.fn(), success: vi.fn() },
+}))
 
 import DocumentsSection from './DocumentsSection'
 

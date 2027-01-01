@@ -13,6 +13,7 @@ import EquipesCommercialesSection from './EquipesCommercialesSection'
 import MessageTemplatesCrmSection from './MessageTemplatesCrmSection'
 import parametresApi from '../../api/parametresApi'
 import { majVerrouProfil } from '../../features/parametres/store/parametresSlice'
+import EchecLecture from './EchecLecture'
 
 // Sentinel pour l'option « aucun » : Radix Select n'autorise pas la valeur ''.
 const NONE = '__none__'
@@ -43,7 +44,7 @@ export default function LeadsSection({
   tags, newTag, setNewTag, addTag, renameTag, delTag, archiveTag, setTagColor,
   motifs, newMotif, setNewMotif, addMotif, renameMotif, delMotif, archiveMotif,
   canaux, newCanal, setNewCanal, addCanal, renameCanal, delCanal, archiveCanal,
-  refLoading = {},
+  refLoading = {}, echecs = {}, relire = {},
 }) {
   // ── CIQ417 ── responsable des leads commerciaux et industriels ───────────
   // Enregistré à part (PATCH de CE champ seul) : il ne voyage jamais avec le
@@ -113,6 +114,7 @@ export default function LeadsSection({
             Responsable assigné automatiquement aux nouveaux leads (site web et
             création manuelle) quand aucun responsable n'est choisi.
           </p>
+          <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
           <Field label="Responsable par défaut des nouveaux leads" htmlFor="pe-resp-leads">
             <Select value={form.responsable_defaut_leads ? String(form.responsable_defaut_leads) : NONE}
                     onValueChange={setFk('responsable_defaut_leads')}>
@@ -339,7 +341,8 @@ export default function LeadsSection({
             libre reste possible ; les leads existants ne changent pas.
           </p>
           <Label className="mb-1 block">Étiquettes</Label>
-          <ListState loading={refLoading.tags} empty={tags.length === 0}>
+          <EchecLecture erreur={echecs.tags} onRetry={relire.tags} />
+          <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
               <div key={t.id}
                    className={['mb-1.5 flex items-center gap-1.5',
@@ -381,7 +384,8 @@ export default function LeadsSection({
             <Button type="button" onClick={addTag}><Plus className="size-4" aria-hidden="true" /></Button>
           </div>
           <Label className="mb-1 block">Motifs de perte</Label>
-          <ListState loading={refLoading.motifs} empty={motifs.length === 0}>
+          <EchecLecture erreur={echecs.motifs} onRetry={relire.motifs} />
+          <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
               <div key={m.id}
                    className={['mb-1.5 flex items-center gap-1.5',
@@ -429,7 +433,8 @@ export default function LeadsSection({
             par le formulaire du site) et ne peut être ni renommé ni supprimé.
             Un canal déjà utilisé par des leads ne peut pas être supprimé.
           </p>
-          <ListState loading={refLoading.canaux} empty={canaux.length === 0}>
+          <EchecLecture erreur={echecs.canaux} onRetry={relire.canaux} />
+          <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
               <div key={c.id}
                    className={['mb-1.5 flex items-center gap-1.5',

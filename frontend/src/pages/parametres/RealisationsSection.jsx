@@ -20,6 +20,8 @@ import { Card, CardContent, Input, Button, IconButton, Switch, Spinner, Badge } 
 import { SectionTitle } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import EchecLecture from './EchecLecture'
+import useEchecsLecture from './useEchecsLecture'
 
 // Icône (chemins bruts) de la section — un toit et un rayon.
 const REAL_ICON = <><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>
@@ -58,12 +60,14 @@ const CLASSE_SELECT = 'h-9 w-full rounded-md border border-input bg-card px-2 te
 export default function RealisationsSection() {
   const { confirmDelete } = useConfirmDialog()
   const [rows, setRows] = useState(null)
+  const [{ liste: echec }, suivre] = useEchecsLecture() // TP-11
   const [draft, setDraft] = useState(BROUILLON_VIDE)
 
   // Toutes les pages (ERR-LISTES-PAGE1-17-SITES), jamais la seule page 1.
-  const load = () => fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })
+  const load = () => suivre('liste', fetchAllPages((page, o) => parametresApi.getRealisations({ page, ...o })
     .then(r => r?.data))
-    .then(data => setRows(asList(data))).catch(() => setRows([]))
+    .then(data => setRows(asList(data))))
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- lecture au montage seulement
   useEffect(() => { load() }, [])
 
   const set = (champ) => (e) =>
@@ -123,7 +127,8 @@ export default function RealisationsSection() {
           mise en service restent vides tant qu'ils ne sont pas connus : la
           phrase concernée est alors omise, jamais complétée au hasard.
         </p>
-        {rows === null ? <Spinner /> : (
+        {echec ? <EchecLecture erreur={echec} onRetry={load} />
+          : rows === null ? <Spinner /> : (
           <div className="space-y-2" data-testid="realisations-liste">
             {rows.length === 0 && (
               <p className="text-sm text-muted-foreground">

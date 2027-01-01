@@ -18,6 +18,7 @@ import toutesLesPages from './toutesLesPages'
 import { SectionTitle } from './peComponents'
 import useEstDirecteurSansStore from '../../features/calepinage/useEstDirecteurSansStore'
 import { roleReserve, SUFFIXE_RESERVE } from '../admin/roleReserveDirecteur'
+import useBrouillonGarde from './useBrouillonGarde'
 
 const selectCls =
   'h-[var(--control-h)] w-full rounded-md border border-input '
@@ -333,6 +334,8 @@ function PersonneDialog({ personne, postes, roles, onClose, onSaved }) {
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
 
+  useBrouillonGarde([fonction, role], { depuisLeDepart: true })
+
   const poste = postes.find((p) => String(p.id) === fonction)
   const roleDefaut = poste?.role != null ? roles.find((r) => r.id === poste.role) : null
 
@@ -397,6 +400,7 @@ function DepartementDialog({ dep, users, onClose, onSaved }) {
   const [estDirection, setEstDirection] = useState(!!dep.est_direction)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
+  useBrouillonGarde([nom, responsable, ordre, estDirection], { depuisLeDepart: true })
 
   const submit = async (e) => {
     e.preventDefault()
@@ -463,6 +467,8 @@ function EquipeDialog({ equipe, departements, users, onClose, onSaved }) {
   // renvoyer que si l'utilisateur a modifié la liste, sinon le serveur les
   // retirerait de l'équipe (revue Fable 27/10).
   const [membresTouches, setMembresTouches] = useState(!equipe.id)
+  useBrouillonGarde(
+    [type, nom, departement, chef, [...membres], recoitLeads], { depuisLeDepart: true })
 
   const basculer = (id) => {
     setMembresTouches(true)
@@ -560,6 +566,7 @@ function PosteDialog({ poste, departements, roles, onClose, onSaved }) {
   const [actif, setActif] = useState(poste.actif !== false)
   const [erreur, setErreur] = useState(null)
   const [saving, setSaving] = useState(false)
+  useBrouillonGarde([intitule, departement, role, actif], { depuisLeDepart: true })
 
   const submit = async (e) => {
     e.preventDefault()

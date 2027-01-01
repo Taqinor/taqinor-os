@@ -29,6 +29,7 @@ import { toast } from '../../ui/confirm'
 import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission } from '../../hooks/useHasPermission'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Champ numérique étiqueté + indice. step="any" : la frappe reste souveraine.
 function NumField({ label, value, onChange, hint, suffix }) {
@@ -69,6 +70,7 @@ export default function TarificationSection() {
   const [ci, setCi] = useState(null)
   // AERR56 — lecture rejetée : jamais de formulaire de repli enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
+  const recaler = useBrouillonGarde([form, tiers, lot5, pompage, ci])
 
   const charger = useCallback(() => {
     parametresApi.getTariffSettings()
@@ -102,9 +104,10 @@ export default function TarificationSection() {
         setLot5(lot5DepuisServeur(d))
         setPompage(pompageDepuisServeur(d))
         setCi(ciDepuisServeur(d))
+        recaler()
       })
       .catch(() => setLectureEchouee(true))
-  }, [])
+  }, [recaler])
   useEffect(() => { charger() }, [charger])
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
@@ -243,6 +246,7 @@ export default function TarificationSection() {
       if (pompage && res.data) setPompage(pompageDepuisServeur(res.data))
       if (ci && res.data) setCi(ciDepuisServeur(res.data))
       setErreurs({})
+      recaler()
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     } catch (e) {

@@ -4,6 +4,7 @@
 import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
+import EchecLecture from './EchecLecture'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
 // TP-13 — une valeur pour CHAQUE variable permise par le serveur.
@@ -29,6 +30,7 @@ function motsInconnus({ corps_fr, corps_darija, placeholders }) {
 export default function MessagesSection({
   niveaux, setNiveau, saveNiveaux, niveauxSaved, niveauxError, addNiveau, delNiveau, seedNiveaux,
   messages, setMsgField, saveMessage, resetMessage, msgSavedCle,
+  echecs = {}, relire = {},
 }) {
   return (
     <>
@@ -41,6 +43,7 @@ export default function MessagesSection({
             Vue / consigne / impression uniquement — aucun envoi automatique.
             Le message est utilisé comme consigne/modèle pour ce niveau.
           </p>
+          <EchecLecture erreur={echecs.niveaux} onRetry={relire.niveaux} />
           {niveaux.map(n => (
             <div key={n.id} className="mb-3 rounded-lg border border-border p-3">
               <div className="pe-grid-relance mb-2">
@@ -71,7 +74,7 @@ export default function MessagesSection({
             </div>
           ))}
           {/* L768 — carte vide : proposer la création des niveaux par défaut. */}
-          {niveaux.length === 0 && (
+          {!echecs.niveaux && niveaux.length === 0 && (
             <div className="mb-3 rounded-lg border border-dashed border-border p-4 text-center">
               <p className="mb-2 text-xs text-muted-foreground">Aucun niveau configuré.</p>
               <Button type="button" size="sm" variant="outline" onClick={seedNiveaux}>
@@ -166,7 +169,8 @@ export default function MessagesSection({
               </div>
             </div>
           ))}
-          {messages.length === 0 && (
+          <EchecLecture erreur={echecs.messages} onRetry={relire.messages} />
+          {!echecs.messages && messages.length === 0 && (
             <p className="text-xs text-muted-foreground">Chargement…</p>
           )}
         </CardContent>

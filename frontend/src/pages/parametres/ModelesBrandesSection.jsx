@@ -35,6 +35,7 @@ import {
   ChargementTexte, ErreurChargementListe, BoutonSupprimerLigne, ZoneCreation, LigneChamps,
 } from './EtatsSection'
 import { toastErreurNonAffichee } from '../../lib/toast'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Canaux du modèle (miroir de BrandedTemplate.KIND_CHOICES).
 // source-choix: core.BrandedTemplate.kind
@@ -68,6 +69,7 @@ export default function ModelesBrandesSection() {
   const [selectedId, setSelectedId] = useState(null)
   const [edit, setEdit] = useState(null)   // copie éditable du modèle choisi
   const [dirty, setDirty] = useState(false)
+  useDirtyGuard(dirty)
 
   const [contexteTexte, setContexteTexte] = useState(
     () => JSON.stringify(CONTEXTE_EXEMPLE, null, 2))
