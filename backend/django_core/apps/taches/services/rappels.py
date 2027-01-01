@@ -112,9 +112,12 @@ def _consigner(acteur, ops, collecte, message):
     return enregistrer_geste(acteur, 'rappel', message, ops)
 
 
-def _creer(acteur, tache, *, heure, jour, ancre, decalage_jours, source):
+def _creer(acteur, tache, *, heure, jour, ancre, decalage_jours, source, refuser_passe=True):
     t = _verrouiller_tache(acteur, tache)
     jour = _jour_du_rappel(t, _jour(jour), ancre or '', decalage_jours or 0)
+    minute = timezone.now().replace(second=0, microsecond=0)
+    if refuser_passe and timezone.make_aware(datetime.datetime.combine(jour, heure)) < minute:
+        raise serializers.ValidationError({'jour': ['Ce moment est passé.']})
     reglages = _verifier_plafonds(acteur, t)
     rappel = Rappel.objects.create(
         company_id=acteur.company_id, proprietaire=acteur, tache=t, ancre=ancre or '',
@@ -125,13 +128,13 @@ def _creer(acteur, tache, *, heure, jour, ancre, decalage_jours, source):
 
 
 def poser_rappel(tache, *, acteur, heure, jour=None, ancre='', decalage_jours=0,
-                 source=SourceRappel.MANUEL, collecte=None):
+                 source=SourceRappel.MANUEL, collecte=None, refuser_passe=True):
     """Pose un rappel sur `tache` (à `acteur`) : `jour` + `heure`, ou ancre + décalage + heure.
     `collecte` reçoit l'opération sans créer de geste."""
     heure = _heure(heure)
     with transaction.atomic():
         rappel, question = _creer(acteur, tache, heure=heure, jour=jour, ancre=ancre,
-                                  decalage_jours=decalage_jours, source=source)
+                                  decalage_jours=decalage_jours, source=source, refuser_passe=refuser_passe)
         message = f'Rappel posé {format_jour(rappel.jour, timezone.localdate())} à {format_heure(heure)}'
         geste = _consigner(acteur, [op_creation('rappel', rappel)], collecte, message)
     return ResultatRappel(rappel, est_hors_fenetre(acteur.company, rappel.jour, rappel.heure), question, geste)
