@@ -41,6 +41,8 @@ class NotificationSerializer(serializers.ModelSerializer):
     # vide si non classée (comportement historique).
     reason_label = serializers.CharField(
         source='get_reason_display', read_only=True, default='')
+    # NT-08/NT-09 — la page qui s'ouvre vraiment (``liens.lien_a_ouvrir``).
+    link = serializers.SerializerMethodField()
     # ENF8 — ``reason`` vaut '' quand non classée : pas une valeur d'énum.
     reason = serializers.CharField(read_only=True)
 
@@ -57,6 +59,14 @@ class NotificationSerializer(serializers.ModelSerializer):
             'read_at', 'created_at', 'severity', 'category', 'is_action',
             'reason', 'reason_label',
         ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_link(self, obj):
+        from .liens import lien_a_ouvrir
+        request = self.context.get('request')
+        return lien_a_ouvrir(
+            getattr(request, 'user', None) or obj.recipient,
+            obj.event_type, obj.link)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_severity(self, obj):

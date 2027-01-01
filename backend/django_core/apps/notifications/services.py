@@ -576,6 +576,8 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
     Partagé par ``notify()`` (envoi immédiat) et par la livraison différée
     (N1, ``livrer_notifications_differees``) : un seul chemin de diffusion,
     jamais deux qui dériveraient. Best-effort, chaque canal isolé."""
+    from .liens import lien_a_ouvrir
+    link = lien_a_ouvrir(user, event_type, link) or None
     if prefs.get('email') and not skip_email:
         email_ok = False
         try:
@@ -1418,7 +1420,7 @@ def sweep_approval_reminders(company, *, today=None):
                 count += _sweep_one_pending_approval(
                     company, approval, approver=approver,
                     requester=approval.requested_by,
-                    link=f'/approbations/automation/{approval.pk}',
+                    link='/approbations?source=automation',
                     description=approval.description or 'Une action',
                     relance_days=relance_days, escalade_days=escalade_days,
                     today=today,
@@ -1461,9 +1463,9 @@ def sweep_workflow_step_reminders(company, *, now=None):
             title = "Relance d'approbation"
             body = (f'L\'étape « {step.step_def.nom} » attend toujours une '
                     'décision (plus de la moitié du délai SLA écoulé).')
-            # NTWFL15 — deep-link « un clic » : /approbations/:source/:id
-            # (le push mobile ouvre directement la carte de décision).
-            link = f'/approbations/workflow/{step.pk}'
+            # NT-08 — la boîte filtrée sur la source : l'écran « une
+            # approbation » (/approbations/:source/:id) n'existe pas.
+            link = '/approbations?source=workflow'
             for approver in _managers(company, EventType.APPROVAL_REMINDER):
                 notify(
                     approver, EventType.APPROVAL_REMINDER, title, body=body,

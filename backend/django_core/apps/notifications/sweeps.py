@@ -454,10 +454,9 @@ def _sweep_da_soumise_stale(company):
         for da in _une_par_une(qs):
             try:
                 # WIR176 — `/installations/demandes-achat` n'existe pas côté
-                # front (préfixe réel : `/chantiers/…`) ; DemandesAchatList
-                # ne consomme pas encore `?demande=` (aucun filtrage
-                # fabriqué), mais l'écran cible est le bon.
-                link = f'/chantiers/demandes-achat?demande={da.pk}'
+                # front (préfixe réel : `/chantiers/…`) ; NT-08 :
+                # DemandesAchatList ouvre la demande de `?da=`.
+                link = f'/chantiers/demandes-achat?da={da.pk}'
                 if _already_notified_today(
                         company, EventType.DA_SOUMISE_STALE, link):
                     continue

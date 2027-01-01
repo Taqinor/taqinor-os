@@ -3,15 +3,15 @@
 XKB1 (backend) + FE-XKB1-3/ZCTR7-9 livrent déjà la liste d'approbations
 mobile ; ce ticket ajoute la couche manquante côté notification : cliquer
 sur une notification de relance/escalade d'approbation doit atterrir
-DIRECTEMENT sur la carte de décision, pas sur la liste générique.
+sur la boîte filtrée sur sa source. NT-08 : l'écran d'UNE approbation
+(``/approbations/:source/:id``) n'a jamais existé côté front.
 
 Couverture (dans ce lot, backend uniquement — la carte mobile/swipe est
 FE-XKB1-3/ZCTR7-9, hors périmètre de cette lane) :
   - une relance/escalade d'approbation ``automation`` porte un lien
-    ``/approbations/automation/<id>`` (pas la query-string générique
-    ``?source=automation`` d'avant) et un ``approval_action`` exploitable
+    ``/approbations?source=automation`` et un ``approval_action`` exploitable
     par le push (NTMOB7 : jetons Approuver/Refuser).
-  - une relance d'étape BPM (NTWFL5) porte ``/approbations/workflow/<id>``.
+  - une relance d'étape BPM (NTWFL5) porte ``/approbations?source=workflow``.
 """
 import datetime
 from datetime import timedelta
@@ -68,7 +68,7 @@ class AutomationApprovalDeepLinkTests(TestCase):
         sweep_approval_reminders(self.company)
         notif = Notification.objects.get(
             recipient=self.approver, event_type=EventType.APPROVAL_REMINDER)
-        self.assertEqual(notif.link, f'/approbations/automation/{approval.pk}')
+        self.assertEqual(notif.link, '/approbations?source=automation')
 
     def test_escalade_porte_le_deeplink_un_clic(self):
         from .services import sweep_approval_reminders
@@ -76,7 +76,7 @@ class AutomationApprovalDeepLinkTests(TestCase):
         sweep_approval_reminders(self.company)
         notif = Notification.objects.get(
             recipient=self.approver, event_type=EventType.APPROVAL_ESCALATED)
-        self.assertEqual(notif.link, f'/approbations/automation/{approval.pk}')
+        self.assertEqual(notif.link, '/approbations?source=automation')
 
 
 class WorkflowStepReminderDeepLinkTests(TestCase):
@@ -100,4 +100,4 @@ class WorkflowStepReminderDeepLinkTests(TestCase):
         step = instance.step_instances.get(step_def=step_def)
         notif = Notification.objects.get(
             recipient=self.admin, event_type=EventType.APPROVAL_REMINDER)
-        self.assertEqual(notif.link, f'/approbations/workflow/{step.pk}')
+        self.assertEqual(notif.link, '/approbations?source=workflow')
