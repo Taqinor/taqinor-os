@@ -751,7 +751,7 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
 
 def trier_par_urgence(leads, company, aujourd_hui=None):
     """L5F-311 — ``leads`` (le queryset de la liste, déjà annoté par
-    ``_annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
+    ``annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
     l'ordre que l'écran calcule (``frontend/src/pages/crm/leads/views/
     groupesUrgence.js``) : En retard, Aujourd'hui, Rien de prévu, Plus tard,
     puis les fiches hors « À traiter » (Froid, Signé, perdues, archivées).

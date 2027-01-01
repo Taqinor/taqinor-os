@@ -26,7 +26,7 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
-from apps.crm.models import Lead, LeadActivity, RelanceEtape
+from apps.crm.models import Lead, LeadActivity, MessageTemplate, RelanceEtape
 from apps.crm.serializers_cadence import RelanceEtapeSerializer
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
@@ -154,6 +154,88 @@ class TraceTests(_Base):
         self.assertEqual(resp.status_code, 400, resp.content)
         self.assertFalse(LeadActivity.objects.filter(
             lead=self.lead, kind=LeadActivity.Kind.WHATSAPP).exists())
+
+
+class DiscussionOuverteTests(_Base):
+    """L5F-069 — un message préparé ouvre WhatsApp depuis la fiche."""
+    slug = 'l5f069'
+
+    def setUp(self):
+        super().setUp()
+        self.modele = MessageTemplate.objects.create(
+            company=self.company, nom='Demande de facture', corps='Bonjour')
+
+    def _poster(self, corps, api=None):
+        return (api or self.api).post(
+            f'/api/django/crm/leads/{self.lead.pk}/discussion-ouverte/',
+            corps, format='json')
+
+    def _refus(self, corps, statut, api=None):
+        r = self._poster(corps, api)
+        self.assertEqual(r.status_code, statut, r.data)
+        self.assertFalse(self.lead.activites.filter(
+            kind=LeadActivity.Kind.WHATSAPP).exists())
+        self.lead.refresh_from_db()
+        self.assertIsNone(self.lead.first_contacted_at)
+        return r
+
+    def test_une_ligne_discussion_ouverte_jamais_envoye(self):
+        r = self._poster({'modele': self.modele.pk})
+        self.assertEqual(r.status_code, 201, r.data)
+        (ligne,) = self.lead.activites.filter(kind=LeadActivity.Kind.WHATSAPP)
+        self.assertEqual(r.data['id'], ligne.pk)
+        self.assertEqual(ligne.body, 'Discussion ouverte — message préparé '
+                                     '« Demande de facture » (Français).')
+        self.assertNotIn('envoy', ligne.body.lower())
+        self.assertEqual((ligne.user, ligne.company, ligne.outcome or ''),
+                         (self.acteur, self.company, ''))
+        self.lead.refresh_from_db()
+        self.assertIsNotNone(self.lead.first_contacted_at)
+        # La touche reste à faire et le lead garde son étape.
+        self.etape.refresh_from_db()
+        self.assertEqual(self.etape.statut, RelanceEtape.Statut.A_FAIRE)
+        self.assertEqual(self.lead.stage, stages.QUOTE_SENT)
+
+    def test_refuse_pour_ne_plus_contacter(self):
+        Lead.objects.filter(pk=self.lead.pk).update(ne_plus_contacter=True)
+        r = self._refus({'modele': self.modele.pk}, 409)
+        self.assertIn('ne plus contacter', str(r.data))
+
+    def test_refuse_pour_perdu_ou_archive(self):
+        for champ in ('perdu', 'is_archived'):
+            Lead.objects.filter(pk=self.lead.pk).update(
+                perdu=False, is_archived=False)
+            Lead.objects.filter(pk=self.lead.pk).update(**{champ: True})
+            with self.subTest(champ):
+                self._refus({'modele': self.modele.pk}, 409)
+
+    def test_modele_mal_forme_400_sous_le_champ(self):
+        for valeur in (None, '', 'x', 0, -1, True, 2 ** 63, [1], {}):
+            with self.subTest(valeur=valeur):
+                r = self._refus({'modele': valeur}, 400)
+                self.assertIn('modele', r.data)
+        self._refus({}, 400)
+
+    def test_modele_absent_archive_ou_d_une_autre_societe_404(self):
+        autre = MessageTemplate.objects.create(
+            company=Company.objects.create(nom='L5F069 B', slug='l5f069-b'),
+            nom='Ailleurs', corps='Bonjour')
+        archive = MessageTemplate.objects.create(
+            company=self.company, nom='Vieux', corps='Bonjour', archived=True)
+        for cle in (autre.pk, archive.pk, 999999):
+            with self.subTest(cle=cle):
+                self._refus({'modele': cle}, 404)
+
+    def test_droits_et_autre_societe(self):
+        lecteur = User.objects.create_user(
+            username='l5f069-lecteur', password='x', company=self.company,
+            role=Role.objects.create(company=self.company, nom='Lecteur',
+                                     permissions=['crm_voir']))
+        self._refus({'modele': self.modele.pk}, 403, _api(lecteur))
+        etranger = User.objects.create_user(
+            username='l5f069-etranger', password='x', role_legacy='responsable',
+            company=Company.objects.create(nom='L5F069 C', slug='l5f069-c'))
+        self._refus({'modele': self.modele.pk}, 404, _api(etranger))
 
 
 class LienServeurTests(_Base):

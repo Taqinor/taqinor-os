@@ -634,6 +634,30 @@ describe('LeadsPage — WhatsApp en masse', () => {
     ouvrir.mockRestore()
   })
 
+  it('L5F-069 : ouvrir un lien écrit « Discussion ouverte » une fois, avec le modèle choisi ; un échec ne dit rien', async () => {
+    crmApi.journaliserDiscussionOuverte.mockRejectedValue(new Error('500'))
+    await preparer({
+      queue: [
+        { lead_id: 1, nom: 'Alpha', phone: '+212600000001', wa_url: 'https://wa.me/212600000001?text=a' },
+        { lead_id: 2, nom: 'Bravo', phone: '', wa_url: null },
+      ],
+      skipped: [],
+    })
+    expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
+    const lien = within(file()).getByRole('link', { name: /^Alpha/ })
+    let bloque
+    const voir = (e) => { bloque = e.defaultPrevented; e.preventDefault() }
+    document.addEventListener('click', voir)
+    await userEvent.click(lien)
+    // Numéro masqué pour ce compte : pas de lien, rien ne s'ouvre, rien ne s'écrit.
+    await userEvent.click(within(file()).getByText(/^Bravo/))
+    document.removeEventListener('click', voir)
+    expect(bloque).toBe(false)
+    expect(crmApi.journaliserDiscussionOuverte.mock.calls).toEqual([[1, 4]])
+    expect(screen.queryByText(/échoué|erreur/i)).toBeNull()
+    expect(file()).toBeInTheDocument()
+  })
+
   it('file vide avec des motifs : « Aucun message préparé », pas « sans numéro »', async () => {
     await preparer({ queue: [], skipped: [{ id: 2, nom: 'Bravo', reason: 'palier2_ferme' }] })
     expect(file()).toHaveTextContent('Aucun message préparé :')

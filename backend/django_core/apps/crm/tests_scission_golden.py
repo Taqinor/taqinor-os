@@ -1552,7 +1552,7 @@ _ROUTEUR = (
 #: lignes `motif|nom`. Une route d'@action ajoutée ou déplacée change ce
 #: résumé sans toucher les deux listes ci-dessus (les `routes__*.json` triés
 #: disent alors laquelle).
-_URL_A_PLAT = (358, 'c9e3313355d7296c493cbcc2b8fca45ac48eb516a1c2ec27409f2d886610b569')
+_URL_A_PLAT = (360, '085f16cbe7882cc634f10fcfb8c67056d679c74d4d3cb9568a6552c7df9970c1')
 
 
 def _urls_a_plat():

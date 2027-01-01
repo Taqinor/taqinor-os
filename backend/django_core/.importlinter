@@ -640,7 +640,7 @@ forbidden_modules =
 # d'outils de test (`cockpit_oracle_outils`, `parcours_suivi_outils`) ; un
 # module neuf oublié ici fait rougir
 # scripts/tests/test_importlinter_crm_vues.py. Seuls les imports DIRECTS sont
-# jugés. `ignore_imports` : les deux lectures que L5F-058 retire, puis VIDE.
+# jugés. Aucune exception depuis L5F-058 : n'en ajoutez pas.
 [importlinter:contract:crm-n-importe-pas-les-modeles-de-ventes]
 name = CRM non-test modules never import apps.ventes.models (L5F-060)
 type = forbidden
@@ -808,9 +808,6 @@ source_modules =
     apps.crm.webhooks
 forbidden_modules =
     apps.ventes.models
-ignore_imports =
-    apps.crm.liste_views -> apps.ventes.models
-    apps.crm.masse_export_views -> apps.ventes.models
 
 # ADEV71 (C-ADEV-027) - garde de la classe "frontiere inter-apps gardee sur les
 # seuls models" : le contrat `core-domain-models-decoupled` ne contraint que
