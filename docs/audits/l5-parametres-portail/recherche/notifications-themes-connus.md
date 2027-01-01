@@ -2,7 +2,7 @@
 
 Sert à compter ce qu'un tour apporte de NEUF. Un thème = une idée qui changerait l'écran ou une règle d'envoi. Une lane
 compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'un thème listé n'est PAS un thème neuf.
-État après le tour 5 (01/01/2027) : 83 thèmes (58 après le tour 3, 17 ajoutés au tour 4, 8 au tour 5).
+État après le tour 6 (01/01/2027) : 93 thèmes (58 après le tour 3, 17 ajoutés au tour 4, 8 au tour 5, 10 au tour 6).
 
 ## Fonctions (F)
 - F1 Le destinataire dépend de son lien avec l'objet (assigné, mentionné, abonné, rôle) ; abonnement implicite par geste.
@@ -37,6 +37,9 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - F30 Catalogue des types de notification avec propriétaire, seuil de revue et retrait.
 - F31 Retour « utile / pas utile » par alerte (mince).
 - F32 Message manuel hors horaires : envoi différé ou « aucune réponse attendue » côté auteur.
+- F33 Ne pas notifier quelqu'un de son propre geste (cas à part : l'automatisation qu'il a lancée).
+- F34 Notification dans la langue du destinataire, avec repli.
+- F35 Le droit de voir l'objet borne les destinataires, résumés compris (mince).
 
 ## Facilité et beauté (S, B)
 - S1 Moins et regroupé (lots, environ trois par jour) aide ; zéro notification n'aide pas (anxiété, peur de rater).
@@ -69,6 +72,13 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - S28 Texte mêlé arabe / latin à essayer sur appareil (mince).
 - S29 Ne pas exposer la présence ni l'heure de lecture aux collègues ou au chef.
 - S30 Ouvrir les réglages sur ce qui a été reçu récemment, pas sur la grille entière (mince).
+- S31 « Tout marquer lu » doit être rattrapable (annuler).
+- S32 La liste ne bouge pas sous le doigt quand une nouveauté arrive (anecdote).
+- S33 Traitement de la liste au clavier.
+- S34 Forme de l'e-mail : un seul sujet, une action, texte brut de repli, mode sombre.
+- S35 SMS : les caractères accentués ramènent un message à 70 caractères.
+- S36 « Voir plus » avec retour au même endroit.
+- S37 SMS au Maroc : expéditeur à préenregistrer (une seule source fournisseur).
 
 ## Voix (V)
 - V1 Le bruit fait rater ou ne plus lire l'important.
