@@ -535,6 +535,25 @@ describe('La pièce Contrôle en page entière', () => {
       expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
     })
 
+    it.each([
+      [[], 'aucun devis envoyé'],
+      [[{ statut: 'brouillon' }, { statut: 'envoye', is_active: false }], 'aucun devis envoyé'],
+      [[{ statut: 'envoye' }, { statut: 'envoye' }], '2 devis envoyés, choisissez lequel sur la fiche'],
+      [null, 'n’ont pas pu être lus'],
+      [[{ statut: 'envoye' }, { statut: 'refuse' }], null],
+    ])('D1 « Après devis » n’est offert qu’avec exactement un devis envoyé (%j)', async (devis, raison) => {
+      if (devis) crmApi.getLead.mockResolvedValue({ data: { devis } })
+      else crmApi.getLead.mockRejectedValue(new Error('panne'))
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      fireEvent.click(bouton(zone, 'Poser une suite'))
+      if (raison) {
+        expect(await within(zone).findByText(new RegExp(raison))).toBeInTheDocument()
+        expect(within(zone).queryByRole('button', { name: 'Après devis' })).toBeNull()
+      } else expect(await within(zone).findByRole('button', { name: 'Après devis' })).toBeInTheDocument()
+      expect(crmApi.getLead.mock.calls[0][0]).toBe(71)
+    })
+
     it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
       crmApi.initialiserRelance.mockResolvedValueOnce({ data: [{ id: 1, statut: 'fait' }] })
       await monterPage()

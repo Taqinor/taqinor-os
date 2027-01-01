@@ -1,7 +1,7 @@
 // L5S-163/165/166 — les gestes d'une ligne du contrôle. Une ligne du contrôle ne porte que la fiche et l'étape :
 // les gestes sont ceux de la file qui n'ont besoin de rien d'autre (`NoterConfier`, `ReporterRapide`), plus deux
 // gestes propres aux fiches sans étape ouverte : « Poser une suite » et « Reprendre ». Un refus se lit sous le geste.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { toastSuccess } from '../../../../lib/toast'
 import { Button } from '../../../../ui'
@@ -32,6 +32,14 @@ const GESTES = {
 // dans « En retard » (contrat : un report ne sort une étape ni des tâches en attente ni des reportées).
 const reportSort = (cle) => cle === 'en_retard'
 
+// D1 — « Après devis » cite UN devis envoyé : aucun ou plusieurs, le serveur refuserait et le choix se fait sur la fiche.
+function phraseDevis(n) {
+  if (n === undefined) return 'Lecture des devis de la fiche…'
+  if (n === null) return '« Après devis » n’est pas proposé : les devis de la fiche n’ont pas pu être lus.'
+  if (n === 1) return ''
+  return n ? `« Après devis » : ${n} devis envoyés, choisissez lequel sur la fiche.` : '« Après devis » : aucun devis envoyé à ce client.'
+}
+
 const SILENCE = { suppressErrorToast: true }
 
 /** Ce que le serveur dit de son refus, sinon une phrase qui ne promet rien. */
@@ -49,6 +57,18 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
   const [refus, setRefus] = useState('')
   const gestes = (GESTES[cle] ?? CLOSE)
     .filter((g) => (g === 'classer' ? peutClasser(ligne) : g !== 'reporter' || ligne.etape))
+  // Ce qu'un panneau lit en s'ouvrant : les devis envoyés de la fiche.
+  const [devis, setDevis] = useState(undefined)
+  const { lead } = ligne
+  useEffect(() => {
+    let actif = true
+    if (ouvert === 'suite') {
+      crmApi.getLead(lead)
+        .then(({ data }) => { if (actif) setDevis(Array.isArray(data?.devis) ? data.devis.filter((d) => d.statut === 'envoye' && d.is_active !== false).length : null) })
+        .catch(() => { if (actif) setDevis(null) })
+    }
+    return () => { actif = false }
+  }, [ouvert, lead])
   const fermer = () => { setOuvert(null); setRefus('') }
 
   const envoyer = async (appel, dire) => {
@@ -107,11 +127,12 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
           <div role="group" aria-label={`Poser une suite : ${ligne.lead_nom}`} className="cs-gestes-controle__panneau">
             <p className="text-xs font-medium">Quel suivi commencer ?</p>
             <div className="flex flex-wrap gap-2">
-              {SUIVIS_A_POSER.map((s) => (
+              {SUIVIS_A_POSER.filter(([cadence]) => cadence !== 'apres_devis' || devis === 1).map((s) => (
                 <Button key={s[0]} type="button" size="sm" variant="outline" disabled={occupe} onClick={() => poser(s)}>{s[1]}</Button>
               ))}
               <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={fermer}>Annuler</Button>
             </div>
+            {phraseDevis(devis) && <p className="text-xs text-muted-foreground" role="status">{phraseDevis(devis)}</p>}
             <p className="text-xs text-muted-foreground">Le serveur pose les étapes de ce suivi, la première à sa date.</p>
           </div>
         )}
