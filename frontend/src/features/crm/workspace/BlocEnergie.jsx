@@ -4,6 +4,7 @@ import { getField, SEGMENTS_PRO } from './draftCore'
 import fieldLabels, { CHOIX_BATTERIE_SOUHAITEE } from './fieldLabels'
 import { jumpToField } from './jumpToField'
 import ChampDecimal from './ChampDecimal'
+import ManqueDevis from './ManqueDevis'
 import useSaisieFacture from './useSaisieFacture'
 import {
   CHOIX_OCCUPATION_JOUR, CHOIX_RACCORDEMENT, LIBELLES_ENERGIE,
@@ -147,6 +148,7 @@ export default function BlocEnergie({ state, setField, errors = {}, lectureSeule
       <h3 id="lw-energie-titre" className="lw-energie__titre">
         Énergie <span data-testid="energie-compte">{`${remplis} sur ${total}`}</span>
       </h3>
+      <ManqueDevis state={state} />
       <fieldset
         className="lw-energie__grille" disabled={lectureSeule}
         style={{ '--lignes': Math.ceil(champs.length / 2) }}
