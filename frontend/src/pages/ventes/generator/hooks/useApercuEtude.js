@@ -280,7 +280,10 @@ export function useApercuEtude(ctx) {
   // ACAL1204 — l'option avec sans aucune ligne panneau : « à chiffrer », jamais « enregistrez ».
   const panneauxSans = comptePanneauxOption(lines, 'sans', produits)
   const panneauxAvec = comptePanneauxOption(lines, 'avec', produits)
+  // L93K-1 — son calcul tarde ou a échoué alors que « sans batterie » a répondu : la raison, et « Réessayer » (`apercuAvecIndisponible`).
+  const apercuAvecIndisponible = chiffres && showSans && showAvec && !valeursServies.avec ? conceptionEcran.avecAbsente : null
   const apercuAvecAbsent = !(chiffres && showSans && showAvec && !valeursServies.avec) ? null
+    : apercuAvecIndisponible ? apercuAvecIndisponible.message
     : !(panneauxAvec > 0) ? 'à chiffrer : ajoutez les panneaux'
     : 'Option avec batterie non chiffrée pour ce nombre de panneaux : le moteur chiffre une seule option '
       + 'quand le nombre de panneaux est imposé. Enregistrez le devis pour recalculer les deux options.'
@@ -346,7 +349,7 @@ export function useApercuEtude(ctx) {
     apercuProductionKwh, apercuProductionKwhAvec, apercuEcoSans, verdictBatterieServeur,
     batterieInvendableServeur, conseilSansServi, apercuEcoAvec, apercuPaybackSans, apercuPaybackAvec, apercuPaybackSansJamais,
     apercuPaybackAvecJamais, signerEcoOuRoi, chartData, apercuPaybackSansAbsent, apercuPaybackAvecAbsent,
-    apercuAvecAbsent,
+    apercuAvecAbsent, apercuAvecIndisponible,
     champVille: {
       refus: refusDesigne, value: sansLead.ville, onChange: sansLead.setVille,
       phase: sansLead.phase, onPhase: modeInstallation === 'residentiel' ? sansLead.setPhase : null,
