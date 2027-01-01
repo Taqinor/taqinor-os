@@ -43,6 +43,34 @@ def est_son_propre_geste(user, event_type, auteur=AUTEUR_COURANT):
     return user.pk == _pk_auteur(auteur)
 
 
+#: NT-06 — travail À PRENDRE : quelqu'un doit agir et personne n'est désigné.
+#: C'est la seule « file commune » : elle prévient l'équipe de décision. Tout
+#: autre type sans personne liée ne va qu'au Directeur.
+FILE_COMMUNE = frozenset({
+    EventType.APPROVAL_REQUESTED, EventType.APPROVAL_REMINDER,
+    EventType.APPROVAL_ESCALATED, EventType.DA_SOUMISE_STALE,
+    EventType.TRANCHE_A_FACTURER, EventType.BON_COMMANDE_CREE,
+    EventType.DEVIS_NUDGE_DUE, EventType.SAV_TICKET_BREACHING,
+    EventType.SAV_DEMANDE_CONTRAT_PORTAIL, EventType.PORTAIL_DEMANDE_CLIENT,
+    EventType.FOURNISSEUR_CANDIDATURE,
+})
+
+
+def destinataires_par_defaut(internes, event_type):
+    """NT-06 — sans règle de routage ni personne liée : l'équipe de décision
+    pour une file commune, le Directeur sinon. Une société sans Directeur
+    garde ses responsables (un envoi n'est jamais perdu)."""
+    from core.passe_outre import est_directeur
+
+    from .services import est_manager
+    comptes = list(internes.select_related('role'))
+    if event_type not in FILE_COMMUNE:
+        directeurs = [u for u in comptes if est_directeur(u)]
+        if directeurs:
+            return directeurs
+    return [u for u in comptes if est_manager(u)]
+
+
 def personnes_du_devis(devis):
     """NT-05 — les personnes ACTIVES liées à un devis, sans doublon : son
     créateur, la commerciale du lead, le responsable du chantier lié."""

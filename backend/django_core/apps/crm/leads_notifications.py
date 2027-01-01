@@ -4,7 +4,7 @@ Module de type (a) de la scission : il n'importe ni ``.services`` ni un
 module racine ; ``services`` réexporte ce qu'il faut (façade).
 """
 from .leads_attribution import responsable_leads_pro
-from .leads_socle import lead_notification_recipients
+from .leads_socle import personnes_liees_au_lead
 from .models import Lead
 from .visites import avec_direction, historique_appareil, resume_historique_fr
 import logging
@@ -82,7 +82,7 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
     """
     try:
         recipients = avec_direction(
-            lead_notification_recipients(lead),
+            personnes_liees_au_lead(lead),
             getattr(lead, 'company', None))
         # CIQ416 (D-CIQ-20) — un lead PRO se dit pro dès le titre, et son
         # responsable désigné est ajouté aux destinataires.
@@ -228,7 +228,7 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
         from apps.notifications.services import notify_many

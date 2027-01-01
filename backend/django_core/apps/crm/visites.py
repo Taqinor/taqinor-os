@@ -816,9 +816,9 @@ def alerter_appareil_partage(lead) -> None:
 
         from apps.notifications.services import notify_many
 
-        from .leads_socle import lead_notification_recipients
+        from .leads_socle import personnes_liees_au_lead
         destinataires = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not destinataires:
             return
         # Revue adverse 25/08 (finding #6) — le jeton d'idempotence n'est
@@ -995,11 +995,11 @@ def _destinataires_des_leads(company, lead_ids):
     commerciaux : ils sont tous prévenus (chacun ignore ce que l'autre voit),
     et la direction l'est TOUJOURS."""
     from .models import Lead
-    from .leads_socle import lead_notification_recipients
+    from .leads_socle import personnes_liees_au_lead
 
     destinataires = []
     for lead in Lead.objects.filter(company=company, pk__in=lead_ids):
-        destinataires.extend(lead_notification_recipients(lead))
+        destinataires.extend(personnes_liees_au_lead(lead))
     return avec_direction(destinataires, company)
 
 

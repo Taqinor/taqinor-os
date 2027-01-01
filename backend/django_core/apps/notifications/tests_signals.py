@@ -442,3 +442,132 @@ class DevisAccepteTests(SoclePassations):
         livrer_devis_accepte(OutboxEvent.objects.get(
             event_name=EFFET_DEVIS_ACCEPTE))
         self.assertEqual(self.prevenus(), {'nt-collegue', 'nt-charge'})
+
+
+class SocleRoles(SoclePassations):
+    def setUp(self):
+        super().setUp()
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        droits = dict(CANONICAL_SYSTEM_ROLES)
+        self.directeur = self.compte_role(
+            'nt-directeur', droits['Directeur'], 'Directeur')
+        self.responsable = self.compte_role(
+            'nt-resp', droits['Commercial responsable'],
+            'Commercial responsable')
+        self.commercial = self.compte_role(
+            'nt-commercial', droits['Commercial'], 'Commercial')
+        User.objects.filter(pk__in=[
+            self.auteur.pk, self.collegue.pk, self.tiers.pk]).delete()
+
+
+class DestinatairesLiesTests(SocleRoles):
+    """NT-06 — les six plus gros types ne visent que les personnes liées."""
+
+    def vises(self, event_type):
+        return set(Notification.objects.filter(
+            event_type=event_type).values_list('recipient__username', flat=True))
+
+    def lead(self, **extra):
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead lié', owner=self.commercial,
+            **extra)
+        return lead
+
+    def test_nouveau_lead_et_devis_ouvert(self):
+        from apps.crm.services import notify_devis_opened, notify_new_lead
+        lead = self.lead()
+        notify_new_lead(lead)
+        notify_devis_opened('DEV-1', lead)
+        for event_type in (EventType.LEAD_NEW, EventType.DEVIS_OPENED):
+            # Le Directeur reste ajouté (décision fondateur) : à son résumé.
+            self.assertEqual(
+                self.vises(event_type), {'nt-commercial', 'nt-directeur'})
+        self.assertEqual(self.vises(EventType.LEAD_ASSIGNED), {'nt-commercial'})
+        self.assertFalse(self.recues(self.responsable).exists())
+
+    def test_le_superieur_direct_est_lie(self):
+        from apps.crm.services import notify_new_lead
+        self.commercial.supervisor = self.responsable
+        self.commercial.save()
+        notify_new_lead(self.lead())
+        self.assertIn('nt-resp', self.vises(EventType.LEAD_NEW))
+
+    def test_un_lead_sans_responsable_previent_l_equipe(self):
+        from apps.crm.services import notify_new_lead
+        lead = Lead.objects.create(company=self.company, nom='Orphelin')
+        notify_new_lead(lead)
+        self.assertEqual(
+            self.vises(EventType.LEAD_NEW), {'nt-resp', 'nt-directeur'})
+
+    def test_appareil_suspect_stock_bas_et_recapitulatif(self):
+        from apps.crm.visites import _destinataires_des_leads
+        from apps.notifications.digests import _recipients
+        from apps.notifications.services import resolve_recipients
+        self.assertEqual(
+            {u.username for u in _destinataires_des_leads(
+                self.company, [self.lead().pk])},
+            {'nt-commercial', 'nt-directeur'})
+        self.assertEqual(list(resolve_recipients(
+            self.company, EventType.STOCK_LOW)), [self.directeur])
+        self.assertEqual(_recipients(self.company), [self.directeur])
+
+
+class ResumeDuDirecteurTests(SocleRoles):
+    """D-PP-7 — ce qui l'attend sonne, le reste est dans le résumé."""
+
+    def prevenir(self, event_type, user=None, **extra):
+        from apps.notifications.services import notify
+        return notify(user or self.directeur, event_type, 'Titre',
+                      link='/x', **extra)
+
+    def cloche(self, user):
+        rep = self.api(user).get('/api/django/notifications/notifications/')
+        self.assertEqual(rep.status_code, 200, rep.content)
+        lignes = rep.data if isinstance(rep.data, list) else rep.data['results']
+        return [ligne['event_type'] for ligne in lignes]
+
+    def test_ce_qui_l_attend_sonne_le_reste_est_masque(self):
+        self.prevenir(EventType.APPROVAL_REQUESTED)
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.prevenir(EventType.DEVIS_OPENED, user=self.commercial)
+        self.assertEqual(
+            self.cloche(self.directeur), [EventType.APPROVAL_REQUESTED])
+        self.assertEqual(self.cloche(self.commercial), [EventType.DEVIS_OPENED])
+
+    def test_le_balayage_ne_livre_pas_les_lignes_du_resume(self):
+        from apps.notifications.services import livrer_notifications_differees
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.assertEqual(livrer_notifications_differees(), 0)
+        self.assertEqual(self.cloche(self.directeur), [])
+
+    def test_le_resume_compte_puis_range_les_lignes(self):
+        from unittest import mock
+
+        from apps.notifications import digests
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.prevenir(EventType.STOCK_LOW)
+        with mock.patch.object(digests, 'is_jour_ouvre', return_value=True):
+            self.assertEqual(digests.daily_digest(), 1)
+        resume = self.recues(self.directeur, EventType.DIGEST).get()
+        self.assertIsNone(resume.programmee_pour)
+        self.assertIn('• 2 × ', resume.body)
+        self.assertFalse(self.recues(self.directeur).filter(
+            programmee_pour__isnull=False).exists())
+        self.assertEqual(self.recues(self.directeur).filter(
+            au_resume=True, read=True).count(), 3)
+
+    def test_une_regle_ou_un_recapitulatif_coupe_fait_sonner(self):
+        from apps.notifications.models import (
+            NotificationPreference, NotificationRoutingRule)
+        NotificationRoutingRule.objects.create(
+            company=self.company, event_type=EventType.STOCK_LOW,
+            target_user=self.directeur, enabled=True)
+        self.prevenir(EventType.STOCK_LOW)
+        NotificationPreference.objects.create(
+            company=self.company, user=self.directeur,
+            event_type=EventType.DIGEST, in_app=False)
+        self.prevenir(EventType.DEVIS_OPENED)
+        self.assertEqual(
+            set(self.cloche(self.directeur)),
+            {EventType.STOCK_LOW, EventType.DEVIS_OPENED})

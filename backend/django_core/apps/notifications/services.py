@@ -24,7 +24,7 @@ from .models import (
     NotificationPreference,
     NotificationRoutingRule,
 )
-from .destinataires import AUTEUR_COURANT, est_son_propre_geste
+from .destinataires import AUTEUR_COURANT, destinataires_par_defaut, est_son_propre_geste
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -461,9 +461,9 @@ def resolve_recipients(company, event_type):
         la société de ce PALIER (APAR21 : ``menu_tier`` dérivé du Role,
         ``role_legacy`` seulement en repli).
 
-    Si AUCUNE règle n'est configurée pour cet événement + société, on retombe
-    sur le comportement historique : les managers (palier admin/responsable)
-    internes actifs de la société.
+    Si AUCUNE règle n'est configurée (NT-06) : jamais « tous les
+    responsables » par défaut — voir ``destinataires_par_defaut``. Un appelant
+    qui connaît la personne liée à l'objet la prévient directement.
 
     Retourne un QuerySet d'utilisateurs (peut être vide). Best-effort :
     toute erreur renvoie un QuerySet vide plutôt que de propager l'exception."""
@@ -478,12 +478,8 @@ def resolve_recipients(company, event_type):
         from .selectors import utilisateurs_internes_actifs
         internes = utilisateurs_internes_actifs(company)
         if not rules:
-            # Comportement historique : managers actifs de la société
-            # (APAR20 — internes seulement, jamais un compte portail ;
-            # APAR21 — palier faisant autorité, plus `role_legacy`).
             return internes.filter(pk__in=[
-                u.pk for u in internes.select_related('role')
-                if est_manager(u)])
+                u.pk for u in destinataires_par_defaut(internes, event_type)])
 
         # Construire l'ensemble des PKs destinataires depuis les règles actives.
         user_pks = set()
@@ -693,7 +689,9 @@ def notify(user, event_type, title, body='', link=None, company=None,
         prefs = {'in_app': prefs.get('in_app')}
     from .models import NotificationReason
     reason = reason if reason in NotificationReason.values else ''
-    programmee_pour = _report_hors_fenetre(
+    from .resume_directeur import va_au_resume
+    au_resume = va_au_resume(user, event_type, company, reason)
+    programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
         event_type, company, respect_quiet_hours)
 
     if programmee_pour is not None:
@@ -715,7 +713,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
                     body=str(body or '')[:MAX_BODY_LEN],
                     link=str(link or '')[:512], reason=reason,
                     programmee_pour=programmee_pour,
-                    sans_email=bool(skip_email))
+                    sans_email=bool(skip_email), au_resume=au_resume)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification différée échouée : %s', exc)
             return None
@@ -832,6 +830,7 @@ def livrer_notifications_differees(now=None, limite=LIVRAISON_LOT_MAX):
     ids = list(
         Notification.objects.filter(
             programmee_pour__isnull=False, programmee_pour__lte=maintenant,
+            au_resume=False,  # D-PP-7 : le résumé de 7 h 30 s'en charge
         ).order_by('programmee_pour', 'id').values_list('pk', flat=True)[
             :limite])
     livrees = 0

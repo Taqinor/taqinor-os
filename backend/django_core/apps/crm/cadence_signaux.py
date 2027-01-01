@@ -23,7 +23,7 @@ from .cadence_reperes import (
     LIBELLE_SIGNAL_PROPOSITION, LIBELLE_SIGNAL_QUESTIONNAIRE, RAPPEL_DEMANDE_LIBELLE,
     ordre_prochaine_touche, q_etape_moteur, q_visite)
 from .leads_notifications import _build_lead_wa_reply_url
-from .leads_socle import lead_notification_recipients
+from .leads_socle import lead_notification_recipients, personnes_liees_au_lead
 from .models import Lead, LeadActivity, RelanceEtape
 from .portee_selectors import peut_contacter
 from .visites import avec_direction
@@ -109,7 +109,7 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
         from apps.notifications.services import notify_many
@@ -186,7 +186,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
     try:
         company = getattr(lead, 'company', None)
         recipients = avec_direction(
-            lead_notification_recipients(lead), company)
+            personnes_liees_au_lead(lead), company)
         if not recipients:
             return
         from apps.notifications.services import notify_many

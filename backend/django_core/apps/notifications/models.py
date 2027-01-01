@@ -97,6 +97,9 @@ class Notification(models.Model):
     # AMSG78 — l'émetteur gère LUI-MÊME l'e-mail (``skip_email``) : le drapeau
     # survit au report, le réveil livre cloche/push/WhatsApp sans e-mail.
     sans_email = models.BooleanField(default=False)
+    # D-PP-7 — ligne du résumé quotidien du Directeur : masquée par
+    # ``programmee_pour`` jusqu'au résumé, que le balayage ne livre pas.
+    au_resume = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = 'Notification'
