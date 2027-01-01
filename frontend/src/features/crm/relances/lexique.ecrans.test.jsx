@@ -34,6 +34,7 @@ vi.mock('../../../api/crmApi', async () => {
     getMesureCadence: sert('mesure_cadence'),
     getControleSuivi: sert('controle_suivi'),
     getCockpitEquipe: sert('cockpit_equipe', 'exemple'),
+    getPermanences: sert('dispatch_permanences'),
     getListeFroide: sert('liste_froide'),
     placerAnciensLeads: sert('placement_anciens_leads'),
     getKpiPremierContact: sert('kpi_premier_contact'),

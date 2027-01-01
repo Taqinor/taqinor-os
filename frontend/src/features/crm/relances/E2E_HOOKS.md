@@ -153,7 +153,7 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
 | `cockpit-periode` | `pages/crm/CockpitEquipePage.jsx` | 1 | `e2e/acceptation/aerr2.spec.js` |
-| `cockpit-total-objectifs` | `pages/crm/CockpitEquipePage.jsx` | 1 | `pages/parametres/EquipeTerrainSection.test.jsx` |
+| `cockpit-total-objectifs` | `features/crm/relances/equipe/TableauxEquipe.jsx` | 1 | `pages/parametres/EquipeTerrainSection.test.jsx` |
 
 ## ControleSuiviPanel.jsx
 
