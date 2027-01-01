@@ -2,7 +2,7 @@
 // chaque vue (`?vue=`) et son nombre (`compteurs-vues`) : l'écran ne recalcule
 // jamais le retard de son côté.
 import { useEffect, useState } from 'react'
-import { AlertTriangle, Clock, Hourglass, List, Sun } from 'lucide-react'
+import { AlertTriangle, Clock, Hourglass, List, Sun, BellRing } from 'lucide-react'
 import savApi from '../../api/savApi'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 
@@ -11,6 +11,7 @@ export const VUES_TICKETS = [
   { value: 'en_retard', label: 'En retard', icon: AlertTriangle, ton: 'text-destructive' },
   { value: 'a_risque', label: 'À risque', icon: Clock, ton: 'text-warning-text' },
   { value: 'aujourdhui', label: "Aujourd'hui", icon: Sun },
+  { value: 'action_requise', label: 'Action requise', icon: BellRing },
   { value: 'en_attente', label: 'En attente', icon: Hourglass },
 ]
 

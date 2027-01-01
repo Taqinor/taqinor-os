@@ -29,8 +29,7 @@ import { SectionRepliee } from './SectionRepliee'
 
 /** WR11/FG81+FG86 — SLA première réponse et suivi client. */
 export function SectionSuiviClient({
-  current, setCurrent, loadHistorique, onSaved, peutGerer, attenteBusy, reprendreApresAttente,
-  mettreEnAttenteClient,
+  current, setCurrent, loadHistorique, onSaved,
 }) {
   return (
     <SectionRepliee icon={Clock} title="Suivi client & SLA"
@@ -39,18 +38,6 @@ export function SectionSuiviClient({
         ticket={current}
         onUpdated={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}
       />
-      {/* XSAV5 — pause/reprise SLA « en attente client ». */}
-      <div className="flex items-center gap-2">
-        {!peutGerer ? null : current.en_attente_client ? (
-          <Button type="button" size="sm" variant="outline" loading={attenteBusy} onClick={reprendreApresAttente}>
-            Reprendre après attente client
-          </Button>
-        ) : TICKET_OPEN_STATUSES.includes(current.statut) && !current.annule ? (
-          <Button type="button" size="sm" variant="outline" loading={attenteBusy} onClick={mettreEnAttenteClient}>
-            Mettre en attente client
-          </Button>
-        ) : null}
-      </div>
     </SectionRepliee>
   )
 }

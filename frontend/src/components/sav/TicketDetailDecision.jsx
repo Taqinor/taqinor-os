@@ -11,6 +11,7 @@ import {
   Textarea,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
+import { AttenteTicket } from './AttenteTicket'
 
 function Champ({ libelle, children }) {
   return (
@@ -86,78 +87,81 @@ function ChampTournee({ datePosee, value, set, peutGerer }) {
 
 export function EnTeteDecision({
   isDesktopSplit, datePosee, fields, set, statutsProposes, technicienOptions, peutGerer, peutReassigner,
-  saving, save, cibleDirecte, cloturer, ...refus
+  saving, save, cibleDirecte, cloturer, ticket, onTicket, ...refus
 }) {
   return (
-    <section
-      aria-label="Décision"
-      // Les marges négatives annulent le retrait intérieur de l'enveloppe
-      // (`p-4` panneau, `p-5` tiroir) : le bandeau colle au bord, opaque.
-      className={`sticky z-10 flex shrink-0 flex-col gap-2 border-b border-border bg-card py-3 ${
-        isDesktopSplit ? '-top-4 -mx-4 px-4' : '-top-5 -mx-5 px-5'}`}
-    >
-      <div className="grid grid-cols-2 gap-2">
-        <Champ libelle="Statut">
-          <Select value={fields.statut} onValueChange={(v) => set('statut', v)} disabled={!peutGerer}>
-            <SelectTrigger aria-label="Statut"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {statutsProposes.map((k) => <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </Champ>
-        <Champ libelle="Priorité">
-          <Select value={fields.priorite} onValueChange={(v) => set('priorite', v)}>
-            <SelectTrigger aria-label="Priorité"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </Champ>
-        <Champ libelle="Technicien responsable">
-          <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
-                  onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)}
-                  disabled={!peutReassigner}>
-            <SelectTrigger aria-label="Technicien responsable">
-              {/* À 375 px les tirets cèdent leur place : « Non assigné » reste entier. */}
-              <SelectValue>
-                {fields.technicien_responsable ? undefined : (
-                  <span>
-                    <span className="hidden sm:inline">— </span>Non assigné
-                    <span className="hidden sm:inline"> —</span>
-                  </span>
-                )}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__none">— Non assigné —</SelectItem>
-              {technicienOptions.map((u) => (
-                <SelectItem key={u.id} value={String(u.id)}>{u.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Champ>
-        <ChampTournee datePosee={datePosee} value={fields.date_tournee} set={set} peutGerer={peutGerer} />
-      </div>
-      {peutGerer && (
-        <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-          {cibleDirecte === 'resolu' && (
-            <Button type="button" variant="ghost" disabled={saving} className="px-2 sm:px-4"
-                    onClick={() => cloturer('resolu', 'a_distance')}>
-              Réglé à distance
-            </Button>
-          )}
-          {cibleDirecte && (
-            <Button type="button" variant="outline" disabled={saving} className="px-3 sm:px-4" onClick={() => cloturer(cibleDirecte)}>
-              {cibleDirecte === 'resolu' ? 'Résoudre' : 'Clôturer'}
-            </Button>
-          )}
-          <Button data-aide="geste-traiter-ticket" type="button" className="px-3 sm:px-4" loading={saving} onClick={save}>
-            {/* À 375 px, l'icône cède sa place : les trois gestes tiennent sur une ligne. */}
-            <Save className="hidden sm:block" /> Mettre à jour
-          </Button>
+    <>
+      <section
+        aria-label="Décision"
+        // Les marges négatives annulent le retrait intérieur de l'enveloppe
+        // (`p-4` panneau, `p-5` tiroir) : le bandeau colle au bord, opaque.
+        className={`sticky z-10 flex shrink-0 flex-col gap-2 border-b border-border bg-card py-3 ${
+          isDesktopSplit ? '-top-4 -mx-4 px-4' : '-top-5 -mx-5 px-5'}`}
+      >
+        <div className="grid grid-cols-2 gap-2">
+          <Champ libelle="Statut">
+            <Select value={fields.statut} onValueChange={(v) => set('statut', v)} disabled={!peutGerer}>
+              <SelectTrigger aria-label="Statut"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {statutsProposes.map((k) => <SelectItem key={k} value={k}>{statusLabel(k)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Champ>
+          <Champ libelle="Priorité">
+            <Select value={fields.priorite} onValueChange={(v) => set('priorite', v)}>
+              <SelectTrigger aria-label="Priorité"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {TICKET_PRIORITES.map((p) => <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Champ>
+          <Champ libelle="Technicien responsable">
+            <Select value={fields.technicien_responsable ? String(fields.technicien_responsable) : '__none'}
+                    onValueChange={(v) => set('technicien_responsable', v === '__none' ? '' : v)}
+                    disabled={!peutReassigner}>
+              <SelectTrigger aria-label="Technicien responsable">
+                {/* À 375 px les tirets cèdent leur place : « Non assigné » reste entier. */}
+                <SelectValue>
+                  {fields.technicien_responsable ? undefined : (
+                    <span>
+                      <span className="hidden sm:inline">— </span>Non assigné
+                      <span className="hidden sm:inline"> —</span>
+                    </span>
+                  )}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none">— Non assigné —</SelectItem>
+                {technicienOptions.map((u) => (
+                  <SelectItem key={u.id} value={String(u.id)}>{u.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Champ>
+          <ChampTournee datePosee={datePosee} value={fields.date_tournee} set={set} peutGerer={peutGerer} />
         </div>
-      )}
-      <Refus saving={saving} {...refus} />
-    </section>
+        {peutGerer && (
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            {cibleDirecte === 'resolu' && (
+              <Button type="button" variant="ghost" disabled={saving} className="px-2 sm:px-4"
+                      onClick={() => cloturer('resolu', 'a_distance')}>
+                Réglé à distance
+              </Button>
+            )}
+            {cibleDirecte && (
+              <Button type="button" variant="outline" disabled={saving} className="px-3 sm:px-4" onClick={() => cloturer(cibleDirecte)}>
+                {cibleDirecte === 'resolu' ? 'Résoudre' : 'Clôturer'}
+              </Button>
+            )}
+            <Button data-aide="geste-traiter-ticket" type="button" className="px-3 sm:px-4" loading={saving} onClick={save}>
+              {/* À 375 px, l'icône cède sa place : les trois gestes tiennent sur une ligne. */}
+              <Save className="hidden sm:block" /> Mettre à jour
+            </Button>
+          </div>
+        )}
+        <Refus saving={saving} {...refus} />
+      </section>
+      <AttenteTicket key={ticket.id} ticket={ticket} peutGerer={peutGerer} onTicket={onTicket} />
+    </>
   )
 }
