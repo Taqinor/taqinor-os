@@ -45,8 +45,9 @@ MARQUEUR = re.compile(r'#\s*api-only\s*:\s*(\S.*)$')
 #: action ``ventes.devis.chercher``) + ``synthese`` (T4-X4-005, 25/11/2026 :
 #: l'en-tête de la liste des devis, appelant écran ``ventesApi.getDevisSynthese``)
 #: + ``envoyer-exemple`` (PEM24, appelant écran
-#: ``ventesApi.envoyerExempleDevis``).
-NB_ACTIONS = 77
+#: ``ventesApi.envoyerExempleDevis``) + ``onglets`` et ``ranger-brouillons``
+#: (lot 7, la liste des devis par onglets).
+NB_ACTIONS = 79
 
 
 def _vues_devis():
