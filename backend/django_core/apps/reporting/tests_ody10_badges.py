@@ -7,8 +7,6 @@ pour une charge utile légère, et un cloisonnement société ABSOLU : la socié
 ne voit jamais les compteurs de B.
 """
 import datetime
-import sys
-import types
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -199,11 +197,11 @@ class BadgeEndpointTests(TestCase):
 
 # ── L5 accueil — la bande « À traiter » : ``GET reporting/a-traiter/`` ──────
 # Chaque famille : ``n`` égale la longueur de la liste que ``lien`` ouvre pour
-# ce compte, relue par la route de l'écran. ``approbations_droits`` (lane 5A)
-# est SIMULÉ.
+# ce compte, relue par la route de l'écran. La file d'approbations est simulée
+# ici, et lue pour de vrai par ``TestBandeApprobations``.
 
 URL_A_TRAITER = '/api/django/reporting/a-traiter/'
-MODULE_5A = 'apps.reporting.approbations_droits'
+RESUME_APPROBATIONS = 'apps.reporting.approbations.resume_a_decider'
 DROITS = ['crm_voir', 'visites_voir', 'taches_voir']
 
 
@@ -217,9 +215,8 @@ class ATraiterBase(TestCase):
         self.sans_droit = self._compte('l5b_sans', [])
         self.jour = aujourd_hui_local()
         self.a_decider = 0
-        self.faux_5a = types.SimpleNamespace(
-            compter_a_decider=lambda user: self.a_decider)
-        patch = mock.patch.dict(sys.modules, {MODULE_5A: self.faux_5a})
+        patch = mock.patch(RESUME_APPROBATIONS,
+                           lambda user: (self.a_decider, 0, None))
         patch.start()
         self.addCleanup(patch.stop)
         self.n_lead = 0
@@ -392,7 +389,7 @@ class TestEgaliteAvecLaListe(ATraiterBase):
     def test_approbations(self):
         self.a_decider = 3
         self.assertEqual(self._lire(self.moi)['lignes'], [{
-            'cle': 'approbations', 'n': 3, 'en_retard': None,
+            'cle': 'approbations', 'n': 3, 'en_retard': 0,
             'precision': None, 'lien': '/approbations'}])
 
     def test_rien_n_attend(self):
@@ -432,7 +429,7 @@ class TestDroits(ATraiterBase):
 class TestPanneDUneSource(ATraiterBase):
     #: Le sélecteur que chaque famille appelle, mis en erreur à son tour.
     SOURCES = {
-        'approbations': f'{MODULE_5A}.compter_a_decider',
+        'approbations': RESUME_APPROBATIONS,
         'relances_retard': 'apps.crm.selectors.relance_etapes_periode',
         'relances_jour': 'apps.crm.selectors.relances_du_jour',
         'visites': 'apps.visites.selectors.ma_journee_du_commercial',
@@ -445,9 +442,6 @@ class TestPanneDUneSource(ATraiterBase):
             with connection.cursor() as curseur:
                 curseur.execute('SELECT * FROM table_absente_l5b')
 
-        if cle == 'approbations':
-            return mock.patch.object(
-                self.faux_5a, 'compter_a_decider', en_panne)
         return mock.patch(self.SOURCES[cle], en_panne)
 
     def test_chaque_source_en_panne_laisse_les_autres(self):
@@ -494,6 +488,65 @@ class TestRequetesBornees(ATraiterBase):
             'visites': 12, 'taches': 6})
         self.assertEqual(apres, avant)
         self.assertEqual(equipe_apres, equipe_avant)
+
+
+class TestBandeApprobations(VuesBase):
+    """L5 (A3) — la bande dit la même chose que la boîte : combien attendent,
+    combien sont en retard, laquelle est la plus ancienne."""
+
+    def _bande(self, compte):
+        corps = self._api(compte).get(URL_A_TRAITER).json()
+        self.assertEqual(corps['non_charge'], [])
+        return next((ligne for ligne in corps['lignes']
+                     if ligne['cle'] == 'approbations'), None)
+
+    def _vieillir(self, objets, jours):
+        objets.update(
+            date_creation=timezone.now() - datetime.timedelta(days=jours))
+
+    def test_meme_regle_que_la_boite(self):
+        self._demandes(self.tiers, self.comptes['Commercial'])
+        self._vieillir(DemandeAchat.objects.all(), 20)
+        self._vieillir(ApprovalRequest.objects.filter(
+            request_type__nom='L5 admin'), 30)
+        vus = set()
+        for nom, compte in self.comptes.items():
+            with self.subTest(nom):
+                boite = [it for it in self._vue(compte, 'a_decider')
+                         if it['peut_decider']]
+                ligne = self._bande(compte)
+                if not boite:
+                    self.assertIsNone(ligne)
+                    continue
+                self.assertEqual(ligne['n'], len(boite))
+                self.assertEqual(ligne['en_retard'],
+                                 sum(it['en_retard'] for it in boite))
+                ancienne = min(boite, key=lambda it: it['cree_le'])
+                quand = timezone.localtime(ancienne['cree_le'])
+                self.assertEqual(
+                    ligne['precision'],
+                    f"La plus ancienne : {ancienne['libelle']}, "
+                    f'demandée le {quand:%d/%m}.')
+                vus.add(ligne['en_retard'])
+        self.assertTrue({1, 2} <= vus, vus)
+
+    def test_aucune_requete_par_demande(self):
+        directeur = self.comptes['Directeur']
+        self._demandes(self.tiers, None)
+        self._vieillir(DemandeAchat.objects.all(), 30)
+
+        def compter():
+            self._bande(directeur)
+            with CaptureQueriesContext(connection) as requetes:
+                ligne = self._bande(directeur)
+            return len(requetes), ligne['n']
+
+        avant, petit = compter()
+        for _ in range(4):
+            self._demandes(self.tiers, None)
+        apres, grand = compter()
+        self.assertEqual(grand, petit * 5)
+        self.assertEqual(apres, avant)
 
 
 class TestFiche(VuesBase):

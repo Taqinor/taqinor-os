@@ -29,6 +29,7 @@ EXCLUSIVEMENT via leurs services. Jamais d'import de ``models``/``views``
 d'une autre app (contrat import-linter). ``core`` est fondation, importable
 directement (``core.workflow``)."""
 import datetime
+from bisect import bisect_right
 from decimal import Decimal, InvalidOperation
 from functools import partial
 
@@ -150,6 +151,11 @@ _LIGNES = {
 }
 
 
+def _cree_le(objet):
+    """Le ``cree_le`` de sa ligne, sans construire la ligne."""
+    return getattr(objet, 'date_creation', None) or objet.created_at
+
+
 def _ligne(source, objet):
     """Une demande telle que la boîte la sert. Ce qu'une source ne possède pas
     (priorité, montant, lien, escalade) reste à ``None``, jamais fabriqué."""
@@ -225,30 +231,20 @@ def _lignes_a_decider(user, sources, voit_tout):
     return lignes
 
 
-def _jours_ouvres_ecoules(depuis, company, *, aujourdhui=None):
-    """ZCTR9 — nombre de jours OUVRÉS écoulés entre ``depuis`` (datetime/date)
-    et aujourd'hui (borne société via ``notifications.calendar_utils``,
-    FG5). ``depuis`` non-borné (None) renvoie 0. Le jour de création
-    lui-même n'est pas compté (symétrique à ``ajouter_jours_ouvres``)."""
-    if depuis is None:
-        return 0
+def _anciennetes(dates, company):
+    """ZCTR9 — pour chaque date de ``dates``, les jours OUVRÉS écoulés jusqu'à
+    aujourd'hui (calendrier de la société, FG5). Le jour de création n'est pas
+    compté (symétrique à ``ajouter_jours_ouvres``) ; 0 sans date. Le calendrier
+    est lu une fois pour toutes les demandes."""
     from apps.notifications import calendar_utils
 
-    d = depuis.date() if hasattr(depuis, 'date') else depuis
-    today = aujourdhui or timezone.localdate()
-    if d >= today:
-        return 0
-    count = 0
-    current = d
-    # Borné par construction : une demande en attente ne vit pas des années ;
-    # garde-fou dur pour éviter toute boucle pathologique.
-    for _ in range(3660):
-        current += datetime.timedelta(days=1)
-        if current > today:
-            break
-        if calendar_utils.is_jour_ouvre(current, company):
-            count += 1
-    return count
+    jours = [d.date() if hasattr(d, 'date') else d for d in dates]
+    today = timezone.localdate()
+    # Borne dure : une demande en attente ne vit pas des années.
+    debut = max(min((d for d in jours if d), default=today),
+                today - datetime.timedelta(days=3660))
+    ouvres = sorted(calendar_utils.jours_ouvres_entre(company, debut, today))
+    return [len(ouvres) - bisect_right(ouvres, d) if d else 0 for d in jours]
 
 
 #: États d'une demande suivie (« Mes demandes », « Décidées »).
@@ -262,13 +258,36 @@ def _enrichir_urgence(items, company):
     from apps.reporting.models import ApprobationSlaConfig
 
     sla_jours = ApprobationSlaConfig.sla_jours_pour(company)
-    for it in items:
-        anciennete = _jours_ouvres_ecoules(it.get('cree_le'), company)
+    anciennetes = _anciennetes([it.get('cree_le') for it in items], company)
+    for it, anciennete in zip(items, anciennetes):
         it['anciennete_jours'] = anciennete
         # Une demande décidée ou renvoyée n'attend plus personne.
         it['en_retard'] = (it.get('etat', ETAT_EN_ATTENTE) == ETAT_EN_ATTENTE
                            and anciennete >= sla_jours)
     return items
+
+
+def resume_a_decider(user):
+    """La file « À décider » en trois valeurs, pour l'accueil : combien
+    ``user`` peut en décider, combien sont en retard (la règle de la boîte), et
+    la plus ancienne en une phrase. Aucune requête par demande."""
+    from apps.reporting.models import ApprobationSlaConfig
+
+    a_decider = [
+        (source, objet) for source, objet, droit
+        in approbations_droits.examiner(approbations_droits.Decideur(user))
+        if droit.peut]
+    if not a_decider:
+        return 0, 0, None
+    dates = [_cree_le(objet) for _source, objet in a_decider]
+    sla_jours = ApprobationSlaConfig.sla_jours_pour(user.company)
+    en_retard = sum(anciennete >= sla_jours for anciennete
+                    in _anciennetes(dates, user.company))
+    rang = min(range(len(dates)), key=dates.__getitem__)
+    libelle = _ligne(*a_decider[rang])['libelle']
+    quand = timezone.localtime(dates[rang])
+    return len(a_decider), en_retard, (
+        f'La plus ancienne : {libelle}, demandée le {quand:%d/%m}.')
 
 
 _TRI_URGENCE = 'urgence'
