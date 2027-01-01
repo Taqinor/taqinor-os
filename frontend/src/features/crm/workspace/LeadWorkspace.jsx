@@ -20,6 +20,7 @@ import { pushRecentEntity } from '../../../providers/commandActions'
 import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
 import { regleChangementEtape } from './regleEtape'
 import { validerCreation } from './validationCreation'
+import './refusVersionMuet'
 import { useRaisonFroid } from '../useRaisonFroid'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question que sur le board (elle nomme le
 // lead et les deux étapes) : une seule formulation pour tous les gestes qui
