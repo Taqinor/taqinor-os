@@ -146,7 +146,7 @@ describe('ApprobationsPage — AERR59 relecture rejetée', () => {
 
 describe('ApprobationsPage — AERR125 période de délégation', () => {
   async function creerDelegation() {
-    renderPage(<ApprobationsPage />)
+    renderAt('/approbations')
     await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
     await screen.findByTestId('delegation-revoke-5')
     fireEvent.change(document.getElementById('delegation-suppleant'), { target: { value: '2' } })
@@ -176,7 +176,7 @@ describe('ApprobationsPage — AERR125 période de délégation', () => {
 
 describe('ApprobationsPage — onglet Délégations (VX103)', () => {
   it('affiche l’onglet Délégations et charge les délégations à l’activation', async () => {
-    renderPage(<ApprobationsPage />)
+    renderAt('/approbations')
 
     const tab = await screen.findByRole('tab', { name: 'Délégations' })
     await userEvent.click(tab)
@@ -187,7 +187,7 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
   })
 
   it('révoquer une délégation appelle deleteDelegation avec son id', async () => {
-    renderPage(<ApprobationsPage />)
+    renderAt('/approbations')
 
     const tab = await screen.findByRole('tab', { name: 'Délégations' })
     await userEvent.click(tab)
@@ -205,9 +205,11 @@ describe('ApprobationsPage — onglet Délégations (VX103)', () => {
 })
 
 /* L5 accueil — chemins d'erreur et options manquantes. */
-function renderAt(url, chemin = '/approbations') {
+const COMPTE_ADMIN = { user: { id: 1 }, role: 'admin', permissions: [] }
+
+function renderAt(url, chemin = '/approbations', auth = COMPTE_ADMIN) {
   const store = configureStore({
-    reducer: { auth: (st = { user: { id: 1 }, role: 'admin', permissions: [] }) => st },
+    reducer: { auth: (st = auth) => st },
   })
   return render(
     <Provider store={store}>
@@ -349,5 +351,27 @@ describe('ApprobationsPage — L5 F5 échec partiel d’une décision en masse',
     expect(screen.queryByLabelText('Motif du refus — Règle X')).toBeNull()
     expect(screen.getByLabelText('Motif du refus — Réquisition R-007')).toHaveValue('Hors budget')
     erreur.mockRestore()
+  })
+})
+
+// La délégation 5 va de « reda » (1) vers « meryem » (2).
+describe('ApprobationsPage — L5 L2-1 qui peut révoquer une délégation', () => {
+  async function ouvrir(id, role) {
+    renderAt('/approbations', '/approbations', { user: { id }, role, permissions: [] })
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByText('Active')
+    return screen.queryByTestId('delegation-revoke-5')
+  }
+
+  it('le suppléant lit la délégation sans pouvoir la révoquer', async () => {
+    expect(await ouvrir(2, 'responsable')).toBeNull()
+  })
+
+  it('le délégant peut la révoquer, quel que soit son palier', async () => {
+    expect(await ouvrir(1, 'normal')).toBeInTheDocument()
+  })
+
+  it('un administrateur tiers peut la révoquer', async () => {
+    expect(await ouvrir(9, 'admin')).toBeInTheDocument()
   })
 })

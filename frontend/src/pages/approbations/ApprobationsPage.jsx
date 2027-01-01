@@ -82,6 +82,9 @@ function isDelegationActive(d) {
 
 function DelegationsTab() {
   const { confirmDelete } = useConfirmDialog()
+  const currentUserId = useSelector((s) => s.auth.user?.id)
+  // `role` porte le palier de menu (`menu_tier`) servi par le serveur.
+  const estAdmin = useSelector((s) => s.auth.role === 'admin')
   const [delegations, setDelegations] = useState([])
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
@@ -190,13 +193,16 @@ function DelegationsTab() {
           {new Date(d.date_debut).toLocaleDateString('fr-FR')} → {new Date(d.date_fin).toLocaleDateString('fr-FR')}
         </span>
       </span>
-      <Button
-        size="sm" variant="ghost"
-        onClick={() => revoke(d)}
-        data-testid={`delegation-revoke-${d.id}`}
-      >
-        <Trash2 /> Révoquer
-      </Button>
+      {/* Le serveur réserve ce geste au délégant et à l'administrateur. */}
+      {(estAdmin || d.delegant === currentUserId) && (
+        <Button
+          size="sm" variant="ghost"
+          onClick={() => revoke(d)}
+          data-testid={`delegation-revoke-${d.id}`}
+        >
+          <Trash2 /> Révoquer
+        </Button>
+      )}
     </li>
   )
 
