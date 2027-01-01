@@ -2,6 +2,7 @@
 validateur d'unicité et champs maison (déplacés de ``serializers.py``)."""
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from drf_spectacular.drainage import set_override
 
