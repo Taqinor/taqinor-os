@@ -237,7 +237,27 @@ function UnitesList() {
   )
 }
 
-export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
+// TP-27 — les heures d'appel se lisent ici, à côté des cadences ; elles se
+// règlent dans « Leads » (un seul endroit).
+const heure = (v) => (v ? String(v).slice(0, 5) : 'non renseigné')
+
+function HeuresAppel({ profil, onRegler }) {
+  return (
+    <div role="group" aria-label="Heures d’appel"
+         className="rounded-lg border border-border px-3 py-2 text-sm">
+      <p className="font-semibold">Heures d’appel</p>
+      <p>Appels : {heure(profil.appel_heure_debut)} à {heure(profil.appel_heure_fin)}</p>
+      <p>Messages à partir de {heure(profil.message_heure_debut)}</p>
+      <p>Pause du vendredi : {heure(profil.vendredi_pause_debut)} à {heure(profil.vendredi_pause_fin)}</p>
+      <Button type="button" variant="link" size="sm" className="h-auto p-0"
+              onClick={onRegler}>
+        Régler les heures d’appel
+      </Button>
+    </div>
+  )
+}
+
+export default function ReferentielsSection({ onOuvrirTvaDefaut, profil, onOuvrirHeuresAppel }) {
   return (
     <div className="space-y-6">
       <Card>
@@ -270,7 +290,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
       </Card>
       {/* MRY28 — éditeur des trois cadences de relance (contact / après devis /
           réveil). Les fenêtres d'appel de la société vivent dans l'onglet
-          « Leads » (LeadsSection), à côté du SLA de premier contact. */}
+          « Leads » (LeadsSection) ; TP-27 les montre ici en lecture. */}
       <Card>
         <CardContent className="space-y-3 pt-4">
           <SectionTitle icon={REF_ICON} label="Cadences de relance" />
@@ -279,6 +299,7 @@ export default function ReferentielsSection({ onOuvrirTvaDefaut }) {
             (délai, canal, gabarit de message). Les lignes sont posées à
             l'activation — cet écran modifie, n'ajoute ni ne supprime rien.
           </p>
+          {profil && <HeuresAppel profil={profil} onRegler={onOuvrirHeuresAppel} />}
           <CadenceRelanceEditor />
         </CardContent>
       </Card>
