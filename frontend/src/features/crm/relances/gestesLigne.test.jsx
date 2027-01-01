@@ -275,6 +275,33 @@ describe('LigneSuivi — L5S-291 « Noter » et « Confier » écrivent sur la f
     expect(RAISONS_CLASSER.filter(([code]) => !acceptes.includes(code))).toEqual([])
   })
 
+  const SANS_CONTACT = ['Faux numéro', 'Doublon', 'Fiche de test']
+  const raisonsOffertes = () => within(screen.getByRole('group', { name: 'Pourquoi classer cette fiche ?' })).getAllByRole('button').map((b) => b.textContent)
+  const ouvrirClasser = (champs) => {
+    monter({ overdue: true, jours_ouvres_retard: 5, ...champs })
+    fireEvent.click(within(document.querySelector('.cs-ligne__gestes')).getByRole('button', { name: 'Classer' }))
+  }
+  it('C1 une fiche qui attend son premier contact ne montre que les raisons acceptées sans contact ; « Nouveau » seul les garde toutes', () => {
+    ouvrirClasser({ attend_depuis_heures: 30 })
+    expect(raisonsOffertes()).toEqual(SANS_CONTACT)
+    cleanup()
+    ouvrirClasser({ lead_stage: 'NEW' })
+    expect(raisonsOffertes()).toHaveLength(4)
+  })
+  it('C1 le refus « jamais contacté » remplace les raisons par celles qu’il nomme ; un autre refus les garde', async () => {
+    const refus = (phrase) => ({ response: { status: 400, data: { parc_raison: [phrase] } } })
+    const patch = vi.spyOn(crmApi, 'updateLead')
+      .mockRejectedValueOnce(refus('injoignable exige 5 appels tracés (2 trouvés)'))
+      .mockRejectedValueOnce(refus('Choisissez une raison qui ne demande pas de contact : Faux numéro, Doublon ou Fiche de test.'))
+    ouvrirClasser({ lead_stage: 'CONTACTED' })
+    fireEvent.click(screen.getByRole('button', { name: 'Injoignable après plusieurs essais' }))
+    await screen.findByText(/5 appels tracés/)
+    expect(raisonsOffertes()).toHaveLength(4)
+    fireEvent.click(screen.getByRole('button', { name: 'Projet repoussé' }))
+    await waitFor(() => expect(raisonsOffertes()).toEqual(SANS_CONTACT))
+    patch.mockRestore()
+  })
+
   it('L5S-139 une fiche signée ne se classe pas d’ici : le Froid dés-accepterait son devis', () => {
     expect(aLEcran({ ...etapeDeType('suivi_appel', 'appel'), lead_stage: SIGNED_STAGE }).menu).toEqual(['Sauter', 'Noter', 'Confier'])
   })
@@ -420,10 +447,27 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
     gestes.onReporter.mockReset().mockResolvedValue({})
     const p = ouvrir(...SEMAINES.lundi)
     expect(within(p.getByRole('group', { name: 'Heure' })).getAllByRole('button').map((b) => b.textContent))
-      .toEqual(['09:00', '10:00', '11:00', '15:00', '16:00', '17:00', '18:00', '19:00'])
+      .toEqual(['09:00', '10:00', '11:00', '15:00', '16:00', '17:00', '18:00', '19:00', 'Sans heure'])
     fireEvent.click(p.getByRole('button', { name: '16:00' }))
     fireEvent.click(p.getByRole('button', { name: /^Demain/ }))
     expect(gestes.onReporter.mock.calls[0][1]).toEqual({ rappel_le: '2026-10-13', rappel_heure: '16:00' })
+  })
+
+  it('« Sans heure » : le bouton le dit et aucune heure ne part, ni d’un jour ni d’une date précise', () => {
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    let p = ouvrir(...SEMAINES.lundi)
+    fireEvent.click(p.getByRole('button', { name: 'Sans heure' }))
+    expect(boutonsJour(p)[0]).toBe('Demainmardi 13, sans heure')
+    fireEvent.click(p.getByRole('button', { name: /^Demain/ }))
+    expect(gestes.onReporter.mock.calls[0][1]).toEqual({ rappel_le: '2026-10-13' })
+    cleanup()
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    p = ouvrir(...SEMAINES.lundi)
+    fireEvent.click(p.getByRole('button', { name: /^Date précise/ }))
+    fireEvent.change(p.getByLabelText('Reporter au'), { target: { value: '2026-10-15' } })
+    fireEvent.change(p.getByLabelText(/^Heure/), { target: { value: '' } })
+    fireEvent.click(p.getByRole('button', { name: 'Reporter à cette date' }))
+    expect(gestes.onReporter.mock.calls[0][1]).toEqual({ rappel_le: '2026-10-15' })
   })
 
   it('un jour dont la plage ferme l’heure choisie annonce l’heure qui partira vraiment', () => {

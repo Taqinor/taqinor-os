@@ -91,7 +91,7 @@ export default function EquipeDuJour({ membres, controle, perime, ouvert, onOuvr
         </tfoot>
       </Tableau>
       <p className="cs-controle__nom" role={perime ? 'status' : undefined}>
-        {perime ? 'Pas à jour : le contrôle du suivi n’a pas répondu.' : 'Les retards sont comptés comme dans la file et le contrôle.'}
+        {perime ? 'Pas à jour : le contrôle du suivi n’a pas répondu.' : 'Les retards sont ceux du contrôle du suivi.'}
       </p>
     </>
   )

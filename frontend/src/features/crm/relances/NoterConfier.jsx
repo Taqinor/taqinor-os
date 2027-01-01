@@ -4,7 +4,7 @@ import { Button, Label, Textarea } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import { phraseSansRefus } from './brouillonTouche'
 import { toastSuccess } from '../../../lib/toast'
-import { RAISONS_CLASSER, nomPersonne } from './libellesSuivi'
+import { RAISONS_CLASSER, RAISONS_SANS_CONTACT, nomPersonne } from './libellesSuivi'
 import { PARCOURS } from './parcours'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { refusEtape } from '../raisonsFroid'
@@ -70,6 +70,11 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
   const [options, setOptions] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
+  // Une fiche jamais contactée ne se classe que pour une raison qui ne demande pas de contact. La liste
+  // « Premier contact » le dit d'avance (`attend_depuis_heures`) ; ailleurs, l'étape « Nouveau » ne suffit pas (des
+  // appels sans réponse la laissent là) : le refus du serveur nomme ces raisons, et elles prennent la place des autres.
+  const [sansContact, setSansContact] = useState(() => etape.attend_depuis_heures != null)
+  const raisons = geste.raisons && (sansContact ? RAISONS_SANS_CONTACT : geste.raisons)
 
   useEffect(() => {
     if (!geste.choix) return undefined
@@ -89,7 +94,9 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
       if (geste.choix || geste.raisons) onFicheChangee?.()
       onFerme()
     } catch (err) {
-      setRefus(phraseDuRefus(err, geste.champ))
+      const phrase = phraseDuRefus(err, geste.champ)
+      if (geste.raisons && RAISONS_SANS_CONTACT.every(([, nom]) => phrase.includes(nom))) setSansContact(true)
+      setRefus(phrase)
       setOccupe(false)
     }
   }
@@ -103,7 +110,7 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
         : <Label className="text-xs" htmlFor={champ}>{geste.question}</Label>}
       {geste.raisons && (
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby={champ} aria-describedby={decrit['aria-describedby']}>
-          {geste.raisons.map(([code, nom]) => (
+          {raisons.map(([code, nom]) => (
             <Button key={code} type="button" size="sm" variant="outline" disabled={occupe} onClick={() => envoyer(code)}>{nom}</Button>
           ))}
         </div>
@@ -119,6 +126,9 @@ export default function NoterConfier({ mode, etape, libelle, onFerme, onFicheCha
       ) : (
         <Textarea id={champ} rows={2} value={valeur} autoFocus {...decrit} onChange={(e) => { setValeur(e.target.value); setRefus('') }} />
       ))}
+      {raisons && sansContact && (
+        <p className="text-xs text-muted-foreground">Aucun contact n’est noté sur cette fiche : les autres raisons demandent un premier contact.</p>
+      )}
       <p className="text-xs text-muted-foreground">{geste.suite}</p>
       {refus && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger">{refus}</p>}
       <div className="flex flex-wrap gap-2">

@@ -2,6 +2,7 @@
 import { formatPersonName } from '../../../lib/format'
 import { jourCourt } from './datesSuivi'
 import { COLD_STAGE, PIPELINE_STAGES, SIGNED_STAGE } from '../stages'
+import { RAISONS_FROID } from '../raisonsFroid'
 
 /** L5S-184 — un collègue tel qu'on l'affiche (`assignable-users`) : ses prénom et nom, sinon le `nom` servi ;
  *  l'identifiant de connexion seulement si rien d'autre n'est servi. */
@@ -16,6 +17,9 @@ export function peutClasser(ligne) {
   const etape = ligne.lead_stage ?? ligne.stage
   return PIPELINE_STAGES.includes(etape) && ![SIGNED_STAGE, COLD_STAGE].includes(etape)
 }
+
+/** La fiche est-elle au Froid ? Elle se reprend, elle ne reçoit pas de suite (le serveur refuse : 409). */
+export const estAuFroid = (ligne) => (ligne.lead_stage ?? ligne.stage) === COLD_STAGE
 
 /** Le canal d'une touche (`etape.canal`), tel qu'il s'affiche. */
 export const CANAL_LABELS = {
@@ -39,6 +43,10 @@ export const RAISONS_CLASSER = [
   ['achete_ailleurs', 'Déjà équipé'],
   ['injoignable', 'Injoignable après plusieurs essais'],
 ]
+
+// Les raisons que le serveur accepte sur une fiche jamais contactée (`RAISONS_SANS_TOUCHE`) : les quatre autres
+// demandent un contact noté.
+export const RAISONS_SANS_CONTACT = RAISONS_FROID.filter(([code]) => ['faux_numero', 'doublon', 'test'].includes(code))
 
 /* L5S-161 — l'adresse du contrôle en page entière : la route du cockpit, sans entrée de plus au module. */
 export const ADRESSE_CONTROLE = '/crm/cockpit?vue=controle'

@@ -44,6 +44,11 @@ export function useFiltreEtTranche(vue) {
     garde: (etape) => filtre === 'tout' || categorie(etape) === filtre,
     libelleVide: FILTRES.find((f) => f.value === filtre)?.libelleVide,
     voirSuite: () => setTranche({ cle, limite: limite + TRANCHE }),
+    // Tout montrer jusqu'à la ligne de ce rang : sans filtre, par tranches entières.
+    montrerJusqua: (rang) => {
+      setFiltre('tout')
+      setTranche({ cle: `${vue}|tout`, limite: TRANCHE * Math.ceil((rang + 1) / TRANCHE) })
+    },
   }
 }
 
