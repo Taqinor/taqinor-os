@@ -75,7 +75,7 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
       { proprietaire: 7, cle: expect.any(String) },
     )
     expect(api.terminerTache).toHaveBeenCalledWith(41, {}, { proprietaire: 7 })
-    expect(api.planifierTache).toHaveBeenCalledWith(42, REPORT, { proprietaire: 7 })
+    expect(api.planifierTache).toHaveBeenCalledWith(42, REPORT, { proprietaire: 7, cle: expect.any(String) })
     expect(api.saisieRapide.mock.invocationCallOrder[0]).toBeLessThan(api.terminerTache.mock.invocationCallOrder[0])
     expect(api.terminerTache.mock.invocationCallOrder[0]).toBeLessThan(api.planifierTache.mock.invocationCallOrder[0])
   })
@@ -95,6 +95,18 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(await rejouerFile(file)).toBeNull()
     expect(api.terminerTache).not.toHaveBeenCalled()
     expect(await file.count()).toBe(1)
+  })
+
+  it('un report dont la réponse s\'est perdue repart avec la clé de son op (ATCH2)', async () => {
+    const opId = await enfilerReport(42, REPORT)
+    api.planifierTache.mockRejectedValueOnce(new Error('Network Error'))
+    await rejouerFile(file)
+    await rejouerFile(file)
+    expect(api.planifierTache.mock.calls).toEqual([
+      [42, REPORT, { proprietaire: 7, cle: opId }],
+      [42, REPORT, { proprietaire: 7, cle: opId }],
+    ])
+    expect(await file.count()).toBe(0)
   })
 
   it('une coupure en plein rejeu laisse la file intacte, sans rien marquer en erreur', async () => {
@@ -213,7 +225,7 @@ describe('TCH100 — file d\'envoi : conflit entre appareils', () => {
     const [{ opId }] = (await etatFile(file)).conflits
     await garderLaMienne(opId, file)
     await rejouerFile(file)
-    expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7 })
+    expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) })
     expect(await file.count()).toBe(0)
   })
 
@@ -331,7 +343,7 @@ describe('TCH100 — dans la coquille', () => {
     const bandeau = await screen.findByRole('group', { name: 'Conflit entre appareils' })
     expect(bandeau).toHaveTextContent('Modifiée sur ton autre appareil à 10:42')
     await userEvent.setup().click(within(bandeau).getByRole('button', { name: 'Garder la mienne' }))
-    await vi.waitFor(() => expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7 }))
+    await vi.waitFor(() => expect(api.planifierTache).toHaveBeenLastCalledWith(42, { ...REPORT, lock_version: 5 }, { proprietaire: 7, cle: expect.any(String) }))
     await vi.waitFor(() => expect(screen.queryByRole('group', { name: 'Conflit entre appareils' })).toBeNull())
   })
 })

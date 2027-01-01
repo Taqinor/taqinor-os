@@ -639,6 +639,30 @@ class PlanifierActionTests(BaseApi):
         self.assertEqual(list(corps['actuel']), list(exemple('tache')))
         self.assertEqual(_relue(tache).jour_prevu, _j(1))
 
+    def test_rejeu_avec_la_meme_cle_rend_la_reponse_gardee(self):
+        """ATCH2 : un report appliqué dont la réponse s'est perdue se rejoue sans conflit ni second effet."""
+        tache = fabriques.tache(self.u1)
+        depart = _relue(tache).lock_version
+        corps = {'jour_prevu': _j(2).isoformat(), 'lock_version': depart}
+        premier = self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        rejeu = self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual((premier.status_code, rejeu.status_code), (200, 200))
+        self.assertEqual(rejeu.json(), premier.json())
+        self.assertEqual((_relue(tache).jour_prevu, _relue(tache).lock_version), (_j(2), depart + 1))
+        sans_cle = self._post(f'taches/{tache.pk}/planifier/', corps)
+        self.assertEqual(sans_cle.status_code, 409)
+
+    def test_une_cle_ne_sert_ni_un_autre_compte_ni_une_autre_tache(self):
+        """ATCH2 : même clé et même corps, jamais la réponse gardée d'un autre compte ou d'une autre tâche."""
+        tache, autre = fabriques.tache(self.u1), fabriques.tache(self.u1)
+        corps = {'jour_prevu': _j(2).isoformat(), 'lock_version': _relue(tache).lock_version}
+        self._post(f'taches/{tache.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        intrus = self._post(f'taches/{tache.pk}/planifier/', corps, self.u2, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual(intrus.status_code, 404)
+        reponse = self._post(f'taches/{autre.pk}/planifier/', corps, HTTP_IDEMPOTENCY_KEY='k1')
+        self.assertEqual((reponse.status_code, reponse.json()['tache']['id']), (200, autre.pk))
+        self.assertEqual(_relue(autre).jour_prevu, _j(2))
+
     def test_une_heure_sans_jour_est_refusee_sous_son_champ(self):
         tache = fabriques.tache(self.u1)
         reponse = self._planifier(tache, {'heure_debut': '10:00'})

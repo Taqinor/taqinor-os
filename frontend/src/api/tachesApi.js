@@ -222,7 +222,7 @@ export const modifierTache = (id, corps, options) =>
   api.patch(`/taches/taches/${id}/`, corps, ...[sousLeChamp(options)].filter(Boolean))
 export const supprimerTache = (id) => api.delete(`/taches/taches/${id}/`)
 export const planifierTache = (id, corps, options) =>
-  api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options))
+  api.post(`/taches/taches/${id}/planifier/`, avecProprietaire(corps, options), avecCle(options))
 export const terminerTache = (id, corps, options) =>
   api.post(`/taches/taches/${id}/terminer/`, avecProprietaire(corps, options))
 export const rouvrirTache = (id) => api.post(`/taches/taches/${id}/rouvrir/`, {})

@@ -118,7 +118,7 @@ async function envoyer(op) {
     return saisieRapide({ lignes, apercu: false }, { ...options, cle: op.client_op_id })
   }
   if (op.op_type === TYPES.COCHER) return terminerTache(tacheId, {}, options)
-  return planifierTache(tacheId, corps, options)
+  return planifierTache(tacheId, corps, { ...options, cle: op.client_op_id })
 }
 
 /** Rejoue UNE op ; rend le résultat attendu par `Outbox.flush` ({ client_op_id, status, error? }). */
