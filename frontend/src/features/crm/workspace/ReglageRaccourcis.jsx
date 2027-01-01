@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DropdownMenuCheckboxItem } from '../../../ui'
-import { lireRaccourcis, ecrireRaccourcis } from './reglageRaccourcis'
+import { lireRaccourcis, ecrireRaccourcis } from './prefsRaccourcis'
 
 /* L5F-232 — l'interrupteur « Raccourcis clavier », à poser dans un
    `DropdownMenuContent` (le menu « ⋯ » du bandeau de la fiche). Aucune prop. */

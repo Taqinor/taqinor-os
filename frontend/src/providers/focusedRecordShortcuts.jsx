@@ -23,7 +23,7 @@
 // raccourcis identiques à tous les rôles sans jamais les adapter).
 import { createContext, useContext, useEffect, useState } from 'react'
 import { isTypingTarget } from './shortcuts'
-import { lireRaccourcis } from '../features/crm/workspace/reglageRaccourcis'
+import { lireRaccourcis } from '../features/crm/workspace/prefsRaccourcis'
 
 // VX248 — `roles` est un filtre d'AFFICHAGE de la cheatsheet (regroupement
 // « Pour votre rôle » d'abord), calqué sur la même classification que
