@@ -255,3 +255,35 @@ describe('ApprobationsPage — L5 F2 priorité « Urgente »', () => {
       .toHaveBeenCalledWith({ priorite: 'urgente' }))
   })
 })
+
+describe('ApprobationsPage — L5 F3 chargement en échec', () => {
+  it('file : un premier chargement raté ne parle pas d’un chargement réussi', async () => {
+    reportingApi.approbationsEnAttente.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    expect(await screen.findByTestId('approbations-echec-chargement')).toBeInTheDocument()
+    expect(screen.queryByText(/dernier chargement réussi/)).toBeNull()
+    expect(screen.queryByText('Aucune demande en attente')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect((await screen.findAllByText('Règle X')).length).toBeGreaterThan(0)
+  })
+
+  it('demandes ad-hoc : échec ≠ « Aucune demande »', async () => {
+    automationApi.getApprovalRequestTypes.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Demandes ad-hoc' }))
+    await screen.findByText('Chargement des demandes impossible')
+    expect(screen.queryByText('Aucune demande en attente')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Soumettre une demande')).toBeInTheDocument()
+  })
+
+  it('délégations : échec ≠ « Aucune délégation »', async () => {
+    automationApi.getDelegations.mockRejectedValueOnce(new Error('boom'))
+    renderAt('/approbations')
+    await userEvent.click(await screen.findByRole('tab', { name: 'Délégations' }))
+    await screen.findByText('Chargement des délégations impossible')
+    expect(screen.queryByText('Aucune délégation')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByTestId('delegation-revoke-5')).toBeInTheDocument()
+  })
+})

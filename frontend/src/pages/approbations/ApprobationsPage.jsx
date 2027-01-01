@@ -53,6 +53,20 @@ function fetchApprobations(params) {
     .then((r) => r.data?.items ?? [])
 }
 
+// Échec de chargement : jamais confondu avec « rien à afficher ».
+function EchecChargement({ titre, onReessayer, ...props }) {
+  return (
+    <EmptyState
+      icon={XCircle}
+      tone="error"
+      title={titre}
+      description="Le serveur n’a pas répondu."
+      action={<Button type="button" variant="outline" onClick={onReessayer}>Réessayer</Button>}
+      {...props}
+    />
+  )
+}
+
 /* ============================================================================
    VX103 — Onglet « Délégations » : suppléant + plage de dates, pur câblage sur
    l'API existante (`automation/approval-delegations/`, XKB3). Pendant que la
@@ -72,6 +86,7 @@ function DelegationsTab() {
   const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [echec, setEchec] = useState(false)
   const [suppleant, setSuppleant] = useState('')
   const [range, setRange] = useState({ start: null, end: null })
   const { errors, setFromResponse, clearAll } = useServerFieldErrors()
@@ -86,8 +101,9 @@ function DelegationsTab() {
       .then(([delegRows, userRows]) => {
         setDelegations(delegRows?.results ?? delegRows ?? [])
         setUsers(userRows?.results ?? userRows ?? [])
+        setEchec(false)
       })
-      .catch(() => toast.error('Chargement des délégations impossible.'))
+      .catch(() => setEchec(true))
       .finally(() => setLoading(false))
   }
 
@@ -212,6 +228,8 @@ function DelegationsTab() {
 
       {loading ? (
         <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Spinner /> Chargement…</p>
+      ) : echec ? (
+        <EchecChargement titre="Chargement des délégations impossible" onReessayer={load} />
       ) : delegations.length === 0 ? (
         <EmptyState
           icon={UserCog}
@@ -307,6 +325,7 @@ function ApprobationsFileTab() {
   const [decidingKey, setDecidingKey] = useState(null)
   // AERR59 — relecture rejetée : on garde les lignes à l'écran et on le DIT.
   const [pasAJour, setPasAJour] = useState(false)
+  const [dejaCharge, setDejaCharge] = useState(false)
 
   const params = useMemo(() => {
     const p = {}
@@ -321,7 +340,7 @@ function ApprobationsFileTab() {
   const reload = () => {
     setLoading(true)
     return fetchApprobations(params)
-      .then((data) => { setItems(data); setPasAJour(false) })
+      .then((data) => { setItems(data); setPasAJour(false); setDejaCharge(true) })
       .catch(() => setPasAJour(true))
       .finally(() => setLoading(false))
   }
@@ -334,7 +353,9 @@ function ApprobationsFileTab() {
   useEffect(() => {
     let active = true
     fetchApprobations(params)
-      .then((data) => { if (active) { setItems(data); setPasAJour(false) } })
+      .then((data) => {
+        if (active) { setItems(data); setPasAJour(false); setDejaCharge(true) }
+      })
       .catch(() => { if (active) setPasAJour(true) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -563,7 +584,7 @@ function ApprobationsFileTab() {
         </div>
       </div>
 
-      {pasAJour && !loading && (
+      {pasAJour && dejaCharge && !loading && (
         <div className="flex flex-wrap items-center gap-2" role="status" data-testid="approbations-pas-a-jour">
           <span className="text-sm text-muted-foreground">
             Liste pas à jour — le serveur n’a pas répondu. Les demandes affichées
@@ -575,6 +596,13 @@ function ApprobationsFileTab() {
 
       {loading ? (
         <ChargementPage />
+      ) : pasAJour && !dejaCharge ? (
+        <EchecChargement
+          titre="Chargement des approbations impossible"
+          onReessayer={reload}
+          className="my-6"
+          data-testid="approbations-echec-chargement"
+        />
       ) : items.length === 0 && !pasAJour ? (
         <EmptyState
           icon={Inbox}
@@ -675,6 +703,7 @@ function DemandesAdHocTab() {
   const [demandes, setDemandes] = useState([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [echec, setEchec] = useState(false)
   // Formulaire « définir un type » (admin ; le backend 403 les non-admins).
   const [typeForm, setTypeForm] = useState({ nom: '', champs: '', palier: 'responsable' })
   // Formulaire « soumettre une demande ».
@@ -704,8 +733,9 @@ function DemandesAdHocTab() {
         const pending = liste(d)
         const infoRequested = liste(di)
         setDemandes([...pending, ...infoRequested])
+        setEchec(false)
       })
-      .catch(() => toast.error('Chargement impossible.'))
+      .catch(() => setEchec(true))
       .finally(() => setLoading(false))
   }
   // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch-on-mount: reuses the shared `load` refresh helper (D-ENF22)
@@ -823,6 +853,9 @@ function DemandesAdHocTab() {
   }
 
   if (loading) return <Spinner />
+  if (echec) {
+    return <EchecChargement titre="Chargement des demandes impossible" onReessayer={load} />
+  }
 
   return (
     <div className="flex flex-col gap-5">
