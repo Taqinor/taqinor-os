@@ -1464,6 +1464,120 @@ class OrdreDeLaFileTests(_Base):
         self.assertEqual(self._get(ordre=0).content, self._get().content)
 
 
+class FaitesAujourdhuiTests(_Base):
+    """L5S-286 — ``?scope=faites`` : la LISTE des étapes faites aujourd'hui,
+    celle que compte ``file.traitees_aujourdhui``."""
+
+    def _faite(self, traite_le, **champs):
+        return self._etape(
+            _a(0, 9), statut=RelanceEtape.Statut.FAIT, traite_le=traite_le,
+            traite_par=self.acteur, **champs)
+
+    def _get(self, **params):
+        resp = self.api.get(URL, {'scope': 'faites', **params})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def _ids_servis(self, **params):
+        return [ligne['id'] for ligne in self._get(**params)['results']]
+
+    def test_scope_faites_sert_la_liste_que_compte_le_bloc(self):
+        minuit = datetime.datetime.combine(
+            GEL.date(), datetime.time(0, 0), tzinfo=horaires.CASABLANCA)
+        tot = self._faite(minuit)
+        recente = self._faite(GEL - datetime.timedelta(minutes=5))
+        milieu = self._faite(GEL - datetime.timedelta(hours=1))
+        # Hors de la liste : la veille à une seconde près, le lendemain,
+        # une étape sautée, une annulée par le moteur, une encore à faire.
+        self._faite(minuit - datetime.timedelta(seconds=1))
+        self._faite(minuit + datetime.timedelta(days=1))
+        self._etape(_a(0, 9), statut=RelanceEtape.Statut.SAUTEE,
+                    traite_le=GEL, traite_par=self.acteur)
+        self._etape(_a(0, 9), statut=RelanceEtape.Statut.ANNULEE,
+                    traite_le=GEL)
+        self._etape(_a(0, 16))
+        data = self._get()
+        self.assertEqual(
+            [ligne['id'] for ligne in data['results']],
+            [recente.pk, milieu.pk, tot.pk])
+        self.assertEqual(data['count'], 3)
+        self.assertEqual(data['file']['traitees_aujourdhui'], 3)
+        self.assertEqual(
+            {ligne['statut'] for ligne in data['results']}, {'fait'})
+
+    def test_la_ligne_a_la_forme_du_contrat(self):
+        self._faite(GEL - datetime.timedelta(minutes=5))
+        contrat = json.loads(
+            (Path(__file__).resolve().parent / 'contract_samples'
+             / 'relance_etape_v2.json').read_text(encoding='utf-8'))
+        self.assertIn('scope_faites', contrat['notes'])
+        self.assertEqual(
+            set(self._get()['results'][0]),
+            set(contrat['exemple']['results'][0]))
+
+    def test_la_liste_suit_la_societe_la_portee_et_owner(self):
+        collegue = User.objects.create_user(
+            username=f'cockpit-faites-collegue-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+        moi = User.objects.create_user(
+            username=f'cockpit-faites-moi-{self.n}', password='x',
+            role=Role.objects.create(
+                company=self.company, nom=f'Commercial faites {self.n}',
+                permissions=['crm_voir', SCOPE_SELF]),
+            company=self.company)
+        chez_moi = self._faite(GEL, lead=self._lead(owner=moi))
+        chez_lui = self._faite(GEL, lead=self._lead(owner=collegue))
+        archivee = self._lead()
+        self._faite(GEL, lead=archivee)
+        Lead.objects.filter(pk=archivee.pk).update(is_archived=True)
+        autre = Company.objects.create(
+            nom=f'Cockpit faites autre {self.n}',
+            slug=f'cockpit-faites-autre-{self.n}')
+        autre_resp = User.objects.create_user(
+            username=f'cockpit-faites-autre-{self.n}', password='x',
+            role_legacy='responsable', company=autre)
+        RelanceEtape.objects.create(
+            company=autre, cadence='contact', ordre=1, canal='appel',
+            lead=Lead.objects.create(
+                company=autre, nom='Ailleurs', owner=autre_resp,
+                telephone=f'+2126617{self.n:05d}'),
+            due_at=GEL, due_date=GEL.date(),
+            statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
+            traite_par=autre_resp)
+        self.assertCountEqual(
+            self._ids_servis(), [chez_moi.pk, chez_lui.pk])
+        self.assertEqual(self._ids_servis(owner=collegue.pk), [chez_lui.pk])
+        self.api.credentials(
+            HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(moi)}')
+        data = self._get()
+        self.assertEqual(
+            [ligne['id'] for ligne in data['results']], [chez_moi.pk])
+        self.assertEqual(data['file']['traitees_aujourdhui'], 1)
+
+    def test_un_geste_annule_quitte_la_liste(self):
+        etape = self._etape(_a(0, 9))
+        resp = self.api.post(
+            f'{URL}{etape.pk}/fait/', {'outcome': 'non_joint'}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._ids_servis(), [etape.pk])
+        resp = self.api.post(f'{URL}{etape.pk}/annuler/', {}, format='json')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(self._ids_servis(), [])
+
+    def test_meme_nombre_de_requetes_pour_1_et_30_faites(self):
+        def mesurer():
+            with CaptureQueriesContext(connection) as ctx:
+                self._get()
+            return len(ctx.captured_queries)
+
+        self._faite(GEL)
+        pour_1 = mesurer()
+        for _rang in range(29):
+            self._faite(GEL, lead=self._lead())
+        self.assertEqual(self._get()['count'], 30)
+        self.assertEqual(mesurer(), pour_1)
+
+
 class EtapeDeLaFicheServieTests(_Base):
     """L5S-293 — chaque ligne sert ``lead_stage``, une clé de ``STAGES.py``."""
 
