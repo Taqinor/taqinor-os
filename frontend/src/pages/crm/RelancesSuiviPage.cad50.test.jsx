@@ -91,7 +91,10 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     mount()
     await screen.findAllByTestId('relance-etape-row')
     expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
-    expect(screen.getByText(motif)).toBeInTheDocument()
+    // F1 — la phrase passe SOUS le rang du nom : dedans, elle prenait la place du nom et de l'heure.
+    const ligne = screen.getByText(motif).closest('[data-ligne]')
+    expect(ligne).toHaveAttribute('data-ligne', '903')
+    expect(ligne.querySelector('.cs-ligne__rang')).not.toHaveTextContent(motif)
   })
 
   it('une touche « fait » traitée il y a plus de 24h ne porte PAS « Annuler »', async () => {

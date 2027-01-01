@@ -228,6 +228,7 @@ export default function LigneSuivi(props) {
   }, [etape.part])
 
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
+  const motifFerme = !actif && suiteTraitee && !etape.annulation?.possible ? etape.annulation?.motif : ''
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, { ...props, onPasser: disposition?.passer }) : {}
   // Un panneau se ferme de lui-même quand son geste n'en demande plus (message ouvert entre-temps).
@@ -366,6 +367,8 @@ export default function LigneSuivi(props) {
         {/* L5S-280 — étape traitée : « Annuler » tient dans la ligne, aucune rangée vide dessous. */}
         {!actif && suiteTraitee}
       </div>
+      {/* F1 — pourquoi « Annuler » n'est pas offert : une phrase entière, SOUS le rang, comme « Fait aujourd'hui ». */}
+      {motifFerme && <p className="cs-ligne__motif">{motifFerme}</p>}
       {/* Affichée en disposition étroite seulement (46-suivi.css) : large, « Prochaine action » le dit. */}
       {!ouvert && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
