@@ -157,11 +157,35 @@ def variantes_a_poser(devis, variante, deux):
     return ['']
 
 
+def option_de_la_ligne(ligne, devis):
+    """La SEULE option qui compte ``ligne`` : sa ``variante`` écrite, sinon
+    celle où la range la règle des paniers (une batterie sans option écrite
+    n'est que dans « avec ») ; ``''`` pour une ligne commune."""
+    from ..utils.options import _panier_de, panier_unique
+
+    return ligne.variante or _seule_option(_panier_de(ligne, panier_unique(devis)))
+
+
+def _seule_option(panier):
+    return {(True, False): SANS, (False, True): AVEC}.get(tuple(panier), '')
+
+
+def _panier_du_produit(produit, devis):
+    """``(sans, avec)`` d'un produit du catalogue posé sans option écrite."""
+    from ..utils.options import panier_de_ligne, texte_classement
+    from .lignes import _role_a_la_creation
+
+    role = _role_a_la_creation({'produit': produit, 'designation': produit.nom}, devis)
+    return panier_de_ligne('', role, texte_classement(produit.nom, produit.nom))
+
+
 def lignes_visees(devis, ligne_id, variante, deux):
     """``[(ligne, option_a_separer)]`` : la ligne désignée et, sur un devis à
     deux options sans option précise, sa jumelle de l'autre option (même
     produit) ; avec une option précise, la ligne de CETTE option — une ligne
-    commune est rendue avec l'option à séparer."""
+    commune est rendue avec l'option à séparer. Une ligne sans option écrite
+    que la règle des paniers range dans une seule option n'est PAS commune :
+    jamais séparée (:func:`option_de_la_ligne`)."""
     ligne = _lignes_produit(devis).filter(pk=ligne_id).first()
     if ligne is None:
         raise LignesRefusees(
@@ -177,6 +201,7 @@ def lignes_visees(devis, ligne_id, variante, deux):
             if jumelle is not None:
                 visees.append((jumelle, None))
         return visees
+    propre = option_de_la_ligne(ligne, devis)
     if propre == variante:
         return [(ligne, None)]
     if not propre:
@@ -307,6 +332,12 @@ def remplacer(devis, *, ligne_id, produit, quantite, variante, deux):
             'optionnelle': ancienne.optionnelle, 'lot_id': ancienne.lot_id,
             'quantite_manuelle': bool(quantite) or ancienne.quantite_manuelle}
         option, qte = ancienne.variante or '', quantite or ancienne.quantite
+        if deux and not option:
+            # Une batterie sans option écrite remplacée par un article commun :
+            # « sans » ne gagne pas une ligne, l'option est alors écrite.
+            seule = option_de_la_ligne(ancienne, devis)
+            if seule and seule != _seule_option(_panier_du_produit(produit, devis)):
+                option = seule
         touchees.append(_touchee('retiree', ancienne))
         supprimer_ligne(ancienne)
         touchees.append(_touchee('ajoutee', _nouvelle_ligne(
@@ -485,17 +516,14 @@ def _batterie_dans_avec_seulement(devis, entrees, alertes):
     """ADNV31 — un produit que la règle des paniers sort de l'option « sans »
     (batterie, sa pièce, onduleur hybride) n'y entre pas : ajouté sans option
     nommée, il va dans « avec » et l'alerte le dit ; demandé pour « sans », ou
-    remplaçant une ligne « sans » (jumelle comprise), 409."""
-    from ..utils.options import panier_de_ligne, texte_classement
-    from .lignes import _role_a_la_creation
-
+    remplaçant une ligne que « sans » compte (jumelle comprise, ligne COMMUNE
+    sans ``variante=avec`` comprise : « sans » la perdrait), 409."""
     produit, variante = entrees['produit'], entrees['variante']
-    role = _role_a_la_creation({'produit': produit, 'designation': produit.nom}, devis)
-    if panier_de_ligne('', role, texte_classement(produit.nom, produit.nom))[0]:
+    if _panier_du_produit(produit, devis)[0]:
         return
     exclues = set(entrees.get('exclues') or ())
     if 'ligne_id' in entrees:
-        refuse = any((option or ligne.variante) == SANS for ligne, option in
+        refuse = any((option or option_de_la_ligne(ligne, devis)) != AVEC for ligne, option in
                      lignes_visees(devis, entrees['ligne_id'], variante, True))
     else:
         refuse = variante == SANS or AVEC in exclues
