@@ -41,9 +41,7 @@ DEFAULT_PREFS = {
     'in_app': True,
     'whatsapp': False,
     'email': False,
-    # NTMOB8 — défaut True = comportement historique du push (N92) préservé :
-    # avant cette préférence par catégorie, le push partait pour tout
-    # événement dès qu'un abonnement existait sur l'appareil.
+    # NTMOB8 ; NT-25 — seulement pour ce qui attend un geste.
     'push': True,
 }
 
@@ -88,7 +86,11 @@ def default_prefs_for(event_type):
 
     QW8 — applique un override par événement (``EVENT_DEFAULT_OVERRIDES``)
     quand il existe, sinon les défauts génériques ``DEFAULT_PREFS``."""
+    from .severity import ACTION_EVENT_TYPES, INFO_QUI_SONNE
     prefs = dict(DEFAULT_PREFS)
+    # NT-25 — une information attend dans la cloche, elle ne sonne pas.
+    prefs['push'] = (
+        event_type in ACTION_EVENT_TYPES or event_type in INFO_QUI_SONNE)
     prefs.update(EVENT_DEFAULT_OVERRIDES.get(event_type, {}))
     return prefs
 

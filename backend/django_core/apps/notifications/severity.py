@@ -275,6 +275,14 @@ ACTION_EVENT_TYPES = frozenset({
     EventType.VEILLE_AO_ALARME_SILENCE,
 })
 
+#: NT-25 — les seules informations qui sonnent par défaut, parce que le push EST
+#: l'envoi demandé : le résumé de 7 h 30 (D-PP-7) et les deux rendez-vous que
+#: chacun règle dans Tâches.
+INFO_QUI_SONNE = frozenset({
+    EventType.DIGEST, EventType.TACHES_PLAN_DU_JOUR,
+    EventType.TACHES_BILAN_SOIR,
+})
+
 #: NT-12 — « Pour information » : personne n'attend de geste. Tout type du
 #: catalogue figure dans l'un des deux ensembles, jamais dans les deux.
 INFO_EVENT_TYPES = frozenset({

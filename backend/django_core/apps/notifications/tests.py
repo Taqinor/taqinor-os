@@ -147,7 +147,14 @@ class NotifyServiceTests(TestCase):
         self.assertIn('event_type', first)
         self.assertIn('event_label', first)
         self.assertTrue(first['in_app'])  # défaut
-        self.assertTrue(first['push'])  # NTMOB8 — défaut True (historique)
+        self.assertTrue(first['push'])
+
+    def test_aucune_information_ne_sonne_par_defaut(self):
+        from .severity import INFO_EVENT_TYPES, INFO_QUI_SONNE
+        sonnent = {p['event_type'] for p in merged_preferences(self.user)
+                   if p['push']}
+        self.assertEqual(sonnent & INFO_EVENT_TYPES, INFO_QUI_SONNE)
+        self.assertIn(EventType.LEAD_ASSIGNED, sonnent)
 
 
 class NotificationApiTests(TestCase):
@@ -243,6 +250,11 @@ class NotificationApiTests(TestCase):
             {'push': False}, format='json')
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.data['push'])
+        # NT-25 — toucher un canal n'en rallume aucun autre.
+        res = self.client.patch(
+            f'/api/django/notifications/preferences/{EventType.DEVIS_OPENED}/',
+            {'email': True}, format='json')
+        self.assertEqual((res.data['email'], res.data['push']), (True, False))
         pref = NotificationPreference.objects.get(
             user=self.alice, event_type=EventType.SAV_TICKET_OPENED)
         self.assertFalse(pref.push)

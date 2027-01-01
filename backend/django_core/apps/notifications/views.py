@@ -56,7 +56,8 @@ from .serializers import (
     WorkingHoursConfigSerializer,
 )
 from .services import (
-    acknowledge_annonce, annonce_compliance_report, merged_preferences,
+    acknowledge_annonce, annonce_compliance_report, default_prefs_for,
+    merged_preferences,
     publish_annonce, resolve_vapid_keys, EVENEMENTS_ROUTABLES_CHOIX, set_template_approval_status,
     submit_template_for_approval,
 )
@@ -375,7 +376,9 @@ class NotificationPreferenceViewSet(TenantMixin, viewsets.ViewSet):
         corps.is_valid(raise_exception=True)
         pref, _ = NotificationPreference.objects.get_or_create(
             user=request.user, event_type=event_type,
-            defaults={'company': request.user.company})
+            # Les canaux que la personne n'a pas touchés gardent leur défaut.
+            defaults={'company': request.user.company,
+                      **default_prefs_for(event_type)})
         # Société toujours alignée côté serveur sur celle de l'utilisateur.
         if pref.company_id != request.user.company_id:
             pref.company = request.user.company

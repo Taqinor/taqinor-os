@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.crm.models import Lead
 from apps.crm.services import notify_devis_opened
 
-from .models import Notification
+from .models import Notification, NotificationPreference
 from .tests_signals import SocleRoles
 from .types_evenements import EventType
 
@@ -18,6 +18,9 @@ class RegroupementTests(SocleRoles):
         self.lead = Lead.objects.create(
             company=self.company, nom='Essai', owner=self.commercial)
         Notification.objects.all().delete()
+        NotificationPreference.objects.create(
+            company=self.company, user=self.commercial, push=True,
+            event_type=EventType.DEVIS_OPENED)
 
     def ouvrir(self, fois=1, reference='DEV-1'):
         with mock.patch(
