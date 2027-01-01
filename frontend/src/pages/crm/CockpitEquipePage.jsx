@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../lib/apiError'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import CoqueSuivi from '../../features/crm/relances/coque/CoqueSuivi'
 import Piece from '../../features/crm/relances/coque/Piece'
+import Absences from '../../features/crm/relances/equipe/Absences'
 import CompteArrete from '../../features/crm/relances/equipe/CompteArrete'
 import EquipeDuJour from '../../features/crm/relances/equipe/EquipeDuJour'
 import PermanenceWeekend from '../../features/crm/relances/equipe/PermanenceWeekend'
@@ -194,6 +195,9 @@ export default function CockpitEquipePage({ configCoque } = {}) {
           {fermes.map((c, i) => <CompteArrete key={c.id} personne={c} version={version} dore={i === 0} onEcrit={relire} />)}
           <Piece className="cs-bloc cs-bloc--equipe" aria-label="Permanence du week-end">
             <PermanenceWeekend key={equipeId} equipeId={equipeId} membres={data.membres} />
+          </Piece>
+          <Piece className="cs-bloc cs-bloc--equipe" aria-label="Absences">
+            <Absences membres={data.membres} onEcrit={relire} />
           </Piece>
         </div>
       </div>

@@ -12,6 +12,11 @@ const suiviApi = {
   // `jeton` : la clé `annulation_report` que `reporter/` vient de rendre.
   annulerReport: (id, jeton) => api.post(`/crm/relance-etapes/${id}/annuler-report/`, { jeton }, SILENCE),
   poserSuite: (lead, corps) => api.post(`/crm/leads/${lead}/relance/poser-suite/`, corps, SILENCE),
+  absences: () => api.get('/crm/relance-etapes/absences/', SILENCE),
+  apercuAbsence: ({ utilisateur, date_debut, date_fin }) => api.get(
+    '/crm/relance-etapes/absences/apercu/', { params: { utilisateur, date_debut, date_fin }, ...SILENCE }),
+  declarerAbsence: (corps) => api.post('/crm/relance-etapes/absences/', corps, SILENCE),
+  retirerAbsence: (id) => api.delete(`/crm/relance-etapes/absences/${id}/`, SILENCE),
 }
 export default suiviApi
 

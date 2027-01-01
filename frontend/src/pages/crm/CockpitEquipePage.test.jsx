@@ -20,6 +20,12 @@ const { getCockpitEquipe, saveObjectif, deleteObjectif, suivi } = vi.hoisted(() 
 vi.mock('../../api/crmApi', () => ({
   default: { getCockpitEquipe, saveObjectif, deleteObjectif, ...suivi },
 }))
+// L5S-172 — les routes des absences (contrat `absences.json`).
+const absences = vi.hoisted(() => Object.fromEntries(['absences', 'apercuAbsence', 'declarerAbsence', 'retirerAbsence'].map((nom) => [nom, vi.fn()])))
+vi.mock('../../features/crm/relances/suiviApi', async (original) => {
+  const vrai = await original()
+  return { ...vrai, default: { ...vrai.default, ...absences } }
+})
 // Le compte connecté, réglé par essai.
 const compte = vi.hoisted(() => ({ auth: {} }))
 vi.mock('react-redux', async (importOriginal) => ({ ...(await importOriginal()), useSelector: (lire) => lire(compte) }))
@@ -38,6 +44,7 @@ beforeEach(() => {
   suivi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
   suivi.getAssignableUsers.mockResolvedValue({ data: [] })
   suivi.getPermanences.mockResolvedValue({ data: { equipe: 7, permanences: [] } })
+  absences.absences.mockResolvedValue({ data: { absences: [] } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -390,6 +397,81 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     await waitFor(() => expect(within(piece).getByRole('button', { name: 'Changer' })).toBeInTheDocument())
     expect(suivi.savePermanences).toHaveBeenLastCalledWith(CONTRAT.equipe.id, { permanences: lignes })
     vi.useRealTimers()
+  })
+
+  describe('L5S-172 absences', () => {
+    const PROMIS = { etape: 512, lead: 1517, nom: 'Prospect Essai', libelle: 'Rappeler le client', canal: 'appel', due_date: '2026-10-06', rappel_promis: true, raison: 'rappel_promis' }
+    const APERCU = {
+      utilisateur: 102, date_debut: '2026-10-05', date_fin: '2026-10-09', retour_le: '2026-10-12',
+      rappels_promis: 3, autres_etapes: 12, etapes_deplacables: 12, a_traiter: [PROMIS, { ...PROMIS, etape: 513 }, { ...PROMIS, etape: 514 }],
+    }
+    const PRISE = {
+      id: 12, utilisateur: 102, utilisateur_nom: 'Commercial B', date_debut: '2026-10-05', date_fin: '2026-10-09',
+      motif: 'conge', motif_libelle: 'Congé', remplacant: 101, remplacant_nom: 'Commerciale A',
+    }
+    const ouvrir = async () => {
+      await monter()
+      const piece = screen.getByRole('region', { name: 'Absences' })
+      await within(piece).findByText('Aucune absence prévue.')
+      fireEvent.click(within(piece).getByRole('button', { name: 'Déclarer une absence' }))
+      return { piece, boite: await screen.findByRole('dialog') }
+    }
+    const remplir = (boite, champs) => Object.entries(champs)
+      .forEach(([nom, value]) => fireEvent.change(within(boite).getByLabelText(nom), { target: { value } }))
+
+    it('qui, du, au, puis « Reporter » : quatre gestes ; les rappels promis sont listés à part avec le remplaçant', async () => {
+      absences.apercuAbsence.mockResolvedValue({ data: APERCU })
+      absences.declarerAbsence.mockResolvedValue({ data: { absence: PRISE, etapes_reportees: 12, a_traiter: [PROMIS] } })
+      const { piece, boite } = await ouvrir()
+      expect(within(boite).getByRole('button', { name: 'Enregistrer l’absence' })).toBeDisabled()
+      remplir(boite, { 'Personne absente': '102', 'Premier jour': '2026-10-05', 'Dernier jour': '2026-10-09' })
+      expect(await within(boite).findByTestId('absence-apercu')).toHaveTextContent('3 rappels promis et 12 étapes tombent pendant ces dates.')
+      expect(absences.apercuAbsence.mock.calls).toEqual([[{ utilisateur: '102', date_debut: '2026-10-05', date_fin: '2026-10-09' }]])
+      expect(within(within(boite).getByTestId('absence-a-traiter')).getAllByRole('listitem')).toHaveLength(3)
+      remplir(boite, { 'Remplacé par (facultatif)': '101' })
+      expect(within(boite).getByTestId('absence-a-traiter')).toHaveTextContent('À faire à la main, avec Commerciale A')
+      absences.absences.mockResolvedValue({ data: { absences: [PRISE] } })
+      // Le report ne compte que les étapes déplaçables : aucun rappel promis.
+      fireEvent.click(within(boite).getByRole('button', { name: /^Reporter 12 étapes au .*12/ }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(absences.declarerAbsence.mock.calls).toEqual([[{
+        utilisateur: 102, date_debut: '2026-10-05', date_fin: '2026-10-09', motif: 'conge', remplacant: 101, reporter_au_retour: true,
+      }]])
+      expect(await within(piece).findByRole('listitem')).toHaveTextContent('Commercial B')
+    })
+
+    it('des dates fausses : la phrase du serveur est sous « Dernier jour », rien ne s’enregistre, la saisie reste', async () => {
+      absences.apercuAbsence.mockRejectedValue({ response: { status: 409, data: { erreurs: { date_fin: '« Dernier jour » : il précède le premier jour.' } } } })
+      const { boite } = await ouvrir()
+      remplir(boite, { 'Personne absente': '102', 'Premier jour': '2026-10-09', 'Dernier jour': '2026-10-05' })
+      const champ = within(boite).getByLabelText('Dernier jour')
+      await waitFor(() => expect(champ).toHaveAttribute('aria-invalid', 'true'))
+      expect(champ).toHaveAccessibleDescription(/il précède le premier jour/)
+      expect(champ).toHaveValue('2026-10-05')
+      expect(within(boite).getByRole('button', { name: 'Enregistrer l’absence' })).toBeDisabled()
+    })
+
+    it('retirer demande un second clic ; un refus se lit et la ligne reste ; une fermeture de la société se lit seulement', async () => {
+      const FERMETURE = { ...PRISE, id: 13, utilisateur: null, utilisateur_nom: null, remplacant: null, remplacant_nom: null }
+      absences.absences.mockResolvedValue({ data: { absences: [PRISE, FERMETURE] } })
+      absences.retirerAbsence.mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { date_fin: 'Cette absence est terminée.' } } } }).mockResolvedValue({})
+      await monter()
+      const piece = screen.getByRole('region', { name: 'Absences' })
+      expect(await within(piece).findByText('Toute la société')).toBeInTheDocument()
+      const deuxClics = async () => {
+        fireEvent.click(within(piece).getByRole('button', { name: 'Retirer : Commercial B' }))
+        fireEvent.click(await within(piece).findByRole('button', { name: 'Confirmer le retrait : Commercial B' }))
+      }
+      fireEvent.click(within(piece).getByRole('button', { name: 'Retirer : Commercial B' }))
+      expect(absences.retirerAbsence).not.toHaveBeenCalled()
+      fireEvent.click(await within(piece).findByRole('button', { name: 'Confirmer le retrait : Commercial B' }))
+      expect(await within(piece).findByRole('alert')).toHaveTextContent('Cette absence est terminée.')
+      expect(within(piece).getByText('Commercial B')).toBeInTheDocument()
+      absences.absences.mockResolvedValue({ data: { absences: [FERMETURE] } })
+      await deuxClics()
+      await waitFor(() => expect(within(piece).queryByText('Commercial B')).toBeNull())
+      expect(absences.retirerAbsence.mock.calls).toEqual([[12], [12]])
+    })
   })
 
   it.each([
