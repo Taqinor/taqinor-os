@@ -338,6 +338,33 @@ class DelegationDesDossiersTests(_Base):
         self.assertEqual(RelanceEtape.objects.filter(
             lead__in=fiches, statut=RelanceEtape.Statut.A_FAIRE).count(), 20)
 
+    def test_la_route_ne_confie_que_les_fiches_cochees(self):
+        """L5S-096 par ``leads/deleguer/`` : avant, ``lead_ids`` était ignoré et
+        les dix dossiers partaient."""
+        fiches = [self._mien(f'Fiche {i}') for i in range(10)]
+        for fiche in fiches:
+            self._touche(fiche, jours=-3)
+        cochees = [f.pk for f in fiches[:3]]
+        apercu = self.api.get(self.URL, {
+            'vers': self.nouveau.pk, 'lead_ids': ','.join(map(str, cochees))})
+        self.assertEqual(
+            (apercu.status_code, apercu.data['dossiers'],
+             apercu.data['etapes_en_retard']), (200, 3, 3), apercu.content)
+        corps = {'vers': self.nouveau.pk, 'lead_ids': cochees}
+        res = self.api.post(self.URL, corps, format='json')
+        self.assertEqual((res.status_code, res.data['confies']), (200, 3))
+        self.assertEqual(set(Lead.objects.filter(
+            owner=self.nouveau).values_list('pk', flat=True)), set(cochees))
+        # Rejoué : ces fiches ne sont plus à moi, rien d'autre ne part.
+        res = self.api.post(self.URL, corps, format='json')
+        self.assertEqual(res.status_code, 404, res.content)
+        self.assertIn('lead_ids', res.data)
+        for brut in ('', 'x', '1,,2', '²'):
+            r = self.api.get(self.URL, {'vers': self.nouveau.pk, 'lead_ids': brut})
+            self.assertEqual((r.status_code, 'lead_ids' in r.data),
+                             (400, True), brut)
+        self.assertEqual(Lead.objects.filter(owner=self.moi).count(), 7)
+
     def test_une_fiche_hors_portee_refuse_tout_le_geste(self):
         suivi, _froid, restent, autre = self._jeu()
         for intruse in (restent[3].pk, autre.pk, 10 ** 30):

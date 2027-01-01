@@ -179,7 +179,7 @@ class TestSortieSigneUnitaire(SortieSigneBase):
         chantier = Installation.objects.get(devis=devis)
         Installation.objects.filter(pk=chantier.pk).update(
             statut=Installation.Statut.PLANIFIE)
-        r = self._patch_stage(lead, stages.COLD)
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
         self.assertEqual(r.status_code, 409, r.data)
         self.assertIn(chantier.reference, r.data['detail'])
         devis.refresh_from_db()
@@ -295,8 +295,36 @@ class TestSortieSigneUnitaire(SortieSigneBase):
     def test_lead_signe_sans_devis_accepte_inchange(self):
         lead = Lead.objects.create(
             company=self.company, nom='Signé à la main', stage=stages.SIGNED)
-        r = self._patch_stage(lead, stages.COLD)
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
         self.assertEqual(r.status_code, 200, r.data)
+        lead.refresh_from_db()
+        self.assertEqual(lead.stage, stages.FOLLOW_UP)
+
+
+class TestSigneVersFroidRefuse(SortieSigneBase):
+    """Demande 1 du suivi — depuis la fiche, Signé → Froid est refusé : le devis
+    reste accepté, le chantier debout, l'étape inchangée."""
+
+    def test_la_fiche_refuse_sans_rien_ecrire(self):
+        from apps.crm.fiche_funnel import REFUS_FROID_FICHE_SIGNEE
+
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        r = self._patch_stage(lead, stages.COLD)
+        self.assertEqual(r.status_code, 409, r.data)
+        self.assertEqual(r.data['stage'], [REFUS_FROID_FICHE_SIGNEE])
+        lead.refresh_from_db()
+        devis.refresh_from_db()
+        self.assertEqual((lead.stage, lead.parc_raison, devis.statut),
+                         (stages.SIGNED, None, Devis.Statut.ACCEPTE))
+        self.assertFalse(Installation.objects.get(devis=devis).annule)
+
+    def test_le_chemin_en_deux_temps_reste_ouvert(self):
+        lead, devis = self._lead_et_devis()
+        self._accepter(devis)
+        for cible in (stages.FOLLOW_UP, stages.COLD):
+            r = self._patch_stage(lead, cible)
+            self.assertEqual(r.status_code, 200, r.data)
         lead.refresh_from_db()
         self.assertEqual(lead.stage, stages.COLD)
 

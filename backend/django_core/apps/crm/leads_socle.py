@@ -101,8 +101,8 @@ def visite_point_eau_requise(lead):
 #: en masse : décaler des centaines de plans d'un clic — avec leurs touches
 #: suivantes et leurs ancres — est plus dangereux que le mal soigné.
 MOTIF_BULK_CADENCE_ACTIVE = (
-    'cadence de relance active — la date vient de la prochaine touche du '
-    'plan ; ouvrez la fiche et utilisez « Reporter » sur cette touche'
+    'suivi de relance actif — la date vient de la prochaine étape du '
+    'plan ; ouvrez la fiche et utilisez « Reporter » sur cette étape'
 )
 
 #: L5F-265 — un rappel PROMIS au client (``file_suivi.est_un_rappel_promis``)

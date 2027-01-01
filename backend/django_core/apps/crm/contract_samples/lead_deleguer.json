@@ -30,6 +30,7 @@
     "detail": "Ce collègue est désactivé : choisissez un compte actif."
   },
   "notes": {
+    "lead_ids": "Facultatif (L5S-096) : les fiches cochées, 1 à 200 numéros ; absent ou `null` = tous ses dossiers. Au GET : `?lead_ids=12,15`. Une fiche hors des dossiers à confier de `de` refuse tout le geste : 404 sous `lead_ids` ; liste vide ou illisible : 400 sous `lead_ids`.",
     "de": "Facultatif au POST (défaut : l'appelant). Toujours renvoyé : le propriétaire dont les dossiers ont été (ou seraient) confiés.",
     "vers_nom": "Prénom du collègue, à défaut son identifiant : l'écran écrit « passeront à <prénom> » et le toast « N dossiers confiés à <prénom> ».",
     "dossiers": "Nombre de leads concernés — le MÊME au GET et au POST.",
