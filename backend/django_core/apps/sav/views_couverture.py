@@ -3,20 +3,23 @@ fichier mur. Même portée de visibilité que les listes tickets et équipements
 l'objet d'une autre société répond 404."""
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.decorators import (
     api_view, parser_classes, permission_classes)
+from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
 from authentication.models import CustomUser
 from authentication.permissions import HasPermissionOrLegacy
 from authentication.scoping import scope_queryset, visible_user_ids
+from core.champs_stricts import ChaineStricte
 from core.parseurs import PARSEURS_JSON
 
 from .couverture import (
-    A_CONFIRMER, COUVERT, LIGNES, PAYANT, couverture_equipement,
-    couverture_ticket)
+    A_CONFIRMER, COUVERT, LIGNES, PAYANT, ajouter_decision,
+    couverture_equipement, couverture_ticket)
 from .models import Equipement, Ticket
 
 _LIGNE = inline_serializer('CouvertureLigne', {
@@ -38,6 +41,25 @@ _REPONSE = inline_serializer('Couverture', {
     'lignes': _LIGNE,
     'peut_decider': serializers.BooleanField(),
 })
+
+
+class _DecisionSerializer(serializers.Serializer):
+    ligne = serializers.ChoiceField(choices=LIGNES)
+    verdict = serializers.ChoiceField(choices=[COUVERT, PAYANT])
+    motif = ChaineStricte(max_length=500, error_messages={
+        'blank': 'Le motif est obligatoire.',
+        'required': 'Le motif est obligatoire.'})
+    fin = serializers.DateField(required=False, allow_null=True)
+
+    def validate(self, attrs):
+        fin = attrs.get('fin')
+        if fin and attrs['verdict'] != COUVERT:
+            raise serializers.ValidationError({
+                'fin': 'La date de fin ne vaut que pour « couvert ».'})
+        if fin and fin < self.context['date_reference']:
+            raise serializers.ValidationError({
+                'fin': 'La fin précède le jour où la garantie est jugée.'})
+        return attrs
 
 
 def _ticket_ou_404(request, pk):
@@ -67,6 +89,22 @@ def _palier_responsable(user):
         CustomUser.ROLE_ADMIN, CustomUser.ROLE_RESPONSABLE)
 
 
+class _PalierResponsable(BasePermission):
+    message = 'Seul un responsable ou un administrateur change la couverture.'
+
+    def has_permission(self, request, view):
+        return bool(request.user and request.user.is_authenticated
+                    and _palier_responsable(request.user))
+
+
+def _enregistrer(request, objet, date_reference):
+    saisie = _DecisionSerializer(
+        data=request.data, context={'date_reference': date_reference})
+    saisie.is_valid(raise_exception=True)
+    ajouter_decision(objet, request.user, **saisie.validated_data)
+    objet.refresh_from_db()
+
+
 def _reponse(request, donnees):
     return Response({**donnees,
                      'peut_decider': _palier_responsable(request.user)})
@@ -84,5 +122,27 @@ def couverture_du_ticket(request, pk):
 @permission_classes([HasPermissionOrLegacy('equipement_voir')])
 def couverture_de_l_equipement(request, pk):
     equipement = _equipement_ou_404(request, pk)
+    return _reponse(request,
+                    couverture_equipement(equipement, request.user))
+
+
+@extend_schema(request=_DecisionSerializer, responses=_REPONSE)
+@api_view(['POST'])
+@parser_classes(PARSEURS_JSON)
+@permission_classes([_PalierResponsable, HasPermissionOrLegacy('sav_gerer')])
+def decider_couverture_du_ticket(request, pk):
+    ticket = _ticket_ou_404(request, pk)
+    _enregistrer(request, ticket, ticket.date_reference_couverture)
+    return _reponse(request, couverture_ticket(ticket))
+
+
+@extend_schema(request=_DecisionSerializer, responses=_REPONSE)
+@api_view(['POST'])
+@parser_classes(PARSEURS_JSON)
+@permission_classes(
+    [_PalierResponsable, HasPermissionOrLegacy('equipement_gerer')])
+def decider_couverture_de_l_equipement(request, pk):
+    equipement = _equipement_ou_404(request, pk)
+    _enregistrer(request, equipement, timezone.localdate())
     return _reponse(request,
                     couverture_equipement(equipement, request.user))
