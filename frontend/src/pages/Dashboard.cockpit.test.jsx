@@ -386,7 +386,7 @@ describe('Reporting — valeur du stock selon le droit', () => {
   it('retirée par le serveur (null) : aucune tuile, les autres restent', () => {
     monterReporting(null)
     expect(screen.queryByText('Valeur du stock')).toBeNull()
-    expect(screen.getByText('Clients actifs')).toBeInTheDocument()
+    expect(screen.getByText('Clients en base')).toBeInTheDocument()
   })
 })
 
@@ -428,9 +428,11 @@ describe('Reporting — un chargement raté propose de réessayer (S3)', () => {
 describe('Reporting — les tuiles disent ce qu’elles mesurent (F4)', () => {
   it('libellés HT exacts, aide « Factures payées » absente', () => {
     monterReporting(310000)
-    expect(screen.getByText('Encaissé HT, factures émises le mois')).toBeInTheDocument()
-    expect(screen.getByText('En attente, HT')).toBeInTheDocument()
+    expect(screen.getByText('Encaissé')).toBeInTheDocument()
+    expect(screen.getByText('En attente')).toBeInTheDocument()
     expect(screen.queryByText('Factures payées')).toBeNull()
     expect(screen.queryByText('CA encaissé')).toBeNull()
+    // Le serveur ne filtre ce chiffre par aucune date.
+    expect(screen.getByText("HT, tout l'historique")).toBeInTheDocument()
   })
 })

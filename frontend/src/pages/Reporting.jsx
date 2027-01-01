@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
 import {
   RefreshCw, Wallet, Clock, Users, Package, BarChart3, AlertTriangle, Download,
 } from 'lucide-react'
@@ -14,7 +13,7 @@ import { downloadXlsx } from '../api/importApi'
 import { formatMAD, formatNumber, formatPercent, toNumber } from '../lib/format'
 import {
   Button, Card, CardHeader, CardTitle, CardContent, CardDescription,
-  Stat, Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
+  Badge, StatusPill, Segmented, Skeleton, EmptyState, Progress,
 } from '../ui'
 import { toast } from '../ui/confirm'
 // VX28 — un seul langage de graphique (kit ui/charts) + un seul PageHeader.
@@ -24,17 +23,19 @@ import { toast } from '../ui/confirm'
 import {
   AreaSansAxe, BarArrondie, ChartTooltip, ChartEmpty, CaCompareChart, CaCompareToggle,
 } from '../ui/charts'
+import { categoricalColor } from '../ui/charts/chart-theme'
+import KpiCard from './reporting/KpiCard'
 import { PageHeader } from '../ui/PageHeader'
 import { Table } from './reporting/Table'
 import KpiP2pCard from '../features/reporting/KpiP2pCard'
 import { useHasPermission, useIsAdminOrResponsable, useCanLireTableauDeBord } from '../hooks/useHasPermission'
 
-// ── Formatage monétaire (DH, sans décimales — comme l'écran historique) ──────
+// ── Formatage monétaire (MAD, sans décimales) ────────────────────────────────
 // K149 — toutes les figures passent par les utilitaires F19 (Intl fr-MA / MAD).
-const dh = (v) => formatMAD(v, { decimals: 0 }).replace(' MAD', ' DH')
+const mad = (v) => formatMAD(v, { decimals: 0 })
 
-// K149 — Montant COMPACT pour les tuiles KPI (« 1,2 M DH », « 320 k DH »).
-// Notation compacte fr-MA + suffixe DH ; tiret cadratin si valeur invalide.
+// K149 — Montant COMPACT pour les tuiles KPI (« 1,2 M MAD », « 320 k MAD »).
+// Notation compacte fr-MA + suffixe MAD ; tiret cadratin si valeur invalide.
 const dhCompact = (v) => {
   const n = toNumber(v)
   if (n === null) return '—'
@@ -42,7 +43,7 @@ const dhCompact = (v) => {
     notation: 'compact',
     maximumFractionDigits: 1,
   }).format(n)
-  return `${body} DH`
+  return `${body} MAD`
 }
 
 // ── Barre de conversion (J146 — composant Progress partagé) ──────────────────
@@ -62,7 +63,7 @@ function ConversionBar({ label, value, max, tone }) {
 }
 
 // ── Valeur du pipeline (T7) — section auto-chargée (lecture seule) ───────────
-function StageTable({ title, rows, keyField, labelField }) {
+function StageTable({ title, rows, keyField, labelField, entete, unite }) {
   // J146 — migré vers le primitif Table partagé (plus de <table data-table>).
   // L878 — le primitif enveloppe toujours sa table d'un conteneur scrollable.
   return (
@@ -74,9 +75,9 @@ function StageTable({ title, rows, keyField, labelField }) {
         aria-label={title}
         getRowKey={(s) => s[keyField]}
         columns={[
-          { key: labelField, cell: (s) => s[labelField] },
-          { key: 'count', align: 'right', cellClassName: 'text-muted-foreground', cell: (s) => formatNumber(s.count) },
-          { key: 'valeur', align: 'right', cellClassName: 'font-semibold', cell: (s) => dh(s.valeur) },
+          { key: labelField, header: entete, cell: (s) => s[labelField] },
+          { key: 'count', header: unite, align: 'right', cellClassName: 'text-muted-foreground', cell: (s) => formatNumber(s.count) },
+          { key: 'valeur', header: 'Valeur TTC', align: 'right', cellClassName: 'font-semibold', cell: (s) => mad(s.valeur) },
         ]}
         rows={rows}
       />
@@ -117,16 +118,17 @@ function PipelineSection() {
       <CardHeader>
         <CardTitle>Valeur du pipeline</CardTitle>
         <CardDescription>
-          Prévision pondérée : <strong className="text-foreground tabular-nums">{dh(p.prevision_ponderee)}</strong>
+          Tout l'historique. Prévision pondérée (devis TTC, sinon montant estimé du lead) :{' '}
+          <strong className="text-foreground tabular-nums">{mad(p.prevision_ponderee)}</strong>
           {' · '}Gagnés : <strong className="text-foreground tabular-nums">{formatNumber(p.gagnes.count)}</strong>{' '}
-          ({dh(p.gagnes.valeur)})
+          ({mad(p.gagnes.valeur)} TTC)
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid gap-5 md:grid-cols-2">
-          <StageTable title="Par étape" rows={p.par_etape} keyField="stage" labelField="label" />
+          <StageTable title="Par étape" rows={p.par_etape} keyField="stage" labelField="label" entete="Étape" unite="Leads" />
           <div className="space-y-4">
-            <StageTable title="Devis par statut" rows={p.devis_par_statut} keyField="statut" labelField="label" />
+            <StageTable title="Devis par statut" rows={p.devis_par_statut} keyField="statut" labelField="label" entete="Statut" unite="Devis" />
             {p.perdus_par_motif.length > 0 && (
               <div>
                 <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -136,9 +138,9 @@ function PipelineSection() {
                   aria-label="Pertes par motif"
                   getRowKey={(m) => m.motif}
                   columns={[
-                    { key: 'motif', cell: (m) => m.motif },
-                    { key: 'count', align: 'right', cellClassName: 'text-muted-foreground', cell: (m) => formatNumber(m.count) },
-                    { key: 'valeur', align: 'right', cell: (m) => dh(m.valeur) },
+                    { key: 'motif', header: 'Motif', cell: (m) => m.motif },
+                    { key: 'count', header: 'Leads', align: 'right', cellClassName: 'text-muted-foreground', cell: (m) => formatNumber(m.count) },
+                    { key: 'valeur', header: 'Valeur TTC', align: 'right', cell: (m) => mad(m.valeur) },
                   ]}
                   rows={p.perdus_par_motif}
                 />
@@ -176,26 +178,6 @@ function LoadingState() {
   )
 }
 
-// KPI cliquable : ouvre la liste des enregistrements correspondants au lieu de
-// rester un compteur sans issue.
-function ClickableStat({ to, navigate, ...props }) {
-  return (
-    <Stat
-      {...props}
-      role="button"
-      tabIndex={0}
-      className="cursor-pointer transition-colors hover:border-primary/40"
-      onClick={() => navigate(to)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          navigate(to)
-        }
-      }}
-    />
-  )
-}
-
 export function Component() {
   const dispatch = useDispatch()
   // ADRG73 — l'export Excel exige `reporting_export` (serveur : DroitDeLaGrille,
@@ -206,7 +188,6 @@ export function Component() {
   // ADRG145 — `GET reporting/dashboard/` exige la lecture des ventes (ADRG120, 1 définition).
   const peutLireTableau = useCanLireTableauDeBord()
   const peutExporter = peutLireTableau && (aCodeExport || (sansRoleFin && palierResponsable))
-  const navigate = useNavigate()
   const { data, loading, error } = useSelector((s) => s.reporting)
 
   // Fenêtre d'affichage du CA mensuel (filtrage CLIENT sur les données déjà
@@ -273,7 +254,7 @@ export function Component() {
       <CardContent>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {kpiFederes.map((t) => (
-            <Stat
+            <KpiCard
               key={t.id}
               label={t.label}
               value={t.unite ? `${formatNumber(t.valeur)} ${t.unite}` : formatNumber(t.valeur)}
@@ -355,12 +336,30 @@ export function Component() {
 
       {/* ── KPIs ── */}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="Encaissé HT, factures émises le mois" value={dhCompact(kpis.ca_paye)} icon={Wallet} />
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente, HT" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
-        <ClickableStat navigate={navigate} to="/crm" label="Clients actifs" value={formatNumber(kpis.nb_clients)} hint="Total base clients" icon={Users} />
+        <KpiCard
+          icon={<Wallet className="size-5" />} label="Encaissé" value={dhCompact(kpis.ca_paye)}
+          base="HT" periode="tout l'historique"
+          definition="Part HT des paiements reçus sur les factures émises, payées ou en retard, toutes dates confondues."
+          vers="/ventes/factures?statut=payee" libelleVers="Voir les factures payées"
+        />
+        <KpiCard
+          icon={<Clock className="size-5" />} label="En attente" value={dhCompact(kpis.ca_attente)}
+          base="HT" periode="à ce jour"
+          definition="Part HT du montant restant dû (paiements et avoirs déduits) sur les factures émises, payées ou en retard."
+          vers="/ventes/factures?statut=en_retard" libelleVers="Voir les seules factures en retard"
+        />
+        <KpiCard
+          icon={<Users className="size-5" />} label="Clients en base" value={formatNumber(kpis.nb_clients)}
+          periode="à ce jour" definition="Tous les clients enregistrés, avec ou sans activité."
+          vers="/crm" libelleVers="Ouvrir le CRM"
+        />
         {/* `null` = le compte n'a pas droit à la valeur du stock de la société : tuile absente. */}
         {kpis.valeur_stock != null && (
-          <ClickableStat navigate={navigate} to="/stock" label="Valeur du stock" value={dhCompact(kpis.valeur_stock)} hint="Prix vente × quantité" icon={Package} />
+          <KpiCard
+            icon={<Package className="size-5" />} label="Valeur du stock" value={dhCompact(kpis.valeur_stock)}
+            periode="à ce jour" definition="Quantité en stock × prix de vente, produits non archivés."
+            vers="/stock" libelleVers="Voir le stock"
+          />
         )}
       </div>
 
@@ -369,7 +368,12 @@ export function Component() {
         {/* CA mensuel */}
         <Card>
           <CardHeader className="flex-row items-center justify-between gap-3">
-            <CardTitle>CA mensuel</CardTitle>
+            <div>
+              <CardTitle>CA mensuel</CardTitle>
+              <CardDescription>
+                Encaissé HT, par mois d'émission des factures : {caWindow.length} derniers mois.
+              </CardDescription>
+            </div>
             <div className="flex items-center gap-2">
               {/* VX41 — comparaison « période précédente », uniquement quand la
                   fenêtre 6 mois laisse assez d'historique déjà chargé pour
@@ -393,12 +397,12 @@ export function Component() {
             {caVide ? (
               <ChartEmpty
                 icon={BarChart3}
-                title="Aucune facture payée"
-                description="Aucune facture payée sur la période sélectionnée."
+                title="Aucun encaissement"
+                description={`Aucun encaissement sur les factures émises ces ${caWindow.length} derniers mois.`}
               />
             ) : caCompare && caCompareAvailable ? (
               <>
-                <CaCompareChart data={caWindowCompare} height={220} format={(v) => dh(v)} />
+                <CaCompareChart data={caWindowCompare} height={220} format={(v) => mad(v)} />
               </>
             ) : (
               <AreaSansAxe
@@ -408,7 +412,7 @@ export function Component() {
                 tone="info"
                 name="CA HT"
                 height={220}
-                tooltipFormat={(v) => dh(v)}
+                tooltipFormat={(v) => mad(v)}
               />
             )}
           </CardContent>
@@ -416,7 +420,10 @@ export function Component() {
 
         {/* Top produits */}
         <Card>
-          <CardHeader><CardTitle>Top 5 produits vendus (quantité)</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Top 5 produits vendus (quantité)</CardTitle>
+            <CardDescription>Factures payées, tout l'historique.</CardDescription>
+          </CardHeader>
           <CardContent>
             {top_produits.length === 0 ? (
               <ChartEmpty
@@ -445,7 +452,10 @@ export function Component() {
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
         {/* Statuts factures */}
         <Card>
-          <CardHeader><CardTitle>Répartition des factures</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Répartition des factures</CardTitle>
+            <CardDescription>Nombre de factures par statut, tout l'historique.</CardDescription>
+          </CardHeader>
           <CardContent>
             {statuts_factures.length === 0 ? (
               <ChartEmpty icon={BarChart3} title="Aucune facture" />
@@ -460,7 +470,7 @@ export function Component() {
                     dataKey="value"
                   >
                     {statuts_factures.map((entry, i) => (
-                      <Cell key={i} fill={entry.color} />
+                      <Cell key={entry.name} fill={categoricalColor(i)} />
                     ))}
                   </Pie>
                   <Tooltip content={<ChartTooltip format={(v) => formatNumber(v)} />} />
@@ -473,7 +483,10 @@ export function Component() {
 
         {/* Conversion */}
         <Card>
-          <CardHeader><CardTitle>Tunnel de conversion</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Tunnel de conversion</CardTitle>
+            <CardDescription>Effectifs : tout l'historique. Taux : devis envoyés sur 365 jours.</CardDescription>
+          </CardHeader>
           <CardContent>
             <ConversionBar label="Devis créés" value={conversion.nb_devis} max={conversion.nb_devis} tone="info" />
             <ConversionBar label="Devis acceptés" value={conversion.nb_acceptes} max={conversion.nb_devis} tone="success" />
@@ -542,14 +555,19 @@ export function Component() {
       {/* ── Créances clients ── */}
       {creances.length > 0 && (
         <Card className="mb-4">
-          <CardHeader><CardTitle>Créances clients (factures impayées)</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Créances clients (factures impayées)</CardTitle>
+            <CardDescription>
+              Reste dû TTC à ce jour, factures émises et en retard : les 10 plus gros débiteurs au maximum.
+            </CardDescription>
+          </CardHeader>
           <CardContent>
             <Table
               aria-label="Créances clients"
               columns={[
                 { key: 'client', header: 'Client', cellClassName: 'font-medium', cell: (c) => c.client },
                 { key: 'nb_factures', header: 'Nb factures', align: 'right', cellClassName: 'text-muted-foreground', cell: (c) => formatNumber(c.nb_factures) },
-                { key: 'montant_total', header: 'Montant total', align: 'right', cellClassName: 'font-semibold text-destructive', cell: (c) => dh(c.montant_total) },
+                { key: 'montant_total', header: 'Reste dû TTC', align: 'right', cellClassName: 'font-semibold text-destructive', cell: (c) => mad(c.montant_total) },
                 {
                   key: 'jours_retard_max',
                   header: 'Retard max',
