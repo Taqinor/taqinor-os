@@ -41,6 +41,17 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
     (commit serveur 41a729a774 croisé avec `main`) : au serveur de retirer 4 lignes ou de citer le chemin sur une tâche
     cochée.
   - `check_duplicats_litteraux` : 3 blocs dans mes tests, lane « gestes » en cours.
+- **Essai 2, lanes « téléphone » (143d5d7bc7) et « gestes » (3e1a484ae4) fusionnées** : N4, n° 20, 19, 12, N12 ;
+  N5 (confirmation, « Annuler », « Appeler » sans or), N10, N11, n° 18 (test seulement, pas vu à l'écran), n° 5, n° 16 ;
+  n° 14 : rien à corriger. Lignes recopiées des tests : garde verte.
+- **Demandes au SERVEUR nées de l'essai 2** (`backend/django_core/apps/crm`) : `fiche_ecritures.py` ~417-440 : appeler
+  `rouvrir_touches_arretees` (`cadence_plan.py:980`) à la levée de « ne plus contacter » (N5 : la relance effacée par
+  l'opposition n'est pas rendue à l'annulation ; l'écran le dit en attendant) ; `leads_views.py:440` : lecture du
+  questionnaire journalisée en note système ; `chatter_views.py` ~269 : accepter et journaliser « WhatsApp sans modèle ».
+- **Demandes à la LISTE** : `pages/crm/leads/views/LigneLead.jsx:458` et `LeadCardSouris.jsx:24` : passer le 2e argument
+  de `raisonCatalogueCi`.
+- **Vu, pas encore corrigé (à moi)** : à 1366, « Facture mensuelle » chevauche sa valeur dans le bloc Énergie ;
+  `sections/SectionPipeline.jsx:440` : la case « Ne plus contacter » s'applique sans confirmation.
 - **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
   `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
   téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.
