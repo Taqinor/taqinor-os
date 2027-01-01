@@ -219,13 +219,15 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
           if (n === 1 && !corps.next) { corps.count += 1; corps.next = 'page=2' }
           await route.fulfill({ response: reponse, json: corps })
         })
+        // « Fiches masquées · Tout montrer » arrive avec ce nombre, à part.
+        const compteurs = page.waitForResponse((r) => r.url().includes('/crm/leads/compteurs/'))
         await ouvrirLeads(page, vue)
         const mention = page.getByText('Lecture des leads en cours')
         await expect(mention).toBeVisible()
         const premier = page.locator('article.kb-card, .lv-lead-name').first()
         await expect(premier).toBeVisible()
-        // « Fiches masquées · Tout montrer » arrive à part : on l'attend si elle vient.
-        await page.waitForTimeout(1500)
+        await (await compteurs).finished()
+        if (await page.locator('.lp-masquees').count()) await expect(page.locator('.lp-masquees')).toBeVisible()
         const recouverts = await page.locator('.lp-lecture').evaluate((m) => {
           const r = m.getBoundingClientRect()
           const cibles = '.lp-page :is(button, a, input, [role="button"], [role="checkbox"], h1, h2, h3, .kb-col-title, .lv-etat, .kb-card)'
@@ -235,15 +237,20 @@ for (const [nom, viewport] of [['1440×900', { width: 1440, height: 900 }], ['t�
           }).map((e) => e.textContent.slice(0, 40) || e.className)
         })
         expect(recouverts, 'la mention ne recouvre aucun bouton ni titre').toEqual([])
-        // Chaque image jusqu'à deux secondes après la fin : aucun saut, même bref.
+        // Chaque image, et 120 de plus après la fin : aucun saut, même bref.
         await premier.evaluate((el) => {
           window.__hauts = new Set()
-          const suivre = () => { window.__hauts.add(Math.round(el.getBoundingClientRect().top)); window.__suivi = requestAnimationFrame(suivre) }
+          window.__apres = 0
+          const suivre = () => {
+            window.__hauts.add(Math.round(el.getBoundingClientRect().top))
+            if (!document.querySelector('.lp-lecture')) window.__apres += 1
+            requestAnimationFrame(suivre)
+          }
           suivre()
         })
         finir()
         await expect(mention).toHaveCount(0, { timeout: 45_000 })
-        await page.waitForTimeout(2000)
+        await page.waitForFunction(() => window.__apres >= 120)
         expect(await page.evaluate(() => [...window.__hauts]), 'hauteurs du premier lead').toHaveLength(1)
       })
     }

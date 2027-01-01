@@ -1,5 +1,62 @@
 # Rapport de la session écran — lot « finir la liste des leads »
 
+> **Tour 4 (01/01/2027, après le rejeu sur l'ERP d'essai) — à lire en premier ; il corrige les tours d'avant là où ils
+> diffèrent** (la pastille de lecture ne couvre plus rien).
+
+## Tour 4 — les quatre points du rejeu, et la passe nocturne
+
+Serveur refusionné : `b0df7c6097` (tête `bc2e84068e`), sans changement de `frontend/`. Corrections : `12152e17ef`,
+`3c530239e4`, puis le commit de ce fichier.
+
+| Point | Cause | Correction | Preuve |
+|---|---|---|---|
+| 1. La mention de lecture recouvre « Tout montrer » et « Relance » | posée par-dessus la vue (tour 3) | elle vit dans l'en-tête : au téléphone entre « Leads » et « ⋯ », au bureau à la place de la date (qui garde sa largeur). Sous 1 340 px de fenêtre elle est coupée par « … » | `leads-density.spec.js` « lecture en cours » : 1440 et 390, liste et par étape, page 2 retenue. Ancien écran : 4 rouges (« Relance », « Signé », « Suivi par »…) ; nouveau : 4 verts |
+| 1 bis. La liste bouge à la fin de la lecture (relevé au passage, par étape) | les têtes de colonne gagnaient 22 px (nombre, « N en retard ») ; la rangée des vues passait sur deux lignes une image, soit 48 px | la ligne est gardée pendant la lecture ; la mesure de la rangée s'applique avant l'affichage | même spec : hauteur du premier lead relevée à chaque image, une seule valeur |
+| 2. « Fiches masquées » sans nombre avec `?view=…` | `leads/compteurs` est bien lu. Mais une adresse n'allume pas « À traiter » (L5F-164) : il faut alors perdues + opposées + archivées, et le serveur ne dit pas combien de fiches sont à la fois perdues ET opposées ; le nombre n'était pas écrit | liste lue en entier : l'écran compte lui-même les actives masquées (chacune une fois) et ajoute les archivées du serveur | `LeadsPage.vueATraiter.test.jsx`, un cas par entrée (normale, `?view=kanban`, `?view=liste`) |
+| 3. « Dernier contact » : « Jamais » devient « — » | la fiche relue seule ne porte pas `dernier_contact_le` | la ligne garde sa valeur, avancée si le journal de la fiche relue porte un contact réel plus récent (sinon « Jamais » resterait après un appel abouti noté depuis la liste) | `crmSliceEditionPendantFetch.test.js`, 4 cas |
+| 4. Fiche : « Dernier échange » pour un appel non joint | toute note ou tout appel comptait | règle du score : « Dernier échange » s'il y a un contact réel ce jour-là, sinon « Dernière activité ». WhatsApp compte aussi | `IdentityRail.test.jsx`, 2 cas de plus |
+| 5. `leads-density.spec.js:204` : 319 px pour 318 (passe nocturne `53083881230`) | « Tout montrer » faisait 32 px dans un pied de 28 : 4 px perdus dès qu'une fiche est masquée | bouton à 28 px au bureau ; seuil inchangé | 319 puis 315 px avec une fiche archivée ; test de feuille rouge puis vert |
+
+À savoir :
+- **Point 2, le nombre annoncé n'est pas le même selon l'entrée.** Par `?view=…`, Froid et Signé sont visibles : ils ne sont
+  pas « masqués », le nombre est donc plus petit que les 943 de l'ouverture normale. Et il ne s'écrit qu'une fois la liste
+  lue ; pour l'avoir dès la première page, il faudrait un compteur de plus côté serveur.
+- « 3 mis à jour » reste après « Annuler » : lu dans le code, pas rejoué. Le bandeau ne part qu'au bout de 8 s et
+  « Annuler » ne l'efface pas (`useActionsMasse.js`, `offrirAnnulation`). Non corrigé, comme demandé.
+- Restent ouverts : 3 cartes entières au lieu de 4 à 1366 par étape ; 11 lignes au lieu de 12 à 1366 en liste.
+
+Contrôles, sur le code de cette poussée :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run src/pages/crm src/features/crm` | 178 fichiers, 3 364 passés |
+| `node --test "src/**/*.test.mjs"` | 4 586 passés, 0 échec |
+| `npx eslint src e2e` ; `npm run build` | rien ; OK |
+| Playwright `leads-density leads-board leads.spec ux-bulk-edit-undo` (chromium) | 31 passés, 1 sauté |
+| Playwright `mobile.spec` (projet mobile, Chromium) | 14 passés. WebKit n'est pas installé ici : non joué |
+| `scripts/ci_guards.py stage-names` (202 gardes) | 3 rouges : l'empreinte du CODEMAP (refaite dans cette poussée) ; `test_nightly_qa_scripts` (`pwsh` absent d'ici) ; `test_ci_guards`, 2 cas (script non touché, vert dans la CI de `bc2e84068e`) |
+
+### Passe nocturne `53083881230` (tête `8f7bf9c210`) : e2e-full rouge, 39 échecs
+
+Comparée à la passe de `main` `52947400843`. Verts ici et rouges sur `main` : MB6 (mobile et mobile-safari), la carte
+tactile (téléphone et tablette), E6, LB34.
+- De ce lot : `leads-density:204`, corrigé ci-dessus.
+- Rouges ici et pas sur `main` : `leads.spec:238`, parametres, parcours-budget, procure-to-pay, receivables,
+  reliability, les six cas de rtl-layout, suivi-agricole, suivi-commercial. Ils sont groupés à partir de la 71e minute ;
+  ceux dont le message a été lu sont des 401 (rtl-layout, suivi-commercial) ou des pages sans leur contenu. Cela ressemble
+  à une session perdue en cours de passe ; **cause non prouvée**. `leads.spec:238` passe ici. À rejouer.
+- `monkey` parametres et portail : rouges ici et pas sur `main`, cause non lue (sur `main`, c'étaient taches et ventes).
+- Les autres étaient déjà rouges sur `main`.
+
+### Images de référence : TOUJOURS À FAIRE
+
+Les quatre anciennes sont retirées (`leads-kanban-light`, `leads-kanban-dark`, `apx-leads-board-light`,
+`apx-leads-board-dark`, suffixe `-chromium-linux.png`) ; tant que les nouvelles manquent, ces quatre comparaisons restent
+rouges la nuit. Le téléchargement de l'artefact est refusé ici (hôte `productionresultssa2.blob.core.windows.net` hors de
+la liste autorisée), et les images de la passe `53083881230` sont périmées par ce tour (en-têtes, pied). Marche à suivre,
+depuis un poste qui télécharge : relancer `release-verify.yml` sur la tête finale, prendre l'artefact `visual-baselines`,
+relire puis commiter ces quatre fichiers seuls dans `frontend/e2e/visual.spec.js-snapshots/`.
+
 > **Tour 3 (01/01/2027, après la CI de `c2ce4eab0c`) — à lire en premier ; il corrige le tour 2 là où ils diffèrent**
 > (L5F-311 n'est plus « une lecture à part », la garde `check_forme_code` n'est plus rouge).
 
