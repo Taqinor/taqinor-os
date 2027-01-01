@@ -95,6 +95,8 @@ class ReplisDarijaTests(_Base):
         rendu = message_pour_etape(self._touche(), user=self.acteur)
         self.assertEqual(rendu['langue'], 'darija')
         self.assertTrue(rendu['repli_langue'])
+        # L5S-073 — ce qui manque est nommé.
+        self.assertEqual(rendu['langue_manquante'], 'darija')
         # C'est bien la version FRANÇAISE qui part — rendue comme un texte
         # français : « M. », jamais « السي » dans une phrase française.
         self.assertIn('Bonjour M. Omar', rendu['message'])
@@ -104,6 +106,7 @@ class ReplisDarijaTests(_Base):
         rendu = message_pour_etape(self._touche('valeur_j1'), user=self.acteur)
         self.assertEqual(rendu['langue'], 'darija')
         self.assertFalse(rendu['repli_langue'])
+        self.assertNotIn('langue_manquante', rendu)
         self.assertIn('السلام', rendu['message'])
 
     def test_l_api_renvoie_le_drapeau_a_la_forme_du_contrat(self):
@@ -112,8 +115,10 @@ class ReplisDarijaTests(_Base):
             f'/api/django/crm/relance-etapes/{etape.pk}/message/')
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertIs(resp.data['repli_langue'], True)
-        self.assertEqual(set(resp.data),
-                         set(_contrat('relance_etape_message')['exemple']))
+        self.assertEqual(resp.data['langue_manquante'], 'darija')
+        self.assertEqual(
+            set(resp.data),
+            set(_contrat('relance_etape_message')['exemple_phrase_omise']))
 
     def test_jamais_de_traduction_automatique(self):
         self.assertTrue(_texte_en_repli_de_langue(
@@ -138,6 +143,8 @@ class ResolveurCommunTests(_Base):
         # en français en silence).
         self.assertEqual(rendu['langue'], 'ar')
         self.assertTrue(rendu['repli_langue'])
+        # L5S-073 — seule la darija manquante se nomme.
+        self.assertNotIn('langue_manquante', rendu)
         self.assertIn('Bonjour M. Omar', rendu['message'])
 
     def test_un_texte_arabe_ecrit_par_la_societe_part_sans_repli(self):

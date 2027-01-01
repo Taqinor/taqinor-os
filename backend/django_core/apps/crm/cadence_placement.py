@@ -114,12 +114,12 @@ PLACEMENT_MARQUEUR = 'moteur, 06/09/2026'
 #: `contract_samples/placement_anciens_leads.json` : (code, libellé, cadence).
 PLACEMENT_DECISIONS = (
     ('contact_complete',
-     "Contact — depuis la première touche (Message d'identité)", 'contact'),
+     "Contact — depuis la première étape (Message d'identité)", 'contact'),
     ('contact_positionne',
-     "Contact — positionné selon l'ancienneté, touches passées sautées",
+     "Contact — positionné selon l'ancienneté, étapes passées sautées",
      'contact'),
     ('apres_devis_positionne',
-     'Après devis — positionné depuis l\'envoi, touches passées sautées',
+     'Après devis — positionné depuis l\'envoi, étapes passées sautées',
      'apres_devis'),
     ('dormant_devis',
      'Dormant — Froid, tag « Devis sans suite », réveil étalé', 'reveil'),
@@ -563,7 +563,7 @@ def _placer_cadence_positionnee(entree, *, user, maintenant):
         raise PlacementImpossible(str(exc))
     if not etapes:
         raise PlacementImpossible(
-            f'aucune touche créée (cadence {entree["cadence"]})')
+            f'aucune étape créée (suivi {entree["cadence"]})')
     if not entree['positionne']:
         return True
 
@@ -625,7 +625,7 @@ def _placer_dormant(entree, *, user):
     except CadenceActiveConflit as exc:
         raise PlacementImpossible(str(exc))
     if not etapes and _dormant_a_des_reveils(entree):
-        raise PlacementImpossible('aucune touche de réveil créée')
+        raise PlacementImpossible('aucune étape de réveil créée')
     if entree['code'] == 'dormant_devis':
         for etape, cle in zip(sorted(etapes, key=lambda e: e.ordre),
                               _PLACEMENT_CLES_REVEIL_DEVIS):
@@ -644,7 +644,7 @@ def _placer_un(entree, *, user, maintenant):
             # (`_trancher_cadence_positionnee`) : si la matérialisation dit le
             # contraire, c'est une anomalie — comptée, jamais silencieuse.
             raise PlacementImpossible(
-                'cadence intégralement passée après décision')
+                'suivi intégralement passé après décision')
     else:
         _placer_dormant(entree, user=user)
 

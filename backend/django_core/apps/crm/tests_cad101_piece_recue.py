@@ -103,7 +103,7 @@ class PieceRecueTests(_Base):
         contrat = _contrat('relance_piece_recue')
         self.assertEqual(set(resp.data), set(contrat['exemple']))
         self.assertEqual(
-            set(resp.data) - {'prochaine_touche'},
+            set(resp.data) - {'prochaine_touche', 'file'},
             set(_contrat('relance_etape_v2')['exemple']['results'][0]))
 
     def test_le_document_est_attache_a_la_ligne_de_la_touche(self):

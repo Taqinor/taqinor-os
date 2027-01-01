@@ -8,7 +8,7 @@ from functools import partial
 from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
-from . import lecture_touches
+from . import file_suivi, lecture_touches
 from .champs_api import MAPPING_TEXTE_STRICT, CorpsGabarit
 from .models import MessageTemplate, RelanceEtape
 from .serializers import nom_affichable_lead, nom_affichable_responsable
@@ -35,6 +35,9 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # (`type_installation`, '' si non renseigné). Lecture seule : il ne sert
     # qu'aux CONSIGNES d'écran, jamais au rythme de la cadence.
     lead_segment = serializers.SerializerMethodField()
+    # L5S-293 (contrat `relance_etape_v2.json`, additif) — l'étape de la fiche
+    # dans le parcours de vente : la CLÉ de `STAGES.py`, jamais un libellé.
+    lead_stage = serializers.SerializerMethodField()
     # 17/11/2026 (contrat `relance_etape_v2.json`, additif) — le lead a-t-il
     # déjà reçu un devis ? Lu par la table du parcours (contexte `sans_devis`) :
     # sur le débrief d'une visite faite AVANT tout devis, les réponses de devis
@@ -49,6 +52,12 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     lead_frein_principal = serializers.SerializerMethodField()
     devis_reference = serializers.SerializerMethodField()
     overdue = serializers.SerializerMethodField()
+    # L5S-202 (contrat `relance_etape_v2`, additif) — le nombre de la
+    # pastille « N j » ; 0 quand l'étape n'est pas en retard.
+    jours_retard = serializers.SerializerMethodField()
+    # L5S-262 (additif) — le retard de la FICHE, le même sur toutes ses
+    # étapes : date de relance posée à la main comprise.
+    jours_ouvres_retard = serializers.SerializerMethodField()
     # MRY30 — QUI a traité la touche, et QUAND. Le modèle les portait déjà
     # (`traite_par`/`traite_le`, écrits par `marquer_etape_relance`) mais rien
     # ne les servait : l'écran « Suivi des relances » montrait une touche
@@ -127,6 +136,8 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     # L5S-058 (contrat `relance_etape_v2`, additif) — « Annuler » marchera-t-il
     # sur cette touche, sinon la phrase exacte du refus.
     annulation = serializers.SerializerMethodField()
+    # L5S-070 (contrat `relance_etape_v2`, additif) — pourquoi cette ligne.
+    phrase = serializers.SerializerMethodField()
 
     class Meta:
         model = RelanceEtape
@@ -173,6 +184,14 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
             'exemple',
             # L5S-058 — additif (contrat `relance_etape_v2.json`).
             'annulation',
+            # L5S-070 — additif (contrat `relance_etape_v2.json`).
+            'phrase',
+            # L5S-202 — additif (contrat `relance_etape_v2.json`).
+            'jours_retard',
+            # L5S-262 — additif (contrat `relance_etape_v2.json`).
+            'jours_ouvres_retard',
+            # L5S-293 — additif (contrat `relance_etape_v2.json`).
+            'lead_stage',
         ]
         read_only_fields = [
             'id', 'lead', 'cadence', 'ordre', 'due_date', 'due_at', 'canal',
@@ -188,10 +207,22 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
     def get_annulation(self, obj):
         """L5S-058 — ``lecture_touches.annulations_par_etape``."""
         possible, motif, jusqu_a = self._lu_par_etape(
-            '_l5s058_annulations', obj, lecture_touches.annulations_par_etape)
+            '_l5s058_annulations', obj,
+            partial(lecture_touches.annulations_par_etape, self.context))
         if jusqu_a is not None:
             jusqu_a = serializers.DateTimeField().to_representation(jusqu_a)
         return {'possible': possible, 'motif': motif, 'jusqu_a': jusqu_a}
+
+    @extend_schema_field(inline_serializer('RelanceEtapePhrase', {
+        'code': serializers.ChoiceField(choices=(
+            'rappel', 'reponse', 'remarque', 'devis', 'note', 'ordinaire')),
+        'texte': serializers.CharField(),
+    }))
+    def get_phrase(self, obj):
+        """L5S-070 — ``file_suivi.phrases_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s070_phrases', obj,
+            partial(file_suivi.phrases_par_etape, self.context))
 
     def get_lead_nom(self, obj) -> str:
         return nom_affichable_lead(obj.lead)
@@ -248,6 +279,11 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         """AGR531 — ``Lead.type_installation`` ou ``''`` (lead déjà chargé :
         aucune requête de plus)."""
         return getattr(obj.lead, 'type_installation', None) or ''
+
+    def get_lead_stage(self, obj) -> str:
+        """L5S-293 — ``Lead.stage`` (clé de ``STAGES.py`` ; lead déjà chargé :
+        aucune requête de plus)."""
+        return getattr(obj.lead, 'stage', None) or ''
 
     def get_lead_devis_envoye(self, obj) -> bool:
         """17/11/2026 — ``True`` si le lead a déjà reçu un devis
@@ -314,6 +350,18 @@ class RelanceEtapeSerializer(serializers.ModelSerializer):
         memo = (self.context.setdefault('_alea32_retard', {})
                 if isinstance(self.context, dict) else None)
         return etape_en_retard(obj, memo=memo)
+
+    def get_jours_retard(self, obj) -> int:
+        """L5S-202 — ``file_suivi.jours_retard_par_etape``."""
+        return self._lu_par_etape(
+            '_l5s202_retards', obj,
+            partial(file_suivi.jours_retard_par_etape, self.context))
+
+    def get_jours_ouvres_retard(self, obj) -> int:
+        """L5S-262 — ``file_suivi.jours_ouvres_retard_par_etape``."""
+        return self._lu_par_lot(
+            '_l5s262_retards', obj,
+            partial(file_suivi.jours_ouvres_retard_par_etape, self.context))
 
     def get_traite_par_nom(self, obj) -> str:
         # `select_related('traite_par')` côté sélecteur de période : jamais

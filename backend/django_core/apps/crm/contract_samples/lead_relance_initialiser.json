@@ -11,10 +11,10 @@
     "motif": "Le client a rappelé — il reprend son projet"
   },
   "exemple": {
-    "detail": "Relancer la cadence « Prise de contact » arrête la cadence « Réveil » en cours : 2 touches ouvertes seront annulées. Confirmez, avec un motif d'arrêt.",
+    "detail": "Relancer le suivi « Prise de contact » arrête le suivi « Réveil » en cours : 2 étapes ouvertes seront annulées. Confirmez, avec un motif d'arrêt.",
     "erreurs": {
       "confirmer_remplacement": [
-        "Relancer la cadence « Prise de contact » arrête la cadence « Réveil » en cours : 2 touches ouvertes seront annulées. Confirmez, avec un motif d'arrêt."
+        "Relancer le suivi « Prise de contact » arrête le suivi « Réveil » en cours : 2 étapes ouvertes seront annulées. Confirmez, avec un motif d'arrêt."
       ]
     },
     "remplacement": {
@@ -29,7 +29,7 @@
     "detail": "Le motif d'arrêt est obligatoire.",
     "erreurs": {
       "motif": [
-        "Le motif d'arrêt est obligatoire : Relancer la cadence « Prise de contact » arrête la cadence « Réveil » en cours : 2 touches ouvertes seront annulées. Confirmez, avec un motif d'arrêt."
+        "Le motif d'arrêt est obligatoire : Relancer le suivi « Prise de contact » arrête le suivi « Réveil » en cours : 2 étapes ouvertes seront annulées. Confirmez, avec un motif d'arrêt."
       ]
     },
     "remplacement": {
@@ -85,8 +85,8 @@
   },
   "notes": {
     "statuts": "409 = confirmation requise (rien n'est écrit) ; 409 `erreurs.motif` = confirmation sans motif ; 404 `erreurs.devis` = devis étranger au lead ou pas envoyé ; 409 `erreurs.cadence` = cadence au moins aussi prioritaire déjà active (CADX) ; 409 = lead « ne plus contacter » ; 400 = cadence inconnue ; 200 = liste des touches.",
-    "note_historique": "Cadence reveil arrêtée (2 touche(s)) : Le client a rappelé — il reprend son projet (remplacée par la cadence « Prise de contact »).",
+    "note_historique": "Cadence reveil arrêtée (2 touche(s)) : Le client a rappelé — il reprend son projet (remplacée par le suivi « Prise de contact »).",
     "cumul": "« Après devis » sur un lead en prise de contact SANS devis envoyé : UN 409 porte `remplacement` ET `sans_devis`, `detail` enchaîne les deux phrases ; la confirmation renvoie `confirmer_remplacement` + `motif` + `sans_devis_confirme` ensemble.",
-    "moteur": "Les démarrages AUTOMATIQUES (envoi du devis, placement, filets) ne passent pas par cette vue : le remplacement y reste silencieux, motif « remplacée par la cadence « <clé> » », et le devis y est toujours transmis."
+    "moteur": "Les démarrages AUTOMATIQUES (envoi du devis, placement, filets) ne passent pas par cette vue : le remplacement y reste silencieux, motif « remplacée par le suivi « <clé> » », et le devis y est toujours transmis."
   }
 }

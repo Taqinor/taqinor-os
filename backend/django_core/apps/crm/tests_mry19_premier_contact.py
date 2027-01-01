@@ -17,6 +17,7 @@ touche du protocole est le message d'identité, et la demi-heure pendant
 laquelle Meryem écrit compte pour du travail.
 """
 import datetime
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -407,10 +408,7 @@ class RetirerPremierContactAnnuleTests(TestCase):
             lead_id=etape.lead_id,
             body__startswith=prefixe_activite_touche(etape),
         ).order_by('-pk').first()
-        res = self.api.post(
-            f'/api/django/crm/relance-etapes/{etape.pk}/annuler/', {},
-            format='json')
-        self.assertEqual(res.status_code, 200, res.content)
+        self._annuler_par_la_route(etape)
         return traite_le, cloture.pk
 
     def _retirer(self, lead, traite_le, cloture_pk):
@@ -502,11 +500,50 @@ class RetirerPremierContactAnnuleTests(TestCase):
         self.assertEqual(len(lignes), 2)
         return lead, premiere, seconde, lignes
 
-    def _annuler_par_la_route(self, etape):
-        res = self.api.post(
-            f'/api/django/crm/relance-etapes/{etape.pk}/annuler/', {},
-            format='json')
+    def _annuler_par_la_route(self, etape, branchee=False):
+        """« Annuler » par la route. ``branchee`` faux : sans l'appel que la
+        route fait à ``retirer_premier_contact_annule`` (L5S-264), pour juger
+        la fonction seule, appelée ensuite par ``_retirer``."""
+        url = f'/api/django/crm/relance-etapes/{etape.pk}/annuler/'
+        if branchee:
+            res = self.api.post(url, {}, format='json')
+        else:
+            with mock.patch(
+                    'apps.crm.leads_premier_contact'
+                    '.retirer_premier_contact_annule', return_value=False):
+                res = self.api.post(url, {}, format='json')
         self.assertEqual(res.status_code, 200, res.content)
+
+    def test_annuler_par_la_route_rend_les_quatre_mesures(self):
+        """L5S-264 — « joint » puis « Annuler », par les routes seules : les
+        quatre mesures et la liste « hors délai » reviennent à l'état d'avant
+        le geste."""
+        ancien, recent = self._ancien(), self._recent()
+        avant = self._quatre_valeurs()
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+        for lead in (ancien, recent):
+            etape = self._joint(lead)
+            self.assertIsNotNone(
+                Lead.objects.get(pk=lead.pk).first_contacted_at)
+            self._annuler_par_la_route(etape, branchee=True)
+            self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
+        self.assertEqual(self._quatre_valeurs(), avant)
+        self.assertEqual(self._hors_delai(), {ancien.pk})
+
+    def test_la_route_garde_le_premier_contact_dun_autre_contact(self):
+        lead = self._ancien()
+        LeadActivity.objects.create(
+            company=self.company, lead=lead, user=self.acteur,
+            kind=LeadActivity.Kind.APPEL, body='Appel saisi à la main.')
+        self._annuler_par_la_route(self._joint(lead), branchee=True)
+        self.assertIsNotNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
+
+    def test_joint_annule_deux_fois_de_suite_par_la_route(self):
+        """La note d'annulation du premier tour est relue au second."""
+        lead = self._ancien()
+        for _ in range(2):
+            self._annuler_par_la_route(self._joint(lead), branchee=True)
+            self.assertIsNone(Lead.objects.get(pk=lead.pk).first_contacted_at)
 
     def test_deux_touches_de_meme_libelle_la_premiere_annulee(self):
         """La note d'annulation de la PREMIÈRE ne défait pas la ligne de la

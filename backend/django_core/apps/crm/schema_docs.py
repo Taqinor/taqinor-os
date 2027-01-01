@@ -79,8 +79,10 @@ P_OWNER = param('owner', OpenApiTypes.INT,
 #: identifiant ENTIER d'un responsable (≥ 1) ; un texte non numérique reste un
 #: 400, un entier inconnu / hors portée un 404 (``controle``) ou une liste vide.
 P_OWNER_ID = OpenApiParameter(
-    'owner', {'type': 'integer', 'minimum': 1}, OpenApiParameter.QUERY,
-    required=False, description='Identifiant du responsable (entier >= 1).')
+    # Au plus 18 chiffres : au-delà la route répond 400, comme à un texte.
+    'owner', {'type': 'integer', 'minimum': 1, 'maximum': 10 ** 18 - 1},
+    OpenApiParameter.QUERY, required=False,
+    description='Identifiant du responsable (entier >= 1).')
 #: ``owner`` : identifiant entier OU le mot « null » (responsable vide).
 P_OWNER_OU_NULL = OpenApiParameter(
     'owner',
@@ -111,6 +113,22 @@ def param_entier_borne(nom, mini, maxi, description):
     serveur répond 400 nommant le paramètre."""
     return OpenApiParameter(
         nom, {'anyOf': [{'type': 'integer', 'minimum': mini, 'maximum': maxi},
+                        {'type': 'string', 'maxLength': 0}]},
+        OpenApiParameter.QUERY, required=False, description=description)
+
+
+def param_texte_motif(nom, motif, maxi, description):
+    """Paramètre texte à forme imposée (vide = absent) : hors du ``motif`` ou
+    plus long que ``maxi``, le serveur répond 400 nommant le paramètre."""
+    return OpenApiParameter(
+        nom, {'type': 'string', 'pattern': motif, 'maxLength': maxi},
+        OpenApiParameter.QUERY, required=False, description=description)
+
+
+def param_instant_ou_vide(nom, description):
+    """Paramètre instant ISO 8601 AVEC fuseau (vide = absent)."""
+    return OpenApiParameter(
+        nom, {'anyOf': [{'type': 'string', 'format': 'date-time'},
                         {'type': 'string', 'maxLength': 0}]},
         OpenApiParameter.QUERY, required=False, description=description)
 

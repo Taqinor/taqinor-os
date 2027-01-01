@@ -204,7 +204,7 @@ class EtatCourantTests(_Base):
 
         self.assertIsNone(etat['prochaine_touche'])
         self.assertEqual(etat['cadence_active'], '')
-        self.assertIn('aucune touche ouverte', etat['phrase'])
+        self.assertIn('aucune étape ouverte', etat['phrase'])
         # Règle des faits vérifiés : aucun tiret ni zéro de remplissage.
         self.assertNotIn('—', etat['phrase'])
 
