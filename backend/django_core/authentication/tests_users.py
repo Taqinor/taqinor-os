@@ -318,6 +318,27 @@ class TestEmployeeAdmin(TestCase):
                 f'/api/django/users/avatar-image/?key={quote(key, safe="")}')
         self.assertEqual(resp.status_code, 200)
 
+    def test_la_photo_d_une_autre_societe_reste_introuvable(self):
+        """TR-09 — connaître la clé ne suffit pas : la photo d'un compte d'une
+        autre société répond 404, comme une photo absente ; les siens la voient."""
+        ailleurs = Company.objects.create(nom='Ailleurs', slug='avatar-ailleurs')
+        cles = (f'avatars/{ailleurs.id}/photo.png', 'avatars/ancienne.png')
+        store = {('erp-uploads', cle): _PNG_BYTES for cle in cles}
+        with mock.patch('authentication.avatars.get_minio_client',
+                        return_value=_FakeMinio(store)):
+            for rang, cle in enumerate(cles):
+                with self.subTest(cle=cle):
+                    voisin = User.objects.create_user(
+                        username=f'avatar_voisin{rang}', password='x',
+                        company=ailleurs, avatar_key=cle)
+                    url = f'/api/django/users/avatar-image/?key={quote(cle, safe="")}'
+                    resp = self.api.get(url)
+                    self.assertEqual(resp.status_code, 404)
+                    self.assertEqual(resp.data, {'detail': 'Photo introuvable.'})
+                    api = APIClient()
+                    api.force_authenticate(voisin)
+                    self.assertEqual(api.get(url).status_code, 200)
+
 
 class TestRoleAssignmentN103(TestCase):
     """Régression N103 : un Directeur ET un Administrateur doivent pouvoir

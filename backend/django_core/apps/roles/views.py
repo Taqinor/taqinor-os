@@ -195,6 +195,9 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
         self._guard_perimetre(
             instance0.permissions,
             serializer.validated_data.get('permissions'))
+        # TR-10 — le rôle EXISTANT non plus : réduire un rôle plus large que le
+        # sien, c'est retirer des droits qu'on ne porte pas soi-même.
+        exiger_role_pas_plus_large(user, instance0.permissions)
         # ASEC55 — le jeu RÉSULTANT (validé, sinon existant) jamais plus large.
         exiger_role_pas_plus_large(user, serializer.validated_data.get('permissions', instance0.permissions))
         old_nom = serializer.instance.nom
@@ -223,6 +226,8 @@ class RoleViewSet(TenantMixin, viewsets.ModelViewSet):
             raise PermissionDenied(
                 "Les rôles système ne peuvent pas être supprimés."
             )
+        # TR-10 — même règle de rang que l'écriture d'un rôle.
+        exiger_role_pas_plus_large(self.request.user, instance.permissions)
         if instance.users.exists():
             raise PermissionDenied(
                 "Ce rôle est assigné à des utilisateurs. "
