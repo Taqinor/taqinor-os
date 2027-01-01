@@ -642,3 +642,35 @@ for (const appareil of [
     })
   })
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// BUREAU — la barre de sélection prend sa place dans la page (L5F-173)
+// ═══════════════════════════════════════════════════════════════════════════
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+  test.describe(`APX8 — sélection au bureau, ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport })
+
+    test('la barre de sélection ne recouvre aucune ligne, Échap désélectionne', async ({ page }, info) => {
+      for (let i = 0; i < 8; i += 1) {
+        const res = await page.request.post(`${API_DJANGO}/crm/leads/`, {
+          data: { nom: uniq('Selection Essai'), ville: 'Casablanca', telephone: telephoneMobileUnique() },
+        })
+        expect(res.ok(), `création du lead (${res.status()})`).toBeTruthy()
+      }
+      await ouvrirLeads(page, 'liste')
+      await page.locator('tr.lv-row [role="checkbox"]').first().click()
+      const barre = page.getByRole('region', { name: 'Actions en masse' })
+      await expect(barre).toBeVisible()
+      noter(info, 'barre de sélection (px de haut)', Math.round((await barre.boundingBox()).height))
+      expect(await recouvrements(page), 'en haut de liste').toEqual([])
+
+      await toutEnBas(page)
+      expect(await recouvrements(page), 'après défilement jusqu’en bas').toEqual([])
+      await expect(page.locator('tr.lv-row').last(), 'la dernière ligne reste atteignable')
+        .toBeInViewport({ ratio: 0.9 })
+
+      await page.keyboard.press('Escape')
+      await expect(barre).toHaveCount(0)
+    })
+  })
+}
