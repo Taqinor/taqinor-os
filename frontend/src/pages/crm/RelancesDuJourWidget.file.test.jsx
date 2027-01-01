@@ -1265,9 +1265,9 @@ describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
 
 describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
   const bandeau = () => screen.queryByTestId('bandeau-geste')
-  const passer = async (lead_stage) => {
+  const passer = async (lead_stage, plus = {}) => {
     serveurVivant(CINQ.map((e) => ({ ...e, lead_stage: 'NEW' })))
-    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage } })
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage, ...plus } })
     monterDisposee()
     await attendreListe()
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Pas joint' }))
@@ -1287,6 +1287,14 @@ describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: /^Client joint/ }))
     await waitFor(() => expect(bandeau()).toHaveTextContent(`« ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} »`))
     expect(crmApi.marquerRelanceEtapeFait.mock.calls[0][0]).toBe(700)
+  })
+  it('L5S-088 `passage` servi : les deux étapes et la raison ; null : aucune phrase, même si l’étape relue diffère', async () => {
+    const { passage } = exempleContrat('crm', 'relance_etape_v2', 'ajout_l5s088_passage').exemple
+    await passer('NEW', { passage })
+    expect(bandeau()).toHaveTextContent(`« ${STAGE_LABELS[passage.avant]} » à « ${STAGE_LABELS[passage.apres]} » (${passage.raison}).`)
+    cleanup()
+    await passer('CONTACTED', { passage: null })
+    expect(bandeau()).not.toHaveTextContent('fait passer la fiche')
   })
   it('la même étape : aucune phrase', async () => {
     await passer('NEW')

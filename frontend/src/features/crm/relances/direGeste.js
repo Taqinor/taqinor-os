@@ -28,11 +28,15 @@ export function direVeille(etape, payload, rendue) {
     : 'Fiche en veille : le suivi reprendra à cette même étape.'
 }
 
-/** L5S-187 — le passage d'étape que le geste a causé : l'étape de la fiche servie avant, et celle que la réponse rend.
+/** L5S-187 — le passage d'étape que le geste a causé : `passage`, servi avec sa raison (L5S-088 ; null : rien n'a
+    changé) ; un serveur qui ne le sert pas : l'étape de la fiche servie avant, et celle que la réponse rend.
     « Annuler » le geste la ramène (le serveur défait les deux). Vide sans passage, ou si l'une des deux manque. */
 export function direPassage(etape, rendue) {
-  const [avant, apres] = [STAGE_LABELS[etape.lead_stage], STAGE_LABELS[rendue?.lead_stage]]
-  return avant && apres && avant !== apres ? `Ce geste a fait passer la fiche de « ${avant} » à « ${apres} ».` : ''
+  const servi = rendue?.passage
+  if (servi === null) return ''
+  const [avant, apres] = [STAGE_LABELS[servi?.avant ?? etape.lead_stage], STAGE_LABELS[servi?.apres ?? rendue?.lead_stage]]
+  const raison = servi?.raison ? ` (${servi.raison})` : ''
+  return avant && apres && avant !== apres ? `Ce geste a fait passer la fiche de « ${avant} » à « ${apres} »${raison}.` : ''
 }
 
 /** L5S-054 — les AUTRES étapes que le geste a retirées du suivi (arrêt, refus, client joint) : nommées, jamais tues. */
