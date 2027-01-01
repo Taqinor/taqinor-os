@@ -42,7 +42,7 @@ from apps.records.champs_stricts import RegexStricte
 
 from . import (
     actions_lot, activity, regles_vues, selectors_assistant, services as sav_services, suppression_ticket,
-    affectation_auto, attente, points_entretien, textes_reserves, vues_file,
+    affectation_auto, attente, couverture, points_entretien, textes_reserves, vues_file,
 )
 from .champs_corps import (
     CORPS_PIECE_RETIREE, QuantitePositive, TexteSansSubstitut, erreurs_nombres_lignes,
@@ -2341,11 +2341,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         # ENF11 (api-fuzz) — ``override`` validé (vrai booléen JSON ou absent).
         override = SavFacturerRequete().run_validation(request.data).get(
             'override', False)
-        decision = sav_services.decision_facturation(ticket, request.user, override)
+        decision = couverture.decision_facturation(ticket, request.user, override)
         if decision['refuse']:
             return Response({'detail': decision['detail']},
                             status=decision['http'])
-        couverture = decision['couverture']
+        couverture_retenue = decision['couverture']
         sous_garantie = decision['couvert']
         facture = generer_facture_ticket_sav(
             ticket=ticket, sous_garantie=sous_garantie,
@@ -2353,11 +2353,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         activity.log_note(
             ticket, request.user,
             f'Facture {facture.reference} générée depuis le ticket '
-            f'(couverture : {couverture}).')
+            f'(couverture : {couverture_retenue}).')
         return Response({
             'facture_id': facture.id,
             'facture_reference': facture.reference,
-            'couverture': couverture,
+            'couverture': couverture_retenue,
             'sous_garantie': sous_garantie,
         }, status=201)
 
@@ -2847,7 +2847,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         # ASAV2 — même décision que les deux portes de facture.
         override = str(exiger_objet(request.data).get('override') or '') in (
             '1', 'true', 'True', 'on')
-        decision = sav_services.decision_facturation(ticket, request.user, override)
+        decision = couverture.decision_facturation(ticket, request.user, override, document='devis')
         if decision['refuse']:
             return Response({'detail': decision['detail']},
                             status=decision['http'])

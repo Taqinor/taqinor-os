@@ -113,6 +113,40 @@ class DecisionFacturationTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(self._prix_lignes(ticket), [Decimal('5000')])
 
+    def test_ligne_decidee_jamais_contredite(self):
+        """D3 — une ligne décidée par un responsable arrête la facture ou le
+        devis automatique qui la contredirait ; accord ou silence : inchangé."""
+        from apps.sav.couverture import ajouter_decision
+
+        def cas(ref, porte, ligne, verdict, **kw):
+            ticket = self._ticket(ref, **kw)
+            ajouter_decision(ticket, self.user, ligne=ligne, verdict=verdict,
+                             motif='Accord écrit')
+            return ticket, self.api.post(
+                f'{BASE}/{ticket.pk}/{porte}/', {}, format='json')
+
+        heures = {'heures_main_oeuvre': Decimal('2')}
+        garantie = {'couverture': Ticket.Couverture.GARANTIE}
+        for i, (porte, ligne, verdict, kw) in enumerate((
+                ('facturer', 'main_oeuvre', 'couvert', heures),
+                ('generer-facture', 'materiel', 'couvert', {}),
+                ('facturer', 'materiel', 'payant', garantie),
+                ('creer-devis', 'materiel', 'couvert', {}))):
+            ticket, r = cas(f'SAV-D3-R{i}', porte, ligne, verdict, **kw)
+            self.assertEqual(r.status_code, 409, (porte, ligne, r.content))
+            self.assertIn(f'décidé « {verdict} »', r.data['detail'])
+            ticket.refresh_from_db()
+            self.assertIsNone(ticket.facture_id_ext)
+            self.assertIsNone(ticket.devis_id_ext)
+        for i, (porte, ligne, verdict, kw) in enumerate((
+                ('facturer', 'materiel', 'payant', {}),
+                ('facturer', 'materiel', 'couvert', garantie),
+                ('facturer', 'main_oeuvre', 'couvert', {}),
+                ('facturer', 'deplacement', 'couvert', heures),
+                ('creer-devis', 'main_oeuvre', 'couvert', heures))):
+            _, r = cas(f'SAV-D3-A{i}', porte, ligne, verdict, **kw)
+            self.assertEqual(r.status_code, 201, (porte, ligne, r.content))
+
     def test_creer_devis_refuse_si_contrat(self):
         self._contrat()
         ticket = self._ticket('SAV-A2-9')

@@ -45,7 +45,7 @@ def _regler(ticket, request):
     if frais.statut not in DEPART:
         raise ConflitEtat({'detail': (
             'Ce ticket est déjà terminé : rouvrez-le pour le régler à distance.')})
-    ticket.statut = frais.statut
+    ticket.refresh_from_db(fields=['statut'])  # relu sous le verrou
     try:
         sav_services.appliquer_transition_ticket(
             ticket, Ticket.Statut.EN_COURS, request.user, request=request)

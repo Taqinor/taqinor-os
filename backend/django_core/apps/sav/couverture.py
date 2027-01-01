@@ -23,6 +23,7 @@ from authentication.scoping import scope_queryset
 from .activity import log_note
 from .droits_contrat import droits_restants
 from .models import Ticket
+from .pieces_ticket import pieces_facturables
 
 LIGNES = ('materiel', 'main_oeuvre', 'deplacement')
 LIBELLES = {'materiel': 'Matériel', 'main_oeuvre': "Main-d'œuvre",
@@ -213,3 +214,38 @@ def ajouter_decision(objet, user, *, ligne, verdict, motif, fin=None):
             record_field_change(
                 verrou, 'couverture_decisions', '', _phrase(entree),
                 user=user, field_label='Couverture', detail=_phrase(entree))
+
+
+def _facturable(ticket, cle, document):
+    """Le document automatique porterait-il une ligne de cette nature ? Le
+    déplacement n'y figure jamais ; le devis ne porte pas la main-d'œuvre."""
+    if cle == 'materiel':
+        return bool(pieces_facturables(ticket))
+    return (cle == 'main_oeuvre' and document == 'facture'
+            and (ticket.heures_main_oeuvre or 0) > 0)
+
+
+def decision_facturation(ticket, user, override=False, *, document='facture'):
+    """La décision d'ASAV2, puis un garde-fou : la facture (ou le devis)
+    automatique est tout à 0 DH ou tout au prix. Si cela contredit une ligne
+    DÉCIDÉE par un responsable (D3), on refuse en disant quoi faire ; une ligne
+    seulement calculée n'arrête rien."""
+    from .services import decision_facturation as decision_du_ticket
+
+    decision = decision_du_ticket(ticket, user, override)
+    if decision['refuse']:
+        return decision
+    contraire = PAYANT if decision['couvert'] else COUVERT
+    lignes = [LIBELLES[ligne['ligne']]
+              for ligne in couverture_ticket(ticket)['lignes']
+              if ligne['decide_le'] and ligne['verdict'] == contraire
+              and _facturable(ticket, ligne['ligne'], document)]
+    if not lignes:
+        return decision
+    decide = 'couvert' if contraire == COUVERT else 'payant'
+    automatique = ('mettrait tout à 0 DH' if decision['couvert']
+                   else 'ferait tout payer')
+    return {**decision, 'refuse': True, 'http': 409, 'detail': (
+        f"{' et '.join(lignes)} : décidé « {decide} ». Le document automatique "
+        f"{automatique}. Préparez-le à la main dans Ventes, ou changez la "
+        'décision de couverture.')}
