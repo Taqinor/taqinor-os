@@ -450,6 +450,16 @@
   ]
  },
  {
+  "action": "poser_suite",
+  "methode": "POST",
+  "permissions": [
+   {
+    "attrs": {},
+    "classe": "IsResponsableOrAdmin"
+   }
+  ]
+ },
+ {
   "action": "questionnaire_lien",
   "methode": "POST",
   "permissions": [
