@@ -27,6 +27,14 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   lire de pages : son module est fait au poste.
   Trous constants sur les trois modules : aucune voix marocaine ou maghrébine, presque rien en arabe, peu de preuve sur
   la beauté, plusieurs sites d'aide solaires injoignables depuis le poste (DNS).
+- **Pourquoi la recherche web s'arrête à 3 tours (Documents, Portail) et 4 (Paramètres) sans atteindre la règle des
+  5 %** : le neuf des derniers tours vient de sujets voisins, pas des trous ; les lanes de tour 3 écrivent elles-mêmes
+  que le web ouvert est épuisé sur les trous constants (Maroc, arabe, installateurs solaires, beauté, secrétariat). Ce qui
+  reste ne se trouve pas par un tour de plus, mais par : (1) regarder de vrais écrans dans un navigateur avant la
+  maquette (beauté : aucune capture n'a été vue par aucune lane) ; (2) essais sur appareil (iPhone : aperçu PDF, partage ;
+  Android : recevoir depuis WhatsApp) ; (3) les avis de l'application SRM lus à la main sur téléphone ; (4) ce que
+  l'équipe et les clients de TAQINOR disent (messages reçus par les commerciaux). Décision de l'orchestrateur du
+  01/01/2027, à revoir si Reda veut d'autres tours.
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
