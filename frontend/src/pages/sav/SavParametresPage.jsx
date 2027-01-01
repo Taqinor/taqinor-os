@@ -19,6 +19,7 @@ import { useConfirm } from '../../providers/confirm-context'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import useDroitMetier from '../../features/sav/useDroitMetier'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
+import ReglageTextesClient from './ReglageTextesClient'
 
 // ASAV52 — liste lue EN ENTIER (toutes les pages DRF), jamais la page 1 prise
 // pour le total.
@@ -891,6 +892,7 @@ export default function SavParametresPage() {
             <TabsTrigger value="compatibilites-piece">Pièces compatibles</TabsTrigger>
             <TabsTrigger value="sla-automatisation">SLA / Automatisation</TabsTrigger>
             <TabsTrigger value="service-client">Service client</TabsTrigger>
+            <TabsTrigger value="messages-client">Messages au client</TabsTrigger>
           </TabsList>
 
           <TabsContent value="categories-ticket">
@@ -962,6 +964,10 @@ export default function SavParametresPage() {
 
           <TabsContent value="service-client">
             <ServiceClientSection />
+          </TabsContent>
+
+          <TabsContent value="messages-client">
+            <ReglageTextesClient />
           </TabsContent>
         </Tabs>
       </div>

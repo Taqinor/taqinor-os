@@ -47,9 +47,10 @@ vi.mock('../../api/axios', () => ({
 
 // ADRG46 — la page lit le droit `parametres_modifier` (réglages SLA) ; pas de
 // store Redux dans ce test : compte autorisé.
+const { droit } = vi.hoisted(() => ({ droit: { modifier: true } }))
 vi.mock('../../features/parametres/useCanModifierParametres', () => ({
-  useCanModifierParametres: () => true,
-  default: () => true,
+  useCanModifierParametres: () => droit.modifier,
+  default: () => droit.modifier,
 }))
 
 import savApi from '../../api/savApi'
@@ -204,5 +205,71 @@ describe('SavParametresPage', () => {
       await waitFor(() => expect(savApi.saveWorksheetModele).toHaveBeenCalledWith(
         null, expect.objectContaining({ nom: 'Visite préventive', champs: [], actif: true })))
     })
+  })
+})
+
+describe('SavParametresPage — D1/D18 textes des messages au client', () => {
+  const CHAMPS = ['Demande reçue', 'Demande rouverte', 'Rendez-vous posé',
+    'Rendez-vous déplacé', 'Rendez-vous annulé']
+  const ouvrir = async () => {
+    const user = userEvent.setup()
+    render(<SavParametresPage />)
+    await user.click(screen.getByRole('tab', { name: 'Messages au client' }))
+    await screen.findByRole('textbox', { name: 'Demande reçue' })
+    return user
+  }
+  afterEach(() => { droit.modifier = true })
+
+  it('cinq champs vides, la liste des variables, aucun aperçu ni enregistrement seul', async () => {
+    await ouvrir()
+    for (const nom of CHAMPS) {
+      const champ = screen.getByRole('textbox', { name: nom })
+      expect(champ).toHaveValue('')
+      expect(champ).not.toHaveAttribute('placeholder')
+    }
+    expect(screen.getByText(/Tant qu’un texte est vide, aucun message n’est proposé\./)).toBeInTheDocument()
+    for (const v of ['{reference}', '{date}', '{ancienne_date}', '{societe}', '{lien}']) {
+      expect(screen.getByText(v)).toBeInTheDocument()
+    }
+    expect(screen.queryByText(/Aperçu sur un exemple/)).toBeNull()
+    expect(api.post).not.toHaveBeenCalled()
+  })
+
+  it('aperçu sur un exemple, puis envoi des cinq textes seuls', async () => {
+    await ouvrir()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Demande reçue' }),
+      { target: { value: 'Reçu : {reference} chez {societe}' } })
+    expect(screen.getByText('Reçu : SAV-EXEMPLE chez (votre société)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sav/sla-settings/', {
+      textes_client: {
+        recue: 'Reçu : {reference} chez {societe}', rouverte: '', rdv_pose: '',
+        rdv_deplace: '', rdv_annule: '',
+      },
+    }, { suppressErrorToast: true }))
+  })
+
+  it('un refus du serveur (variable inconnue) s’affiche en clair', async () => {
+    api.post.mockRejectedValueOnce({ response: { status: 400,
+      data: { textes_client: ['« recue » : variable inconnue {prenom}.'] } } })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('variable inconnue {prenom}')
+  })
+
+  it('lecture impossible : pas de formulaire vide qui écraserait les textes', async () => {
+    api.get.mockRejectedValueOnce(new Error('panne'))
+    const user = userEvent.setup()
+    render(<SavParametresPage />)
+    await user.click(screen.getByRole('tab', { name: 'Messages au client' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+  })
+
+  it('sans le droit « Modifier » : lecture seule', async () => {
+    droit.modifier = false
+    await ouvrir()
+    expect(screen.getByRole('textbox', { name: 'Demande reçue' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
   })
 })
