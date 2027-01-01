@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path'
 import { RACINE, cheminCapture } from './_enregistrement.js'
 import { groupe, Suivi } from './_oracles.js'
 import { py, MDP_ESSAI, fermerDjangoApresTout } from './_django.js'
-import { assurerSessionPage, telephoneMobileUnique, uiLoginJusquAuxApps, connexionApi, PNG_1PX, STAGE_LABELS } from '../helpers.js'
+import { assurerSessionPage, telephoneMobileUnique, uiLoginJusquAuxApps, connexionApi, PNG_1PX, STAGE_LABELS, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('AERR', ['AERR100', 'AERR101', 'AERR102', 'AERR103', 'AERR104', 'AERR105', 'AERR106', 'AERR107',
   'AERR108', 'AERR109', 'AERR110', 'AERR111', 'AERR113', 'AERR116', 'AERR117', 'AERR118', 'AERR119',
@@ -414,7 +414,7 @@ sortie(dict(id=a.pk, iso=quand.isoformat()))`)
   const p = await ecran(page, suivi, testInfo, nom)
   const ouvrirRdv = async () => {
     await p.goto(`/crm/leads/${lead}`)
-    await p.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: /Visite technique/ }).click({ timeout: 60_000 })
+    await ouvrirGroupeFiche(p, 'visite')
     await p.locator('summary').filter({ hasText: 'Autre rendez-vous' }).click()
   }
   await ouvrirRdv()
@@ -584,7 +584,7 @@ etapeCR('PF12.9-AERR108', ['AERR108'], async ({ page, suivi, testInfo }) => {
   apres.push(() => supprimerLeads([a, b]))
   // Une section complète (ville renseignée) se replie à l'ouverture : on la déplie par sa puce de navigation.
   const deplierContact = async (pg) => {
-    await pg.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: 'Contact', exact: true }).click({ timeout: 60_000 })
+    await ouvrirGroupeFiche(pg, 'contact')
     await expect(pg.locator('#lf-ville')).toBeVisible({ timeout: 30_000 })
   }
   const villeDe = (pk) => py(`from apps.crm.models import Lead

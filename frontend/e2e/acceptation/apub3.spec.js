@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { RACINE } from './_enregistrement.js'
 import { groupe } from './_oracles.js'
 import { py, fermerDjangoApresTout } from './_django.js'
-import { lireJson, assurerSessionPage, telephoneMobileUnique } from '../helpers.js'
+import { lireJson, assurerSessionPage, telephoneMobileUnique, ouvrirGroupeFiche } from '../helpers.js'
 
 const etape = groupe('APUB', ['APUB7', 'APUB10', 'APUB39'])
 fermerDjangoApresTout()
@@ -199,8 +199,7 @@ sortie(1)`)
   await anonyme.dispose()
   // L'ÉCRAN nommé par la clause : la fiche du lead (/crm/leads/<id>), affirmée.
   await page.goto(`/crm/leads/${lead.id}`)
-  const suivi = page.getByRole('navigation', { name: 'Sections du lead' }).getByRole('button', { name: /Suivi commercial/ })
-  if (await suivi.count()) await suivi.click().catch(() => undefined)
+  await ouvrirGroupeFiche(page, 'origine')
   const case_ = page.getByLabel('Ne plus contacter')
   await expect(case_, 'fiche du lead : « Ne plus contacter » toujours cochée').toBeChecked({ timeout: 90_000 })
   await expect(page.getByText('Rappel demandé — opposition loi 09-08 active').first(), 'fiche du lead : la note « opposition active » dans le fil').toBeVisible({ timeout: 60_000 })

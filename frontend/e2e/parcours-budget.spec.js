@@ -327,7 +327,7 @@ test('EZ17 — appel noté + relance posée : ≤4 interactions (chemin rapide)'
 /** Fiche du lead de la vente → onglet Devis → dialogue d'acompte (2 gestes). */
 async function ouvrirDialogueAcompte(page, b, leadId) {
   await page.goto(`/crm/leads/${leadId}`)
-  await b.clic(page.getByRole('tab', { name: /devis/i }), 'onglet Devis')
+  await b.clic(page.locator('button[data-groupe="devis"]'), 'onglet Devis')
   const panneau = page.getByTestId('panneau-vente').first()
   await expect(panneau).toBeVisible({ timeout: 20_000 })
   await b.clic(panneau.getByRole('button', { name: /Facturer l.acompte/ }), 'Facturer l’acompte')
