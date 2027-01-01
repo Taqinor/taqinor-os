@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from django.utils import timezone
 
+from core.money import quantize_mad
 from core.scoping import scope_queryset
 
 from .activity import DEBUT_RAPPEL_PREPARE
@@ -44,7 +45,7 @@ def a_faire(user, *, today=None):
 def _groupe(objets, montant, lien, lignes):
     return {
         'count': len(objets),
-        'total': str(sum((montant(o) for o in objets), Decimal('0')).quantize(Decimal('0.01'))),
+        'total': str(quantize_mad(sum((montant(o) for o in objets), Decimal('0')))),
         'lien': lien,
         'lignes': lignes(objets[:LIGNES_MAX]),
     }
