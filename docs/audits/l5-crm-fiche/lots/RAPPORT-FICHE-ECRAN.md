@@ -4,21 +4,27 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Message à l'orchestrateur (01/01/2027, 20:20 UTC) — je ne peux pas t'écrire directement, lis ici
+## Message à l'orchestrateur (01/01/2027, 21:25 UTC) — je ne peux pas t'écrire directement, lis ici
 
-- `l5-crm-fiche/fiche` = main (0bf8ae9939, PR 1819 fusionnée) + `fiche-moteur` (ad117021bb) + `lot-3-serveur` (657adc579a).
-  `openapi-schema.yml` et `CODEMAP.md` régénérés par les scripts. Conflit `useEnvoiDevis.js` : les deux côtés gardés
-  (dans la fiche la relance J+3 passe par le moteur ; sans fiche ouverte, fiche relue et version envoyée).
-- **NON fusionné : le lot 3 de la liste** (`origin/claude/focused-ramanujan-syzdet`, 0e5b632395). Il entre en conflit avec
-  `fiche-moteur` sur 19 fichiers, presque tous dans `pages/crm/leads` : `LeadsPage.jsx`, `useGestesLead.js`,
-  `nomLeadModale.js`, `signeIntercept.js`, `views/KanbanView.jsx`, `LeadCard.jsx`, `CalendarView.jsx`, `CarteView.jsx`,
-  `ForecastView.jsx`, `outilsLigneLead.js`, `useGestesTableau.js`, `20-leadspage.css`, six tests de la liste,
-  `CallNudgeDesktop.ez2.test.jsx`, `CODEMAP.md`. Les deux sessions (moteur : 10f5e3c8ec, ad117021bb ; liste : 85d04a1653 à
-  c625af4dc0) ont écrit les mêmes fichiers depuis d27a278db1. Ces fichiers me sont interdits et le choix est de fond :
-  je ne tranche pas. **Demande : que l'une des deux sessions fusionne l'autre et marque « prêt pour refusion »** ; je
-  refusionne aussitôt, puis je fais L5F-205 côté fiche (nouveaux chemins, renvois d'une ligne retirés).
-- En cours chez moi : boutons WhatsApp (barre du pouce et ordinateur) par le message préparé, garde de contact, défauts
-  de l'essai et du vérificateur (deux lanes).
+- **PR ouverte : taqinor/taqinor-os#1830** (branche `l5-crm-fiche/fiche`, tête 2675553775). Elle contient main (PR 1819),
+  `fiche-moteur` (ab5fde1534, qui porte le lot 3 de la liste) et `lot-3-serveur` (8f16f030e3). `openapi-schema.yml`,
+  `CODEMAP.md` et `docs/currency-audit.md` régénérés par leurs scripts.
+- **Essai 2 lu en entier** (`essais/essai-fiche-2.md`). Quatre lanes corrigent en ce moment : (1) N1, N2, n° 13, 3, 10 ;
+  (2) N5, N10, N11, n° 14, 18, 5, 16 et les lignes recopiées ; (3) n° 17, N7, N8, N9, n° 8, N12, N3 ; (4) N4, n° 20, 19, 12,
+  téléphone. Une cinquième rend vertes les gardes de la CI. N6 (saisie express) : arrivé avec le lot 3 de la liste.
+- **Demandes au SERVEUR (rouges de la CI hors de mes fichiers)** :
+  - `api-fuzz-pr (4)` : `GET /api/django/crm/leads/deleguer/?lead_ids=` répond 400 « Choisissez au moins une fiche à
+    confier » alors que le schéma accepte une liste vide : déclarer `lead_ids` non vide dans le schéma (ou rendre 200).
+  - `check_palier_seul` : la dette `resume_associe` pointait `views.py::LeadViewSet` ; la route vit maintenant dans
+    `chatter_views.py::LeadChatterMixin`. J'ai déplacé la ligne dans `scripts/palier_seul_dette.txt` (58d62851c8, nombre de
+    dettes inchangé) : à reprendre à ton compte si tu préfères un vrai code de la grille.
+  - `check_raisons_froid` (test `test_libelle_modifie_cote_serveur`) : en cours d'analyse par la lane CI.
+- **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
+  `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
+  téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.
+- **L5F-205** : les cinq composants sont dans `features/crm/workspace` ; il reste à pointer les imports de la fiche sur le
+  nouveau chemin et à retirer les renvois d'une ligne de `pages/crm/leads` : fait après le retour des lanes.
+- `vitest` `ReleveVisite.test.jsx` (calepinage) rouge une fois en CI, vert ici : hors de cette PR, à surveiller.
 
 ## Où en est la branche (01/01/2027, vers 19:45 UTC)
 
