@@ -35,3 +35,14 @@ production se fait par le fondateur, ou sur sa demande expresse, après une list
 ## D-SUIVI-11 (27/12/2026, soir) : la maquette retouchée fait foi
 
 Reda, mot pour mot : « oui la maqutte fais foi ». La maquette `docs/audits/l5-crm-suivi/maquette/maquette-suivi.html` (version retouchée après le verdict de beauté, commit `eb294f5a6c`) est la référence de construction des écrans du suivi, avec `CHOIX-PRIS.md` et `EXIGENCES-MONTREES.md`. Preuve d'un lot d'écran : capture de l'écran réel à la taille de la maquette, à côté d'elle, jugée par un relecteur neuf (FIDÈLE / PROCHE / ÉLOIGNÉ / ABSENT). Restent non montrés ou « en partie » : voir EXIGENCES-MONTREES (3 non montrées, 21 en partie) ; sous 1280 px, trois dispositions n'ont pas été regardées par l'orchestrateur.
+
+## Décisions prises par défaut le 01/01/2027 (Reda : « never ask me again », « go ahead by yourself »)
+
+Recommandation de l'orchestrateur appliquée sans question ; chacune est réversible et a son test.
+
+- **D-SUIVI-23 (L5S-289)** — Un rôle sans marqueur ne supervise que sa portée, même avec `crm_reassign`.
+- **D-SUIVI-24 (L5S-290)** — Une fiche dont le seul retard est un rappel manuel apparaît dans la file « maintenant » et dans le contrôle « en retard ».
+- **D-SUIVI-25 (L5S-214)** — « Confier » ne prend aucune fiche signée.
+- **D-SUIVI-26** — « Le client nous attend », cas « Joint » : la deuxième étape sort du groupe.
+- **D-SUIVI-27** — Après un geste, `prochaine_touche` sert la prochaine étape à venir, jamais une vieille étape en retard déjà traitée.
+- **L5S-276** — Aucune heure de rappel n'est annoncée nulle part : la phrase sort du cahier.
