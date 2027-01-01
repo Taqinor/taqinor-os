@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { Provider } from 'react-redux'
+import { configureStore } from '@reduxjs/toolkit'
 import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
 
 /* PACT101 — Demandes de ticket (portail) : prendre_en_charge lie un ticket
@@ -8,11 +10,12 @@ import { ThemeProvider } from '../../../design/ThemeProvider.jsx'
    vient de la réponse serveur, jamais un ticket fictif côté client. */
 
 vi.mock('../../../api/portailApi', () => ({
-  default: { admin: { demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
+  default: { admin: { comptes: { liste: vi.fn(() => Promise.resolve({ data: { count: 0, next: null, previous: null, results: [] } })) }, demandesTicket: { liste: vi.fn(), prendreEnCharge: vi.fn(), lierTicket: vi.fn() } } },
 }))
 
 import portailApi from '../../../api/portailApi'
 import DemandesTicketPortailAdmin from './DemandesTicketPortailAdmin'
+import PortailAdminPage from './PortailAdminPage'
 import { enveloppe, pagine } from './paginationTest'
 
 
@@ -125,5 +128,25 @@ describe('ADOC118 — modifier le ticket lié', () => {
     renderPage(<DemandesTicketPortailAdmin />)
     await screen.findAllByRole('link', { name: /Voir le ticket SAV SAV-202612-0004/ })
     expect(screen.queryAllByRole('button', { name: 'Modifier le ticket lié' })).toHaveLength(0)
+  })
+})
+
+describe('PortailAdminPage — l’onglet de la notification (NT-10)', () => {
+  const ouvrir = (adresse) => render(
+    <Provider store={configureStore({ reducer: { auth: (state = { role: 'admin', permissions: [] }) => state } })}>
+      <MemoryRouter initialEntries={[adresse]}><ThemeProvider><PortailAdminPage /></ThemeProvider></MemoryRouter>
+    </Provider>,
+  )
+
+  it('ouvre « Demandes de ticket », pas « Comptes d’accès »', async () => {
+    portailApi.admin.demandesTicket.liste.mockResolvedValue({ data: enveloppe([]) })
+    ouvrir('/portail/administration?onglet=demandes-ticket')
+    expect(screen.getByRole('tab', { name: 'Demandes de ticket' })).toHaveAttribute('aria-selected', 'true')
+    await waitFor(() => expect(portailApi.admin.demandesTicket.liste).toHaveBeenCalled())
+  })
+
+  it('un onglet inconnu retombe sur les comptes', () => {
+    ouvrir('/portail/administration?onglet=inconnu')
+    expect(screen.getByRole('tab', { name: "Comptes d'accès" })).toHaveAttribute('aria-selected', 'true')
   })
 })
