@@ -63,10 +63,13 @@ function RetirerOngletDuLien() {
 
    Props : state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
    noteEnFeuille, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange ;
-   `sections` = les props de SectionsPane (setField, errors, focusSection, refData…). */
+   `sections` = les props de SectionsPane (setField, errors, focusSection, refData…) ;
+   poserEmplacementBandeaux : reçoit le nœud, en tête de la colonne de droite, des bandeaux
+   d'identité tardifs. */
 export default function CorpsFiche({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false, sections = {},
+  poserEmplacementBandeaux,
 }) {
   const leadId = state.leadId
   const server = state.server || {}
@@ -243,7 +246,9 @@ export default function CorpsFiche({
           composer={state.composer} setComposer={setComposer} resetComposer={resetComposer}
         />
       </div>
-      <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}>
+      <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}
+        tete={<div ref={poserEmplacementBandeaux} className="lw-bandeaux-tardifs" />}
+      >
         {nonComptes.length > 0 && (
           <div className="lw-context-nonlu">
             <NonCharge quoi={nonComptes.join(', ')} onReessayer={loadCounts} />

@@ -318,6 +318,15 @@
   gap: 8px;
 }
 .lw-alertes:empty { display: none; }
+/* Les bandeaux qui arrivent après la fiche : en tête de la colonne de droite, ils ne
+   poussent ni la note ni le fil. */
+.lw-bandeaux-tardifs {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.lw-bandeaux-tardifs:empty { display: none; }
 .lw-alerte-oppose {
   margin: 0;
   padding: 10px 16px;

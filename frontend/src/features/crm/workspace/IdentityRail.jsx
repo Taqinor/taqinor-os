@@ -19,6 +19,7 @@ import lireConception from './lectureConception'
 import useAppelLead from './useAppelLead'
 import FenetreAppel from './FenetreAppel'
 import { jumpToField } from './jumpToField'
+import { createPortal } from 'react-dom'
 
 /* Le HAUT de la fiche, sous le bandeau : les alertes, puis les étapes et les chiffres
    du dossier à gauche, la prochaine action à droite. Reste monté tant que la fiche est
@@ -31,10 +32,13 @@ import { jumpToField } from './jumpToField'
 
    Props : state, onAction, onFusion, contact, doublonsEnDirect, historique ;
    compact (téléphone : Appeler et WhatsApp sont dans la barre du pouce) ;
-   reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau). */
+   reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau) ;
+   emplacementBandeaux : où poser les bandeaux d'identité, qui arrivent après la fiche —
+   un nœud hors du haut, pour qu'ils ne poussent ni la note ni le fil (`null` tant qu'il
+   n'est pas monté ; absent : ils restent dans les alertes). */
 export default function IdentityRail({
   state, onAction, onFusion, contact, doublonsEnDirect, historique,
-  compact = false, reloadToken = 0, onRelanceChanged, onEtape,
+  compact = false, reloadToken = 0, onRelanceChanged, onEtape, emplacementBandeaux,
 }) {
   const server = state.server || {}
   const leadId = server.id ?? null
@@ -66,6 +70,12 @@ export default function IdentityRail({
     return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
   })
   const appel = useAppelLead({ leadId, callPhone })
+  const bandeaux = (
+    <BandeauxIdentite
+      state={state} leadId={leadId} exemple={exemple} peutModifier={peutModifier}
+      onAction={onAction} onFusion={onFusion} doublonsEnDirect={doublonsEnDirect}
+    />
+  )
 
   return (
     <div className="lw-dessus" data-testid="lw-identity-rail">
@@ -75,10 +85,7 @@ export default function IdentityRail({
             <strong>Ne plus contacter.</strong> {RAISON_WHATSAPP_OPPOSE}
           </p>
         )}
-        <BandeauxIdentite
-          state={state} leadId={leadId} exemple={exemple} peutModifier={peutModifier}
-          onAction={onAction} onFusion={onFusion} doublonsEnDirect={doublonsEnDirect}
-        />
+        {emplacementBandeaux === undefined && bandeaux}
         <BadgeParcage lead={server} />
         {/* Le client d'un lead au Froid répond : un bouton, le serveur rouvre le dossier. */}
         <RecontactFroid lead={server} onDone={() => onAction('cadence-refresh')} />
@@ -89,6 +96,8 @@ export default function IdentityRail({
           </div>
         )}
       </div>
+
+      {emplacementBandeaux && createPortal(bandeaux, emplacementBandeaux)}
 
       <div className="lw-haut">
         <div className="lw-piece lw-haut-gauche">
