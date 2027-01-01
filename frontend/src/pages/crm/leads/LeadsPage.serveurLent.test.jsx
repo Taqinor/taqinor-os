@@ -114,13 +114,13 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
 
     it('puis « Annuler » : la ligne d\'Alpha reprend l\'étape d\'origine', async () => {
       await changerEtapeDansLaFiche()
-      // L'annonce, et son « Annuler », vivent 6 s : ce temps est simulé, la lenteur de la machine ne compte pas.
+      // L'annonce, et son « Annuler », vivent 10 s (L5F-253) : ce temps est simulé, la lenteur de la machine ne compte pas.
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
       const passer = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
       await portes.etape.ouvrir()
       await passer(100)
       expect(ligne('Alpha')).toHaveTextContent(STAGE_LABELS[SECONDE])
-      const annonce = screen.getAllByText(`Lead « Alpha » → ${STAGE_LABELS[SECONDE]}`)[0]
+      const annonce = screen.getAllByText(`Passée de ${STAGE_LABELS[PREMIERE]} à ${STAGE_LABELS[SECONDE]}`)[0]
       fireEvent.click(screen.getByLabelText(/^Lead (suivant|précédent)/, { selector: 'button:not([disabled])' }))
       await passer(5000)
       expect(screen.getByRole('dialog')).toHaveTextContent('Bravo')
