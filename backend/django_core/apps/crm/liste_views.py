@@ -100,7 +100,7 @@ class LeadListeMixin:
                 .filter(content_type=ct, object_id__in=ids, done=False,
                         due_date__isnull=False)
                 .select_related('activity_type')
-                .order_by('object_id', 'due_date'))
+                .order_by('object_id', 'due_date', 'pk'))
         for act in acts:
             # order_by garantit due_date croissant par lead — on ne garde
             # que la PREMIÈRE (la plus proche) rencontrée par lead.

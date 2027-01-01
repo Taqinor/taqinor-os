@@ -461,7 +461,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
                 act = (Activity.objects
                        .filter(content_type=ct, object_id=obj.id, done=False,
                                due_date__isnull=False)
-                       .order_by('due_date').first())
+                       .order_by('due_date', 'pk').first())
             if act is None:
                 return None
             from apps.records.serializers import activity_state
