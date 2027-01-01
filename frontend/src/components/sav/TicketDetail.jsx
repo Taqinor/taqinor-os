@@ -47,6 +47,7 @@ import { techniciensPossibles } from './techniciens'
 import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
 import { AvisMontantReserve } from '../../pages/sav/SavCommun'
 import { SectionRepliee } from './SectionRepliee'
+import GardeAppareil from './GardeAppareil'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
@@ -699,6 +700,9 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           peutTaguer={peutTaguer}
         />
       </Form>
+
+      {/* D19 — appareil du client emporté puis rendu. */}
+      <GardeAppareil key={`garde-${id}`} ticketId={id} peutGerer={peutGerer} />
 
       {/* ── Tags & pièces jointes ── */}
       <SectionRepliee icon={Paperclip} title="Pièces jointes et étiquettes">

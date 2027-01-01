@@ -89,6 +89,11 @@ const savApi = {
   replanifierTicket: (id, dateTournee) =>
     api.post(`/sav/tickets/${id}/replanifier/`, { date_tournee: dateTournee }),
   // N45 — rapport d'intervention (PDF régénéré à la demande, sans prix d'achat).
+  getGardeAppareil: (id) => api.get(`/sav/tickets/${id}/garde-appareil/`),
+  prendreAppareil: (id, corps) => api.post(`/sav/tickets/${id}/garde-appareil/prendre/`, corps),
+  rendreAppareil: (id) => api.post(`/sav/tickets/${id}/garde-appareil/rendre/`),
+  recuGardePdf: (id, numero, sens) =>
+    api.get(`/sav/tickets/${id}/garde-appareil/${numero}/${sens}/`, { responseType: 'blob' }),
   rapportPdf: (id) => api.get(`/sav/tickets/${id}/rapport-pdf/`, { responseType: 'blob' }),
   // XSAV3 — devis de réparation hors garantie depuis le ticket (pré-rempli
   // depuis les pièces consommées, prix de VENTE catalogue).

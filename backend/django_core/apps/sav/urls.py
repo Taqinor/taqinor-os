@@ -28,6 +28,8 @@ from .views_assistant import (
     tickets_a_traiter,
 )
 from .maintenance import ContratMaintenanceViewSet
+from .garde_appareil import (
+    etat_garde, prendre_appareil, recu_garde, rendre_appareil)
 from .reglage_distance import regler_a_distance, regles_a_distance
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
@@ -248,6 +250,14 @@ urlpatterns = [
     # headless: geste servi à l'assistant (relais FastAPI), aucun écran ERP
     path('assistant/tickets/<int:pk>/resoudre/', ticket_resoudre,
          name='sav-assistant-ticket-resoudre'),
+    path('tickets/<int:pk>/garde-appareil/', etat_garde,
+         name='sav-garde-appareil'),
+    path('tickets/<int:pk>/garde-appareil/prendre/', prendre_appareil,
+         name='sav-garde-prendre'),
+    path('tickets/<int:pk>/garde-appareil/rendre/', rendre_appareil,
+         name='sav-garde-rendre'),
+    path('tickets/<int:pk>/garde-appareil/<int:numero>/<str:sens>/',
+         recu_garde, name='sav-garde-recu'),
     path('tickets/regles-a-distance/', regles_a_distance,
          name='sav-regles-a-distance'),
     path('tickets/<int:pk>/regler-a-distance/', regler_a_distance,
