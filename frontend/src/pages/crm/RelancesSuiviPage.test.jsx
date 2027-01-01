@@ -1259,9 +1259,9 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     expect(await screen.findByTestId('bandeau-geste')).toHaveTextContent(/lundi 5/)
   })
 
-  it('E1 un report refusé (409 sur `due_at`) se lit une fois sous le champ, le panneau reste ouvert', async () => {
-    const dit = 'Le dimanche est fermé : choisissez un jour travaillé.'
-    await reporterDemain(() => Promise.reject({ response: { status: 409, data: { erreurs: { rappel_le: dit, due_at: dit } } } }))
+  const dit = 'Le dimanche est fermé : choisissez un jour travaillé.'
+  it.each([[{ due_at: dit }], [{ rappel_le: dit, due_at: dit }]])('E1 un report refusé (409, %o) se lit une fois sous le champ, le panneau reste ouvert', async (erreurs) => {
+    await reporterDemain(() => Promise.reject({ response: { status: 409, data: { erreurs } } }))
     expect(await screen.findByTestId('refus-report')).toHaveTextContent(`« Reporter au » : ${dit}`)
     expect(screen.getByTestId('refus-report').textContent.split(dit)).toHaveLength(2)
     expect(screen.queryByTestId('bandeau-geste')).toBeNull()
