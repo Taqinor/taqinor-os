@@ -44,6 +44,15 @@ class SignalementIdempotentTests(TestCase):
     def _nb(self):
         return Ticket.objects.filter(equipement=self.equip).count()
 
+    def test_canal_ouverture_portail(self):
+        """Un signalement public n'est pas une saisie manuelle."""
+        r = self.api.post(self.url, {'description': 'Onduleur bip'})
+        self.assertEqual(r.status_code, 201, r.content)
+        ticket = Ticket.objects.get(
+            company=self.company, reference=r.data['reference'])
+        self.assertEqual(
+            ticket.canal_ouverture, Ticket.CanalOuverture.PORTAIL)
+
     def test_rejeu_meme_reference(self):
         r1 = self.api.post(self.url, {'description': 'Onduleur bip'})
         r2 = self.api.post(self.url, {'description': 'Onduleur bip'})
