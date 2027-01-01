@@ -84,6 +84,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Copilote commercial](copilote-commercial.md) — textes WhatsApp validés seulement ; éteint au merge ; agit dans tout l'ERP.
 - [Tâches et agenda personnels](taches-decisions-fondateur.md) — D-TCH-1..5 ; plus aucune question à Reda.
 - [Prise en main L5](prise-en-main-decisions-l5.md) — une seule prise en main remplace les cinq ; le référent valide « Prêt ».
+- [Suivi commercial L5](suivi-commercial-decisions-l5.md) — avant de toucher annulation, gels, thème ou retard du suivi.
 
 ## Société, comptes, exploitation
 - [Stratégie TAQINOR v2](strategie-v2-2311.md) — réponses de Reda (trésorerie, remises) ; « construit » ≠ « allumable ».

@@ -103,7 +103,7 @@
 - frontend/src/api/crmApi.js :: getComptesDormants -> /api/django/crm/clients/dormants
     count:nombre, results:inconnu, seuil:inconnu
 - frontend/src/api/crmApi.js :: getControleSuivi -> /api/django/crm/relance-etapes/controle
-    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, liste:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
+    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, liste:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, portee:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
 - frontend/src/api/crmApi.js :: getDispatch -> /api/django/crm/dispatch
     en_attente:inconnu, equipe:inconnu, equipes_reglables:inconnu, leads:inconnu, membres:inconnu
 - frontend/src/api/crmApi.js :: getEquipesStatistiques -> /api/django/crm/equipes/statistiques
@@ -125,9 +125,9 @@
 - frontend/src/api/crmApi.js :: getPermanences -> /api/django/crm/dispatch/permanences/<>
     equipe:inconnu, permanences:liste
 - frontend/src/api/crmApi.js :: getRelanceEtapeMessage -> /api/django/crm/relance-etapes/<>/message
-    crochets:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapeMessageLangue -> /api/django/crm/relance-etapes/<>/message
-    crochets:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapesDues -> /api/django/crm/relance-etapes
     count:nombre, file:objet, results:inconnu
 - frontend/src/api/crmApi.js :: getRelanceEtapesLead -> /api/django/crm/relance-etapes
@@ -169,9 +169,9 @@
 - frontend/src/api/crmApi.js :: villeStatut -> /api/django/crm/leads/ville-statut
     candidats:inconnu, gps_hors_zone:inconnu, position:inconnu, preselection:inconnu, proches:inconnu, raison:inconnu, statut:inconnu, ville_canonique:inconnu
 - frontend/src/api/crmApi.js :: whatsappRelanceEtape -> /api/django/crm/relance-etapes/<>/whatsapp
-    crochets:inconnu, etape:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, etape:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/crmApi.js :: whatsappRelanceEtapeLangue -> /api/django/crm/relance-etapes/<>/whatsapp
-    crochets:inconnu, etape:inconnu, langue:inconnu, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
+    crochets:inconnu, etape:inconnu, langue:inconnu, langue_manquante:texte, mailto_url:inconnu, message:inconnu, objet:inconnu, phone:inconnu, placeholders_manquants:inconnu, preuve_manquante:inconnu, repli_langue:inconnu, vocal:booleen, wa_url:inconnu
 - frontend/src/api/customFieldsApi.js :: reorder -> /api/django/custom-fields/definitions/reorder
     count:nombre, ok:booleen
 - frontend/src/api/demoApi.js :: resetDemo -> /api/django/companies/<>/reset-demo

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5557, operations: 8443, components: 4348}
+counts: {paths: 5557, operations: 8443, components: 4350}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -8703,7 +8703,7 @@ query_params:
   get /api/django/crm/points-contact/: lead ordering page page_size search
   get /api/django/crm/rapports/attribution/: debut fin
   get /api/django/crm/regles-attribution/: equipe ordering page page_size search
-  get /api/django/crm/relance-etapes/: lead owner scope
+  get /api/django/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
   get /api/django/crm/relance-etapes/cadences-echues/: jours
   get /api/django/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/django/crm/relance-etapes/journal/: lead
@@ -9581,7 +9581,7 @@ query_params:
   get /api/v1/crm/points-contact/: lead ordering page page_size search
   get /api/v1/crm/rapports/attribution/: debut fin
   get /api/v1/crm/regles-attribution/: equipe ordering page page_size search
-  get /api/v1/crm/relance-etapes/: lead owner scope
+  get /api/v1/crm/relance-etapes/: canal compte curseur depuis lead limite ordre owner scope
   get /api/v1/crm/relance-etapes/cadences-echues/: jours
   get /api/v1/crm/relance-etapes/controle/: jours liste owner page segment
   get /api/v1/crm/relance-etapes/journal/: lead
@@ -13487,6 +13487,8 @@ components:
 - ReinitialiserMotDePasseRequeteRequest
 - RelanceEtape
 - RelanceEtapeAnnulation
+- RelanceEtapePhrase
+- RelanceEtapePhraseCodeEnum
 - RelanceEtapeStatutEnum
 - RelanceImpayeLigne
 - RelanceLog

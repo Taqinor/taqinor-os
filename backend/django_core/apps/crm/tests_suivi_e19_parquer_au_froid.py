@@ -632,9 +632,10 @@ class LigneDuControleAuFroidTests(TestCase):
             list(self.lead.activites.filter(field=CHAMP_MISE_AU_FROID)
                  .values_list('body', flat=True)),
             [f'Mise au Froid : {libelle}.'])
+        # L5S-270 — la liste du contrôle sert ce même libellé, jamais le code.
         lues = mises_au_froid(self.company, [self.lead.pk], GEL.date())
         self.assertEqual([(li['lead'], li['raison']) for _, li in lues],
-                         [(self.lead.pk, raison)])
+                         [(self.lead.pk, libelle)])
 
     def _patch(self):
         res = self.api.patch(

@@ -7,14 +7,21 @@ Les phrases de refus que d'autres lisent restent définies dans
 lisent par un import LOCAL, jamais au chargement (``cadence_views`` importe ce
 module).
 """
+import logging
 from typing import NamedTuple
 
+from django.utils import timezone
 from rest_framework import status
 
 from core.conflit_etat import ConflitEtat
+from core.exemple_ouverture import fermee
 
+from . import file_suivi
 from .cadence_temps import instant_utc
 from .models import LeadActivity, RelanceEtape
+from .params_requete import entier_param
+
+logger = logging.getLogger(__name__)
 
 
 def _parse_rappel(date_str, heure_str=''):
@@ -160,7 +167,7 @@ def controler_perdu_junk(etape, statut, outcome, perdu_junk):
     if statut != RelanceEtape.Statut.FAIT or outcome != 'non_joint':
         return None, Refus(
             status.HTTP_400_BAD_REQUEST, 'perdu_junk',
-            '« Marquer perdu (junk) » ne vaut qu’avec une touche '
+            '« Marquer perdu (junk) » ne vaut qu’avec une étape '
             'faite « Numéro invalide » ou « A bloqué ».')
     motif_junk = motif_junk_valide(etape.company, perdu_junk)
     if motif_junk is None:
@@ -730,6 +737,88 @@ def appliquer_report(etape, user, quand, mode, champ, note=''):
         # sont les données enregistrées qui s'y opposent → 409, et le
         # geste entier est annulé (``_geste_atomique``), plus un 500.
         raise ConflitEtat({'erreurs': {champ: (
-            '« Reporter au » : ce report repousserait les touches '
+            '« Reporter au » : ce report repousserait les étapes '
             'suivantes au-delà de l’an 9999 — choisissez une date '
             'plus proche.')}})
+
+
+# ── L5S-075 — la fiche touchée, rendue avec la réponse du geste ────────────
+
+#: Les actions dont la réponse porte le bloc ``file``.
+GESTES_QUI_RENDENT_LA_FICHE = frozenset(
+    {'fait', 'sauter', 'reporter', 'annuler', 'piece_recue'})
+
+
+def _dues(request, **options):
+    """La file de l'appelant (``scope=all``, son ``?owner=``)."""
+    from .cadence_selectors import relance_etapes_dues
+
+    return relance_etapes_dues(
+        request.user.company, request.user, scope='all',
+        owner=entier_param(request, 'owner', tolerant=True), **options)
+
+
+def _lignes_de_la_fiche(request, lead_id):
+    """Les étapes de la fiche présentes dans la file, AVANT le geste."""
+    return [pk for exemple in (True, False) for pk in _dues(
+        request, exemple=exemple).filter(lead_id=lead_id).values_list(
+            'pk', flat=True)]
+
+
+def _bloc_de_la_fiche(vue, lead_id, avant):
+    """``{lignes_retirees, lignes_ajoutees, comptes}`` : retirer les premières,
+    puis insérer chaque ajout après la ligne ``apres`` (``None`` : en tête)
+    donne la file relue. ``comptes`` : ``count`` et le bloc ``file``."""
+    from .selectors import file_du_cockpit
+
+    request = vue.request
+    company, maintenant = request.user.company, timezone.now()
+    exemples = list(_dues(request, exemple=True))
+    rangees, calendrier = file_suivi.ranger_la_file_entiere(
+        _dues(request), company, maintenant)
+    # La file servie : l'exemple de la personne en tête, sans groupe.
+    servies = [(None, e) for e in exemples] + rangees
+    de_la_fiche = [e for _g, e in servies if e.lead_id == lead_id]
+    lignes = {li['id']: li for li in vue.get_serializer(
+        de_la_fiche, many=True).data}
+    ajouts, precedente = [], None
+    for groupe, etape in servies:
+        if etape.pk in lignes:
+            ligne = lignes[etape.pk]
+            if groupe is not None:
+                ligne = file_suivi.ligne_servie(ligne, groupe, etape)
+            ajouts.append({'apres': precedente, 'ligne': ligne})
+        precedente = etape.pk
+    comptes = {'count': len(rangees), **file_du_cockpit(
+        company, request.user,
+        owner=entier_param(request, 'owner', tolerant=True),
+        maintenant=len(rangees))}
+    comptes.update(file_suivi.bloc_des_groupes(rangees, calendrier))
+    return {'lignes_retirees': avant, 'lignes_ajoutees': ajouts,
+            'comptes': comptes}
+
+
+class FicheRendueApresLeGeste:
+    """Mixin de ``RelanceEtapeViewSet`` : la réponse réussie d'un geste porte
+    ``file``. Sa lecture est en PLUS : en échec, le geste reste acquis et la
+    réponse part sans le bloc (l'écran relit la file)."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self._fiche = None
+        if self.action in GESTES_QUI_RENDENT_LA_FICHE:
+            lead_id = self.lead_de_la_route()
+            if lead_id is not None:
+                with fermee():
+                    self._fiche = (
+                        lead_id, _lignes_de_la_fiche(request, lead_id))
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        fiche = getattr(self, '_fiche', None)
+        if fiche and response.status_code < 300:
+            try:
+                with fermee():
+                    response.data['file'] = _bloc_de_la_fiche(self, *fiche)
+            except Exception:  # noqa: BLE001 — le geste est déjà écrit
+                logger.warning('L5S-075: fiche non rendue', exc_info=True)
+        return super().finalize_response(request, response, *args, **kwargs)
