@@ -75,6 +75,8 @@ const CARTE_MAX = 160
 const CHROME_MAQUETTE = 261
 // En-tête de l'ERP gardé autour de la maquette (décision du 28/12) : 52 px de
 // hauteur minimale + 1 px de filet (`.header`, styles/deploy/02-coquille.css).
+// Seuil = maquette + 53 : en-tête de l'ERP gardé, décision du 28/12 ; cahier
+// L5F-167/171/178 amendé le 31/12.
 const ENTETE_ERP = 53
 const CARTES_MIN_1440 = 3
 // L5F-304 — LA CARTE AU DOIGT. La maquette ne dessine pas « Par étape » au
