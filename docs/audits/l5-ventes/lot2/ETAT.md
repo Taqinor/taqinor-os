@@ -1,23 +1,74 @@
 # L5 ventes — lot 2 : 16 défauts confirmés — ÉTAT
 
-Branche `l5-ventes/lot2-defauts` (partie de `origin/main` 6376250d). Rien n'est coché dans les plans. Rien n'est fusionné : le poste joue d'abord le PDF rendu (lanes 1 et 2).
+Branche `l5-ventes/lot2-defauts` (partie de `origin/main` 6376250d). Rien n'est coché dans les plans, rien n'est fusionné.
 
 ## Reprendre ici
 
-Méthode : par lane, un rédacteur pose les tests rouges, puis une lane corrige (un commit par correction). Tests joués en local sur une base Postgres SANS migrations (rapide) : la CI juge sur le schéma migré.
+**Où on en est.** Les 16 tâches sont corrigées, chacune avec son test écrit rouge d'abord ; la critique finale est passée et ses constats sont traités. La PR 1825 a été FERMÉE par le poste (règle du fondateur du 01/01/2027 : une seule PR à la fois pour toute la campagne L5). **La CI n'a donc pas jugé cette tête** : elle ne tourne que sur une PR.
 
-| Tâche | Lane | État | Commit | Test | Geste à jouer par le poste |
-|---|---|---|---|---|---|
-| ADNV5 | 4a | corrigé | 29712402 | `test_devis_auto.py::CompositionImposeeTest::test_onduleur_par_puissance_suit_la_phase_monophasee_du_lead`, `::test_onduleur_par_puissance_sans_mono_le_dit` | API : lead monophasé, un 10 kW mono et un tri tarifés, `POST ventes/devis/auto/ {lead, nb_panneaux: 14, onduleur_kw: 10}` → 201 avec le mono ; sans mono de 10 kW → 409 qui dit « monophasé » |
-| ADNV6 | 4a | corrigé | a61a6618 (+ test rectifié 8b7e32ad) | `::CompositionImposeeTest::test_marqueur_ignore_quand_l_onduleur_impose_a_ete_remplace` | Devis auto avec hybride + 10 kWh imposés ; remplacer l'hybride par un réseau, supprimer la batterie, resynchroniser une pose avec batterie → hybride et batterie du catalogue, sans la phrase « imposé » |
-| ADNV33 | 4b | corrigé | 5d7465a9 | `test_apdf_options_relayees.py::DevisFinalSansVisiteTests` (`test_replace_lines_refuse`, `test_atomic_refuse`, `test_auto_refuse`) | API : `replace-lines {devis_final: true}` sur un lead MT sans visite faite → 409 (même refus que le PATCH `etude-params`) ; idem `/atomic` et `devis/auto/` |
-| ADNV40 | 4b | corrigé | fca238c7 | `frontend/src/pages/ventes/DevisGeneratorEditEnvoye.test.jsx` (-t ADNV40) | Directeur, devis accepté, Édition complète, historique, « Revenir à cette version », « Passer outre » → 200 |
-| ATCH60 | 4b | corrigé | 68f63c19 | `test_qx32_devis_events_selector.py::Qx32DevisEventsTests::test_devis_ids_des_sujets` | aucun écran (sélecteur ; fichier à ventes d'après `check_ownership.py`) |
-| ADNV1, ADNV2, ADNV31 | 1 | en cours | | | |
-| ADNV30, ADNV32, ADNV39 | 2 | en cours | | | |
-| ADNV3, ADNV34, ADNV35, ADNV36, ADNV37 | 3 | en cours | | | |
+**À faire, dans l'ordre.**
+1. Attendre le merge de la PR 1827 (ventes lot 1), puis fusionner `origin/main` dans cette branche AVANT de rouvrir la PR. Point de contact : `views/devis_edition.py::_remplacer_lignes` (le lot 1 ne force les études que si une entrée a changé ; ADNV33 touche le même fichier, et ADNV32 compte sur le rafraîchissement de l'étude à l'enregistrement des lignes).
+2. Le poste rouvre la PR 1825 ; corriger les rouges de la CI.
+3. Le poste joue les gestes ci-dessous, PDF compris, avant la fusion : lanes 1 et 2 changent des chiffres vus par un client.
 
-## Notes hors périmètre (non touchées)
-- ATCH60 : l'appel du sélecteur depuis `taches` (`effacer_cibles`, ATCH62) reste à faire chez le propriétaire de `taches`.
-- ADNV40 : `ControleBatteriesDepart.jsx` n'ouvre pas encore le geste au Directeur (hors du texte de la tâche).
-- ADNV6, voisins vus : `domain/variantes_taille.py::_porter_les_onduleurs` lit le même marqueur sans vérifier que l'onduleur est encore là ; `domain/resynchronisation.py::_permuter_onduleur` change le produit sans mettre `role_devis` à jour. À trier après la critique.
+**Ce qui a été joué ici.** Tests Django sur une base Postgres locale SANS migrations. NON joué : CI, schéma migré, écrans, PDF regardé à l'œil.
+
+| Tâche | État | Commit | Test (rouge avant, vert après) |
+|---|---|---|---|
+| ADNV1 | corrigé | 1f01c30e, puis e3e79058 et 383fdeff | `test_ciq206_flux_ci.py::RecompositionGardeOptionSansTests` |
+| ADNV2 | corrigé | 34f19890 | `test_ciq116_taille_ci.py::HauteTensionOptionAvecTests::test_accessoire_absent_jamais_sous_chiffre` |
+| ADNV31 | corrigé | 180a48cd, 3ec9811c, puis 5b411429 | `test_stkcat23_role_ligne.py::EcritureDuRoleTest` (`test_assistant_*`) |
+| ADNV30 | corrigé | 9a67d7a7 | `test_quote_engine_amot36_pages_ci.py::CapaciteNominaleClientTests::test_contrats_nomment_la_capacite_nominale` |
+| ADNV32 | corrigé | 5f3cf93e, a92f7d5f, 044cdddf | `test_ciq206_flux_ci.py::DepartUneBatterieRemiseTests` |
+| ADNV39 | corrigé | 7aaa30f3 | `CapaciteNominaleClientTests::test_nominal_imprime_quand_servi` + garde de classe `::test_garde_de_classe_aucun_rendu_client_ne_porte_l_utile` |
+| ADNV3 | corrigé | 93781403 | `test_devis_auto.py::CompositionImposeeTest::test_catalogue_batterie_dit_le_nombre_que_la_composition_pose` |
+| ADNV34 | corrigé | b04d10a5 | `test_aprf6_liste_sans_conception.py::ListeLegereT4X4005Tests::test_assistant_liste_meme_devis_que_l_ecran` |
+| ADNV35 | corrigé | 86c181b4 | `test_agent_actions.py::LignesAssistantEcritureTest::test_supprimer_des_deux_options_et_ligne_commune_separee` |
+| ADNV36 | corrigé ; clause `?panier=²:1` contestée (déjà un 400 nommé sur `main`) | 1888ed82 | `test_agent_actions.py::DevisChercherAssistantTest::test_entier_unicode_400_partout` |
+| ADNV37 | corrigé | 26a0af3e | `test_adev41_garde_portee_ventes.py::PerimetreEntiteAssistantFacturesTests` |
+| ADNV5 | corrigé | 29712402 | `test_devis_auto.py::CompositionImposeeTest::test_onduleur_par_puissance_*` |
+| ADNV6 | corrigé | a61a6618 | `::CompositionImposeeTest::test_marqueur_ignore_quand_l_onduleur_impose_a_ete_remplace` |
+| ADNV33 | corrigé | 5d7465a9 | `test_apdf_options_relayees.py::DevisFinalSansVisiteTests` |
+| ADNV40 | corrigé | fca238c7 | `DevisGeneratorEditEnvoye.test.jsx` (-t ADNV40) |
+| ATCH60 | corrigé (fichier à ventes, vérifié) | 68f63c19 | `test_qx32_devis_events_selector.py::Qx32DevisEventsTests::test_devis_ids_des_sujets` |
+
+### Gestes à jouer par le poste
+
+Devis et PDF (avant la fusion) :
+- **ADNV39 / 30 / 32** : devis C&I avec 9 batteries dont la fiche publie `bat_kwh_nominal` 5,12. Ré-enregistrer les lignes, ouvrir `/proposal` en industriel puis commercial, fr / en / ar → « 46,1 kWh », jamais « utiles ». Cocher « départ à une batterie » sur un brouillon → « 1 batterie de 5,12 kWh ». Ouvrir un devis envoyé SANS le ré-enregistrer → texte inchangé. Montants en dirhams identiques partout.
+- **ADNV1** : brouillon industriel « Les deux », panneau à 950, ajouter « Transport » 3 000, enregistrer, « Batteries au départ » = 1 → 950 et Transport gardés, panneaux comptés une seule fois, total « sans » inchangé ; revenir ensuite à cette version → Transport présent. Puis remplacer à la main la batterie « avec » et refaire le geste → refus qui nomme la ligne, devis inchangé.
+- **ADNV2** : retirer le rôle C&I `rack_batterie_ht` de son article, devis automatique industriel « Les deux » (lead sans hybride basse tension) → offre réseau seule et alerte interne nommant le rack ; rôle remis → option « avec » et ses 2 accessoires.
+- **ADNV31** : assistant, ajouter une batterie sans nommer l'option, puis `/proposal` → « Sans batterie » ne la porte pas, total inchangé. Demander de remplacer les panneaux communs par une batterie → refus.
+- **ADNV40** : Directeur, devis accepté, Édition complète, historique, « Revenir à cette version », « Passer outre » → 200.
+
+Assistant et API :
+- **ADNV3** : recherche « batterie 5 kWh » → nombre de modules et prix TTC total, aucun prix d'achat.
+- **ADNV34** : compte de l'assistant par statut = écran Devis.
+- **ADNV35** : retirer une ligne commune de l'option « sans » → ligne d'origine rendue avec sa quantité, et dite restée dans l'autre option.
+- **ADNV36** : `?limite=²` → 400.
+- **ADNV37** : rôle borné à l'entité A → facture de l'entité B introuvable, relance 404.
+- **ADNV5** : lead monophasé, `POST ventes/devis/auto/ {lead, nb_panneaux: 14, onduleur_kw: 10}` → l'onduleur mono ; sans mono de 10 kW → 409 « monophasé ».
+- **ADNV6** : hybride et 10 kWh imposés, remplacer l'hybride, supprimer la batterie, resynchroniser une pose avec batterie → matériel du catalogue, sans « imposé ».
+- **ADNV33** : `replace-lines {devis_final: true}` sur un lead moyenne tension sans visite → 409 (aussi `/atomic` et `devis/auto/`).
+- **ATCH60** : aucun écran.
+
+## Critique finale : constats et suites
+1. BLOQUANT, ADNV1 : équipement posé à la main compté deux fois (22 batteries, 132 panneaux) → corrigé, e3e79058 (même article : il tient la place, à son prix ; autre article : 409 nommé).
+2. BLOQUANT, ADNV31 : panneaux communs remplacés par une batterie dans les deux options → corrigé, 5b411429 (409).
+3. À corriger, ADNV1 : « Transport » absent de l'instantané de version → corrigé, 383fdeff.
+4. Livrables manquants → ce fichier et `RENDUS-QUI-CHANGENT.md`.
+5. Fuite préexistante hors du lot : voir la première note ci-dessous.
+
+## À trancher par le poste ou le fondateur
+- ADNV1, écart au texte de la tâche : un article dont le prix dépend de la taille (paliers, barème au panneau, forfait C&I) ne garde son prix que s'il a été tapé à la main ; sinon il prend celui de la nouvelle taille. Une quantité tapée sur une ligne d'équipement est recalculée.
+- ADNV31 : un onduleur réseau ajouté ou remplacé sans option nommée va dans les deux options (le refuser bloquerait une extension C&I légitime).
+- Devis C&I envoyés encore ouverts : les basculer d'un coup vers la capacité nominale, ou au prochain geste de chacun (voir `RENDUS-QUI-CHANGENT.md`).
+
+## Notes hors périmètre (rien touché)
+- **Isolation** : `apps/facturation/recouvrement.py::factures_dues_qs` ignore le périmètre d'entités ; `assistant/impayes/` sert donc encore des factures d'une autre entité (joué par la critique : 4 factures au lieu de 2). `_factures_compactes` (ventes) n'est borné que par la société (lu).
+- `apps/installations/views/assistant.py` : même lecture d'entier fragile que « ² » possible, non vérifié.
+- `apps/taches` : l'appel de `devis_ids_des_sujets` (ATCH62) reste à faire.
+- `domain/resynchronisation.py::_permuter_onduleur` change l'onduleur sans mettre `role_devis` à jour : un hybride peut rester rangé « réseau ».
+- `ControleBatteriesDepart.jsx` n'ouvre pas le geste au Directeur ; le texte du refus `lignes_modifiees` est à revoir ; `quote_engine/figures.py` garde le libellé interne « Capacité utile » ; les écrans vendeur `CarteResultatCi`, `CarteEconomieCi`, `DevisOffresTailles` montrent encore l'utile.
+- `public/payload_batterie.py` et `horaire/public.py` : `capacite_kwh` des paliers résidentiels semble être l'utile, à vérifier contre la décision du 04/12/2026.
+- `variantes_taille.py::_porter_les_onduleurs` : contesté comme jumeau d'ADNV6 (les copies ne portent jamais le marqueur) ; lectures mortes et docstring fausse à nettoyer.
