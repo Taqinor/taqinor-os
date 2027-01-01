@@ -6,7 +6,7 @@
 //     BottomTabBar.test.jsx/Sidebar.test.jsx) sur un registre `moduleConfigs`
 //     mocké, pour vérifier que le hook réagit bien à `modulesDesactives`/
 //     `role`/`permissions`.
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -41,6 +41,9 @@ import useInstalledApps, {
   buildInstalledApps, allowedAppKeys, appVisibilityPermission,
   isAppVisibilityPermission,
 } from './useInstalledApps'
+import { resolveLandingFromAuth } from './landing'
+import { moduleConfigs } from '../../router/moduleRoutes'
+import { LANDING_LAST_MODULE, setLandingModule } from '../../pages/preferences/prefs'
 
 const iconClients = <span data-testid="icon-clients" />
 const iconLeads = <span data-testid="icon-leads" />
@@ -264,5 +267,44 @@ describe('useInstalledApps (ODY26) — câblage Redux de la liste blanche', () =
       role: 'admin', permissions: [appVisibilityPermission('crm')],
     })
     expect(result.current.map((a) => a.key)).toEqual(['crm'])
+  })
+})
+
+describe('resolveLandingFromAuth (E8) — jamais une page interdite', () => {
+  // Module dont la 1re entrée est réservée : ajouté le temps de ces tests.
+  const stock = {
+    key: 'stock',
+    order: 45,
+    nav: {
+      label: 'STOCK',
+      items: [
+        { to: '/stock/valorisation', label: 'Valorisation', roles: ['admin'] },
+        { to: '/stock/produits', label: 'Produits', roles: ['normal', 'responsable', 'admin'] },
+      ],
+    },
+  }
+  beforeEach(() => { localStorage.clear(); moduleConfigs.push(stock) })
+  afterEach(() => { localStorage.clear(); moduleConfigs.splice(moduleConfigs.indexOf(stock), 1) })
+
+  it('le module choisi mène à la première entrée que CE compte voit', () => {
+    setLandingModule('stock')
+    expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/stock/produits')
+    expect(resolveLandingFromAuth({ role: 'admin' })).toBe('/stock/valorisation')
+  })
+
+  it('module interdit à ce rôle ou désactivé : retour à /apps', () => {
+    setLandingModule('admin-only-app')
+    expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/apps')
+    setLandingModule('stock')
+    expect(resolveLandingFromAuth({ role: 'normal', modulesDesactives: ['stock'], permissions: [] })).toBe('/crm')
+    expect(resolveLandingFromAuth({ role: 'admin', modulesDesactives: ['stock'] })).toBe('/apps')
+  })
+
+  it('le « dernier module visité » passe par le même filtre', () => {
+    setLandingModule(LANDING_LAST_MODULE)
+    localStorage.setItem('taqinor.lastModule', 'stock')
+    expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/stock/produits')
+    localStorage.setItem('taqinor.lastModule', 'admin-only-app')
+    expect(resolveLandingFromAuth({ role: 'normal' })).toBe('/apps')
   })
 })
