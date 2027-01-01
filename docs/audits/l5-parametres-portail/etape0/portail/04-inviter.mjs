@@ -1,0 +1,28 @@
+import { ouvrir, brancher, journal, calme, cap, texte, ecrire, BASE, BUREAU } from './outils.mjs'
+const j = journal()
+const { browser, context, page } = await ouvrir('rev_directeur', BUREAU); brancher(page, j); await calme(page)
+await context.grantPermissions(['clipboard-read','clipboard-write'], { origin: BASE })
+const toasts = () => page.evaluate(() => [...document.querySelectorAll('[data-sonner-toast], [role=status], [role=alert], .toast, [class*=toast]')].map((e) => e.innerText.trim()).filter(Boolean))
+const log = (k, v) => { j.etapes[k] = v; console.log(k, JSON.stringify(v)) }
+try {
+  await page.goto(BASE + '/crm'); await calme(page)
+  await page.getByRole('button', { name: /Nouveau client/ }).click(); await calme(page)
+  await page.fill('#cf-nom', 'essai-l5-etape0')
+  await page.getByRole('button', { name: 'Créer le client' }).click(); await calme(page)
+  log('clientCree', await toasts())
+  await page.goto(BASE + '/portail/administration'); await calme(page)
+  const t0 = Date.now()
+  await page.locator('main [role=combobox], main select').first().click(); await calme(page, 300)
+  await cap(page, 'bureau-directeur-inviter-1')
+  const options = await page.locator('[role=option], select option').allTextContents()
+  log('optionsClient', { n: options.length, premiers: options.slice(0, 8), essai: options.filter((o) => /essai/i.test(o)) })
+  await page.getByRole('option', { name: /essai-l5-etape0/ }).first().click(); await calme(page, 300)
+  await page.getByRole('button', { name: /Créer un compte/ }).click(); await calme(page)
+  await cap(page, 'bureau-directeur-inviter-2')
+  log('compteCree', { toasts: await toasts(), ligne: await page.locator('tr', { hasText: 'essai-l5-etape0' }).first().innerText(), msApres: Date.now() - t0 })
+  await page.locator('tr', { hasText: 'essai-l5-etape0' }).getByRole('button', { name: /Provisionner/ }).click(); await calme(page)
+  await cap(page, 'bureau-directeur-inviter-3')
+  log('provisionSansEmail', { toasts: await toasts(), dialogue: await page.locator('[role=dialog], [role=alertdialog]').allInnerTexts() })
+} catch (e) { j.erreur = String(e).slice(0, 500); console.log(j.erreur); await cap(page, 'bureau-directeur-inviter-erreur') }
+ecrire('04-inviter.json', j); console.log('reseau', JSON.stringify(j.reseau)); console.log('console', JSON.stringify(j.console))
+await browser.close()

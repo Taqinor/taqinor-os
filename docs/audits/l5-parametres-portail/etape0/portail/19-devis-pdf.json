@@ -1,0 +1,21 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "pdf": {
+   "ms": 8123,
+   "nouvellesPages": [
+    ""
+   ],
+   "telechargement": "TAQINOR-Demo_Proposition_essai-l5-etape0_DEV-202701-0001.pdf",
+   "reponses": [
+    {
+     "u": "/api/django/ventes/devis/2294/proposal/",
+     "e": "Error: response.body: Protocol error (Network.getResponseBody): No resource with"
+    }
+   ],
+   "urlApres": "/portail/client/devis",
+   "toasts": []
+  }
+ }
+}

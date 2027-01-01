@@ -1,0 +1,27 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "equipe": {
+   "ms": 2060,
+   "dir": "ltr",
+   "toasts": [],
+   "texte": "Rechercher | Mon équipe | Inviter un collègue | E-mail | Rôle | Lecture seule | Lecture et écriture | Inviter | Invitation enregistrée, mais l'e-mail n'est pas parti : votre collègue ne l'a pas reçue. | essai-l5-etape0-collegue@example.invalid | Lecture seule — invité le 01/01/2027 | En attente | Révoquer",
+   "boutons": [
+    "Rechercher",
+    "Inviter",
+    "Révoquer"
+   ]
+  },
+  "Comptes d’accès": [
+   "essai-l5-etape0 essai-l5-etape0@example.invalid ••••9As0 01/01/2027 16:25 01/01/2027 16:21 Provisionner l'accès Copier l'adresse de connexion Régénérer"
+  ],
+  "Paiements de facture": [
+   "FAC-202701-0001 20 580,00 MAD Virement Initié PF-18122151c1f4da29 — 01/01/2027 16:35 Rapprocher"
+  ],
+  "Jalons de chantier": [],
+  "Demandes de ticket": [
+   "essai-l5-etape0 — essai-l5-etape0 : demande de test Soumise 01/01/2027 16:36 Prendre en charge Refuser"
+  ]
+ }
+}

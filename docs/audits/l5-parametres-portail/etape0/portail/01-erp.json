@@ -1,0 +1,1802 @@
+{
+ "directeur": {
+  "console": [],
+  "reseau": [],
+  "etapes": {
+   "admin": {
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 51,
+    "ciblesSous44": 50,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPour donner son accès à un client : « Provisionner l'accès » crée son compte et lui envoie par e-mail son identifiant et un mot de passe temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le message le dit. « Copier l'adresse de connexion » copie la page où il se connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule Actif) ferme son accès immédiatement, y compris une session déjà ouverte.\n\nClient\n— Client —\n— Client —\nSans Nouvelle — test\nOpposée — test\nAït Lahcen\nNour\nEl Amrani\nAl Manar\nTazi\nChraibi\nAgdal\nAtlas Plast\nAl Kasbah\nIdrissi\nFassi\nBennani\nBerrada\nChraibi\nTazi\nBennani\nAlaoui\nCréer un compte\nColonnes\n6/6\nExporter\nCLIENT\n\t\nEMAIL\n\t\nJETON D'ACCÈS\n\t\nACTIF\n\t\nDERNIÈRE CONNEXION\n\t\nCRÉÉ LE\n\t\n\nOmar Tazi\tomar.tazi@example.invalid\t••••eASg\t\n\t—\t01/01/2027 12:56\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n\nKarim Alaoui\tk.alaoui@example.invalid\t••••PmfA\t\n\t—\t28/12/2026 01:36\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n1–2 sur 2\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1"
+   },
+   "onglet1": {
+    "nom": "Comptes d'accès",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 51,
+    "ciblesSous44": 50,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPour donner son accès à un client : « Provisionner l'accès » crée son compte et lui envoie par e-mail son identifiant et un mot de passe temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le message le dit. « Copier l'adresse de connexion » copie la page où il se connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule Actif) ferme son accès immédiatement, y compris une session déjà ouverte.\n\nClient\n— Client —\n— Client —\nSans Nouvelle — test\nOpposée — test\nAït Lahcen\nNour\nEl Amrani\nAl Manar\nTazi\nChraibi\nAgdal\nAtlas Plast\nAl Kasbah\nIdrissi\nFassi\nBennani\nBerrada\nChraibi\nTazi\nBennani\nAlaoui\nCréer un compte\nColonnes\n6/6\nExporter\nCLIENT\n\t\nEMAIL\n\t\nJETON D'ACCÈS\n\t\nACTIF\n\t\nDERNIÈRE CONNEXION\n\t\nCRÉÉ LE\n\t\n\nOmar Tazi\tomar.tazi@example.invalid\t••••eASg\t\n\t—\t01/01/2027 12:56\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n\nKarim Alaoui\tk.alaoui@example.invalid\t••••PmfA\t\n\t—\t28/12/2026 01:36\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n1–2 sur 2\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "— Client —",
+     "Créer un compte",
+     "Colonnes6/6",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Email",
+     "Options de la colonne Email",
+     "Jeton d'accès",
+     "Options de la colonne Jeton d'accès",
+     "Options de la colonne Actif",
+     "Dernière connexion",
+     "Options de la colonne Dernière connexion",
+     "Créé le",
+     "Options de la colonne Créé le",
+     "Options de la colonne ",
+     "Révoquer le compte omar.tazi@example.invalid",
+     "Provisionner l'accès",
+     "Copier l'adresse de connexion",
+     "Régénérer",
+     "Révoquer le compte k.alaoui@example.invalid",
+     "Provisionner l'accès",
+     "Copier l'adresse de connexion",
+     "Régénérer",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet2": {
+    "nom": "Acceptations de devis",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 41,
+    "ciblesSous44": 40,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPreuve d'acceptation électronique d'un devis depuis le portail client (loi 53-05) : option, signataire, IP et horodatage, tels que capturés par le serveur au moment de la signature. Lecture seule — la preuve naît de l'action « signer » du portail, jamais d'une saisie ERP.\n\nColonnes\n7/7\nExporter\nDEVIS\n\t\nOPTION CHOISIE\n\t\nSIGNATAIRE\n\t\nIP DE SIGNATURE\n\t\nSTATUT\n\t\nSIGNÉ LE\n\t\nCRÉÉE LE\n\nDEV-DEMO-0001\t—\tZP Signataire — test\t—\t\nNon accepté\t—\t01/01/2027 12:56\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes7/7",
+     "Exporter",
+     "Devis",
+     "Options de la colonne Devis",
+     "Option choisie",
+     "Options de la colonne Option choisie",
+     "Signataire",
+     "Options de la colonne Signataire",
+     "IP de signature",
+     "Options de la colonne IP de signature",
+     "Options de la colonne Statut",
+     "Signé le",
+     "Options de la colonne Signé le",
+     "Créée le",
+     "Options de la colonne Créée le",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet3": {
+    "nom": "Paiements de facture",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 44,
+    "ciblesSous44": 43,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nIntentions de paiement en ligne (virement ou carte CMI) initiées depuis le portail client. « Rapprocher » confirme la réception d'un virement et marque le paiement Payé — la seule action que le serveur propose.\n\nÀ rapprocher (Initié)\nColonnes\n7/7\nExporter\nFACTURE\n\t\nMONTANT\n\t\nMÉTHODE\n\t\nSTATUT\n\t\nRÉFÉRENCE\n\t\nPAYÉ LE\n\t\nCRÉÉ LE\n\t\n\nFAC-DEMO-0001\t100,00 MAD\tCarte (CMI)\t\nInitié\tZP-TEST-0101\t—\t01/01/2027 12:56\t\nRapprocher\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "À rapprocher (Initié)",
+     "Colonnes7/7",
+     "Exporter",
+     "Facture",
+     "Options de la colonne Facture",
+     "Montant",
+     "Options de la colonne Montant",
+     "Méthode",
+     "Options de la colonne Méthode",
+     "Options de la colonne Statut",
+     "Référence",
+     "Options de la colonne Référence",
+     "Payé le",
+     "Options de la colonne Payé le",
+     "Créé le",
+     "Options de la colonne Créé le",
+     "Options de la colonne ",
+     "Rapprocher",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet4": {
+    "nom": "Documents client",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 44,
+    "ciblesSous44": 43,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nDocuments déposés par le client depuis le portail (factures ONEE, plans…), intégrés automatiquement en GED. « Marquer traité » signale qu'un document a été intégré à l'étude — le dépôt lui-même reste hors périmètre de cet écran (aucun formulaire de dépôt côté ERP).\n\nColonnes\n8/8\nExporter\nCLIENT\n\t\nLEAD\n\t\nTYPE\n\t\nLIBELLÉ\n\t\nFICHIER\n\t\nGED\n\t\nSTATUT\n\t\nDÉPOSÉ LE\n\t\n\nOmar Tazi\t—\tAutre\tZP document — test\t—\t—\t\nÀ traiter\t01/01/2027 12:56\t\nMarquer traité\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes8/8",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Lead",
+     "Options de la colonne Lead",
+     "Type",
+     "Options de la colonne Type",
+     "Libellé",
+     "Options de la colonne Libellé",
+     "Options de la colonne Fichier",
+     "GED",
+     "Options de la colonne GED",
+     "Options de la colonne Statut",
+     "Déposé le",
+     "Options de la colonne Déposé le",
+     "Options de la colonne ",
+     "Marquer traité",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet5": {
+    "nom": "Jalons de chantier",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 76,
+    "ciblesSous44": 75,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nTimeline d'avancement vue par le client, synchronisée depuis le chantier. Les jalons ne se créent pas ici : « Corriger » rectifie un libellé, une date ou le statut (correction tracée au Journal) ; seuls les jalons hérités, saisis à la main avant la synchronisation, peuvent être supprimés.\n\nColonnes\n6/6\nExporter\nCHANTIER\n\t\nJALON\n\t\nORDRE\n\t\nSTATUT\n\t\nDATE DU JALON\n\t\nORIGINE\n\t\n\nOmar Tazi (CHT-202612-0001)\tZP jalon — test\t99\t\nNon atteint\t—\tHérité\t\nCorriger\nMarquer atteint\nSupprimer\n\nYoussef Bennani (CHT-202612-0002)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nRiad Fassi (CHT-202612-0003)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nVilla Idrissi (CHT-202612-0004)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nHôtel Al Kasbah (CHT-202612-0005)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nUsine Atlas Plast (CHT-202612-0006)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nCoopérative Agdal (CHT-202612-0007)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nCoopérative Agdal (CHT-202612-0007)\tInstallation\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nOmar Chraibi (CHT-202612-0008)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nOmar Chraibi (CHT-202612-0008)\tInstallation\t0\t\nAtteint\tà renseigner\tChant",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes6/6",
+     "Exporter",
+     "Chantier",
+     "Options de la colonne Chantier",
+     "Jalon",
+     "Options de la colonne Jalon",
+     "Ordre",
+     "Options de la colonne Ordre",
+     "Options de la colonne Statut",
+     "Date du jalon",
+     "Options de la colonne Date du jalon",
+     "Options de la colonne Origine",
+     "Options de la colonne ",
+     "Corriger",
+     "Marquer atteint",
+     "Supprimer",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet6": {
+    "nom": "Demandes de ticket",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 40,
+    "ciblesSous44": 39,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nDemandes de ticket SAV ouvertes depuis le portail client. « Prendre en charge » lie la demande au n° d'un ticket SAV déjà existant (créé depuis Après-vente → Tickets SAV) — le serveur ne crée jamais de ticket lui-même ; le lien affiché vient de la réponse du serveur, jamais d'un ticket fictif côté client.\n\nColonnes\n5/5\nExporter\nCLIENT\n\t\nCHANTIER\n\t\nSUJET\n\t\nSTATUT\n\t\nCRÉÉE LE\n\t\nTICKET SAV\n\nOmar Tazi\tOmar Tazi (CHT-202612-0001)\tZP demande — test\t\nSoumise\t01/01/2027 12:56\t\nPrendre en charge\nRefuser\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes5/5",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Chantier",
+     "Options de la colonne Chantier",
+     "Sujet",
+     "Options de la colonne Sujet",
+     "Options de la colonne Statut",
+     "Créée le",
+     "Options de la colonne Créée le",
+     "Options de la colonne Ticket SAV",
+     "Prendre en charge",
+     "Refuser",
+     "Page précédente",
+     "Page suivante"
+    ]
+   }
+  },
+  "apresLogin": "/apps",
+  "menu": [
+   "Toutes les apps",
+   "Déconnexion"
+  ],
+  "msAdmin": 5197,
+  "urlAdmin": "/portail/administration"
+ },
+ "responsable": {
+  "console": [],
+  "reseau": [],
+  "etapes": {
+   "admin": {
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 51,
+    "ciblesSous44": 50,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPour donner son accès à un client : « Provisionner l'accès » crée son compte et lui envoie par e-mail son identifiant et un mot de passe temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le message le dit. « Copier l'adresse de connexion » copie la page où il se connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule Actif) ferme son accès immédiatement, y compris une session déjà ouverte.\n\nClient\n— Client —\n— Client —\nSans Nouvelle — test\nOpposée — test\nAït Lahcen\nNour\nEl Amrani\nAl Manar\nTazi\nChraibi\nAgdal\nAtlas Plast\nAl Kasbah\nIdrissi\nFassi\nBennani\nBerrada\nChraibi\nTazi\nBennani\nAlaoui\nCréer un compte\nColonnes\n6/6\nExporter\nCLIENT\n\t\nEMAIL\n\t\nJETON D'ACCÈS\n\t\nACTIF\n\t\nDERNIÈRE CONNEXION\n\t\nCRÉÉ LE\n\t\n\nOmar Tazi\tomar.tazi@example.invalid\t••••eASg\t\n\t—\t01/01/2027 12:56\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n\nKarim Alaoui\tk.alaoui@example.invalid\t••••PmfA\t\n\t—\t28/12/2026 01:36\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n1–2 sur 2\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1"
+   },
+   "onglet1": {
+    "nom": "Comptes d'accès",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 51,
+    "ciblesSous44": 50,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPour donner son accès à un client : « Provisionner l'accès » crée son compte et lui envoie par e-mail son identifiant et un mot de passe temporaire (jamais affiché ici) ; si l'e-mail n'a pas pu partir, le message le dit. « Copier l'adresse de connexion » copie la page où il se connecte : elle n'ouvre rien à elle seule. Révoquer un compte (bascule Actif) ferme son accès immédiatement, y compris une session déjà ouverte.\n\nClient\n— Client —\n— Client —\nSans Nouvelle — test\nOpposée — test\nAït Lahcen\nNour\nEl Amrani\nAl Manar\nTazi\nChraibi\nAgdal\nAtlas Plast\nAl Kasbah\nIdrissi\nFassi\nBennani\nBerrada\nChraibi\nTazi\nBennani\nAlaoui\nCréer un compte\nColonnes\n6/6\nExporter\nCLIENT\n\t\nEMAIL\n\t\nJETON D'ACCÈS\n\t\nACTIF\n\t\nDERNIÈRE CONNEXION\n\t\nCRÉÉ LE\n\t\n\nOmar Tazi\tomar.tazi@example.invalid\t••••eASg\t\n\t—\t01/01/2027 12:56\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n\nKarim Alaoui\tk.alaoui@example.invalid\t••••PmfA\t\n\t—\t28/12/2026 01:36\t\nProvisionner l'accès\nCopier l'adresse de connexion\nRégénérer\n1–2 sur 2\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "— Client —",
+     "Créer un compte",
+     "Colonnes6/6",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Email",
+     "Options de la colonne Email",
+     "Jeton d'accès",
+     "Options de la colonne Jeton d'accès",
+     "Options de la colonne Actif",
+     "Dernière connexion",
+     "Options de la colonne Dernière connexion",
+     "Créé le",
+     "Options de la colonne Créé le",
+     "Options de la colonne ",
+     "Révoquer le compte omar.tazi@example.invalid",
+     "Provisionner l'accès",
+     "Copier l'adresse de connexion",
+     "Régénérer",
+     "Révoquer le compte k.alaoui@example.invalid",
+     "Provisionner l'accès",
+     "Copier l'adresse de connexion",
+     "Régénérer",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet2": {
+    "nom": "Acceptations de devis",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 41,
+    "ciblesSous44": 40,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nPreuve d'acceptation électronique d'un devis depuis le portail client (loi 53-05) : option, signataire, IP et horodatage, tels que capturés par le serveur au moment de la signature. Lecture seule — la preuve naît de l'action « signer » du portail, jamais d'une saisie ERP.\n\nColonnes\n7/7\nExporter\nDEVIS\n\t\nOPTION CHOISIE\n\t\nSIGNATAIRE\n\t\nIP DE SIGNATURE\n\t\nSTATUT\n\t\nSIGNÉ LE\n\t\nCRÉÉE LE\n\nDEV-DEMO-0001\t—\tZP Signataire — test\t—\t\nNon accepté\t—\t01/01/2027 12:56\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes7/7",
+     "Exporter",
+     "Devis",
+     "Options de la colonne Devis",
+     "Option choisie",
+     "Options de la colonne Option choisie",
+     "Signataire",
+     "Options de la colonne Signataire",
+     "IP de signature",
+     "Options de la colonne IP de signature",
+     "Options de la colonne Statut",
+     "Signé le",
+     "Options de la colonne Signé le",
+     "Créée le",
+     "Options de la colonne Créée le",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet3": {
+    "nom": "Paiements de facture",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 44,
+    "ciblesSous44": 43,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nIntentions de paiement en ligne (virement ou carte CMI) initiées depuis le portail client. « Rapprocher » confirme la réception d'un virement et marque le paiement Payé — la seule action que le serveur propose.\n\nÀ rapprocher (Initié)\nColonnes\n7/7\nExporter\nFACTURE\n\t\nMONTANT\n\t\nMÉTHODE\n\t\nSTATUT\n\t\nRÉFÉRENCE\n\t\nPAYÉ LE\n\t\nCRÉÉ LE\n\t\n\nFAC-DEMO-0001\t100,00 MAD\tCarte (CMI)\t\nInitié\tZP-TEST-0101\t—\t01/01/2027 12:56\t\nRapprocher\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "À rapprocher (Initié)",
+     "Colonnes7/7",
+     "Exporter",
+     "Facture",
+     "Options de la colonne Facture",
+     "Montant",
+     "Options de la colonne Montant",
+     "Méthode",
+     "Options de la colonne Méthode",
+     "Options de la colonne Statut",
+     "Référence",
+     "Options de la colonne Référence",
+     "Payé le",
+     "Options de la colonne Payé le",
+     "Créé le",
+     "Options de la colonne Créé le",
+     "Options de la colonne ",
+     "Rapprocher",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet4": {
+    "nom": "Documents client",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 44,
+    "ciblesSous44": 43,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nDocuments déposés par le client depuis le portail (factures ONEE, plans…), intégrés automatiquement en GED. « Marquer traité » signale qu'un document a été intégré à l'étude — le dépôt lui-même reste hors périmètre de cet écran (aucun formulaire de dépôt côté ERP).\n\nColonnes\n8/8\nExporter\nCLIENT\n\t\nLEAD\n\t\nTYPE\n\t\nLIBELLÉ\n\t\nFICHIER\n\t\nGED\n\t\nSTATUT\n\t\nDÉPOSÉ LE\n\t\n\nOmar Tazi\t—\tAutre\tZP document — test\t—\t—\t\nÀ traiter\t01/01/2027 12:56\t\nMarquer traité\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes8/8",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Lead",
+     "Options de la colonne Lead",
+     "Type",
+     "Options de la colonne Type",
+     "Libellé",
+     "Options de la colonne Libellé",
+     "Options de la colonne Fichier",
+     "GED",
+     "Options de la colonne GED",
+     "Options de la colonne Statut",
+     "Déposé le",
+     "Options de la colonne Déposé le",
+     "Options de la colonne ",
+     "Marquer traité",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet5": {
+    "nom": "Jalons de chantier",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 76,
+    "ciblesSous44": 75,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nTimeline d'avancement vue par le client, synchronisée depuis le chantier. Les jalons ne se créent pas ici : « Corriger » rectifie un libellé, une date ou le statut (correction tracée au Journal) ; seuls les jalons hérités, saisis à la main avant la synchronisation, peuvent être supprimés.\n\nColonnes\n6/6\nExporter\nCHANTIER\n\t\nJALON\n\t\nORDRE\n\t\nSTATUT\n\t\nDATE DU JALON\n\t\nORIGINE\n\t\n\nOmar Tazi (CHT-202612-0001)\tZP jalon — test\t99\t\nNon atteint\t—\tHérité\t\nCorriger\nMarquer atteint\nSupprimer\n\nYoussef Bennani (CHT-202612-0002)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nRiad Fassi (CHT-202612-0003)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nVilla Idrissi (CHT-202612-0004)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nHôtel Al Kasbah (CHT-202612-0005)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nUsine Atlas Plast (CHT-202612-0006)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nCoopérative Agdal (CHT-202612-0007)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nCoopérative Agdal (CHT-202612-0007)\tInstallation\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nOmar Chraibi (CHT-202612-0008)\tMatériel commandé\t0\t\nAtteint\tà renseigner\tChantier\t\nCorriger\nMarquer non atteint\n\nOmar Chraibi (CHT-202612-0008)\tInstallation\t0\t\nAtteint\tà renseigner\tChant",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes6/6",
+     "Exporter",
+     "Chantier",
+     "Options de la colonne Chantier",
+     "Jalon",
+     "Options de la colonne Jalon",
+     "Ordre",
+     "Options de la colonne Ordre",
+     "Options de la colonne Statut",
+     "Date du jalon",
+     "Options de la colonne Date du jalon",
+     "Options de la colonne Origine",
+     "Options de la colonne ",
+     "Corriger",
+     "Marquer atteint",
+     "Supprimer",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Corriger",
+     "Marquer non atteint",
+     "Page précédente",
+     "Page suivante"
+    ]
+   },
+   "onglet6": {
+    "nom": "Demandes de ticket",
+    "url": "/portail/administration",
+    "titre": [
+     "Portail client — Administration"
+    ],
+    "onglets": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket"
+    ],
+    "nav": [
+     {
+      "t": "Administration",
+      "x": 8,
+      "fin": 232,
+      "h": 36
+     }
+    ],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "11.52px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "24px",
+     "9.6px",
+     "9.92px"
+    ],
+    "cibles": 40,
+    "ciblesSous44": 39,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Administration",
+      "h": 36
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "PORTAIL CLIENT",
+      "h": 27
+     },
+     {
+      "t": "Ouvrir la recherche",
+      "h": 32
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Portail client — Administration\n\nComptes d'accès, preuves d'acceptation de devis, paiements en ligne, documents client, jalons de chantier et demandes de ticket SAV reçus depuis le portail self-service client.\n\nComptes d'accès\nAcceptations de devis\nPaiements de facture\nDocuments client\nJalons de chantier\nDemandes de ticket\n\nDemandes de ticket SAV ouvertes depuis le portail client. « Prendre en charge » lie la demande au n° d'un ticket SAV déjà existant (créé depuis Après-vente → Tickets SAV) — le serveur ne crée jamais de ticket lui-même ; le lien affiché vient de la réponse du serveur, jamais d'un ticket fictif côté client.\n\nColonnes\n5/5\nExporter\nCLIENT\n\t\nCHANTIER\n\t\nSUJET\n\t\nSTATUT\n\t\nCRÉÉE LE\n\t\nTICKET SAV\n\nOmar Tazi\tOmar Tazi (CHT-202612-0001)\tZP demande — test\t\nSoumise\t01/01/2027 12:56\t\nPrendre en charge\nRefuser\n1–1 sur 1\n10 / page\n25 / page\n50 / page\n100 / page\nPage 1 / 1",
+    "boutons": [
+     "Comptes d'accès",
+     "Acceptations de devis",
+     "Paiements de facture",
+     "Documents client",
+     "Jalons de chantier",
+     "Demandes de ticket",
+     "Colonnes5/5",
+     "Exporter",
+     "Client",
+     "Options de la colonne Client",
+     "Chantier",
+     "Options de la colonne Chantier",
+     "Sujet",
+     "Options de la colonne Sujet",
+     "Options de la colonne Statut",
+     "Créée le",
+     "Options de la colonne Créée le",
+     "Options de la colonne Ticket SAV",
+     "Prendre en charge",
+     "Refuser",
+     "Page précédente",
+     "Page suivante"
+    ]
+   }
+  },
+  "apresLogin": "/apps",
+  "menu": [
+   "Toutes les apps",
+   "Déconnexion"
+  ],
+  "msAdmin": 3837,
+  "urlAdmin": "/portail/administration"
+ },
+ "commercial": {
+  "console": [],
+  "reseau": [],
+  "etapes": {
+   "admin": {
+    "url": "/403",
+    "titre": [],
+    "onglets": [],
+    "nav": [],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "9.6px"
+    ],
+    "cibles": 16,
+    "ciblesSous44": 16,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "Recherche globale",
+      "h": 37
+     },
+     {
+      "t": "⌘K",
+      "h": 33
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     },
+     {
+      "t": "Notifications : 0",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Accès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil"
+   }
+  },
+  "apresLogin": "/apps",
+  "menu": [
+   "Toutes les apps",
+   "Déconnexion"
+  ],
+  "msAdmin": 2085,
+  "urlAdmin": "/403"
+ },
+ "technicien": {
+  "console": [],
+  "reseau": [],
+  "etapes": {
+   "admin": {
+    "url": "/403",
+    "titre": [],
+    "onglets": [],
+    "nav": [],
+    "taillesTexte": [
+     "10.88px",
+     "11.2px",
+     "12.48px",
+     "12px",
+     "13.12px",
+     "13.68px",
+     "14px",
+     "16.8px",
+     "16px",
+     "9.6px"
+    ],
+    "cibles": 16,
+    "ciblesSous44": 16,
+    "petites": [
+     {
+      "t": "Aller au contenu",
+      "h": 1
+     },
+     {
+      "t": "Réduire le menu",
+      "h": 27
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 38
+     },
+     {
+      "t": "Déconnexion",
+      "h": 38
+     },
+     {
+      "t": "Accueil — ERP",
+      "h": 30
+     },
+     {
+      "t": "Recherche globale",
+      "h": 37
+     },
+     {
+      "t": "⌘K",
+      "h": 33
+     },
+     {
+      "t": "Toutes les apps",
+      "h": 32
+     },
+     {
+      "t": "Ouvrir le Copilote",
+      "h": 33
+     },
+     {
+      "t": "Notifications : 0",
+      "h": 33
+     }
+    ],
+    "debordement": 0,
+    "hauteurPage": 900,
+    "lang": "fr",
+    "dir": "ltr",
+    "texte": "Accès refusé (403)\n\nVotre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur.\n\nRetour à l'accueil"
+   }
+  },
+  "apresLogin": "/apps",
+  "menu": [
+   "Toutes les apps",
+   "Déconnexion"
+  ],
+  "msAdmin": 2421,
+  "urlAdmin": "/403"
+ }
+}

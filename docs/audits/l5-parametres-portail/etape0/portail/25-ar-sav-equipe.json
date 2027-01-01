@@ -1,0 +1,202 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "ar accueil": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Bonjour | Bienvenue dans votre espace client. | Devis en attente | 0 | Factures impayées | 1 | Échéance la plus proche : 31/01/2027 | Tickets SAV ouverts | 0 | Prochain jalon chantier | Aucun jalon à venir | Mes devis | Consulter vos propositions et les accepter en ligne. | Mes commandes & factures | Suivre vos factures et leur règlement. | Mes chantiers | Suivre l’avancement et les photos de votre installation. | Mes demandes SAV | Ouvrir une demande et suivre son traitement."
+  },
+  "ar devis": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes devis | DEV-202701-0001 | 01/01/2027 — valable jusqu’au 31/01/2027 | Accepté | Total TTC : 68 600,00 MAD | Voir le devis (PDF)"
+  },
+  "ar factures": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes commandes & factures | Le paiement en ligne par carte sera bientôt disponible. En attendant, « Payer » vous donne les coordonnées bancaires pour un virement. | FAC-202701-0001 | Émise le 01/01/2027 — échéance 31/01/2027 | Émise | Total TTC : 20 580,00 MAD — reste dû : 20 580,00 MAD | Payer"
+  },
+  "ar chantiers": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes chantiers | CHT-202701-0001 | Ville non renseignée — Créé le 01/01/2027 | Signé | Voir le suivi"
+  },
+  "ar documents": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes documents | Aucun document | Aucun document n’est partagé avec vous pour le moment. | Déposer un justificatif | Type de document | Facture ONEE | Plan | Autre justificatif | Libellé (facultatif) | Fichier | Déposer"
+  },
+  "ar sav": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes demandes SAV | Nouvelle demande | Sujet | Description | 0/4000 | Chantier concerné | Aucun chantier précis | CHT-202701-0001 | Envoyer la demande | Aucune demande | Vous n’avez encore ouvert aucune demande SAV."
+  },
+  "ar equipe": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mon équipe | Inviter un collègue | E-mail | Rôle | Lecture seule | Lecture et écriture | Inviter | Aucun membre | Aucun collègue n’a encore été invité."
+  },
+  "ar mes-donnees": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes données | Téléchargez une copie de vos données (devis, factures, demandes et documents) dans une archive ZIP. | Exporter mes données"
+  },
+  "ar mot-de-passe": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Choisissez votre mot de passe | Vous pouvez changer votre mot de passe à tout moment. | Mot de passe temporaire | Nouveau mot de passe | Confirmez le nouveau mot de passe | Valider mon mot de passe"
+  },
+  "ar contrats": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes contrats | Aucun contrat | Vous n’avez aucun contrat de maintenance pour le moment."
+  },
+  "ar consommation": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Ma consommation | Aucune alerte ouverte | Suivi de production non raccordé | Le suivi de production de votre installation n’est pas encore raccordé."
+  },
+  "ar livraisons": {
+   "lang": "fr",
+   "dir": "ltr",
+   "texte": "فضاء العميل | FR | AR | تسجيل الخروج | لوحة التحكم | عروض الأسعار | الطلبات والفواتير | التسليمات | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes livraisons | Aucune livraison | Vous n’avez aucune livraison pour le moment."
+  },
+  "tel ar ": {
+   "dir": "ltr",
+   "nav": [
+    [
+     "لوحة التحكم",
+     917,
+     1008
+    ],
+    [
+     "عروض الأسعار",
+     806,
+     913
+    ],
+    [
+     "الطلبات والفواتير",
+     681,
+     802
+    ],
+    [
+     "التسليمات",
+     594,
+     677
+    ],
+    [
+     "Chantiers",
+     506,
+     590
+    ],
+    [
+     "Documents",
+     407,
+     502
+    ],
+    [
+     "SAV",
+     354,
+     403
+    ],
+    [
+     "Équipe",
+     284,
+     350
+    ],
+    [
+     "Contrats",
+     201,
+     280
+    ],
+    [
+     "Consommation",
+     78,
+     197
+    ],
+    [
+     "Mes données",
+     -33,
+     74
+    ]
+   ]
+  },
+  "tel ar factures": {
+   "dir": "ltr",
+   "nav": [
+    [
+     "لوحة التحكم",
+     917,
+     1008
+    ],
+    [
+     "عروض الأسعار",
+     806,
+     913
+    ],
+    [
+     "الطلبات والفواتير",
+     681,
+     802
+    ],
+    [
+     "التسليمات",
+     594,
+     677
+    ],
+    [
+     "Chantiers",
+     506,
+     590
+    ],
+    [
+     "Documents",
+     407,
+     502
+    ],
+    [
+     "SAV",
+     354,
+     403
+    ],
+    [
+     "Équipe",
+     284,
+     350
+    ],
+    [
+     "Contrats",
+     201,
+     280
+    ],
+    [
+     "Consommation",
+     78,
+     197
+    ],
+    [
+     "Mes données",
+     -33,
+     74
+    ]
+   ]
+  },
+  "champs sav": [
+   "INPUT Rechercher un devis, une facture…",
+   "INPUT text",
+   "TEXTAREA textarea"
+  ],
+  "sav envoi": {
+   "bouton": {
+    "x": 33,
+    "fin": 991,
+    "h": 44
+   },
+   "ms": 1543,
+   "toasts": [],
+   "texte": "Espace client | FR | AR | Se déconnecter | Tableau de bord | Devis | Commandes & Factures | Livraisons | Chantiers | Documents | SAV | Équipe | Contrats | Consommation | Mes données | Rechercher | Mes demandes SAV | Nouvelle demande | Sujet | Description | 57/4000 | Chantier concerné | Aucun chantier précis | CHT-202701-0001 | Demande envoyée. Nous revenons vers vous rapidement. | Envoyer la demande | essai-l5-etape0 : demande de test | 01/01/2027 | Soumise | essai-l5-etape0 : ceci est un essai de revue, sans suite."
+  },
+  "erreur": "TimeoutError: locator.click: Timeout 12000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('button', { name: 'Inviter', exact: true })\u001b[22m\n\u001b[2m    - locator resolved to <button disabled type=\"submit\" class=\"inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none transition-[color,background-color,border-color,box-shadow,transform] duration-150 [transition-timing-function:cubic-bezier(0.23,1,0.32,1)] focus-ring disabled:pointer-events-none disabled:"
+ }
+}

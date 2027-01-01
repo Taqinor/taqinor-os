@@ -1,0 +1,115 @@
+{
+ "console": [
+  {
+   "url": "http://127.0.0.1:5260/portail/invitation/accepter?token=essai-l5-etape0",
+   "t": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/login",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/devis",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/devis",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/factures",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/factures",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/mot-de-passe",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  },
+  {
+   "url": "http://127.0.0.1:5260/portail/client/mot-de-passe",
+   "t": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  }
+ ],
+ "reseau": [
+  {
+   "s": 404,
+   "m": "POST",
+   "u": "/api/django/public/portail/invitations/accepter/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/token/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  },
+  {
+   "s": 401,
+   "m": "GET",
+   "u": "/api/django/auth/me/"
+  },
+  {
+   "s": 401,
+   "m": "POST",
+   "u": "/api/django/auth/token/refresh/"
+  }
+ ],
+ "msErreurInvitation": 258,
+ "champsInvitation": [
+  {
+   "type": "password",
+   "autocomplete": "new-password",
+   "minlength": -1
+  },
+  {
+   "type": "password",
+   "autocomplete": "new-password",
+   "minlength": -1
+  }
+ ],
+ "msRefusConnexion": 1913,
+ "liensConnexion": [
+  "Afficher",
+  "Se connecter →",
+  "← Retour à l'accueil"
+ ],
+ "texteRefus": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nAucun compte actif n'a été trouvé avec les identifiants fournis\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+ "routes": {
+  "/portail/client/devis": "/login?next=%2Fportail%2Fclient%2Fdevis",
+  "/portail/client/factures": "/login?next=%2Fportail%2Fclient%2Ffactures",
+  "/portail/client/mot-de-passe": "/login?next=%2Fportail%2Fclient%2Fmot-de-passe"
+ },
+ "arabe": {
+  "connexion": {
+   "texte": "Taqinor\n\nConnectez-vous à votre espace de gestion\n\nNom d'utilisateur\nMot de passe\nSe connecter →\n\n← Retour à l'accueil",
+   "lang": "fr",
+   "dir": "ltr"
+  },
+  "invitation": {
+   "texte": "Rejoindre l’espace client\n\nChoisissez le mot de passe de votre compte.\n\nMot de passe\nConfirmez le mot de passe\nCréer mon compte",
+   "lang": "fr",
+   "dir": "ltr"
+  }
+ }
+}

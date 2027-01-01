@@ -1,0 +1,81 @@
+{
+ "console": [],
+ "reseau": [],
+ "etapes": {
+  "TIERS": {
+   "url": "/tiers",
+   "liens": [
+    "TIERS → /tiers",
+    "Répertoire → /tiers",
+    "Toutes les apps → /apps",
+    "Apps → /apps",
+    "Répertoire → /tiers"
+   ]
+  },
+  "CRM": {
+   "url": "/crm/leads",
+   "liens": [
+    "CRM → /crm/leads",
+    "Leads → /crm/leads",
+    "Cockpit → /crm/cockpit",
+    "Calendrier → /calendrier",
+    "Clients → /crm",
+    "Leads site web → /crm/payloads-site-web",
+    "Forecast → /crm/forecast",
+    "Carte → /carte",
+    "Parrainage → /crm/parrainage",
+    "Profils site → /crm/profils-site",
+    "Concurrents (perdus) → /crm/concurrents-perte",
+    "Défis → /crm/defis",
+    "Suivi des relances → /crm/relances",
+    "Visiteurs & alertes → /crm/visiteurs",
+    "Attribution des leads → /crm/attribution",
+    "Cockpit d’équipe → /crm/cockpit-equipe",
+    "Mes activités → /activites",
+    "Toutes les apps → /apps",
+    "Apps → /apps",
+    "Leads → /crm/leads",
+    "Cockpit → /crm/cockpit",
+    "Calendrier → /calendrier"
+   ]
+  },
+  "PARAMÈTRES": {
+   "url": "/parametres",
+   "liens": [
+    "PARAMÈTRES → /parametres",
+    "Aperçu → /parametres",
+    "Utilisateurs → /admin/users",
+    "Rôles → /admin/roles",
+    "Sécurité & Identité → /admin/securite-identite",
+    "Gouvernance des accès → /admin/gouvernance-acces",
+    "Playbooks → /parametres/playbooks",
+    "Vues sauvegardées → /parametres/vues",
+    "Doublons tiers → /parametres/tiers-doublons",
+    "IA (diagnostic) → /parametres/ia",
+    "Export / Sauvegarde → /parametres/export",
+    "Alertes KPI → /parametres/alertes-kpi",
+    "Achats → /parametres/achats",
+    "Gammes & marques → /parametres/gammes",
+    "Objets personnalisés → /parametres/objets-personnalises",
+    "Pièces jointes → /parametres/pieces-jointes",
+    "Plans de commission → /parametres/plans-commission",
+    "Corbeille → /parametres/corbeille",
+    "UX → /parametres/ux",
+    "Sauvegardes → /parametres/sauvegardes",
+    "Export de réversibilité → /parametres/export-reversibilite",
+    "Limites & usage → /parametres/limites-usage",
+    "État des dépendances → /parametres/etat-dependances",
+    "SLA → /parametres/sla",
+    "Réglages fiabilité → /parametres/fiabilite-reglages",
+    "Fenêtre de maintenance → /parametres/maintenance",
+    "Messages d’accueil → /parametres/messages-accueil",
+    "Historique brut (statuts) → /parametres/historique-statut",
+    "Toutes les apps → /apps",
+    "Apps → /apps",
+    "Aperçu → /parametres",
+    "Utilisateurs → /admin/users",
+    "Rôles → /admin/roles"
+   ]
+  }
+ }
+}
