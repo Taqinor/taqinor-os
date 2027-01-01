@@ -73,6 +73,16 @@ describe('RÈGLE FONDATEUR 08/09/2026 — le chip d’échec d’autosauvegarde 
     expect(document.querySelector('#lf-ville').value).toBe('Rabat')
   })
 
+  // L5F-211 — fige : un champ de « Compléments » ne nomme aucune section.
+  it('un 400 sur un champ de « Compléments » ne nomme aucune section', async () => {
+    crmApi.updateLead.mockRejectedValueOnce({ response: { status: 400, data: { note: ['Note trop longue.'] } } })
+    renderEdit()
+    await settled()
+    await saisirVilleEtLaisserPartir('Salé')
+    const chip = await waitFor(() => screen.getByRole('button', { name: /Note trop longue/ }), { timeout: 3000 })
+    expect(chip).not.toHaveTextContent('Section «')
+  })
+
   it('cliquer le chip nommé ne jette pas (jumpToField, cible potentiellement repliée) — Réessayer reste opérant', async () => {
     crmApi.updateLead.mockRejectedValueOnce({
       response: {
