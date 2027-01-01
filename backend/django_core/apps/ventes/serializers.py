@@ -22,6 +22,7 @@ from .models import (
     ParametresGammes,  # PVMRQ
     PlanCommission,  # WIR281/XSAL6
 )
+from .serializers_apercu import ChampsApercuMixin
 from .serializers_onglets import ChampsOngletsMixin
 from .serializers_offres_tailles import (  # noqa: F401 — déplacés, réexportés
     OffreTailleConfigSerializer, OffreTailleEcritureSerializer,
@@ -522,7 +523,7 @@ def _peut_voir_marge(request):
                 and _user_may_see(user, 'marge_voir'))
 
 
-class DevisSerializer(SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
+class DevisSerializer(ChampsApercuMixin, SameCompanyFKSerializerMixin, TiersPayeurValidationMixin,
                       EcheancierValidationMixin, serializers.ModelSerializer):
     # ENF17 — client / lead / entité / approbateur d'une AUTRE société = id
     # absent (400 « objet inexistant »).
@@ -1207,6 +1208,8 @@ class DevisListeSerializer(ChampsOngletsMixin, DevisSerializer):
     lignes = None
     ecart_inclinaison_revision = None  # R28-2 : écran d'édition seulement, aucune requête par ligne
     alerte_ville_production = None  # Lot 69 : idem
+    composition_panneaux = None  # Lot 8 : le devis ouvert seulement
+    suite_prevue = None
     etude_resume = serializers.SerializerMethodField()
     a_plan_toiture = serializers.SerializerMethodField()
     detail_partiel = serializers.SerializerMethodField()
