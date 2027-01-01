@@ -272,3 +272,29 @@ class AutomationFkTests(TestCase):
                 self.assertTrue(ser.is_valid(), ser.errors)
                 self.assertNotIn(champ, ser.validated_data)
                 self.assertIn(champ, cls.same_company_fields)
+
+    def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
+        """L5 accueil S3 — le suppléant lit la délégation reçue sans la
+        changer ; le délégant et un admin de la société la modifient."""
+        now = timezone.now()
+        suppleant = User.objects.create_user(
+            username='asec30_suppleant_a', password='x',
+            role_legacy='normal', company=self.a)
+        deleg = ApprovalDelegation.objects.create(
+            company=self.a, delegant=self.collegue_a, suppleant=suppleant,
+            date_debut=now, date_fin=now + timedelta(days=1))
+        url = f'{BASE}/approval-delegations/{deleg.pk}/'
+        corps = {'date_fin': (now + timedelta(days=30)).isoformat()}
+        api = _api(suppleant)
+        self.assertEqual(api.get(url).status_code, 200)
+        self.assertEqual(
+            api.patch(url, corps, format='json').status_code, 403)
+        self.assertEqual(api.delete(url).status_code, 403)
+        autre = _api(self.user_b)
+        self.assertEqual(
+            autre.patch(url, corps, format='json').status_code, 404)
+        self.assertEqual(autre.delete(url).status_code, 404)
+        for autorise in (self.collegue_a, self.admin_a):
+            resp = _api(autorise).patch(url, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(_api(self.collegue_a).delete(url).status_code, 204)
