@@ -29,6 +29,7 @@ from core.parseurs import PARSEURS_JSON
 from .. import selectors_assistant as SA
 from ..domain import resolution_catalogue as rc
 from ..gardes_lecture import LectureFactures, LectureVentes
+from ..openapi_params import entier_ou_none
 from . import openapi_assistant as DA
 from . import openapi_docs as D
 
@@ -100,10 +101,11 @@ def _limite(params, erreurs):
     brut = params.get('limite')
     if brut is None:
         return LIMITE_DEFAUT
-    if not brut.isdigit() or not (1 <= int(brut) <= LIMITE_MAX):
+    valeur = entier_ou_none(brut)
+    if valeur is None or not (1 <= valeur <= LIMITE_MAX):
         erreurs['limite'] = ['Entier attendu entre 1 et %d.' % LIMITE_MAX]
         return LIMITE_DEFAUT
-    return int(brut)
+    return valeur
 
 
 def _lire(request):
@@ -249,10 +251,11 @@ def _lire_liste(request, parametres, statuts=()):
            'client': None, 'mes_relances': False, 'statut': ''}
     brut = params.get('client')
     if brut is not None:
-        if not brut.isdigit() or not 1 <= int(brut) <= ID_MAX:
+        valeur = entier_ou_none(brut)
+        if valeur is None or not 1 <= valeur <= ID_MAX:
             erreurs['client'] = ['Identifiant de client entier positif attendu.']
         else:
-            lus['client'] = int(brut)
+            lus['client'] = valeur
     brut = params.get('mes_relances')
     if brut is not None:
         if brut not in BOOLEENS:
@@ -392,10 +395,11 @@ def _entier_borne(params, nom, erreurs, mini, maxi=None, requis=False):
         if requis:
             erreurs[nom] = ['Paramètre obligatoire.']
         return None
-    if not brut.isdigit() or int(brut) < mini or (maxi and int(brut) > maxi):
+    valeur = entier_ou_none(brut)
+    if valeur is None or valeur < mini or (maxi and valeur > maxi):
         erreurs[nom] = ['Entier attendu entre %d et %s.' % (mini, maxi or '∞')]
         return None
-    return int(brut)
+    return valeur
 
 
 def _lire_taille(request):
@@ -495,11 +499,12 @@ def _lire_liste_devis(request):
             erreurs[nom] = ['Date attendue au format AAAA-MM-JJ.']
     brut = params.get('limite')
     if brut is not None:
-        if not brut.isdigit() or not 1 <= int(brut) <= SA.DEVIS_LIMITE_MAX:
+        valeur = entier_ou_none(brut)
+        if valeur is None or not 1 <= valeur <= SA.DEVIS_LIMITE_MAX:
             erreurs['limite'] = ['Entier attendu entre 1 et %d.'
                                  % SA.DEVIS_LIMITE_MAX]
         else:
-            lus['limite'] = int(brut)
+            lus['limite'] = valeur
     if erreurs:
         raise ValidationError(erreurs)
     return lus

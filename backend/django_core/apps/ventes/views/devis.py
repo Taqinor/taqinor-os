@@ -2,7 +2,7 @@ import functools  # AGQ23 — enveloppe d'idempotence d'une action
 
 from drf_spectacular.utils import extend_schema_view
 from ..openapi_params import (
-    ENTITE, choix_requete, entier_requete, qint, qstr,
+    ENTITE, choix_requete, entier_ou_none, entier_requete, qint, qstr,
 )
 from drf_spectacular.utils import extend_schema
 from . import openapi_docs as D
@@ -101,10 +101,11 @@ def _auteurs_requete(request):
     if not brut:
         return None
     morceaux = [m.strip() for m in brut.split(',') if m.strip()]
-    if len(morceaux) > 500 or not all(m.isdigit() for m in morceaux):
+    ids = [entier_ou_none(m) for m in morceaux]
+    if len(morceaux) > 500 or None in ids:
         raise ValidationError({'auteurs': [
             "« auteurs » attend des identifiants séparés par des virgules."]})
-    return [int(m) for m in morceaux]
+    return ids
 
 
 def _resume_devis_auto(devis):
