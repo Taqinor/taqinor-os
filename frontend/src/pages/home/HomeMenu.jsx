@@ -200,26 +200,35 @@ function CelluleApp({
 }
 
 /* AVIS62 — « Ma journée » du technicien, lue UNE fois (aucun appel sans l'app
-   Visites ; un échec de lecture ne casse jamais le menu). AVIS330 : la même
+   Visites ; un échec de lecture ne casse jamais le menu). E6 : « aucune visite »
+   et « lecture en panne » sont deux états distincts ; `relire` réessaie, et rien
+   ne s'affiche la première seconde d'attente. AVIS330 : la même
    lecture sert la carte « Reprendre la visite » (arrivée pointée, non terminée,
    même règle que `MaJourneePage`) ET le badge de la tuile Visites. */
 const STATUTS_CLOS = ['terminee', 'validee', 'annulee']
 function useMaJournee(aAppVisites) {
   const [visites, setVisites] = useState([])
+  // 'attente' → 'lente' (1 s) → 'lue' | 'panne' → 'relance' (nouvel essai).
+  const [etat, setEtat] = useState('attente')
+  const [essai, setEssai] = useState(0)
   useEffect(() => {
     if (!aAppVisites) return undefined
     let actif = true
+    const lenteur = setTimeout(() => setEtat((e) => (e === 'attente' ? 'lente' : e)), 1000)
     visitesApi.getMaJournee()
       .then((res) => {
         if (!actif) return
         // `jourServi` : la date du serveur, pour ne proposer QUE la visite du jour.
         const jour = res?.data?.date ?? null
         setVisites((res?.data?.visites ?? []).map((v) => ({ ...v, jourServi: jour })))
+        setEtat('lue')
       })
-      .catch(() => {})
-    return () => { actif = false }
-  }, [aAppVisites])
-  return visites
+      .catch(() => { if (actif) setEtat('panne') })
+      .finally(() => clearTimeout(lenteur))
+    return () => { actif = false; clearTimeout(lenteur) }
+  }, [aAppVisites, essai])
+  const relire = () => { setEtat('relance'); setEssai((n) => n + 1) }
+  return { visites, etat, relire }
 }
 
 /* Finale L5 (K6 : démarrer la visite du jour en 2 gestes depuis l'ouverture) —
@@ -233,7 +242,9 @@ async function pointerJalonAccueil(visiteId, jalon) {
 export default function HomeMenu() {
   const navigate = useNavigate()
   const apps = useInstalledApps()
-  const maJournee = useMaJournee(apps.some((a) => a.key === 'visites'))
+  const {
+    visites: maJournee, etat: etatJournee, relire: relireJournee,
+  } = useMaJournee(apps.some((a) => a.key === 'visites'))
   const visiteCommencee = maJournee.find(
     (v) => etapeTerrain(v, {}, { parHorodatage: true }) === 'terminer' && v.arrivee_le,
   ) ?? null
@@ -555,6 +566,24 @@ export default function HomeMenu() {
             enterKeyHint="search"
           />
         </div>
+
+        {etatJournee === 'lente' && (
+          <p role="status" className="mb-3 text-sm">Visites du jour : chargement…</p>
+        )}
+        {(etatJournee === 'panne' || etatJournee === 'relance') && (
+          <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>Visites du jour : non chargé</span>
+            <Button
+              type="button"
+              variant="outline"
+              className="min-h-11"
+              disabled={etatJournee === 'relance'}
+              onClick={relireJournee}
+            >
+              Réessayer
+            </Button>
+          </div>
+        )}
 
         {visiteCommencee && (
           <Button

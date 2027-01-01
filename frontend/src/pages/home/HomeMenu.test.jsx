@@ -736,6 +736,48 @@ describe('E12 — une source en panne ne vide jamais l’accueil', () => {
     expect(navigateMock).toHaveBeenCalledWith('/crm')
   }
 
+  const nonCharge = 'Visites du jour : non chargé'
+  const visiteDuJour = { data: { date: '2026-12-05', visites: [
+    { id: 9, lead_nom: 'Alami', statut: 'en_cours', arrivee_le: 'x' },
+  ] } }
+
+  it('E6 — lecture en panne : c’est dit, « Réessayer » relit, la grille reste', async () => {
+    moduleConfigs.push(visitesApp)
+    maJourneeMock.mockImplementationOnce(panne).mockResolvedValue(visiteDuJour)
+    renderHome()
+    expect(await screen.findByText(nonCharge)).toBeInTheDocument()
+    expect(tuiles().join('|')).toContain('CRM')
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('button', { name: /Reprendre la visite — Alami/ })).toBeInTheDocument()
+    expect(screen.queryByText(nonCharge)).toBeNull()
+    expect(maJourneeMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('E6 — aucune visite : ni panne ni attente annoncées', async () => {
+    moduleConfigs.push(visitesApp)
+    renderHome()
+    await waitFor(() => expect(maJourneeMock).toHaveBeenCalled())
+    await act(() => new Promise((r) => { setTimeout(r, 1100) }))
+    expect(screen.queryByText(/Visites du jour :/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('E6 — lecture lente : rien la première seconde, puis « chargement… »', async () => {
+    vi.useFakeTimers()
+    try {
+      moduleConfigs.push(visitesApp)
+      maJourneeMock.mockReturnValue(new Promise(() => {}))
+      renderHome()
+      await act(() => vi.advanceTimersByTimeAsync(999))
+      expect(screen.queryByText(/Visites du jour :/)).toBeNull()
+      await act(() => vi.advanceTimersByTimeAsync(1))
+      expect(screen.getByText('Visites du jour : chargement…')).toBeInTheDocument()
+      expect(screen.queryByText(nonCharge)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('pastilles fédérées en erreur', async () => {
     badgesMock.mockImplementationOnce(panne)
     renderHome()
