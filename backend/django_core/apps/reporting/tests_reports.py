@@ -235,6 +235,34 @@ class TestServiceReport(ReportsBase):
                     'garanties_expirantes_90j'):
             self.assertIn(key, resp.data)
 
+    def test_export_xlsx_statuts_en_francais(self):
+        """Excel « lire » et « données » : le libellé du modèle, jamais le code."""
+        import io
+
+        from openpyxl import load_workbook
+
+        from apps.crm.models import Client
+        from apps.installations.models import Installation
+
+        client = Client.objects.create(company=self.company, nom='CliService')
+        chantier = Installation.objects.create(
+            company=self.company, reference='CH-SRV-1', client=client,
+            statut='materiel_commande')
+        libelle = chantier.get_statut_display()
+        self.assertNotEqual(libelle, chantier.statut)
+        for sortie in ('lire', 'donnees'):
+            resp = self.api.get(
+                '/api/django/reporting/reports/service/'
+                f'?export=xlsx&sortie={sortie}')
+            feuille = load_workbook(io.BytesIO(resp.content)).active
+            cellules = [c.value for ligne in feuille.iter_rows() for c in ligne]
+            self.assertIn(libelle, cellules, sortie)
+            self.assertNotIn(chantier.statut, cellules, sortie)
+        # Le JSON garde le code (liens de forage).
+        resp = self.api.get('/api/django/reporting/reports/service/')
+        self.assertEqual(resp.data['chantiers_par_statut'][0]['statut'],
+                         'materiel_commande')
+
 
 class TestPeriodComparison(ReportsBase):
     """FG92 — comparaison MoM/YoY sur sales_report et dashboard."""

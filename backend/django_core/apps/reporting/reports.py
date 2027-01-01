@@ -483,7 +483,11 @@ def service_report(request):
             request.user.company, date_debut=start, date_fin=end,
             group_by_technicien=True)
 
-    rows = [[c['statut'], c['count']] for c in chantiers_statut]
+    # Exports : libellés des `choices` des modèles ; le JSON garde les codes.
+    libelles_chantier = dict(Installation._meta.get_field('statut').choices)
+    libelles_ticket = dict(Ticket.Statut.choices)
+    rows = [[libelles_chantier.get(c['statut'], c['statut']), c['count']]
+            for c in chantiers_statut]
     x = _maybe_xlsx(request, 'rapport-service.xlsx',
                     ['Statut chantier', 'Nombre'], rows, 'Service',
                     debut=start, fin=end)
@@ -508,7 +512,8 @@ def service_report(request):
                     {'label': 'Garanties expirant ≤90 j',
                      'value': str(garanties)}],
              'table': {'headers': ['Statut ticket', 'Nombre'],
-                       'rows': [[t['statut'], t['count']] for t in tickets_statut]}},
+                       'rows': [[libelles_ticket.get(t['statut'], t['statut']),
+                                 t['count']] for t in tickets_statut]}},
         ],
         pdf_filename='rapport-service.pdf',
     )
