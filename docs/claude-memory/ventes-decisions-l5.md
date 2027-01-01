@@ -18,5 +18,14 @@ Ce que la production a montré ce jour-là (90 jours, lecture seule) et qui fond
 fiche du lead, presque jamais depuis les écrans Ventes ; la facturation est presque inutilisée ; 143 brouillons ont
 plus de 14 jours. Détail : `docs/audits/l5-ventes/usage-prod.md`.
 
-Pas encore décidé par Reda (pris par la recommandation, réversibles) : motif de refus facultatif ; acceptation saisie
-par l'équipe dite comme telle ; CPQ et Marketing non restaurés.
+Décidé par Reda le même jour, sur les maquettes (`docs/audits/l5-ventes/maquettes/`, branche `l5-ventes/maquettes`) :
+
+- **D-VENTES-5, refus.** Le motif du refus est facultatif. Il est proposé d'abord, en une touche, avec « je ne sais
+  pas ». Jamais un champ obligatoire.
+- **D-VENTES-6, accord saisi par l'équipe.** On demande comment le client a dit oui (WhatsApp, papier, appel) et une
+  photo si on l'a ; la photo ne bloque jamais. Le devis dit alors « accord saisi par l'équipe », pas « signé par le
+  client ».
+- **D-VENTES-7, ouverture d'un document.** Un devis ou une facture s'ouvre de côté depuis la liste, la liste reste
+  visible.
+
+Pas encore décidé par Reda (pris par la recommandation, réversible) : CPQ et Marketing non restaurés.
