@@ -13,6 +13,7 @@ import { suiteAnnoncee } from './suite'
 import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
+import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
@@ -65,10 +66,12 @@ function cheminVers(reponses, cible) {
     ? [item.label] : [item.label, cible.label]
 }
 
+const libellesGestes = (etape) => Object.fromEntries(gestes(etape.lead_segment).map((g) => [g.id, g.label]))
+
 // Ce que la table offre sur cette étape : libellé et réponse visée par chaque code.
 function catalogue(etape, type, props) {
   const reponses = reponsesDeLEtape(type, etape)
-  const table = Object.fromEntries(gestes(etape.lead_segment).map((g) => [g.id, g.label]))
+  const table = libellesGestes(etape)
   const nonJoint = reponses.find((r) => r.outcome === 'non_joint')
   const groupe = organiserReponses(reponses).find((it) => it.cle === 'pas_joint')
   const repondu = reponses.find((r) => r.outcome === 'joint')
@@ -92,22 +95,25 @@ function catalogue(etape, type, props) {
       : (nonJoint ? issue(PARCOURS.groupes?.pas_joint?.label, nonJoint) : null),
     // D-SUIVI-4 — le bouton s'écrit « Sans réponse » (mot de la table) ; le libellé entier de la réponse reste
     // le nom lu, avec le même mot en tête.
+    // L5S-143 — message ouvert depuis l'ERP : un clic suffit. Sinon « Pas ouvert » demande d'abord la case.
     sansreponse: sansReponse && !verrou ? {
-      ...issue(sansReponse.label, sansReponse), libelle: table.sans_reponse,
-      nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse),
+      ...issue(sansReponse.label, sansReponse), directe: sansReponse, suite: suiteAnnoncee(etape, sansReponse),
+      ...(heureTraite(etape.message_ouvert_le)
+        ? { libelle: table.sans_reponse, nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse) }
+        : { libelle: table.pas_ouvert, nom: PARCOURS.gestes.find((g) => g.id === 'pas_ouvert')?.nom_lu, panneau: true }),
     } : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
     // « Classer » met la FICHE au Froid avec sa raison (maquette, D-SUIVI-15), sur toute ligne due ; en vieux
     // retard il monte sur la ligne (L5S-139). « Perdu » reste une réponse de l'étape. Jamais sur une étape à
     // venir, ni sur une fiche signée : en sortir dés-accepterait son devis.
-    classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, fiche: true } : null,
+    classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, panneau: true } : null,
     reporter: { libelle: table.reporter },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
     passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
     // L5S-291 — deux gestes sur la FICHE, offerts dès que l'étape en porte une (jamais sur l'exemple).
-    noter: surFiche ? { libelle: table.noter, fiche: true } : null,
-    confier: surFiche ? { libelle: table.confier, fiche: true } : null,
+    noter: surFiche ? { libelle: table.noter, panneau: true } : null,
+    confier: surFiche ? { libelle: table.confier, panneau: true } : null,
   }
 }
 
@@ -129,7 +135,7 @@ export default function LigneSuivi(props) {
   const carteDoree = useCarteDoree()
   const [montage, setMontage] = useState(0)
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
-  const [hors, setHors] = useState(null)
+  const [panneau, setHors] = useState(null)
   const [refus, setRefus] = useState('')
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
@@ -184,6 +190,8 @@ export default function LigneSuivi(props) {
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
   const type = typeEtape(etape)
   const offre = actif ? catalogue(etape, type, props) : {}
+  // Un panneau se ferme de lui-même quand son geste n'en demande plus (message ouvert entre-temps).
+  const hors = offre[panneau]?.panneau ? panneau : null
   const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
 
   const apresContact = () => {
@@ -201,7 +209,7 @@ export default function LigneSuivi(props) {
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
-    if (reponseDirecte(etape, offre[code].directe) && !lireBrouillon(etape.id)) envoyer(offre[code].directe)
+    if (!offre[code].panneau && reponseDirecte(etape, offre[code].directe) && !lireBrouillon(etape.id)) envoyer(offre[code].directe)
     else if (code === 'appeler') {
       // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
       apresContact()
@@ -212,7 +220,7 @@ export default function LigneSuivi(props) {
       // Sans numéro, la ligne s'ouvre et dit pourquoi.
       if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
       else ouvrir()
-    } else if (offre[code].fiche) setHors(code)
+    } else if (offre[code].panneau) setHors(code)
     else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
     else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
@@ -231,7 +239,7 @@ export default function LigneSuivi(props) {
     if (ouvert) setSuite([offre.appeler.libelle])
     else faire('appeler')
   }, ligne.slice(1).filter(Boolean).map((code) => ({
-    code, libelle: offre[code].libelle, suite: offre[code].directe && offre[code].suite, onClick: () => faire(code),
+    code, libelle: offre[code].libelle, suite: !offre[code].panneau && offre[code].directe && offre[code].suite, onClick: () => faire(code),
   }))) : undefined))
 
   return (
@@ -263,7 +271,7 @@ export default function LigneSuivi(props) {
                   type="button" key={code} disabled={busyId === etape.id}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
-                  title={offre[code].directe ? offre[code].suite || undefined : undefined}
+                  title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
                   aria-label={offre[code].nom && offre[code].nom !== offre[code].libelle ? offre[code].nom : undefined}
                   onClick={(e) => faire(code, e.detail === 0)}
                 >
@@ -285,17 +293,24 @@ export default function LigneSuivi(props) {
         {!actif && suiteTraitee}
       </div>
       {/* Affichée en disposition étroite seulement (46-suivi.css) : large, « Prochaine action » le dit. */}
-      {!ouvert && ligne.filter((code) => offre[code]?.directe && offre[code].suite).map((code) => (
+      {!ouvert && ligne.filter((code) => offre[code]?.directe && !offre[code].panneau && offre[code].suite).map((code) => (
         <p key={code} className="cs-ligne__effet" aria-hidden="true">{offre[code].libelle} : {offre[code].suite}</p>
       ))}
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
-      {refus && actif && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
+      {refus && actif && !hors && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
         <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
-          <NoterConfier
-            key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
-            onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
-          />
+          {hors === 'sansreponse' ? (
+            <PanneauPasOuvert
+              etape={etape} libelle={offre[hors].nom} geste={libellesGestes(etape).sans_reponse} occupe={busyId === etape.id} refus={refus}
+              onEnvoyer={() => envoyer(offre[hors].directe)} onFerme={() => { setRefus(''); setHors(null) }}
+            />
+          ) : (
+            <NoterConfier
+              key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
+              onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
+            />
+          )}
         </SansDore.Provider>
       )}
       {ouvert && <LigneDepliee etape={etape} />}

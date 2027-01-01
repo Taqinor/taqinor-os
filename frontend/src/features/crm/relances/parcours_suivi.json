@@ -188,7 +188,11 @@
     },
     {
       "id": "sans_reponse", "label": "Sans réponse",
-      "effet": "Sur un message : ouvre « Fait » avec la réponse « pas de réponse » déjà choisie ; rien n’est noté avant « Confirmer ». Si le message n’a pas été ouvert depuis l’ERP, une case à cocher le demande d’abord. « Annuler » reste possible pendant 24 heures."
+      "effet": "Sur un message déjà ouvert depuis l’ERP : un clic note « pas de réponse », sans autre question. « Annuler » reste possible pendant 24 heures."
+    },
+    {
+      "id": "pas_ouvert", "label": "Pas ouvert", "nom_lu": "Pas encore ouvert",
+      "effet": "Prend la place de « Sans réponse » tant que le message n’a pas été ouvert depuis l’ERP. Une case à cocher demande d’abord s’il est parti de votre téléphone ; rien n’est noté avant."
     }
   ],
   "etapes": [

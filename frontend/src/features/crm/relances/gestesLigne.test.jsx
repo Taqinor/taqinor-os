@@ -77,8 +77,8 @@ const BOUTON_DU_CANAL = { appel: 'Appeler', whatsapp: 'WhatsApp', email: 'E-mail
 const TOUS_CANAUX = ['appel', 'whatsapp', 'email']
 const ECRITS = ['whatsapp', 'email']
 // Les 2e et 3e colonnes d'une étape, au canal appel puis en message.
-const APPEL_CLIENT = { appel: ['Pas joint', 'Client joint'], message: ['Sans réponse', 'Client joint'] }
-const MESSAGE_CLIENT = { message: ['Sans réponse', 'Le client a répondu'] }
+const APPEL_CLIENT = { appel: ['Pas joint', 'Client joint'], message: ['Pas ouvert', 'Client joint'] }
+const MESSAGE_CLIENT = { message: ['Pas ouvert', 'Le client a répondu'] }
 const VISITE_DEBRIEF = 'Oui, client joint après la visite'
 const VISITE_TIENT = 'Confirmé — le rendez-vous tient'
 const AVEC_CLIENT = [
@@ -93,9 +93,9 @@ const AVEC_CLIENT = [
   ['suivi_appel', ['appel'], APPEL_CLIENT],
   ['suivi_message', ECRITS, MESSAGE_CLIENT],
   ['confirmation', TOUS_CANAUX, {
-    appel: ['Pas joint', VISITE_TIENT], message: ['Sans réponse', VISITE_TIENT],
+    appel: ['Pas joint', VISITE_TIENT], message: ['Pas ouvert', VISITE_TIENT],
   }],
-  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', VISITE_DEBRIEF], message: ['Sans réponse', VISITE_DEBRIEF] }],
+  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', VISITE_DEBRIEF], message: ['Pas ouvert', VISITE_DEBRIEF] }],
   ['reveil_appel', ['appel'], APPEL_CLIENT],
   ['reveil_message', ECRITS, MESSAGE_CLIENT],
   // Générique écrit : la table n'a pas de réponse « pas de réponse », la colonne reste vide.
@@ -283,31 +283,39 @@ describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
     expect(boutons[1]).toHaveAccessibleName('Sans réponse — la visite reste prévue')
     expect(document.querySelector('.cs-ligne__gestes').textContent).not.toMatch(/Pas de réponse/)
     cleanup()
-    monter({ ...etapeDeType('suivi_message', 'whatsapp') })
+    monter({ ...etapeDeType('suivi_message', 'whatsapp'), message_ouvert_le: new Date().toISOString() })
     const simple = [...document.querySelectorAll('.cs-ligne__gestes > button')][1]
     expect(simple).toHaveTextContent(/^Sans réponse$/)
     expect(simple).not.toHaveAttribute('aria-label')
   })
 
-  it.each([['jamais ouvert', null, true], ['ouvert depuis l’ERP', new Date().toISOString(), false]])(
-    'L5S-139 « Sans réponse », message %s : le bouton ouvre « Fait », et c’est « Confirmer » qui note — la table le dit', async (_nom, ouvertLe, caseExigee) => {
-      monter({ ...etapeDeType('suivi_message', 'whatsapp'), message_ouvert_le: ouvertLe })
-      fireEvent.click(screen.getByRole('button', { name: 'Sans réponse' }))
-      const confirmer = await screen.findByRole('button', { name: 'Confirmer' })
-      if (caseExigee) {
-        const case_ = await screen.findByRole('checkbox', { name: /Vous n’avez pas ouvert de message/ })
-        expect(confirmer).toBeDisabled()
-        fireEvent.click(case_)
-      }
-      await waitFor(() => expect(confirmer).toBeEnabled())
-      expect(gestes.onFait).not.toHaveBeenCalled()
-      fireEvent.click(confirmer)
-      await waitFor(() => expect(gestes.onFait).toHaveBeenCalledTimes(1))
-      const { effet } = PARCOURS.gestes.find((g) => g.id === 'sans_reponse')
-      expect(effet).toMatch(/rien n’est noté avant « Confirmer »/)
-      expect(effet).toMatch(/pas été ouvert depuis l’ERP, une case à cocher/)
-      expect(effet).not.toMatch(/en un geste|Actif seulement/)
-    })
+  it('L5S-143 message ouvert depuis l’ERP : un clic, un seul appel d’API, aucun « Confirmer » — la table le dit', async () => {
+    monter({ ...etapeDeType('suivi_message', 'whatsapp'), message_ouvert_le: new Date().toISOString() })
+    fireEvent.click(screen.getByRole('button', { name: 'Sans réponse' }))
+    await waitFor(() => expect(gestes.onFait).toHaveBeenCalledTimes(1))
+    expect(gestes.onFait.mock.calls[0][1]).toEqual({ outcome: 'non_joint' })
+    expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull()
+    expect(PARCOURS.gestes.find((g) => g.id === 'sans_reponse').effet).toMatch(/un clic note « pas de réponse »/)
+  })
+
+  it('L5S-143 message jamais ouvert : « Pas ouvert » exige la case, puis envoie le même corps qu’aujourd’hui', async () => {
+    const etape = etapeDeType('suivi_message', 'whatsapp')
+    monter(etape)
+    expect(screen.queryByRole('button', { name: 'Sans réponse' })).toBeNull()
+    const geste = screen.getByRole('button', { name: 'Pas encore ouvert' })
+    expect(geste).toHaveTextContent(/^Pas ouvert$/)
+    fireEvent.click(geste)
+    const panneau = within(screen.getByTestId('panneau-pasouvert'))
+    const envoyer = panneau.getByRole('button', { name: 'Sans réponse' })
+    expect(envoyer).toBeDisabled()
+    fireEvent.click(panneau.getByRole('checkbox', { name: 'Le message est parti de mon téléphone' }))
+    expect(gestes.onFait).not.toHaveBeenCalled()
+    fireEvent.click(envoyer)
+    await waitFor(() => expect(gestes.onFait).toHaveBeenCalledTimes(1))
+    expect(gestes.onFait.mock.calls[0]).toEqual([expect.any(Number), {
+      outcome: 'non_joint', body: 'Marquée faite sans ouverture du message depuis l’ERP.',
+    }])
+  })
 
   it('L5S-139 « Arrêter » est dans la table, avec le mot du bouton et son motif obligatoire', async () => {
     const onArreter = vi.fn().mockResolvedValue(true)
