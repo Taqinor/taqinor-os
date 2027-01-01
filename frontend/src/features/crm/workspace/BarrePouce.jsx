@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { MessageCircle, Pencil, Phone } from 'lucide-react'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 
@@ -5,7 +6,33 @@ import { RAISON_WHATSAPP_OPPOSE } from '../stages'
    « Appeler » ouvre la MÊME fenêtre d'appel que le rail (`lw:open-appel`, jamais un `tel:` nu),
    WhatsApp le même chemin que le bouton du rail, « Note » la feuille `NoteFeuille`.
    Props : leadId, callPhone, waPhone, oppose, exemple (gestes guidés), boutonNoteRef. */
+
+const SAISIE = '.lw-body textarea, .lw-body input:not([type="checkbox"], [type="radio"], [type="file"])'
+
+// L5F-241 — le clavier rétrécit l'écran sans toujours faire suivre le champ : on le ramène en entier.
+function useChampVisible() {
+  useEffect(() => {
+    let image = 0
+    const montrer = () => {
+      cancelAnimationFrame(image)
+      image = requestAnimationFrame(() => {
+        const champ = document.activeElement
+        if (champ?.matches?.(SAISIE)) champ.scrollIntoView?.({ block: 'nearest' })
+      })
+    }
+    const vue = window.visualViewport
+    window.addEventListener('resize', montrer)
+    vue?.addEventListener('resize', montrer)
+    return () => {
+      cancelAnimationFrame(image)
+      window.removeEventListener('resize', montrer)
+      vue?.removeEventListener('resize', montrer)
+    }
+  }, [])
+}
+
 export default function BarrePouce({ leadId, callPhone, waPhone, oppose, exemple, boutonNoteRef }) {
+  useChampVisible()
   return (
     <div className="lw-thumbbar" role="toolbar" aria-label="Actions rapides">
       <button
