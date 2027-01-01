@@ -680,6 +680,28 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
     return act
 
 
+def refuser_perdu_dans_interaction(data):
+    """L5F-068 — « Perdu » n'est pas une étape : il a son geste sur la fiche
+    (motif obligatoire, arrêt des relances). 400 sous le champ envoyé."""
+    etape = data.get('stage')
+    champ = ('perdu' if data.get('perdu') else 'stage'
+             if isinstance(etape, str) and etape.strip().lower() == 'perdu'
+             else None)
+    if champ:
+        raise DRFValidationError({champ: [
+            "« Perdu » ne s'enregistre pas avec un échange : utilisez le geste "
+            '« Perdu » de la fiche.']})
+
+
+def refuser_relance_si_suivi_actif(lead):
+    """L5F-068 — même règle que l'action en masse (CAD49) : avec une relance à
+    faire, la date vient du plan. 400 sous ``relance_date``, vers « Reporter »."""
+    from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
+    if leads_avec_cadence_active(lead.company, [lead.pk]):
+        raise DRFValidationError({'relance_date': [
+            MOTIF_BULK_CADENCE_ACTIVE[0].upper() + MOTIF_BULK_CADENCE_ACTIVE[1:] + '.']})
+
+
 def lead_valider_perdu(serializer, attrs):
     """L5F-018 — règle de ``LeadSerializer.validate`` : motif de perte."""
     # MRY22 — MOTIF DE PERTE OBLIGATOIRE. « Perdu sans raison » est la
