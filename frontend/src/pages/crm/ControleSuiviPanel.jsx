@@ -187,6 +187,33 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
     ? { etat: ETATS[niveau] ?? null, mot: MOTS_NIVEAU[niveau] ?? (niveau ? `Niveau « ${niveau} »` : 'Niveau inconnu') }
     : null
 
+  const etat = chargement && !donnees ? (
+    <Squelette />
+  ) : !chargement && panne && !donnees ? (
+    <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
+      <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+        Réessayer
+      </Button>
+    </div>
+  ) : donnees && !chargement && panne ? (
+    <div className="flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
+      <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
+      <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
+        Réessayer
+      </Button>
+    </div>
+  ) : null
+
+  const selecteurs = (
+    <Selecteurs
+      jours={jours} onJours={changerPeriode}
+      ownerId={ownerId} onOwner={changerCommercial}
+      segment={segment} onSegment={changerSegment}
+      commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
+    />
+  )
+
   return (
     <div className="cs-controle" data-testid="controle-suivi-panel">
       <div className="cs-carte__tete">
@@ -226,23 +253,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
 
       {/* Le chargement et la panne se disent dans la pièce, détail replié ou non :
           une panne n'est jamais « rien à signaler ». */}
-      {chargement && !donnees ? (
-        <Squelette />
-      ) : !chargement && panne && !donnees ? (
-        <div className="flex flex-wrap items-center gap-2" data-testid="controle-panne">
-          <p className="text-sm text-muted-foreground">Indisponible pour le moment.</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-            Réessayer
-          </Button>
-        </div>
-      ) : donnees && !chargement && panne ? (
-        <div className="flex flex-wrap items-center gap-2" role="status" data-testid="controle-pas-a-jour">
-          <span className="text-sm text-muted-foreground">Pas à jour — le serveur n’a pas répondu.</span>
-          <Button type="button" size="sm" variant="outline" onClick={() => setTentative((t) => t + 1)}>
-            Réessayer
-          </Button>
-        </div>
-      ) : null}
+      {etat}
 
       {chiffres.length > 0 && (
         <ul
@@ -271,12 +282,7 @@ export default function ControleSuiviPanel({ rafraichir = 0, onCommerciaux, onRe
               <Bandeau donnees={donnees} />
             </div>
           )}
-          <Selecteurs
-            jours={jours} onJours={changerPeriode}
-            ownerId={ownerId} onOwner={changerCommercial}
-            segment={segment} onSegment={changerSegment}
-            commerciaux={commerciaux} erreurs={chargement ? null : erreurs}
-          />
+          {selecteurs}
           {donnees ? (
             <div
               className={cn('flex flex-col gap-4 transition-opacity', chargement && 'opacity-60')}
