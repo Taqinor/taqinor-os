@@ -59,6 +59,19 @@ _EMAILS_EFFECTIFS = inline_serializer('EmailTemplatesEffectifs', {
 })
 
 
+def est_modifie(row, cle):
+    """Vrai quand un texte que l'envoi lit diffère du texte d'origine : une
+    ligne remise à l'origine, ou enregistrée sans changement, n'est pas
+    « modifiée »."""
+    if row is None:
+        return False
+    origine = EMAIL_TEMPLATE_DEFAULTS.get(cle, {})
+    return any(
+        (getattr(row, champ) or '').strip() not in ('', origine.get(champ, ''))
+        for champ in CHAMPS_TEXTE
+        if champ.startswith('sujet') or cle not in CLES_EMAIL_SUJET_SEUL)
+
+
 def effective_email_templates(company):
     """Liste effective [{cle, label, sujet, corps, defaut_*, placeholders}].
 
@@ -84,7 +97,7 @@ def effective_email_templates(company):
             'corps_defaut': default['corps'],
             **{champ: (getattr(row, champ, '') or '') if row else ''
                for champ in CHAMPS_TRADUITS},  # ASOC99
-            'personnalise': row is not None,
+            'personnalise': est_modifie(row, cle),
             # AMSG89 — l'envoi d'une clé « sujet seul » ignore le corps.
             'corps_modifiable': cle not in CLES_EMAIL_SUJET_SEUL,
             'placeholders': EMAIL_TEMPLATE_PLACEHOLDERS.get(cle, []),
@@ -131,6 +144,24 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
         company = request.user.company if request.user.company_id else None
         return Response({'results': effective_email_templates(company)})
 
+    def _remettre_a_l_origine(self, company, cle):
+        """Vide les textes de la société : l'envoi reprend ceux de
+        l'application. Chaque texte effacé reste lisible au journal."""
+        obj = EmailTemplate.objects.filter(company=company, cle=cle).first()
+        if obj is None:
+            return
+        origine = EMAIL_TEMPLATE_DEFAULTS.get(cle, {})
+        avant = {champ: getattr(obj, champ) or '' for champ in CHAMPS_TEXTE}
+        for champ in CHAMPS_TEXTE:
+            setattr(obj, champ, '')
+        obj.save()
+        for champ, ancien in avant.items():
+            texte = origine.get(champ, '')
+            self._audit(
+                f'{cle}.{champ}',
+                f"Modèle d'e-mail « {cle} » : {champ} (remis au texte d'origine)",
+                ancien or texte, texte)
+
     @extend_schema(request=EmailTemplatesBulkRequestSerializer,
                    responses=_EMAILS_EFFECTIFS)
     @action(detail=False, methods=['put'], pagination_class=None)
@@ -139,8 +170,8 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
 
         Corps : ``{"templates": [{"cle", "sujet", "corps"}, ...]}``. Seules les
         clés connues sont acceptées ; ``company`` est forcée côté serveur. Un
-        placeholder non whitelisté pour la clé est rejeté. Renvoie la liste
-        effective à jour.
+        placeholder non whitelisté pour la clé est rejeté. ``reset: true``
+        remet le texte d'origine de la clé. Renvoie la liste effective à jour.
         """
         company = request.user.company if request.user.company_id else None
         if company is None:
@@ -156,6 +187,9 @@ class EmailTemplateViewSet(ApercuEmailsMixin, SettingsAuditedMixin, TenantMixin,
             cle = item.get('cle')
             if cle not in valid:
                 # Clé inconnue ignorée silencieusement (robuste à une clé retirée).
+                continue
+            if item.get('reset'):
+                self._remettre_a_l_origine(company, cle)
                 continue
             # Validation des placeholders avant écriture (mêmes règles que le
             # sérialiseur de création) — rejette toute la requête si fautif.
