@@ -1,171 +1,233 @@
 # T1-R7 — Preuves publiées sur la conception des tableaux de bord et des graphiques (axe S, facilité)
 
-Date : 01/01/2027. Budget : 18 `WebSearch` sur 18 utilisés.
+**Question :** quelles preuves publiées (études chiffrées, ergonomie reconnue) sur les types de graphiques, tableaux
+contre graphiques, le nombre de chiffres par écran, la comparaison et le contexte d'un chiffre, l'accessibilité ?
 
-**Avertissement de lecture.** Aucune page n'a été ouverte. Un seul essai de `WebFetch`
-(`https://www.nngroup.com/articles/dashboards-preattentive/`) : refusé (ENOTFOUND, hors des domaines autorisés), sans
-détour ensuite. **Tous les points sont donc « résumé seul »** : ils viennent du résumé du moteur de recherche et ne
-fondent aucune exigence à eux seuls. Ils désignent la page à lire. « non établi » = le résultat de recherche ne donne pas
-la valeur.
+Date : 01/01/2027 (tour 1 bis, pages lues avec `WebFetch`). Recherches `WebSearch` : 7 sur 8.
 
-## Recherches faites
+**Décompte (adresses distinctes) : 41 tentées, 20 lues, 15 refusées, 2 illisibles, 4 en échec pour autre raison**
+(1 fichier trop gros, 2 introuvables, 1 hôte hors des domaines autorisés).
 
-| n° | requête (mot pour mot) | langue | ce qui en est sorti |
-|---|---|---|---|
-| R1 | Cleveland McGill graphical perception experiment position length angle accuracy results replication Heer Bostock 2010 crowdsourcing sample size | en | Réplication 2010 retrouvée ; précisions chiffrées non données |
-| R2 | pie chart versus bar chart experiment accuracy study Spence Lewandowsky Skau Kosara "arcs, angles, or areas" results participants | en | Camembert pas toujours inférieur ; effectifs non donnés |
-| R3 | tables versus graphs decision performance experiment cognitive fit Vessey meta-analysis results participants dashboard | en | Dépend de la tâche ; méta-analyse non trouvée |
-| R4 | how many KPIs can a person monitor dashboard information overload study number of indicators experiment decision quality participants | en | Aucune expérience sur un nombre d'indicateurs ; avis seulement |
-| R5 | Franconeri Padilla Shah Zacks Hullman 2021 "science of visual data communication" what works bar graph comparisons limited capacity | en | Synthèse de référence retrouvée |
-| R6 | visual working memory capacity four items Cowan dashboard; comparing values in chart limited number of comparisons study Nothelfer Franconeri | en | Capacité d'environ quatre objets ; rien sur les tableaux de bord |
-| R7 | experiment performance feedback with target versus previous period comparison on dashboard effect on decisions study participants benchmark reference point | en | Aucune étude ; docs produit seulement |
-| R8 | sparklines study evaluation accuracy trend perception line chart small size participants experiment "sparkline" reading | en | Aucune étude directe ; résultats voisins |
-| R9 | color alerts traffic light indicators dashboard experiment red green effect on attention decision making study participants | en | Article CACM sur la couleur des tableaux de bord |
-| R10 | color vision deficiency prevalence 8 percent men; WCAG 1.4.11 non-text contrast 3:1 charts 1.4.1 use of color | en | Prévalence du daltonisme ; rien sur WCAG |
-| R11 | visualization on smartphone small screen study accuracy response time bar chart mobile participants Brehmer "ranges over time" phone experiment | en | Deux études sur téléphone, une sur montre |
-| R12 | Nielsen response time limits 0.1 1 10 seconds skeleton screens study perceived loading time participants progress indicator | en | Seuils 0,1 / 1 / 10 s |
-| R13 | Nielsen Norman Group dashboards preattentive processing bar charts over pie charts gauges recommendation | en | Article NN/g retrouvé (non lu) |
-| R14 | WCAG 2.2 success criterion 1.4.11 non-text contrast 3:1 graphical objects charts; 1.4.1 use of color; 1.4.3 contrast minimum 4.5:1 | en | Seuils 4,5:1 et 3:1 |
-| R15 | Bera 2016 "How colors in business dashboards affect users' decision making" eye-tracking participants results fixation decision time | en | Conclusion retrouvée ; effectif non donné |
-| R16 | skeleton screens versus spinner experiment results participants perceived waiting time study CHI | en | Essai Viget 2017, résultats mitigés |
-| R17 | Nielsen Norman Group empty states in complex applications guidelines dashboard empty state usability | en | Recommandations générales sur les états vides |
-| R18 | Cleveland McGill 1984 results position judgments 1.4 to 2.5 times more accurate than length, 1.96 times than angle, participants number | en | Classement confirmé ; ratios non confirmés |
+Deux règles de lecture de ce fichier :
+- « mesuré » = résultat d'une étude avec des participants ; « avis » = règle d'expert, norme ou guide d'éditeur.
+- Les citations tirées d'un PDF ont été lues dans le document lui-même. Les autres viennent de la réponse de `WebFetch`,
+  qui résume la page : la contre-vérification doit les relire.
 
-## Sources
+## Pages lues
 
-Toutes « résumé seul ».
-
-| n° | site | URL exacte | type | date |
-|---|---|---|---|---|
-| S1 | Université de Washington (Heer, Bostock) | https://homes.cs.washington.edu/~jheer/files/2010-MTurk-CHI.pdf | étude (CHI) | 2010 |
-| S2 | idem, diapositives | https://homes.cs.washington.edu/~jheer/files/jheer-crowdflower.pdf | présentation | non établi |
-| S3 | Université Northern Illinois, cours | https://faculty.cs.niu.edu/~dakoop/cs680-2019fa/lectures/lecture10.pdf | cours | 2019 |
-| S4 | par.nsf.gov | https://par.nsf.gov/servlets/purl/10504925 | étude | non établi |
-| S5 | Université Virginia Tech (copie Cleveland, McGill) | https://vis.arc.vt.edu/%7Enpolys/projects/safas/science.pdf | étude (1985 ou 1986, non établi) | non établi |
-| S6 | Tableau (copie Skau, Kosara) | https://tableau.com/sites/default/files/2023-01/Skau-EuroVis-2016.pdf | étude (EuroVis) | 2016 |
-| S7 | Sage | https://journals.sagepub.com/doi/10.1177/14738716241259432 | étude / revue | 2024 (déduit du DOI) |
-| S8 | Frontiers in Psychology | https://www.frontiersin.org/articles/10.3389/fpsyg.2013.00980/full | étude | 2013 |
-| S9 | INFORMS (cognitive fit) | https://pubsonline.informs.org/doi/epdf/10.1287/isre.2.1.63 | étude | 1991 (déduit du DOI) |
-| S10 | CACM | https://cacm.acm.org/?p=11567 | article de recherche | non établi |
-| S11 | Université de Vaasa | https://osuva.uwasa.fi/server/api/core/bitstreams/aed733a2-1448-4d7d-8ec6-45dc3ec686fd/content | étude | non établi |
-| S12 | ICAEW | https://icaew.com/technical/business/business-performance-management/bpm-tools-templates-and-case-studies/the-pitfalls-of-management-dashboards-mistakes-made-by-globe-bank | étude de cas | non établi |
-| S13 | Psychological Science in the Public Interest (copie) | https://data.europa.eu/sites/default/files/course/1.1_ScienceOfVisualDataCommunication.FranconeriEtAl2021.pdf | synthèse de recherche | 2021 |
-| S14 | Laboratoire Franconeri (Boger) | https://visualcognition.psych.northwestern.edu/publications/BogerFranconeri2024.pdf | étude | 2024 |
-| S15 | Brady lab (McColeman et al.) | https://bradylab.ucsd.edu/pdfs/McColemanEtAl2021.pdf | étude | 2021 |
-| S16 | Thèse de master Erasmus | https://thesis.eur.nl/pub/41053/Commijs_360550.pdf | mémoire étudiant | non établi |
-| S17 | CACM (Bera) | https://cacmb4.acm.org/magazines/2016/4/200170-how-colors-in-business-dashboards-affect-users-decision-making/fulltext | étude (oculométrie) | 2016 |
-| S18 | PubMed (prévalence) | https://pubmed.ncbi.nlm.nih.gov/22472762/ | méta-analyse | 2012 |
-| S19 | Review of Optometry (étude Ophthalmology) | https://www.reviewofoptometry.com/breakingnews/article/study-describes-epidemiology-of-congenital-color-vision-deficiency | article sur étude | 2025 |
-| S20 | W3C, contraste non textuel | https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast | norme | non établi |
-| S21 | W3C, contraste minimal | https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html | norme | non établi |
-| S22 | arXiv (Brehmer et al., téléphone) | https://web3.arxiv.org/pdf/1907.03919 | étude (TVCG) | 2019 |
-| S23 | Microsoft Research (intervalles sur téléphone) | https://www.microsoft.com/en-us/research/publication/visualizing-ranges-over-time-on-mobile-phones-a-task-based-crowdsourced-evaluation/ | étude | non établi |
-| S24 | Microsoft Research (montres) | https://www.microsoft.com/en-us/research/uploads/prod/2018/08/GlanceableVis-InfoVis2018.pdf | étude (InfoVis) | 2018 |
-| S25 | NN/g, temps de réponse | https://www.nngroup.com/alertbox/response-times.html | guide d'expert | non établi |
-| S26 | NN/g, tableaux de bord | https://www.nngroup.com/articles/dashboards-preattentive/ | guide d'expert | non établi (page refusée) |
-| S27 | Viget (squelettes) | https://viget.com/articles/a-bone-to-pick-with-skeleton-screens | blog d'agence, essai | 2017 |
-| S28 | DEV Community (résumé secondaire) | https://dev.to/helloashish99/skeleton-screens-vs-spinners-perceived-load-time-1nlj | blog | non établi |
-| S29 | NN/g, états vides | https://nngroup.com/articles/empty-state-interface-design | guide d'expert | non établi |
-| S30 | SAP Fiori, états vides | https://www.sap.com/design-system/fiori-design-web/v1-139/foundations/best-practices/global-patterns/designing-for-empty-states | doc officielle | non établi |
-| S31 | Emplifi, états vides | https://soul.emplifi.io/latest/patterns/patterns/empty-states-Q4JtHNtG | doc de système de design | non établi |
+| n° | site | URL exacte | type | date de la page | résultat |
+|---|---|---|---|---|---|
+| S1 | Stanford (Heer, Bostock) | https://homes.cs.washington.edu/~jheer/files/2010-MTurk-CHI.pdf | étude CHI | avril 2010 | lue (en entier) |
+| S2 | diapositives | https://homes.cs.washington.edu/~jheer/files/jheer-crowdflower.pdf | présentation | non établie | illisible (texte non extrait) |
+| S3 | Northern Illinois, cours | https://faculty.cs.niu.edu/~dakoop/cs680-2019fa/lectures/lecture10.pdf | cours | non établie | illisible (texte non extrait) |
+| S4 | par.nsf.gov | https://par.nsf.gov/servlets/purl/10504925 | étude | non établie | non lue (plus de 10 Mo) |
+| S5 | copie Virginia Tech (Cleveland, McGill) | https://vis.arc.vt.edu/%7Enpolys/projects/safas/science.pdf | étude, Int. J. Man-Machine Studies 25 | 1986 | lue (en entier) |
+| S6 | Tableau | https://tableau.com/sites/default/files/2023-01/Skau-EuroVis-2016.pdf | étude | — | refusée 403 |
+| S7 | Sage | https://journals.sagepub.com/doi/10.1177/14738716241259432 | revue | — | refusée 403 |
+| S8 | Frontiers in Psychology | https://www.frontiersin.org/articles/10.3389/fpsyg.2013.00980/full | étude | 31/12/2013 | lue |
+| S9 | INFORMS | https://pubsonline.informs.org/doi/epdf/10.1287/isre.2.1.63 | étude | — | refusée 403 |
+| S10 | CACM | https://cacm.acm.org/?p=11567 | article | — | refusée 403 |
+| S11 | Université de Vaasa | https://osuva.uwasa.fi/server/api/core/bitstreams/aed733a2-1448-4d7d-8ec6-45dc3ec686fd/content | étude | — | refusée (mur anti-robot) |
+| S12 | ICAEW | https://icaew.com/technical/business/business-performance-management/bpm-tools-templates-and-case-studies/the-pitfalls-of-management-dashboards-mistakes-made-by-globe-bank | étude de cas | — | introuvable 404 |
+| S13 | data.europa.eu (copie Franconeri) | https://data.europa.eu/sites/default/files/course/1.1_ScienceOfVisualDataCommunication.FranconeriEtAl2021.pdf | synthèse | — | refusée 403 |
+| S13b | Association for Psychological Science | https://www.psychologicalscience.org/publications/visual-data-communication.html | page de l'éditeur de la synthèse | 14/12/2021, modifiée 20/12/2021 | lue |
+| S14 | labo Franconeri (Boger) | https://visualcognition.psych.northwestern.edu/publications/BogerFranconeri2024.pdf | étude | — | refusée 503 |
+| S14b | par.nsf.gov (même article, adresse notée au premier tour) | https://par.nsf.gov/servlets/purl/10552630 | étude, J. Exp. Psych. General 153(7) | 2024 (en ligne 23/05/2024) | lue (en entier) |
+| S15 | Brady lab (McColeman et al.) | https://bradylab.ucsd.edu/pdfs/McColemanEtAl2021.pdf | étude, IEEE TVCG 28(1) | janvier 2022 | lue (pages 1 à 5) |
+| S16 | Erasmus, mémoire de master | https://thesis.eur.nl/pub/41053/Commijs_360550.pdf | mémoire étudiant | 30/09/2017 | lue (pages 1 à 5) |
+| S17 | CACM (Bera) | https://cacmb4.acm.org/magazines/2016/4/200170-how-colors-in-business-dashboards-affect-users-decision-making/fulltext | étude | — | refusée 403 |
+| S17b | Crossref (fiche du même article) | https://api.crossref.org/works/10.1145%2F2818993 | résumé d'éditeur | 23/03/2016 | lue (résumé d'une phrase) |
+| S18 | PubMed | https://pubmed.ncbi.nlm.nih.gov/22472762/ | méta-analyse | — | refusée (page de vérification du navigateur) |
+| S19 | Review of Optometry | https://www.reviewofoptometry.com/breakingnews/article/study-describes-epidemiology-of-congenital-color-vision-deficiency | article sur une étude | 07/08/2025 | lue |
+| S20 | W3C, contraste non textuel | https://www.w3.org/WAI/WCAG21/Understanding/non-text-contrast | norme (explication) | mise à jour affichée 16/11/2026 | lue |
+| S21 | W3C, contraste du texte | https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html | norme (explication) | mise à jour affichée 16/11/2026 | lue |
+| S21b | W3C, usage de la couleur | https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html | norme (explication) | 16/11/2026 | lue |
+| S22 | arXiv (hôte du premier tour) | https://web3.arxiv.org/pdf/1907.03919 | étude | — | échec : hôte non autorisé |
+| S22b | arXiv (fiche) | https://arxiv.org/abs/1907.03919 | résumé d'étude | v2 du 12/10/2019 | lue (résumé seulement) |
+| S23 | Microsoft Research | https://www.microsoft.com/en-us/research/publication/visualizing-ranges-over-time-on-mobile-phones-a-task-based-crowdsourced-evaluation/ | résumé d'étude | janvier 2019 | lue |
+| S24 | Microsoft Research (montres) | https://www.microsoft.com/en-us/research/uploads/prod/2018/08/GlanceableVis-InfoVis2018.pdf | étude | 2018 | lue (pages 1 et 2) |
+| S25 | NN/g, temps de réponse | https://www.nngroup.com/alertbox/response-times.html (redirige vers /articles/website-response-times/) | avis d'expert | 20/06/2010 | lue |
+| S26 | NN/g, tableaux de bord | https://www.nngroup.com/articles/dashboards-preattentive/ | avis d'expert | 18/06/2017 | lue |
+| S27 | Viget | https://viget.com/articles/a-bone-to-pick-with-skeleton-screens | blog d'agence | — | refusée 429 |
+| S28 | DEV Community | https://dev.to/helloashish99/skeleton-screens-vs-spinners-perceived-load-time-1nlj | blog | 10/05/2026 | lue |
+| S29 | NN/g, états vides | https://nngroup.com/articles/empty-state-interface-design | avis d'expert | 19/09/2021 | lue |
+| S30 | SAP Fiori | https://www.sap.com/design-system/fiori-design-web/v1-139/foundations/best-practices/global-patterns/designing-for-empty-states | doc officielle | — | refusée 403 |
+| S31 | Emplifi, système de design | https://soul.emplifi.io/latest/patterns/patterns/empty-states-Q4JtHNtG (redirige vers /patterns/empty-states/) | doc d'éditeur | aucune ; bibliothèque v10.3.0 | lue |
+| X1 | Washington Univ. (copie Spence, Lewandowsky) | https://classes.engineering.wustl.edu/cse557/spring2017/readings/displaying-proportions | étude | — | refusée 403 |
+| X2 | Eurographics (Skau) | https://diglib.eg.org/handle/10.1111/cgf12888 | résumé d'étude | — | refusée 403 |
+| X3 | Tagteam (billet sur Skau) | https://tagteam.harvard.edu/hub_feeds/1977/feed_items/2182058/content | billet | — | introuvable (redirige vers une page générale) |
+| X4 | Bohrium (Bera) | https://www.bohrium.com/en/paper-details/how-colors-in-business-dashboards-affect-users-decision-making/814541868254625793-2709 | fiche | — | refusée (page anti-robot) |
+| X5 | Tilburg (Cardinaels) | https://research.tilburguniversity.edu/en/publications/the-interplay-between-cost-accounting-knowledge-and-presentation-/ | résumé d'étude | — | refusée 403 |
 
 ## Points de donnée
 
-Tous « résumé seul ». Colonne « chiffres » = effectif et résultat chiffré quand le résumé les donne.
+Tous en anglais. « P » = point du premier tour repris, « N » = point trouvé en lisant.
 
-| n° | axe | étude / source | ce qui est dit | chiffres | qui parle | source |
-|---|---|---|---|---|---|---|
-| P1 | S | Cleveland, McGill (1984 ; suite 1986) | Précision : position d'abord, puis longueur, puis angle et pente, l'aire en dernier | effectif non établi ; ratios non établis. Une revue secondaire dit que les écarts moyens étaient souvent très faibles | chercheurs | S5, S7 (R18) |
-| P2 | S | Heer, Bostock 2010 | La réplication en ligne retrouve dans l'ensemble ce classement ; angle et aire circulaire mieux lus que dans l'étude d'origine, position toujours devant longueur | 50 affectations par tâche (pas forcément 50 personnes) ; précisions non établies | chercheurs | S1, S2, S3 |
-| P3 | S | Étude individuelle (NSF PAR) | Un classement « de l'observateur moyen » masque de fortes différences entre personnes | non établi | chercheurs | S4 |
-| P4 | S | Franconeri et al. 2021 | Cinq canaux classés par précision de lecture d'un rapport : position, longueur, aire, angle, intensité de couleur | synthèse, sans effectif | chercheurs | S13 |
-| P5 | S | Franconeri et al. 2021 | Les statistiques d'ensemble se lisent vite ; comparer des sous-ensembles est lent ; il faut guider vers la bonne comparaison (regroupement, repères) | non établi | chercheurs | S13 |
-| P6 | S | Franconeri et al. 2021 | Étiquettes et titres posés sur le graphique plutôt que légende séparée ; ne pas surcharger la mémoire de travail ; suivre les conventions connues | non établi | chercheurs | S13 |
-| P7 | S | Franconeri et al. 2021 | Un axe qui commence à zéro n'est pas toujours le meilleur choix : il peut masquer des motifs ; un axe tronqué peut exagérer les écarts | non établi (formulation à vérifier sur la page) | chercheurs | S13 |
-| P8 | S | Spence, Lewandowsky 1991 | Pour une part dans un tout, le camembert fait aussi bien ou mieux que les barres empilées (repères quart et moitié) | effectif et précision non établis | chercheurs (cités par des revues) | S7 (R2) |
-| P9 | S | Skau, Kosara 2016 | L'angle n'est pas l'indice principal de lecture d'un camembert ; l'anneau fait à peu près comme le camembert | non établi | chercheurs | S6 |
-| P10 | S | NN/g, tableaux de bord | Longueur et position 2D se lisent le plus vite ; camemberts, jauges et radars transmettent mal les quantités, sauf pour montrer une part écrasante ; jauges gourmandes en place | aucun chiffre | éditeur (cabinet d'ergonomie) | S26 |
-| P11 | S | Revue et expériences « tableau contre graphique » | Pour lire une valeur précise, le tableau fait aussi bien ou mieux ; pour voir des relations entre valeurs, le graphique l'emporte souvent | non établi | chercheurs | S8, S9 |
-| P12 | S | Étude CACM | Graphiques meilleurs que tableaux surtout quand il y a beaucoup d'information et qu'une impression simple suffit | non établi | chercheurs | S10 |
-| P13 | S | Frontiers 2013 | Les graphiques rendent plus efficace mais moins souple (passage à une autre tâche) | non établi | chercheurs | S8 |
-| P14 | S | Nombre d'indicateurs | **Aucune expérience trouvée** qui fixe un nombre maximal. Les « 3 à 5 » qui circulent sont des avis de blogs de conseil | aucun | éditeurs / consultants | R4 |
-| P15 | S | ICAEW, cas d'une banque | Les utilisateurs peinaient à trouver l'information utile dans la masse présentée | un cas, sans mesure | organisme professionnel | S12 |
-| P16 | S | Boger, Franconeri 2024 | La capacité de traitement visuel tourne autour de quatre objets ; même avec quatre valeurs, en extraire les relations est lent | « environ 4 » ; effectif non établi | chercheurs | S14 |
-| P17 | S | McColeman et al. 2021 | Comparer deux séries oblige à en garder une en mémoire ; plus coûteux qu'un simple rapport entre deux valeurs, surtout s'il faut bouger les yeux | non établi | chercheurs | S15 |
-| P18 | S | Comparaison à la période précédente ou à l'objectif | **Aucune étude trouvée** sur son effet dans un tableau de bord | aucun | — | R7 |
-| P19 | S | Mémoire étudiant : tableau avec mini-graphiques | États financiers en tableau seul ou combiné avec sparklines : pas de différence de précision démontrée | effectif non établi ; petite étude d'étudiant | étudiant | S16 |
-| P20 | S | Mini-graphiques | **Aucune étude directe trouvée** sur la précision de lecture d'une tendance dans une sparkline | aucun | — | R8 |
-| P21 | S | Bera, CACM 2016 (oculométrie) | Couleur en excès ou mal employée : le regard va d'abord aux zones inutiles, la décision prend plus de temps, sans être forcément moins juste | effectif et temps non établis | chercheur | S17 |
-| P22 | S | Daltonisme rouge-vert | Environ 8 % des hommes et 0,4 % des femmes d'origine européenne ; 4 à 6,5 % des hommes d'origine chinoise ou japonaise | méta-analyse 2012 ; effectif total non établi | chercheurs | S18 |
-| P23 | S | Daltonisme, données mondiales | Taux groupé plus bas : 4,38 % chez les hommes, 0,64 % chez les femmes. Aucun chiffre sur le Maroc trouvé | effectif non établi | chercheurs (via revue d'optométrie) | S19 |
-| P24 | S | WCAG 1.4.3 / 1.4.11 / 1.4.1 | Texte : contraste au moins 4,5:1 (moins pour le grand texte) ; objets graphiques utiles et composants : au moins 3:1 ; la couleur ne doit jamais être le seul porteur d'une information | 4,5:1 et 3:1 | norme | S20, S21 |
-| P25 | S | Brehmer et al. 2019, téléphone | Nuages de points de tendance : petits multiples plus rapides que l'animation sur 7 tâches sur 9, précision maintenue sauf sur 2 | 96 participants recrutés en ligne | chercheurs | S22 |
-| P26 | S | Intervalles dans le temps, téléphone | Disposition circulaire plus lente que linéaire ; pas d'écart net de précision | effectif non établi | chercheurs | S23 |
-| P27 | S | Blascheck et al. 2018, **montre** (pas téléphone) | Barres et anneau préférables pour comparer d'un coup d'oeil ; barres circulaires nettement moins bonnes | seuils de temps non établis | chercheurs | S24 |
-| P28 | S | NN/g, temps de réponse | 0,1 s : effet immédiat ; 1 s : le fil de la pensée tient ; 10 s : l'attention décroche. Au-delà, montrer la progression (pourcentage pour les longues attentes) | 0,1 / 1 / 10 s ; règle d'expert, pas une expérience décrite ici | expert | S25 |
-| P29 | S | Viget 2017, squelette contre indicateur tournant | Temps perçu moyen : squelette 2,82 s, tournant 2,41 s, écran vide 2,29 s ; « chargé vite » : 59 % squelette contre 74 % tournant. Squelette meilleur dans une interface familière seulement | effectif non établi (dit petit) ; le résumé ne dit pas laquelle des deux pages porte chaque chiffre | agence | S27, S28 |
-| P30 | S | États vides (NN/g) | Une vue totalement vide laisse douter que le système marche ; un « aucun élément » affiché pendant le chargement trompe ; l'état vide peut dire l'état, apprendre et mener à l'action | aucun | expert | S29 |
-| P31 | S | États vides (Emplifi) | Sur un tableau de bord, un état vide par widget plutôt qu'un seul pour la page | aucun | éditeur | S31 |
+### Formes de graphiques
 
-## Ce qui revient le plus (axe S)
+| n° | axe | étude | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P1 | S | Cleveland, McGill | **Mesuré.** Précision : position, puis longueur, puis angle et pente, l'aire en dernier. 127 sujets (24 lycéens, 60 étudiants, 43 professionnels), 2 écartés. La formation technique ne change rien. Aucun ratio du type « 1,96 fois » dans cet article | « position judgments are the most accurate, length judgments are second, angle and slope judgments are third » | chercheurs | S5 | 1986 | page lue |
+| N1 | S | idem | Plus les objets comparés sont éloignés, moins la lecture est juste | « accuracy decreases as the distance between judged objects increases » | chercheurs | S5 | 1986 | page lue |
+| P2 | S | Heer, Bostock | **Mesuré**, en ligne : 50 sujets par graphique, 186 personnes sur l'ensemble des expériences. Le classement position / longueur est retrouvé. Angle et aire de cercle (types ajoutés) : l'aire est moins bien lue que l'angle, les deux nettement moins que la position ; l'angle n'est **pas** moins bien lu que la longueur | « Theory also suggests that angle should perform worse than length, but the results do not support this. » | chercheurs | S1 | 2010 | page lue |
+| N2 | S | idem, expérience 3 | **Mesuré** : un graphique de 40 px de haut donne nettement plus d'erreurs ; au-delà de 80 px (échelle 0-100) presque plus de gain ; lignes de repère espacées d'au moins 8 px | « gridlines should be spaced at least 8 pixels apart » | chercheurs | S1 | 2010 | page lue |
+| P3 | S | différences entre personnes | Non lu (fichier trop gros) | — | — | S4 | — | extrait seul |
+| P4 | S | Franconeri et al. | Cinq canaux classés par précision : position, longueur, aire, angle, intensité (synthèse, pas une mesure nouvelle) | « rank five visual channels on the basis of how precisely viewers can typically state the relationship » | chercheurs | S13b | 2021 | page lue (page de l'éditeur, pas l'article entier) |
+| P8 | S | Spence, Lewandowsky 1991 | Article non lu. Le résumé de recherche dit camembert à peu près égal aux barres ; un critique conteste la comparaison | — | — | X1 | — | extrait seul |
+| P9 | S | Skau, Kosara 2016 | Non lu | — | — | S6, X2 | — | extrait seul |
+| P10 | S | NN/g | **Avis.** Longueur et position 2D portent le mieux les quantités ; camemberts, jauges et radars les transmettent mal ; les formes rondes prennent beaucoup de place pour peu d'information. Camembert et anneau : à éviter la plupart du temps, sauf pour montrer une disproportion écrasante | « Circular graphs like pie charts, gauges, and radar charts do not convey well quantitative relationships between data. » | cabinet d'ergonomie | S26 | 18/06/2017 | page lue |
+| N6 | S | NN/g | **Avis** : ne pas coder une grandeur par la couleur | « color should not be used to communicate information about quantitative values or magnitude » | idem | S26 | 2017 | page lue |
+| N5 | S | McColeman et al. | **Mesuré** (reproduire de mémoire 2, 4 ou 8 valeurs ; 30 + 29 étudiants recrutés, 49 dans le modèle ; 28 602 réponses) : le classement des canaux **ne tient pas** pour cette tâche ; le nombre de valeurs pèse beaucoup plus que le choix de la forme ; tout canal est moins bon à 8 valeurs qu'à 4 | « The ranking did not hold, even for reproductions of only 2 marks » | chercheurs | S15 | 2022 | page lue |
 
-| rang | thème | points | sources distinctes | solidité |
+### Tableaux contre graphiques
+
+| n° | axe | étude | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P13 | S | Braithwaite, Goldstone | **Mesuré**, 127 puis 43 étudiants : graphiques plus rapides (5,46 s contre 6,25 s pour le tableau et 6,29 s pour le texte), exactitude sans écart net à l'expérience 1, mais moins de souplesse quand la tâche change (écart entre tâches 16,0 % contre 12,0 %). À l'expérience 2, le renversement n'est pas fiable à lui seul | « Graphs led to more efficient performance, but also lower flexibility » | chercheurs | S8 | 31/12/2013 | page lue |
+| N8 | S | idem | Un mauvais choix de graphique coûte plus qu'un mauvais tableau | « designing graphs may demand greater care than designing tables » | chercheurs | S8 | 2013 | page lue |
+| P11 | S | Vessey (cognitive fit) | « Tableau pour la valeur précise, graphique pour la relation » : source non lue. Le mémoire S16 le rapporte en citant Vessey (source de seconde main) | — | — | S9 | — | extrait seul |
+| P12 | S | CACM | Non lu | — | — | S10 | — | extrait seul |
+| P19 | S | Commijs, mémoire | **Mesuré**, 40 étudiants de master : ajouter des mini-courbes à un compte de résultat ne démontre pas de meilleure décision ; les sujets aiment les mini-courbes. Le mémoire se contredit un peu (le résumé annonce une exception pour les questions simples, les conclusions disent aucun écart d'exactitude quelle que soit la complexité) | « I can't say that the competing design positively affects the decision making » | étudiante | S16 | 30/09/2017 | page lue |
+| N10 | S | Cardinaels 2008 | D'après le résultat de recherche : graphiques meilleurs pour les peu formés en comptabilité des coûts, tableaux meilleurs pour les très formés. Page refusée | — | — | X5 | — | extrait seul |
+
+### Nombre de chiffres, charge, comparaison
+
+| n° | axe | étude | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P5 | S | Franconeri et al. | Comparer des ensembles de valeurs est lent ; guider vers la bonne comparaison par le regroupement. (La phrase « statistiques d'ensemble lues vite » n'a pas été relue sur la page) | « Comparisons between sets of values are slow. » | chercheurs | S13b | 2021 | page lue |
+| P6 | S | idem | Mettre les libellés dans le graphique au lieu d'une légende ; ne pas charger la mémoire | « Transform legends into labels embedded in the figures » | chercheurs | S13b | 2021 | page lue |
+| P7 | S | idem | Un axe à zéro n'est pas toujours le meilleur : il peut masquer des motifs ou en créer de faux | « might not always be the best option » | chercheurs | S13b | 2021 | page lue |
+| N11 | S | idem | Respecter les conventions (« haut » et « foncé » = plus), formes déjà connues du public | « respect common associations » | chercheurs | S13b | 2021 | page lue |
+| P16 | S | Boger, Franconeri | **Mesuré**, 180 adultes américains en ligne + 40 pour un essai exploratoire, graphique vu 15 s : même avec 4 valeurs, des gens manquent une relation surprenante (jusqu'à 58 %) | « people miss improbable relationships in trivially simple graphs containing only four objects » | chercheurs | S14b | 2024 | page lue |
+| N4 | S | idem | **Mesuré** : placer côte à côte les valeurs à comparer rend 1,8 à 3,4 fois plus probable de voir la relation. Les auteurs conseillent de mettre en évidence et d'annoter | « people were 1.8×–3.4× more likely to find an improbable relationship » | chercheurs | S14b | 2024 | page lue |
+| P17 | S | McColeman et al. | La mémoire visuelle limite à environ 3 ou 4 éléments et comparer deux séries oblige à en garder une : c'est la **revue de littérature** et le raisonnement des auteurs, pas leur mesure (leur mesure : N5) | « capacity limit of only '3-4 items' » | chercheurs | S15 | 2022 | page lue — ne le dit pas comme résultat mesuré |
+| P14 | S | nombre d'indicateurs | Une recherche de plus : **aucune expérience** fixant un nombre. Des avis de blogs et une enquête (« 15 au plus ») vus en résultat de recherche seulement | — | — | — | — | extrait seul (et non établi) |
+| P15 | S | ICAEW | Page introuvable | — | — | S12 | — | extrait seul |
+| P18 | S | écart à la période précédente ou à l'objectif | Une recherche de plus : **aucune étude** trouvée sur son effet ; seulement des docs produit | — | — | — | — | non établi |
+| P20 | S | lecture d'une tendance dans une mini-courbe | Aucune étude directe (non relancée) | — | — | — | — | non établi |
+
+### Couleur et accessibilité
+
+| n° | axe | source | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P21 | S | Bera, CACM | Couleur en excès ou mal employée : surcharge, décisions plus lentes (résumé de l'éditeur). « Aussi justes » et « le regard va aux zones inutiles » : vus en résultat de recherche seulement | « overuse or misuse colors cause cognitive overload for users who then take longer to make decisions » | chercheur | S17b | 2016 | page lue (résumé seulement) |
+| P22 | S | daltonisme, Europe / Asie | « 8 % et 0,4 % » et les taux chinois ou japonais : PubMed refusé | — | — | S18 | — | extrait seul |
+| P22b | S | NN/g | Jusqu'à 4,5 % de la population ; environ 8 % des hommes contre 0,5 % des femmes, variable selon l'origine (chiffre repris, source primaire non lue) | « up to 4.5% of the general population suffers from some form of color blindness » | cabinet d'ergonomie | S26 | 2017 | page lue |
+| P23 | S | étude dans Ophthalmology, rapportée | **Mesuré** (méta-analyse, 56 études, 1 703 619 participants) : 2,59 % au monde ; hommes 4,38 %, femmes et filles 0,64 % ; Afrique 2,69 % ou 2,86 % selon la coupe (le détail des deux coupes n'a pas été obtenu). Rien sur le Maroc | « Male individuals had higher prevalence across all types and severities (4.38% vs. 0.64% for women and girls). » | revue professionnelle | S19 | 07/08/2025 | page lue (source secondaire) |
+| P24a | S | WCAG 1.4.3 | **Norme** : texte 4,5:1 au moins ; grand texte (18 pt, ou 14 pt gras) 3:1 ; pas d'arrondi | « has a contrast ratio of at least 4.5:1 » | W3C | S21 | 2026 | page lue |
+| P24b | S | WCAG 1.4.11 | **Norme** : 3:1 pour les parties d'un graphique nécessaires à sa compréhension (chaque courbe, chaque part) | « contrast ratio of at least 3:1 against adjacent color(s) » | W3C | S20 | 2026 | page lue |
+| N7 | S | idem | Si des libellés et des valeurs visibles donnent la même information, l'exigence de 3:1 sur les parts ne s'applique pas | reformulation de `WebFetch`, citation non obtenue | W3C | S20 | 2026 | page lue |
+| P24c | S | WCAG 1.4.1 | **Norme** : la couleur n'est jamais le seul moyen de porter une information | « Color is not used as the only visual means of conveying information » | W3C | S21b | 2026 | page lue |
+
+### Téléphone, petit écran
+
+| n° | axe | étude | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P25 | S | Brehmer et al., téléphone | **Mesuré**, 96 personnes sur leur téléphone, 9 tâches de comparaison de tendances (nuages de points) : petits multiples plus rapides que l'animation, confiance un peu plus faible ; l'exactitude dépend de la tâche. Le « 7 tâches sur 9 » n'est pas dans le résumé | résumé lu, citation non obtenue | chercheurs | S22b | 2019 | page lue (résumé) ; « 7 sur 9 » : ne le dit pas |
+| P26 | S | intervalles dans le temps, téléphone | **Mesuré**, 87 personnes : disposition linéaire plus rapide que la circulaire ; peu d'écart d'erreurs | « participants completed tasks more quickly with linear layouts than with radial ones » | chercheurs | S23 | 2019 | page lue |
+| P27 | S | Blascheck et al., **montre** | **Mesuré** : comparaison de deux valeurs en moins de 300 ms (barres), 220 ms (anneau), 1 780 ms (barres circulaires), avec 7, 12 ou 24 valeurs | « bar and donut charts should be preferred on smartwatch displays when quick data comparisons are necessary » | chercheurs | S24 | 2018 | page lue |
+
+### Attente et écrans vides
+
+| n° | axe | source | ce que dit la page | citation | qui parle | URL | date | statut |
+|---|---|---|---|---|---|---|---|---|
+| P28 | S | NN/g | **Avis** : 0,1 s effet instantané ; 1 s le fil de pensée tient ; 10 s limite de l'attention. La barre en pourcentage n'est pas dans le corps de l'article | « 0.1 seconds gives the feeling of instantaneous response » | expert | S25 | 20/06/2010 | page lue ; pourcentage : ne le dit pas |
+| P29 | S | squelette contre indicateur tournant | Les chiffres Viget (2,82 / 2,41 / 2,29 s ; 59 % / 74 %) ne sont pas vérifiés (429). La page DEV ne les contient pas et cite une refonte LinkedIn de 2013 sans référence | — | — | S27, S28 | — | extrait seul |
+| P30 | S | NN/g, états vides | **Avis** : une zone totalement vide fait douter que le système marche ; un faux « aucun élément » pendant le chargement trompe ; l'état vide peut dire l'état, apprendre et mener à l'action | « Totally empty states cause confusion about how and whether the system is working. » | expert | S29 | 19/09/2021 | page lue |
+| P31 | S | Emplifi | **Avis d'éditeur** : page entièrement vide = un seul état vide, sauf sur un tableau de bord où chaque bloc a le sien | « The exception is the dashboard, where we want to show an empty state for each widget. » | éditeur | S31 | aucune date | page lue |
+
+## Ce qui a changé par rapport au premier tour
+
+**Confirmés sur la page :** P1, P4, P5, P6, P7, P10 (y compris l'exception « disproportion écrasante »), P13, P16, P19,
+P23, P24, P26, P27, P30, P31 ; P21 pour la lenteur seulement ; P28 pour les trois seuils.
+
+**Déformés (résumé → page) :**
+1. **Heer-Bostock (P2).** « Angle et aire mieux lus que dans l'étude d'origine » → faux : angle et aire sont des types
+   *ajoutés*, absents de l'expérience d'origine répliquée. Ce sont les deux jugements de **longueur** qui sont mieux lus
+   qu'à l'origine. « 50 affectations, pas forcément 50 personnes » → « N=50 subjects » par graphique.
+2. **L'adresse 10552630 (contre-argument du premier tour).** Présentée comme montrant que l'avantage de la position ne se
+   transpose pas aux grands ensembles → c'est en réalité l'article de Boger et Franconeri (4 valeurs, relations
+   manquées). L'étude qui met en doute le classement est McColeman et al.
+3. **McColeman (P17).** « Comparer deux séries coûte plus cher, surtout en bougeant les yeux » → ce n'est pas leur
+   mesure ; leur résultat principal, absent du premier tour : le classement des canaux ne tient pas pour reproduire des
+   valeurs, et le nombre de valeurs compte bien plus que la forme.
+4. **Cleveland-McGill (P1).** La copie lue est l'article de **1986** (127 sujets), pas celui de 1984 ; les ratios
+   « 1,4 à 2,5 » et « 1,96 » n'y sont pas.
+5. **Brehmer (P25).** « Plus rapide sur 7 tâches sur 9, précision maintenue sauf 2 » → le résumé lu dit : plus rapide,
+   confiance un peu plus faible, exactitude variable selon la tâche.
+6. **WCAG 3:1 (P24).** Plus étroit que « tout objet graphique » : seulement ce qui est nécessaire à la compréhension, et
+   des valeurs écrites en clair dispensent les parts d'un camembert.
+7. **Boger (P16).** Les adresses diffèrent : le site du labo refuse (503), la copie par.nsf.gov se lit.
+
+**Retombés à « extrait seul » :** camembert aussi bon que les barres (P8), angle non lu dans le camembert (P9), tableau
+meilleur pour la valeur précise (P11, P12), taux 8 % / 0,4 % primaire (P22), squelette de chargement (P29), cas ICAEW
+(P15), différences entre personnes (P3).
+
+## Ce qui revient le plus (axe S, points « page lue » seulement)
+
+| rang | thème | points | sources distinctes | ce que ça vaut |
 |---|---|---|---|---|
-| 1 | Encoder les quantités par position et longueur ; angle, aire, couleur en dernier | P1, P2, P4, P10 | 4 (Cleveland-McGill, Heer-Bostock, Franconeri, NN/g) | la plus solide du lot, langue en |
-| 2 | Limiter la charge : peu d'objets à comparer à la fois, guider la comparaison | P5, P6, P15, P16, P17 | 5 | solide sur le principe, aucun seuil d'indicateurs |
-| 3 | La forme dépend de la tâche (valeur précise = tableau ; relation = graphique) | P11, P12, P13 | 3 | correcte, effectifs non établis |
-| 4 | Couleur avec parcimonie et jamais seule | P21, P22, P23, P24 | 4 | norme + mesures de prévalence |
-| 5 | Dire ce qui se passe quand on attend ou qu'il n'y a rien | P28, P29, P30, P31 | 4 | surtout des règles d'expert |
-| 6 | Sur petit écran, formes linéaires et petits multiples | P25, P26, P27 | 3 | tâches éloignées d'un ERP |
+| 1 | Position et longueur avant angle et aire, pour lire un rapport entre valeurs | P1, P2, P4, P10 | 4 (2 mesures, 1 synthèse, 1 avis) | solide, mais borné à cette tâche (voir contre-argument) |
+| 2 | Peu de valeurs à comparer, et les placer ou les annoter pour guider la comparaison | N1, N4, N5, P5, P6, P16 | 4 (Cleveland, Boger, McColeman, Franconeri) | solide ; aucun seuil de nombre d'indicateurs |
+| 3 | Couleur avec parcimonie, jamais seule, jamais pour coder une grandeur | N6, P21, P22b, P23, P24c | 5 | norme + avis + un résumé d'étude |
+| 4 | Dire ce qui se passe quand on attend ou que c'est vide | P28, P30, P31 | 3 | avis seulement, aucune mesure lue |
+| 5 | Petit écran : formes linéaires et petits multiples | P25, P26, P27 | 3 | mesuré, mais tâches éloignées d'un ERP |
+| 6 | Graphique plus rapide mais moins souple que le tableau | P13, N8, P19 | 2 | étudiants seulement ; la littérature de gestion n'a pas été lue |
 
-Anecdotes ou vides : nombre d'indicateurs (P14), comparaison période/objectif (P18), mini-graphiques (P19, P20).
+Aucune voix d'utilisateur dans cette lane. Langue : anglais seul.
 
-Langues : anglais seul. Aucune recherche en français ou en arabe pour cette lane.
+## À garder / à éviter
 
-## À garder / à éviter (par forme, faute de produit étudié dans cette lane)
+Aucun produit de gestion étudié dans cette lane : le tableau porte sur des formes.
 
-| forme | à garder | à éviter | problème résolu |
-|---|---|---|---|
-| Barres | barres triées et étiquetées pour comparer (P1, P4) | barres circulaires (P27) | comparer des montants sans erreur |
-| Camembert / anneau | une part dans un tout, 2 à 3 parts, une dominante (P8, P10) | beaucoup de parts, jauges (P10) | voir d'un coup d'oeil une proportion |
-| Tableau | lire un montant exact (P11) | tableau seul quand on cherche une tendance (P11, P12) | vérifier ses chiffres |
-| Couleur d'alerte | rare, liée à la tâche, doublée d'un mot ou d'une forme (P21, P24) | rouge/vert seuls, décor coloré (P21, P22) | repérer ce qui va mal |
+| forme | à garder | à éviter | problème résolu | appui |
+|---|---|---|---|---|
+| Barres | base commune, valeurs à comparer côte à côte, libellés sur le graphique | barres circulaires ; barres à comparer placées loin l'une de l'autre | comparer des montants sans erreur | P1, N1, N4, P6, P27 |
+| Camembert / anneau | tout au plus une disproportion écrasante (avis NN/g) | beaucoup de parts, jauges, radars | voir une proportion | P10 |
+| Tableau | à côté ou à un geste du graphique, car il reste plus souple | — | vérifier ses chiffres et poser une autre question | P13 |
+| Couleur | rare, doublée d'un mot ou d'une icône | couleur pour une grandeur, décor coloré | repérer ce qui demande une action | N6, P21, P24c |
+| Petit graphique | au moins 80 px de haut sur une échelle 0-100, repères espacés d'au moins 8 px | 40 px avec repères serrés | lire juste sur une carte ou un téléphone (transposition au téléphone non testée) | N2 |
+| Bloc sans données | son propre état vide, distinct du chargement | « aucun élément » pendant le chargement | savoir si c'est vide ou en panne | P30, P31 |
 
 ## Contre-argument
 
-- Le camembert n'est pas toujours inférieur : aussi bon ou meilleur que les barres empilées pour une part (P8), et
-  l'angle ne serait pas l'indice lu (P9).
-- La hiérarchie position > longueur > angle vaut pour lire un rapport entre deux valeurs ; une étude signalée par R6
-  suggère que l'avantage de la position ne se transpose pas forcément aux comparaisons de grands ensembles (page :
-  https://par.nsf.gov/servlets/purl/10552630, résumé seul). Les différences entre personnes sont fortes (P3).
-- La mauvaise couleur ralentit mais ne rend pas forcément la décision fausse (P21).
-- Le squelette de chargement, très répandu, n'a pas de preuve nette d'avantage (P29). Un autre essai (ECCE 2018, cité
-  par le résumé de R16, page non identifiée) donnerait au contraire le squelette perçu plus rapide : résultats mêlés.
+Contre le thème dominant « choisir la forme d'après le classement position > longueur > angle > aire » :
 
-## 12 conséquences possibles pour un module Reporting de petite entreprise
+- McColeman et al. (mesuré, page lue) : pour reproduire de mémoire ce qu'on vient de voir, le classement ne tient pas ;
+  le nombre de valeurs affichées et la valeur elle-même pèsent beaucoup plus que le canal. Pour un écran du matin,
+  **réduire le nombre de valeurs** aurait donc plus d'effet que changer de type de graphique. Limite : 59 étudiants,
+  exposition de 0,75 s.
+- Heer-Bostock (page lue) : l'angle n'est pas moins bien lu que la longueur dans leurs données.
+- Braithwaite-Goldstone (page lue) : le graphique va plus vite que le tableau mais enferme davantage dans la première
+  lecture ; le graphique n'est pas un gain net.
 
-Ce sont des pistes à vérifier sur les pages, pas des exigences établies.
+## Sources refusées
 
-1. Comparer des montants (commerciales, mois, sources) avec des barres à base commune, pas avec angle, aire ou dégradé (P1, P2, P4).
-2. Pas de jauge ; anneau réservé à une part dans un tout avec 2 ou 3 parts (P8, P9, P10).
-3. Montant exact à côté de tout graphique, ou tableau accessible en un geste (P11, P13).
-4. Écran du matin court : quelques chiffres groupés ; le « 3 à 5 » reste un choix de conception, pas un fait mesuré (P14, P16).
-5. Afficher l'écart déjà calculé (« +12 % contre le mois dernier ») au lieu de faire comparer deux séries de tête ; son effet n'est pas mesuré (P5, P17, P18).
-6. Étiquettes directement sur les barres et courbes plutôt qu'une légende séparée (P6).
-7. Couleur vive réservée à ce qui demande une action ; le reste en neutre (P21).
-8. Toute alerte porte un mot ou une icône en plus de la couleur (P22, P23, P24).
-9. Contrôle de contraste des écrans : texte 4,5:1, barres et icônes utiles 3:1, en clair comme en sombre (P24).
-10. Sur téléphone : listes de barres horizontales et petits multiples, pas d'animation ni de disposition circulaire (P25, P26, P27 ; transposition non prouvée).
-11. Chargement : réponse visible sous 1 s, pourcentage ou étape pour un export de plus de 10 s ; ne pas compter sur le squelette seul (P28, P29).
-12. Chaque bloc a son état vide, distinct du chargement et de l'erreur, qui dit pourquoi c'est vide et quoi faire ; les mini-graphiques restent un complément du chiffre (P19, P20, P30, P31).
+- 403 : tableau.com (S6), journals.sagepub.com (S7), pubsonline.informs.org (S9), cacm.acm.org et cacmb4.acm.org (S10,
+  S17), data.europa.eu (S13), sap.com (S30), classes.engineering.wustl.edu (X1), diglib.eg.org (X2),
+  research.tilburguniversity.edu (X5).
+- 503 : visualcognition.psych.northwestern.edu (S14). 429 : viget.com (S27).
+- Mur ou page anti-robot : osuva.uwasa.fi (S11), pubmed.ncbi.nlm.nih.gov (S18), bohrium.com (X4).
+- Aucun contournement. Quand la même recherche existe chez un autre hébergeur légitime (page de l'éditeur, fiche
+  Crossref), elle a été lue là et c'est noté.
+- Hôte hors des domaines autorisés de la session : web3.arxiv.org (la fiche arxiv.org, elle, s'est lue).
 
-## Non couvert / refusé
+## Textes adressés aux agents
 
-- Refusé : `www.nngroup.com` (seul essai de lecture). Aucune autre page tentée.
-- Aucune page lue : tous les effectifs et résultats chiffrés restent à vérifier sur les pages.
-- Non établi : effectifs et précisions de Cleveland-McGill, Heer-Bostock, Spence-Lewandowsky, Skau-Kosara, Bera.
-- Vides : nombre d'indicateurs suivis, effet d'une comparaison période/objectif, précision de lecture des sparklines,
-  couleurs d'alerte rouge/vert mesurées sur la décision, barres sur téléphone, daltonisme au Maroc, méta-analyse
-  tableau contre graphique.
-- Ouvrages de référence (Few, Tufte, Munzner) : non cherchés, aucune citation précise possible.
-- Pages à lire en priorité : S13, S1, S17, S8, S26, S20.
+Aucun vu sur les pages lues. La réponse de `WebFetch` et les résultats de recherche ajoutent parfois des consignes de
+présentation (citer les sources, coller le texte) : ce sont des messages de l'outil, pas des textes de page.
+
+## Non établi
+
+| manque | action qui trancherait |
+|---|---|
+| Nombre d'indicateurs à ne pas dépasser sur un écran | aucune étude trouvée : essai avec le fondateur et la commerciale (temps et erreurs sur 4, 8, 12 chiffres) |
+| Effet d'un écart à la période précédente ou à l'objectif | même essai, avec et sans l'écart écrit |
+| « Tableau pour la valeur exacte, graphique pour la tendance » | lire Vessey 1991 par un accès humain, ou une méta-analyse ouverte |
+| Camembert contre barres (Spence-Lewandowsky, Skau-Kosara) | lire les deux articles par un accès humain |
+| Barres et listes sur téléphone pour des montants | aucune étude lue : essai sur le téléphone réel |
+| Lecture d'une tendance dans une mini-courbe | aucune étude directe |
+| Squelette de chargement contre indicateur | lire l'essai Viget et une étude universitaire |
+| Daltonisme au Maroc | non cherché au-delà de S19 ; la règle « jamais la couleur seule » n'en dépend pas |
+| Arabe et français | aucune recherche dans ces langues pour cette lane |
+| Ouvrages Few, Tufte, Munzner | non cherchés |
