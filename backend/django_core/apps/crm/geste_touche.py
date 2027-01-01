@@ -7,6 +7,7 @@ Les phrases de refus que d'autres lisent restent définies dans
 lisent par un import LOCAL, jamais au chargement (``cadence_views`` importe ce
 module).
 """
+import datetime
 import logging
 from typing import NamedTuple
 
@@ -714,12 +715,16 @@ def controler_echeance(data, libelle='Reporter au'):
     return quand, champ, None
 
 
-def refuser_report_hors_horaires(etape, quand, champ, data,
-                                 libelle='Reporter au'):
+#: L'heure que l'écran envoie quand la case « Heure » reste vide.
+HEURE_PAR_DEFAUT = '09:00'
+
+
+def horaire_du_report(etape, quand, champ, data, libelle='Reporter au'):
     """Un report choisi à la main sur un jour fermé (férié, week-end non
     travaillé, fermeture de la société) ou à une heure fermée pour le canal de
-    l'étape : refusé, jamais déplacé en silence. Sans heure donnée, seul le
-    jour est jugé. Le calendrier et les horaires sont des réglages de la
+    l'étape : refusé, jamais déplacé en silence. Rend l'instant retenu : sans
+    heure donnée (ou ``HEURE_PAR_DEFAUT`` avant l'ouverture), la première heure
+    ouverte du jour, que la réponse montre. Le calendrier et les horaires sont des réglages de la
     société, pas une faute du corps : ``ConflitEtat`` (409, ENF11), sous le
     champ fautif. Les recalages du moteur ne passent pas par ici."""
     from . import cadence_absence, horaires
@@ -735,11 +740,14 @@ def refuser_report_hors_horaires(etape, quand, champ, data,
             'travaillé (férié, week-end ou fermeture) — choisissez un autre '
             'jour.')}})
     if champ == 'rappel_le':
-        if not (data.get('rappel_heure') or '').strip():
-            return
+        heure = (data.get('rappel_heure') or '').strip()
+        if not heure or (heure == HEURE_PAR_DEFAUT
+                         and local.time() < fenetre[0]):
+            return max(quand, datetime.datetime.combine(
+                jour, fenetre[0], tzinfo=local.tzinfo))
         champ = 'rappel_heure'
     if horaires.est_dans_fenetre(quand, company, canal=etape.canal):
-        return
+        return quand
     debut, fin, pause = fenetre
     heures = f'de {debut:%H:%M} à {fin:%H:%M}'
     if pause:

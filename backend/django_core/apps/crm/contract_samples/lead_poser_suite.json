@@ -31,7 +31,7 @@
   "notes": {
     "exemple": "Un extrait : la réponse est l'étape posée, au complet (`relance_etape_v2`).",
     "type": "Obligatoire. `appel` = « Appeler le client » (« Écrire au client » sur WhatsApp quand il ne veut que WhatsApp) ; `devis` = « Préparer et envoyer le devis » ; `decider_suite` = « Décider la suite ».",
-    "rappel_le": "Obligatoire, AAAA-MM-JJ, aujourd'hui ou plus tard, un jour travaillé. `rappel_heure` (HH:MM) facultative : sans elle, le premier créneau du jour.",
+    "rappel_le": "Obligatoire, AAAA-MM-JJ, aujourd'hui ou plus tard, un jour travaillé. `rappel_heure` (HH:MM) facultative : sans elle, le premier créneau du jour ; `09:00` avant l'ouverture (la valeur que l'écran envoie pour une case vide) vaut « sans heure ». La date retenue est `due_at`.",
     "note": "Facultative, 500 signes au plus ; gardée sur l'étape. Sans note : « Suite posée par <prénom>. ».",
     "refus": "400 `{erreurs: {champ: phrase}}` : `type`, `rappel_le` ou `note` mal écrits. 409 `{erreurs: {rappel_le | rappel_heure: phrase}}` : date ou heure passée, jour ou heure fermés. 409 `{detail}` : fiche perdue, archivée, signée, « ne plus contacter », d'exemple, au Froid (→ « Reprendre », route `recontact`, canal `reprise`) ou qui a déjà une étape ouverte (→ `reporter`). 404 hors portée, 403 pour un rôle qui n'écrit pas.",
     "effets": "UNE étape ; une ligne SYSTÈME à l'historique ; rien n'est envoyé, l'étape du tunnel ne bouge pas, le premier contact n'est pas posé, et la date n'est pas notée comme promise au client."
