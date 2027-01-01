@@ -941,6 +941,8 @@ class LecteurParcage:
         self._pieces = {}
         self._infos = {}
         self._historique = {}
+        self._releves = {}
+        self._suivis = {}
 
     def historique(self, lead):
         """``cadence_filet._client_a_deja_repondu``, en lot. Un lead non
@@ -992,6 +994,41 @@ class LecteurParcage:
         if ligne[1] is None:
             ligne[1] = infos_devis_manquantes(lead, self.pieces(lead)[0])
         return ligne[0], ligne[1]
+
+    def releve_eau(self, lead):
+        """``cadence_filet.releves_eau_avant_devis``, en lot : le relevé du
+        point d'eau passe-t-il avant le devis de ce lead agricole ?"""
+        from .cadence_filet import releve_eau_possible, releves_eau_avant_devis
+
+        if not releve_eau_possible(lead):
+            return False
+        if lead.pk is None:
+            return True
+        if lead.pk not in self._releves:
+            leads = {t.lead_id: t.lead for t in (self.touches or ())
+                     if t.company_id == lead.company_id}
+            leads[lead.pk] = lead
+            dus = releves_eau_avant_devis(list(leads.values()), lead.company_id)
+            self._releves.update({i: i in dus for i in leads})
+        return self._releves[lead.pk]
+
+    def suivi_reprend(self, lead):
+        """Le filet reprendrait-il le suivi d'un devis envoyé
+        (``cadence_filet._reprendre_suivi_de_proposition``) ? Lecture seule."""
+        from apps.ventes.selectors import dernier_devis_relancable_du_lead
+
+        from .cadence_filet import _dernier_barreau_consomme
+
+        if lead.pk is None:
+            return False
+        if lead.pk not in self._suivis:
+            devis = dernier_devis_relancable_du_lead(lead)
+            consomme = _dernier_barreau_consomme(lead, 'apres_devis', devis)
+            self._suivis[lead.pk] = (
+                devis is not None if consomme is None
+                else not est_derniere_touche(consomme, ordres_de_la_cadence(
+                    lead.company_id, 'apres_devis')))
+        return self._suivis[lead.pk]
 
     def cycles(self, lead):
         """``cycles_standby(lead)``, en lot."""
@@ -1146,6 +1183,24 @@ def _pieces_avant_devis(etape, codes, lecteur):
     return [_PIECES_A_LA_PLACE_DU_DEVIS.get(code, code) for code in codes]
 
 
+def _releve_eau_avant_devis(etape, codes, lecteur):
+    """AGR530 — la promesse dit ce que le moteur fera
+    (``cadence_filet._poser_releve_point_eau``) : le devis d'un pompage au point
+    d'eau inconnu cède la place à « Planifier la visite technique convenue ».
+    Quand le devis n'était promis que « sauf suivi », la branche est tranchée
+    ici : le suivi qui reprend, ou la visite."""
+    lead = getattr(etape, 'lead', None)
+    if (lead is None or not set(codes) & set(_CODES_DEVIS_DEMAIN)
+            or not lecteur.releve_eau(lead)):
+        return codes
+    remplace = {ETAPE_DEVIS_DEMAIN: ETAPE_PLANIFIER_VISITE}
+    if ETAPE_DEVIS_DEMAIN_SAUF_SUIVI in codes:
+        remplace[ETAPE_DEVIS_DEMAIN_SAUF_SUIVI] = (
+            TOUCHE_SUIVANTE if lecteur.suivi_reprend(lead)
+            else ETAPE_PLANIFIER_VISITE)
+    return [remplace.get(code, code) for code in codes]
+
+
 #: 15/12/2026 — ce que devient la promesse du devis quand l'appel d'information
 #: passe avant.
 _INFOS_A_LA_PLACE_DU_DEVIS = {
@@ -1157,19 +1212,16 @@ _INFOS_A_LA_PLACE_DU_DEVIS = {
 def _infos_avant_devis(etape, cle, codes, lecteur):
     """Fondateur, 15/12/2026 — la promesse dit ce que le moteur fera
     (``cadence_filet.infos_devis_dues``) : fiche incomplète, le devis promis
-    devient l'appel d'information. Un pompage au point d'eau inconnu garde sa
-    visite (AGR530)."""
+    devient l'appel d'information. Un pompage au point d'eau inconnu a déjà
+    échangé son devis contre la visite (``_releve_eau_avant_devis``)."""
     from .cadence_config import cle_de
     from .cadence_filet import infos_devis_dues
-    from .devis_auto import releve_eau_manquant
 
     lead = getattr(etape, 'lead', None)
     if lead is None or not _INFOS_A_LA_PLACE_DU_DEVIS.keys() & set(codes):
         return codes
     issue = 'non_joint' if cle == 'non_joint' else ''
     if not infos_devis_dues(cle_de(etape), issue, *lecteur.infos(lead)):
-        return codes
-    if releve_eau_manquant(lead) and not getattr(lead, 'visite_effectuee', False):
         return codes
     return [_INFOS_A_LA_PLACE_DU_DEVIS.get(code, code) for code in codes]
 
@@ -1249,8 +1301,9 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
             codes = [ETAPE_APPEL_AVANT_FROID]
         promesses[cle] = _infos_avant_devis(
             etape, cle, _decider_si_jamais_repondu(
-                etape, cle, _pieces_avant_devis(etape, codes, lecteur), lecteur),
-            lecteur)
+                etape, cle, _releve_eau_avant_devis(
+                    etape, _pieces_avant_devis(etape, codes, lecteur), lecteur),
+                lecteur), lecteur)
     return promesses
 
 

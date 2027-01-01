@@ -176,16 +176,18 @@ def _phase_du_moteur(lead):
     return phase_client_pour_dimensionnement(lead)
 
 
-def releve_eau_manquant(lead) -> bool:
+def releve_eau_manquant(lead, *, point_eau_valide=None) -> bool:
     """AGR530 (D-AGR-4 côté cadence) — lead AGRICOLE dont le niveau d'eau
     OU le débit du forage est inconnu (:func:`visite_point_eau_avant_devis`) :
-    la suite est le relevé du point d'eau. Faux pour tout autre segment."""
+    la suite est le relevé du point d'eau. Faux pour tout autre segment.
+    ``point_eau_valide`` : déjà lu en lot par l'appelant."""
     if (getattr(lead, 'type_installation', None) or '') != _MODE_AGRICOLE:
         return False
     # AGQ9 (D-AGQ-5) — la HMT est une DÉCLARATION, pas une mesure : son
     # absence ne demande pas un relevé. Le relevé suit la règle D-AGR-4
     # (niveau d'eau ou débit du forage inconnu), une seule définition.
-    bloc = visite_point_eau_avant_devis(lead)
+    bloc = visite_point_eau_avant_devis(
+        lead, point_eau_valide=point_eau_valide)
     return bool(bloc and bloc['requise'])
 
 
