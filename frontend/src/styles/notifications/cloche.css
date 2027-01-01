@@ -61,7 +61,7 @@
 .nb-vue {
   flex: 1; min-height: 40px; padding: 0 8px; border: none; border-radius: 9px;
   background: none; color: var(--muted-foreground); cursor: pointer;
-  font-size: 0.85rem; font-weight: 600;
+  font-size: 0.875rem; font-weight: 600;
 }
 .nb-vue[aria-selected='true'] { background: var(--foreground); color: var(--background); }
 .nb-section { padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: var(--muted-foreground); }
@@ -72,7 +72,7 @@
   .nb-vue, .nb-echeances > summary, .nb-group .nb-item { min-height: 44px; }
 }
 .nb-header { padding: 14px 14px 8px; font-size: 1.1rem; font-weight: 700; }
-.nb-header .nb-link-btn { font-size: 0.85rem; min-height: 36px; }
+.nb-header .nb-link-btn { font-size: 0.875rem; min-height: 36px; }
 @media (max-width: 768px), (pointer: coarse) { .nb-header .nb-link-btn { min-width: 44px; min-height: 44px; } }
 
 /* NT-20 — gestes d'une ligne « À faire ». */
@@ -81,13 +81,13 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--card); color: var(--card-foreground); cursor: pointer;
-  font-size: 0.85rem; font-weight: 600;
+  font-size: 0.875rem; font-weight: 600;
 }
 .nb-geste[aria-expanded='true'] { background: var(--foreground); color: var(--background); }
 .nb-geste-principal { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
 .nb-reports {
   flex-basis: 100%; margin: 0; padding: 4px; border-radius: 10px;
-  background: var(--muted); font-size: 0.85rem;
+  background: var(--muted); font-size: 0.875rem;
 }
 .nb-reports button {
   display: flex; justify-content: space-between; gap: 12px; align-items: center;
@@ -109,7 +109,7 @@
 /* NT-21 — décider et répondre sur place. */
 .nb-approbation { padding: 8px 14px 10px; border-top: 1px solid var(--border); }
 .nb-approbation .nb-gestes { padding-left: 0; }
-.nb-saisie { flex-basis: 100%; display: grid; gap: 6px; margin-top: 6px; font-size: 0.85rem; }
+.nb-saisie { flex-basis: 100%; display: grid; gap: 6px; margin-top: 6px; font-size: 0.875rem; }
 .nb-saisie textarea {
   width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px;
   background: var(--card); color: inherit; font: inherit; font-size: 1rem; resize: vertical;
@@ -120,4 +120,59 @@
 
 /* NT-23 — à jour, ou en panne. */
 .nb-etat { display: grid; justify-items: center; gap: 8px; padding: 24px 16px; color: var(--muted-foreground); }
-.nb-etat strong { color: var(--foreground); font-size: 0.95rem; }
+.nb-etat strong { color: var(--foreground); font-size: 0.875rem; }
+
+/* NT-34 — la page « Toutes les notifications ». */
+.nl-carte {
+  max-width: 820px; padding-bottom: 6px;
+  background: var(--card); color: var(--card-foreground);
+  border: 1px solid var(--border); border-radius: 16px;
+}
+.nl-filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px; }
+.nl-filtres .nb-vues { margin: 0; }
+.nl-filtres .nb-vue { padding: 0 12px; white-space: nowrap; }
+.nl-recherche { flex: 1 1 180px; width: auto; min-height: 44px; }
+.nl-suite { margin: 8px 14px; min-height: 44px; }
+.nl-clavier { margin: 0; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 0.8rem; color: var(--muted-foreground); }
+.nb-tout-voir {
+  display: block; width: 100%; min-height: 44px; border: none; border-top: 1px solid var(--border);
+  background: none; color: var(--info); cursor: pointer; font-size: 0.875rem; font-weight: 600;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .nl-clavier { display: none; }
+  .nl-filtres .nb-vues { width: 100%; }
+  .nl-filtres .nb-vue { padding: 0 4px; white-space: normal; }
+}
+
+/* NT-38 — une seule marque du non-lu (le point), le rouge aux seules alertes,
+   trois tailles de texte (0,8 · 0,875 · 1,1 rem) ; NT-37 — les deux thèmes. */
+.nb-dot { width: 8px; height: 8px; background: var(--info); }
+.nb-badge { background: var(--info); color: var(--background); font-size: 0.8rem; min-width: 18px; height: 18px; }
+.nb-fermer { display: none; }
+@media (max-width: 768px) { .nb-fermer { display: inline-flex; align-items: center; justify-content: center; } }
+.nb-ligne-objet { font-weight: 600; }
+.nb-ligne-critique .nb-ligne-objet { color: var(--destructive); }
+.nb-link-btn { color: var(--info); }
+.nb-panel :is(.nb-link-btn, .nb-empty, .nb-item, .nb-annonce-entete),
+.nl-carte :is(.nb-empty, .nb-item), .nb-push-title, .nb-push-btn { font-size: 0.875rem; }
+.nb-item-date, .nb-group-title, .nb-annonce-corps, .nb-annonce-titre, .nb-push-text, .nb-tab-count { font-size: 0.8rem; }
+.nb-item, .nb-push-title { color: inherit; }
+.nb-empty, .nb-item-date, .nb-group-title svg, .nb-annonce-corps, .nb-annonce-titre, .nb-push-text, .nb-push-close { color: var(--muted-foreground); }
+.nb-overdue { color: inherit; }
+.nb-annonce { border-color: var(--border); }
+.nb-annonce-non-lue { border-left: none; }
+.nb-tab-count { background: none; color: var(--info); }
+.nb-push-prompt { background: var(--muted); border-color: var(--border); }
+.nb-push-btn { background: var(--foreground); color: var(--background); }
+@media (hover: hover) {
+  .nb-item:hover, .nb-link-btn:hover, .nb-push-close:hover { background: var(--muted); }
+  .nb-push-btn:hover { background: var(--foreground); }
+}
+
+/* NT-35 — les arrivées flottent : hauteur nulle, aucune ligne ne bouge. */
+.nb-arrivees { position: sticky; top: 8px; z-index: 2; height: 0; display: flex; justify-content: center; }
+.nb-arrivees button {
+  height: 44px; padding: 0 18px; border: none; border-radius: 999px; cursor: pointer;
+  background: var(--foreground); color: var(--background); font-size: 0.875rem; font-weight: 600;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.25);
+}
