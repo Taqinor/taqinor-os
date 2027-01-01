@@ -340,6 +340,34 @@ class KpiApiTests(AssertQueryBudgetMixin, TestCase):
                     'nb_nuit_rappeles_avant_930', 'nb_nuit'):
             self.assertIn(cle, resp.data)
 
+    def test_chacun_voit_le_chiffre_de_sa_portee(self):
+        """L5F-076 (Reda, 27/12/2026) — deux commerciaux : chacun ne compte que
+        ses leads (« vos leads ») ; le Directeur compte toute l'équipe."""
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import SCOPE_SELF
+        vendeur = Role.objects.create(
+            company=self.company, nom='mry19-vendeur',
+            permissions=['crm_voir', SCOPE_SELF])
+        directeur = Role.objects.create(
+            company=self.company, nom='mry19-directeur',
+            permissions=['crm_voir', 'roles_gerer'])
+        lus = {}
+        for nom, role, nombre in (('a', vendeur, 1), ('b', vendeur, 2),
+                                  ('chef', directeur, 0)):
+            compte = User.objects.create_user(
+                username=f'mry19-portee-{nom}', password='x',
+                company=self.company, role=role)
+            for i in range(nombre):
+                Lead.objects.create(company=self.company, nom=f'{nom}{i}',
+                                    stage=stages.NEW, owner=compte)
+            lus[nom] = compte
+        for nom, attendu in (('a', (1, 'vos_leads')), ('b', (2, 'vos_leads')),
+                             ('chef', (3, 'equipe'))):
+            api = APIClient()
+            api.force_authenticate(lus[nom])
+            lu = api.get(KPI_URL).data
+            self.assertEqual((lu['nb_leads'], lu['portee']), attendu, nom)
+
     def test_parametre_jours_invalide_retombe_sur_le_defaut(self):
         resp = self.api.get(KPI_URL, {'jours': 'beaucoup'})
         self.assertEqual(resp.status_code, 200)
@@ -568,6 +596,23 @@ class RetirerPremierContactAnnuleTests(TestCase):
         self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
         self.assertIsNone(lead.first_contacted_at)
 
+    def test_annulation_dite_avec_le_mot_etape_reconnue(self):
+        """L5S-273 — « Annulation par … : étape « X » » défait la ligne de
+        clôture comme « : touche « X » »."""
+        lead, premiere, seconde, lignes = self._deux_jointes()
+        traite_premiere = premiere.traite_le
+        self._annuler_par_la_route(premiere)
+        self._annuler_par_la_route(seconde)
+        notes = LeadActivity.objects.filter(
+            lead=lead, body__startswith='Annulation par ')
+        self.assertEqual(notes.count(), 2)
+        for note in notes:
+            corps = note.body.replace(' : touche « ', ' : étape « ', 1)
+            self.assertNotEqual(corps, note.body)
+            LeadActivity.objects.filter(pk=note.pk).update(body=corps)
+        self.assertTrue(self._retirer(lead, traite_premiere, lignes[0]))
+        self.assertIsNone(lead.first_contacted_at)
+
     def test_hors_de_la_fenetre_il_reste(self):
         lead = self._ancien()
         traite_le, cloture_pk = self._annuler(self._joint(lead))
@@ -595,3 +640,36 @@ class RetirerPremierContactAnnuleTests(TestCase):
         version = Lead.objects.get(pk=lead.pk).lock_version
         self.assertFalse(self._retirer(lead, traite_le, cloture_pk))
         self.assertEqual(Lead.objects.get(pk=lead.pk).lock_version, version)
+
+
+class UneSeulePoseTests(TestCase):
+    """L5F-070 — une seule fonction pose ``first_contacted_at``."""
+
+    def test_aucune_autre_ecriture_dans_le_crm(self):
+        import ast
+        from pathlib import Path
+
+        racine = Path(__file__).resolve().parent
+        ecrivains = set()
+        for chemin in racine.rglob('*.py'):
+            if chemin.name.startswith('test') or 'migrations' in chemin.parts:
+                continue
+            for fonction in ast.walk(ast.parse(
+                    chemin.read_text(encoding='utf-8'))):
+                if not isinstance(fonction, ast.FunctionDef):
+                    continue
+                for n in ast.walk(fonction):
+                    cibles = n.targets if isinstance(n, ast.Assign) else []
+                    if any(isinstance(c, ast.Attribute)
+                           and c.attr == 'first_contacted_at' for c in cibles):
+                        ecrivains.add((chemin.stem, fonction.name))
+                    if (isinstance(n, ast.Call)
+                            and isinstance(n.func, ast.Attribute)
+                            and n.func.attr in ('update', 'create')
+                            and any(k.arg == 'first_contacted_at'
+                                    for k in n.keywords)):
+                        ecrivains.add((chemin.stem, fonction.name))
+        self.assertEqual(ecrivains, {
+            ('leads_premier_contact', 'marquer_premier_contact'),
+            # Annulation d'une étape (L5F-292) : elle efface, ne pose pas.
+            ('leads_premier_contact', 'retirer_premier_contact_annule')})

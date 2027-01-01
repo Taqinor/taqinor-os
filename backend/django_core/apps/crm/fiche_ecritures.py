@@ -177,7 +177,7 @@ def appliquer_champ_automatique(lead, champ, valeur, user=None):
     creer_activite(
         company=lead.company, lead=lead, user=user,
         kind=LeadActivity.Kind.MODIFICATION, field=champ,
-        field_label=_activity.TRACKED_FIELDS.get(champ, champ),
+        field_label=_activity.libelle_du_champ(champ, lead) or champ,
         old_value=_activity._display(lead, champ, ancien),
         new_value=_activity._display(lead, champ, propre))
     if champ == 'relance_date':
@@ -474,6 +474,32 @@ def lire_heure_du_rappel(data, validated_data, parse_rappel):
     return brut_heure, quand_rappel
 
 
+#: L5F-067 — les champs d'un geste commercial, écrits par ``enregistrer_geste``.
+GESTES = ('stage', 'owner', 'priorite', 'canal', 'tags', 'perdu',
+          'motif_perte', 'relance_date')
+
+
+def enregistrer_geste(lead, user, champs, *, ecrire=None):
+    """L5F-067 — LA porte d'écriture d'un geste humain sur un lead (étape,
+    responsable, priorité, canal, étiquettes, perdu et son motif, relance),
+    que la fiche, l'action en masse ou l'assistant le demande.
+
+    Signe l'écriture comme la fiche : auteur, date de modification, ``champs``
+    marqués « saisis à la main » (AMET23). Puis enregistre les seules colonnes
+    touchées, ou laisse ``ecrire`` le faire (le PATCH a son sérialiseur)."""
+    from apps.records.provenance import marquer_saisie_humaine
+
+    champs = list(champs)
+    lead.updated_by = user
+    if champs:
+        marquer_saisie_humaine(lead, champs)
+    if ecrire is not None:
+        ecrire()
+        return
+    lead.save(update_fields=[
+        *champs, 'updated_by', 'saisies_humaines', 'date_modification'])
+
+
 def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
     """Ajuste les valeurs validées et rend les colonnes à écrire."""
     vd = serializer.validated_data
@@ -495,6 +521,9 @@ def preparer_champs_ecrits(serializer, old, user, colonnes_derivees):
                 and normalize_phone(vd['telephone'])
                 != normalize_phone(old.telephone)):
             vd['whatsapp'] = vd['telephone']
+    # L5F-071 — rouvrir un lead perdu retire son motif, comme l'action en masse.
+    if old.perdu and vd.get('perdu') is False and old.motif_perte:
+        vd.setdefault('motif_perte', None)
     ecrits = set(vd.keys()) | serializer.colonnes_du_marqueur(vd)
     if user.company_id:
         ecrits.add('company')  # forcée côté serveur (TenantMixin)
@@ -678,6 +707,28 @@ def journaliser_interaction(lead, user, kind, body, outcome, quand):
                     'interaction annulée', lead.pk, exc_info=True)
                 raise ReportToucheEchoue() from exc
     return act
+
+
+def refuser_perdu_dans_interaction(data):
+    """L5F-068 — « Perdu » n'est pas une étape : il a son geste sur la fiche
+    (motif obligatoire, arrêt des relances). 400 sous le champ envoyé."""
+    etape = data.get('stage')
+    champ = ('perdu' if data.get('perdu') else 'stage'
+             if isinstance(etape, str) and etape.strip().lower() == 'perdu'
+             else None)
+    if champ:
+        raise DRFValidationError({champ: [
+            "« Perdu » ne s'enregistre pas avec un échange : utilisez le geste "
+            '« Perdu » de la fiche.']})
+
+
+def refuser_relance_si_suivi_actif(lead):
+    """L5F-068 — même règle que l'action en masse (CAD49) : avec une relance à
+    faire, la date vient du plan. 400 sous ``relance_date``, vers « Reporter »."""
+    from .leads_socle import MOTIF_BULK_CADENCE_ACTIVE, leads_avec_cadence_active
+    if leads_avec_cadence_active(lead.company, [lead.pk]):
+        raise DRFValidationError({'relance_date': [
+            MOTIF_BULK_CADENCE_ACTIVE[0].upper() + MOTIF_BULK_CADENCE_ACTIVE[1:] + '.']})
 
 
 def lead_valider_perdu(serializer, attrs):

@@ -32,9 +32,13 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-#: Les issues qui valent « on a eu le client au bout du fil ». Reprises à
-#: l'identique de ``mesure_cadence.ISSUES_JOINT``.
-ISSUES_JOINT = ('joint', 'interesse')
+def _issues_joint():
+    """L5F-267 — « on a eu le client au bout du fil » : la SEULE définition est
+    ``cadence_plan.ISSUES_CLIENT_JOINT`` (joint, intéressé, visite acceptée),
+    celle du cockpit et du contrôle du suivi. Lue ici, jamais recopiée."""
+    from .cadence_plan import ISSUES_CLIENT_JOINT
+    return ISSUES_CLIENT_JOINT
+
 
 #: Marqueur « ce lead ne porte PAS l'annotation » — distinct d'une annotation
 #: présente qui vaut ``None`` (le fait existe, il est simplement vide).
@@ -128,41 +132,55 @@ def _q_contact():
 
 
 def _activites_le(lead):
-    """L5F-300 — ``(dernière ligne du journal, dernier contact)`` : le dernier
-    contact est un appel, un WhatsApp ou un e-mail ; la ligne de création, une
-    note ou une modification n'en sont pas un. Les deux annotations quand
-    elles sont là, sinon UNE requête pour les deux."""
-    derniere = _annotation(lead, 'sig_derniere_activite')
-    contact = _annotation(lead, 'sig_dernier_contact')
-    if derniere is not _ABSENT and contact is not _ABSENT:
-        return derniere, contact
+    """L5F-300 — ``(dernière ligne du journal, dernier contact, dernier appel
+    joint)`` : le dernier contact est un appel, un WhatsApp ou un e-mail ; la
+    ligne de création, une note ou une modification n'en sont pas un. Les
+    trois annotations quand elles sont là, sinon UNE requête pour les trois."""
+    annotes = tuple(_annotation(lead, nom) for nom in (
+        'sig_derniere_activite', 'sig_dernier_contact',
+        'sig_derniere_activite_jointe'))
+    if _ABSENT not in annotes:
+        return annotes
     try:
-        from django.db.models import Max
+        from django.db.models import Max, Q
 
         from .models import LeadActivity
         lu = LeadActivity.objects.filter(lead=lead).aggregate(
             derniere=Max('created_at'),
-            contact=Max('created_at', filter=_q_contact()))
-        return lu.get('derniere'), lu.get('contact')
+            contact=Max('created_at', filter=_q_contact()),
+            jointe=Max('created_at', filter=Q(outcome__in=_issues_joint())))
+        return lu.get('derniere'), lu.get('contact'), lu.get('jointe')
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("activites le : échec ignoré, comportement dégradé", exc_info=True)
-        return None, None
+        return None, None, None
 
 
-def fraicheur_du_dossier(lead):
+def lire_le_dossier(lead):
+    """Les faits que lisent :func:`fraicheur_du_dossier` ET
+    :func:`signaux_comportement`, en une seule passe : à remettre aux deux
+    (``lu=``) quand l'appelant a besoin des deux. ``None`` sans dossier."""
+    if lead is None or getattr(lead, 'pk', None) is None:
+        return None
+    return {'activites': _activites_le(lead),
+            'engagement': _engagement_proposition(lead),
+            'questionnaire': _questionnaire_repondu_le(lead)}
+
+
+def fraicheur_du_dossier(lead, lu=None):
     """L5F-300 — ``(dernière interaction, dernier échange)`` en une passe :
     le même instant que :func:`derniere_interaction`, et l'instant du dernier
     échange RÉEL avec le client (contact du journal, proposition consultée,
     questionnaire répondu, préférence de contact posée) — ``None`` quand le
     dossier n'en a jamais eu. Une note, une modification ou un appel non
     joint font bouger le premier, jamais le second."""
-    if lead is None or getattr(lead, 'pk', None) is None:
+    lu = lu or lire_le_dossier(lead)
+    if lu is None:
         return None, None
-    derniere, contact = _activites_le(lead)
+    derniere, contact, _jointe = lu['activites']
     echanges = [
         contact,
-        _engagement_proposition(lead).get('derniere_vue'),
-        _questionnaire_repondu_le(lead),
+        lu['engagement'].get('derniere_vue'),
+        lu['questionnaire'],
         getattr(lead, 'contact_preference_set_at', None),
     ]
     reels = [i for i in echanges if i is not None]
@@ -171,7 +189,7 @@ def fraicheur_du_dossier(lead):
             max(reels) if reels else None)
 
 
-def signaux_comportement(lead):
+def signaux_comportement(lead, lu=None):
     """Les signaux de comportement d'un lead, tous déjà en base.
 
     Renvoie ``{proposition_ouverte, proposition_rouverte, lue_en_detail,
@@ -185,17 +203,20 @@ def signaux_comportement(lead):
             'lue_en_detail': False, 'questionnaire_repondu': False,
             'rappel_demande': False, 'client_joint': False,
         }
-    engagement = _engagement_proposition(lead)
+    engagement = lu['engagement'] if lu else _engagement_proposition(lead)
+    questionnaire = (lu['questionnaire'] if lu
+                     else _questionnaire_repondu_le(lead))
+    jointe = (lu['activites'][2] if lu
+              else _derniere_activite_le(lead, issues=_issues_joint()))
     return {
         'proposition_ouverte': bool(engagement.get('ouverte')),
         # « Rouverte » = revenue DESSUS, pas juste ouverte une fois.
         'proposition_rouverte': int(engagement.get('vues') or 0) >= 2,
         'lue_en_detail': bool(engagement.get('lue_en_detail')),
-        'questionnaire_repondu': _questionnaire_repondu_le(lead) is not None,
+        'questionnaire_repondu': questionnaire is not None,
         'rappel_demande': getattr(
             lead, 'contact_preference_set_at', None) is not None,
-        'client_joint': _derniere_activite_le(
-            lead, issues=ISSUES_JOINT) is not None,
+        'client_joint': jointe is not None,
     }
 
 
@@ -258,7 +279,7 @@ def annotations_signaux():
         'sig_derniere_activite_jointe': Subquery(
             activites.annotate(
                 valeur=Max('created_at',
-                           filter=Q(outcome__in=ISSUES_JOINT))
+                           filter=Q(outcome__in=_issues_joint()))
             ).values('valeur')[:1],
             output_field=DateTimeField()),
         'sig_dernier_contact': Subquery(

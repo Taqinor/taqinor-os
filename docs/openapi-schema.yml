@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5557, operations: 8443, components: 4350}
+counts: {paths: 5559, operations: 8445, components: 4352}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -1084,6 +1084,7 @@ operations:
 - get /api/django/crm/leads/{id}/client-match/ -> django_crm_leads_client_match_list
 - post /api/django/crm/leads/{id}/convertir-client/ -> django_crm_leads_convertir_client_create
 - post /api/django/crm/leads/{id}/devis-auto/ -> django_crm_leads_devis_auto_create
+- post /api/django/crm/leads/{id}/discussion-ouverte/ -> django_crm_leads_discussion_ouverte_create
 - get /api/django/crm/leads/{id}/duplicates/ -> django_crm_leads_duplicates_list
 - get /api/django/crm/leads/{id}/historique/ -> django_crm_leads_historique_list
 - get /api/django/crm/leads/{id}/jalons-devis/ -> django_crm_leads_jalons_devis_retrieve
@@ -5352,6 +5353,7 @@ operations:
 - get /api/v1/crm/leads/{id}/client-match/ -> v1_crm_leads_client_match_list
 - post /api/v1/crm/leads/{id}/convertir-client/ -> v1_crm_leads_convertir_client_create
 - post /api/v1/crm/leads/{id}/devis-auto/ -> v1_crm_leads_devis_auto_create
+- post /api/v1/crm/leads/{id}/discussion-ouverte/ -> v1_crm_leads_discussion_ouverte_create
 - get /api/v1/crm/leads/{id}/duplicates/ -> v1_crm_leads_duplicates_list
 - get /api/v1/crm/leads/{id}/historique/ -> v1_crm_leads_historique_list
 - get /api/v1/crm/leads/{id}/jalons-devis/ -> v1_crm_leads_jalons_devis_retrieve
@@ -11089,6 +11091,7 @@ components:
 - CrmConvertirClientRequestModeEnum
 - CrmConvertirClientRequestRequest
 - CrmDeleguerRequestRequest
+- CrmDiscussionOuverteRequestRequest
 - CrmDispatchAttribuerRequestRequest
 - CrmDispatchReglagesReponse
 - CrmEquipeStatistiques
@@ -11100,6 +11103,7 @@ components:
 - CrmJournalRelance
 - CrmKpiCadences
 - CrmKpiPremierContact
+- CrmKpiPremierContactPorteeEnum
 - CrmLeadCompteurs
 - CrmLeadLocataire
 - CrmLeadLocataireIssue

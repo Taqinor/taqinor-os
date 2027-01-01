@@ -27,7 +27,8 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires
+from apps.crm import horaires, stages
+from apps.crm.cadence_plan import initialiser_plan_relance
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.report_touche import (
     ReportToucheRefuse, reporter_depuis_la_fiche)
@@ -801,3 +802,271 @@ class ReporterDepuisLaFicheTests(_Base):
             company=self.company, nom='Essai suivi 002', owner=self.acteur)
         self.assertIsNone(reporter_depuis_la_fiche(
             seul, self.acteur, datetime.date(2026, 9, 17)))
+
+
+class InteractionEtapeEtRelanceTests(TestCase):
+    """L5F-068 — résultat, note, étape et prochaine relance en UN envoi.
+
+    Les trois conditions du suivi (accord de la campagne) ont chacune leurs
+    tests : le chemin de la fiche, la relance refusée quand une étape est
+    ouverte, rien de changé sans les deux champs."""
+
+    #: Propres à chaque fiche ou à l'instant : jamais comparés.
+    PROPRES = {'id', 'token', 'telephone', 'phone_normalise', 'date_creation',
+               'date_modification', 'lock_version', 'first_contacted_at'}
+
+    def setUp(self):
+        gel = frozen(LUNDI)
+        gel.start()
+        self.addCleanup(gel.stop)
+        self.company = _company('l5f068')
+        self.acteur = User.objects.create_user(
+            username='l5f068-u', password='x', role_legacy='responsable',
+            company=self.company)
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=(
+            f'Bearer {AccessToken.for_user(self.acteur)}'))
+        self.rang = 0
+
+    def _lead(self, *, plan=False, **champs):
+        self.rang += 1
+        lead = Lead.objects.create(**{
+            'company': self.company, 'nom': 'Prospect', 'owner': self.acteur,
+            'telephone': f'06123456{self.rang:02d}',
+            'stage': stages.CONTACTED, **champs})
+        if plan:
+            initialiser_plan_relance(lead, user=self.acteur)
+        return lead
+
+    def _envoyer(self, lead, **corps):
+        return self.api.post(
+            f'/api/django/crm/leads/{lead.pk}/log-interaction/',
+            {'kind': 'appel', 'body': 'Échange', 'outcome': 'non_joint', **corps},
+            format='json')
+
+    def _fiche(self, lead, **corps):
+        return self.api.patch(
+            f'/api/django/crm/leads/{lead.pk}/', corps, format='json')
+
+    def _etat(self, lead):
+        """Tout ce qu'un envoi peut changer : fiche, plan, historique."""
+        lead.refresh_from_db()
+        return (
+            {f.attname: getattr(lead, f.attname)
+             for f in lead._meta.concrete_fields
+             if f.attname not in self.PROPRES},
+            list(lead.relance_etapes.order_by('pk').values_list(
+                'cadence', 'cle', 'ordre', 'statut', 'due_at')),
+            list(lead.activites.order_by('pk').values_list(
+                'kind', 'field', 'old_value', 'new_value', 'body', 'outcome')))
+
+    def _rien_ecrit(self, lead, corps, statut, champ=None):
+        avant = self._etat(lead)
+        r = self._envoyer(lead, **corps)
+        self.assertEqual(r.status_code, statut, r.data)
+        if champ:
+            self.assertIn(champ, r.data)
+        self.assertEqual(self._etat(lead), avant)
+        lead.refresh_from_db()
+        self.assertIsNone(lead.first_contacted_at)
+        return r
+
+    def _comme_la_fiche(self, corps, outcome='non_joint', **champs):
+        """L'envoi unique laisse EXACTEMENT ce que laissent l'interaction
+        seule puis le PATCH de la fiche."""
+        temoin, lead = self._lead(**champs), self._lead(**champs)
+        r = self._envoyer(temoin, outcome=outcome)
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self._fiche(temoin, **corps)
+        self.assertEqual(r.status_code, 200, r.data)
+        r = self._envoyer(lead, outcome=outcome, **corps)
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(r.data['kind'], 'appel')
+        self.assertEqual(self._etat(lead), self._etat(temoin))
+        self.assertEqual(lead.activites.filter(kind='appel').count(), 1)
+        return lead
+
+    # ── Condition 1 : l'étape passe par le chemin de la fiche ─────────────
+
+    def test_etape_par_le_chemin_de_la_fiche_plan_et_historique(self):
+        for cible in (stages.QUOTE_SENT, stages.FOLLOW_UP):
+            for plan in (False, True):
+                with self.subTest(cible=cible, plan=plan):
+                    lead = self._comme_la_fiche({'stage': cible}, plan=plan)
+                    self.assertEqual(lead.stage, cible)
+                    self.assertEqual(lead.activites.filter(
+                        kind='modification', field='stage').count(), 1)
+
+    def test_froid_avec_sa_raison_comme_la_fiche(self):
+        lead = self._comme_la_fiche(
+            {'stage': stages.COLD, 'parc_raison': 'concurrent'}, plan=True)
+        self.assertEqual((lead.stage, lead.parc_raison, lead.parc_etat),
+                         (stages.COLD, 'concurrent', 'archive'))
+
+    def test_froid_sans_raison_400_et_rien_d_ecrit(self):
+        lead = self._lead(plan=True)
+        for raison in ({}, {'parc_raison': ''}, {'parc_raison': 'inconnue'},
+                       {'parc_raison': 'plus_tard_date'}):
+            with self.subTest(raison):
+                self._rien_ecrit(lead, {'stage': stages.COLD, **raison},
+                                 400, 'parc_raison')
+
+    def test_perdu_n_est_pas_une_etape(self):
+        lead = self._lead(plan=True)
+        for valeur in ('', None, {}, 3, 'INCONNUE'):
+            with self.subTest(valeur=valeur):
+                self._rien_ecrit(lead, {'stage': valeur}, 400, 'stage')
+        for corps, champ in (
+                ({'stage': 'PERDU'}, 'stage'), ({'stage': 'perdu'}, 'stage'),
+                ({'perdu': True, 'motif_perte': 'Trop cher'}, 'perdu'),
+                ({'perdu': True, 'stage': stages.QUOTE_SENT}, 'perdu')):
+            with self.subTest(corps):
+                r = self._rien_ecrit(lead, corps, 400, champ)
+                self.assertIn('geste « Perdu » de la fiche', str(r.data[champ][0]))
+
+    def test_recul_et_lead_perdu_refuses_comme_la_fiche(self):
+        for champs, cible in (
+                ({'stage': stages.QUOTE_SENT}, stages.CONTACTED),
+                ({'perdu': True, 'motif_perte': 'Trop cher'},
+                 stages.QUOTE_SENT)):
+            with self.subTest(champs):
+                lead = self._lead(**champs)
+                attendu = self._fiche(lead, stage=cible)
+                self.assertEqual(attendu.status_code, 409)
+                r = self._rien_ecrit(lead, {'stage': cible}, 409, 'stage')
+                self.assertEqual(r.data['stage'], attendu.data['stage'])
+
+    def test_fiche_signee_garde_ses_protections(self):
+        """Sortir de « Signé » : recul refusé ; vers le Froid, le blocage de
+        la dés-acceptation répond 409 et annule aussi l'interaction."""
+        from apps.crm.fiche_funnel import SortieSigneBloquee
+        lead = self._lead(stage=stages.SIGNED)
+        self._rien_ecrit(lead, {'stage': stages.QUOTE_SENT}, 409, 'stage')
+        with mock.patch('apps.crm.fiche_funnel.desaccepter_devis_du_lead',
+                        side_effect=SortieSigneBloquee('Facture émise.')) as garde:
+            self._rien_ecrit(
+                lead, {'stage': stages.COLD, 'parc_raison': 'concurrent'}, 409)
+        self.assertEqual(garde.call_count, 1)
+
+    # ── Condition 2 : la date de relance ──────────────────────────────────
+
+    def test_relance_refusee_quand_une_etape_est_ouverte(self):
+        lead = self._lead(plan=True)
+        lead.refresh_from_db()
+        for valeur in ('2026-09-21', None,
+                       lead.relance_date and lead.relance_date.isoformat()):
+            with self.subTest(valeur=valeur):
+                r = self._rien_ecrit(
+                    lead, {'relance_date': valeur}, 400, 'relance_date')
+                self.assertIn('« Reporter »', str(r.data['relance_date'][0]))
+        # Avec une étape valable aussi : tout ou rien.
+        self._rien_ecrit(lead, {'stage': stages.QUOTE_SENT,
+                                'relance_date': '2026-09-21'},
+                         400, 'relance_date')
+
+    def test_relance_libre_sans_suivi_actif(self):
+        lead = self._comme_la_fiche({'relance_date': '2026-09-21'})
+        self.assertEqual(lead.relance_date, datetime.date(2026, 9, 21))
+        self.assertFalse(lead.relance_etapes.exists())
+        r = self._envoyer(lead, relance_date=None)
+        self.assertEqual(r.status_code, 201, r.data)
+        lead.refresh_from_db()
+        self.assertIsNone(lead.relance_date)
+
+    def test_relance_illisible_400(self):
+        self._rien_ecrit(self._lead(), {'relance_date': '21/09/2026'},
+                         400, 'relance_date')
+
+    def test_un_seul_envoi_resultat_note_etape_et_relance(self):
+        for cible in (stages.QUOTE_SENT, stages.FOLLOW_UP):
+            with self.subTest(cible):
+                lead = self._comme_la_fiche(
+                    {'stage': cible, 'relance_date': '2026-09-21'})
+                self.assertEqual((lead.stage, lead.relance_date),
+                                 (cible, datetime.date(2026, 9, 21)))
+
+    # ── Condition 3 : sans les deux champs, rien ne change ────────────────
+
+    def test_sans_les_deux_champs_aucun_effet_nouveau(self):
+        lead = self._lead(plan=True)
+        fiche, relances, _ = self._etat(lead)
+        cible = 'rest_framework.viewsets.ModelViewSet.get_serializer'
+        with mock.patch(cible) as chemin_de_la_fiche:
+            # ``parc_raison`` seule est ignorée, comme toute clé inconnue.
+            r = self._envoyer(lead, parc_raison='concurrent')
+        self.assertEqual(r.status_code, 201, r.data)
+        chemin_de_la_fiche.assert_not_called()
+        apres, relances_apres, journal = self._etat(lead)
+        self.assertEqual((apres, relances_apres), (fiche, relances))
+        self.assertEqual(journal[-1],
+                         ('appel', None, None, None, 'Échange', 'non_joint'))
+        self.assertEqual(len(journal), 2)
+
+    #: Les effets de ``log-interaction`` AVANT L5F-068, mesurés sur un lead
+    #: Contacté dont deux étapes sont ouvertes : type, résultat → l'étape qui
+    #: les remplace (``None`` : le plan ne bouge pas). Ils viennent des
+    #: récepteurs et du moteur du suivi ; 068 n'en ajoute ni n'en retire.
+    EFFETS_DU_RESULTAT = {
+        ('appel', 'joint'): ('generique', 'infos_devis'),
+        ('appel', 'interesse'): ('generique', 'infos_devis'),
+        ('email', 'joint'): ('generique', 'appel_apres_reponse'),
+        ('email', 'interesse'): ('generique', 'appel_apres_reponse'),
+        ('whatsapp', 'joint'): ('generique', 'appel_apres_reponse'),
+        ('whatsapp', 'interesse'): ('generique', 'appel_apres_reponse'),
+        **{(t, 'refuse'): ('generique', 'decider_suite')
+           for t in ('appel', 'email', 'whatsapp')},
+        **{(t, 'visite_acceptee'): ('apres_devis', 'planifier')
+           for t in ('appel', 'email', 'whatsapp')},
+        **{(t, r): None for t in ('appel', 'email', 'whatsapp')
+           for r in ('', 'non_joint', 'rappel')},
+    }
+
+    def _deux_etapes(self):
+        lead = self._lead()
+        _materialiser_tout(lead, self.acteur, depart=LUNDI)
+        garder = lead.relance_etapes.order_by('ordre').values_list('pk', flat=True)[:2]
+        lead.relance_etapes.exclude(pk__in=list(garder)).delete()
+        return lead
+
+    def test_effets_du_resultat_inchanges_et_068_n_en_ajoute_aucun(self):
+        self.assertEqual({r for _, r in self.EFFETS_DU_RESULTAT},
+                         {k for k, _ in LeadActivity.OUTCOMES})
+        for (kind, outcome), neuve in self.EFFETS_DU_RESULTAT.items():
+            with self.subTest(kind=kind, outcome=outcome):
+                seul, avec = self._deux_etapes(), self._deux_etapes()
+                avant = self._etat(seul)[1]
+                for lead, corps in ((seul, {}),
+                                    (avec, {'stage': stages.CONTACTED})):
+                    r = self._envoyer(
+                        lead, kind=kind, outcome=outcome, **corps)
+                    self.assertEqual(r.status_code, 201, r.data)
+                etat = self._etat(seul)
+                if neuve is None:
+                    self.assertEqual(etat[1], avant)
+                else:
+                    self.assertEqual(
+                        [(c, k, s) for c, k, _, s, _ in etat[1]],
+                        [('contact', '', 'annulee')] * 2
+                        + [(*neuve, 'a_faire')])
+                # L'étape renvoyée à l'identique n'ajoute aucun effet.
+                self.assertEqual(self._etat(avec), etat)
+
+    def test_joint_avec_etape_et_relance_comme_la_fiche(self):
+        """« Joint » pose lui-même une étape : la suite du même envoi a alors
+        les effets du PATCH de la fiche, rien de plus."""
+        self._comme_la_fiche({'relance_date': '2026-09-21'}, outcome='joint')
+        self._comme_la_fiche({'stage': stages.QUOTE_SENT}, outcome='joint',
+                             plan=True)
+
+    def test_l_interaction_ne_ferme_aucune_etape(self):
+        lead = self._lead(plan=True)
+        ouvertes = lead.relance_etapes.filter(
+            statut=RelanceEtape.Statut.A_FAIRE)
+        avant = list(ouvertes.values_list('pk', 'due_at'))
+        self.assertTrue(avant)
+        # Même étape renvoyée : ni changement, ni relance touchée.
+        for corps in ({}, {'stage': stages.CONTACTED}):
+            with self.subTest(corps):
+                r = self._envoyer(lead, **corps)
+                self.assertEqual(r.status_code, 201, r.data)
+                self.assertEqual(list(ouvertes.values_list('pk', 'due_at')), avant)

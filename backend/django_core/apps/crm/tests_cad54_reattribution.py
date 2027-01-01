@@ -298,6 +298,12 @@ class DelegationDesDossiersTests(_Base):
         for cle in ('dossiers', 'etapes_ouvertes', 'etapes_en_retard'):
             self.assertEqual(res.data[cle], apercu.data[cle], cle)
         self.assertEqual(res.data['confies'], 2)
+        # L5F-031 — déléguer ne pose ni ne retire aucune étape : deux avant,
+        # deux après (les deux du lead suivi), le Froid n'en gagne pas.
+        self.assertEqual(
+            list(RelanceEtape.objects.order_by('pk').values_list(
+                'lead_id', 'statut')),
+            [(suivi.pk, RelanceEtape.Statut.A_FAIRE)] * 2)
         for lead in (suivi, froid):
             lead.refresh_from_db()
             self.assertEqual(lead.owner_id, self.nouveau.pk)

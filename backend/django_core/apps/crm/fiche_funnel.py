@@ -80,7 +80,7 @@ def _emit_stage_changed(lead, old_stage, new_stage, user=None):
             getattr(lead, 'pk', '?'), exc_info=True)
 
 
-def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
+def appliquer_stage_lead(lead, nouveau_stage, *, user=None, geste=False):
     """CRX20 — Point de passage CANONIQUE de toute écriture de ``Lead.stage``.
 
     Écrit l'étape (``save(update_fields=['stage'])``) PUIS émet
@@ -96,6 +96,9 @@ def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
     ``nouveau_stage`` doit être une clé canonique de STAGES.py — jamais un
     littéral inventé. No-op si l'étape ne change pas.
 
+    ``geste`` : c'est une personne qui change l'étape (L5F-067), l'écriture
+    est signée par ``fiche_ecritures.enregistrer_geste``.
+
     Renvoie ``True`` si l'étape a effectivement changé, ``False`` sinon.
     Point d'entrée PUBLIC : ``apps.ventes`` l'appelle pour l'expiration des
     devis (jamais un import des models crm depuis ventes).
@@ -104,7 +107,11 @@ def appliquer_stage_lead(lead, nouveau_stage, *, user=None):
     if ancien_stage == nouveau_stage:
         return False
     lead.stage = nouveau_stage
-    lead.save(update_fields=['stage'])
+    if geste:
+        from .fiche_ecritures import enregistrer_geste
+        enregistrer_geste(lead, user, ['stage'])
+    else:
+        lead.save(update_fields=['stage'])
     _emit_stage_changed(lead, ancien_stage, nouveau_stage, user=user)
     return True
 
@@ -133,7 +140,9 @@ def desaccepter_devis_du_lead(lead, user, *, motif=''):
     chemins AUTOMATIQUES (recyclage système) n'appellent jamais cette
     fonction. Rend le nombre de devis dés-acceptés (0 = comportement
     inchangé pour un lead « Signé » sans devis accepté)."""
-    from apps.ventes.selectors import devis_signes_en_vigueur
+    from apps.ventes.selectors import (
+        devis_for_lead, devis_predecesseurs_revision_ids,
+        devis_signes_en_vigueur)
     from apps.ventes.services import (
         AnnulationAcceptationBloquee, annuler_acceptation,
     )
@@ -142,9 +151,14 @@ def desaccepter_devis_du_lead(lead, user, *, motif=''):
     # VNT86 — les VENTES EN VIGUEUR (une V1 acceptée, inactive pendant sa
     # révision, en est une), relues jusqu'à épuisement : dés-accepter une V2
     # peut rendre sa V1 de nouveau en vigueur. Chaque devis une fois au plus.
+    # L5F-295 — une V2 SIGNÉE garde sa V1 hors vigueur même dés-acceptée : les
+    # versions qu'elle remplace, encore « accepté », la suivent ici.
     while en_vigueur := [d for d in devis_signes_en_vigueur(
             lead.company, lead_ids=[lead.pk]) if d.pk not in vus]:
-        for devis in en_vigueur:
+        remplaces = [d for devis in en_vigueur for d in devis_for_lead(
+                         lead, devis_predecesseurs_revision_ids(devis))
+                     if d.statut == 'accepte' and d.pk not in vus]
+        for devis in [*en_vigueur, *remplaces]:
             vus.add(devis.pk)
             try:
                 annuler_acceptation(

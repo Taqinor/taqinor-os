@@ -343,7 +343,7 @@ def _limite_rappel_du_matin(creation, company):
         jour, HEURE_RAPPEL_DU_MATIN, tzinfo=horaires.CASABLANCA)
 
 
-def kpi_premier_contact(company, *, jours=30, objectif_min=None):
+def kpi_premier_contact(company, *, jours=30, objectif_min=None, user=None):
     """MRY19 — « rappelé en moins de N minutes OUVRÉES » — forme
     `kpi_premier_contact` (contrat MRY25).
 
@@ -375,7 +375,17 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
     if objectif_min is None:
         objectif_min = _objectif_premier_contact(company)
     depuis = timezone.now() - datetime.timedelta(days=int(jours))
-    leads = (Lead.objects
+    # L5F-076 (Reda, 27/12/2026) — ``user`` : seulement les leads que son rôle
+    # lui montre ; ``portee`` le dit à l'écran.
+    visibles, portee = Lead.objects.all(), 'equipe'
+    if user is not None:
+        from authentication.scoping import visible_user_ids
+
+        from .portee_selectors import portee_leads
+        visibles = portee_leads(visibles, user)
+        if visible_user_ids(user) is not None:
+            portee = 'vos_leads'
+    leads = (visibles
              .filter(company=company, is_archived=False,
                      source=Lead.Source.OS_NATIVE,
                      date_creation__gte=depuis)
@@ -426,6 +436,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
             'mediane_minutes_calendaires': None,
             'nb_nuit_rappeles_avant_930': None,
             'nb_nuit': 0,
+            'portee': portee,
         }
     sous = sum(1 for m in minutes if m <= objectif_min)
     return {
@@ -437,6 +448,7 @@ def kpi_premier_contact(company, *, jours=30, objectif_min=None):
         'mediane_minutes_calendaires': _mediane(minutes_calendaires),
         'nb_nuit_rappeles_avant_930': nb_nuit_rappeles,
         'nb_nuit': nb_nuit,
+        'portee': portee,
     }
 
 
@@ -699,6 +711,8 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
     ``fiches_masquees`` : les fiches que la vue « À traiter » ne montre pas —
     archivée, Froid, Signé, perdue ou « ne plus contacter » — chacune comptée
     UNE fois ; comme ``archives``, quel que soit ``archived``.
+    ``perdus_ou_opposes`` : ce que masque toute autre vue, parmi les leads de
+    ``total`` ; une fiche qui est les deux compte UNE fois.
     """
     from django.db.models import Count, Q
 
@@ -738,6 +752,7 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
             | Q(stage__in=(COLD, SIGNED)))),
         perdus=compte(Q(perdu=True)),
         opposes=compte(Q(ne_plus_contacter=True)),
+        perdus_ou_opposes=compte(Q(perdu=True) | Q(ne_plus_contacter=True)),
         sans_responsable=compte(Q(owner__isnull=True)),
         en_retard=compte(echus('overdue')),
         aujourdhui=compte(echus('today')),
@@ -748,7 +763,7 @@ def compteurs_leads(leads, company, user, *, owner=None, canal=None,
 
 def trier_par_urgence(leads, company, aujourd_hui=None):
     """L5F-311 — ``leads`` (le queryset de la liste, déjà annoté par
-    ``_annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
+    ``annoter_prochaine_touche``) rangé « la plus urgente d'abord », dans
     l'ordre que l'écran calcule (``frontend/src/pages/crm/leads/views/
     groupesUrgence.js``) : En retard, Aujourd'hui, Rien de prévu, Plus tard,
     puis les fiches hors « À traiter » (Froid, Signé, perdues, archivées).
