@@ -652,7 +652,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
 
     await choisir(user, container, 'sami', 'Désactiver')
     await repondre(user, 'Désactiver')
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.'))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est désactivé.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls).toEqual([['/users/11/', { is_active: false }]])
     expect(ligneDe(container, 'sami')).toHaveTextContent('Inactif')
   })
@@ -667,6 +667,17 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(ligne.getByText('sami')).toBeInTheDocument()
     await user.click(ligne.getByRole('button', { name: 'Modifier' }))
     expect(await screen.findByRole('heading', { name: 'Employé — Karim Alami' })).toBeInTheDocument()
+  })
+
+  it('TR-04 — réactiver le dit, à la place du message « désactivé »', async () => {
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...KARIM, is_active: false }] })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await screen.findAllByText('sami')
+    await choisir(user, container, 'sami', 'Activer')
+    // Même identifiant de message que la désactivation : l'un remplace l'autre.
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de Karim Alami est réactivé.', { id: 'etat-compte' }))
+    expect(ligneDe(container, 'sami')).not.toHaveTextContent('Inactif')
   })
 
   it('TR-04 — refusé par le serveur : rien n’est annoncé, le compte reste actif', async () => {
@@ -698,7 +709,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(boite).toHaveTextContent('nour')
     expect(apiMock.patch).not.toHaveBeenCalled()
     await repondre(user, 'Désactiver')
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.'))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('2 comptes sont désactivés.', { id: 'etat-compte' }))
     expect(apiMock.patch.mock.calls.map(([url]) => url).sort()).toEqual(['/users/11/', '/users/15/'])
   })
 
@@ -739,7 +750,7 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     await repondre(user, 'Désactiver')
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
       '/users/11/', expect.objectContaining({ is_active: false })))
-    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.'))
+    await waitFor(() => expect(succes).toHaveBeenCalledWith('Le compte de sami est désactivé.', { id: 'etat-compte' }))
   })
 
   it('TR-05 — sa propre ligne n’offre ni Désactiver ni Supprimer, sa fiche dit pourquoi', async () => {

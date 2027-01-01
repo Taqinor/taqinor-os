@@ -65,6 +65,12 @@ const isAdminRole = (r) => {
 
 // TR-04 — dit après coup, quand le serveur a vraiment désactivé le compte.
 const phraseDesactive = (u) => `Le compte ${de(nomDe(u))} est désactivé.`
+// Un seul message sur l'état des comptes à la fois : réactiver remplace « … est désactivé ».
+const direEtat = (phrase) => toast.success(phrase, { id: 'etat-compte' })
+const direReactives = (faits) => {
+  if (faits.length === 0) return
+  direEtat(faits.length === 1 ? `Le compte ${de(nomDe(faits[0]))} est réactivé.` : `${faits.length} comptes sont réactivés.`)
+}
 
 // PEM44 — l'accord proposé à la création. `null` (rien à l'écran) quand la fonction est éteinte
 // ou que le registre n'a aucun geste pour ce rôle, dans ses droits (même règle que le serveur).
@@ -200,7 +206,9 @@ export default function UsersManagement() {
       }
       await api.patch(`/users/${editUser.id}/`, payload)
       closeEdit()
-      toast.success(coupe ? phraseDesactive(editUser) : 'Utilisateur enregistré.')
+      if (coupe) direEtat(phraseDesactive(editUser))
+      else if (!editUser.is_active && editForm.is_active) direReactives([editUser])
+      else toast.success('Utilisateur enregistré.')
       await load()
     } catch (err) {
       setEditError(err.response?.data?.detail
@@ -426,8 +434,14 @@ export default function UsersManagement() {
     // Le bandeau du refus de suppression ne garde que l'identifiant : le nom vient de la liste.
     const compte = users.find(x => x.id === u.id) ?? u
     if (!await confirmerDesactivation([compte]) || !await setActive(compte, false)) return false
-    toast.success(phraseDesactive(compte))
+    direEtat(phraseDesactive(compte))
     return true
+  }
+
+  const reactiver = async (comptes) => {
+    const faits = []
+    for (const u of comptes) if (await setActive(u, true)) faits.push(u)
+    direReactives(faits)
   }
 
   // ── Colonnes du DataTable (cellule avatar, pastilles de rôle/statut) ──
@@ -507,7 +521,7 @@ export default function UsersManagement() {
     if (!u.is_active || (!soi && !garde)) actions.push(
       u.is_active
         ? { id: 'deactivate', label: 'Désactiver', icon: UserX, onClick: () => askDeactivate(u) }
-        : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => setActive(u, true) },
+        : { id: 'activate', label: 'Activer', icon: UserCheck, onClick: () => reactiver([u]) },
     )
     if (!soi && !deleteLocked) {
       actions.push({
@@ -529,7 +543,7 @@ export default function UsersManagement() {
       label: 'Activer',
       icon: UserCheck,
       onClick: async () => {
-        for (const u of rows) if (!u.is_active) await setActive(u, true)
+        await reactiver(rows.filter((u) => !u.is_active))
         clear?.()
       },
     },
@@ -547,7 +561,7 @@ export default function UsersManagement() {
           const faits = []
           for (const u of aDesactiver) if (await setActive(u, false)) faits.push(u)
           if (faits.length > 0) {
-            toast.success(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
+            direEtat(faits.length === 1 ? phraseDesactive(faits[0]) : `${faits.length} comptes sont désactivés.`)
           }
         } else toast.info(`Aucun compte à désactiver : ${laisses.join(', ')}.`)
         clear?.()
