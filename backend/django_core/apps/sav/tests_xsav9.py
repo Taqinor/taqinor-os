@@ -11,6 +11,7 @@ Run :
     docker compose exec django_core python manage.py test apps.sav.tests_xsav9 -v 2
 """
 from django.contrib.auth import get_user_model
+from django.db.models.signals import post_save
 from django.test import TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -19,7 +20,9 @@ from authentication.models import Company
 from apps.crm.models import Client
 from apps.installations.models import Installation
 from apps.sav.models import SavSlaSettings, Ticket
-from apps.sav.services import assign_technicien_auto
+from apps.sav.services import (
+    assign_technicien_auto, create_corrective_ticket, creer_ticket_preventif,
+)
 
 User = get_user_model()
 
@@ -128,6 +131,42 @@ class XSAV9AffectationAutoTest(TestCase):
         # (équilibrage strict : le moins chargé est toujours repris).
         self.assertEqual(chosen.count(self.tech_a.id), 2)
         self.assertEqual(chosen.count(self.tech_b.id), 2)
+
+    def _activer(self):
+        sla = SavSlaSettings.get(self.company)
+        sla.affectation_auto_sav = True
+        sla.save(update_fields=['affectation_auto_sav'])
+
+    def test_toute_porte_affecte_avant_l_insert(self):
+        """Le technicien est déjà posé au ``post_save`` de création."""
+        self._activer()
+        vus = []
+
+        def capter(sender, instance, created, **kwargs):
+            if created:
+                vus.append(instance.technicien_responsable_id)
+
+        post_save.connect(capter, sender=Ticket)
+        self.addCleanup(post_save.disconnect, capter, sender=Ticket)
+        ticket = create_corrective_ticket(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, description='Depuis le chantier',
+            created_by=self.admin)
+        preventif = creer_ticket_preventif(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, description='Depuis la supervision')
+        self.assertIsNotNone(ticket.technicien_responsable_id)
+        self.assertIsNotNone(preventif.technicien_responsable_id)
+        self.assertEqual(
+            vus, [ticket.technicien_responsable_id,
+                  preventif.technicien_responsable_id])
+
+    def test_off_les_autres_portes_n_affectent_personne(self):
+        ticket = create_corrective_ticket(
+            company=self.company, client=self.client_obj,
+            installation=self.inst, description='Depuis le chantier',
+            created_by=self.admin)
+        self.assertIsNone(ticket.technicien_responsable_id)
 
     def test_migration_defaut_off(self):
         other = make_company(slug='sav-xsav9-other', nom='Sav Co XSAV9 Other')

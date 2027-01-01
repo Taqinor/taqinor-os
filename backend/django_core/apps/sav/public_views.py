@@ -422,11 +422,12 @@ def equipement_public_signaler(request, token):
             installation=installation, equipement=equipement,
             type=Ticket.Type.CORRECTIF, description=corps,
             canal_ouverture=Ticket.CanalOuverture.PORTAIL,
+            technicien_responsable=technicien_a_la_creation(equipement.company),
             date_ouverture=timezone.localdate(),
         )
     # AUD519 — le signalement QR public porte la même échéance SLA que le
     # chemin manuel (sans quoi il était exclu des scans quotidiens).
-    from .services import poser_sla_due_at
+    from .services import poser_sla_due_at, technicien_a_la_creation
 
     ticket = poser_sla_due_at(create_with_reference(
         Ticket, 'SAV', equipement.company, _create))

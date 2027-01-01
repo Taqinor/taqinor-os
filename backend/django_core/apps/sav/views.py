@@ -1198,6 +1198,11 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         with transaction.atomic():
             type(client)._base_manager.select_for_update().filter(pk=client.pk).first()
             self._refuser_doublon_recent(company, serializer.validated_data)
+            # XSAV9 — sans technicien choisi : affectation automatique posée
+            # AVANT l'INSERT (réglage société éteint par défaut = inchangé).
+            technicien = (
+                serializer.validated_data.get('technicien_responsable')
+                or sav_services.technicien_a_la_creation(company))
             create_with_reference(
                 Ticket, 'SAV', company,
                 lambda ref: serializer.save(
@@ -1206,18 +1211,10 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                     date_ouverture=date_ouverture,
                     sla_due_at=sla_due_at,
                     sla_echeance_at=sla_echeance_at,
-                    sla_reponse_due_at=sla_reponse_due_at),
+                    sla_reponse_due_at=sla_reponse_due_at,
+                    technicien_responsable=technicien),
             )
-        # XSAV9 — affectation automatique si aucun technicien n'a été choisi
-        # à la création et que la société l'a activée (défaut OFF = inchangé).
         inst = serializer.instance
-        if not inst.technicien_responsable_id:
-            sla = SavSlaSettings.get(company)
-            if sla.affectation_auto_sav:
-                technicien = sav_services.assign_technicien_auto(company=company)
-                if technicien is not None:
-                    inst.technicien_responsable = technicien
-                    inst.save(update_fields=['technicien_responsable'])
         # XFSM15 / ACSV51 — la récidive est marquée par le récepteur
         # `post_save` (`services.marquer_recidive`), pour toute porte d'INSERT.
         # XSAV24 — la trace de création (CREATION) est désormais posée
@@ -3294,7 +3291,9 @@ class AlarmeOnduleurViewSet(EcritureSansMentionMixin,
                         else Ticket.Priorite.NORMALE),
                     description=description,
                     date_ouverture=timezone.localdate(),
-                    created_by=request.user),
+                    created_by=request.user,
+                    technicien_responsable=(
+                        sav_services.technicien_a_la_creation(company))),
             ))
         alarme.ticket = ticket
         alarme.statut = AlarmeOnduleur.Statut.ESCALADEE
