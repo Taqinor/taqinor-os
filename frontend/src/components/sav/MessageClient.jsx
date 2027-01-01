@@ -18,7 +18,8 @@ const LIBELLES = {
   rdv_annule: 'rendez-vous annulé',
 }
 // Refus dits à l'écran ; texte vide, déjà ouvert ou sans objet : rien du tout.
-const REFUS_DITS = ['nuit', 'sans_telephone', 'client_oppose', 'variable_sans_valeur']
+const REFUS_DITS = ['nuit', 'sans_telephone', 'client_oppose', 'variable_sans_valeur',
+  'coordonnees_masquees']
 
 function useBrouillon(ticketId, cas, ancienne) {
   const [lu, setLu] = useState(null)

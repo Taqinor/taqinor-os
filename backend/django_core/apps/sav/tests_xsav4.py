@@ -11,12 +11,13 @@ Couvre :
 Run :
     docker compose exec django_core python manage.py test apps.sav.tests_xsav4 -v 2
 """
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -239,7 +240,7 @@ class MessagesClientD1D18Test(TestCase):
         self.ticket = Ticket.objects.create(
             company=self.company, reference='SAV-D1-1', client=self.client_obj,
             type=Ticket.Type.CORRECTIF, created_by=self.user,
-            date_tournee=date(2027, 1, 5))
+            date_tournee=date(2099, 1, 5))
         self.api = self._api(self.user)
         self.fenetre = patch(
             'apps.notifications.selectors.fenetre_notifications',
@@ -283,7 +284,7 @@ class MessagesClientD1D18Test(TestCase):
         self._textes(recue='{societe} : {reference} le {date}. {lien}')
         data = self._lire('recue')
         self.ticket.refresh_from_db()
-        self.assertIn('Soleil du Sud : SAV-D1-1 le mardi 5 janvier 2027.',
+        self.assertIn('Soleil du Sud : SAV-D1-1 le lundi 5 janvier 2099.',
                       data['texte'])
         self.assertIn(f'/suivi/{self.ticket.share_token}', data['texte'])
         self.assertTrue(data['lien_wa'].startswith('https://wa.me/212612345678'))
@@ -297,15 +298,15 @@ class MessagesClientD1D18Test(TestCase):
     def test_rendez_vous_deplace_avant_apres_et_annule(self):
         self._textes(rdv_deplace='Avant {ancienne_date}, après {date}',
                      rdv_annule='Annulé : {date}')
-        data = self._lire('rdv_deplace', ancienne_date='2027-01-04')
+        data = self._lire('rdv_deplace', ancienne_date='2099-01-04')
         self.assertEqual(
             data['texte'],
-            'Avant lundi 4 janvier 2027, après mardi 5 janvier 2027')
+            'Avant dimanche 4 janvier 2099, après lundi 5 janvier 2099')
         self.assertEqual(self._lire('rdv_annule')['code'], 'sans_objet')
         self.ticket.date_tournee = None
         self.ticket.save(update_fields=['date_tournee'])
-        data = self._lire('rdv_annule', ancienne_date='2027-01-05')
-        self.assertEqual(data['texte'], 'Annulé : mardi 5 janvier 2027')
+        data = self._lire('rdv_annule', ancienne_date='2099-01-05')
+        self.assertEqual(data['texte'], 'Annulé : lundi 5 janvier 2099')
 
     def test_oppose_sans_telephone_et_nuit(self):
         self._textes(recue='Bonjour')
@@ -331,7 +332,7 @@ class MessagesClientD1D18Test(TestCase):
         # Rendez-vous : une fois par date.
         self._envoye('rdv_pose')
         self.assertEqual(self._lire('rdv_pose')['code'], 'deja_envoye')
-        self.ticket.date_tournee = date(2027, 1, 6)
+        self.ticket.date_tournee = date(2099, 1, 6)
         self.ticket.save(update_fields=['date_tournee'])
         self.assertIn('lien_wa', self._lire('rdv_pose'))
         # Réouverture : une fois par réouverture.
@@ -381,3 +382,61 @@ class MessagesClientD1D18Test(TestCase):
         self._textes(rdv_pose='Le {date}')
         self.assertIsNone(notify_ticket_transition(
             self.ticket, 'planifie')['wa_draft_url'])
+
+    def _jour(self, jour):
+        Ticket.objects.filter(pk=self.ticket.pk).update(date_tournee=jour)
+
+    def test_rendez_vous_doublon_seulement_contre_la_derniere_trace(self):
+        self._textes(rdv_pose='Le {date}', rdv_deplace='Au {date}',
+                     rdv_annule='Annulé {date}')
+        a, b = date(2099, 1, 5), date(2099, 1, 6)
+        self.assertEqual(self._envoye('rdv_pose').status_code, 201)
+        # Même jour, autre tournure : le client le sait déjà.
+        self.assertEqual(self._envoye('rdv_pose').status_code, 200)
+        for nouveau, ancien in ((b, a), (a, b), (b, a)):
+            self._jour(nouveau)
+            self.assertIn('lien_wa', self._lire('rdv_deplace', ancienne_date=ancien))
+            self.assertEqual(self._envoye(
+                'rdv_deplace', ancienne_date=ancien).status_code, 201)
+            self.assertEqual(self._lire('rdv_pose')['code'], 'deja_envoye')
+        # Posé, annulé, reposé au même jour.
+        self._jour(None)
+        self.assertEqual(self._envoye(
+            'rdv_annule', ancienne_date=b).status_code, 201)
+        self._jour(b)
+        self.assertIn('lien_wa', self._lire('rdv_pose'))
+        self.assertEqual(self._envoye('rdv_pose').status_code, 201)
+
+    def test_brouillon_exige_sav_gerer_et_le_droit_au_numero(self):
+        from apps.roles.models import Role
+        self._textes(recue='{lien}')
+        url = self.URL.format(self.ticket.pk)
+        apis = {}
+        for nom, perms in (('lecteur', ['sav_voir', 'client_pii_voir']),
+                           ('masque', ['sav_voir', 'sav_gerer'])):
+            role = Role.objects.create(
+                company=self.company, nom=nom, permissions=perms)
+            user = self._user(f'd1_{nom}', self.company, 'normal')
+            user.role = role
+            user.save(update_fields=['role'])
+            apis[nom] = self._api(user)
+        self.assertEqual(
+            apis['lecteur'].get(url, {'cas': 'recue'}).status_code, 403)
+        data = apis['masque'].get(url, {'cas': 'recue'}).data
+        self.assertEqual(data['code'], 'coordonnees_masquees')
+        self.assertNotIn('lien_wa', data)
+        self.ticket.refresh_from_db()
+        self.assertFalse(self.ticket.share_token)
+
+    def test_sans_objet_ticket_fini_ou_rendez_vous_passe(self):
+        self._textes(recue='A', rdv_pose='B', rdv_deplace='C')
+        for statut in (Ticket.Statut.RESOLU, Ticket.Statut.CLOTURE):
+            Ticket.objects.filter(pk=self.ticket.pk).update(statut=statut)
+            for cas in ('recue', 'rdv_pose', 'rdv_deplace'):
+                self.assertEqual(self._lire(cas)['code'], 'sans_objet', cas)
+        Ticket.objects.filter(pk=self.ticket.pk).update(statut=Ticket.Statut.PLANIFIE)
+        self._jour(timezone.localdate() - timedelta(days=1))
+        for cas in ('rdv_pose', 'rdv_deplace'):
+            self.assertEqual(self._lire(cas)['code'], 'sans_objet', cas)
+        self._jour(timezone.localdate())
+        self.assertIn('lien_wa', self._lire('rdv_pose'))

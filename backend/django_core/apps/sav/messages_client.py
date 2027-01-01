@@ -19,6 +19,7 @@ Fichier à part : ``views.py`` dépasse 2 000 lignes et ne grossit plus.
 """
 import re
 
+from django.db import transaction
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 from drf_spectacular.utils import (
@@ -56,6 +57,7 @@ RAISONS = {
     'texte_vide': 'Aucun texte réglé pour ce message.',
     'client_oppose': 'Ce client ne souhaite plus recevoir de messages.',
     'sans_telephone': "Ce client n'a pas de numéro de téléphone utilisable.",
+    'coordonnees_masquees': 'Votre rôle ne permet pas de voir le numéro du client.',
     'nuit': "Aucun message n'est proposé à cette heure (nuit ou jour non ouvré).",
     'deja_envoye': 'Ce message a déjà été ouvert dans WhatsApp.',
     'variable_sans_valeur': 'Le texte demande une information absente ici.',
@@ -123,15 +125,16 @@ def _sans_objet(ticket, cas, ancienne):
     if cas == 'rdv_annule':
         return not (ticket.annule or ticket.date_tournee is None) or not (
             ancienne or ticket.date_tournee)
-    if ticket.annule:
-        return True
+    if ticket.annule or ticket.statut not in Ticket.OPEN_STATUTS:
+        return True  # résolu / clôturé : plus de demande ni de rendez-vous
     if cas == 'rouverte':
-        return not ticket.reopen_count or ticket.statut not in Ticket.OPEN_STATUTS
-    if cas == 'rdv_pose':
-        return ticket.date_tournee is None
-    if cas == 'rdv_deplace':
-        return ticket.date_tournee is None or ancienne == ticket.date_tournee
-    return False
+        return not ticket.reopen_count
+    if cas == 'recue':
+        return False
+    jour = ticket.date_tournee
+    if jour is None or jour < timezone.localdate():
+        return True
+    return cas == 'rdv_deplace' and ancienne == jour
 
 
 def _marque(ticket, cas, ancienne):
@@ -145,8 +148,16 @@ def _marque(ticket, cas, ancienne):
     return f'{cas}:{jour.isoformat() if jour else ""}'
 
 
-def _traces(ticket, marque):
-    return ticket.activites.filter(field=CHAMP_TRACE, new_value=marque)
+def _deja_dit(ticket, marque):
+    """Rendez-vous : seule la DERNIÈRE trace ``rdv_*`` compte (ce que le client
+    sait aujourd'hui) ; « posé » et « déplacé » au même jour disent pareil."""
+    traces = ticket.activites.filter(field=CHAMP_TRACE)
+    if not marque.startswith('rdv_'):
+        return traces.filter(new_value=marque).exists()
+    derniere = (traces.filter(new_value__startswith='rdv_').order_by('-pk')
+                .values_list('new_value', flat=True).first())
+    dit = ('rdv_deplace:', 'rdv_pose:')
+    return bool(derniere) and derniere.replace(*dit) == marque.replace(*dit)
 
 
 def _valeurs(ticket, cas, ancienne, gabarit, request):
@@ -187,7 +198,10 @@ def brouillon(ticket, cas, *, ancienne=None, request=None):
         return _refus('sans_objet')
     if client_oppose(ticket):
         return _refus('client_oppose')
-    if _traces(ticket, _marque(ticket, cas, ancienne)).exists():
+    # Même règle que la fiche (APFS27) : le lien wa.me porte le numéro.
+    if not getattr(getattr(request, 'user', None), 'can_view_client_pii', True):
+        return _refus('coordonnees_masquees')
+    if _deja_dit(ticket, _marque(ticket, cas, ancienne)):
         return _refus('deja_envoye')
     if not fenetre_notifications(ticket.company, timezone.now()).ouverte:
         # Rendez-vous retiré : la date n'est plus sur le ticket, rien à reprendre.
@@ -214,14 +228,16 @@ def tracer_ouverture(ticket, user, cas, texte, *, ancienne=None):
     """Trace le texte réellement ouvert. ``False`` si déjà tracé. On ne sait
     pas s'il est parti : la trace dit « ouvert dans WhatsApp », jamais plus."""
     marque = _marque(ticket, cas, ancienne)
-    if _traces(ticket, marque).exists():
-        return False
     nom = user.get_full_name().strip() or user.get_username()
-    entree = activity.log_whatsapp(
-        ticket, user,
-        f'Message « {CAS_LIBELLES[cas]} » ouvert dans WhatsApp par {nom} :\n{texte}')
-    entree.field, entree.new_value = CHAMP_TRACE, marque
-    entree.save(update_fields=['field', 'new_value'])
+    with transaction.atomic():  # double clic : une seule trace
+        Ticket.objects.select_for_update().filter(pk=ticket.pk).values('pk').first()
+        if _deja_dit(ticket, marque):
+            return False
+        entree = activity.log_whatsapp(
+            ticket, user,
+            f'Message « {CAS_LIBELLES[cas]} » ouvert dans WhatsApp par {nom} :\n{texte}')
+        entree.field, entree.new_value = CHAMP_TRACE, marque
+        entree.save(update_fields=['field', 'new_value'])
     return True
 
 
@@ -265,7 +281,7 @@ def _ticket_visible(request, pk):
     ],
     responses={200: _MESSAGE})
 @api_view(['GET'])
-@permission_classes([HasPermissionOrLegacy('sav_voir')])
+@permission_classes([HasPermissionOrLegacy('sav_gerer')])  # crée le lien public
 def message_client(request, pk):
     """D1 / D18 — le brouillon d'un cas, ou pourquoi il n'y en a pas."""
     ticket = _ticket_visible(request, pk)
