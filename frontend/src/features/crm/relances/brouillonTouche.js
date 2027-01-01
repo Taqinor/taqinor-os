@@ -11,6 +11,15 @@ export function reponsePerdue(err) {
   return err?.code === 'ECONNABORTED' || [502, 504].includes(err?.response?.status)
 }
 
+/** Un envoi raté que le serveur n'a pas expliqué. « Rien n'a été modifié » ne se dit que s'il a REFUSÉ (4xx) :
+ *  sans réponse, ou en erreur 5xx, l'écriture a pu se faire (une note écrite était dite perdue). */
+export function phraseSansRefus(err) {
+  const statut = err?.response?.status
+  return statut >= 400 && statut < 500
+    ? 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : 'Peut-être enregistré : le serveur n’a pas confirmé. Relisez la fiche avant de recommencer.'
+}
+
 /** SUIVI-BLOCAGE — le message d'un refus qui n'est PAS une erreur de champ :
  *  le rôle (403), une touche déjà traitée, un serveur ou un réseau en panne.
  *  Toujours en clair, sous les réponses — jamais un toast générique. */

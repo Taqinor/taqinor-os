@@ -10,6 +10,7 @@ import { dateRendue, jourCourt } from '../datesSuivi'
 import { ChoixSobres, SansDore } from '../marqueSuivi'
 import NoterConfier from '../NoterConfier'
 import { erreursDuRefus } from '../refusGeste'
+import { phraseSansRefus } from '../brouillonTouche'
 import ReporterRapide from '../ReporterRapide'
 import suiviApi from '../suiviApi'
 
@@ -48,7 +49,7 @@ function phraseRefus(err) {
   if (typeof premier === 'string' && premier) return premier
   return err?.response?.status === 403
     ? 'Vous n’avez pas le droit de faire ce geste sur cette fiche.'
-    : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : phraseSansRefus(err)
 }
 
 export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEcrit }) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import crmApi from '../../../api/crmApi'
 import { Button, Label, Textarea } from '../../../ui'
 import BoutonDore from './BoutonDore'
+import { phraseSansRefus } from './brouillonTouche'
 import { toastSuccess } from '../../../lib/toast'
 import { RAISONS_CLASSER, nomPersonne } from './libellesSuivi'
 import { PARCOURS } from './parcours'
@@ -23,7 +24,7 @@ function phraseDuRefus(err, champ) {
   if (typeof message === 'string' && message) return message
   return err?.response?.status === 403
     ? 'Vous n’avez pas le droit de faire ce geste sur cette fiche.'
-    : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : phraseSansRefus(err)
 }
 
 const liste = (donnees) => (Array.isArray(donnees) ? donnees : donnees?.results ?? [])

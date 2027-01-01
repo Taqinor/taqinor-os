@@ -8,6 +8,7 @@ import { useIsAdminOrResponsable } from '../../../../hooks/useHasPermission'
 import { toastSuccess } from '../../../../lib/toast'
 import { nombre, pl } from '../../../../pages/crm/controleSuiviTexte'
 import useDroitMetier from '../../../sav/useDroitMetier'
+import { phraseSansRefus } from '../brouillonTouche'
 import ListeControle from '../controle/ListeControle'
 
 const fiches = (n) => `${nombre(n)} ${pl(n, 'fiche', 'fiches')}`
@@ -17,7 +18,7 @@ function phraseRefus(err) {
   if (typeof detail === 'string' && detail) return detail
   return err?.response?.status === 403
     ? 'Vous n’avez pas le droit de confier ces fiches.'
-    : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
+    : phraseSansRefus(err)
 }
 
 function ConfierChoisies({ choisies, de, collegues, onConfie }) {
