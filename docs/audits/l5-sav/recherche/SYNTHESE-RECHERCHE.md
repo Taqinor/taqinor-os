@@ -15,13 +15,13 @@ garantie envoyée à la marque (souvent appelée RMA). « Délai promis » : le 
 1. Les défauts retenus dans notre code tiennent sans le web : ce sont les preuves les plus solides de ce dossier.
 2. Le premier reproche des clients est confirmé et plus fort que prévu : le silence (au moins 35 auteurs, R6 recompté par `CV-R5-R6`).
 3. Un thème est monté : les rendez-vous manqués ou annulés, au moins 7 auteurs (`CV-R5-R6`). Le fichier R6 le disait anecdotique.
-4. L'attente avec une date de retour est confirmée page ouverte chez ServiceM8 (R19 16, 17). Aucun produit lu n'a de motif « fabricant ».
+4. L'attente avec une date de retour est confirmée page ouverte chez ServiceM8 (R19 16, 17). Aucun des produits généraux de R19 n'a de motif « fabricant ».
 5. « Qui paie quoi » reste notre meilleure piste pour faire mieux que les autres : peu de produits lus séparent matériel et main-d'œuvre.
-6. Une garantie fabricant peut courir depuis l'expédition ou la sortie d'usine, avant la pose (R4 92 ; R21 41). Il faut donc deux dates.
+6. Une garantie fabricant peut partir avant la pose (Huawei : 180e jour après l'expédition, R4 92) ou finir au plus 5,5 ans après la sortie d'usine (Deye, R21 41). Il faut donc deux dates.
 7. Tombé : les voix d'installateurs sur les pièces en attente, les visites de contrat et WhatsApp en équipe. Les sites refusent la lecture.
-8. Tombé : « ServiceTitan préremplit selon le type », la référence Zendesk, le chiffre « 0 à 97 % » sur les listes de contrôle.
+8. Tombé : « ServiceTitan préremplit selon le type » (seul le résumé du travail l'est, R1 59, non rouvert), la référence Zendesk, le chiffre « 0 à 97 % » sur les listes de contrôle.
 9. Aucune mesure trouvée ne porte sur un écran de SAV. Les chiffres de facilité viennent d'autres métiers.
-10. Maroc : des articles de loi ont été lus, mais aucune ligne ne vaut avis juridique. Aucun client marocain n'a été entendu.
+10. Maroc : des articles de loi ont été lus, mais aucune ligne ne vaut avis juridique. Aucun client marocain n'a été entendu sur une panne solaire et son après-vente.
 11. Beauté : personne n'a vu d'image. Les écrans de référence sont des adresses à regarder par un humain.
 12. Bilan : 48 exigences jugées, 41 gardées, 3 différenciantes, 4 rejetées.
 
@@ -83,12 +83,13 @@ La recherche s'arrête donc à son plafond écrit de deux tours, pas parce que l
 |---|---|---|
 | **1. Ouvrir un ticket pendant l'appel** | 3 champs, 4 clics, 1 fenêtre (I3) | Le ticket créé ne s'ouvre pas ; priorité et technicien coûtent 6 clics de plus (I3). Le client se cherche par nom ou ICE, pas par téléphone. Le chantier ne peut plus être rattaché alors que la fenêtre le promet (V1 a). Rien ne part au client (V1 n° 2) |
 | **2. Trier le matin** | 9 à 10 clics par ticket (I3) | Aucun filtre « en retard » (V2 XS-S3). Les boutons sont tout en bas de la fiche (I3). La date de tournée d'un dépannage ne se pose pas depuis la fiche (V1 b, partiel) |
-| **3. Clôturer avec photo, pièce, compte rendu et message** | 18 clics, 6 champs à remplir et 5 préremplis, 1 fenêtre (I3, recompté par V2) | Le minimum est de 5 clics, 10 avec cause et remède, et 3 de plus pour passer de « Résolu » à « Clôturé » (V2 XS-S5). Des saisies de la fiche ne partent pas quand l'assistant s'ouvre (V2 XS-S6) |
+| **3. Clôturer avec photo, pièce, compte rendu et message** | 18 clics, 6 champs à remplir et 5 préremplis, 1 fenêtre (I3, recompté par V2) | Le minimum est de 5 clics, 10 avec cause et remède, et 3 de plus pour passer de « Résolu » à « Clôturé » (V2 XS-S5). Des saisies de la fiche ne partaient pas quand l'assistant s'ouvrait (V2 XS-S6 ; corrigé au lot 1) |
 
 **Ce qui est déjà bon chez nous**, et qu'il ne faut pas casser : délai promis avec pause « attente client », contrats avec visites
 restantes et échéance, dossiers fabricant, QR par appareil, page de suivi publique, base de connaissances, actions groupées,
 navigation au clavier (J, K, Entrée, Échap) et panneau latéral sur grand écran.
-Le lot 1 de la campagne a déjà corrigé 7 des 11 constats qu'un test suffisait à prouver, dont les liens de notification et le refus de fusion.
+Le lot 1 de la campagne a déjà corrigé 7 des 11 constats qu'un test suffisait à prouver, dont les liens de notification et le refus de fusion,
+puis 3 constats de parcours : saisies de la fiche avant la clôture, liens du cockpit, « Ma file » (`../ETAT.md`, lot 1).
 
 ## FONCTIONS
 
@@ -101,7 +102,7 @@ Tout ce qui suit vient de la documentation des éditeurs (éditeur, intéressé)
 | Produit | Garder, et quel problème cela règle | Éviter |
 |---|---|---|
 | **Odoo** | Créer l'intervention depuis le ticket (R1 13) : on ne ressaisit rien. Case « sous garantie » qui met le prix des pièces à zéro (R1 16 ; R4 19) : pas de pièce facturée à tort. Hors garantie, devis prérempli avec les pièces, et un article à part pour la main-d'œuvre (R4 20). L'échéance la plus proche se voit, et l'étiquette rouge reste après l'échec (R1 10) | Une règle de délai par équipe avec filtres de priorité, d'étiquettes, de clients et de services (R1 8) : trop pour quelques personnes. Les fiches de contrôle demandent un module en plus qui peut changer le prix (R1 20) |
-| **Jobber** | « Action requise » : un travail actif sans visite à venir, qu'il faut replanifier ou clore (R14 15). Sans réseau, listes et photos restent sur l'appareil, puis partent ; les échecs ont leur onglet (R1 42). Trois fins possibles sur la facture (R24 18) | Les SMS « en route » limités aux États-Unis, au Canada et au Royaume-Uni (R1 45) : inutilisables chez nous. Une visite peut se finir avec une liste vide (R1 97) |
+| **Jobber** | « Action requise » : un travail actif sans visite à venir, qu'il faut replanifier ou clore (R14 15). Sans réseau, listes et photos restent sur l'appareil, puis partent ; les échecs ont leur onglet (R1 42). Après la dernière visite du travail, trois fins possibles sur la facture (R24 18) | Les SMS « en route » limités aux États-Unis, au Canada et au Royaume-Uni (R1 45) : inutilisables chez nous. Une visite peut se finir avec une liste vide (R1 97) |
 | **ServiceTitan** | Deux motifs à part, « retour » et « garantie », non facturés et reliés à l'intervention d'origine (R1 60). Un seul gros bouton en bas qui change avec l'étape (R16 59) | Un récapitulatif du soir en 7 écrans centré sur les ventes (R24 26). Un outil de grande équipe |
 | **Freshdesk et Jira Service Management** | Le délai s'arrête pendant certaines attentes, au choix (R2 37, 62). Rappel avant l'échéance (R2 94). Lien de suivi public sans compte (R2 92). Note interne et réponse au client bien séparées (R2 72) | La fusion sans retour possible (R2 42). L'enquête qui ne part pas si la notification est coupée (R2 75) |
 | **Housecall Pro** | « Prévenir le client » se décoche au moment du geste (R19 3, 4). Pas de SMS la nuit, sauf « en route » (R19 10). Une photo mal partie se voit et se relance (R19 12). Un point de la liste peut empêcher de terminer (R19 8) | Sans réseau, on ne peut que lire (R19 11). Un lien de pièce jointe qui expire en 7 jours (R19 15) |
@@ -112,8 +113,8 @@ Tout ce qui suit vient de la documentation des éditeurs (éditeur, intéressé)
 
 | Produit | Garder, et quel problème cela règle | Éviter |
 |---|---|---|
-| **meteocontrol VCOM** | Plusieurs alarmes du même système vont dans un seul ticket (R3 2), un seul ticket automatique par 24 heures (R3 4) : pas de doublons. Une erreur d'appareil seule ne crie pas (R3 15) | La création et la fermeture automatiques (R3 5), faites pour des centrales suivies par un gestionnaire |
-| **SolarEdge** | Des états de dossier fabricant qui disent qui doit agir : numéros de série manquants, pièce à renvoyer (R3 82 ; R20 24). Accord écrit avant de remplacer (R3 23, Amérique du Nord). Alarme mise en sourdine jusqu'à une date, ou fermée à la main (R3 84) | Prévenir le propriétaire d'office (R20 29) : il appelle avant que nous ayons trié (jugement). Croire que le dossier fabricant remonte seul : il se lit sur le portail (R20 25) |
+| **meteocontrol VCOM** | Plusieurs alarmes du même système vont dans un seul ticket (R3 2), un seul ticket par automatisation et par 24 heures (R3 4) : pas de doublons. Une erreur d'appareil seule ne crie pas (R3 15) | La création et la fermeture automatiques (R3 5), faites pour des centrales suivies par un gestionnaire |
+| **SolarEdge** | Des états de dossier fabricant qui disent qui doit agir : numéros de série manquants, pièce à renvoyer (R3 82 ; R20 24). Accord du fabricant (numéro de dossier émis) avant de remplacer (R3 23, Amérique du Nord). Alarme mise en sourdine jusqu'à une date, ou fermée à la main (R3 84) | Prévenir le propriétaire par défaut, case cochée d'avance, s'il l'a autorisé (R20 29) : il appelle avant que nous ayons trié (jugement). Croire que le dossier fabricant remonte seul : il se lit sur le portail (R20 25) |
 | **Coperniq** | Un seul responsable, des aides à côté (R20 3). Messages réglables : visite planifiée, rappel, en route, arrivé (R20 10) | Un portail où il faut d'abord être invité (R20 9). Des notes sans les appels ni les messages (R20 6) |
 | **SolarNexus** | Chercher le client avant d'en créer un (R20 14). Dire dès l'accueil « réparable à distance » ou « visite » (R20 15). Rattacher le dépannage à l'affaire d'origine (R20 18) | Les sous-tâches détaillées, que l'éditeur déconseille lui-même (R20 22). L'application mobile supprimée sans remplaçante (R20 37) |
 
@@ -124,8 +125,8 @@ Aucune page lue dans R20 ne relie la demande du client, l'intervention et la gar
 
 Le socle est là : tickets, délai promis, contrats, dossiers fabricant, QR, suivi public, base de connaissances.
 Les trous sont dans les liens entre ces morceaux, et dans la parole donnée au client. Exemples prouvés par notre code :
-rien ne part à la création (V1 n° 2), une alarme ne peut pas devenir « résolue » (V1 n° 6), un prêt en retard n'est signalé à personne
-(V1 n° 4), le devis de réparation oublie les pièces posées et la main-d'œuvre (ACSV53), un signalement par QR est noté « manuel » (V1 n° 7).
+rien ne part à la création (V1 n° 2), une alarme ne peut pas devenir « résolue » (V1 n° 6), le devis de réparation oublie les pièces
+posées et la main-d'œuvre (ACSV53). Deux autres sont corrigés au lot 1 : le prêt en retard signalé à personne (V1 n° 4) et le signalement par QR noté « manuel » (V1 n° 7).
 
 ### L'écart
 
@@ -135,12 +136,12 @@ rien ne part à la création (V1 n° 2), une alarme ne peut pas devenir « réso
 
 ### La proposition
 
-1. Réparer d'abord ce qui ment ou casse : XS-F4 à F8, F11 à F14, F17, F18.
+1. Réparer d'abord ce qui ment ou casse : XS-F4 à F8, F11 à F14, F17, F18 (F7, F11, F14 et l'origine « portail » de F18 sont déjà corrigés au lot 1).
 2. Puis les trois différences : couverture en trois lignes (XS-F9), dossier fabricant guidé (XS-F10), deux dates de garantie (XS-F23).
 3. Puis la parole au client : reçu, attente datée, rendez-vous tenu (XS-F1, F2, F3, F25).
 
 **Contre-arguments trouvés.** Des constructeurs sont revenus au tableur quand le logiciel ne rangeait pas comme leur métier (R25 1, une étude, 2024).
-Une messagerie surveillée peut suffire à un petit commerce (R25 28, 29). Des techniciens s'arrangent ou résistent quand l'outil sert surtout à les contrôler (R25 23, 24, un seul grand employeur).
+Une messagerie peut suffire à un petit commerce pour ses échanges avec ses clients, pas entre collègues (R25 28, 29). Des techniciens s'arrangent ou résistent quand l'outil sert surtout à les contrôler (R25 23, 24, un seul grand employeur).
 Chaque ajout doit donc enlever un geste ailleurs.
 
 ## FACILITÉ
@@ -151,7 +152,7 @@ Chaque chiffre ci-dessous vient d'un autre métier. Aucun n'est une promesse pou
 ### Ce que font les meilleurs
 
 **Création du ticket, pendant l'appel**
-- Essai de terrain chez des opérateurs téléphoniques (États-Unis, 1993, notes de cours, seconde main) : le poste « moderne » était plus lent de 0,65 seconde par appel (R22 1). Leçon : mesurer avant de croire.
+- Essai de terrain chez des opérateurs téléphoniques (États-Unis, 1993, notes de cours, seconde main) : le poste « moderne » était plus lent de 0,65 seconde par appel (R22 1 ; la même page donne aussi 1,3 seconde, non réconcilié). Leçon : mesurer avant de croire.
 - Dans ces appels, 64 % du temps était de la conversation et 11 % de la saisie et de la lecture (R22 2, seconde main).
 - Saisir en parlant coûte : 7,5 mots classés en 60 secondes contre 13,2 sans parler (R22 5 ; 30 adultes, laboratoire, États-Unis, 2023).
 - En achat en ligne, le nombre de champs pèse bien plus que le nombre d'étapes (R8 4, sans chiffre repris ici).
@@ -171,9 +172,9 @@ Chaque chiffre ci-dessous vient d'un autre métier. Aucun n'est une promesse pou
 **Clôture sur téléphone**
 - Une page à défiler a pris 4,52 minutes contre 9,09 pour une question par page (R23 1 ; 1 020 et 981 personnes, sondage sur mobile, Russie, 2013). L'abandon ne diffère pas nettement (R23 2).
 - En marchant, toucher une cible prend 31 % de temps en plus et les erreurs passent de 23 à 30 % (R8 30 ; 16 personnes, 2010). Des cibles 40 % plus grandes compensent presque (R8 31).
-- Une main sur deux environ : 49 % des prises observées dans la rue (R23 13 ; 1 333 observations, 2013, des passants).
-- Écran mouillé : 78,26 % de gestes justes contre 100 % à sec (R23 15 ; 12 étudiants, 2018).
-- Champ obligatoire : l'abandon n'est pas différent selon la version attribuée, 14,1 contre 13,7 % (R23 7 ; 625 étudiants, Allemagne). Mais 25 % des gens bloqués avouent une réponse fausse, contre 13 % avec une sortie proposée (R23 9, déclaratif, sujet intime).
+- Une main sur deux environ : 49 % des prises observées dans la rue (R23 13 ; 780 observations avec toucher sur 1 333, 2013, des passants).
+- Écran mouillé : 78,26 % de gestes justes contre 100 % à sec (R23 15 ; 12 personnes de 20 à 29 ans, 2018).
+- Champ obligatoire : l'abandon n'est pas différent selon la version attribuée, 14,1 contre 13,7 % (R23 7 ; 625 étudiants, Allemagne). Mais 25 % des gens bloqués avouent une réponse fausse, contre 22 % sans obligation et 13 % avec une sortie proposée (R23 9, déclaratif, sujet intime).
 - Synchronisation : sans signe de début ni de fin, les gens font des copies de secours et s'inquiètent (R23 21, 22 ; 106 répondants et 19 entretiens, 2012, partage de fichiers).
 
 **Page de suivi du client**
@@ -183,8 +184,8 @@ Chaque chiffre ci-dessous vient d'un autre métier. Aucun n'est une promesse pou
 
 **Formulaire du QR**
 - Limble demande un titre, une description, un contact, puis l'objet avec le choix « je ne sais pas » (R24 5, éditeur, intéressé).
-- MaintainX marque un seul champ obligatoire et remplit l'équipement après le scan (R24 8, éditeur, intéressé).
-- Un vendeur annonce des signalements 37 % plus rapides quand ils sont liés à l'objet (R23 41, éditeur, intéressé, échantillon non dit) : indice, pas preuve.
+- MaintainX marque un seul champ obligatoire par défaut et remplit l'équipement après le scan (R24 8, éditeur, intéressé).
+- Un vendeur annonce des signalements 37 % plus rapides quand ils sont liés à l'objet, pour qui signale la première fois (R23 41, éditeur, intéressé, échantillon non dit) : indice, pas preuve.
 
 ### Ce que nous faisons
 
@@ -207,8 +208,8 @@ La décision du matin est au fond de la fiche. La clôture est répartie dans la
 Raccourcir les trois gestes dans l'ordre : fiche (XS-S4), création (XS-S1, S2), liste (XS-S3), clôture (XS-S5, S6, S12).
 Chronométrer avant et après sur l'ERP d'essai avec la personne du bureau.
 
-**Contre-arguments trouvés.** Un poste plus moderne peut être plus lent que l'ancien (R22 1). Le service public britannique a préféré
-des messages envoyés à des pages à consulter (R23 36, sans échantillon publié) : la page de suivi ne remplace pas le message.
+**Contre-arguments trouvés.** Un poste plus moderne peut être plus lent que l'ancien (R22 1). Le service public britannique a cessé, « pour l'instant », d'étudier
+des outils de suivi, au profit de messages envoyés (R23 36, 2015, sans échantillon publié) : la page de suivi ne remplace pas le message.
 Un assistant en étapes aide les débutants et pèse sur les habitués (R23 4, règle d'expert).
 
 ## BEAUTÉ
@@ -292,7 +293,7 @@ le site onduleur-photovoltaique.com, lui, demande des avis : il pèse peu.
 | Ce qui rassure : réponse rapide, dépannage à distance | au moins 8 | 5 | avis, 2026 | **faible : une partie des avis est demandée par le site** | thème |
 | Codes et accès tenus par d'autres | 3 | 2 | forums, 2024-2026, une seule marque (Huawei) | faible, juste au seuil | thème |
 | Installateur disparu | 3 | 3 | forums et un article, 2013-2026 | faible | thème |
-| Hors garantie, l'installateur propose un choix | 3 | 3 | forums, 2016-2024 | faible | thème |
+| L'installateur répond : il remplace ou propose un choix | 3 | 3 | forums, 2016-2024 | faible | thème |
 | La panne était un disjoncteur ou un câble | 2 | 2 | forums, 2013-2026 | | anecdote |
 | Installateur joint mais sans solution | 2 sûrs | 2 | forums, 2025-2026 | | anecdote |
 | Reprise refusée d'une pose faite par un autre | 1 | 1 | forum, 2023 | | anecdote |
@@ -329,7 +330,7 @@ le site onduleur-photovoltaique.com, lui, demande des avis : il pèse peu.
 | « Je veux un rappel sur mes tickets en pause » | Un dossier qui attend n'a pas de date de retour |
 
 **Ce qui manque**
-- **Aucun client marocain ou arabophone** ne raconte une panne solaire et son après-vente (en-tête de R18, « Ce qui revient » de R7). Tous les avis de clients lus viennent de France, de Belgique ou de Suisse.
+- **Aucun client marocain ou arabophone** ne raconte une panne solaire et son après-vente (en-tête de R18, « Ce qui revient » de R7). Les avis de clients du premier tableau viennent de France, de Belgique ou de Suisse.
 - Aucun professionnel marocain n'a été entendu. R14 34 est l'affirmation d'un éditeur, sans étude.
 - La vitrine marocaine de l'App Store donne 5 avis sur des applications d'onduleur, dont 2 problèmes de connexion (R10 18) : anecdote.
 - Sont tombés, faute de page lisible : pièces en attente racontées par des installateurs, visites de contrat, usage réel de WhatsApp, couleurs d'agenda.
@@ -350,14 +351,14 @@ les sites officiels des impôts et du secrétariat du gouvernement ne répondaie
 | Transport | Art. 68 : le fournisseur paie le transport lié à la garantie conventionnelle ; la main-d'œuvre n'est pas nommée | R21 8 | à confirmer par un professionnel |
 | Écrit | Art. 71 et 72 : un écrit avec, entre autres, les démarches, la durée et la disponibilité des pièces | R21 11, 12 | à confirmer par un professionnel |
 | Matériel que nous gardons | Art. 73 : la garantie conventionnelle est prolongée du temps où le fournisseur a détenu le bien | R21 13 | à confirmer par un professionnel |
-| Reçus | Art. 73 : accusé de réception daté à la prise, récépissé daté au retour | R21 14 | à confirmer par un professionnel |
-| Rappel avant échéance | Art. 7 : rappel écrit un mois avant, pour un contrat d'**abonnement** à durée déterminée | R21 16 | à confirmer par un professionnel : un contrat d'entretien est-il un abonnement ? |
-| Notice | Art. 23 : mode d'emploi au moins en arabe | R21 21 | à confirmer par un professionnel |
+| Reçus | Art. 73 : un accusé de réception qui fixe la date de détention du bien (le moment de le remettre n'est pas dit), un récépissé daté au retour | R21 14 | à confirmer par un professionnel |
+| Rappel avant échéance | Art. 7 : rappel écrit au moins un mois avant, pour un contrat d'**abonnement** à durée déterminée | R21 16 | à confirmer par un professionnel : un contrat d'entretien est-il un abonnement ? |
+| Notice | Art. 23 du décret d'application (lu dans une note, pas dans le décret publié) : mode d'emploi au moins en arabe | R21 21 | à confirmer par un professionnel |
 | Défaut découvert | Code des obligations, art. 553 : signaler sous 7 jours ; l'art. 65 de la loi 31-08 y déroge pour le consommateur | R21 24 | à confirmer par un professionnel |
 | Entrepreneur qui fournit le matériel | Code des obligations, art. 766 et 767 : il garantit les matières et l'ouvrage | R21 27, 28 | à confirmer par un professionnel |
 | Ruine de l'ouvrage | Code des obligations, art. 769 : les copies lues se contredisent sur la durée ; aucune durée n'est donc reprise ici | R21 30 | à confirmer par un professionnel |
 | TVA des panneaux | 10 % dans la loi de finances 2022 ; la liste de 2026 nomme les panneaux solaires, d'après une traduction faite par l'agent | R21 31, 32 | à confirmer par un professionnel |
-| TVA d'une réparation | Aucune ligne lue ne nomme la réparation ni l'entretien | R21 34 | à confirmer par un professionnel |
+| TVA d'une réparation | Aucune ligne lue de l'article 99 (les taux) ne nomme la réparation ni l'entretien | R21 34 | à confirmer par un professionnel |
 | Chauffe-eau solaire | 10 % lu en 2022 seulement | R21 33 | à confirmer par un professionnel |
 | Année 2027 | Le code des impôts 2027 est publié (d'après la presse), il n'a pas été lu | R21 36 | à confirmer par un professionnel |
 
@@ -366,11 +367,11 @@ les sites officiels des impôts et du secrétariat du gouvernement ne répondaie
 | Marque | Région du document | Ce qu'il dit | Point |
 |---|---|---|---|
 | Huawei, batterie LUNA2000 S0 (ancienne gamme) | **nomme le Maroc** | 7 ans ou 13,17 MWh, le premier atteint | R21 37 ; R4 94 |
-| Huawei, produits vendus par un distributeur | politique mondiale, le contrat local prime | La garantie court 180 jours après l'expédition par Huawei | R21 38 ; R4 92 |
-| Huawei, retour | politique mondiale | Pièce en panne à rendre sous 15 jours, sinon facturée au prix catalogue | R21 39 ; R4 81 |
-| Huawei, batterie S1 | hors Europe | Garantie étendue perdue si déconnectée plus de 6 mois | R4 95 |
+| Huawei, produits vendus par un distributeur | politique mondiale, le contrat local prime | La garantie part du 180e jour après l'expédition par Huawei, ou de la première demande de service si elle est avant | R21 38 ; R4 92 |
+| Huawei, retour | politique mondiale | Pièce en panne à rendre sous 15 jours (« ouvrés » dans le document hors Europe), sinon facturée au prix catalogue | R21 39 ; R4 80, 81 |
+| Huawei, batterie S1 | hors Europe | Garantie « avancée » perdue si jamais connectée, ou déconnectée plus de 6 mois | R4 95 |
 | Deye, onduleurs | générale, avec exclusions ; le Maroc n'y figure pas (déduction) | 5 ans depuis la pose, au plus 5,5 ans depuis l'usine ; douane à la charge du client | R21 41, 42 ; R4 97 |
-| BYD, batteries | **Moyen-Orient et Afrique** | Pièce remplacée à garder sous 4 semaines ; pas de garantie sans accès aux données ou si le numéro de série est illisible | R12 36, 62 |
+| BYD, batteries | **Moyen-Orient et Afrique**, hors Afrique du Sud | Pièce remplacée à tenir à disposition sous 4 semaines, sinon facturée au prix du marché ; pas de garantie sans accès aux données ou si le numéro de série est illisible | R12 36, 62 |
 | Sungrow | conditions mondiales, aucun pays nommé | Facture ou mise en service prouvée, sinon 6 mois après l'expédition ; pas de main-d'œuvre | R21 46 |
 | JA Solar, panneaux | région non dite, 2020, copie d'un tiers | Signaler immédiatement, au plus tard sous 14 jours ; dépose et repose au client | R12 46 ; R21 44 |
 | LONGi, panneaux | grandes centrales seulement, 2024, copie d'un tiers | Signaler sous 30 jours ; dépose et repose au client | R21 43 |
@@ -396,43 +397,43 @@ Aucun délai, prix ou droit de cette table n'est repris d'un document étranger.
 | XS-F4 | Fonctions | Fiche, création | La fenêtre promet de rattacher le chantier plus tard, c'est impossible | Notre code : V1 a. Appui : R20 18 | SolarNexus, rattachement à l'affaire d'origine | Chantier et équipement du client se choisissent dans la fiche | Test : ticket sans chantier, chantier choisi, puis « Planifier » accepté | GARDÉE |
 | XS-F5 | Fonctions | Fiche | La date de tournée d'un dépannage ne se pose pas depuis la fiche | Notre code : V1 b (partiel : vrai pour les dépannages) | aucune | Un champ « Date de tournée » dans la fiche, même valeur que dans le calendrier | Test : date posée, ticket sorti du panier « À planifier » | GARDÉE (notre code seul) |
 | XS-F6 | Fonctions | Clôture | La case « Envoyer l'enquête » n'envoie rien | Notre code : V1 c | aucune | La case dit ce qu'elle fait ; le lien se voit et se copie | Test : lien affiché et copiable, aucun texte n'annonce un envoi | GARDÉE (notre code seul) |
-| XS-F7 | Fonctions | « Ma file » | « Ma file » mène à la liste et pas au ticket, et dit « en retard » dès le lendemain | Notre code : V1 n° 1 et V2 XS-F7 (les notifications sont déjà corrigées) | aucune | Chaque ligne ouvre LE ticket ; « en retard » suit le délai promis ; un ticket annulé n'y est pas | Test : ticket d'hier dans les délais = pas en retard ; ticket annulé absent | GARDÉE (notre code seul) |
+| XS-F7 | Fonctions | « Ma file » | « Ma file » mène à la liste et pas au ticket, et dit « en retard » dès le lendemain | Notre code : V1 n° 1 et V2 XS-F7. Déjà corrigé au lot 1, notifications et « Ma file » : garder le test | aucune | Chaque ligne ouvre LE ticket ; « en retard » suit le délai promis ; un ticket annulé n'y est pas | Test : ticket d'hier dans les délais = pas en retard ; ticket annulé absent | GARDÉE (notre code seul) |
 | XS-F8 | Fonctions | `/sav/alarmes` | Une alarme réglée reste ouverte pour toujours | Notre code : V1 n° 6. Appui : R3 84 ; R20 28 | SolarEdge, fermeture à la main | Une alarme se marque « résolue » à la main | Test : acquittée puis résolue ; refus sans le droit ; bouton présent | GARDÉE |
-| XS-F9 | Fonctions | Fiche, `/equipements` | Le client et le bureau découvrent à la facture que la main-d'œuvre est à payer | Voix : R6 96, 99, 108, 111, 112 (au moins 7 auteurs, 6 pages). R4 82 ; R12 45 ; R18 2, 5, 6 (durées séparées, programmes publics en Égypte et en Jordanie) | Enphase, programme de main-d'œuvre à part (R3 42) | Trois lignes : matériel, main-d'œuvre, déplacement. Chacune « couvert », « payant » ou « à confirmer », avec date de fin et source, jugées à la date d'ouverture | Test : pose sans décision écrite = « à confirmer », jamais « payant » d'office | DIFFÉRENCIANTE |
-| XS-F10 | Fonctions | `/sav/warranty-claims`, fiche | La demande au fabricant est refusée : pièce manquante, accord non demandé, délai passé | R3 23, 82, 83 ; R4 71, 80, 81, 96, 98 ; R12 16, 17, 62 ; R20 24, 31, 32 (régions diverses, aucune règle marocaine sauf les lignes Huawei et BYD de la section Maroc) | SolarEdge, liste des dossiers | Le dossier liste les pièces attendues (numéro de série, facture, photos), rappelle « accord avant de remplacer », dit qui doit agir et porte deux dates : déclarer et renvoyer, réglables par marque | Test : sans numéro de série = « incomplet » ; date passée = dans « Action requise » ; aucune durée écrite en dur | DIFFÉRENCIANTE |
-| XS-F11 | Fonctions | `/sav/warranty-claims` | Un dossier rouvert garde sa date de fin ; le technicien reçoit le montant récupéré | Notre code : V1 n° 14 et E1 | aucune | Retour à un état ouvert = date effacée ; montant absent pour un rôle sans droit | Tests `tests_asav37_dates_rma` et `tests_montants_reserves` | GARDÉE (notre code seul) |
+| XS-F9 | Fonctions | Fiche, `/equipements` | Le client et le bureau découvrent à la facture que la main-d'œuvre est à payer | Voix : R6 96, 99, 108, 111, 112 (au moins 7 auteurs, 6 pages). R4 82 ; R12 45 ; R18 2, 5, 6 (durées séparées, programmes publics en Égypte et en Jordanie). Peu de produits : une seule garantie par appareil chez Odoo et Yuman (R4 15, 56) ; Odoo met seulement les pièces à zéro et facture la main-d'œuvre à part hors garantie (R4 19, 20) | Enphase, programme de main-d'œuvre à part (R3 42) | Trois lignes : matériel, main-d'œuvre, déplacement. Chacune « couvert », « payant » ou « à confirmer », avec date de fin et source, jugées à la date d'ouverture | Test : pose sans décision écrite = « à confirmer », jamais « payant » d'office | DIFFÉRENCIANTE |
+| XS-F10 | Fonctions | `/sav/warranty-claims`, fiche | La demande au fabricant est refusée : pièce manquante, accord non demandé, délai passé | R3 23, 82, 83 ; R4 71, 80, 81, 96, 98 ; R12 16, 17, 62 ; R20 24, 31, 32 (régions diverses ; aucune n'est écrite pour le Maroc seul). Peu de produits : le retour fabricant n'est lu que chez Microsoft et NetSuite (R4 71, 90) et sur les portails des fabricants ; les produits de R19 et les deux logiciels d'installateur de R20 n'en parlent pas dans les pages lues | SolarEdge, liste des dossiers | Le dossier liste les pièces attendues (numéro de série, facture, photos), rappelle « accord avant de remplacer », dit qui doit agir et porte deux dates : déclarer et renvoyer, réglables par marque | Test : sans numéro de série = « incomplet » ; date passée = dans « Action requise » ; aucune durée écrite en dur | DIFFÉRENCIANTE |
+| XS-F11 | Fonctions | `/sav/warranty-claims` | Un dossier rouvert garde sa date de fin ; le technicien reçoit le montant récupéré | Notre code : V1 n° 14 et E1. Déjà corrigé au lot 1 : garder les tests | aucune | Retour à un état ouvert = date effacée ; montant absent pour un rôle sans droit | Tests `tests_asav37_dates_rma` et `tests_montants_reserves` | GARDÉE (notre code seul) |
 | XS-F12 | Fonctions | Fiche, « Devis de réparation » | Le devis oublie les pièces posées et la main-d'œuvre | Notre code : ACSV53 (V1). Appui : R4 20 | Odoo, devis créé depuis la réparation | Le brouillon reprend les deux ; une ligne sans prix reste visible « à chiffrer » | Test : total = pièces du ticket + pièces d'intervention + temps | GARDÉE |
 | XS-F13 | Fonctions | Rapport d'intervention | La mention de garantie change selon le jour d'impression | Notre code : ASAV4 (V1) | aucune | La mention est jugée à la date d'ouverture du ticket | Test : même texte à deux dates d'impression | GARDÉE (notre code seul) |
-| XS-F14 | Fonctions | Notifications | Un appareil prêté et jamais rendu n'est signalé à personne | Notre code : V1 n° 4. Aucune page lue ne décrit le prêt d'appareil | aucune | Un prêt dépassé prévient une fois | Test : 1 notification, 0 au second passage | GARDÉE (notre code seul) |
+| XS-F14 | Fonctions | Notifications | Un appareil prêté et jamais rendu n'est signalé à personne | Notre code : V1 n° 4. Déjà corrigé au lot 1 : garder le test. Aucune page lue ne décrit le prêt d'appareil | aucune | Un prêt dépassé prévient une fois | Test : 1 notification, 0 au second passage | GARDÉE (notre code seul) |
 | XS-F15 | Fonctions | `/equipements`, fiche | On revient sur un appareil sans savoir ce qui a déjà été fait | R4 2, 47, 50, 56 ; R24 13 ; R6 123, 124 (au moins 5 auteurs, Dolibarr) ; R5 N18, N21 (faible, ancien) | MaintainX, onglet Historique | La fiche équipement liste tickets, pièces remplacées et dossiers fabricant, du plus récent au plus ancien ; la fiche ticket y mène en un clic | Test : 2 tickets, 1 remplacement, 1 dossier = 4 lignes dans l'ordre | GARDÉE |
 | XS-F16 | Fonctions | Création | Deux tickets pour la même panne | Notre code : V2 XS-F16. R22 7 (hôpitaux, États-Unis, 2005) ; R3 4, 71 ; R20 14, 36 ; R2 42, 96 (une fusion ne se défait pas) | SolarNexus, « chercher d'abord » | Client ou équipement choisi = ses tickets ouverts s'affichent avec un lien, avant d'enregistrer | Test : 1 ticket ouvert = 1 ligne, rien de bloqué. Le refus de fusion est déjà corrigé | GARDÉE |
 | XS-F17 | Fonctions | Toutes les entrées | L'affectation automatique ne marche que pour le ticket saisi à la main | Notre code : V1 n° 9 | aucune | Même réglage pour QR, courriel, WhatsApp et autres modules | Test : un cas par porte d'entrée | GARDÉE (notre code seul) |
-| XS-F18 | Fonctions | `/e/:token` | La page ne dit pas de quel appareil il s'agit ; un lien mort se voit après l'envoi ; le ticket est noté « manuel » | Notre code : V1 n° 7, I2. R4 10, 11 ; R24 5, 8 ; R23 40 (règle d'expert) | MaintainX, demande rattachée d'office | À l'ouverture : le type d'appareil, sans nom ni adresse ; lien invalide dit tout de suite ; origine « portail » | Test : lecture publique sans donnée personnelle ni série complète ; lien mort = message, pas de formulaire | GARDÉE |
-| XS-F19 | Fonctions | Fiche d'entretien | La visite ne laisse pas de trace comparable d'une année à l'autre | R13 11, 27, 28, 39 ; R4 51. Contre-argument : une liste trop longue peut nuire (R15 20, 24) | Arrivy, liste de contrôle solaire | Liste courte. Chaque point : bon, anomalie ou sans objet ; une anomalie demande photo ou mesure ; en pompage, le débit est relevé | Test : anomalie sans photo ni mesure refusée, en nommant le point | GARDÉE |
+| XS-F18 | Fonctions | `/e/:token` | La page ne dit pas de quel appareil il s'agit ; un lien mort se voit après l'envoi ; le ticket est noté « manuel » | Notre code : V1 n° 7, I2 (l'origine « portail » est déjà corrigée au lot 1). R4 10 ; R24 5, 8 ; R23 40 (règle d'expert). MaintainX rattache la demande d'office mais ne montre PAS l'appareil au demandeur (R4 11) | MaintainX, demande rattachée d'office | À l'ouverture : le type d'appareil, sans nom ni adresse ; lien invalide dit tout de suite ; origine « portail » | Test : lecture publique sans donnée personnelle ni série complète ; lien mort = message, pas de formulaire | GARDÉE |
+| XS-F19 | Fonctions | Fiche d'entretien | La visite ne laisse pas de trace comparable d'une année à l'autre | R13 11, 27, 28, 39 ; R4 51. Contre-argument : une liste trop longue peut nuire (R15 24) et une interruption fait oublier (R15 20) | Arrivy, liste de contrôle solaire | Liste courte. Chaque point : bon, anomalie ou sans objet ; une anomalie demande photo ou mesure ; en pompage, le débit est relevé | Test : anomalie sans photo ni mesure refusée, en nommant le point | GARDÉE |
 | XS-F20 | Fonctions | `/equipements` | Le technicien sur place ne peut saisir ni compteur ni arrêt | Notre code : V1 n° 13 | aucune | Selon la décision du fondateur, il saisit relevé et immobilisation | Test de droits : technicien accepté, compte sans rôle refusé | GARDÉE (notre code seul) |
 | XS-F21 | Fonctions | Contrats, dossiers fabricant | Les pages s'ouvrent alors que le menu les cache : droit flou | Notre code : V1 d (partiel : pas de porte ouverte en écriture) | aucune | Le droit de lecture est le même au menu, à la page et au serveur | Test par rôle, trois niveaux égaux | GARDÉE (notre code seul) |
 | XS-F22 | Fonctions | Fiche, prêts et pièces retirées | Nous gardons l'appareil du client sans reçu daté ni suivi de la durée | R10 23 ; R21 13, 14 (loi 31-08, art. 73 : à confirmer par un professionnel) | aucune | Prise et retour de l'appareil donnent chacun un reçu daté ; la durée de garde se lit sur la fiche | Test : prise puis retour = 2 reçus et un nombre de jours. Le report de garantie attend l'avis d'un professionnel | GARDÉE |
 | XS-F23 | Fonctions | `/equipements` | La garantie fabricant peut finir avant celle que nous donnons au client | R4 92, 96 ; R21 38, 41, 45, 46 ; R12 31, 38 (chaque document vaut pour sa région). Une seule date chez Yuman (R4 56) et Odoo (R4 15) | aucune | Deux dates par équipement : « envers le client » et « par le fabricant », avec le point de départ de la seconde ; inconnue = « à confirmer » | Test : deux dates différentes s'affichent ; fabricant fini et client couvert = avertissement | DIFFÉRENCIANTE |
 | XS-F24 | Fonctions | Création, fiche | Un déplacement inutile pour une panne réglable au téléphone | R20 15, 16 ; R3 61 (Australie et Nouvelle-Zélande) ; R18 4 (guide égyptien) ; R6 97 (dépannage à distance apprécié ; thème à au moins 8 auteurs, avis en partie demandés) | SolarNexus, deux sorties à l'accueil | Le premier contact se conclut par « réglé à distance » ou « visite à prévoir » ; le premier garde cause et remède | Test : « réglé à distance » clôt sans intervention et compte à part | GARDÉE |
 | XS-F25 | Fonctions | Calendrier, fiche | Un rendez-vous change ou saute et le client n'est pas prévenu | R6 95, 107 (thème à au moins 7 auteurs, 4 pages) ; R19 3, 4, 7, 10 ; R20 10 ; R11 20 (éditeur, intéressé, États-Unis, 559 propriétaires, 2022) | Housecall Pro, « prévenir le client » | Poser, déplacer ou annuler une date propose un message au client, différent selon le cas, décochable, jamais la nuit | Test : report et annulation = 2 textes distincts ; case décochée = aucun message | GARDÉE |
-| XS-F26 | Fonctions | `/equipements` | On découvre en panne que l'installation n'est plus suivie, ou que personne n'a les codes | R17 1, 3, 6 (3 auteurs, Huawei : faible) ; R6 102 (thème à 5 auteurs) ; R4 95 ; R12 36 (Afrique et Moyen-Orient) ; R12 31, 67 | aucune | La fiche dit si l'appareil est relié à la supervision, depuis quand, et qui détient l'accès. Jamais le mot de passe | Test : champ vide = « à vérifier » ; aucun mot de passe enregistrable | GARDÉE |
+| XS-F26 | Fonctions | `/equipements` | On découvre en panne que l'installation n'est plus suivie, ou que personne n'a les codes | R17 1, 3, 6 (3 auteurs, Huawei : faible) ; R6 102 (thème à 5 auteurs) ; R4 95 ; R12 36 (Afrique et Moyen-Orient) ; R12 31, 67 | aucune | La fiche dit si l'installation est reliée à la supervision, la date de la dernière synchronisation, et qui détient l'accès. Jamais le mot de passe à l'écran. Réutiliser la fiche de supervision qui existe déjà par chantier (`monitoring/models.py::MonitoringConfig`) ; seul « qui détient l'accès » n'y est pas | Test : pas de fiche de supervision = « à vérifier » ; aucun identifiant renvoyé à l'écran | GARDÉE |
 | XS-F27 | Fonctions | Contrats | Envoyer un rappel écrit un mois avant la fin du contrat | R21 16 : l'article vise les contrats d'abonnement, pas tout contrat (à confirmer par un professionnel). L'échéance est déjà à l'écran | aucune | | | REJETÉE : portée légale non établie, échéance déjà affichée |
 | XS-S1 | Facilité | Création | Il faut rouvrir le ticket pour le finir | Notre code : I3, geste 1. R8 4 (achat en ligne) ; R22 2, 5 (téléphonie, laboratoire) ; R15 3, 6 (médecine) | aucune (celle de ServiceTitan est tombée) | Priorité, chantier, équipement et technicien facultatifs dans la même fenêtre ; rien de coché d'avance qui engage ; le ticket créé s'ouvre | 8 clics au plus pour un ticket complet, sans rouvrir ; 2 champs obligatoires comme aujourd'hui | GARDÉE |
 | XS-S2 | Facilité | Création | Le client appelle : on a son numéro, pas son nom exact | Notre code : I3, geste 1 (recherche par nom ou ICE). R20 14 | SolarNexus, « chercher d'abord » | Taper le téléphone trouve le client ; client absent = création sans quitter la fenêtre | Test : 06, +212 et espaces donnent le même client ; droits du rôle respectés | GARDÉE |
 | XS-S3 | Facilité | `/sav` | Trouver les retards demande de filtrer et trier à la main | Notre code : V2 XS-S3. R2 80, 91 ; R1 10 ; R14 12 ; R22 10, 11 | Front, « à risque » puis « dépassé » | Vues « En retard », « À risque », « Aujourd'hui », « En attente », avec leur nombre, en un clic | Test : chaque nombre = celui du serveur, une seule définition du retard | GARDÉE |
 | XS-S4 | Facilité | Fiche | La décision du matin est au fond de la fiche | Notre code : I3, geste 2. R8 20 ; R22 3, 14 | aucune (celle de Zendesk est tombée) | En tête, toujours visibles : statut, priorité, technicien, date, enregistrer | 5 clics au plus pour ouvrir, affecter, dater, enregistrer ; visible à 375 pixels | GARDÉE |
 | XS-S5 | Facilité | Clôture | Clôturer avec toutes les preuves demande 18 clics dans plusieurs endroits | Notre code : V2 XS-S5 (5 au minimum). R23 1, 2, 3 (sondage, Russie, 2013) ; R1 62 ; R24 19. À chronométrer avant de conclure | Jobber, liste de contrôle | Un seul écran à défiler : photo, pièce, cause, remède, compte rendu, message client ; il nomme ce qui manque | 10 clics au plus ; chaque manque cité par son nom ; aucune saisie perdue | GARDÉE |
-| XS-S6 | Facilité | Fiche vers clôture | Des saisies de la fiche ne partent pas quand l'assistant s'ouvre, et la cause choisie peut être écrasée | Notre code : V2 XS-S6 (confirmé, plus grave que prévu) | aucune | Passer à « Résolu » enregistre les autres champs ; l'assistant reprend la cause et le remède de la fiche | Test rouge d'abord : priorité changée puis clôture = priorité enregistrée, cause gardée | GARDÉE (notre code seul) |
+| XS-S6 | Facilité | Fiche vers clôture | Des saisies de la fiche ne partent pas quand l'assistant s'ouvre, et la cause choisie peut être écrasée | Notre code : V2 XS-S6 (confirmé, plus grave que prévu). Déjà corrigé au lot 1 : garder le test | aucune | Passer à « Résolu » enregistre les autres champs ; l'assistant reprend la cause et le remède de la fiche | Test rouge d'abord : priorité changée puis clôture = priorité enregistrée, cause gardée | GARDÉE (notre code seul) |
 | XS-S7 | Facilité | Fiche, clôture | Le technicien ne sait pas si photos et notes sont parties | R5 14, 18, N1, N2, N7, N10, N14 (7 auteurs, 4 produits) ; R1 42 ; R19 12 ; R23 21, 22, 25 ; R9 66 | Jobber, onglet des échecs | Chaque envoi dit « envoyé », « en attente » ou « échec, réessayer » ; le texte survit à un rechargement | Test : réseau coupé = brouillon gardé ; retour du réseau = 1 seul envoi | GARDÉE |
 | XS-S8 | Facilité | `/sav` | On oublie un filtre actif et on croit la liste vide | R15 12, 13, 14 (commerce en ligne et systèmes de design, aucune mesure chez nous) | Baymard, filtres | Filtres actifs visibles avec « tout effacer », gardés au retour de la fiche | Test : ouvrir puis fermer la fiche = mêmes filtres | GARDÉE |
 | XS-S9 | Facilité | Tous | Un doigt rate un petit bouton, surtout en marchant ou d'une main | R8 30, 31, 33, 59, 60 ; R23 13, 15 | W3C, Android | 24 pixels au moins partout ; 44 pixels pour les actions de clôture et les pages publiques | Mesure automatique à 375 pixels : 0 cible sous le seuil | GARDÉE |
-| XS-S10 | Facilité | `/sav/cockpit` | Les chiffres mènent à une page refusée au technicien | Notre code : V2 XS-S10 | aucune | Un chiffre mène à une page que ce rôle peut lire, ou n'est pas un lien | Test par rôle : aucun lien vers une page interdite | GARDÉE (notre code seul) |
+| XS-S10 | Facilité | `/sav/cockpit` | Les chiffres mènent à une page refusée au technicien | Notre code : V2 XS-S10. Déjà corrigé au lot 1 : garder le test | aucune | Un chiffre mène à une page que ce rôle peut lire, ou n'est pas un lien | Test par rôle : aucun lien vers une page interdite | GARDÉE (notre code seul) |
 | XS-S11 | Facilité | `/sav`, lot | En lot, on ne peut pas dater, ni choisir un technicien qui n'a encore aucun ticket | Notre code : V2 XS-S11 (technicien : partiel). Appui : R1 35 | Jobber, réaffectation en masse | Le lot propose tous les techniciens actifs et une date | Test : 5 tickets datés et affectés, 1 confirmation | GARDÉE |
-| XS-S12 | Facilité | Clôture | Un champ obligatoire sans issue pousse à écrire n'importe quoi | R23 7, 8, 9, 10 (625 étudiants, Allemagne, 2015) ; R1 97 ; R19 8 (le blocage est un réglage, pas une règle) | Housecall Pro, blocage point par point | Un point qui bloque propose une sortie claire : « cause non trouvée », « photo impossible », avec motif. Obligatoire et facultatif sont tous deux marqués | Test : chaque champ bloquant a une sortie ; la sortie se voit sur le ticket | GARDÉE |
+| XS-S12 | Facilité | Clôture | Un champ obligatoire sans issue pousse à écrire n'importe quoi | R23 7, 8, 9, 10 (625 étudiants, Allemagne, 2015 ; réponses fausses avouées : 25 % obligé, 22 % libre, 13 % avec sortie) ; R1 97 ; R19 8 (le blocage est un réglage, pas une règle) | Housecall Pro, blocage point par point | Un point qui bloque propose une sortie claire : « cause non trouvée », « photo impossible », avec motif. Obligatoire et facultatif sont tous deux marqués | Test : chaque champ bloquant a une sortie ; la sortie se voit sur le ticket | GARDÉE |
 | XS-S13 | Facilité | Tous | Ajouter des raccourcis ou une palette de commandes | R15 31 (l'éditeur dit que sa palette a peu aidé) ; R22 17 (sans aide, 28,9 % des choix seulement se font au clavier ; 42 personnes, laboratoire, Toronto, 2007). J, K, Entrée et Échap existent déjà | aucune | | | REJETÉE : aucun de nos trois gestes n'en a besoin |
 | XS-B1 | Beauté | `/sav` | L'habillage pèse autant que le ticket | Notre code : 4 tailles de texte (`../SYNTHESE.md`, 3.3). R9 6, 7, 10 ; R16 46, 47, 48 ; R24 28 | Linear | 3 tailles de texte au plus ; filtres et bandeaux atténués ; chiffres de même largeur, à droite | Comptage = 3 au plus ; capture à côté de la maquette | GARDÉE |
 | XS-B2 | Beauté | `/sav`, pages publiques | Zones fondues, texte pâle | R9 18, 19, 20, 78 ; R8 54, 56, 57 ; R9 53, 82 | Front, en contre-exemple | Texte à 4,5 pour 1, bordure et icône à 3 pour 1, focus visible, liste et fiche nettement séparées, en clair et en sombre | Mesure automatique : 0 écart dans les deux thèmes | GARDÉE |
-| XS-B3 | Beauté | `/sav` | Le rouge dit deux choses ; deux verts se confondent | Notre code (`../SYNTHESE.md`, 3.3). R16 20, 24, 25, 26, 54 ; R9 49, 64 ; R24 41 | Carbon, Stripe | État = mot, icône et couleur ; rouge réservé au retard et à l'erreur ; clôturé en gris ; la priorité se lit par un signe | Test : aucun rouge ailleurs ; lisible en niveaux de gris | GARDÉE |
+| XS-B3 | Beauté | `/sav` | Le rouge dit deux choses ; deux verts se confondent | Notre code (`../SYNTHESE.md`, 3.3). R16 20, 24, 26, 54 ; R9 49 (visite finie grisée chez Jobber), 64 ; R24 41. À l'inverse, le gris de Carbon veut dire « pas commencé » (R16 25) | Carbon, Stripe | État = mot, icône et couleur ; rouge réservé au retard et à l'erreur ; clôturé en gris ; la priorité se lit par un signe | Test : aucun rouge ailleurs ; lisible en niveaux de gris | GARDÉE |
 | XS-B4 | Beauté | Fiche | Tout est ouvert, rien ne ressort | Notre code : I2. R9 38, 61, 62 ; R16 57 | Attio, Plain | À côté du fil : client, équipement, garantie et cinq informations ; sections secondaires et événements automatiques repliés | À 1440 × 900, contexte et décision visibles sans défiler | GARDÉE |
 | XS-B5 | Beauté | `/suivi`, `/e` | La page client ressemble à une page en panne | Notre code : I2. R9 71, 73 ; R24 1, 3 ; R16 42, 53 | Domino's, Samsung | Notre marque, étapes claires, une seule colonne, lisible sans zoom à 375 pixels | Captures à 375 et 1280 pixels ; aucun compte demandé | GARDÉE |
 | XS-B6 | Beauté | Tous | Une page vide ou en erreur ne dit pas quoi faire | Notre code : I2 (pas de « réessayer » sur `/suivi`). R9 81 ; R8 52, 61 ; R16 30, 32, 33 | AGDS, Carbon | Vide, chargement, erreur : une phrase et une action ; panne de réseau distincte du lien invalide | Test : réseau coupé = « réessayer » ; adresse inconnue = « lien invalide » | GARDÉE |
@@ -448,7 +449,7 @@ Aucun délai, prix ou droit de cette table n'est repris d'un document étranger.
 | Délais à plusieurs critères, écran riche d'escalade | Une règle par équipe avec quatre filtres chez Odoo (R1 8) : trop de réglages pour nous |
 | Ticket ouvert et fermé tout seul par une alarme | Les alertes de communication noient les vraies pannes (R3 72, 73). Le cas Solarman cité avant n'a pas été rouvert : il ne compte plus |
 | Messagerie interne | Aucun besoin établi : les voix citées avant sont tombées. Un lien qui ouvre le ticket suffit (XS-F7) |
-| Client qui choisit son créneau | Un seul produit, un seul intervenant par lien (R19 23). Demande un agenda toujours juste |
+| Client qui choisit son créneau | Lu chez ServiceM8 (un seul intervenant par lien, R19 23), et chez Housecall Pro et Praxedo (R1 90, 81, non rouverts). Demande un agenda toujours juste |
 | Position du technicien en direct | Chez Housecall Pro, le véhicule ne se voit qu'avec un boîtier payant (R16 45) ; aucune demande de client lue |
 | Tout faire sans réseau dès maintenant | Lourd. Les produits lus ont eux-mêmes des limites (R19 11, 26 ; R20 8). D'abord le brouillon et l'état d'envoi (XS-S7) |
 | Mode sombre comme chantier | De nuit, le clair a fait mieux (R16 36). Garder le choix, ne pas y passer du temps |
@@ -476,8 +477,8 @@ XS-F3 (voix de Jobber), XS-S1 (référence ServiceTitan), XS-S4 (référence Zen
 | Combien de tickets par mois, par quel canal, combien en retard ou sans chantier | Ce sont nos données | Une lecture de la production, en lecture seule |
 | Le temps réel de nos trois gestes | Les clics sont comptés dans le code, jamais joués | Chronométrer les trois gestes sur l'ERP d'essai avec la personne du bureau |
 | Nos cibles de 8, 5 et 10 clics sont-elles utiles | Aucune étude ne porte sur un écran de SAV | Refaire la même mesure après chaque changement |
-| Les conditions de garantie réellement appliquées au Maroc | Aucun distributeur marocain ne publie les siennes | Demander à notre distributeur ses papiers de garantie et sa procédure de retour, marque par marque |
-| Qui paie l'aller, le retour et la main-d'œuvre d'un échange Huawei | Le document lu ne le dit pas (R21 39) | La même demande au distributeur |
+| Les conditions de garantie réellement appliquées au Maroc | Aucune condition publiée par un distributeur marocain n'a été trouvée (2 recherches, R21) | Demander à notre distributeur ses papiers de garantie et sa procédure de retour, marque par marque |
+| Qui paie l'aller, le retour et la main-d'œuvre d'un échange Huawei | La politique résidentielle mondiale ne le dit pas (R21 39). Celle hors Europe met le remplacement sur site et le risque du retour à la charge du client (R4 81, 82), sans dire ce que fait le distributeur marocain | La même demande au distributeur |
 | La portée des articles de loi et les taux de TVA en 2027 | Sites officiels injoignables ; textes lus sans date de version | La confirmation d'un professionnel du droit et d'un comptable |
 | Ce que vivent les clients marocains en panne | Aucun témoignage lisible en arabe ou du Maroc | Appeler dix de nos clients passés par le SAV |
 | La langue attendue sur la page du client (arabe ou français) | Seules des règles de mise en page en arabe ont été lues (R24 32, 33) | Poser la question dans les mêmes appels |
@@ -485,7 +486,6 @@ XS-F3 (voix de Jobber), XS-S1 (référence ServiceTitan), XS-S4 (référence Zen
 | Ce que le technicien ne saisit pas, et pourquoi | Une seule étude, chez un grand employeur (R25 22, 23) | Accompagner un technicien sur deux visites |
 | L'allure réelle des écrans de référence | Aucun agent ne voit les images | Un humain ouvre les 25 adresses de la section Beauté et garde une capture de chacune |
 | Si notre rapport d'intervention montre des cases vides | Personne ne l'a regardé | Imprimer le rapport d'un ticket presque vide |
-| Si nos fiches ont déjà un champ de supervision (XS-F26) | Le code n'a pas été relu pour cette synthèse | Une vérification dans notre code avant de construire |
 | Combien de fois un prêt d'appareil pose problème | Rien trouvé sur ce sujet | Compter les prêts ouverts dans la même lecture de production |
 | Si le sujet est épuisé | La règle d'arrêt n'est pas atteinte | Un troisième tour, seulement si le fondateur le demande |
 
@@ -512,3 +512,57 @@ Des pages contiennent des consignes destinées aux agents. Ce sont des données 
 - docs.stripe.com : une invite propose d'installer un outil.
 - Une page Rework, une page Origami et une page ServiceTitan.
 - L'avis de retrait d'un support de cours (université LMU).
+
+## Contrôle final de la synthèse
+
+Fait par un agent qui n'a pas écrit ce document, en relisant les fichiers de recherche et de contre-vérification (aucune page web rouverte).
+
+- **Lu** : les 48 lignes d'exigences, les 315 points cités et leur verdict, environ 190 lignes contenant un chiffre, les 16 lignes de droit et de TVA, les 14 lignes de garanties, les 27 lignes de voix.
+- **Aucun point cité comme preuve** n'est FAUX, ILLISIBLE ou SANS-SOURCE. Trois points utiles n'ont jamais été rouverts : R1 59, 81 et 90 (signalés sur place).
+- **Décisions inchangées** : Fonctions 23 gardées, 3 différenciantes, 1 rejetée ; Facilité 12, 0, 1 ; Beauté 6, 0, 2. Total 41, 3, 4, soit 48.
+
+| Où | Avant | Après | Source |
+|---|---|---|---|
+| En bref 4 | Aucun produit lu | Aucun des produits généraux de R19 | R19, « Ce qui revient » |
+| En bref 6 | Court depuis l'expédition ou l'usine | Huawei : 180e jour après l'expédition ; Deye : plafond de 5,5 ans après l'usine | R4 92 ; R21 41 |
+| En bref 8 | ServiceTitan : tout est tombé | Seul le résumé du travail est prérempli, point non rouvert | R1 59 |
+| En bref 10 ; Ce qui manque | Aucun client marocain ; tous les avis viennent d'Europe | Aucun sur une panne solaire ; la phrase ne vise que le premier tableau | R18 ; R10 18 |
+| Jobber | Trois fins possibles | Seulement après la dernière visite | R24 18 |
+| VCOM | Un ticket par 24 heures | Un par automatisation et par 24 heures | R3 4 |
+| SolarEdge | Accord écrit ; propriétaire prévenu d'office | Numéro de dossier émis ; case cochée par défaut, autorisation nécessaire | R3 23 ; R20 29 |
+| Messagerie | Suffit à un petit commerce | Pour ses clients, pas entre collègues | R25 28, 29 |
+| Poste téléphonique | 0,65 seconde | Ajout de 1,3 seconde, non réconcilié | R22 1 |
+| Une main | 1 333 observations | 780 avec toucher sur 1 333 | R23 13 |
+| Écran mouillé | 12 étudiants | 12 personnes de 20 à 29 ans | R23 15 |
+| Champ obligatoire, XS-S12 | 25 contre 13 % | 25, 22 (sans obligation) et 13 % | R23 9 |
+| Formulaire du QR | Un seul champ obligatoire ; 37 % plus rapides | Par défaut ; pour qui signale la première fois | R24 8 ; R23 41 |
+| Service public britannique | A préféré les messages | A cessé d'étudier les outils de suivi, « pour l'instant » | R23 36 |
+| Voix | Hors garantie, propose un choix | Remplace ou propose un choix (un cas est sous garantie) | R17 5, 9, 23 |
+| Maroc, reçus | Daté à la prise | Le moment de remettre l'accusé n'est pas dit | R21 14 |
+| Maroc, rappel | Un mois avant | Au moins un mois avant | R21 16 |
+| Maroc, notice | Art. 23 | Art. 23 du décret, lu dans une note | R21 21 et sa contre-vérification |
+| Maroc, TVA | Aucune ligne lue | Aucune ligne lue de l'article 99 | R21 34 |
+| Huawei | 180 jours ; 15 jours ; garantie étendue | Ou première demande de service ; « ouvrés » hors Europe ; « avancée », perdue aussi si jamais connectée | R4 92, 80, 95 |
+| BYD | À garder sous 4 semaines | À tenir à disposition, sinon facturée ; hors Afrique du Sud | R12 62 |
+| Exigence XS-F7, F11, F14, F18, S6, S10 et textes liés | Défaut présenté comme actuel | « Déjà corrigé au lot 1 : garder le test » (F18 : l'origine seulement) | `../ETAT.md`, lot 1, et code relu |
+| Exigence XS-F9, XS-F10 | « Peu de produits » sans appui | Appui écrit ; « règle marocaine » retiré de F10 | R4 15, 19, 20, 56, 71, 90 ; R19 ; R20 |
+| Exigence XS-F18 | MaintainX présenté comme modèle | Il ne montre pas l'appareil au demandeur | R4 11 |
+| Exigence XS-F19 | Longueur, deux points | R15 24 parle de longueur, R15 20 d'interruption | R15 20, 24 |
+| Exigence XS-B3 | Gris soutenu par Carbon | Carbon dit l'inverse ; l'appui est Jobber | R16 25 ; R9 49 |
+| Créneau choisi par le client | Un seul produit | Trois produits, dont deux non rouverts | R19 23 ; R1 81, 90 |
+| Ce qui n'est pas établi | Échange Huawei : le document ne le dit pas ; aucun distributeur ne publie | La politique hors Europe en dit une partie ; aucune condition trouvée | R4 81, 82 ; R21 |
+
+**Reste douteux**
+- XS-F19, XS-F22, XS-S7 et XS-S8 n'ont aucune preuve que le problème existe chez nous. Une liste de contrôle existe déjà dans notre fiche (I2) : à regarder avant de construire XS-F19.
+- XS-F9, F10 et F23 sont « différenciantes » parmi les pages lues, pas sur tout le marché.
+- XS-B3 : un gris pour « clôturé » peut se lire « pas commencé ». Le mot et l'icône doivent trancher.
+- Front : « au moins 5 auteurs » est le compte du fichier R9 ; le contre-vérificateur n'a pas recompté le total.
+- Les corrections du lot 1 sont vues dans le code ; leurs tests n'ont pas été relancés ici.
+
+**Relu ensuite dans notre code par l'orchestrateur** (lecture du code, rien essayé à l'écran)
+- **XS-F26** : la fiche équipement n'a aucun champ de supervision, mais chaque chantier peut avoir une fiche de supervision (fournisseur, activée ou non, dernière synchronisation, accès chiffrés). L'exigence a été réécrite pour la réutiliser.
+- **XS-F23** : confirmé. L'équipement n'a qu'une horloge de garantie matériel, calculée depuis la date de pose (`sav/models.py::Equipement`, `date_fin_garantie`).
+- **XS-S7** : confirmé pour le texte. La fiche avertit avant de quitter avec une saisie en cours (`useDirtyGuard`), mais aucune sauvegarde locale du texte n'a été trouvée : un rechargement le perd.
+- **XS-S8** : en partie déjà fait. La fiche s'ouvre par-dessus la liste, donc les filtres restent ; ils ne sont gardés ni dans l'adresse ni dans le navigateur, et se perdent si on quitte la page.
+- **XS-F22** : le prêt porte une date de retour prévue et une date de retour réelle (`PretEquipement`). Aucun reçu imprimable n'a été trouvé dans le module SAV pour un prêt ou une pièce retirée.
+- **XS-F19** reste à comparer avec la liste de contrôle existante avant de construire.
