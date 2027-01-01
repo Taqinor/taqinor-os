@@ -54,3 +54,35 @@ def libelles_installations(user, *, chantier=None, intervention=None):
         if trouve is not None:
             out['intervention'] = _intervention_en_clair(trouve)
     return out
+
+
+#: Fiches rendues au plus par une recherche de pièces (``q``).
+MAX_FICHES = 200
+
+
+def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
+    """DT-35 — chantiers dont les pièces se lisent depuis une fiche ``client``
+    ou ``lead``, ou dont le client ou la référence contient ``q`` :
+    ``[{'model', 'id', 'libelle', 'client'}]``, dans la portée de ``user``."""
+    from django.db.models import Q
+
+    from authentication.permissions import peut_lire_module
+
+    from .selectors import chantiers_visibles
+
+    if (getattr(user, 'company_id', None) is None
+            or not peut_lire_module(user, 'installations')):
+        return []
+    if q:
+        critere = (Q(client__nom__icontains=q) | Q(client__prenom__icontains=q)
+                   | Q(reference__icontains=q))
+    elif client:
+        critere = Q(client_id=client)
+    elif lead:
+        critere = Q(lead_id=lead) | Q(devis__lead_id=lead)
+    else:
+        return []
+    return [{'model': 'installations.installation', 'id': pk, 'client': du_client,
+             'libelle': f'chantier {reference}'}
+            for pk, reference, du_client in chantiers_visibles(user).filter(critere)
+            .order_by('-pk').values_list('pk', 'reference', 'client_id').distinct()[:MAX_FICHES]]

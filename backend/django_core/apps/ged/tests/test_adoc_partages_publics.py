@@ -220,3 +220,82 @@ class PartagesPublicsTests(TestCase):
         self.assertEqual(apres.content, inconnu.content)
         statut, _ = services.resolve_partage_public(self.partage_public.token)
         self.assertEqual(statut, services.PARTAGE_INTROUVABLE)
+
+
+class PiecesDUneFicheTests(TestCase):
+    """DT-35, DT-39 — les pièces d'une fiche en une liste, d'où qu'elles viennent."""
+
+    def setUp(self):
+        from django.apps import apps
+        self.co, self.autre = (
+            Company.objects.create(nom=nom, slug=nom) for nom in ('pieces-a', 'pieces-b'))
+        self.chef, self.voisin = (
+            User.objects.create_user(username=f'chef-{co.slug}', password='x', company=co, role_legacy='admin')
+            for co in (self.co, self.autre))
+        modele = apps.get_model
+        self.client_crm = modele('crm', 'Client').objects.create(company=self.co, nom='Benzorgati')
+        self.lead = modele('crm', 'Lead').objects.create(
+            company=self.co, nom='Benzorgati', client=self.client_crm)
+        self.facture = modele('facturation', 'Facture').objects.create(
+            company=self.co, client=self.client_crm, reference='FAC-202701-0007', created_by=self.chef)
+        self.chantier = modele('installations', 'Installation').objects.create(
+            company=self.co, client=self.client_crm, reference='CHT-202701-0003', created_by=self.chef)
+        self.etranger = modele('crm', 'Client').objects.create(company=self.autre, nom='Benzorgati')
+        self.joindre(self.chantier, 'toit.jpg', 'image/jpeg')
+        self.joindre(self.lead, 'facade.jpg', 'image/jpeg')
+        self.joindre(self.etranger, 'secret.jpg', 'image/jpeg', co=self.autre, qui=self.voisin)
+        self.classer('FAC-202701-0007.pdf', self.co, routage_source='ventes_facture',
+                     routage_reference='FAC-202701-0007', routage_client_id=self.client_crm.pk)
+        self.classer('ailleurs.pdf', self.autre, routage_client_id=self.client_crm.pk)
+
+    def joindre(self, fiche, nom, mime, co=None, qui=None):
+        from django.contrib.contenttypes.models import ContentType
+
+        from apps.records.models import Attachment
+        return Attachment.objects.create(
+            company=co or self.co, content_type=ContentType.objects.get_for_model(type(fiche)),
+            object_id=fiche.pk, filename=nom, mime=mime, size=10, file_key=f'attachments/{nom}',
+            uploaded_by=qui or self.chef)
+
+    def classer(self, nom, co, **donnees):
+        cab = Cabinet.objects.create(company=co, nom=f'Cab {nom}')
+        dossier = Folder.objects.create(company=co, cabinet=cab, nom='Factures')
+        doc = Document.objects.create(company=co, folder=dossier, nom=nom, custom_data=donnees)
+        DocumentVersion.objects.create(
+            company=co, document=doc, version=1, file_key=f'attachments/{nom}', filename=nom,
+            mime='application/pdf', size=20)
+        return doc
+
+    def pieces(self, fiche, modele, user=None):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/', {'model': modele, 'id': fiche.pk})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return resp.data
+
+    def test_dt35_pieces_du_client_jointes_et_classees_en_une_liste(self):
+        pieces = {p['nom']: p for p in self.pieces(self.client_crm, 'crm.client')}
+        self.assertEqual(set(pieces), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
+        self.assertEqual(pieces['toit.jpg']['origine'], {
+            'model': 'installations.installation', 'id': self.chantier.pk, 'libelle': 'chantier CHT-202701-0003'})
+        self.assertEqual(pieces['facade.jpg']['origine']['model'], 'crm.lead')
+        facture = pieces['FAC-202701-0007.pdf']
+        self.assertEqual(facture['origine']['libelle'], 'facture FAC-202701-0007')
+        self.assertEqual((facture['source'], facture['mime']), ('document', 'application/pdf'))
+
+    def test_dt35_rien_d_une_autre_societe(self):
+        resp = auth(self.voisin).get(f'{BASE}pieces/', {'model': 'crm.client', 'id': self.client_crm.pk})
+        self.assertEqual(resp.status_code, 404)
+        self.assertEqual([p['nom'] for p in self.pieces(self.etranger, 'crm.client', self.voisin)], ['secret.jpg'])
+
+    def test_dt35_selon_les_droits(self):
+        from apps.roles.models import Role
+        role = Role.objects.create(company=self.co, nom='Lecture clients', permissions=['crm_voir', 'scope_tout'])
+        lecteur = User.objects.create_user(
+            username='lecteur-crm', password='x', company=self.co, role_legacy='normal', role=role)
+        noms = {p['nom'] for p in self.pieces(self.client_crm, 'crm.client', lecteur)}
+        self.assertIn('facade.jpg', noms)
+        self.assertNotIn('toit.jpg', noms)  # chantier : module hors du rôle
+
+    def test_dt35_fiche_absente_ou_non_precisee(self):
+        api = auth(self.chef)
+        self.assertEqual(api.get(f'{BASE}pieces/', {'model': 'crm.client', 'id': 999999}).status_code, 404)
+        self.assertEqual(api.get(f'{BASE}pieces/').status_code, 400)

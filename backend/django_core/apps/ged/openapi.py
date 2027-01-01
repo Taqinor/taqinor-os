@@ -361,6 +361,33 @@ PUBLIC_PARTAGE_INFO = S('PartagePublicInfo', {
     'document_nom': s.CharField(allow_blank=True),
     'mime': s.CharField(allow_blank=True),
 })
+
+
+class OrigineDePiece(s.Serializer):
+    model = s.CharField()
+    id = s.IntegerField()
+    libelle = s.CharField()
+
+
+class PieceFiche(s.Serializer):
+    """DT-35 — une ligne des pièces d'une fiche. ``source`` : pièce jointe ou
+    document de la bibliothèque ; ``origine`` : la fiche d'où elle vient, vide
+    si c'est celle qui est ouverte ; ``lien`` : le lien à couper pour retirer
+    un document de la fiche."""
+    source = s.ChoiceField(choices=['piece', 'document'])
+    id = s.IntegerField()
+    nom = s.CharField(allow_blank=True)
+    mime = s.CharField(allow_blank=True)
+    taille = s.IntegerField()
+    date = s.DateTimeField()
+    auteur = s.CharField(allow_blank=True)
+    origine = OrigineDePiece(allow_null=True)
+    url = s.CharField()
+    lien = s.IntegerField(allow_null=True)
+    peut_retirer = s.BooleanField()
+
+
+PIECES = PieceFiche(many=True)
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),
     'nom': s.CharField(required=False, allow_blank=True),
