@@ -2,6 +2,7 @@ import { Badge, Popover, PopoverTrigger, PopoverContent } from '../../../ui'
 import ScoreBadge from '../ScoreBadge'
 import { getField } from './draftCore'
 import { contactDuLead } from './contactLead'
+import { telLu } from './lectureValeur'
 
 /* Les pièces de l'ancien rail identité, posées dans « Le reste de la fiche ». */
 
@@ -57,7 +58,7 @@ export function LiensContact({ state }) {
             window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))
           }}
         >
-          {callPhone}
+          {telLu(callPhone)}
         </a>
       )}
       {email && <a className="lw-rail-contact-link" href={`mailto:${email}`}>{email}</a>}

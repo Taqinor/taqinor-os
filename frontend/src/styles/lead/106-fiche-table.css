@@ -158,5 +158,14 @@
   .lw-center .lw-section-body label:has(> input[type="checkbox"]) { min-height: var(--cible); }
 }
 
+/* Aides et liens des groupes ouverts, lisibles à 4,5:1 ; la forme normalisée d'un numéro
+   ne paraît à l'ordinateur que pendant sa saisie (au repos le numéro se lit déjà ainsi). */
+.lw-center .lw-table-contenu .form-hint { color: var(--texte-2); }
+.lw-center .lw-table-contenu .text-primary.underline { color: var(--lien); }
+.lw-center .lw-table-contenu .req-auto { color: var(--or-texte); }
+@media (min-width: 768px) {
+  .lw-center .lw-table-contenu :has(> .lw-lu):not(:focus-within) > .form-hint { display: none; }
+}
+
 /* Responsable vide : le « + Ajouter » gris commun à la fiche. */
 .lw-bandeau-suivi .lw-vide { color: var(--texte-2); }

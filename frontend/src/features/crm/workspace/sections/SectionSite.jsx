@@ -13,7 +13,7 @@ import TraceToitClient from './TraceToitClient'
 import StructureSelector from '../../../stock/StructureSelector'
 import { enumOptions } from './enumOptions'
 import { CHOIX_BATTERIE_SOUHAITEE } from '../fieldLabels'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 
 const TYPES_TOITURE = {
   terrasse_beton: 'Terrasse béton', tole_metal: 'Tôle/Métal', tuiles: 'Tuiles',

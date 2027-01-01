@@ -18,9 +18,9 @@ import {
   CIVILITES, CONTACT_PREFERENCES, DECLENCHEURS, FREINS_PRINCIPAUX, LANGUES_PREFEREES,
 } from './choixPipeline'
 import fetchAllPages from '../../../../utils/fetchAllPages'
-import ChampDecimal from '../ChampDecimal'
+import ChampDecimal from './ChampDecimalFiche'
 import ValeurLue from '../ValeurLue'
-import { dateLue, montantLu } from '../lectureValeur'
+import { dateLue, montantLu, telLu } from '../lectureValeur'
 
 // AGR535 (contrat lead_resume_associe.json) — « Envoyer le résumé à un
 // associé » : le client a demandé ou accepté ce partage (case), on choisit le
@@ -249,12 +249,10 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
       <div className="form-row">
         {/* XSAL7 — pipeline pondéré pré-devis. */}
         <FormField label="Montant estimé (MAD)" htmlFor="lf-montant-estime" error={errors.montant_estime}>
-          <ValeurLue texte={montantLu(v('montant_estime'))}>
-            <ChampDecimal
-              id="lf-montant-estime" invalid={!!errors.montant_estime}
-              value={v('montant_estime')} onValue={(x) => setField('montant_estime', x)}
-            />
-          </ValeurLue>
+          <ChampDecimal
+            id="lf-montant-estime" invalid={!!errors.montant_estime} texteLu={montantLu(v('montant_estime'))}
+            value={v('montant_estime')} onValue={(x) => setField('montant_estime', x)}
+          />
         </FormField>
         <FormField label="Clôture prévue le" htmlFor="lf-date-cloture" error={errors.date_cloture_prevue}>
           <ValeurLue texte={dateLue(v('date_cloture_prevue'))}>
@@ -361,14 +359,16 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
               ? erreursResume.contact_secondaire_telephone[0]
               : erreursResume.contact_secondaire_telephone)}
         >
-          <Input
-            id="lf-contact-secondaire-tel" type="tel" invalid={!!errors.contact_secondaire_telephone}
-            value={v('contact_secondaire_telephone')} disabled={piiMasked}
-            title={piiMasked
-              ? 'Coordonnées masquées — votre rôle ne permet pas de voir/modifier les données personnelles.'
-              : undefined}
-            onChange={(e) => setField('contact_secondaire_telephone', e.target.value)}
-          />
+          <ValeurLue texte={piiMasked ? 'Masqué' : telLu(v('contact_secondaire_telephone'))}>
+            <Input
+              id="lf-contact-secondaire-tel" type="tel" invalid={!!errors.contact_secondaire_telephone}
+              value={v('contact_secondaire_telephone')} disabled={piiMasked}
+              title={piiMasked
+                ? 'Coordonnées masquées — votre rôle ne permet pas de voir/modifier les données personnelles.'
+                : undefined}
+              onChange={(e) => setField('contact_secondaire_telephone', e.target.value)}
+            />
+          </ValeurLue>
         </FormField>
         <p className="w-full text-xs text-muted-foreground">
           Aucune relance automatique n’est adressée à ce contact : le joindre reste un geste manuel.

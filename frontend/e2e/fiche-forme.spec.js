@@ -420,6 +420,25 @@ test.describe('la fiche en sombre, groupes ouverts', () => {
   })
 })
 
+test.describe('la fiche en clair, groupes ouverts', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('aucun texte sous 4,5:1, la forme d’un numéro seulement à la saisie', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    await expect(page.locator(`${CORPS} .act-head`)).toBeVisible()
+    const telephone = page.locator(`${CORPS} #lf-telephone`)
+    const forme = page.locator(`${CORPS} [data-testid="lf-tel-hint"]`)
+    await expect(forme).toBeHidden()
+    await expect(page.getByText('cliquez pour choisir').first()).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.fill('0612345678')
+    await expect(forme).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.press('Escape')
+  })
+})
+
 // Maquette : le menu des étapes a un titre et l'étape courante s'y lit en gras, jamais grisée.
 test.describe('le menu des étapes', () => {
   test.use({ viewport: BUREAUX[1] })
