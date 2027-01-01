@@ -58,7 +58,7 @@ function ConversionBar({ label, value, max, tone }) {
         <span>{label}</span>
         <span className="font-semibold tabular-nums text-foreground">{formatNumber(value)}</span>
       </div>
-      <Progress value={largeur} tone={tone} />
+      <Progress value={largeur} tone={tone} aria-label={label} aria-valuetext={formatNumber(value)} />
     </div>
   )
 }
@@ -491,9 +491,12 @@ export function Component() {
                   { key: 'value', header: 'Factures', align: 'right', cell: (s) => formatNumber(s.value) },
                 ]}
               >
+                {/* Dessin seul : la légende et le tableau portent les valeurs. */}
+                <div aria-hidden="true">
                 <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
+                  <PieChart accessibilityLayer={false}>
                     <Pie
+                      rootTabIndex={-1}
                       data={statuts_factures}
                       cx="50%" cy="50%"
                       innerRadius={55} outerRadius={80}
@@ -508,6 +511,7 @@ export function Component() {
                     <Legend iconType="circle" iconSize={10} wrapperStyle={{ fontSize: 12 }} />
                   </PieChart>
                 </ResponsiveContainer>
+                </div>
               </VoirEnTableau>
             )}
           </CardContent>

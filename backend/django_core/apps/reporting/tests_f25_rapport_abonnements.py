@@ -3,9 +3,11 @@
 Même règle que les rapports sauvegardés (``tests_f25_droits_destinataire``),
 sur la chaîne ``RapportAbonnement``.
 """
+from datetime import timedelta
 from unittest import mock
 
 from django.core import mail
+from django.utils import timezone
 
 from apps.reporting import rapport_abonnements as ab
 from apps.reporting import scheduled_reports as sr
@@ -95,3 +97,26 @@ class AbonnementDroitsTests(DroitsDestinataireBase):
                          [['amina@f25.ma'], ['patron@f25.ma']])
         self.assertEqual(abonnement.dernier_detail['destinataires'], 2)
         self.assertNotIn('en_cours', abonnement.dernier_detail)
+
+    def test_envoi_interrompu_repris_a_l_heure_suivante(self):
+        with self.assertRaises(KeyboardInterrupt), \
+                mock.patch.object(ab, '_envoyer', side_effect=KeyboardInterrupt):
+            self._abonner({'users': [self.patron.pk]})
+        plus_tard = MAINTENANT + timedelta(hours=1)
+        abonnement = RapportAbonnement.objects.get()
+        self.assertFalse(ab.est_du(abonnement, plus_tard))  # encore en train ?
+        RapportAbonnement.objects.update(
+            updated_at=timezone.now() - timedelta(minutes=50))
+        abonnement.refresh_from_db()
+        self.assertTrue(ab.est_du(abonnement, plus_tard))
+        ab.executer_abonnement(abonnement, plus_tard)
+        self.assertEqual([m.to for m in mail.outbox], [['patron@f25.ma']])
+        self.assertFalse(ab.est_du(abonnement, plus_tard))
+
+    def test_proprietaire_desactive_rien_ne_part(self):
+        self.amina.is_active = False
+        self.amina.save(update_fields=['is_active'])
+        detail = self._abonner({'emails': ['compta@cabinet.ma']}, owner=self.amina)
+        self.assertEqual(self.statut, RapportAbonnement.Statut.ERREUR)
+        self.assertEqual(mail.outbox, [])
+        self.assertEqual(detail['detail'], sr.CAUSE_PROPRIETAIRE_INACTIF)

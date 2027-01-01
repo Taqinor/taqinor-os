@@ -102,6 +102,13 @@ describe('QuoteToCashPage (WIR84 — consommateur des agrégateurs ventes)', () 
       { start: '2023-07-01', end: '2024-06-30' }))
   })
 
+  it('une fin saisie depuis la vue par défaut ne garde pas le début par défaut', async () => {
+    monter('/')
+    fireEvent.change(await screen.findByLabelText('Au'), { target: { value: '2024-06-30' } })
+    await waitFor(() => expect(ventesApi.getDashboardQuoteToCash).toHaveBeenLastCalledWith(
+      { start: '2023-07-01', end: '2024-06-30' }))
+  })
+
   it('envoie start/end aux deux routes qui les lisent, et écrit la base des montants', async () => {
     monter('/?from=2026-01-01&to=2026-03-31')
     const bornes = { start: '2026-01-01', end: '2026-03-31' }

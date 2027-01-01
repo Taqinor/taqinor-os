@@ -5,7 +5,7 @@ propriétaire ; une adresse extérieure garde ceux du propriétaire ; un compte
 d'une autre société à la même adresse ne change rien.
 """
 import io
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 from zoneinfo import ZoneInfo
 
@@ -25,7 +25,6 @@ from core.models import Dashboard, SavedQuery
 from testkit.time import frozen
 
 User = get_user_model()
-JOUR = '2026-06-17 05:00:00'
 MAINTENANT = datetime(2026, 6, 17, 6, 0, tzinfo=ZoneInfo('Africa/Casablanca'))
 LOCMEM = override_settings(
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
@@ -82,10 +81,11 @@ class DroitsDestinataireBase(TestCase):
             layout={'widgets': list(widgets), **kw})
         return self._rapport(recipients, 'dashboard', cible_id=tableau.pk)
 
-    def _envoyer(self):
+    def _envoyer(self, heures=0):
         mail.outbox.clear()
-        with frozen(JOUR), mock.patch.object(
-                sr, '_casablanca_now', return_value=MAINTENANT), \
+        quand = MAINTENANT + timedelta(hours=heures)
+        with frozen(quand.astimezone(timezone.utc)), mock.patch.object(
+                sr, '_casablanca_now', return_value=quand), \
                 mock.patch('core.pdf.render_pdf',
                            side_effect=lambda html, company: html.encode()):
             return sr.email_saved_reports()
@@ -265,28 +265,61 @@ class RapportFigeTests(DroitsDestinataireBase):
         self.assertEqual(self._historique(rapport)[ferme.email],
                          ('echec', sr.MOTIF_SANS_DROIT))
 
-    def test_envoi_interrompu_repris_sans_doublon(self):
-        for cadence in ({'schedule': 'daily'},
-                        {'schedule': 'monthly', 'jour_du_mois': MAINTENANT.day}):
-            with self.subTest(cadence['schedule']):
-                rapport = self._requete('patron@f25.ma,amina@f25.ma,badr@f25.ma',
-                                        **cadence)
-                vrai = sr._send_report_email
+    def _interrompre(self, rapport, heures=0):
+        """Un envoi arrêté net après le premier message."""
+        SavedReport.objects.filter(pk=rapport.pk).update(
+            updated_at=MAINTENANT - timedelta(days=1))
+        vrai = sr._send_report_email
 
-                def _arrete(*args, **kw):
-                    if mail.outbox:
-                        raise KeyboardInterrupt
-                    return vrai(*args, **kw)
-                with self.assertRaises(KeyboardInterrupt), \
-                        mock.patch.object(sr, '_send_report_email', _arrete):
-                    self._envoyer()
-                self.assertEqual([m.to for m in mail.outbox], [['patron@f25.ma']])
-                self._envoyer()
+        def _arrete(*args, **kw):
+            if mail.outbox:
+                raise KeyboardInterrupt
+            return vrai(*args, **kw)
+        with self.assertRaises(KeyboardInterrupt), \
+                mock.patch.object(sr, '_send_report_email', _arrete):
+            self._envoyer(heures)
+        self.assertEqual([m.to for m in mail.outbox], [['patron@f25.ma']])
+
+    def test_envoi_interrompu_repris_sans_doublon(self):
+        mensuel = {'schedule': 'monthly', 'jour_du_mois': MAINTENANT.day}
+        for cadence, debut, reprise in (
+                ({'schedule': 'daily'}, 0, 1), (mensuel, 0, 1),
+                ({**mensuel, 'heure_envoi': 23}, 17, 24)):
+            with self.subTest(cadence=cadence):
+                rapport = self._requete(
+                    'patron@f25.ma,amina@f25.ma,badr@f25.ma', **cadence)
+                self._interrompre(rapport, debut)
+                self._envoyer(reprise)
                 self.assertEqual([m.to for m in mail.outbox],
                                  [['amina@f25.ma'], ['badr@f25.ma']])
-                self.assertEqual(self._envoyer(), 0)
+                self.assertEqual(self._envoyer(reprise + 1), 0)
                 self.assertEqual(mail.outbox, [])
                 rapport.delete()
+
+    def test_liste_modifiee_apres_l_envoi_attend_le_suivant(self):
+        rapport = self._requete('patron@f25.ma')
+        SavedReport.objects.filter(pk=rapport.pk).update(
+            updated_at=MAINTENANT - timedelta(days=1))
+        self.assertEqual(self._envoyer(), 1)
+        rapport.recipients = 'patron@f25.ma,amina@f25.ma'
+        rapport.save()
+        self.assertEqual(self._envoyer(1), 0)
+        self.assertEqual(self._envoyer(24), 1)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_meme_adresse_en_deux_casses_un_seul_envoi(self):
+        rapport = self._requete('Amina@f25.ma, amina@f25.ma')
+        SavedReport.objects.filter(pk=rapport.pk).update(
+            updated_at=MAINTENANT - timedelta(days=1))
+        self.assertEqual(self._envoyer(), 1)
+        self.assertEqual(self._envoyer(1), 0)
+
+    def test_proprietaire_sans_le_module_reporting(self):
+        ferme = self._compte('ferme', [
+            'ventes_voir', 'ventes_modifier', 'crm_voir', 'crm_modifier'])
+        rapport = self._rapport('x@cab.ma', owner=ferme)
+        self.assertEqual(self._envoyer(), 0)
+        self.assertEqual(self._historique(rapport)['x@cab.ma'][0], 'echec')
 
     def test_droit_du_module_et_export_du_stock(self):
         self._compte('stock', ['stock_voir', 'stock_modifier'])

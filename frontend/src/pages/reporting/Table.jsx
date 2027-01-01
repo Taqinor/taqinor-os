@@ -26,7 +26,8 @@ export function Table({
 }) {
   const isEmpty = rows.length === 0
   return (
-    <div className="overflow-x-auto">
+    // `tabIndex` : un tableau plus large que l'écran se fait défiler au clavier.
+    <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={ariaLabel ?? caption ?? 'Tableau'}>
       <table className={cn('report-table w-full border-collapse text-sm', className)} aria-label={ariaLabel}>
         {caption && <caption className="sr-only">{caption}</caption>}
         {columns.some((c) => c.header != null) && (

@@ -70,7 +70,7 @@ export default function CohortsPage() {
       <PageHeader headingAs="h1" title="Cohortes de leads"
         subtitle="Taux de signature et délai moyen par mois d’acquisition." />
 
-      <SelecteurPeriode periode={fenetre} onChange={changer} />
+      <SelecteurPeriode periode={fenetre} saisie={periode} libelleTout="12 derniers mois" onChange={changer} />
       <p className="mb-4 text-sm text-muted-foreground">
         Taux : leads signés divisés par les leads non perdus de la cohorte (« Leads » compte aussi
         les perdus). Délai : de la création à la dernière modification du lead signé (approximation).

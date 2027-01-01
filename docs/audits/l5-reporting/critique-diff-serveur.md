@@ -85,3 +85,28 @@ Chemins relatifs à `backend/django_core/apps/reporting/` sauf mention contraire
 - B3 corrigé dans le reporting : les titres de colonnes sont neutralisés (même test). `apps/records/xlsx.py` (hors périmètre) garde le défaut : à écrire dans le plan de son propriétaire.
 - C1 laissé : sans lire une ligne de plus que le plafond, on ne peut pas savoir si quelque chose a été coupé ; un avertissement de trop vaut mieux qu'une coupure muette.
 - Effet à connaître : un export du reporting de plus de 5 000 lignes répond maintenant « Export trop volumineux … filtrez la période » au lieu de tout charger en mémoire.
+
+---
+
+# Critique des lots 3 à 6 (relecteur neuf, lecture et sondes exécutées, tête `c75cada5`)
+
+| # | Gravité | Constat | Suite |
+|---|---|---|---|
+| 1 | bloquant | Un compte sans droit Reporting (écran : 403) recevait le rapport de ventes par e-mail | corrigé, `test_ventes_sans_le_module_reporting` |
+| 2 | bloquant | Envoi arrêté après le premier destinataire : les autres ne recevaient rien, sans trace (un mois perdu en mensuel) | corrigé, `test_envoi_interrompu_repris_sans_doublon` (quotidien, mensuel) |
+| 3 | bloquant | Abonnement arrêté puis rejoué : double e-mail | corrigé, même nom de test côté abonnements |
+| 4 | correction | « Chantiers en retard » annonçait la date de pose ; le serveur juge la FIN de pose | libellés corrigés |
+| 5 | correction | « Temps affecté » : chaque intervention compte une journée entière | définition corrigée |
+| 6 | correction | Quote-to-Cash : fin choisie seule donnait un début après la fin ; « Tout » montrait 12 mois | corrigé, testé ; « 12 derniers mois » |
+| 7 | correction | `/rapports` : une réponse tardive remplaçait les chiffres de la nouvelle période | corrigé, testé |
+| 8 | correction | « CA signé » de l'attribution est en TTC sans le dire | « CA signé TTC » |
+
+Question laissée au fondateur : D23 (droit de voir sans droit d'exporter). 
+## Contre-vérification (agent neuf, 01/01/2027)
+1, 3, 4, 5, 7, 8 : ok. 6 : ko sur l'écran réel (la date de début par défaut était figée à la saisie de la fin). 2 : partiel
+(envoi mensuel ou abonnement arrêté puis repris une autre heure ou le lendemain). Nouveau : double envoi quand la même
+adresse est écrite en deux casses ; propriétaire sans droit Reporting, adresse extérieure servie. TOUT est corrigé avec
+tests : `test_envoi_interrompu_repris_sans_doublon` (dont reprise le lendemain), `test_envoi_interrompu_repris_a_l_heure_suivante`,
+`test_meme_adresse_en_deux_casses_un_seul_envoi`, `test_liste_modifiee_apres_l_envoi_attend_le_suivant`,
+`test_proprietaire_sans_le_module_reporting`, « une fin saisie depuis la vue par défaut ». Ces dernières corrections n'ont pas
+été relues par un troisième agent ; un vrai arrêt de Celery n'a pas été joué.

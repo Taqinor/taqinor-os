@@ -537,6 +537,11 @@ def lecture_du_genre_refusee(kind, user):  # ``LectureDuModule`` au nom de ``use
 
 
 def _motif_du_genre(report):
+    from authentication.permissions import peut_lire_module
+    fige = report.target_kind in ('sales', 'stock', 'service')
+    if fige and report.owner and not peut_lire_module(report.owner, 'reporting'):
+        return ("Le propriétaire n'a pas le droit de lecture du module "
+                "reporting : envoi suspendu.")
     if lecture_du_genre_refusee(report.target_kind, report.owner):
         return (f"Le propriétaire n'a pas le droit de lecture du module "
                 f"{MODULE_DU_GENRE[report.target_kind]} : envoi suspendu.")
@@ -755,11 +760,12 @@ def _due_schedules(now):
 
     La tâche est planifiée chaque jour (06:00) et le lundi (06:00). Pour rester
     robuste quelle que soit l'horloge réelle d'invocation, on considère « daily »
-    toujours dû, « weekly » dû uniquement le lundi (weekday() == 0), et
+    toujours dû, « weekly » dû le lundi (le mardi pour finir un envoi
+    interrompu), et
     « monthly » (NTDATA38) dû les jours du mois pouvant porter un envoi."""
     due = {'daily'}
-    if now.weekday() == 0:  # lundi
-        due.add('weekly')
+    if now.weekday() in (0, 1):  # lundi ; mardi : fin d'un envoi interrompu
+        due.add('weekly')  # affiné par rapport dans `_rapport_est_du`.
     due.add('monthly')  # affiné par rapport dans `_rapport_est_du`.
     return due
 
@@ -775,30 +781,49 @@ def _heure_ok(report, now):
     return heure is None or now.hour >= int(heure)
 
 
-def _lignes_du_jour(report, now):
-    """``(canal, destinataires)`` de l'historique de ce jour local."""
+def _jour_du(report, jour):
+    """``jour`` est-il un jour d'envoi de la cadence du rapport ?"""
+    if report.schedule == 'monthly':
+        return jour.day == int(getattr(report, 'jour_du_mois', 1) or 1)
+    return report.schedule != 'weekly' or jour.weekday() == 0
+
+
+def _debut_de_l_envoi(report, now):
+    """Minuit du jour d'envoi : aujourd'hui, ou hier quand aujourd'hui n'en est
+    pas un (un envoi arrêté tard le soir se finit le lendemain)."""
+    from datetime import timedelta
+    minuit = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    hier = minuit - timedelta(days=1)
+    return hier if not _jour_du(report, minuit) and _jour_du(report, hier) else minuit
+
+
+def _lignes_de_l_envoi(report, now):
+    """``(canal, destinataires, heure)`` de l'historique de l'envoi en cours."""
     from datetime import timedelta
     from .models import EnvoiRapport
-    minuit = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    demain = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
     return list(EnvoiRapport.objects.filter(
         company_id=report.company_id, saved_report=report,
-        envoye_le__gte=minuit, envoye_le__lt=minuit + timedelta(days=1)
-    ).values_list('canal', 'destinataires'))
+        envoye_le__gte=_debut_de_l_envoi(report, now), envoye_le__lt=demain
+    ).values_list('canal', 'destinataires', 'envoye_le'))
 
 
 def _adresses_restantes(report, now):
-    """Destinataires sans ligne d'historique ce jour : chaque adresse a la
-    sienne, un envoi interrompu reprend donc aux suivantes, sans doublon."""
-    lignes = _lignes_du_jour(report, now)
-    if any(canal != 'email' or not adresses for canal, adresses in lignes):
-        return []  # lien WhatsApp ou « aucun destinataire » : une ligne clôt le jour
-    faites = {a for _, adresses in lignes for a in adresses.split(', ')}
-    return [a for a in report.recipient_list() if a not in faites]
+    """Destinataires sans ligne d'historique pour cet envoi : chaque adresse a
+    la sienne, un envoi interrompu reprend donc aux suivantes, sans doublon
+    (la casse d'une adresse ne compte pas, comme au partage des lots)."""
+    lignes = _lignes_de_l_envoi(report, now)
+    if any(canal != 'email' or not adresses for canal, adresses, _ in lignes):
+        return []  # lien WhatsApp ou « aucun destinataire » : une ligne clôt l'envoi
+    if lignes and report.updated_at > min(heure for *_, heure in lignes):
+        return []  # liste modifiée depuis : la nouvelle sert au prochain envoi
+    faites = {a.lower() for _, adresses, _ in lignes for a in adresses.split(', ')}
+    return [a for a in report.recipient_list() if a.lower() not in faites]
 
 
 def _deja_journalise_ce_jour(report, now):
-    """ACEL31 — rien ne reste à tenter pour ce rapport ce jour local."""
-    return bool(_lignes_du_jour(report, now)) and not _adresses_restantes(report, now)
+    """ACEL31 — rien ne reste à tenter pour cet envoi."""
+    return bool(_lignes_de_l_envoi(report, now)) and not _adresses_restantes(report, now)
 
 
 def _deja_envoye_ce_mois(report, now):
@@ -818,7 +843,7 @@ def _deja_envoye_ce_mois(report, now):
 
 
 def _envoi_interrompu(report, now):
-    """Envoi commencé ce jour, arrêté avant le dernier destinataire."""
+    """Envoi commencé, arrêté avant le dernier destinataire."""
     restantes = _adresses_restantes(report, now)
     return bool(restantes) and len(restantes) < len(report.recipient_list())
 
@@ -829,17 +854,14 @@ def _rapport_est_du(report, now):
     Affine la sélection grossière par cadence : fenêtre horaire (`heure_envoi`)
     et, pour le mensuel, jour du mois + anti-doublon. Les cadences historiques
     (`daily`/`weekly`) restent INCHANGÉES tant qu'aucune heure n'est posée."""
-    cadence = report.schedule
-    if cadence == 'none':
+    if report.schedule == 'none':
         return False
-    if cadence == 'weekly' and now.weekday() != 0:
+    if _envoi_interrompu(report, now):
+        return True
+    if not _jour_du(report, now):
         return False
-    if cadence == 'monthly':
-        jour = getattr(report, 'jour_du_mois', 1) or 1
-        if now.day != int(jour):
-            return False
-        if _deja_envoye_ce_mois(report, now) and not _envoi_interrompu(report, now):
-            return False
+    if report.schedule == 'monthly' and _deja_envoye_ce_mois(report, now):
+        return False
     return _heure_ok(report, now) and not _deja_journalise_ce_jour(report, now)
 
 

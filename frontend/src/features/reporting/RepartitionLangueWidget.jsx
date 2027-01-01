@@ -87,14 +87,17 @@ export default function RepartitionLangueWidget({ dashboardId, layout, onLayoutC
         <ChartEmpty title="Aucun client" />
       ) : (
         <>
+          {/* Dessin seul : la légende chiffrée suit. */}
+          <div aria-hidden="true">
           <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie data={data} dataKey="value" nameKey="name" outerRadius={80} isAnimationActive={false}>
+            <PieChart accessibilityLayer={false}>
+              <Pie rootTabIndex={-1} data={data} dataKey="value" nameKey="name" outerRadius={80} isAnimationActive={false}>
                 {data.map((d) => <Cell key={d.name} fill={resolveColor(d.tone)} />)}
               </Pie>
               <RTooltip content={<ChartTooltip />} />
             </PieChart>
           </ResponsiveContainer>
+          </div>
           <div className="flex flex-wrap justify-center gap-3 text-xs text-muted-foreground">
             {(lu.rows || []).map((r) => (
               <span key={r.langue}>{`${LIBELLES[r.langue] || r.langue} : ${r.nombre}`}</span>

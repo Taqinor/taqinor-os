@@ -62,3 +62,6 @@ Le lot est dans `decisions-a-poser.md` (D1 à D22 ; D14 et D20 sans objet) ; le 
   aucun tour de relecture n'a donc commencé avant lui.
 - 01/01/2027 — K10 ajouté à la demande du brief (parité avec Ventes) ; K12 ajouté sur l'inventaire I1a.
 - 01/01/2027 — K17, K18, K19 ajoutés d'après la recherche « pages lues » (F2, F23, S14, F25). Aucun seuil relâché.
+- 01/01/2027 — mesuré en local, pas sur données réelles : K10 exécuté (`parite-executee.md`, divergences = constats V) ; K11 : pas
+  de chiffre servi redéfini dans les lots 3 à 6 ; K13 : 0 bloquant restant après correction, contre-vérification par un
+  agent neuf encore due ; K15 et K19 prouvés par tests. K1 à K9, K12, K14 (rejeu), K17, K18 : pas atteints ou pas mesurés.

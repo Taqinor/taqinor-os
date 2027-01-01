@@ -56,7 +56,7 @@ function LigneBudget({ b }) {
           </span>
         )}
       </div>
-      {taux !== null && <Progress value={taux} tone={tonePourTaux(taux)} />}
+      {taux !== null && <Progress value={taux} tone={tonePourTaux(taux)} aria-label={`Budget consommé · ${periodeBudget(b)}`} />}
       <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         {MONTANTS.map(([cle, label, definition]) => (
           <KpiCard

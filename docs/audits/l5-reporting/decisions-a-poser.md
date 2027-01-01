@@ -28,6 +28,7 @@ fondateur ; les suivantes ont une réponse de la maison, à confirmer d'un seul 
 | « Oui pour tout » | Retirer l'écran de réglage qui n'agit sur rien | D11 | il n'a aucun effet aujourd'hui |
 | « Oui pour tout » | « MAD », milliers séparés par une espace | D21 | l'espace est déjà là ; « DH » et « MAD » sont encore mêlés sur `main` |
 | « Oui pour tout » | Visites, contrats, garanties vus par qui lit le SAV ; archive = droits du chantier | D17, D18 | déjà construit |
+| « Oui pour tout » | Qui voit un rapport sans pouvoir l'exporter ne le reçoit pas non plus en fichier par e-mail | D23 | comme le stock (D-ADRG-15) |
 | Hors Reporting | NTMKT46 et NTMKT47 restent parquées | D19 | ne pas poser ici |
 
 Sans objet : D14, D20.
@@ -145,3 +146,8 @@ Commercial, Technicien, Responsable et Viewer les gardent.
 - **D19 — NTMKT46 et NTMKT47** (module marketing parqué) : les garder parquées (recommandé) ou les retirer du plan.
 - **D20 — Recherche « pages lues »** : SANS OBJET, ne pas poser. Une session à part lit les pages sur la branche
   `l5-reporting/recherche` (01/01/2027).
+
+**D23 — Fichier reçu par e-mail sans le droit d'exporter.** Un compte qui peut voir les rapports mais pas les exporter est refusé
+au bouton d'export, et reçoit pourtant le même fichier si on l'inscrit à un envoi.
+1. Il ne reçoit rien, avec le motif dans l'historique (règle déjà posée pour le stock, D-ADRG-15).
+2. L'inscription par un collègue vaut autorisation.

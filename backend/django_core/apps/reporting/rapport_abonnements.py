@@ -24,6 +24,7 @@ champs (heure, jour du mois, mois, jour de semaine) sont respectés à la lettre
 import csv
 import io
 import logging
+from datetime import timedelta
 
 from celery import shared_task
 from django.utils import timezone
@@ -124,12 +125,21 @@ def _deja_execute_cette_heure(abonnement, now):
         now.year, now.month, now.day, now.hour)
 
 
+def _envoi_en_cours(abonnement):
+    """Envoi commencé depuis moins d'un jour et jamais terminé, ou ``{}``."""
+    en_cours = (abonnement.dernier_detail or {}).get('en_cours') or {}
+    age = timezone.now() - abonnement.updated_at
+    return en_cours if age < timedelta(days=1) else {}
+
+
 def est_du(abonnement, now):
     """L'abonnement doit-il partir maintenant ? (actif + cron dû + pas déjà fait)"""
     if not abonnement.actif:
         return False
     if not cron_du(abonnement.cron, now):
-        return False
+        # Arrêté en route (dernier progrès vieux de 15 min) : il reprend.
+        return bool(_envoi_en_cours(abonnement)) and (
+            timezone.now() - abonnement.updated_at > timedelta(minutes=15))
     return not _deja_execute_cette_heure(abonnement, now)
 
 
@@ -308,8 +318,8 @@ def _envoyer_a_chacun(abonnement, adresses, now):
     """F25 — adresses extérieures ensemble (droits du propriétaire), chaque
     compte interne à part avec SES droits. Renvoie ``(statut, detail)`` ; les
     destinataires écartés sont nommés avec leur motif. Les adresses servies
-    sont enregistrées après CHAQUE envoi : une tâche rejouée dans la même heure
-    reprend aux suivantes, sans double message."""
+    sont enregistrées après CHAQUE envoi : un envoi interrompu reprend aux
+    suivantes, sans double message."""
     from .models import RapportAbonnement
     from .scheduled_reports import (
         MOTIF_DESACTIVE, DestinataireRefuse, partager_destinataires,
@@ -320,9 +330,20 @@ def _envoyer_a_chacun(abonnement, adresses, now):
     lots = [(externes, ())] if externes else []
     lots += [([adresse], comptes) for adresse, comptes in internes]
     creneau = now.strftime('%Y-%m-%dT%H')
-    en_cours = (abonnement.dernier_detail or {}).get('en_cours') or {}
-    servies = (list(en_cours.get('servies') or [])
-               if en_cours.get('creneau') == creneau else [])
+    en_cours = _envoi_en_cours(abonnement)
+    servies = []
+    # Une nouvelle échéance du cron est un nouvel envoi, à tout le monde.
+    if en_cours.get('creneau') == creneau or not cron_du(abonnement.cron, now):
+        servies = list(en_cours.get('servies') or [])
+        creneau = en_cours.get('creneau') or creneau
+
+    def _noter():
+        abonnement.dernier_detail = {
+            'detail': 'Envoi en cours.',
+            'en_cours': {'creneau': creneau, 'servies': servies}}
+        abonnement.save(update_fields=['dernier_detail', 'updated_at'])
+
+    _noter()
     fichier, ecarts = '', []
     for groupe, lecteurs in lots:
         groupe = [a for a in groupe if a not in servies]
@@ -343,10 +364,7 @@ def _envoyer_a_chacun(abonnement, adresses, now):
         else:
             fichier = fichier or filename
             servies += groupe
-            abonnement.dernier_detail = {
-                'detail': 'Envoi en cours.',
-                'en_cours': {'creneau': creneau, 'servies': servies}}
-            abonnement.save(update_fields=['dernier_detail', 'updated_at'])
+            _noter()
     remis = len(servies)
     ecarts += [([adresse], MOTIF_DESACTIVE) for adresse in desactives]
     motifs = ' ; '.join(f"{', '.join(groupe)} : {motif}"
@@ -365,13 +383,20 @@ def executer_abonnement(abonnement, now=None):
     Ne lève jamais : toute erreur devient un statut ``erreur`` journalisé.
     """
     from .models import RapportAbonnement
+    from .scheduled_reports import (
+        CAUSE_PROPRIETAIRE_INACTIF, _proprietaire_inactif,
+    )
 
     now = now or _now_casablanca()
     statut = RapportAbonnement.Statut.OK
     detail = {}
     try:
         adresses = destinataires_emails(abonnement)
-        if not adresses:
+        if _proprietaire_inactif(abonnement.rapport_def):
+            # ADRG156 — même règle que les rapports sauvegardés.
+            statut = RapportAbonnement.Statut.ERREUR
+            detail = {'detail': CAUSE_PROPRIETAIRE_INACTIF}
+        elif not adresses:
             statut = RapportAbonnement.Statut.SANS_DESTINATAIRE
             detail = {'detail': 'Aucun destinataire résolu : envoi ignoré.'}
         elif not _email_configure():

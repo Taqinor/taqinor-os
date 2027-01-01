@@ -760,12 +760,12 @@ export function Component() {
                          : 'Non assigné',
                        fmt(r.nb_leads), fmt(r.nb_signes),
                        `${r.taux_conversion_pct ?? 0}%`,
-                       `${fmt(r.ca_signe)} DH`,
+                       `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
                        fmt(sumBy(attribution?.par_commercial ?? [], 'nb_leads')),
                        fmt(sumBy(attribution?.par_commercial ?? [], 'nb_signes')),
-                       '', `${fmt(sumBy(attribution?.par_commercial ?? [], 'ca_signe'))} DH`]} />
+                       '', `${fmt(sumBy(attribution?.par_commercial ?? [], 'ca_signe'))} MAD`]} />
               <Subhead>Par source</Subhead>
               {/* Pas de lien de drill-down ici : la liste des leads n'a pas
                   de filtre par canal aujourd'hui (contrairement à owner/stage
@@ -775,12 +775,12 @@ export function Component() {
                        r.canal_label || r.canal,
                        fmt(r.nb_leads), fmt(r.nb_signes),
                        `${r.taux_conversion_pct ?? 0}%`,
-                       `${fmt(r.ca_signe)} DH`,
+                       `${fmt(r.ca_signe)} MAD`,
                      ])}
                      footer={['Total',
                        fmt(sumBy(attribution?.par_source ?? [], 'nb_leads')),
                        fmt(sumBy(attribution?.par_source ?? [], 'nb_signes')),
-                       '', `${fmt(sumBy(attribution?.par_source ?? [], 'ca_signe'))} DH`]} />
+                       '', `${fmt(sumBy(attribution?.par_source ?? [], 'ca_signe'))} MAD`]} />
             </InsightCard>
           ))}
         </TabsContent>
@@ -791,10 +791,10 @@ export function Component() {
             <ReportCard title="Stock" kind="stock" params={periodParams} exportable={peutExporterStock}>
               {/* D-ACAL-165 — sans « voir les prix de vente », le serveur ne sert aucune valorisation de vente. */}
               {stock.valorisation_vente != null && <p className="text-sm">
-                Valorisation (vente) : <strong className="tabular-nums">{fmt(stock.valorisation_vente)} DH</strong>
+                Valorisation (vente) : <strong className="tabular-nums">{fmt(stock.valorisation_vente)} MAD</strong>
                 {/* AANA26 — clé servie seulement à can_view_buy_prices. */}
                 {stock.valorisation_achat != null && (
-                  <>{' · '}achat (interne) : <span className="tabular-nums">{fmt(stock.valorisation_achat)} DH</span></>
+                  <>{' · '}achat (interne) : <span className="tabular-nums">{fmt(stock.valorisation_achat)} MAD</span></>
                 )}
               </p>}
               <Subhead>Par catégorie</Subhead>
@@ -808,7 +808,7 @@ export function Component() {
                   name="Valeur vente HT"
                   height={Math.max(140, stock.par_categorie.length * 34)}
                   categoryWidth={110}
-                  tooltipFormat={(v) => `${fmt(v)} DH`}
+                  tooltipFormat={(v) => `${fmt(v)} MAD`}
                 />
               ) : (
                 <ChartEmpty title="Aucune catégorie" />
@@ -887,13 +887,13 @@ export function Component() {
               ) : recurring ? (
                 <>
                   <p className="text-sm">
-                    Mensuel équivalent : <strong className="tabular-nums">{fmt(recurring.monthly_total)} DH</strong>
-                    {' · '}annuel équivalent : <strong className="tabular-nums">{fmt(recurring.annual_total)} DH</strong>
+                    Mensuel équivalent : <strong className="tabular-nums">{fmt(recurring.monthly_total)} MAD</strong>
+                    {' · '}annuel équivalent : <strong className="tabular-nums">{fmt(recurring.annual_total)} MAD</strong>
                     {' · '}contrats actifs : <span className="tabular-nums">{fmt(recurring.active_count)}</span>
                     {' · '}inactifs : <span className="tabular-nums">{fmt(recurring.lapsed_count)}</span>
                   </p>
                   <Subhead>Renouvellements / visites sous 90 jours</Subhead>
-                  <Table headers={['Client', 'Périodicité', 'Prochaine visite', 'Mensuel équiv. (DH)']}
+                  <Table headers={['Client', 'Périodicité', 'Prochaine visite', 'Mensuel équiv. (MAD)']}
                          rows={recurring.upcoming.map(c => [c.client, c.periodicite_label, c.prochaine_visite || '—', fmt(c.monthly_equivalent)])}
                          footer={[`Total (${recurring.upcoming.length})`, '', '', fmt(sumBy(recurring.upcoming, 'monthly_equivalent'))]} />
                 </>
@@ -944,9 +944,9 @@ export function Component() {
               ) : jobCosting ? (
                 <>
                   <p className="text-sm">
-                    Facturé HT : <strong className="tabular-nums">{fmt(jobCosting.total_invoiced_ht)} DH</strong>
-                    {' · '}coût estimé : <span className="tabular-nums">{fmt(jobCosting.total_cost_estimate)} DH</span>
-                    {' · '}marge : <strong className="tabular-nums">{fmt(jobCosting.total_margin)} DH</strong>
+                    Facturé HT : <strong className="tabular-nums">{fmt(jobCosting.total_invoiced_ht)} MAD</strong>
+                    {' · '}coût estimé : <span className="tabular-nums">{fmt(jobCosting.total_cost_estimate)} MAD</span>
+                    {' · '}marge : <strong className="tabular-nums">{fmt(jobCosting.total_margin)} MAD</strong>
                   </p>
                   <Table headers={['Chantier', 'Client', 'Facturé HT', 'Coût estimé', 'Marge', 'Marge %']}
                          rows={jobCosting.chantiers.map(c => [
@@ -1010,10 +1010,10 @@ export function Component() {
               {commissions && commissions.enabled && (
                 <>
                   <p className="text-sm">
-                    Total commissions : <strong className="tabular-nums">{fmt(commissions.total)} DH</strong>
+                    Total commissions : <strong className="tabular-nums">{fmt(commissions.total)} MAD</strong>
                   </p>
                   <Table headers={['Commercial', 'Devis signés',
-                                   commissions.base_label, 'Commission (DH)']}
+                                   commissions.base_label, 'Commission (MAD)']}
                          rows={commissions.rows.map(r => [
                            r.commercial, fmt(r.count), fmt(r.base), fmt(r.commission),
                          ])}
@@ -1044,8 +1044,8 @@ export function Component() {
               {profitability && (profitability.rows || []).length > 0 && (
                 <Table headers={['Segment', 'Chantiers', 'CA HT', 'Marge', 'Marge %']}
                        rows={profitability.rows.map(r => [
-                         r.segment_value, fmt(r.count), `${fmt(r.revenue_ht)} DH`,
-                         `${fmt(r.margin)} DH`, `${r.margin_pct} %`,
+                         r.segment_value, fmt(r.count), `${fmt(r.revenue_ht)} MAD`,
+                         `${fmt(r.margin)} MAD`, `${r.margin_pct} %`,
                        ])} />
               )}
             </InsightCard>}

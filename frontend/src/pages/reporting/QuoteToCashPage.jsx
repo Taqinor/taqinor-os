@@ -95,7 +95,7 @@ export default function QuoteToCashPage() {
         subtitle="Conversion devis → facture → encaissement, DSO, cycle moyen, prévision d'encaissement et analyse de facturation."
       />
 
-      <SelecteurPeriode periode={fenetre} onChange={changer} parDefaut={!choisie} libelleTout="12 derniers mois" />
+      <SelecteurPeriode periode={fenetre} onChange={changer} saisie={periode} libelleTout="12 derniers mois" />
 
       {/* ── KPI (FG45) ─────────────────────────────────────────────────── */}
       <StateBlock loading={tableau.loading} error={tableau.error} onRetry={tableau.recharger}

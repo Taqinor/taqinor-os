@@ -1074,10 +1074,10 @@ def cohorts(request):
     # peut diverger d'un jour autour de minuit).
     from core.dates import aujourd_hui_local, maintenant_local
     today = aujourd_hui_local()
-    if not start:
-        start = (today.replace(day=1) - timedelta(days=365)).replace(day=1)
     if not end:
         end = today
+    if not start:  # douze mois jusqu'à la fin demandée, jamais après elle
+        start = (end.replace(day=1) - timedelta(days=365)).replace(day=1)
 
     qs = borner_portee(Lead.objects.filter(
         **co, is_archived=False,
