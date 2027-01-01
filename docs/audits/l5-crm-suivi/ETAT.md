@@ -311,3 +311,12 @@ Relecteur opus, navigateur réel, données anonymisées, aucun message envoyé. 
 - **PR 1826** (écrans) : tête `3f5b39a579` (groupe7 + main), CI en cours avec rouges à lire ; livraison ERP d'essai relancée après abandon mémoire.
 - **Fiche** : a pris les huit demandes de `DEMANDES-A-FICHE-2027-01-01.md` pour sa PR `l5-crm-fiche/fiche` ; sa 1819 est sortie de la file (correction en cours).
 - Sessions cloud C (écran, serveur) demandées à ~18:40 UTC ; les cartes B retirées.
+
+## 01/01/2027 ~22:15 UTC — PR 1829 fusionnée (serveur, lot 3), PR 1826 en file
+
+- **PR 1829 FUSIONNÉE** 22:05 UTC (non déployée). Relecture opus en contexte neuf : un bloquant (question de prix sur une étape de visite : l'historique annonçait une pause qui n'avait pas lieu) corrigé avant fusion (`bbd310c058`) ; 12 tâches cochées sur preuve par test : 087, 088, 097, 099, 216, 217, 218, 219, 220, 221, 247, 276. EN PARTIE (restent ouvertes) : 077/078 (à revérifier après le correctif), 096 (route chez fiche), 098 (texte du cahier à corriger), 226 (libellés écran), 255 (test d'écran), 262 (pastille écran).
+- Rouge de CI rencontré : test PEM26 instable venu de main (deux activités du même jour, tri sans départage) — demande acceptée par fiche pour sa PR 1830.
+- **PR 1826** (écrans) : CI verte à f4c4b5561b, jugée PRÊTE sur l'ERP d'essai (`JUGEMENT-ECRAN-1826-f4c4b556.md` : B1 « Sans suite », C1, C3 corrigés ; L5S-187, 153-156, 165, 172, 158/159, 167, 135, 179 prouvés à l'écran). Refusionnée avec main (e62e4b2c97), en fusion automatique.
+- Sessions : serveur A refuse l'écran (limite posée par Reda) → reste au serveur (D18, promesse agricole) ; écran A, C (`suivi/ecran-c`), D (`suivi/ecran-d`) sur les écrans restants.
+- Décision par défaut, réversible : touches A / I / R de la maquette ajoutées, elles ouvrent seulement le panneau du geste.
+- Non déployé : 1818, 1821, 1829.

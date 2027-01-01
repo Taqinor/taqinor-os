@@ -678,7 +678,7 @@ Dépend de : SS08, SS17. Décidé par le fondateur le 27/12/2026 (D-SUIVI-1) : l
   Fichiers : `crm/tests_mry8_fenetres_appel.py`.
   À faire : Poser un plan de prise de contact et un suivi de devis, départ fixé chacun des sept jours, avec les heures décidées en réglage d'essai (10 h à 14 h et 16 h à 18 h).
   Fini quand : le test donne le nombre d'étapes calculées hors des heures : attendu 0 ; un rappel promis à 18 h 30 reste à 18 h 30. Preuve : test serveur, `apps.crm.tests_mry8_fenetres_appel`.
-- [ ] **L5S-087** Ramener chaque étape calculée dans les heures. (SS30 · DÉFAUT · EX-07)
+- [x] **L5S-087** Ramener chaque étape calculée dans les heures. (SS30 · DÉFAUT · EX-07)
   Fichiers : `crm/cadence_echeances.py` (neuf), `crm/cadence_temps.py`, `crm/tests_mry8_fenetres_appel.py`.
   À faire : Corriger les chemins que le test précédent trouve hors des heures réglées, sans toucher `horaires.py` ni les réglages.
   Fini quand : 0 étape calculée hors des heures réglées sur les 14 plans. Preuve : test serveur, `apps.crm.tests_mry8_fenetres_appel`.
@@ -692,7 +692,7 @@ Dépend de : SS08, SS17. Décidé par le fondateur le 27/12/2026 (D-SUIVI-1) : l
 
 Dépend de : SS06, SS21. Attend la demande D8 : `fiche_funnel.py` doit rendre l'étape avant et après.
 
-- [ ] **L5S-088** Rendre le passage d'étape causé par un geste. (SS31 · ÉCRAN · EX-19)
+- [x] **L5S-088** Rendre le passage d'étape causé par un geste. (SS31 · ÉCRAN · EX-19)
   Fichiers : `crm/geste_touche.py` (neuf), `crm/contract_samples/relance_etape_v2.json`, `crm/tests_suivi_e14_table_reponses.py`.
   À faire : La réponse d'un geste porte `passage: {avant, apres, raison}` avec les clés de `STAGES.py` ; vide si l'étape n'a pas bougé.
   Fini quand : un test par geste qui avance la fiche ; un geste qui ne l'avance pas rend `null`. Preuve : test serveur, `apps.crm.tests_suivi_e14_table_reponses`.
@@ -752,7 +752,7 @@ Dépend de : SS05, SS16, SS20. Attend S09 de la session fiche (déplacement de l
   À faire : `resoudre_delegation` et `deleguer_dossiers` acceptent `lead_ids` (200 au plus). Chaque fiche change de main avec toutes ses étapes. Un identifiant hors portée est refusé en nommant le champ.
   Fini quand : 3 fiches cochées sur 10 : 3 changent, avec leurs étapes ; les 7 autres intactes ; aucun message au client sauf case cochée. Preuve : test serveur, `apps.crm.tests_cad54_reattribution`.
   Dépend : S09 de la session fiche (L5F-031) et demande D13.
-- [ ] **L5S-097** Lister chaque retard ouvert par personne. (SS34 · ÉCRAN · EX-11 · EX-09)
+- [x] **L5S-097** Lister chaque retard ouvert par personne. (SS34 · ÉCRAN · EX-11 · EX-09)
   Fichiers : `crm/controle_listes.py` (neuf), `crm/tests_cockpit_controle.py`.
   À faire : La liste `en_retard` du contrôle porte la personne, les jours ouvrés de retard et `ancien` (5 jours ouvrés ou plus).
   Fini quand : filtre par personne : le nombre égale celui de la vue d'équipe ; 4 jours ouvrés : `ancien` faux ; 5 : vrai. Preuve : test serveur, `apps.crm.tests_cockpit_controle`.
@@ -761,7 +761,7 @@ Dépend de : SS05, SS16, SS20. Attend S09 de la session fiche (déplacement de l
   À faire : Appeler `notifier_relances_dues` à la main, date fixée. Le contenu « à faire, en retard, rappels promis » est demandé à la session fiche (D12) : la commande n'est pas dans notre liste.
   Fini quand : un message, ou aucun sans rien à faire ; deux appels le même jour : un seul ; jour non ouvré : aucun ; le lien ouvre la file. Preuve : test serveur, `apps.crm.tests_mry17_notifications`.
   Dépend : demande D12.
-- [ ] **L5S-099** Prouver que « Ma file » et la file annoncent les mêmes retards. (SS34 · ÉCRAN · EX-28 · EX-78)
+- [x] **L5S-099** Prouver que « Ma file » et la file annoncent les mêmes retards. (SS34 · ÉCRAN · EX-28 · EX-78)
   Fichiers : `crm/tests_cockpit_gardes.py`.
   À faire : Même personne, mêmes données : comparer les relances en retard de `ma_file_commercial_items` (`crm/cadence_selectors.py`) et de la file. Essayer aussi la route de `dispatch_views.py` pour un Technicien.
   Fini quand : mêmes identifiants, même première ligne ; Technicien : vide. Preuve : test serveur, `apps.crm.tests_cockpit_gardes`.
@@ -1767,12 +1767,12 @@ lot » partout dans ce cahier :
 
 Tâches neuves, sans lot attribué pour l'instant (à ranger dans un lot serveur DÉFAUT) :
 
-- [ ] **L5S-216** `kpi-cadences/` et `mesure-cadence/` respectent la portée du rôle. Aujourd'hui un Commercial y lit les agrégats de toute la société. Fini quand : un Commercial ne voit que ses fiches, un responsable son équipe, la direction tout ; deux sociétés, 0 chiffre de l'autre. Preuve : test serveur.
-- [ ] **L5S-217** La dixième copie du tri « prochaine étape » (`cadence_selectors.py::journal_relance`, en Python) suit la même règle que les neuf autres ; elle ignore aujourd'hui `due_date` et peut annoncer une autre prochaine étape que la file. À joindre à L5S-025 (son grep `asc(nulls_last=True)` ne la trouve pas). Fini quand : sur le jeu `JEU_TRI`, même ordre que la file. Preuve : test serveur.
-- [ ] **L5S-218** `placement-cadences/` : le code accepte un Commercial (borné à sa portée), sa description dit « Réservé responsable/admin ». Trancher lequel fait foi, aligner l'autre. Preuve : test serveur par rôle.
-- [ ] **L5S-219** « Issue inconnue » et « rappel illisible » sont refusés sous une clé nue (`outcome`, `rappel_le`) : les rendre sous la forme d'erreur du suivi (`erreurs.*`), pour que l'écran désigne le champ. Prévenir la session écran. Preuve : test serveur.
-- [ ] **L5S-220** Même nombre de requêtes à 2 et 393 étapes pour la file et le suivi (aujourd'hui +1 : 20/21 et 22/23 ; cause supposée : la visite lue à partir de la 3e étape, non mesurée). Preuve : test serveur.
-- [ ] **L5S-221** Après un report, deux étapes recalées peuvent tomber le même jour : appliquer « un geste par jour » aux étapes recalées (constat figé dans SS17). Preuve : test serveur.
+- [x] **L5S-216** `kpi-cadences/` et `mesure-cadence/` respectent la portée du rôle. Aujourd'hui un Commercial y lit les agrégats de toute la société. Fini quand : un Commercial ne voit que ses fiches, un responsable son équipe, la direction tout ; deux sociétés, 0 chiffre de l'autre. Preuve : test serveur.
+- [x] **L5S-217** La dixième copie du tri « prochaine étape » (`cadence_selectors.py::journal_relance`, en Python) suit la même règle que les neuf autres ; elle ignore aujourd'hui `due_date` et peut annoncer une autre prochaine étape que la file. À joindre à L5S-025 (son grep `asc(nulls_last=True)` ne la trouve pas). Fini quand : sur le jeu `JEU_TRI`, même ordre que la file. Preuve : test serveur.
+- [x] **L5S-218** `placement-cadences/` : le code accepte un Commercial (borné à sa portée), sa description dit « Réservé responsable/admin ». Trancher lequel fait foi, aligner l'autre. Preuve : test serveur par rôle.
+- [x] **L5S-219** « Issue inconnue » et « rappel illisible » sont refusés sous une clé nue (`outcome`, `rappel_le`) : les rendre sous la forme d'erreur du suivi (`erreurs.*`), pour que l'écran désigne le champ. Prévenir la session écran. Preuve : test serveur.
+- [x] **L5S-220** Même nombre de requêtes à 2 et 393 étapes pour la file et le suivi (aujourd'hui +1 : 20/21 et 22/23 ; cause supposée : la visite lue à partir de la 3e étape, non mesurée). Preuve : test serveur.
+- [x] **L5S-221** Après un report, deux étapes recalées peuvent tomber le même jour : appliquer « un geste par jour » aux étapes recalées (constat figé dans SS17). Preuve : test serveur.
 
 À corriger dans le texte du cahier : L5S-042 décrit `_relances_en_retard` comme comparé en SQL, `origin/main` appelle déjà `etape_en_retard`.
 
@@ -1905,7 +1905,7 @@ Aucun fichier serveur, aucun écran de la fiche ou de la liste touché. Rapport 
 
 ## 28/12 : relecture de la PR serveur 2 avant ouverture
 
-- [ ] **L5S-247** (COMPORTEMENT, DEMANDE à la session fiche) Après « joint » puis « Annuler », la cohorte du contrôle
+- [x] **L5S-247** (COMPORTEMENT, DEMANDE à la session fiche) Après « joint » puis « Annuler », la cohorte du contrôle
   garde `premier_contact_median_h` (0,0) : `apps/crm/leads_premier_contact.py:28` pose `Lead.first_contacted_at`, et
   `cadence_touche.annuler_touche_relance` ne le remet jamais à vide ; rien ne dit non plus quel geste l'a posé.
   Fichier de la session fiche. **Fini quand** : annuler le geste qui a posé la date, sans autre contact sur la fiche,
@@ -2087,7 +2087,7 @@ PR inverse 066 et 067 et annonce « 26/27 requêtes » alors que les tests disen
 - [x] **L5S-275** (test, reste de L5S-248) Le test de l'étape « joint » puis annulée ne vérifie que le GROUPE, avec
   une seule étape ; le RANG exigé par la tâche n'est pas prouvé. **Fini quand** : le test compare le rang de la ligne
   avant le geste et après l'annulation, parmi au moins trois étapes.
-- [ ] **L5S-276** (COMPORTEMENT, reste de L5S-064) « Rendre l'heure de rappel annoncée au client » n'a aucun code.
+- [x] **L5S-276** (COMPORTEMENT, reste de L5S-064) « Rendre l'heure de rappel annoncée au client » n'a aucun code.
   **Fini quand** : l'étape d'une arrivée du week-end sert l'heure de rappel annoncée, lue par l'écran, ou la phrase
   est retirée du cahier par décision écrite.
 - [x] **L5S-277** (COMPORTEMENT mineur) `cadence_views.py::controle` : pour un compte hors rôle,
