@@ -137,3 +137,21 @@ something is not yet verified, say so explicitly. If tests fail, say so with the
 10. `Approbations-decidees.html` (bureau) : l'onglet des décisions déjà prises ; une qu'on peut encore « Retirer », une qu'on ne peut plus, avec la raison.
 11. `Approbations-delegations.html` (bureau) : mon suppléant, du, au (obligatoire), et une décision prise « au nom de Reda » par Karim.
 12. `Approbations-vide-telephone.html` : rien à décider ; et, au-dessous dans la même vue, l'état « non chargé » avec « Réessayer », nettement différent.
+
+---
+
+# Tour 3 — une vue pour chaque question restée sans image (ce qui suit l'emporte)
+
+Lis `VERDICT-TOUR-2.md` § 5 et `../decisions-a-poser.md`. Mêmes données, même langage, mêmes mesures. Ne modifie aucune vue existante.
+1. `Approbations-suppleant-telephone.html` (H5), vue de Karim pendant la période : un bandeau « Vous remplacez Reda du mardi 12 au vendredi 15 janvier »,
+   deux lignes reçues marquées « au nom de Reda », une ligne à lui ; date de la vue : mercredi 13 janvier 2027.
+2. `Accueil-tuile-approbations-telephone.html` (H9), vue de Youssef (technicien) : la tuile « APPROBATIONS » à la place de « ANALYSE », avec « 1 complément ».
+   La bande « À traiter » reste. Le reste identique à `Accueil-Technicien-telephone.html`.
+3. `Approbations-refus-automatisation-telephone.html` (H11) : deux états l'un sous l'autre : ce que lit le demandeur aujourd'hui (« Refusée », sans motif) et
+   ce qu'il lirait (« Refusée par Reda : … » avec le motif). Exemple : règle « Relancer un devis sans réponse », demandée par Salma.
+4. `Approbations-passe-outre-telephone.html` (H7) : Reda ouvre SA propre demande d'achat ; aujourd'hui refusée (« Vous ne pouvez pas décider votre propre
+   demande ») ; proposé : « Approuver en passe-outre du directeur », motif obligatoire, « cette décision sera notée au journal ».
+5. `Approbations-fiche-remise-telephone.html` (H10) : la remise de la Villa Bennani (DV-2612-057) avec total avant et après, message de Salma, pièce (le devis),
+   alerte réelle possible (« Remise au-dessus du seuil de 10 % » est un exemple, le dire au pied), historique.
+6. `Accueil-choix-arrivee.html` (bureau, H1 option b) : le réglage « Écran d'ouverture » : Mes applications, Approbations, Mes visites, Mes relances ;
+   seuls des écrans permis au compte y figurent.
