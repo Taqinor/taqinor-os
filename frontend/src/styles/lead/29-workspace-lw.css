@@ -389,7 +389,7 @@
   .lw-haut-droite > .lw-action:not(:last-child) { border-bottom-right-radius: 0; }
   .lw-haut-droite > .lw-rail-triade { padding: 8px 16px 12px; }
   .lw-bas {
-    flex: 1 0 380px;
+    flex: 1 0 300px;
     grid-template-rows: minmax(0, 1fr);
     min-height: 0;
   }
@@ -1678,8 +1678,20 @@ div:has(+ .lw-note-feuille) {
    On ne borne QUE la route du workspace via :has() — les autres pages
    gardent leur croissance naturelle + scroll de .layout-content. */
 .layout-content > .route-fade:has(> .lw-page) {
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
+/* L5F-221 — la barre au-dessus de la fiche (favori) ne pousse plus la fiche hors de l'écran. */
+.layout-content > .route-fade > .lw-page {
+  flex: 1 1 0;
+  height: auto;
+}
+/* Les textes masqués (position absolue) restent dans leur zone qui défile : sinon ils allongent
+   la page, et un saut vers un champ la faisait glisser. */
+.lw-body--edit,
+.lw-zone,
+.lw-bas-gauche .lw-fil__suite { position: relative; }
 .lw-page {
   height: 100%;
   min-height: 0;
