@@ -162,7 +162,7 @@ describe('ChiffresDossier — gestes', () => {
 })
 
 // L5F-240 — au téléphone, la ligne « Devis et conception » se résume comme la maquette : « 5,7 kWc · 1 brouillon ».
-const texte = (server) => render(<ResumeDevis server={{ id: 7, ...server }} />).container.textContent.replace(/\s+/g, ' ')
+const texte = (server) => render(<ResumeDevis server={{ id: 7, batterie_souhaitee: 'avec', ...server }} />).container.textContent.replace(/\s+/g, ' ')
 const attendu = (s) => s.replace(/\s+/g, ' ')
 
 describe('ResumeDevis — la ligne « Devis et conception » du téléphone', () => {
