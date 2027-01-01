@@ -378,6 +378,45 @@ describe('TCH100 — dans la coquille', () => {
     await vi.waitFor(() => expect(screen.queryByText(/En attente d'envoi/)).toBeNull())
   })
 
+  it('un geste refusé reste dit avec son motif et s\'abandonne', async () => {
+    const motif = 'Le module Tâches n\'est pas activé pour votre rôle.'
+    api.saisieRapide.mockRejectedValue(erreurHttp(403, { detail: motif }))
+    api.planifierTache.mockRejectedValue(erreurHttp(409, {
+      detail: 'Modifiée.', code: 'conflit_version', lock_version: 5, actuel: exempleContrat('taches', 'tache'),
+    }))
+    enLigne(false)
+    await enfilerAjout([LIGNE])
+    await enfilerReport(42, REPORT)
+    enLigne(true)
+    const ligne = () => screen.queryByText(`Non envoyée : ${motif}`)
+
+    const { unmount } = monter()
+    await screen.findByRole('group', { name: 'Conflit entre appareils' })
+    await vi.waitFor(() => expect(ligne()).toBeInTheDocument())
+    expect(ligne().closest('[role="status"]')).not.toBeNull()
+    // l'op en conflit garde son bandeau, jamais une ligne « Non envoyée »
+    expect(screen.getAllByText(/^Non envoyée/)).toHaveLength(1)
+    unmount()
+
+    monter() // rechargement de l'écran : l'op marquée est relue de la file
+    await vi.waitFor(() => expect(ligne()).toBeInTheDocument())
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Abandonner' }))
+    await vi.waitFor(() => expect(ligne()).toBeNull())
+    expect((await file.pending()).map((op) => op.op_type)).toEqual(['reporter'])
+  })
+
+  it('au plus trois lignes refusées, puis « et {k} autres » ; jamais celles d\'un autre compte', async () => {
+    enLigne(false)
+    for (const [i, userId] of [7, 7, 7, 7, 7, 8].entries()) {
+      await file.enqueue('cocher', { tacheId: i, userId, companyId: 1 }, { clientOpId: `op${i}` })
+    }
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: `Refus ${op.client_op_id}` })))
+    monter()
+    expect(await screen.findByText('et 2 autres')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Abandonner' })).toHaveLength(3)
+    expect(screen.queryByText('Non envoyée : Refus op5')).toBeNull()
+  })
+
   it('hors ligne, un geste marqué `data-necessite-reseau` est grisé : rien ne part, « Possible une fois connecté »', async () => {
     const geste = vi.fn()
     enLigne(false)
