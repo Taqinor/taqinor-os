@@ -16,6 +16,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.ged import selectors, services
 from apps.ged.models import (
+    DepotPublic,
     Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
 )
 from authentication.models import Company
@@ -431,6 +432,23 @@ class PiecesDUneFicheTests(TestCase):
                 api.post(f'{BASE}partages/', {'document': doc.pk}, format='json').status_code, attendu, nom)
             self.assertEqual(api.post(
                 f'{BASE}depots-publics/', {'folder': doc.folder_id}, format='json').status_code, attendu, nom)
+
+    def test_dt40_couper_un_lien_son_auteur_ou_un_responsable(self):
+        doc = self.classer('plan.pdf', self.co)
+        directeur, tech = self.compte('Directeur'), self.compte('Technicien')
+        for qui, auteur, attendu in (
+                (tech, directeur, 403), (self.compte('Commercial'), directeur, 403), (tech, tech, 200),
+                (self.compte('Technicien responsable'), directeur, 200), (directeur, tech, 200)):
+            partage = PartageGed.objects.create(company=self.co, document=doc, created_by=auteur)
+            depot = DepotPublic.objects.create(company=self.co, folder=doc.folder, created_by=auteur)
+            for route, lien in (('partages', partage), ('depots-publics', depot)):
+                adresse = f'{BASE}{route}/{lien.pk}/'
+                self.assertEqual(
+                    auth(qui).post(f'{adresse}revoquer/').status_code, attendu, f'{route} {qui.username}')
+                lien.refresh_from_db()
+                self.assertEqual(lien.actif, attendu == 403)
+                self.assertEqual(
+                    auth(qui).delete(adresse).status_code, 403 if attendu == 403 else 204)
 
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)

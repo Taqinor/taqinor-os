@@ -190,6 +190,18 @@ describe('DT-04 LiensOuvertsPage', () => {
     renderLiens(LECTEUR)
     await screen.findByText('Liens ouverts · 2')
     expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+  })
+
+  it("DT-40 — le technicien coupe son lien, jamais celui du Directeur", async () => {
+    gedApi.getPartages.mockResolvedValue({ data: [
+      { ...PARTAGE, id: 21, document_nom: 'À moi.pdf', created_by: 5 },
+      { ...PARTAGE, id: 22, document_nom: 'Au Directeur.pdf', created_by: 1 }] })
+    renderLiens({ role: 'normal', role_nom: 'Technicien', permissions: ['ged_voir', 'ged_gerer'], user: { id: 5 } })
+    expect((await screen.findAllByRole('button', { name: 'Couper le lien : À moi.pdf' })).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Couper le lien : Au Directeur.pdf' })).toBeNull()
+  })
+
+  it('DT-04 — la page est ouverte à tous les paliers', () => {
     for (const liste of [config.nav.items.filter((i) => i.to === '/ged/liens'), config.routes.filter((r) => r.path === '/ged/liens')]) {
       expect(liste.map((e) => e.roles)).toEqual([['normal', 'responsable', 'admin']])
     }

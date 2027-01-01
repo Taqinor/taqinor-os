@@ -41,11 +41,22 @@ class LienEcritureMixin:
 
 def gardes_d_un_lien_client(action):
     """DT-40 (D-PP-20) — un lien qui sort de la société (partage, dépôt) part
-    d'un responsable ou de la direction ; le couper reste ouvert à qui gère."""
+    d'un responsable ou de la direction ; son auteur peut aussi le couper."""
     from authentication.permissions import IsAdminOrResponsableTier, IsResponsableOrAdmin
+
+    class AuteurOuResponsable(IsAdminOrResponsableTier):
+        """Le palier responsable, ou la personne qui a créé CE lien."""
+        message = "Seul l'auteur du lien, un responsable ou le Directeur peut le couper."
+
+        def has_permission(self, request, view):
+            return True  # la règle porte sur le lien, pas sur la route
+
+        def has_object_permission(self, request, view, lien):
+            return lien.created_by_id == request.user.pk or super().has_permission(request, view)
+
     if action in ('create', 'update', 'partial_update'):
         return [IsResponsableOrAdmin(), IsAdminOrResponsableTier()]
-    return [IsResponsableOrAdmin()]
+    return [IsResponsableOrAdmin(), AuteurOuResponsable()]
 
 
 class PartageEcritureMixin:

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { CalendarClock, Link2, X } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { Button, Checkbox, Input, toast } from '../../ui'
+import { useConfirmDialog } from '../../ui/confirm'
 import { formatDate } from '../../lib/format'
 import { toastSiMuet, toutesLesPages } from './listesGed'
 import { FenetreDateDeFin, FenetreLien } from './LienPublic'
@@ -60,6 +61,7 @@ export default function PartageDialog({ document: doc, onClose }) {
   const [motDePasse, setMotDePasse] = useState('')
   const [liens, setLiens] = useState([])
   const [aDater, setADater] = useState(null)
+  const { confirm } = useConfirmDialog()
 
   useEffect(() => {
     let alive = true
@@ -76,6 +78,13 @@ export default function PartageDialog({ document: doc, onClose }) {
     return `${window.location.origin}${data.public_url}`
   }
   const couper = async (lien) => {
+    const ok = await confirm({
+      title: 'Couper ce lien ?',
+      description: "La personne qui a l'adresse verra que le lien n'est plus valable.",
+      confirmLabel: 'Couper le lien',
+      destructive: true,
+    })
+    if (!ok) return
     try {
       await gedApi.revoquerPartage(lien.id)
       setLiens((avant) => avant.filter((l) => l.id !== lien.id))

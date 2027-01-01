@@ -101,6 +101,7 @@ import { formatDate } from '../../lib/format'
 // VX152 — GedNavigator rend désormais le moteur DataTable partagé, qui lit la
 // densité via useTheme : comme tout écran consommant DataTable, le test doit
 // fournir le ThemeProvider (cf. flotte/*Screen.test.jsx, RolesManagement.test.jsx).
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import { ThemeProvider } from '../../design/ThemeProvider'
 // Le moteur DataTable appelle TOUJOURS useSearchParams (hook, même sans
 // persistToUrl) → il lui faut aussi un <Router>, en plus du <ThemeProvider>.
@@ -132,7 +133,7 @@ const renderGed = (auth = AUTH_RESPONSABLE, adresse = '/ged') =>
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
         <MemoryRouter initialEntries={[adresse]}>
-          <GedNavigator />
+          <ConfirmProvider><GedNavigator /></ConfirmProvider>
         </MemoryRouter>
       </ThemeProvider>
     </Provider>,
@@ -647,7 +648,11 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(await within(fenetre).findByText(adresse)).toBeInTheDocument()
     expect(ecrire).toHaveBeenCalledWith(adresse)
     expect(gedApi.createPartage.mock.calls[0][0]).toMatchObject({ document: 8, password: undefined })
-    await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien/ }))
+    // DT-40 — jamais en un geste : la question d'abord.
+    await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien créé/ }))
+    const question = await screen.findByRole('alertdialog')
+    expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
+    await userEvent.click(within(question).getByRole('button', { name: 'Couper le lien' }))
     await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(2))
     await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
   })
