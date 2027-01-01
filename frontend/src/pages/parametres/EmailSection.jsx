@@ -16,7 +16,7 @@ import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
 import useBrouillonGarde from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
-import { EtatEnregistrement } from './SectionEnregistrement'
+import { EtatEnregistrement, PhrasePortee } from './SectionEnregistrement'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -161,6 +161,7 @@ export default function EmailSection() {
             le comportement d'envoi actuel reste inchangé tant que rien n'est
             personnalisé ici.
           </p>
+          {peutModifier && <PhrasePortee section="messages" />}
           {templates.map(t => (
             <div key={t.cle} className="mt-2.5 border-t border-border pt-2.5">
               <div className="mb-1 text-xs font-semibold text-foreground">

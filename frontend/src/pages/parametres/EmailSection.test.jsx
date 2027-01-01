@@ -141,3 +141,15 @@ describe('TP-42 EmailSection en lecture seule', () => {
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
   })
 })
+
+describe('TP-40 — portée des modèles d’e-mail', () => {
+  it('vaut pour les prochains messages ; rien en lecture seule', async () => {
+    const { unmount } = afficher(<EmailSection />)
+    await screen.findByText('Envoi de devis')
+    expect(screen.getByText(/Un message déjà envoyé ne change pas/)).toBeInTheDocument()
+    unmount()
+    afficher(<EmailSection />, LECTEUR)
+    await screen.findByText('Envoi de devis')
+    expect(screen.queryByText(/Un message déjà envoyé ne change pas/)).toBeNull()
+  })
+})

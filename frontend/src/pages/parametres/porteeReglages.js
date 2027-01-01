@@ -68,4 +68,11 @@ export const PORTEE_REGLAGES = {
     'Vaut pour les brouillons et les prochains devis. Un devis déjà envoyé '
       + `garde les textes du jour de son envoi ; ${ANCIENS}`,
   ],
+  // test_portee_modele_vaut_pour_les_prochains_messages (WhatsApp, e-mail)
+  messages: ['Vaut pour les prochains messages. Un message déjà envoyé ne change pas.'],
+  // test_portee_niveaux_prochaines_relances_seulement
+  niveaux: [
+    'Vaut pour les prochaines relances, même sur les factures déjà en retard. '
+      + 'Les relances déjà faites gardent leur trace.',
+  ],
 }
