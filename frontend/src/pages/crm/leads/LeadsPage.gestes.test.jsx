@@ -310,7 +310,9 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     expect(rangee('Bravo')).not.toBeNull()
     expect(lus()).toEqual([1, 2])
 
+    expect(screen.getByText(/^1 mis à jour/)).toBeInTheDocument()
     await userEvent.click(annulerDe('Leads archivés.'))
+    expect(screen.queryByText(/mis à jour/)).toBeNull()
     await waitFor(() => expect(rangee('Alpha')).not.toBeNull())
     expect(pages()).toBe(avant)
     expect(lus().filter((id) => id === 1)).toHaveLength(2)
