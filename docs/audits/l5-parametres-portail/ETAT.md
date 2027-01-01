@@ -1,12 +1,12 @@
-# L5 Paramètres et Portail client — état de la campagne (à lire EN PREMIER pour reprendre)
+# L5 Paramètres, Portail client et Documents — état de la campagne (à lire EN PREMIER pour reprendre)
 
 Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche de notes `l5-pp/notes`.
 
 ## Reprendre ici
-- **Prochaine action unique** : lire `recherche/parametres-SYNTHESE.md` et `recherche/portail-SYNTHESE.md` sur les branches
-  `origin/l5-pp/recherche-parametres` et `origin/l5-pp/recherche-portail`, les plier dans `l5-pp/notes`, puis ouvrir UNE
+- **Prochaine action unique** : lire `recherche/<module>-SYNTHESE.md` sur les branches `origin/l5-pp/recherche-parametres`,
+  `origin/l5-pp/recherche-portail` et `origin/l5-pp/recherche-documents`, les plier dans `l5-pp/notes`, puis ouvrir UNE
   session neuve par module pour l'étape 0 à l'écran (ERP d'essai, un compte par rôle) et les maquettes.
-- Aucune maquette, aucun code d'écran avant que les deux synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
+- Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
 ## Demande et cadre
@@ -14,27 +14,28 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   i want you to double search on the net on forums how to make it the best features and ease of use and beaty wise. look
   careffully and make my ventes modules the best. use as much cloud session as it will help you speed up while spending
   tokens efficiently. » Puis : « sorry i made a miistake when i said make my vente module the best i was talking about the
-  other modules ». Périmètre : **Paramètres** et **Portail client**. Ventes est HORS périmètre (une autre session du
+  other modules ». Puis : « really spend a lot of time and many rounds looking on the net and on forums to get the best tasks and the best maquette for each module before you start implementing tasks », et : « not only parameters and portail client, i also want you to work on docuemnts ». Périmètre : **Paramètres**, **Portail client** et **Documents** (`apps/ged`, `apps/documents`, `pages/ged`). Ventes est HORS périmètre (une autre session du
   poste mène un L5 Ventes).
 - Niveau L5 · régime EXISTANT en mode refonte (les deux modules sont construits ; la demande change le fond) lu sur
   `origin/main@6376250dd` : `PLAN_AUDIT_PARAMETRES.md` 183 cochées / 0 ouverte ; le portail appartient au plan
   `PLAN_AUDIT_DOCUMENTS.md` (229 / 1). Aucune tâche écrite à finir : la campagne commence par la recherche.
 - Quota au départ : 30 % (« Weekly · all models », remise à zéro le 02/01/2027 à 11:00 UTC).
-- Sessions cloud : demandées par Reda dans ce message. Deux sessions de recherche (une par module), environnement
+- Sessions cloud : demandées par Reda dans ce message. Trois sessions de recherche (une par module), trois tours au moins chacune, environnement
   « Research (open web) » ; leurs lanes tournent sur sonnet.
 
 ## Où sont les choses
 - Notes : `docs/audits/l5-parametres-portail/` sur `l5-pp/notes` (poussée, sans PR).
 - Brief des sessions de recherche : `brief-recherche.md`. Inventaires tirés du code : `inventaire-parametres.md`,
-  `inventaire-portail.md`.
-- Claims : `app:parametres`, `app:portail` (bail 6 h, à renouveler à chaque reprise ; relâcher après le dernier merge).
+  `inventaire-portail.md`, `inventaire-documents.md`.
+- Claims : `app:parametres`, `app:portail`, `app:ged`, `app:documents` (bail 6 h, à renouveler à chaque reprise ; relâcher après le dernier merge).
 - Préfixe des branches : `l5-pp/`. Une seule PR ouverte à la fois pour la campagne.
 
 ## Lots prévus (à confirmer après la recherche)
 1. Recherche (cette session + deux sessions cloud) — sans code.
 2. Paramètres : étape 0 à l'écran, maquette de la coque (rangement, recherche, enregistrement), décisions de Reda.
 3. Portail client : étape 0 à l'écran et au téléphone, maquette du parcours client, décisions de Reda.
-4. Construction, un écran ou deux ou trois petits par session, preuve à l'écran, coche stricte.
+4. Documents : étape 0 à l'écran et au téléphone, maquette, décisions de Reda.
+5. Construction, un écran ou deux ou trois petits par session, preuve à l'écran, coche stricte.
 
 ## Pas encore fait
 - Lecture de la production en lecture seule (ce qui est vraiment rempli dans les Paramètres ; combien de clients ont un

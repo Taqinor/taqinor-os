@@ -64,6 +64,19 @@ evidence for; if something is not yet verified, say so explicitly. If tests fail
    Pourquoi ils s'en servent ou non, ce qu'ils attendent après la signature, ce qui les rassure ou les inquiète ; le cas du
    Maroc et du Maghreb (habitudes de messagerie, paiement, langue) est cherché expressément.
 
+## Sous-questions — module Documents (ajouté par le fondateur le 01/01/2027)
+Le module (`frontend/src/pages/ged/`, `backend/django_core/apps/ged/` et `apps/documents/`) range tous les documents de
+l'entreprise et de ses dossiers : pièces d'un client, d'un chantier, d'un devis, contrats, photos, modèles, partages par
+lien, signatures. Qui s'en sert : toute l'équipe, au bureau et sur le terrain au téléphone, pour retrouver ou déposer une
+pièce en quelques secondes.
+1. `D-fonctions` : qu'offrent les meilleurs outils de gestion de documents, généralistes et intégrés à un logiciel de
+   gestion ou de chantier ? Même méthode : 2 à 4 en profondeur, « à garder » / « à éviter ».
+2. `D-facilite-beaute` : qu'est-ce qui rend le dépôt, le rangement, la recherche, l'aperçu et le partage d'un document
+   faciles et beaux, au bureau et au téléphone ? Écrans de référence NOMMÉS, études chiffrées, guides de systèmes de design.
+3. `D-voix` : que disent les petites équipes (artisans, installateurs, bureaux) de la gestion de leurs documents ? Ce qui
+   fait qu'on retrouve ou qu'on perd une pièce, les contournements (messagerie, dossiers partagés), pourquoi un outil est
+   abandonné.
+
 ## Ce que la session écrit (dans `docs/audits/l5-parametres-portail/recherche/`)
 - Un fichier par lane et par tour : `<module>-T<n>-<lane>.md` avec `## Sources ouvertes`, `## Sources refusées`,
   `## Points de donnée` (n° | axe F / S / B | produit | ce qui est dit | rôle de l'auteur | URL | date | page lue ou résumé),
