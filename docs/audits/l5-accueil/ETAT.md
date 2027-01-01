@@ -9,6 +9,13 @@ fois pour toute la campagne L5 ; elle sera rouverte à son tour, après la fusio
 `201f416954` (tests serveur compris) et elle était dans la file de fusion. La session cloud ne la rouvre pas et n'en
 ouvre pas d'autre : c'est le poste qui la rouvre. **Rien n'est fusionné, rien n'est en ligne.**
 
+Consignes du poste reçues le 01/01/2027 (session ventes) : ordre de réouverture des PR — 1827 (ventes lot 1), ventes
+lot 2, SAV, Reporting, puis l'accueil ; continuer à pousser sur cette branche. **La lecture des pages de recherche est
+faite par une autre session sur la branche `l5-accueil/recherche`** (tours 1 bis et 2 bis, elle écrira
+`SYNTHESE-RECHERCHE.md`) : ne pas la refaire ; fusionner cette branche ici quand ce fichier y est (absent au 01/01,
+16:30 UTC), puis reprendre `SYNTHESE.md` § 4, le contrat et les maquettes à sa lumière. Les claims sur `HomeMenu.jsx`
+et le dossier des approbations sont tenues par le poste (§ 3 point 1 : réglé ; § 3 point 4 : en cours là-bas).
+
 ### 1. Fait
 | Étape | Fichier | État |
 |---|---|---|
