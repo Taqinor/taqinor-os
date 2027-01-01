@@ -125,7 +125,7 @@ function suivante(ordre, lignes, id) {
 // Ce que « Passer » dit : l'étape reste à faire, et où l'on est.
 function direPasse(passe, lignes) {
   const nom = (id) => lignes.find((e) => e.id === id)?.lead_nom
-  if (!passe || !nom(passe.id)) return ''
+  if (!nom(passe.id)) return ''
   const reste = `${nom(passe.id)} : rien n’est noté, l’étape reste à faire.`
   return nom(passe.apres) ? `${reste} Ligne suivante : ${nom(passe.apres)}.` : `${reste} C’est la dernière ligne de la liste.`
 }
@@ -242,7 +242,7 @@ export default function DispositionSuivi({
 
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>
-      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} avis={direPasse(passe, lignes)}>{file}</FileSuivi>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} avis={passe && marque === (passe.apres ?? passe.id) ? direPasse(passe, lignes) : ''}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>

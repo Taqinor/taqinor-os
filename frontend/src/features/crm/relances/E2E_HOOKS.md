@@ -233,7 +233,8 @@ qui change seulement de fichier (rangement) ne corrige que la colonne
 
 | Accroche | Fichier | Fois | Lu par |
 |---|---|---|---|
-| `cad50-annuler-liste` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad50.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx` |
+| `bandeau-geste` | `features/crm/relances/BandeauAnnuler.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |
+| `echec-ligne` | `features/crm/relances/LigneSuivi.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesDuJourWidget.test.jsx`, `pages/RelancesDuJourWidget.suivi_blocage.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad50-arreter-motif` | `features/crm/relances/ArretCadenceChamps.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx`, `pages/RelancesSuiviPage.test.jsx` |
 | `cad99-cadences-echues` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.cad99.test.jsx`, `pages/RelancesDuJourWidget.file.test.jsx` |
 | `file-filtre-vide` | `pages/crm/RelancesDuJourWidget.jsx` | 1 | `pages/RelancesDuJourWidget.file.test.jsx` |

@@ -644,6 +644,9 @@ describe('L5S-149 « Passer » et « Noter »', () => {
     expect(screen.getByTestId('avis-file')).toHaveTextContent('Client Deux : rien n’est noté, l’étape reste à faire. Ligne suivante : Client Trois.')
     expect(appels()).toBe(compte)
     expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+    // L'avis suit la marque : dès qu'on choisit une autre ligne, il se tait.
+    fireEvent.click(ligneDe('Client Cinq').querySelector('.cs-ligne__phrase'))
+    expect(screen.getByTestId('avis-file')).toBeEmptyDOMElement()
   })
 
   it('« Passer » après un appel ouvert : l’étape reste due, avec ses réponses', async () => {
@@ -849,10 +852,12 @@ describe('L5S-146 « Dernier geste »', () => {
 
   it('le bandeau flotte 16 px au-dessus du pied et la file lui garde sa place (rien n’est couvert)', () => {
     const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
-    expect(css).toMatch(/\[data-disposition='large'\] \.cs-bandeau \{[^}]*bottom: 16px; left: 50%/)
-    expect(css).toMatch(/\[data-disposition='large'\] \.cs-file:has\(\.cs-bandeau\) \.cs-file__cadre \{[^}]*scroll-padding-bottom: 96px/)
-    expect(css).toMatch(/\.cs-file:has\(\.cs-bandeau\) li\.cs-ligne \{ scroll-margin-bottom: 140px/)
-    expect(css).toMatch(/\.cs-bandeau \{[^}]*gap: 8px/)
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-dernier \{[^}]*bottom: 16px; left: 50%/)
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-file:has\(\.cs-dernier\) \.cs-file__cadre \{[^}]*scroll-padding-bottom: 96px/)
+    expect(css).toMatch(/\.cs-file:has\(\.cs-dernier\) li\.cs-ligne \{ scroll-margin-bottom: 140px/)
+    expect(css).toMatch(/\.cs-dernier \{[^}]*gap: 8px/)
+    // `.cs-bandeau` est l'en-tête de la coque : les deux bandeaux ne partagent aucune classe.
+    expect(readFileSync('src/features/crm/relances/BandeauAnnuler.jsx', 'utf8')).not.toContain('cs-bandeau')
   })
 })
 

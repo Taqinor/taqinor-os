@@ -12,20 +12,20 @@ export default function BandeauAnnuler({ geste, occupe = false, onAnnuler, onCac
         {geste && !geste.refus && `${geste.etape.lead_nom}, ${phrase}${geste.annulable ? ' Annuler est possible.' : ''}`}
       </p>
       {geste && (
-        <div className="cs-bandeau" role="group" aria-label="Dernier geste" data-testid="bandeau-geste">
-          <p className="cs-bandeau__texte">
+        <div className="cs-dernier" role="group" aria-label="Dernier geste" data-testid="bandeau-geste">
+          <p className="cs-dernier__texte">
             <b><bdi>{geste.etape.lead_nom}</bdi></b>{' '}{phrase}
-            {geste.refus && <span role="alert" className="cs-bandeau__refus">{geste.refus}</span>}
+            {geste.refus && <span role="alert" className="cs-dernier__refus">{geste.refus}</span>}
           </p>
           {geste.message && onOuvrirMessage && (
-            <button type="button" className="cs-action__geste cs-bandeau__bouton cs-bandeau__bouton--wa" onClick={() => onOuvrirMessage(geste.etape)}>
+            <button type="button" className="cs-action__geste cs-dernier__bouton cs-dernier__bouton--wa" onClick={() => onOuvrirMessage(geste.etape)}>
               <MessageCircle className="size-4" aria-hidden="true" /> Ouvrir le WhatsApp prêt
             </button>
           )}
           {geste.annulable && (
-            <button type="button" className="cs-action__geste cs-bandeau__bouton" disabled={occupe} onClick={onAnnuler}>Annuler</button>
+            <button type="button" className="cs-action__geste cs-dernier__bouton" disabled={occupe} onClick={onAnnuler}>Annuler</button>
           )}
-          <button type="button" className="cs-bandeau__croix" aria-label="Cacher ce message, sans rien annuler" onClick={onCacher}>
+          <button type="button" className="cs-dernier__croix" aria-label="Cacher ce message, sans rien annuler" onClick={onCacher}>
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>

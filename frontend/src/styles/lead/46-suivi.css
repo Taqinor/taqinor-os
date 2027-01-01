@@ -422,25 +422,25 @@ span.cs-action__forme::before { content: none; }
    sous sa dernière ligne la place du bandeau, et la ligne marquée s'arrête au-dessus de lui. */
 .cs-suivi[data-disposition='etroite'] .cs-file { overflow: clip; }
 .cs-file__bandeau { position: relative; z-index: var(--z-sticky); }
-.cs-bandeau { display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 8px 8px 8px 18px; border-radius: var(--r-entete); background: var(--panneau-nuit); box-shadow: var(--ombre-menu); color: var(--nuit-detail); font-size: var(--t-13); line-height: 18px; }
-.cs-bandeau__texte { min-width: 0; margin: 0 8px 0 0; text-wrap: balance; }
-.cs-bandeau__texte b { color: var(--nuit-texte); }
-.cs-bandeau__refus { display: block; color: var(--nuit-texte); font-weight: 600; }
-.cs-bandeau__bouton { flex: none; min-height: 40px; }
-.cs-bandeau__bouton--wa { color: var(--wa-nuit); }
-.cs-bandeau__croix { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 50%; color: var(--nuit-texte); }
-.cs-bandeau :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
-.cs-suivi[data-disposition='large'] .cs-bandeau { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
-.cs-suivi[data-disposition='large'] .cs-file:has(.cs-bandeau) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
-.cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-bandeau) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
-.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-bandeau) li.cs-ligne { scroll-margin-bottom: 140px; }
+.cs-dernier { display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 8px 8px 8px 18px; border-radius: var(--r-entete); background: var(--panneau-nuit); box-shadow: var(--ombre-menu); color: var(--nuit-detail); font-size: var(--t-13); line-height: 18px; }
+.cs-dernier__texte { min-width: 0; margin: 0 8px 0 0; text-wrap: balance; }
+.cs-dernier__texte b { color: var(--nuit-texte); }
+.cs-dernier__refus { display: block; color: var(--nuit-texte); font-weight: 600; }
+.cs-dernier__bouton { flex: none; min-height: 40px; }
+.cs-dernier__bouton--wa { color: var(--wa-nuit); }
+.cs-dernier__croix { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 50%; color: var(--nuit-texte); }
+.cs-dernier :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-suivi[data-disposition='large'] .cs-dernier { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
+.cs-suivi[data-disposition='large'] .cs-file:has(.cs-dernier) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-dernier) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-dernier) li.cs-ligne { scroll-margin-bottom: 140px; }
 @media (max-width: 767px) {
-  .cs-bandeau { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
-  .cs-bandeau__texte { flex: 1 1 calc(100% - 72px); margin: 0; }
-  .cs-bandeau__croix { order: 1; width: var(--cible); height: var(--cible); }
-  .cs-bandeau__bouton { order: 2; flex: 1; min-height: var(--cible); }
+  .cs-dernier { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
+  .cs-dernier__texte { flex: 1 1 calc(100% - 72px); margin: 0; }
+  .cs-dernier__croix { order: 1; width: var(--cible); height: var(--cible); }
+  .cs-dernier__bouton { order: 2; flex: 1; min-height: var(--cible); }
 }
-.cs-file__avis { margin: 0; padding: 6px 16px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
+.cs-file__avis { position: relative; z-index: 1; margin: 0; padding: 6px 16px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
 .cs-file__pied {
   position: relative;
   display: flex;
@@ -766,6 +766,7 @@ span.cs-action__forme::before { content: none; }
   --jour-fond: color-mix(in srgb, var(--info) 14%, var(--card));
   --wa: var(--brand-whatsapp);
   --wa-fond: color-mix(in srgb, var(--brand-whatsapp) 14%, var(--card));
+  --wa-nuit: color-mix(in srgb, var(--brand-whatsapp) 60%, var(--foreground));
   --surveiller-fond: color-mix(in srgb, var(--warning) 12%, var(--card));
   --surveiller-filet: color-mix(in srgb, var(--warning) 34%, var(--card));
   --surveiller-texte: var(--warning-text);
