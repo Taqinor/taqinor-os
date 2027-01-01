@@ -324,71 +324,76 @@ def type_etape(etape):
 REPONSES_PAR_TYPE = {
     TYPE_CONTACT_APPEL: (
         'joint', 'visite_acceptee', 'non_joint', 'rappel', 'plus_tard',
-        'attente_accord', 'refuse', 'ne_plus_contacter'),
+        'attente_accord', 'question_prix', 'refuse',
+        'ne_plus_contacter'),
     TYPE_CONTACT_MESSAGE: (
-        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint', 'rappel',
-        'plus_tard', 'attente_accord', 'refuse', 'ne_plus_contacter'),
+        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint',
+        'rappel', 'plus_tard', 'attente_accord', 'question_prix',
+        'refuse', 'ne_plus_contacter'),
     # 17/11/2026 — « Ne plus me contacter » retiré des TÂCHES sans client au
     # bout du fil (devis, décider la suite, question de prix, devis modifié) :
     # 74 des 101 oppositions de la prod avaient été posées par erreur ici.
     TYPE_DEVIS: (
         'sans_issue', 'visite_acceptee', 'rappel', 'refuse'),
     TYPE_APPEL_APRES_REPONSE: (
-        'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
-        'ne_plus_contacter'),
+        'joint', 'visite_acceptee', 'non_joint', 'rappel',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_MESSAGE_CRENEAU: (
-        'sans_issue', 'rappel', 'joint', 'visite_acceptee', 'refuse',
-        'ne_plus_contacter'),
+        'sans_issue', 'rappel', 'joint', 'visite_acceptee',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_DERNIER_APPEL: (
-        'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
-        'ne_plus_contacter'),
+        'joint', 'visite_acceptee', 'non_joint', 'rappel',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_RAPPEL_CONVENU: (
-        'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
-        'ne_plus_contacter'),
+        'joint', 'visite_acceptee', 'non_joint', 'rappel',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     # 16/11/2026 — la 1re réponse de la table (« Oui — pièce reçue ») est un
     # geste SANS envoi propre : aucune clé servie pour elle.
     TYPE_PIECES_RECUES: (
-        'sans_issue', 'rappel', 'visite_acceptee', 'refuse',
-        'ne_plus_contacter'),
+        'sans_issue', 'rappel', 'joint', 'visite_acceptee',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_INFOS_DEVIS: (
-        'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
-        'ne_plus_contacter'),
+        'joint', 'visite_acceptee', 'non_joint', 'rappel',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_DECIDER_SUITE: (
         'perdu', 'rappel', 'sans_issue'),
     TYPE_SUIVI_APPEL: (
         'joint', 'visite_acceptee', 'non_joint', 'rappel', 'refuse',
-        'plus_tard', 'attente_accord', 'question_prix', 'devis_modifie',
-        'decision_famille', 'decision_proprietaire', 'ne_plus_contacter'),
-    TYPE_SUIVI_MESSAGE: (
-        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint', 'rappel',
-        'refuse', 'plus_tard', 'attente_accord', 'question_prix',
+        'plus_tard', 'attente_accord', 'question_prix',
         'devis_modifie', 'decision_famille', 'decision_proprietaire',
         'ne_plus_contacter'),
+    TYPE_SUIVI_MESSAGE: (
+        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint',
+        'rappel', 'refuse', 'plus_tard', 'attente_accord',
+        'question_prix', 'devis_modifie', 'decision_famille',
+        'decision_proprietaire', 'ne_plus_contacter'),
     TYPE_QUESTION_PRIX: (
         'sans_issue', 'rappel', 'refuse'),
     TYPE_PLANIFIER: (
         'rappel', 'non_joint', 'visite_abandonnee', 'refuse',
         'ne_plus_contacter'),
     TYPE_CONFIRMATION: (
-        'joint', 'non_joint', 'visite_abandonnee', 'refuse',
-        'ne_plus_contacter'),
+        'joint', 'non_joint', 'rappel', 'visite_abandonnee',
+        'question_prix', 'refuse', 'ne_plus_contacter'),
     TYPE_DEBRIEF: (
-        'joint', 'non_joint', 'rappel', 'visite_abandonnee', 'question_prix',
-        'devis_modifie', 'decision_famille', 'decision_proprietaire',
-        'refuse', 'ne_plus_contacter'),
+        'joint', 'non_joint', 'rappel', 'visite_abandonnee',
+        'question_prix', 'devis_modifie', 'decision_famille',
+        'decision_proprietaire', 'refuse', 'ne_plus_contacter'),
     TYPE_DEVIS_MODIFIE: (
         'sans_issue', 'rappel', 'refuse'),
     TYPE_REVEIL_APPEL: (
         'joint', 'visite_acceptee', 'non_joint', 'rappel', 'plus_tard',
-        'attente_accord', 'refuse', 'ne_plus_contacter'),
+        'attente_accord', 'question_prix', 'refuse',
+        'ne_plus_contacter'),
     TYPE_REVEIL_MESSAGE: (
-        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint', 'rappel',
-        'plus_tard', 'attente_accord', 'refuse', 'ne_plus_contacter'),
+        'joint', 'joint_telephone', 'visite_acceptee', 'non_joint',
+        'rappel', 'plus_tard', 'attente_accord', 'question_prix',
+        'refuse', 'ne_plus_contacter'),
     # 17/11/2026 — « Numéro invalide / pas sur WhatsApp » (issue « non
     # joint ») servi aussi sur une étape générique MESSAGE.
     TYPE_GENERIQUE: (
-        'sans_issue', 'visite_acceptee', 'rappel', 'refuse', 'non_joint',
-        'ne_plus_contacter'),
+        'sans_issue', 'visite_acceptee', 'rappel', 'question_prix',
+        'refuse', 'non_joint', 'ne_plus_contacter'),
 }
 
 #: Les réponses que la table ajoute sur une touche d'APPEL seulement
@@ -509,6 +514,33 @@ def lecteur_paliers_actifs(company_id, actives=None):
     return est_actif
 
 
+def ordres_des_cadences(company_id):
+    """L5S-220 — ``{cadence: ordres actifs}`` de TOUTES les cadences de la
+    société en UNE requête, quelle que soit la variété des lignes servies."""
+    from apps.parametres.models_relance import (
+        CADENCES_DEFAUT, CadenceRelanceEtape)
+
+    par_cadence = {str(cadence): [] for cadence in CADENCES_DEFAUT}
+    for cadence, ordre, actif in CadenceRelanceEtape.objects.filter(
+            company_id=company_id).values_list('cadence', 'ordre', 'actif'):
+        par_cadence.setdefault(cadence, []).append((ordre, actif))
+    return {cadence: _ordres_actifs(cadence, lignes)
+            for cadence, lignes in par_cadence.items()}
+
+
+def _ordres_actifs(cadence, lignes):
+    """Les ordres actifs de ``lignes`` (``(ordre, actif)``), le gabarit par
+    défaut rejoué à blanc quand aucun ne l'est."""
+    from apps.parametres.models_relance import CADENCES_DEFAUT
+
+    actifs = {ordre for ordre, actif in lignes if actif}
+    if not actifs:
+        existants = {ordre for ordre, _actif in lignes}
+        defauts = CADENCES_DEFAUT.get(cadence, [])
+        actifs = {entree['ordre'] for entree in defauts} - existants
+    return frozenset(actifs)
+
+
 def ordres_de_la_cadence(company_id, cadence):
     """Les ``ordre`` des barreaux ACTIFS de ``cadence`` pour la société — ceux
     que ``CadenceRelanceEtape.cadence_pour`` rendrait, SANS rien écrire.
@@ -517,18 +549,11 @@ def ordres_de_la_cadence(company_id, cadence):
     actif (``get_or_create`` par ordre : seuls les ordres ABSENTS naissent,
     jamais un barreau désactivé ne revient) ; on rejoue ce calcul à blanc
     pour qu'une lecture ne fasse jamais une écriture."""
-    from apps.parametres.models_relance import (
-        CADENCES_DEFAUT, CadenceRelanceEtape)
+    from apps.parametres.models_relance import CadenceRelanceEtape
 
-    lignes = list(CadenceRelanceEtape.objects.filter(
+    return _ordres_actifs(cadence, list(CadenceRelanceEtape.objects.filter(
         company_id=company_id, cadence=cadence,
-    ).values_list('ordre', 'actif'))
-    actifs = {ordre for ordre, actif in lignes if actif}
-    if not actifs:
-        existants = {ordre for ordre, _actif in lignes}
-        defauts = CADENCES_DEFAUT.get(cadence, [])
-        actifs = {entree['ordre'] for entree in defauts} - existants
-    return frozenset(actifs)
+    ).values_list('ordre', 'actif')))
 
 
 def est_derniere_touche(etape, ordres):
@@ -631,11 +656,8 @@ def _codes_barreau(etape, issue, *, derniere, au_froid, est_actif,
     survit = cadence not in CADENCES_ARRETEES_PAR_ISSUE.get(issue, ())
 
     if issue == 'refuse':
-        codes = [RELANCES_ARRETEES,
-                 RESTE_AU_FROID if au_froid else ETAPE_DECIDER_SUITE]
-        if survit and not derniere:
-            codes.append(TOUCHE_SUIVANTE)
-        return codes
+        return [RELANCES_ARRETEES,
+                RESTE_AU_FROID if au_froid else ETAPE_DECIDER_SUITE]
 
     if issue in ('joint', 'interesse'):
         codes = [SORT_DU_FROID] if au_froid else []
@@ -849,6 +871,20 @@ def _codes_sauter(etape, *, nature, derniere, au_froid, est_actif, lecteur=None)
                           est_actif=est_actif, lecteur=lecteur)
 
 
+def _codes_question_prix(etape, *, nature, au_froid):
+    """L5S-077 — la question de prix met en PAUSE le suivi de proposition ;
+    ailleurs elle arrête la prise de contact ou les réveils
+    (``cadence_reponses.repondre_question_prix``)."""
+    if nature == NATURE_BARREAU and etape.cadence == 'apres_devis':
+        return [QUESTION_PRIX_PAUSE]
+    codes = [SORT_DU_FROID] if au_froid else []
+    if nature == NATURE_BARREAU and etape.cadence in _CADENCES_PRISE_DE_CONTACT:
+        codes.append(CONTACT_ARRETEE)
+    if etape.cadence == 'reveil':
+        codes.append(REVEILS_ARRETES)
+    return codes + [QUESTION_PRIX_ETAPE]
+
+
 def _codes_reponse_client(cle, *, nature, derniere):
     """Les RÉPONSES DU CLIENT (``REPONSES_TOUCHE``, CAD-A)."""
     from .cadence_reponses import (
@@ -859,7 +895,6 @@ def _codes_reponse_client(cle, *, nature, derniere):
         REPONSE_NE_PLUS_CONTACTER,
         REPONSE_PERDU,
         REPONSE_PLUS_TARD,
-        REPONSE_QUESTION_PRIX,
         REPONSE_VISITE_ABANDONNEE,
     )
 
@@ -874,8 +909,6 @@ def _codes_reponse_client(cle, *, nature, derniere):
         # « Plus tard » (l'étiquette posée en plus n'annonce rien d'autre).
         return [VEILLE_MEME_TOUCHE]
     a_cote = nature in (NATURE_VISITE, NATURE_PASSATION)
-    if cle == REPONSE_QUESTION_PRIX:
-        return [QUESTION_PRIX_ETAPE if a_cote else QUESTION_PRIX_PAUSE]
     if cle == REPONSE_DEVIS_MODIFIE:
         return [ETAPE_DEVIS_MODIFIE]
     if cle in (REPONSE_DECISION_FAMILLE, REPONSE_DECISION_PROPRIETAIRE):
@@ -1160,7 +1193,8 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
     from . import stages
     from .cadence_config import cle_de
     from .models import RelanceEtape
-    from .cadence_reponses import REPONSE_JOINT_TELEPHONE, REPONSES_TOUCHE
+    from .cadence_reponses import (
+        REPONSE_JOINT_TELEPHONE, REPONSE_QUESTION_PRIX, REPONSES_TOUCHE)
 
     if etape.statut != RelanceEtape.Statut.A_FAIRE:
         return {}
@@ -1192,6 +1226,9 @@ def promesses_touche(etape, *, ordres=None, est_actif=None, conditions=None,
                 etape, 'joint', derniere=derniere, au_froid=au_froid,
                 est_actif=est_actif, canal=RelanceEtape.Canal.APPEL,
                 lecteur=lecteur)
+        elif cle == REPONSE_QUESTION_PRIX:
+            codes = _codes_question_prix(
+                etape, nature=nature, au_froid=au_froid)
         elif cle in REPONSES_TOUCHE:
             codes = _codes_reponse_client(
                 cle, nature=nature, derniere=derniere)

@@ -18,6 +18,7 @@ from .cadence_echeances import (
     _canal_touche_de_plus,
     _creneau_dans,
     calculer_echeances_cadence,
+    hors_du_creux,
 )
 from .cadence_echeances import (  # noqa: F401
     _a_un_historique_client,
@@ -349,8 +350,7 @@ def _materialiser_touche_suivante(etape_close, user=None):
             base = etape_close.traite_le or timezone.now()
             # ACRM36 — le samedi du barreau (CAD43) tient aussi ici.
             echeance = horaires.prochain_creneau_appel(
-                base + datetime.timedelta(minutes=max(0, ecart)),
-                lead.company,
+                base + datetime.timedelta(minutes=max(0, ecart)), lead.company,
                 canal=_canal_effectif(gabarit),
                 samedi=bool(getattr(gabarit, 'samedi_ok', False)))
         # CAD22 — une touche ne NAÎT JAMAIS déjà échue : après l'appel du
@@ -369,6 +369,7 @@ def _materialiser_touche_suivante(etape_close, user=None):
             # jamais relancé par un barreau J+N le même jour.
             rappel_apres=cadence_temps.instant_appel_clos(
                 etape_close, gabarit, _canal_effectif(gabarit)))
+        echeance = hors_du_creux(gabarit, gabarits, echeance, lead.company)
         etape = RelanceEtape(
             company=lead.company, lead=lead, cadence=cadence,
             ordre=gabarit.ordre, due_at=echeance, due_initial_at=echeance,
@@ -865,7 +866,7 @@ def reporter_prochaine_touche(lead, user, quand, *, etape=None,
         ).exclude(pk=cible.pk)
         for suivante, echeance in cadence_temps.recaler_suivantes(
                 suivantes, delta=delta, nouveau=nouveau,
-                company=lead.company):
+                company=lead.company, canal=cible.canal):
             # Ricochet : jamais un report compté, l'origine suit du même
             # écart (COCKPIT-CONTRÔLE).
             deplacer_echeance_etape(suivante, echeance)
@@ -1064,6 +1065,20 @@ def _prochaine_touche_a_faire(lead):
             .filter(statut=RelanceEtape.Statut.A_FAIRE)
             .order_by(*ordre_prochaine_touche())
             .first())
+
+
+def prochaine_touche_annoncee(lead):
+    """D-SUIVI-27 — l'étape qu'annonce la réponse d'un geste : la prochaine À
+    VENIR (aujourd'hui compris), jamais une vieille étape en retard quand une
+    suite existe. S'il ne reste que du retard, la plus ancienne : la fiche
+    n'est pas « sans suite »."""
+    from core.dates import aujourd_hui_local
+
+    from .controle_suivi import premiere_a_venir
+
+    return premiere_a_venir(
+        lead.relance_etapes.filter(statut=RelanceEtape.Statut.A_FAIRE)
+        .order_by(*ordre_prochaine_touche()), aujourd_hui_local())
 
 
 def _recaler_file(lead, user):

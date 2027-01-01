@@ -633,6 +633,187 @@ forbidden_modules =
     apps.visites.views
     apps.ventes.views
 
+# L5F-060 — le CRM ne lit JAMAIS `ventes.models` en direct : ses lectures des
+# devis passent par `apps.ventes.selectors`, celles des factures par
+# `apps.facturation.selectors` (CLAUDE.md, « Cross-app boundary »). Les modules
+# sont nommés un à un pour laisser dehors les tests et les deux modules
+# d'outils de test (`cockpit_oracle_outils`, `parcours_suivi_outils`) ; un
+# module neuf oublié ici fait rougir
+# scripts/tests/test_importlinter_crm_vues.py. Seuls les imports DIRECTS sont
+# jugés. Aucune exception depuis L5F-058 : n'en ajoutez pas.
+[importlinter:contract:crm-n-importe-pas-les-modeles-de-ventes]
+name = CRM non-test modules never import apps.ventes.models (L5F-060)
+type = forbidden
+allow_indirect_imports = True
+source_modules =
+    apps.crm.absence_declaree
+    apps.crm.absences_views
+    apps.crm.actions_crud
+    apps.crm.activity
+    apps.crm.admin
+    apps.crm.agent_actions
+    apps.crm.annulation_report
+    apps.crm.apps
+    apps.crm.archivage_views
+    apps.crm.assistant_brief
+    apps.crm.assistant_touches
+    apps.crm.attribution_selectors
+    apps.crm.audit_energetique
+    apps.crm.bi_datasets
+    apps.crm.cadence_absence
+    apps.crm.cadence_config
+    apps.crm.cadence_echeances
+    apps.crm.cadence_filet
+    apps.crm.cadence_initialisation
+    apps.crm.cadence_lead_views
+    apps.crm.cadence_messages
+    apps.crm.cadence_placement
+    apps.crm.cadence_plan
+    apps.crm.cadence_reperes
+    apps.crm.cadence_reponses
+    apps.crm.cadence_reveil_saison
+    apps.crm.cadence_selectors
+    apps.crm.cadence_signaux
+    apps.crm.cadence_temps
+    apps.crm.cadence_touche
+    apps.crm.cadence_views
+    apps.crm.cadence_visite
+    apps.crm.categories_commerciales
+    apps.crm.champs_api
+    apps.crm.champs_lead
+    apps.crm.chatter_views
+    apps.crm.clients_identite
+    apps.crm.clients_pilotage
+    apps.crm.clients_selectors
+    apps.crm.clients_views
+    apps.crm.cockpit_equipe
+    apps.crm.cockpit_equipe_jour
+    apps.crm.collegues
+    apps.crm.company_search
+    apps.crm.controle_listes
+    apps.crm.controle_suivi
+    apps.crm.delegation
+    apps.crm.devis_auto
+    apps.crm.devis_chatter
+    apps.crm.devis_retenu
+    apps.crm.devis_selectors
+    apps.crm.devis_views
+    apps.crm.dispatch
+    apps.crm.dispatch_views
+    apps.crm.dsr_provider
+    apps.crm.engagement
+    apps.crm.exemple_prise_en_main
+    apps.crm.exemple_views
+    apps.crm.experiences_cadence
+    apps.crm.exports
+    apps.crm.fiche_api_publique
+    apps.crm.fiche_archivage
+    apps.crm.fiche_bulk
+    apps.crm.fiche_ecritures
+    apps.crm.fiche_funnel
+    apps.crm.fiche_selectors
+    apps.crm.file_suivi
+    apps.crm.geo_views
+    apps.crm.geolocalisation
+    apps.crm.geste_touche
+    apps.crm.horaires
+    apps.crm.intake_photo
+    apps.crm.kpis
+    apps.crm.lead_devis_payload
+    apps.crm.leads_attribution
+    apps.crm.leads_consentement
+    apps.crm.leads_creation
+    apps.crm.leads_doublons
+    apps.crm.leads_fusion
+    apps.crm.leads_intake
+    apps.crm.leads_meta
+    apps.crm.leads_notifications
+    apps.crm.leads_premier_contact
+    apps.crm.leads_retention
+    apps.crm.leads_score
+    apps.crm.leads_selectors
+    apps.crm.leads_socle
+    apps.crm.leads_views
+    apps.crm.lecture_touches
+    apps.crm.liste_froide
+    apps.crm.liste_views
+    apps.crm.management
+    apps.crm.masse_export_views
+    apps.crm.mesure_cadence
+    apps.crm.middleware
+    apps.crm.modeles_message_views
+    apps.crm.models
+    apps.crm.models_cadence
+    apps.crm.models_clients
+    apps.crm.models_lead_pompage
+    apps.crm.models_lead_puissance
+    apps.crm.odoo_sync
+    apps.crm.openapi_public
+    apps.crm.panneau_appel
+    apps.crm.params_requete
+    apps.crm.parcage
+    apps.crm.platform
+    apps.crm.portee_selectors
+    apps.crm.prise_en_main
+    apps.crm.provenances_pompage
+    apps.crm.public_affiner_views
+    apps.crm.public_booking_views
+    apps.crm.public_chat_views
+    apps.crm.public_lead_ref_views
+    apps.crm.public_questionnaire_views
+    apps.crm.public_views
+    apps.crm.public_visite_views
+    apps.crm.questionnaire
+    apps.crm.receivers
+    apps.crm.receivers_cadence
+    apps.crm.receivers_clients
+    apps.crm.referentiels_views
+    apps.crm.reponses_meta
+    apps.crm.report_touche
+    apps.crm.roof_detect
+    apps.crm.roof_selectors
+    apps.crm.roof_views
+    apps.crm.schema_docs
+    apps.crm.scoring
+    apps.crm.segment_suggere
+    apps.crm.selectors
+    apps.crm.selectors_libelles
+    apps.crm.serializers
+    apps.crm.serializers_cadence
+    apps.crm.serializers_clients
+    apps.crm.serializers_communs
+    apps.crm.serializers_journal
+    apps.crm.serializers_lead
+    apps.crm.serializers_lead_fiche
+    apps.crm.serializers_referentiels
+    apps.crm.services
+    apps.crm.signaux
+    apps.crm.signup_hooks
+    apps.crm.site_views
+    apps.crm.srm_regions
+    apps.crm.stages
+    apps.crm.stock_selectors
+    apps.crm.suite_choisie
+    apps.crm.suite_touche
+    apps.crm.suppression_client
+    apps.crm.tasks
+    apps.crm.tiers_bridge
+    apps.crm.urls
+    apps.crm.views
+    apps.crm.views_archive
+    apps.crm.views_assistant
+    apps.crm.views_visite
+    apps.crm.visites
+    apps.crm.visites_rdv
+    apps.crm.visites_retour_lead
+    apps.crm.visites_views
+    apps.crm.vues_views
+    apps.crm.webhook_origine
+    apps.crm.webhook_rejeu
+    apps.crm.webhooks
+forbidden_modules =
+    apps.ventes.models
+
 # ADEV71 (C-ADEV-027) - garde de la classe "frontiere inter-apps gardee sur les
 # seuls models" : le contrat `core-domain-models-decoupled` ne contraint que
 # `*.models` (`lint-imports` : "17 kept, 0 broken" alors que des imports
@@ -728,6 +909,7 @@ source_modules =
     apps.ventes.serializers_cadence
     apps.ventes.serializers_commissioning
     apps.ventes.serializers_facturation
+    apps.ventes.serializers_offres_tailles
     apps.ventes.serializers_regulatory
     apps.ventes.services
     apps.ventes.single_line_diagram
@@ -785,6 +967,7 @@ forbidden_modules =
     apps.ventes.views
     apps.ventes.serializers
     apps.ventes.serializers_facturation
+    apps.ventes.serializers_offres_tailles
     apps.facturation.serializers
     apps.facturation.services
     apps.ventes.domain.facturation_ops

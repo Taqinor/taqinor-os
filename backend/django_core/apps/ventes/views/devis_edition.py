@@ -8,6 +8,7 @@ sans argument garde la même chaîne MRO. Les imports function-locaux des corps
 restent dans les corps (les ``mock.patch`` ``apps.ventes.services.*``
 n'interceptent qu'ainsi).
 """
+import copy
 from decimal import Decimal
 
 from drf_spectacular.utils import extend_schema
@@ -296,6 +297,69 @@ def _etude_en_base(devis):
     if not isinstance(etude, dict):
         return {}
     return {k: v for k, v in etude.items() if k != 'resync_apres_envoi'}
+
+
+#: Les SEULS rôles de ligne (``core.product_roles.ROLES_DEVIS``) qu'aucune étude
+#: ne lit. Liste d'EXCLUSION : un rôle absent d'ici — panneau, onduleur,
+#: batterie, câble DC (paires MPPT), pompage, C&I, rôle inconnu ou ajouté
+#: demain — compte comme une entrée d'étude. Dans le doute, on recalcule.
+_ROLES_HORS_ETUDE = frozenset({
+    'structure', 'structure_acier', 'structure_alu', 'socle', 'cable_terre',
+    'smart_meter', 'wifi_dongle', 'accessoires', 'tableau', 'installation',
+    'transport', 'suivi',
+})
+
+#: Ce que les moteurs lisent dans un LIBELLÉ à défaut de fiche : les grandeurs
+#: (Wc, kW, kWh, V) et la phase. Le reste du libellé n'est qu'un texte.
+_GRANDEURS_DU_LIBELLE = re.compile(r'\d+(?:[.,]\d+)?|mono|tri')
+
+
+def _lignes_d_etude(devis):
+    """Les lignes EN BASE telles que les études les lisent : ni prix, ni
+    remise, ni TVA, ni texte ; les lignes hors étude n'y sont pas. L'ordre
+    compte (le panneau du devis est celui de sa première ligne panneau)."""
+    from ..domain.role_ligne import role_de_ligne
+    lues = []
+    for ligne in devis.lignes.select_related('produit').order_by('ordre', 'pk'):
+        libelle = ligne.designation or ''
+        role = role_de_ligne(ligne, libelle, devis=devis)
+        if ligne.type_ligne != 'produit' or role in _ROLES_HORS_ETUDE:
+            continue
+        lues.append((
+            role, ligne.produit_id, ligne.quantite, ligne.variante or '',
+            bool(ligne.optionnelle), ligne.groupe_index,
+            _GRANDEURS_DU_LIBELLE.findall(libelle.lower())))
+    return lues
+
+
+def _choix_etude_changes(avant, apres):
+    """Vrai si l'écriture des choix d'écran a changé ``etude_params``. L'écran
+    sur « Auto » renvoie ``recommended_option: null`` à chaque fois : effacer
+    le conseil rangé par le SERVEUR (``recommended_option_auto``) n'est pas un
+    choix, et le rafraîchissement le repose."""
+    avant = {k: v for k, v in (avant or {}).items() if v is not None}
+    apres = {k: v for k, v in (apres or {}).items() if v is not None}
+    if avant.get('recommended_option_auto') and 'recommended_option' not in apres:
+        avant.pop('recommended_option', None)
+        avant.pop('recommended_option_auto')
+    return avant != apres
+
+
+def _hors_residentiel(devis):
+    """Les empreintes C&I et pompage ne portent pas ce que leurs études lisent
+    hors du devis (relevés du lead, mesures de visite), ni les prix des lignes
+    (option C&I « avec batterie ») : hors résidentiel, on recalcule toujours."""
+    mode = (devis.mode_installation or 'residentiel').strip().lower()
+    return mode != 'residentiel'
+
+
+def _photo_des_entrees(devis, entete_ser):
+    """Avant l'écriture d'un ``replace-lines`` : ``(champs d'en-tête que le
+    geste change, etude_params, lignes d'étude)``. L'en-tête suit LA règle du
+    PATCH (:func:`_entrees_etude_changees`)."""
+    entete = (_entrees_etude_changees(devis, entete_ser.validated_data)
+              if entete_ser is not None else [])
+    return entete, copy.deepcopy(devis.etude_params or {}), _lignes_d_etude(devis)
 
 
 def _tracer_etude_reecrite(devis, user, activite):
@@ -662,6 +726,8 @@ class DevisEditionActionsMixin:
                 # D1 — un passe-outre qui ne change rien ne laisse aucune trace.
                 photo_avant = photo_du_contenu(devis, request, champs_entete)
                 lignes_avant = empreinte_des_lignes(devis)
+                entete_change, etude_avant, lignes_etude = _photo_des_entrees(
+                    devis, entete_ser)
                 # QJR544 — avec un en-tête, la trace QJR518 encadre le geste
                 # ENTIER : UNE ligne de chatter et UN instantané par clic.
                 avant_geste = None
@@ -673,6 +739,8 @@ class DevisEditionActionsMixin:
                 if etude_in:
                     from ..domain.etude_schema import ECRAN, ecrire
                     ecrire(devis, proprietaire=ECRAN, **etude_in)
+                choix_changes = _choix_etude_changes(
+                    etude_avant, devis.etude_params)
                 # ADNV33 — jugé sur le lead d'APRÈS l'en-tête entrant.
                 _garde_devis_final(devis, etude_in, final_range)
                 # ERR-QAC-KWH-SAISI-INCOHERENT-FACTURES / ADEV27 — jugée sur
@@ -754,12 +822,19 @@ class DevisEditionActionsMixin:
         # implicitement : ``remplacer_lignes`` supprime la relation préchargée
         # par le queryset, ce qui vide son cache de résultats — le contrat est
         # désormais EXPLICITE plutôt que dépendant de ce détail de Django.
-        # QJR544 — un en-tête / une étude changés dans ce geste sont des
-        # grandeurs invisibles depuis les lignes : ``force_etudes`` (comme le
-        # PATCH d'en-tête). Sans eux, comportement d'hier.
+        # QJR544 — ``force_etudes`` quand ce geste CHANGE une entrée d'étude.
+        # L'écran joint l'en-tête et ses choix à CHAQUE enregistrement : leur
+        # seule présence forçait les quatre études (11 s en médiane, 41 s au
+        # p95) pour un prix ou un libellé corrigé. Jugé sur l'écrit (lignes
+        # relues en base : l'écrivain peut ajuster une quantité). Sans entrée
+        # changée, le rafraîchissement a lieu quand même (caches : kWc, marge)
+        # et chaque étude compare sa propre empreinte.
+        forcer = geste_complet and bool(
+            entete_change or choix_changes or _hors_residentiel(devis)
+            or _lignes_d_etude(devis) != lignes_etude)
         appliquer(devis, IntentionDevis(
             origine=ORIGINE_ECRAN, mode=MODE_RAFRAICHIR,
-            company=devis.company, force_etudes=geste_complet))
+            company=devis.company, force_etudes=forcer))
         # QJR545 — le jeton d'édition avance (lignes sauvées hors Devis.save)
         # et la réponse porte celui réellement en base.
         from ..domain.verrou_devis import toucher

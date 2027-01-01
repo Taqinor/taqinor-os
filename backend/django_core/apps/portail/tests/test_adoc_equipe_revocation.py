@@ -17,7 +17,7 @@ import itertools
 
 from django.test import TestCase
 from rest_framework.test import APIClient
-from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework_simplejwt.tokens import AccessToken, RefreshToken
 
 from apps.crm.models import Client
 from apps.portail.models import ComptePortailClient, InvitationPortail
@@ -29,7 +29,7 @@ from apps.portail.services import (
     revoquer_invitation_portail,
     role_portail_client,
 )
-from authentication.models import Company, CustomUser
+from authentication.models import Company, CustomUser, UserSession
 
 _seq = itertools.count(1)
 
@@ -106,6 +106,35 @@ class EquipeRevocationTests(TestCase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(self.revoque)}')
         res = membre_api.get('/api/django/portail/mon-equipe/')
         self.assertIn(res.status_code, (401, 403), res.content)
+
+    def test_revocation_ferme_les_seances_ouvertes(self):
+        def ouvrir(user):
+            jeton = RefreshToken.for_user(user)
+            seance = UserSession.objects.create(
+                company=self.co, user=user, jti=jeton['jti'])
+            return str(jeton), seance
+
+        def rafraichir(jeton):
+            return APIClient().post(
+                '/api/django/token/refresh/', {'refresh': jeton},
+                format='json').status_code
+
+        jeton, seance = ouvrir(self.membre_ok)
+        _, seance_admin = ouvrir(self.admin)
+        invitation = InvitationPortail.objects.get(
+            utilisateur_cree=self.membre_ok)
+
+        revoquer_invitation_portail(self.co, invitation.id)
+
+        seance.refresh_from_db()
+        seance_admin.refresh_from_db()
+        self.assertTrue(seance.revoked)
+        # Les séances des autres comptes du client ne bougent pas.
+        self.assertFalse(seance_admin.revoked)
+
+        # Même compte réactivé : la séance d'avant reste fermée.
+        CustomUser.objects.filter(pk=self.membre_ok.pk).update(is_active=True)
+        self.assertEqual(rafraichir(jeton), 401)
 
     def test_role_invitation_revoquee_vaut_lecture(self):
         # Même une invitation « ecriture » révoquée ne rend jamais ECRITURE.

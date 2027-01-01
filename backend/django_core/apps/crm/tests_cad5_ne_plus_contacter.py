@@ -38,6 +38,7 @@ from testkit.time import frozen
 
 from apps.crm import cadence_config
 from apps.crm import horaires, stages
+from apps.crm.geste_touche import CLES_DU_GESTE
 from apps.crm.models import Lead, LeadActivity, RelanceEtape
 from apps.crm.cadence_touche import annuler_touche_relance, AnnulationToucheRefusee
 from apps.crm.cadence_reponses import MOTIF_NE_PLUS_CONTACTER
@@ -359,7 +360,7 @@ class ContratPartageTests(_Base):
         resp = self._repondre(self._touche())
         self.assertEqual(resp.status_code, 200, resp.data)
         attendu = set(_contrat('relance_etape_v2')['exemple']['results'][0])
-        self.assertEqual(set(resp.data) - {'prochaine_touche', 'file'}, attendu)
+        self.assertEqual(set(resp.data) - CLES_DU_GESTE, attendu)
         self.assertIsNone(resp.data['prochaine_touche'])
 
     def test_l_accuse_stop_contact_est_propose_a_la_forme_du_contrat(self):

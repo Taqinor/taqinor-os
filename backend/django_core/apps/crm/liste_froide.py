@@ -60,6 +60,8 @@ PLAFOND_APPELS_OUVERTS = 30
 PRISE_MAX = 30
 #: Ce que l'écran propose avant qu'elle ne choisisse (et le corps sans ``nombre``).
 PRISE_PROPOSEE = 10
+#: L5S-084 — la liste montrée avant de prendre : au plus une prise entière.
+DOSSIERS_MONTRES = PRISE_MAX
 #: Deux tentatives par dossier, jamais plus ; la seconde un autre jour.
 TENTATIVES_MAX = 2
 #: Les issues après lesquelles le dossier revient dans le vivier : « pas de
@@ -198,9 +200,85 @@ def _appels_ouverts(company, user):
         statut=RelanceEtape.Statut.A_FAIRE).count()
 
 
+#: L5S-084 — les sources où la création de la fiche EST un geste du client
+#: (sa demande) : une fiche importée ou saisie à la main n'en dit rien.
+SOURCES_DEMANDE = ('site_web', 'meta_lead_ads')
+
+
+def _signes_du_client(lead):
+    """``[(instant, code, phrase)]`` des signes du client gardés par l'ERP, lus
+    sur les annotations de ``_dossiers_montres``."""
+    vues = [v for v in (lead.sig_premiere_vue_proposition,
+                        lead.sig_lecture_profonde_at) if v]
+    candidats = (
+        (lead.date_creation if lead.source in SOURCES_DEMANDE else None,
+         'demande', 'a fait sa demande'),
+        (lead.sig_questionnaire_repondu_le, 'questionnaire',
+         'a répondu au questionnaire'),
+        (max(vues) if vues else None, 'proposition', 'a ouvert sa proposition'),
+        (lead.joint_le, 'joint', 'a été joint'),
+    )
+    return [signe for signe in candidats if signe[0] is not None]
+
+
+def _dernier_signe(lead):
+    """``{code, texte, le}`` du dernier signe du client, ``None`` si l'ERP n'en
+    garde aucun (jamais une date supposée)."""
+    from . import horaires
+
+    signes = _signes_du_client(lead)
+    if not signes:
+        return None
+    instant, code, phrase = max(signes, key=lambda signe: signe[0])
+    jour = instant.astimezone(horaires.CASABLANCA).date()
+    return {'code': code, 'texte': f'{phrase} le {jour:%d/%m/%Y}',
+            'le': jour.isoformat()}
+
+
+def _dossiers_montres(company, dossiers):
+    """L5S-084 — les premiers ``dossiers`` du vivier, dans l'ordre de prise,
+    avec de quoi choisir : appels déjà passés (signés d'une personne, même
+    définition que ``nb_tentatives``) et dernier signe du client. LECTURE
+    SEULE, UNE requête."""
+    from django.db.models import Count, Max, Q
+
+    from .cadence_plan import ISSUES_CLIENT_JOINT
+    from .models import Lead, LeadActivity
+    from .serializers import nom_affichable_lead
+    from .signaux import annotations_signaux
+
+    montres = dossiers[:DOSSIERS_MONTRES]
+    if not montres:
+        return []
+    personne = Q(activites__user__isnull=False)
+    faits = {lead.pk: lead for lead in Lead.objects.filter(
+        company=company, pk__in=[lead.pk for lead, _g in montres],
+    ).annotate(
+        appels_passes=Count('activites', filter=personne & Q(
+            activites__kind=LeadActivity.Kind.APPEL)),
+        joint_le=Max('activites__created_at', filter=personne & Q(
+            activites__outcome__in=ISSUES_CLIENT_JOINT)),
+        **annotations_signaux())}
+    return [{
+        'lead': lead.pk,
+        'nom': nom_affichable_lead(lead),
+        'groupe': groupe,
+        'deja_appele': faits[lead.pk].appels_passes > 0,
+        'appels_passes': faits[lead.pk].appels_passes,
+        'dernier_signe': _dernier_signe(faits[lead.pk]),
+    } for lead, groupe in montres if lead.pk in faits]
+
+
 def etat_liste_froide(company, user):
-    """Ce que la carte du cockpit montre à ``user`` (GET du contrat)."""
+    """Ce que la carte du cockpit montre à ``user`` (GET du contrat) : les
+    comptes, et la liste derrière eux (``dossiers``, L5S-084)."""
     dossiers = vivier(company, user)
+    return {**_comptes(company, user, dossiers),
+            'dossiers': _dossiers_montres(company, dossiers)}
+
+
+def _comptes(company, user, dossiers):
+    """Les nombres de la carte, sur le vivier ``dossiers`` déjà lu."""
     ouverts = _appels_ouverts(company, user)
     chiffres = sum(1 for _lead, g in dossiers if g == GROUPE_CHIFFRE)
     odoo = sum(1 for _lead, g in dossiers if g == GROUPE_ODOO)
@@ -263,7 +341,9 @@ def _poser_appel(lead, user, groupe, quand):
 def prendre_dossiers(company, user, nombre):
     """POST du contrat : pose UN appel, au prochain créneau d'appel, sur chacun
     des ``nombre`` (1..``PRISE_MAX``) prochains dossiers du vivier de ``user``,
-    sans jamais dépasser ``PLAFOND_APPELS_OUVERTS`` appels ouverts. Une
+    sans jamais dépasser ``PLAFOND_APPELS_OUVERTS`` appels ouverts. L5S-085 —
+    les dossiers pris sont les premiers de la liste montrée : celui qu'une autre
+    personne a pris entre-temps est passé et le SUIVANT prend sa place. Une
     transaction par dossier, relu sous verrou (une course ne pose jamais deux
     étapes, ni ne donne un reste d'Odoo à deux personnes). Un reste d'Odoo sans
     responsable devient le dossier de ``user``. Lève ``PriseRefusee`` quand rien
@@ -284,12 +364,16 @@ def prendre_dossiers(company, user, nombre):
         # Deux prises simultanées de la même personne passent l'une après
         # l'autre : le plafond est relu sous ce verrou.
         get_user_model().objects.select_for_update().filter(pk=user.pk).first()
-        etat = etat_liste_froide(company, user)
+        file = vivier(company, user)
+        etat = _comptes(company, user, file)
         if not etat['peut_prendre']:
             raise PriseRefusee('nombre', etat['raison'])
         quand = horaires.prochain_creneau_appel(
             timezone.now(), company, canal='appel')
-        for lead, groupe in vivier(company, user)[:min(nombre, etat['prise_max'])]:
+        a_prendre = min(nombre, etat['prise_max'])
+        for lead, groupe in file:
+            if len(places) >= a_prendre:
+                break
             try:
                 with transaction.atomic():
                     odoo = groupe == GROUPE_ODOO

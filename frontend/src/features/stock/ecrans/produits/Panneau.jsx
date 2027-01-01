@@ -5,7 +5,7 @@ import Vignette from '../../dessin/Vignette'
 import { lectures } from '../../commun/api'
 import { Compteur, EtatLecture } from '../../commun/Pieces'
 import useLecture from '../../commun/useLecture'
-import { compte, jour, libre, quantite, uniteDe } from '../../commun/mots'
+import { compte, jour, libre, majuscule, quantite, uniteDe } from '../../commun/mots'
 import { arrivee, explication, nombre, ou } from './regles'
 import Bureau from './Bureau'
 
@@ -50,8 +50,8 @@ function Promis({ id }) {
       <EtatLecture chargement={chargement} erreur={erreur} relire={relire} vide={donnees && !lignes.length ? "Aucun chantier pour l'instant." : null} />
       {lignes.length ? (
         <ul>
-          {lignes.slice(0, MONTRES).map((l) => (
-            <li key={l.installation_id}><strong>{l.nom}</strong><span>{l.date_pose ? jour(l.date_pose, { relatif: false }) : 'pas de date'}</span></li>
+          {lignes.slice(0, MONTRES).map((l, i) => (
+            <li key={l.installation_id ?? `autre-${i}`}><strong>{l.installation_id ? l.nom : majuscule(l.nom)}</strong><span>{l.date_pose ? jour(l.date_pose, { relatif: false }) : 'pas de date'}</span></li>
           ))}
           {lignes.length > MONTRES ? <li><Link to={`/stock/produits/${id}`}>et {compte(lignes.length - MONTRES, 'autre')}</Link></li> : null}
         </ul>

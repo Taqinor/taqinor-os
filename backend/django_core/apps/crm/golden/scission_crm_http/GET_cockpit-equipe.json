@@ -1,0 +1,212 @@
+{
+ "appel": "GET cockpit-equipe",
+ "corps": {
+  "comptes_a_vider": [],
+  "equipe": {
+   "id": "objet:equipe?#1",
+   "nom": "Équipe Golden",
+   "responsable": "golden-http-resp"
+  },
+  "equipe_totaux": {
+   "jour": {
+    "faites_aujourdhui": 1,
+    "jointes_30_jours": 1,
+    "restantes": 2
+   },
+   "objectifs": {
+    "ca_signe": {
+     "cible": null,
+     "pct": null,
+     "realise": 0.0
+    },
+    "nb_contacts": {
+     "cible": null,
+     "pct": null,
+     "realise": 1.0
+    },
+    "nb_devis": {
+     "cible": null,
+     "pct": null,
+     "realise": 0.0
+    },
+    "nb_leads": {
+     "cible": null,
+     "pct": null,
+     "realise": 4.0
+    },
+    "nb_rdv": {
+     "cible": null,
+     "pct": null,
+     "realise": 0.0
+    }
+   },
+   "pipeline": {
+    "devis_ouverts": 0,
+    "leads_ouverts": 4,
+    "valeur_devis_ouverts": 0.0
+   },
+   "suivi": {
+    "leads_en_attente": 0,
+    "leads_non_contactes": 3,
+    "premier_contact_5min_pct": 25.0,
+    "premier_contact_mesures": 4,
+    "premier_contact_sous_objectif": 1,
+    "relances_en_retard": 1
+   }
+  },
+  "equipes_accessibles": [
+   {
+    "id": "objet:equipes_accessibles?#1",
+    "nom": "Équipe Golden"
+   }
+  ],
+  "membres": [
+   {
+    "est_responsable": true,
+    "fonction": null,
+    "id": "objet:membres?#1",
+    "jour": {
+     "faites_aujourdhui": 0,
+     "jointes_30_jours": 0,
+     "jours_sans_activite": 0,
+     "restantes": 1
+    },
+    "nom": "golden-http-resp",
+    "objectifs": {
+     "ca_signe": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     },
+     "nb_contacts": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     },
+     "nb_devis": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     },
+     "nb_leads": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 2.0
+     },
+     "nb_rdv": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     }
+    },
+    "pipeline": {
+     "devis_ouverts": 0,
+     "leads_ouverts": 2,
+     "valeur_devis_ouverts": 0.0
+    },
+    "suivi": {
+     "leads_en_attente": 0,
+     "leads_non_contactes": 2,
+     "premier_contact_5min_pct": 0.0,
+     "premier_contact_mesures": 2,
+     "premier_contact_sous_objectif": 0,
+     "relances_en_retard": 0
+    }
+   },
+   {
+    "est_responsable": false,
+    "fonction": null,
+    "id": "objet:membres?#2",
+    "jour": {
+     "faites_aujourdhui": 1,
+     "jointes_30_jours": 1,
+     "jours_sans_activite": null,
+     "restantes": 1
+    },
+    "nom": "golden-http-comm",
+    "objectifs": {
+     "ca_signe": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     },
+     "nb_contacts": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 1.0
+     },
+     "nb_devis": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     },
+     "nb_leads": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 2.0
+     },
+     "nb_rdv": {
+      "cible": null,
+      "objectif_id": null,
+      "pct": null,
+      "realise": 0.0
+     }
+    },
+    "pipeline": {
+     "devis_ouverts": 0,
+     "leads_ouverts": 2,
+     "valeur_devis_ouverts": 0.0
+    },
+    "suivi": {
+     "leads_en_attente": 0,
+     "leads_non_contactes": 1,
+     "premier_contact_5min_pct": 50.0,
+     "premier_contact_mesures": 2,
+     "premier_contact_sous_objectif": 1,
+     "relances_en_retard": 1
+    }
+   }
+  ],
+  "metriques": [
+   {
+    "cle": "nb_leads",
+    "libelle": "Nombre de leads"
+   },
+   {
+    "cle": "nb_contacts",
+    "libelle": "Leads contactés"
+   },
+   {
+    "cle": "nb_rdv",
+    "libelle": "Rendez-vous effectués"
+   },
+   {
+    "cle": "nb_devis",
+    "libelle": "Nombre de devis"
+   },
+   {
+    "cle": "ca_signe",
+    "libelle": "CA signé (MAD TTC)"
+   }
+  ],
+  "periode": {
+   "annee": 2026,
+   "debut": "2026-09-01",
+   "fin": "2026-09-30",
+   "libelle": "Septembre 2026",
+   "mois": 9,
+   "trimestre": null,
+   "type": "month"
+  }
+ },
+ "statut": 200
+}

@@ -162,6 +162,59 @@ class EntreesCi(TestCase):
         r = self._audit([self._releve(lignes)])
         self.assertIn('estimation (11 mois relevés)', r['motif'])
 
+    # ── L5F-073 — les DEUX ordres de repli, écrits noir sur blanc ───────────
+
+    RELEVE_COMPLET = {'mois': [{'mois': f'2025-{m:02d}', 'kwh': 1000}
+                               for m in range(1, 13)]}
+    RELEVE_PARTIEL = {'mois': [{'mois': '2026-08', 'kwh': 1000}]}
+    SOURCES = {'releve_conso': RELEVE_COMPLET, 'conso_mensuelle_kwh': 900,
+               'bill_kwh': 800, 'facture_hiver': 3500,
+               'puissance_max_appelee_kva': 40}
+
+    def _lead_bt(self, **kw):
+        return self._lead(tension_raccordement='bt',
+                          contrat_electricite='bt_force_motrice', **kw)
+
+    def test_les_deux_ordres_de_repli_de_la_consommation(self):
+        """Toutes les sources remplies, puis la première retirée, une à une.
+
+        ``devis_auto.source_conso`` nomme LA source qui suffit au devis
+        automatique ; ``entrees_ci_du_lead`` sert les entrées au moteur. Même
+        ordre : relevé, kWh saisi, kWh du site, facture, puissance maximale ;
+        la puissance, elle, est toujours servie en plus."""
+        from apps.crm.devis_auto import source_conso
+        ordre = list(self.SOURCES)
+        puissance = ordre[-1]
+        for rang, attendue in enumerate(ordre):
+            lead = self._lead_bt(
+                **{k: self.SOURCES[k] for k in ordre[rang:]})
+            with self.subTest(attendue):
+                self.assertEqual(source_conso(lead), attendue)
+                self.assertEqual(
+                    self._colonnes_conso(lead),
+                    [attendue] + [puissance] * (attendue != puissance))
+        self.assertIsNone(source_conso(self._lead_bt()))
+
+    def test_ecart_connu_releve_partiel(self):
+        """ÉCART entre les deux ordres, figé tel quel (pas corrigé ici) : un
+        relevé de moins de 12 mois est LA source du devis automatique, alors
+        que le moteur reçoit aussi le kWh saisi et choisit."""
+        from apps.crm.devis_auto import source_conso
+        lead = self._lead_bt(releve_conso=self.RELEVE_PARTIEL,
+                             conso_mensuelle_kwh=900)
+        self.assertEqual(source_conso(lead), 'releve_conso')
+        self.assertEqual(self._colonnes_conso(lead),
+                         ['releve_conso', 'conso_mensuelle_kwh'])
+
+    def test_ecart_connu_facture_sous_contrat_moyenne_tension(self):
+        """ÉCART voulu (ALEA47) : sans contrat basse tension, la facture ne
+        suffit pas au devis automatique, mais le moteur la reçoit."""
+        from apps.crm.devis_auto import source_conso
+        lead = self._lead(tension_raccordement='bt', facture_hiver=3500,
+                          contrat_electricite='mt_general')
+        self.assertIsNone(source_conso(lead))
+        self.assertEqual(self._colonnes_conso(lead), ['facture_hiver'])
+
     def test_activity_profile_seulement_en_information(self):
         lead = self._lead(web_questionnaire={'activity_profile': 'continuous'})
         bloc = entrees_ci_du_lead(lead)
