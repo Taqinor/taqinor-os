@@ -13,7 +13,7 @@ import BarreSelection from '../ui/BarreSelection'
 import BoutonCopilote from '../ui/BoutonCopilote'
 import FeuilleACrans from '../ui/FeuilleACrans'
 import SelecteurProjet from '../ui/SelecteurProjet'
-import { useEnLigne } from '../lib/enLigne'
+import { useCompteTaches, useEnLigne } from '../lib/enLigne'
 import { definirProprietaire } from '../../../api/tachesApi'
 import { derniereSynchro as lireDerniereSynchro, viderCacheALaDeconnexion } from '../horsligne/cacheJournee'
 import {
@@ -329,6 +329,7 @@ export default function CoquilleTaches({
   const utilisateur = redux?.store?.getState?.().auth?.user ?? null
   const userId = Number.isInteger(utilisateur?.id) ? utilisateur.id : null
   const companyId = utilisateur?.active_company_id ?? null
+  const { societe } = useCompteTaches() // la même que celle des écrans qui écrivent les caches
   const versionFile = useVersionFile()
   const [file, setFile] = useState({ enAttente: 0, refusees: [], conflits: [] })
   const [saisieOuverte, setSaisieOuverte] = useState(false)
@@ -436,7 +437,7 @@ export default function CoquilleTaches({
     return () => document.removeEventListener('keydown', surTouche)
   }, [navigate])
 
-  const synchro = derniereSynchro ?? (userId === null ? null : lireDerniereSynchro(userId))
+  const synchro = derniereSynchro ?? (userId === null ? null : lireDerniereSynchro(userId, societe))
   const premierConflit = file.conflits[0]
   const conflitFile = premierConflit ? {
     heure: heureDuConflit(premierConflit.actuel),

@@ -227,7 +227,7 @@ describe('TCH76 — états : chargement, erreur, hors ligne, vide', () => {
     it('R3-025 — revenir sur Aujourd\'hui : la dernière journée connue est là AU MONTAGE (aucun squelette), puis se relit en silence', async () => {
       const { ecrireJournee } = await import('../../features/taches/horsligne/cacheJournee')
       const { aujourdhuiIso } = await import('../../features/taches/lib/textes')
-      ecrireJournee(42, aujourdhuiIso(), donnees(), new Date())
+      ecrireJournee(42, 7, aujourdhuiIso(), donnees(), new Date())
       let lacher
       const porte = new Promise((r) => { lacher = r })
       const relue = donnees()

@@ -1586,7 +1586,7 @@ revérifié à chaque lecture (`donnees.md` inv. 33). **`tout-effacer/`** `{"con
 `createModuleOutboxStore('taches')` (`lib/offlineStore.js:137`) ; `OFFLINE_MODULES` et `offlinesync` intacts. Trois ops :
 ajouter (`saisie-rapide/`, `client_id`), cocher (`terminer/`), reporter (`planifier/`, `lock_version` du cache). Chaque
 op porte `(company_id, user_id)` ; `proprietaire_attendu` envoyé ; 409 `autre_compte` → op jetée ; 409
-`conflit_version` → bandeau de conflit, gardé au-delà d'un rechargement sous `taches:conflits:<user_id>`. Cache de lecture `taches:aujourdhui:<user_id>:<jour>`. Brouillon de saisie :
+`conflit_version` → bandeau de conflit, gardé au-delà d'un rechargement sous `taches:conflits:<user_id>`. Cache de lecture `taches:aujourdhui:<user_id>:<societe_id>:<jour>` (projets : `taches:projets:<user_id>:<societe_id>:<clé>`). Brouillon de saisie :
 `useDraftAutosave` sous la clé `taches:brouillon:<user_id>`, relu par la carte « Reprendre » et la feuille de saisie.
 Tout (file, cache, brouillon) vidé sur `taqinor:auth-logout` (`providers/session-bridge.js:74`).
 

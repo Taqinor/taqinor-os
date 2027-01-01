@@ -201,7 +201,7 @@ describe('TCH108 — Réglages', () => {
     definirCompteFile(7, 1)
     await enfilerAjout([{ index: 0, collage: 0, client_id: 'c1:0', titre: 'Rdv notaire' }])
     await rejouerFile(file) // 503 : l'ajout reste en file
-    ecrireJournee(7, '2026-11-19', { titre: 'Rdv notaire' }, new Date('2026-11-19T09:00:00'))
+    ecrireJournee(7, 1, '2026-11-19', { titre: 'Rdv notaire' }, new Date('2026-11-19T09:00:00'))
     const gardees = ['taqinor:draft:taches:plan-projet:3', 'taches:brouillon:1:7', 'taches:fiche:1:7:42', 'taches:conflits:7']
     for (const cle of gardees) window.localStorage.setItem(cle, '"Rdv notaire"')
     window.localStorage.setItem('taqinor:taches:sans-delai:7', '1') // un réglage d'affichage : pas touché
@@ -219,7 +219,7 @@ describe('TCH108 — Réglages', () => {
     expect(await screen.findByTestId('lieu')).toHaveTextContent('/taches/aujourdhui')
     expect(await creerFile({ store }).pending()).toEqual([]) // relu comme après un rechargement
     expect(clesTaches()).toEqual([])
-    expect(lireJournee(7, '2026-11-19')).toBeNull()
+    expect(lireJournee(7, 1, '2026-11-19')).toBeNull()
     expect(window.localStorage.getItem('taqinor:taches:sans-delai:7')).toBe('1')
     definirCompteFile(7, 1)
     await rejouerFile(file) // retour du réseau : rien n'est recréé

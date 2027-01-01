@@ -100,10 +100,10 @@ function heureLocale(iso) {
  * Raccord F2 (TCH100) — la journée lue est gardée dans le cache du compte (`cacheJournee`) ; sans réseau, l'écran
  * s'ouvre sur ce cache (« Hors ligne · dernière synchro à {HH:MM} ») au lieu d'un écran vide.
  */
-function useAujourdhui(tout, userId) {
+function useAujourdhui(tout, userId, societe) {
   // R3-025 — revenir sur Aujourd'hui montre AUSSITÔT la dernière journée connue du compte (le cache du jour), puis la
   // relit en silence : jamais un écran blanc entre deux onglets ; le squelette ne vient qu'au tout premier chargement
-  const [cache] = useState(() => (userId === null ? null : lireJournee(userId, aujourdhuiIso())))
+  const [cache] = useState(() => (userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())))
   const initiale = cache?.donnees ?? null
   const [donnees, setDonnees] = useState(initiale)
   const [erreur, setErreur] = useState(false)
@@ -129,7 +129,7 @@ function useAujourdhui(tout, userId) {
     } catch {
       if (!vivant.current) return
       setErreur(true)
-      const cache = presentes.current || userId === null ? null : lireJournee(userId, aujourdhuiIso())
+      const cache = presentes.current || userId === null ? null : lireJournee(userId, societe, aujourdhuiIso())
       if (cache?.donnees) {
         presentes.current = true
         setDonnees(cache.donnees)
@@ -139,12 +139,12 @@ function useAujourdhui(tout, userId) {
       if (minuteur) clearTimeout(minuteur)
       if (vivant.current) setSquelette(false)
     }
-  }, [tout, userId])
+  }, [tout, userId, societe])
 
   // le cache suit l'écran (gestes optimistes compris), daté de la dernière lecture RÉUSSIE
   useEffect(() => {
-    if (donnees?.jour && userId !== null && synchro.current) ecrireJournee(userId, donnees.jour, donnees, synchro.current)
-  }, [donnees, userId])
+    if (donnees?.jour && userId !== null && synchro.current) ecrireJournee(userId, societe, donnees.jour, donnees, synchro.current)
+  }, [donnees, userId, societe])
 
   useEffect(() => {
     vivant.current = true
@@ -496,7 +496,7 @@ export default function Aujourdhui() {
       window.removeEventListener(EVENEMENT_SAISIE_FERMEE, relire)
     }
   }, [societe, userId])
-  const { donnees, setDonnees, erreur, derniere, squelette, enLigne, charger } = useAujourdhui(tout, userId)
+  const { donnees, setDonnees, erreur, derniere, squelette, enLigne, charger } = useAujourdhui(tout, userId, societe)
   const [estampilles, setEstampilles] = useState({})
   const [restes, setRestes] = useState(() => new Set()) // R3-021 : lignes reportées que leur échéance garde ici
   const [feuille, setFeuille] = useState(null)

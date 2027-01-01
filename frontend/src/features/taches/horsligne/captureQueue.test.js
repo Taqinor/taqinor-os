@@ -23,6 +23,7 @@ const {
 const { default: CoquilleTaches } = await import('../coquille/CoquilleTaches')
 const { reinitialiserGestes } = await import('../lib/gestes')
 const { derniereSynchro, ecrireJournee, lireJournee, viderCache, viderCacheALaDeconnexion, cleCache } = await import('./cacheJournee')
+const { ecrireProjetsCache, lireProjetsCache } = await import('./cacheProjets')
 
 /* TCH100 — la file d'envoi hors ligne : 3 ops (ajouter, cocher, reporter) rejouées après `online` ; l'op d'un autre
    compte est jetée (donnees.md inv. 31) ; un 409 `conflit_version` reste en file et se règle (Garder la mienne /
@@ -373,37 +374,52 @@ describe('TCH100 — cache par compte et par jour, vidé à la déconnexion', ()
   const MAINTENANT = new Date('2026-11-17T15:02:00')
 
   it('une journée par compte : un autre jour remplace le précédent, un autre compte n\'est jamais lu', () => {
-    expect(ecrireJournee(7, '2026-11-16', { a: 1 }, MAINTENANT)).toBe(true)
-    expect(ecrireJournee(7, '2026-11-17', { a: 2 }, MAINTENANT)).toBe(true)
-    expect(ecrireJournee(8, '2026-11-17', { a: 3 }, MAINTENANT)).toBe(true)
-    expect(lireJournee(7, '2026-11-16')).toBeNull()
-    expect(lireJournee(7, '2026-11-17').donnees).toEqual({ a: 2 })
-    expect(lireJournee(8, '2026-11-17').donnees).toEqual({ a: 3 })
-    expect(window.localStorage.getItem(cleCache(7, '2026-11-17'))).not.toBeNull()
+    expect(ecrireJournee(7, 1, '2026-11-16', { a: 1 }, MAINTENANT)).toBe(true)
+    expect(ecrireJournee(7, 1, '2026-11-17', { a: 2 }, MAINTENANT)).toBe(true)
+    expect(ecrireJournee(8, 1, '2026-11-17', { a: 3 }, MAINTENANT)).toBe(true)
+    expect(lireJournee(7, 1, '2026-11-16')).toBeNull()
+    expect(lireJournee(7, 1, '2026-11-17').donnees).toEqual({ a: 2 })
+    expect(lireJournee(8, 1, '2026-11-17').donnees).toEqual({ a: 3 })
+    expect(window.localStorage.getItem(cleCache(7, 1, '2026-11-17'))).not.toBeNull()
   })
 
   it('« dernière synchro » est l\'heure de la dernière lecture gardée pour CE compte', () => {
-    expect(derniereSynchro(7)).toBeNull()
-    ecrireJournee(7, '2026-11-17', {}, MAINTENANT)
-    expect(derniereSynchro(7)).toBe('15:02')
-    expect(derniereSynchro(8)).toBeNull()
+    expect(derniereSynchro(7, 1)).toBeNull()
+    ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)
+    expect(derniereSynchro(7, 1)).toBe('15:02')
+    expect(derniereSynchro(8, 1)).toBeNull()
+  })
+
+  it('la société 2 ne lit jamais la journée gardée en société 1', () => {
+    const jour = '2026-12-05'
+    ecrireJournee(7, 1, jour, { titre: 'Société 1' }, MAINTENANT)
+    ecrireProjetsCache(7, 1, 'liste', { titre: 'Projets 1' })
+    expect(lireJournee(7, 2, jour)).toBeNull()
+    expect(derniereSynchro(7, 2)).toBeNull()
+    expect(lireProjetsCache(7, 2, 'liste')).toBeNull()
+    // une lecture en ligne en société 2, puis retour en 1 hors ligne : la journée de 1 est toujours là
+    ecrireJournee(7, 2, jour, { titre: 'Société 2' }, new Date('2026-12-05T16:00:00'))
+    expect(lireJournee(7, 1, jour).donnees).toEqual({ titre: 'Société 1' })
+    expect(derniereSynchro(7, 1)).toBe('15:02')
+    expect(lireProjetsCache(7, 1, 'liste').donnees).toEqual({ titre: 'Projets 1' })
+    expect(window.localStorage.getItem('taches:aujourdhui:7:1:2026-12-05')).not.toBeNull()
   })
 
   it('`taqinor:auth-logout` vide le cache et la file', async () => {
-    ecrireJournee(7, '2026-11-17', {}, MAINTENANT)
+    ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)
     await enfilerCoche(41)
     const retirerCache = viderCacheALaDeconnexion()
     const retirer = brancherRejeu({ f: file })
     window.dispatchEvent(new Event('taqinor:auth-logout'))
     await vi.waitFor(async () => expect(await file.count()).toBe(0))
-    expect(lireJournee(7, '2026-11-17')).toBeNull()
+    expect(lireJournee(7, 1, '2026-11-17')).toBeNull()
     retirer()
     retirerCache()
   })
 
   it('le stockage refusé ne casse rien : on lit « rien »', () => {
     const espion = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('plein') })
-    expect(ecrireJournee(7, '2026-11-17', {}, MAINTENANT)).toBe(false)
+    expect(ecrireJournee(7, 1, '2026-11-17', {}, MAINTENANT)).toBe(false)
     espion.mockRestore()
     expect(viderCache()).toBe(0)
   })
@@ -420,7 +436,7 @@ describe('TCH100 — dans la coquille', () => {
   afterEach(() => { reinitialiserGestes() })
 
   it('hors ligne : « Hors ligne · dernière synchro à 15:02 » (heure du cache du compte) et « En attente d\'envoi (2) »', async () => {
-    ecrireJournee(7, '2026-11-17', {}, new Date('2026-11-17T15:02:00'))
+    ecrireJournee(7, 1, '2026-11-17', {}, new Date('2026-11-17T15:02:00'))
     enLigne(false)
     await enfilerCoche(41)
     await enfilerReport(42, REPORT)

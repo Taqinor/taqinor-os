@@ -130,8 +130,8 @@ function FormulaireNouveau({ onCreer, onModeles }) {
 export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
   const navigate = useNavigate()
   const aujourdhui = useMemo(() => aujourdhuiIso(), [])
-  const { userId } = useCompteTaches()
-  const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, 'liste')?.donnees ?? null : null), [hydrater, userId])
+  const { userId, societe } = useCompteTaches()
+  const depart = useMemo(() => (hydrater ? lireProjetsCache(userId, societe, 'liste')?.donnees ?? null : null), [hydrater, userId, societe])
   const [actifs, setActifs] = useState(() => depart?.actifs ?? [])
   const [enPause, setEnPause] = useState(() => depart?.enPause ?? [])
   const [constat, setConstat] = useState(() => depart?.constat ?? null)
@@ -172,11 +172,11 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
       setErreur('')
       luDuServeur.current = true
       setLu(true)
-      ecrireProjetsCache(userId, 'liste', { actifs: actifsLus, enPause: pauseLus, constat: constatLu })
+      ecrireProjetsCache(userId, societe, 'liste', { actifs: actifsLus, enPause: pauseLus, constat: constatLu })
     } catch (err) {
       // la liste déjà à l'écran reste : on dit seulement que le rafraîchissement a échoué ; sans rien à l'écran, la
       // dernière liste LUE du compte (cache) tient lieu de lecture — jamais un écran « vide » inventé
-      const cache = luDuServeur.current ? null : lireProjetsCache(userId, 'liste')
+      const cache = luDuServeur.current ? null : lireProjetsCache(userId, societe, 'liste')
       // hors ligne, UN seul signal : la ligne « Hors ligne · dernière synchro » de la coquille ; la phrase rouge « Connexion
       // perdue… » ne la double pas quand une liste (déjà lue, ou la dernière gardée) est à l'écran
       const listeAEcran = luDuServeur.current || Boolean(cache?.donnees)
@@ -191,7 +191,7 @@ export function useListeProjets({ hydrater = false, surSupprime = null } = {}) {
     } finally {
       setCharge(true)
     }
-  }, [userId])
+  }, [userId, societe])
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement à l'ouverture de l'écran (D-ENF22)
   useEffect(() => { lire() }, [lire])
