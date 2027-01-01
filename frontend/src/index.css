@@ -122,3 +122,9 @@
 @import "./styles/stock/89-numero-l5.css";
 @import "./styles/stock/90-numero-telephone-l5.css";
 @import "./styles/stock/91-demarrage-l5.css";
+@import "./styles/lead/92-fiche-bandeau.css";
+@import "./styles/lead/93-fiche-etapes.css";
+@import "./styles/lead/94-fiche-action.css";
+@import "./styles/lead/95-fiche-fil.css";
+@import "./styles/lead/96-fiche-energie.css";
+@import "./styles/lead/97-fiche-table.css";
