@@ -125,6 +125,8 @@ export default function DispositionSuivi({
   // Un seul doré à l'écran : il s'éteint dès qu'une ligne est ouverte (son panneau a le sien, un
   // appel compris) ou que la carte de prise en main montre le sien.
   const [ouvertes, setOuvertes] = useState(0)
+  // Plusieurs lignes ouvertes : le doré est à la dernière ouverte, ou à celle où l'on agit.
+  const [pile] = useState(() => ({ ids: [], abonnes: new Set() }))
   const carteDoree = useCarteDoree()
   const dore = !carteDoree && ouvertes === 0
   const [appels] = useState(() => new Map())
@@ -142,11 +144,23 @@ export default function DispositionSuivi({
       }
       return () => { appels.delete(id); offres.gestes.delete(id) }
     },
-    ouverte: () => {
-      setOuvertes((n) => n + 1)
-      return () => setOuvertes((n) => n - 1)
+    ouverte: (id) => {
+      const dire = () => { setOuvertes(pile.ids.length); pile.abonnes.forEach((rappel) => rappel()) }
+      pile.ids.push(id)
+      dire()
+      return () => { pile.ids.splice(pile.ids.indexOf(id), 1); dire() }
     },
-  }), [appels, offres])
+    agir: (id) => {
+      if (pile.ids.at(-1) === id || !pile.ids.includes(id)) return
+      pile.ids.push(...pile.ids.splice(pile.ids.indexOf(id), 1))
+      pile.abonnes.forEach((rappel) => rappel())
+    },
+    suivreDore: (rappel) => {
+      pile.abonnes.add(rappel)
+      return () => pile.abonnes.delete(rappel)
+    },
+    tientDore: (id) => pile.ids.at(-1) === id,
+  }), [appels, offres, pile])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
   const idSuivie = rang >= 0 ? suivie.id : null
   const sAbonner = useCallback((rappel) => {

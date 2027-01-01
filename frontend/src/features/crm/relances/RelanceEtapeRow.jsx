@@ -28,6 +28,7 @@ import {
   organiserReponses, proposerDarija, confirmationMessageExigee,
   AIDE_FREIN_DECISION, REFUS_FREIN_DECISION,
 } from './parcours'
+import { ChoixSobres, SansDore } from './marqueSuivi'
 import { recouvrirEcran, useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExemple'
 
@@ -130,6 +131,8 @@ export default function RelanceEtapeRow({
   whatsappExemple = false,
   // Dépliée sous une ligne de la file : le nom, la phrase et le score y sont déjà dits.
   dansLigne = false,
+  // L5S-212 — dans la file : vrai quand une autre ligne ouverte tient le doré.
+  sansDore = false,
 }) {
   const ancre = (cle) => (porteAncres ? `geste-${cle}` : undefined)
   // CAD80 — un brouillon laissé (page rechargée au retour d'appel, ligne
@@ -545,7 +548,11 @@ export default function RelanceEtapeRow({
     setEnvoiPiece, setErreurPiece,
   })
 
+  // L5S-212 — dans la file, aucun bouton doré pendant un appel, ni quand une autre ligne tient le doré.
+  const eteint = dansLigne && (sansDore || Boolean(panneauAppelOuvert))
+
   return (
+    <ChoixSobres.Provider value={dansLigne}><SansDore.Provider value={eteint}>
     <li className="rounded-md border border-border p-2" data-testid="relance-etape-row" ref={racine}>
       <EnteteEtape
         etape={etape} type={type} estTacheLibre={estTacheLibre}
@@ -559,7 +566,10 @@ export default function RelanceEtapeRow({
           cockpit), jamais seulement compact. T5-02 : plus proposée une fois la
           visite planifiée ou faite (`lead_visite_prevue_ou_faite`, servi). */}
       {!readOnly && !etape.lead_visite_prevue_ou_faite && (
-        <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
+        // Dans la file, le doré de la ligne est « Fait » : proposer la visite ne le prend pas.
+        <SansDore.Provider value={dansLigne}>
+          <PanneauProposerVisite etape={etape} onPlanifier={() => setPlanifierOuvert(true)} />
+        </SansDore.Provider>
       )}
       {/* CAD152 — le panneau d'appel guidé, FRÈRE du coaching visite : gaté
           sur une touche d'APPEL (ou ouvert par « Appeler » sur une autre
@@ -604,8 +614,7 @@ export default function RelanceEtapeRow({
       {!readOnly && panel === '' && (
         <BarreGestes
           etape={etape} type={type} busy={busy} navigate={navigate} ancre={ancre}
-          // L5S-212 — dans la file, pendant un appel, le seul bouton doré est celui du panneau d'appel.
-          carteDoree={carteDoree || (dansLigne && panneauAppelOuvert)}
+          carteDoree={carteDoree || eteint}
           toucheEmail={toucheEmail} toucheMessage={toucheMessage}
           faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
           ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}
@@ -684,5 +693,6 @@ export default function RelanceEtapeRow({
         onSansDate={gestePlanification === 'planification' ? enregistrerSansDate : undefined}
       />
     </li>
+    </SansDore.Provider></ChoixSobres.Provider>
   )
 }

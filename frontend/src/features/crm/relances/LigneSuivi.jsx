@@ -1,4 +1,4 @@
-import { Fragment, useContext, useEffect, useRef, useState } from 'react'
+import { Fragment, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { MessageCircle, Phone, Mail } from 'lucide-react'
 import PastilleRetard from '../signes/PastilleRetard'
 import SigneEtat from './SigneEtat'
@@ -7,10 +7,12 @@ import { heureDue, heureTraite, lireBrouillon, ecrireBrouillon, effacerBrouillon
 import RelanceEtapeRow from './RelanceEtapeRow'
 import MenuPlus from './MenuPlus'
 import { gestesDeLigne } from './gestesLigne'
-import { MarqueSuivi } from './marqueSuivi'
+import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { CANAL_LABELS } from './libellesSuivi'
+import { SIGNED_STAGE } from '../stages'
+import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import {
   PARCOURS, estTache, gestes, organiserReponses, reponsesDeLEtape, typeEtape,
 } from './parcours'
@@ -69,9 +71,6 @@ function catalogue(etape, type, props) {
   const repondu = reponses.find((r) => r.outcome === 'joint')
   // La colonne « sans réponse » ne porte qu'une réponse qui le DIT : jamais « numéro invalide ».
   const sansReponse = reponses.find((r) => ['pas_de_reponse', 'sans_reponse'].includes(r.id))
-  // Sur `decider_suite`, classer EST le premier geste de la tâche : offert une seule fois.
-  const perdu = reponses.find((r) => r.motif_perte)
-  const classer = perdu && !(estTache(type) && perdu === reponses[0]) ? perdu : null
   const surFiche = Boolean(etape.lead) && !etape.exemple
   // Étape à venir : « Fait » est verrouillé (sauf tâche, ou message déjà ouvert depuis l'ERP,
   // comme dans `RelanceEtapeRow`) — aucune réponse n'est alors offerte sur la ligne.
@@ -92,10 +91,10 @@ function catalogue(etape, type, props) {
       nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse),
     } : null,
     repondu: repondu ? issue(repondu.label, repondu) : null,
-    // « Classer » : la réponse « perdu » de l'étape quand la table en porte une ; sinon le geste sur la fiche
-    // (motif obligatoire), offert sur toute ligne due : en vieux retard il monte sur la ligne (L5S-139). Une
-    // étape à venir ne l'offre pas, comme ses autres gestes verrouillés.
-    classer: classer ? issue(classer.label, classer) : (!perdu && surFiche && !props.enAvance ? { libelle: table.classer, fiche: true } : null),
+    // « Classer » met la FICHE au Froid avec sa raison (maquette, D-SUIVI-15), sur toute ligne due ; en vieux
+    // retard il monte sur la ligne (L5S-139). « Perdu » reste une réponse de l'étape. Jamais sur une étape à
+    // venir, ni sur une fiche signée : en sortir dés-accepterait son devis.
+    classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, fiche: true } : null,
     reporter: { libelle: table.reporter },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
@@ -105,6 +104,8 @@ function catalogue(etape, type, props) {
     confier: surFiche ? { libelle: table.confier, fiche: true } : null,
   }
 }
+
+const sansAbonnement = () => () => {}
 
 export default function LigneSuivi(props) {
   const {
@@ -119,8 +120,9 @@ export default function LigneSuivi(props) {
   const [appel, setAppel] = useState(false)
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
+  const carteDoree = useCarteDoree()
   const [montage, setMontage] = useState(0)
-  // L5S-291 — « Noter » ou « Confier » : un panneau sous la ligne, sans la déplier.
+  // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [hors, setHors] = useState(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
@@ -199,9 +201,12 @@ export default function LigneSuivi(props) {
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
-  // La disposition sait qu'une ligne est ouverte, et lui demande son appel.
+  // La disposition sait qu'un panneau de la ligne est ouvert (« Noter », « Confier » et « Classer »
+  // compris) : elle éteint son doré. Elle demande aussi son appel à la ligne.
   const disposition = useContext(MarqueSuivi)
-  useEffect(() => (ouvert ? disposition?.ouverte() : undefined), [ouvert, disposition])
+  const occupee = ouvert || Boolean(hors && actif)
+  useEffect(() => (occupee ? disposition?.ouverte(etape.id) : undefined), [occupee, disposition, etape.id])
+  const tientDore = useSyncExternalStore(disposition?.suivreDore ?? sansAbonnement, () => disposition?.tientDore(etape.id) ?? true)
   // L5S-286 — avec son appel, la ligne confie à « Prochaine action » ses gestes d'après le premier (ceux
   // de ses colonnes) : mêmes gestionnaires que les boutons de la ligne, aucun envoi ajouté.
   useEffect(() => (actif ? disposition?.inscrire(etape.id, () => {
@@ -215,6 +220,7 @@ export default function LigneSuivi(props) {
     <li
       className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
       data-ouverte={ouvert ? 'oui' : undefined} data-traitee={!actif && suiteTraitee ? 'oui' : undefined}
+      onClickCapture={() => disposition?.agir(etape.id)} onFocusCapture={() => disposition?.agir(etape.id)}
     >
       <div className="cs-ligne__rang">
         <span className="cs-ligne__rond"><RondPersonne nom={etape.lead_nom} taille={32} lettres={1} muet /></span>
@@ -251,7 +257,8 @@ export default function LigneSuivi(props) {
               nom={etape.lead_nom}
               entrees={menu.map((code) => (code ? { code, libelle: offre[code].libelle, onClick: (e) => faire(code, e.detail === 0) } : null))}
             >
-              {pied}
+              {/* « Arrêter le suivi » n'est jamais l'action suivante : il ne porte pas le doré. */}
+              <SansDore.Provider value>{pied}</SansDore.Provider>
             </MenuPlus>
           </div>
         )}
@@ -260,10 +267,12 @@ export default function LigneSuivi(props) {
       </div>
       {annonce && <p role="status" className="cs-ligne__annonce">{annonce}</p>}
       {hors && actif && (
-        <NoterConfier
-          key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
-          onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
-        />
+        <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
+          <NoterConfier
+            key={hors} mode={hors} etape={etape} libelle={offre[hors].libelle}
+            onFerme={() => setHors(null)} onFicheChangee={props.onLeadEcrit}
+          />
+        </SansDore.Provider>
       )}
       {ouvert && <LigneDepliee etape={etape} />}
       {ouvert && (
@@ -272,7 +281,7 @@ export default function LigneSuivi(props) {
             key={montage}
             {...props} porteAncres={porteAncres}
             panneauAppelInitial={appel}
-            dansLigne
+            dansLigne sansDore={!tientDore}
           />
         </ul>
       )}

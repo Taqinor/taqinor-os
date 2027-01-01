@@ -180,11 +180,15 @@
     },
     {
       "id": "classer", "label": "Classer",
-      "effet": "Demande le motif : la fiche passe « Perdu » et toutes ses relances s’arrêtent. Sur « Décider la suite » et sur l’appel de décision, c’est la réponse « perdu » de l’étape qui le fait."
+      "effet": "Demande pourquoi : toucher une des quatre raisons met la fiche au « Froid », avec cette raison écrite dans l’historique. Elle se reprend à tout moment. Refusé, avec l’explication, si la raison ne tient pas (« Injoignable » sans assez d’appels notés). Pour une fiche perdue, c’est la réponse « Perdu » de l’étape."
+    },
+    {
+      "id": "arreter", "label": "Arrêter le suivi",
+      "effet": "Demande un motif, obligatoire : toutes les étapes encore à faire de la fiche sont annulées, et le motif est écrit dans l’historique. La fiche garde son étape de vente. Réservé au responsable et à l’administrateur."
     },
     {
       "id": "sans_reponse", "label": "Sans réponse",
-      "effet": "Sur un message : note en un geste que le client n’a pas répondu. Actif seulement après l’ouverture du message depuis l’ERP ; « Annuler » reste possible pendant 24 heures."
+      "effet": "Sur un message : ouvre « Fait » avec la réponse « pas de réponse » déjà choisie ; rien n’est noté avant « Confirmer ». Si le message n’a pas été ouvert depuis l’ERP, une case à cocher le demande d’abord. « Annuler » reste possible pendant 24 heures."
     }
   ],
   "etapes": [

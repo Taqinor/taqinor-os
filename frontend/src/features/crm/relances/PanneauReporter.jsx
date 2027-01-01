@@ -3,6 +3,8 @@
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
+import BoutonDore from './BoutonDore'
+import BoutonChoix from './BoutonChoix'
 import { suiteDuSaut } from './suite'
 import { GLISSEMENT_DU_PLAN, VEILLE_PROPOSEE_APRES_JOURS } from './envoiFait'
 
@@ -18,22 +20,22 @@ export default function PanneauReporter({
           barreau ; au-delà d'un mois, réveil daté). Au-delà de 7 jours,
           la veille est proposée d'elle-même — le choix explicite prime. */}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Geste de report">
-        <Button
+        <BoutonChoix
           type="button" size="sm"
-          variant={modeReport === 'decaler' ? 'default' : 'outline'}
+          choisi={modeReport === 'decaler'}
           aria-pressed={modeReport === 'decaler'}
           onClick={() => setReportMode('decaler')}
         >
           Décaler ce rappel
-        </Button>
-        <Button
+        </BoutonChoix>
+        <BoutonChoix
           type="button" size="sm"
-          variant={modeReport === 'veille' ? 'default' : 'outline'}
+          choisi={modeReport === 'veille'}
           aria-pressed={modeReport === 'veille'}
           onClick={() => setReportMode('veille')}
         >
           Mettre en veille jusqu’au…
-        </Button>
+        </BoutonChoix>
       </div>
       <p className="text-xs text-muted-foreground" data-testid="suite-report">
         {modeReport === 'veille'
@@ -94,9 +96,9 @@ export default function PanneauReporter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy || !reportDate || reportPasse} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )
@@ -131,9 +133,9 @@ export function PanneauSauter({
         <Button size="sm" variant="outline" disabled={busy} onClick={onAnnuler}>
           Annuler
         </Button>
-        <Button size="sm" disabled={busy} onClick={onConfirmer}>
+        <BoutonDore size="sm" disabled={busy} onClick={onConfirmer}>
           Confirmer
-        </Button>
+        </BoutonDore>
       </div>
     </div>
   )
