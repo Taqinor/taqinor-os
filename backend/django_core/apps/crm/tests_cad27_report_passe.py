@@ -16,9 +16,11 @@ annulée n'existe. Le contrôle vit à la frontière de la saisie humaine (les
 vues) : les recalages internes du moteur ne sont pas touchés.
 """
 import datetime
+import json
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils.dateparse import parse_datetime
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -172,6 +174,27 @@ class JourOuHeureFermesTests(_Base):
                 self._refuse('rappel_heure', heure, 'de 09:00 à 20:00',
                              rappel_le='2026-09-24', rappel_heure=heure)
         self._refuse('due_at', '21:00', due_at='2026-09-24T22:00:00+01:00')
+
+    def test_une_heure_jamais_saisie_prend_la_premiere_ouverte(self):
+        """L'écran envoie 09:00 quand la case « Heure » reste vide : la société
+        ouvre à 10 h, l'étape se pose à 10 h et la réponse le dit."""
+        CompanyProfile.objects.filter(company=self.company).update(
+            appel_heure_debut=datetime.time(10, 0))
+        for heure in ({}, {'rappel_heure': '09:00'}):
+            with self.subTest(heure=heure):
+                resp = self._reporter(rappel_le='2026-09-24', **heure)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.etape.refresh_from_db()
+                self.assertEqual(
+                    self.etape.due_at.astimezone(horaires.CASABLANCA),
+                    datetime.datetime(2026, 9, 24, 10,
+                                      tzinfo=horaires.CASABLANCA))
+                self.assertEqual(
+                    parse_datetime(json.loads(resp.content)['due_at']),
+                    self.etape.due_at)
+        resp = self._reporter(rappel_le='2026-09-24', rappel_heure='09:15')
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(list(resp.data['erreurs']), ['rappel_heure'])
 
     def test_la_pause_du_vendredi_ne_ferme_que_les_appels(self):
         vendredi = {'rappel_le': '2026-09-25', 'rappel_heure': '12:00'}

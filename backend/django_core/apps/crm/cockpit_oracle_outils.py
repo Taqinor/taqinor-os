@@ -160,7 +160,7 @@ class Oracle:
     def _attendu(self, *, jours=14, owner=None):
         today = self.today
         debut = today - datetime.timedelta(days=jours - 1)
-        debut_precedent = debut - datetime.timedelta(days=jours)
+        debut_precedent = self._debut_d_avant(debut, jours)
 
         def du_commercial(etape):
             return owner is None or self.proprio.get(etape.lead_id) == owner
@@ -348,6 +348,19 @@ class Oracle:
                 debut_precedent, debut, du_commercial, du_lead, ids_des_leads),
             'commerciaux': self._commerciaux(debut),
         }
+
+    def _debut_d_avant(self, debut, jours):
+        """Autant de jours ouvrés avant ``debut`` que de ``debut`` à aujourd'hui
+        (contrat, ``notes.periode_precedente``) ; ``jours`` jours à nombre égal."""
+        def ouvres(du, n):
+            return sum(self.ouvre(du + datetime.timedelta(days=k)) for k in range(n))
+
+        voulu = ouvres(debut, jours)
+        # Toutes les longueurs possibles ; la plus proche de ``jours`` gagne.
+        longueurs = [n for n in range(1, 4 * jours + 60)
+                     if ouvres(debut - datetime.timedelta(days=n), n) == voulu]
+        n = min(longueurs, key=lambda n: abs(n - jours)) if voulu else jours
+        return debut - datetime.timedelta(days=n)
 
     def _precedente(self, debut, debut_courant, du_commercial, du_lead, ids):
         """La période d'avant, recomptée ligne à ligne sur sa propre fenêtre."""

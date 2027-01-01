@@ -634,7 +634,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [36, 36])
+        self.assertEqual(comptes, [37, 37])
         self.assertEqual(self._froid_liste(), 40)
 
 
@@ -1044,6 +1044,7 @@ class ExceptionsTests(_Base):
         [ligne] = liste['lignes']
         self.assertEqual(ligne, {
             'lead': echu.pk, 'lead_nom': ligne['lead_nom'],
+            'lead_stage': stages.CONTACTED,
             'owner_nom': self.acteur.username, 'parc_jusqu_au': '2026-09-24',
             'depuis_jours_ouvres': 4})
         self.assertEqual(controle['verdict']['niveau'], cs.NIVEAU_ATTENTION)

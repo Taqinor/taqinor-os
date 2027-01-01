@@ -241,7 +241,8 @@ class RetardDeLaProchaineToucheTests(_Base):
         return resp.data
 
     def test_une_vieille_etape_restee_ouverte_dit_son_retard(self):
-        """La prochaine étape est la plus ancienne ouverte, même échue."""
+        """D-SUIVI-27 — la réponse annonce la prochaine étape À VENIR, jamais
+        la vieille ; le retard reste celui de la fiche."""
         for action, corps in self.GESTES:
             with self.subTest(action=action):
                 self.lead.relance_etapes.all().delete()
@@ -252,11 +253,13 @@ class RetardDeLaProchaineToucheTests(_Base):
                              due_date=lundi.date(), cadence_depart=lundi)
                 data = self._geste(action, corps)
                 prochaine = data['prochaine_touche']
-                if prochaine['libelle'] == 'Ancienne':
-                    self.assertEqual(prochaine['jours_ouvres_retard'], 7)
-                else:  # « Pièce reçue » arrête le suivi : plus rien d'échu.
-                    self.assertEqual(action, 'piece-recue')
-                    self.assertEqual(prochaine['jours_ouvres_retard'], 0)
+                self.assertNotEqual(prochaine['libelle'], 'Ancienne')
+                self.assertGreaterEqual(
+                    prochaine['due_date'], GEL.date().isoformat())
+                ouverte = self.lead.relance_etapes.get(libelle='Ancienne')
+                self.assertEqual(
+                    prochaine['jours_ouvres_retard'],
+                    7 if ouverte.statut == RelanceEtape.Statut.A_FAIRE else 0)
                 self.assertEqual(prochaine['jours_ouvres_retard'],
                                  data['jours_ouvres_retard'])
 

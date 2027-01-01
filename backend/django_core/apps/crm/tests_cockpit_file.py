@@ -795,6 +795,7 @@ class GroupesServisTests(_Base):
             (fs.CLIENT_ATTEND, fs.CLIENT_ATTEND))
 
     def test_joindre_le_client_par_une_etape_traite_la_reponse(self):
+        """D-SUIVI-26 — « Joint » : la deuxième étape sort du groupe."""
         self.assertEqual(
             self._apres_un_geste_sur_la_soeur(
                 'apres_devis', {'outcome': 'joint'}),

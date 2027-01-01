@@ -19,7 +19,7 @@ from .cadence_plan import _recaler_file
 from .cadence_reperes import _canal_configure
 from .geste_touche import (
     Refus, controler_echeance, controler_note_report,
-    refuser_report_hors_horaires)
+    horaire_du_report)
 from .models import LeadActivity, RelanceEtape
 from .portee_selectors import peut_contacter
 
@@ -90,7 +90,7 @@ def poser_suite(lead, user, *, type_suite, quand, note='', heure_donnee=False):
     cle = TYPES_DE_SUITE[type_suite]
     canal = (_canal_configure(config_cle(lead.company, cle)) if cle
              else _canal_touche_de_plus(lead))
-    refuser_report_hors_horaires(
+    horaire_du_report(
         RelanceEtape(company=lead.company, lead=lead, canal=canal), quand,
         'rappel_le', {'rappel_heure': 'donnée' if heure_donnee else ''},
         libelle=CHAMP_DATE)

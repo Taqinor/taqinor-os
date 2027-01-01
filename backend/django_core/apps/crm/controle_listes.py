@@ -55,6 +55,7 @@ def mises_au_froid(company, portee_ids, today):
     return [(note.lead.owner_id, {
         'lead': note.lead_id,
         'lead_nom': nom_affichable_lead(note.lead),
+        'lead_stage': note.lead.stage,
         'owner_nom': nom_affichable_responsable(note.lead.owner),
         'date': note.created_at.astimezone(horaires.CASABLANCA).date().isoformat(),
         'raison': raison_froid_servie(note.new_value),
@@ -140,6 +141,7 @@ def sans_prochaine_etape(company, portee, proprietaire, today):
         lignes.append((lead.owner_id, {
             'lead': lead.pk,
             'lead_nom': nom_affichable_lead(lead),
+            'lead_stage': lead.stage,
             'owner_nom': nom_affichable_responsable(lead.owner),
             'stage': lead.stage,
             'derniere_etape_le': jour.isoformat() if jour else None,
@@ -201,7 +203,7 @@ def comptes(sorts):
 
 def periode_precedente(debut, debut_courant, sorts, contact, resultats, froids):
     """Le repère de chaque nombre du contrôle : les MÊMES mesures sur la
-    période de même longueur juste avant, lues aujourd'hui (contrat,
+    période juste avant (autant de jours ouvrés), lues aujourd'hui (contrat,
     ``notes.periode_precedente``). ``resultats`` = ``(depuis le début d'avant,
     depuis le début courant)`` : leur différence est la période d'avant. Pur."""
     depuis_avant, depuis_courant = resultats

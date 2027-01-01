@@ -11,7 +11,7 @@ est nul, jamais un 0 % inventé.
 Ce qu'il sert :
 
 * un VERDICT (niveau + les compteurs qui le justifient, comparés à la
-  période de même longueur juste avant) — le niveau se lit sur l'état
+  période d'autant de jours ouvrés juste avant) — le niveau se lit sur l'état
   ACTUEL (les exceptions), jamais sur le seul pourcentage ;
 * une FRISE d'un jour par case (jour Africa/Casablanca, échéance COURANTE) ;
 * les EXCEPTIONS de l'instant, triées par ancienneté, 10 lignes au plus par
@@ -391,6 +391,43 @@ def etapes_echues_des_leads(lead_ids, company, today):
                 .select_related('lead'))
 
 
+def rappels_manuels_echus(leads, company, today):
+    """D-SUIVI-24 — les fiches de ``leads`` dont le SEUL retard est un rappel
+    posé à la main (``relance_date`` passée, aucune étape ouverte échue), la
+    plus ancienne date d'abord. La date d'une étape close ou retirée, restée
+    sur la fiche, n'est pas un rappel posé à la main. Ni perdue, ni opposée, ni signée, ni froide,
+    ni reste d'import sans responsable. UNE requête."""
+    from django.db.models import Exists, OuterRef, Q
+
+    from . import stages
+    from .liste_froide import _q_restes_odoo
+    from .models import RelanceEtape
+
+    a_faire = Q(statut=RelanceEtape.Statut.A_FAIRE)
+    expliquee = RelanceEtape.objects.filter(
+        Q(a_faire, due_date__lt=today)
+        | Q(~a_faire, due_date=OuterRef('relance_date')),
+        company=company, lead_id=OuterRef('pk'))
+    return list(
+        leads.filter(company=company, relance_date__lt=today, perdu=False,
+                     is_archived=False, ne_plus_contacter=False)
+        .exclude(stage__in=(stages.SIGNED, stages.COLD))
+        .exclude(_q_restes_odoo(None))
+        .filter(~Exists(expliquee)).select_related('owner')
+        .only('id', 'nom', 'prenom', 'stage', 'company', 'relance_date',
+              'perdu', 'ne_plus_contacter', 'owner', 'owner__username',
+              'owner__first_name', 'owner__last_name')
+        .order_by('relance_date', 'pk'))
+
+
+def rappels_manuels_en_retard(leads, company, today):
+    """``[(fiche, jours ouvrés de retard)]`` de ``rappels_manuels_echus``, à
+    partir d'un jour compté — la règle de toute étape en retard."""
+    fiches = rappels_manuels_echus(leads, company, today)
+    retards = retard_ouvre_des_fiches(fiches, company, today, echues={})
+    return [(lead, retards[lead.pk]) for lead in fiches if retards[lead.pk]]
+
+
 def annoter_echeance_echue(qs, today):
     """``qs`` (des étapes) avec ``echue_depuis`` : la plus ancienne échéance
     d'une étape ouverte et ÉCHUE de leur fiche (``None`` sinon), la règle de
@@ -417,6 +454,15 @@ def etape_echue(etape, jour):
     """SE12 — l'étape est-elle datée de ``jour`` ou d'avant ? (Le retard, lui,
     est ``etape_en_retard``.)"""
     return etape.due_date is not None and etape.due_date <= jour
+
+
+def premiere_a_venir(etapes, jour):
+    """D-SUIVI-27 — la première de ``etapes`` (dans leur ordre) datée de
+    ``jour`` ou d'après, ou sans date ; à défaut la première tout court."""
+    etapes = list(etapes)
+    return next((e for e in etapes
+                 if e.due_date is None or e.due_date >= jour),
+                etapes[0] if etapes else None)
 
 
 def heure_passee(etape, maintenant):
@@ -528,6 +574,7 @@ def _ligne_etape(etape, extra):
         'etape': etape.pk,
         'lead': etape.lead_id,
         'lead_nom': nom_affichable_lead(etape.lead),
+        'lead_stage': etape.lead.stage,
         'owner_nom': nom_affichable_responsable(etape.lead.owner),
         'libelle': (etape.libelle or '').strip() or etape.get_canal_display(),
         'type_etape': type_etape_connu(etape),
@@ -580,6 +627,33 @@ def _en_retard(etapes_echues, today, absences, ouvres):
             continue                    # aucun jour compté : pas en retard
         lignes.append((etape.lead.owner_id, _ligne_etape(
             etape, {'jours_de_retard': retard})))
+    return lignes
+
+
+#: D-SUIVI-24 — le nom d'un rappel posé à la main sur la fiche.
+LIBELLE_RAPPEL_MANUEL = 'Rappel prévu à la main'
+
+
+def _rappels_en_retard(rappels, today, absences, ouvres):
+    """Les ``rappels_manuels_echus`` au format d'une ligne en retard :
+    ``etape`` nul, il n'y a pas d'étape à ouvrir, seulement la fiche."""
+    from .serializers import nom_affichable_lead, nom_affichable_responsable
+
+    lignes = []
+    for lead in rappels:
+        retard = _jours_comptes(
+            lead.relance_date, today, lead.owner_id, ouvres, absences)
+        if retard >= 1:
+            jour = lead.relance_date.isoformat()
+            lignes.append((lead.owner_id, {
+                'etape': None, 'lead': lead.pk,
+                'lead_nom': nom_affichable_lead(lead),
+                'lead_stage': lead.stage,
+                'owner_nom': nom_affichable_responsable(lead.owner),
+                'libelle': LIBELLE_RAPPEL_MANUEL, 'type_etape': '',
+                'est_tache': False, 'canal': 'appel', 'due_date': jour,
+                'nb_reports': 0, 'prevu_au_depart': jour,
+                'jours_de_retard': retard}))
     return lignes
 
 
@@ -681,8 +755,8 @@ def _standby_candidats(portee, today):
         # La portée d'un rôle restreint est un `DISTINCT` : on ne lit que les
         # colonnes servies.
         .select_related('owner')
-        .only('id', 'nom', 'prenom', 'parc_jusqu_au', 'owner', 'owner__username',
-              'owner__first_name', 'owner__last_name'))
+        .only('id', 'nom', 'prenom', 'stage', 'parc_jusqu_au', 'owner',
+              'owner__username', 'owner__first_name', 'owner__last_name'))
 
 
 def _standby_echus(candidats, today, absences, ouvres):
@@ -698,6 +772,7 @@ def _standby_echus(candidats, today, absences, ouvres):
             lignes.append((lead.owner_id, {
                 'lead': lead.pk,
                 'lead_nom': nom_affichable_lead(lead),
+                'lead_stage': lead.stage,
                 'owner_nom': nom_affichable_responsable(lead.owner),
                 'parc_jusqu_au': lead.parc_jusqu_au.isoformat(),
                 'depuis_jours_ouvres': depuis,
@@ -746,6 +821,7 @@ def _premier_contact_hors_delai(candidats, company, maintenant, sla, ouvres):
         lignes.append((lead.owner_id, {
             'lead': lead.pk,
             'lead_nom': nom_affichable_lead(lead),
+            'lead_stage': lead.stage,
             'owner_nom': nom_affichable_responsable(lead.owner),
             'cree_le': _horodatage(lead.date_creation),
             'attend_depuis_heures': round(minutes / 60.0, 1),
@@ -1081,6 +1157,32 @@ def _cohorte_hebdo(company, portee, owner, debut):
     } for lundi, bloc in sorted(semaines.items())]
 
 
+#: Jusqu'où le calendrier est lu d'office (les deux périodes de 30 jours, et
+#: de quoi reculer par-dessus une longue fermeture).
+CALENDRIER_LU_JOURS = 180
+
+
+def debut_periode_precedente(debut, today, jours, ouvres):
+    """Le début de la période d'avant : elle finit la veille de ``debut`` et
+    compte autant de jours OUVRÉS que la courante. De même longueur d'abord,
+    puis allongée ou raccourcie jour par jour. Une période courante sans aucun
+    jour ouvré garde la même longueur. Pur."""
+    un_jour = datetime.timedelta(days=1)
+    voulu = sum(debut <= jour <= today for jour in ouvres)
+    depart = debut - datetime.timedelta(days=jours)
+    if not voulu:
+        return depart
+    compte = sum(depart <= jour < debut for jour in ouvres)
+    plancher = min(ouvres)
+    while compte < voulu and depart > plancher:
+        depart -= un_jour
+        compte += depart in ouvres
+    while compte > voulu:
+        compte -= depart in ouvres
+        depart += un_jour
+    return depart
+
+
 # ── Le contrôle VIDE (L5S-043) ───────────────────────────────────────────────
 
 def controle_vide(raison):
@@ -1168,7 +1270,10 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     today = aujourd_hui_local(maintenant)
     jours = int(jours)
     debut = today - datetime.timedelta(days=jours - 1)
-    debut_precedent = debut - datetime.timedelta(days=jours)
+    plancher = today - datetime.timedelta(days=CALENDRIER_LU_JOURS)
+    calendrier = jours_ouvres_entre(company, plancher, today)
+    debut_precedent = debut_periode_precedente(
+        debut, today, jours, calendrier)
     sla = lead_sla_hours(company)
 
     # L5S-271 — la hiérarchie n'est lue qu'une fois : aucune requête de plus.
@@ -1209,6 +1314,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         candidats = _candidats_premier_contact(
             company, portee_ids, maintenant, sla)
         standby = _standby_candidats(portee, today)
+        rappels = rappels_manuels_echus(portee, company, today)
         # CAD35 + calendrier de la société — chargés UNE fois, EN LOT, sur la
         # fenêtre que les chiffres couvrent réellement : la plus ancienne des
         # deux périodes, la plus ancienne échéance en retard, la plus
@@ -1216,13 +1322,20 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         # contact (jamais une durée inventée).
         borne = min([debut_precedent]
                     + [e.due_date for e in etapes_echues]
+                    + [lead.relance_date for lead in rappels]
                     + [_jour_local(t.created_at) for t in taches_anciennes]
                     + [_jour_local(lead.date_creation) for lead in candidats]
                     + [lead.parc_jusqu_au for lead in standby])
         absences = cadence_absence.couverture(company, borne, today)
-        ouvres = jours_ouvres_entre(company, borne, today)
+        ouvres = ({jour for jour in calendrier if jour >= borne}
+                  if borne >= plancher
+                  else jours_ouvres_entre(company, borne, today))
 
-        en_retard = _en_retard(etapes_echues, today, absences, ouvres)
+        # D-SUIVI-24 — le plus ancien d'abord, étapes et rappels mêlés.
+        en_retard = sorted(
+            _en_retard(etapes_echues, today, absences, ouvres)
+            + _rappels_en_retard(rappels, today, absences, ouvres),
+            key=lambda paire: paire[1]['due_date'])
         taches = _taches_en_attente(taches_anciennes, today, absences, ouvres)
         reports = _reports(company, portee_ids)
         sans_etape = controle_listes.sans_prochaine_etape(

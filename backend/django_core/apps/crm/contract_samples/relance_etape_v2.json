@@ -1163,6 +1163,18 @@
       }
     }
   },
+  "ajout_rappels_manuels": {
+    "pourquoi": "D-SUIVI-24 — une fiche dont le seul retard est un rappel posé à la main n'a pas d'étape, donc pas de ligne : la file « maintenant » la sert à part.",
+    "requete": "GET /api/django/crm/relance-etapes/?scope=all",
+    "regle": "`file.rappels_manuels` : toutes les fiches concernées (liste vide sinon), la plus ancienne date d'abord, même portée et même `owner` que la file. Elles ne sont ni dans `results`, ni dans `count`, ni dans `maintenant`. Aucun geste d'étape ne s'y applique : la ligne ouvre la fiche. Une fiche qui a déjà une ligne dans la file n'y revient pas.",
+    "exemple": {
+      "file": {
+        "rappels_manuels": [
+          {"lead": 1517, "lead_nom": "Essai suivi 001", "lead_stage": "CONTACTED", "owner_nom": "commerciale", "libelle": "Rappel prévu à la main", "relance_date": "2026-09-28", "jours_ouvres_retard": 2}
+        ]
+      }
+    }
+  },
   "ajout_l5s074_pages": {
     "pourquoi": "Servir la file par pages, à la demande : sans `limite`, la réponse reste celle d'avant.",
     "requete": "GET /api/django/crm/relance-etapes/?scope=all&limite=50&curseur=<curseur_suivant>&canal=<appel|message|tache|email>",
@@ -1221,6 +1233,7 @@
           }
         ],
         "comptes": {
+          "rappels_manuels": [],
           "count": 12
         }
       }
@@ -1244,7 +1257,7 @@
     }
   },
   "ajout_prochaine_touche_retard": {
-    "pourquoi": "La prochaine étape est la plus ancienne encore ouverte de la fiche : elle peut être déjà échue, et ne s'annonce alors pas comme un rendez-vous à venir.",
+    "pourquoi": "D-SUIVI-27 : la prochaine étape annoncée est la première à venir (aujourd'hui compris), jamais une vieille étape en retard quand une suite existe. S'il ne reste que du retard, c'est la plus ancienne en retard : elle ne s'annonce alors pas comme un rendez-vous à venir.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/<fait|sauter|reporter|piece-recue>/",
     "regle": "`prochaine_touche.jours_ouvres_retard` : le retard de la FICHE en jours ouvrés (même nombre que `jours_ouvres_retard` de la touche rendue) ; 0 quand rien n'est dépassé. `prochaine_touche` est null quand plus rien n'est ouvert. `reporter` la sert aussi.",
     "exemple": {
@@ -1269,7 +1282,7 @@
   "ajout_report_jour_ou_heure_fermes": {
     "pourquoi": "Un report choisi à la main sur un jour ou une heure fermés glissait au créneau suivant sans le dire.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
-    "regle": "409 (le calendrier et les horaires sont des réglages de la société, pas une faute du corps), rien n'est écrit, `erreurs` porte UN champ : `rappel_le` pour un jour non travaillé (férié, week-end, fermeture de la société), `rappel_heure` pour une heure hors de la fenêtre du canal de l'étape (pause du vendredi comprise pour un appel), `due_at` dans les deux cas quand c'est lui qui est envoyé. Sans `rappel_heure`, seul le jour est jugé. Vaut aussi pour `mode: veille`. Les jours et fenêtres admis sont ceux de `jours_ouvres`.",
+    "regle": "409 (le calendrier et les horaires sont des réglages de la société, pas une faute du corps), rien n'est écrit, `erreurs` porte UN champ : `rappel_le` pour un jour non travaillé (férié, week-end, fermeture de la société), `rappel_heure` pour une heure hors de la fenêtre du canal de l'étape (pause du vendredi comprise pour un appel), `due_at` dans les deux cas quand c'est lui qui est envoyé. Sans `rappel_heure`, seul le jour est jugé. L'étape se pose à 09:00, ou à l'ouverture si la société ouvre plus tard ; `09:00` envoyé avant l'ouverture (la valeur de l'écran pour une case vide) vaut « sans heure ». La date retenue est `due_at` de la réponse. Vaut aussi pour `mode: veille`. Les jours et fenêtres admis sont ceux de `jours_ouvres`.",
     "exemple": {
       "erreurs": {
         "rappel_le": "« Reporter au » : le 24/09/2026 n’est pas un jour travaillé (férié, week-end ou fermeture) — choisissez un autre jour."

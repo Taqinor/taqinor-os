@@ -183,6 +183,7 @@
     "maintenant": 2,
     "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
     "prochain_rappel_promis_a": null,
+    "rappels_manuels": [],
     "restantes": 2,
     "semaine": 1,
     "suite_demain": 1,

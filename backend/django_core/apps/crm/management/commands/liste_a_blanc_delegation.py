@@ -23,8 +23,8 @@ LIGNES = (
     ('etapes_ouvertes', 'étapes ouvertes'),
     ('etapes_en_retard', 'dont en retard'),
     ('rappels_promis', 'dont rappels promis'),
-    ('fiches_signees', 'fiches signées parmi elles'),
     ('fiches_restantes', 'fiches qui resteraient'),
+    ('fiches_signees', 'dont fiches signées'),
     ('etapes_ouvertes_restantes', 'étapes ouvertes qui resteraient'),
 )
 

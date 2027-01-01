@@ -12,6 +12,7 @@ from rest_framework.exceptions import APIException
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.response import Response
 from apps.parametres.models_relance import CADENCES_MOTEUR, Cadence
+from apps.roles.permissions import DroitDeLaGrille
 from .models import PlanActivite
 from .serializers_cadence import RelanceEtapeSerializer
 from . import schema_docs as sd
@@ -145,12 +146,14 @@ class LeadCadenceActionsMixin:
                            # commerciale — qui appelle — serait refusée.
                            'panneau_appel'):
             return [HasPermissionOrLegacy('crm_voir')()]
+        if self.action == 'poser_suite':
+            # ADRG79 — écriture neuve : « Modifier », jamais le seul palier.
+            return [IsResponsableOrAdmin(), DroitDeLaGrille('crm_modifier')()]
         if self.action in ('appliquer_plan', 'initialiser_relance',
                            # MRY9 — arrêt manuel d'une cadence : sans cette
                            # ligne l'action retomberait sur IsAdminRole et la
                            # Commerciale — qui arrête — serait refusée.
                            'arreter_relance',
-                           'poser_suite',  # besoin 3 de l'écran Contrôle
                            # MRY30 — placement des anciens leads : même motif (@action IsResponsableOrAdmin).
                            'placement_cadences', 'recontact'):
             return [IsResponsableOrAdmin()]
@@ -291,7 +294,8 @@ class LeadCadenceActionsMixin:
                                     note=ChaineStricte(required=False, allow_blank=True, max_length=500)),
                    responses=RelanceEtapeSerializer)
     @action(detail=True, methods=['post'], url_path='relance/poser-suite',
-            permission_classes=[IsResponsableOrAdmin])
+            permission_classes=[IsResponsableOrAdmin,
+                                DroitDeLaGrille('crm_modifier')])
     @_geste_atomique
     def poser_suite(self, request, pk=None):
         """« Poser une suite » : UNE étape, au type et à la date choisis, sur une
