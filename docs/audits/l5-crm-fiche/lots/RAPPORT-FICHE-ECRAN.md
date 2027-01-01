@@ -4,7 +4,7 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Où en est la branche (01/01/2027, vers 20:30 UTC)
+## Où en est la branche (01/01/2027, vers 19:45 UTC)
 
 - **Tête poussée : 061c06f74e.** Fusionnés depuis 18:10 : finitions (groupes, champ vide, squelette), corrections du
   vérificateur (libellé de la facture, relance, compte des devis, date de relance avec version), passe téléphone
@@ -24,7 +24,7 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
   message préparé (décision plus bas), garde de contact, puissance périmée après changement de facture, un seul message
   de conflit, une seule lecture à l'ouverture et mesure du temps, création sans moyen de contact, bandeau de la fiche
   ouverte par son adresse, diagnostic de MB6.
-- **PR** : pas encore ouverte : la PR 1819 est ouverte, verte, non fusionnée à 20:25 UTC.
+- **PR** : pas encore ouverte : la PR 1819 est ouverte, verte, non fusionnée à 19:40 UTC.
 - **Garde rouge hors de mes fichiers** : `check_duplicats_litteraux.py` (session moteur, demande 6).
 
 ### Ce qui reste à l'écran
