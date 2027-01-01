@@ -234,3 +234,11 @@ describe('TP-42 RealisationsSection en lecture seule', () => {
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
+
+describe('Réalisations au téléphone', () => {
+  it('la ligne d’une réalisation passe à la ligne', async () => {
+    await renderSection()
+    const [segment] = await screen.findAllByLabelText(/^Segment de /)
+    expect(segment.parentElement).toHaveClass('flex-wrap')
+  })
+})

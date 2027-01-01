@@ -91,8 +91,8 @@ export function SessionsActives({ sobre = false }) {
                 <div className="flex min-w-0 items-start gap-2">
                   <Monitor className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-[12.5px] font-medium">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="break-words text-[12.5px] font-medium">
                         {lireAppareil(s.user_agent)}
                       </span>
                       {s.is_current && !sobre && (

@@ -92,3 +92,22 @@ describe('ApiWebhooksSection — Monitoring des intégrations (NTAPI40)', () => 
     await waitFor(() => expect(publicapiApi.getMonitoring).toHaveBeenCalledWith(30))
   })
 })
+
+describe('Webhooks au téléphone', () => {
+  it('les actions d’un webhook passent à la ligne', async () => {
+    publicapiApi.getWebhooks.mockReturnValueOnce(ok({ results: [{
+      id: 1, label: 'Comptabilité', target_url: 'https://exemple.ma/hook', events: [], enabled: true,
+    }] }))
+    render(<ApiWebhooksSection />)
+    const bouton = await screen.findByRole('button', { name: /Régénérer le secret/ })
+    expect(bouton.parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Nouveautés à 320 px', () => {
+  it('la date d’une nouveauté passe à la ligne', async () => {
+    render(<ApiWebhooksSection />)
+    const titre = await screen.findByText('Nouveau tableau de bord', {}, { timeout: 5000 })
+    expect(titre.parentElement).toHaveClass('flex-wrap')
+  })
+})

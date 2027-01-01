@@ -6,6 +6,7 @@ import { AlertCircle, Check, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { Card, CardContent, Input, Textarea, Button, IconButton } from '../../ui'
 import { SectionTitle, Field } from './peComponents'
 import EchecLecture from './EchecLecture'
+import { garderLeSens } from './sensLecture'
 
 // L774 — valeurs d'exemple pour l'aperçu rendu d'un modèle WhatsApp.
 // TP-13 — une valeur pour CHAQUE variable permise par le serveur.
@@ -156,8 +157,8 @@ export default function MessagesSection({
                 <div className="mb-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-muted-foreground">
                   Aperçu (exemple)
                 </div>
-                <p className="whitespace-pre-wrap text-[11.5px] text-foreground">
-                  {renderPreview(m.corps_darija || m.corps_fr, m.placeholders)}
+                <p dir="auto" className="whitespace-pre-wrap text-[11.5px] text-foreground">
+                  {garderLeSens(renderPreview(m.corps_darija || m.corps_fr, m.placeholders))}
                 </p>
                 {motsInconnus(m).length > 0 && (
                   <p className="mt-1 text-[11.5px] text-destructive">

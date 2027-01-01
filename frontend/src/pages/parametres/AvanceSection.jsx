@@ -108,6 +108,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
   const garantieMessage = erreurDuChamp(erreur, CHAMP_GARANTIE_VALIDATION) || garantieLocale
   return (
     <>
+      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Seuils de la loi 82-21</h4>
       {CHAMPS_SEUILS_8221.map(({ champ, cle, label }) => {
         const source = seuilsSources?.[cle]
         const message = erreurDuChamp(erreur, champ)
@@ -127,6 +128,7 @@ export function SeuilsEtReglagesCiFields({ form, set, erreur, seuilsSources }) {
           </Field>
         )
       })}
+      <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Recette et suivi des chantiers</h4>
       {REGLAGES_CI_NOMBRES.map(({ champ, label, aide }) => {
         const message = erreurDuChamp(erreur, champ)
         const id = `pe-${champ}`
@@ -261,6 +263,7 @@ export default function AvanceSection({
             Le tarif ONEE ne sert que de repli quand le client n'a pas de
             distributeur connu (sinon la grille du distributeur s'applique).
           </p>
+          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Remise</h4>
           <ChampMontant label="Seuil d'approbation de remise (%)" htmlFor="pe-discount-thr">
             <Input id="pe-discount-thr" type="number" step="any"
                    name="discount_approval_threshold" placeholder="vide = désactivé"
@@ -268,6 +271,7 @@ export default function AvanceSection({
           </ChampMontant>
           <SeuilsEtReglagesCiFields form={form} set={set} erreur={profileError}
                                     seuilsSources={profile?.seuils_sources} />
+          <h4 className="sm:col-span-2 mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Pompage</h4>
           <EcartRecettePompageField form={form} set={set} erreur={profileError} />
         </div>
         <p className="mt-2 text-[11px] text-muted-foreground">
@@ -524,7 +528,7 @@ export default function AvanceSection({
             </div>
           ) : (
             <div key={d.id}
-                 className={`mb-1.5 flex items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
+                 className={`mb-1.5 flex flex-wrap items-center gap-1.5 ${d.actif ? '' : 'opacity-50'}`}>
               {/* L813 — réordonner (haut/bas). */}
               <div className="flex flex-col">
                 <IconButton size="sm" variant="ghost" label="Monter"
@@ -536,7 +540,7 @@ export default function AvanceSection({
                   <ChevronDown className="size-3.5" aria-hidden="true" />
                 </IconButton>
               </div>
-              <span className="flex-1 text-sm text-foreground">
+              <span className="min-w-[8rem] flex-1 text-sm text-foreground">
                 {d.libelle}{d.obligatoire ? ' *' : ''}
               </span>
               {d.visible_liste && <Badge tone="outline">Liste</Badge>}

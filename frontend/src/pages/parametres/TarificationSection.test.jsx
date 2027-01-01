@@ -447,3 +447,12 @@ describe('TP-42 TarificationSection en lecture seule', () => {
     expect(screen.getByTestId('section-lecture-seule')).toBeInTheDocument()
   })
 })
+
+describe('Grille horaire au téléphone', () => {
+  it('trois heures par ligne pour que le nom de la tranche reste lisible', async () => {
+    await rendreVierge()
+    const heure = document.querySelector('input[aria-label$=" 00 h"]')
+    expect(heure.closest('.grid')).toHaveClass('grid-cols-3')
+    expect(heure).toHaveClass('px-1.5')
+  })
+})

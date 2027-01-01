@@ -121,6 +121,7 @@ export default function LeadsSection({
             création manuelle) quand aucun responsable n'est choisi.
           </p>
           <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Attribution</h4>
           <Field label="Responsable des nouveaux leads" htmlFor="pe-resp-leads">
             <Select value={form.responsable_defaut_leads ? String(form.responsable_defaut_leads) : NONE}
                     onValueChange={setFk('responsable_defaut_leads')}>
@@ -182,6 +183,7 @@ export default function LeadsSection({
               </SelectContent>
             </Select>
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Parrainage</h4>
           <p className="mb-2 mt-3.5 text-[12.5px] text-muted-foreground">
             Programme de parrainage : récompense par défaut pré-remplie sur
             chaque nouveau parrainage (écran CRM → Parrainage).
@@ -197,6 +199,7 @@ export default function LeadsSection({
                    name="referral_reward" value={form.referral_reward}
                    onChange={set} />
           </ChampMontant>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Premier contact</h4>
           {/* WR12/FG28 — délai SLA de première prise de contact (heures). */}
           <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
             Délai maximum avant la première prise de contact sur un nouveau
@@ -208,6 +211,7 @@ export default function LeadsSection({
                    name="lead_sla_hours" value={form.lead_sla_hours}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Heures de contact</h4>
           {/* MRY28/MRY8 — fenêtres d'appel : décident quand une touche du
               moteur de relances tombe (`crm.horaires.prochain_creneau_appel`)
               et servent de base au KPI « premier contact » en minutes
@@ -310,6 +314,7 @@ export default function LeadsSection({
                    value={form.premier_contact_objectif_min}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Répartition automatique</h4>
           {/* XSAL11 — round-robin équilibré, OFF par défaut (comportement
               actuel inchangé). ON : rotation entre commerciaux actifs en
               sautant qui dépasse le plafond de leads ouverts ci-dessous. */}
@@ -352,7 +357,7 @@ export default function LeadsSection({
           <ListState loading={refLoading.tags} empty={!echecs.tags && tags.length === 0}>
             {tags.map(t => (
               <div key={t.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      t.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L781 — couleur de l'étiquette (color-picker persistant). */}
                 <input type="color" aria-label={`Couleur de l'étiquette ${t.nom}`}
@@ -361,7 +366,7 @@ export default function LeadsSection({
                        onChange={e => setTagColor(t, e.target.value)}
                        className="size-8 shrink-0 cursor-pointer rounded-md border border-input bg-card p-[3px]" />
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={t.nom} className="flex-1" defaultValue={t.nom}
+                <Input key={t.nom} className="min-w-[10rem] flex-1" defaultValue={t.nom}
                        disabled={!admin}
                        onBlur={e => renameTag(t, e.target.value)} />
                 {/* L780 — compteur d'usage (suppression bloquée si > 0). */}
@@ -403,10 +408,10 @@ export default function LeadsSection({
           <ListState loading={refLoading.motifs} empty={!echecs.motifs && motifs.length === 0}>
             {motifs.map(m => (
               <div key={m.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      m.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* ERR102 — re-monte le champ si le serveur normalise le nom. */}
-                <Input key={m.nom} className="flex-1" defaultValue={m.nom}
+                <Input key={m.nom} className="min-w-[10rem] flex-1" defaultValue={m.nom}
                        disabled={!admin}
                        onBlur={e => renameMotif(m, e.target.value)} />
                 {/* L779 — compteur d'usage (suppression bloquée si > 0). */}
@@ -460,10 +465,10 @@ export default function LeadsSection({
           <ListState loading={refLoading.canaux} empty={!echecs.canaux && canaux.length === 0}>
             {canaux.map(c => (
               <div key={c.id}
-                   className={['mb-1.5 flex items-center gap-1.5',
+                   className={['mb-1.5 flex flex-wrap items-center gap-1.5',
                      c.archived ? 'opacity-50' : ''].join(' ')}>
                 {/* L783 — un canal protégé est en lecture seule avec indice. */}
-                <div className="relative flex-1">
+                <div className="relative min-w-[10rem] flex-1">
                   {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
                   <Input key={c.libelle} className="w-full" defaultValue={c.libelle}
                          readOnly={c.protege}

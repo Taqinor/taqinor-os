@@ -46,6 +46,13 @@ describe('ALEC49 — sections chantiers selon le droit', () => {
     expect(heure).toHaveAttribute('name', 'heure_depart_depot')
     expect(heure).toHaveValue('')
   })
+  it('Grand écran : la longue carte « Hypothèses ROI » a des titres de groupe', () => {
+    rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
+    for (const nom of ['Remise', 'Seuils de la loi 82-21',
+      'Recette et suivi des chantiers', 'Pompage']) {
+      expect(screen.getByRole('heading', { level: 4, name: nom })).toBeInTheDocument()
+    }
+  })
   it('Directeur (admin interne) : les deux sections', () => {
     rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
     expect(screen.getByText('SECTION-EQUIPES')).toBeInTheDocument()
@@ -132,5 +139,20 @@ describe('Avancé : la liste de contrôle des chantiers se change dans Checklist
     rendre([])
     expect(screen.queryByText(/Étapes actives/)).toBeNull()
     expect(screen.getByRole('link', { name: 'Modifier dans Checklists' })).toBeInTheDocument()
+  })
+})
+
+describe('Champs personnalisés au téléphone', () => {
+  it('la ligne d’un champ passe à la ligne', () => {
+    const store = configureStore({ reducer: { auth: (s = { role: 'admin' }) => s } })
+    render(
+      <Provider store={store}>
+        <AvanceSection form={{}} set={vi.fn()} typesItv={[]} checklistEtapes={[]}
+          cfDefs={[{ id: 1, libelle: 'Orientation de la toiture', type: 'text', actif: true }]}
+          newCf={{ libelle: '', type: 'text' }} setNewCf={vi.fn()} newType="" newEtape="" />
+      </Provider>,
+      { wrapper: MemoryRouter },
+    )
+    expect(screen.getByText('Orientation de la toiture').parentElement).toHaveClass('flex-wrap')
   })
 })

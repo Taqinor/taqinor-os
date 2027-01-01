@@ -392,3 +392,11 @@ describe('TP-43 — les gestes à risque nomment leur acte et sont à part', () 
     expect(screen.queryByRole('button', { name: /Confirmer/ })).not.toBeInTheDocument()
   })
 })
+
+describe('Grands tableaux : titres et première colonne en vue', () => {
+  it('le tableau des inventaires défile dans son cadre, titres fixés', async () => {
+    renderSection()
+    const cellule = await screen.findByText('INV-2026-07-0001')
+    expect(cellule.closest('table').parentElement).toHaveClass('pe-grand-tableau')
+  })
+})

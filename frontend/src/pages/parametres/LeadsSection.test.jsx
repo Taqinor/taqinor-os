@@ -20,6 +20,7 @@ import userEvent from '@testing-library/user-event'
 import LeadsSection from './LeadsSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import parametresApi from '../../api/parametresApi'
+import crmApi from '../../api/crmApi'
 import { periodesRamadan, proposerRamadan, datesRamadanASaisir }
   from '../../lib/hijriDate'
 
@@ -43,7 +44,7 @@ const LISTES = {
 
 function noop() {}
 
-function renderSection(form, setForm = noop) {
+function renderSection(form, setForm = noop, listes = {}) {
   return render(
     <LeadsSection
       form={form} set={noop} setForm={setForm}
@@ -54,6 +55,7 @@ function renderSection(form, setForm = noop) {
       archiveMotif={noop}
       setNewCanal={noop} addCanal={noop} renameCanal={noop} delCanal={noop}
       archiveCanal={noop}
+      {...listes}
     />,
   )
 }
@@ -273,5 +275,41 @@ describe('TP-42 référentiels des leads en lecture seule', () => {
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
     expect(screen.getByDisplayValue('Chaud')).toBeEnabled()
     expect(screen.getByPlaceholderText('Nouveau canal')).toBeInTheDocument()
+  })
+})
+
+describe('Listes des leads au téléphone', () => {
+  afterEach(cleanup)
+  it('la ligne d’une étiquette passe à la ligne au lieu d’écraser son nom', () => {
+    renderSection(CHAMPS_VIDES, noop,
+      { tags: [{ id: 1, nom: 'Toiture à revoir', couleur: '#2563eb', en_usage: 2 }] })
+    expect(screen.getByDisplayValue('Toiture à revoir').parentElement).toHaveClass('flex-wrap')
+  })
+})
+
+describe('Modèles et équipes au téléphone', () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks() })
+  it('la ligne du nom passe à la ligne au lieu d’écraser le champ', async () => {
+    vi.spyOn(crmApi, 'getMessageTemplates').mockResolvedValue({
+      data: [{ id: 1, nom: 'Relance après visite', corps: '', langue: 'fr' }],
+    })
+    vi.spyOn(crmApi, 'getEquipes').mockResolvedValue({
+      data: [{ id: 2, nom: 'Équipe de Casablanca', actif: true, membres: [] }],
+    })
+    renderSection(CHAMPS_VIDES)
+    for (const nom of ['Relance après visite', 'Équipe de Casablanca']) {
+      expect((await screen.findByDisplayValue(nom)).parentElement).toHaveClass('flex-wrap')
+    }
+  })
+})
+
+describe('Grand écran : la longue carte « Leads » a des titres de groupe', () => {
+  afterEach(() => cleanup())
+  it('nomme chaque groupe de champs', () => {
+    renderSection(CHAMPS_VIDES)
+    for (const nom of ['Attribution', 'Parrainage', 'Premier contact',
+      'Heures de contact', 'Répartition automatique']) {
+      expect(screen.getByRole('heading', { level: 4, name: nom })).toBeInTheDocument()
+    }
   })
 })

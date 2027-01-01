@@ -548,7 +548,7 @@ export default function CadenceRelanceEditor({ lectureSeule = false }) {
         {CADENCES.map(c => (
           <TabsTrigger key={c.value} value={c.value}>{c.label}</TabsTrigger>
         ))}
-        <TabsTrigger value={CADENCE_GENERIQUE.value}>{CADENCE_GENERIQUE.label}</TabsTrigger>
+        <TabsTrigger value={CADENCE_GENERIQUE.value} className="whitespace-normal text-left">{CADENCE_GENERIQUE.label}</TabsTrigger>
       </TabsList>
       {CADENCES.map(c => (
         <TabsContent key={c.value} value={c.value}>

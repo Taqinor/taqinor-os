@@ -541,3 +541,11 @@ describe('TP-39 règle d’attribution : retour près du bouton', () => {
     expect(screen.getByDisplayValue('Rabat')).toBeInTheDocument()
   })
 })
+
+describe('Organisation à 320 px', () => {
+  it('les trois onglets passent à la ligne au lieu de sortir de l’écran', async () => {
+    mockMatchMedia(false)
+    monterOrg()
+    expect(await screen.findByRole('tablist', { name: 'Organisation' })).toHaveClass('flex-wrap')
+  })
+})

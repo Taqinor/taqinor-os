@@ -32,8 +32,8 @@ export default function EquipesAdminPanel({
           <div key={eq.id}
                className={['mb-3 rounded-lg border border-border p-3', eq.actif ? '' : 'opacity-50'].join(' ')}
                data-testid={testIdPrefix ? `${testIdPrefix}-${eq.id}` : undefined}>
-            <div className="mb-2 flex items-center gap-1.5">
-              <Input key={eq.nom} className="flex-1" defaultValue={eq.nom}
+            <div className="mb-2 flex flex-wrap items-center gap-1.5">
+              <Input key={eq.nom} className="min-w-[10rem] flex-1" defaultValue={eq.nom}
                      disabled={lectureSeule}
                      onBlur={(e) => onRename(eq, e.target.value)} />
               <Badge tone="neutral">{eq.nb_membres ?? 0} membre(s)</Badge>

@@ -79,3 +79,22 @@ describe('TP-58 — texte d’origine des messages WhatsApp', () => {
     expect(screen.queryAllByText('Modifié')).toHaveLength(attendu)
   })
 })
+
+describe('Aperçu en arabe : numéros lisibles de gauche à droite', () => {
+  afterEach(cleanup)
+
+  it('pose la marque invisible devant le numéro et le RIB, comme à l’envoi', () => {
+    const [rendu] = apercus([message('devis_unique', {
+      corps_darija: 'اتصلوا بنا على +212 661 23 45 67 أو 011 780 123 {lien}',
+      placeholders: ['{lien}'],
+    })])
+    expect(rendu).toContain('\u200e+212 661 23 45 67')
+    expect(rendu).toContain('\u200e011 780 123')
+    expect(screen.getByText('Aperçu (exemple)').nextElementSibling).toHaveAttribute('dir', 'auto')
+  })
+
+  it('laisse un aperçu en français tel quel', () => {
+    const [rendu] = apercus([message('devis_unique', { corps_fr: 'Tél. +212 661 23 45 67' })])
+    expect(rendu).toBe('Tél. +212 661 23 45 67')
+  })
+})

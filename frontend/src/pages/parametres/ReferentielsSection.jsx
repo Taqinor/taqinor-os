@@ -89,7 +89,7 @@ function TauxTvaList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex items-end gap-2 pt-2">
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
           <Input placeholder="Code" value={draft.code}
             onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
           <Input placeholder="Libellé" value={draft.libelle}
@@ -168,7 +168,7 @@ function ConditionsList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex items-end gap-2 pt-2">
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
           <Input placeholder="Libellé" value={draft.libelle}
             onChange={e => setDraft(d => ({ ...d, libelle: e.target.value }))} />
           <Input placeholder="Délai (j)" value={draft.delai_jours}
@@ -242,7 +242,7 @@ function UnitesList() {
         </div>
       ))}
       {reglages && (
-        <div className="flex items-end gap-2 pt-2">
+        <div className="flex flex-wrap items-end gap-2 pt-2 [&>input]:min-w-[8rem] [&>input]:flex-1">
           <Input placeholder="Code" value={draft.code}
             onChange={e => setDraft(d => ({ ...d, code: e.target.value }))} />
           <Input placeholder="Libellé" value={draft.libelle}
