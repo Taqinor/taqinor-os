@@ -408,7 +408,7 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     const saisie = await screen.findByRole('dialog')
     await userEvent.type(within(saisie).getByRole('textbox', { name: /^Nom/ }), 'Charlie')
     // L5F-182 : un nom et un moyen de contact.
-    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie@exemple.ma')
+    await userEvent.type(within(saisie).getByRole('textbox', { name: /^E-mail/ }), 'charlie.gestes@exemple.ma')
     await userEvent.click(within(saisie).getByRole('button', { name: 'Créer le lead' }))
 
     // L5F-184 — sa fiche s'ouvre par-dessus la liste (rangée derrière elle).
