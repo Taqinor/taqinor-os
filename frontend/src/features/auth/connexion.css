@@ -5,6 +5,7 @@
   --login-brass: var(--color-brass-400);
   --cnx-fond: oklch(96.5% 0.006 91);
   --cnx-pale: oklch(93.2% 0.011 91);
+  width: 100%;
   min-height: 100dvh;
   box-sizing: border-box;
   padding: 56px 20px 20px;
@@ -42,6 +43,7 @@
   margin: 36px 0 0; font-family: var(--font-display);
   font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em;
 }
+.cnx h1:focus { outline: none; }
 .cnx-form { margin-top: 24px; display: flex; flex-direction: column; }
 .cnx-champ + .cnx-champ { margin-top: 18px; }
 .cnx-champ label { display: block; font-size: 14px; font-weight: 600; }

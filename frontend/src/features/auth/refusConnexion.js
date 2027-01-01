@@ -1,6 +1,10 @@
 /* TR-13 — ce que l'écran de connexion dit d'un refus : une phrase, puis ce
    qu'il faut faire. Un identifiant inconnu, un mauvais mot de passe et un
    compte verrouillé reçoivent la même (ASEC14). */
+const COUPURE = {
+  titre: 'Le serveur ne répond pas.',
+  suite: 'Vérifiez votre connexion internet, puis recommencez.',
+}
 const INCORRECT = {
   titre: 'Identifiant ou mot de passe incorrect.',
   suite: 'Vérifiez les deux. Si vous avez essayé beaucoup de fois, attendez '
@@ -10,12 +14,7 @@ const INCORRECT = {
 export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
   const reponse = err?.response
   const corps = reponse?.data || {}
-  if (!reponse) {
-    return {
-      titre: 'Le serveur ne répond pas.',
-      suite: 'Vérifiez votre connexion internet, puis recommencez.',
-    }
-  }
+  if (!reponse) return COUPURE
   if (corps.otp_required) {
     if (!codeEnvoye) return null // on demande le code, ce n'est pas un refus
     return {
@@ -37,4 +36,18 @@ export function refusDeConnexion(err, { codeEnvoye = false } = {}) {
     titre: 'La connexion n’a pas marché.',
     suite: 'Votre mot de passe n’est pas en cause. Recommencez dans une minute.',
   }
+}
+
+/** TR-15 — le refus d'une demande de lien ou de son ouverture. */
+export function refusDeDemande(err) {
+  const reponse = err?.response
+  if (!reponse) return COUPURE
+  if (reponse.status === 429) {
+    return {
+      titre: 'Trop de demandes depuis votre connexion internet.',
+      suite: 'Recommencez dans une heure.',
+    }
+  }
+  const detail = reponse.data?.detail
+  return { titre: typeof detail === 'string' ? detail : 'L’envoi n’a pas marché. Recommencez dans une minute.' }
 }

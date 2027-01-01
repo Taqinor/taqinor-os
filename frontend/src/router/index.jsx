@@ -42,6 +42,8 @@ const Login = lazy(() => import('../pages/Login'))
 // PACT116 — inscription d'une nouvelle societe (onboarding SaaS). Le backend
 // `POST /auth/register-company/` existait deja ; il n'avait AUCUNE porte.
 const RegisterCompany = lazy(() => import('../pages/RegisterCompany'))
+const MotDePasseOublie = lazy(() => import('../pages/MotDePasseOublie'))
+const NouveauMotDePasse = lazy(() => import('../pages/NouveauMotDePasse'))
 const Dashboard = lazy(() => import('../pages/Dashboard').then(m => ({ default: m.Component })))
 // NTDMO26 — assistant first-run « société réelle » (voir la route ci-dessous).
 const DemarrageWizard = lazy(() => import('../pages/onboarding/DemarrageWizard'))
@@ -486,6 +488,9 @@ const router = createBrowserRouter([
   { path: '/',      loader: rootLoader, element: <RouteErrorBoundary><RacineOuHorsLigne /></RouteErrorBoundary> },
   { path: '/landing', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><Landing /></Suspense></RouteErrorBoundary> },
   { path: '/login',  element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><Login /></Suspense></RouteErrorBoundary> },
+  // TR-15 — mot de passe oublié : demander un lien, puis l'ouvrir (sans session).
+  { path: '/mot-de-passe-oublie', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><MotDePasseOublie /></Suspense></RouteErrorBoundary> },
+  { path: '/nouveau-mot-de-passe', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><NouveauMotDePasse /></Suspense></RouteErrorBoundary> },
   // PACT116 — inscription publique d'une societe (sans login, sans layout ERP).
   { path: '/register', element: <RouteErrorBoundary><Suspense fallback={<Fallback />}><RegisterCompany /></Suspense></RouteErrorBoundary> },
   // Référence interne du design system (sans auth ni layout : page autonome).

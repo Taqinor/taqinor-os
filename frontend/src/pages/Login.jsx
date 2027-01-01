@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useDispatch, useStore } from 'react-redux'
-import { useNavigate, useSearchParams, Link } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams, Link } from 'react-router-dom'
 import { setCredentials, fetchMe } from '../features/auth/store/authSlice'
 import api from '../api/axios'
 import identityApi from '../api/identityApi'
@@ -47,10 +47,11 @@ export default function Login() {
   const store = useStore()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { state: venantDe } = useLocation()
   const marque = useMarqueDuDomaine()
   const champMotDePasse = useRef(null)
 
-  const [username, setUsername] = useState('')
+  const [username, setUsername] = useState(venantDe?.identifiant || '')
   const [password, setPassword] = useState('')
   const [error,    setError]    = useState(null)
   const [loading,  setLoading]  = useState(false)
@@ -124,10 +125,10 @@ export default function Login() {
   const motDePasseRefuse = !!error?.suite && !otpRequired
   const pied = TENANT_SIGNUP_ENABLED ? (
     // PACT116 / ASEC13 — porte de l'inscription, seulement si elle est ouverte.
-    <p>Pas encore de société ? <Link to="/register">Créer votre société</Link></p>
+    <p>Pas encore de société&nbsp;? <Link to="/register">Créer votre société</Link></p>
   ) : (
     <p>
-      Pas encore de compte ? La personne qui gère {marque.nom} dans votre
+      Pas encore de compte&nbsp;? La personne qui gère {marque.nom} dans votre
       entreprise vous envoie une invitation.
     </p>
   )
@@ -137,6 +138,12 @@ export default function Login() {
       <MarqueDeLEcran marque={marque} />
       <h1>Connectez-vous</h1>
 
+      {venantDe?.nouveauMotDePasse && (
+        <p className="cnx-note cnx-note--bien" role="status">
+          Votre nouveau mot de passe est enregistré. Connectez-vous avec.
+        </p>
+      )}
+
       {/* WIR134 / NTSEC28 — mention légale de connexion (si configurée). */}
       {banner && <p className="cnx-note" data-testid="login-banner">{banner}</p>}
 
@@ -144,13 +151,14 @@ export default function Login() {
         <div className="cnx-champ">
           <label htmlFor="login-identifiant">Identifiant</label>
           <div className="cnx-saisie">
-            <input id="login-identifiant" type="text" value={username} required autoFocus
-                   autoComplete="username" autoCapitalize="none" spellCheck={false}
+            <input id="login-identifiant" type="text" value={username} required
+                   autoFocus={!venantDe?.identifiant} autoComplete="username" autoCapitalize="none" spellCheck={false}
                    placeholder="Entrez votre identifiant"
                    onChange={(e) => setUsername(e.target.value)} onBlur={loadBanner} />
           </div>
         </div>
         <ChampMotDePasse id="login-mot-de-passe" label="Mot de passe" refChamp={champMotDePasse}
+                         autoFocus={!!venantDe?.identifiant}
                          autoComplete="current-password" value={password}
                          aria-invalid={motDePasseRefuse} aria-describedby="login-erreur"
                          onChange={(e) => setPassword(e.target.value)} />
@@ -177,6 +185,9 @@ export default function Login() {
         <BoutonPrincipal marque={marque} occupe={loading}>
           {loading ? 'Connexion en cours…' : otpRequired ? 'Vérifier le code' : 'Se connecter'}
         </BoutonPrincipal>
+        <Link className="cnx-lien" to="/mot-de-passe-oublie" state={{ identifiant: username.trim() }}>
+          Mot de passe oublié&nbsp;?
+        </Link>
       </form>
     </EcranSansSession>
   )

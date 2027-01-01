@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import motDePasseOublieApi from '../api/motDePasseOublieApi'
+import {
+  BoutonPrincipal, ChampMotDePasse, EcranSansSession, MarqueDeLEcran, MessageSousLeChamp,
+} from '../features/auth/EcranSansSession'
+import { useMarqueDuDomaine } from '../features/auth/marqueDuDomaine'
+import { refusDeDemande } from '../features/auth/refusConnexion'
+
+/* TR-15 — l'écran ouvert par le lien reçu (`/nouveau-mot-de-passe#<jeton>`).
+   Le jeton est après le `#` : le navigateur ne l'envoie à aucun serveur dans
+   l'adresse, et l'écran l'en retire dès l'ouverture. */
+const FERME = {
+  expire: ['Ce lien a expiré', 'Un lien sert pendant 30 minutes, et le changement du mot de passe ferme les liens déjà partis.'],
+  utilise: ['Ce lien a déjà servi', 'Un lien sert une seule fois. Si votre mot de passe ne marche pas, demandez-en un autre.'],
+  inconnu: ['Ce lien ne marche pas', 'Il est peut-être coupé : ouvrez-le depuis le courriel reçu, ou demandez-en un autre.'],
+}
+
+export default function NouveauMotDePasse() {
+  const navigate = useNavigate()
+  const { hash, pathname } = useLocation()
+  const marque = useMarqueDuDomaine()
+  const [jeton] = useState(() => hash.slice(1))
+  const [lien, setLien] = useState(jeton ? null : { etat: 'inconnu', identifiant: '' })
+  const [panne, setPanne] = useState(null)
+  const [essai, setEssai] = useState(0)
+  const [nouveau, setNouveau] = useState('')
+  const [erreur, setErreur] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  const champ = useRef(null)
+
+  useEffect(() => {
+    if (hash) navigate(pathname, { replace: true })
+  }, [hash, pathname, navigate])
+
+  useEffect(() => {
+    if (!jeton) return undefined
+    let annule = false
+    motDePasseOublieApi.etat(jeton)
+      .then(({ data }) => { if (!annule) setLien(data) })
+      .catch((err) => { if (!annule) setPanne(refusDeDemande(err)) })
+    return () => { annule = true }
+  }, [jeton, essai])
+
+  const enregistrer = async (e) => {
+    e.preventDefault()
+    if (occupe) return
+    setErreur(null)
+    setOccupe(true)
+    try {
+      await motDePasseOublieApi.choisir(jeton, nouveau)
+      navigate('/login', {
+        replace: true, state: { identifiant: lien.identifiant, nouveauMotDePasse: true },
+      })
+    } catch (err) {
+      const corps = err?.response?.data || {}
+      if (typeof corps.code === 'string' && corps.code.startsWith('lien_')) {
+        setLien({ ...lien, etat: corps.code.slice('lien_'.length) })
+      } else {
+        const refus = [].concat(corps.mot_de_passe || [])
+        setErreur(refus.length ? { titre: refus.join(' ') } : refusDeDemande(err))
+        champ.current?.focus()
+      }
+      setOccupe(false)
+    }
+  }
+
+  if (panne) {
+    return (
+      <EcranSansSession>
+        <MarqueDeLEcran marque={marque} />
+        <h1>Nous ne pouvons pas lire ce lien</h1>
+        <p className="cnx-texte" role="alert">{panne.titre} {panne.suite}</p>
+        <BoutonPrincipal type="button" marque={marque}
+                         onClick={() => { setPanne(null); setEssai((n) => n + 1) }}>
+          Recommencer
+        </BoutonPrincipal>
+      </EcranSansSession>
+    )
+  }
+  if (!lien) {
+    return (
+      <EcranSansSession>
+        <MarqueDeLEcran marque={marque} />
+        <p className="cnx-texte" role="status">Ouverture du lien…</p>
+      </EcranSansSession>
+    )
+  }
+  if (lien.etat !== 'valide') {
+    const [titre, suite] = FERME[lien.etat] || FERME.inconnu
+    return (
+      <EcranSansSession>
+        <MarqueDeLEcran marque={marque} />
+        <h1>{titre}</h1>
+        <p className="cnx-texte">{suite}</p>
+        <BoutonPrincipal type="button" marque={marque}
+                         onClick={() => navigate('/mot-de-passe-oublie', { state: { identifiant: lien.identifiant } })}>
+          Demander un autre lien
+        </BoutonPrincipal>
+        <Link className="cnx-lien" to="/login">Revenir à la connexion</Link>
+      </EcranSansSession>
+    )
+  }
+  return (
+    <EcranSansSession>
+      <MarqueDeLEcran marque={marque} />
+      <h1>Votre nouveau mot de passe</h1>
+      <p className="cnx-texte">Pour le compte <strong>{lien.identifiant}</strong>.</p>
+      <form className="cnx-form" onSubmit={enregistrer}>
+        {/* Le gestionnaire de mots de passe range le nouveau sous ce compte. */}
+        <input type="text" name="username" autoComplete="username" value={lien.identifiant} readOnly hidden />
+        <ChampMotDePasse id="nouveau-mot-de-passe" label="Nouveau mot de passe" refChamp={champ} autoFocus
+                         autoComplete="new-password" maxLength={128} value={nouveau}
+                         aria-describedby="nouveau-erreur" aria-invalid={!!erreur}
+                         aide="Vos autres appareils seront déconnectés."
+                         onChange={(e) => setNouveau(e.target.value)} />
+        <MessageSousLeChamp id="nouveau-erreur" message={erreur} courte />
+        <BoutonPrincipal marque={marque} occupe={occupe}>
+          {occupe ? 'Enregistrement…' : 'Enregistrer'}
+        </BoutonPrincipal>
+      </form>
+    </EcranSansSession>
+  )
+}

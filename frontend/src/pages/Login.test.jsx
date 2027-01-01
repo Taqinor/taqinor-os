@@ -33,6 +33,8 @@ vi.mock('../api/portailApi', () => ({ default: { themePublic } }))
 
 import api from '../api/axios'
 import Login from './Login'
+import MotDePasseOublie from './MotDePasseOublie'
+import NouveauMotDePasse from './NouveauMotDePasse'
 
 function makeStore() {
   return configureStore({ reducer: { auth: (s = {}) => s } })
@@ -285,4 +287,76 @@ describe('Login — retour à l’adresse d’origine', () => {
   it.each(['//', '/\\', '//['])('une adresse illisible n’empêche pas d’entrer : %j', async (next) => {
     expect(await seConnecter(next)).toMatch(/^\/[a-z]/)
   })
+})
+
+// TR-15 — mot de passe oublié : demander, ouvrir le lien, revenir.
+describe('Mot de passe oublié', () => {
+  afterEach(() => { cleanup(); api.post.mockReset(); api.post.mockResolvedValue({ data: {} }) })
+
+  const ouvrir = (adresse) => render(
+    <Provider store={makeStore()}>
+      <MemoryRouter initialEntries={[adresse]}>
+        <Adresse />
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/mot-de-passe-oublie" element={<MotDePasseOublie />} />
+          <Route path="/nouveau-mot-de-passe" element={<NouveauMotDePasse />} />
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
+  )
+  function Adresse() {
+    const { pathname, hash } = useLocation()
+    return <output data-testid="adresse">{pathname + hash}</output>
+  }
+  const taper = (etiquette, value) => fireEvent.change(screen.getByLabelText(etiquette), { target: { value } })
+  const appuyer = (name) => fireEvent.click(screen.getByRole('button', { name }))
+
+  it('de la connexion au courriel, sans retaper l’identifiant ni révéler un compte', async () => {
+    ouvrir('/login')
+    taper('Identifiant', 'salma')
+    fireEvent.click(screen.getByRole('link', { name: /Mot de passe oublié/ }))
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+    api.post.mockResolvedValueOnce({ data: { accepte: true, renvoyer_dans_s: 60 } })
+    appuyer('Envoyer le lien')
+    expect(await screen.findByRole('heading', { name: 'Regardez vos courriels' })).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual(['/auth/mot-de-passe-oublie/', { identifiant: 'salma' }])
+    expect(screen.getByText(/Si un compte existe pour/)).toHaveTextContent('Si un compte existe pour salma')
+    appuyer('Revenir à la connexion')
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+    expect(screen.getByLabelText('Mot de passe')).toHaveFocus()
+  })
+
+  it('le lien ouvre le choix, puis ramène à la connexion', async () => {
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    ouvrir('/nouveau-mot-de-passe#jeton-recu')
+    expect(await screen.findByText('salma')).toBeInTheDocument()
+    expect(screen.getByTestId('adresse')).toHaveTextContent(/^\/nouveau-mot-de-passe$/)
+    api.post.mockRejectedValueOnce({ response: { status: 400, data: { mot_de_passe: ['Il est trop court.'] } } })
+    taper('Nouveau mot de passe', '123')
+    appuyer('Enregistrer')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Il est trop court.'))
+    taper('Nouveau mot de passe', 'Toiture-solaire-2027')
+    appuyer('Enregistrer')
+    expect(await screen.findByText(/Votre nouveau mot de passe est enregistré/)).toBeInTheDocument()
+    expect(api.post.mock.calls.at(-1).slice(0, 2)).toEqual([
+      '/auth/mot-de-passe-oublie/choisir/', { jeton: 'jeton-recu', mot_de_passe: 'Toiture-solaire-2027' }])
+    expect(screen.getByLabelText('Identifiant')).toHaveValue('salma')
+  })
+
+  it('une coupure n’est pas un mauvais lien', async () => {
+    api.post.mockRejectedValueOnce({ message: 'Network Error' })
+    ouvrir('/nouveau-mot-de-passe#jeton-recu')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur ne répond pas.')
+    api.post.mockResolvedValueOnce({ data: { etat: 'valide', identifiant: 'salma' } })
+    appuyer('Recommencer')
+    expect(await screen.findByLabelText('Nouveau mot de passe')).toBeInTheDocument()
+  })
+
+  it.each([['utilise', 'Ce lien a déjà servi'], ['inconnu', 'Ce lien ne marche pas']])(
+    'un lien %s dit pourquoi', async (etat, titre) => {
+      api.post.mockResolvedValueOnce({ data: { etat, identifiant: '' } })
+      ouvrir('/nouveau-mot-de-passe#x')
+      expect(await screen.findByRole('heading', { name: titre })).toBeInTheDocument()
+    })
 })
