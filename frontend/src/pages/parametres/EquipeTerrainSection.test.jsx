@@ -2,6 +2,7 @@ import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { mockMatchMedia } from '../../test/matchMedia'
@@ -72,7 +73,6 @@ import EquipeTerrainSection from './EquipeTerrainSection'
 import EquipeSection from './EquipeSection'
 import AttributionLeadsPage from '../crm/AttributionLeadsPage'
 import CockpitEquipePage from '../crm/CockpitEquipePage'
-import { MemoryRouter } from 'react-router-dom'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 
@@ -148,13 +148,25 @@ const USERS_ORG = [
   { id: 9, username: 'yassine', is_active: true },
 ]
 
+function Adresse() {
+  const { pathname, search } = useLocation()
+  return <p>{pathname + search}</p>
+}
+
 function monterOrg(props = { canManageSensitive: true }, store = null) {
   rolesMock.getOrganisation.mockResolvedValue({ data: ORG })
   rolesMock.getPostes.mockResolvedValue({ data: POSTES })
   rolesMock.getDepartements.mockResolvedValue({ data: DEPARTEMENTS })
   rolesMock.getRoles.mockResolvedValue({ data: ROLES })
   apiGet.mockResolvedValue({ data: USERS_ORG })
-  const ecran = <EquipeSection {...props} />
+  const ecran = (
+    <MemoryRouter initialEntries={['/parametres']}>
+      <Routes>
+        <Route path="/parametres" element={<EquipeSection {...props} />} />
+        <Route path="*" element={<Adresse />} />
+      </Routes>
+    </MemoryRouter>
+  )
   return render(store ? <Provider store={store}>{ecran}</Provider> : ecran)
 }
 
@@ -182,15 +194,13 @@ describe('EquipeSection — Organisation', () => {
     expect(within(manque).getByText('fonction manquante')).toBeInTheDocument()
   })
 
-  it('complète une personne : PATCH /users/<id>/ avec fonction et rôle de la fonction', async () => {
+  it('TR-32 : compléter une personne mène à sa fiche, rien ne s’écrit d’ici', async () => {
     const user = userEvent.setup()
     monterOrg()
     const manque = await screen.findByTestId('org-a-completer')
     await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
-    await user.selectOptions(await screen.findByLabelText('Fonction'), '21')
-    expect(screen.getByText('rôle de la fonction : Technicien')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }))
-    await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/users/9/', { fonction: 21, role: 4 }))
+    expect(await screen.findByText('/admin/users?compte=9')).toBeInTheDocument()
+    expect(apiPatch).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -199,9 +209,9 @@ describe('EquipeSection — Organisation', () => {
     const user = userEvent.setup()
     const auth = { role: 'admin', role_nom: 'Compte', permissions }
     monterOrg(undefined, configureStore({ reducer: { auth: (s = auth) => s } }))
-    const manque = await screen.findByTestId('org-a-completer')
-    await user.click(within(manque).getByRole('button', { name: 'Compléter' }))
-    const option = within(await screen.findByLabelText('Rôle (permissions)'))
+    await user.click(await screen.findByRole('tab', { name: 'Fonctions' }))
+    await user.click(await screen.findByRole('button', { name: 'Modifier Technicien terrain' }))
+    const option = within(await screen.findByLabelText('Rôle par défaut'))
       .getByRole('option', { name: /^Directeur/ })
     expect(option.disabled).toBe(grise)
     expect(option.textContent.includes('donné par un Directeur')).toBe(grise)

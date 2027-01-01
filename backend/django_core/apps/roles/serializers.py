@@ -104,10 +104,14 @@ class RoleSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
 
     @extend_schema_field(inline_serializer('RoleUtilisateur', {
         'id': serializers.IntegerField(),
-        'username': serializers.CharField()}, many=True))
+        'username': serializers.CharField(),
+        'nom': serializers.CharField(),
+        'actif': serializers.BooleanField()}, many=True))
     def get_users(self, obj):
+        # TR-33 — ``actif`` : l'écran compte les inactifs à part.
         return [
-            {'id': u.id, 'username': u.username}
+            {'id': u.id, 'username': u.username,
+             'nom': u.get_full_name() or u.username, 'actif': u.is_active}
             for u in obj.users.all()
         ]
 

@@ -30,3 +30,11 @@ export const etatDuCompte = (compte) => {
   if (compte.invitation) return { label: 'Invité', tone: compte.invitation.expiree ? 'danger' : 'warning' }
   return { label: 'Actif', tone: 'success' }
 }
+
+/** TR-33 — « 11 utilisateurs, 1 inactif » : les actifs d'abord, les inactifs à part. */
+export const compteDesPorteurs = (role) => {
+  const inactifs = (role.users ?? []).filter((u) => u.actif === false).length
+  const actifs = role.users_count - inactifs
+  const base = `${actifs} utilisateur${actifs > 1 ? 's' : ''}`
+  return inactifs ? `${base}, ${inactifs} inactif${inactifs > 1 ? 's' : ''}` : base
+}

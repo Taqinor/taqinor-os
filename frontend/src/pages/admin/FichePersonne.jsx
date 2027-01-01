@@ -84,6 +84,7 @@ export default function FichePersonne({
     setErreurMotDePasse(null)
     try {
       const { password, password2: _confirmation, ...champs } = form
+      if (postes.length > 0) delete champs.poste // le serveur recopie l'intitulé de la fonction
       await api.patch(`/users/${compte.id}/`, {
         ...champs,
         first_name: champs.first_name.trim(),
@@ -183,12 +184,15 @@ export default function FichePersonne({
           <FormField label="Téléphone" htmlFor="edit-phone">
             <Input id="edit-phone" type="tel" value={form.phone_number} onChange={(e) => poser({ phone_number: e.target.value })} />
           </FormField>
-          <FormField label="Poste (intitulé du métier)" htmlFor="edit-poste">
-            <Input id="edit-poste" value={form.poste} placeholder="ex: Commerciale, Technicien…"
-              onChange={(e) => poser({ poste: e.target.value })} />
-          </FormField>
-          {postes.length > 0 && (
+          {/* TR-32 — un seul champ : le texte libre ne sert que si la société n'a défini aucune fonction. */}
+          {postes.length === 0 ? (
+            <FormField label="Fonction" htmlFor="edit-poste">
+              <Input id="edit-poste" value={form.poste} placeholder="ex: Commerciale, Technicien…"
+                onChange={(e) => poser({ poste: e.target.value })} />
+            </FormField>
+          ) : (
             <ChampChoix id="edit-fonction" label="Fonction" valeur={form.fonction}
+              hint={!form.fonction && compte.poste ? `Notée à la main : ${compte.poste}. Choisissez-la dans la liste.` : undefined}
               choix={postes.map((p) => [p.id, p.intitule])}
               onChange={(v) => poser({ fonction: v, role: postes.find((p) => String(p.id) === v)?.role ?? form.role })} />
           )}

@@ -114,7 +114,7 @@ export default function UsersManagement() {
   const [inviter, setInviter] = useState(false)
   const [lienDe, setLienDe] = useState(null) // TR-25 — compte dont on copie le lien
   // « Nouvel employé » (écrans « Prise en main ») : le formulaire seul, ouvert, rôle demandé d'abord.
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const priseActive = useModuleActif('prise_en_main')
   const pourEmploye = priseActive && params.get('nouveau') === 'employe'
   const showForm = peutGerer && (formOuvert || pourEmploye)
@@ -134,7 +134,9 @@ export default function UsersManagement() {
   const { errors: erreursChamps, setFromResponse, clearAll: effacerErreursChamps } = useServerFieldErrors()
 
   // ── La fiche ouverte (`FichePersonne.jsx`) : lue dans la liste, donc toujours à jour.
-  const [ficheId, setFicheId] = useState(null)
+  // TR-32, TR-33 — la fiche ouverte est dans l'adresse (`?compte=12`) : Équipe et Rôles y mènent.
+  const ficheId = Number(params.get('compte'))
+  const setFicheId = (id) => setParams(id ? { compte: id } : {}, { replace: true })
   const fiche = users.find((u) => u.id === ficheId)
   const ficheEnregistree = async ({ coupe, rouvert }) => {
     setFicheId(null)
@@ -233,7 +235,7 @@ export default function UsersManagement() {
     try {
       // VX104 — `supervisor` n'est envoyé QUE s'il est choisi (le champ FK
       // n'accepte pas une chaîne vide) ; sinon toast de rappel avec lien vers
-      // Paramètres → Équipe, où la hiérarchie reste réglable après coup.
+      // sa fiche, où le responsable direct reste réglable (TR-29).
       const payload = {
         ...form,
         role,
@@ -255,8 +257,8 @@ export default function UsersManagement() {
         toast.message('Utilisateur créé.', {
           description: 'Pensez à définir son responsable direct.',
           action: {
-            label: 'Paramètres → Équipe',
-            onClick: () => navigate('/parametres'),
+            label: 'Ouvrir sa fiche',
+            onClick: () => navigate(`/admin/users?compte=${compte.id}`),
           },
         })
       }
@@ -454,9 +456,9 @@ export default function UsersManagement() {
     },
     {
       id: 'poste',
-      header: 'Poste',
+      header: 'Fonction',
       width: 160,
-      accessor: (u) => u.poste || '',
+      accessor: (u) => u.fonction_intitule || u.poste || '',
       cell: (value) => value || '—',
     },
     {
@@ -778,7 +780,7 @@ export default function UsersManagement() {
               getRowId={(u) => u.id}
               loading={loading && users.length === 0}
               searchable
-              searchPlaceholder="Rechercher un utilisateur, poste, email…"
+              searchPlaceholder="Rechercher un nom, une fonction, un email…"
               rowActions={peutGerer ? rowActions : undefined}
               selectable={peutGerer}
               bulkActions={peutGerer ? bulkActions : undefined}

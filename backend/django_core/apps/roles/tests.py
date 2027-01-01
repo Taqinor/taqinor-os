@@ -67,6 +67,7 @@ class RolesRbacTest(TestCase):
         self.assertEqual(usernames, ['clara', 'omar'])
         for u in resp.data['users']:
             self.assertIn('id', u)
+            self.assertEqual((u['nom'], u['actif']), (u['username'], True))
 
     # ── Audit create / update / delete ───────────────────────────────────
     def test_create_role_writes_audit_row(self):

@@ -484,10 +484,10 @@ describe('UsersManagement — DataTable (J145)', () => {
       username: 'sans-sup', supervisor: null,
     })))
     // Toast de rappel (pas un succès plat) : description explicite + action
-    // de lien vers Paramètres → Équipe, où la hiérarchie reste réglable.
+    // de lien vers sa fiche, où le responsable direct reste réglable.
     await waitFor(() => expect(messageSpy).toHaveBeenCalledWith('Utilisateur créé.', expect.objectContaining({
       description: 'Pensez à définir son responsable direct.',
-      action: expect.objectContaining({ label: 'Paramètres → Équipe' }),
+      action: expect.objectContaining({ label: 'Ouvrir sa fiche' }),
     })))
     messageSpy.mockRestore()
   })
@@ -1189,6 +1189,22 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     await enregistrer(user, fiche)
     expect(await within(fiche).findByText('Le mot de passe doit comporter au moins 8 caractères.')).toBeInTheDocument()
     expect(within(fiche).getByText(/reste de la fiche est enregistré/)).toBeInTheDocument()
+  })
+
+  it('TR-32 : l’adresse ouvre la fiche ; la fonction remplace le poste écrit à la main', async () => {
+    rolesApiMock.getPostes.mockResolvedValue({ data: [{ id: 5, intitule: 'Technicien terrain', role: 2 }] })
+    apiMock.get.mockResolvedValue({ data: [USERS[0], { ...NOUR, poste: 'Technicien' }] })
+    const user = userEvent.setup()
+    renderPage('/admin/users?compte=20')
+    const fiche = await screen.findByRole('dialog')
+    expect(fiche.querySelector('#edit-poste')).toBeNull()
+    expect(within(fiche).getByText('Notée à la main : Technicien. Choisissez-la dans la liste.')).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('combobox', { name: 'Fonction' }))
+    await user.click(await screen.findByRole('option', { name: 'Technicien terrain' }))
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining({ fonction: 5, role: 2 })))
+    expect(apiMock.patch.mock.calls[0][1]).not.toHaveProperty('poste')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it('TR-36 : « Bloqué jusqu’à », puis Débloquer depuis la ligne', async () => {

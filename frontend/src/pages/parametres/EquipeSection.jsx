@@ -7,6 +7,7 @@
 // superviseur n'est plus réglé à la main ici. Contrat de lecture :
 // `apps/roles/contract_samples/organisation.json`.
 import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import api from '../../api/axios'
 import rolesApi from '../../api/rolesApi'
 import crmApi from '../../api/crmApi'
@@ -325,71 +326,6 @@ function OptionsRoles({ roles, actuel }) {
 }
 
 // ── Dialogues ──────────────────────────────────────────────────────────────
-function PersonneDialog({ personne, postes, roles, onClose, onSaved }) {
-  const posteInit = postes.find((p) => p.intitule === personne.fonction)
-  const roleInit = roles.find((r) => r.nom === personne.role)
-  const [fonction, setFonction] = useState(posteInit ? String(posteInit.id) : '')
-  const [role, setRole] = useState(roleInit ? String(roleInit.id) : '')
-  const [erreur, setErreur] = useState(null)
-  const [saving, setSaving] = useState(false)
-
-  const poste = postes.find((p) => String(p.id) === fonction)
-  const roleDefaut = poste?.role != null ? roles.find((r) => r.id === poste.role) : null
-
-  const changerFonction = (v) => {
-    setFonction(v)
-    const np = postes.find((p) => String(p.id) === v)
-    // La fonction pose le rôle par défaut ; l'admin peut ensuite le changer.
-    if (np?.role != null) setRole(String(np.role))
-  }
-
-  const submit = async (e) => {
-    e.preventDefault()
-    setSaving(true)
-    setErreur(null)
-    try {
-      const payload = { fonction: fonction ? Number(fonction) : null }
-      if (role) payload.role = Number(role)
-      await api.patch(`/users/${personne.id}/`, payload)
-      await onSaved()
-    } catch (err) {
-      setErreur(apiErrorMessage(err, "Impossible d'enregistrer la personne."))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onClose() }}
-                      title={`Fonction et rôle — ${personne.nom}`} className="max-w-md">
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Champ label="Fonction" htmlFor="org-p-fonction">
-          <select id="org-p-fonction" className={selectCls} value={fonction}
-                  onChange={(e) => changerFonction(e.target.value)}>
-            <option value="">— Aucune —</option>
-            {postes.filter((p) => p.actif !== false || String(p.id) === fonction).map((p) => (
-              <option key={p.id} value={p.id}>{p.intitule}</option>
-            ))}
-          </select>
-        </Champ>
-        <Champ label="Rôle (permissions)" htmlFor="org-p-role"
-               hint={roleDefaut ? `rôle de la fonction : ${roleDefaut.nom}` : undefined}>
-          <select id="org-p-role" className={selectCls} value={role}
-                  onChange={(e) => setRole(e.target.value)}>
-            <option value="">— Aucun —</option>
-            <OptionsRoles roles={roles} actuel={roleInit?.id} />
-          </select>
-        </Champ>
-        <ErreurForm message={erreur} />
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Annuler</Button>
-          <Button type="submit" loading={saving}>Enregistrer</Button>
-        </div>
-      </form>
-    </ResponsiveDialog>
-  )
-}
-
 function DepartementDialog({ dep, users, onClose, onSaved }) {
   const [nom, setNom] = useState(dep.nom ?? '')
   const [responsable, setResponsable] = useState(dep.responsable != null ? String(dep.responsable) : '')
@@ -710,6 +646,7 @@ function DepartementsTab({ departements, users, canEdit, onEdit }) {
 export default function EquipeSection({ canManageSensitive = false }) {
   const canEdit = !!canManageSensitive
   const mobile = useIsMobile()
+  const navigate = useNavigate()
   const [org, setOrg] = useState(null)
   const [postes, setPostes] = useState([])
   const [departements, setDepartements] = useState([])
@@ -776,7 +713,8 @@ export default function EquipeSection({ canManageSensitive = false }) {
 
   const h = {
     canEdit,
-    editPersonne: (p) => setDialogue({ kind: 'personne', data: p }),
+    // TR-32 — une personne se modifie dans sa fiche, à un seul endroit.
+    editPersonne: (p) => navigate(`/admin/users?compte=${p.id}`),
     editDep,
     editEquipe: (eq) => setDialogue({ kind: 'equipe', data: eq }),
   }
@@ -860,16 +798,11 @@ export default function EquipeSection({ canManageSensitive = false }) {
 
       <CarteContenu contenu="pt-4 sm:pt-5">
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-          La gestion des employés se fait dans
-          <strong> Administration → Utilisateurs</strong> (menu latéral), et
-          les rôles & permissions dans <strong>Administration → Rôles</strong>.
+          Une personne se modifie dans sa fiche : <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/admin/users">Utilisateurs</Link>.
+          Les droits de chaque rôle : <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/admin/roles">Rôles</Link>.
         </p>
       </CarteContenu>
 
-      {dialogue?.kind === 'personne' && (
-        <PersonneDialog personne={dialogue.data} postes={postes} roles={roles}
-                        onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />
-      )}
       {dialogue?.kind === 'departement' && (
         <DepartementDialog dep={dialogue.data} users={users}
                            onClose={() => setDialogue(null)} onSaved={fermerEtRecharger} />

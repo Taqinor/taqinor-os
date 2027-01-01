@@ -31,6 +31,8 @@ import { filtrerCodesAffichables } from '../../features/admin/permissionModules'
 // SIMULTANÉMENT (l'anti-pattern que useDelayedLoading existe pour éviter —
 // voir InstallationsPage.jsx, déjà migrée).
 import { PERMISSION_GROUPS } from './droitsParDomaine'
+import PorteursDuRole from './PorteursDuRole'
+import { compteDesPorteurs } from './etatCompte'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import { toast } from '../../ui/confirm'
 
@@ -86,7 +88,7 @@ export default function RolesManagement() {
   // société n'a pas ; jamais à retirer un droit.
   const [modulesParCode, setModulesParCode] = useState(EMPTY_MODULES)
   // Ligne « Utilisateurs » dépliée (id du rôle) — tâche RBAC.
-  const [expandedUsers, setExpandedUsers] = useState(null)
+  const [porteurs, setPorteurs] = useState(null) // TR-33 — rôle dont on montre les personnes
   // Dialogue de réassignation après une suppression bloquée.
   const [reassign, setReassign] = useState(null) // { role, target }
   const [reassignError, setReassignError] = useState(null)
@@ -379,18 +381,15 @@ export default function RolesManagement() {
           size="sm"
           variant="link"
           className="h-auto p-0 text-xs"
-          onClick={() => setExpandedUsers(expandedUsers === r.id ? null : r.id)}
+          onClick={() => setPorteurs(r)}
         >
-          {value} utilisateur{value !== 1 ? 's' : ''}
-          <ChevronDown
-            className={expandedUsers === r.id ? 'rotate-180 transition' : 'transition'}
-          />
+          {compteDesPorteurs(r)}
         </Button>
       ) : (
         <span className="text-muted-foreground">0</span>
       )),
     },
-  ], [expandedUsers])
+  ], [])
 
   const rowActions = (r) => {
     // TR-10 — la raison vient du serveur : ce rôle se lit, ne se change pas.
@@ -646,29 +645,7 @@ export default function RolesManagement() {
             hidePagination
             hideMobileCards
           />
-          {/* Panneau « Utilisateurs » du rôle déplié (bouton dans la colonne
-              Utilisateurs) — reste hors du moteur DataTable : seuls les rôles
-              PORTANT des utilisateurs affichent un déclencheur (contrairement
-              au chevron toujours-visible du mécanisme natif renderExpanded). */}
-          {expandedUsers != null && (() => {
-            const r = roles.find(x => x.id === expandedUsers)
-            if (!r) return null
-            return (
-              <Card className="p-4">
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Utilisateurs — {r.nom}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {(r.users || []).map(u => (
-                    <Badge key={u.id} tone="neutral">{u.username}</Badge>
-                  ))}
-                  {(r.users?.length ?? 0) === 0 && (
-                    <span className="text-xs text-muted-foreground">Aucun détail disponible.</span>
-                  )}
-                </div>
-              </Card>
-            )
-          })()}
+          {porteurs && <PorteursDuRole role={porteurs} onFermer={() => setPorteurs(null)} />}
         </>
       )}
 

@@ -287,3 +287,23 @@ describe('RolesManagement — rôle plus large que le sien', () => {
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeEnabled()
   })
 })
+
+describe('RolesManagement — qui porte ce rôle (TR-33)', () => {
+  it('compte les actifs, les inactifs à part ; le clic montre les noms, chacun mène à sa fiche', async () => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: [{
+      ...ROLES[0], users_count: 3,
+      users: [
+        { id: 10, username: 'sam', nom: 'Sam Idrissi', actif: true },
+        { id: 11, username: 'lina', nom: 'Lina B.', actif: true },
+        { id: 12, username: 'omar', nom: 'Omar K.', actif: false },
+      ],
+    }] })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: '2 utilisateurs, 1 inactif' }))
+    const fenetre = await screen.findByRole('dialog')
+    expect(within(fenetre).getByText('Actifs (2)')).toBeInTheDocument()
+    expect(within(fenetre).getByText('Inactifs (1)')).toBeInTheDocument()
+    expect(within(fenetre).getByRole('link', { name: 'Omar K.' })).toHaveAttribute('href', '/admin/users?compte=12')
+  })
+})
