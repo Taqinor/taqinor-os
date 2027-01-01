@@ -18,6 +18,21 @@ le code (`inventaire.md`), jamais mesuré à l'écran ni en production.
 | H10 | Le lien d'une ligne d'approbation ouvre le chantier, pas la demande ; les autres sources n'ont aucun lien. | Une fiche courte de la demande, ouverte sur place (ce qui est demandé, par qui, montant, pièces), avec Approuver / Refuser dedans. | lien vers l'écran d'origine de chaque source | écran + un détail par source | faible |
 | H11 | Le motif d'un refus venant d'une automatisation n'est gardé nulle part : le demandeur ne le reçoit pas, alors que l'écran dit « transmis tel quel ». Le garder demande un champ de plus en base (une migration). | Oui : ajouter le champ et transmettre le motif. | corriger seulement la phrase de l'écran | modèle `AutomationApproval`, une migration | faible |
 
+## Quelle maquette montrer pour quelle question (dossier `maquettes/`, captures dans `maquettes/captures/`)
+
+| Question | Vues |
+|---|---|
+| H1 | `Accueil-Directeur`, `Accueil-Commerciale`, `Accueil-Technicien`, `Accueil-vide-telephone`, `Accueil-non-charge-telephone` |
+| H2, H3 | `Accueil-Directeur`, `Accueil-Commerciale` |
+| H4 | `Approbations`, `Approbations-mes-demandes-telephone`, `Approbations-decidees` |
+| H5 | `Approbations-delegations` (en partie : rien du côté du suppléant) |
+| H6 | `Approbations`, `Approbations-fiche-libre-telephone` |
+| H7 | aucune : à poser par écrit |
+| H8 | `Approbations-telephone`, `Approbations-confirmer-telephone`, `Approbations-lot`, `Approbations-decidees` |
+| H9 | `Accueil-Technicien` (en partie : aucune tuile « Approbations » dessinée) |
+| H10 | `Approbations`, `Approbations-fiche-telephone` |
+| H11 | `Approbations-refus-telephone` (en partie : l'exemple est un achat, pas une automatisation) |
+
 ## À choisir avec les maquettes (critère K8)
 - **Écran de référence de chaque vue** (proposition) : Things 3 « Today » pour l'accueil ; Linear « Inbox » pour la boîte
   au bureau ; Spendesk ou Microsoft Dynamics pour la boîte au téléphone. Adresses : `recherche/SYNTHESE-RECHERCHE.md` § 3.3.
