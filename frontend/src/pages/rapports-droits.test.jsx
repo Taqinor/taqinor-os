@@ -82,6 +82,23 @@ describe('Rapports — cartes selon le droit de leur route', () => {
     for (const titre of CARTES_ADMIN) expect(await screen.findByText(titre)).toBeInTheDocument()
   })
 
+  it('D5 : un coût non saisi s’écrit « coût manquant », les totaux sont ceux du serveur', async () => {
+    reporting.jobCosting.mockResolvedValueOnce({ data: {
+      total_invoiced_ht: '1000', total_cost_estimate: '600', total_margin: '400', nb_cout_manquant: 1,
+      chantiers: [
+        { ref: 'CH-1', client: 'A', invoiced_ht: '1000', cost_estimate: '600', margin: '400', margin_pct: 40, cout_manquant: false },
+        { ref: 'CH-2', client: 'B', invoiced_ht: '5000', cost_estimate: null, margin: null, margin_pct: null, cout_manquant: true },
+      ],
+    } })
+    monter({ role: 'admin', permissions: [] })
+    await ouvrir('Insights')
+    const ligne = (await screen.findByText('CH-2')).closest('tr')
+    expect(within(ligne).getAllByText('coût manquant')).toHaveLength(3)
+    const pied = screen.getByText('Total (1)').closest('tr')
+    expect(within(pied).queryByText(/6\s?000/)).toBeNull()
+    expect(screen.getByText('1 chantier au coût manquant, écarté des montants.')).toBeInTheDocument()
+  })
+
   it('une réponse de l’ancienne période ne remplace jamais la nouvelle', async () => {
     const attente = {}
     apiGet.mockImplementation((url, { params } = {}) => new Promise((ok) => {

@@ -434,7 +434,9 @@ class KpiAlerte(models.Model):
     prochain re-franchissement."""
 
     class Kpi(models.TextChoices):
-        ENCOURS_ECHU_TOTAL = 'encours_echu_total', 'Encours client échu total (MAD)'
+        ENCOURS_ECHU_TOTAL = (
+            'encours_echu_total',
+            'Encours client en retard, dès le premier jour (MAD)')
         VALEUR_STOCK_TOTALE = 'valeur_stock_totale', 'Valeur de stock totale (MAD)'
         # NTI18N52 — KPI i18n (``apps.reporting.i18n_kpi``, sélecteur dédié
         # qui n'importe aucun modèle métier). `couverture_i18n_pct` lit le

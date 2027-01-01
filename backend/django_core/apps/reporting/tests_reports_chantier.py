@@ -324,3 +324,51 @@ class TestChantiersEnRetard(ChantierReportBase):
         item = retard['items'][0]
         self.assertEqual(item['date_pose_prevue'], str(aujourd_hui - timedelta(days=1)))
         self.assertEqual(item['jours_retard'], 1)
+
+
+class TestKwcSignesEtDelaiPose(ChantierReportBase):
+    """F17/D6/D22 — kWc signés de la période et délai signature → fin de pose."""
+
+    def _devis(self, ref, signe_le, kwc=None):
+        from apps.ventes.models import Devis
+        return Devis.objects.create(
+            company=self.company, client=self.client_obj,
+            reference=f'DEV-F17-{ref}', statut=Devis.Statut.ACCEPTE,
+            date_acceptation=signe_le,
+            etude_params={'puissance_kwc': kwc} if kwc else {})
+
+    def test_kwc_signes_de_la_periode_et_puissance_inconnue_a_part(self):
+        self._devis('1', date(2026, 3, 5), 6)
+        self._devis('2', date(2026, 3, 20), 4.5)
+        self._devis('3', date(2026, 3, 21))
+        self._devis('4', date(2026, 5, 1), 100)
+        resp = self.api.get(URL, {'from': '2026-03-01', 'to': '2026-03-31'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data['kwc_signes'], {
+            'total_kwc': 10.5, 'nb_devis': 3, 'nb_puissance_inconnue': 1})
+
+    def test_kwc_inconnu_partout_n_est_pas_zero(self):
+        self._devis('5', date(2026, 3, 5))
+        resp = self.api.get(URL)
+        self.assertIsNone(resp.data['kwc_signes']['total_kwc'])
+
+    def test_delai_signature_pose(self):
+        def chantier(ref, signe_le, pose_le, **extra):
+            return self._installation(
+                reference=ref, devis=self._devis(ref, signe_le, 3),
+                date_pose_reelle=pose_le, **extra)
+        chantier('CH-A', date(2026, 3, 1), date(2026, 3, 11))
+        chantier('CH-B', date(2026, 3, 1), date(2026, 3, 31))
+        chantier('CH-C', date(2026, 3, 1), date(2026, 4, 20))
+        chantier('CH-SANS', date(2026, 3, 2), None)
+        chantier('CH-AVANT', date(2026, 3, 10), date(2026, 3, 1))
+        chantier('CH-ANNULE', date(2026, 3, 1), date(2026, 3, 2), annule=True)
+        bloc = self.api.get(URL).data['delai_signature_pose']
+        self.assertEqual(
+            (bloc['n'], bloc['jours_median'], bloc['jours_moyen']),
+            (3, 30, 30))
+        self.assertEqual(bloc['nb_sans_date'], 1)
+        self.assertEqual(bloc['nb_dates_incoherentes'], 1)
+        jours = {c['reference']: c['jours'] for c in bloc['chantiers']}
+        self.assertEqual(jours, {'CH-A': 10, 'CH-B': 30, 'CH-C': 50,
+                                 'CH-SANS': None, 'CH-AVANT': None})

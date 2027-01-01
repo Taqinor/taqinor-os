@@ -21,7 +21,6 @@ from apps.reporting.views import _ca_mensuel
 from apps.roles.models import Role
 from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
 from apps.stock.models import Produit
-from apps.ventes.models import Facture
 
 User = get_user_model()
 
@@ -30,14 +29,14 @@ class TestCaMensuelBucketing(TestCase):
     """_ca_mensuel doit renvoyer 12 mois calendaires distincts, sans trou."""
 
     def test_twelve_distinct_calendar_months(self):
-        series = _ca_mensuel(Facture.objects.none())
+        series = _ca_mensuel(None, None)
         self.assertEqual(len(series), 12)
         labels = [m['mois'] for m in series]
         # 12 libellés distincts (aucun mois dupliqué/sauté).
         self.assertEqual(len(set(labels)), 12)
 
     def test_last_bucket_is_current_month(self):
-        series = _ca_mensuel(Facture.objects.none())
+        series = _ca_mensuel(None, None)
         mois_labels = {
             '01': 'Jan', '02': 'Fév', '03': 'Mar', '04': 'Avr',
             '05': 'Mai', '06': 'Jun', '07': 'Jul', '08': 'Aoû',
@@ -387,4 +386,4 @@ class TestValeurStockServieParProfil(TestCase):
                 libelles = [ligne[1] for ligne in load_workbook(
                     io.BytesIO(corps)).active.iter_rows(values_only=True)]
                 self.assertIn('Clients actifs', libelles)
-                self.assertEqual('Valeur du stock (DH)' in libelles, presente)
+                self.assertEqual('Valeur du stock (MAD)' in libelles, presente)

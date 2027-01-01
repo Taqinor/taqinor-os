@@ -75,7 +75,8 @@ MOTIF_BACKEND = 'Envoi refusé par le backend email.'
 #: Toute autre est un chiffre de la société ENTIÈRE : jamais pour un compte borné.
 METRIQUES_BORNEES = frozenset({
     'reporting.ca_ht', 'reporting.ca_ttc', 'reporting.panier_moyen',
-    'reporting.encaisse_ht', 'reporting.ca_signe_ht'})
+    'reporting.encaisse_ht', 'reporting.ca_signe_ht',
+    'reporting.encaisse_ttc'})
 
 
 MOTIF_SANS_EXPORT = ("Le destinataire peut consulter mais n'a pas le droit "

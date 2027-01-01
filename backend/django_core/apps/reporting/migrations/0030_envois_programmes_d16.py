@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("reporting", "0028_err_jpb_request_id"),
+        ("reporting", "0029_encours_echu_libelle_d4"),
     ]
 
     operations = [

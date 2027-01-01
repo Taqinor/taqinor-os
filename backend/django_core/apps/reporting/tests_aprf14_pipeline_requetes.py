@@ -133,7 +133,10 @@ class PipelineRequetesConstantesTests(TestCase):
 
         self._devis_signes(5)
         base = self._compter('commercial/dashboard/')
+        base_pipeline = self._compter('pipeline/')
         self._devis_signes(45)
+        self.assertEqual(self._compter('pipeline/'), base_pipeline,
+                         'pipeline/ : 5 → 50 leads signés')
         self.assertEqual(self._compter('commercial/dashboard/'), base,
                          '5 → 50 devis signés')
         attendu = {
@@ -174,6 +177,44 @@ class PipelineRequetesConstantesTests(TestCase):
                 self.assertEqual(par_cle[stages.NEW]['sample_count'], 8)
                 self.assertEqual(par_cle[stages.CONTACTED]['avg_days'], 2.0)
                 self.assertEqual(par_cle[stages.CONTACTED]['sample_count'], 8)
+
+    def test_lead_signe_vaut_son_devis_signe_en_vigueur(self):
+        """F6/D2 — signé 100 000, révision brouillon 120 000 : le lead vaut
+        100 000 (pipeline, « Gagnés » et entonnoir commercial)."""
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead F6', stage=stages.SIGNED)
+        v1, v2 = (self._devis(lead), self._devis(lead))
+        for devis, montant in ((v1, '100000'), (v2, '120000')):
+            devis.lignes.update(
+                quantite=1, prix_unitaire=Decimal(montant))
+        Devis.objects.filter(pk=v1.pk).update(
+            statut=Devis.Statut.ACCEPTE, is_active=False, superseded_by=v2,
+            date_acceptation=timezone.localdate())
+        Devis.objects.filter(pk=v2.pk).update(statut=Devis.Statut.BROUILLON)
+        attendu = Decimal(str(Devis.objects.get(pk=v1.pk).total_ttc))
+        self.assertEqual(attendu, Decimal('120000'))  # 100 000 HT + TVA
+
+        donnees = self.api.get(f'{BASE}/pipeline/').data
+        etape = next(e for e in donnees['par_etape']
+                     if e['stage'] == stages.SIGNED)
+        self.assertEqual(Decimal(etape['valeur']), attendu)
+        self.assertEqual(Decimal(donnees['gagnes']['valeur']), attendu)
+        funnel = next(
+            e for e in self.api.get(f'{BASE}/commercial/dashboard/')
+            .data['funnel'] if e['stage'] == stages.SIGNED)
+        self.assertEqual(Decimal(funnel['valeur']), attendu)
+
+    def test_lead_non_signe_vaut_son_dernier_devis_en_jeu(self):
+        lead = Lead.objects.create(
+            company=self.company, nom='Lead en jeu', stage=stages.FOLLOW_UP)
+        en_jeu, remplace = (self._devis(lead), self._devis(lead))
+        Devis.objects.filter(pk=remplace.pk).update(is_active=False)
+        etape = next(
+            e for e in self.api.get(f'{BASE}/pipeline/').data['par_etape']
+            if e['stage'] == stages.FOLLOW_UP)
+        self.assertEqual(
+            Decimal(etape['valeur']),
+            Decimal(str(Devis.objects.get(pk=en_jeu.pk).total_ttc)))
 
     def test_probabilites_etape_refusees_au_compte_portail(self):
         """APFS100 (C-APFS-001 L2) — la table des probabilités d'étape est

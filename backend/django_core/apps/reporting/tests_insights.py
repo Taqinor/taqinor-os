@@ -29,6 +29,16 @@ User = get_user_model()
 BASE = '/api/django/reporting/insights'
 
 
+def _ligne_au_cout_saisi(devis, sku):
+    """D5 — une ligne dont le produit a un prix d'achat : coût complet."""
+    produit = Produit.objects.create(
+        company=devis.company, nom=f'Kit {sku}', sku=sku,
+        prix_vente=Decimal('10'), prix_achat=Decimal('6'), quantite_stock=0)
+    LigneDevis.objects.create(
+        devis=devis, produit=produit, designation=produit.nom,
+        quantite=Decimal('1'), prix_unitaire=Decimal('10'))
+
+
 class InsightsBase(TestCase):
     def setUp(self):
         self.company = Company.objects.get_or_create(
@@ -323,6 +333,7 @@ class TestJobCosting(InsightsBase):
             company=self.company, reference='DEV-VNT109-1', client=client,
             statut=Devis.Statut.ACCEPTE, is_active=False, superseded_by=v2)
         Devis.objects.filter(pk=v2.pk).update(version_parent=v1)
+        _ligne_au_cout_saisi(v1, 'VNT109-KIT')
         Installation.objects.create(
             company=self.company, reference='CH-VNT109', client=client,
             devis=v1, statut=Installation.Statut.RECEPTIONNE,
@@ -384,6 +395,81 @@ class TestJobCosting(InsightsBase):
             HTTP_AUTHORIZATION=f'Bearer {AccessToken.for_user(resp_user)}')
         resp = api.get(f'{BASE}/job-costing/')
         self.assertEqual(resp.status_code, 403)
+
+
+class TestCoutManquant(InsightsBase):
+    """D5/F16 — jamais de marge inventée : chantier annulé exclu, chantier au
+    coût incomplet sans marge, écarté des totaux et compté."""
+
+    def setUp(self):
+        super().setUp()
+        self.client_obj = Client.objects.create(
+            company=self.company, nom='C-D5')
+        self._chantier('CH-COMPLET', achat='600')
+        self._chantier('CH-ACHAT-VIDE', achat='0')
+        Installation.objects.create(
+            company=self.company, reference='CH-SANS-DEVIS',
+            client=self.client_obj)
+        self._chantier('CH-ANNULE', achat='600', annule=True)
+
+    def _chantier(self, ref, achat, annule=False):
+        devis = Devis.objects.create(
+            company=self.company, reference=f'DEV-{ref}',
+            client=self.client_obj, statut=Devis.Statut.ACCEPTE)
+        produit = Produit.objects.create(
+            company=self.company, nom=ref, sku=ref, quantite_stock=0,
+            prix_vente=Decimal('1000'), prix_achat=Decimal(achat))
+        LigneDevis.objects.create(
+            devis=devis, produit=produit, designation=ref,
+            quantite=Decimal('1'), prix_unitaire=Decimal('1000'))
+        Installation.objects.create(
+            company=self.company, reference=ref, client=self.client_obj,
+            devis=devis, annule=annule, date_reception=date.today())
+        Facture.objects.create(
+            company=self.company, reference=f'FAC-{ref}',
+            client=self.client_obj, devis=devis, statut=Facture.Statut.EMISE,
+            montant_ht=Decimal('1000'), montant_tva=Decimal('200'),
+            montant_ttc=Decimal('1200'))
+
+    def test_job_costing(self):
+        d = self.api.get(f'{BASE}/job-costing/').data
+        lignes = {r['ref']: r for r in d['chantiers']}
+        self.assertEqual(
+            sorted(lignes), ['CH-ACHAT-VIDE', 'CH-COMPLET', 'CH-SANS-DEVIS'])
+        for ref in ('CH-ACHAT-VIDE', 'CH-SANS-DEVIS'):
+            self.assertTrue(lignes[ref]['cout_manquant'])
+            self.assertIsNone(lignes[ref]['margin'])
+            self.assertIsNone(lignes[ref]['margin_pct'])
+            self.assertIsNone(lignes[ref]['cost_estimate'])
+        self.assertFalse(lignes['CH-COMPLET']['cout_manquant'])
+        self.assertEqual(Decimal(lignes['CH-COMPLET']['margin']), 400)
+        self.assertEqual(d['nb_cout_manquant'], 2)
+        self.assertEqual(Decimal(d['total_invoiced_ht']), 1000)
+        self.assertEqual(Decimal(d['total_cost_estimate']), 600)
+        self.assertEqual(Decimal(d['total_margin']), 400)
+        mois = d['margin_by_month']
+        self.assertEqual([Decimal(m['margin']) for m in mois], [400])
+        self.assertEqual(sum(m['nb_cout_manquant'] for m in mois), 2)
+
+    def test_export_dit_cout_manquant(self):
+        import io
+
+        from openpyxl import load_workbook
+        resp = self.api.get(f'{BASE}/job-costing/?export=xlsx')
+        body = (b''.join(resp.streaming_content) if resp.streaming
+                else resp.content)
+        cellules = [
+            str(c.value) for ws in load_workbook(io.BytesIO(body))
+            for row in ws.iter_rows() for c in row]
+        self.assertEqual(cellules.count('coût manquant'), 6)
+
+    def test_profitability(self):
+        d = self.api.get(f'{BASE}/profitability/').data
+        self.assertEqual(d['nb_cout_manquant'], 2)
+        self.assertEqual(Decimal(d['total_revenue_ht']), 1000)
+        self.assertEqual(Decimal(d['total_margin']), 400)
+        self.assertEqual(sum(r['count'] for r in d['rows']), 3)
+        self.assertEqual(sum(r['nb_cout_manquant'] for r in d['rows']), 2)
 
 
 class TestAnalytics(InsightsBase):
@@ -989,6 +1075,7 @@ class TestProfitability(InsightsBase):
             devis = Devis.objects.create(
                 company=self.company, reference=f'DEV-TRI-{i}', client=client)
             montants[devis.pk] = montant
+            _ligne_au_cout_saisi(devis, f'TRI-KIT-{i}')
             Installation.objects.create(
                 company=self.company, client=client, reference=f'TRI-{i}',
                 type_installation=segment, devis=devis)

@@ -426,13 +426,14 @@ describe('Reporting — un chargement raté propose de réessayer (S3)', () => {
 })
 
 describe('Reporting — les tuiles disent ce qu’elles mesurent (F4)', () => {
-  it('libellés HT exacts, aide « Factures payées » absente', () => {
+  it('libellés exacts, aide « Factures payées » absente', () => {
     monterReporting(310000)
     expect(screen.getByText('Encaissé')).toBeInTheDocument()
     expect(screen.getByText('En attente')).toBeInTheDocument()
     expect(screen.queryByText('Factures payées')).toBeNull()
     expect(screen.queryByText('CA encaissé')).toBeNull()
-    // Le serveur ne filtre ce chiffre par aucune date.
-    expect(screen.getByText("HT, tout l'historique")).toBeInTheDocument()
+    // F5/D1 — la tuile Reporting dit sa base et sa période (servies).
+    expect(screen.queryByText("HT, tout l'historique")).toBeNull()
+    expect(screen.getByText(/^TTC.*du 1er au 19 octobre/)).toBeInTheDocument()
   })
 })

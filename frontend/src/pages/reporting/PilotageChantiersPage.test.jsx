@@ -24,6 +24,14 @@ const REPORT_DATA = {
     par_equipe: [],
   },
   taux_reprise_post_mes: { fenetre_jours: 30, nb_eligibles: 4, nb_avec_reprise: 1, taux_pct: 25 },
+  kwc_signes: { total_kwc: 10.5, nb_devis: 3, nb_puissance_inconnue: 1 },
+  delai_signature_pose: {
+    n: 1, jours_median: 12, jours_moyen: 14, nb_sans_date: 1, nb_dates_incoherentes: 0,
+    chantiers: [
+      { installation_id: 11, reference: 'CH-11', client: 'A', date_signature: '2026-03-01', date_fin_pose: '2026-03-13', jours: 12 },
+      { installation_id: 12, reference: 'CH-12', client: 'B', date_signature: '2026-03-02', date_fin_pose: null, jours: null },
+    ],
+  },
   chantiers_en_retard: {
     total: 1,
     items: [{ installation_id: 7, reference: 'CH-7', client: 'Client Test', date_pose_prevue: '2026-08-01', jours_retard: 12 }],
@@ -73,13 +81,19 @@ describe('PilotageChantiersPage (CHT27)', () => {
     expect(screen.queryByText('2026-08-01')).not.toBeInTheDocument()
     // Tranche à facturer listée
     expect(screen.getByText('Pose terminée')).toBeInTheDocument()
+    // F17 — kWc signés, délai signature → fin de pose, liste des chantiers.
+    expect(screen.getByText('10,5 kWc')).toBeInTheDocument()
+    expect(screen.getByText(/1 devis sur 3 sans puissance connue/)).toBeInTheDocument()
+    expect(screen.getByText(/moyenne 14 j · 1 chantier sans date/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CH-11' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'CH-12' })).toBeInTheDocument()
   })
 
   it('si le rapport échoue : erreur, « Réessayer », tuile « — » et non 0', async () => {
     api.get.mockImplementationOnce(() => Promise.reject(new Error('boom')))
     renderPage(<PilotageChantiersPage />)
     expect(await screen.findByText('Impossible de charger le pilotage chantiers.')).toBeInTheDocument()
-    expect(screen.getAllByText('—').length).toBe(2)
+    expect(screen.getAllByText('—').length).toBe(4)
     expect(screen.getByText('Pose terminée')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
     expect(await screen.findByText('25 %')).toBeInTheDocument()

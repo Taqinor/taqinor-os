@@ -106,6 +106,13 @@ function Table({ headers, rows, footer }) {
 // formatées) — base du pied « Total » L882.
 const sumBy = (arr, key) => (arr || []).reduce((s, o) => s + Number(o[key] || 0), 0)
 
+// D5 — un coût non saisi s'écrit en toutes lettres : ni 0, ni marge de 100 %.
+const COUT_MANQUANT = 'coût manquant'
+const montantOuManquant = (v) => (v === null || v === undefined ? COUT_MANQUANT : fmt(v))
+const noteCoutManquant = (n) => (n > 0
+  ? `${fmt(n)} chantier${n > 1 ? 's' : ''} au coût manquant, écarté${n > 1 ? 's' : ''} des montants.`
+  : null)
+
 // FG101 — Lien de forage (drill-down) : affiche la valeur + un lien vers la
 // liste filtrée.  Peut être utilisé comme cellule de tableau (Row[0]).
 function DrillLink({ to, children }) {
@@ -950,13 +957,19 @@ export function Component() {
                   </p>
                   <Table headers={['Chantier', 'Client', 'Facturé HT', 'Coût estimé', 'Marge', 'Marge %']}
                          rows={jobCosting.chantiers.map(c => [
-                           c.ref, c.client, fmt(c.invoiced_ht), fmt(c.cost_estimate),
-                           fmt(c.margin), `${c.margin_pct} %`,
+                           c.ref, c.client, fmt(c.invoiced_ht), montantOuManquant(c.cost_estimate),
+                           montantOuManquant(c.margin),
+                           c.cout_manquant ? COUT_MANQUANT : `${c.margin_pct} %`,
                          ])}
-                         footer={[`Total (${jobCosting.chantiers.length})`, '',
-                                  fmt(sumBy(jobCosting.chantiers, 'invoiced_ht')),
-                                  fmt(sumBy(jobCosting.chantiers, 'cost_estimate')),
-                                  fmt(sumBy(jobCosting.chantiers, 'margin')), '']} />
+                         footer={[`Total (${jobCosting.chantiers.length - (jobCosting.nb_cout_manquant || 0)})`, '',
+                                  fmt(jobCosting.total_invoiced_ht),
+                                  fmt(jobCosting.total_cost_estimate),
+                                  fmt(jobCosting.total_margin), '']} />
+                  {noteCoutManquant(jobCosting.nb_cout_manquant) && (
+                    <p className="text-sm text-muted-foreground">
+                      {noteCoutManquant(jobCosting.nb_cout_manquant)}
+                    </p>
+                  )}
                 </>
               ) : <p className="text-sm text-muted-foreground">Chargement…</p>}
             </InsightCard>}
@@ -1042,11 +1055,23 @@ export function Component() {
                 <p className="text-sm text-muted-foreground">Aucune donnée.</p>
               )}
               {profitability && (profitability.rows || []).length > 0 && (
-                <Table headers={['Segment', 'Chantiers', 'CA HT', 'Marge', 'Marge %']}
-                       rows={profitability.rows.map(r => [
-                         r.segment_value, fmt(r.count), `${fmt(r.revenue_ht)} MAD`,
-                         `${fmt(r.margin)} MAD`, `${r.margin_pct} %`,
-                       ])} />
+                <>
+                  <Table headers={['Segment', 'Chantiers', 'CA HT', 'Marge', 'Marge %']}
+                         rows={profitability.rows.map(r => {
+                           const manquant = r.margin === null
+                           return [
+                             r.segment_value, fmt(r.count),
+                             manquant ? COUT_MANQUANT : `${fmt(r.revenue_ht)} MAD`,
+                             manquant ? COUT_MANQUANT : `${fmt(r.margin)} MAD`,
+                             manquant ? COUT_MANQUANT : `${r.margin_pct} %`,
+                           ]
+                         })} />
+                  {noteCoutManquant(profitability.nb_cout_manquant) && (
+                    <p className="text-sm text-muted-foreground">
+                      {noteCoutManquant(profitability.nb_cout_manquant)}
+                    </p>
+                  )}
+                </>
               )}
             </InsightCard>}
 

@@ -21,6 +21,10 @@ chargement du module — aucune arête d'import statique cross-app depuis
     ceci est un indicateur CHANTIER agrégé, ne duplique aucune logique SAV.
   * `chantiers_en_retard` — chantiers en retard selon la règle unique du
     module (ACHT1992 : `installations.selectors_lot.chantiers_en_retard_qs`).
+  * `kwc_signes` / `delai_signature_pose` (F17, D6, D22) — puissance des devis
+    signés en vigueur de la période ; jours entre la signature et la fin de
+    pose (`date_pose_reelle`, horodatée à l'entrée dans « Installé » : la pose
+    terminée ; les autres dates sont prévisionnelles ou de réception).
 
 AUCUN prix d'achat / marge d'achat n'entre dans ce module (règle fondateur).
 Adjacence : NTDATA4 (dataset BI chantiers, `core.data_explorer`) reste au plan
@@ -32,7 +36,7 @@ from datetime import timedelta
 from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
 from .query_params import DATE_OU_VIDE, date_param
-from .services import borner_portee  # ALEC22 — portée du rôle
+from .services import borner_portee, devis_signes_de_la_fenetre  # ALEC22
 from core.dates import aujourd_hui_local
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -315,6 +319,96 @@ def chantiers_en_retard(company, user=None):
     return {'total': len(items), 'items': items}
 
 
+def kwc_signes(company, debut=None, fin=None, user=None):
+    """F17/D6 — kWc des devis signés en vigueur de la période (date de
+    signature). Une puissance inconnue est comptée à part ; si aucune n'est
+    connue le total vaut ``None``, jamais un faux zéro."""
+    from apps.ventes.reports import kwc_concu_devis
+
+    devis = list(borner_portee(
+        devis_signes_de_la_fenetre({'company': company}, debut, fin),
+        user, 'devis'))
+    connus = [k for k in (kwc_concu_devis(d) for d in devis) if k]
+    total = round(sum(connus), 2) if connus or not devis else None
+    return {'total_kwc': total, 'nb_devis': len(devis),
+            'nb_puissance_inconnue': len(devis) - len(connus)}
+
+
+def _ligne_delai(inst):
+    signe_le = inst.devis.date_acceptation
+    pose_le = inst.date_pose_reelle
+    jours = (pose_le - signe_le).days if signe_le and pose_le else None
+    return {
+        'installation_id': inst.id,
+        'reference': inst.reference,
+        'client': getattr(inst.client, 'nom', None),
+        'date_signature': str(signe_le) if signe_le else None,
+        'date_fin_pose': str(pose_le) if pose_le else None,
+        # Une pose datée avant la signature est une saisie fausse : écartée.
+        'jours': jours if jours is None or jours >= 0 else None,
+        'incoherent': jours is not None and jours < 0,
+    }
+
+
+def delai_signature_pose(company, debut=None, fin=None, user=None):
+    """F17/D22 — délai entre la signature du devis du chantier et la fin de
+    pose. Période sur la signature ; chantiers annulés exclus ; date absente
+    ou incohérente comptée à part."""
+    from apps.installations.models import Installation
+
+    qs = borner_portee(
+        Installation.objects.filter(
+            company=company, annule=False, devis__isnull=False),
+        user, 'chantiers')
+    if debut is not None:
+        qs = qs.filter(devis__date_acceptation__gte=debut)
+    if fin is not None:
+        qs = qs.filter(devis__date_acceptation__lte=fin)
+    lignes = [_ligne_delai(i) for i in qs.select_related(
+        'client', 'devis').order_by('devis__date_acceptation', 'id')]
+    mesures = [li['jours'] for li in lignes if li['jours'] is not None]
+    incoherents = sum(1 for li in lignes if li.pop('incoherent'))
+    return {
+        'n': len(mesures),
+        'jours_median': _median(mesures),
+        'jours_moyen': _mean(mesures),
+        'nb_sans_date': len(lignes) - len(mesures) - incoherents,
+        'nb_dates_incoherentes': incoherents,
+        'chantiers': lignes,
+    }
+
+
+def _signature_serializers():
+    return {
+        'kwc_signes': inline_serializer(
+            name='PilotageChantiersKwcSignes',
+            fields={
+                'total_kwc': serializers.FloatField(allow_null=True),
+                'nb_devis': serializers.IntegerField(),
+                'nb_puissance_inconnue': serializers.IntegerField(),
+            }, allow_null=True),
+        'delai_signature_pose': inline_serializer(
+            name='PilotageChantiersDelaiPose',
+            fields={
+                'n': serializers.IntegerField(),
+                'jours_median': serializers.FloatField(allow_null=True),
+                'jours_moyen': serializers.FloatField(allow_null=True),
+                'nb_sans_date': serializers.IntegerField(),
+                'nb_dates_incoherentes': serializers.IntegerField(),
+                'chantiers': serializers.ListField(child=inline_serializer(
+                    name='PilotageChantiersDelaiItem',
+                    fields={
+                        'installation_id': serializers.IntegerField(),
+                        'reference': serializers.CharField(),
+                        'client': serializers.CharField(allow_null=True),
+                        'date_signature': serializers.CharField(allow_null=True),
+                        'date_fin_pose': serializers.CharField(allow_null=True),
+                        'jours': serializers.IntegerField(allow_null=True),
+                    })),
+            }),
+    }
+
+
 def _segment_serializer(name='PilotageChantiersSegment'):
     # Fabrique : une INSTANCE fraîche par usage (DRF refuse de lier deux fois
     # le même serializer en `child=`) ; chaque usage porte son PROPRE nom de
@@ -389,6 +483,7 @@ responses=inline_serializer(
                         'jours_retard': serializers.IntegerField(),
                     })),
             }),
+        **_signature_serializers(),
     }))
 @api_view(['GET'])
 @permission_classes([IsResponsableOrAdmin, lecture_source('installations')])
@@ -397,7 +492,7 @@ def pilotage_chantiers_report(request):
     `?from=&to=` (fenêtre de création des chantiers pour le cycle time) et
     `?fenetre_jours=` (fenêtre de reprise post-MES, défaut 30). Réservé
     responsable/admin. Renvoie {cycle_time, taux_reprise_post_mes,
-    chantiers_en_retard} — jamais aucun prix d'achat ni marge d'achat."""
+    chantiers_en_retard, kwc_signes, delai_signature_pose} — jamais aucun prix d'achat ni marge d'achat."""
     if not request.user.company_id:
         if not request.user.is_superuser:
             return Response({'detail': 'Accès refusé.'}, status=403)
@@ -411,6 +506,11 @@ def pilotage_chantiers_report(request):
                 'nb_avec_reprise': 0, 'taux_pct': None,
             },
             'chantiers_en_retard': {'total': 0, 'items': []},
+            'kwc_signes': None,
+            'delai_signature_pose': {
+                'n': 0, 'jours_median': None, 'jours_moyen': None,
+                'nb_sans_date': 0, 'nb_dates_incoherentes': 0, 'chantiers': [],
+            },
         })
 
     company = request.user.company
@@ -426,4 +526,10 @@ def pilotage_chantiers_report(request):
         'taux_reprise_post_mes': taux_reprise_post_mes(
             company, fenetre_jours=fenetre_jours, user=request.user),
         'chantiers_en_retard': chantiers_en_retard(company, user=request.user),
+        # ADRG70 — la puissance vient des devis : lecture des ventes exigée.
+        'kwc_signes': (
+            kwc_signes(company, debut=debut, fin=fin, user=request.user)
+            if lecture_source('ventes')().has_permission(request, None) else None),
+        'delai_signature_pose': delai_signature_pose(
+            company, debut=debut, fin=fin, user=request.user),
     })

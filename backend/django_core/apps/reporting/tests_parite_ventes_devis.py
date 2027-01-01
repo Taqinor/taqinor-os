@@ -125,12 +125,14 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'comparison': d['comparison'],
             }
 
+        # F5 / D1 / D3 : TTC, date du paiement, créances = balance âgée.
+        bases = {'ca_paye_base': 'TTC', 'ca_paye_du': '2027-01-01',
+                 'ca_paye_au': '2027-01-15', 'ca_attente_base': 'TTC'}
         direction = extrait(self.direction)
         self._fige('reporting/dashboard/ (direction)', direction, {
-            'kpis': {'ca_paye': 11833.33, 'ca_attente': 9566.67,
-                     'nb_clients': 3, 'valeur_stock': 10000.0},
-            'ca_mensuel': {'Nov 2026': 9000.0, 'Déc 2026': 2000.0,
-                           'Jan 2027': 833.33},
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 9320.0,
+                     'nb_clients': 3, 'valeur_stock': 10000.0, **bases},
+            'ca_mensuel': {'Déc 2026': 10800.0, 'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
             'statuts_factures': {'Annulée': 1, 'Brouillon': 1, 'Émise': 5,
                                  'En retard': 1, 'Payée': 1},
@@ -138,15 +140,14 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'nb_devis': 4, 'nb_acceptes': 2, 'nb_factures': 7,
                 'taux_acceptation_pct': 66.7, 'nb_envoyes_periode': 3,
                 'nb_acceptes_periode': 2},
-            'creances': [('Benani', 2, 6000.0, 76), ('Atlas', 2, 3320.0, 0),
-                         ('Cherif', 2, 2160.0, 45)],
+            'creances': [('Benani', 2, 6000.0, 76), ('Atlas', 2, 3320.0, 26)],
             'stock_alerte': [],
             'comparison': None,
         })
         self._fige('reporting/dashboard/ (commercial)', extrait(self.alice), {
-            'kpis': {'ca_paye': 2833.33, 'ca_attente': 3566.67,
-                     'nb_clients': 3, 'valeur_stock': None},
-            'ca_mensuel': {'Déc 2026': 2000.0, 'Jan 2027': 833.33},
+            'kpis': {'ca_paye': 3400.0, 'ca_attente': 3320.0,
+                     'nb_clients': 3, 'valeur_stock': None, **bases},
+            'ca_mensuel': {'Jan 2027': 3400.0},
             'top_produits': [('Panneau 550', 1.0)],
             'statuts_factures': {'Annulée': 1, 'Brouillon': 1, 'Émise': 3,
                                  'Payée': 1},
@@ -154,7 +155,7 @@ class GoldenReportingTests(JeuParite, TestCase):
                 'nb_devis': 2, 'nb_acceptes': 1, 'nb_factures': 4,
                 'taux_acceptation_pct': 100.0, 'nb_envoyes_periode': 1,
                 'nb_acceptes_periode': 1},
-            'creances': [('Atlas', 2, 3320.0, 0), ('Cherif', 1, 960.0, 45)],
+            'creances': [('Atlas', 2, 3320.0, 26)],
             'stock_alerte': [],
             'comparison': None,
         })
@@ -217,19 +218,19 @@ class GoldenReportingTests(JeuParite, TestCase):
         direction = extrait(self.direction)
         self._fige('reporting/pipeline/ (direction)', direction, {
             'par_etape': {DEVIS_ENVOYE: (1, '6000.00'),
-                          SIGNE: (2, '18000.00')},
-            'prevision_ponderee': D('18000'),
+                          SIGNE: (2, '15600.00')},
+            'prevision_ponderee': D('15600'),
             'devis_par_statut': [('accepte', 1, '3600.00'),
                                  ('brouillon', 1, '14400.00'),
                                  ('expire', 1, '6000.00')],
-            'gagnes': (2, '18000.00'),
+            'gagnes': (2, '15600.00'),
             'perdus_par_motif': [],
         })
         self._fige('reporting/pipeline/ (commercial)', extrait(self.alice), {
-            'par_etape': {SIGNE: (1, '14400.00')},
-            'prevision_ponderee': D('14400'),
+            'par_etape': {SIGNE: (1, '12000.00')},
+            'prevision_ponderee': D('12000'),
             'devis_par_statut': [('brouillon', 1, '14400.00')],
-            'gagnes': (1, '14400.00'),
+            'gagnes': (1, '12000.00'),
             'perdus_par_motif': [],
         })
 
@@ -262,7 +263,7 @@ class GoldenReportingTests(JeuParite, TestCase):
         self._fige('reporting/commercial/dashboard/ (direction)',
                    extrait(self.direction), {
                        'funnel': {DEVIS_ENVOYE: (1, '6000.00', 33.3),
-                                  SIGNE: (2, '18000.00', 66.7)},
+                                  SIGNE: (2, '15600.00', 66.7)},
                        'win_rate_pct': 66.7,
                        'time_in_stage': sans_historique,
                        'sales_velocity': {'avg_days': 14.0, 'sample_count': 2},
@@ -274,7 +275,7 @@ class GoldenReportingTests(JeuParite, TestCase):
                    })
         self._fige('reporting/commercial/dashboard/ (commercial)',
                    extrait(self.alice), {
-                       'funnel': {SIGNE: (1, '14400.00', 100.0)},
+                       'funnel': {SIGNE: (1, '12000.00', 100.0)},
                        'win_rate_pct': 100.0,
                        'time_in_stage': sans_historique,
                        'sales_velocity': {'avg_days': 20.0, 'sample_count': 1},

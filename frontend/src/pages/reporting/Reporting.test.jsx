@@ -25,7 +25,10 @@ reportingApi.getPipeline.mockResolvedValue({
 
 const monter = () => {
   const data = {
-    kpis: { ca_paye: 5000, ca_attente: 700, nb_clients: 3, valeur_stock: 900 },
+    kpis: {
+      ca_paye: 5000, ca_paye_du: '2027-01-01', ca_paye_au: '2027-01-01',
+      ca_attente: 700, nb_clients: 3, valeur_stock: 900,
+    },
     ca_mensuel: [{ mois: 'Jan 2026', ca: 5000 }],
     top_produits: [{ nom: 'Panneau', qte: 12 }],
     statuts_factures: [{ name: 'Payée', value: 4, color: '#22c55e' }],
@@ -55,16 +58,19 @@ describe('Reporting — unités, bases et en-têtes', () => {
     expect(container.textContent).toMatch(/MAD/)
   })
 
-  it('le lien « En attente » annonce les seules factures en retard', () => {
+  it('« Encaissé » dit TTC et sa période, et mène aux paiements', () => {
     monter()
-    expect(screen.getByRole('link', { name: 'Voir les seules factures en retard' }))
-      .toHaveAttribute('href', '/ventes/factures?statut=en_retard')
+    expect(screen.getByText('TTC, du 1er au 1er janvier')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Voir les paiements' }))
+      .toHaveAttribute('href', '/ventes/paiements')
+    expect(screen.getByRole('link', { name: 'Voir la balance âgée' }))
+      .toHaveAttribute('href', '/reporting/balance-agee')
   })
 })
 
 describe('Reporting — tout graphique se lit en tableau', () => {
   it.each([
-    ['CA mensuel', 'Jan 2026'],
+    ['Encaissé par mois', 'Jan 2026'],
     ['Top 5 produits vendus', 'Panneau'],
     ['Répartition des factures', 'Payée'],
   ])('%s', (titre, cellule) => {
