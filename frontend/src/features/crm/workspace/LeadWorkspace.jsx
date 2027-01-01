@@ -35,6 +35,7 @@ import { contactDuLead } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { LIBELLES_SECTIONS, libelleSection } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
+import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
 import ContextRail from './ContextRail'
@@ -300,7 +301,7 @@ export default function LeadWorkspace({
     devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
     panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
     signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
-    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie, relanceMenu,
   } = useActionsFiche({
     draft, state, mode, leadId, leadArchived, leadNom, variant, initialDevis,
     refreshHistorique, changeStageConfirme, onClose, onSaved,
@@ -832,6 +833,7 @@ export default function LeadWorkspace({
       )}
       {dialogueRaisonFroid}
       {dialogueSaisie}
+      <DialogueQuestionsRelance relance={relanceMenu} />
       {noteEnFeuille && (
         <NoteFeuille
           key={leadId}

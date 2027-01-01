@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
 import crmApi from '../../../api/crmApi'
-import { toastPromise, useConfirmDialog } from '../../../ui/confirm'
+import { toast, toastPromise, useConfirmDialog } from '../../../ui/confirm'
 import { toastWithUndo } from '../../../lib/toast'
 import { archiveLead, restoreLead } from '../store/crmSlice'
 import { useSaisieCourte } from '../useSaisieCourte'
+import useRelanceCadence from './useRelanceCadence'
 import { devisIntent } from './devisTabLogique'
 
 // L5F-200 — les actions de la fiche (devis, conception, cadence, archivage) et
@@ -78,6 +79,17 @@ export default function useActionsFiche({
 
   // AERR117 — saisie courte maison (plus de `window.prompt`).
   const { demanderSaisie, dialogueSaisie } = useSaisieCourte()
+
+  // L5F-213 — le raccourci du menu pose la MÊME question que la section.
+  const relanceMenu = useRelanceCadence({ leadId, cadence: 'contact', onRelancee: apresGesteRelance })
+  const { relancer: relancerCadence } = relanceMenu
+  const relancerDepuisLeMenu = useCallback(async () => {
+    const attente = toast.loading?.('Relance de la cadence…')
+    const { erreurs } = await relancerCadence()
+    // Ici, aucun champ sous lequel écrire un 400 : le message se dit en toast.
+    if (erreurs) toast.error(Object.values(erreurs).flat()[0] ?? 'Relance de la cadence impossible.')
+    toast.dismiss?.(attente)
+  }, [relancerCadence])
 
   // Archivage : passe TOUJOURS par leaveGuard (flush d'abord) — l'archivage ne
   // peut plus structurellement jeter des éditions non sauvées (tue P1#3).
@@ -196,15 +208,7 @@ export default function useActionsFiche({
       case 'cadence-refresh': apresGesteRelance(); return undefined
       case 'relance-cadence': {
         if (!leadId) return undefined
-        return toastPromise(
-          crmApi.initialiserRelance(leadId, { cadence: 'contact' })
-            .then(() => apresGesteRelance()),
-          {
-            loading: 'Relance de la cadence…',
-            success: 'Cadence relancée.',
-            error: 'Relance de la cadence impossible.',
-          },
-        ).catch(() => {})
+        return relancerDepuisLeMenu()
       }
       case 'relance-arreter': {
         if (!leadId) return undefined
@@ -225,13 +229,14 @@ export default function useActionsFiche({
       default: return undefined
     }
   }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible, cibleRefusee,
-    changeStageConfirme, demanderSaisie, apresGesteRelance, refreshHistorique, draft])
+    changeStageConfirme, demanderSaisie, apresGesteRelance, refreshHistorique, draft,
+    relancerDepuisLeMenu])
 
   return {
     onAction, apresGesteRelance, apresSigne, relanceVersion, archiveBusy,
     devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
     panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
     signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
-    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie, relanceMenu,
   }
 }

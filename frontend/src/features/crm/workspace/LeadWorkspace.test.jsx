@@ -321,7 +321,7 @@ describe('LW37 — adversité du moteur (blueprint D2)', () => {
     // appels légitimes au montage, jamais une seule requête dupliquée.
     await waitFor(() => expect(crmApi.getRelanceEtapesLead).toHaveBeenCalledTimes(2))
     fireEvent.click(screen.getByText('rail-relance-cadence'))
-    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }))
+    await waitFor(() => expect(crmApi.initialiserRelance).toHaveBeenCalledWith(1, { cadence: 'contact' }, { suppressErrorToast: true }))
     // CAD48 — même raison : le raccourci bump `relanceVersion`, qui refait
     // recalculer LES DEUX lecteurs (CadenceFrise ET le champ « Relance le »
     // de SectionPipeline) — deux appels de plus après résolution.
