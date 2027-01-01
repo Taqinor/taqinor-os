@@ -1,0 +1,119 @@
+/* L5F-260 — les trois chiffres du dossier, sous les étapes : facture, puissance, devis,
+   puis « Devis auto » et « Calepinage ». Aucun calcul métier : chaque chiffre a la source
+   de son bloc (le champ `facture_hiver` de la section Énergie, la conception lue par la
+   carte « Conception », `lead.devis[]` de l'onglet Devis).
+
+   Props :
+   - state              l'état de la fiche (`{ draft, server }`, celui de useLeadDraft) ;
+   - onAjouterFacture() « Ajouter » quand la facture manque ;
+   - onOuvrirDevis()    clic sur le chiffre « Devis » ;
+   - onDevisAuto()      bouton « Devis auto » ;
+   - onCalepinage()     bouton « Calepinage » (absent sur un lead d'exemple) ;
+   - devisAutoRefus     texte ou null : refus dit sous les boutons, bouton inactif ;
+   - calepinageRefus    texte ou null : idem.
+
+   La facture rangée est toujours MENSUELLE (la section Énergie convertit une saisie
+   bimestrielle avant de l'écrire) : « MAD / mois » est donc exact. */
+import { useId } from 'react'
+import { Box, Zap } from 'lucide-react'
+import useConceptionLead from './useConceptionLead'
+import { getField } from './draftCore'
+import { formatKwc, formatNumber } from '../../../lib/format'
+import { libelleStatutDevis } from '../../ventes/devisStatuts'
+import { devisRetenu } from '../stages'
+
+const positif = (v) => (Number(v) > 0 ? Number(v) : null)
+
+// Les mêmes lectures que CarteConception : option retenue servie, valeurs `{ valeur }`.
+function puissanceDe({ statut, donnees }) {
+  if (statut === 'charge') return { texte: '…' }
+  if (statut === 'attente') return { texte: 'En calcul' }
+  if (statut === 'erreur') return { texte: 'Indisponible' }
+  const valeurs = (donnees?.etat !== 'refus' && donnees?.valeurs) || {}
+  const retenue = donnees?.livrabilite?.option ?? donnees?.option_retenue
+  const table = valeurs[retenue] ?? valeurs.sans ?? valeurs.avec
+  const kwc = positif(table?.puissance_kwc?.valeur)
+  if (kwc === null) return { texte: 'Aucun' }
+  return { kwc, panneaux: positif(table?.nb_panneaux?.valeur) }
+}
+
+// Le devis retenu (même choix que le rail) et combien partagent son statut.
+function devisDe(server) {
+  const vivants = (server?.devis ?? []).filter((d) => d?.is_active !== false)
+  const statut = (devisRetenu(server) ?? vivants[0])?.statut
+  if (!statut) return null
+  const n = vivants.filter((d) => d.statut === statut).length
+  const mot = libelleStatutDevis(statut).toLowerCase()
+  if (statut === 'brouillon') return { n, texte: 'en brouillon' }
+  return { n, texte: n > 1 ? `${mot}s` : mot }
+}
+
+export default function ChiffresDossier({
+  state, onAjouterFacture, onOuvrirDevis, onDevisAuto, onCalepinage,
+  devisAutoRefus = null, calepinageRefus = null,
+}) {
+  const server = state?.server ?? {}
+  const conception = useConceptionLead(server.id, { creeLe: server.date_creation ?? null })
+  const facture = positif(getField(state, 'facture_hiver'))
+  const puissance = puissanceDe(conception)
+  const devis = devisDe(server)
+  const id = useId()
+  const gestes = [
+    { cle: 'devis-auto', texte: 'Devis auto', nom: 'Devis auto — Devis automatique', icone: <Zap size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onDevisAuto, refus: devisAutoRefus },
+    // Un lead d'exemple n'a pas de calepinage (même règle que le rail).
+    !server.exemple && { cle: 'calepinage', texte: 'Calepinage', icone: <Box size={16} strokeWidth={1.8} aria-hidden="true" />, agir: onCalepinage, refus: calepinageRefus },
+  ].filter(Boolean)
+
+  return (
+    <div className="lw-chiffres" data-testid="chiffres-dossier">
+      <div className="lw-chiffre" data-testid="chiffre-facture">
+        <span className="lw-chiffre-nom">{"Facture d'hiver"}</span>
+        {facture === null ? (
+          <button type="button" className="lw-chiffre-ajouter" onClick={() => onAjouterFacture?.()}>
+            <span className="lw-chiffre-plus" aria-hidden="true">+</span> Ajouter
+          </button>
+        ) : (
+          <b className="lw-chiffre-n">
+            {formatNumber(facture, { maxDecimals: 2 })} <small>MAD / mois</small>
+          </b>
+        )}
+      </div>
+      <div className="lw-chiffre" data-testid="chiffre-puissance">
+        <span className="lw-chiffre-nom">Puissance</span>
+        {puissance.kwc ? (
+          <b className="lw-chiffre-n">
+            {formatKwc(puissance.kwc).replace(/\s*kWc$/, '')}{' '}
+            <small>kWc{puissance.panneaux ? `, ${puissance.panneaux} panneaux` : ''}</small>
+          </b>
+        ) : <b className="lw-chiffre-vide">{puissance.texte}</b>}
+      </div>
+      <div className="lw-chiffre" data-testid="chiffre-devis">
+        <span className="lw-chiffre-nom">Devis</span>
+        <button
+          type="button" className="lw-chiffre-lien" onClick={() => onOuvrirDevis?.()}
+          aria-label={`Devis : ${devis ? `${devis.n} ${devis.texte}` : 'aucun'}, ouvrir`}
+        >
+          {devis
+            ? <b className="lw-chiffre-n">{devis.n} <small>{devis.texte}</small></b>
+            : <b className="lw-chiffre-vide">Aucun</b>}
+        </button>
+      </div>
+      <div className="lw-chiffres-gestes">
+        {gestes.map(({ cle, texte, nom, icone, agir, refus }) => (
+          <button
+            key={cle} type="button" className="lw-chiffres-geste" aria-label={nom}
+            disabled={!!refus} title={refus ?? undefined}
+            aria-describedby={refus ? `${id}-${cle}` : undefined}
+            onClick={() => agir?.()}
+          >
+            {icone}
+            {texte}
+          </button>
+        ))}
+      </div>
+      {gestes.filter((g) => g.refus).map((g) => (
+        <p key={g.cle} id={`${id}-${g.cle}`} className="lw-chiffres-refus">{g.refus}</p>
+      ))}
+    </div>
+  )
+}

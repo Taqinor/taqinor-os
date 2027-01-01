@@ -1,2 +1,32 @@
 /* L5 CRM fiche — « Le reste de la fiche », table des matières des groupes. Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
    Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+/* Chiffres du dossier (L5F-260) */
+.lw-chiffres { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; row-gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--filet); }
+.lw-chiffre { white-space: nowrap; }
+.lw-chiffre + .lw-chiffre { border-left: 1px solid var(--filet-fort); padding-left: 22px; }
+.lw-chiffre-nom { display: block; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); }
+.lw-chiffre-n { font-size: var(--t-24); line-height: 28px; letter-spacing: -.02em; font-weight: var(--graisse-forte); font-variant-numeric: tabular-nums; }
+.lw-chiffre-n small { font: var(--graisse-normale) var(--t-12)/16px var(--police); letter-spacing: 0; color: var(--texte-3); }
+.lw-chiffre-vide, .lw-chiffre-ajouter { font-size: var(--t-16); line-height: 28px; font-weight: var(--graisse-normale); color: var(--texte-3); }
+.lw-chiffre-plus { color: var(--or); }
+.lw-chiffre-ajouter, .lw-chiffre-lien { display: block; min-height: 28px; padding: 0; border: 0; background: none; font-family: inherit; text-align: left; cursor: pointer; }
+.lw-chiffre-lien { color: var(--texte-1); }
+.lw-chiffres-gestes { display: flex; gap: 8px; margin-left: auto; }
+.lw-chiffres-geste { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: 1px solid var(--filet-fort); border-radius: var(--r-bouton); background: var(--surface); color: var(--texte-1); font-size: var(--t-14); cursor: pointer; white-space: nowrap; }
+.lw-chiffres-geste:disabled { color: var(--texte-3); cursor: not-allowed; }
+.lw-chiffres-refus { flex-basis: 100%; margin: 0; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); text-align: right; }
+.lw-chiffres button:focus-visible { outline: 2px solid var(--lien); outline-offset: 2px; }
+@media (hover: hover) { .lw-chiffres-geste:enabled:hover { background: var(--surface-2); } }
+@media (max-width: 1366px) {
+  .lw-chiffres { column-gap: 16px; }
+  .lw-chiffre + .lw-chiffre { padding-left: 16px; }
+}
+@media (max-width: 767px) {
+  .lw-chiffres-gestes { flex-basis: 100%; margin-left: 0; }
+  .lw-chiffres-geste { flex: 1; justify-content: center; }
+  .lw-chiffres-refus { text-align: left; }
+}
+@media (pointer: coarse) and (max-width: 767px) {
+  .lw-chiffres-geste, .lw-chiffre-ajouter, .lw-chiffre-lien { min-height: var(--cible); }
+}
