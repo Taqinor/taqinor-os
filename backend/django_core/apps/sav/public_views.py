@@ -421,6 +421,7 @@ def equipement_public_signaler(request, token):
             reference=ref, company=equipement.company, client=client,
             installation=installation, equipement=equipement,
             type=Ticket.Type.CORRECTIF, description=corps,
+            canal_ouverture=Ticket.CanalOuverture.PORTAIL,
             date_ouverture=timezone.localdate(),
         )
     # AUD519 — le signalement QR public porte la même échéance SLA que le
