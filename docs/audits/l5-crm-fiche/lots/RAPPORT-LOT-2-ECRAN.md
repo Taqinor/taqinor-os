@@ -120,6 +120,15 @@ Les quatre sélecteurs exigent maintenant le libellé exact ; ce que le script v
 
 Ces scripts ont tourné sur une base locale de plus de 460 leads.
 
+## L5F-069 : « Discussion ouverte »
+
+- **Branché.** « WhatsApp en masse » dans la liste : ouvrir un lien de la file appelle `POST leads/<id>/discussion-ouverte/` une fois, avec
+  le modèle choisi. L'appel part après l'ouverture ; son échec ne bloque rien et n'affiche rien. Sans numéro visible, aucun appel.
+- **Essai réel en local.** Un clic, un appel (201), et l'historique de la fiche montre « Discussion ouverte, message préparé « … » ».
+- **Test.** `LeadsPage.gestes.test.jsx`, « L5F-069 » : rouge avant, vert après.
+- **Pas branché sur la fiche, exprès.** La fiche n'a pas encore de liste de modèles à choisir : c'est L5F-235. Ses messages d'étape et
+  de visite ont déjà leur propre trace ; les envoyer aussi ici écrirait deux lignes pour une ouverture.
+
 ## Un lead créé n'apparaissait pas dans une longue liste
 
 - **Cause.** Le lead créé entrait bien dans la liste en mémoire, mais l'écran ne montre que les 200 premières lignes (par étape : 4 cartes
