@@ -215,3 +215,24 @@ Introuvable : S26 (404).
 | Voix françaises, arabes, marocaines sur les rapports au téléphone | interroger les utilisateurs de l'ERP |
 | Effet chez des adultes au travail (MDPI : 11 jeunes, en laboratoire) | essai chronométré sur les 3 tâches du module |
 | Salesforce 25 colonnes, rapports joints | relire S7 à la main |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Z4-Z7.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### Faux
+1. **Z7 P42** (et la ligne « Envoi qui s'arrête ») : « Metabase : deux fils, un plaignant chacun (leonard0 : arrêt, y compris à la main, cause non trouvée ; M.tt : un seul tableau ne part pas au planning, part à la main) ; le fil Slack en ajoute un troisième. » Le total « 7 auteurs au moins » du thème tient quand même.
+2. **Z7 P51** (et « Ce qui a changé » n° 6) : « Databox : zéro ouverture par un non-auteur en 90 jours = tableau à examiner ; si usage et pertinence faibles, archivage après préavis de 30 jours sans réponse. » « Par un non-auteur » est confirmé.
+3. **Z7 « Ce qui a changé » n° 2** (hors tableau) : « Virgules à remplacer à la main » est bien dit, sur l'autre fil Sage (165163, celui de P7) : « j'ai été obligé de toute changé les virgules dans mes montants ».
+
+### Partiels et écarts importants
+4. **Z4 17** : sur iOS, la page dit bien de toucher « More » puis « Reports ». Supprimer « Sous More n'a pas été relevé ».
+5. **Z4 25** : la phrase NN/g est une accroche « Related Article » sur la page de la vidéo, pas le contenu de la vidéo. Ne pas la compter comme une source de plus à côté de NN/g (points 26 et 40).
+6. **Z4 thème Facilité n° 5 et Contre-argument « cartes empilées »** : le point 41 ne parle pas de cartes mais du choix des données avant affichage. Les cartes ne reposent que sur 32 (blog) ; 33 (Chrome) les recommande faute de place.
+7. **Z4 thème « Figer les repères »** : 5 pages mais 4 organisations (NN/g compte deux fois). Thème « Moins faire défiler » : le point 26 dit au contraire que le défilement horizontal est plutôt acceptable.
+8. **Z7 P38** : « Le plaignant pense que les données sont en UTC et les champs de date en heure du Pacifique » (non établi).
+9. **Z7 P10** : la demande cite elle-même « du HT, TVA et TTC » ; les colonnes ne viennent pas seulement de la réponse.
+10. **Z7 thème « Période et dates ISO »** : au moins 5 auteurs (Toggl 1, Sisense 3, Matomo 1), pas 3. Le thème est au-dessus du seuil.
+11. **Z7 P63** : l'avertissement de la page vise les rapports à sécurité par ligne (RLS) ; le dire.
+

@@ -173,3 +173,20 @@ Aucun relevé dans les réponses obtenues.
 
 Conséquence prudente pour le module (hypothèses, pas des exigences) : tester PDF et exports avec des noms en arabe
 (points 3, N-1 à N-4) ; permettre d'imprimer ou d'exporter sans détour (1, 2) ; montrer ce que compte un chiffre (5).
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R6-Z5.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+1. Z5, « Voix d'utilisateurs » : المحاسب الذكي EG expose 10 avis, pas seulement 4 textes. Total d'au moins 33. Les avis en
+   plus portent surtout sur la satisfaction et le paiement.
+2. Z5, « pannes et erreurs » : au moins 4 auteurs (ajouter دفتر EG du 04/12/2022). Le verdict « hors sujet rapports » reste.
+3. Z5, P12 : « La page concurrente dit que Daftra ne marche pas sans Internet. Séparément, elle dit que beaucoup
+   d'utilisateurs se sont plaints de bogues après la dernière mise à jour. » Corriger aussi la note « Précisé, P12 ».
+4. Z5, Contre-argument : ne pas écrire « pas d'ERP » ; écrire « aucun avis ne dit travailler avec un comptable ».
+5. R6, point 17 : date de la page 18/05/2026 (webinaire), pas « aucune ».
+6. Z5, N10 : ajouter la réponse de l'éditeur (accès aux données par les rapports).
+7. Z5, P11 : à rétrograder tant que la page Upsilon n'est pas relue et que le CGI n'est pas lu.
+8. R6, N-1 : préciser qu'il s'agit d'un PDF du module Signature.
+

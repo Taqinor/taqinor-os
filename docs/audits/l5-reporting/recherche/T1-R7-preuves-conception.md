@@ -231,3 +231,33 @@ présentation (citer les sources, coller le texte) : ce sont des messages de l'o
 | Daltonisme au Maroc | non cherché au-delà de S19 ; la règle « jamais la couleur seule » n'en dépend pas |
 | Arabe et français | aucune recherche dans ces langues pour cette lane |
 | Ouvrages Few, Tufte, Munzner | non cherchés |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R3-R7.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+Les points pris un par un tiennent presque tous. Les écarts les plus lourds sont dans les **regroupements**.
+
+1. **R7, thème 5 et ligne « Camembert / anneau »** : « formes linéaires » sur petit écran est contredit en partie par
+   P27. L'anneau y est aussi rapide ou plus rapide que les barres (moins de 220 ms contre moins de 300 ms), et la page
+   recommande « bar and donut charts ». Phrase juste : « sur montre, barres et anneau vont vite ; les barres
+   circulaires non (P27) ; linéaire plus rapide que radial pour des intervalles dans le temps (P26). »
+2. **R7, thème 2 (« 4 sources, solide »)** : les sources ne sont pas indépendantes. S. Franconeri cosigne la synthèse,
+   Boger et McColeman. Phrase juste : « Cleveland-McGill, plus trois travaux d'un même auteur ou laboratoire. »
+3. **R3, « Peu de chiffres retiennent l'attention » (3 sources)** : P17 porte sur une formation par règles simples,
+   P18 sur l'incertitude d'une évaluation. Seul P19 parle d'attention, et il inclut des dirigeants de toutes
+   entreprises sondées, pas des petites seulement. Phrase juste : « une seule source lue sur l'attention (P19). »
+4. **R7, thème 1** : « position et longueur avant angle » n'est pas soutenu par P2 pour la longueur (l'angle n'y est
+   pas moins bien lu). Phrase juste : « position devant angle et aire ; longueur devant angle chez Cleveland-McGill
+   seulement. »
+5. **R3, P10** : écrire « l'enquête d'origine du 59 % n'est pas dite par la page » et retirer le rattachement aux
+   5 000 réponses et 4 pays (aussi au point 7 de « Ce qui a changé »).
+6. **R3, P18** : « ajouter l'information de satisfaction client à un rapport de profit a rendu l'évaluation plus
+   incertaine (expérience, 94 étudiants MBA). »
+7. **R7, thème 6** : P19 (mini-courbes) ne montre ni vitesse ni souplesse. Le thème repose sur une seule étude
+   (P13 et N8).
+8. Petits écarts : Relay est daté du 20/11/2025 (S4, P4, Q13 disent « aucune date ») ; Q12, « retard » = au-delà de
+   60 jours ; contre-argument R7, « 59 étudiants » recrutés mais 49 analysés ; P5, la phrase sur les statistiques
+   d'ensemble est bien sur la page.
+

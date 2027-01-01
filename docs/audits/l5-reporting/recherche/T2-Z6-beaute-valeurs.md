@@ -281,3 +281,27 @@ Aucun relevé dans les réponses reçues.
 - **Chiffres tabulaires** dans les tableaux : une seule source (Shopify), et pour son composant.
 - **Alignement du texte à gauche** dans les tableaux : non lu mot pour mot.
 - **Hauteur de graphique** : aucune valeur lue.
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R8-Z6.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+1. **Z6 L138 (FAUX)** — phrase juste : « L'en-tête de colonne a la même hauteur que les lignes ; la barre d'outils n'a que
+   deux hauteurs (grande avec les lignes lg et xl, petite avec xs et sm). »
+2. **R8 point 36, « Ce qui a changé » et 2e puce « Confirmés/Corrigés »** — la règle « couleur selon la bonne direction »
+   EST établie par P33 (SaasUI, 30/07/2026, vendeur de composants) : « the color reflects whether that movement is good
+   or bad for this specific metric ».
+3. **R8 écran Ramp** — phrase juste : « La page AdminLTE montre une image du tableau Ramp (adresse ci-dessus, non vue) ;
+   aucune page de Ramp lui-même. »
+4. **Z6 L73 et L74** — préciser « au centre d'un anneau » ; ne pas en tirer une règle pour les cartes de chiffre.
+5. **Z6 L83** — phrase juste : « Analysis Function conseille 4 séries au plus (page couleurs) ; ses deux autres pages
+   le disent comme un objectif, pas un interdit. »
+6. **Z6 « Ce qui revient », Contraste 3:1** — retirer l'ONS des appuis : l'ONS ne demande pas 3:1, il écrit que trois de
+   ses couleurs sont SOUS ce seuil. Restent WCAG, Analysis Function, Atlassian. (« Quadrillage discret » : Atlassian ne
+   donne qu'un jeton de couleur, ni 1px ni plafond.)
+7. **Z6 « À garder », ONS** — « 14 px au moins » : la page dit « for legibility », pas « au téléphone ».
+8. **Z6 L110** — remplacer la citation par « Projected data renders at 40% opacity with a 4px 4px dash. »
+9. **R8 « Ce qui revient », Accueil réglable** — retirer le point 54. **Contre-argument 3** — dire que chez Xero la
+   plainte porte surtout sur des blocs qui se replacent seuls selon la fenêtre.
+

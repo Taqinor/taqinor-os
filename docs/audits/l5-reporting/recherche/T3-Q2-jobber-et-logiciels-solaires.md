@@ -240,3 +240,27 @@ Aucun relevé dans les réponses obtenues.
 - **Apparence des écrans** (beauté) et **téléphone** côté solaire : aucune page lue ne le décrit.
 - **Usage réel** des chiffres par des patrons de petites équipes : hors de cette lane (voix d'utilisateurs).
 - Aucune source en français ni en arabe dans cette lane.
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Q1-Q2.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### Q2
+- FAUX n° 6 (et « À garder » Jobber ligne 1, « Facilité » « Jobber (6) ») : seuls certains blocs d'Insights ouvrent un rapport (vue d'ensemble, revenu, créances, versements, revenu attendu, délai de paiement, quelques blocs chantiers). Les délais de conversion et d'accord et l'entonnoir n'en décrivent aucun.
+- FAUX n° 1 : Jobber range ses rapports en trois familles (financiers, travail, clients), avec des sous-sections d'anciennes versions.
+- FAUX n° 50 : le tableau « Completed » porte sur les chantiers parvenus à un statut de l'étape Completed ; la facture close ne concerne qu'une vue mensuelle et les montants.
+- PARTIEL n° 39 (et « Contre-argument » 1) : « le rapport le plus regardé » est celui d'Ipsun Solar, installateur utilisant HubSpot, raconté dans un billet signé du président de Sunvoy.
+- PARTIEL n° 47 : le filtre par clic ne vaut que dans la même section. N° 49 : la limite de 2023 vise les pièces des fiches créées avant. N° 29 : exemples, pas modèles.
+- Synthèse « Argent à recevoir par ancienneté ou par étape » : les points 8 et 14 de Jobber ne montrent ni ancienneté ni étape. Le fait existe chez Jobber (rapport « aged receivables », page Report Scheduler) : citer celui-là.
+- Synthèse « Durée par étape, 4 produits » : Enerflo ne montre que des champs de date dans un exemple d'API, aucun chiffre de durée ; Jobber mesure des délais commerciaux, pas des étapes de chantier.
+- « À garder » Sunvoy « résumé mensuel écrit en questions simples » : ce sont les sections du tableau qui sont des questions ; le rapport mensuel est un exemple à données fictives.
+
+### Q1
+- PARTIEL P22 (et « Éviter : droits à deux étages avec cumuls visibles (P21, P22) ») : les cumuls visibles relèvent de la visibilité des FICHES ; les droits de statistiques, eux, limitent à ses propres données. Deux réglages différents.
+- PARTIEL P15 : dire « la page se contredit en apparence : le filtre Période n'écrase pas les réglages du rapport ; ailleurs, les filtres du tableau écrasent ceux du rapport ». Les deux phrases sont mot pour mot ; la portée diffère.
+- « À éviter » Pipedrive ligne 1 (pas un point numéroté) : FAUX tel qu'écrit. « Une affaire gagnée ce mois mais créée avant disparaît » : le défaut est « créée CETTE ANNÉE » ; elle ne disparaît que si elle a été créée avant l'année en cours (cas très visible un 1er janvier).
+- PARTIEL O14 : « jours pour GAGNER une opportunité » (close = Won sur cette page).
+- PARTIEL O33 : la réponse dit que la règle ne s'applique pas aux pistes et opportunités en v11.
+- « Ce qui revient le plus » : O30 n'est pas une voix « chacun ne voit que ses chiffres » (il s'agit de DONNER un accès en lecture) ; il reste un seul auteur (O33) sur ce thème.
+

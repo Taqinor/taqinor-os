@@ -197,3 +197,29 @@ Aucun relevé dans les réponses de lecture.
 - Les plaintes Dolibarr de 2013 à 2018 sont-elles encore vraies dans la version actuelle : non vérifié (documentation ou démonstration à lire).
 - Recoupement des comptes entre fils : non fait.
 - Règle marocaine sur la TVA des acomptes et le format d'export comptable : à lire dans le texte officiel (CGI), à confirmer par un professionnel.
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R4-R5.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+R4 :
+1. **P6 (FAUX)**. Phrase juste : « Un utilisateur a essayé de mettre deux vues croisées dans un tableau de bord
+   (Enterprise), sans succès, et demande une autre solution pour un rapport dynamique à filtres ; aucune réponse. »
+   Retirer P6 de « La page ne le dit pas » : le premier tour avait raison.
+2. **Thème « un rapport ne traverse pas plusieurs objets »** : S5 ne parle pas d'objets différents. Il reste 2 auteurs
+   au plus : anecdote, pas « à la limite ».
+3. **P16 (PARTIEL)**. « Un commentateur (2024) écrit qu'un tableau de bord est un résumé avec perte ; un autre propose
+   un e-mail ou un tableur partagé. » Retirer « 4 comptes ».
+4. **P51 et « À garder » Xero (PARTIEL)**. « Taille réglable sur plusieurs blocs ; graphique masquable seulement sur les
+   petits blocs Invoices owed to you et Bills to pay (28/07/2026). »
+5. Thème « tableur, sortie de secours » : le dire mince côté voix (S4 n'en parle pas).
+
+R5 :
+1. **« À garder / à éviter » Dolibarr** : retirer « la vendeuse et le responsable écrivent son nom dans les notes » ;
+   écrire « un répondant conseille d'écrire le nom du commercial dans la note privée ».
+2. **Thème 1** : « 7 fils (dont 3 Odoo en anglais) », et non 9.
+3. **Point 5 (PARTIEL)** : « le module marges donne une synthèse par commercial, “pas tout à fait des stats” ».
+4. **Point 22 (PARTIEL)** : la phrase SIMPL-TVA est une limite notée pour Odoo.
+5. **Point 29 (PARTIEL)** : « en quelques clics » est sur la page (export des éléments comptables).
+

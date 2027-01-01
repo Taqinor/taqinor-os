@@ -255,3 +255,30 @@ Aucun relevé dans les pages lues.
   regarder dans une instance Odoo.
 - Demande utilisateur « même période l'an dernier » : 2 auteurs lus, il en faut 3.
 - Aucune source en arabe ; sources françaises limitées aux éditeurs (Odoo, Skipcall, HubSpot FR).
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Z2-Z3.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### Z2
+- **P8 (FAUX)** : la page liste les destinations du clic : rapport source, rapport source filtré sur ce qui a été cliqué,
+  fiche de l'enregistrement, autre adresse. Le rapport filtré n'existe pas pour les jauges, les indicateurs seuls et les
+  tableaux. La fiche ne vaut que pour tableaux et graphiques groupés d'une certaine façon.
+- **P3** : Zoho dit que le détail s'affiche en liste, et que cliquer une ligne ouvre la fiche.
+- **P16** : trois personnes signalent un détail foré qui ne colle pas au graphique ; une seule parle de doublons. La
+  phrase « Éviter : un détail avec doublons » repose donc sur 1 plaignante.
+- **P25** : le reste dû est un contournement par module maison proposé sur le forum (Odoo 11), pas un correctif éditeur.
+- **P26** : conseil = masquer le total et afficher à la place les montants en devise société, avec leur total.
+- **P36** : la réserve sur les filtres vaut pour un visuel épinglé seul ; une page épinglée entière reste interactive.
+
+### Z3
+- **A1** : contre-argument à retirer ou réécrire : « la couleur a poussé les lecteurs vers un jugement plus favorable,
+  sans réduire le biais ; l'auteur met en garde contre les feux tricolores employés sans réflexion ».
+- **A2** : « 4 produits permettent le réglage (Odoo, Metabase, DashThis, Power BI) ; chez HubSpot, 5 comptes le demandent ».
+- **A3** : retirer Gong de « objectifs par personne ».
+- **P22** : « l'erreur d'affichage (note 12) a été corrigée et des données recollectées ; effet retrouvé (p = 0,06) ».
+- **N10** : « point d'exclamation rouge » au lieu de « point rouge ».
+- **N14** : « un grand pourcentage sur un petit nombre paraît énorme ; un petit pourcentage sur un grand nombre peut
+  cacher un gros montant ; il faut montrer le pourcentage et la valeur » (la dernière partie est une proposition).
+

@@ -253,3 +253,32 @@ des résultats de recherche (extrait seul), donc rien de bâti dessus.
 | Avis d'utilisateurs sur l'aspect en français ou en arabe | Recherche faite (requêtes 13 et 15) : seulement avis à classement payant, blogs et pages d'éditeurs |
 | Avis positifs sur une refonte récente | Non lus sur page |
 | Rendu au téléphone des écrans cités | Ouvrir les démos sur un téléphone |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Q5-Q6.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+**T3-Q6**
+- FAUX, G1 : « c'est une banque américaine ». Juste : « Mercury est une société de technologie financière, pas une banque
+  assurée FDIC ; les services bancaires passent par des banques partenaires ».
+- Point 21 : « Grafana : rangées de 168, 320 ou 512 px, ou hauteur libre en pixels ; en Auto fit (tableaux et texte),
+  minimum 50 à 2000 et maximum 50 à 10000 ».
+- F4 et rapprochement : « Stripe Apps écrit 180 px (carte d'accueil) et 320 px (graphique de détail) ; Grafana a des
+  rangées de panneaux de 168 et 320 px (pas une règle de hauteur de graphique) ».
+- Point 13 : « Ant : titre 14, valeur 24 ; la marge de la carte n'est pas donnée ».
+- V2 : « avis d'utilisateurs d'avril à juin 2026 sur la page 21 (une page de commentaires sur 22) ; au moins 7 auteurs sur
+  l'aspect, 17 auteurs sur la page ».
+- F2 : le 3:1 est écrit par GitLab seul. F3 : « 24 px (Ant), 1,875 rem (Tremor) ». F6 : la consigne « un sujet par carte,
+  5 à 9 modules » est celle d'Ant seul.
+- R2 : la « démo » Plausible ne rend aucun tableau à la lecture : à ouvrir à la main avant de la citer.
+- Points 9, 20, 23 et H1 : voir la colonne « écart ».
+
+**T3-Q5**
+- K1 : écrire « au moins 48 x 48 dp, 8 dp d'écart (Android) » ; passer en px CSS est un choix à annoncer.
+- E4 : « Excel garde 15 chiffres : un identifiant en nombre perd ses zéros de tête et peut s'afficher en notation
+  scientifique ». La longueur de l'ICE reste à sourcer.
+- S2 : ISO ne porte que les deux décimales ; virgule et ordre de la date viennent de CLDR et des sites officiels.
+- K5 : le « ; » est à prouver sur le poste du comptable.
+- M1, M2, M3, E3 : mesures faites en exécutant du code, à garder étiquetées « mesure », jamais comme source.
+

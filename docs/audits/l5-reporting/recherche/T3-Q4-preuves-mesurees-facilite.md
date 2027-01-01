@@ -218,3 +218,48 @@ Aucun vu sur les pages lues.
 | Daltoniens lisant un tableau de bord | 14, 17 | pas nécessaire : la norme impose de doubler la couleur |
 | Méta-analyse récente tableau / graphique | 3, 21 | accès humain à la littérature de gestion |
 | Français et arabe | aucune requête dans ces langues | à faire si le synthétiseur le juge utile |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Q4.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### FAUX
+- **Q20** : « Pour le résultat de 8,2 %, la cible ne change rien. Pour le résultat de 6,2 %, la cible réduit découragement et
+  sentiment d'urgence en tableau (face à l'absence de cible). »
+- **Q14** : « Pour la corrélation, courbe et nuage plus justes, tableau et camembert à éviter. Pour la répartition, le
+  tableau de résultats ne trouve aucun écart de justesse significatif. »
+
+### PARTIEL importants
+- **Q15** : « Ajouter des barres aux chiffres cible / réel n'a pas changé l'indulgence des notes. La lecture n'a pas été
+  mesurée. » La ligne « sur un rapport cible / réel, aucun effet (Q15) » du § 7 est à corriger de même.
+- **Q31** : « Couleur + forme : 76,9 % contre 72,9 % pour la couleur seule (pas de test direct), sur des nuages de
+  points. »
+- **Q25** : « Le camembert bat la barre nue ; la barre à repères tous les 10 % ou à échelle fait nettement mieux que le
+  camembert. » Le § 7 (« pour deux parts, le camembert a battu la barre sans repère ») doit ajouter cette seconde
+  moitié.
+- **Q23** : préciser que l'écart 0 / 11,11 % compare aussi deux étiquetages différents.
+- **Q10** : « écart non testé », à reprendre au § 7 (« l'écart sur les valeurs est faible et le graphique est plus
+  rapide »).
+- **Q3, Q6, Q18** : précisions mineures (voir tableau).
+
+### Affirmations hors points numérotés (§ 5 à § 7) qui dépassent les études
+- § 5.1 : « 5 sources » est faux. Q10 à Q14, Q16 et Q17 viennent de **4** sources (S6, S10, S7, S8).
+- § 5.2 et § 3.1 : Q4 ne teste pas « chaque élément de plus coûte » (8 mesures dans tous les groupes). Seule l'étude
+  des petites courbes (Q1 à Q3) porte sur la quantité ; Q4 porte sur le rangement.
+- § 6, « juger juste » (Q4) : l'étude mesure l'indulgence des notes, pas la justesse.
+- § 6, « Peu de cartes, celle à traiter mise en évidence » (Q1 à Q3) : testé sur des courbes, avec mise en évidence des
+  deux courbes à comparer, pas sur des cartes ni sur « celle à traiter ».
+- § 6, « Montants exacts en liste ou tableau » : Q12 est un classement avec calculs ; Q13 trouve barres et camembert
+  aussi justes que le tableau. Seule la courbe est moins bonne (Q13).
+- § 6, « Courbe ou barres pour la tendance » (Q11, Q14) : Q14 ne teste pas la tendance.
+- § 6, « Un seul repère, le plus utile (la cible) » (Q19) : l'étude compare une plage cible médicale à la place de la
+  plage standard ou ajoutée à elle, sur un résultat fictif. Elle ne dit rien d'un objectif commercial.
+- § 6, « Couleur doublée d'un mot ou d'une forme » (Q31, Q32) : aucun des deux n'a testé un mot.
+- § 6, camembert (Q23 à Q25) : aucune des trois études ne compare le camembert à des barres ordinaires séparées. Avec
+  5 parts, l'expérience 1 de Huestegge donne même le camembert meilleur en écart relatif (11,5 contre 19,3 %, p = .004).
+- § 7, « 70 petites courbes restent utilisables » (Q2) : la page dit qu'il n'y a pas de seuil d'effondrement, pas que
+  70 courbes sont utilisables ; les auteurs disent qu'un excès de vignettes peut les rendre illisibles.
+- § 7, pente -0,007 pour la tendance : chiffre exact, mais la justesse de départ de cette tâche à deux réponses
+  (monte / descend) est déjà basse (moyenne 0,61).
+

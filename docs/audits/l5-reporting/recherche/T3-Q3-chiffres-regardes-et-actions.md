@@ -160,3 +160,21 @@ Aucun relevé. (La page sapientia.ualg.pt affiche un message de vérification de
 | Rapport BILL complet (répartition 18/36/32/13 %) | non trouvé hors résumé d'un site déjà refusé |
 | Bank Al-Maghrib sur la gestion des TPE | une recherche faite, rien de précis trouvé |
 | Sources en arabe sur les outils de suivi | deux requêtes : seulement de la presse sur les délais et les défaillances |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-Q3-Q7.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+- S1 (Q7) : « 14 comptes dans 5 fils Xero (doublons entre fils non détectables), plus 1 sur Compta Online ».
+- S2 et A5 (Q7) : « Compta Online, 28/01/2013, un collaborateur comptable en cabinet juge inexploitable l'export du grand livre de CEGID vers Excel » ; période du thème : 2013-2026.
+- S3 (Q7) : retirer B6 du thème (son problème est le nom de l'expéditeur des e-mails) et dire que B3 et B5 sont des besoins de calcul du responsable.
+- S4 (Q7) : « Xero dit avoir retiré les cellules fusionnées (25/08/2025) ; la plainte lue date d'avant (12/2023) ».
+- S5 (Q7) : au moins 7 comptes, dont 4 dans le fil 49332467.
+- S6 (Q3) : « trésorerie, banque et ventes sont regardées au même rythme ; le profit moins souvent ».
+- D13 (Q3) : « 62,5 % des dirigeants disent recourir SOUVENT à l'intuition, le reste de temps en temps » ; la phrase n'est pas tronquée.
+- D18 (Q3) : les « 90 jours pour plus de la moitié » viennent de Challenge seul ; retirer Hespress (A9) comme appui.
+- B7 (Q7) : réponse non datée.
+- D19 (Q3), précision utile : article du 1er juin 2000, donc vieux de 26 ans.
+- D21 (Q3) : publié le 30/09/2026 ; 30 questionnaires exploitables sur 100.
+

@@ -216,3 +216,25 @@ Aucun relevé sur les pages lues.
 - noCRM : non cherché.
 - Règles légales sur les commissions au Maroc : hors de cette lane ; à confirmer par un professionnel si une
   commission est affichée.
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R2-R9.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### T1-R2
+- **P31 (FAUX)** et la ligne « ni semaine ni mois sur la page lue » : la page dit « weekly and monthly cash coming in and going out ». Phrase juste : trésorerie Buildertrend par semaine et par mois, 30 jours avant et après.
+- **P27 (PARTIEL)** et « À éviter » Housecall Pro : un taux modifié ne recalcule pas les chantiers qui ont déjà du temps saisi ; sans temps saisi, le taux le plus récent est utilisé.
+- **Contre-argument, « À éviter » Jobber et « Téléphone en retrait du web » (PARTIEL, hors décompte)** : seul l'écran « Insights » (et l'export) manque sur le téléphone. La page de l'accueil mobile (j20) dit « tap View all to open the business health dashboard », avec taux de conversion des devis, devis envoyés et transformés, nouveaux clients et prospects, valeur des factures. « Il n'existe que sur le web » est faux pour « un tableau de bord » en général.
+- **« ServiceTitan n'y montre qu'une fiche » (SANS-SOURCE pour le « qu'une », hors décompte)** : la page S11 décrit la fiche mobile ; elle ne dit pas que c'est la seule chose sur téléphone.
+- **Contre-argument OpenSolar (remarque)** : les pages le placent dans l'offre Enterprise (« Business insights & reporting (early access) ») mais n'écrivent pas « réservé ».
+
+### T1-R9
+- **Point 30 (PARTIEL)** : laboratoire ; les formats courants créent une « utilité » liée au rang ; le classement des formats entre eux peut dépendre de l'écart des récompenses et du nombre de concurrents.
+- **« Classement : Pour : ... laboratoire JMR » (PARTIEL, hors décompte)** : cette étude ne mesure ni ventes ni performance ; ce n'est pas une preuve qu'un classement fait mieux vendre.
+- **Point 14 (PARTIEL)** : réponse de forum écrite par la personne qui a posé la question ; aucun titre d'expert affiché.
+- **« Voir ceux des autres est un droit à part : ... Zoho » (PARTIEL, hors décompte)** : la page Zoho citée (point 11) parle d'analyse par les admins, et le fil N12 dit que les vendeurs voient « All KPIs » de toute l'entreprise. Zoho ne soutient pas la règle ; dire trois produits.
+- **« Le filtre se contourne » (PARTIEL, hors décompte)** : le répondant le suppose (« I would assume they can ») ; non constaté.
+- **« À éviter » HubSpot, « il se vide » (remarque)** : le fil dit que le classement ne montre que les ventes du propriétaire, pas qu'il est vide.
+- **Contre-argument (remarque)** : rappeler à côté que JM 2024 est observationnelle et que l'effet Barankay ne concerne que les hommes.
+

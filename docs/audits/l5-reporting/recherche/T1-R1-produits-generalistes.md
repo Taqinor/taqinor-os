@@ -236,3 +236,29 @@ Aucun relevé dans les pages lues.
 | Axe beauté | Captures d'écran de référence (autre lane) |
 | Voix d'utilisateurs hors HubSpot ; rien en français ni en arabe ici | Lanes voix d'utilisateurs |
 | Usage réel de ces fonctions par de petites équipes | Aucune page de documentation ne le mesure ; études (autre lane) |
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R1-Z1.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+### FAUX
+- **Z1 point 9** (et « Ce qui a changé » : « bloc non nommé ») : le commentaire nomme le bloc. Phrase juste : « Un utilisateur dit que son bloc à payer (AP) reste "à ce jour" et qu'il ne peut plus le mettre depuis le début de l'année ; l'équipe répond de régler la période là où l'option existe. »
+- **Z1 point 2** (et « Ce qui a changé » : « les pages citées ne les nomment pas ») : la page de l'appli (Canada) nomme résultat du mois dernier, opérations bancaires, dépenses par catégorie, factures ouvertes et en retard, soldes des comptes. Le premier tour n'était pas déformé sur ce point.
+- **Z1 point 18** : la page montre encaissé contre dépensé (courbe de trésorerie, entrées et sorties) et un panneau recettes / dépenses.
+- **R1 point 35** : « Balance Sheet » et « Payroll » figurent dans la liste des tableaux prêts à l'emploi.
+
+### PARTIEL
+- **R1 point 51** : écrire que le tableau temps réel Pennylane est en bêta, visible du client seulement si le cabinet le partage (abonnement Collaboratif au moins). Il pèse dans « Du chiffre aux dossiers ».
+- **R1 point 39** : les noms de formules (Grow, Comprehensive) sont ceux de la page australienne.
+- **R1 point 15** : envoi « aux adresses choisies », pas seulement à des utilisateurs.
+- **Z1 point 17** : le courriel est parti aux utilisateurs ayant ouvert Xero Analytics.
+- **Z1 point 10** : le bloc des comptes bancaires affiche l'état du rapprochement.
+- **Z1 point 3** : certaines sections ne se déplacent pas, certains blocs ne se redimensionnent pas.
+
+### Hors des points (conclusions des lanes)
+- **R1, Contre-argument** « chez Xero le clic vers le détail est réservé à une formule haute » : trop large. La page ne parle que des graphes d'indicateurs d'Analytics (Australie).
+- **R1, À éviter Zoho** « un fichier comptable coupé » : les plafonds (21, 22) sont ceux des rapports Zoho CRM, pas d'un export comptable Zoho Books.
+- **R1, À garder** « définition écrite de chaque chiffre » (50) : la page lue ne définit ni « trésorerie » ni « créances » à part. Écrire « de plusieurs chiffres ».
+- **Z1, S9 « page 2 » (N8)** : l'adresse `?page=2` m'a rendu la page 1 sur 22 (indicateur de pagination lu), deux fois avec les mêmes auteurs. La lane ne doit pas compter une page 2 lue, sauf preuve contraire. Les 17 auteurs sont ceux d'une seule page ; le constat « au moins 17 comptes » tient.
+

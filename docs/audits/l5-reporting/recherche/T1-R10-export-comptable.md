@@ -230,3 +230,25 @@ suivi.
   recherche, « quatorze » et « quinze », extrait seul). Action : cahier des charges Simpl-TVA de la DGI.
 - Facture électronique marocaine : état au 01/01/2027 et décret. Action : Bulletin officiel / DGI.
 - Aucune voix d'utilisateur marocain ni de comptable sur la difficulté de l'envoi mensuel ; aucune voix en arabe.
+
+## Corrections après contre-vérification
+
+Un agent neuf a rouvert les sources de ce fichier (`CV-R10.md`, 01/01/2027). Les points de données ci-dessus ne sont PAS réécrits : en cas de désaccord, c'est la correction ci-dessous qui fait foi (le fichier de contre-vérification peut couvrir deux lanes ; ne retenir que les lignes de celle-ci).
+
+
+- F1 : « Pts 11-16 viennent de 5 fils Sage (S14, S15, S16, S18, S19) ; au moins trois (S16, S18, S19) ne parlent d'aucun
+  comptable. Ils montrent la difficulté d'importer ou d'exporter dans Sage, pas celle d'envoyer au comptable. »
+  Le titre « côté comptable » est à retirer ; S17 est le fil qui cite le comptable.
+- Pt 5 : ajouter « selon Axios, le 20 du mois ne vaut que pour un dépôt non électronique ; en ligne : fin du mois
+  suivant (à confirmer par un professionnel) ».
+- Pt 7 : « Une pièce pour chaque écriture » vient du blog jobsquare, pas d'un éditeur.
+- R2 : « 2 cabinets marocains et 1 blog français disent recevoir les pièces ; Odoo permet de les exporter en ZIP ».
+- R3 : remplacer « compte autant que la facture » par « le mode et les références de paiement sont demandés (éditeurs ;
+  officiel seulement pour le remboursement) ».
+- F2 : « Trois éditeurs proposent un accès direct au comptable ; QuickBooks propose aussi le fichier. »
+- G-Sellsy : « par défaut, seules les écritures en attente d'export apparaissent » (sans « caché »).
+- M4 : donner une adresse (Axios, art. 95) ou retirer la ligne ; elle reste à confirmer par un professionnel.
+- Pts 11-12 : « répondant (statut non affiché, peut-être Sage) » au lieu de « utilisateur répondant ».
+- S29 / pt 28 : date de mise à jour 24/11/2026.
+- Toutes les règles marocaines hors art. 25 du décret, et la règle FEC française : à confirmer par un professionnel.
+
