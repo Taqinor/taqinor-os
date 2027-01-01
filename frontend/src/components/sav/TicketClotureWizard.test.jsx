@@ -60,7 +60,8 @@ const TICKET = {
   id: 9,
   reference: 'SAV-2026-0009',
   description: 'Onduleur en défaut.',
-  equipement_nom: 'Onduleur X',
+  equipement_produit: 'Onduleur X',
+  equipement_serie: 'SN-1',
 }
 const CASE_ENQUETE = "Préparer le lien d'enquête à envoyer au client"
 
@@ -298,7 +299,7 @@ describe('ClotureTicket (dialogue de la fiche)', () => {
     await screen.findByRole('button', { name: 'Remplacement pièce' })
     expect(screen.getByRole('dialog', { name: 'Résoudre SAV-2026-0009' })).toBeInTheDocument()
     expect(screen.getAllByRole('heading', { name: /SAV-2026-0009|Assistant/ })).toHaveLength(1)
-    expect(screen.getAllByText('Onduleur X')).toHaveLength(1)
+    expect(screen.getAllByText('Onduleur X — SN-1')).toHaveLength(1)
   })
 
   it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {

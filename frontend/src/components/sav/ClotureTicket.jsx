@@ -14,6 +14,9 @@ export default function ClotureTicket({
   const [lienEnquete, setLienEnquete] = useState('')
   const partiel = useRef(false)
 
+  // Les champs d'appareil servis par le serveur : produit et numéro de série.
+  const appareil = [ticket?.equipement_produit, ticket?.equipement_serie].filter(Boolean).join(' — ')
+
   const fermer = () => {
     onFermer()
     if (!partiel.current) return
@@ -47,7 +50,7 @@ export default function ClotureTicket({
         <DialogContent className="sm:max-w-lg [&>[aria-label=Fermer]]:flex [&>[aria-label=Fermer]]:size-11 [&>[aria-label=Fermer]]:items-center [&>[aria-label=Fermer]]:justify-center">
           <DialogHeader>
             <DialogTitle>{cible === 'resolu' ? 'Résoudre' : 'Clôturer'} {ticket?.reference}</DialogTitle>
-            {ticket?.equipement_nom && <p className="text-sm text-muted-foreground">{ticket.equipement_nom}</p>}
+            {appareil && <p className="text-sm text-muted-foreground">{appareil}</p>}
             <DialogDescription className="sr-only">
               Assistant de {cible === 'resolu' ? 'résolution' : 'clôture'}
             </DialogDescription>
