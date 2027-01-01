@@ -13,6 +13,11 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   you keep reusing every session you start now »). Les six « L5 research — <module> » démarrées le 01/01 ne peuvent pas
   ouvrir de pages (environnement par défaut) : elles sont gardées et RÉUTILISÉES pour les lots suivants, qui n'ont pas
   besoin du web (tâches au plan, tests serveur, corrections). Leur écrire, ne pas en ouvrir d'autres.
+- **01/01/2027, 15:12 UTC — qui cherche quoi.** Le réseau de l'environnement cloud par défaut a été ouvert vers 15:07.
+  Les sessions cloud Tâches et Rôles se disent débloquées et ont lancé leur tour 1 (branches `l5-pp/recherche-taches`,
+  `l5-pp/recherche-roles`) : le poste ne cherche PAS ces deux modules. Les sessions Documents et Notifications ont reçu
+  la demande de refaire leur contrôle et de partir s'il passe ; sinon le poste fait leur tour 1. Paramètres et Portail
+  client : tour 1 au poste (en cours) ; leurs tours 2 et 3 peuvent aller à leurs sessions cloud si elles ouvrent des pages.
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
