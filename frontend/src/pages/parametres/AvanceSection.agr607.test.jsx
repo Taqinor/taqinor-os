@@ -46,6 +46,13 @@ describe('ALEC49 — sections chantiers selon le droit', () => {
     expect(heure).toHaveAttribute('name', 'heure_depart_depot')
     expect(heure).toHaveValue('')
   })
+  it('Grand écran : la longue carte « Hypothèses ROI » a des titres de groupe', () => {
+    rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
+    for (const nom of ['Remise', 'Seuils de la loi 82-21',
+      'Recette et suivi des chantiers', 'Pompage']) {
+      expect(screen.getByRole('heading', { level: 4, name: nom })).toBeInTheDocument()
+    }
+  })
   it('Directeur (admin interne) : les deux sections', () => {
     rendreAvance({ role: 'admin', role_nom: 'Directeur', user: { portee: 'interne' }, permissions: [] })
     expect(screen.getByText('SECTION-EQUIPES')).toBeInTheDocument()

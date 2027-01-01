@@ -115,6 +115,7 @@ export default function LeadsSection({
             création manuelle) quand aucun responsable n'est choisi.
           </p>
           <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Attribution</h4>
           <Field label="Responsable par défaut des nouveaux leads" htmlFor="pe-resp-leads">
             <Select value={form.responsable_defaut_leads ? String(form.responsable_defaut_leads) : NONE}
                     onValueChange={setFk('responsable_defaut_leads')}>
@@ -176,6 +177,7 @@ export default function LeadsSection({
               </SelectContent>
             </Select>
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Parrainage</h4>
           <p className="mb-2 mt-3.5 text-[12.5px] text-muted-foreground">
             Programme de parrainage : récompense par défaut pré-remplie sur
             chaque nouveau parrainage (écran CRM → Parrainage).
@@ -191,6 +193,7 @@ export default function LeadsSection({
                    name="referral_reward" value={form.referral_reward}
                    onChange={set} />
           </ChampMontant>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Premier contact</h4>
           {/* WR12/FG28 — délai SLA de première prise de contact (heures). */}
           <p className="mb-1 mt-3.5 text-[12.5px] text-muted-foreground">
             Délai maximum avant la première prise de contact sur un nouveau
@@ -202,6 +205,7 @@ export default function LeadsSection({
                    name="lead_sla_hours" value={form.lead_sla_hours}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Heures de contact</h4>
           {/* MRY28/MRY8 — fenêtres d'appel : décident quand une touche du
               moteur de relances tombe (`crm.horaires.prochain_creneau_appel`)
               et servent de base au KPI « premier contact » en minutes
@@ -304,6 +308,7 @@ export default function LeadsSection({
                    value={form.premier_contact_objectif_min}
                    onChange={set} />
           </Field>
+          <h4 className="mb-2 mt-5 border-t border-border pt-3 text-xs font-semibold text-foreground">Répartition automatique</h4>
           {/* XSAL11 — round-robin équilibré, OFF par défaut (comportement
               actuel inchangé). ON : rotation entre commerciaux actifs en
               sautant qui dépasse le plafond de leads ouverts ci-dessous. */}

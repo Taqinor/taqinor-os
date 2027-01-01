@@ -262,3 +262,14 @@ describe('Modèles et équipes au téléphone', () => {
     }
   })
 })
+
+describe('Grand écran : la longue carte « Leads » a des titres de groupe', () => {
+  afterEach(() => cleanup())
+  it('nomme chaque groupe de champs', () => {
+    renderSection(CHAMPS_VIDES)
+    for (const nom of ['Attribution', 'Parrainage', 'Premier contact',
+      'Heures de contact', 'Répartition automatique']) {
+      expect(screen.getByRole('heading', { level: 4, name: nom })).toBeInTheDocument()
+    }
+  })
+})
