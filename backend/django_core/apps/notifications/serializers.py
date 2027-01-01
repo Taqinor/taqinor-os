@@ -45,6 +45,8 @@ class NotificationSerializer(serializers.ModelSerializer):
     link = serializers.SerializerMethodField()
     # ENF8 — ``reason`` vaut '' quand non classée : pas une valeur d'énum.
     reason = serializers.CharField(read_only=True)
+    # NT-11 — la personne qui a fait le geste, pour son avatar.
+    auteur_nom = serializers.SerializerMethodField()
 
     class Meta:
         model = Notification
@@ -53,12 +55,18 @@ class NotificationSerializer(serializers.ModelSerializer):
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read', 'read_at', 'created_at',
             'severity', 'category', 'is_action', 'reason', 'reason_label',
+            'objet', 'phrase', 'auteur_nom',
         ]
         read_only_fields = [
             'id', 'event_type', 'event_label', 'title', 'body', 'link',
             'read_at', 'created_at', 'severity', 'category', 'is_action',
-            'reason', 'reason_label',
+            'reason', 'reason_label', 'objet', 'phrase', 'auteur_nom',
         ]
+
+    @extend_schema_field(OpenApiTypes.STR)
+    def get_auteur_nom(self, obj):
+        return obj.auteur.get_full_name() or obj.auteur.username \
+            if obj.auteur_id else ''
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_link(self, obj):

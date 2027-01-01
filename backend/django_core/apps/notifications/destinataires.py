@@ -30,11 +30,22 @@ POUR_L_AUTEUR_AUSSI = frozenset({
 })
 
 
-def _pk_auteur(auteur):
+def pk_auteur(auteur):
     if auteur is AUTEUR_COURANT:
         from core.audit_registry import current_user
         auteur = current_user()
     return getattr(auteur, 'pk', auteur)
+
+
+def auteur_a_ecrire(auteur):
+    """NT-11 — la clé de l'auteur à garder sur la ligne. Une clé rejouée plus
+    tard (outbox) peut viser un compte supprimé depuis : alors, pas d'auteur."""
+    pk = pk_auteur(auteur)
+    if pk is None or pk != auteur:
+        return pk
+    from django.contrib.auth import get_user_model
+    return get_user_model().objects.filter(pk=pk).values_list(
+        'pk', flat=True).first()
 
 
 def est_son_propre_geste(user, event_type, auteur=AUTEUR_COURANT):
@@ -42,7 +53,7 @@ def est_son_propre_geste(user, event_type, auteur=AUTEUR_COURANT):
     compte, sa clé, ``None`` (aucun auteur) ou ``AUTEUR_COURANT``."""
     if event_type in POUR_L_AUTEUR_AUSSI:
         return False
-    return user.pk == _pk_auteur(auteur)
+    return user.pk == pk_auteur(auteur)
 
 
 #: NT-06 — travail À PRENDRE : quelqu'un doit agir et personne n'est désigné.

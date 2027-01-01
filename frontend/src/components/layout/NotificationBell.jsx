@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
   Bell, Clock, ShieldCheck, Banknote, X, BellRing, Check, Settings,
-  CalendarClock, RefreshCw, Inbox, EyeOff,
+  CalendarClock, RefreshCw, Inbox,
 } from 'lucide-react'
 // ODY27/ODY7 — visibilité « app installée ∩ rôle » (source unique ODY1) et
 // bascule de coquille sur les liens inter-apps.
@@ -35,6 +35,7 @@ import AttentionPeek from '../../features/queue/AttentionPeek'
 // NTADM19 — onglet « Annonces » (nouveautés produit de l'éditeur, NTADM18).
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
+import LigneNotification from './LigneNotification'
 
 // Bip court (Web Audio) joué à l'arrivée d'une nouvelle notification quand
 // l'app est ouverte. Best-effort : échoue silencieusement si l'autoplay audio
@@ -632,81 +633,13 @@ export default function NotificationBell() {
                     {otherFeed.map((n) => (
                     <AttentionPeek key={`peek-${n.id}`} item={n}
                                    onOpen={(it) => it.link && goto(it.link)}>
-                      <button type="button"
-                              className={`nb-item${n.read ? '' : ' nb-item-unread'}`}
-                              style={n.severity === 'critique'
-                                ? { borderLeft: '3px solid var(--destructive, #dc2626)' }
-                                : undefined}
-                              onClick={() => {
-                                if (!n.read) markOne(n.id)
-                                if (n.link) goto(n.link)
-                              }}>
-                        <span>
-                          {!n.read && <span className="nb-dot" aria-hidden="true" />}
-                          {n.title}
-                          {n.count > 1 && (
-                            <span style={{
-                              marginLeft: 4, color: 'var(--muted-foreground, #888)',
-                            }}>
-                              ×{n.count}
-                            </span>
-                          )}
-                          {/* VX212(a) — « pourquoi je reçois ça » : raison
-                              courte + « Régler » → la ligne de préférence de
-                              CET événement (jamais besoin de fouiller la
-                              grille des 42 événements). */}
-                          {n.reason_label && (
-                            <span style={{
-                              display: 'block', fontSize: '0.75em',
-                              color: 'var(--muted-foreground, #888)',
-                            }}>
-                              {n.reason_label}
-                              {' · '}
-                              <span role="button" tabIndex={0}
-                                    style={{ textDecoration: 'underline', cursor: 'pointer' }}
-                                    onClick={(e) => {
-                                      e.stopPropagation()
-                                      goto(`/parametres/notifications#${n.event_type}`)
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' || e.key === ' ') {
-                                        e.stopPropagation()
-                                        goto(`/parametres/notifications#${n.event_type}`)
-                                      }
-                                    }}>
-                                Régler
-                              </span>
-                            </span>
-                          )}
-                        </span>
-                        {!n.read ? (
-                          <span className="nb-item-mark"
-                                role="button" tabIndex={0}
-                                aria-label="Marquer comme lu"
-                                onClick={(e) => { e.stopPropagation(); markOne(n.id) }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.stopPropagation(); markOne(n.id)
-                                  }
-                                }}>
-                            <Check size={13} aria-hidden="true" />
-                          </span>
-                        ) : (
-                          // VX208(c) — bouton « Marquer non-lu » : `mark_unread`
-                          // avait zéro consommateur avant ce fix.
-                          <span className="nb-item-mark"
-                                role="button" tabIndex={0}
-                                aria-label="Marquer non-lu"
-                                onClick={(e) => { e.stopPropagation(); markOneUnread(n.id) }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === ' ') {
-                                    e.stopPropagation(); markOneUnread(n.id)
-                                  }
-                                }}>
-                            <EyeOff size={13} aria-hidden="true" />
-                          </span>
-                        )}
-                      </button>
+                      <LigneNotification
+                        n={n}
+                        onOuvrir={(it) => { if (!it.read) markOne(it.id); if (it.link) goto(it.link) }}
+                        onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
+                        onLu={(it) => markOne(it.id)}
+                        onNonLu={(it) => markOneUnread(it.id)}
+                      />
                       {/* VX217(b) — actions de GROUPE : « Tout marquer lu »
                           sur un item plié (VX208 dédoublonnage par `link`) —
                           boucle sur les mutations UNITAIRES existantes,

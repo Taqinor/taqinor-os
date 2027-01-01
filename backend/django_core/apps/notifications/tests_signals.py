@@ -511,6 +511,49 @@ class DestinatairesLiesTests(SocleRoles):
             self.company, EventType.STOCK_LOW)), [self.directeur])
         self.assertEqual(_recipients(self.company), [self.directeur])
 
+    def test_la_ligne_dit_le_dossier_qui_a_fait_quoi_et_la_valeur(self):
+        # NT-11 — les six plus gros types, dont un nom en arabe.
+        from apps.crm.models import VisiteExterne
+        from apps.crm.services import notify_devis_opened, notify_new_lead
+        from apps.crm.visites import detecter_concurrent
+        from apps.notifications.digests import daily_digest
+        from apps.notifications.gabarit import sous_le_seuil
+        from core import audit_registry
+        from unittest import mock
+
+        with mock.patch.object(
+                audit_registry, '_CURRENT_USER', lambda: self.responsable):
+            lead = self.lead(prenom='كريم', ville='Fès', canal=Lead.Canal.TELEPHONE)
+        autre = self.lead(ville='Salé')
+        notify_new_lead(lead)
+        notify_devis_opened('DEV-1', lead)
+        for fiche in (lead, autre):
+            VisiteExterne.objects.create(
+                company=self.company, lead=fiche, appareil_id='appareil-9',
+                point=VisiteExterne.Point.PROPOSITION)
+        detecter_concurrent(self.company, appareil_id='appareil-9')
+        with mock.patch('apps.notifications.digests.is_jour_ouvre',
+                        return_value=True):
+            daily_digest()
+
+        def ligne(event_type):
+            n = Notification.objects.filter(event_type=event_type).earliest('pk')
+            return n.objet, n.phrase, n.auteur
+        self.assertEqual(ligne(EventType.LEAD_ASSIGNED), (
+            'كريم Lead lié, Fès', 'nt-resp vous confie ce prospect.',
+            self.responsable))
+        self.assertEqual(ligne(EventType.LEAD_NEW)[:2], (
+            'كريم Lead lié, Fès', 'Nouvelle demande, canal : Téléphone.'))
+        self.assertEqual(ligne(EventType.DEVIS_OPENED)[1],
+                         "Le client vient d'ouvrir le devis DEV-1.")
+        self.assertIn('de 2 prospects en 30 jours',
+                      ligne(EventType.VISITEUR_CONCURRENT_SUSPECTE)[1])
+        self.assertTrue(ligne(EventType.DIGEST)[1])
+        self.assertEqual(
+            sous_le_seuil([{'nom': 'Câble 6 mm²', 'disponible': 3,
+                            'seuil_alerte': 10}]),
+            ('Câble 6 mm²', 'Stock : 3, seuil : 10.'))
+
     def test_le_stock_bas_previent_qui_tient_le_magasin(self):
         from apps.notifications.destinataires import ROLE_MAGASINIER
         from apps.notifications.services import resolve_recipients

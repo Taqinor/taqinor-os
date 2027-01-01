@@ -93,6 +93,7 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
             recipients = _avec_responsable_pro(recipients, lead)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Nouveau prospect'
         wa_url = _build_lead_wa_reply_url(lead)
@@ -132,12 +133,23 @@ def notify_new_lead(lead, *, sous_seuil=False) -> None:
             body='\n'.join(body_parts),
             link=f'/crm/leads?lead={lead.pk}',
             company=lead.company,
+            objet=objet_de(lead, 'Nouveau prospect'),
+            phrase=_phrase_arrivee(lead, sous_seuil),
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         import logging
         logging.getLogger(__name__).warning(
             'QJ2: notify_new_lead échoué pour lead #%s : %s',
             getattr(lead, 'pk', '?'), exc)
+
+
+def _phrase_arrivee(lead, sous_seuil):
+    """« Nouvelle demande résidentielle, arrivée par Site web. »"""
+    precisions = [
+        lead.get_type_installation_display() if lead.type_installation else '',
+        f'canal : {lead.get_canal_display()}' if lead.canal else '',
+        'facture sous 1 000 DH' if sous_seuil else '']
+    return ', '.join(['Nouvelle demande'] + [p for p in precisions if p]) + '.'
 
 
 def _avec_responsable_pro(recipients, lead):
@@ -231,6 +243,7 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
             personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Votre client'
         wa_url = _build_lead_wa_reply_url(lead)
@@ -262,6 +275,8 @@ def notify_devis_opened(devis_reference: str, lead, *, ip='',
             body='\n'.join(body_parts),
             link=f'/crm/visiteurs?lead={lead.pk}',
             company=lead.company,
+            objet=objet_de(lead, 'Votre client'),
+            phrase=f"Le client {verbe} le devis {devis_reference}.",
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         import logging

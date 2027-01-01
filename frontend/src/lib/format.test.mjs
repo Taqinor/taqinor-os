@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   toNumber, lireSaisieDecimale, formatMAD, formatNumber, formatPercent,
   formatDate, formatDateTime, formatPhoneMA, canonicalPhoneMA, normalizeMaPhone,
-  timeAgo, formatPersonName, nbsp, formatMontant, formatEcartPct, ecartEstNul,
+  timeAgo, quandCourt, formatPersonName, nbsp, formatMontant, formatEcartPct, ecartEstNul,
 } from './format.js'
 
 // Intl fr-FR utilise des espaces insécables variables (U+00A0 / U+202F) comme
@@ -300,4 +300,16 @@ test("ecartEstNul: vrai seulement si l'écart affiché serait 0,0", () => {
   assert.equal(ecartEstNul(0), true)
   assert.equal(ecartEstNul(-0.06), false)
   assert.equal(ecartEstNul(null), false)
+})
+
+test('quandCourt : relative sous une heure, absolue ensuite', () => {
+  const maintenant = new Date(2027, 0, 11, 18, 30)
+  const a = (...d) => norm(quandCourt(new Date(2027, 0, ...d), maintenant))
+  assert.equal(a(11, 18, 30), "à l'instant")
+  assert.equal(a(11, 18, 2), 'il y a 28 min')
+  assert.equal(a(11, 8, 5), '8 h 05')
+  assert.equal(a(10, 23, 59), 'hier 23 h 59')
+  assert.equal(a(9, 16, 20), 'sam. 16 h 20')
+  assert.equal(a(1, 9, 0), '1 janv.')
+  assert.equal(quandCourt(null), '')
 })

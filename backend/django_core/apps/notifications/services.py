@@ -24,7 +24,10 @@ from .models import (
     NotificationPreference,
     NotificationRoutingRule,
 )
-from .destinataires import AUTEUR_COURANT, destinataires_par_defaut, est_son_propre_geste
+from .destinataires import (
+    AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
+)
+from .gabarit import champs_de_ligne
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -506,17 +509,17 @@ def resolve_recipients(company, event_type):
 
 
 def notify_many(recipients, event_type, title, body='', link=None, company=None,
-                reason=''):
+                reason='', **ligne):
     """Émet une notification vers une liste de destinataires.
 
     Appelle `notify()` pour chaque utilisateur. Best-effort par destinataire :
     une erreur sur l'un n'interrompt pas les suivants. `reason` (VX212(a)) —
-    transmise telle quelle à chaque `notify()`."""
+    transmise telle quelle à chaque `notify()`, comme `objet`/`phrase`."""
     created = []
     for user in recipients:
         try:
             n = notify(user, event_type, title, body=body, link=link,
-                       company=company, reason=reason)
+                       company=company, reason=reason, **ligne)
             if n is not None:
                 created.append(n)
         except Exception as exc:  # pragma: no cover - défensif
@@ -624,7 +627,8 @@ def destinataire_actif(user, *, lead=None):
 
 def notify(user, event_type, title, body='', link=None, company=None,
            skip_email=False, reason='', respect_quiet_hours=True,
-           approval_action=None, badge=None, auteur=AUTEUR_COURANT):
+           approval_action=None, badge=None, auteur=AUTEUR_COURANT,
+           objet='', phrase=''):
     """Émet une notification pour `user` en respectant ses préférences.
 
     - Crée la ligne in-app si le canal in-app est activé (défaut : oui).
@@ -665,6 +669,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
 
     `auteur` (NT-04) : celui qui a fait le geste ; par défaut, le compte de la
     requête en cours. Il n'est pas prévenu de ce qu'il vient de faire.
+    `objet`/`phrase` (NT-11) : la ligne de la cloche, voir `gabarit.py`.
     """
     if user is None or not getattr(user, 'pk', None):
         return None
@@ -698,6 +703,11 @@ def notify(user, event_type, title, body='', link=None, company=None,
     au_resume = va_au_resume(user, event_type, company, reason)
     programmee_pour = timezone.now() if au_resume else _report_hors_fenetre(
         event_type, company, respect_quiet_hours)
+    ligne_cloche = dict(
+        company=company, recipient=user, event_type=event_type,
+        title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
+        link=str(link or '')[:512], reason=reason,
+        **champs_de_ligne(objet, phrase, auteur_a_ecrire(auteur)))
 
     if programmee_pour is not None:
         # N1 — hors fenêtre : la ligne est créée MAINTENANT (rien ne se perd)
@@ -713,11 +723,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
             # jamais la transaction de l'émetteur (encaissement, signature…).
             with transaction.atomic():
                 ligne = Notification.objects.create(
-                    company=company, recipient=user, event_type=event_type,
-                    title=str(title)[:255],
-                    body=str(body or '')[:MAX_BODY_LEN],
-                    link=str(link or '')[:512], reason=reason,
-                    programmee_pour=programmee_pour,
+                    **ligne_cloche, programmee_pour=programmee_pour,
                     sans_email=bool(skip_email), au_resume=au_resume)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification différée échouée : %s', exc)
@@ -729,11 +735,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
         try:
             # APAR48 — création in-app sous point de sauvegarde (cf. plus haut).
             with transaction.atomic():
-                created = Notification.objects.create(
-                    company=company, recipient=user, event_type=event_type,
-                    title=str(title)[:255],
-                    body=str(body or '')[:MAX_BODY_LEN],
-                    link=str(link or '')[:512], reason=reason)
+                created = Notification.objects.create(**ligne_cloche)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Création notification in-app échouée : %s', exc)
             created = None

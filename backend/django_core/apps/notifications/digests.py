@@ -158,22 +158,25 @@ def _resume_personnel(user, company, summary, periode, quotidien):
     attente = en_attente(user, company)
     pks = list(attente.values_list('pk', flat=True)) if quotidien else []
     if not lignes and not pks:
-        return '', []
+        return '', '', []
     corps = format_body(lignes, periode)
     if pks:
         corps += '\n\nDepuis le dernier récapitulatif :\n' + '\n'.join(
             lignes_du_resume(attente.filter(pk__in=pks)))
-    return corps, pks
+    phrase = ', '.join(f'{label.lower()} : {compte}'
+                       for label, compte in lignes if compte)
+    return corps, phrase[:1].upper() + phrase[1:] or 'Rien en attente.', pks
 
 
 def _envoyer(user, company, title, summary, periode, quotidien):
     """Émet le récapitulatif de ``user`` ; rend 1 s'il est parti. Celui du
     Directeur part à l'heure dite, sans attendre l'ouverture des bureaux."""
     from .resume_directeur import a_un_resume, ranger
-    body, pks = _resume_personnel(user, company, summary, periode, quotidien)
+    body, phrase, pks = _resume_personnel(user, company, summary, periode, quotidien)
     if not body or notify(
             user, EventType.DIGEST, title, body=body, link='/',
             company=company,
+            objet=f'{title} du {localdate():%d/%m}', phrase=phrase,
             respect_quiet_hours=not a_un_resume(user)) is None:
         return 0
     ranger(company, pks)

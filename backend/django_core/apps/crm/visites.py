@@ -814,6 +814,7 @@ def alerter_appareil_partage(lead) -> None:
         if not autres:
             return
 
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
 
         from .leads_socle import personnes_liees_au_lead
@@ -850,6 +851,9 @@ def alerter_appareil_partage(lead) -> None:
             body='\n'.join(corps),
             link=f'/crm/leads?lead={lead.pk}',
             company=company,
+            objet=objet_de(lead, 'Nouveau prospect'),
+            phrase='Cette demande vient d’un appareil déjà utilisé pour '
+                   f'{total_autres} autre(s) fiche(s).',
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         logger.warning(
@@ -983,6 +987,13 @@ def detecter_concurrent(company, *, appareil_id='', ip='') -> None:
             body='\n'.join([constat, nuance]),
             link=lien,
             company=company,
+            objet=', '.join((nom or '').strip() or 'sans nom'
+                            for _, nom in noms[:2])
+            + (f' et {len(leads) - 2} autres' if len(leads) > 2 else ''),
+            phrase=('Le même appareil' if signal == 'appareil'
+                    else 'La même adresse IP')
+            + f' a ouvert les documents de {len(leads)} prospects en '
+              f'{FENETRE_CORRELATION_JOURS} jours.',
         )
     except Exception as exc:  # noqa: BLE001 — best-effort (D-ENF22-BLE001)
         logger.warning('T-TRACE: detecter_concurrent échoué : %s', exc)

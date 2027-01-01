@@ -112,6 +112,7 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
             personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         corps_notif = [corps]
         # ACVI44/AMSG8 — le constructeur refuse un lead qu'on ne contacte plus.
@@ -127,6 +128,7 @@ def notifier_signal_lecture(devis_reference: str, lead, *, friction_section='',
             body='\n'.join(corps_notif),
             link=f'/crm/visiteurs?lead={lead.pk}',
             company=company,
+            objet=objet_de(lead, 'Votre client'), phrase=corps,
         )
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(
@@ -189,6 +191,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
             personnes_liees_au_lead(lead), company)
         if not recipients:
             return
+        from apps.notifications.gabarit import objet_de
         from apps.notifications.services import notify_many
         nom = (getattr(lead, 'nom', '') or '').strip() or 'Le client'
         corps = [f'{nom} {quoi}.']
@@ -207,6 +210,7 @@ def notifier_signal_client(lead, signal, *, detail='') -> None:
             body='\n'.join(corps),
             link=f'/crm/leads/{lead.pk}',
             company=company,
+            objet=objet_de(lead, 'Le client'), phrase=f'Le client {quoi}.',
         )
     except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
         logger.warning(

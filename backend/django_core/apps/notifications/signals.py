@@ -36,9 +36,11 @@ import logging
 
 from django.db.models.signals import post_save, pre_save
 
+from core.audit_registry import current_user
 from core.events import abonne_best_effort
 from core.numbering import est_reference_exemple
 
+from .gabarit import confie, objet_de
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
 
@@ -87,6 +89,7 @@ def lead_post_save(sender, instance, created, **kwargs):
             # dans sweeps.py, à préserver).
             link=f'/crm/leads?lead={instance.pk}',
             reason='assigne_a_vous',  # VX212(a)
+            objet=objet_de(instance), phrase=confie('ce prospect', current_user()),
         )
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception('notify LEAD_ASSIGNED failed (lead %s)', instance.pk)
@@ -121,7 +124,6 @@ def devis_post_save(sender, instance, created, **kwargs):
     # coupé, panne), REJOUÉ par le worker au redémarrage — jamais perdu.
     # NT-05 — l'auteur voyage avec l'effet : rejoué plus tard, hors de toute
     # requête, l'envoi sait encore qui ne pas prévenir.
-    from core.audit_registry import current_user
     _confier_a_l_outbox(EFFET_DEVIS_ACCEPTE, instance,
                         auteur_id=getattr(current_user(), 'pk', None))
 
@@ -180,6 +182,8 @@ def livrer_devis_accepte(outbox_event):
             link=f'/ventes/devis?devis={devis.pk}',
             company=devis.company,
             auteur=(outbox_event.payload or {}).get('auteur_id'),
+            objet=objet_de(devis.lead or devis.client),
+            phrase=f'Le devis {devis.reference} est accepté.',
         )
 
 

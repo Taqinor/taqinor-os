@@ -1,0 +1,46 @@
+/* NT-11 — les lignes de la cloche (LigneNotification.jsx). Importé après
+   deploy/16-p67-composants.css : le panneau y prend les jetons du thème. */
+.nb-panel { background: var(--card); color: var(--card-foreground); border-color: var(--border); }
+.nb-header { color: inherit; }
+@media (min-width: 769px) {
+  .nb-panel { width: min(480px, calc(100vw - 16px)); padding: 0 0 6px; border-radius: 16px; }
+}
+.nb-ligne { padding: 10px 14px 4px; border-top: 1px solid var(--border); }
+.nb-ligne-critique { box-shadow: inset 3px 0 0 var(--destructive); }
+.nb-ligne-ouvrir {
+  display: flex; gap: 12px; width: 100%; padding: 2px 0; text-align: left;
+  background: none; border: none; color: inherit; cursor: pointer;
+}
+.nb-ligne-avatar {
+  position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--muted); color: var(--foreground); font-size: 0.8rem; font-weight: 700;
+}
+.nb-ligne-type {
+  position: absolute; right: -4px; bottom: -2px; width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--card); color: var(--muted-foreground); box-shadow: 0 0 0 1px var(--border);
+}
+.nb-ligne-texte { flex: 1; min-width: 0; display: block; }
+.nb-ligne-tete { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.nb-ligne-objet { font-size: 0.875rem; line-height: 1.35; overflow-wrap: anywhere; }
+.nb-ligne-non-lue .nb-ligne-objet { font-weight: 700; }
+.nb-ligne-compte, .nb-ligne-heure { color: var(--muted-foreground); font-weight: 400; }
+.nb-ligne-heure { font-size: 0.8rem; white-space: nowrap; }
+.nb-ligne-phrase {
+  display: block; margin-top: 2px; font-size: 0.875rem; line-height: 1.4;
+  color: var(--muted-foreground); overflow-wrap: anywhere;
+}
+.nb-ligne-pied {
+  display: flex; align-items: center; gap: 4px; padding-left: 52px;
+  font-size: 0.8rem; color: var(--muted-foreground);
+}
+.nb-ligne-geste {
+  display: inline-flex; align-items: center; justify-content: center; padding: 0 6px;
+  background: none; border: none; cursor: pointer; border-radius: 8px;
+  color: var(--info); font-size: 0.8rem; font-weight: 600;
+}
+@media (hover: hover) {
+  .nb-ligne-ouvrir:hover .nb-ligne-objet { text-decoration: underline; }
+  .nb-ligne-geste:hover { background: var(--muted); }
+}

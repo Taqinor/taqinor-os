@@ -16,6 +16,9 @@ import re
 
 from django.db.models.signals import post_save, pre_save
 
+from core.audit_registry import current_user
+
+from .gabarit import confie, objet_de, prenom_de
 from .models import NotificationReason
 from .services import notify
 from .types_evenements import EventType
@@ -59,6 +62,8 @@ def ticket_confie(sender, instance, created, **kwargs):
                   + ' vous est confié (priorité : '
                   + f'{instance.get_priorite_display()}).'),
             link=f'/sav?id={instance.pk}', company=instance.company,
+            objet=objet_de(instance.client, f'Ticket {instance.reference}'),
+            phrase=confie(f'le ticket {instance.reference}', current_user()),
             reason=NotificationReason.ASSIGNE)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)
         logger.exception('NT-01 : ticket confié non notifié (ticket %s)',
@@ -104,12 +109,15 @@ def note_lead_citations(sender, instance, created, **kwargs):
             if cite.pk == auteur.pk or not _peut_ouvrir_lead(
                     cite, instance.lead_id, instance.company):
                 continue
+            # Masqué pour le DESTINATAIRE avant la coupe (montants).
+            texte = extrait(sans_montant(instance.body, user=cite), 200)
             notify(
                 cite, EventType.CHAT_MENTION,
                 f'{auteur.get_full_name() or auteur.username} vous a cité '
                 f'— {instance.lead.nom or "lead"}',
-                # Masqué pour le DESTINATAIRE avant la coupe (montants).
-                body=extrait(sans_montant(instance.body, user=cite), 200),
+                body=texte, auteur=auteur,
+                objet=objet_de(instance.lead, 'Lead'),
+                phrase=f'{prenom_de(auteur)} vous cite : « {texte} »',
                 link=f'/crm/leads?lead={instance.lead_id}',
                 company=instance.company)
     except Exception:  # noqa: BLE001 — jamais bloquant (D-ENF22-BLE001)

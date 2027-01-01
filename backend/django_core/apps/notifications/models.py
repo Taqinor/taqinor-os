@@ -100,6 +100,13 @@ class Notification(models.Model):
     # D-PP-7 — ligne du résumé quotidien du Directeur : masquée par
     # ``programmee_pour`` jusqu'au résumé, que le balayage ne livre pas.
     au_resume = models.BooleanField(default=False)
+    # NT-11 — la ligne de la cloche : le dossier, qui a fait quoi, et l'auteur
+    # du geste (``gabarit.py``). Vides = la cloche montre le titre.
+    objet = models.CharField(max_length=200, blank=True, default='')
+    phrase = models.CharField(max_length=255, blank=True, default='')
+    auteur = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,  # on_delete: trace (auteur du geste)
+        null=True, blank=True, related_name='+')
 
     class Meta:
         verbose_name = 'Notification'

@@ -151,6 +151,26 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
   })
 
+  it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 1 } })
+    notificationsApi.list.mockResolvedValueOnce({ data: { results: [{
+      id: 1, title: 'Nouveau lead assigné', read: false, link: '/crm/leads?lead=4',
+      objet: 'كريم بناني, Fès', phrase: 'Yassine vous confie ce prospect.',
+      auteur_nom: 'Yassine Alami', category: 'ventes',
+      created_at: new Date(Date.now() - 28 * 60000).toISOString(),
+    }] } })
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByText('كريم بناني, Fès')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('Yassine vous confie ce prospect.')).toBeInTheDocument()
+    expect(screen.getByText('YA')).toBeInTheDocument()
+    expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
+    expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
+  })
+
   it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
     notificationsApi.list.mockRejectedValueOnce(new Error('boom'))

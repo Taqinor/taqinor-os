@@ -155,7 +155,7 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     """Mes notifications in-app : liste (filtre `unread`), détail, comptage,
     marquage lu / tout lu. Aucune création via l'API (les notifications naissent
     du moteur côté serveur). Lecture/gestion : tout rôle, ses notifications."""
-    queryset = Notification.objects.all()
+    queryset = Notification.objects.select_related('auteur')
     serializer_class = NotificationSerializer
     permission_classes = [IsAnyRole]
     parser_classes = [JSONParser]  # ENF8 (D2) — aucun upload

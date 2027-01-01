@@ -64,6 +64,7 @@ def recompute_reordering_task():
     notifié aujourd'hui)."""
     from authentication.selectors import active_companies
     from apps.stock.services import produits_a_reapprovisionner
+    from apps.notifications.gabarit import sous_le_seuil
     from apps.notifications.services import notify_many
     from apps.notifications.types_evenements import EventType
 
@@ -85,6 +86,7 @@ def recompute_reordering_task():
             result[company.id] = 0
             continue
         recipients = _recipients_reappro(company, EventType.STOCK_LOW)
+        objet, phrase = sous_le_seuil(besoins)
         noms = ', '.join(b['nom'] for b in besoins[:10])
         suffixe = '…' if len(besoins) > 10 else ''
         try:
@@ -92,7 +94,7 @@ def recompute_reordering_task():
                 recipients, EventType.STOCK_LOW,
                 title=f'{len(besoins)} référence(s) à réapprovisionner',
                 body=f'Sous le seuil effectif : {noms}{suffixe}.',
-                link=link, company=company)
+                link=link, company=company, objet=objet, phrase=phrase)
             result[company.id] = len(besoins)
         except Exception:  # noqa: BLE001 — best-effort, jamais bloquant (D-ENF22-BLE001)
             logger.warning(
