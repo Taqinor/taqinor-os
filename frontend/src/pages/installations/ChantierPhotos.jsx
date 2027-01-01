@@ -405,7 +405,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                     // D-CHL5-96 — portée par un document signé : éteinte pour l'équipe, avec la raison ;
                     // le Directeur garde le geste (fenêtre commune « Passer outre »).
                     const figee = !directeur && a.origin !== 'intervention' ? a.photo_figee : null
-                    const retirable = a.origin !== 'intervention' && isAdmin
+                    const retirable = a.origin !== 'intervention' && (isAdmin || a.peut_retirer)
                     return (
                     <div key={a.id} className="flex w-28 flex-col items-center gap-1 text-center">
                       <div className="relative">

@@ -1,6 +1,6 @@
 /* Pièces jointes (style Odoo) pour n'importe quel enregistrement.
    Réutilisable : model ('crm.lead'…) + id. Ajout = Commerciale ; suppression
-   = admin (le backend l'impose ; on masque le bouton pour les autres).
+   = admin, ou qui a ajouté la pièce (`peut_retirer`, servi par le serveur).
 
    G26 — reconstruit sur le primitif FileUpload (dropzone + validation). Les
    appels réseau sont STRICTEMENT préservés : recordsApi.getAttachments /
@@ -202,7 +202,7 @@ export default function AttachmentsPanel({ model, id, onChange }) {
               {a.uploaded_by_nom ? ` · ${a.uploaded_by_nom}` : ''}
               {a.created_at ? ` · ${formatDate(a.created_at)}` : ''}
             </span>
-            {isAdmin && (
+            {(isAdmin || a.peut_retirer) && (
               <button
                 type="button"
                 title="Supprimer"

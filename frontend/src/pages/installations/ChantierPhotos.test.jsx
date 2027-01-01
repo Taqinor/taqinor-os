@@ -225,7 +225,7 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
-  it('DT-28 — date et auteur sous la photo', async () => {
+  it('DT-28, DT-29 — date et auteur sous la photo ; le technicien ne retire que la sienne', async () => {
     recordsApiMock.getAttachments.mockResolvedValueOnce({ data: [
       { id: 1, filename: 'mienne.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1', uploaded_by_nom: 'hamza', created_at: '2026-12-30T10:00:00Z', peut_retirer: true },
       { id: 2, filename: 'autre.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/2', uploaded_by_nom: 'salma', created_at: '2026-12-31T10:00:00Z', peut_retirer: false },
@@ -233,6 +233,9 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     renderPage('normal')
     expect(await screen.findByText('30/12/2026 · hamza')).toBeInTheDocument()
     expect(screen.getByText('31/12/2026 · salma')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Retirer' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Retirer' }))
+    await waitFor(() => expect(recordsApiMock.deleteAttachment).toHaveBeenCalledWith(1))
   })
 
   it('DT-28 — une phase documentée par une intervention n’est plus « À compléter », et le compteur le dit aussi', async () => {

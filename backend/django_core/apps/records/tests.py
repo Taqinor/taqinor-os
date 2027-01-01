@@ -259,9 +259,11 @@ class TestAttachments(TestCase):
         cnt = self.api.get(
             f'/api/django/records/attachments-count/?model=crm.lead&id={self.lead.id}')
         self.assertEqual(cnt.data['count'], 1)
-        # Commerciale ne peut PAS supprimer (admin only).
+        # Un collègue ne peut PAS supprimer la pièce d'un autre (DT-29).
         with mock.patch('apps.records.views.delete_attachment'):
-            d1 = self.api.delete(f'/api/django/records/attachments/{att_id}/')
+            collegue = User.objects.create_user(
+                username='att_autre', password='x', role_legacy='responsable', company=self.company)
+            d1 = auth(collegue).delete(f'/api/django/records/attachments/{att_id}/')
             self.assertEqual(d1.status_code, 403)
             d2 = auth(self.admin).delete(
                 f'/api/django/records/attachments/{att_id}/')
