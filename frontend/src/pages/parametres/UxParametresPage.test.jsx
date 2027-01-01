@@ -123,3 +123,19 @@ describe('UxParametresPage — AERR56', () => {
     expect(await screen.findByDisplayValue('400')).toBeInTheDocument()
   })
 })
+
+describe('TP-39 UX : le résultat reste près du bouton', () => {
+  it('succès puis réseau coupé', async () => {
+    const user = userEvent.setup()
+    render(<UxParametresPage />)
+    await screen.findByDisplayValue('400')
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+    await new Promise(r => setTimeout(r, 450)) // le bouton maison ignore un 2e clic
+    api.patch.mockRejectedValue(new Error('Network Error'))
+    await user.click(screen.getByRole('button', { name: /Enregistrer/ }))
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(screen.getByDisplayValue('400')).toBeInTheDocument()
+  })
+})

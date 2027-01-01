@@ -59,6 +59,7 @@ class ApercuParJetonTests(TestCase):
         self.assertEqual(resp['Content-Type'], 'application/pdf')
         self.assertIn('noindex', resp['X-Robots-Tag'])
         self.assertEqual(self._octets(resp), CONTENU_A)
+        self.assertEqual(resp['X-Frame-Options'], 'SAMEORIGIN')  # DT-15
         # La consultation est tracée.
         self.assertTrue(JournalAcces.objects.filter(
             document=self.doc_a, type_acces=ACCES_PUBLIC,

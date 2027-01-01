@@ -404,6 +404,23 @@ class TestRelanceEtapeAPI(TestCase):
         self.assertEqual(resp.data['statut'], 'fait')
         self.assertEqual(resp.data['note'], 'Rappelé, intéressé')
 
+    def test_issue_inconnue_et_rappel_illisible_sous_leur_champ(self):
+        """L5S-219 — ``erreurs.<champ>``, jamais une clé nue : l'écran désigne
+        le champ fautif."""
+        for champ, corps in (
+                ('outcome', {'outcome': 'nimporte'}),
+                ('rappel_le', {'outcome': 'rappel', 'rappel_le': 'jeudi'})):
+            with self.subTest(champ=champ):
+                resp = self.api_resp.post(
+                    f'/api/django/crm/relance-etapes/{self.etapes[0].id}/fait/',
+                    corps, format='json')
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertEqual(list(resp.data), ['erreurs'])
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+                self.etapes[0].refresh_from_db()
+                self.assertEqual(
+                    self.etapes[0].statut, RelanceEtape.Statut.A_FAIRE)
+
     def test_un_appel_fait_SANS_issue_est_refuse_en_nommant_le_champ(self):
         """CKP2 — l'issue programme le geste suivant : la clore sans elle
         laissait le dossier sans suite. L'erreur NOMME le champ (règle

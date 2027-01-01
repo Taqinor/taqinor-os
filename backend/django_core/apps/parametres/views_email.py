@@ -164,7 +164,7 @@ class EmailTemplateViewSet(SettingsAuditedMixin, TenantMixin,
             ser.is_valid(raise_exception=True)
             obj, _ = EmailTemplate.objects.get_or_create(
                 company=company, cle=cle)
-            before = (obj.sujet, obj.corps)
+            before = [getattr(obj, champ) or '' for champ in CHAMPS_TEXTE]
             if 'sujet' in item and item['sujet'] is not None:
                 obj.sujet = str(item['sujet'])[:255]
             if 'corps' in item and item['corps'] is not None:
@@ -175,9 +175,13 @@ class EmailTemplateViewSet(SettingsAuditedMixin, TenantMixin,
                     setattr(obj, champ, valeur[:255] if champ.startswith(
                         'sujet') else valeur)
             obj.save()
-            if (obj.sujet, obj.corps) != before:
-                self._audit(
-                    cle, f"Modèle d'e-mail « {cle} »",
-                    f'{before[0]} | {before[1]}',
-                    f'{obj.sujet} | {obj.corps}')
+            apres = [getattr(obj, champ) or '' for champ in CHAMPS_TEXTE]
+            libelle = f"Modèle d'e-mail « {cle} »"
+            self._audit(cle, libelle,
+                        ' | '.join(before[:2]), ' | '.join(apres[:2]))
+            # TP-07 — traductions : une ligne par texte changé.
+            for champ, ancien, nouveau in zip(
+                    CHAMPS_TRADUITS, before[2:], apres[2:]):
+                self._audit(f'{cle}.{champ}', f'{libelle} : {champ}',
+                            ancien, nouveau)
         return Response({'results': effective_email_templates(company)})

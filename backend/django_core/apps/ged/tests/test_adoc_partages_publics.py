@@ -5,14 +5,16 @@ Rejoue les sondes #41/#49 de l'audit documents (2026-10-05) : un employé
 responsable partageait un document qu'il ne voit pas (201) ; un PATCH
 réactivait un lien révoqué ; un document en corbeille restait servi (200).
 """
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
-from apps.ged import services
+from apps.ged import selectors, services
 from apps.ged.models import (
     Cabinet, Coffre, Document, DocumentVersion, Folder, PartageGed,
 )
@@ -81,6 +83,86 @@ class PartagesPublicsTests(TestCase):
         resp = auth(self.admin).get(f'{BASE}partages/')
         ligne = next(r for r in lignes(resp) if r['id'] == self.partage_public.pk)
         self.assertEqual(ligne['token'], self.partage_public.token)
+
+    def test_dt02_liste_refusee_sans_droit_du_module(self):
+        """DT-02 — un rôle sans aucun code du module Documents ne lit ni les
+        noms ni les échéances des partages ; avec ``ged_voir``, il les lit."""
+        from apps.roles.models import Role
+        for nom, codes, attendu in (('Sans GED', ['stock_voir'], 403),
+                                    ('Avec GED', ['ged_voir'], 200)):
+            role = Role.objects.create(
+                company=self.co, nom=nom, permissions=codes)
+            compte = User.objects.create_user(
+                username=f'dt02-{attendu}', password='x', company=self.co,
+                role=role)
+            for url in ('partages/', f'partages/{self.partage_public.pk}/'):
+                resp = auth(compte).get(f'{BASE}{url}')
+                self.assertEqual(resp.status_code, attendu, (nom, url))
+
+    def test_dt13_partage_sans_date_dure_trente_jours_puis_le_dit(self):
+        """D-PP-12 — rien de réglé : 30 jours, ligne à ligne comme en lot ;
+        la date se change ; échu, la page publique le dit."""
+        api = auth(self.admin)
+        cree = api.post(f'{BASE}partages/', {'document': self.doc_public.pk},
+                        format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        partage = PartageGed.objects.get(pk=cree.data['id'])
+        for lien in (partage, self.partage_public):
+            self.assertIsNotNone(lien.expires_at)
+            reste = lien.expires_at - timezone.now()
+            self.assertTrue(timedelta(days=29) < reste <= timedelta(days=31))
+        change = api.patch(f'{BASE}partages/{partage.pk}/', {
+            'expires_at': (timezone.now() - timedelta(days=1)).isoformat()},
+            format='json')
+        self.assertEqual(change.status_code, 200, change.content)
+        echu = APIClient().get(f'{BASE}public/{partage.token}/')
+        self.assertEqual(echu.status_code, 410)
+        self.assertIn('expiré', echu.data['detail'])
+
+    def test_dt16_la_page_dit_qui_envoie_quoi_sans_user_le_lien(self):
+        self.admin.first_name, self.admin.last_name = 'Salma', 'Idrissi'
+        self.admin.save(update_fields=['first_name', 'last_name'])
+        partage = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            quota_max=1)
+        url = f'{BASE}public/{partage.token}/infos/'
+        lu = APIClient().get(url)
+        self.assertEqual(lu.status_code, 200, lu.content)
+        self.assertEqual(lu.data['societe'], 'ADOC6')
+        self.assertEqual(lu.data['document_nom'], self.doc_public.nom)
+        self.assertEqual(lu.data['envoye_par'], 'Salma Idrissi')
+        self.assertEqual(lu.data['expires_at'], partage.expires_at)
+        self.assertFalse(lu.data['mot_de_passe_requis'])
+        self.assertNotIn('prix', lu.content.decode())
+        self.assertIn('noindex', lu['X-Robots-Tag'])
+        partage.refresh_from_db()
+        self.assertEqual(partage.telechargements, 0)
+
+        # Gardé par un mot de passe : son nom ne sort pas avant.
+        garde = services.create_partage(
+            document=self.doc_public, company=self.co, created_by=self.admin,
+            password='s3cret')
+        lu = APIClient().get(f'{BASE}public/{garde.token}/infos/')
+        self.assertTrue(lu.data['mot_de_passe_requis'])
+        self.assertNotIn(self.doc_public.nom, lu.content.decode())
+
+        services.revoke_partage(partage)
+        self.assertEqual(APIClient().get(url).status_code, 404)
+
+    def test_dt22_un_morceau_du_nom_de_fichier_suffit(self):
+        doc = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Pièce du client')
+        DocumentVersion.objects.create(
+            company=self.co, document=doc, version=1, file_key='k/1',
+            filename='2027-01_facture_Benzorgati_2027.pdf')
+        autre = Document.objects.create(
+            company=self.co, folder=self.doc_public.folder, nom='Plan de toiture')
+        for mot in ('Benzorgati', 'fact', 'benzor fact'):
+            with self.subTest(mot=mot):
+                ids = [d.id for d in selectors.search_documents(self.admin, mot)]
+                self.assertEqual(ids, [doc.id])
+        ids = [d.id for d in selectors.search_documents(self.admin, 'toit')]
+        self.assertEqual(ids, [autre.id])
 
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)

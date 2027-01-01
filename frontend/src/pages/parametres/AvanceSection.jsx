@@ -2,6 +2,7 @@
 // types d'intervention, checklist d'exécution, champs personnalisés). Restylé
 // sur le système de design (@/ui) ; champs, libellés et comportement identiques.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Plus, Trash2, Pencil, Check, X, ChevronUp, ChevronDown, BarChart3, Download,
 } from 'lucide-react'
@@ -24,12 +25,12 @@ import {
   CHAMP_GARANTIE_VALIDATION, versTexte, erreurGarantieLocale,
 } from './reglagesCi'
 // VX233 — feed d'audit extrait, paramétrable par section (filtre dynamique ici).
-import SettingsAuditFeed from './SettingsAuditFeed'
 import { useHasPermission, useCanLireInterventions } from '../../hooks/useHasPermission'
 // WIR112 — équipes terrain canoniques (DC40), à côté des Types d'intervention.
 import EquipeTerrainSection from './EquipeTerrainSection'
 // WIR114 (ZFSM3) — modèles de fiche d'intervention (champs de compte-rendu).
 import FicheInterventionModelesSection from './FicheInterventionModelesSection'
+import EchecLecture from './EchecLecture'
 
 // WIR67 — modules « customfieldables » (miroir de
 // `customfields.registry` : 8 clés natives + pilotes ARC31 contrat/vehicule
@@ -171,10 +172,9 @@ export default function AvanceSection({
   form, set,
   profile = null,
   profileError = null,
-  assignables = [],
+  assignables = [], echecs = {}, relire = {},
   typesItv, newType, setNewType, addType, renameType, delType,
-  checklistEtapes, newEtape, setNewEtape, addEtape, renameEtape, toggleEtapeActif, delEtape,
-  toggleEtapeCapture, moveEtape,
+  checklistEtapes,
   cfModule, setCfModule, cfDefs, newCf, setNewCf, addCf, delCf, loadCfDefs,
   cfEditId, cfEdit, setCfEdit, openCfEdit, cancelCfEdit, saveCfEdit,
   toggleCfActif, moveCf,
@@ -388,6 +388,7 @@ export default function AvanceSection({
           Types d'intervention proposés sur les chantiers. Les types système
           sont protégés ; un type déjà utilisé ne peut pas être supprimé.
         </p>
+        <EchecLecture erreur={echecs.typesItv} onRetry={relire.typesItv} />
         {typesItv.map(t => (
           <div key={t.id} className="mb-1.5 flex items-center gap-1.5">
             {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
@@ -415,73 +416,36 @@ export default function AvanceSection({
 
       {/* WIR112 — Chantiers — Équipes terrain canoniques (DC40), à côté des types. */}
       {/* ALEC49 — ces deux lectures exigent la lecture du module chantiers. */}
+      <EchecLecture erreur={echecs.assignables} onRetry={relire.assignables} />
       {lireChantiers && <EquipeTerrainSection assignables={assignables} />}
 
       {/* WIR114 — Modèles de fiche d'intervention (ZFSM3), à côté des types. */}
       {lireChantiers && <FicheInterventionModelesSection />}
 
-      {/* Chantiers — Checklist d'exécution */}
+      {/* Chantiers — Checklist d'exécution. Les étapes se changent dans
+          l'onglet « Checklists ». */}
       <CarteContenu contenu="pt-4 sm:pt-5">
         <SectionTitle label="Chantiers — Checklist d'exécution" icon={<><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></>}/>
-        <p className="mb-3.5 text-[11.5px] text-muted-foreground">
-          Étapes proposées sur la checklist des chantiers. Désactivez une
-          étape pour la retirer des nouveaux chantiers sans toucher aux
-          chantiers existants ; les étapes système sont protégées.
-        </p>
-        {checklistEtapes.map((et, idx) => (
-          <div key={et.id} className="mb-1.5 flex flex-wrap items-center gap-1.5">
-            {/* L784 — réordonner l'étape (haut/bas). */}
-            <div className="flex flex-col">
-              <IconButton size="sm" variant="ghost" label="Monter l'étape"
-                          disabled={idx === 0} onClick={() => moveEtape(et, -1)}>
-                <ChevronUp className="size-3.5" aria-hidden="true" />
-              </IconButton>
-              <IconButton size="sm" variant="ghost" label="Descendre l'étape"
-                          disabled={idx === checklistEtapes.length - 1}
-                          onClick={() => moveEtape(et, 1)}>
-                <ChevronDown className="size-3.5" aria-hidden="true" />
-              </IconButton>
-            </div>
-            {/* ERR102 — re-monte le champ si le serveur normalise le libellé. */}
-            <Input key={et.libelle} className={['min-w-[120px] flex-[1_1_120px]', et.actif ? '' : 'opacity-50'].join(' ')} defaultValue={et.libelle}
-                   onBlur={e => renameEtape(et, e.target.value)} />
-            {/* L785 — capture_serie en toggle éditable (au lieu d'un simple badge). */}
-            <Button type="button" size="sm"
-                    variant={et.capture_serie ? 'default' : 'outline'}
-                    title="Saisie de n° de série sur cette étape"
-                    onClick={() => toggleEtapeCapture(et)}>
-              Série
-            </Button>
-            <BoutonActifInactif actif={et.actif}
-                                onClick={() => toggleEtapeActif(et)} />
-            {et.protege
-              ? <Badge tone="info">système</Badge>
-              : (
-                <IconButton size="md" variant="outline" label="Supprimer l'étape"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => delEtape(et)}>
-                  <Trash2 className="size-4" aria-hidden="true" />
-                </IconButton>
-              )}
-          </div>
-        ))}
-        <div className="flex gap-1.5">
-          <Input className="flex-1" placeholder="Nouvelle étape" value={newEtape}
-                 onChange={e => setNewEtape(e.target.value)}
-                 onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addEtape() } }} />
-          <Button type="button" onClick={addEtape}><Plus className="size-4" aria-hidden="true" /></Button>
-        </div>
+        <EchecLecture erreur={echecs.checklist} onRetry={relire.checklist} />
+        {checklistEtapes.length > 0 && (
+          <p className="mb-1.5 text-[12px] text-muted-foreground">
+            Étapes actives, tous modèles confondus : {checklistEtapes.filter(et => et.actif).length}
+          </p>
+        )}
+        <Link className="text-[12px] font-medium text-primary underline" to="/parametres?onglet=checklists">
+          Modifier dans Checklists
+        </Link>
       </CarteContenu>
 
-      {/* L765 — Journal des modifications (audit N55, lecture seule) */}
+      {/* TP-45 — le journal a sa page : un seul journal, ici son lien. */}
       {voitJournal && <CarteContenu contenu="pt-4 sm:pt-5">
-        <SectionTitle label="Journal des modifications" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
+        <SectionTitle label="Journal des changements" icon={<><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></>}/>
         <p className="mb-3 text-[11.5px] text-muted-foreground">
-          Derniers changements de paramètres : qui a modifié quoi et quand.
-          Lecture seule.
+          Qui a changé quoi, et quand.
         </p>
-        {/* VX233 — feed extrait, filtre dynamique (≥ 6 sections réelles). */}
-        <SettingsAuditFeed />
+        <Button asChild variant="outline" size="sm">
+          <Link to="/parametres/journal">Ouvrir le journal</Link>
+        </Button>
       </CarteContenu>}
 
       {/* Champs personnalisés */}
@@ -508,11 +472,12 @@ export default function AvanceSection({
           </div>
           {/* L817 — compte des champs définis pour le module courant. */}
           <span className="text-[11px] text-muted-foreground">
-            {cfDefs.length} champ{cfDefs.length > 1 ? 's' : ''}
+            {!echecs.cf && `${cfDefs.length} champ${cfDefs.length > 1 ? 's' : ''}`}
           </span>
         </div>
         {/* L817 — état vide explicite quand le module n'a aucun champ. */}
-        {cfDefs.length === 0 ? (
+        <EchecLecture erreur={echecs.cf} onRetry={relire.cf} />
+        {!echecs.cf && cfDefs.length === 0 ? (
           <div className="mb-2">
             <EmptyState
               title="Aucun champ pour ce module"

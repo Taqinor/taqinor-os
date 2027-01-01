@@ -6,7 +6,6 @@ import { useCanModifierParametres } from '../../features/parametres/useCanModifi
 import {
   Button, Card, CardContent, Input, Label, Switch,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  toast,
 } from '../../ui'
 import useAccesMontant from '../../features/parametres/useAccesMontant'
 import ventesApi from '../../api/ventesApi'
@@ -17,6 +16,9 @@ import {
   DOC_TYPES, REGLAGES_POMPAGE, REPERES_ENERGIE, joursDepuisReleve,
   sourceManquante, MSG_SOURCE,
 } from './peConstants'
+import EchecLecture from './EchecLecture'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 /* WIR225/QG9 — Le « % de variation par défaut » des variantes de devis vivait
    sur `CompanyProfile.variante_pct` et n'était réglable NULLE PART : le seul
@@ -43,6 +45,7 @@ const messageServeur = (erreur, champ) => {
 }
 
 export default function DevisSection({
+  echecs = {}, relire = {},
   form, set, setForm, setPrefix, setNumbering, numberingPreview,
   canManageSensitive = false, profileError = null,
 }) {
@@ -103,6 +106,7 @@ export default function DevisSection({
   const accesMontant = useAccesMontant()
   const [variantePct, setVariantePct] = useState('')
   const [variantePctSaving, setVariantePctSaving] = useState(false)
+  const retourVariante = useResultatEnregistrement(variantePct)
 
   // CCAT101 — lien profond `#prestations-ci` (depuis le catalogue stock) :
   // amène le bloc « Prestations C&I » à l'écran au montage.
@@ -132,12 +136,11 @@ export default function DevisSection({
     setVariantePctSaving(true)
     try {
       await ventesApi.setVarianteConfig(variantePct)
-      toast.success('Pourcentage de variation enregistré.')
+      retourVariante.reussir()
     } catch (err) {
-      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : on l'affiche
-      // tel quel plutôt qu'un message maison qui la masquerait.
-      toast.error(err?.response?.data?.detail
-        ?? 'Enregistrement du pourcentage impossible.')
+      // Le serveur nomme la cause (403 de rôle, bornes 0–100) : elle est reprise
+      // telle quelle dans la phrase.
+      retourVariante.echouer(err)
     } finally {
       setVariantePctSaving(false)
     }
@@ -229,6 +232,7 @@ export default function DevisSection({
                     Enregistrer
                   </Button>
                 )}
+                <EtatEnregistrement resultat={retourVariante.resultat} />
               </div>
               <p className="text-[11px] text-muted-foreground">
                 Les trois variantes générées sont réduite (−p %), standard et
@@ -389,6 +393,8 @@ export default function DevisSection({
           <div className="mb-1 mt-3 text-xs font-semibold text-foreground">
             Numérotation des pièces
           </div>
+          <EchecLecture erreur={echecs.numerotation} onRetry={relire.numerotation}
+                        precision="L’aperçu montre seulement le format, pas le prochain numéro réel." />
           {DOC_TYPES.map(([k, lbl]) => (
             <div key={k} className="mb-2.5">
               <div className="mb-1 text-[11px] font-semibold text-muted-foreground">{lbl}</div>

@@ -7,7 +7,6 @@
  * serveur : un refus 403 est surfacé en toast propre, jamais un écran cassé.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { useSelector } from 'react-redux'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { ListShell } from '../../../ui/module'
 import {
@@ -16,7 +15,7 @@ import {
 import { formatDateTime } from '../../../lib/format'
 import gedApi from '../../../api/gedApi'
 import { errMessage, toutesLesPages } from './shared.js'
-import { useHasPermission, useHasRole } from '../../../hooks/useHasPermission'
+import { useDroitGed } from '../droits'
 import { toastSiMuet } from '../listesGed'
 
 function unpage(data) {
@@ -30,10 +29,9 @@ export default function CorbeillePage() {
   const [error, setError] = useState(null)
   const [purge, setPurge] = useState(null) // document à purger (confirmation)
   // ADRG85 — purge / legal holds : `ged_gouvernance` (repli hérité : palier sans rôle fin).
-  const droitGouvernance = useHasPermission('ged_gouvernance')
-  const palierEcriture = useHasRole(['admin', 'responsable'])
-  const roleNom = useSelector((s) => s.auth.role_nom)
-  const peutGouverner = droitGouvernance || (palierEcriture && !roleNom)
+  const peutGouverner = useDroitGed('ged_gouvernance')
+  // DT-06 — la page est ouverte à tous ; restaurer suit le droit de sa route.
+  const peutRestaurer = useDroitGed('ged_gerer')
 
   const load = async () => {
     setLoading(true)
@@ -84,7 +82,7 @@ export default function CorbeillePage() {
   }
 
   const actions = (r) => [
-    { id: 'restaurer', label: 'Restaurer', icon: RotateCcw, onClick: () => restaurer(r) },
+    ...(peutRestaurer ? [{ id: 'restaurer', label: 'Restaurer', icon: RotateCcw, onClick: () => restaurer(r) }] : []),
     ...(peutGouverner ? [{ id: 'purger', label: 'Supprimer définitivement', icon: Trash2, destructive: true,
       onClick: () => setPurge(r) }] : []),
   ]
@@ -93,7 +91,9 @@ export default function CorbeillePage() {
     <>
       <ListShell
         title="Corbeille"
-        subtitle="Documents supprimés — restaurez-les ou videz-les définitivement."
+        subtitle={peutGouverner
+          ? 'Documents supprimés : restaurez-les ou supprimez-les définitivement.'
+          : 'Documents supprimés. Un document restauré revient dans son dossier.'}
         columns={columns}
         rows={docs}
         loading={loading}

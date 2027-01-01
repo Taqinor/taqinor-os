@@ -4,6 +4,7 @@
 // e2e : input[name="email"]). La couleur d'accent (donnée utilisateur) pilote
 // encore les aperçus de couleur via styles en ligne.
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { AlertTriangle, ChevronDown, ChevronRight } from 'lucide-react'
 import {
@@ -14,8 +15,6 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { Card, CardContent, Input, Textarea } from '../../ui'
 import { Ic, SectionTitle, Field, UploadZone } from './peComponents'
 import { mediaUrl } from './peConstants'
-import DemoResetButton from './DemoResetButton'
-import PresentationModeToggle from './PresentationModeToggle'
 
 // L773 — indice de format des identifiants marocains affiché pendant la
 // saisie (longueur en chiffres). APAR31 : l'ICE est NORMALISÉ par le serveur
@@ -52,6 +51,9 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
   // bandeau) : on la lit directement dans le store, via le même mapping DRF
   // que les autres formulaires (`useServerFieldErrors`).
   const saveError = useSelector((s) => s.parametres.error)
+  // Le mode présentation se change dans l'onglet « Démo & Onboarding » : ici,
+  // sa valeur seulement, sur une société de démonstration.
+  const user = useSelector((s) => s.auth.user)
   const { errors: fieldErrors, setFromResponse, clearField } = useServerFieldErrors()
   useEffect(() => {
     if (saveError) setFromResponse(saveError)
@@ -74,10 +76,20 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
 
   return (
     <>
-      {/* NTDMO7/10 — contrôles Démo (sociétés démo seules) : mode présentation
-          + réinitialisation des données. */}
-      <PresentationModeToggle />
-      <DemoResetButton />
+      {/* NTDMO7/10 — sociétés démo seules. */}
+      {user?.company_est_demo && (
+        <p className="text-[12px] text-muted-foreground">
+          <span>
+            Mode présentation : {user.company_mode_presentation_actif ? 'activé' : 'désactivé'}
+          </span>{' · '}
+          <Link
+            className="font-medium text-primary underline"
+            to="/parametres?onglet=demo_onboarding"
+          >
+            Modifier dans Démo &amp; Onboarding
+          </Link>
+        </p>
+      )}
       {/* ── Carte d'aperçu en direct ── */}
       <div
         className="overflow-hidden rounded-xl border shadow-ui-sm"
@@ -345,7 +357,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
         <div className="flex flex-col gap-[1.1rem]">
 
           {/* Logo */}
-          <Card>
+          <Card id="pe-logo" tabIndex={-1}>
             <CardContent className="pt-4 sm:pt-5">
               <SectionTitle label="Logo de l'entreprise" icon={<><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></>}/>
               <UploadZone

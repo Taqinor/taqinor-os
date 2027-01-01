@@ -5,6 +5,7 @@
 // variables d'environnement côté serveur ; tant qu'aucune clé n'est posée,
 // l'envoi reste un NO-OP qui préserve le comportement actuel (aucun email réel
 // n'est envoyé). Aucun secret n'est affiché ici.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useEffect, useState } from 'react'
 import { CheckCircle2, AlertCircle, Mail, Inbox, Check, RotateCcw } from 'lucide-react'
 import ventesApi from '../../api/ventesApi'
@@ -13,6 +14,9 @@ import { Card, CardContent, Spinner, Textarea, Input, Button } from '../../ui'
 import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
+import useBrouillonGarde from './useBrouillonGarde'
+import { useResultatEnregistrement } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -22,6 +26,7 @@ const LANGUES_TRADUITES = [
 ]
 
 export default function EmailSection() {
+  const peutModifier = useCanModifierParametres() // TP-42
   const [config, setConfig] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -30,7 +35,9 @@ export default function EmailSection() {
   // n'est touché ici ; `apps.ventes.email_service` résout ce modèle au moment
   // de l'envoi réel (fallback sur le défaut usine si rien n'est personnalisé).
   const [templates, setTemplates] = useState([])
-  const [templatesSavedCle, setTemplatesSavedCle] = useState(null)
+  const [cleRetour, setCleRetour] = useState(null)
+  const { resultat, reussir, echouer, effacer } = useResultatEnregistrement(templates)
+  const recaler = useBrouillonGarde(templates)
 
   useEffect(() => {
     let alive = true
@@ -39,16 +46,17 @@ export default function EmailSection() {
       .catch(() => { if (alive) setConfig({ configured: false, from_email: '', inbound_configured: false }) })
       .finally(() => { if (alive) setLoading(false) })
     parametresApi.getEmailTemplates()
-      .then(res => { if (alive) setTemplates(res.data.results ?? res.data) })
+      .then(res => { if (alive) { setTemplates(res.data.results ?? res.data); recaler() } })
       .catch(() => {})
     return () => { alive = false }
-  }, [])
+  }, [recaler])
 
   const setTemplateField = (cle, field, value) =>
     setTemplates(ts => ts.map(t => (t.cle === cle ? { ...t, [field]: value } : t)))
 
   const saveTemplate = async (t) => {
-    setTemplatesSavedCle(null)
+    setCleRetour(t.cle)
+    effacer()
     try {
       const res = await parametresApi.saveEmailTemplates([
         {
@@ -58,21 +66,23 @@ export default function EmailSection() {
         },
       ])
       setTemplates(res.data.results ?? res.data)
-      setTemplatesSavedCle(t.cle)
+      recaler()
+      reussir()
     } catch (e) {
-      toast.error(frenchError(e, 'Enregistrement impossible.'))
+      echouer(e)
     }
   }
 
   // Réinitialise ce modèle au texte par défaut usine (round-trip serveur pour
   // rester la source de vérité — jamais de valeur devinée côté client).
   const resetTemplate = async (t) => {
-    setTemplatesSavedCle(null)
+    effacer()
     try {
       const res = await parametresApi.saveEmailTemplates([
         { cle: t.cle, sujet: t.sujet_defaut, corps: t.corps_defaut },
       ])
       setTemplates(res.data.results ?? res.data)
+      recaler()
     } catch (e) {
       toast.error(frenchError(e, 'Réinitialisation impossible.'))
     }
@@ -203,17 +213,20 @@ export default function EmailSection() {
                 </details>
               ))}
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                <Button type="button" size="sm"
-                        variant={templatesSavedCle === t.cle ? 'success' : 'default'}
-                        onClick={() => saveTemplate(t)}>
-                  {templatesSavedCle === t.cle ? (
-                    <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
-                  ) : 'Enregistrer'}
-                </Button>
-                <Button type="button" size="sm" variant="outline"
-                        onClick={() => resetTemplate(t)}>
-                  <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
-                </Button>
+                {peutModifier && (<>
+                  <Button type="button" size="sm"
+                          variant={cleRetour === t.cle && resultat?.ok ? 'success' : 'default'}
+                          onClick={() => saveTemplate(t)}>
+                    {cleRetour === t.cle && resultat?.ok ? (
+                      <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
+                    ) : 'Enregistrer'}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline"
+                          onClick={() => resetTemplate(t)}>
+                    <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
+                  </Button>
+                </>)}
+                {cleRetour === t.cle && !resultat?.ok && <EtatEnregistrement resultat={resultat} />}
               </div>
             </div>
           ))}

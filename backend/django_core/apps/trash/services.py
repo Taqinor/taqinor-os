@@ -173,7 +173,7 @@ def purger_expires(*, now=None, company=None):
         # (une clé encore tenue ailleurs est conservée) ; la ligne métier reste.
         from apps.records.models import Attachment
         from apps.records.storage import delete_attachment
-        for piece in Attachment.objects.filter(pk__in=qs.filter(
+        for piece in Attachment.all_objects.filter(pk__in=qs.filter(
                 restaure_le__isnull=True, content_type__app_label='records',
                 content_type__model='attachment').values('object_id')):
             delete_attachment(piece.file_key, liberee_par=(piece,))

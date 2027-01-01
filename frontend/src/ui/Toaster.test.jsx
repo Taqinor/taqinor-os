@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { render, screen, act, waitFor, fireEvent } from '@testing-library/react'
 import { ThemeProvider } from '../design/ThemeProvider'
 import { Toaster, toast, TOASTER_ETROIT, ANNONCE_ASSERTIVE_MS } from './Toaster'
@@ -206,5 +207,19 @@ describe('la croix d’un toast ne ferme que le toast', () => {
     await waitFor(() => expect(leToast()).toBeUndefined())
     await act(async () => { cliquer(document.body) })
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+})
+
+// DT-18 — mesuré au navigateur (390 px) : message en bas de la page du client,
+// croix de 24 × 24. Ici, la règle est gardée.
+describe('DT-18 — page publique au téléphone', () => {
+  const css = readFileSync('src/styles/deploy/28-marque-loader.css', 'utf8')
+  const pages = ['PagePublique', 'PublicSignaturePage'].map((n) => readFileSync(`src/pages/ged/${n}.jsx`, 'utf8'))
+
+  it('le message passe sous le contenu, et la croix reste ronde au doigt', () => {
+    expect(css).toMatch(/body:has\(\.page-publique\) \[data-sonner-toaster\]\[data-y-position='top'\] \{ top: auto; bottom:/)
+    for (const page of pages) expect(page).toMatch(/className="[^"]*\bpage-publique\b/)
+    const croix = css.match(/\[data-close-button\] \{([^}]*)\}/)?.[1] ?? ''
+    expect(croix).toMatch(/min-height: 0; width: 24px; height: 24px/)
   })
 })

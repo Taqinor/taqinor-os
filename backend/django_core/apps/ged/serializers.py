@@ -225,11 +225,25 @@ class CoffreSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
 
 class CabinetSerializer(ChampsStrictsSansDecimalMixin,
                         serializers.ModelSerializer):
+    # DT-09 — l'écran ne montre pas un geste que le serveur refuse.
+    dossiers_modifiables = serializers.SerializerMethodField()
+
     class Meta:
         model = Cabinet
         # `company` posée côté serveur (TenantMixin) — jamais lue du corps.
-        fields = ['id', 'nom', 'description', 'created_at', 'updated_at']
+        fields = ['id', 'nom', 'description', 'dossiers_modifiables',
+                  'created_at', 'updated_at']
         read_only_fields = ['created_at', 'updated_at']
+
+    @extend_schema_field(OpenApiTypes.BOOL)
+    def get_dossiers_modifiables(self, obj):
+        from .armoires import ids_tenus, peut_ranger
+        requete = self.context.get('request')
+        if requete is None:
+            return False
+        if 'armoires_tenues' not in self.context:  # une lecture par liste
+            self.context['armoires_tenues'] = ids_tenus(obj.company)
+        return peut_ranger(requete.user, obj, self.context['armoires_tenues'])
 
 
 class FolderSerializer(IdInconnu404Mixin, ChampsStrictsSansDecimalMixin,
