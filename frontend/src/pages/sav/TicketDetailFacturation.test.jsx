@@ -23,7 +23,7 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailTe
 
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailTestKit')).installationsApiVideMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from './TicketDetail'
 import { renderTicketDetail } from './__tests__/ticketDetailTestKit'
 import savApi from '../../api/savApi'
 

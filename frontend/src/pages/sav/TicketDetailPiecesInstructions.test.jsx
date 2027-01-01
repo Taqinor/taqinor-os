@@ -48,7 +48,7 @@ vi.mock('../../api/axios', () => ({
 
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailTestKit')).installationsApiVideMock())
 
-import { TicketDetail } from './TicketsPage'
+import { TicketDetail } from './TicketDetail'
 import { renderTicketDetail } from './__tests__/ticketDetailTestKit'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })

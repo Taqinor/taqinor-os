@@ -9,7 +9,7 @@ vi.mock('../../api/savApi', () => ({ default: {} }))
 vi.mock('../../api/axios', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }))
 vi.mock('../../api/installationsApi', () => ({ default: {} }))
 
-import { TicketSlaBadge, TicketSlaEcheanceChip } from './TicketsPage'
+import { TicketSlaBadge, TicketSlaEcheanceChip } from './TicketBadges'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-09T10:00:00')) })
 afterEach(() => { cleanup(); vi.useRealTimers() })

@@ -20,15 +20,15 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import TicketsPage, {
-  TicketDetail,
+import TicketsPage, { KanbanColumn } from './TicketsPage.jsx'
+import { TicketDetail } from './TicketDetail.jsx'
+import {
   StatutPill,
   PrioriteBadge,
   TicketSlaBadge,
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
-  KanbanColumn,
-} from './TicketsPage.jsx'
+} from './TicketBadges.jsx'
 import {
   TICKET_STATUSES,
   TICKET_STATUS_LABELS,
