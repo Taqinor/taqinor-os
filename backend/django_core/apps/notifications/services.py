@@ -28,7 +28,8 @@ from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
 from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
-from .types_evenements import EventType
+from .types_evenements import (
+    POUR_LE_PORTAIL, SANS_EMETTEUR, EventType)
 
 logger = logging.getLogger(__name__)
 
@@ -937,9 +938,14 @@ def merged_preferences(user):
     except Exception:  # pragma: no cover - jamais priver d'un réglage
         logger.warning("merged preferences : échec ignoré, comportement dégradé", exc_info=True)
         masques = frozenset()
+    masques = masques | SANS_EMETTEUR  # NT-33
+    if user.portee == user.PORTEE_INTERNE:
+        masques = masques | POUR_LE_PORTAIL
+    from .droits import peut_voir
     out = []
     for value, label in EventType.choices:
-        if value in masques:
+        # NT-07/NT-33 — ce que la personne ne recevra jamais n'est pas réglé.
+        if value in masques or not peut_voir(user, value):
             continue
         p = stored.get(value)
         if p is not None:

@@ -5,11 +5,16 @@ hors plan, vertical parqué) n'a aucun sens et allongeait l'écran. Ce qui NE
 DOIT PAS arriver : masquer un événement dont le module est incertain, ou
 perdre un réglage déjà enregistré.
 """
+import re
+from pathlib import Path
+
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from apps.notifications.models import NotificationPreference
-from apps.notifications.types_evenements import EventType
+from apps.notifications.types_evenements import (
+    POUR_LE_PORTAIL, SANS_EMETTEUR, EventType)
 from apps.notifications.module_map import (
     EVENT_TYPE_MODULE, event_types_masques,
 )
@@ -71,17 +76,49 @@ class GrilleDesPreferencesTests(TestCase):
             company=cls.company)
 
     def test_sans_module_eteint_la_grille_est_complete(self):
-        lignes = merged_preferences(self.user)
-        self.assertEqual(len(lignes), len(EventType.choices))
+        vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
+        self.assertEqual(
+            vus, set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL)
         self.assertEqual(event_types_masques(self.company), frozenset())
+
+    def test_aucun_type_sans_emetteur_n_est_propose(self):
+        """Relit les sources : chaque type proposé est envoyé quelque part,
+        et aucun type déclaré sans émetteur ne l'est."""
+        racine = Path(settings.BASE_DIR)
+        declarent = {
+            'types_evenements.py', 'severity.py', 'module_gating.py',
+            'module_map.py', 'liens.py', 'droits.py', 'destinataires.py',
+            'traitees.py', 'regroupement.py', 'resume_directeur.py'}
+        textes = []
+        for dossier in ('apps', 'core', 'authentication'):
+            for fichier in (racine / dossier).rglob('*.py'):
+                relatif = fichier.relative_to(racine).as_posix()
+                if 'test' in relatif or '/migrations/' in relatif or (
+                        'apps/notifications/' in relatif
+                        and fichier.name in declarent):
+                    continue
+                textes.append(fichier.read_text(encoding='utf-8'))
+        mots = set(re.findall(
+            r"(?:EventType|ET|E)\.([A-Z_]+)\b|['\"]([a-z_]+)['\"]",
+            '\n'.join(t for t in textes if 'notif' in t)))
+        cites = {m for paire in mots for m in paire if m}
+        envoyes = {t.value for t in EventType
+                   if t.name in cites or t.value in cites}
+        vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
+        self.assertEqual(vus - envoyes, set())
+        # Seuls restent cités : le défaut d'un service que personne n'appelle,
+        # des canaux par défaut, et deux évènements du bus de même nom.
+        self.assertEqual(SANS_EMETTEUR & envoyes, {
+            EventType.API_TAUX_ERREUR_ELEVE, EventType.CONTRAT_SIGNE,
+            EventType.PROJET_STATUT_CHANGE,
+            EventType.PORTAIL_DEVIS_PRET, EventType.PORTAIL_FACTURE_ECHUE})
 
     def test_un_module_eteint_retire_ses_evenements(self):
         ModuleToggle.objects.create(
-            company=self.company, module='scm', actif=False)
+            company=self.company, module='taches', actif=False)
         vus = {ligne['event_type'] for ligne in merged_preferences(self.user)}
-        self.assertNotIn('scm_previsions_generees', vus)
-        self.assertNotIn('scm_cycle_sop_ouvert', vus)
-        self.assertNotIn('scm_ecart_prevision_important', vus)
+        self.assertNotIn('taches_rappel', vus)
+        self.assertNotIn('taches_plan_du_jour', vus)
         # Les événements des autres modules restent proposés.
         self.assertIn('devis_accepted', vus)
         self.assertIn('digest', vus)

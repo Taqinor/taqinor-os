@@ -141,8 +141,11 @@ class NotifyServiceTests(TestCase):
         self.assertEqual(len(n.body), MAX_BODY_LEN)
 
     def test_merged_preferences_covers_all_events(self):
+        from .types_evenements import POUR_LE_PORTAIL, SANS_EMETTEUR
         prefs = merged_preferences(self.user)
-        self.assertEqual(len(prefs), len(EventType.choices))
+        self.assertEqual(
+            {p['event_type'] for p in prefs},
+            set(EventType.values) - SANS_EMETTEUR - POUR_LE_PORTAIL)
         first = prefs[0]
         self.assertIn('event_type', first)
         self.assertIn('event_label', first)
@@ -229,7 +232,7 @@ class NotificationApiTests(TestCase):
     def test_preferences_list(self):
         res = self.client.get('/api/django/notifications/preferences/')
         self.assertEqual(res.status_code, 200)
-        self.assertEqual(len(res.data), len(EventType.choices))
+        self.assertEqual(len(res.data), len(merged_preferences(self.alice)))
 
     def test_preferences_upsert(self):
         res = self.client.patch(
