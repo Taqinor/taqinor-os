@@ -125,10 +125,10 @@ export default function DashboardsTvPage() {
         <Tv className="size-10" aria-hidden="true" />
         {tvEnEchec ? (
           <p role="status">
-            Lecture des dashboards impossible.{' '}
+            Lecture des tableaux de bord impossible.{' '}
             <Button size="sm" variant="outline" onClick={() => setEssaiTv((n) => n + 1)}>Réessayer</Button>
           </p>
-        ) : <p>Aucun dashboard partagé disponible pour le mode TV.</p>}
+        ) : <p>Aucun tableau de bord partagé pour le mode TV.</p>}
       </div>
     )
   }

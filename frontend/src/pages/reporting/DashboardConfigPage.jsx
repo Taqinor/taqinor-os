@@ -29,7 +29,7 @@ import { ChargementPage } from '../../ui/ChargementPage'
 // source-choix: reporting.models.ALL_DASHBOARD_CARDS
 const CARD_LABELS = {
   kpis: 'Indicateurs clés',
-  ca_mensuel: 'CA mensuel',
+  ca_mensuel: "Chiffre d’affaires par mois",
   top_produits: 'Top produits',
   statuts_factures: 'Statuts factures',
   conversion: 'Conversion',
@@ -40,7 +40,7 @@ const CARD_LABELS = {
   // WIR22 — badge du contrôle d'intégrité inter-documents (YSERV13).
   integrite: "Contrôle d'intégrité",
   // WIR100 — KPI fédérés (ARC40) : tuiles agrégées des modules actifs.
-  kpi_federes: 'KPI fédérés',
+  kpi_federes: 'Indicateurs des modules',
 }
 const ALL_CARDS = Object.keys(CARD_LABELS)
 

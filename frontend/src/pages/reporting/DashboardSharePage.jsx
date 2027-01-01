@@ -69,7 +69,7 @@ export default function DashboardSharePage() {
 
   const dashboardTitle = useMemo(() => {
     const map = new Map(dashboards.map((d) => [d.id, d]))
-    return (id) => map.get(id)?.titre || `Dashboard #${id}`
+    return (id) => map.get(id)?.titre || `Tableau de bord #${id}`
   }, [dashboards])
 
   const nomMembre = useMemo(() => {
@@ -184,7 +184,7 @@ export default function DashboardSharePage() {
 
   const columns = [
     {
-      id: 'dashboard', header: 'Dashboard',
+      id: 'dashboard', header: 'Tableau de bord',
       accessor: (r) => dashboardTitle(r.dashboard),
     },
     {
@@ -222,15 +222,15 @@ export default function DashboardSharePage() {
       <div className="page-header">
         <h1 className="page-title">Partage de tableaux de bord</h1>
         <div className="page-subtitle">
-          Liens publics tokenisés, lecture seule, sans login — révocables à tout moment.
+          Liens publics en lecture seule, ouverts sans connexion et révocables à tout moment.
         </div>
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
-          <span className="text-xs font-medium text-muted-foreground">Dashboard</span>
+          <span className="text-xs font-medium text-muted-foreground">Tableau de bord</span>
           <Select value={selectedDashboard} onValueChange={setSelectedDashboard}>
-            <SelectTrigger className="w-64" aria-label="Choisir un dashboard"><SelectValue placeholder="Choisir un dashboard…" /></SelectTrigger>
+            <SelectTrigger className="w-64" aria-label="Choisir un tableau de bord"><SelectValue placeholder="Choisir un tableau de bord…" /></SelectTrigger>
             <SelectContent>
               {dashboards.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.titre}</SelectItem>)}
             </SelectContent>
@@ -253,7 +253,7 @@ export default function DashboardSharePage() {
         <EmptyState
           icon={Link2}
           title="Aucun lien de partage"
-          description="Créez un lien public pour partager un dashboard en lecture seule."
+          description="Créez un lien public pour partager un tableau de bord en lecture seule."
           className="my-6"
         />
       )) : (
@@ -271,7 +271,7 @@ export default function DashboardSharePage() {
         <h2 className="text-lg font-semibold">Partage interne</h2>
         <p className="mb-4 text-sm text-muted-foreground">
           Donner l’accès à des personnes ou à des rôles précis, en lecture ou en
-          édition — sans lien public et sans rendre le dashboard visible à toute
+          édition — sans lien public et sans rendre le tableau de bord visible à toute
           la société.
         </p>
 
@@ -281,7 +281,7 @@ export default function DashboardSharePage() {
         >
           <div className="flex flex-col gap-1">
             <label className="text-xs font-medium text-muted-foreground" htmlFor="interne-dashboard">
-              Dashboard à partager
+              Tableau de bord à partager
             </label>
             <select
               id="interne-dashboard"
@@ -289,7 +289,7 @@ export default function DashboardSharePage() {
               value={formInterne.dashboard}
               onChange={(e) => setFormInterne({ ...formInterne, dashboard: e.target.value })}
             >
-              <option value="">Choisir un dashboard…</option>
+              <option value="">Choisir un tableau de bord…</option>
               {dashboards.map((d) => (
                 <option key={d.id} value={String(d.id)}>{d.titre}</option>
               ))}
@@ -380,7 +380,7 @@ export default function DashboardSharePage() {
           <EmptyState
             icon={Users}
             title="Aucun partage interne"
-            description="Personne n’a encore reçu d’accès nommé à un dashboard."
+            description="Personne n’a encore reçu d’accès nommé à un tableau de bord."
             className="my-6"
           />
         )) : (
@@ -388,7 +388,7 @@ export default function DashboardSharePage() {
             tete={(
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th className="py-2">Dashboard</th>
+                  <th className="py-2">Tableau de bord</th>
                   <th className="py-2">Destinataire</th>
                   <th className="py-2">Niveau</th>
                   <th className="py-2" />
