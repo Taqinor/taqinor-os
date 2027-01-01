@@ -40,6 +40,10 @@ vi.mock('../../../api/crmApi', () => ({
     getRelanceEtapeMessage: vi.fn(() => Promise.resolve({ data: {} })),
     marquerRelanceEtapeFait: vi.fn(),
     getMessagePremiereTouche: vi.fn(() => Promise.resolve({ data: {} })),
+    // L5F-069 — le message préparé ouvert par « WhatsApp ».
+    getMessageTemplates: vi.fn(() => Promise.resolve({ data: [] })),
+    renderMessageTemplate: vi.fn(() => Promise.resolve({ data: {} })),
+    journaliserDiscussionOuverte: vi.fn(() => Promise.resolve({ data: {} })),
     getLeadVisites: vi.fn(() => Promise.resolve({ data: { visites: [] } })),
     recontacterLead: vi.fn(),
     // Le CIN de la fiche client liée (CinClientLie) : lu au clic, écrit par PATCH.
@@ -1194,19 +1198,27 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
   })
 })
 
-// Z10 N-01 — touche d'appel fermée, ce bouton est le seul chemin vers WhatsApp :
-// sur la fiche d'exemple, son ouverture est notée (le geste se coche dans les
-// deux ordres). Un vrai lead ne note rien.
-// Z11 A2-06/07 — le texte préparé est le même que celui de la ligne du suivi.
-// Z26 A5-01 — tout WhatsApp ouvert sur l'exemple est noté, texte lu ou non.
-describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
-  const PREPARE = 'https://wa.me/212661850999?text=Bonjour'
+// L5F-069 — tout bouton « WhatsApp » de la fiche ouvre le message préparé ; rien
+// ne s'ouvre avant « Ouvrir WhatsApp ». Z10 N-01 / Z26 A5-01 : sur la fiche
+// d'exemple, cette ouverture est notée (le geste se coche) ; un vrai lead, lui,
+// est journalisé par `discussion-ouverte`.
+describe('L5F-069 — WhatsApp ouvert depuis le rail', () => {
+  const ouvrirParLeMessagePrepare = async () => {
+    const dialogue = await screen.findByRole('dialog', { name: 'Message préparé, relu avant l’ouverture' })
+    fireEvent.click(await within(dialogue).findByRole('button', { name: 'Premier contact' }))
+    await within(dialogue).findByRole('textbox', { name: 'Message' })
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Ouvrir WhatsApp' }))
+  }
+  beforeEach(() => {
+    crmApi.getMessageTemplates.mockResolvedValue({ data: [{ id: 3, nom: 'Premier contact', corps: 'Bonjour', langue: 'fr' }] })
+    crmApi.renderMessageTemplate.mockResolvedValue({ data: { texte: 'Bonjour' } })
+  })
+
   it.each([
-    ['fiche d’exemple', true, 'Bonjour', PREPARE, 1],
-    ['fiche d’exemple sans texte', true, '', 'https://wa.me/212661850999', 1],
-    ['vrai lead', false, 'Bonjour', 'https://wa.me/212661850999', 0],
-  ])('%s', async (_cas, exemple, message, adresse, appels) => {
-    crmApi.getMessagePremiereTouche.mockResolvedValueOnce({ data: { message, wa_url: PREPARE } })
+    ['fiche d’exemple', true, 1, 0],
+    ['vrai lead', false, 0, 1],
+  ])('%s', async (_cas, exemple, signaux, journaux) => {
+    crmApi.journaliserDiscussionOuverte.mockClear()
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
     const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
@@ -1219,39 +1231,26 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     expect(screen.queryByTestId('relance-input')?.closest('[data-aide]')?.getAttribute('data-aide') ?? null)
       .toBe(exemple ? 'geste-fixer-rappel' : null)
     fireEvent.click(bouton)
-    expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
+    expect(ouvrir).not.toHaveBeenCalled()
+    await ouvrirParLeMessagePrepare()
+    expect(ouvrir.mock.calls.map(([url]) => url)).toEqual(['https://wa.me/212661850999?text=Bonjour'])
     expect(poster.mock.calls.map(([url]) => url))
-      .toEqual(Array(appels).fill('/crm/leads/54/whatsapp-ouvert/'))
-    ouvrir.mockRestore()
-    poster.mockRestore()
-  })
-
-  it('cliqué avant que le texte soit lu : l’ouverture sur l’exemple est notée', async () => {
-    // Le « once » d'un vrai lead reste en file (rien ne le lit) : on repart à neuf.
-    crmApi.getMessagePremiereTouche.mockReset().mockReturnValueOnce(new Promise(() => {}))
-      .mockImplementation(() => Promise.resolve({ data: {} }))
-    const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
-    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}
-                         onAction={vi.fn()} users={[]} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'WhatsApp' }))
-    expect(poster.mock.calls.map(([url]) => url)).toEqual(['/crm/leads/54/whatsapp-ouvert/'])
+      .toEqual(Array(signaux).fill('/crm/leads/54/whatsapp-ouvert/'))
+    await waitFor(() => expect(crmApi.journaliserDiscussionOuverte).toHaveBeenCalledTimes(journaux))
     ouvrir.mockRestore()
     poster.mockRestore()
   })
 
   it('la barre du pouce passe par le même chemin', async () => {
-    crmApi.getMessagePremiereTouche.mockResolvedValueOnce({ data: { message: 'Bonjour', wa_url: PREPARE } })
     const ouvrir = vi.spyOn(window, 'open').mockImplementation(() => null)
-    const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
-    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}
+    render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999' })}
                          onAction={vi.fn()} users={[]} />)
-    await new Promise((r) => setTimeout(r, 0))
-    window.dispatchEvent(new Event('lw:open-whatsapp'))
-    expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([PREPARE])
-    expect(poster).toHaveBeenCalledTimes(1)
+    await screen.findByRole('button', { name: 'WhatsApp' })
+    act(() => { window.dispatchEvent(new Event('lw:open-whatsapp')) })
+    expect(ouvrir).not.toHaveBeenCalled()
+    await ouvrirParLeMessagePrepare()
+    expect(ouvrir).toHaveBeenCalledTimes(1)
     ouvrir.mockRestore()
-    poster.mockRestore()
   })
 })
 

@@ -1,15 +1,11 @@
-import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { buildWaUrl } from '../../../lib/contactLinks'
-import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
-import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
 import useDroitMetier from '../../sav/useDroitMetier' // code fin, sinon palier (HasPermissionOrLegacy)
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import StageControl from './StageControl'
 import ChiffresDossier from './ChiffresDossier'
 import PanneauAction from './PanneauAction'
 import { getField, leadOppose } from './draftCore'
-import { contactDuLead } from './contactLead'
+import { contactDuLead, refusWhatsApp } from './contactLead'
 import etatDevisAuto from './etatDevisAuto'
 import useOuvrirCalepinage from './useOuvrirCalepinage'
 import BadgeParcage from './BadgeParcage'
@@ -23,7 +19,8 @@ import { jumpToField } from './jumpToField'
 
 /* Le HAUT de la fiche, sous le bandeau : les alertes, puis les étapes et les chiffres
    du dossier à gauche, la prochaine action à droite. Reste monté tant que la fiche est
-   ouverte : il écoute `lw:open-whatsapp` et `lw:open-appel` (par `useAppelLead`).
+   ouverte : il écoute `lw:open-appel` (par `useAppelLead`) ; `lw:open-whatsapp` est
+   écouté par `PanneauAction` (message préparé).
 
    TOUTES les sorties et écritures passent par `onAction` (gardé par la fiche) :
    'change-stage' clé, 'refresh', 'signe', 'open-devis', 'set-field' { key, value }.
@@ -43,7 +40,7 @@ export default function IdentityRail({
   const prenom = getField(state, 'prenom') || ''
   const nomSeul = getField(state, 'nom') || ''
   const nom = `${nomSeul} ${prenom}`.trim() || 'Lead'
-  const { telephone, whatsapp, callPhone, waPhone } = contact ?? contactDuLead(state)
+  const { telephone, whatsapp, callPhone } = contact ?? contactDuLead(state)
   const oppose = leadOppose(state)
   const pompage = getField(state, 'type_installation') === 'agricole' // ACAL1269
   const peutModifier = useDroitMetier('crm_modifier') // ADRG20
@@ -54,18 +51,6 @@ export default function IdentityRail({
   const aDessiner = pompage ? 'Dessiner le champ au sol' : 'Dessiner le toit' // P99-03
   const nomCalepinage = conceptionCalepinage ? 'Ouvrir le calepinage' : aDessiner
 
-  const messageExemple = useWhatsAppExemple(leadId, exemple)
-  const openWhatsApp = () => {
-    if (oppose) return
-    const url = messageExemple || buildWaUrl(waPhone)  // QJR635 — constructeur unique
-    if (url) window.open(url, '_blank', 'noopener')
-    if (exemple) signalerWhatsAppExemple(leadId) // Z26 A5-01 — texte lu ou non, il est ouvert
-  }
-  // Z11 A2-07 — la barre du pouce et le panneau passent par le même chemin.
-  useEffect(() => {
-    window.addEventListener('lw:open-whatsapp', openWhatsApp)
-    return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
-  })
   const appel = useAppelLead({ leadId, callPhone })
 
   // L5F-240 — au téléphone, la même pièce est posée dans le groupe « Devis et conception ».
@@ -121,7 +106,7 @@ export default function IdentityRail({
           <PanneauAction
             key={leadId} leadId={leadId} prenom={prenom} nom={nomSeul}
             telephone={telephone} whatsapp={whatsapp} ville={getField(state, 'ville') || ''}
-            nePlusContacter={oppose} exemple={exemple} compact={compact}
+            nePlusContacter={oppose} refus={refusWhatsApp(state)} exemple={exemple} compact={compact}
             reloadToken={reloadToken} onEtape={onEtape}
             onChanged={(action) => (onRelanceChanged ?? (() => onAction('refresh')))(action)}
             aides={exemple ? { appeler: 'geste-noter-appel', whatsapp: 'geste-envoyer-whatsapp' } : undefined}

@@ -10,7 +10,8 @@ import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMai
 // (`render`) ; le texte reste modifiable, rien ne part sans « Ouvrir WhatsApp ».
 // L5F-069 — l'ouverture écrit « Discussion ouverte » au journal par la route
 // `discussion-ouverte` (ouverte à tout commercial qui modifie la fiche) ; un
-// échec du journal ne retient jamais l'ouverture de WhatsApp.
+// échec du journal ne retient jamais l'ouverture de WhatsApp. Sans modèle,
+// WhatsApp s'ouvre sans texte et l'écran dit que rien n'est noté.
 
 const LANGUES = { fr: 'français', darija: 'darija' }
 
@@ -36,9 +37,11 @@ function useModeles() {
  * @param {number|string} leadId @param {string} [prenom] @param {string} [ville]
  * @param {string} waPhone  numéro déjà normalisé pour wa.me.
  * @param {boolean} [exemple]  lead d'exemple de la prise en main.
+ * @param {string|null} [refus]  le lead refuse le contact (`refusWhatsApp`) : rien ne s'ouvre.
+ * @param {() => void} [onNote]  la ligne est au journal : le parent relit le fil.
  */
 export default function MessagePrepare({
-  open, onOpenChange, leadId, prenom = '', ville = '', waPhone, exemple = false,
+  open, onOpenChange, leadId, prenom = '', ville = '', waPhone, exemple = false, refus = null, onNote,
 }) {
   const { modeles, erreur, reessayer } = useModeles()
   const [choix, setChoix] = useState(null) // { modele, texte, echec }
@@ -58,12 +61,15 @@ export default function MessagePrepare({
       .catch(() => { if (demande.current === numero) setChoix({ modele, texte: null, echec: true }) })
   }
 
+  // Sans modèle choisi (aucun, ou liste illisible) : WhatsApp sans texte, rien au journal.
   const ouvrir = () => {
-    window.open(buildWaUrl(waPhone, choix.texte), '_blank', 'noopener,noreferrer')
+    if (refus) return
+    window.open(buildWaUrl(waPhone, choix?.texte), '_blank', 'noopener,noreferrer')
     if (exemple) signalerWhatsAppExemple(leadId)
-    else {
+    else if (choix) {
       Promise.resolve()
         .then(() => crmApi.journaliserDiscussionOuverte(leadId, choix.modele.id))
+        .then(() => onNote?.())
         .catch(() => toastError('WhatsApp ouvert, mais pas noté au journal.'))
     }
     onOpenChange(false)
@@ -82,6 +88,14 @@ export default function MessagePrepare({
         )}
         {!choix && !erreur && !modeles && <p role="status">Chargement…</p>}
         {!choix && modeles?.length === 0 && <p>Aucun modèle de message. Ajoutez-en dans les Paramètres.</p>}
+        {!choix && (erreur || modeles?.length === 0) && (
+          <div className="lw-message__relecture">
+            <p>Sans modèle, rien n’est noté au journal.</p>
+            <div className="lw-message__pied">
+              <Button type="button" disabled={!waPhone} onClick={ouvrir}>Ouvrir WhatsApp sans texte</Button>
+            </div>
+          </div>
+        )}
         {!choix && modeles?.length > 0 && (
           <ul className="lw-message__liste">
             {modeles.map((m) => (

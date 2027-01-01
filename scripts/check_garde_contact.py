@@ -117,6 +117,7 @@ _SERVEUR = "garde serveur : ventes/devis/<id>/{}/ refuse 409 avant de servir le 
 LISTE_BLANCHE_FRONT: dict[str, str] = {f"frontend/src/{k}::wa.me-front": v for k, v in {
     "features/stock/ecrans/achats/Reclamations.jsx::relancer": _FOURNISSEUR,
     "features/crm/workspace/QuestionnaireDialog.jsx::envoyerWhatsApp": "A CORRIGER (AMSG1)",
+    "features/crm/workspace/MessagePrepare.jsx::ouvrir": "garde d'ecran (refusWhatsApp) + discussion-ouverte refuse 409 (garde_contact_du_lead)",
     "pages/ventes/DevisActionBoardPage.jsx::DevisActionBoardPage": "A CORRIGER (AMSG2)",
     "features/crm/workspace/useEnvoiDevis.js::envoyerWhatsAppUnique": _SERVEUR.format("share-link (envoi)"),
     "pages/ventes/devisList/devisListHelpers.js::buildRelanceWaUrl": _SERVEUR.format("whatsapp-preview"),

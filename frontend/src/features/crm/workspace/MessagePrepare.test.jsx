@@ -83,12 +83,31 @@ describe('L5F-235 Message préparé', () => {
     expect(await screen.findByRole('button', { name: 'Devis envoyé' })).toBeInTheDocument()
   })
 
+  it('lead qui refuse le contact : « Ouvrir WhatsApp » n’ouvre rien', async () => {
+    rendre({ refus: 'Lead perdu : pas de message WhatsApp.' })
+    await choisir('Devis envoyé')
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
+    expect(ouvrirFenetre).not.toHaveBeenCalled()
+    expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
+  })
+
   it('lead d’exemple : le signal de la prise en main, pas le journal réel', async () => {
     rendre({ exemple: true })
     await choisir('Devis envoyé')
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir WhatsApp' }))
     expect(signalerWhatsAppExemple).toHaveBeenCalledWith(7)
     expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
+  })
+
+  it('aucun modèle : « Ouvrir WhatsApp sans texte », et l’écran dit que rien n’est noté', async () => {
+    crmApi.getMessageTemplates.mockResolvedValueOnce({ data: [] })
+    const fermer = vi.fn()
+    rendre({ onOpenChange: fermer })
+    expect(await screen.findByText(/rien n’est noté au journal/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir WhatsApp sans texte' }))
+    expect(ouvrirFenetre.mock.calls[0][0]).toBe('https://wa.me/212600000001')
+    expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
+    expect(fermer).toHaveBeenCalledWith(false)
   })
 
   it('aucun modèle, puis lecture en échec avec « Réessayer »', async () => {

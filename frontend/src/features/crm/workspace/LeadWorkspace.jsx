@@ -29,7 +29,7 @@ import { useLeadDraft, rememberVille } from './useLeadDraft'
 import useHistoriqueLead from './useHistoriqueLead'
 import { schedulePrefetch } from './leadPrefetch'
 import { getField, leadOppose, usersAvecResponsable } from './draftCore'
-import { contactDuLead } from './contactLead'
+import { contactDuLead, refusWhatsApp } from './contactLead'
 import { jumpToField } from './jumpToField'
 import fieldLabels, { libelleSection, libelleChamp } from './fieldLabels'
 import useActionsFiche from './useActionsFiche'
@@ -631,7 +631,7 @@ export default function LeadWorkspace({
       )}
       {mode === 'edit' && isMobile && (
         <BarrePouce
-          leadId={leadId} callPhone={callPhone} waPhone={waPhone} oppose={oppose}
+          leadId={leadId} callPhone={callPhone} waPhone={waPhone} refus={refusWhatsApp(state)}
           exemple={leadExemple} boutonNoteRef={boutonNoteRef}
         />
       )}

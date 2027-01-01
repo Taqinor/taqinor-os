@@ -111,6 +111,7 @@ function Anneaux() {
  * @param {string} [prenom] @param {string} [nom]  le titre nomme le prénom, à défaut le nom.
  * @param {string} [telephone] @param {string} [whatsapp]
  * @param {boolean} [nePlusContacter]
+ * @param {string|null} [refus]  lead perdu ou archivé (`refusWhatsApp`) : ni WhatsApp ni Message préparé.
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
  * @param {string} [ville] @param {boolean} [exemple]  pour « Message préparé ».
@@ -119,7 +120,7 @@ function Anneaux() {
  * @param {(leadId: number|string, ouverte: boolean) => void} [onEtape]  une étape de suivi est-elle ouverte.
  */
 export default function PanneauAction({
-  leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false,
+  leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false, refus = null,
   reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged, onEtape,
 }) {
   const [relecture, setRelecture] = useState(0)
@@ -129,12 +130,26 @@ export default function PanneauAction({
   const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, `${reloadToken}/${relecture}`)
   const etape = etapePrincipale(etapes)
   const aUneEtape = Boolean(etape)
+  const interdit = nePlusContacter || Boolean(etape?.lead_ne_plus_contacter)
+  const appelable = Boolean(telephone || whatsapp)
+  const waPhone = normalizePhoneE164(whatsapp || telephone)
+  const ecritPermis = !interdit && !refus && appelable
+  // L5F-069 — TOUT « WhatsApp » de la fiche (panneau, barre du pouce) arrive ici : une étape WhatsApp
+  // ouvre SON message, sinon le message préparé, qui seul écrit au journal.
+  useEffect(() => {
+    if (!leadId) return undefined
+    const ecrire = () => {
+      if (!ecritPermis || !waPhone) return
+      if (etape?.canal === 'whatsapp') setMessageEtape(etape)
+      else setPrepare(true)
+    }
+    window.addEventListener('lw:open-whatsapp', ecrire)
+    return () => window.removeEventListener('lw:open-whatsapp', ecrire)
+  })
   // L5F-216 — la fiche ne propose « Relance le » que quand « Reporter » n'est pas là.
   useEffect(() => { if (!chargement) onEtape?.(leadId, aUneEtape) }, [chargement, leadId, aUneEtape, onEtape])
   if (!leadId) return null
 
-  const interdit = nePlusContacter || Boolean(etape?.lead_ne_plus_contacter)
-  const appelable = Boolean(telephone || whatsapp)
   const appelDeVoix = etape?.canal === 'appel'
 
   let titre = null
@@ -172,12 +187,7 @@ export default function PanneauAction({
     onClick: ouvrirAppel,
   }
 
-  const waPhone = normalizePhoneE164(whatsapp || telephone)
-  // Une étape WhatsApp ouvre SON message (comme la ligne de suivi) ; sinon, le chemin du rail.
-  const ecrire = () => {
-    if (etape?.canal === 'whatsapp') setMessageEtape(etape)
-    else window.dispatchEvent(new Event('lw:open-whatsapp'))
-  }
+  const ecrire = () => window.dispatchEvent(new Event('lw:open-whatsapp'))
   // La saisie « Fait » est écartée AVANT le montage de la ligne, qui la lit une seule fois.
   const ouvrirGeste = (geste, bouton) => {
     const brouillon = bouton && bouton !== 'Fait' ? lireBrouillon(etape.id) : null
@@ -197,7 +207,7 @@ export default function PanneauAction({
     ...plus,
   })
   const verrous = verrousEtape(etape)
-  const contact = !interdit && appelable
+  const contact = ecritPermis
   const whatsApp = contact && geste('whatsapp', 'WhatsApp', { onClick: ecrire, inactif: !waPhone })
   const message = contact && geste('message', 'Message préparé', { onClick: () => setPrepare(true), inactif: !waPhone })
   const script = !interdit && geste('script', 'Script d’appel', {
@@ -254,6 +264,7 @@ export default function PanneauAction({
         <MessagePrepare
           open onOpenChange={setPrepare}
           leadId={leadId} prenom={prenom} ville={ville} waPhone={waPhone} exemple={exemple}
+          refus={refus} onNote={() => relire()}
         />
       )}
     </div>
