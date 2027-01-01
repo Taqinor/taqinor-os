@@ -529,6 +529,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('sans période d’avant servie : rien d’inventé', async () => {
+      servi = { ...DONNEES, periode_precedente: null }
       await monterPage()
       expect(screen.getByTestId('controle-page')).not.toHaveTextContent(/période d’avant|jours d’avant/i)
     })
@@ -549,7 +550,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
-      const { stage: _stage, ...sansEtape } = SANS
+      const { stage: _stage, lead_stage: _servie, ...sansEtape } = SANS
       const fiches = [
         { ...sansEtape, lead: 81, lead_nom: 'Muette' },
         { ...sansEtape, lead: 82, lead_nom: 'Signée', lead_stage: 'SIGNED' },
@@ -557,7 +558,11 @@ describe('La pièce Contrôle en page entière', () => {
         { ...sansEtape, lead: 84, lead_nom: 'Inconnue', lead_stage: 'AUTRE' },
         { ...sansEtape, lead: 85, lead_nom: 'Chiffrée', lead_stage: 'QUOTE_SENT' },
       ]
-      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches } } }
+      const { lead_stage: _etape, ...tacheMuette } = DONNEES.exceptions.taches_en_attente.lignes[0]
+      servi = { ...DONNEES, exceptions: {
+        ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches },
+        taches_en_attente: { ...DONNEES.exceptions.taches_en_attente, lignes: [tacheMuette] },
+      } }
       await monterPage()
       const avec = within(screen.getByTestId('controle-sans-suite')).getAllByRole('group')
         .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
@@ -581,7 +586,7 @@ describe('La pièce Contrôle en page entière', () => {
     it('D2 « Reporter » : les jours travaillés servis, et la date rendue par le serveur', async () => {
       const jour = decalerJour(aujourdhuiCasa(), 1)
       const plage = { debut: '09:00', fin: '18:00', pause: null }
-      crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
+      servi = { ...DONNEES, jours_ouvres: [{ date: jour, appel: plage, message: plage }] }
       crmApi.reporterRelanceEtape.mockResolvedValue({ data: { due_at: '2099-01-06T09:30:00Z' } })
       await monterPage()
       const zone = screen.getByTestId('controle-bloc-taches_en_attente')
@@ -596,6 +601,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('D2 sans jours servis : une date et une heure, et l’aide ne parle pas de boutons absents', async () => {
+      servi = { ...DONNEES, jours_ouvres: [] }
       crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))
       await monterPage()
       const zone = screen.getByTestId('controle-bloc-taches_en_attente')
@@ -608,7 +614,7 @@ describe('La pièce Contrôle en page entière', () => {
     it('L5S-165 « Poser une suite » : un type et une date ; le refus reste sous la date, puis la fiche sort sans attendre de relecture', async () => {
       const jour = decalerJour(aujourdhuiCasa(), 1)
       const plage = { debut: '09:00', fin: '18:00', pause: null }
-      crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
+      servi = { ...DONNEES, jours_ouvres: [{ date: jour, appel: plage, message: plage }] }
       const poserSuite = vi.spyOn(suiviApi, 'poserSuite')
         .mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { rappel_heure: 'Cette heure est fermée.' } } } })
         .mockResolvedValueOnce({ data: { id: 2, libelle: 'Préparer et envoyer le devis', due_at: '2099-01-06T09:30:00Z' } })
@@ -633,6 +639,37 @@ describe('La pièce Contrôle en page entière', () => {
       const [fiche, corps] = poserSuite.mock.calls[1]
       expect([fiche, corps]).toEqual([71, { type: 'devis', rappel_le: jour, rappel_heure: expect.stringMatching(/^\d\d:\d\d$/), note: 'Facture attendue' }])
       expect(toastSuccess.mock.calls.at(-1)[0]).toMatch(/Préparer et envoyer le devis.*Compte A.*6 janvier/)
+      poserSuite.mockRestore()
+    })
+
+    it('B1 au Froid, « Sans suite » offre « Reprendre » à la place de « Poser une suite »', async () => {
+      const { lead_stage: _etape, ...sans } = SANS
+      const fiches = [{ ...sans, lead: 86, lead_nom: 'Froide', stage: 'COLD' }, { ...sans, lead: 87, lead_nom: 'Contactée', stage: 'CONTACTED' }]
+      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, sans_prochaine_etape: { total: 2, sans_responsable: 0, lignes: fiches } } }
+      crmApi.recontacterLead.mockResolvedValue({ data: {} })
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      const gestesDe = (nom) => within(within(zone).getByRole('group', { name: `Gestes : ${nom}` })).getAllByRole('button').map((b) => b.textContent)
+      expect(gestesDe('Froide')).toEqual(['Reprendre', 'Confier'])
+      expect(gestesDe('Contactée')).toEqual(['Poser une suite', 'Classer', 'Confier'])
+      fireEvent.click(bouton(zone, 'Reprendre'))
+      await waitFor(() => expect(within(zone).queryByText('Froide')).toBeNull())
+      expect(crmApi.recontacterLead.mock.calls[0].slice(0, 2)).toEqual([86, { canal: 'reprise' }])
+    })
+
+    it('B1 une fiche passée au Froid entre-temps : le 409 se lit sur la ligne, « Reprendre » à côté', async () => {
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      servi = { ...DONNEES, jours_ouvres: [{ date: decalerJour(aujourdhuiCasa(), 1), appel: plage, message: plage }] }
+      const poserSuite = vi.spyOn(suiviApi, 'poserSuite')
+        .mockRejectedValue({ response: { status: 409, data: { detail: 'Lead au Froid : utilisez « Reprendre » pour le rouvrir.' } } })
+      await monterPage()
+      const zone = screen.getByTestId('controle-sans-suite')
+      fireEvent.click(bouton(zone, 'Poser une suite'))
+      fireEvent.click(within(await within(zone).findByRole('group', { name: 'Jour' })).getAllByRole('button')[0])
+      expect(await within(zone).findByRole('alert')).toHaveTextContent('utilisez « Reprendre »')
+      expect(bouton(zone, 'Reprendre')).toBeInTheDocument()
+      expect(within(zone).queryByRole('button', { name: 'Poser une suite' })).toBeNull()
+      expect(within(zone).queryByRole('group', { name: 'Jour' })).toBeNull()
       poserSuite.mockRestore()
     })
 

@@ -1,5 +1,5 @@
 import {
-  Fragment, useEffect, useState,
+  Fragment, useEffect, useState, useRef,
 } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -279,7 +279,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
   // cette fenêtre) : on garde ce qui est montré au lieu d'annoncer une panne nue.
   const perimee = error && (etapes.length > 0 || reussite?.scope === scope)
-  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite } = useFiltreEtTranche(scope)
+  const { filtre, setFiltre, limite, garde, libelleVide, voirSuite, montrerJusqua } = useFiltreEtTranche(scope)
   const [messageEtape, setMessageEtape] = useState(null)
 
   // L5S-211 — le bandeau de la coque dit l'avancement et l'heure de lecture : ce sont les nombres du bloc
@@ -308,6 +308,32 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const visibles = groupes.flatMap((g) => g.lignes)
   const repliees = groupes.reduce((n, g) => n + (g.replie ? g.compte : 0), 0)
   const nouveautes = useNouveautes({ actif: maintenant && !loading, etapes, instant: reussite?.scope === scope ? lueA : null })
+  // « Afficher » relit la file, puis mène à ce que l'avis annonçait : la première ligne arrivée depuis, sinon le
+  // premier rappel promis. Un groupe replié, un filtre ou la tranche de 50 ne la cachent pas.
+  const aTrouver = useRef(null)
+  const [trouvee, setTrouvee] = useState(null)
+  const afficherNouveautes = () => {
+    aTrouver.current = { connues: new Set(etapes.map((e) => e.id)), promis: nouveautes.promis[0]?.id, lueA }
+    charger()
+  }
+  useEffect(() => {
+    const avant = aTrouver.current
+    if (!avant || avant.lueA === lueA) return
+    aTrouver.current = null
+    const neuve = etapes.findIndex((e) => !avant.connues.has(e.id))
+    const rang = neuve >= 0 ? neuve : etapes.findIndex((e) => e.id === avant.promis)
+    if (rang < 0) return
+    setReplies([])
+    montrerJusqua(rang)
+    setTrouvee({ id: etapes[rang].id })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seule une lecture plus récente répond à « Afficher ».
+  }, [lueA])
+  useEffect(() => {
+    if (!trouvee) return
+    const ligne = document.querySelector(`[data-ligne="${trouvee.id}"]`)
+    ligne?.scrollIntoView?.({ block: 'center' })
+    ligne?.querySelector('a, button')?.focus({ preventScroll: true })
+  }, [trouvee])
   const illisible = error && !perimee
 
   // Sous la coque, le titre porte le compte servi de la période et les filtres tiennent sur sa ligne ; le
@@ -405,7 +431,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         )}
         {maintenant && !illisible && !loading && (file?.ordre_phrase || nouveautes.nouvelles > 0 || nouveautes.promis.length > 0) && (
           <BandeauNouveautes
-            ordre={etapes.length > 0 ? file?.ordre_phrase : null} court={telephone} titree={Boolean(groupes[0]?.titre)} {...nouveautes} onAfficher={charger}
+            ordre={etapes.length > 0 ? file?.ordre_phrase : null} court={telephone} titree={Boolean(groupes[0]?.titre)} {...nouveautes} onAfficher={afficherNouveautes}
           />
         )}
         {loading ? (

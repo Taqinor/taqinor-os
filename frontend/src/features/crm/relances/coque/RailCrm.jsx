@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useLocation } from 'react-router-dom'
-import { CalendarClock, ClipboardCheck, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
+import { ClipboardCheck, Ellipsis, List, SquareEqual, Users } from 'lucide-react'
 import { estAutoriseEntree, masqueeAuMenu } from '../../../../router/moduleGating'
 import { usePointsControle } from '../controle/pointsControle'
 import { ADRESSE_CONTROLE } from '../libellesSuivi'

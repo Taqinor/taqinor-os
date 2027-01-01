@@ -85,6 +85,11 @@ const equipeDe = (n) => ({
   ...CONTRAT,
   membres: PERSONNES.slice(0, n).map((p, i) => ({ ...CONTRAT.membres[1], ...p, fonction: i === 0 ? 'Fonction test' : '' })),
 })
+// Un serveur d'avant L5S-080 et L5S-168 : ni journée par personne, ni comptes à vider. L'écran compose alors.
+const ancienneEquipeDe = (n) => {
+  const { comptes_a_vider: _comptes, ...equipe } = equipeDe(n)
+  return { ...equipe, membres: equipe.membres.map((m) => ({ ...m, jour: undefined })) }
+}
 const monterEquipe = async (donnees) => {
   getCockpitEquipe.mockResolvedValue({ data: donnees })
   render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
@@ -155,7 +160,7 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
   })
 
   it.each([0, 1, 3])('%i personne(s), aucun compte fermé ni liste ouverte : aucun geste « Confier »', async (n) => {
-    await monterEquipe(equipeDe(n))
+    await monterEquipe({ ...equipeDe(n), comptes_a_vider: [] })
     expect(screen.queryByRole('button', { name: /confier|déléguer/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
@@ -224,18 +229,19 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
   const servir = (donnees) => suivi.getControleSuivi.mockImplementation((params) => Promise.resolve({
     data: params.liste ? { ...donnees, liste: { cle: params.liste, page: 1, par_page: 50, total: 10, lignes: RETARDS } } : donnees,
   }))
-  const monter = async (donnees = controle()) => {
+  const monter = async (donnees = controle(), equipe = equipeDe(3)) => {
     servir(donnees)
     suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
     compte.auth = { role: 'responsable', permissions: [] }
-    await monterEquipe(equipeDe(3))
-    await waitFor(() => expect(screen.getByTestId('equipe-jour-102').cells[1]).toHaveTextContent(/^4$/))
+    await monterEquipe(equipe)
+    // « En retard » vient du contrôle : son nombre dit que les deux lectures sont arrivées.
+    await waitFor(() => expect(within(screen.getByTestId('equipe-jour-102')).getByRole('button', { name: /^10 retards/ })).toBeInTheDocument())
   }
   const cellules = (testId) => [...screen.getByTestId(testId).cells].slice(1).map((c) => c.textContent)
   const panneauRetards = () => screen.getByRole('region', { name: 'Retards de Commercial B' })
 
-  it('L5S-168 une rangée par personne dans l’ordre servi, nombres du serveur, total = leur somme', async () => {
-    await monter()
+  it('L5S-168 une rangée par personne dans l’ordre servi, nombres du serveur, total = leur somme (sans journée servie)', async () => {
+    await monter(controle(), ancienneEquipeDe(3))
     const rangs = screen.getAllByTestId(/^equipe-jour-\d+$/)
     expect(rangs.map((r) => within(r).getByRole('link').textContent)).toEqual(PERSONNES.map((p) => p.nom))
     const fiches = CONTRAT.membres[1].pipeline.leads_ouverts
@@ -293,14 +299,14 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les fiches de Compte dormant ?')
   })
 
-  it.each([[19, '16 sur 19'], [20, '84 %'], [undefined, '84 %']])('L5S-164 premier contact sur %s cas : « %s »', async (mesures, dit) => {
+  it.each([['19 cas', 19, '16 sur 19'], ['20 cas', 20, '84 %'], ['peu de cas, sans leur compte servi', undefined, '84 %']])('L5S-164 premier contact, %s : %s → « %s »', async (_nom, mesures, dit) => {
     servir(controle())
     suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
     compte.auth = { role: 'responsable', permissions: [] }
     const donnees = equipeDe(1)
     donnees.membres[0].suivi = {
       ...donnees.membres[0].suivi, premier_contact_5min_pct: 84.2, premier_contact_mesures: mesures ?? 7,
-      ...(mesures ? { premier_contact_sous_objectif: 16 } : {}),
+      premier_contact_sous_objectif: mesures ? 16 : undefined,
     }
     await monterEquipe(donnees)
     const ligne = within(screen.getByRole('region', { name: 'Discipline de suivi' })).getAllByRole('row')[1]
@@ -309,7 +315,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
 
   it('L5S-168 ce que le serveur n’a pas servi s’écrit « – », jamais zéro, et la panne est dite', async () => {
     suivi.getControleSuivi.mockRejectedValue(new Error('panne'))
-    await monterEquipe(equipeDe(1))
+    await monterEquipe(ancienneEquipeDe(1))
     expect(await screen.findByText(/Pas à jour : le contrôle du suivi/)).toBeInTheDocument()
     expect(cellules('equipe-jour-101')[0]).toBe('–')
     expect(cellules('equipe-jour-101')[3]).toBe('–')
@@ -362,7 +368,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     const apercu = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
     suivi.apercuDelegation.mockResolvedValue({ data: apercu })
     const base = controle()
-    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] })
+    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] }, ancienneEquipeDe(3))
     const carte = await screen.findByTestId('equipe-compte-ferme-109')
     expect(suivi.apercuDelegation.mock.calls).toEqual([[{ de: 109 }]])
     expect(carte).toHaveTextContent('Le compte de Compte fermé est fermé')
@@ -374,7 +380,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
   it('L5S-171 un compte fermé sans fiche ne se montre pas ; un compte actif jamais', async () => {
     suivi.apercuDelegation.mockResolvedValue({ data: { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), dossiers: 0 } })
     const base = controle()
-    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] })
+    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] }, ancienneEquipeDe(3))
     await waitFor(() => expect(suivi.apercuDelegation).toHaveBeenCalledTimes(1))
     expect(screen.queryByText('À confier')).not.toBeInTheDocument()
   })

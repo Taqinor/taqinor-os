@@ -642,7 +642,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     monter()
     await attendreVerdict()
     const ligne = within(bloc('en_retard')).getByTestId('controle-exception-ligne')
-    expect(ligne).toHaveTextContent('en retard de 1 jour ouvré · reportée 1 fois · Responsable : commerciale')
+    expect(ligne).toHaveTextContent('en retard de 1 jour ouvré · reportée 1 fois, prévue au départ le 29/09 · Responsable : commerciale')
   })
 
   it('la liste « Reportées » garde SA phrase (pas de « reportée N fois » en double)', async () => {

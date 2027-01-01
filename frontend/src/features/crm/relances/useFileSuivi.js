@@ -13,7 +13,7 @@ const SILENCE = { suppressErrorToast: true }
 
 /** L5S-124/125 — mettre la file à jour pour UNE fiche. Une lecture entière encore en vol est relancée : partie
     avant l'écriture, sa réponse la déferait. */
-function useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, setError }) {
+function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError }) {
   const compter = (bloc) => { if (bloc) setFile((avant) => ({ ...avant, ...bloc })) }
 
   // Fiche illisible : ses lignes restent telles quelles.
@@ -53,7 +53,7 @@ function useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, 
     }
     // Sans bloc : la seule fiche est relue, après un geste une fois la ligne repliée (1 s).
     if (annulation) relireFiche(lead)
-    else setTimeout(() => { relireFiche(lead) }, 1000)
+    else setTimeout(() => { if (monte.current) relireFiche(lead) }, 1000)
   }
 
   return { appliquerGeste, relireFiche }
@@ -88,6 +88,8 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   const enVol = useRef(false)
   // La fiche de chaque étape traitée dans la séance, pour « Annuler ».
   const leads = useRef(new Map())
+  const monte = useRef(true)
+  useEffect(() => { monte.current = true; return () => { monte.current = false } }, [])
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
@@ -116,7 +118,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
 
-  const { appliquerGeste, relireFiche } = useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, setError })
+  const { appliquerGeste, relireFiche } = useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, setFile, setError })
   // L5S-159 — la fiche a changé (à côté, visite, message ouvert) : la page le sait, seules SES lignes sont relues.
   const relireLead = (lead) => { signaler(); return relireFiche(lead) }
 

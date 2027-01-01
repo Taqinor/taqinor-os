@@ -1217,9 +1217,9 @@ describe('la ligne dans le suivi — corps exact de chaque geste', () => {
     const date = decalerJours(AUJOURDHUI, 2)
     cliquer(etape, 'Reporter')
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: date } })
-    choisir('Confirmer')
+    choisir('Reporter à cette date')
     await waitFor(() => expect(crmApi.reporterRelanceEtape)
-      .toHaveBeenCalledWith(etape.id, { rappel_le: date }))
+      .toHaveBeenCalledWith(etape.id, { rappel_le: date, rappel_heure: '11:00' }))
   })
 
   it.each([
@@ -1311,7 +1311,7 @@ describe('la ligne dans le suivi — la pièce Contrôle se relit après un gest
     ['« Reporter »', () => {
       cliquer(APPEL_J, 'Reporter')
       fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
-      choisir('Confirmer')
+      choisir('Reporter à cette date')
     }],
     ['« Annuler »', () => {
       fireEvent.click(within(controles(FAITE)).getByRole('button', { name: 'Annuler' }))
@@ -1508,6 +1508,7 @@ describe('RelancesSuiviPage — le jour change pendant que l’écran reste ouve
     await ouvrirLaSemaineLeQuatorze()
     await ouvrirLaFile()
     fireEvent.click(screen.getAllByRole('button', { name: /^Reporter/ })[0])
+    fireEvent.click(screen.getByRole('button', { name: /^Date précise/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: '2026-01-20' } })
     const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
     let servir

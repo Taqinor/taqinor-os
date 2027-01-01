@@ -143,7 +143,7 @@ describe('Prochaine action : le bloc et ses propriétés', () => {
   })
 })
 
-describe('Prochaine action : les états', () => {
+describe('Prochaine action : L5S-209 les états', () => {
   const APPELS = [
     geste('appeler', 'Appeler'),
     geste('whatsapp', 'WhatsApp'),

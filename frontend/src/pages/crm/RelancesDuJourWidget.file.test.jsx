@@ -707,7 +707,8 @@ describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
       jouer('Client Deux', entree)
       await waitFor(() => expect(nomsDeLaFile()).not.toContain('Client Deux'))
       expect(animer).not.toHaveBeenCalled()
-      expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true')
+      // La marque suit le départ de la ligne au rendu d'après.
+      await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
       expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
     })
 
@@ -1233,6 +1234,29 @@ describe('L5S-137 ce qui arrive est annoncé, rien ne bouge sans clic', () => {
     expect(screen.getByText('Ordre servi.')).toBeInTheDocument()
   })
 
+  it('C3 « Afficher » déplie le groupe, va au-delà des 50 premières lignes et mène à la demande neuve', async () => {
+    compter.mockResolvedValue({ data: { nouvelles: 1, promis_dus: 0 } })
+    const vus = []
+    const dorigine = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function voir() { vus.push(this.getAttribute('data-ligne')) }
+    try {
+      const groupee = { ...file, groupes: [{ cle: 'en_retard', titre: 'En retard' }] }
+      const vieilles = Array.from({ length: 60 }, (_, i) => ({ ...APPEL, id: 2000 + i, lead: 3000 + i, lead_nom: `Ancien ${i}`, groupe: 'en_retard' }))
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(vieilles, groupee))
+      monterDisposee()
+      const plier = await screen.findByRole('button', { name: /^En retard/ })
+      fireEvent.click(plier)
+      await act(async () => {})
+      const neuve = { ...APPEL, id: 799, lead: 899, lead_nom: 'Client Neuf', groupe: 'en_retard' }
+      crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([...vieilles, neuve], groupee))
+      await revenir()
+      fireEvent.click(await screen.findByRole('button', { name: 'Afficher' }))
+      await waitFor(() => expect(document.querySelector('[data-ligne="799"]')?.contains(document.activeElement)).toBe(true))
+      expect(vus).toContain('799')
+      expect(screen.getByRole('button', { name: /^En retard/ })).toHaveAttribute('aria-expanded', 'true')
+    } finally { Element.prototype.scrollIntoView = dorigine }
+  })
+
   it('un compte qui n’arrive pas ne dit rien et ne vide rien', async () => {
     compter.mockRejectedValue(new Error('Network Error'))
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse(CINQ, file))
@@ -1270,6 +1294,16 @@ describe('L5S-187 le passage d’étape causé par un geste est dit', () => {
   it('la réponse porte une autre étape : les deux sont nommées', async () => {
     await passer('CONTACTED')
     expect(bandeau()).toHaveTextContent(`Ce geste a fait passer la fiche de « ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} ».`)
+  })
+  it('« Client joint » sur un premier contact : le passage est dit aussi', async () => {
+    serveurVivant(CINQ.map((e) => ({ ...e, lead_stage: 'NEW' })))
+    crmApi.marquerRelanceEtapeFait.mockResolvedValue({ data: { ...CINQ[0], statut: 'fait', annulation: { possible: true }, lead_stage: 'CONTACTED' } })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Il a répondu' }))
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: /^Client joint/ }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent(`« ${STAGE_LABELS.NEW} » à « ${STAGE_LABELS.CONTACTED} »`))
+    expect(crmApi.marquerRelanceEtapeFait.mock.calls[0][0]).toBe(700)
   })
   it('la même étape : aucune phrase', async () => {
     await passer('NEW')
