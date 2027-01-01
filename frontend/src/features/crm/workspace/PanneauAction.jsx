@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { MessageCircle, Phone } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { normalizePhoneE164 } from '../../../lib/format'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
 import RelanceEtapeRow from '../relances/RelanceEtapeRow'
@@ -24,8 +25,8 @@ function useEtapes(leadId, jeton) {
     if (!leadId) return undefined
     let actif = true
     Promise.resolve()
-      .then(() => crmApi.getRelanceEtapesLead(leadId))
-      .then((r) => { if (actif) setLu({ leadId, etapes: r.data?.results ?? [], erreur: false }) })
+      .then(() => lireToutesLesPages(() => crmApi.getRelanceEtapesLead(leadId)))
+      .then((etapes) => { if (actif) setLu({ leadId, etapes, erreur: false }) })
       .catch(() => {
         if (actif) setLu((p) => ({ leadId, etapes: p.leadId === leadId ? p.etapes : [], erreur: true }))
       })

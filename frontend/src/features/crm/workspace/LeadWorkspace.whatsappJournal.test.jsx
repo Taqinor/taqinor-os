@@ -1,3 +1,5 @@
+// Nouveau fichier car : monte la fiche entière à l'ordinateur et au téléphone : tout bouton WhatsApp doit journaliser
+// une seule ligne.
 /* L5F-069 / L5F-235 — TOUT bouton « WhatsApp » de la fiche ouvre le message préparé : une ligne « Discussion ouverte »
    par ouverture, jamais deux, jamais zéro. Fichier à part : il monte la fiche entière (rail, panneau, barre du pouce). */
 import {

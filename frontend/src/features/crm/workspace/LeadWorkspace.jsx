@@ -195,7 +195,7 @@ export default function LeadWorkspace({
     lireListe('tags', () => lireTout(crmApi.getTags), setTagOptions, setRefNonLus, seulement)
     lireListe('motifs de perte', () => lireTout(crmApi.getMotifsPerte), setMotifOptions, setRefNonLus, seulement)
     if (peutAssignables) {
-      lireListe('responsables', () => crmApi.getAssignableUsers().then((r) => r.data.results ?? r.data), setUsers, setRefNonLus, seulement)
+      lireListe('responsables', () => lireTout(crmApi.getAssignableUsers), setUsers, setRefNonLus, seulement)
     }
   }, [peutAssignables])
   useEffect(() => { lireReferentiels() }, [lireReferentiels])

@@ -1,3 +1,5 @@
+// Nouveau fichier car : la forme de la fiche (géométrie, zones qui défilent) ne se mesure que dans un vrai navigateur
+// ; ces mesures sont tenues à part des parcours métier.
 // L5 CRM fiche — la FORME de la fiche d'un lead, mesurée dans le navigateur : le fil (date,
 // ronds, ligne de temps, puces, note gardée en haut, sens du texte), le haut en une seule
 // pièce et les zones qui défilent. La vraie pile (`seed_demo`), aucun réseau simulé.
@@ -434,27 +436,39 @@ for (const taille of BUREAUX) {
       }), nomLead)
       await creer('Jumeau E2E')
       const lead = await creer('Doublé E2E')
-      // La réponse est la vraie, seulement retardée : la fiche est déjà là quand elle arrive.
+      // La réponse est la vraie, seulement retenue : elle part quand la fiche est là et que la mesure a commencé.
+      let liberer
+      const fichePrete = new Promise((fin) => { liberer = fin })
       await page.route(/\/crm\/leads\/\d+\/duplicates\//, async (route) => {
-        await new Promise((fin) => setTimeout(fin, 2000))
+        await fichePrete
         await route.continue()
       })
       await page.goto(`/crm/leads/${lead.id}`)
       await expect(page.locator(`${CORPS} .lw-fil__suite`)).toBeVisible()
       await expect(page.locator(`${CORPS} .lw-bas-gauche textarea`)).toBeVisible()
-      const releves = new Set()
-      for (let i = 0; i < 50; i += 1) {
-        releves.add(await page.evaluate((corps) => {
+      // Un relevé à chaque image affichée, avant, pendant et après l'arrivée du bandeau.
+      await page.evaluate((corps) => {
+        const mesure = { vues: new Set(), images: 0 }
+        window.__mesureFiche = mesure
+        const relever = () => {
           const c = document.querySelector(corps)
           const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
           const zone = document.querySelector('.layout-content')
-          return `note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`
-        }, CORPS))
-        await page.waitForTimeout(100)
-      }
+          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`)
+          mesure.images += 1
+          requestAnimationFrame(relever)
+        }
+        relever()
+      }, CORPS)
+      const images = () => page.evaluate(() => window.__mesureFiche.images)
+      await expect(page.getByText(/doublon probable/)).toHaveCount(0)
+      liberer()
       await expect(page.getByText(/doublon probable/).first()).toBeVisible()
-      expect([...releves]).toHaveLength(1)
-      expect([...releves][0]).toMatch(/page 0$/)
+      const aLArrivee = await images()
+      await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
+      const releves = await page.evaluate(() => [...window.__mesureFiche.vues])
+      expect(releves).toHaveLength(1)
+      expect(releves[0]).toMatch(/page 0$/)
       // Le bandeau posé ne laisse pas de trou : le bloc suivant le suit de près.
       const trou = await page.evaluate((corps) => {
         const pose = document.querySelector(`${corps} .lw-bandeaux-tardifs`)

@@ -1,3 +1,5 @@
+// Nouveau fichier car : dessin, filtres et note épinglée du fil ; TimelineTab.test.jsx compte déjà 500 lignes sur le
+// contrat LW20.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
   render, screen, cleanup, within, fireEvent, waitFor, act,

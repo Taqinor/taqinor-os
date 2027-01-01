@@ -1,3 +1,5 @@
+// Nouveau fichier car : ManqueDevis est un composant neuf ; ses cas le comparent à la liste de l'onglet Devis et à
+// BlocEnergie.
 // L5F-227 — « Il manque pour finir le devis : … » : la MÊME liste que l'onglet Devis.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react'

@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { toastError } from '../../../lib/toast'
 import { Button, Dialog, DialogContent, DialogTitle, Textarea } from '../../../ui'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 
 // L5F-235 — « Message préparé, relu avant l'ouverture » : les modèles des
@@ -21,9 +22,8 @@ function useModeles() {
   useEffect(() => {
     let actif = true
     Promise.resolve()
-      .then(() => crmApi.getMessageTemplates())
-      .then((r) => {
-        const liste = r.data?.results ?? r.data ?? []
+      .then(() => lireToutesLesPages((p) => crmApi.getMessageTemplates(p)))
+      .then((liste) => {
         if (actif) setLu({ modeles: liste.filter((m) => !m.archived), erreur: false })
       })
       .catch(() => { if (actif) setLu({ modeles: null, erreur: true }) })

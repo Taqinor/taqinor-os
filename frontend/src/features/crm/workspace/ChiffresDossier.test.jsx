@@ -1,3 +1,5 @@
+// Nouveau fichier car : ChiffresDossier est un composant neuf ; la conception du lead y est simulée pour tout le
+// fichier.
 // L5F-260 — les trois chiffres du dossier : même source que leur bloc, aucun calcul à l'écran, jamais 0.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
@@ -156,5 +158,22 @@ describe('ChiffresDossier — gestes', () => {
   it('un lead d’exemple n’a pas de bouton Calepinage (comme le rail)', () => {
     render(<ChiffresDossier state={etat({ exemple: true })} />)
     expect(screen.queryByRole('button', { name: 'Calepinage' })).toBeNull()
+  })
+})
+
+// L5F-240 — au téléphone, la ligne « Devis et conception » se résume comme la maquette : « 5,7 kWc · 1 brouillon ».
+const texte = (server) => render(<ResumeDevis server={{ id: 7, ...server }} />).container.textContent.replace(/\s+/g, ' ')
+const attendu = (s) => s.replace(/\s+/g, ' ')
+
+describe('ResumeDevis — la ligne « Devis et conception » du téléphone', () => {
+  it('puissance de la conception, puis les devis du statut retenu', () => {
+    expect(texte({ devis: [{ id: 1, statut: 'brouillon' }] })).toBe(attendu(`${formatKwc(5.7)} · 1 brouillon`))
+    cleanup()
+    expect(texte({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })).toBe(attendu(`${formatKwc(5.7)} · 2 envoyés`))
+  })
+
+  it('sans conception ni devis : « Aucun », jamais un chiffre inventé', () => {
+    lire(null, 'vide')
+    expect(texte({ devis: [] })).toBe('Aucun')
   })
 })

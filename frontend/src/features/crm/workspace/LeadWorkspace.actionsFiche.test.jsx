@@ -1,3 +1,5 @@
+// Nouveau fichier car : monte la fiche entière pour les gestes du menu et leurs fenêtres, toutes simulées pour le
+// fichier entier.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, screen, fireEvent, waitFor } from '@testing-library/react'
 import { Provider } from 'react-redux'

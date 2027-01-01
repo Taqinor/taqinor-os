@@ -1,3 +1,5 @@
+// Nouveau fichier car : le format des valeurs des groupes ouverts, avec les API des devis simulées pour tout le
+// fichier.
 // « Le reste de la fiche » comme la table de la maquette : une date et un montant se lisent
 // en clair (le champ reste celui du navigateur, montré à la saisie), un vide dit
 // « + Ajouter », et des devis envoyés non lus disent « Non chargé », jamais une liste vide.

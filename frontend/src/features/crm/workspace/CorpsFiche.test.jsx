@@ -1,3 +1,5 @@
+// Nouveau fichier car : CorpsFiche (le fil et les groupes) est monté seul, avec ses API et l'onglet Visite simulés
+// pour tout le fichier.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
