@@ -60,7 +60,7 @@ export default function BandeauFiche({
       <div className="lw-bandeau-qui">
         <div className="lw-bandeau-ligne1">
           {createElement(
-            TitleComp, { className: 'lw-title lw-bandeau-nom' },
+            TitleComp, { className: 'modal-title lw-title lw-bandeau-nom' },
             <span key="lead" className="sr-only">{'Lead — '}</span>, nom,
           )}
           {ville && <span className="lw-bandeau-ville">· {ville}</span>}
