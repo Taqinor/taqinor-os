@@ -145,7 +145,7 @@ describe('TCH102 — BoutonTachesIci (✓+)', () => {
     monter('/crm?id=4')
     await user.click(await screen.findByRole('button', { name: /Tâches liées/ }))
     await user.click(await screen.findByRole('checkbox', { name: 'Marquer « Devis Settat » comme faite' }))
-    await waitFor(() => expect(mocks.terminerTache).toHaveBeenCalledWith(20))
+    await waitFor(() => expect(mocks.terminerTache).toHaveBeenCalledWith(20, {}))
     await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Devis Settat/ })).toBeNull())
     expect(screen.getByText('Aucune tâche ouverte liée.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Tâches liées à cette fiche' })).toBeInTheDocument()

@@ -151,7 +151,7 @@ export default function ATrier({ aujourdhui = aujourdhuiIso() }) {
   const relirePastille = useCallback(() => chargerBadgeTaches({ force: true }), [])
 
   useEffect(() => {
-    lireAujourdhui({ jour: aujourdhui })
+    lireAujourdhui({ jour: aujourdhui }, { suppressErrorToast: true })
       .then((r) => setAConvertir(r.data?.a_trier?.a_convertir ?? 0))
       .catch(() => setAConvertir(0))
   }, [aujourdhui])

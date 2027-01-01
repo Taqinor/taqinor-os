@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5633, operations: 8521, components: 4407}
+counts: {paths: 5633, operations: 8521, components: 4408}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -14324,6 +14324,7 @@ components:
 - TachesTache
 - TachesTacheCourte
 - TachesTacheEcrite
+- TachesTacheFiche
 - TachesVueEnregistree
 - Tag
 - TagRequest
