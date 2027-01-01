@@ -475,10 +475,12 @@ class AccepterDevisPortailReponseSerializer(serializers.Serializer):
 
 
 class PayerFacturePortailReponseSerializer(serializers.Serializer):
-    """Réponse de ``POST mes-factures/{id}/payer/`` (NTPRT11, repli virement)."""
-    paiement_id = serializers.IntegerField()
+    """Réponse de ``POST mes-factures/{id}/payer/`` (NTPRT11). PT-26 : sans
+    paiement en ligne, ``paiement_id`` et ``statut`` sont nuls (rien n'est créé) et
+    ``reference`` est celle de la facture, à écrire sur le virement."""
+    paiement_id = serializers.IntegerField(allow_null=True)
     reference = serializers.CharField(allow_null=True)
-    statut = serializers.CharField()
+    statut = serializers.CharField(allow_null=True)
     montant = serializers.CharField()
     paiement_en_ligne_actif = serializers.BooleanField()
     virement = serializers.DictField()

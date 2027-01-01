@@ -163,26 +163,25 @@ class PayerFacturePortailTests(TestCase):
         self.api = APIClient()
 
     @override_settings(CMI_ENABLED=False, CMI_MERCHANT_KEY='')
-    def test_sans_cle_cmi_intention_locale_et_rib_jamais_d_erreur(self):
+    def test_pt26_regarder_comment_payer_ne_cree_aucune_ligne(self):
+        """Sans paiement en ligne, « Payer » donne le montant, la référence à
+        écrire sur le virement et le RIB ; le bureau ne voit aucun paiement."""
+        from apps.audit.models import AuditLog
         self.api.force_authenticate(user=self.user_a)
-        res = self.api.post(self.url, {}, format='json')
-
-        self.assertEqual(res.status_code, 200, res.data)
+        for _ in range(2):
+            res = self.api.post(self.url, {}, format='json')
+            self.assertEqual(res.status_code, 200, res.data)
         self.assertFalse(res.data['paiement_en_ligne_actif'])
-        self.assertEqual(res.data['statut'],
-                         PaiementFacturePortail.Statut.INITIE)
-        self.assertTrue(res.data['reference'])
-        # Repli virement présent (RIB vide si la société ne l'a pas renseigné,
-        # mais la clé existe toujours — jamais une erreur).
-        self.assertIn('virement', res.data)
+        self.assertIsNone(res.data['paiement_id'])
+        self.assertIsNone(res.data['statut'])
+        self.assertEqual(res.data['reference'], self.facture.reference)
+        self.facture.refresh_from_db()
+        self.assertEqual(res.data['montant'], str(self.facture.montant_exigible))
+        # RIB vide si la société ne l'a pas renseigné : la clé existe toujours.
         self.assertIn('rib', res.data['virement'])
-
-        paiement = PaiementFacturePortail.objects.get(
-            id=res.data['paiement_id'])
-        self.assertEqual(paiement.company_id, self.company.id)
-        self.assertEqual(paiement.facture_id, self.facture.id)
-        self.assertEqual(paiement.methode,
-                         PaiementFacturePortail.Methode.VIREMENT)
+        self.assertFalse(PaiementFacturePortail.objects.exists())
+        self.assertFalse(AuditLog.objects.filter(
+            company=self.company, action=AuditLog.Action.PAYMENT).exists())
 
     @override_settings(CMI_ENABLED=False, CMI_MERCHANT_KEY='')
     def test_le_repli_ne_deverse_pas_l_identite_legale_de_la_societe(self):
