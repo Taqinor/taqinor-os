@@ -1,5 +1,6 @@
 from django.urls import path, include
-from rest_framework.routers import DefaultRouter
+
+from apps.stock.chantiers_tus import RouteurQuiTait
 
 from .views.commissioning import (
     CreerAccesClientView, ModifierReserveView, PhotoReserveView, RecettePompageViewSet,
@@ -86,7 +87,7 @@ from .views import (
 )
 from .views_meteo import meteo_terrain
 
-router = DefaultRouter()
+router = RouteurQuiTait()
 router.register(r'chantiers', InstallationViewSet)
 router.register(r'interventions', InterventionViewSet)
 router.register(r'types-intervention', TypeInterventionViewSet)

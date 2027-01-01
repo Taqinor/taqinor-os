@@ -1,0 +1,25 @@
+{
+  "endpoint": "POST /api/django/crm/relance-etapes/<id>/annuler-report/",
+  "forme_serveur": "partielle",
+  "pourquoi": "« Annuler » juste après un report. L'ancienne date n'était gardée nulle part : `reporter` rend maintenant `annulation_report`, un jeton à renvoyer ici.",
+  "corps": {
+    "jeton": "<la valeur `annulation_report` rendue par `reporter`>"
+  },
+  "exemple": {
+    "id": 512,
+    "lead": 1517,
+    "due_date": "2026-09-30",
+    "nb_reports": 0,
+    "statut": "a_faire"
+  },
+  "exemple_refus": {
+    "erreurs": {
+      "jeton": "Cette fiche a changé depuis le report : choisissez une nouvelle date."
+    }
+  },
+  "notes": {
+    "exemple": "Un extrait : la réponse est l'étape, au complet (`relance_etape_v2`), revenue à sa date ; sa suite, le nombre de reports, la note de l'étape et la date de relance de la fiche reviennent aussi. Une ligne SYSTÈME est écrite à l'historique.",
+    "annulation_report": "Clé de la réponse de `reporter` (les deux modes) : texte opaque, ou `null` quand le geste ne s'annule pas (veille de plus d'un mois : le plan est arrêté et un réveil posé). À garder à l'écran le temps du bandeau « Annuler » ; perdue après un rechargement.",
+    "refus": "409 `{erreurs: {jeton: phrase}}` : passé 24 h, jeton d'une autre étape ou invalide, fiche changée depuis. 400 : jeton absent. 403 : report fait par un autre, sauf pour son responsable. 404 hors portée."
+  }
+}
