@@ -56,6 +56,9 @@ fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, 
   aucun n'est servi à un technicien ni à un client.
 - Non prouvé : le relecteur n'a pas lu `reslotting-suggestions`, `catalogue-b2b`, `assistant/niveaux`, `seuils`, `demarrage`, `panneau-par-defaut`,
   `mouvements/<id>/annuler` (Stock), `changement-client`, `dossier-as-built`, `nouvelle-donnee`, `sync/` (Chantiers) ; rien n'a été rejoué à l'écran depuis le 28/12.
+- Premier passage en file refusé le 01/01/2027 par le fuzz de l'API : la règle lisait le compte à la sortie de la vue ; sur une demande déjà refusée
+  avant l'authentification (suffixe de format inconnu, `…/0.5/`), un jeton refusé rendait une erreur 500 sur toutes les routes du routeur. Corrigé dans
+  `chantiers_tus.py` (la réponse déjà décidée est rendue telle quelle) ; tenu par `JetonRefuseAvantLaRegleTests`, rouge avant, vert après.
 - Sur ce poste, les copies parallèles de la base de test (`test_erp_db_1` à `_4`) étaient périmées : supprimées puis reconstruites par le harnais.
 
 ## Décisions prises sans question à Reda (D11 à D39)

@@ -9,6 +9,7 @@ import re
 from functools import lru_cache
 
 from rest_framework import status
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.routers import DefaultRouter
 
@@ -106,7 +107,12 @@ class ChantiersDesAutresTus:
         return bool(ids - chantiers_lus(user.company, user, ids)) if ids else False
 
     def finalize_response(self, request, response, *args, **kwargs):
-        user = getattr(request, 'user', None)
+        try:
+            user = getattr(request, 'user', None)
+        except APIException:
+            # Refusée avant d'être authentifiée (format inconnu) : un jeton refusé ici
+            # ne change pas la réponse déjà décidée, et il n'y a personne à qui taire.
+            user = None
         if self._tait(user):
             if getattr(response, 'data', None) is not None:
                 response.data = taire(user.company, user, response.data)

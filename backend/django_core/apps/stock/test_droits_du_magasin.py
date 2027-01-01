@@ -712,3 +712,18 @@ class ChantierDUnAutreTests(DroitsDuMagasinBase):
             self.assertEqual(getattr(lien, champ), avant, chemin)
         self.assertEqual(api.patch(f'/api/django/installations/demandes-transfert/{demande.pk}/',
                                    {'motif': 'Neuf'}, format='json').data['motif'], 'Neuf')
+
+
+class JetonRefuseAvantLaRegleTests(TestCase):
+    """La règle lit le compte à la sortie : quand la vue a refusé avant de
+    l'authentifier (suffixe de format inconnu), un jeton refusé reste un refus,
+    jamais une erreur du serveur (constat du fuzz de la file, 01/01/2027)."""
+
+    def test_un_jeton_refuse_ne_rend_jamais_500(self):
+        api = APIClient(raise_request_exception=False)
+        api.credentials(HTTP_AUTHORIZATION='Bearer pas-un-jeton')
+        for chemin in ('/api/django/stock/emplacements/0.5/',
+                       '/api/django/installations/interventions/0.5/',
+                       '/api/django/stock/emplacements/'):
+            with self.subTest(chemin=chemin):
+                self.assertIn(api.get(chemin).status_code, (401, 403, 404))
