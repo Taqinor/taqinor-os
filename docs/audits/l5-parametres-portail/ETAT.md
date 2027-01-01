@@ -1,5 +1,27 @@
 # L5 Paramètres, Portail client, Documents, Notifications, Tâches, Rôles et connexion — état de la campagne (à lire EN PREMIER pour reprendre)
 
+## État au 01/01/2027, soir — LIRE D'ABORD (remplace les « prochaine action unique » plus bas)
+
+- **Maquettes et tri : finis pour les six modules.** 36 écrans (`maquettes/PLANCHE.html`), 451 lignes de tâches
+  (Portail 52, Documents 61, Notifications 65, Paramètres 73, Rôles 80, Tâches 120), chevauchements entre modules
+  PAS encore retirés (« Mon compte » entre Paramètres et Rôles ; page de refus ; journal).
+- **Décisions du fondateur : huit prises** (`DECISIONS.md`, D-PP-1 à D-PP-8). Les autres (une quarantaine, dans chaque
+  `tri/<module>.md`) se posent au DÉBUT du lot du module concerné.
+- **Ordre de construction décidé par Reda** : Rôles et connexion (points de sécurité réels) d'abord, puis Portail
+  client, puis le reste.
+- **Seule PR ouverte de la campagne : Taqinor/taqinor-os#1828**, branche `l5-pp/roles-lot1` (lot Rôles 1 « Couper un
+  accès » : TR-01, TR-02, TR-03, TR-04, TR-05, TR-09, TR-10, plus la fermeture des séances côté portail). Brouillon ;
+  Auto-fix allumé. Critique finale (opus) lancée sur `c353dd716d` : ne pas merger avant son verdict et ses correctifs.
+- **Piège vu** : `authentication/views.py` est un « fichier mur » (2 190 lignes, budget 0 ligne logique nette) : tout
+  ajout doit vivre dans `authentication/services.py` ou un voisin. Le dire à chaque lane qui touche ce fichier.
+- **Prochaine action unique** : verdict de la critique → correctifs dans la MÊME PR → CI verte → merge (file de merge,
+  jamais de déploiement) → lot suivant de Rôles (TR-06, TR-07, TR-08, TR-11 : restes du lot 1 ; puis lot 2 « Entrer et
+  revenir »), une seule PR à la fois pour toute la campagne.
+- **Restes du lot Rôles 1 non faits dans #1828** : TR-06 (confier les dossiers avant de couper, grande tâche), TR-07
+  (clé d'accès d'un compte désactivé), TR-08 (= ATCH64, plan des Tâches), TR-11 (rôle à deux droits, lectures annexes).
+- La ligne plus bas sur `origin/claude/brave-goldberg-bgiwb2` est périmée : cette branche n'appartient pas à la campagne.
+
+
 Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche de notes `l5-pp/notes`.
 
 ## Reprendre ici
