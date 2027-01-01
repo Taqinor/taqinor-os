@@ -420,6 +420,24 @@ test.describe('la fiche en sombre, groupes ouverts', () => {
   })
 })
 
+// Maquette : le menu des étapes a un titre et l'étape courante s'y lit en gras, jamais grisée.
+test.describe('le menu des étapes', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('titre, petites barres, courante en gras et pleine', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toContainText('Changer l\'étape')
+    const courante = menu.getByRole('menuitem', { name: /, en cours$/ })
+    const autre = menu.getByRole('menuitem').last()
+    expect(await styles(courante, ['opacity', 'font-weight'])).toEqual({ opacity: '1', 'font-weight': '600' })
+    expect((await styles(autre, ['font-weight']))['font-weight']).toBe('400')
+    const barre = await boite(courante.locator('.lw-barres u').first())
+    expect([barre.w, barre.h]).toEqual([4, 12])
+  })
+})
+
 // Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
 for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
