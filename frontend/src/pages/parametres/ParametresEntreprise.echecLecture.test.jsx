@@ -7,6 +7,7 @@ import ventesApi from '../../api/ventesApi'
 import installationsApi from '../../api/installationsApi'
 import stockApi from '../../api/stockApi'
 import customFieldsApi from '../../api/customFieldsApi'
+import parametresApi from '../../api/parametresApi'
 
 // TP-10 — une lecture ratée se dit près de son bloc, avec « Réessayer », et ne
 // passe plus pour une liste vide.
@@ -53,5 +54,24 @@ describe('TP-10 — échecs de lecture dits près du bloc', () => {
     expect(await screen.findByText('Votre rôle ne donne pas accès à cette liste.')).toBeTruthy()
     expect(screen.queryByText(ECHEC)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+})
+
+// TP-09 — le bloc des messages ne reste plus sur « Chargement… ».
+describe('TP-09 — messages clients illisibles', () => {
+  afterEach(() => { cleanup(); vi.clearAllMocks() })
+
+  it('dit « Chargement impossible » puis relit avec « Réessayer »', async () => {
+    parametresApi.getMessages.mockImplementation(
+      () => Promise.reject({ response: { status: 500 } }))
+    ouvrir('messages')
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByText(ECHEC)).toBeTruthy()
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    parametresApi.getMessages.mockImplementation(() => Promise.resolve(
+      { data: [{ cle: 'devis', label: 'Devis', corps_fr: 'Bonjour relu', corps_darija: '' }] }))
+    fireEvent.click(bouton)
+    expect(await screen.findByDisplayValue('Bonjour relu')).toBeTruthy()
+    expect(screen.queryByText(ECHEC)).toBeNull()
   })
 })

@@ -151,7 +151,8 @@ export default function MessagesSection({
               </div>
             </div>
           ))}
-          {messages.length === 0 && (
+          <EchecLecture erreur={echecs.messages} onRetry={relire.messages} />
+          {!echecs.messages && messages.length === 0 && (
             <p className="text-xs text-muted-foreground">Chargement…</p>
           )}
         </CardContent>
