@@ -164,7 +164,7 @@
   .lw-fil__epingler:hover { background: var(--surface-2); color: var(--texte-1); }
 }
 
-@media (pointer: coarse) and (max-width: 767px) {
+@media (pointer: coarse), (max-width: 767px) {
   .lw-fil__ev { padding-right: var(--cible); }
   .lw-fil__epingler { width: var(--cible); height: var(--cible); top: 0; }
   .lw-fil__piece { min-height: var(--cible); }
