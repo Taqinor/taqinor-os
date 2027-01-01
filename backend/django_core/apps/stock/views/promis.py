@@ -23,8 +23,8 @@ from ..services_wms import quantite_en_quarantaine
 from ..utils.params import choix_ou_400
 
 _LIGNE = inline_serializer('ProduitPromisLigne', {
-    'installation_id': serializers.IntegerField(),
-    'reference': serializers.CharField(),
+    'installation_id': serializers.IntegerField(allow_null=True),
+    'reference': serializers.CharField(allow_null=True),
     'nom': serializers.CharField(),
     'ville': serializers.CharField(allow_null=True),
     'quantite': serializers.IntegerField(),
@@ -97,7 +97,8 @@ class QuantitesProduitMixin:
     @extend_schema(responses=_PROMIS)
     @action(detail=True, methods=['get'], permission_classes=[LectureDuModule])
     def promis(self, request, pk=None):
-        """Les chantiers qui attendent l'article, la pose la plus proche d'abord."""
+        """Les chantiers qui attendent l'article, la pose la plus proche d'abord.
+        Celui que ce compte ne lit pas n'est ni nommé ni désigné."""
         produit = self.get_object()
         lignes = promis_a(request.user.company, produit, user=request.user)
         return Response({'produit_id': produit.pk,
