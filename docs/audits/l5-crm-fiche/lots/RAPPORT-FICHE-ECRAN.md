@@ -4,25 +4,31 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
-## Où en est la branche (01/01/2027, vers 16:00 UTC)
+## Où en est la branche (01/01/2027, vers 17:40 UTC)
 
-- **Ce qui est sur la branche** : le rangement (L5F-200, 201, 202, 203, 206, 207, part de 209) et les PIÈCES de l'écran,
-  chacune testée seule : barres d'étape, chiffres du dossier, table « Le reste de la fiche », panneau « Prochaine action »
-  avec « Message préparé », bloc Énergie, fil du lead, réglage des raccourcis.
-- **Ce qui n'y est pas encore** : l'ASSEMBLAGE. La page affiche encore l'ancienne mise en page (rail, sections, onglets) ;
-  les pièces neuves ne sont pas posées. À l'écran, seuls le fil et les barres d'étape ont changé. Ne pas juger l'écran
-  sur cette poussée : elle sert à montrer l'avancement.
-- Rangement TERMINÉ (L5F-211, 212, 213, 214 fusionnés). En cours : l'assemblage en quatre passes (bandeau et pose des pièces ; note,
-  enregistrement, responsable ; téléphone ; finitions et thème sombre).
-- PR : pas encore ouverte (elle attend la fusion de la PR 1819, en file de fusion à 15:41 UTC).
-- Refusions : `l5-crm-fiche/fiche-moteur`, `lot-3-serveur`, `lot-3-liste` : aucune encore (branches absentes de GitHub à
-  16:00 UTC).
-- Ajouté à mes tâches par l'orchestrateur : L5F-235 / L5F-069 côté fiche (le bouton WhatsApp et le message préparé
-  appellent `POST leads/<id>/discussion-ouverte/`, une fois par ouverture, sans bloquer si l'appel échoue) — la fonction
-  n'existe pas dans `crmApi.js` sur `main` à cette heure : branchée dès qu'elle arrive par une refusion ; la pastille
-  « 3 devis » illisible en thème sombre.
-- Pile locale (Postgres, Redis, Django, données de démonstration) : en cours de montage dans cet environnement, pour jouer
-  les specs Playwright et les captures. Pas encore prête : aucune capture, aucun spec joué à cette heure.
+- **La page suit maintenant le plan de la maquette** (assemblage 1 fusionné) : bandeau (rond, nom · ville, type, téléphone,
+  WhatsApp, « suivie par … », rang dans la liste, menu « ⋯ »), étapes en cinq barres + chiffres du dossier, panneau
+  « Prochaine action », fil du lead avec la zone de note, bloc Énergie, « Le reste de la fiche ». Clair et sombre existent.
+  Vu sur captures à 1440 × 900 (clair, sombre) et 390 × 844 : conforme dans les grandes lignes ; restent les écarts
+  listés sous « Ce qui reste à l'écran ».
+- **Refusions faites** : `l5-crm-fiche/fiche-moteur` (a02210e0d9) et `l5-crm-fiche/lot-3-serveur` (6b5c841cfd), sans conflit.
+  `l5-crm-fiche/lot-3-liste` : absente de GitHub à 17:20 UTC.
+- **En cours** : assemblage 2A (état « Modifié / Enregistrement… / ✓ Enregistré », bandeau de conflit du moteur, bandeau
+  des champs faux, demandes E-1 à E-7 du moteur) et 2B (zone de note sur une ligne à place fixe, haut en une seule pièce,
+  un seul champ responsable et relance, chiffres uniques). Ensuite : téléphone (L5F-240, 241, 242), finitions
+  (L5F-243, 244, 245, 197, 198, 199, 226, 228), `discussion-ouverte`.
+- **PR** : pas encore ouverte (la PR 1819 n'est pas fusionnée à 17:20 UTC).
+- **Pile locale** : elle tourne dans cet environnement (Postgres, Redis, Django, données de démonstration ; stockage de
+  fichiers simulé). Les specs Playwright et les captures se jouent dessus.
+
+### Ce qui reste à l'écran (vu sur captures, en cours de correction)
+
+- Le haut est en deux cartes, la maquette en dessine une seule ; « Devis auto » et « Calepinage » sont sur leur ligne.
+- La zone de note est plus haute que la maquette ; une ligne « Ajouter un point de contact » s'insère avant le fil.
+- « ✓ Enregistré » n'est pas écrit au repos dans le bandeau.
+- Téléphone : bandeau trop haut, barre du pouce à redessiner (ordre Note · WhatsApp · Appeler, or, 52 px), carte « La fiche ».
+- Au-dessus de la fiche en pleine page, la coque laisse une bande vide avec une étoile (environ 90 px) : elle vient de
+  `LeadDetailPage.jsx`, hors de mes fichiers (demande plus bas).
 
 ## Tâches
 
@@ -40,6 +46,12 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 | L5F-213 | fait | 3d4e4b53c5 (rouge), 4e682ad7f6 : `useRelanceCadence.js` + `QuestionsRelance.jsx`, même question du 409 depuis le menu et depuis la section | accord de la session suivi : rien n'est écrit dans `relances/` |
 | L5F-214 | fait, sans changer le code | 419586d77f : 5 tests « une saisie en cours survit » (segment, relance, relance après envoi de devis, CIN, recontact froid) ; raisons une par une en tête de `LeadWorkspace.ecrituresACote.test.jsx` | — |
 | L5F-210 | prête, NON livrée | branche locale `l5f-210-en-attente` (c65c9646 rouge, 207dbb12 vert) | le serveur refuse encore un canal ajouté aux Paramètres sur un point de contact : demande à la session serveur (plus bas). Livrée dès que le serveur l'accepte |
+| Pose des pièces | fait | `LeadWorkspace.assemblage.test.jsx` : 0 `id` en double (:145), groupes fermés avec « N / M » (:153), une erreur ouvre son groupe (:159) ; fichiers neufs `BandeauFiche.jsx`, `MenuFiche.jsx`, `CorpsFiche.jsx`, `SectionsFiche.jsx`, `useGroupesOuverts.js` ; `ContextRail.jsx` et `ActionsIdentite.jsx` supprimés (tests repris dans `CorpsFiche.test.jsx`) | — |
+| L5F-215 | fait côté code, vu sur captures | `LeadWorkspace.assemblage.test.jsx` :50, :60, :66, :71, :105 | contrôle E complet (trois leads, relecteur neuf) |
+| L5F-217 | fait côté code | même fichier, :80-95 : bandeau « Ne plus contacter », aucun bouton WhatsApp, « Appeler » reste | lead opposé à jouer à l'écran, ordinateur et téléphone |
+| L5F-218 | fait côté fiche | :105 (rang et flèches), :113 (rien sans liste), :119 (saisie enregistrée avant de changer) | `LeadDetailPage.jsx` doit passer la liste (demande 4) : sans cela, pas de flèches en pleine page |
+| L5F-219 | fait côté code | :132 (menu « ⋯ ») ; tableau « geste → place » ci-dessous | contrôle E |
+| L5F-261 | fait côté code | :171 (rond « moi »), :183 (« Annuler » en message flottant) | contrôle E |
 | L5F-230 | fait côté code | `StageControl.parcours.test.jsx` (:45 à :109), `StageControl.gestes.test.jsx` (:51) | contrôle E à jouer à l'écran |
 | L5F-231 | fait côté code | `StageControl.gestes.test.jsx` (:67, :74, :95-125), `useLeadDraft.changeStage.test.jsx:834` | « réponse en 1 s » et « Annuler rétablit » à jouer à l'écran |
 | L5F-232 | fait côté code | `LeadWorkspace.shortcuts.test.jsx` (4 cas ajoutés) ; réglage gardé par appareil (`localStorage`) | l'interrupteur `ReglageRaccourcis` se pose dans le menu « ⋯ » du bandeau (assemblage) |
@@ -54,6 +66,25 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 
 Les autres tâches de la consigne ne sont pas commencées ou sont en cours : elles entrent dans ce tableau à mesure.
 
+## Où vit chaque geste (L5F-219)
+
+| Geste | Place |
+|---|---|
+| Appeler (seul bouton or), WhatsApp, Message préparé, Fait, Reporter (date de relance), Sauter, Script d'appel | panneau « Prochaine action » |
+| Changer l'étape | titre d'étape et barres ; « Annuler » en message flottant |
+| Devis auto, Calepinage | à droite des chiffres du dossier |
+| Questionnaire client, Convertir en client, Arrêter / Relancer la cadence, Ne plus contacter / Autoriser, Archiver / Restaurer, Demander à l'assistant, Appeler, réglage « Raccourcis clavier » | menu « ⋯ » du bandeau |
+| Changer le responsable, lead précédent / suivant, rang | bandeau |
+| Score et ses raisons, canal, tags, priorité, prochaine activité, plan d'activité, playbook, champ de relance | groupe « Origine et suivi » |
+| Doublons, client lié, CIN, segment, recontact d'un lead froid, parcage | bandeaux d'alerte sous le bandeau, ou groupe « Contact et adresse » |
+| Montant estimé, dernier échange, onglet Devis, carte Conception | groupe « Devis et conception » |
+| Pièces jointes, Visite | groupes « Documents » et « Visite » |
+| Historique | le fil, toujours visible ; dictée, pièce jointe, journal d'appel dans la zone de note |
+| Note, WhatsApp, Appeler au téléphone | barre du pouce |
+
+Retiré par l'assemblage, à connaître : le repli mémorisé des sections et la mémoire du dernier onglet (il n'y a plus
+d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique` n'ouvre plus rien (le fil est visible).
+
 ## Contrôles joués
 
 (lignes de résultat collées à chaque poussée)
@@ -62,7 +93,17 @@ Les autres tâches de la consigne ne sont pas commencées ou sont en cours : ell
   `vitest run src/features/crm src/providers` : « Test Files 133 passed (133) / Tests 2176 passed (2176) » ;
   `eslint src/features/crm src/providers` : aucune erreur ; `node --test "src/**/*.test.mjs"` : « pass 4594 / fail 0 ».
   Non joués à cette poussée : build, specs Playwright (pile locale pas prête), `ci_guards.py stage-names` en entier.
-- Gardes connues rouges sur cette poussée, corrigées par l'assemblage : `check_ecrans_atteignables.py` (ChiffresDossier,
+- Poussée du 01/01 vers 17:30 UTC, tête fa318c1caa (assemblage 1 + refusions) :
+  `vitest run src/features/crm src/pages/crm src/providers src/ui` : 263 fichiers, 4 193 tests, verts après les deux
+  alignements de données de test (fa318c1caa) ; `eslint src` : aucune erreur ; `node --test "src/**/*.test.mjs"` :
+  « pass 4623 / fail 0 » ; gardes `check_stages.py` « Stage names consistent with STAGES.py. »,
+  `check_ecrans_atteignables.py` « aucun NOUVEL ecran inatteignable », `check_duplicats_litteraux.py` « tous dans la base
+  de dette » ; build `VITE_E2E=1` : vert.
+  Playwright sur la pile locale, tête de l'assemblage 1 (avant refusions) : `leads.spec.js` + `leads-board.spec.js` +
+  `leads-density.spec.js` (chromium) : « 1 skipped, 30 passed (3.3m) » ; `mobile.spec.js` (mobile) : « 12 passed (48.4s) ».
+  NON joués : les specs `e2e/acceptation/*` dont des lignes ont été adaptées à la mise en page neuve (relues par eslint
+  seulement) ; `suivi-commercial.spec.js:71` échoue ici à l'envoi du devis (« E-mail non opérationnel », pile locale).
+- Gardes connues rouges sur la poussée d'avant, corrigées par l'assemblage : `check_ecrans_atteignables.py` (ChiffresDossier,
   TableFiche, ReglageRaccourcis pas encore posés dans la page), `check_duplicats_litteraux.py` (6 lignes recopiées entre
   deux tests), `codemap_fingerprint.py --check` (carte du code à rafraîchir avant l'ouverture de la PR).
 
@@ -71,6 +112,16 @@ Les autres tâches de la consigne ne sont pas commencées ou sont en cours : ell
   (`2 failed, 18 passed`, arbre de travail séparé à 6376250d) : cause d'environnement, à juger par la CI.
 
 ## Demandes aux autres sessions
+
+4. **Sessions du lot 2 / lot 3 liste (`LeadDetailPage.jsx`)** — L5F-218 : passer à `LeadWorkspace` `leadsQueue` (les leads
+   filtrés de la liste d'où l'on vient), `leadsQueueComplete` (booléen) et `onNavigateLead(lead)` (va à `/crm/leads/<id>`).
+   Sans eux, la pleine page n'a ni flèches ni rang (voulu pour un lien collé, manquant quand on vient de la liste).
+   Même fichier : la bande vide avec l'étoile au-dessus de la fiche prend environ 90 px ; la maquette n'en a pas.
+5. **Déclaré** : j'ai touché deux tests de `pages/crm/leads/` (hors de mes fichiers), deux lignes chacun, parce qu'ils
+   ouvrent la fiche et cherchaient un champ de l'ancienne mise en page : `LeadsPage.etats.test.jsx` (déplie « Origine et
+   suivi » avant de saisir le montant) et `LeadsPage.retourTelephone.test.jsx` (déplie « Contact et adresse »). Aucune
+   attente de la liste n'a changé. Et deux tests du moteur après refusion : `stages.devisRetenu.test.jsx` (lit le montant
+   dans `FaitsIdentite`), `RelationCountersMountPoints.test.mjs` (lit `CorpsFiche.jsx`).
 
 1. **Session serveur (lot 2)** — L5F-210 : `PointContact.canal` (`backend/django_core/apps/crm/models.py:2425`,
    `choices=Lead.Canal.choices`, `max_length=20`) refuse tout canal ajouté aux Paramètres ; `PointContactSerializer`
