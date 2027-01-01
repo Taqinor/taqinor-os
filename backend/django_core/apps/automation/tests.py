@@ -1233,6 +1233,29 @@ class ApprovalDelegationTests(TestCase):
             ApprovalDelegation.objects.get(pk=resp.data['id']).delegant,
             self.employe)
 
+    def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
+        """Le suppléant lit la délégation reçue sans la changer."""
+        now = timezone.now()
+        suppleant = make_user(self.co, 'l5-suppleant', 'normal')
+        deleg = ApprovalDelegation.objects.create(
+            company=self.co, delegant=self.employe, suppleant=suppleant,
+            date_debut=now, date_fin=now + timedelta(days=1))
+        url = f'/api/django/automation/approval-delegations/{deleg.pk}/'
+        corps = {'date_fin': (now + timedelta(days=30)).isoformat()}
+        api = auth(suppleant)
+        self.assertEqual(api.get(url).status_code, 200)
+        self.assertEqual(
+            api.patch(url, corps, format='json').status_code, 403)
+        self.assertEqual(api.delete(url).status_code, 403)
+        etranger = make_user(make_company('l5-b', 'L5 B'), 'l5-admin-b')
+        self.assertEqual(
+            auth(etranger).patch(url, corps, format='json').status_code, 404)
+        self.assertEqual(auth(etranger).delete(url).status_code, 404)
+        for autorise in (self.employe, self.delegant):
+            resp = auth(autorise).patch(url, corps, format='json')
+            self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(auth(self.employe).delete(url).status_code, 204)
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # XPLT3 — Déclencheur temporel générique (champ date ± N jours).
