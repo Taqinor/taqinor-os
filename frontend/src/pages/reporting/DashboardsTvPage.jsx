@@ -28,14 +28,14 @@ const REFRESH_MS = 60000
 // {label, value} exploitables par AreaSansAxe/BarArrondie/KpiSpark.
 function normalizeSerie(serie) {
   if (!Array.isArray(serie) || !serie.length) return null
-  return serie.map((p, i) => (
-    typeof p === 'number' || typeof p === 'string'
-      ? { label: String(i + 1), value: Number(p) || 0 }
-      : {
-          label: p.label ?? p.libelle ?? String(i + 1),
-          value: Number(p.value ?? p.valeur) || 0,
-        }
-  ))
+  // Un point sans valeur est écarté : l'afficher à 0 inventerait un chiffre.
+  const points = serie.flatMap((p, i) => {
+    const objet = p !== null && typeof p === 'object'
+    const brut = objet ? (p.value ?? p.valeur) : p
+    if (brut === null || brut === undefined || brut === '' || !Number.isFinite(Number(brut))) return []
+    return [{ label: (objet && (p.label ?? p.libelle)) || String(i + 1), value: Number(brut) }]
+  })
+  return points.length ? points : null
 }
 
 function TvWidgetCard({ widget }) {
@@ -125,10 +125,10 @@ export default function DashboardsTvPage() {
         <Tv className="size-10" aria-hidden="true" />
         {tvEnEchec ? (
           <p role="status">
-            Lecture des dashboards impossible.{' '}
+            Lecture des tableaux de bord impossible.{' '}
             <Button size="sm" variant="outline" onClick={() => setEssaiTv((n) => n + 1)}>Réessayer</Button>
           </p>
-        ) : <p>Aucun dashboard partagé disponible pour le mode TV.</p>}
+        ) : <p>Aucun tableau de bord partagé pour le mode TV.</p>}
       </div>
     )
   }
@@ -137,6 +137,11 @@ export default function DashboardsTvPage() {
     <div className="flex h-screen w-screen flex-col bg-background p-6" data-testid="dashboards-tv">
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{current.titre}</h1>
+        {tvEnEchec && (
+          <span role="status" className="text-sm text-muted-foreground">
+            Pas à jour : le serveur n’a pas répondu.
+          </span>
+        )}
         {dashboards.length > 1 && (
           <span className="text-sm text-muted-foreground">
             {index + 1} / {dashboards.length}

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 
@@ -56,7 +56,7 @@ describe('PilotageChantiersPage (CHT27)', () => {
   it('charge et affiche les KPIs, le cycle par étape, les retards et les tranches à facturer', async () => {
     renderPage(<PilotageChantiersPage />)
 
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reporting/reports/chantier/'))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/reporting/reports/chantier/', { params: {} }))
     await waitFor(() => expect(api.get).toHaveBeenCalledWith('/installations/chantiers/a-facturer/'))
 
     // KPI : taux de reprise post-MES
@@ -75,9 +75,24 @@ describe('PilotageChantiersPage (CHT27)', () => {
     expect(screen.getByText('Pose terminée')).toBeInTheDocument()
   })
 
-  it("affiche un état d'erreur si le rapport ne charge pas", async () => {
+  it('si le rapport échoue : erreur, « Réessayer », tuile « — » et non 0', async () => {
     api.get.mockImplementationOnce(() => Promise.reject(new Error('boom')))
     renderPage(<PilotageChantiersPage />)
-    expect(await screen.findByText('Erreur')).toBeInTheDocument()
+    expect(await screen.findByText('Impossible de charger le pilotage chantiers.')).toBeInTheDocument()
+    expect(screen.getAllByText('—').length).toBe(2)
+    expect(screen.getByText('Pose terminée')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('25 %')).toBeInTheDocument()
+  })
+
+  it('si les tranches échouent : leur liste le dit et la tuile affiche « — »', async () => {
+    const normal = api.get.getMockImplementation()
+    api.get.mockImplementation((url) => (url === '/installations/chantiers/a-facturer/'
+      ? Promise.reject(new Error('403')) : normal(url)))
+    renderPage(<PilotageChantiersPage />)
+    expect(await screen.findByText('Impossible de charger les tranches à facturer.')).toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText('Aucune tranche en attente.')).not.toBeInTheDocument()
+    api.get.mockImplementation(normal)
   })
 })
