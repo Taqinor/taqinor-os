@@ -5,7 +5,8 @@
 
    Props :
    - groupes        [{ cle, nom, icone?, compte, contenu, enErreur? }], dans l'ordre ;
-                    compte = { remplis, total } (« 4 / 9 ») ou { nombre } (« 1 ») ;
+                    compte = { remplis, total } (« 4 / 9 ») ou { nombre } (« 1 »)
+                    ou { texte, classe? } (« 3 devis ») ;
                     icone = nœud React (sinon le signe par défaut de la clé) ;
                     un groupe `enErreur` est ouvert d'office ;
    - ouverts        Set des clés ouvertes (état tenu par l'appelant) ;
@@ -29,6 +30,7 @@ const AUCUN = new Set()
 
 function Compte({ compte }) {
   if (!compte) return null
+  if (compte.texte) return <span className={`lw-table-compte ${compte.classe ?? ''}`}>{compte.texte}</span>
   if (compte.nombre !== undefined) return <span className="lw-table-compte">{compte.nombre}</span>
   return (
     <span className="lw-table-compte">

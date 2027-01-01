@@ -35,9 +35,9 @@ describe('position dans la liste : un total est exact ou n’est pas écrit', ()
     { lead: LEAD_A, leadsQueue: FILE, onNavigateLead: vi.fn(), ...extra }, 42, { permissions: ['crm_modifier'] },
   )
 
-  it('liste entièrement lue : « 1 / 3 »', () => {
+  it('liste entièrement lue : « 1 sur 3 »', () => {
     ouvrir()
-    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1 / 3')
+    expect(document.querySelector('.lw-nav-pos').textContent).toBe('1 sur 3')
   })
 
   it('liste lue en partie : la position reste, le total n’est pas écrit', () => {
@@ -69,7 +69,7 @@ describe('LW23 — raccourcis propres (d/n)', () => {
     trigger.remove()
   })
 
-  it('« n » émet lw:open-note-composer avec le leadId (ContextRail — LW19-21 — doit écouter)', () => {
+  it('« n » émet lw:open-note-composer avec le leadId (CorpsFiche — LW19-21 — doit écouter)', () => {
     renderEdit()
     const onEvt = vi.fn()
     window.addEventListener('lw:open-note-composer', onEvt)

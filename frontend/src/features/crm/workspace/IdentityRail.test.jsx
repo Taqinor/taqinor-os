@@ -2,8 +2,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import { act, render, screen, cleanup, fireEvent, waitFor, within } from '@testing-library/react'
 import { documentContrat, exempleContrat, reponseContrat } from '../../../test/fixtures/contractSamples'
 import { initState } from './draftCore'
-import IdentityRail from './IdentityRail'
-import { poserCarteDoree } from '../../onboarding/priseEnMain/commun'
+import IdentityRail from '../../../test/FicheIdentite'
 import { chipsAComplete } from './missingFields'
 import CinClientLie from './CinClientLie'
 import crmApi from '../../../api/crmApi'
@@ -125,7 +124,8 @@ describe('LW14 — IdentityRail identité + actions', () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
     expect(screen.getByTestId('lw-identity-rail')).toBeInTheDocument()
     expect(screen.getByText('Karim B.')).toBeInTheDocument()
-    expect(screen.getByText(/Ferme Atlas · Agadir/)).toBeInTheDocument()
+    expect(screen.getByText('Ferme Atlas')).toBeInTheDocument()
+    expect(screen.getByText('· Agadir')).toBeInTheDocument()
   })
 
   it('un lead en standby affiche sa date de reprise', () => {
@@ -152,19 +152,20 @@ describe('LW14 — IdentityRail identité + actions', () => {
     expect(document.querySelector('a[href="mailto:karim@ex.ma"]')).toBeInTheDocument()
   })
 
-  it('WhatsApp armé sur un numéro valide, désactivé sur un numéro invalide', () => {
+  it('WhatsApp armé sur un numéro valide, désactivé sur un numéro invalide', async () => {
     const { rerender } = render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
-    expect(screen.getByRole('button', { name: /WhatsApp/ })).not.toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'WhatsApp' })).not.toBeDisabled()
     rerender(<IdentityRail state={makeState({ telephone: '123', whatsapp: '' })} onAction={onAction} users={[]} />)
-    expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'WhatsApp' })).toBeDisabled()
   })
 
-  it('A-12 — la raison vraie est écrite à côté des boutons : aucun numéro, ou numéro invalide', () => {
+  it('A-12 — la raison vraie est écrite à côté des boutons : aucun numéro, ou numéro invalide', async () => {
     const rail = (over) => <IdentityRail state={makeState(over)} onAction={onAction} users={[]} />
     const { rerender } = render(rail({ telephone: '', whatsapp: '' }))
-    expect(screen.getByText('Aucun numéro sur cette fiche')).toBeVisible()
+    // Dans le bandeau, puis dans le panneau une fois les étapes lues : sans numéro, ni Appeler ni WhatsApp.
+    await waitFor(() => expect(screen.getAllByText('Aucun numéro sur cette fiche')).toHaveLength(2))
     expect(screen.queryByText('Numéro de téléphone invalide')).toBeNull()
-    expect(screen.getByRole('button', { name: /WhatsApp/ })).toHaveAttribute('title', 'Aucun numéro sur cette fiche')
+    expect(screen.queryByRole('button', { name: /WhatsApp|^Appeler$/ })).toBeNull()
     rerender(rail({ telephone: '123', whatsapp: '' }))
     expect(screen.getByText('Numéro de téléphone invalide')).toBeVisible()
     expect(screen.queryByText('Aucun numéro sur cette fiche')).toBeNull()
@@ -365,7 +366,7 @@ describe('LW14 — IdentityRail identité + actions', () => {
       users={[]}
     />)
     expect(screen.queryByText(/Toit/)).toBeNull()
-    expect(screen.queryByText(/Facture/)).toBeNull()
+    expect(screen.queryByText(/Facture (manquante|saisie)/)).toBeNull()
     expect(screen.getByText(/Prêt à deviser/)).toBeInTheDocument()
   })
 
@@ -470,21 +471,21 @@ describe('LW15 — triade responsable · prochaine action · relance', () => {
     try {
       const { container, unmount } = render(
         <IdentityRail state={makeState({ owner: 70, owner_nom: 'Sami Alami' })} onAction={onAction} users={[]} />)
-      const triade = container.querySelector('.lw-rail-triade')
-      expect(triade.querySelector('.ap-name')).toHaveTextContent('Sami Alami')
+      const triade = container.querySelector('.lw-bandeau-suivi')
+      expect(triade).toHaveTextContent('Sami Alami')
       expect(triade).not.toHaveTextContent('Non assigné')
       unmount()
       // Sans responsable, le nom servi n’est pas inventé.
       const vide = render(
         <IdentityRail state={makeState({ owner: null, owner_nom: null })} onAction={onAction} users={[]} />)
-      expect(vide.container.querySelector('.lw-rail-triade .ap-name')).toHaveTextContent('Non assigné')
+      expect(vide.container.querySelector('.lw-bandeau-suivi')).toHaveTextContent('Non assigné')
     } finally {
       pickerReel.current = false
     }
   })
 
   it('changer la relance PATCHe via onAction(set-field, relance_date) en date locale', () => {
-    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={onAction} users={[]} />)
     fireEvent.change(screen.getByTestId('relance-input'), { target: { value: '2026-08-01' } })
     expect(onAction).toHaveBeenCalledWith('set-field', { key: 'relance_date', value: '2026-08-01' })
   })
@@ -1005,7 +1006,7 @@ describe('ADRG20 — droits de la fiche lead', () => {
     const INCOHERENT = exempleContrat('crm', 'lead_pompage', 'exemple_incoherent')
     crmApi.getLeadDuplicates.mockResolvedValueOnce({ data: [{ id: 11, nom: 'Karim', telephone: '0612345678' }] })
     render(<IdentityRail state={makeState({ ...GET_LEAD, ...INCOHERENT, id: 7 })} onAction={vi.fn()} users={[]} />)
-    expect(screen.getByTestId('relance-input')).toBeDisabled()
+    expect(screen.getByTitle("Vous n'avez pas le droit de modifier l'étape")).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Mettre à jour la fiche client' })).toBeDisabled()
     for (const b of screen.getAllByRole('button', { name: /^Passer en / })) expect(b).toBeDisabled()
     expect(await screen.findByRole('button', { name: /Examiner/ })).toBeDisabled()
@@ -1179,15 +1180,11 @@ describe('PEM21 (A-14) — sur la fiche d’exemple', () => {
     expect(within(repere).getByText('Relance le')).toBeInTheDocument()
   })
 
-  it('F3 : un seul doré — le WhatsApp de l’exemple le demande, « Devis auto » le rend pendant le guidage', () => {
+  it('F3 : un seul doré — le WhatsApp de l’exemple le demande, « Devis auto » n’est jamais doré', async () => {
     render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
-    expect(document.querySelector('.lw-rail-actions-wa')).toHaveAttribute('data-aide-dore')
-    const devisAuto = () => screen.getByRole('button', { name: /Devis auto/ })
-    expect(devisAuto().className).not.toContain('border-input')
-    let rendre
-    act(() => { rendre = poserCarteDoree() })
-    expect(devisAuto().className).toContain('border-input')
-    act(() => rendre())
+    const whatsapp = await screen.findByRole('button', { name: 'WhatsApp' })
+    expect(whatsapp.querySelector('[data-aide]')).toHaveAttribute('data-aide-dore')
+    expect(screen.getByRole('button', { name: /Devis auto/ })).toHaveClass('lw-chiffres-geste')
   })
 })
 
@@ -1208,13 +1205,14 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple })}
                          onAction={vi.fn()} users={[]} />)
-    await new Promise((r) => setTimeout(r, 0))
+    const bouton = await screen.findByRole('button', { name: 'WhatsApp' })
+    await act(() => new Promise((r) => setTimeout(r, 0)))
     // Z11 A2-05 — « Le faire maintenant » désigne ce bouton, sur l'exemple seulement.
-    expect(screen.getByRole('button', { name: /WhatsApp$/ }).getAttribute('data-aide'))
+    expect(bouton.querySelector('[data-aide]')?.getAttribute('data-aide') ?? null)
       .toBe(exemple ? 'geste-envoyer-whatsapp' : null)
-    expect(screen.getByTestId('relance-input').closest('[data-aide]')?.getAttribute('data-aide') ?? null)
+    expect(screen.queryByTestId('relance-input')?.closest('[data-aide]')?.getAttribute('data-aide') ?? null)
       .toBe(exemple ? 'geste-fixer-rappel' : null)
-    fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
+    fireEvent.click(bouton)
     expect(ouvrir.mock.calls.map(([url]) => url)).toEqual([adresse])
     expect(poster.mock.calls.map(([url]) => url))
       .toEqual(Array(appels).fill('/crm/leads/54/whatsapp-ouvert/'))
@@ -1222,7 +1220,7 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     poster.mockRestore()
   })
 
-  it('cliqué avant que le texte soit lu : l’ouverture sur l’exemple est notée', () => {
+  it('cliqué avant que le texte soit lu : l’ouverture sur l’exemple est notée', async () => {
     // Le « once » d'un vrai lead reste en file (rien ne le lit) : on repart à neuf.
     crmApi.getMessagePremiereTouche.mockReset().mockReturnValueOnce(new Promise(() => {}))
       .mockImplementation(() => Promise.resolve({ data: {} }))
@@ -1230,7 +1228,7 @@ describe('Z10 N-01 — WhatsApp ouvert depuis le rail', () => {
     const poster = vi.spyOn(api, 'post').mockResolvedValue({ data: null })
     render(<IdentityRail state={makeState({ id: 54, telephone: '0661850999', exemple: true })}
                          onAction={vi.fn()} users={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: /WhatsApp$/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'WhatsApp' }))
     expect(poster.mock.calls.map(([url]) => url)).toEqual(['/crm/leads/54/whatsapp-ouvert/'])
     ouvrir.mockRestore()
     poster.mockRestore()
@@ -1265,7 +1263,7 @@ describe('D-CHL5-61 — client qui ne veut plus être contacté : le rail', () =
 
 describe('A4-07 — « Relance le » n’accepte pas un jour passé', () => {
   it('les jours d’avant aujourd’hui sont fermés au calendrier', () => {
-    render(<IdentityRail state={makeState()} onAction={vi.fn()} users={[]} />)
+    render(<IdentityRail state={makeState({ exemple: true })} onAction={vi.fn()} users={[]} />)
     const min = screen.getByTestId('relance-input').getAttribute('min')
     const d = new Date()
     const jj = String(d.getDate()).padStart(2, '0')

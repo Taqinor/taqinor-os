@@ -4,10 +4,10 @@ import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
 import { createLead } from '../store/crmSlice'
 import {
-  Button, IconButton, FormActions,
+  Button, FormActions,
   Dialog, DialogContent, DialogTitle,
   Sheet, SheetContent, SheetTitle,
-  SkeletonAvatar, SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
+  SkeletonLine, SkeletonText, SkeletonCard, FadeSwap,
 } from '../../../ui'
 import { useIsMobile } from '../../../ui/ResponsiveDialog'
 import { useCanListAssignableUsers } from '../../../hooks/useHasPermission'
@@ -38,7 +38,8 @@ import useActionsFiche from './useActionsFiche'
 import { DialogueQuestionsRelance } from './QuestionsRelance'
 import IdentityRail from './IdentityRail'
 import SectionsPane from './SectionsPane'
-import ContextRail from './ContextRail'
+import CorpsFiche from './CorpsFiche'
+import BandeauFiche from './BandeauFiche'
 import NoteFeuille from './NoteFeuille'
 import NonCharge from './NonCharge'
 // LANE Q-C — dialogue « Envoyer un questionnaire », satellite comme
@@ -151,43 +152,10 @@ export default function LeadWorkspace({
 }) {
   const dispatch = useDispatch()
   const isMobile = useIsMobile()
-  // LW34 — 768-1023 : rail identité + centre en 2 colonnes, rail contexte
-  // sorti de la grille (Sheet à la demande, bouton « Contexte » du bandeau).
-  // Même famille que `isMobile` ci-dessus (useIsMobile générique, requête
-  // dédiée) — le SEUL jeu de seuils du bloc .lw-* reste 768/1024.
-  const isTablet = useIsMobile('(min-width: 768px) and (max-width: 1023px)')
-  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : l'onglet Historique).
+  // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : le fil du client).
   const peutNoter = useDroitMetier('crm_modifier')
   const noteEnFeuille = isMobile && peutNoter
   const boutonNoteRef = useRef(null)
-  const [contextSheetOpen, setContextSheetOpen] = useState(false)
-  // Critique Fable #8 : à 768-1023 le rail contexte n'est monté QUE dans le
-  // Sheet — « n » / actions ⌘K (lw:open-*) partaient dans le vide. Le shell
-  // ouvre d'abord le Sheet puis RE-DIFFUSE l'événement au frame suivant, une
-  // fois ContextRail monté (son écouteur fait le focus).
-  const isTabletRef = useRef(false)
-  const sheetOpenRef = useRef(false)
-  useEffect(() => { isTabletRef.current = isTablet }, [isTablet])
-  useEffect(() => { sheetOpenRef.current = contextSheetOpen }, [contextSheetOpen])
-  useEffect(() => {
-    const relay = (e) => {
-      if (e.detail && e.detail.relayed) return // jamais re-relayer son propre écho
-      if (!isTabletRef.current || sheetOpenRef.current) return
-      setContextSheetOpen(true)
-      const evt = new CustomEvent(e.type, { detail: { ...(e.detail || {}), relayed: true } })
-      requestAnimationFrame(() => requestAnimationFrame(() => window.dispatchEvent(evt)))
-    }
-    window.addEventListener('lw:open-onglet', relay)
-    window.addEventListener('lw:show-kwc-cible', relay)
-    window.addEventListener('lw:open-note-composer', relay)
-    window.addEventListener('lw:open-whatsapp-composer', relay)
-    return () => {
-      window.removeEventListener('lw:open-onglet', relay)
-      window.removeEventListener('lw:show-kwc-cible', relay)
-      window.removeEventListener('lw:open-note-composer', relay)
-      window.removeEventListener('lw:open-whatsapp-composer', relay)
-    }
-  }, [])
   const mode = lead ? 'edit' : 'create'
   const currentUserId = useSelector((s) => s.auth?.user?.id)
 
@@ -380,7 +348,7 @@ export default function LeadWorkspace({
   // `taqinor:command-palette` déjà en place) — providers/CommandPalette.jsx
   // les fusionne dans sa propre liste. « Envoyer les devis WhatsApp » et
   // « Épingler une note » n'ont pas ENCORE de surface concrète tant que le
-  // rail contexte (LW19-LW21, ContextRail toujours un placeholder à ce jour)
+  // rail contexte (LW19-LW21, CorpsFiche)
   // n'a pas ses onglets — même patron d'événement `lw:open-*` que le
   // raccourci « n » ci-dessous, DOCUMENTÉ pour cette lane-là (voir rapport).
   const oppose = leadOppose(state)
@@ -446,7 +414,7 @@ export default function LeadWorkspace({
   // (`a` archiver RETIRÉ — incident 02/10/2026, voir doArchive.) `d` focus le
   // picker Responsable de l'IdentityRail (hook DOM stable `.ap-trigger` —
   // fichier d'une autre lane, jamais importé), `n` bascule Historique +
-  // focus composer (événement `lw:open-note-composer`, ContextRail — LW19-21
+  // focus composer (événement `lw:open-note-composer`, CorpsFiche — LW19-21
   // — DOIT écouter ; au téléphone, `NoteFeuille`). Handlers mémoïsés → `useFocusedRecordShortcuts` reçoit un
   // objet STABLE, donc son propre effet clavier (dep array réparé,
   // providers/focusedRecordShortcuts.jsx) ne se réabonne plus à chaque rendu.
@@ -516,65 +484,33 @@ export default function LeadWorkspace({
 
   // ── Rendu du contenu (partagé dialog / sheet / page) ──────────────────────
   const renderBody = (TitleComp) => (
-    <div className="lw-root" ref={rootRef}>
-      <header className="lw-topbar">
-        <div className="lw-topbar-left">
-          {mode === 'edit' && leadsQueue && (
-            <span className="lw-nav">
-              <IconButton
-                label="Lead précédent (touche K)" variant="ghost" size="icon-sm"
-                disabled={!prevInQueue} onClick={() => goToLead(prevInQueue)}
-              >
-                ◀
-              </IconButton>
-              {queueIndex >= 0 && (
-                <span className="lw-nav-pos">{queueIndex + 1}{leadsQueueComplete ? ` / ${leadsQueue.length}` : ''}</span>
-              )}
-              <IconButton
-                label="Lead suivant (touche J)" variant="ghost" size="icon-sm"
-                disabled={!nextInQueue} onClick={() => goToLead(nextInQueue)}
-              >
-                ▶
-              </IconButton>
-            </span>
-          )}
-          {/* createElement explicite : le pipeline compilateur+no-unused-vars
-              perd la référence du paramètre quand il est utilisé comme balise
-              JSX dynamique (faux positif « TitleComp is never used ») —
-              l'appel de fonction direct est, lui, toujours compté. */}
-          {createElement(
-            TitleComp,
-            { className: 'modal-title lw-title' },
-            nomTitre,
-            (mode === 'edit' && lead?.is_archived)
-              ? <span key="arch" className="lw-archived-badge">Archivé</span>
-              : null,
-          )}
-        </div>
-        <div className="lw-topbar-right">
-          {/* LW34 — 768-1023 : le rail contexte quitte la grille (2 colonnes
-              seulement) ; ce bouton l'ouvre en Sheet côté droit (patron
-              LeadDevisPanel). Absent en dehors de ce palier — aucun état mort
-              dans le DOM desktop/mobile. */}
-          {mode === 'edit' && isTablet && (
-            <Button
-              type="button" variant="ghost" size="sm" className="lw-context-toggle"
-              onClick={() => setContextSheetOpen(true)}
-            >
-              Contexte
-            </Button>
-          )}
-          {mode === 'edit' && (
+    <div className="lw-root crm-jetons" ref={rootRef}>
+      {mode === 'edit' ? (
+        <BandeauFiche
+          state={state} users={users} contact={contact} onAction={onAction} archiveBusy={archiveBusy}
+          TitleComp={TitleComp} onFermer={requestClose}
+          file={leadsQueue?.length && queueIndex >= 0 ? {
+            rang: queueIndex + 1, total: leadsQueueComplete ? leadsQueue.length : null,
+            precedent: prevInQueue, suivant: nextInQueue, onAller: goToLead,
+          } : null}
+          etat={(
             <SaveChip
-              saveState={saveState}
-              saveError={state.saveError}
-              errorField={primaryErrorField}
-              onRetry={draft.retry}
+              saveState={saveState} saveError={state.saveError}
+              errorField={primaryErrorField} onRetry={draft.retry}
             />
           )}
-          <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
-        </div>
-      </header>
+        />
+      ) : (
+        <header className="lw-topbar">
+          <div className="lw-topbar-left">
+            {/* createElement explicite : une balise JSX dynamique passe pour inutilisée au lint. */}
+            {createElement(TitleComp, { className: 'modal-title lw-title' }, nomTitre)}
+          </div>
+          <div className="lw-topbar-right">
+            <button type="button" className="modal-close" onClick={requestClose} aria-label="Fermer">✕</button>
+          </div>
+        </header>
+      )}
 
       {/* A4-06 — au téléphone le bandeau est dans le corps qui défile (plus bas). */}
       {!(isMobile && mode === 'edit') && bandeauExemple}
@@ -626,117 +562,58 @@ export default function LeadWorkspace({
           />
         </div>
       ) : (
-        // LW25 — squelette EN FORME de la vraie grille (rail identité :
-        // avatar + 3 lignes ; centre : 2 cartes ; rail contexte : texte),
-        // crossfade via FadeSwap. LW45 — commentaire corrigé : seul le
-        // bandeau (`nomTitre`, header ci-dessus) est VRAIMENT hors de cette
-        // zone body et reste visible pendant le chargement. L'IdentityRail
-        // est lui DANS le FadeSwap (children ci-dessous) — masqué comme le
-        // reste du corps tant que `showSkeleton` est vrai, remplacé par son
-        // propre squelette (avatar + 3 lignes) le temps du GET détail.
-        // Le squelette ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que
-        // l'étape est connue (ligne de la liste), la fiche est lisible et reste à l'écran.
+        // LW25 — squelette en forme de la vraie fiche (étapes et action, puis fil et table).
+        // Il ne couvre qu'une fiche qui n'a encore RIEN à montrer : dès que l'étape est
+        // connue (ligne de la liste), la fiche est lisible et reste à l'écran. Le bandeau
+        // est hors de cette zone : il reste visible pendant la lecture.
         <FadeSwap
           loading={showSkeleton && !stageCourant}
           className="lw-skeleton-swap"
           skeleton={(
             <div className="lw-body lw-body--edit" aria-hidden="true">
-              <div className="lw-zone lw-rail-identity lw-skeleton-pane">
-                <SkeletonAvatar />
-                <SkeletonLine />
-                <SkeletonLine />
-                <SkeletonLine />
+              <div className="lw-haut">
+                <div className="lw-piece lw-skeleton-pane"><SkeletonLine /><SkeletonLine /></div>
+                <div className="lw-skeleton-pane"><SkeletonCard /></div>
               </div>
-              <div className="lw-zone lw-center lw-skeleton-pane lw-skeleton-pane--center">
-                <SkeletonCard />
-                <SkeletonCard />
-              </div>
-              <div className="lw-zone lw-rail-context lw-skeleton-pane">
-                <SkeletonText lines={5} />
+              <div className="lw-bas">
+                <div className="lw-piece lw-skeleton-pane"><SkeletonText lines={5} /></div>
+                <div className="lw-skeleton-pane"><SkeletonCard /></div>
               </div>
             </div>
           )}
         >
           <div className="lw-body lw-body--edit">
             {isMobile && bandeauExemple}
-            <IdentityRail state={state} onAction={onAction} users={users} archiveBusy={archiveBusy}
-              contact={contact} doublonsEnDirect={doublonsEnDirect}
-              onFusion={() => { if (variant !== 'page') onSaved?.() }} />
-            <SectionsPane
-              state={state}
-              setField={setField}
-              errors={errors}
-              mode={mode}
-              focusSection={focusSection}
-              formId={CREATE_FORM_ID}
-              onSubmit={handleCreateSubmit}
-              refData={{
-                users, tagOptions, motifOptions,
-                leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined, suggested: draft.suggested, doublonsEnDirect,
-                // QJ-ARBRE (09/09/2026) — l'arbre « Historique en un coup
-                // d'œil » (SectionPipeline, colonne droite du Suivi
-                // commercial) lit le MÊME historique que TimelineTab —
-                // aucun fetch supplémentaire, même précédence LW30/LW41
-                // (repli chatter_recent du GET lead dans le composant).
-                historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
-                // F4 — voir la déclaration de relanceVersion plus haut.
-                relanceVersion,
-                // MRY32 — la frise de la fiche (CadenceFrise, via
-                // SectionPipeline) fait désormais elle-même Fait/Sauter/
-                // Reporter/WhatsApp sur ses touches compactes : ce callback
-                // lui permet de rafraîchir la FICHE ENTIÈRE (pas seulement
-                // elle-même) — même geste que 'relance-cadence'/'relance-
-                // arreter' ci-dessus (onAction), factorisé ici pour ne pas
-                // dupliquer `draft.refreshServer()` + `setRelanceVersion`.
-                onRelanceChanged: apresGesteRelance,
+            <IdentityRail
+              state={state} onAction={onAction} contact={contact} doublonsEnDirect={doublonsEnDirect}
+              historique={historique} compact={isMobile}
+              reloadToken={relanceVersion} onRelanceChanged={apresGesteRelance}
+              onFusion={() => { if (variant !== 'page') onSaved?.() }}
+            />
+            <CorpsFiche
+              state={state} users={users} onAction={onAction}
+              historique={historique} historiqueNonLu={historiqueNonLu} refreshHistorique={refreshHistorique}
+              // composer / wa vivent dans le réducteur : le miroir anti-perte couvre aussi la note.
+              dispatch={draft.dispatch} noteEnFeuille={noteEnFeuille}
+              kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
+              kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
+              sections={{
+                setField, errors, focusSection,
+                refData: {
+                  users, tagOptions, motifOptions,
+                  leadId: lead?.id ?? null, onOpenDuplicate: onOpenDuplicate ? ouvrirDoublon : undefined,
+                  suggested: draft.suggested, doublonsEnDirect,
+                  // Le même historique que le fil : aucune lecture de plus.
+                  historique, historiqueNonLu, onRelireHistorique: refreshHistorique,
+                  // F4 — voir la déclaration de relanceVersion plus haut.
+                  relanceVersion, onRelanceChanged: apresGesteRelance,
+                  // Fiche d'exemple : sa date de relance est déjà sous la prochaine action.
+                  sansRelance: !!state.server?.exemple,
+                },
               }}
             />
-            {/* LW34 — 768-1023 : le rail contexte quitte la grille 2 colonnes,
-                rendu UNE SEULE FOIS (jamais dupliqué — mêmes compteurs
-                Activités/Pièces, même sessionStorage d'onglet) soit ici en
-                ligne (≥1024), soit dans le Sheet ci-dessous (tablette). */}
-            {!isTablet && (
-              <ContextRail
-                state={state}
-                users={users}
-                historique={historique}
-                historiqueNonLu={historiqueNonLu}
-                refreshHistorique={refreshHistorique}
-                onAction={onAction}
-                // Câblage moteur (demande lane 3) : composer/wa vivent dans le
-                // réducteur — le repli local de ContextRail devient inactif et
-                // le miroir sessionStorage anti-perte couvre aussi la note.
-                dispatch={draft.dispatch}
-                noteEnFeuille={noteEnFeuille}
-                kwcCible={kwcCible}
-                onKwcCibleChange={onKwcCibleChange}
-                kwcRefus={kwcRefus}
-                onKwcRefusChange={onKwcRefusChange}
-              />
-            )}
           </div>
         </FadeSwap>
-      )}
-
-      {mode === 'edit' && isTablet && (
-        <Sheet open={contextSheetOpen} onOpenChange={setContextSheetOpen}>
-          <SheetContent side="right" className="lw-context-sheet">
-            <SheetTitle className="sr-only">Contexte du lead</SheetTitle>
-            <ContextRail
-              state={state}
-              users={users}
-              historique={historique}
-              historiqueNonLu={historiqueNonLu}
-              refreshHistorique={refreshHistorique}
-              onAction={onAction}
-              dispatch={draft.dispatch}
-              kwcCible={kwcCible}
-              onKwcCibleChange={onKwcCibleChange}
-              kwcRefus={kwcRefus}
-              onKwcRefusChange={onKwcRefusChange}
-            />
-          </SheetContent>
-        </Sheet>
       )}
 
       {/* Arrive après le premier affichage : SOUS le corps, pour ne pousser ni la note ni le reste. */}

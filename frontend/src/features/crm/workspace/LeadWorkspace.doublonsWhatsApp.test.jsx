@@ -83,11 +83,17 @@ describe('L5F-212 — doublons et WhatsApp de la fiche', () => {
   })
 
   it('les deux boutons WhatsApp ouvrent le même numéro', async () => {
+    // Un seul bouton à la fois : le panneau d'action à l'ordinateur, la barre du pouce au téléphone.
+    const telephone = window.matchMedia
+    window.matchMedia = (media) => ({ ...telephone(media), matches: false })
+    const ordinateur = monter()
+    await attendreDoublons()
+    fireEvent.click(await within(screen.getByTestId('lw-identity-rail')).findByRole('button', { name: 'WhatsApp' }))
+    ordinateur.unmount()
+    window.matchMedia = telephone
     monter()
     await attendreDoublons()
-    const rail = screen.getByTestId('lw-identity-rail')
     const barre = screen.getByRole('toolbar', { name: 'Actions rapides', hidden: true })
-    fireEvent.click(within(rail).getByRole('button', { name: /WhatsApp/ }))
     fireEvent.click(within(barre).getByRole('button', { name: /WhatsApp/, hidden: true }))
     expect(ouvrir).toHaveBeenCalledTimes(2)
     expect(ouvrir.mock.calls[0][0]).toContain('212612345678')

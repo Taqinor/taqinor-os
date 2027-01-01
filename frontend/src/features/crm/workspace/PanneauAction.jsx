@@ -114,11 +114,12 @@ function Anneaux() {
  * @param {number|string} [reloadToken]  changé par le parent après tout geste de suivi.
  * @param {boolean} [compact]  téléphone : « Appeler » et « WhatsApp » sont dans la barre du pouce.
  * @param {string} [ville] @param {boolean} [exemple]  pour « Message préparé ».
+ * @param {{appeler?: string, whatsapp?: string}} [aides]  repères de la prise en main (fiche d'exemple).
  * @param {(action?: string) => void} [onChanged]  après un geste enregistré : le parent relit la fiche.
  */
 export default function PanneauAction({
   leadId, prenom = '', nom = '', telephone = '', whatsapp = '', nePlusContacter = false,
-  reloadToken = 0, compact = false, ville = '', exemple = false, onChanged,
+  reloadToken = 0, compact = false, ville = '', exemple = false, aides, onChanged,
 }) {
   const [relecture, setRelecture] = useState(0)
   const [ouverte, setOuverte] = useState(null)
@@ -160,7 +161,7 @@ export default function PanneauAction({
   const ouvrirAppel = () => window.dispatchEvent(new CustomEvent('lw:open-appel', { detail: { leadId } }))
   const appeler = !compact && appelable && {
     code: 'appeler',
-    libelle: 'Appeler',
+    libelle: aides?.appeler ? <span data-aide={aides.appeler}>Appeler</span> : 'Appeler',
     icone: <Phone size={18} strokeWidth={1.8} aria-hidden="true" focusable="false" />,
     onClick: ouvrirAppel,
   }
@@ -182,7 +183,7 @@ export default function PanneauAction({
   const geste = (code, texte, plus) => ({
     code,
     libelle: (
-      <span data-geste={code}>
+      <span data-geste={code} data-aide={aides?.[code]} data-aide-dore={aides?.[code] ? '' : undefined}>
         {code === 'whatsapp' && <MessageCircle size={16} strokeWidth={1.8} aria-hidden="true" focusable="false" />}
         {texte}
       </span>

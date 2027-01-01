@@ -5,6 +5,8 @@ import useDroitMetier from '../../../sav/useDroitMetier' // ADRG20 — code fin,
 import crmApi from '../../../../api/crmApi'
 import ventesApi from '../../../../api/ventesApi'
 import { toast } from '../../../../ui/confirm'
+import { todayLocalIso } from '../../../../lib/dateLocale'
+import { formatDate } from '../../../../lib/format'
 import { getApiError } from '../../../../lib/apiError'
 import useCanaux from '../../useCanaux'
 import { TYPE_INSTALLATION_LABELS, PRIORITE_LABELS } from '../../stages'
@@ -186,37 +188,47 @@ export default function SectionPipeline({ state, setField, errors = {}, refData 
         {/* VX249(b) — owner : champ « suggéré » à la création tant qu'il n'est
             pas touché. AssigneePicker n'expose pas de className : le contour va
             sur le wrapper (label stable pour l'e2e). */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="lf-owner">Responsable</label>
-          <div id="lf-owner" data-field-anchor="lf-owner" tabIndex={-1} className={ownerSuggested ? 'vx-suggested-field inline-block rounded-full' : undefined}>
-            <AssigneePicker
-              users={users} disabled={!peutReassigner}
-              value={v('owner')}
-              onChange={(id) => setField('owner', id ?? '')}
-            />
+        {/* Fiche ouverte : le responsable se change dans le bandeau, à un seul endroit. */}
+        {state.mode === 'create' && (
+          <div className="form-group">
+            <label className="form-label" htmlFor="lf-owner">Responsable</label>
+            <div id="lf-owner" data-field-anchor="lf-owner" tabIndex={-1} className={ownerSuggested ? 'vx-suggested-field inline-block rounded-full' : undefined}>
+              <AssigneePicker
+                users={users} disabled={!peutReassigner}
+                value={v('owner')}
+                onChange={(id) => setField('owner', id ?? '')}
+              />
+            </div>
+            {ownerSuggested && (
+              <p className="mt-1 text-xs text-muted-foreground">Suggéré — modifiable</p>
+            )}
           </div>
-          {ownerSuggested && (
-            <p className="mt-1 text-xs text-muted-foreground">Suggéré — modifiable</p>
-          )}
-        </div>
-        <div className="form-group">
-          <FormField label="Relance le" htmlFor="lf-relance-date" error={errors.relance_date}>
-            <Input
-              id="lf-relance-date" type="date" invalid={!!errors.relance_date}
-              value={v('relance_date')} onChange={(e) => setField('relance_date', e.target.value)}
-            />
-          </FormField>
-          {/* CAD48 — dit ce que le champ fait RÉELLEMENT sur un lead à
-              cadence active, jamais un rappel libre en plus (contraire à
-              MRY10, « un seul système de rappel ») : on dit la vérité sur le
-              champ existant. */}
-          {cadenceActive && (
-            <p className="mt-1 text-xs text-muted-foreground" data-testid="cad48-relance-le-note">
-              Une cadence est active : modifier cette date déplace la
-              prochaine touche ET tout le reste du plan.
-            </p>
-          )}
-        </div>
+        )}
+        {!refData.sansRelance && (
+          <div className="form-group">
+            <FormField label="Relance le" htmlFor="lf-relance-date" error={errors.relance_date}>
+              <Input
+                id="lf-relance-date" type="date" min={todayLocalIso()} invalid={!!errors.relance_date}
+                value={v('relance_date')} onChange={(e) => setField('relance_date', e.target.value)}
+              />
+            </FormField>
+            {v('relance_date') && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="relance-en-clair">
+                {formatDate(v('relance_date'), { long: true })}
+              </p>
+            )}
+            {/* CAD48 — dit ce que le champ fait RÉELLEMENT sur un lead à
+                cadence active, jamais un rappel libre en plus (contraire à
+                MRY10, « un seul système de rappel ») : on dit la vérité sur le
+                champ existant. */}
+            {cadenceActive && (
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="cad48-relance-le-note">
+                Une cadence est active : modifier cette date déplace la
+                prochaine touche ET tout le reste du plan.
+              </p>
+            )}
+          </div>
+        )}
       </div>
       {state.mode === 'edit' && (
         <BlocCadence

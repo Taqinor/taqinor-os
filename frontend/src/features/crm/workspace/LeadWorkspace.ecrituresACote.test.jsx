@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
-import { installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'
+import { installerHooksLeadWorkspace, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
 import { screen, within, fireEvent, act, waitFor } from '@testing-library/react'
 import crmApi from '../../../api/crmApi'
 import { COLD_STAGE, CONTACTED_STAGE, NEW_STAGE } from '../stages'
@@ -42,8 +42,8 @@ vi.mock('../../../ui', async (importOriginal) => ({
     />
   ),
 }))
-// Le rail de droite réduit à l'envoi d'un devis, câblé comme l'onglet Devis.
-vi.mock('./ContextRail', async () => {
+// L'onglet Devis réduit à l'envoi, câblé comme le vrai.
+vi.mock('./DevisTab', async () => {
   const { useEnvoiDevis } = await import('./useEnvoiDevis')
   return {
     default: function EnvoiTemoin({ state, onAction }) {
@@ -116,8 +116,8 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
     await saisieSurvit()
   })
 
-  it('date de relance depuis le rail', async () => {
-    poserServeur()
+  it('date de relance depuis le haut de la fiche', async () => {
+    poserServeur({ exemple: true }) // le champ de date du haut n'existe que là
     const rail = await ouvrir()
     saisir()
     fireEvent.click(within(rail).getByTestId('date'))
@@ -129,13 +129,15 @@ describe('L5F-214 — une saisie en cours survit aux écritures faites à côté
 
   it('relance J+3 après un envoi de devis', async () => {
     poserServeur()
-    const rail = await ouvrir()
+    await ouvrir()
+    await ouvrirGroupe('origine')
+    await ouvrirGroupe('devis')
     saisir()
     fireEvent.click(screen.getByRole('button', { name: 'cocher J+3' }))
     fireEvent.click(screen.getByRole('button', { name: 'envoyer le devis' }))
     await avancer(50)
     expect(serveur.relance_date).toBeTruthy()
-    expect(within(rail).getByTestId('date').value).toBe(serveur.relance_date)
+    expect(document.querySelector('#lf-relance-date').value).toBe(serveur.relance_date)
     await saisieSurvit()
   })
 

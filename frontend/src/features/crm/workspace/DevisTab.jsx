@@ -46,7 +46,7 @@ import ChampDecimal from './ChampDecimal'
 // devis — JAMAIS le funnel lead, règle #2) + le CTA « Devis automatique » qui
 // dit ce qui manque + la barre d'envoi WhatsApp multi-devis FR/Darija, portée
 // à l'identique (LeadForm.jsx:383-411, 1737-1801) mais avec `wa.selected/
-// langue/preview` vivant sur le MOTEUR (via ContextRail) — la sélection ne
+// langue/preview` vivant sur le MOTEUR (via CorpsFiche) — la sélection ne
 // peut plus structurellement survivre à un changement de lead (P1#2).
 //
 // L5 (fondateur 21/08/2026) — chaque carte devis expose en plus 3 actions
