@@ -106,3 +106,28 @@ push n'est pas comptée comme lue ici.
 ## Non lu
 Les journaux du serveur web sur une durée longue (ils repartent de zéro à chaque deploy) ; le poids et le type des 42
 documents (le modèle ne porte pas de champ de type lisible directement).
+
+## Pages par lien (proposition, suivi) — mesuré le 01/01/2027, lecture seule
+
+Demandé par la synthèse du Portail client : avant de trancher « portail ou pages par lien », savoir si les pages par
+lien servent. Source : `ventes.ShareLink` (compte direct) et le journal du conteneur nginx (depuis son dernier démarrage,
+fenêtre demandée 30 jours, durée réelle non vérifiée).
+
+| Mesure | Valeur |
+|---|---|
+| Liens de devis créés | 1 016, sur 642 devis distincts |
+| Devis distincts dont le lien a été ouvert au moins une fois | 265 sur 642 (41 %) |
+| Ouvertures comptées (somme) | 1 200 |
+| Liens de devis créés sur 90 jours / ouverts pour la première fois sur 90 jours | 447 / 145 |
+| Liens de devis consultés sur les 30 derniers jours | 66 |
+| Liens de devis portant une mesure de lecture par section | 216 |
+| Liens de facture | 12, dont 1 ouvert (2 ouvertures) |
+| Signatures de devis enregistrées (`DevisSignature`) | 24 |
+| Comptes du portail client | 2, jamais connectés (rappel) |
+
+Limites : le compteur dit « ouvert », pas « lu » ; il peut compter des ouvertures de l'équipe ; un PDF envoyé en fichier
+n'est pas compté. Dans le journal nginx, aucune requête vers une route publique de suivi de chantier n'apparaît (filtre
+sur `suivi` : seule la route interne des relances du CRM sort) ; la route exacte de la page `/suivi` n'a pas été
+identifiée, donc « zéro » n'est pas établi.
+
+Lecture : la page de proposition par lien est le seul espace client réellement utilisé aujourd'hui.
