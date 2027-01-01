@@ -428,8 +428,32 @@ describe('TCH87 — Recherche', () => {
     await screen.findByRole('region', { name: 'Ouvertes (2)' })
     api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     await user.type(screen.getByRole('searchbox', { name: 'Chercher dans mes tâches' }), 's')
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
+  })
+
+  it('TT-59 — API en 500 : un seul bandeau « Pas à jour · Réessayer », qui relance la recherche et part', async () => {
+    const user = userEvent.setup()
+    api.rechercher.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
+    monter('/taches/recherche?q=essai')
+    await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
+    expect(screen.getByText('Pas à jour')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    api.rechercher.mockResolvedValue({ data: MIXTE })
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByRole('region', { name: 'Ouvertes (2)' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it('TT-59 — hors ligne : pas de bandeau, la phrase d\'avant', async () => {
+    const enLigne = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
+    try {
+      api.rechercher.mockRejectedValue(new Error('Network Error'))
+      monter('/taches/recherche?q=essai')
+      expect(await screen.findByText(/Connexion perdue/)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+    } finally { enLigne.mockRestore() }
   })
 
   it('cocher une ligne la termine (toast « Faite · Annuler »)', async () => {

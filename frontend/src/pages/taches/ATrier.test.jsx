@@ -253,8 +253,34 @@ describe('TCH86 — écran À trier', () => {
   it('une lecture en échec le dit, sans fausse boîte vide', async () => {
     api.listerToutesLesTaches.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
     monter()
-    await screen.findByRole('alert')
+    await screen.findByRole('button', { name: 'Réessayer' })
     expect(screen.queryByText('Rien à trier')).toBeNull()
+  })
+
+  it('TT-59 — API en 500 : un seul bandeau « Pas à jour · Réessayer », qui relit tout et part', async () => {
+    const user = userEvent.setup()
+    const panne = erreurHttp({ detail: 'Erreur du serveur.' }, 500)
+    api.listerToutesLesTaches.mockRejectedValue(panne)
+    api.listerSuggestions.mockRejectedValue(panne)
+    monter()
+    await waitFor(() => expect(api.listerSuggestions).toHaveBeenCalled())
+    await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getAllByRole('button', { name: 'Réessayer' })).toHaveLength(1)
+    expect(screen.getByText('Pas à jour')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    api.listerToutesLesTaches.mockImplementation(({ vue }) => Promise.resolve(vue === 'quelque_jour' ? RESERVE : TACHES))
+    api.listerSuggestions.mockResolvedValue({ data: { results: [] } })
+    await user.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Appeler Karim')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull())
+    expect(api.listerSuggestions).toHaveBeenCalledTimes(2)
+  })
+
+  it('TT-59 — les suggestions seules en échec : le même bandeau', async () => {
+    api.listerSuggestions.mockRejectedValue(erreurHttp({ detail: 'Erreur du serveur.' }, 500))
+    monter()
+    expect(await screen.findByRole('button', { name: 'Réessayer' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('Trier une par une : une carte à la fois, les mêmes gestes, puis « Tout est trié »', async () => {

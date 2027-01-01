@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, ChevronDown, CircleX, Search } from 'lucide-react'
 
 import CoquilleTaches from '../../features/taches/coquille/CoquilleTaches'
+import { BandeauPasAJour } from '../../features/taches/aujourdhui/Sections'
+import { estEnLigne, useEnLigne } from '../../features/taches/lib/enLigne'
 import { frenchError } from '../../lib/frenchError'
 import {
   annulerGeste, classerErreur, creerVue, listerToutesLesEtiquettes, listerTousLesProjets, listerVues, rouvrirTache,
@@ -222,6 +224,11 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
   const [resultat, setResultat] = useState({ projets: [], taches: [] })
   const [lu, setLu] = useState(false)
   const [erreur, setErreur] = useState('')
+  // TT-59 — la lecture des résultats ratée en ligne : le bandeau, qui la relance
+  const [echecLecture, setEchecLecture] = useState(false)
+  const [derniere, setDerniere] = useState('')
+  const [relire, setRelire] = useState(0)
+  const enLigne = useEnLigne()
   const [vues, setVues] = useState([])
   const [nomVue, setNomVue] = useState('')
   const [erreurVue, setErreurVue] = useState('')
@@ -286,10 +293,12 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
       }))
       : rechercher({ q: mots, limite: 25 }).then((r) => ({ projets: r.data?.projets ?? [], taches: r.data?.taches ?? [] })))
     lecture
-      .then((suite) => { if (courant) { setResultat(suite); setLu(true); setErreur('') } })
-      .catch((err) => { if (courant) setErreur(frenchError(err)) })
+      .then((suite) => {
+        if (courant) { setResultat(suite); setLu(true); setErreur(''); setEchecLecture(false); setDerniere(new Date().toTimeString().slice(0, 5)) }
+      })
+      .catch((err) => { if (courant) { setEchecLecture(estEnLigne()); setErreur(estEnLigne() ? '' : frenchError(err)) } })
     return () => { courant = false }
-  }, [mots, serveur, recentes, faites, haute, reserve, projetId, etiquetteId, periode, triServi])
+  }, [mots, serveur, recentes, faites, haute, reserve, projetId, etiquetteId, periode, triServi, relire])
 
   // Rien trouvé par les mots seuls : une seconde lecture, tolérante aux accents et à une faute de frappe
   const aucunResultat = lu && !serveur && mots.length > 0 && resultat.taches.length === 0 && resultat.projets.length === 0
@@ -523,6 +532,7 @@ export default function Recherche({ aujourdhui = aujourdhuiIso() }) {
         </div>
       ) : null}
 
+      {echecLecture && enLigne && (serveur || mots) ? <BandeauPasAJour derniere={derniere} onReessayer={() => setRelire((n) => n + 1)} /> : null}
       {erreur ? <p className="erreur-champ" role="alert">{erreur}</p> : null}
 
       {projetsTrouves.length > 0 ? (
