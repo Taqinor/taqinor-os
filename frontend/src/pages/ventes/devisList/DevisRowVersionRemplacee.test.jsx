@@ -317,3 +317,15 @@ describe('V-E-10 — aucune action perdue, aucun droit changé', () => {
     expect(facturer.raison).toMatch(/« Accepté »/)
   })
 })
+
+// Lot 8 (V-B-04) — ce qui a quitté la rangée est dans le panneau ; une anomalie, jamais.
+describe('V-B-04 — une anomalie reste sur la rangée', () => {
+  it.each(['liste', 'compacte', 'brouillons'])('disposition « %s »', (disposition) => {
+    const d = { ...BASE, statut: disposition === 'brouillons' ? 'brouillon' : 'accepte', ville: 'Rabat',
+      bon_commande_etat: { exists: false, mismatch: true } }
+    const { container } = rendre(d, undefined, { disposition, pdfEchec: { [d.id]: true } })
+    const phrase = container.querySelector('.devis-phrase-alerte')
+    expect(phrase).toHaveTextContent('PDF en échec (+1)')
+    expect(phrase).toHaveAttribute('title', 'PDF en échec · Sans bon de commande')
+  })
+})

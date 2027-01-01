@@ -5,7 +5,7 @@ import { StatusPill } from '../../../ui/index.js'
 import { formatWithHijri } from '../../../lib/hijriDate.js'
 import { BadgesVersion } from './CellulesFiche.jsx'
 import { STATUT_DISPLAY } from './devisListConstants.js'
-import { dateComplete, dateCourte, joursDepuis, montantListe, ouEnEst } from './ouEnEst.js'
+import { anomalies, dateComplete, dateCourte, joursDepuis, montantListe, ouEnEst } from './ouEnEst.js'
 
 // Le nom ouvre le devis à côté de la liste ; au clavier, c'est lui qui reçoit le focus et le retrouve à la fermeture.
 function CelluleClient({ d, ctx, children }) {
@@ -82,7 +82,9 @@ export function CellulesBrouillon({ d, ctx }) {
   const jours = joursDepuis(d.date_modification)
   return (
     <>
-      <CelluleClient d={d} ctx={ctx}><ReferenceVille d={d} reference={false} /></CelluleClient>
+      <CelluleClient d={d} ctx={ctx}>
+        {anomalies(d, ctx).length > 0 ? <Phrase d={d} ctx={ctx} /> : <ReferenceVille d={d} reference={false} />}
+      </CelluleClient>
       <td data-label="Référence" className="devis-cellule-ref"><span>{d.reference}</span></td>
       <td data-label="Dernière modification" className="devis-cellule-date">
         {dateComplete(d.date_modification)}
