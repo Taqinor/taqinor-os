@@ -230,6 +230,7 @@ class LeadChatterMixin:
         absent, archivé ou d'une autre société ; 409 lead « ne plus
         contacter », perdu ou archivé (``garde_contact_du_lead``)."""
         from .cadence_messages import garde_contact_du_lead
+        from .cadence_reperes import CHAMP_WHATSAPP_OUVERT
         from .leads_premier_contact import marquer_premier_contact
         from .models import MessageTemplate
         lead = self.get_object()
@@ -243,7 +244,8 @@ class LeadChatterMixin:
         if modele is None:
             return Response({'modele': ['Modèle de message introuvable.']},
                             status=status.HTTP_404_NOT_FOUND)
-        act = activity.log_discussion_ouverte(lead, request.user, modele)
+        act = activity.log_discussion_ouverte(
+            lead, request.user, modele, champ=CHAMP_WHATSAPP_OUVERT)
         marquer_premier_contact(lead)
         return Response(LeadActivitySerializer(
             act, context={'request': request}).data,
