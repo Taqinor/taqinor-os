@@ -187,7 +187,16 @@
         "devis_ouverts": 7,
         "valeur_devis_ouverts": 470000.0
       }
-    }
+    },
+    "comptes_a_vider": [
+      {
+        "id": 9,
+        "nom": "Ancien compte",
+        "actif": false,
+        "fiches": 3,
+        "etapes_dues": 2
+      }
+    ]
   },
   "exemple_vide": {
     "equipes_accessibles": [],
@@ -195,9 +204,11 @@
     "periode": null,
     "metriques": [],
     "membres": [],
-    "equipe_totaux": null
+    "equipe_totaux": null,
+    "comptes_a_vider": []
   },
   "notes": {
+    "comptes_a_vider": "L5S-080 — les comptes désactivés (`actif` false), ou sans connexion depuis 30 jours (`actif` true ; un compte créé il y a moins de 30 jours n'y est pas), qui portent encore des fiches ouvertes : `fiches` = leads ouverts (non archivés, non perdus, étape hors SIGNED/COLD, hors fiche d'exemple), `etapes_dues` = étapes ouvertes de ces fiches, échues ou du jour. Bornés à la société et à ce que l'appelant peut voir, plus son équipe. Le plus de fiches d'abord ; `[]` s'il n'y en a aucun. Instantané, indépendant de la période.",
     "objectifs": "Une entrée par métrique de `metriques` (clés de `ObjectifCommercial.Metric`). `cible` null = aucun objectif posé pour ce membre et cette période (`objectif_id` null, `pct` null) ; `realise` toujours calculé (même calcul que `crm/objectifs/attainment/`) ; `pct` = realise / cible × 100, une décimale.",
     "equipe_totaux.objectifs": "Cible = somme des cibles des lignes (null si aucune) ; réalisé = somme des réalisés de TOUTES les lignes (responsable compris) ; pct = somme des réalisés des seules lignes qui ont une cible / cible × 100, une décimale (null sans cible) — un membre sans objectif ne gonfle pas le pourcentage.",
     "suivi.premier_contact_5min_pct": "Part des leads arrivés dans la période et attribués à la personne qui ont été contactés en moins de 5 minutes ouvrées (même règle que `leads/kpi-premier-contact/`) ; null si aucun lead mesuré. `leads_en_attente` : par membre = leads en attente d'attribution qui lui sont proposés ; ligne d'équipe = tous les leads de l'équipe en attente d'attribution par le responsable.",

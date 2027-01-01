@@ -50,9 +50,13 @@ MOIS = ('Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
         'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre')
 #: Statut ventes d'un devis ouvert (envoyé, en attente de réponse).
 STATUT_DEVIS_OUVERT = 'envoye'
+#: L5S-080 — sans connexion depuis ce nombre de jours, un compte ne suit plus
+#: ses fiches.
+SANS_CONNEXION_JOURS = 30
 
 VIDE = {'equipes_accessibles': [], 'equipe': None, 'periode': None,
-        'metriques': [], 'membres': [], 'equipe_totaux': None}
+        'metriques': [], 'membres': [], 'equipe_totaux': None,
+        'comptes_a_vider': []}
 
 
 # ── Accès ────────────────────────────────────────────────────────────────────
@@ -336,6 +340,61 @@ def _totaux(membres):
     return objectifs, pipeline
 
 
+def _comptes_a_vider(user, equipe):
+    """L5S-080 — les comptes désactivés, ou sans connexion depuis
+    ``SANS_CONNEXION_JOURS`` jours, qui portent encore des fiches ouvertes :
+    ``fiches`` (``_lignes_pipeline_ouvertes``) et ``etapes_dues`` (étapes
+    ouvertes de ces fiches, échues ou du jour). Bornés à la société, puis à la
+    portée de ``user`` élargie à son équipe. Un compte créé il y a moins de
+    ``SANS_CONNEXION_JOURS`` jours n'est pas « sans connexion ».
+    Le nombre de requêtes ne dépend pas du nombre de comptes."""
+    from django.contrib.auth import get_user_model
+
+    from authentication.scoping import visible_user_ids
+    from authentication.selectors import comptes_dormants
+
+    from .clients_selectors import _lignes_pipeline_ouvertes
+    from .controle_suivi import etape_echue
+    from .models import RelanceEtape
+
+    company = equipe.company
+    seuil = timezone.now() - datetime.timedelta(days=SANS_CONNEXION_JOURS)
+    dormants = (comptes_dormants(company, SANS_CONNEXION_JOURS)
+                .filter(date_joined__lt=seuil).order_by().values('pk'))
+    comptes = (get_user_model().objects.filter(company=company)
+               .filter(Q(is_active=False)
+                       | Q(pk__in=[ligne['pk'] for ligne in dormants])))
+    visibles = visible_user_ids(user)
+    if visibles is not None:
+        comptes = comptes.filter(
+            Q(pk__in=visibles) | Q(pk=equipe.responsable_id)
+            | Q(pk__in=equipe.membres.values('pk')))
+    comptes = {compte.pk: compte for compte in comptes}
+    if not comptes:
+        return []
+    ouvertes = (_lignes_pipeline_ouvertes(company, list(comptes))
+                .filter(exemple=False).prefetch_related(None).order_by())
+    fiches = {r['owner_id']: r['n'] for r in
+              ouvertes.values('owner_id').annotate(n=Count('id'))}
+    if not fiches:
+        return []
+    today = aujourd_hui_local()
+    dues = {}
+    for etape in (RelanceEtape.objects
+                  .filter(company=company, statut=RelanceEtape.Statut.A_FAIRE,
+                          lead__in=ouvertes.values('pk'))
+                  .select_related('lead')
+                  .only('id', 'due_date', 'lead__owner')):
+        if etape_echue(etape, today):
+            dues[etape.lead.owner_id] = dues.get(etape.lead.owner_id, 0) + 1
+    lignes = [{'id': pk, 'nom': dispatch.nom_affiche(comptes[pk]),
+               'actif': comptes[pk].is_active, 'fiches': n,
+               'etapes_dues': dues.get(pk, 0)}
+              for pk, n in fiches.items()]
+    return sorted(lignes, key=lambda ligne: (
+        -ligne['fiches'], (ligne['nom'] or '').lower(), ligne['id']))
+
+
 # ── Payload ──────────────────────────────────────────────────────────────────
 def _equipe_demandee(user, equipe_id, accessibles):
     if equipe_id is None:
@@ -411,4 +470,5 @@ def cockpit(user, request):
                             sum(v[1] for v in ouverts.values()), len(attentes)),
             'pipeline': pipeline,
         },
+        'comptes_a_vider': _comptes_a_vider(user, equipe),
     }
