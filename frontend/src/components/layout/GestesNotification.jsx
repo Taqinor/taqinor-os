@@ -49,7 +49,7 @@ export default function GestesNotification({ n, principale, onTerminer, onReport
       {Array.isArray(choix) && choix.length > 0 && (
         <div className="nb-reports" role="group" aria-label="Reporter à">
           {choix.map((c) => (
-            <button key={c.choix} type="button" onClick={() => onReporter(n, c)}>
+            <button key={c.report} type="button" onClick={() => onReporter(n, c)}>
               <span>{c.libelle}</span><span>{retourCourt(c.quand)}</span>
             </button>
           ))}

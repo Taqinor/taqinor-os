@@ -44,7 +44,7 @@ class GestesTests(TestCase):
 
     def test_reportee_disparait_puis_revient_a_l_heure_dite(self):
         rep = self.api.post(
-            f'{BASE}{self.notif.pk}/reporter/', {'choix': 'demain'},
+            f'{BASE}{self.notif.pk}/reporter/', {'report': 'demain'},
             format='json')
         self.assertEqual(rep.status_code, 200, rep.data)
         self.assertEqual(self.titres(), [])
@@ -57,7 +57,7 @@ class GestesTests(TestCase):
 
     def test_un_report_s_annule_mais_jamais_une_retenue_de_nuit(self):
         url = f'{BASE}{self.notif.pk}/'
-        self.api.post(f'{url}reporter/', {'choix': 'demain'}, format='json')
+        self.api.post(f'{url}reporter/', {'report': 'demain'}, format='json')
         self.assertEqual(self.api.post(f'{url}rouvrir/').status_code, 200)
         self.assertEqual(self.titres(), ['Lead confié'])
         Notification.objects.update(
@@ -83,6 +83,6 @@ class GestesTests(TestCase):
         self.api.force_authenticate(autre)
         for geste in ('terminer', 'rouvrir', 'reporter'):
             rep = self.api.post(
-                f'{BASE}{self.notif.pk}/{geste}/', {'choix': 'demain'},
+                f'{BASE}{self.notif.pk}/{geste}/', {'report': 'demain'},
                 format='json')
             self.assertEqual(rep.status_code, 404, geste)

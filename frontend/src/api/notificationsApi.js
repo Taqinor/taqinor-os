@@ -18,7 +18,7 @@ const notificationsApi = {
   terminer: (id) => api.post(`/notifications/notifications/${id}/terminer/`),
   rouvrir: (id) => api.post(`/notifications/notifications/${id}/rouvrir/`),
   choixDeReport: () => api.get('/notifications/notifications/choix-de-report/'),
-  reporter: (id, choix) => api.post(`/notifications/notifications/${id}/reporter/`, { choix }),
+  reporter: (id, report) => api.post(`/notifications/notifications/${id}/reporter/`, { report }),
   // NT-13 — la cloche vient d'être ouverte : la pastille se vide.
   marquerVues: () => api.post('/notifications/notifications/vues/'),
 

@@ -9,7 +9,7 @@
 openapi: '3.0.3'
 title: 'TAQINOR OS — API'
 version: '1.0.0'
-counts: {paths: 5569, operations: 8457, components: 4361}
+counts: {paths: 5585, operations: 8473, components: 4369}
 securitySchemes:
 - bearerJWT
 - cookieJWT
@@ -482,6 +482,7 @@ operations:
 - patch /api/django/auth/me/calendrier-hegirien/ -> django_auth_me_calendrier_hegirien_partial_update
 - patch /api/django/auth/me/langue/ -> django_auth_me_langue_partial_update
 - patch /api/django/auth/me/telephone/ -> django_auth_me_telephone_partial_update
+- get /api/django/auth/mes-appareils/ -> django_auth_mes_appareils_list
 - post /api/django/auth/mobile-home-route/ -> django_auth_mobile_home_route_create
 - post /api/django/auth/register-company/ -> django_auth_register_company_create
 - get /api/django/auth/sessions/ -> django_auth_sessions_list
@@ -2474,6 +2475,7 @@ operations:
 - post /api/django/notifications/annonces/{id}/accuser-lecture/ -> django_notifications_annonces_accuser_lecture_create
 - get /api/django/notifications/annonces/{id}/conformite/ -> django_notifications_annonces_conformite_retrieve
 - post /api/django/notifications/annonces/{id}/publier/ -> django_notifications_annonces_publier_create
+- get /api/django/notifications/approbations-a-moi/ -> django_notifications_approbations_a_moi_list
 - get /api/django/notifications/attention-summary/ -> django_notifications_attention_summary_retrieve
 - get /api/django/notifications/calendar/check/ -> django_notifications_calendar_check_retrieve
 - get /api/django/notifications/holidays/ -> django_notifications_holidays_list
@@ -2489,10 +2491,16 @@ operations:
 - get /api/django/notifications/messages-accueil/{id}/ -> django_notifications_messages_accueil_retrieve
 - post /api/django/notifications/messages-accueil/{id}/lu/ -> django_notifications_messages_accueil_lu_create
 - get /api/django/notifications/notifications/ -> django_notifications_notifications_list
+- get /api/django/notifications/notifications/choix-de-report/ -> django_notifications_notifications_choix_de_report_list
+- post /api/django/notifications/notifications/encore-dues/ -> django_notifications_notifications_encore_dues_create
 - post /api/django/notifications/notifications/read-all/ -> django_notifications_notifications_read_all_create
 - get /api/django/notifications/notifications/unread-count/ -> django_notifications_notifications_unread_count_retrieve
+- post /api/django/notifications/notifications/vues/ -> django_notifications_notifications_vues_create
 - get /api/django/notifications/notifications/{id}/ -> django_notifications_notifications_retrieve
 - post /api/django/notifications/notifications/{id}/read/ -> django_notifications_notifications_read_create
+- post /api/django/notifications/notifications/{id}/reporter/ -> django_notifications_notifications_reporter_create
+- post /api/django/notifications/notifications/{id}/rouvrir/ -> django_notifications_notifications_rouvrir_create
+- post /api/django/notifications/notifications/{id}/terminer/ -> django_notifications_notifications_terminer_create
 - post /api/django/notifications/notifications/{id}/unread/ -> django_notifications_notifications_unread_create
 - get /api/django/notifications/preferences/ -> django_notifications_preferences_list
 - patch /api/django/notifications/preferences/{id}/ -> django_notifications_preferences_partial_update
@@ -4757,6 +4765,7 @@ operations:
 - patch /api/v1/auth/me/calendrier-hegirien/ -> v1_auth_me_calendrier_hegirien_partial_update
 - patch /api/v1/auth/me/langue/ -> v1_auth_me_langue_partial_update
 - patch /api/v1/auth/me/telephone/ -> v1_auth_me_telephone_partial_update
+- get /api/v1/auth/mes-appareils/ -> v1_auth_mes_appareils_list
 - post /api/v1/auth/mobile-home-route/ -> v1_auth_mobile_home_route_create
 - post /api/v1/auth/register-company/ -> v1_auth_register_company_create
 - get /api/v1/auth/sessions/ -> v1_auth_sessions_list
@@ -6749,6 +6758,7 @@ operations:
 - post /api/v1/notifications/annonces/{id}/accuser-lecture/ -> v1_notifications_annonces_accuser_lecture_create
 - get /api/v1/notifications/annonces/{id}/conformite/ -> v1_notifications_annonces_conformite_retrieve
 - post /api/v1/notifications/annonces/{id}/publier/ -> v1_notifications_annonces_publier_create
+- get /api/v1/notifications/approbations-a-moi/ -> v1_notifications_approbations_a_moi_list
 - get /api/v1/notifications/attention-summary/ -> v1_notifications_attention_summary_retrieve
 - get /api/v1/notifications/calendar/check/ -> v1_notifications_calendar_check_retrieve
 - get /api/v1/notifications/holidays/ -> v1_notifications_holidays_list
@@ -6764,10 +6774,16 @@ operations:
 - get /api/v1/notifications/messages-accueil/{id}/ -> v1_notifications_messages_accueil_retrieve
 - post /api/v1/notifications/messages-accueil/{id}/lu/ -> v1_notifications_messages_accueil_lu_create
 - get /api/v1/notifications/notifications/ -> v1_notifications_notifications_list
+- get /api/v1/notifications/notifications/choix-de-report/ -> v1_notifications_notifications_choix_de_report_list
+- post /api/v1/notifications/notifications/encore-dues/ -> v1_notifications_notifications_encore_dues_create
 - post /api/v1/notifications/notifications/read-all/ -> v1_notifications_notifications_read_all_create
 - get /api/v1/notifications/notifications/unread-count/ -> v1_notifications_notifications_unread_count_retrieve
+- post /api/v1/notifications/notifications/vues/ -> v1_notifications_notifications_vues_create
 - get /api/v1/notifications/notifications/{id}/ -> v1_notifications_notifications_retrieve
 - post /api/v1/notifications/notifications/{id}/read/ -> v1_notifications_notifications_read_create
+- post /api/v1/notifications/notifications/{id}/reporter/ -> v1_notifications_notifications_reporter_create
+- post /api/v1/notifications/notifications/{id}/rouvrir/ -> v1_notifications_notifications_rouvrir_create
+- post /api/v1/notifications/notifications/{id}/terminer/ -> v1_notifications_notifications_terminer_create
 - post /api/v1/notifications/notifications/{id}/unread/ -> v1_notifications_notifications_unread_create
 - get /api/v1/notifications/preferences/ -> v1_notifications_preferences_list
 - patch /api/v1/notifications/preferences/{id}/ -> v1_notifications_preferences_partial_update
@@ -8580,6 +8596,7 @@ query_params:
   get /api/django/audit/security/export/: from search to user
   get /api/django/audit/stats/: action date from model module object_id period search to user
   get /api/django/auth/demo-wizard/statut/: slug
+  get /api/django/auth/mes-appareils/: ordering search
   get /api/django/auth/sessions/: ordering search
   get /api/django/automation/approval-delegations/: ordering page page_size
   get /api/django/automation/approval-request-types/: enabled ordering page page_size
@@ -8979,7 +8996,7 @@ query_params:
   get /api/django/notifications/calendar/check/: date
   get /api/django/notifications/holidays/: ordering page page_size search year
   get /api/django/notifications/messages-accueil/: ordering page page_size search
-  get /api/django/notifications/notifications/: ordering page page_size search unread
+  get /api/django/notifications/notifications/: ordering page page_size search unread vue
   get /api/django/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/django/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/django/offlinesync/operations/: module ordering page page_size search statut
@@ -9459,6 +9476,7 @@ query_params:
   get /api/v1/audit/security/export/: from search to user
   get /api/v1/audit/stats/: action date from model module object_id period search to user
   get /api/v1/auth/demo-wizard/statut/: slug
+  get /api/v1/auth/mes-appareils/: ordering search
   get /api/v1/auth/sessions/: ordering search
   get /api/v1/automation/approval-delegations/: ordering page page_size
   get /api/v1/automation/approval-request-types/: enabled ordering page page_size
@@ -9858,7 +9876,7 @@ query_params:
   get /api/v1/notifications/calendar/check/: date
   get /api/v1/notifications/holidays/: ordering page page_size search year
   get /api/v1/notifications/messages-accueil/: ordering page page_size search
-  get /api/v1/notifications/notifications/: ordering page page_size search unread
+  get /api/v1/notifications/notifications/: ordering page page_size search unread vue
   get /api/v1/notifications/routing-rules/: enabled event_type ordering page page_size search
   get /api/v1/notifications/whatsapp-templates/: groupe ordering page page_size search statut_approbation
   get /api/v1/offlinesync/operations/: module ordering page page_size search statut
@@ -10483,6 +10501,7 @@ components:
 - AppointmentStatutEnum
 - Apporteur
 - ApporteurRequest
+- ApprobationADecider
 - ApprobationBCF
 - ApprobationBcfRequeteRequest
 - ApprobationGroupeeRequestRequest
@@ -11502,6 +11521,8 @@ components:
 - EmplacementStock
 - EmplacementStockRequest
 - EncodeEnum
+- EncoreDues
+- EncoreDuesRequest
 - EngagementBudget
 - EngagementBudgetStatutEnum
 - EngineAction
@@ -12187,6 +12208,7 @@ components:
 - ModuleDesactives
 - ModuleEnum
 - ModuleToggle
+- MonAppareil
 - MonEquipePortail
 - MonEquipePortailInviterRequest
 - MonEquipePortailInviterRoleEnum
@@ -12241,7 +12263,10 @@ components:
 - NotesVisiteRequest
 - NoticeVersionEnum
 - Notification
+- NotificationChoixReport
 - NotificationPreference
+- NotificationReportRequest
+- NotificationReportee
 - NotificationRoutingRule
 - NotificationRoutingRuleTargetRoleEnum
 - NotificationsDetail
@@ -13561,6 +13586,7 @@ components:
 - ReponseDatePosePubliqueRequest
 - ReponseType
 - ReponseTypeRequest
+- ReportEnum
 - ReportingKpiP2p
 - ReportingP2pBudgetDepartement
 - ReportingProbabilitesEtapeReponse

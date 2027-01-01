@@ -153,11 +153,11 @@ _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
 # NT-19 — les deux vues de la cloche.
 _VUES = ['a_faire', 'info']
 _REPORT = inline_serializer('NotificationReport', {
-    'choix': serializers.ChoiceField(choices=CHOIX_REPORT)})
+    'report': serializers.ChoiceField(choices=CHOIX_REPORT)})
 _REPORTEE = inline_serializer('NotificationReportee', {
     'retour': serializers.DateTimeField()})
 _CHOIX_REPORT = inline_serializer('NotificationChoixReport', many=True, fields={
-    'choix': serializers.ChoiceField(choices=CHOIX_REPORT),
+    'report': serializers.ChoiceField(choices=CHOIX_REPORT),
     'libelle': serializers.CharField(),
     'quand': serializers.DateTimeField()})
 
@@ -304,7 +304,7 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
     def choix_de_report(self, request):
         """NT-20 — les reports offerts maintenant, avec leur heure."""
         return Response([
-            {'choix': c, 'libelle': libelle, 'quand': quand}
+            {'report': c, 'libelle': libelle, 'quand': quand}
             for c, libelle, quand in choix_de_report(request.user.company)])
 
     @extend_schema(request=_REPORT, responses=_REPORTEE)
@@ -314,10 +314,10 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         notif = self.get_object()
         corps = type(_REPORT)(data=request.data)
         corps.is_valid(raise_exception=True)
-        retour = reporter(notif, corps.validated_data['choix'])
+        retour = reporter(notif, corps.validated_data['report'])
         if retour is None:
             raise serializers.ValidationError(
-                {'choix': ["Ce report n'est plus possible aujourd'hui."]})
+                {'report': ["Ce report n'est plus possible aujourd'hui."]})
         return Response({'retour': retour})
 
     @extend_schema(request=None, responses=_OK_UPDATED)

@@ -391,7 +391,7 @@ export default function NotificationBell() {
   }
   const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')
   const reporter = (n, c) => retirer(
-    n, (id) => notificationsApi.reporter(id, c.choix), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
+    n, (id) => notificationsApi.reporter(id, c.report), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
 
   // NT-21 — répondre à une citation : une note sur la fiche du prospect, qui
   // prévient à son tour la personne citée ; la ligne est alors terminée.

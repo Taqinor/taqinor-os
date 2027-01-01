@@ -279,7 +279,7 @@ describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () 
 
   it('« Reporter » offre les heures du serveur et envoie le choix', async () => {
     notificationsApi.choixDeReport.mockResolvedValue({ data: [
-      { choix: 'demain', libelle: 'Demain', quand: '2027-01-05T08:30:00+01:00' }] })
+      { report: 'demain', libelle: 'Demain', quand: '2027-01-05T08:30:00+01:00' }] })
     fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
     await attendre()
     fireEvent.click(screen.getByRole('button', { name: /^Demain/ }))
