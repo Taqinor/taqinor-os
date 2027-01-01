@@ -86,7 +86,7 @@ function ChampTournee({ datePosee, value, set, peutGerer }) {
 
 export function EnTeteDecision({
   isDesktopSplit, datePosee, fields, set, statutsProposes, technicienOptions, peutGerer, peutReassigner,
-  saving, save, ...refus
+  saving, save, cibleDirecte, cloturer, ...refus
 }) {
   return (
     <section
@@ -130,6 +130,11 @@ export function EnTeteDecision({
       </div>
       {peutGerer && (
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {cibleDirecte && (
+            <Button type="button" variant="outline" disabled={saving} onClick={() => cloturer(cibleDirecte)}>
+              {cibleDirecte === 'resolu' ? 'Résoudre' : 'Clôturer'}
+            </Button>
+          )}
           <Button data-aide="geste-traiter-ticket" type="button" loading={saving} onClick={save}>
             <Save /> Enregistrer
           </Button>

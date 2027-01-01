@@ -17,6 +17,9 @@ const serveur = vi.hoisted(() => ({
     4: { id: 4, reference: 'SAV-4', statut: 'resolu', equipement: 978, cause: null, remede: null },
     5: { id: 5, reference: 'SAV-5', statut: 'en_cours', type: 'correctif', priorite: 'normale', equipement: 979, cause: null, remede: null },
     6: { id: 6, reference: 'SAV-6', statut: 'resolu', type: 'correctif', priorite: 'normale', equipement: 980, cause: null, remede: null },
+    7: { id: 7, reference: 'SAV-7', statut: 'en_cours', statuts_suivants: ['resolu', 'planifie'], type: 'correctif', priorite: 'normale', equipement: 981, cause: null, remede: null },
+    8: { id: 8, reference: 'SAV-8', statut: 'resolu', statuts_suivants: ['cloture', 'en_cours'], type: 'correctif', priorite: 'normale', equipement: 982, cause: null, remede: null },
+    9: { id: 9, reference: 'SAV-9', statut: 'cloture', statuts_suivants: ['en_cours'], type: 'correctif', priorite: 'normale', equipement: 983, cause: null, remede: null },
   },
   journal: [],
 }))
@@ -64,6 +67,8 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMo
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
 import { TicketDetail } from '../../components/sav/TicketDetail'
+import savApi from '../../api/savApi'
+import installationsApi from '../../api/installationsApi'
 import { ticketStore } from './__tests__/ticketDetailMocks.js'
 
 function rendre(id) {
@@ -93,6 +98,11 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await waitFor(() => expect(serveur.tickets[1].cause).toBe(11))
     expect(serveur.journal.slice(0, 2)).toEqual(['POST resoudre 1', 'PATCH-wizard 1'])
     expect(serveur.tickets[1].remede).toBe(21)
+    // Le lien d'enquête préparé reste visible et copiable assistant fermé.
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Assistant de clôture' })).not.toBeInTheDocument())
+    expect(await screen.findByText('https://x.test/s')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: "Copier le lien d'enquête" }))
+    expect(await navigator.clipboard.readText()).toBe('https://x.test/s')
     cleanup()
 
     // Tickets 2 et 3 : la cause se renseigne sur la fiche.
@@ -169,5 +179,45 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     fireEvent.click(within(bloc).getByRole('button', { name: 'Clôturer sans facture' }))
     await waitFor(() => expect(serveur.tickets[6].statut).toBe('cloture'))
     expect(serveur.tickets[6].priorite).toBe('urgente')
+  }, 120000)
+
+  it('XS-S5 — « Résoudre » dans l\'en-tête : les saisies partent d\'abord, l\'assistant s\'ouvre, la fiche est relue', async () => {
+    const user = userEvent.setup()
+    rendre(7)
+    await screen.findByText('Ticket SAV — SAV-7', { exact: false })
+    const entete = screen.getByRole('region', { name: 'Décision' })
+    await user.click(within(entete).getByRole('combobox', { name: 'Priorité' }))
+    await user.click(await screen.findByRole('option', { name: 'Urgente' }))
+    await user.click(within(entete).getByRole('button', { name: 'Résoudre' }))
+    const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
+    expect(serveur.tickets[7].priorite).toBe('urgente')
+    expect(serveur.tickets[7].statut).toBe('en_cours')
+    savApi.getTicketPieces.mockClear()
+    savApi.getTicketPiecesUnifiees.mockClear()
+    installationsApi.getInterventions.mockClear()
+    fireEvent.click(await within(assistant).findByRole('button', { name: 'Surchauffe' }))
+    fireEvent.click(await within(assistant).findByRole('button', { name: 'Remplacement ventilateur' }))
+    installationsApi.getInterventions.mockClear()
+    fireEvent.click(within(assistant).getByRole('button', { name: 'Résoudre le ticket' }))
+    await waitFor(() => expect(assistant).not.toBeInTheDocument())
+    expect(serveur.tickets[7].statut).toBe('resolu')
+    await waitFor(() => expect(savApi.getTicketPieces).toHaveBeenCalled())
+    expect(savApi.getTicketPiecesUnifiees).toHaveBeenCalled()
+    expect(installationsApi.getInterventions).toHaveBeenCalled()
+  }, 120000)
+
+  it('XS-S5 — le bouton direct suit la transition permise : « Clôturer » si résolu, rien si clôturé', async () => {
+    const user = userEvent.setup()
+    rendre(8)
+    await screen.findByText('Ticket SAV — SAV-8', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Résoudre' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clôturer' }))
+    const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
+    expect(within(assistant).getByRole('button', { name: 'Clôturer le ticket' })).toBeInTheDocument()
+    cleanup()
+    rendre(9)
+    await screen.findByText('Ticket SAV — SAV-9', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Résoudre' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clôturer' })).not.toBeInTheDocument()
   }, 120000)
 })

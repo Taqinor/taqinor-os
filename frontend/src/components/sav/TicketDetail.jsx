@@ -45,7 +45,8 @@ import useChampsFiche from '../../pages/sav/useChampsFiche'
 import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
 import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
-import { ActionsTicket, DialogueAnnulation, DialogueCloture } from './TicketDetailActions'
+import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
+import ClotureTicket from './ClotureTicket'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
 import { EnTeteDecision } from './TicketDetailDecision'
@@ -76,7 +77,7 @@ export function TicketDetail(props) {
 }
 
 function TicketDetailCorps({ ticket, onClose, onSaved }) {
-  const [fusions, setFusions] = useState(0)
+  const [relectures, setRelectures] = useState(0) // remonte pièces jointes + checklist
   const dispatch = useDispatch()
   const allTickets = useSelector((s) => s.tickets.items)
   const id = ticket.id
@@ -290,6 +291,10 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     ? TICKET_STATUSES.filter((k) => k === current.statut || current.statuts_suivants.includes(k))
     : TICKET_STATUSES
 
+  // XS-S5 — clôture directe : la prochaine marche permise, « Résoudre » d'abord.
+  const cibleDirecte = !peutGerer || current.annule ? null
+    : ['resolu', 'cloture'].find((k) => k !== current.statut && current.statuts_suivants?.includes(k)) ?? null
+
   // WIR117/XSAV25 — options du picker de pièces : compatibles d'abord (groupe
   // dédié), puis le reste du catalogue (dédupliqué des compatibles).
   const { piecesCompatiblesOpts, piecesAutresOpts } = useMemo(() => {
@@ -315,13 +320,16 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     if (r?.data) setCurrent(r.data)
   }
 
-  const save = async () => {
+  // XS-S5 — `cibleDirecte` : le bouton de l'en-tête ouvre l'assistant sans passer
+  // par le champ « Statut ».
+  const save = async (cibleDirecte = null) => {
     // XS-S6 — l'assistant n'envoie que cause/remède : les autres saisies partent avant.
-    const assistant = assistantRequis(fields, current)
+    const assistant = cibleDirecte ?? (assistantRequis(fields, current) ? fields.statut : null)
+    if (cibleDirecte) set('statut', current.statut)
     const date = dateAPoser(fields, current)
     const champsEnvoyes = Object.keys(chargeFicheTicket(fields, current)).length > 0
     if (current.date_tournee && !fields.date_tournee) set('date_tournee', current.date_tournee)
-    if (assistant && !champsEnvoyes && !date) { setClotureCible(fields.statut); return }
+    if (assistant && !champsEnvoyes && !date) { setClotureCible(assistant); return }
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
@@ -335,7 +343,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       etape = 'date'
       await poserDate(date)
       etape = 'statut'
-      if (assistant) { setClotureCible(fields.statut); return }
+      if (assistant) { setClotureCible(assistant); return }
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -629,9 +637,31 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       <EnTeteDecision
         isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
         technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
-        saving={saving} save={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
+        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
         peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}
         setMotifSansFacture={setMotifSansFacture} cloturerSansFacture={cloturerSansFacture}
+      />
+
+      {/* XS-S5 — l'assistant en un écran ; le lien d'enquête préparé reste ici. */}
+      <ClotureTicket
+        key={current.id} ticket={current} cible={clotureCible} onFermer={() => setClotureCible(null)}
+        onRefusNonFacture={(message) => {
+          // ACSV105 — refus « non facturé » : forçage dans la fiche.
+          setClotureCible(null)
+          setSaveError(message)
+          setForcerSansFacture(true)
+          set('statut', current.statut)
+        }}
+        onTermine={async () => {
+          toast.success('Ticket mis à jour')
+          await reloadAll()
+          loadHistorique()
+          // L'assistant écrit pièces, photos et compte rendu : tout est relu.
+          setRelectures((n) => n + 1)
+          if (peutGerer) { loadPieces(); loadPiecesUnifiees() }
+          if (peutLireChantiers) loadInterventions()
+          onSaved?.()
+        }}
       />
 
       <Form onSubmit={(e) => { e.preventDefault(); save() }} className="gap-6">
@@ -661,7 +691,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         {/* PACT174 — TagChipInput (FG9) enfin monté : même modèle/id que les
             pièces jointes juste en dessous. */}
         <TagChipInput model="sav.ticket" id={id} readOnly={!peutTaguer} />
-        <AttachmentsPanel key={`pj-${fusions}`} model="sav.ticket" id={id} />
+        <AttachmentsPanel key={`pj-${relectures}`} model="sav.ticket" id={id} />
       </section>
 
       {/* ── WR11/FG81+FG86 — SLA première réponse + lien de suivi client ── */}
@@ -674,7 +704,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
       {/* ── WR11/FG82 — checklist de visite de maintenance ── */}
       <CollapsibleSection icon={ShieldCheck} title="Checklist de maintenance">
-        {peutGerer && <TicketChecklistPanel key={`ck-${fusions}`} ticketId={id} />}
+        {peutGerer && <TicketChecklistPanel key={`ck-${relectures}`} ticketId={id} />}
       </CollapsibleSection>
 
       {/* ── WIR119/ZMFG6 — feuille de maintenance (worksheet) à remplir ── */}
@@ -691,7 +721,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           onSaved={async () => {
             // ASAV59 — après une fusion : fiche, pièces, historique et liste.
             await reloadAll()
-            setFusions((n) => n + 1) // ASAV126 — remonte pièces jointes + checklist
+            setRelectures((n) => n + 1) // ASAV126
             loadPieces()
             loadPiecesUnifiees()
             loadHistorique()
@@ -756,24 +786,6 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         devisBusy={devisBusy} creerDevis={creerDevis} factureBusy={factureBusy}
         facturer={facturer} overrideRequis={overrideRequis}
         telechargerRapport={telechargerRapport}
-      />
-
-      <DialogueCloture
-        clotureCible={clotureCible} setClotureCible={setClotureCible} current={current}
-        onRefusNonFacture={(message) => {
-          // ACSV105 — refus « non facturé » : forçage dans la fiche.
-          setClotureCible(null)
-          setSaveError(message)
-          setForcerSansFacture(true)
-          set('statut', current.statut)
-        }}
-        onTermine={async () => {
-          setClotureCible(null)
-          toast.success('Ticket mis à jour')
-          await reloadAll()
-          loadHistorique()
-          onSaved?.()
-        }}
       />
 
       <DialogueAnnulation
