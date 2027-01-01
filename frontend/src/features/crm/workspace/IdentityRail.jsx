@@ -34,13 +34,8 @@ import RecontactFroid from './RecontactFroid'
 import CinClientLie from './CinClientLie'
 import { plusRecentContact } from '../contactReel'
 import { catalogueCiBloque, raisonCatalogueCi } from './devisTabLogique'
-// CAD152 — le panneau d'appel guidé : « Appeler » l'ouvre AVANT de composer.
-import PanneauScriptAppel from '../relances/PanneauScriptAppel'
-// SUIVI-BLOCAGE (30/09/2026) — la fenêtre « Appeler » montre la LIGNE de la
-// prochaine touche (script, questions, puis l'issue et ses boutons), la même
-// que la frise du « Suivi commercial » : avant, elle n'avait AUCUN moyen de
-// saisir l'issue de l'appel.
-import CadenceFrise from './sections/CadenceFrise'
+import useAppelLead from './useAppelLead'
+import FenetreAppel from './FenetreAppel'
 
 // LW15 — Date locale « YYYY-MM-DD » depuis l'objet Date du DatePicker (jamais
 // via toISOString → pas de décalage UTC, cf. classe de bug LW5).
@@ -457,33 +452,8 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
     window.addEventListener('lw:open-whatsapp', openWhatsApp)
     return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
   })
-  const composer = () => {
-    if (callPhone) window.location.href = `tel:${callPhone}`
-  }
-  // CAD152 — les deux `tel:` du rail (lien du numéro, « Appeler » du menu)
-  // ouvrent d'abord le panneau d'appel guidé : script, questions encore à
-  // poser, écriture par le chemin de la fiche. On compose DEPUIS le panneau.
-  // Sans fiche enregistrée (création), rien à charger : on compose.
-  const [panneauAppel, setPanneauAppel] = useState(false)
-  // SUIVI-BLOCAGE — les touches actionnables du lead, lues par la frise
-  // embarquée : `null` tant qu'on ne sait pas, `[]` quand aucune étape n'est
-  // ouverte (le script s'affiche seul et l'issue se note via « Journaliser »).
-  const [touchesAppel, setTouchesAppel] = useState(null)
-  const [friseAppelToken, setFriseAppelToken] = useState(0)
-  // A6-01 — une issue vient d'être notée dans CETTE fenêtre : sans autre touche,
-  // elle le dit, au lieu du texte « Aucune étape » qui se lisait comme un échec.
-  const [appelNote, setAppelNote] = useState(false)
-  const call = () => {
-    if (!callPhone) return
-    if (leadId) { setTouchesAppel(null); setPanneauAppel(true) } else composer()
-  }
-  // SUIVI-BLOCAGE — la barre-pouce mobile (LeadWorkspace, `lw:open-appel`)
-  // ouvre cette même fenêtre au lieu d'un `tel:` nu qui sautait le script.
-  useEffect(() => {
-    const ouvrir = () => { if (callPhone && leadId) { setTouchesAppel(null); setPanneauAppel(true) } }
-    window.addEventListener('lw:open-appel', ouvrir)
-    return () => window.removeEventListener('lw:open-appel', ouvrir)
-  }, [callPhone, leadId])
+  const appel = useAppelLead({ leadId, callPhone })
+  const { setPanneauAppel, call } = appel
 
   return (
     <>
@@ -1031,69 +1001,7 @@ export default function IdentityRail({ state, onAction, onFusion, users = [], ar
         trop étroit pour un script et ses questions). Une réponse écrite
         rafraîchit la fiche par le moteur (`onAction('refresh')`) : le
         brouillon relit la valeur et le score recalculés par le serveur. */}
-    {panneauAppel && leadId && (
-      <Dialog open onOpenChange={(o) => { if (!o) { setPanneauAppel(false); setAppelNote(false) } }}>
-        <DialogContent className="lw-appel-dialog" aria-describedby={undefined}>
-          <DialogTitle>Appel — {nom}</DialogTitle>
-          {/* La ligne de la prochaine touche, panneau d'appel ouvert : mêmes
-              boutons que la frise (Appeler, Fait, Reporter…) — l'issue se
-              saisit ICI, sans quitter la fenêtre. Chaque geste rafraîchit la
-              fiche (`onAction('refresh')`) et la frise embarquée. */}
-          <div className="flex flex-col gap-1" data-testid="lw-appel-touches">
-            <CadenceFrise
-              leadId={leadId}
-              reloadToken={friseAppelToken}
-              seulementActionnable
-              appelOuvert
-              onEtapes={setTouchesAppel}
-              onChanged={(geste) => {
-                if (geste === 'fait') setAppelNote(true)
-                setFriseAppelToken((k) => k + 1); onAction('refresh')
-              }}
-            />
-          </div>
-          {/* AERR102 — lecture des étapes en échec : jamais « relancez la cadence ». */}
-          {touchesAppel === 'echec' && (
-            <div className="flex flex-wrap items-center gap-2" role="alert" data-testid="lw-appel-etapes-illisibles">
-              <p className="text-xs text-muted-foreground">Étapes de suivi illisibles.</p>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => { setTouchesAppel(null); setFriseAppelToken((k) => k + 1) }}
-              >
-                Réessayer
-              </Button>
-            </div>
-          )}
-          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && appelNote && (
-            <div className="flex flex-wrap items-center gap-2" role="status" data-testid="lw-appel-note">
-              <p className="text-sm">Appel noté.</p>
-              <Button
-                type="button" size="sm" variant="outline"
-                onClick={() => { setPanneauAppel(false); setAppelNote(false) }}
-              >
-                Fermer et continuer
-              </Button>
-            </div>
-          )}
-          {Array.isArray(touchesAppel) && touchesAppel.length === 0 && !appelNote && (
-            <>
-              <p className="text-xs text-muted-foreground" data-testid="lw-appel-sans-touche">
-                Aucune étape de suivi ouverte sur ce lead : le script reste lisible ci-dessous ;
-                notez l’issue de l’appel dans l’historique (« Journaliser ») ou relancez la cadence
-                depuis « Suivi commercial ».
-              </p>
-              <PanneauScriptAppel
-                mode="fiche"
-                leadId={leadId}
-                telephone={callPhone}
-                onComposer={composer}
-                onLeadEcrit={() => onAction('refresh')}
-              />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
-    )}
+    <FenetreAppel appel={appel} leadId={leadId} nom={nom} callPhone={callPhone} onAction={onAction} />
 
     {/* Dialog de fusion des doublons (LW18) — portalisé hors du rail. */}
     {dupOpen && (
