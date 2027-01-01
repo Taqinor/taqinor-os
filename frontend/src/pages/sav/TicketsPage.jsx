@@ -66,8 +66,8 @@ import {
   TicketSlaBadge,
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
-} from './TicketBadges'
-import { TicketDetail } from './TicketDetail'
+} from '../../components/sav/TicketBadges'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 
 // WIR21 — vues sauvegardées côté serveur (apps.uxviews.SavedView, NTUX1/2).
 const TP_ECRAN = 'sav.tickets'

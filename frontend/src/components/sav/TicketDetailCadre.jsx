@@ -10,7 +10,7 @@ import {
 } from '../../ui'
 import {
   formatDateFR,
-} from './ticketsLogique'
+} from '../../pages/sav/ticketsLogique'
 import {
   StatutPill,
   TicketSlaBadge,

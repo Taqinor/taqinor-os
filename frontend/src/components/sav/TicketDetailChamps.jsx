@@ -25,8 +25,8 @@ import {
 } from '../../ui'
 import {
   formatDateFR,
-} from './ticketsLogique'
-import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from './SavCommun'
+} from '../../pages/sav/ticketsLogique'
+import { AvisMontantReserve, ChampTypeTicket, OptionsEquipement, ScannerQrPleinEcran } from '../../pages/sav/SavCommun'
 import { GarantieIndicator } from './TicketBadges'
 
 /** Infos du ticket. */

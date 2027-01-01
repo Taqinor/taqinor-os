@@ -21,14 +21,14 @@ vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMo
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
 import TicketsPage, { KanbanColumn } from './TicketsPage.jsx'
-import { TicketDetail } from './TicketDetail.jsx'
+import { TicketDetail } from '../../components/sav/TicketDetail.jsx'
 import {
   StatutPill,
   PrioriteBadge,
   TicketSlaBadge,
   TicketSlaEcheanceChip,
   TicketPremiereReponseChip,
-} from './TicketBadges.jsx'
+} from '../../components/sav/TicketBadges.jsx'
 import {
   TICKET_STATUSES,
   TICKET_STATUS_LABELS,

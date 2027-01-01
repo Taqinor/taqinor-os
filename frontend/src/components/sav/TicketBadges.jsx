@@ -18,7 +18,7 @@ import {
 } from '../../ui'
 import {
   ticketSlaEcheance,
-} from './ticketsLogique'
+} from '../../pages/sav/ticketsLogique'
 
 // L298 — niveau SLA → présentation (badge ton + libellé « ouvert depuis X j »).
 

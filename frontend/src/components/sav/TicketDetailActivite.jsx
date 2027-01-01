@@ -7,7 +7,7 @@ import { timeAgo } from '../../lib/format'
 // WIR19 — historique AuditLog record-scopé (visible au propriétaire du ticket
 // sans la permission globale journal_activite_voir).
 import ObjectHistoryButton from '../../features/audit/ObjectHistoryButton'
-import TicketSuiviClientPanel from './TicketSuiviClientPanel'
+import TicketSuiviClientPanel from '../../pages/sav/TicketSuiviClientPanel'
 import { INTERVENTION_TYPES } from '../../features/installations/statuses'
 import {
   // APX30 — la liste des statuts OUVERTS vient de la source unique
@@ -23,8 +23,8 @@ import {
 } from '../../ui'
 import {
   formatDateFR,
-} from './ticketsLogique'
-import { CollapsibleSection } from './SavCommun'
+} from '../../pages/sav/ticketsLogique'
+import { CollapsibleSection } from '../../pages/sav/SavCommun'
 
 /** WR11/FG81+FG86 — SLA première réponse et suivi client. */
 export function SectionSuiviClient({

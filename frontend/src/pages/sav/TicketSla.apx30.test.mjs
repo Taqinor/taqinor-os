@@ -16,11 +16,13 @@ const lire = (nom) => lf(readFileSync(join(HERE, nom), 'utf8'))
 // La liste, les chips (TicketBadges) et la fiche (TicketDetail*) vivent dans
 // des fichiers distincts : SRC reste la page, ECRAN est tout l'ecran.
 const SRC = lire('TicketsPage.jsx')
-const BADGES = lire('TicketBadges.jsx')
-const ECRAN = [SRC, BADGES, ...readdirSync(HERE)
+const COMPOSANTS = join(HERE, '../../components/sav')
+const lireComposant = (nom) => lf(readFileSync(join(COMPOSANTS, nom), 'utf8'))
+const BADGES = lireComposant('TicketBadges.jsx')
+const ECRAN = [SRC, BADGES, ...readdirSync(COMPOSANTS)
   .filter((n) => /^TicketDetail[A-Za-z]*\.jsx$/.test(n) && !n.includes('.test.'))
   .sort()
-  .map(lire)].join('\n')
+  .map(lireComposant)].join('\n')
 const SERIALIZER = lf(readFileSync(
   join(HERE, '../../../../backend/django_core/apps/sav/serializers.py'), 'utf8'))
 // ENF28 — la logique PURE vit dans ticketsLogique.js (sans JSX, importable

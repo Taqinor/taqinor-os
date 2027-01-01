@@ -3,7 +3,7 @@ import {
   AlertTriangle, Save, FileText,
   Trash2,
 } from 'lucide-react'
-import TicketClotureWizard from '../../components/sav/TicketClotureWizard'
+import TicketClotureWizard from './TicketClotureWizard'
 import {
   Button,
   Badge,
@@ -13,7 +13,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
   FormActions, confirmLeaveIfDirty, isAnyFormDirty,
 } from '../../ui'
-import { SupprimerTicketDirecteur } from './SavCommun'
+import { SupprimerTicketDirecteur } from '../../pages/sav/SavCommun'
 
 /** Barre d'actions de la fiche. */
 export function ActionsTicket({

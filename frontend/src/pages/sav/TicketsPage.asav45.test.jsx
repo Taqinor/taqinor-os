@@ -13,7 +13,7 @@ vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailM
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
 
-import { TicketDetail } from './TicketDetail'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { ticketStore } from './__tests__/ticketDetailMocks.js'
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-10-09T10:00:00')) })

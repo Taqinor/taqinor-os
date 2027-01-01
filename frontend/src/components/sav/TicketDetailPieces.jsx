@@ -14,8 +14,8 @@ import {
 } from '../../ui'
 import {
   formatDateFR,
-} from './ticketsLogique'
-import { CollapsibleSection } from './SavCommun'
+} from '../../pages/sav/ticketsLogique'
+import { CollapsibleSection } from '../../pages/sav/SavCommun'
 
 /** Pièces consommées (N46) — L313 repliable. */
 export function SectionPiecesConsommees({

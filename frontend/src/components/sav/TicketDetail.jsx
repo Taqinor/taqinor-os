@@ -26,9 +26,9 @@ import AttachmentsPanel from '../../components/AttachmentsPanel'
 import TagChipInput from '../../components/TagChipInput'
 import { useCanListUsers, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import useDroitMetier from '../../features/sav/useDroitMetier' // ACSV62 / ADRG39
-import TicketChecklistPanel from './TicketChecklistPanel'
-import TicketAdvancedPanel from './TicketAdvancedPanel'
-import TicketWorksheetPanel from './TicketWorksheetPanel'
+import TicketChecklistPanel from '../../pages/sav/TicketChecklistPanel'
+import TicketAdvancedPanel from '../../pages/sav/TicketAdvancedPanel'
+import TicketWorksheetPanel from '../../pages/sav/TicketWorksheetPanel'
 import { useIsMobile } from '../../ui/ResponsiveDialog'
 import {
   TICKET_STATUSES,
@@ -40,9 +40,9 @@ import {
 } from '../../ui'
 import {
   ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, frError, messageRefusFiche,
-} from './ticketsLogique'
-import useChampsFiche from './useChampsFiche'
-import { AvisMontantReserve, CollapsibleSection } from './SavCommun'
+} from '../../pages/sav/ticketsLogique'
+import useChampsFiche from '../../pages/sav/useChampsFiche'
+import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation, DialogueCloture } from './TicketDetailActions'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'

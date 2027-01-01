@@ -20,7 +20,7 @@ vi.mock('../../api/installationsApi', async () => (await import('./__tests__/tic
 
 import api from '../../api/axios'
 import savApi from '../../api/savApi'
-import { TicketDetail } from './TicketDetail'
+import { TicketDetail } from '../../components/sav/TicketDetail'
 import { makeTicketStore } from './__tests__/ticketDetailTestKit'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { isAnyFormDirty } from '../../ui/useDirtyGuard'
