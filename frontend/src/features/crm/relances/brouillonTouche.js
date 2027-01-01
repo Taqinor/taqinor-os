@@ -36,10 +36,19 @@ export function messageProchaineTouche(prochaine) {
   if (!prochaine?.due_at) return null
   const t = new Date(prochaine.due_at).getTime()
   if (Number.isNaN(t)) return null
+  const jourServi = todayLocalIso(new Date(t))
   const quand = new Intl.DateTimeFormat('fr-FR', {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-    timeZone: fuseauMaroc(t),
+    timeZone: fuseauMaroc(t), ...(autreAnnee(jourServi) && { year: 'numeric' }),
   }).format(t)
+  // Une échéance d'un jour passé n'est jamais « programmée » : elle est en retard (même règle que le
+  // serveur : la veille au plus tard). Jours du CALENDRIER, dits « il y a » : le retard en jours ouvrés
+  // n'est pas servi ici, et ne se calcule pas à l'écran.
+  const jours = joursEntre(jourServi, todayLocalIso())
+  if (jours > 0) {
+    const nom = (prochaine.cle && prochaine.libelle) || (CANAL_LABELS[prochaine.canal] ?? prochaine.canal)
+    return `Étape suivante déjà en retard${nom ? ` : « ${nom} »` : ''}, prévue le ${quand} (il y a ${jours} ${jours > 1 ? 'jours' : 'jour'}).`
+  }
   // SUIVI-BLOCAGE (30/09/2026) — une ÉTAPE posée par le moteur (« Préparer et
   // envoyer le devis », « Planifier la visite »…) porte le canal « appel »
   // par défaut sans être un appel : annoncer « Prochain appel programmé »
@@ -52,6 +61,7 @@ export function messageProchaineTouche(prochaine) {
         ? ' Vous pouvez la traiter dès maintenant.' : '')
   }
   const canal = CANAL_LABELS[prochaine.canal] ?? prochaine.canal
+  if (t < Date.now()) return `Étape suivante${canal ? ` : « ${canal} »` : ''}, à faire dès maintenant.`
   return canal
     ? `Prochain${canal === 'Appel' ? ' appel' : ` ${canal.toLowerCase()}`} programmé le ${quand}.`
     : `Prochaine étape programmée le ${quand}.`

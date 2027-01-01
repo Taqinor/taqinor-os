@@ -138,7 +138,7 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
 
   it('le message de confirmation vient de la RÉPONSE serveur (prochaine_touche.due_at), jamais calculé localement', async () => {
     const onFait = vi.fn(() => Promise.resolve({
-      prochaine_touche: { due_at: '2026-09-12T09:00:00Z', canal: 'appel' },
+      prochaine_touche: { due_at: new Date(Date.now() + 2 * 864e5).toISOString(), canal: 'appel' },
     }))
     render(
       <RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />,
@@ -148,6 +148,33 @@ describe('CKP4 RelanceEtapeRow — issue obligatoire sur un appel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalled())
     expect(toastInfo.mock.calls[0][0]).toMatch(/Prochain appel programmé le/)
+  })
+
+  it.each([
+    ['un appel', { canal: 'appel' }, 'Appel'],
+    ['une étape nommée', { canal: 'appel', cle: 'devis', libelle: 'Préparer et envoyer le devis' }, 'Préparer et envoyer le devis'],
+  ])('une échéance PASSÉE servie pour %s est dite en retard, jamais « programmée »', async (_nom, touche, nom) => {
+    const passee = new Date(Date.now() - 36 * 864e5)
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: { due_at: passee.toISOString(), ...touche } }))
+    render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    cliquerDans('Pas joint', 'Pas de réponse')
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalled())
+    const dit = toastInfo.mock.calls[0][0]
+    expect(dit).toContain(`Étape suivante déjà en retard : « ${nom} », prévue le `)
+    expect(dit).toMatch(/\(il y a 36 jours\)\.$/)
+    expect(dit).not.toMatch(/programmé|pour le/)
+  })
+
+  it('une échéance de l’instant même n’est ni « programmée » ni « en retard » : à faire dès maintenant', async () => {
+    const onFait = vi.fn(() => Promise.resolve({ prochaine_touche: { due_at: new Date().toISOString(), canal: 'appel' } }))
+    render(<RelanceEtapeRow etape={ETAPE_APPEL} onFait={onFait} onSauter={noop} onReporter={noop} onOuvrirMessage={noop} />)
+    fireEvent.click(screen.getByRole('button', { name: /^Fait$/ }))
+    cliquerDans('Pas joint', 'Pas de réponse')
+    await new Promise((r) => { setTimeout(r, 5) })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(toastInfo).toHaveBeenCalledWith('Étape suivante : « Appel », à faire dès maintenant.'))
   })
 
   it('sans prochaine_touche dans la réponse (dernière touche, cadence arrêtée) : aucun message inventé', async () => {
