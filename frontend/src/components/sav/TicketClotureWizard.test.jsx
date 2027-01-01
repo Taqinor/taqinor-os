@@ -281,6 +281,15 @@ describe('Retouches après essai sur le serveur', () => {
     ])
     expect(installationsApi.updateIntervention).not.toHaveBeenCalled()
   })
+
+  it('la case « Décrémenter le stock » n\'est pas étirée par la règle tactile des boutons', async () => {
+    await rendreEtChargerReferentiels()
+    await screen.findByRole('option', { name: 'Fusible 16A (F16)' })
+    saisir('Produit de la pièce', '31')
+    for (const name of [/Décrémenter le stock/, /lien d'enquête/]) {
+      expect(screen.getByRole('checkbox', { name })).toHaveClass('min-h-0')
+    }
+  })
 })
 
 describe('ClotureTicket (dialogue de la fiche)', () => {
