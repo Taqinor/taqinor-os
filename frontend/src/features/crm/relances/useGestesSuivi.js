@@ -3,6 +3,7 @@ import crmApi from '../../../api/crmApi'
 import { traiterGesteTouche, erreursDuRefus } from './refusGeste'
 import { effacerBrouillon, messageProchaineTouche, messageRefus, reponsePerdue } from './brouillonTouche'
 import { oublierAppel } from './appelPasse'
+import { dateRendue } from './datesSuivi'
 import { lignesEntieres } from './suiviApi'
 import { direGeste, messageApres } from './direGeste'
 
@@ -56,7 +57,7 @@ export default function useGestesSuivi({ trouver, apresGeste, apresAnnulation })
     if (etape) {
       const annulation = res?.data?.statut && res.data.statut !== 'a_faire' ? res.data.annulation : null
       setJournal((j) => [...j.filter((g) => g.id !== id), {
-        id, etape, action, texte: direGeste(etape, action, payload),
+        id, etape, action, texte: direGeste(etape, action, action === 'reporter' ? { ...payload, ...dateRendue(res?.data) } : payload),
         suite: verifie ? 'Vérifié : c’était bien enregistré, rien à renvoyer.' : messageProchaineTouche(res?.data?.prochaine_touche),
         annulable: CLOTURES.includes(action) && annulation?.possible !== false,
         message: messageApres(etape, action, payload), refus: '',

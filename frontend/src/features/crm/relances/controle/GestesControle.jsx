@@ -6,7 +6,7 @@ import crmApi from '../../../../api/crmApi'
 import { toastSuccess } from '../../../../lib/toast'
 import { Button } from '../../../../ui'
 import { SUIVIS_A_POSER, peutClasser } from '../libellesSuivi'
-import { jourCourt } from '../datesSuivi'
+import { dateRendue, jourCourt } from '../datesSuivi'
 import { SansDore } from '../marqueSuivi'
 import NoterConfier from '../NoterConfier'
 import { erreursDuRefus } from '../refusGeste'
@@ -57,8 +57,9 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
   const [refus, setRefus] = useState('')
   const gestes = (GESTES[cle] ?? CLOSE)
     .filter((g) => (g === 'classer' ? peutClasser(ligne) : g !== 'reporter' || ligne.etape))
-  // Ce qu'un panneau lit en s'ouvrant : les devis envoyés de la fiche.
+  // Ce qu'un panneau lit en s'ouvrant : les devis envoyés de la fiche, ou les jours travaillés de la file.
   const [devis, setDevis] = useState(undefined)
+  const [jours, setJours] = useState(null)
   const { lead } = ligne
   useEffect(() => {
     let actif = true
@@ -66,6 +67,11 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
       crmApi.getLead(lead)
         .then(({ data }) => { if (actif) setDevis(Array.isArray(data?.devis) ? data.devis.filter((d) => d.statut === 'envoye' && d.is_active !== false).length : null) })
         .catch(() => { if (actif) setDevis(null) })
+    }
+    if (ouvert === 'reporter') {
+      crmApi.getRelanceEtapesDues({ lead, scope: 'all' }, SILENCE)
+        .then(({ data }) => { if (actif) setJours(data?.file?.jours_ouvres ?? []) })
+        .catch(() => { if (actif) setJours([]) })
     }
     return () => { actif = false }
   }, [ouvert, lead])
@@ -79,7 +85,7 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
       const manque = dire.verifier?.(data)
       if (manque) setRefus(manque)
       else {
-        toastSuccess(dire.fait)
+        toastSuccess(typeof dire.fait === 'function' ? dire.fait(data) : dire.fait)
         if (dire.reste) { fermer(); onEcrit?.() } else onSortie()
       }
     } catch (err) { setRefus(phraseRefus(err)) }
@@ -102,7 +108,16 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
     () => (note
       ? suiviApi.reporterAvecNote(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure, note })
       : crmApi.reporterRelanceEtape(ligne.etape, { rappel_le: rappelLe, rappel_heure: rappelHeure })),
-    { fait: `Étape reportée : ${jourCourt(rappelLe)}, ${rappelHeure}.`, reste: !reportSort(cle) },
+    {
+      // D2 — la date RENDUE par le serveur, jamais celle qui a été choisie.
+      fait: (data) => {
+        const posee = dateRendue(data)
+        if (!posee) return 'Étape reportée.'
+        const deplacee = posee.rappel_le !== rappelLe || posee.rappel_heure !== rappelHeure
+        return `Étape reportée : ${jourCourt(posee.rappel_le)}, ${posee.rappel_heure}${deplacee ? ' (replacée sur une heure ouverte)' : ''}.`
+      },
+      reste: !reportSort(cle),
+    },
   )
 
   // Les panneaux de la file lisent une étape : la fiche y tient lieu d'étape quand la ligne n'en a pas.
@@ -136,8 +151,9 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
             <p className="text-xs text-muted-foreground">Le serveur pose les étapes de ce suivi, la première à sa date.</p>
           </div>
         )}
-        {ouvert === 'reporter' && (
-          <ReporterRapide etape={etape} joursOuvres={[]} occupe={occupe} refus={refus} onChoisir={reporter} onFerme={fermer} />
+        {ouvert === 'reporter' && !jours && <p role="status" className="text-xs text-muted-foreground">Lecture des jours travaillés…</p>}
+        {ouvert === 'reporter' && jours && (
+          <ReporterRapide etape={etape} joursOuvres={jours} occupe={occupe} refus={refus} onChoisir={reporter} onFerme={fermer} />
         )}
         {['classer', 'confier', 'noter'].includes(ouvert) && (
           <NoterConfier

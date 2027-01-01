@@ -488,6 +488,15 @@ describe('la ligne dans la file — « Sauter » et « Reporter » : corps exact
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, 'Déjà vu'))
   })
 
+  it('D2 « Dernier geste » dit la date rendue par le serveur, pas celle envoyée', async () => {
+    await ouvrirFile()
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...APPEL, due_at: '2099-01-06T09:30:00Z' } })
+    cliquer(APPEL, 'Reporter')
+    fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: demainCasa() } })
+    choisir('Confirmer')
+    expect((await screen.findAllByText(/reportée au mardi 6 janvier 2099, 09:30/)).length).toBeGreaterThan(0)
+  })
+
   it.each([
     ['un appel', APPEL],
     ['un message', MESSAGE_JOIGNABLE],
@@ -860,7 +869,7 @@ describe('L5S-146 « Dernier geste »', () => {
 
   it('un report est dit avec sa date, sans « Annuler » : le serveur ne sait pas le défaire', async () => {
     serveurVivant(CINQ)
-    crmApi.reporterRelanceEtape.mockResolvedValue({ data: CINQ[0] })
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: { ...CINQ[0], due_at: '2099-03-02T09:00:00Z' } })
     monterDisposee()
     await attendreListe()
     fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))

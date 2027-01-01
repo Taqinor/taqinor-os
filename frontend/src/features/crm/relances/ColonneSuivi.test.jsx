@@ -11,6 +11,8 @@ import { exempleContrat } from '../../../test/fixtures/contractSamples'
 import crmApi from '../../../api/crmApi'
 import { usePointsControle } from './controle/pointsControle'
 import ControleSuiviPanel from '../../../pages/crm/ControleSuiviPanel'
+import { toastSuccess } from '../../../lib/toast'
+import { aujourdhuiCasa, decalerJour } from './datesSuivi'
 
 vi.mock('../../../api/crmApi', () => ({
   default: {
@@ -552,6 +554,33 @@ describe('La pièce Contrôle en page entière', () => {
         expect(within(zone).queryByRole('button', { name: 'Après devis' })).toBeNull()
       } else expect(await within(zone).findByRole('button', { name: 'Après devis' })).toBeInTheDocument()
       expect(crmApi.getLead.mock.calls[0][0]).toBe(71)
+    })
+
+    it('D2 « Reporter » : les jours travaillés servis, et la date rendue par le serveur', async () => {
+      const jour = decalerJour(aujourdhuiCasa(), 1)
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
+      crmApi.reporterRelanceEtape.mockResolvedValue({ data: { due_at: '2099-01-06T09:30:00Z' } })
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
+      const jours = await within(zone).findByRole('group', { name: 'Jour' })
+      expect(zone).toHaveTextContent('Toucher un jour enregistre tout de suite')
+      fireEvent.click(within(jours).getAllByRole('button')[0])
+      await waitFor(() => expect(toastSuccess).toHaveBeenCalled())
+      const dit = toastSuccess.mock.calls[0][0]
+      expect(dit).toMatch(/6 janvier.*(09:30|9 h 30).*replacée/)
+      expect(crmApi.reporterRelanceEtape.mock.calls[0][1].rappel_le).toBe(jour)
+    })
+
+    it('D2 sans jours servis : une date et une heure, et l’aide ne parle pas de boutons absents', async () => {
+      crmApi.getRelanceEtapesDues.mockRejectedValue(new Error('panne'))
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
+      await within(zone).findByLabelText('Reporter au')
+      expect(zone).toHaveTextContent('la date retenue s’affiche après')
+      expect(zone).not.toHaveTextContent('Toucher un jour')
     })
 
     it('« Poser une suite » : un suivi déjà fait ne pose rien, l’écran le dit et garde la fiche', async () => {
