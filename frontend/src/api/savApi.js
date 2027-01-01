@@ -151,6 +151,11 @@ const savApi = {
   // FG81 — première réponse (horloge SLA) : idempotent, date optionnelle.
   premierReponseTicket: (id, at) =>
     api.post(`/sav/tickets/${id}/premier-reponse/`, at ? { at } : {}),
+  // D1 / D18 — brouillon WhatsApp au client (lecture), puis trace « ouvert ».
+  getMessageClient: (id, params) =>
+    api.get(`/sav/tickets/${id}/message-client/`, { params, suppressErrorToast: true }),
+  traceMessageClient: (id, corps) =>
+    api.post(`/sav/tickets/${id}/message-client/envoye/`, corps),
   // FG86 — lien de suivi client tokenisé (créé à la première demande).
   lienClientTicket: (id) => api.get(`/sav/tickets/${id}/lien-client/`),
   // FG82 — checklist de maintenance du ticket (init depuis template + items).

@@ -25,6 +25,8 @@ vi.mock('../../api/installationsApi', async () => (await import('./__tests__/tic
 import { TicketDetail } from '../../components/sav/TicketDetail'
 import { renderTicketDetail } from './__tests__/ticketDetailTestKit'
 import api from '../../api/axios'
+import savApi from '../../api/savApi'
+import userEvent from '@testing-library/user-event'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -52,4 +54,21 @@ describe('TicketDetail — WIR29 planification en un clic', () => {
     fireEvent.click(btn)
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sav/tickets/1/planifier-intervention/'))
   })
+})
+
+describe('TicketDetail — D1 message après une réouverture', () => {
+  it('ticket rouvert : le brouillon « demande rouverte » est proposé', async () => {
+    const rouvert = { ...baseTicket, statut: 'nouveau' }
+    savApi.reouvrirTicket = vi.fn(() => Promise.resolve({ data: rouvert }))
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({
+      data: { texte: 'Votre demande SAV-1 est rouverte.', lien_wa: 'https://wa.me/212600000000' } }))
+    const user = userEvent.setup()
+    renderDetail({ ...baseTicket, statut: 'resolu', statuts_suivants: ['nouveau', 'cloture'] })
+    await user.click(await screen.findByRole('combobox', { name: 'Statut' }))
+    await user.click(await screen.findByRole('option', { name: 'Nouveau' }))
+    await user.click(screen.getByRole('button', { name: 'Mettre à jour' }))
+    const boite = await screen.findByRole('dialog', { name: 'Message « demande rouverte » prêt' })
+    expect(boite).toHaveTextContent('Votre demande SAV-1 est rouverte.')
+    expect(savApi.getMessageClient).toHaveBeenCalledWith(1, { cas: 'rouverte' })
+  }, 60000)
 })

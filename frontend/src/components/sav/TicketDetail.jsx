@@ -50,6 +50,7 @@ import { SectionRepliee } from './SectionRepliee'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
+import MessageClient from './MessageClient'
 import { SectionHistorique, SectionInterventions, SectionSuiviClient } from './TicketDetailActivite'
 import { BandeauAnnule, CadreDetail, MentionGarantie, TitreTicket } from './TicketDetailCadre'
 import { EnTeteDecision } from './TicketDetailDecision'
@@ -222,6 +223,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     }
   }
 
+  const [message, setMessage] = useState(null) // D1 / D18 — brouillon à proposer.
   const reloadAll = async () => {
     try {
       const r = await savApi.getTicket(id)
@@ -361,6 +363,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
+      if (action && fields.statut === 'nouveau') setMessage({ cas: 'rouverte' }) // D1
       loadHistorique()
       toast.success('Ticket mis à jour')
       onSaved?.()
@@ -645,6 +648,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       isDesktopSplit={isDesktopSplit} reference={current.reference} titleContent={titleContent}
       headerContent={headerContent} brouillonEnCours={brouillonEnCours} onClose={onClose}
     >
+      {message && <MessageClient ticketId={id} {...message} onFini={() => setMessage(null)} />}
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
       <EnTeteDecision

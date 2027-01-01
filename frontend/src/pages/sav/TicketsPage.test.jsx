@@ -632,6 +632,49 @@ describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
     await user.click(await screen.findByRole('option', { name: nom }))
   }
 
+  // D1 — après la création, le brouillon WhatsApp se propose, jamais tout seul.
+  async function creer(reponse) {
+    savApi.getMessageClient = vi.fn(() => Promise.resolve({ data: reponse }))
+    savApi.traceMessageClient = vi.fn(() => Promise.resolve({ data: { trace: true } }))
+    const { user, f } = await ouvrir()
+    await choisirClient(user, f, 'Client Sept')
+    await user.type(f.getByLabelText(/Description/), 'Panne')
+    await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
+    await waitFor(() => expect(savApi.getMessageClient).toHaveBeenCalledWith(99, { cas: 'recue' }))
+    return user
+  }
+  const PRET = { texte: 'Bonjour, demande SAV-99 reçue.', lien_wa: 'https://wa.me/212600000000?text=x' }
+
+  it('D1 — le message prêt se lit ; le clic ouvre WhatsApp et note la trace', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const user = await creer(PRET)
+    const boite = await screen.findByRole('dialog', { name: 'Message « demande reçue » prêt' })
+    expect(boite).toHaveTextContent(PRET.texte)
+    expect(open).not.toHaveBeenCalled()
+    await user.click(within(boite).getByRole('button', { name: 'Envoyer sur WhatsApp' }))
+    expect(open).toHaveBeenCalledWith(PRET.lien_wa, '_blank', 'noopener')
+    expect(savApi.traceMessageClient).toHaveBeenCalledWith(99, { cas: 'recue', texte: PRET.texte })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull())
+    open.mockRestore()
+  }, 60000)
+
+  it('D1 — « Ne pas envoyer » : rien ne s’ouvre, aucune trace', async () => {
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null)
+    const user = await creer(PRET)
+    await user.click(await screen.findByRole('button', { name: 'Ne pas envoyer' }))
+    expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull()
+    expect(open).not.toHaveBeenCalled()
+    expect(savApi.traceMessageClient).not.toHaveBeenCalled()
+    open.mockRestore()
+  }, 60000)
+
+  it('D1 — texte vide dans les réglages : aucun message ne s’affiche', async () => {
+    await creer({ code: 'texte_vide', raison: 'Aucun texte réglé.' })
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-99/))
+    expect(screen.queryByRole('dialog', { name: /Message/ })).toBeNull()
+    expect(screen.queryByText('Aucun texte réglé.')).toBeNull()
+  }, 60000)
+
   it('ticket complet : une seule fenêtre, le bon envoi, le ticket créé s’ouvre', async () => {
     const { user, f } = await ouvrir()
     expect(f.getByRole('combobox', { name: /Client/ })).toHaveFocus()
