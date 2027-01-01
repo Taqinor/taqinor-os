@@ -1458,6 +1458,9 @@ class MisesAuFroidTests(_Base):
         lead = self._lead(stage=stages.COLD)
         journaliser_mise_au_froid(lead, valeur, body='Mise au Froid.')
         [ligne] = [x for x in self._liste()['lignes'] if x['lead'] == lead.pk]
+        # La liste du contrôle ne montre que ses premières lignes : la fiche
+        # lue en sort, pour laisser sa place à la suivante.
+        Lead.objects.filter(pk=lead.pk).update(stage=stages.NEW)
         return ligne['raison']
 
     def test_chaque_code_de_raison_sert_son_libelle_francais(self):
