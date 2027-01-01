@@ -17,9 +17,7 @@ import {
   Form, FormSection, FormField, FormActions,
   Label, Input, Switch,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
-  FileUpload,
 } from '../../ui'
-import { ResponsiveDialog } from '../../ui/ResponsiveDialog'
 import { useConfirmDialog, toast } from '../../ui/confirm'
 import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { frenchError } from '../../lib/frenchError'
@@ -29,12 +27,11 @@ import { lireReferents, lireRegistre, poserAccord } from '../../features/onboard
 import { CARTE, OR, PAGE, de, erreursDe, useLecture } from '../../features/onboarding/priseEnMain/outils'
 import { Cadre } from '../../features/onboarding/priseEnMain/directeur'
 import { formatDate } from '../../lib/format'
+import FichePersonne from './FichePersonne'
 import InviterPersonne, { FenetreLien } from './InviterPersonne'
 import BlocAccordPriseEnMain, { CarteSansGeste } from './BlocAccordPriseEnMain'
 import {
-  motDePasseReserve, nomDe, raisonCompteGarde, RAISON_COURRIEL_RESERVE, RAISON_MOT_DE_PASSE_RESERVE, RAISON_PROPRE_COMPTE,
-  RAISON_RETRAIT_RESERVE,
-  raisonSelectionGardee, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
+  nomDe, raisonCompteGarde, raisonSelectionGardee, roleOptionLabel, roleReserve, SUFFIXE_RESERVE, trierDesactivation,
 } from './roleReserveDirecteur'
 import { derniereConnexion, etatDuCompte } from './etatCompte'
 import { isPortalUser } from '../../features/portail/portalScope'
@@ -51,19 +48,6 @@ const roleTone = (nom) => {
   if (n.includes('admin')) return 'warning'
   if (n.includes('respon')) return 'primary'
   return 'success'
-}
-
-// Libellé d'un rôle dans un sélecteur : nom + étiquette Système / Personnalisé.
-const roleOptionLabel = (r) =>
-  `${r.nom} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
-
-// Un rôle « admin » est celui qui octroie roles_gerer (ou nommé Administrateur /
-// Directeur). Sert à garder un rôle admin au propriétaire protégé.
-const isAdminRole = (r) => {
-  if (!r) return false
-  if (Array.isArray(r.permissions) && r.permissions.includes('roles_gerer')) return true
-  const n = (r.nom || '').toLowerCase()
-  return n.includes('admin') || n.includes('directeur')
 }
 
 // TR-04 — dit après coup, quand le serveur a vraiment désactivé le compte.
@@ -145,107 +129,15 @@ export default function UsersManagement() {
   // AERR54 — refus serveur rattaché au champ (jamais « Request failed … »).
   const { errors: erreursChamps, setFromResponse, clearAll: effacerErreursChamps } = useServerFieldErrors()
 
-  // ── Édition d'un employé (rôle, poste, mot de passe, photo, actif) ──
-  const [editUser, setEditUser] = useState(null)
-  const [editForm, setEditForm] = useState(null)
-  const [editSaving, setEditSaving] = useState(false)
-  const [editError, setEditError] = useState(null)
-  const [editPasswordError, setEditPasswordError] = useState(null)
-  const [avatarBusy, setAvatarBusy] = useState(false)
-
-  const openEdit = (u) => {
-    setEditError(null)
-    setEditUser(u)
-    setEditForm({
-      email: u.email || '',
-      phone_number: u.phone_number || '',
-      role: u.role || '',
-      fonction: u.fonction ? String(u.fonction) : '',
-      poste: u.poste || '',
-      is_active: u.is_active,
-      password: '',
-      password2: '',
-    })
-  }
-  const closeEdit = () => { setEditUser(null); setEditForm(null); setEditError(null); setEditPasswordError(null) }
-
-  const saveEdit = async (e) => {
-    e.preventDefault()
-    if (editForm.password && editForm.password !== editForm.password2) {
-      setEditError('Les deux mots de passe ne correspondent pas.')
-      return
-    }
-    // Garde : le propriétaire protégé doit garder un rôle administrateur.
-    if (editUser.is_protected) {
-      const chosen = roles.find(r => String(r.id) === String(editForm.role))
-      if (!isAdminRole(chosen)) {
-        setEditError('Le propriétaire protégé doit conserver un rôle administrateur.')
-        return
-      }
-    }
-    // TR-04 — éteindre « Compte actif » coupe l'accès : demandé avant toute écriture, mot de passe compris.
-    const coupe = editUser.is_active && !editForm.is_active
-    if (coupe && !await confirmerDesactivation([editUser])) return
-    setEditSaving(true)
-    setEditError(null)
-    setEditPasswordError(null)
-    try {
-      const payload = {
-        email: editForm.email,
-        phone_number: editForm.phone_number,
-        role: editForm.role || null,
-        fonction: editForm.fonction ? Number(editForm.fonction) : null,
-        poste: editForm.poste,
-        is_active: editForm.is_active,
-      }
-      // ASEC3 — le mot de passe passe par l'action dédiée (politique serveur,
-      // sessions de l'employé révoquées) ; jamais dans le PATCH générique.
-      if (editForm.password) {
-        try {
-          await api.post(`/users/${editUser.id}/reinitialiser-mot-de-passe/`, {
-            password: editForm.password,
-          })
-        } catch (err) {
-          const pw = err.response?.data?.password
-          if (pw) {
-            setEditPasswordError(Array.isArray(pw) ? pw.join(' ') : String(pw))
-            return
-          }
-          throw err
-        }
-      }
-      await api.patch(`/users/${editUser.id}/`, payload)
-      closeEdit()
-      if (coupe) direEtat(phraseDesactive(editUser))
-      else if (!editUser.is_active && editForm.is_active) direReactives([editUser])
-      else toast.success('Utilisateur enregistré.')
-      await load()
-    } catch (err) {
-      setEditError(err.response?.data?.detail
-        ?? err.response?.data?.fonction?.[0]
-        ?? err.response?.data?.phone_number?.[0]
-        ?? "Échec de l'enregistrement. Vérifiez les champs.")
-    } finally {
-      setEditSaving(false)
-    }
-  }
-
-  const uploadAvatar = async (file) => {
-    if (!file) return
-    setAvatarBusy(true)
-    setEditError(null)
-    try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const r = await api.post(`/users/${editUser.id}/avatar/`, fd)
-      // Met à jour l'aperçu immédiat + la ligne dans la liste.
-      setEditUser(u => ({ ...u, avatar_url: r.data.avatar_url, avatar_key: r.data.avatar_key }))
-      setUsers(list => list.map(u => (u.id === editUser.id ? { ...u, avatar_url: r.data.avatar_url } : u)))
-    } catch (err) {
-      setEditError(err.response?.data?.detail ?? "Échec de l'envoi de la photo.")
-    } finally {
-      setAvatarBusy(false)
-    }
+  // ── La fiche ouverte (`FichePersonne.jsx`) : lue dans la liste, donc toujours à jour.
+  const [ficheId, setFicheId] = useState(null)
+  const fiche = users.find((u) => u.id === ficheId)
+  const ficheEnregistree = async ({ coupe, rouvert }) => {
+    setFicheId(null)
+    if (coupe) direEtat(phraseDesactive(fiche))
+    else if (rouvert) direReactives([fiche])
+    else toast.success('Utilisateur enregistré.')
+    await load()
   }
 
   const load = useCallback(async () => {
@@ -558,11 +450,6 @@ export default function UsersManagement() {
     },
   ], [])
 
-  const soiMeme = editUser?.username === currentUsername
-  const raisonActif = editUser?.is_active
-    ? (soiMeme ? RAISON_PROPRE_COMPTE : raisonCompteGarde(editUser, estDirecteur, users)) : null // TR-05, D-CHL5-95
-  const mdpReserve = editUser?.username !== currentUsername && motDePasseReserve(editUser, estDirecteur) // D-CHL5-73, 89 : mot de passe et rôle
-
   // Actions de ligne : Modifier (toujours) + activer/désactiver + Supprimer
   // (selon les gardes propriétaire / dernier admin / soi-même).
   const rowActions = (u) => {
@@ -571,7 +458,7 @@ export default function UsersManagement() {
     const garde = raisonCompteGarde(u, estDirecteur, users) // D-CHL5-95 : la fiche dit la raison
     const deleteLocked = u.is_protected || isLastAdmin || !!garde
     const actions = [
-      { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => openEdit(u) },
+      { id: 'edit', label: 'Modifier', icon: Pencil, onClick: () => setFicheId(u.id) },
     ]
     if (u.invitation && u.is_active && !garde) return [
       { id: 'renvoyer', label: 'Renvoyer l\'invitation', icon: Send, onClick: () => renvoyerInvitation(u) },
@@ -870,191 +757,13 @@ export default function UsersManagement() {
           />
         )}
 
-        {/* ── Édition employé : ResponsiveDialog (modale bureau ↔ Sheet bas
-              mobile). La classe `modal` est conservée pour les contrats e2e
-              (recherche de la modale + tenue dans le viewport iPhone). ── */}
-        <ResponsiveDialog
-          open={!!editUser}
-          onOpenChange={(o) => { if (!o) closeEdit() }}
-          title={editUser ? `Employé — ${nomDe(editUser)}` : undefined}
-          className="modal max-w-xl"
-        >
-          {editUser && editForm && (
-            <Form onSubmit={saveEdit} className="gap-5">
-              {/* Photo */}
-              <div className="flex items-center gap-4">
-                <Avatar name={nomDe(editUser)} src={editUser.avatar_url} size={64} />
-                <div className="flex-1">
-                  <FileUpload
-                    accept="image/png,image/jpeg,image/webp"
-                    maxSize={2 * 1024 * 1024}
-                    busy={avatarBusy}
-                    onFiles={(files) => uploadAvatar(files[0])}
-                    hint="PNG, JPEG ou WebP"
-                  >
-                    <p className="text-sm font-medium text-foreground">
-                      {avatarBusy
-                        ? 'Envoi…'
-                        : (editUser.avatar_url ? 'Remplacer la photo' : 'Ajouter une photo')}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">PNG, JPEG ou WebP — max 2 Mo</p>
-                  </FileUpload>
-                </div>
-              </div>
-
-              <FormSection>
-                <FormField label="Nom d'utilisateur" htmlFor="edit-username">
-                  <Input id="edit-username" value={editUser.username} disabled />
-                </FormField>
-                <FormField label="Email" htmlFor="edit-email">
-                  <Input
-                    id="edit-email"
-                    type="email"
-                    autoFocus
-                    disabled={mdpReserve}
-                    aria-describedby={mdpReserve ? 'edit-email-reserve' : undefined}
-                    value={editForm.email}
-                    onChange={e => setEditForm(f => ({ ...f, email: e.target.value }))}
-                  />
-                  {mdpReserve && <p id="edit-email-reserve" className="text-sm text-foreground">{RAISON_COURRIEL_RESERVE}</p>}
-                </FormField>
-                <FormField label="Téléphone" htmlFor="edit-phone">
-                  <Input id="edit-phone" type="tel" value={editForm.phone_number} onChange={e => setEditForm(f => ({ ...f, phone_number: e.target.value }))} />
-                </FormField>
-                <FormField label="Poste (intitulé du métier)" htmlFor="edit-poste">
-                  <Input
-                    id="edit-poste"
-                    value={editForm.poste}
-                    placeholder="ex: Commerciale, Technicien…"
-                    onChange={e => setEditForm(f => ({ ...f, poste: e.target.value }))}
-                  />
-                </FormField>
-                {postes.length > 0 && (
-                  <FormField label="Fonction" htmlFor="edit-fonction">
-                    <Select
-                      value={editForm.fonction ? String(editForm.fonction) : '__none__'}
-                      onValueChange={v => setEditForm(f => {
-                        if (v === '__none__') return { ...f, fonction: '' }
-                        const poste = postes.find(p => String(p.id) === v)
-                        return { ...f, fonction: v, role: poste?.role ?? f.role }
-                      })}
-                    >
-                      <SelectTrigger id="edit-fonction">
-                        <SelectValue placeholder="—" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none__">—</SelectItem>
-                        {postes.map(p => (
-                          <SelectItem key={p.id} value={String(p.id)}>{p.intitule}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                )}
-                <FormField label="Rôle (permissions)" htmlFor="edit-role">
-                  <Select
-                    disabled={mdpReserve}
-                    value={editForm.role ? String(editForm.role) : '__none__'}
-                    onValueChange={v => setEditForm(f => ({ ...f, role: v === '__none__' ? '' : Number(v) }))}
-                  >
-                    <SelectTrigger id="edit-role" aria-describedby={mdpReserve ? 'edit-role-reserve' : undefined}>
-                      <SelectValue placeholder="—" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {/* Propriétaire protégé : pas d'option « Aucun rôle » et
-                          seuls les rôles admin sont proposés (il doit garder un
-                          accès administrateur). */}
-                      {!editUser.is_protected && <SelectItem value="__none__">—</SelectItem>}
-                      {(editUser.is_protected ? roles.filter(isAdminRole) : roles).map(r => (
-                        <SelectItem key={r.id} value={String(r.id)}
-                                    disabled={roleReserve(r, estDirecteur, editUser.role)}>
-                          {roleOptionLabel(r)}{roleReserve(r, estDirecteur, editUser.role) && SUFFIXE_RESERVE}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {mdpReserve && <p id="edit-role-reserve" className="mt-1 text-sm text-foreground">{RAISON_RETRAIT_RESERVE}</p>}
-                </FormField>
-              </FormSection>
-
-              {editUser.is_protected && (
-                <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
-                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Propriétaire protégé : ce compte doit toujours conserver un
-                    rôle administrateur. Le rôle ne peut pas être retiré.
-                  </span>
-                </p>
-              )}
-
-              <label className="flex items-center gap-2.5 text-sm text-foreground">
-                <Switch
-                  checked={editForm.is_active}
-                  disabled={!!raisonActif}
-                  aria-describedby={raisonActif ? 'edit-actif-reserve' : undefined}
-                  onCheckedChange={(v) => setEditForm(f => ({ ...f, is_active: v }))}
-                />
-                Compte actif
-              </label>
-              {raisonActif && <p id="edit-actif-reserve" className="text-sm text-foreground">{raisonActif}</p>}
-
-              <div className="rounded-lg border border-border bg-muted/30 p-3">
-                <p className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-                  <span>
-                    Mot de passe : on ne peut pas afficher l'ancien (il est chiffré).
-                    Laissez vide pour ne pas le changer, sinon saisissez un nouveau mot de passe.
-                  </span>
-                </p>
-                {mdpReserve && (
-                  <p id="edit-password-reserve" className="mt-2 text-sm text-foreground">{RAISON_MOT_DE_PASSE_RESERVE}</p>
-                )}
-                <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="edit-password">Nouveau mot de passe</Label>
-                    <Input
-                      id="edit-password"
-                      type="password"
-                      autoComplete="new-password"
-                      disabled={mdpReserve}
-                      value={editForm.password}
-                      aria-invalid={editPasswordError ? true : undefined}
-                      aria-describedby={mdpReserve ? 'edit-password-reserve' : (editPasswordError ? 'edit-password-error' : undefined)}
-                      onChange={e => setEditForm(f => ({ ...f, password: e.target.value }))}
-                    />
-                    {editPasswordError && (
-                      <p id="edit-password-error" role="alert" className="text-sm text-destructive">
-                        {editPasswordError}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="edit-password2">Confirmer</Label>
-                    <Input
-                      id="edit-password2"
-                      type="password"
-                      autoComplete="new-password"
-                      disabled={mdpReserve}
-                      value={editForm.password2}
-                      onChange={e => setEditForm(f => ({ ...f, password2: e.target.value }))}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {editError && (
-                <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-                  {editError}
-                </p>
-              )}
-
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                <Button type="button" variant="ghost" onClick={closeEdit}>Annuler</Button>
-                <Button type="submit" loading={editSaving}>Enregistrer</Button>
-              </div>
-            </Form>
-          )}
-        </ResponsiveDialog>
+        {fiche && (
+          <FichePersonne key={fiche.id} compte={fiche} comptes={users} roles={roles} postes={postes}
+            soi={currentUsername} estDirecteur={estDirecteur} confirmerDesactivation={confirmerDesactivation}
+            onEnregistre={ficheEnregistree} onPartiel={load} onFermer={() => setFicheId(null)}
+            onInviter={() => { setFicheId(null); setInviter(true) }}
+            onAvatar={(photo) => setUsers((list) => list.map((u) => (u.id === fiche.id ? { ...u, ...photo } : u)))} />
+        )}
       </div>
     </TooltipProvider>
   )

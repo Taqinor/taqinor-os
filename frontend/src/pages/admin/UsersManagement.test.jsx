@@ -1154,4 +1154,51 @@ describe('UsersManagement — la liste et la fiche (TR-28 à TR-40)', () => {
     expect(nour.getByText('Oui')).toBeInTheDocument()
     expect(nour.queryByText(/il y a/)).toBeNull()
   })
+  const ouvrirFiche = async (donnees = [USERS[0], NOUR]) => {
+    apiMock.get.mockResolvedValue({ data: donnees })
+    const user = userEvent.setup()
+    const { container } = renderPage()
+    await user.click((await ligneDe(container, 'nour')).getByRole('button', { name: 'Modifier' }))
+    return { user, fiche: await screen.findByRole('dialog') }
+  }
+  const saisir = (fiche, champs) => Object.entries(champs).forEach(([id, value]) => fireEvent.change(
+    fiche.querySelector(`#edit-${id}`), { target: { value } }))
+  const enregistrer = (user, fiche) => user.click(within(fiche).getByRole('button', { name: 'Enregistrer' }))
+
+  it('TR-29 : prénom, nom et responsable se modifient dans la fiche', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    expect(fiche.querySelector('#edit-first_name')).toHaveValue('Nour')
+    saisir(fiche, { last_name: 'Bennani ' })
+    await user.click(within(fiche).getByRole('combobox', { name: 'Responsable direct' }))
+    await user.click(await screen.findByRole('option', { name: 'demo_admin' }))
+    await enregistrer(user, fiche)
+    await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith('/users/20/', expect.objectContaining(
+      { first_name: 'Nour', last_name: 'Bennani', supervisor: 10 })))
+  })
+
+  it('TR-30 : le reste refusé, le mot de passe n’a pas changé ; le mot de passe refusé, l’écran dit ce qui est fait', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { password: 'court', password2: 'court' })
+    apiMock.patch.mockRejectedValueOnce({ response: { status: 400, data: { email: ['Saisissez une adresse e-mail valide.'] } } })
+    await enregistrer(user, fiche)
+    expect(await within(fiche).findByRole('alert')).toHaveTextContent('Saisissez une adresse e-mail valide.')
+    expect(apiMock.post).not.toHaveBeenCalled()
+
+    await new Promise((resolve) => setTimeout(resolve, 450)) // garde anti-double-clic de `ui/Button`
+    apiMock.post.mockRejectedValueOnce({ response: { status: 409, data: { password: ['Le mot de passe doit comporter au moins 8 caractères.'] } } })
+    await enregistrer(user, fiche)
+    expect(await within(fiche).findByText('Le mot de passe doit comporter au moins 8 caractères.')).toBeInTheDocument()
+    expect(within(fiche).getByText(/reste de la fiche est enregistré/)).toBeInTheDocument()
+  })
+
+  it('TR-39 : changer le nom et l’adresse ensemble propose une invitation', async () => {
+    const { user, fiche } = await ouvrirFiche()
+    saisir(fiche, { first_name: 'Hind' })
+    expect(within(fiche).queryByText(/Une autre personne/)).toBeNull()
+    saisir(fiche, { email: 'hind@x.ma' })
+    expect(within(fiche).getByText(/garde tout ce que Nour Alaoui a fait/)).toBeInTheDocument()
+    await user.click(within(fiche).getByRole('button', { name: 'Inviter une personne' }))
+    expect(await screen.findByLabelText(/Adresse e-mail/)).toBeInTheDocument()
+    expect(apiMock.patch).not.toHaveBeenCalled()
+  })
 })

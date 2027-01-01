@@ -9,6 +9,18 @@ export const roleReserve = (role, estDirecteur, roleActuel) => !estDirecteur
 
 export const SUFFIXE_RESERVE = ' — donné par un Directeur seulement'
 
+/** Libellé d'un rôle dans un sélecteur : nom + étiquette Système / Personnalisé. */
+export const roleOptionLabel = (r) => `${r.nom} ${r.est_systeme ? '(Système)' : '(Personnalisé)'}`
+
+/** Un rôle « admin » octroie roles_gerer (ou se nomme Administrateur / Directeur) : le propriétaire
+ *  protégé en garde toujours un. */
+export const isAdminRole = (r) => {
+  if (!r) return false
+  if (Array.isArray(r.permissions) && r.permissions.includes('roles_gerer')) return true
+  const n = (r.nom || '').toLowerCase()
+  return n.includes('admin') || n.includes('directeur')
+}
+
 /** Le nom affiché partout ; l'identifiant seulement quand le nom est vide. */
 export const nomDe = (u) => [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || u.username
 
