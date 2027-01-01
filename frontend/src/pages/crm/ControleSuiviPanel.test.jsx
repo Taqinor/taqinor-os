@@ -44,7 +44,7 @@ vi.mock('../../api/crmApi', () => ({
   },
 }))
 
-// « Anciens leads à placer » : l'aide sous « Dossiers sans prochaine étape » ne se montre
+// « Anciens leads à placer » : l'aide sous « Fiches sans prochaine étape » ne se montre
 // qu'au responsable / à l'admin (le hook lit le rôle dans le store Redux).
 const estResponsable = vi.fn(() => true)
 vi.mock('../../hooks/useHasPermission', () => ({
@@ -108,7 +108,7 @@ describe('ControleSuiviPanel — en-tête et chargement', () => {
     monter()
     await attendreVerdict()
     expect(screen.getByTestId('controle-suivi-panel'))
-      .toHaveTextContent('Les chiffres portent sur les dossiers que votre compte peut voir.')
+      .toHaveTextContent('Les chiffres portent sur les fiches que votre compte peut voir.')
     expect(screen.queryByText(/Mêmes chiffres pour tous les rôles/)).not.toBeInTheDocument()
   })
 
@@ -185,7 +185,7 @@ describe('ControleSuiviPanel — verdict', () => {
     // Le dossier sorti du suivi entre dans la phrase, à sa place (avant le premier contact).
     expect(verdict).toHaveTextContent(
       '2 étapes en retard, 1 tâche en attente depuis 4 jours ouvrés, 1 étape reportée plusieurs fois, '
-      + '1 dossier sans prochaine étape, 1 standby échu, 1 premier contact hors délai, 1 fiche passée au Froid.')
+      + '1 fiche sans prochaine étape, 1 standby en retard, 1 premier contact hors délai, 1 fiche passée au Froid.')
   })
 
   it('« ok » : ● vert, « Tout est à jour » — la phrase dit que rien n\'est en retard', async () => {
@@ -718,7 +718,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     })
   })
 
-  describe('« Standby échus » (CADV88, ligne fixée par exemple_alerte)', () => {
+  describe('« Standby en retard » (CADV88, ligne fixée par exemple_alerte)', () => {
     it('la liste se rend depuis le contrat : lien du lead, retard en jours ouvrés servi, responsable', async () => {
       const LIGNE = ALERTE.exceptions.standby_echus.lignes[0]
       crmApi.getControleSuivi.mockResolvedValue({ data: ALERTE })
@@ -728,7 +728,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       const ligne = within(bloc('standby_echus')).getByTestId('controle-exception-ligne')
       expect(within(ligne).getByRole('link', { name: LIGNE.lead_nom }))
         .toHaveAttribute('href', `/crm/leads?lead=${LIGNE.lead}`)
-      expect(ligne).toHaveTextContent(`échu depuis ${LIGNE.depuis_jours_ouvres} jours ouvrés`)
+      expect(ligne).toHaveTextContent(`en retard de ${LIGNE.depuis_jours_ouvres} jours ouvrés`)
       expect(ligne).toHaveTextContent(`Responsable : ${LIGNE.owner_nom}`)
     })
 
@@ -740,7 +740,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
     })
   })
 
-  describe('« Dossiers sans prochaine étape » (ligne fixée par exemple_alerte)', () => {
+  describe('« Fiches sans prochaine étape » (ligne fixée par exemple_alerte)', () => {
     const LIGNE = ALERTE.exceptions.sans_prochaine_etape.lignes[0]
 
     /** L'exemple d'alerte dont on ne change que la ligne du dossier sans étape. */
@@ -831,7 +831,7 @@ describe('ControleSuiviPanel — « À traiter en priorité »', () => {
       monter()
       const verdict = await attendreVerdict()
       expect(verdict).toHaveAttribute('data-niveau', 'alerte')
-      expect(verdict).toHaveTextContent('1 dossier sans prochaine étape')
+      expect(verdict).toHaveTextContent('1 fiche sans prochaine étape')
     })
 
     it('responsable / admin : une aide sous la liste renvoie à la carte « Anciens leads à placer »', async () => {
@@ -1624,7 +1624,7 @@ describe('ControleSuiviPanel — « Comment lire ce bloc »', () => {
       'Reportée : échéance repoussée par la commerciale (« Reporter », « Mettre en veille ») — l\'échéance d\'origine reste affichée.',
       'Week-ends, jours fériés et absences déclarées ne comptent pas dans les retards ; '
         + 'les étapes annulées par le moteur (client joint, devis accepté…) ne comptent ni pour ni contre.',
-      '« Action requise » : un retard de 2 jours ouvrés ou plus, un dossier sans prochaine étape ou un premier contact hors délai. '
+      '« Action requise » : un retard de 2 jours ouvrés ou plus, une fiche sans prochaine étape ou un premier contact hors délai. '
         + '« À surveiller » : un retard, une tâche en attente depuis 2 jours ouvrés, ou une étape reportée 2 fois.',
     ])
     fireEvent.click(ouvrir())

@@ -33,17 +33,17 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
     réponse attendent un appel. » */
 function phraseVivier(restes, chiffres, sansReponse) {
   const morceaux = []
-  if (restes > 0) morceaux.push(`${pluriel(restes, 'dossier')} repris d’Odoo`)
-  if (chiffres > 0) morceaux.push(`${pluriel(chiffres, 'dossier')} déjà chiffré${chiffres > 1 ? 's' : ''}`)
+  if (restes > 0) morceaux.push(`${pluriel(restes, 'fiche')} reprise${restes > 1 ? 's' : ''} d’Odoo`)
+  if (chiffres > 0) morceaux.push(`${pluriel(chiffres, 'fiche')} déjà chiffrée${chiffres > 1 ? 's' : ''}`)
   if (sansReponse > 0) morceaux.push(`${pluriel(sansReponse, 'demande')} sans réponse`)
-  if (morceaux.length === 0) return 'Aucun dossier de la liste froide ne vous attend.'
+  if (morceaux.length === 0) return 'Aucune fiche de la liste froide ne vous attend.'
   const liste = morceaux.length > 1
     ? `${morceaux.slice(0, -1).join(', ')} et ${morceaux[morceaux.length - 1]}`
     : morceaux[0]
   return `${liste} attend${restes + chiffres + sansReponse > 1 ? 'ent' : ''} un appel.`
 }
 
-/** Ce que le champ « Combien de dossiers » affiche à l'arrivée d'un état. */
+/** Ce que le champ « Combien de fiches » affiche à l'arrivée d'un état. */
 const proposee = (etat) => {
   const n = etat?.prise_proposee ?? etat?.prise_max ?? 0
   return n > 0 ? String(n) : ''
@@ -135,7 +135,7 @@ export default function ListeFroideCard({ onPris } = {}) {
         </CardTitle>
         <CardDescription data-testid="liste-froide-vivier">
           {phraseVivier(restes, chiffres, sansReponse)}
-          {restes > 0 && ' Les dossiers repris d’Odoo passent en premier : en prendre un en fait votre dossier.'}
+          {restes > 0 && ' Les fiches reprises d’Odoo passent en premier : en prendre une en fait votre fiche.'}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -145,7 +145,7 @@ export default function ListeFroideCard({ onPris } = {}) {
         <div className="flex flex-wrap items-center gap-2">
           {peutPrendre && (
             <div className="flex items-center gap-1.5">
-              <Label className="text-xs" htmlFor="liste-froide-nombre">Combien de dossiers</Label>
+              <Label className="text-xs" htmlFor="liste-froide-nombre">Combien de fiches</Label>
               <Input
                 id="liste-froide-nombre" type="number" inputMode="numeric"
                 min="1" max={priseMax} step="any" className="w-20"
@@ -159,7 +159,7 @@ export default function ListeFroideCard({ onPris } = {}) {
             size="sm" variant="outline" onClick={prendre} disabled={!peutPrendre || nombre === null || busy}
             aria-describedby={erreur || motif ? 'liste-froide-motif' : undefined}
           >
-            {nombre !== null ? `Prendre ${pluriel(nombre, 'dossier')}` : 'Prendre des dossiers'}
+            {nombre !== null ? `Prendre ${pluriel(nombre, 'fiche')}` : 'Prendre des fiches'}
           </Button>
           {busy && <Spinner className="h-4 w-4" label="Prise en cours…" />}
         </div>
@@ -167,7 +167,7 @@ export default function ListeFroideCard({ onPris } = {}) {
           <p id="liste-froide-nombre-aide" className="mt-1.5 text-sm text-destructive">
             {priseMax > 1
               ? `Choisissez un nombre entier entre 1 et ${priseMax}.`
-              : 'Un seul dossier peut être pris pour le moment.'}
+              : 'Une seule fiche peut être prise pour le moment.'}
           </p>
         )}
         {(erreur || motif) && (

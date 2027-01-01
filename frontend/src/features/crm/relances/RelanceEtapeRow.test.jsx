@@ -765,7 +765,7 @@ describe('CAD26 RelanceEtapeRow — décaler ou mettre en veille', () => {
     await waitFor(() => expect(onReporter).toHaveBeenCalledWith(
       ETAPE_APPEL.id, { rappel_le: '2026-10-14', rappel_heure: '09:00', mode: 'veille' }))
     await waitFor(() => expect(toastInfo).toHaveBeenCalledWith(
-      'Dossier en veille : le suivi reprendra à cette même étape.'))
+      'Fiche en veille : le suivi reprendra à cette même étape.'))
   })
 
   // CAD27 — une date passée est REFUSÉE par l'écran (champ borné, message qui
@@ -1105,9 +1105,9 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
   })
 
-  it('« Classer le dossier » poste perdu + le motif de perte choisi', async () => {
+  it('« Classer la fiche » poste perdu + le motif de perte choisi', async () => {
     const onFait = ouvrirDecision()
-    fireEvent.click(screen.getByRole('button', { name: 'Classer le dossier' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Classer la fiche' }))
     const motif = await screen.findByLabelText('Motif de perte (obligatoire)')
     await screen.findByRole('option', { name: 'Prix' })
     expect(screen.getByRole('button', { name: 'Confirmer' })).toBeDisabled()
@@ -1136,11 +1136,11 @@ describe('CADV119 RelanceEtapeRow — frein principal sur l’appel de décision
     expect(toastInfo).not.toHaveBeenCalled()
   })
 
-  it('sur toute autre touche rien ne change : ni frein ni « Classer le dossier »', () => {
+  it('sur toute autre touche rien ne change : ni frein ni « Classer la fiche »', () => {
     ouvrirDecision(ETAPE_APPEL)
     fireEvent.click(screen.getByRole('button', { name: 'Client joint' }))
     expect(screen.queryByTestId('frein-principal')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Classer le dossier' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Classer la fiche' })).not.toBeInTheDocument()
   })
 })
 

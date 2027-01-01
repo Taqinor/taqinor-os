@@ -409,7 +409,7 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
     ['motif_perte', {
       etape: DECISION,
       saisie: async () => {
-        cliquer('Classer le dossier')
+        cliquer('Classer la fiche')
         await screen.findByRole('option', { name: 'Prix' })
         saisir(champ('Motif de perte (obligatoire)'), 'Prix')
       },
@@ -514,7 +514,7 @@ describe('Un refus nommé se place sous SON champ, avec le nom du champ, la sais
 
   it.each([
     ['vers', 'Collègue', () => champ('Collègue')],
-    ['de', 'Dossiers à confier', () => champ('Collègue')],
+    ['de', 'Fiches à confier', () => champ('Collègue')],
     ['prevenir_clients', 'Étape de passation', () => screen.getByRole('checkbox')],
   ])('« Déléguer » refusé sur %s', async (cle, libelle, controle) => {
     await deleguer({ [cle]: [REFUS], detail: REFUS })

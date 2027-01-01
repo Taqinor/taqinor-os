@@ -38,7 +38,7 @@ vi.mock('../../api/crmApi', async () => (await import('../../test/cadenceFriseMo
 // prévient l'agent (jamais le catch muet d'avant), sans dépendre du rendu
 // visuel réel de sonner.
 vi.mock('../../lib/toast', () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }))
-// « Déléguer mes dossiers » — le droit crm_reassign est un mock réassignable.
+// « Déléguer mes fiches » — le droit crm_reassign est un mock réassignable.
 const droit = vi.fn(() => true)
 vi.mock('../../features/sav/useDroitMetier', () => ({ default: (code) => droit(code) }))
 
@@ -283,21 +283,21 @@ describe('RelancesDuJourWidget (MRY14)', () => {
   })
 })
 
-/* « Déléguer mes dossiers » — l'aperçu et le résultat viennent de l'exemple
+/* « Déléguer mes fiches » — l'aperçu et le résultat viennent de l'exemple
    COMMITTÉ `lead_deleguer.json` (PACT10), jamais d'un objet retapé. */
 // Seul le nom du collègue est remplacé : l'exemple porte un nom propre.
 const APERCU = { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), vers_nom: 'Commerciale Test' }
 const RESULTAT = { ...exempleContrat('crm', 'lead_deleguer'), vers_nom: 'Commerciale Test' }
 
 async function ouvrirEtChoisir() {
-  fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+  fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
   const select = await screen.findByLabelText('Collègue')
   await screen.findByRole('option', { name: 'commerciale' })
   fireEvent.change(select, { target: { value: '12' } })
   await screen.findByTestId('delegation-apercu')
 }
 
-describe('Déléguer mes dossiers (17/11/2026)', () => {
+describe('Déléguer mes fiches (17/11/2026)', () => {
   beforeEach(() => {
     droit.mockReturnValue(true)
     crmApi.getAssignableUsers.mockResolvedValue({ data: [
@@ -310,7 +310,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
   it('le widget porte le bouton', async () => {
     mount()
     await waitFor(() => expect(screen.getByText(PREMIERE.lead_nom)).toBeInTheDocument())
-    expect(screen.getByTestId('bouton-deleguer-dossiers')).toHaveTextContent('Déléguer mes dossiers')
+    expect(screen.getByTestId('bouton-deleguer-dossiers')).toHaveTextContent('Déléguer mes fiches')
   })
 
   it('reste caché sans le droit crm_reassign', () => {
@@ -326,13 +326,13 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     await ouvrirEtChoisir()
     expect(crmApi.apercuDelegation).toHaveBeenCalledWith({ vers: '12' })
     expect(await screen.findByTestId('delegation-apercu')).toHaveTextContent(
-      '26 dossiers, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
+      '26 fiches, dont 41 étapes ouvertes (40 en retard), passeront à Commerciale Test.')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
     fireEvent.click(screen.getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(crmApi.deleguerDossiers).toHaveBeenCalledWith(
       { vers: 12, prevenir_clients: false }))
     await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
-      '26 dossiers confiés à Commerciale Test.'))
+      '26 fiches confiées à Commerciale Test.'))
     expect(onDone).toHaveBeenCalledWith(RESULTAT)
   })
 
@@ -350,7 +350,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
     crmApi.apercuDelegation.mockResolvedValue({ data: { ...APERCU, dossiers: 0 } })
     mount()
     await ouvrirEtChoisir()
-    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucun dossier à confier à Commerciale Test.')
+    expect(screen.getByTestId('delegation-apercu')).toHaveTextContent('Aucune fiche à confier à Commerciale Test.')
     expect(screen.getByRole('button', { name: 'Déléguer' })).toBeDisabled()
   })
 
@@ -359,14 +359,14 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
       { id: 3, username: 'responsable' }, { id: 12, username: 'commerciale', first_name: 'Commerciale Test' },
     ] })
     mount()
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
     expect(await screen.findByRole('option', { name: 'Commerciale Test' })).toBeInTheDocument()
     expect(screen.getByRole('option', { name: 'responsable' })).toBeInTheDocument()
   })
 
   it('agit sur un autre responsable avec `de`', async () => {
     render(<BoutonDeleguerDossiers de={3} deNom="responsable" />)
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer les dossiers de responsable/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer les fiches de responsable/ }))
     const select = await screen.findByLabelText('Collègue')
     await screen.findByRole('option', { name: 'commerciale' })
     // le propriétaire des dossiers n'est pas proposé comme cible
@@ -395,7 +395,7 @@ describe('Déléguer mes dossiers (17/11/2026)', () => {
 
   it('sans collègue choisi (donc sans aperçu), « Déléguer » est grisé et rien n’est écrit', async () => {
     mount()
-    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes dossiers/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Déléguer mes fiches/ }))
     await screen.findByLabelText('Collègue')
     const bouton = screen.getByRole('button', { name: 'Déléguer' })
     expect(bouton).toBeDisabled()

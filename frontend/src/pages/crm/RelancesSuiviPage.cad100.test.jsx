@@ -202,7 +202,7 @@ const EQUIPE = [
   { id: 103, username: 'commerciale.c', first_name: 'Commerciale C' },
 ]
 const MOI = { id: 42, username: 'le.responsable', first_name: 'Le responsable' }
-const PASSATION = 'Poser une étape de passation sur chaque dossier déjà contacté (message à envoyer par vous)'
+const PASSATION = 'Poser une étape de passation sur chaque fiche déjà contactée (message à envoyer par vous)'
 
 const serviEquipe = (n) => ({
   data: {
@@ -268,13 +268,13 @@ describe('RelancesSuiviPage — vue d’équipe avec 0, 1 et 3 personnes', () =>
     })
   })
 
-  it.each([0, 1, 3])('%i collègue(s) : « Déléguer mes dossiers » ouvre la liste des collègues, sans moi', async (n) => {
+  it.each([0, 1, 3])('%i collègue(s) : « Déléguer mes fiches » ouvre la liste des collègues, sans moi', async (n) => {
     const user = userEvent.setup()
     preparer(n)
     monterResponsable()
-    await user.click(await screen.findByRole('button', { name: 'Déléguer mes dossiers' }))
+    await user.click(await screen.findByRole('button', { name: 'Déléguer mes fiches' }))
     const boite = await screen.findByTestId('delegation-dialog')
-    expect(boite).toHaveTextContent('À qui confier vos dossiers ?')
+    expect(boite).toHaveTextContent('À qui confier vos fiches ?')
     const attendu = ['Choisir…', ...EQUIPE.slice(0, n).map((u) => u.first_name)]
     await waitFor(() => expect(options(boite)).toEqual(attendu))
     expect(within(boite).getByRole('button', { name: 'Déléguer' })).toBeDisabled()
@@ -302,11 +302,11 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     preparer(n)
     monterResponsable()
     const vers = EQUIPE[n - 1]
-    const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', vers)
+    const boite = await ouvrirEtChoisir(user, 'Déléguer mes fiches', vers)
     expect(crmApi.apercuDelegation.mock.calls).toEqual([[{ vers: String(vers.id) }]])
     const ap = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
     expect(within(boite).getByTestId('delegation-apercu')).toHaveTextContent(
-      `${ap.dossiers} dossiers, dont ${ap.etapes_ouvertes} étapes ouvertes (${ap.etapes_en_retard} en retard), passeront à ${ap.vers_nom}.`)
+      `${ap.dossiers} fiches, dont ${ap.etapes_ouvertes} étapes ouvertes (${ap.etapes_en_retard} en retard), passeront à ${ap.vers_nom}.`)
     const lectures = crmApi.getRelanceEtapesSuivi.mock.calls.length
     await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
     await waitFor(() => expect(screen.queryByTestId('delegation-dialog')).not.toBeInTheDocument())
@@ -318,11 +318,11 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     const user = userEvent.setup()
     preparer(3)
     monterResponsable()
-    await screen.findByRole('button', { name: 'Déléguer mes dossiers' })
+    await screen.findByRole('button', { name: 'Déléguer mes fiches' })
     await user.click(screen.getByRole('combobox', { name: 'Responsable' }))
     await user.click(await screen.findByRole('option', { name: 'Commercial B' }))
-    const boite = await ouvrirEtChoisir(user, 'Déléguer les dossiers de Commercial B', EQUIPE[2])
-    expect(boite).toHaveTextContent('À qui confier les dossiers de Commercial B ?')
+    const boite = await ouvrirEtChoisir(user, 'Déléguer les fiches de Commercial B', EQUIPE[2])
+    expect(boite).toHaveTextContent('À qui confier les fiches de Commercial B ?')
     expect(options(boite)).toEqual(['Choisir…', 'Le responsable', 'Commerciale A', 'Commerciale C'])
     expect(crmApi.apercuDelegation.mock.calls).toEqual([[{ vers: '103', de: 102 }]])
     await user.click(within(boite).getByLabelText(PASSATION))
@@ -337,7 +337,7 @@ describe('RelancesSuiviPage — confier des dossiers : le corps d’API exact', 
     const refus = exempleContrat('crm', 'lead_deleguer', 'exemple_refus')
     crmApi.deleguerDossiers.mockRejectedValue({ response: { status: 400, data: refus } })
     monterResponsable()
-    const boite = await ouvrirEtChoisir(user, 'Déléguer mes dossiers', EQUIPE[0])
+    const boite = await ouvrirEtChoisir(user, 'Déléguer mes fiches', EQUIPE[0])
     await user.click(within(boite).getByRole('button', { name: 'Déléguer' }))
     expect(await within(boite).findByText(`« Collègue » : ${refus.vers[0]}`)).toBeInTheDocument()
     expect(screen.getByTestId('delegation-dialog')).toBeInTheDocument()

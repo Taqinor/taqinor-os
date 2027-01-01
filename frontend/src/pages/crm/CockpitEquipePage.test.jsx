@@ -302,7 +302,7 @@ describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
     expect(carte).toHaveTextContent('Le compte de Compte fermé est fermé')
     expect(carte).toHaveTextContent(`${apercu.dossiers} fiches attendent une autre personne, avec ${apercu.etapes_en_retard} étapes en retard.`)
     await user.click(within(carte).getByRole('button', { name: 'Confier ses fiches' }))
-    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les dossiers de Compte fermé ?')
+    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les fiches de Compte fermé ?')
   })
 
   it('L5S-171 un compte fermé sans fiche ne se montre pas ; un compte actif jamais', async () => {

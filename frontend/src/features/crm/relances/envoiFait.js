@@ -143,7 +143,7 @@ export function confirmerReporter({
     // déplacée (même barreau) ou la première touche d'un réveil daté.
     toastInfo(data.cadence === 'reveil' && etape.cadence !== 'reveil'
       ? 'Plus d’un mois d’attente : le suivi est arrêté et un réveil est daté.'
-      : 'Dossier en veille : le suivi reprendra à cette même étape.')
+      : 'Fiche en veille : le suivi reprendra à cette même étape.')
   }).catch(afficherRefus)
 }
 

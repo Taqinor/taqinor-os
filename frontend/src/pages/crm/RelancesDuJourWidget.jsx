@@ -206,7 +206,7 @@ function CadencesEchues({ navigate }) {
         aria-expanded={ouvert}
         onClick={() => setOuvert((o) => !o)}
       >
-        {lignes.length} suivi{lignes.length > 1 ? 's' : ''} échu{lignes.length > 1 ? 's' : ''} à clore
+        {lignes.length} suivi{lignes.length > 1 ? 's' : ''} en retard à clore
       </button>
       {ouvert && (
         <div className="mt-1.5 flex flex-col gap-1.5">
@@ -221,7 +221,7 @@ function CadencesEchues({ navigate }) {
                 if (Number.isFinite(n) && n >= 0) setSeuil(n)
               }}
             />
-            jours — personne n’a clos ces dossiers : ouvrez-les pour décider (aucune clôture automatique).
+            jours — personne n’a clos ces fiches : ouvrez-les pour décider (aucune clôture automatique).
           </label>
           <ul className="flex flex-col gap-1">
             {lignes.map((ligne) => (

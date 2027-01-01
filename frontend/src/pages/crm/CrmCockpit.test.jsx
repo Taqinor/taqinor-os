@@ -156,7 +156,7 @@ describe('CrmCockpit — L5S-181 l’or va à l’action suivante, à rien d’a
     })
     try {
       mount({ coque: configCrm })
-      await screen.findByRole('button', { name: 'Prendre 10 dossiers' })
+      await screen.findByRole('button', { name: 'Prendre 10 fiches' })
       expect(screen.getByRole('button', { name: 'Appliquer' })).toBeInTheDocument()
       await waitFor(() => expect(document.querySelector('.cs-action__principal--dore')).toBeInTheDocument())
       const dores = [...document.querySelectorAll('button, a')]
@@ -208,7 +208,7 @@ describe('PARAM-CADENCE — panneau « Où en est la chaîne » (E6)', () => {
     vi.spyOn(crmApi, 'getChaineCommerciale').mockResolvedValue({ data: vide })
     mount()
     await screen.findByTestId('chaine-commerciale-panel')
-    expect(screen.getAllByText('Aucun dossier.')).toHaveLength(3)
+    expect(screen.getAllByText('Aucune fiche.')).toHaveLength(3)
   })
 
   it('erreur réseau : la chaîne le dit, le reste du cockpit tient', async () => {

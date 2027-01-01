@@ -99,7 +99,7 @@ function TuileChaine({ cle, titre, data, dateChamp, limite, navigate }) {
         </span>
       </div>
       {leads.length === 0 ? (
-        <p className="mt-1.5 text-xs text-muted-foreground">Aucun dossier.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">Aucune fiche.</p>
       ) : (
         <ul className="mt-1.5 space-y-1">
           {leads.map((lead) => (

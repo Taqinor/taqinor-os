@@ -322,7 +322,7 @@ describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » 
     mount()
     await attendreListe()
     expect(await screen.findByTestId('cad99-cadences-echues')).toBeInTheDocument()
-    expect(screen.getByText('1 suivi échu à clore')).toBeInTheDocument()
+    expect(screen.getByText('1 suivi en retard à clore')).toBeInTheDocument()
   })
 })
 
