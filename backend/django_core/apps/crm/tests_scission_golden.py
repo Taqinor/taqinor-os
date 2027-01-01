@@ -653,7 +653,7 @@ _FAMILLE_PAR_CLE = {
     'responsable': 'user', 'user': 'user', 'created_by': 'user',
     'traite_par': 'user', 'playbook': 'playbook',
     'playbook_id': 'playbook', 'company': 'company',
-    'company_id': 'company'}
+    'company_id': 'company', 'lignes_retirees': 'etape', 'apres': 'etape'}
 _CLES_ID = {'id', 'pk'}
 #: Clé parente d'un objet imbriqué -> famille de son `id`.
 _FAMILLE_PAR_PARENT = {
