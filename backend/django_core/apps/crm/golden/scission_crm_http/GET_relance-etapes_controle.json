@@ -25,6 +25,7 @@
   "exceptions": {
    "en_retard": {
     "lignes": [],
+    "rappels_manuels": 0,
     "total": 0
    },
    "mises_au_froid": {

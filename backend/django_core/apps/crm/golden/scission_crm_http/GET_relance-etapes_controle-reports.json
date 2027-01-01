@@ -43,6 +43,7 @@
       "type_etape": "contact_appel"
      }
     ],
+    "rappels_manuels": 0,
     "total": 1
    },
    "mises_au_froid": {

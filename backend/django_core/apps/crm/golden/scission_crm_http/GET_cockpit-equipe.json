@@ -51,6 +51,7 @@
     "premier_contact_5min_pct": 25.0,
     "premier_contact_mesures": 4,
     "premier_contact_sous_objectif": 1,
+    "rappels_manuels_en_retard": 0,
     "relances_en_retard": 1
    }
   },
@@ -115,6 +116,7 @@
      "premier_contact_5min_pct": 0.0,
      "premier_contact_mesures": 2,
      "premier_contact_sous_objectif": 0,
+     "rappels_manuels_en_retard": 0,
      "relances_en_retard": 0
     }
    },
@@ -172,6 +174,7 @@
      "premier_contact_5min_pct": 50.0,
      "premier_contact_mesures": 2,
      "premier_contact_sous_objectif": 1,
+     "rappels_manuels_en_retard": 0,
      "relances_en_retard": 1
     }
    }
