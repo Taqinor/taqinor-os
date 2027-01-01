@@ -1,5 +1,4 @@
 import { createElement, useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import crmApi from '../../../api/crmApi'
 import fetchAllPages from '../../../utils/fetchAllPages'
@@ -48,9 +47,6 @@ import LeadDevisPanel from '../../../pages/crm/leads/LeadDevisPanel'
 import SigneDialog from '../../../pages/crm/leads/SigneDialog'
 import PlanActiviteDialog from '../../../pages/crm/leads/PlanActiviteDialog'
 import ConvertirClientDialog from '../../../pages/crm/leads/ConvertirClientDialog'
-// PV22 — les deux seuls moments où « Concevoir la toiture (3D) » a besoin d'une
-// décision humaine (plusieurs brouillons / refus de dimensionnement serveur).
-import ChoisirDevisPourDesign, { DevisAutoImpossibleDialog } from '../../ventes/ChoisirDevisPourDesign'
 import { useCreerUnAutre } from '../../../hooks/useCreerUnAutre'
 import SwitchCreerUnAutre from '../../../ui/SwitchCreerUnAutre'
 import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
@@ -159,7 +155,6 @@ export default function LeadWorkspace({
   variant = 'dialog',
 }) {
   const dispatch = useDispatch()
-  const navigate = useNavigate()
   const isMobile = useIsMobile()
   // LW34 — 768-1023 : rail identité + centre en 2 colonnes, rail contexte
   // sorti de la grille (Sheet à la demande, bouton « Contexte » du bandeau).
@@ -304,8 +299,7 @@ export default function LeadWorkspace({
     devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
     panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
     signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
-    questionnaireOpen, setQuestionnaireOpen, choixDesign, setChoixDesign,
-    designBloque, setDesignBloque, dialogueSaisie,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie,
   } = useActionsFiche({
     draft, state, mode, leadId, leadArchived, leadNom, variant, initialDevis,
     refreshHistorique, changeStageConfirme, onClose, onSaved,
@@ -887,31 +881,6 @@ export default function LeadWorkspace({
         <QuestionnaireDialog
           lead={state.server}
           onClose={() => setQuestionnaireOpen(false)}
-        />
-      )}
-      {/* PV22 — plusieurs devis concevables : le commercial départage. */}
-      {choixDesign && (
-        <ChoisirDevisPourDesign
-          open
-          devis={choixDesign}
-          description="Ce lead a plusieurs devis à calepiner. Choisissez celui dont la toiture doit être calepinée."
-          onChoisir={(d) => {
-            setChoixDesign(null)
-            navigate(`/ventes/devis/${d.id}/design`)
-          }}
-          onClose={() => setChoixDesign(null)}
-        />
-      )}
-      {/* PV22 — le serveur refuse de dimensionner : son message, son geste. */}
-      {designBloque && (
-        <DevisAutoImpossibleDialog
-          open
-          message={designBloque}
-          onGenerateur={() => {
-            setDesignBloque(null)
-            navigate(`/ventes/devis/nouveau?lead=${encodeURIComponent(leadId)}`)
-          }}
-          onClose={() => setDesignBloque(null)}
         />
       )}
     </>

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch } from 'react-redux'
-import { useNavigate } from 'react-router-dom'
 import crmApi from '../../../api/crmApi'
-import ventesApi from '../../../api/ventesApi'
 import { toastPromise, useConfirmDialog } from '../../../ui/confirm'
 import { toastWithUndo } from '../../../lib/toast'
 import { archiveLead, restoreLead } from '../store/crmSlice'
@@ -16,7 +14,6 @@ export default function useActionsFiche({
   refreshHistorique, changeStageConfirme, onClose, onSaved,
 }) {
   const dispatch = useDispatch()
-  const navigate = useNavigate()
   const { setField, leaveGuard } = draft
 
   // ── Satellites (dialogues) ────────────────────────────────────────────────
@@ -70,12 +67,6 @@ export default function useActionsFiche({
   // elle est déjà fermée, seule la liste est prévenue.
   const apresSigne = useCallback(
     () => (variant === 'page' ? apresGesteRelance() : onSaved?.(undefined, leadId)), [variant, apresGesteRelance, onSaved, leadId])
-  // PV22 — « Concevoir la toiture (3D) » : la liste des brouillons à départager
-  // (plusieurs candidats) et le message SERVEUR quand le dimensionnement
-  // automatique est refusé. `null` = aucun dialogue ouvert.
-  const [choixDesign, setChoixDesign] = useState(null)
-  const [designBloque, setDesignBloque] = useState(null)
-
   // Ouverture directe sur un mode devis (⚡ d'une carte / liste).
   const devisIntentRan = useRef(false)
   useEffect(() => {
@@ -132,65 +123,6 @@ export default function useActionsFiche({
     })
   }, [leadId, leadArchived, leadNom, confirmer, leaveGuard, dispatch, onSaved, onClose])
 
-  /* PV22 — « Concevoir la toiture (3D) » NE MÈNE PLUS À UN ÉCRAN VIDE.
-     La conception 3D travaille désormais SUR un devis (PV20/PV21) : le geste
-     résout donc d'abord quel devis calepiner.
-
-     * exactement 1 devis concevable → on l'ouvre, sans rien demander ;
-     * plusieurs                     → on les montre et le commercial choisit
-                                       (on ne devine JAMAIS lequel est le bon) ;
-     * aucun                         → le Copilote en dimensionne un depuis la
-                                       fiche (jamais un brouillon vide) ; s'il
-                                       refuse (422), son message FR est affiché
-                                       tel quel et la seule sortie est le
-                                       générateur complet.
-
-     QJR636 — « concevable » est décidé par le SERVEUR (`?concevable=1`, la
-     table de modifiabilité : brouillon + envoyé, hors agricole et
-     multi-villa) ; aucun filtre de statut ici. */
-  const ouvrirConceptionToiture = useCallback(async () => {
-    if (!leadId) return
-    setChoixDesign(null)
-    setDesignBloque(null)
-
-    let concevables = []
-    try {
-      const res = await ventesApi.getDevis({ lead: leadId, concevable: 1 })
-      const rows = Array.isArray(res?.data) ? res.data : (res?.data?.results ?? [])
-      concevables = rows.filter(Boolean)
-    } catch { concevables = [] }
-
-    if (concevables.length === 1) {
-      navigate(`/ventes/devis/${concevables[0].id}/design`)
-      return
-    }
-    if (concevables.length > 1) {
-      setChoixDesign(concevables)
-      return
-    }
-
-    try {
-      // ACAL1325 — la création peut durer ~50 s : l'écran dit seul le résultat,
-      // jamais le toast global « La connexion a expiré » (comme autoQuote.js).
-      const res = await ventesApi.creerDevisAuto({ lead: leadId }, { suppressErrorToast: true })
-      const nouveau = res?.data?.id
-      if (nouveau) {
-        navigate(`/ventes/devis/${nouveau}/design`)
-        return
-      }
-      setDesignBloque('Devis créé sans identifiant — ouvrez-le depuis la liste des devis.')
-    } catch (err) {
-      if (err?.code === 'ECONNABORTED') {
-        // Délai dépassé : le serveur a pu finir la création (même début de message qu'autoQuote.js).
-        setDesignBloque('Le devis a peut-être été créé : vérifiez la liste des devis avant de réessayer.')
-        return
-      }
-      setDesignBloque(
-        err?.response?.data?.detail
-        || "Impossible de créer un devis pour ce lead — ouvrez le générateur.")
-    }
-  }, [leadId, navigate])
-
   // Contrat d'action des rails (IdentityRail/ContextRail — autres lanes) :
   // toutes les sorties/points de mutation passent par ici.
   const onAction = useCallback((type, payload) => {
@@ -202,12 +134,6 @@ export default function useActionsFiche({
       // LANE Q-C — « Envoyer un questionnaire » (IdentityRail, menu « Plus
       // d'actions »).
       case 'questionnaire': return setQuestionnaireOpen(true)
-      // PV22 — le geste résout le devis à calepiner avant de naviguer.
-      // ACAL904 — l'IdentityRail n'émet plus cette action (son entrée « ⋯ »
-      // est remplacée par le bouton « Dessiner le toit ») : la branche reste
-      // servie à qui l'émet encore (LeadWorkspace.toiture3d.test.jsx).
-      case 'toiture-3d':
-        return leaveGuard(() => { ouvrirConceptionToiture() })
       // EZ5 — le payload reste la CHAÎNE de mode historique ('auto', 'remise',
       // 'onepage', 'premium', 'edit' — IdentityRail, palette, DevisTab sans
       // cible) ; il accepte EN PLUS un objet { mode, targetKwc } quand une
@@ -215,8 +141,7 @@ export default function useActionsFiche({
       // DEV-202611-0061 (13/11/2026) — « Batterie souhaitée » changée puis
       // « devis automatique » 1 s après : le devis partait AVANT l'autosauvegarde
       // (debounce 1,5 s) et le serveur lisait l'ancien choix. Le panneau devis
-      // s'ouvre désormais APRÈS le flush de la fiche (leaveGuard, comme
-      // « toiture-3d »).
+      // s'ouvre désormais APRÈS le flush de la fiche (leaveGuard).
       case 'open-devis': {
         // D-ACAL-154 — un mode nu (rail, palette) reprend la taille tapée, par le
         // MÊME analyseur que le bouton de l'onglet (devisIntent) ; un objet vient
@@ -300,14 +225,13 @@ export default function useActionsFiche({
       default: return undefined
     }
   }, [doArchive, leaveGuard, onClose, setField, leadId, kwcCible, cibleRefusee,
-    changeStageConfirme, ouvrirConceptionToiture, demanderSaisie, apresGesteRelance, refreshHistorique, draft])
+    changeStageConfirme, demanderSaisie, apresGesteRelance, refreshHistorique, draft])
 
   return {
     onAction, apresGesteRelance, apresSigne, relanceVersion, archiveBusy,
     devisPanel, setDevisPanel, panelDevisId, setPanelDevisId, devisKwc, setDevisKwc,
     panelPdf, setPanelPdf, kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange,
     signeOpen, setSigneOpen, planOpen, setPlanOpen, convertOpen, setConvertOpen,
-    questionnaireOpen, setQuestionnaireOpen, choixDesign, setChoixDesign,
-    designBloque, setDesignBloque, dialogueSaisie,
+    questionnaireOpen, setQuestionnaireOpen, dialogueSaisie,
   }
 }
