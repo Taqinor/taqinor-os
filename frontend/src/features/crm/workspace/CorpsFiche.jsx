@@ -13,7 +13,7 @@ import VisiteTab from './VisiteTab'
 import CarteConception from './CarteConception'
 import PucesIdentite from './PucesIdentite'
 import FaitsIdentite from './FaitsIdentite'
-import { LiensContact, ProchaineActivite, ScoreExplique } from './PiecesIdentite'
+import { LiensContact, ScoreExplique } from './PiecesIdentite'
 import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
@@ -170,7 +170,7 @@ export default function CorpsFiche({
   const pieces = {
     contact: { avant: <LiensContact state={state} /> },
     origine: {
-      avant: <><ScoreExplique server={server} /><ProchaineActivite server={server} onAction={onAction} /></>,
+      avant: <ScoreExplique server={server} />,
       apres: vus.has('origine') && (
         <>
           <div className="lw-piece-groupe" data-testid="lw-activites">

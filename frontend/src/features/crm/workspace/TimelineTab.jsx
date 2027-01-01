@@ -14,6 +14,7 @@ import {
 import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
 import NonCharge from './NonCharge'
+import JournalRelance from './sections/JournalRelance'
 import { formatDate } from '../../../lib/format'
 import { jourTitre } from '../relances/datesSuivi'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
@@ -319,6 +320,10 @@ export default function TimelineTab({
       .finally(() => setPcSaving(false))
   }
 
+  // Le journal du plan de relance (causes de chaque ligne) : fermé, lu à la demande.
+  const [journalDe, setJournalDe] = useState(null)
+  const journalOuvert = journalDe === leadId && leadId != null
+
   // ── Épingler / désépingler (backend LW28) ────────────────────────────────
   const togglePin = useCallback((item) => {
     if (!leadId) return
@@ -457,6 +462,17 @@ export default function TimelineTab({
           <p className="gen-hint" data-testid="timeline-masques">
             {masques === 1 ? '1 élément masqué par le filtre' : `${masques} éléments masqués par le filtre`}
           </p>
+        )}
+        {leadId != null && (
+          <div className="lw-context-journal">
+            <Button
+              type="button" variant="ghost" size="sm" aria-expanded={journalOuvert}
+              onClick={() => setJournalDe(journalOuvert ? null : leadId)}
+            >
+              Journal du plan de relance
+            </Button>
+            {journalOuvert && <JournalRelance leadId={leadId} reloadToken={signatureHistorique} />}
+          </div>
         )}
         <div className="lw-context-touch-add">
           <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>

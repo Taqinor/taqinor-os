@@ -7,7 +7,7 @@ import BandeauFiche from '../features/crm/workspace/BandeauFiche'
 import IdentityRail from '../features/crm/workspace/IdentityRail'
 import PucesIdentite from '../features/crm/workspace/PucesIdentite'
 import FaitsIdentite from '../features/crm/workspace/FaitsIdentite'
-import { LiensContact, ProchaineActivite, ScoreExplique } from '../features/crm/workspace/PiecesIdentite'
+import { LiensContact, ScoreExplique } from '../features/crm/workspace/PiecesIdentite'
 import etatDevisAuto from '../features/crm/workspace/etatDevisAuto'
 import lireConception from '../features/crm/workspace/lectureConception'
 import { getField } from '../features/crm/workspace/draftCore'
@@ -24,7 +24,6 @@ export default function FicheIdentite(props) {
       <BandeauFiche state={state} users={users} contact={contact} onAction={onAction} archiveBusy={archiveBusy} onFermer={() => {}} />
       <IdentityRail {...props} onAction={onAction} />
       <ScoreExplique server={server} />
-      <ProchaineActivite server={server} onAction={onAction} />
       <LiensContact state={state} />
       <PucesIdentite
         server={server} pompage={getField(state, 'type_installation') === 'agricole'} lecture={lecture}

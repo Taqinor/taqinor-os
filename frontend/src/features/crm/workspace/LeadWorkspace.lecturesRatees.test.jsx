@@ -26,17 +26,15 @@ const journalEnPanne = () => api.get.mockImplementation((url) => (
     : Promise.resolve({ data: [] })))
 
 describe('Fiche lead — journal illisible', () => {
-  it('la colonne et la section disent « Non chargé », puis « Réessayer » relit', async () => {
+  it('le fil dit « Non chargé », puis « Réessayer » relit', async () => {
     journalEnPanne()
     renderLeadWorkspace({ lead: LEAD_A })
-    await waitFor(() => expect(screen.getAllByText(/Non chargé : journal/)).toHaveLength(2))
-    expect(screen.queryByText(/Aucun échange enregistré/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByText(/Non chargé : journal/)).toHaveLength(1))
     expect(screen.queryByText(/Aucune activité pour le moment/)).not.toBeInTheDocument()
 
     api.get.mockImplementation(() => Promise.resolve({ data: [] }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Réessayer' })[0])
     await waitFor(() => expect(screen.queryByText(/Non chargé/)).not.toBeInTheDocument())
-    expect(screen.getByText(/Aucun échange enregistré/)).toBeInTheDocument()
   })
 })
 

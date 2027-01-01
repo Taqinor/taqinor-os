@@ -431,29 +431,9 @@ describe('LW14 — IdentityRail identité + actions', () => {
   })
 })
 
-describe('LW15 — triade responsable · prochaine action · relance', () => {
+describe('LW15 — responsable et relance', () => {
   let onAction
   beforeEach(() => { onAction = vi.fn() })
-
-  it('affiche le badge d\'alerte quand le lead n\'a pas de prochaine action', () => {
-    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
-    expect(screen.getByText('Sans prochaine action')).toBeInTheDocument()
-  })
-
-  it('« Planifier » (sans prochaine action) ouvre le plan via onAction(plan)', () => {
-    render(<IdentityRail state={makeState()} onAction={onAction} users={[]} />)
-    fireEvent.click(screen.getByRole('button', { name: /Planifier/ }))
-    expect(onAction).toHaveBeenCalledWith('plan')
-  })
-
-  it('affiche le résumé de la prochaine action quand elle existe', () => {
-    const state = makeState({
-      next_activity: { state: 'today', due_date: '2026-08-01', summary: 'Rappeler le client' },
-    })
-    render(<IdentityRail state={state} onAction={onAction} users={[]} />)
-    expect(screen.getByText(/Rappeler le client/)).toBeInTheDocument()
-    expect(screen.queryByText('Sans prochaine action')).toBeNull()
-  })
 
   it('changer le responsable PATCHe via onAction(set-field, owner)', () => {
     render(<IdentityRail state={makeState()} onAction={onAction} users={[{ id: 9, username: 'Meriem' }]} />)
