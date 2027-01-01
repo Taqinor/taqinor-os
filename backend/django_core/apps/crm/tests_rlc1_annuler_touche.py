@@ -737,7 +737,8 @@ class QuiPeutAnnulerTests(_Base):
 
         def role(nom, permissions):
             return Role.objects.create(
-                company=self.company, nom=nom, permissions=list(permissions))
+                company=self.company, nom=nom, est_systeme=True,
+                permissions=list(permissions))
 
         chef = self._compte('chef')
         seule = role('Commercial', COMMERCIAL_PERMISSIONS)
@@ -766,6 +767,14 @@ class QuiPeutAnnulerTests(_Base):
                     self._annule(compte, etape).status_code, statut)
 
     def test_un_role_sans_marqueur_de_portee_n_encadre_personne(self):
+        self._sur_mesure_n_annule_que_les_siens()
+
+    def test_crm_reassign_sur_un_role_sur_mesure_n_encadre_personne(self):
+        """D-SUIVI-23 — le droit de confier les fiches n'en fait pas le
+        responsable de toute la société."""
+        self._sur_mesure_n_annule_que_les_siens('crm_reassign')
+
+    def _sur_mesure_n_annule_que_les_siens(self, *droits):
         """Un rôle commercial sur mesure, sans marqueur ``records_scope_*``,
         voit toute la société mais n'annule que ses propres gestes."""
         from apps.roles.models import Role
@@ -777,7 +786,8 @@ class QuiPeutAnnulerTests(_Base):
             company=self.company, role=Role.objects.create(
                 company=self.company, nom='Commercial sur mesure',
                 permissions=[
-                    p for p in COMMERCIAL_PERMISSIONS if p != SCOPE_SELF]))
+                    *(p for p in COMMERCIAL_PERMISSIONS if p != SCOPE_SELF),
+                    *droits]))
         etape = self._geste()
         resp = self._annule(collegue, etape)
         self.assertEqual(resp.status_code, 403, resp.data)

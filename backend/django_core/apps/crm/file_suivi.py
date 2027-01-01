@@ -28,8 +28,9 @@ from . import cadence_absence, horaires, schema_docs as sd, stages
 from .cadence_filet import NOTE_RELEVE_POINT_EAU
 from .cadence_plan import ISSUES_CLIENT_JOINT
 from .controle_suivi import (
-    annoter_echeance_echue, anciennete, etape_echue, etapes_en_retard,
-    heure_passee, jours_de_retard_par_etape, retard_ouvre_des_fiches,
+    LIBELLE_RAPPEL_MANUEL, annoter_echeance_echue, anciennete, etape_echue, etapes_en_retard,
+    heure_passee, jours_de_retard_par_etape, rappels_manuels_en_retard,
+    retard_ouvre_des_fiches,
 )
 from .models import LeadActivity, RelanceEtape
 from .params_requete import entier_param
@@ -403,12 +404,36 @@ def completer(file, rangee, request, owner):
     ``rangee`` à ``None`` : la liste servie n'était pas la file."""
     from .cadence_selectors import relance_etapes_dues
 
+    company = request.user.company
     if rangee is None:
-        company = request.user.company
         rangee = ranger_la_file_entiere(relance_etapes_dues(
             company, request.user, scope='all', owner=owner),
             company, timezone.now())
     file.update(bloc_des_groupes(*rangee))
+    file['rappels_manuels'] = _rappels_manuels(
+        company, request.user, owner, rangee[0])
+
+
+def _rappels_manuels(company, user, owner, rangees):
+    """D-SUIVI-24 — les fiches à rappeler « maintenant » dont le seul retard
+    est un rappel posé à la main : sans étape, donc hors des lignes et de
+    ``count`` ; une fiche qui a déjà une ligne dans la file n'y revient pas."""
+    from .portee_selectors import leads_visibles
+    from .serializers import nom_affichable_lead, nom_affichable_responsable
+
+    leads = leads_visibles(user, company)
+    if owner:
+        leads = leads.filter(owner_id=owner)
+    deja = {etape.lead_id for _groupe, etape in rangees}
+    return [{
+        'lead': lead.pk, 'lead_nom': nom_affichable_lead(lead),
+        'lead_stage': lead.stage,
+        'owner_nom': nom_affichable_responsable(lead.owner),
+        'libelle': LIBELLE_RAPPEL_MANUEL,
+        'relance_date': lead.relance_date.isoformat(),
+        'jours_ouvres_retard': retard,
+    } for lead, retard in rappels_manuels_en_retard(
+        leads, company, aujourd_hui_local()) if lead.pk not in deja]
 
 
 # ── L5S-070 — la phrase de la ligne ─────────────────────────────────────────

@@ -250,10 +250,11 @@ def _premier_contact(company, membre_ids, debut, fin, responsable_id=None):
 
 
 def _relances_en_retard(company, membre_ids):
-    """{owner_id: étapes ouvertes en retard} — ALEA32 (jours COMPTÉS,
-    absences du responsable comprises)."""
-    from .controle_suivi import etapes_en_retard, seuil_retard
-    from .models import RelanceEtape
+    """{owner_id: étapes ouvertes et rappels manuels (D-SUIVI-24) en retard} —
+    ALEA32 (jours COMPTÉS, absences du responsable comprises)."""
+    from .controle_suivi import (
+        etapes_en_retard, rappels_manuels_en_retard, seuil_retard)
+    from .models import Lead, RelanceEtape
     today = aujourd_hui_local()
     etapes = RelanceEtape.objects.filter(
         company=company, statut=RelanceEtape.Statut.A_FAIRE,
@@ -263,6 +264,9 @@ def _relances_en_retard(company, membre_ids):
     out = {}
     for etape in etapes_en_retard(etapes, company, today):
         out[etape.lead.owner_id] = out.get(etape.lead.owner_id, 0) + 1
+    fiches = Lead.objects.filter(company=company, owner_id__in=membre_ids)
+    for lead, _jours in rappels_manuels_en_retard(fiches, company, today):
+        out[lead.owner_id] = out.get(lead.owner_id, 0) + 1
     return out
 
 

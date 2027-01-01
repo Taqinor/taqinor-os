@@ -558,8 +558,9 @@ class Demandeur:
     """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
 
     Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
-    un rôle dont la portée est toute la société ET qui confie les fiches
-    (``crm_reassign`` : « Commercial responsable »),
+    le rôle LIVRÉ dont la portée est toute la société et qui confie les fiches
+    (« Commercial responsable ») — jamais un rôle sur mesure sans marqueur de
+    portée, même avec ``crm_reassign`` (D-SUIVI-23),
     un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
     responsable d'une équipe commerciale active dont l'auteur est membre
     (``cockpit_equipe.equipes_pilotees``). Voir toute la société par défaut
@@ -580,7 +581,8 @@ class Demandeur:
         user = self.user
         if getattr(user, 'is_admin_role', False):
             return None
-        if (user.role_id and record_scope_for(user) == 'all'
+        if (user.role_id and user.role.est_systeme
+                and record_scope_for(user) == 'all'
                 and 'crm_reassign' in (user.role.permissions or [])):
             return None
         encadres = subtree_user_ids(user) - {user.pk}

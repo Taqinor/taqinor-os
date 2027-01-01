@@ -1084,7 +1084,7 @@ class ListeABlancDelegationTests(_Base):
         self._etape(opposee)
         self.chez_c = self._lead(owner=self.c)
         self._lead(owner=self.a)
-        self.ids_b = [suivi.pk, froid.pk, signee.pk]
+        self.ids_b = [suivi.pk, froid.pk]
 
     def _compte(self, nom):
         return User.objects.create_user(
@@ -1111,25 +1111,22 @@ class ListeABlancDelegationTests(_Base):
         self.assertEqual(self._etat(), avant)
         self.assertEqual(texte.splitlines(), [
             f'Compte {self.b.pk}',
-            '  fiches à confier : 3', '  étapes ouvertes : 4',
+            '  fiches à confier : 2', '  étapes ouvertes : 3',
             '  dont en retard : 1', '  dont rappels promis : 1',
-            '  fiches signées parmi elles : 1',
-            '  fiches qui resteraient : 2',
-            '  étapes ouvertes qui resteraient : 1',
+            '  fiches qui resteraient : 3', '  dont fiches signées : 2',
+            '  étapes ouvertes qui resteraient : 2',
             '  identifiants : ' + ','.join(map(str, self.ids_b)),
             f'Compte {self.c.pk}',
             '  fiches à confier : 1', '  étapes ouvertes : 0',
             '  dont en retard : 0', '  dont rappels promis : 0',
-            '  fiches signées parmi elles : 0',
-            '  fiches qui resteraient : 0',
+            '  fiches qui resteraient : 0', '  dont fiches signées : 0',
             '  étapes ouvertes qui resteraient : 0',
             f'  identifiants : {self.chez_c.pk}',
             'Total',
-            '  fiches à confier : 4', '  étapes ouvertes : 4',
+            '  fiches à confier : 3', '  étapes ouvertes : 3',
             '  dont en retard : 1', '  dont rappels promis : 1',
-            '  fiches signées parmi elles : 1',
-            '  fiches qui resteraient : 2',
-            '  étapes ouvertes qui resteraient : 1',
+            '  fiches qui resteraient : 3', '  dont fiches signées : 2',
+            '  étapes ouvertes qui resteraient : 2',
             'Liste à blanc : rien n’a été écrit.'])
 
     def test_le_geste_reel_confie_exactement_la_liste(self):

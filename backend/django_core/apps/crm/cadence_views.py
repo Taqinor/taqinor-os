@@ -663,16 +663,16 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
         acceptée » sur un appel de prise de contact pose « Planifier la visite
         technique convenue » (cadence du suivi), « joint » pose l'étape devis
         (cadence générique). Lue par cadence, la réponse annonçait « rien »
-        alors qu'une étape du jour attendait. C'est désormais la MÊME lecture
-        que ``Lead.relance_date`` (``services._prochaine_touche_a_faire``).
+        alors qu'une étape du jour attendait. Toutes cadences confondues,
+        la prochaine À VENIR (D-SUIVI-27, ``prochaine_touche_annoncee``).
 
         SUIVI E9 — elle NOMME l'étape (``libelle``, ``cle``) :
         ``_prochaine_touche_publique``."""
-        from .cadence_plan import _prochaine_touche_a_faire
+        from .cadence_plan import prochaine_touche_annoncee
 
         data = self.get_serializer(etape).data
         data['prochaine_touche'] = _prochaine_touche_publique(
-            _prochaine_touche_a_faire(etape.lead),
+            prochaine_touche_annoncee(etape.lead),
             retard=data['jours_ouvres_retard'])
         # L5S-054 — ce que le geste a clos, et ce qu'un arrêt a retiré.
         data.update(etapes_closes_par_le_geste(
@@ -1070,10 +1070,10 @@ class RelanceEtapeViewSet(AbsencesActionsMixin, FicheRendueApresLeGeste, Exemple
         avant = annulation_report.Photo(etape)
         etape = appliquer_report(
             etape, request.user, quand, mode, champ, note=note)
-        from .cadence_plan import _prochaine_touche_a_faire
+        from .cadence_plan import prochaine_touche_annoncee
         data = self.get_serializer(etape).data
         data['prochaine_touche'] = _prochaine_touche_publique(
-            _prochaine_touche_a_faire(etape.lead),
+            prochaine_touche_annoncee(etape.lead),
             retard=data['jours_ouvres_retard'])
         data['annulation_report'] = avant.jeton(request.user)
         return Response(data)
