@@ -7,7 +7,7 @@ import { RAISONS_FROID } from './raisonsFroid'
 export default function RaisonFroidDialog({ lead, refus, enCours, onChangeRaison, onFin }) {
   const [raison, setRaison] = useState('')
   return (
-    <ResponsiveDialog open onOpenChange={(o) => { if (!o && !enCours) onFin(null) }} className="sm:max-w-lg" showClose={false}>
+    <ResponsiveDialog open onOpenChange={(o) => { if (!o) onFin(null) }} className="sm:max-w-lg" showClose={false}>
       <div className="modal-header">
         <h3 className="modal-title">Mettre « {lead?.nom || 'ce lead'} » au Froid</h3>
       </div>
@@ -26,8 +26,8 @@ export default function RaisonFroidDialog({ lead, refus, enCours, onChangeRaison
         {refus && <p id="raison-froid-refus" className="form-error" role="alert">{refus}</p>}
       </div>
       <div className="modal-footer">
-        <Button type="button" variant="outline" disabled={enCours} onClick={() => onFin(null)}>
-          Annuler
+        <Button type="button" variant="outline" onClick={() => onFin(null)}>
+          {enCours ? 'Fermer' : 'Annuler'}
         </Button>
         <Button type="button" disabled={!raison || enCours} onClick={() => onFin(raison)}>
           Mettre au Froid

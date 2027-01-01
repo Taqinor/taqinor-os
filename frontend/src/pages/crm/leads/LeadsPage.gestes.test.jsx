@@ -936,6 +936,20 @@ describe('LeadsPage — « Annuler » après un geste', () => {
       await waitFor(() => est(COLD_STAGE))
     })
 
+    it('dialogue fermé avant la réponse : le refus n\'est pas perdu, il part en message', async () => {
+      toutMontrer()
+      let refuser
+      crmApi.updateLead.mockImplementation(() => new Promise((_, non) => { refuser = non }))
+      await deposer(ETAPE_2, COLD_STAGE)
+      await donnerLaRaison()
+      await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fermer' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      refuser({ response: { status: 409, data: { parc_raison: [REFUS], detail: REFUS } } })
+      await waitFor(() => expect(screen.queryAllByText(REFUS)
+        .some((el) => el.closest('[data-sonner-toast]'))).toBe(true))
+      await waitFor(() => expect(carteDans(ETAPE_2)).not.toBeNull())
+    })
+
     it.each(GESTES)('%s : « Annuler » rend l\'étape d\'avant, sans relire la liste', async (_, geste, est) => {
       await mettreAuFroid(geste, est)
       const lectures = crmApi.getLeads.mock.calls.length

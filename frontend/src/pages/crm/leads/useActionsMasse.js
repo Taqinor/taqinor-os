@@ -154,6 +154,10 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       },
     })
   }
+  // L5F-308 — toute la mise au Froid refusée : les motifs du serveur (sinon `null`).
+  const refusFroid = (params, data) => (
+    params.parc_raison && data?.skipped?.length && !data.updated && !data.unchanged
+      ? [...new Set(data.skipped.map((s) => s.reason))] : null)
   const runBulk = async (action, params = {}) => {
     if (!visibleSelected.size) return
     const ids = [...visibleSelected]
@@ -184,12 +188,8 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         setWaSkipped(data?.skipped ?? [])
         return
       }
-      // L5F-308 — toute la mise au Froid refusée : le panneau montre les motifs
-      // du serveur sous la raison, au lieu du bandeau.
-      if (action === 'set_stage' && params.parc_raison && data?.skipped?.length
-          && !data.updated && !data.unchanged) {
-        return [...new Set(data.skipped.map((s) => s.reason))]
-      }
+      const motifs = refusFroid(params, data)
+      if (motifs) return motifs
       const bilan = await bilanLot(action, data)
       setBulkMsg(bulkResultMessage(bilan))
       if (action === 'set_stage') {

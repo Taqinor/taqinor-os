@@ -248,6 +248,8 @@ describe('LeadsPage — un geste suit son lead et la liste demandée quand le se
     await userEvent.selectOptions(motif.getByRole('combobox'), RAISONS_FROID[0][0])
     await userEvent.click(motif.getByRole('button', { name: 'Mettre au Froid' }))
     await waitFor(() => expect(fiches.get(201).stage).toBe(COLD_STAGE))
+    // L5F-308 — le dialogue attend la réponse ; serveur lent, on le ferme et l'envoi continue.
+    await userEvent.click(motif.getByRole('button', { name: 'Fermer' }))
     await leadSuivant()
     await lente.ouvrir()
     await reposer(200)

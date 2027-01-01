@@ -4,9 +4,11 @@
 // `null` si l'utilisateur annule (l'appelant n'écrit alors RIEN). Le serveur reste
 // seul juge (`parquer_lead`).
 // L5F-308 — avec `envoyer(raison)`, l'écriture part depuis le dialogue : un texte
-// de refus rendu s'affiche sous la raison et le dialogue reste ouvert.
+// de refus rendu s'affiche sous la raison et le dialogue reste ouvert. Fermé
+// pendant l'envoi (serveur lent), l'écriture continue et un refus part en toast.
 import { useCallback, useRef, useState } from 'react'
 import RaisonFroidDialog from './RaisonFroidDialog'
+import { toastError } from '../../lib/toast'
 
 export function useRaisonFroid() {
   const [lead, setLead] = useState(null)
@@ -26,6 +28,10 @@ export function useRaisonFroid() {
   const finir = useCallback(async (raison) => {
     const q = question.current
     if (!q) return
+    if (!raison && q.envoi) {
+      fermer() // la promesse se résoudra à la réponse
+      return
+    }
     if (!raison || !q.envoyer) {
       fermer()
       q.resolve(raison)
@@ -33,12 +39,19 @@ export function useRaisonFroid() {
     }
     setRefus('')
     setEnCours(true)
+    q.envoi = true
     let texte
     try {
       texte = await q.envoyer(raison)
     } catch (err) {
-      fermer()
+      if (question.current === q) fermer()
       q.reject(err)
+      return
+    }
+    q.envoi = false
+    if (question.current !== q) {
+      if (texte) toastError(texte)
+      q.resolve(texte ? null : raison)
       return
     }
     setEnCours(false)
