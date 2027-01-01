@@ -137,14 +137,16 @@ describe('KpiP2pCard (AANA45)', () => {
     expect(screen.getByText(/3[,.]5\s*j/)).toBeInTheDocument()
     expect(screen.getByText(/70[,.]0/)).toBeInTheDocument()
     expect(screen.getByText(/75[,.]0\s*%/)).toBeInTheDocument()
-    expect(screen.getByText('Période du 2026-10-01 au 2026-10-31')).toBeInTheDocument()
+    expect(screen.getByText(/Période : Du .*2026.* au .*2026/)).toBeInTheDocument()
 
     const budget = CONTRAT_P2P.budgets_departement[0]
     const bloc = screen.getByTestId(`kpi-p2p-budget-${budget.budget_id}`)
     expect(within(bloc).getByText('Budget achats · octobre 2026')).toBeInTheDocument()
     expect(within(bloc).getByText(/42[,.]0\s*%\s*consommé/)).toBeInTheDocument()
-    expect(within(bloc).getByText(/100\s?000\s*DH/)).toBeInTheDocument()
-    expect(within(bloc).getByText(/58\s?000\s*DH/)).toBeInTheDocument()
+    expect(within(bloc).getByText(/100\s?000\s*MAD/)).toBeInTheDocument()
+    expect(within(bloc).getByText(/58\s?000\s*MAD/)).toBeInTheDocument()
+    expect(bloc).not.toHaveTextContent(/\bDH\b/)
+    expect(screen.getByText(/70[,.]0\s*\/ 100/)).toBeInTheDocument()
     expect(reportingApi.kpiP2p).toHaveBeenCalledTimes(1)
   })
 
@@ -163,6 +165,13 @@ describe('KpiP2pCard (AANA45)', () => {
     expect(screen.queryByText(/Délai demande/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Conformité fournisseurs/)).not.toBeInTheDocument()
     expect(screen.queryByTestId(/kpi-p2p-budget-/)).not.toBeInTheDocument()
+  })
+
+  it('écrit « Depuis le début » quand le serveur ne borne aucune date', async () => {
+    reportingApi.kpiP2p.mockResolvedValue({ data: { ...CONTRAT_P2P, debut: null, fin: null } })
+    render(<KpiP2pCard />)
+
+    expect(await screen.findByText(/Période : Depuis le début/)).toBeInTheDocument()
   })
 
   it('dit l’état vide quand le serveur ne sert aucune valeur', async () => {
