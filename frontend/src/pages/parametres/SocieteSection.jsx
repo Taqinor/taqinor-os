@@ -14,8 +14,6 @@ import { useServerFieldErrors } from '../../hooks/useServerFieldErrors'
 import { Card, CardContent, Input, Textarea } from '../../ui'
 import { Ic, SectionTitle, Field, UploadZone } from './peComponents'
 import { mediaUrl } from './peConstants'
-import DemoResetButton from './DemoResetButton'
-import PresentationModeToggle from './PresentationModeToggle'
 
 // L773 — indice de format des identifiants marocains affiché pendant la
 // saisie (longueur en chiffres). APAR31 : l'ICE est NORMALISÉ par le serveur
@@ -52,6 +50,9 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
   // bandeau) : on la lit directement dans le store, via le même mapping DRF
   // que les autres formulaires (`useServerFieldErrors`).
   const saveError = useSelector((s) => s.parametres.error)
+  // Le mode présentation se change dans l'onglet « Démo & Onboarding » : ici,
+  // sa valeur seulement, sur une société de démonstration.
+  const user = useSelector((s) => s.auth.user)
   const { errors: fieldErrors, setFromResponse, clearField } = useServerFieldErrors()
   useEffect(() => {
     if (saveError) setFromResponse(saveError)
@@ -74,10 +75,21 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
 
   return (
     <>
-      {/* NTDMO7/10 — contrôles Démo (sociétés démo seules) : mode présentation
-          + réinitialisation des données. */}
-      <PresentationModeToggle />
-      <DemoResetButton />
+      {/* NTDMO7/10 — sociétés démo seules. Lien à adresse pleine : la page ne
+          lit `?onglet=` qu'à son ouverture. */}
+      {user?.company_est_demo && (
+        <p className="text-[12px] text-muted-foreground">
+          <span>
+            Mode présentation : {user.company_mode_presentation_actif ? 'activé' : 'désactivé'}
+          </span>{' · '}
+          <a
+            className="font-medium text-primary underline"
+            href="/parametres?onglet=demo_onboarding"
+          >
+            Modifier dans Démo &amp; Onboarding
+          </a>
+        </p>
+      )}
       {/* ── Carte d'aperçu en direct ── */}
       <div
         className="overflow-hidden rounded-xl border shadow-ui-sm"

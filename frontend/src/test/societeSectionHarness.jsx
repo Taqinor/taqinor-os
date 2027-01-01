@@ -18,11 +18,13 @@ export const FORM_VIDE = {
   couleur_principale: '#1d4ed8',
 }
 
-export function renderSocieteSection({ saveError = null } = {}) {
+export function renderSocieteSection({
+  saveError = null, user = { company_est_demo: false },
+} = {}) {
   const store = configureStore({
     reducer: {
       parametres: (s = { error: saveError }) => s,
-      auth: (s = { user: { company_est_demo: false } }) => s,
+      auth: (s = { user }) => s,
     },
   })
   return render(
