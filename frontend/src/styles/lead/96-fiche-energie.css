@@ -56,6 +56,7 @@
   font-weight: var(--graisse-normale, 400);
 }
 
+/* Une saisie refusée garde sa ligne ouverte : le refus reste lisible. */
 /* La valeur et son contrôle occupent la même case : le contrôle est transparent
    par-dessus tant qu'on n'y est pas, un seul clic l'ouvre. */
 .crm-jetons .lw-energie__cellule {
@@ -81,21 +82,25 @@
   cursor: pointer;
 }
 
-.crm-jetons .lw-energie__ch--ouvert .lw-energie__cellule {
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__cellule,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__cellule {
   flex-basis: 100%;
 }
 
-.crm-jetons .lw-energie__ch--ouvert .lw-energie__lu {
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__lu,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__lu {
   display: none;
 }
 
-.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie {
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie,
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__saisie {
   position: static;
   opacity: 1;
   width: 100%;
 }
 
-.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie :is(input, select) {
+.crm-jetons .lw-energie__ch--ouvert .lw-energie__saisie :is(input, select),
+.crm-jetons .lw-energie__ch:has([data-refus]) .lw-energie__saisie :is(input, select) {
   height: auto;
   cursor: auto;
 }
