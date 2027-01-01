@@ -57,6 +57,10 @@
 .lw-table-chevron { display: none; color: var(--texte-3); }
 .lw-table-contenu { grid-column: 1 / -1; min-width: 0; padding: 12px 0; border-bottom: 1px solid var(--filet); }
 .lw-table-contenu[hidden] { display: none; }
+/* Un groupe ouvert prend la ligne : son titre reste au-dessus de SES champs. */
+@media (min-width: 768px) {
+  .lw-table-grille > .lw-table-ligne[aria-expanded="true"] { grid-column: 1 / -1; }
+}
 /* Colonne de droite à hauteur bornée : les pièces gardent leur taille, la colonne défile ;
    la carte « Énergie » remplit sa place réservée, l'écart avec la table reste le même. */
 @media (min-width: 1024px) {

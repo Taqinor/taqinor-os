@@ -474,6 +474,19 @@ for (const taille of BUREAUX) {
       expect(await ecart()).toBe(0)
     })
 
+    test('« Tout ouvrir » : chaque titre de groupe reste au-dessus de SES champs', async ({ page }) => {
+      await ouvrirFiche(page)
+      await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+      const ecarts = await page.locator(`${CORPS} .lw-table-ligne[aria-expanded="true"]`).evaluateAll(
+        (titres) => titres.map((titre) => {
+          const t = titre.getBoundingClientRect()
+          const c = titre.nextElementSibling.getBoundingClientRect()
+          return [Math.round(c.top - t.bottom), Math.round(c.width - t.width)]
+        }),
+      )
+      expect(ecarts.length).toBeGreaterThan(2)
+      expect(ecarts).toEqual(ecarts.map(() => [0, 0]))
+    })
   })
 }
 
