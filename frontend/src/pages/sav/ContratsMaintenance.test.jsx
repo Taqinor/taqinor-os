@@ -14,12 +14,13 @@ import { ContratStatutPill } from './ContratsMaintenance.jsx'
 // WIR230/WIR231 — Tournée préventive, Rentabilité (gardée prix_achat_voir).
 // savApi/crmApi/installationsApi/axios mockés (patron
 // EquipementFiabilitePanel.test.jsx pour le store redux).
-const { getContrats, getTourneePreventive, planifierTournee,
+const { getContrats, getTourneePreventive, planifierTournee, getMessageClient,
   getRentabiliteContrats, saveContratOm, genererVisitesDues } = vi.hoisted(() => ({
   genererVisitesDues: vi.fn(),
   getContrats: vi.fn(() => Promise.resolve({ data: [] })),
   getTourneePreventive: vi.fn(),
   planifierTournee: vi.fn(),
+  getMessageClient: vi.fn(),
   getRentabiliteContrats: vi.fn(),
   saveContratOm: vi.fn(),
 }))
@@ -30,6 +31,7 @@ vi.mock('../../api/savApi', () => ({
     getContrats: (...a) => getContrats(...a),
     getTourneePreventive: (...a) => getTourneePreventive(...a),
     planifierTournee: (...a) => planifierTournee(...a),
+    getMessageClient: (...a) => getMessageClient(...a),
     getRentabiliteContrats: (...a) => getRentabiliteContrats(...a),
     getTickets: vi.fn(() => Promise.resolve({ data: [] })),
     getEquipements: vi.fn(() => Promise.resolve({ data: [] })),
@@ -103,6 +105,32 @@ describe('ContratsMaintenance — Tournée préventive (WIR230)', () => {
     await waitFor(() => expect(planifierTournee).toHaveBeenCalledWith({
       ticket_ids: [2], date_tournee: '2026-09-01', technicien_id: null,
     }))
+  })
+
+  it('propose le message D18 du rendez-vous posé ou déplacé, un par un', async () => {
+    getTourneePreventive.mockResolvedValue({
+      data: {
+        results: [
+          { id: 4, reference: 'SAV-4', date_tournee: null },
+          { id: 5, reference: 'SAV-5', date_tournee: '2099-03-01' },
+        ],
+      },
+    })
+    planifierTournee.mockResolvedValue({ data: { tickets_planifies: 2 } })
+    getMessageClient.mockResolvedValue({ data: { texte: 'Bonjour', lien_wa: 'https://wa.me/1' } })
+    const user = userEvent.setup()
+    renderPage()
+
+    await user.click(screen.getByRole('radio', { name: 'Tournée' }))
+    await screen.findByText(/SAV-4/)
+    await user.click(screen.getByLabelText('Sélectionner SAV-4'))
+    await user.click(screen.getByLabelText('Sélectionner SAV-5'))
+    await user.type(screen.getByLabelText('Date de tournée'), '2099-03-06')
+    await user.click(screen.getByRole('button', { name: 'Planifier la tournée' }))
+
+    expect(await screen.findByText('Clients à prévenir')).toBeInTheDocument()
+    expect(getMessageClient).toHaveBeenCalledWith(4, { cas: 'rdv_pose' })
+    expect(getMessageClient).toHaveBeenCalledWith(5, { cas: 'rdv_deplace', ancienne_date: '2099-03-01' })
   })
 
   it('affiche l’erreur FR du serveur sans planifier', async () => {
