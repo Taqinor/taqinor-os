@@ -5,10 +5,11 @@ Dernière écriture : 28/12/2026, corbeille de la photo et du mémo (section ci-
 NON déployé : le déploiement est le geste de Reda — le lot 6 non plus). Les lots 1 à 6 sont sur `main`. La page publique
 du devis (`apps/web`), elle, part en ligne à la fusion.
 
-**Prochaine action unique** : aucune. La campagne est finie : 320 tâches, 318 cochées à preuve, 2 ouvertes
-(ACHT1940 et ACHT2025 : construites, mais ni la pile de revue ni l'ERP réel n'ont de donnée pour les jouer — pas de
-pose à venir en production le 28/12, cinq des six tableaux du portail vides). Le deploy du 28/12 (main cccf3be69b,
-demandé par Reda) a mis en ligne les lots 6 et 7 ; la corbeille de la photo et du mémo attend le deploy suivant.
+**Prochaine action unique** : aucune. La campagne est finie : 320 tâches, 320 cochées à preuve. ACHT1940 et ACHT2025
+ont été rejouées en direct le 01/01/2027 sur la pile de revue, données semées (`lot9/verdicts/rejeu-I-meteo-portail.md`),
+l'ERP réel n'ayant toujours aucune donnée pour les jouer. Notes gardées, sans changement de code : un jour du Planning
+où un chantier n'a ni position ni ville reconnue tait le ciel des autres (règle écrite) ; deux villes le même jour :
+une seule se lit dans la case, l'autre au survol.
 
 ## Après le lot 7 : corbeille de la photo et du mémo (28/12/2026, branche `dev-l5-chantiers-corbeille`)
 - Le lot 7 est fusionné (PR #1787, 27/12/2026), NON déployé, comme le lot 6.
