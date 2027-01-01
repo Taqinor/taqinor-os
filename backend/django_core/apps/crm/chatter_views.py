@@ -1,5 +1,5 @@
 """Rangement S13 (L5F-042) — le chatter de la fiche lead : historique, note,
-journal d'appel, épingler et désépingler.
+journal d'appel, discussion WhatsApp ouverte, épingler et désépingler.
 
 Mixin hérité par ``views.LeadViewSet`` (URL, noms de route et droits
 inchangés) ; les droits effectifs restent posés par son ``get_permissions``.
@@ -20,7 +20,8 @@ from .exemple_prise_en_main import refuser_piece_exemple
 from .fiche_ecritures import journaliser_interaction
 from .models import LeadActivity
 from .params_requete import (
-    CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, NOTER_REPERE, texte_verifie)
+    CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, ID_MAXI, NOTER_REPERE, corps_objet,
+    texte_verifie)
 from .serializers_journal import LeadActivitySerializer
 
 
@@ -216,6 +217,41 @@ class LeadChatterMixin:
         quand = quand if outcome == 'rappel' else None
         act = journaliser_interaction(
             lead, request.user, kind, body, outcome, quand)
+        return Response(LeadActivitySerializer(
+            act, context={'request': request}).data,
+                        status=status.HTTP_201_CREATED)
+
+    @extend_schema(request=sd.corps('CrmDiscussionOuverteRequest',
+                                    modele=serializers.IntegerField(min_value=1, max_value=ID_MAXI)),
+                   responses={201: LeadActivitySerializer})
+    @action(detail=True, methods=['post'], url_path='discussion-ouverte',
+            permission_classes=[HasPermissionOrLegacy('crm_modifier')])
+    @_geste_atomique
+    def discussion_ouverte(self, request, pk=None):
+        """L5F-069 — un message préparé (Paramètres → Modèles de message) vient
+        d'ouvrir WhatsApp depuis la fiche : UNE ligne « Discussion ouverte » au
+        chatter, avec le nom du modèle, et le premier contact. Rien n'est
+        envoyé ni marqué fait, aucune relance ne bouge.
+
+        Corps : ``{modele: <id>}``. 400 ``modele`` mal formé ; 404 modèle
+        absent, archivé ou d'une autre société ; 409 lead « ne plus
+        contacter », perdu ou archivé (``garde_contact_du_lead``)."""
+        from .cadence_messages import garde_contact_du_lead
+        from .leads_premier_contact import marquer_premier_contact
+        from .models import MessageTemplate
+        lead = self.get_object()
+        garde_contact_du_lead(lead)
+        cle = corps_objet(request).get('modele')
+        if type(cle) is not int or not 1 <= cle <= ID_MAXI:
+            return Response({'modele': ['Modèle de message obligatoire (identifiant).']},
+                            status=status.HTTP_400_BAD_REQUEST)
+        modele = MessageTemplate.objects.filter(
+            pk=cle, company=request.user.company, archived=False).first()
+        if modele is None:
+            return Response({'modele': ['Modèle de message introuvable.']},
+                            status=status.HTTP_404_NOT_FOUND)
+        act = activity.log_discussion_ouverte(lead, request.user, modele)
+        marquer_premier_contact(lead)
         return Response(LeadActivitySerializer(
             act, context={'request': request}).data,
                         status=status.HTTP_201_CREATED)

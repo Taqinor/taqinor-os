@@ -439,6 +439,17 @@ def log_note(lead: Lead, user, body: str) -> LeadActivity:
     )
 
 
+def log_discussion_ouverte(lead: Lead, user, modele) -> LeadActivity:
+    """L5F-069 — un message préparé vient d'OUVRIR WhatsApp : la ligne nomme le
+    modèle et dit « ouverte », jamais « envoyé » (ouvrir ne prouve pas l'envoi)."""
+    from .cadence_reperes import CHAMP_WHATSAPP_OUVERT
+    return creer_activite(
+        company=lead.company, lead=lead, user=user,
+        kind=LeadActivity.Kind.WHATSAPP, field=CHAMP_WHATSAPP_OUVERT,
+        body=(f'Discussion ouverte — message préparé « {modele.nom} » '
+              f'({modele.get_langue_display()}).'))
+
+
 def log_bulk_change(lead: Lead, user, field: str, old_val, new_val) -> LeadActivity:
     """Une entrée de modification issue d'une action EN MASSE (édition groupée).
 
