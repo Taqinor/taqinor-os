@@ -1,5 +1,4 @@
 import { createElement, lazy } from 'react'
-import { Navigate } from 'react-router-dom'
 import {
   FileText, Receipt, Wallet, Clock, Tags, ListChecks, HandCoins, Box,
   Truck, Undo2, Landmark, FileCheck, Upload,
@@ -51,7 +50,7 @@ const navIcon = (Comp) => createElement(Comp, { size: 17, strokeWidth: 1.75, 'ar
 // Pages chargées à la demande (code-splitting préservé — <Suspense> côté routeur).
 // Ventes L5 — « À faire » : porte d'entrée de l'app.
 const AFairePage = lazy(() => import('../../pages/ventes/AFairePage'))
-const VersAFaire = () => <Navigate to="/ventes/a-faire" replace />
+const VersAFaire = lazy(() => import('./aFaire/VersAFaire'))
 const DevisList = lazy(() => import('../../pages/ventes/DevisList'))
 const DevisGenerator = lazy(() => import('../../pages/ventes/DevisGenerator'))
 // Fondateur 18/08 — « une vraie app pour ça » : entrée de nav de plein droit
@@ -116,8 +115,8 @@ const config = {
   routes: [
     { path: '/ventes/a-faire', component: AFairePage, roles: ROLES_VENTES, ...LECTURE_VENTES },
     // Anciennes adresses (favoris, liens de l'assistant) : elles mènent à « À faire ».
-    { path: '/ventes/cockpit', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES },
-    { path: '/ventes/devis/action-requise', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES },
+    { path: '/ventes/cockpit', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES }, // contextuelle: ancienne adresse, mène à « À faire »
+    { path: '/ventes/devis/action-requise', component: VersAFaire, roles: ROLES_VENTES, ...LECTURE_VENTES }, // contextuelle: ancienne adresse, mène à « À faire »
     { path: '/ventes/devis', component: DevisList, roles: ROLES_VENTES, ...LECTURE_VENTES },
     { path: '/ventes/devis/nouveau', component: DevisGenerator, ...CREATION_DEVIS },
     // Fondateur 18/08 — entrée standalone du layouteur 3D (choisit un devis

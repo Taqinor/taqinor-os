@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -38,12 +39,12 @@ describe('ventes — module.config (menu L5 + parité route↔nav)', () => {
     render(
       <MemoryRouter initialEntries={[ancienne]}>
         <Routes>
-          <Route path={ancienne} element={<Ancien />} />
+          <Route path={ancienne} element={<Suspense fallback={null}><Ancien /></Suspense>} />
           <Route path="/ventes/a-faire" element={<p>page à faire</p>} />
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText('page à faire')).toBeInTheDocument()
+    expect(await screen.findByText('page à faire')).toBeInTheDocument()
   })
 
   it('ODY16 — Factures/Avoirs/Encaissements/Relances portent `navGroup: \'facturation\'` (préparation ODX18)', async () => {
