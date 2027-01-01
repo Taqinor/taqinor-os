@@ -1,0 +1,140 @@
+<!-- Fiche de la remise, téléphone | 390 | 844 -->
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=390">
+<title>Fiche de la remise, téléphone</title>
+<style>
+body{width:390px;height:844px}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{font-size:15px}
+body{font-family:"Inter","Segoe UI",system-ui,sans-serif;font-size:15px;line-height:20px;color:#0c1335;background:#f5f4f0;
+  overflow:hidden;position:relative;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
+button{background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+ul,ol{list-style:none}
+h1,h2{font-size:22px;line-height:28px;font-weight:650;letter-spacing:-.01em}
+h2{text-wrap:balance}
+h3{font-size:13px;line-height:20px;font-weight:600;color:#3f4a6e}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid #2342b5;outline-offset:2px}
+.s{font-size:13px;line-height:20px}
+.muted{color:#5a6488}
+.fort{font-weight:600}
+.nb{white-space:nowrap}
+.late{display:inline-flex;align-items:center;gap:4px;color:#b03226;font-weight:600;white-space:nowrap}
+.late.cadre{border:1px solid #b03226;border-radius:4px;padding:0 8px 0 4px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:8px;font-weight:600;border:1px solid transparent;white-space:nowrap}
+.go{background:#e8b54a;border-color:#8f6a0e;color:#070b1d}
+.soft{background:#fff;border-color:#2342b5;color:#1c3494}
+.line{background:#fff;border-color:#5a6488;color:#0c1335}
+.off{background:#d6dbe9;border-color:#d6dbe9;color:#3f4a6e;cursor:not-allowed}
+.card{background:#fff;border:1px solid #d6dbe9;border-radius:12px}
+.prop{font-size:13px;line-height:20px;color:#5a6488}
+.dot{color:#8d96b4;padding:0 4px}
+.quote{border-left:4px solid #b9c8f0;padding:0 0 0 12px;color:#3f4a6e}
+.file{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border:1px solid #d6dbe9;border-radius:8px}
+.file .ic{color:#2342b5}
+.file .nom{flex:1;min-width:0}
+.file .nom b{display:block;font-weight:600}
+.file .ouvrir{font-size:13px;font-weight:600;color:#2342b5}
+.hist{display:flex;flex-direction:column;gap:4px}
+.hist li{display:flex;gap:12px}
+.hist time{flex:none;color:#5a6488}
+.faits dt{font-size:13px;line-height:20px;color:#5a6488}
+.faits dd{height:28px;display:flex;align-items:center;font-weight:600;white-space:nowrap}
+.faits dd.gros{font-size:22px;font-weight:650}
+.coche{display:flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none}
+.coche input{appearance:none;width:16px;height:16px;border:1px solid #5a6488;border-radius:4px;background:#fff}
+.coche input:checked{border-color:#101a3c;background:#101a3c url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M3 8.5l3 3 7-7'/%3E%3C/svg%3E") center/100% no-repeat}
+
+.top{background:#070b1d;color:#fff;padding:0 8px;height:112px;position:relative}
+.barre{display:flex;align-items:center;gap:4px;height:64px}
+.retour{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:8px}
+.tabs{display:flex;justify-content:space-between}
+.tabs button{height:48px;padding:0 4px;border-bottom:4px solid transparent;border-top:4px solid transparent;color:#adb5cd;font-size:13px;min-width:48px;white-space:nowrap}
+.tabs button[aria-selected="true"]{border-bottom-color:#fff;color:#fff;font-weight:650}
+.liste{display:flex;flex-direction:column;gap:8px;padding:8px 12px 0;height:704px;overflow:hidden}
+.defi{flex:none;padding:0 4px}
+.dem{padding:0 12px 12px;flex:none}
+.dem a{display:block;padding:12px 0 8px}
+.haut{display:flex;align-items:flex-start;gap:8px}
+.haut .titre{flex:1;font-weight:600}
+.haut svg{color:#5a6488}
+.qui{display:flex;justify-content:space-between;gap:8px;margin-top:4px;color:#3f4a6e}
+.qui b{font-weight:650;white-space:nowrap;color:#0c1335}
+.quand{display:block;color:#3f4a6e}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pied{position:absolute;left:0;right:0;bottom:0;height:28px;text-align:center;padding-top:4px;background:#f5f4f0}
+.trace{padding:8px 12px 4px 16px;border-radius:12px;background:#101a3c;color:#fff;flex:none}
+.trace .quoi-t{display:block;color:#d6dbe9}
+.trace p{display:flex;align-items:center;gap:8px}
+.trace button{height:48px;padding:0 12px;font-weight:650;text-decoration:underline;text-underline-offset:4px;color:#fff;border-radius:8px}
+.trace .sep{color:#8d96b4}
+.voile{position:absolute;inset:0;background:rgba(7,11,29,.6)}
+.panneau{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+.entete{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 0 20px;flex:none}
+.fermer{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:8px;color:#3f4a6e}
+.corps{padding:0 20px;flex:1;min-height:0;overflow:hidden}
+.fixe{flex:none;padding:12px 20px 4px;border-top:1px solid #d6dbe9}
+.fixe .duo{gap:12px}
+.fixe .prop{text-align:center;margin-top:4px}
+.corps h2{margin-top:4px}
+.faits{display:grid;grid-template-columns:1fr 1fr;margin-top:16px;border-top:1px solid #d6dbe9;border-bottom:1px solid #d6dbe9}
+.faits div{padding:12px 0}
+.faits div+div{padding-left:16px;border-left:1px solid #d6dbe9}
+.bloc{margin-top:16px}
+.bloc h3{margin-bottom:4px}
+.alerte{display:flex;align-items:center;gap:8px;margin-top:12px;color:#3f4a6e}
+.alerte b{font-weight:600;color:#0c1335}
+.hist time{width:96px}
+
+.panneau{top:64px}
+.defi-f{margin-top:4px}
+.faits .avant{color:#3f4a6e}
+.calcul{margin-top:8px;color:#3f4a6e}
+.alerte.vraie{align-items:flex-start;padding:8px 12px;border:1px solid #b03226;border-radius:8px;color:#0c1335}
+.alerte.vraie svg{margin-top:4px;color:#b03226}
+.bloc{margin-top:12px}
+.dot{color:#5a6488}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="barre"><a class="retour" href="#" aria-label="Retour à l’accueil"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1>Approbations</h1></div>
+  <nav class="tabs" role="tablist"><button role="tab" aria-selected="true">À décider (6)</button><button role="tab" aria-selected="false">Mes demandes (2)</button><button role="tab" aria-selected="false">Décidées</button><button role="tab" aria-selected="false">Délégations</button></nav>
+</header>
+<ul class="liste" aria-label="Demandes à décider, en retard d’abord"><li class="defi s muted">En retard : 3 jours ouvrés ou plus</li><li class="card dem"><a href="#"><span class="haut"><span class="titre">Achat : 10 coffrets AC 63 A pour Riad Fassi (RQ-0143)</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="qui s"><span>Omar, magasinier<span class="dot">·</span>Achats</span><b>8 400 DH</b></span><span class="quand s"><span class="late"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En retard · attend depuis 5 jours ouvrés</span></span></a><div class="duo"><button class="btn soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver</button><button class="btn line">Refuser</button></div></li><li class="card dem"><a href="#"><span class="haut"><span class="titre">Remise de 12 % sur le devis <span class="nb">DV-2612-057</span>, Villa Bennani</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="qui s"><span>Salma, commerciale<span class="dot">·</span>Ventes</span><b>11 280 DH <span class="muted" style="font-weight:400">de remise</span></b></span><span class="quand s"><span class="late"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En retard · attend depuis 4 jours ouvrés</span></span></a><div class="duo"><button class="btn soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver</button><button class="btn line">Refuser</button></div></li><li class="card dem"><a href="#"><span class="haut"><span class="titre">Document « Contrat de maintenance, Hôtel Al Kasbah » à valider</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="qui s"><span>Meryem<span class="dot">·</span>Documents</span></span><span class="quand s">attend depuis 2 jours ouvrés</span></a><div class="duo"><button class="btn soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver</button><button class="btn line">Refuser</button></div></li><li class="card dem"><a href="#"><span class="haut"><span class="titre">Achat : 500 m de câble solaire 6 mm² (RQ-0144)</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span class="qui s"><span>Omar, magasinier<span class="dot">·</span>Achats</span><b>6 500 DH</b></span><span class="quand s">attend depuis 1 jour ouvré</span></a><div class="duo"><button class="btn soft"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver</button><button class="btn line">Refuser</button></div></li></ul>
+<div class="voile"></div>
+<div class="panneau" role="dialog" aria-modal="true" aria-label="Demande de remise ouverte">
+  <div class="entete"><span class="s muted">Ventes<span class="dot">·</span><span class="nb">DV-2612-057</span></span><button class="fermer" aria-label="Fermer la demande"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="corps">
+    <span class="late cadre s"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>En retard · attend depuis 4 jours ouvrés</span>
+    <p class="s muted defi-f">En retard : 3 jours ouvrés ou plus</p>
+    <h2>Remise de 12 % sur le devis de la Villa Bennani</h2>
+    <dl class="faits">
+      <div><dt>Total avant la remise</dt><dd class="gros avant">94 000 DH</dd></div>
+      <div><dt>Total après la remise</dt><dd class="gros">82 720 DH</dd></div>
+    </dl>
+    <p class="calcul s">Remise : 11 280 DH<span class="dot">·</span>demandée par Salma, commerciale</p>
+    <p class="alerte vraie"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v5M12 17.5v.5"/></svg><span><b>1 alerte :</b> remise au-dessus du seuil de <span class="nb">10 %</span></span></p>
+    <section class="bloc"><h3>Message de Salma</h3><p class="quote">Le client compare avec une autre offre et demande un geste sur le prix.</p></section>
+    <section class="bloc"><h3>Pièce jointe (1)</h3>
+      <a class="file" href="#"><span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M14 3v5h5"/></svg></span><span class="nom"><b>Devis DV-2612-057</b><span class="s muted">Document PDF</span></span><span class="ouvrir">Ouvrir</span></a>
+    </section>
+    <section class="bloc"><h3>Historique</h3>
+      <ol class="hist s">
+        <li><time>28 décembre</time><span>Salma a envoyé la demande.</span></li>
+        <li><time>30 décembre</time><span>Un rappel vous a été envoyé.</span></li>
+      </ol>
+    </section>
+  </div>
+  <div class="fixe">
+    <div class="duo"><button class="btn go"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Approuver</button><button class="btn line">Refuser</button></div>
+    <p class="prop">Proposition — attend H10. Seuil de 10 % : un exemple.<br>Aujourd’hui, la remise n’est pas dans la boîte.</p>
+  </div>
+</div>
+</body>
+</html>
