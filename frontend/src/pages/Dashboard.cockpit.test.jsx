@@ -424,3 +424,13 @@ describe('Reporting — un chargement raté propose de réessayer (S3)', () => {
     api.get.mockImplementation(() => Promise.resolve({ data: [] }))
   })
 })
+
+describe('Reporting — les tuiles disent ce qu’elles mesurent (F4)', () => {
+  it('libellés HT exacts, aide « Factures payées » absente', () => {
+    monterReporting(310000)
+    expect(screen.getByText('Encaissé HT, factures émises le mois')).toBeInTheDocument()
+    expect(screen.getByText('En attente, HT')).toBeInTheDocument()
+    expect(screen.queryByText('Factures payées')).toBeNull()
+    expect(screen.queryByText('CA encaissé')).toBeNull()
+  })
+})

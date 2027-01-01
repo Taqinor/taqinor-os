@@ -355,8 +355,8 @@ export function Component() {
 
       {/* ── KPIs ── */}
       <div className="mb-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="CA encaissé" value={dhCompact(kpis.ca_paye)} hint="Factures payées" icon={Wallet} />
-        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente de paiement" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
+        <ClickableStat navigate={navigate} to="/ventes/factures?statut=payee" label="Encaissé HT, factures émises le mois" value={dhCompact(kpis.ca_paye)} icon={Wallet} />
+        <ClickableStat navigate={navigate} to="/ventes/factures?statut=en_retard" label="En attente, HT" value={dhCompact(kpis.ca_attente)} hint="Émises + en retard" icon={Clock} />
         <ClickableStat navigate={navigate} to="/crm" label="Clients actifs" value={formatNumber(kpis.nb_clients)} hint="Total base clients" icon={Users} />
         {/* `null` = le compte n'a pas droit à la valeur du stock de la société : tuile absente. */}
         {kpis.valeur_stock != null && (
