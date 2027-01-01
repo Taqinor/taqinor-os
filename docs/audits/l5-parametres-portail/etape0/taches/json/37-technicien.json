@@ -1,0 +1,77 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "desk-technicien-burx-01.png",
+   "label": "apps",
+   "url": "/apps"
+  },
+  {
+   "f": "desk-technicien-burx-02.png",
+   "label": "taches",
+   "url": "/403"
+  },
+  {
+   "f": "desk-technicien-burx-03.png",
+   "label": "activites",
+   "url": "/activites"
+  },
+  {
+   "f": "desk-technicien-burx-04.png",
+   "label": "calendrier",
+   "url": "/calendrier"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "apps": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | Mes applications | ⌘K | FR | Clair | Système | Sombre | R | rev_technicien | Mes applications | Choisissez une application pour y entrer. Tapez pour filtrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 5 | 5 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | INTELLIGENCE | TIERS | ANALYSE | TABLEAU DE BORD | DOCUMENTS",
+ "taches": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | ⌘K | FR | Clair | Système | Sombre | R | rev_technicien | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur ",
+ "tAct": 3454,
+ "act": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | TECHNICIEN | Calendrier | Clients | Forecast | Carte | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | CRM | Mes activités | FR | Clair | Système | Sombre | R | rev_technicien | Ma file | Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent. | 8 | jj/mm/aaaa | Ajouter | File de travail | Victoires rapides d'abord | 8 | \tÀ TRAITER\tÉCHÉANCE\tMONTANT\t\t | \t | Intervention Pose — Tazi | \t2026-12-28\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-28\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-29\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-30\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Fassi | \t2026-12-30\t—\tEn retard\t | Ouvrir | \t | Intervention Raccordement — Fassi | \t2026-12-31\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Bennani | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | Chantier Atlas Plast — En cours | \t2026-12-30\t—\tEn retard\t | Ouvrir | Mes activités | Vos activités planifiées, regroupées par échéance. | Aucune activité planifiée | Tout est à jour — belle journée pour poser des panneaux.",
+ "tables": [
+  {
+   "w": 1134,
+   "pw": 1134
+  }
+ ],
+ "boutons": [
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  },
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  },
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  },
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  },
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  },
+  {
+   "t": "Ouvrir",
+   "x": 1395,
+   "vw": 1440
+  }
+ ],
+ "cal": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | TECHNICIEN | Calendrier | Clients | Forecast | Carte | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | CRM | Calendrier | FR | Clair | Système | Sombre | R | rev_technicien | Calendrier | S'abonner au calendrier | Tous les responsables | Poses | Mises en service | Interventions | Maintenance | Activités | Visites | Janvier 2027 | Aujourd'hui | LUN | MAR | MER | JEU | VEN | SAM | DIM | 28 | Pose — CHT-202612-0001 | Pose | Pose | 29 | Pose | 30 | Pose — CHT-202612-0006 | Pose — CHT-202612-0003 | Pose | +1 | 31 | Raccordement | 1 | Pose — CHT-202612-0002 | Pose | 2 | Pose"
+}

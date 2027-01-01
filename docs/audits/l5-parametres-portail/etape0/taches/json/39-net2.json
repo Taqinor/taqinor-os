@@ -1,0 +1,143 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "desk-directeur-netb-01.png",
+   "label": "avant",
+   "url": "/taches/recherche?q=essai-l5"
+  },
+  {
+   "f": "desk-directeur-netb-02.png",
+   "label": "menu",
+   "url": "/taches/recherche?q=essai-l5&tache=7"
+  },
+  {
+   "f": "desk-directeur-netb-03.png",
+   "label": "apres-suppr",
+   "url": "/taches/recherche?q=essai-l5&tache=7"
+  },
+  {
+   "f": "desk-directeur-netb-04.png",
+   "label": "fin",
+   "url": "/taches/recherche?q=essai-l5"
+  },
+  {
+   "f": "desk-directeur-netb-05.png",
+   "label": "supprimees",
+   "url": "/taches/supprimees"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "avant": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | TÂCHES | Tâches | Tâches — Recherche | 2 | FR | Clair | Système | Sombre | R | rev_directeur | Copilote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Ouvertes (10) | essai-l5-etape0-hier hier | aujourd'hui | 19:00 | essai-l5-etape0-bureau | demain | 10:00 | essai-l5-etape0-horsligne | aujourd'hui | Rappel à 09:00 | essai-l5-etape0-lead rappeler | demain | Lié à : | Mehdi Idrissi — Casablanca | essai-l5-etape0-retard | aujourd'hui | échéance dépassée le 28/12 | essai-l5-etape0-recur | ven. 8 | Répétée | essai-l5-etape0-echeance | ven. 8 | échéance ven. 8 | essai-l5-etape0-titre | demain | essai-l5-etape0-semaine | lun. 4 | essai-l5-etape0-date | demain | 10:00 | Faites (1) | essai-l5-etape0-recur | aujourd'hui | Répétée",
+ "tours": [
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  },
+  {
+   "n": 11,
+   "nom": "essai-l5-etape0-hier hier",
+   "reste": "tes | Durée | En attente de… | Quelqu'un ou quelque chose | Une autre tâche | Jalon | Confidentielle | Sous-tâches | Abandonner | Supprimer « essai-l5-etape0-hier hier » ? | Supprimer « essai-l5-etape0-hier hier » | Annuler | Reporter à sam. 2 | Fait"
+  }
+ ],
+ "xs": [
+  {
+   "x": 1382,
+   "y": 66,
+   "n": "Actions"
+  },
+  {
+   "x": 1350,
+   "y": 66,
+   "n": "Essentielle : essai-l5-etape0-hier hier"
+  }
+ ],
+ "fin": "lote | Recherche | Ajoutées récemment | Faites cette semaine | Faites aussi | Projet | Priorité haute | Plus de filtres | Ouvertes (10) | essai-l5-etape0-hier hier | aujourd'hui | 19:00 | essai-l5-etape0-bureau | demain | 10:00 | essai-l5-etape0-horsligne | aujourd'hui | Rappel à 09:00 | essai-l5-etape0-lead rappeler | demain | Lié à : | Mehdi Idrissi — Casablanca | essai-l5-etape0-retard | aujourd'hui | échéance dépassée le 28/12 | essai-l5-etape0-recur | ven. 8 | Répétée | essai-l5-etape0-echeance | ven. 8 | échéance ven. 8 | essai-l5-etape0-titre | demain | essai-l5-etape0-semaine | lun. 4 | essai-l5-etape0-date | demain | 10:00 | Faites (1) | essai-l5-etape0-recur | aujourd'hui | Répétée",
+ "corbeille": "jours. | Rien de supprimé | Derniers gestes | 17:33 | Ajoutée pour aujourd'hui · essai-notif-tache | Annuler | 17:29 | Placée à 19:00 · essai-l5-etape0-hier hier | Annuler | 17:27 | Ajoutée pour demain · essai-l5-etape0-bureau | Annuler | 17:27 | Rappel posé aujourd'hui à 09:00 | Annuler | 17:26 | Ajoutée pour aujourd'hui · essai-l5-etape0-horsligne | Annuler | 17:14 | Ajoutée pour demain · essai-l5-etape0-lead rappeler | Annuler | 17:10 | Reportée à mer. 6 · essai-l5-etape0-retard | Déjà annulé | 17:08 | Reportée à demain · essai-l5-etape0-retard | Déjà annulé | 17:07 | Reportée à demain · essai-l5-etape0-retard | Déjà annulé | 17:06 | Reportée à demain · essai-l5-etape0-retard | Déjà annulé | 17:06 | Reportée à demain · essai-l5-etape0-retard | Déjà annulé | 17:03 | Faite · prochaine ven. 8 · essai-l5-etape0-recur | Annuler | 17:03 | Ajoutée pour aujourd'hui · essai-l5-etape0-hier hier | Annuler | 17:03 | Ajoutée pour aujourd'hui · essai-l5-etape0-retard | Annuler | 17:03 | Ajoutée pour aujourd'hui · essai-l5-etape0-recur | Annuler | 17:02 | Reportée à ven. 8 · essai-l5-etape0-echeance | Annuler | 16:59 | Reportée à demain · essai-l5-etape0-titre | Annuler | 16:59 | Faite · essai-l5-etape0-titre | Déjà annulé | 16:58 | Ajoutée pour lun. 4 · essai-l5-etape0-semaine | Annuler | 16:58 | Ajoutée pour aujourd'hui · essai-l5-etape0-echeance | Annuler | 16:58 | Ajoutée pour demain · essai-l5-etape0-date | Annuler | 16:58 | Ajoutée pour aujourd'hui · essai-l5-etape0-titre | Annuler"
+}

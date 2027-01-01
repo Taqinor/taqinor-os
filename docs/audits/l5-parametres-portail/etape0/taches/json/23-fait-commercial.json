@@ -1,0 +1,42 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-commercial-fait-01.png",
+   "label": "avant",
+   "url": "/activites"
+  },
+  {
+   "f": "tel-commercial-fait-02.png",
+   "label": "350ms",
+   "url": "/activites"
+  },
+  {
+   "f": "tel-commercial-fait-03.png",
+   "label": "apres",
+   "url": "/activites"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/records/activities/",
+  "200 POST /api/django/records/activities/796/done/"
+ ],
+ "avant": [
+  {
+   "t": "MAIN.layout-content",
+   "top": 547,
+   "h": 1285
+  }
+ ],
+ "apresPos": [
+  {
+   "t": "MAIN.layout-content",
+   "top": 207,
+   "h": 945
+  }
+ ],
+ "toasts": []
+}

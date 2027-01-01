@@ -1,0 +1,117 @@
+{
+ "meme-jour": {
+  "avant": [
+   989,
+   687
+  ],
+  "apres": [
+   989,
+   687
+  ]
+ },
+ "meme-jourDom": [
+  {
+   "tag": "B",
+   "cls": "",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "pointer"
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "ag-bt",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "manipulation",
+   "cur": "pointer"
+  },
+  {
+   "tag": "DIV",
+   "cls": "bloc court",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  },
+  {
+   "tag": "DIV",
+   "cls": "agenda-grille ag-colonne semaine-col",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  },
+  {
+   "tag": "DIV",
+   "cls": "semaine grille-agenda chiffres",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  }
+ ],
+ "autre-jour": {
+  "avant": [
+   989,
+   687
+  ],
+  "apres": [
+   989,
+   687
+  ]
+ },
+ "autre-jourDom": [
+  {
+   "tag": "B",
+   "cls": "",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "pointer"
+  },
+  {
+   "tag": "BUTTON",
+   "cls": "ag-bt",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "manipulation",
+   "cur": "pointer"
+  },
+  {
+   "tag": "DIV",
+   "cls": "bloc court",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  },
+  {
+   "tag": "DIV",
+   "cls": "agenda-grille ag-colonne semaine-col",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  },
+  {
+   "tag": "DIV",
+   "cls": "semaine grille-agenda chiffres",
+   "drag": false,
+   "role": null,
+   "rd": null,
+   "touch": "auto",
+   "cur": "auto"
+  }
+ ]
+}
+[] [] []

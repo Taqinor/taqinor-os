@@ -46,6 +46,16 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   À transmettre à la session Ventes (hors périmètre ici, lu dans le code, pas essayé) : sur la page de proposition,
   un changement de taille d'écran efface le tracé de la signature alors que la page croit qu'il existe
   (`apps/web/src/pages/proposition/[...token].astro::setupSignaturePad`).
+- **01/01/2027 soir — étape 0 à l'écran faite pour les SIX modules** (`etape0/<module>/constats.md` et `cout.md`,
+  brief `etape0-brief.md`) sur la pile locale `127.0.0.1:5261` (`C:/dev/taqinor-pile-chl5`, `connexion.mjs`, données de
+  démonstration ; l'ERP d'essai du serveur n'ouvre pas avec les comptes de ce poste). Six synthèses de recherche dans
+  `recherche/<module>-SYNTHESE.md`. Constats graves vérifiés dans le code : `etape0/verification-code.md` et
+  `etape0/verification-code-roles.md` (réel côté serveur : la liste des partages GED répond à tout rôle et rend le
+  jeton ; auto-désactivation acceptée ; sessions non révoquées à la désactivation ; lien de dépôt public sans fin, 0 en
+  production). À transmettre à la session Ventes (hors périmètre) : signature effaçable au redimensionnement ; écran
+  d'acceptation à quelques centimes du total du devis (68 538,29 contre 68 600 ; 80 399,94 contre 80 400).
+  **Prochaine action unique** : par module, maquettes et tri A-J des tâches ouvertes (`maquettes/<module>/`,
+  `tri/<module>.md`), puis UNE salve de décisions à Reda avec les maquettes.
 - **Une seule PR à la fois pour TOUTE la campagne** (Reda, 01/01/2027 : « you should only have one pr at the time for you
   and all the cloud sessions ») : le poste et les sessions cloud comptent ensemble. Les sessions cloud poussent des
   branches et n'ouvrent aucune PR ; le poste plie leurs branches dans l'unique PR.

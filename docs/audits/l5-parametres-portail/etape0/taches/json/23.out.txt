@@ -1,0 +1,25 @@
+{
+ "avant": [
+  {
+   "t": "MAIN.layout-content",
+   "top": 547,
+   "h": 1285
+  }
+ ],
+ "apresPos": [
+  {
+   "t": "MAIN.layout-content",
+   "top": 207,
+   "h": 945
+  }
+ ],
+ "toasts": []
+}
+[
+  '201 POST /api/django/records/activities/',
+  '200 POST /api/django/records/activities/796/done/'
+] [] []
+{
+ "txt": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | TECHNICIEN | Calendrier | Clients | Forecast | Carte | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Mes activités | FR | R | Ma file | Tout ce qui vous attend, à travers les modules, du plus urgent au moins urgent. | 8 | jj/mm/aaaa | Ajouter | File de travail | Victoires rapides d'abord | 8 | \tÀ TRAITER\tÉCHÉANCE\tMONTANT\t\t | \t | Intervention Pose — Tazi | \t2026-12-28\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-28\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-29\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Atlas Plast | \t2026-12-30\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Fassi | \t2026-12-30\t—\tEn retard\t | Ouvrir | \t | Intervention Raccordement — Fassi | \t2026-12-31\t—\tEn retard\t | Ouvrir | \t | Intervention Pose — Bennani | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | Chantier Atlas Plast — En cours | \t2026-12-30\t—\tEn retard\t | Ouvrir | Mes activités | Vos activités planifiées, regroupées par échéance. | Aucune activité planifiée | Tout est à jour — belle journée pour poser des panneaux. | Apps | Calendrier | Clients | Forecast | Plus"
+}
+[] [] []

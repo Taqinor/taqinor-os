@@ -1,0 +1,60 @@
+{
+ "depart": "http://127.0.0.1:5261/apps",
+ "u1": "http://127.0.0.1:5261/crm/leads?mesLeads=true",
+ "ms": 2939,
+ "u2": "http://127.0.0.1:5261/activites",
+ "rep": [
+  {
+   "t": "button",
+   "n": "Effacer la date",
+   "v": "",
+   "x": 378,
+   "w": 20
+  },
+  {
+   "t": "submit",
+   "n": "OK",
+   "v": "",
+   "x": 291,
+   "w": 41
+  },
+  {
+   "t": "submit",
+   "n": "Annuler",
+   "v": "",
+   "x": 338,
+   "w": 68
+  }
+ ]
+}
+[] [] []
+{
+ "depart": "http://127.0.0.1:5261/apps",
+ "u1": "http://127.0.0.1:5261/calendrier",
+ "ms": 2831,
+ "u2": "http://127.0.0.1:5261/activites",
+ "rep": [
+  {
+   "t": "button",
+   "n": "Effacer la date",
+   "v": "",
+   "x": 378,
+   "w": 20
+  },
+  {
+   "t": "submit",
+   "n": "OK",
+   "v": "",
+   "x": 291,
+   "w": 41
+  },
+  {
+   "t": "submit",
+   "n": "Annuler",
+   "v": "",
+   "x": 338,
+   "w": 68
+  }
+ ]
+}
+[] [] []

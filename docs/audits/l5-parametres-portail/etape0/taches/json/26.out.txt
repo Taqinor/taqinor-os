@@ -1,0 +1,35 @@
+{
+ "form": [
+  "BUTTON:Notifications : 3",
+  "BUTTON:Langue : FR",
+  "BUTTON:Clair",
+  "BUTTON:Système",
+  "BUTTON:Sombre",
+  "BUTTON:R rev_directeur — Menu utilisateur",
+  "BUTTON:Fermer",
+  "BUTTON:Questionnaire d'appel",
+  "BUTTON:Toiture & site",
+  "BUTTON:Visite technique",
+  "BUTTON:Compléments",
+  "BUTTON:Historique",
+  "BUTTON:Devis",
+  "BUTTON:Playbook",
+  "BUTTON:Activités",
+  "BUTTON:Pièces",
+  "BUTTON:Visite",
+  "BUTTON:📋 Appliquer un plan",
+  "BUTTON:Suivre",
+  "BUTTON:Fermer",
+  "LABEL:Type",
+  "SELECT:📞 Appel\n✉️ Email\n👥 Réunion\n📅 Relance\n:📞 Appel/✉️ Email/👥 Réunion/📅 Relance/✔️ À faire",
+  "LABEL:Échéance",
+  "BUTTON:01/01/2027",
+  "BUTTON:Effacer la date",
+  "LABEL:Assigné à",
+  "BUTTON:?\nNon assigné",
+  "LABEL:Résumé",
+  "INPUT:ex: Appeler pour la visite:",
+  "BUTTON:Créer"
+ ]
+}
+[] [] []

@@ -1,0 +1,14 @@
+{
+ "texte": "ivi. | Si le bon de commande se signe pendant la visite, chez le client : démarchage à domicile (loi 31-08, art. 45) — cocher « signé au domicile », formulaire de rétractation remis, aucun acompte encaissé avant 7 jours (art. 49 et 50). | Aucune visite technique planifiée pour ce lead. | Champs manuels (repli) | Visite prévue le | Visite effectuée | Notes de visite | Autre rendez-vous (RDV général) | Compléments | ✓ | ▸ | Conception | Données insuffisantes pour dimensionner le devis : renseignez la facture d'électricité d'hiver (ou la taille souhaitée en kWc) du lead. (à corriger : le champ « Facture hiver » de la fiche du lead) | Historique | Devis | Playbook | Activités (1) | Pièces | Visite | 📋 Appliquer un plan | 1 activité(s) ouverte(s) | Suivre＋ Planifier une activité | 📞 Appel | — essai-l5-etape0-assign | échéance 2027-01-01 · rev_commercial | ✓ Fait | Reporter | ⏰ Plus tard | ✕",
+ "n": 1,
+ "geo": {
+  "x": 1404,
+  "w": 24,
+  "y": 620,
+  "coupeur": "lw-zone lw-rail-context",
+  "droiteCoupeur": 1408,
+  "dessus": false
+ },
+ "fin": "ver » de la fiche du lead) | Historique | Devis | Playbook | Activités | Pièces | Visite | 📋 Appliquer un plan | 0 activité(s) ouverte(s) | Suivre＋ Planifier une activité | Aucune activité planifiée."
+}
+[ '204 DELETE /api/django/records/activities/797/' ] [] []

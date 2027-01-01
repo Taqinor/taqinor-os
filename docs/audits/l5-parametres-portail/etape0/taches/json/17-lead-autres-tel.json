@@ -1,0 +1,37 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-lead-autres-01.png",
+   "label": "route-detail",
+   "url": "/crm/leads/2398"
+  },
+  {
+   "f": "tel-directeur-lead-autres-02.png",
+   "label": "menu-fiche",
+   "url": "/crm/leads?lead=2398"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "detail": {
+  "url": "http://127.0.0.1:5261/crm/leads/2398",
+  "btn": [
+   {
+    "w": 40,
+    "libre": true
+   }
+  ]
+ },
+ "apresFermer": {
+  "url": "http://127.0.0.1:5261/crm/leads",
+  "btn": []
+ },
+ "menuPresent": 1,
+ "menu": "☎ Appeler\nDemander à l'assistant\nEnvoyer un questionnaire\nConvertir en client\nRelancer la cadence\nArrêter la cadence\nArchiver"
+}

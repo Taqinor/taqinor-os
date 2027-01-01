@@ -1,0 +1,51 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-geste-01.png",
+   "label": "aujourdhui-3",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-geste-02.png",
+   "label": "coche",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-geste-03.png",
+   "label": "annule",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-geste-04.png",
+   "label": "appui-long",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-geste-05.png",
+   "label": "balayage-gauche",
+   "url": "/taches/aujourdhui"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "200 POST /api/django/taches/vu/",
+  "200 POST /api/django/taches/taches/1/terminer/",
+  "200 POST /api/django/taches/gestes/5/annuler/"
+ ],
+ "nbCheckbox": 1,
+ "rond": {
+  "x": 5,
+  "y": 313.4375,
+  "width": 44,
+  "height": 44
+ },
+ "apresCoche": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 1 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | essai-l5-etape0-echeance | échéance ven. 8 | essai-l5-etape0-titre | Ailleurs dans l'ERP | Fait : essai-l5-etape0-titre  | Faite | Annuler | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "annulerMs": 1832,
+ "apresAnnuler": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 0 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | essai-l5-etape0-echeance | échéance ven. 8 | essai-l5-etape0-titre | Ailleurs dans l'ERP | Annulé | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "menuLong": "essai-l5-etape0-titre\nReporter à lun. 4\nChoisir un jour\nPlus tard\nChanger de projet…\nEssentielle\nEn attente de…\nPriorité\nSupprimer",
+ "balayage": "",
+ "apresBalayage": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 0 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | essai-l5-etape0-echeance | échéance ven. 8 | Choisir | un jour | Reporter | lun. 4 | essai-l5-etape0-titre | Ailleurs dans l'ERP | Annulé | Apps | Aujourd'hui | À trier | Projets | Agenda"
+}

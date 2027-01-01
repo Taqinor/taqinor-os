@@ -1,0 +1,65 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-commercial-chem-01.png",
+   "label": "crm",
+   "url": "/crm/leads?mesLeads=true"
+  },
+  {
+   "f": "tel-commercial-chem-02.png",
+   "label": "menu",
+   "url": "/crm/leads?mesLeads=true"
+  },
+  {
+   "f": "tel-commercial-chem-03.png",
+   "label": "activites",
+   "url": "/activites"
+  },
+  {
+   "f": "tel-commercial-chem-04.png",
+   "label": "reporter",
+   "url": "/activites"
+  },
+  {
+   "f": "tel-commercial-chem-05.png",
+   "label": "calendrier",
+   "url": "/calendrier"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "depart": "http://127.0.0.1:5261/apps",
+ "u1": "http://127.0.0.1:5261/crm/leads?mesLeads=true",
+ "ms": 2939,
+ "u2": "http://127.0.0.1:5261/activites",
+ "rep": [
+  {
+   "t": "button",
+   "n": "Effacer la date",
+   "v": "",
+   "x": 378,
+   "w": 20
+  },
+  {
+   "t": "submit",
+   "n": "OK",
+   "v": "",
+   "x": 291,
+   "w": 41
+  },
+  {
+   "t": "submit",
+   "n": "Annuler",
+   "v": "",
+   "x": 338,
+   "w": 68
+  }
+ ]
+}

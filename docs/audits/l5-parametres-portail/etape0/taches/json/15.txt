@@ -1,0 +1,57 @@
+{
+ "liste": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | DIRECTEUR | Leads | Cockpit | Calendrier | Clients | Leads site web | Forecast | Carte | Parrainage | Profils site | Concurrents (perdus) | Défis | Suivi des relances | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Leads | 3 | FR | R | Pipeline | 4 | Filtres | Nouveau | 4 | essai-notif-lead | ⏰ | 28 | 17:05 | ☎ | 0 j | R | ⏰ Relance commerciale | Visite/Walk-in | Bouazza Hamid | Ferme Bouazza | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Béni Mellal | El Amrani Sara | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Rabat | Idrissi Mehdi | Idrissi Toitures | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Casablanca | Contacté | 0 | Déposer un lead ici | Devis envoyé | 0 | Déposer un lead ici | Relance | 0 | Déposer un lead ici | Signé | 0 | Déposer un lead ici | Froid | 0 | Déposer un lead ici | Nouveau lead | Apps | Leads | Cockpit | Calendrier | Plus",
+ "url": "http://127.0.0.1:5261/crm/leads",
+ "fiche": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | DIRECTEUR | Leads | Cockpit | Calendrier | Clients | Leads site web | Forecast | Carte | Parrainage | Profils site | Concurrents (perdus) | Défis | Suivi des relances | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Leads | 3 | FR | R | Pipeline | 4 | Filtres | Nouveau | 4 | essai-notif-lead | ⏰ | 28 | 17:05 | ☎ | 0 j | R | ⏰ Relance commerciale | Visite/Walk-in | Bouazza Hamid | Ferme Bouazza | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Béni Mellal | El Amrani Sara | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Rabat | Idrissi Mehdi | Idrissi Toitures | ⏱ | 16 | ☎ | 4 j | ? | ⏱ À contacter — il y a 4 j, non contacté | Casablanca | Contacté | 0 | Déposer un lead ici | Devis envoyé | 0 | Déposer un lead ici | Relance | 0 | Déposer un lead ici | Signé | 0 | Déposer un lead ici | Froid | 0 | Déposer un lead ici | Nouveau lead | Apps | Leads | Cockpit | Calendrier | Plus | ◀ | 4 / 4 | ▶ | Lead — Idrissi Mehdi | ✕ | Segment probable : commercial (le lead porte une raison sociale (« Idrissi Toitures »)) — à confirmer | Passer en Commercial | IM | Idrissi Mehdi | Idrissi Toitures · Casablanca | Nouveau | depuis 4 j | ▾ | SCORE | 16 | ☎ +212600000621 | RESPONSABLE | ? | Non assigné | PROCHAINE ACTION | Sans prochaine action | Planifier | RELANCE LE | jj/mm/aaaa | 📍 Toit non épinglé | 🧾 Facture manquante | ⚡ Devis non prêt | DERNIER ÉCHANGE | 28/12/2026 | ⚡ Devis auto | Dessiner le toit | ⋯ | Contact | Suivi commercial | Profil énergétique | Questionnaire d'appel | Toiture & site | Visite technique | Compléments | À compléter | facture hiver | Contact | ✓ | ▸ | Suivi commercial | ▾ | Type d'installation | — | Résidentiel | Commercial | Industriel | Agricole | Responsable | ? | Non assigné | Relance le | Contact | Après devis | Réveil | Relancer la cadence | Arrêter la cadence | Aucune cadence sur ce lead pour l'instant. | Historique en un coup d'œil | 1 | 28 DÉCEMBRE 2026 | Note Conception recalculée : Ville — → Casablanca | 01:36 | Ce qui s’est passé | Étape Nouveau · aucune touche ouverte. | Rien ne s’est encore passé sur le plan de relance de ce lead. | Montant estimé (MAD) | Clôture prévue le | Priorité | — | Basse | Normale | Haute | Canal | — | Publicité Meta | WhatsApp/CTWA | Site web | Google Ads | Référence | Téléphone | Visite/Walk-in | Autre | Frein principal | — | Aucun frein | Prix |",
+ "btnTaches": [
+  {
+   "n": "Suivi des relances",
+   "w": 248,
+   "h": 36,
+   "y": 543
+  },
+  {
+   "n": "Mes activités",
+   "w": 248,
+   "h": 36,
+   "y": 686
+  },
+  {
+   "n": "Replier la colonne Relance",
+   "w": 18,
+   "h": 44,
+   "y": 142
+  },
+  {
+   "n": "Sans prochaine action\nPlanifier",
+   "w": 334,
+   "h": 44,
+   "y": 558
+  },
+  {
+   "n": "Relancer la cadence",
+   "w": 135,
+   "h": 44,
+   "y": 1318
+  },
+  {
+   "n": "Planifier la visite technique",
+   "w": 190,
+   "h": 44,
+   "y": 3971
+  },
+  {
+   "n": "Activités",
+   "w": 78,
+   "h": 44,
+   "y": 4704
+  },
+  {
+   "n": "Attacher une pièce jointe à la note",
+   "w": 40,
+   "h": 44,
+   "y": 5071
+  }
+ ],
+ "liens": []
+}
+[] [] []

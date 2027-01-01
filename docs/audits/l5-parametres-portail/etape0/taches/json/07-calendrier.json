@@ -1,0 +1,46 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-calendrier-01.png",
+   "label": "fermer",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-calendrier-02.png",
+   "label": "entree",
+   "url": "/taches/aujourdhui"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "200 POST /api/django/taches/vu/",
+  "200 POST /api/django/taches/taches/3/planifier/"
+ ],
+ "basfermer": [
+  "Agrandir la feuille",
+  "Fermer",
+  "Aujourd'hui\nven. 1",
+  "Demain\nsam. 2",
+  "Ce soir",
+  "Reporter à lun. 4",
+  "Calendrier…",
+  "Plus tard",
+  "Sans jour"
+ ],
+ "apresfermer": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 0 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | essai-l5-etape0-echeance | échéance ven. 8 | → ven. 8 | Ailleurs dans l'ERP | Prévue ven. 8 | Prévue ven. 8 | Annuler | Apps | Aujourd'hui | À trier | Projets | Agenda",
+ "basentree": [
+  "Agrandir la feuille",
+  "Fermer",
+  "Aujourd'hui\nven. 1",
+  "Demain\nsam. 2",
+  "Ce soir",
+  "Reporter à lun. 4",
+  "Calendrier…\nven. 8",
+  "Plus tard",
+  "Sans jour"
+ ],
+ "apresentree": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TÂCHES | DIRECTEUR | Aujourd'hui | À trier | Projets | Agenda | Toutes les apps | Déconnexion | 3 | Aujourd'hui | Copilote | Vendredi 1 janvier | Aujourd'hui | 0 faite | Balaie une ligne vers la gauche pour la reporter, vers la droite pour la cocher. | OK | Prévu | Ailleurs dans l'ERP | Quand ? | essai-l5-etape0-echeance | Aujourd'hui | ven. 1 | Demain | sam. 2 | Ce soir | Reporter à lun. 4 | Calendrier… | ven. 8 | Plus tard | Sans jour | Jour | Heure | Prévue ven. 8 | Prévue ven. 8 | Annuler | Apps | Aujourd'hui | À trier | Projets | Agenda"
+}

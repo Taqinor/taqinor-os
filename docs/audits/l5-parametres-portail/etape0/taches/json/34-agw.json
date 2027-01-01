@@ -1,0 +1,39 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "desk-directeur-agw-01.png",
+   "label": "avant",
+   "url": "/taches/agenda?vue=semaine"
+  },
+  {
+   "f": "desk-directeur-agw-02.png",
+   "label": "pendant",
+   "url": "/taches/agenda?vue=semaine"
+  },
+  {
+   "f": "desk-directeur-agw-03.png",
+   "label": "apres",
+   "url": "/taches/agenda?vue=semaine"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/"
+ ],
+ "n": 1,
+ "b": {
+  "x": 1143.53125,
+  "y": 110.6875,
+  "width": 65.15625,
+  "height": 26
+ },
+ "hb": {
+  "x": 296,
+  "y": 357.1875,
+  "width": 56,
+  "height": 64
+ },
+ "annuler": 0
+}

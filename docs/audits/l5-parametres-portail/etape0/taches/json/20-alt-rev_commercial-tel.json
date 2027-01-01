@@ -1,0 +1,38 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-commercial-alt-01.png",
+   "label": "apps",
+   "url": "/apps"
+  },
+  {
+   "f": "tel-commercial-alt-02.png",
+   "label": "activites",
+   "url": "/activites"
+  },
+  {
+   "f": "tel-commercial-alt-03.png",
+   "label": "calendrier",
+   "url": "/calendrier"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "apps": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | COMMERCIAL | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | Mes applications | 2 | FR | R | Mes applications | Touchez une application pour y entrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 4 | 4 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | INTELLIGENCE | TIERS | ANALYSE | TABLEAU DE BORD | DOCUMENTS",
+ "activites": {
+  "url": "http://127.0.0.1:5261/activites",
+  "t": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | COMMERCIAL | Leads | Cockpit | Calendrier | Clients | Forecast | Carte | Parrainage | Profils site | Concurrents (perdus) | Défis | Suivi des relances | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Mes activités | 2 | FR | R | Ma file | 2 aujourd'hui | 2 | jj/mm/aaaa | Ajouter | File de travail | Victoires rapides d'abord | 2 | \tÀ TRAITER\tÉCHÉANCE\tMONTANT\t\t | \t | Relance commerciale | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | Relance commerciale | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | Mes activités2 | Vos activités planifiées, regroupées par échéance. | Aujourd'hui | 2 | TYPE\tRÉSUMÉ\tÉCHÉANCE\tENREGISTREMENT\t\t | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead\t | \t | Reporter | Fait | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead-coupe\t | \t | Reporter | Fait | Apps | Leads | Cockpit | Calendrier | Plus"
+ },
+ "cal": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | COMMERCIAL | Leads | Cockpit | Calendrier | Clients | Forecast | Carte | Parrainage | Profils site | Concurrents (perdus) | Défis | Suivi des relances | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Calendrier | 2 | FR | R | Calendrier | S'abonner au calendrier | Tous les responsables | Poses | Mises en service | Interventions | Maintenance | Activités | Visites | Janvier 2027 | Aujourd'hui | LUN | MAR | MER | JEU | VEN | SAM | DIM | 28 | 29 | 30 | 31 | 1 | Relance commerciale | Relance commerciale | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | Proposer le contrat d'entretien | Proposer le contrat d'entretien | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | Apps | Leads | Cockpit | Calendrier | Plus",
+ "liens": [
+  "/calendrier Calendrier",
+  "/activites Mes activités",
+  "/calendrier Calendrier"
+ ]
+}

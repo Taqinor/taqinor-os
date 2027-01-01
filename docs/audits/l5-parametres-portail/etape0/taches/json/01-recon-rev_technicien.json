@@ -1,0 +1,166 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-technicien-recon-01.png",
+   "label": "arrivee",
+   "url": "/apps"
+  },
+  {
+   "f": "tel-technicien-recon-02.png",
+   "label": "/taches",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-03.png",
+   "label": "/taches/aujourdhui",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-04.png",
+   "label": "/taches/a-trier",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-05.png",
+   "label": "/taches/projets",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-06.png",
+   "label": "/taches/projets/1",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-07.png",
+   "label": "/taches/projets/archive",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-08.png",
+   "label": "/taches/projets/modeles",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-09.png",
+   "label": "/taches/agenda",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-10.png",
+   "label": "/taches/revue",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-11.png",
+   "label": "/taches/rythme",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-12.png",
+   "label": "/taches/recherche",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-13.png",
+   "label": "/taches/supprimees",
+   "url": "/403"
+  },
+  {
+   "f": "tel-technicien-recon-14.png",
+   "label": "/taches/reglages",
+   "url": "/403"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/",
+  "201 POST /api/django/adminops/tracker-usage/"
+ ],
+ "out": {
+  "landing": "http://127.0.0.1:5261/apps",
+  "landingText": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | Mes applications | FR | R | Mes applications | Touchez une application pour y entrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 3 | 3 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | INTELLIGENCE | TIERS | ANALYSE | TABLEAU DE BORD | DOCUMENTS",
+  "routes": {
+   "/taches": {
+    "ms": 2205,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/aujourdhui": {
+    "ms": 2155,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/a-trier": {
+    "ms": 2288,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/projets": {
+    "ms": 2132,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/projets/1": {
+    "ms": 2146,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/projets/archive": {
+    "ms": 2235,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/projets/modeles": {
+    "ms": 2202,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/agenda": {
+    "ms": 2182,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/revue": {
+    "ms": 2160,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/rythme": {
+    "ms": 2198,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/recherche": {
+    "ms": 2242,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/supprimees": {
+    "ms": 2147,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   },
+   "/taches/reglages": {
+    "ms": 2735,
+    "url": "/403",
+    "text": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | TECHNICIEN | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | ERP | FR | R | Accès refusé (403) | Votre rôle ne permet pas d'accéder à cette page. Contactez un administrateur si vous pensez que c'est une erreur. | Retour à l'accueil"
+   }
+  },
+  "net": [],
+  "console": []
+ }
+}

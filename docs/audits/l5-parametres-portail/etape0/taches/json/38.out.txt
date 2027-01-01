@@ -1,0 +1,27 @@
+{
+ "n": 1,
+ "b": {
+  "x": 927.5625,
+  "y": 349.71875,
+  "width": 149.140625,
+  "height": 21.265625
+ },
+ "c": {
+  "x": 408.140625,
+  "y": 381.984375,
+  "width": 22,
+  "height": 22
+ },
+ "apres": {
+  "x": 927.5625,
+  "y": 349.71875,
+  "width": 149.140625,
+  "height": 21.265625
+ },
+ "clic": "le | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | essai-l5-etape0-assign | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | Mes activités3 | Vos activités planifiées, regroupées par échéance. | Aujourd'hui | 3 | TYPE\tRÉSUMÉ\tÉCHÉANCE\tENREGISTREMENT\t\t | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead\t | \t | Reporter | Fait | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead-coupe\t | \t | Reporter | Fait | 📞 Appel\tessai-l5-etape0-assign\t2027-01-01\t | Idrissi Mehdi\t | \t | Reporter | Fait",
+ "url": "http://127.0.0.1:5261/activites",
+ "vues": []
+}
+[] [] []
+{}
+[] [] []

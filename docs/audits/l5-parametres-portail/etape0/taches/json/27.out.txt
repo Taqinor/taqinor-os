@@ -1,0 +1,34 @@
+{
+ "liste": [
+  "?\nNon assigné",
+  "D\ndemo_admin",
+  "D\ndemo_portail",
+  "D\ndemo_resp",
+  "D\ndemo_tech",
+  "D\ndemo_tech2",
+  "E\nessai-l5-etape0@example.invalid",
+  "R\nrev_admin",
+  "R\nrev_adminventes",
+  "R\nrev_commercial",
+  "R\nrev_directeur",
+  "R\nrev_hamza2",
+  "R\nrev_hamza3",
+  "R\nrev_karim1",
+  "R\nrev_karim2",
+  "R\nrev_karim3",
+  "R\nrev_responsable",
+  "R\nrev_solo",
+  "R\nrev_technicien",
+  "R\nrev_technicien2",
+  "R\nrev_youssef2"
+ ],
+ "ms": 5093,
+ "apres": "activité(s) ouverte(s) | Suivre＋ Planifier une activité | 📞 Appel | — essai-l5-etape0-assign | échéance 2027-01-01 · rev_commercial | ✓ Fait | Reporter | ⏰ Plus tard | ✕"
+}
+[ '201 POST /api/django/records/activities/' ] [] []
+{
+ "cloche": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | COMMERCIAL | Choisissez une application pour commencer. | Toutes les apps | Déconnexion | Mes applications | Notifications | Tout marquer lu | Activités | Échéances | Financier | Annonces | Activité récente | · 1 info | Nouveau lead assigné | Assigné à vous · Régler | Nouveau lead assigné | Assigné à vous · Régler | Nouvelle connexion depuis un appareil inconnu | Rien à signaler ici | FR | R | Mes applications | Touchez une application pour y entrer. | TOUTES LES APPLICATIONS | STOCK | APRÈS-VENTE | 5 | 5 — Leads actifs | CRM | VISITES | VENTES | CHANTIERS | CALEPINAGE | INTELLIGENCE | TIERS | ANALYSE | TABLEAU DE BORD | DOCUMENTS",
+ "n": 2,
+ "txt": "Aller au contenu | TAQINOR Démo | ERP SOLAIRE | CRM | COMMERCIAL | Leads | Cockpit | Calendrier | Clients | Forecast | Carte | Parrainage | Profils site | Concurrents (perdus) | Défis | Suivi des relances | Visiteurs & alertes | Attribution des leads | Cockpit d’équipe | Mes activités | Toutes les apps | Déconnexion | CRM | Mes activités | FR | R | Ma file | 3 aujourd'hui | 3 | jj/mm/aaaa | Ajouter | File de travail | Victoires rapides d'abord | 3 | \tÀ TRAITER\tÉCHÉANCE\tMONTANT\t\t | \t | Relance commerciale | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | Relance commerciale | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | \t | essai-l5-etape0-assign | \t2027-01-01\t—\tAujourd'hui\t | Ouvrir | Mes activités3 | Vos activités planifiées, regroupées par échéance. | Aujourd'hui | 3 | TYPE\tRÉSUMÉ\tÉCHÉANCE\tENREGISTREMENT\t\t | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead\t | \t | Reporter | Fait | 📅 Relance\tRelance commerciale\t2027-01-01\t | essai-notif-lead-coupe\t | \t | Reporter | Fait | 📞 Appel\tessai-l5-etape0-assign\t2027-01-01\t | Idrissi Mehdi\t | \t | Reporter | Fait | Apps | Leads | Cockpit | Calendrier | Plus"
+}
+[] [] []

@@ -1,0 +1,35 @@
+{
+ "console": [],
+ "net": [],
+ "steps": [
+  {
+   "f": "tel-directeur-report-01.png",
+   "label": "menu",
+   "url": "/taches/aujourdhui"
+  },
+  {
+   "f": "tel-directeur-report-02.png",
+   "label": "choisir-un-jour",
+   "url": "/taches/aujourdhui"
+  }
+ ],
+ "api": [
+  "201 POST /api/django/adminops/tracker-usage/",
+  "200 POST /api/django/crm/appareils-equipe/ce-navigateur/",
+  "200 POST /api/django/taches/vu/"
+ ],
+ "menu": "essai-l5-etape0-echeance\nReporter à lun. 4\nChoisir un jour\nPlus tard\nChanger de projet…\nEssentielle\nEn attente de…\nPriorité\nSupprimer",
+ "choisir": "Quand ?\n\nessai-l5-etape0-echeance\n\nAujourd'hui\nven. 1\nDemain\nsam. 2\nCe soir\nReporter à lun. 4\nCalendrier…\nPlus tard\nSans jour\nHeure",
+ "choisirBtns": [
+  "Agrandir la feuille",
+  "Fermer",
+  "Aujourd'hui\nven. 1",
+  "Demain\nsam. 2",
+  "Ce soir",
+  "Reporter à lun. 4",
+  "Calendrier…",
+  "Plus tard",
+  "Sans jour",
+  "Heure"
+ ]
+}
