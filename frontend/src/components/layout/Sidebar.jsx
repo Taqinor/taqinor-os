@@ -1,8 +1,8 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useDispatch, useSelector } from 'react-redux'
 import {
-  LogOut, ChevronLeft, ChevronRight, Key, Briefcase, User as UserIcon, LayoutGrid,
+  LogOut, ChevronLeft, ChevronRight, Key, Briefcase, User as UserIcon, LayoutGrid, MoreHorizontal, ChevronDown,
 } from 'lucide-react'
 import { logoutUser } from '../../features/auth/store/authSlice'
 // UX1 — Sections de navigation des modules « coquille », enregistrées par
@@ -18,6 +18,8 @@ import { useApprobationsCount } from '../../hooks/useApprobationsCount'
 import { useCanLireParcMonitoring } from '../../hooks/useHasPermission'
 // VX247(c) — même hook PARTAGÉ que la bannière Dashboard (VX36) et l'onglet
 // Paramètres « Prise en main » : une seule dérivation de la progression.
+import useAFaire from '../../features/ventes/aFaire/useAFaire'
+import { ROUTE_A_FAIRE } from '../../features/ventes/aFaire/textesAFaire'
 import { useOnboardingSteps } from '../../features/onboarding/onboardingHelpers'
 // VX58 — préchargement au survol/focus des destinations chaudes (même source
 // d'imports dynamiques que le routeur ; no-op sous Data Saver/2G).
@@ -136,6 +138,9 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
   // `fallback` en 3e argument : cf. `resolveValue`/`I18nProvider`).
   const tr = (key, fallback) => (key ? t(key, undefined, fallback) : fallback)
 
+  // Ventes L5 — pastille de « À faire » : lue dans l'app Ventes seulement, par qui voit l'écran.
+  const { donnees: aFaire } = useAFaire({ actif: !!activeApp?.items.some((i) => i.to === ROUTE_A_FAIRE) })
+
   const handleLogout = async () => {
     await dispatch(logoutUser())
     navigate('/login')
@@ -144,6 +149,7 @@ export default function Sidebar({ collapsed, onToggle, onNavigate }) {
   const badges = {
     showApprobationsBadge, approbationsTotal,
     onboardingAllDone, onboardingDone, onboardingTotal,
+    aFaire: aFaire?.total ?? 0,
   }
 
   // ── La coquille EST celle de l'app active ────────────
@@ -285,48 +291,80 @@ function SidebarLogout({ collapsed, onLogout }) {
 // Rendu d'une liste d'items de nav (items de l'app active) : prefetch VX58,
 // aria-current I135, badges VX86/VX247.
 function SidebarNavItems({ items, collapsed, onNavigate, tr, badges }) {
-  return items.map((item) => {
-    const label = tr(item.k, item.label)
-    return (
-      <NavLink
-        key={item.to}
-        to={item.to}
-        end
-        // VX175(d) — `title` était réservé à l'état REPLIÉ ; en état DÉPLIÉ, un
-        // libellé tronqué par `text-overflow: ellipsis` (index.css) à
-        // texte-zoom élevé n'avait aucun repère (tooltip natif).
-        title={label}
-        onClick={onNavigate}
-        // VX58 — précharge le chunk de la destination dès le survol
-        // souris/clavier, avant le clic réel.
-        onMouseEnter={() => prefetchRoute(item.to)}
-        onFocus={() => prefetchRoute(item.to)}
-        // I135 — l'item actif porte aria-current="page" : NavLink le pose
-        // automatiquement sur le lien actif, en plus de la classe `active`.
-        className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
+  const { pathname } = useLocation()
+  const courants = items.filter((i) => !i.plus)
+  const ranges = items.filter((i) => i.plus)
+  const [deplie, setDeplie] = useState(null)
+  const liens = (liste) => liste.map((item) => (
+    <SidebarNavItem key={item.to} {...{ item, collapsed, onNavigate, tr, badges }} />
+  ))
+  // Ventes L5 — les écrans peu servis (`plus: true`) se rangent sous « Plus », replié d'office,
+  // ouvert quand l'un d'eux est à l'écran. Sans écran courant au-dessus, rien n'est replié.
+  if (!ranges.length || !courants.length) return liens(items)
+  const ouvert = deplie ?? ranges.some((i) => i.to === pathname)
+  const label = tr('nav.plus', 'Plus')
+  return (
+    <>
+      {liens(courants)}
+      <button
+        type="button" className="sidebar-nav-item sidebar-nav-plus" title={label} aria-label={label}
+        aria-expanded={ouvert} onClick={() => setDeplie(!ouvert)}
       >
-        <span className="sidebar-nav-icon">{item.icon}</span>
+        <span className="sidebar-nav-icon"><MoreHorizontal size={17} strokeWidth={1.75} aria-hidden="true" /></span>
         {!collapsed && <span className="sidebar-nav-label">{label}</span>}
-        {/* VX86 — pastille de compte sur « Approbations » (nav + tiroir replié). */}
-        {item.to === '/approbations' && badges.showApprobationsBadge && (
-          <span
-            className="sidebar-nav-badge"
-            aria-label={`${badges.approbationsTotal} approbation${badges.approbationsTotal > 1 ? 's' : ''} en attente`}
-          >
-            {badges.approbationsTotal > 99 ? '99+' : badges.approbationsTotal}
-          </span>
-        )}
-        {/* VX247(c) — badge de progression « x/y » sur Paramètres tant que la
-            prise en main n'est pas terminée à 100 %. */}
-        {item.to === '/parametres' && !badges.onboardingAllDone && (
-          <span
-            className="sidebar-nav-badge"
-            aria-label={`Prise en main : ${badges.onboardingDone} sur ${badges.onboardingTotal} étapes complétées`}
-          >
-            {badges.onboardingDone}/{badges.onboardingTotal}
-          </span>
-        )}
-      </NavLink>
-    )
-  })
+        {!collapsed && <ChevronDown size={16} className={ouvert ? 'rotate-180' : undefined} aria-hidden="true" />}
+      </button>
+      {ouvert && liens(ranges)}
+    </>
+  )
+}
+
+function SidebarNavItem({ item, collapsed, onNavigate, tr, badges }) {
+  const label = tr(item.k, item.label)
+  return (
+    <NavLink
+      to={item.to}
+      end
+      // VX175(d) — `title` était réservé à l'état REPLIÉ ; en état DÉPLIÉ, un
+      // libellé tronqué par `text-overflow: ellipsis` (index.css) à
+      // texte-zoom élevé n'avait aucun repère (tooltip natif).
+      title={label}
+      onClick={onNavigate}
+      // VX58 — précharge le chunk de la destination dès le survol
+      // souris/clavier, avant le clic réel.
+      onMouseEnter={() => prefetchRoute(item.to)}
+      onFocus={() => prefetchRoute(item.to)}
+      // I135 — l'item actif porte aria-current="page" : NavLink le pose
+      // automatiquement sur le lien actif, en plus de la classe `active`.
+      className={({ isActive }) => `sidebar-nav-item${isActive ? ' active' : ''}`}
+    >
+      <span className="sidebar-nav-icon">{item.icon}</span>
+      {!collapsed && <span className="sidebar-nav-label">{label}</span>}
+      {/* VX86 — pastille de compte sur « Approbations » (nav + tiroir replié). */}
+      {item.to === '/approbations' && badges.showApprobationsBadge && (
+        <span
+          className="sidebar-nav-badge"
+          aria-label={`${badges.approbationsTotal} approbation${badges.approbationsTotal > 1 ? 's' : ''} en attente`}
+        >
+          {badges.approbationsTotal > 99 ? '99+' : badges.approbationsTotal}
+        </span>
+      )}
+      {/* Ventes L5 — le nombre de choses à faire ; rien pendant l'attente, ni après une panne. */}
+      {item.to === ROUTE_A_FAIRE && badges.aFaire > 0 && (
+        <span className="sidebar-nav-badge sidebar-nav-badge--calme" aria-label={`${badges.aFaire} choses à faire`}>
+          {badges.aFaire}
+        </span>
+      )}
+      {/* VX247(c) — badge de progression « x/y » sur Paramètres tant que la
+          prise en main n'est pas terminée à 100 %. */}
+      {item.to === '/parametres' && !badges.onboardingAllDone && (
+        <span
+          className="sidebar-nav-badge"
+          aria-label={`Prise en main : ${badges.onboardingDone} sur ${badges.onboardingTotal} étapes complétées`}
+        >
+          {badges.onboardingDone}/{badges.onboardingTotal}
+        </span>
+      )}
+    </NavLink>
+  )
 }

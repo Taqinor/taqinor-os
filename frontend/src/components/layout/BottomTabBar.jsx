@@ -34,6 +34,10 @@ import useEstTelephone from '../../hooks/useEstTelephone'
 import { moduleConfigs } from '../../router/moduleRoutes'
 import { JOURNEE, coquePorteLaBarre } from '../../features/installations/coque/barreTelephone'
 
+// Ventes L5 — « À faire (9) » dans l'app Ventes.
+import useAFaire from '../../features/ventes/aFaire/useAFaire'
+import { ROUTE_A_FAIRE } from '../../features/ventes/aFaire/textesAFaire'
+
 const ROUTE_A_TRIER = '/taches/a-trier'
 
 // T4-J8 — au téléphone, ces écrans portent la barre de « Ma journée » (`BarreJournee`) pour qui
@@ -70,6 +74,8 @@ export default function BottomTabBar() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   // TCH124 — seul l'app Tâches interroge le serveur ; ailleurs, aucune requête.
   const { aTrier } = useBadgeTaches({ actif: activeApp?.key === 'taches' })
+
+  const { donnees: aFaire } = useAFaire({ actif: !!activeApp?.items?.some((i) => i.to === ROUTE_A_FAIRE) })
 
   // Hors de toute app : aucune barre (le Menu d'accueil est l'accueil mobile).
   if (!activeApp) return null
@@ -110,7 +116,9 @@ export default function BottomTabBar() {
             className={({ isActive }) => `bottom-tab${isActive ? ' active' : ''}${item.to === ROUTE_A_TRIER ? ' relative' : ''}`}
           >
             <span className="bottom-tab-icon relative" aria-hidden="true">{item.icon}</span>
-            <span className="bottom-tab-label">{item.label}</span>
+            <span className="bottom-tab-label">
+              {item.to === ROUTE_A_FAIRE && aFaire?.total ? `${item.label} (${aFaire.total})` : item.label}
+            </span>
             {activeApp.key === 'taches' && item.to === ROUTE_A_TRIER && aTrier > 0 && (
               <>
                 <span
@@ -136,7 +144,7 @@ export default function BottomTabBar() {
         )}
       </nav>
       {drawerOpen && (
-        <AppSectionsDrawer app={activeApp} onClose={() => setDrawerOpen(false)} />
+        <AppSectionsDrawer app={activeApp} directs={directs} onClose={() => setDrawerOpen(false)} />
       )}
     </>
   )
@@ -147,7 +155,17 @@ export default function BottomTabBar() {
    déguisé — le Menu d'accueil le fait mieux, et l'onglet « Apps » y mène).
    Un seul niveau : l'app est déjà le niveau, la contrainte ODY « ≤ 2 niveaux
    de menu » est donc tenue par construction. */
-function AppSectionsDrawer({ app, onClose }) {
+function AppSectionsDrawer({ app, directs, onClose }) {
+  // Ventes L5 — une app qui range des écrans (`plus: true`) ne répète pas ici ses onglets :
+  // d'abord le reste des écrans courants, puis les « Peu servis ». Les autres apps : la liste entière.
+  const ranges = app.items.filter((i) => i.plus && !directs.includes(i))
+  const courants = ranges.length ? app.items.filter((i) => !i.plus && !directs.includes(i)) : app.items
+  const lien = (item) => (
+    <NavLink key={item.to} to={item.to} end className="app-grid-item" onClick={onClose}>
+      <span className="app-grid-item-icon">{item.icon}</span>
+      <span className="app-grid-item-label">{item.label}</span>
+    </NavLink>
+  )
   return (
     <div
       className="app-grid-drawer"
@@ -169,13 +187,12 @@ function AppSectionsDrawer({ app, onClose }) {
         {/* Pas de `role="list"` ici : axe exige alors des enfants `listitem`
             (règle `aria-required-children`, impact critique) — une liste de
             liens n'a besoin d'aucun rôle ARIA pour être correcte. */}
-        <div className="app-grid-items">
-          {app.items.map((item) => (
-            <NavLink key={item.to} to={item.to} end className="app-grid-item" onClick={onClose}>
-              <span className="app-grid-item-icon">{item.icon}</span>
-              <span className="app-grid-item-label">{item.label}</span>
-            </NavLink>
-          ))}
+        <div className={`app-grid-items${ranges.length ? ' app-grid-items--ranges' : ''}`}>
+          {courants.map(lien)}
+          {ranges.length > 0 && (
+            <p className={`app-grid-groupe${courants.length ? ' app-grid-groupe--filet' : ''}`}>Peu servis</p>
+          )}
+          {ranges.map(lien)}
         </div>
       </div>
     </div>

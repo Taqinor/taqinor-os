@@ -1,11 +1,12 @@
 // WIR23 — trois écrans construits mais orphelins de menu : /ia/actions,
-// /ventes/listes-prix et /ventes/devis/action-requise. On vérifie ici
-// uniquement la PRÉSENCE des liens.
+// /ventes/listes-prix et « Action requise » des devis, que « À faire » remplace
+// (Ventes L5). On vérifie ici uniquement la PRÉSENCE des liens.
 // ODY4 — ces liens ne vivent plus dans une pile globale identique partout : ils
 // sont dans la coquille de LEUR app (Intelligence pour /ia/actions, Ventes pour
 // les deux autres). Chaque cas est donc rendu depuis une route de son app.
 import { describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
 import { configureStore } from '@reduxjs/toolkit'
@@ -49,13 +50,10 @@ describe('Sidebar — WIR23 : trois écrans orphelins désormais cliquables', ()
     expect(linkHrefs()).toContain('/ia/actions')
   })
 
-  it('« Action requise » (devis) pointe vers /ventes/devis/action-requise depuis la coquille Ventes', () => {
+  it('« À faire » ouvre la coquille Ventes ; « Listes de prix » est sous « Plus »', async () => {
     renderSidebar({ path: '/ventes/devis' })
-    expect(linkHrefs()).toContain('/ventes/devis/action-requise')
-  })
-
-  it('« Listes de prix » pointe vers /ventes/listes-prix depuis la coquille Ventes', () => {
-    renderSidebar({ path: '/ventes/devis' })
+    expect(linkHrefs()).toContain('/ventes/a-faire')
+    await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
     expect(linkHrefs()).toContain('/ventes/listes-prix')
   })
 
@@ -64,16 +62,10 @@ describe('Sidebar — WIR23 : trois écrans orphelins désormais cliquables', ()
     expect(navHrefs(container)).toContain('/ia/actions')
   })
 
-  // CAD115 (SIG9, 21/09/2026) — « Action requise » n'est plus réservée à
-  // responsable/admin : elle s'ouvre désormais au rôle qui relance
-  // réellement, au MÊME palier que `/crm/relances` (roles: ['normal',
-  // 'responsable','admin'], frontend/src/features/ventes/module.config.jsx),
-  // garde serveur alignée sur `IsAnyRole` (apps/ventes/views/devis.py) —
-  // verrouillé côté backend par tests_cad115_action_requise_role.py.
-  it('un rôle normal voit Listes de prix (lecture ouverte) et Action requise (CAD115 — rôle qui relance)', () => {
+  // CAD115 (SIG9) — la page du matin reste ouverte au rôle qui relance.
+  it('un rôle normal voit « À faire » et Listes de prix', async () => {
     const { container } = renderSidebar({ path: '/ventes/devis', role: 'normal' })
-    const hrefs = navHrefs(container)
-    expect(hrefs).toContain('/ventes/listes-prix')
-    expect(hrefs).toContain('/ventes/devis/action-requise')
+    await userEvent.click(screen.getByRole('button', { name: 'Plus' }))
+    expect(navHrefs(container)).toEqual(expect.arrayContaining(['/ventes/a-faire', '/ventes/listes-prix']))
   })
 })

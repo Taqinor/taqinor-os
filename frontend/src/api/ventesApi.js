@@ -431,11 +431,8 @@ const ventesApi = {
   // (réponse 202 initiale de journalVentes / export-comptable) : poller
   // jusqu'à {status:'ready', download_url, filename} ou {status:'error'}.
   exportStatus: (jobId) => api.get(`/ventes/export/status/${jobId}/`),
-  // QX29 — « Relances du jour » : devis nécessitant une action (envoyés sans
-  // réponse par palier de cadence, acceptés non facturés — réutilise le
-  // sélecteur ZFAC12, refusés sans motif, expirant bientôt). Miroir de
-  // savApi.getSavFileAction() (ZSAV6) — buckets { count, ids }.
-  getDevisActionBoard: () => api.get('/ventes/devis/action-requise/'),
+  // Ventes L5 — la page « À faire », ses trois groupes en un appel (contrat : ventes_a_faire.json).
+  getAFaire: () => api.get('/ventes/a-faire/', { suppressErrorToast: true }),
 
   // Lignes de devis
   createLigneDevis: (data) => api.post('/ventes/devis-lignes/', data),

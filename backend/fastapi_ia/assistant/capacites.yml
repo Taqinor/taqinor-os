@@ -106,7 +106,7 @@ fait:
   - "Écrans CRM (leads, cockpit, relances, calendrier, carte) — routes : `/crm/cockpit`, `/crm`, `/crm/leads`, `/crm/leads/:id`, `/crm/relances`, `/activites`, `/calendrier`, `/carte`, `/crm/forecast`, `/crm/defis`, `/crm/parrainage`"
   - "Écrans Visites techniques terrain — routes : `/visites`, `/visites/toutes`, `/visites/planifier`, `/visites/revue`, `/visites/:id`"
   - "Écrans Calepinage (conception de toiture) — routes : `/calepinage`, `/calepinage/nouveau`, `/calepinage/bibliotheque`, `/calepinage/:id`"
-  - "Écrans Ventes (devis, bons de commande, factures, avoirs, paiements) — routes : `/ventes/cockpit`, `/ventes/devis`, `/ventes/devis/nouveau`, `/ventes/devis/action-requise`, `/ventes/bons-commande`, `/ventes/factures`, `/ventes/avoirs`, `/ventes/relances`, `/ventes/paiements`, `/ventes/listes-prix`"
+  - "Écrans Ventes (devis, bons de commande, factures, avoirs, paiements) — routes : `/ventes/a-faire`, `/ventes/devis`, `/ventes/devis/nouveau`, `/ventes/bons-commande`, `/ventes/factures`, `/ventes/avoirs`, `/ventes/relances`, `/ventes/paiements`, `/ventes/listes-prix`"
   - "Écrans Stock (catalogue, mouvements, achats fournisseurs) — routes : `/stock`, `/stock/mouvements`, `/stock/fournisseurs`, `/stock/bons-commande-fournisseur`, `/stock/receptions-fournisseur`, `/stock/factures-fournisseur`, `/stock/inventaires-annuels`"
   - "Écrans Chantiers et interventions — routes : `/chantiers`, `/chantiers/approvisionnement`, `/interventions`, `/planification`, `/ma-journee`, `/parc`, `/atelier`, `/production`"
   - "Écrans SAV (tickets, équipements, contrats) — routes : `/sav/cockpit`, `/sav`, `/equipements`, `/sav/contrats`, `/sav/alarmes`, `/sav/kb`, `/sav/problemes`"

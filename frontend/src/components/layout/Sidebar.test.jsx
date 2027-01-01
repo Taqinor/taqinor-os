@@ -118,7 +118,7 @@ describe('Sidebar — ODY4 : identité de l’app active + sortie ⊞', () => {
 
   it('l’en-tête d’app pointe vers le cockpit (1er écran autorisé) de l’app', () => {
     const { container } = renderSidebar({ path: '/ventes/factures' })
-    expect(container.querySelector('.sidebar-app').getAttribute('href')).toBe('/ventes/cockpit')
+    expect(container.querySelector('.sidebar-app').getAttribute('href')).toBe('/ventes/a-faire')
   })
 
   it('un pied « Toutes les apps » ramène au Menu d’accueil', () => {

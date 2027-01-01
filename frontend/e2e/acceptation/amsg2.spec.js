@@ -401,8 +401,8 @@ etape('PF8.4-AMSG64', ['AMSG64'], async () => {
     { cwd: RACINE, encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
   const vert = garde()
   expect([vert.status, (vert.stdout || '').trim()], `garde sur l'arbre : ${vert.stdout}${vert.stderr}`).toEqual([0, 'check_garde_contact : OK'])
-  // Un appel ajouté à la main dans DevisActionBoardPage.jsx (fonction neuve, texte non vide) ⇒ rouge ; sans texte ⇒ ignoré.
-  const fichier = join(RACINE, 'frontend', 'src', 'pages', 'ventes', 'DevisActionBoardPage.jsx')
+  // Un appel ajouté à la main dans AFairePage.jsx (fonction neuve, texte non vide) ⇒ rouge ; sans texte ⇒ ignoré.
+  const fichier = join(RACINE, 'frontend', 'src', 'pages', 'ventes', 'AFairePage.jsx')
   const origine = readFileSync(fichier, 'utf8')
   let rouge
   try {
@@ -413,7 +413,7 @@ etape('PF8.4-AMSG64', ['AMSG64'], async () => {
     writeFileSync(fichier, origine, 'utf8')
   }
   expect(rouge.status, `garde avec l'appel ajouté : ${rouge.stdout}`).toBe(1)
-  expect(rouge.stdout).toMatch(/DevisActionBoardPage\.jsx:\d+: essaiAmsg64AvecTexte\(\) - wa\.me-front sans garde/)
+  expect(rouge.stdout).toMatch(/AFairePage\.jsx:\d+: essaiAmsg64AvecTexte\(\) - wa\.me-front sans garde/)
   expect(rouge.stdout, 'appel sans texte non signalé').not.toContain('essaiAmsg64SansTexte')
   // Plafond gelé : une 8ᵉ raison « A CORRIGER » sans identifiant de tâche (plafond 7) fait échouer la garde.
   const plafond = spawnSync(process.env.E2E_PYTHON || 'python', ['-c', [
