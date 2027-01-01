@@ -113,6 +113,16 @@ d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique`
 
 ## Demandes aux autres sessions
 
+6. **Session moteur — BLOQUE LA CI de la PR de la fiche** : `python scripts/check_duplicats_litteraux.py` est rouge sur ses
+   fichiers depuis la refusion : `draftCore.js:56-65` = `reglesSections.js:68-77` (10 lignes), `draftCore.js:105-110` =
+   `reglesSections.js:100-105` (6 lignes), et 7 lignes recopiées entre `useLeadDraft.conflitVersion.test.jsx:77-83`,
+   `useLeadDraft.enregistrement.test.jsx:35-41`, `useLeadDraft.erreur400.test.jsx:277-283`. Mes composants importent
+   désormais les règles depuis `reglesSections.js` (demande E-4 faite) : le re-service de `draftCore.js` peut partir.
+   Restes de ses demandes : E-1, E-2, E-4, E-5 faites (assemblage 2A) ; E-6 sans objet (déjà fait) ; E-7 : le segment
+   envoie la version ; `useEnvoiDevis.js:101` NON fait (l'envoi du devis avance l'étape : la version tenue par l'écran
+   serait périmée, il faudrait relire puis écrire, ou une action du serveur) ; E-3 (prop `etape` de `ProchaineAction`) est
+   à la session suivi.
+
 4. **Sessions du lot 2 / lot 3 liste (`LeadDetailPage.jsx`)** — L5F-218 : passer à `LeadWorkspace` `leadsQueue` (les leads
    filtrés de la liste d'où l'on vient), `leadsQueueComplete` (booléen) et `onNavigateLead(lead)` (va à `/crm/leads/<id>`).
    Sans eux, la pleine page n'a ni flèches ni rang (voulu pour un lien collé, manquant quand on vient de la liste).
