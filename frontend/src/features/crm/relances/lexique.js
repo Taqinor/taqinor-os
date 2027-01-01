@@ -3,7 +3,7 @@
 // « Sauter », « Reporter », « Confier », statut « En retard ») ; « passer »,
 // « sans suite » et « classer » viennent du cahier du suivi. Partout « fiche »,
 // jamais « dossier ». L5S-284 — « sauter » clôt l'étape (elle devient « sautée ») ;
-// « passer » va à la suivante sans rien écrire (L5S-149, pas encore construit) :
+// « passer » va à la ligne suivante sans rien écrire (L5S-149) :
 // aucun geste qui écrit ne s'appelle « Passer ».
 export const LEXIQUE = Object.freeze({
   etape: 'étape',

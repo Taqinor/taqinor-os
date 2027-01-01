@@ -163,6 +163,10 @@
       }
     },
     {
+      "id": "passer", "label": "Passer",
+      "effet": "Va à la ligne suivante de la file. Rien n’est enregistré : l’étape reste à faire, et un appel déjà composé reste à noter."
+    },
+    {
       "id": "sauter", "label": "Sauter",
       "effet": "La touche est notée « sautée » et la touche suivante du protocole est programmée, comme après un « pas de réponse ». Absent des tâches (préparer le devis, devis modifié, planifier la visite, décider la suite, question de prix), qui ont chacune leurs réponses."
     },

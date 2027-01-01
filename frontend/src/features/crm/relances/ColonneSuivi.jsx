@@ -122,6 +122,14 @@ function suivante(ordre, lignes, id) {
   return ordre.slice(ordre.indexOf(id) + 1).find((autre) => restantes.includes(autre)) ?? restantes[0] ?? null
 }
 
+// Ce que « Passer » dit : l'étape reste à faire, et où l'on est.
+function direPasse(passe, lignes) {
+  const nom = (id) => lignes.find((e) => e.id === id)?.lead_nom
+  if (!passe || !nom(passe.id)) return ''
+  const reste = `${nom(passe.id)} : rien n’est noté, l’étape reste à faire.`
+  return nom(passe.apres) ? `${reste} Ligne suivante : ${nom(passe.apres)}.` : `${reste} C’est la dernière ligne de la liste.`
+}
+
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
@@ -134,8 +142,13 @@ export default function DispositionSuivi({
   // ne parte ; L5S-146 — une ligne rendue par « Annuler » l'est dès que la relecture la remet à sa place.
   const [vu, setVu] = useState(mouvement)
   const [ordre, setOrdre] = useState(() => lignes.map((e) => e.id))
+  // L5S-149 — la dernière ligne passée, tant qu'aucun geste n'a suivi ; `courantes` : les lignes à faire, dans l'ordre.
+  const [passe, setPasse] = useState(null)
+  const courantes = useRef([])
+  useEffect(() => { courantes.current = aFaire(lignes).map((e) => e.id) })
   if (mouvement !== vu) {
     setVu(mouvement)
+    setPasse(null)
     if (mouvement) setMarque(mouvement.genre === 'annule' ? mouvement.id : suivante(ordre, lignes, mouvement.id))
   }
   const ids = lignes.map((e) => e.id)
@@ -184,6 +197,14 @@ export default function DispositionSuivi({
       return () => pile.abonnes.delete(rappel)
     },
     tientDore: (id) => pile.ids.at(-1) === id,
+    // L5S-149 — « Passer » : la marque et le clavier vont à la ligne suivante, aucun appel d'API.
+    passer: (id) => {
+      const apres = courantes.current.slice(courantes.current.indexOf(id) + 1)[0] ?? null
+      setPasse({ id, apres })
+      if (apres === null) return
+      setMarque(apres)
+      cadre.current?.querySelector(`[data-ligne="${apres}"] .cs-ligne__phrase`)?.focus()
+    },
   }), [appels, offres, pile])
   const appeler = rang >= 0 ? () => appels.get(suivie.id)?.() : null
   const idSuivie = rang >= 0 ? suivie.id : null
@@ -221,7 +242,7 @@ export default function DispositionSuivi({
 
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>
-      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau}>{file}</FileSuivi>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau} avis={direPasse(passe, lignes)}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>

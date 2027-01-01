@@ -611,6 +611,73 @@ describe('L5S-145 la ligne suivante, et le repli de la ligne faite', () => {
   })
 })
 
+describe('L5S-149 « Passer » et « Noter »', () => {
+  const choisirAuMenu = (nom, geste) => {
+    fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: geste }))
+  }
+  // Tout ce que le banc sait appeler sur le réseau, compté d'un coup.
+  const appels = () => Object.values(crmApi).reduce((n, f) => n + (f?.mock?.calls.length ?? 0), 0)
+  const monterFileVivante = async () => {
+    window.matchMedia = mockLarge
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+  }
+  const mockLarge = (q) => ({ matches: q.includes('1280'), addEventListener() {}, removeEventListener() {} })
+  const avant = window.matchMedia
+  afterEach(() => { window.matchMedia = avant })
+
+  it('« Passer » : la suivante est marquée et reçoit le clavier, zéro appel d’API, la ligne reste à faire', async () => {
+    await monterFileVivante()
+    const compte = appels()
+    choisirAuMenu('Client Deux', 'Passer')
+    await waitFor(() => expect(ligneDe('Client Trois')).toHaveAttribute('aria-current', 'true'))
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    await new Promise((r) => { setTimeout(r, 50) })
+    expect(ligneDe('Client Trois').contains(document.activeElement)).toBe(true)
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    expect(screen.getByTestId('avis-file')).toHaveTextContent('Client Deux : rien n’est noté, l’étape reste à faire. Ligne suivante : Client Trois.')
+    expect(appels()).toBe(compte)
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+  })
+
+  it('« Passer » après un appel ouvert : l’étape reste due, avec ses réponses', async () => {
+    await monterFileVivante()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Appeler' }))
+    await screen.findByText('Composer le numéro')
+    const compte = appels()
+    choisirAuMenu('Client Un', 'Passer')
+    await waitFor(() => expect(ligneDe('Client Deux')).toHaveAttribute('aria-current', 'true'))
+    expect(appels()).toBe(compte)
+    expect(ligneDe('Client Un')).toHaveAttribute('data-ouverte', 'oui')
+    expect(nomsDeLaFile()).toContain('Client Un')
+  })
+
+  it('« Passer » sur la dernière ligne le dit, et la marque ne bouge pas', async () => {
+    await monterFileVivante()
+    choisirAuMenu('Client Cinq', 'Passer')
+    expect(screen.getByTestId('avis-file')).toHaveTextContent(/C’est la dernière ligne de la liste\.$/)
+    expect(ligneDe('Client Cinq')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('« Noter » écrit une note libre : la ligne reste, les comptes ne bougent pas', async () => {
+    crmApi.noterLead = vi.fn().mockResolvedValue({ data: {} })
+    await monterFileVivante()
+    const comptes = () => screen.getByRole('group', { name: 'Filtrer par type' }).textContent
+    const avantNote = comptes()
+    choisirAuMenu('Client Deux', 'Noter')
+    fireEvent.change(screen.getByLabelText('Note pour la fiche'), { target: { value: 'Toit en terrasse' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la note' }))
+    await waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith(CINQ[1].lead, 'Toit en terrasse'))
+    await waitFor(() => expect(screen.queryByTestId('panneau-noter')).toBeNull())
+    expect(nomsDeLaFile()).toContain('Client Deux')
+    expect(comptes()).toBe(avantNote)
+    expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
+  })
+})
+
 describe('L5S-146 « Dernier geste »', () => {
   const sauterLigne = (nom) => {
     const li = ligneDe(nom)

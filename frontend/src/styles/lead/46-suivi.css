@@ -440,6 +440,7 @@ span.cs-action__forme::before { content: none; }
   .cs-bandeau__croix { order: 1; width: var(--cible); height: var(--cible); }
   .cs-bandeau__bouton { order: 2; flex: 1; min-height: var(--cible); }
 }
+.cs-file__avis { margin: 0; padding: 6px 16px; color: var(--texte-2); font-size: var(--t-13); line-height: 18px; }
 .cs-file__pied {
   position: relative;
   display: flex;

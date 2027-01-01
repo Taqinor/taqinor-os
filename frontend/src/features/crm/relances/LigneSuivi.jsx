@@ -114,9 +114,11 @@ function catalogue(etape, type, props) {
     classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, panneau: true } : null,
     // L5S-150 — les jours à toucher demandent `file.jours_ouvres` ; sans eux, les champs d'aujourd'hui.
     reporter: { libelle: table.reporter, panneau: Boolean(props.joursOuvres?.length) },
+    // L5S-149 — aller à la ligne suivante, sans rien écrire : offert là où la file sait laquelle suit.
+    passer: props.onPasser ? { libelle: table.passer } : null,
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
-    // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
-    passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
+    // la ligne ouverte.
+    sauter: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
     // L5S-291 — deux gestes sur la FICHE, offerts dès que l'étape en porte une (jamais sur l'exemple).
     noter: surFiche ? { libelle: table.noter, panneau: true } : null,
     confier: surFiche ? { libelle: table.confier, panneau: true } : null,
@@ -139,6 +141,7 @@ export default function LigneSuivi(props) {
   const [suite, setSuite] = useState([])
   const [annonce, setAnnonce] = useState('')
   const carteDoree = useCarteDoree()
+  const disposition = useContext(MarqueSuivi)
   const [montage, setMontage] = useState(0)
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [panneau, setHors] = useState(null)
@@ -204,7 +207,7 @@ export default function LigneSuivi(props) {
 
   const actif = !readOnly && (!etape.statut || etape.statut === 'a_faire')
   const type = typeEtape(etape)
-  const offre = actif ? catalogue(etape, type, props) : {}
+  const offre = actif ? catalogue(etape, type, { ...props, onPasser: disposition?.passer }) : {}
   // Un panneau se ferme de lui-même quand son geste n'en demande plus (message ouvert entre-temps).
   const hors = offre[panneau]?.panneau ? panneau : null
   useEffect(() => {
@@ -252,13 +255,13 @@ export default function LigneSuivi(props) {
     } else if (offre[code].panneau) { setRefus(''); setHors(code) }
     else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
-    else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
+    else if (code === 'passer') disposition.passer(etape.id)
+    else if (code === 'sauter') ouvrirPanneau([offre.sauter.libelle])
     else ouvrirPanneau(['Fait', ...offre[code].chemin])
   }
 
   // La disposition sait qu'un panneau de la ligne est ouvert (« Noter », « Confier » et « Classer »
   // compris) : elle éteint son doré. Elle demande aussi son appel à la ligne.
-  const disposition = useContext(MarqueSuivi)
   const occupee = ouvert || Boolean(hors && actif)
   useEffect(() => (occupee ? disposition?.ouverte(etape.id) : undefined), [occupee, disposition, etape.id])
   const tientDore = useSyncExternalStore(disposition?.suivreDore ?? sansAbonnement, () => disposition?.tientDore(etape.id) ?? true)
