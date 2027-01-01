@@ -308,6 +308,14 @@ describe('L5S-173/174 — relue en place', () => {
     expect(screen.getAllByTestId('relance-etape-row')).toHaveLength(1)
   })
 
+  it('au premier chargement, les lignes grises gardent la place de la phrase d\'ordre et du titre de groupe', async () => {
+    crmApi.getRelanceEtapesDues.mockReturnValue(new Promise(() => {}))
+    render(widget(0))
+    const attente = await screen.findByTestId('file-chargement')
+    expect(attente.querySelectorAll('.cs-attente__groupe')).toHaveLength(1)
+    expect(attente.querySelectorAll('li.cs-ligne')).toHaveLength(4)
+  })
+
   it('file vide, puis relecture en échec : jamais « c\'est fait »', async () => {
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([]))
     const { rerender } = render(widget(0))

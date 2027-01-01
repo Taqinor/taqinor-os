@@ -635,6 +635,8 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
 .cs-attente .cs-attente__geste { width: 220px; height: 40px; }
 .cs-attente__jour { display: flex; align-items: center; height: 20px; }
 .cs-attente__jour i { width: 190px; }
+.cs-attente__groupe { height: 30px; }
+@media (max-width: 767px) { .cs-attente__groupe { height: 70px; align-items: flex-end; padding-bottom: 6px; } }
 @media (prefers-reduced-motion: no-preference) { .cs-attente i, .cs-attente__jour i { animation: cs-pouls 1.6s ease-in-out infinite; } }
 @keyframes cs-pouls { 50% { opacity: 0.5; } }
 @media (max-width: 767px) { .cs-etat { padding: 40px 16px; } .cs-etat button { min-height: var(--cible); } .cs-ligne__rang.cs-attente { display: grid; grid-template-columns: 1fr; align-content: space-between; min-height: 104px; } .cs-attente .cs-attente__geste { width: 90px; } }

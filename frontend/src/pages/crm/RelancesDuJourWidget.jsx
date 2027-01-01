@@ -409,7 +409,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
           />
         )}
         {loading ? (
-          <FileEnChargement />
+          <FileEnChargement titreDeGroupe={maintenant} />
         ) : error && !perimee ? (
           <FilePasArrivee onReessayer={charger}>La file du jour n’a pas pu être chargée.</FilePasArrivee>
         ) : etapes.length === 0 ? (
