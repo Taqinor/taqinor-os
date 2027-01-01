@@ -93,3 +93,35 @@
     min-height: var(--cible);
   }
 }
+
+/* L5F-236 — l'état de l'enregistrement, à droite du bandeau : des mots, au téléphone aussi. */
+.lw-etat {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-13);
+  color: var(--texte-2);
+  white-space: nowrap;
+}
+.lw-etat--enregistre {
+  color: var(--ok);
+}
+.lw-etat--alerte {
+  color: var(--regler);
+  font-weight: var(--graisse-forte);
+}
+.lw-etat-retry {
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--regler);
+  border-radius: 9999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-etat-retry {
+    min-height: var(--cible);
+  }
+}

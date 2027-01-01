@@ -83,6 +83,8 @@ function goToSection(id) {
   el.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+const MOTS_ETAT = { modifie: 'Modifié', enregistrement: 'Enregistrement…', enregistre: '✓ Enregistré' }
+
 // Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant.
 // RÈGLE FONDATEUR 08/09/2026 — en erreur, le chip NOMME le champ fautif (déjà
 // résolu par l'appelant via fieldLabels.js → `errorField`) et un clic dessus y
@@ -92,17 +94,26 @@ function goToSection(id) {
 // réseau/serveur générique — pas de data 400 exploitable), le chip retombe sur
 // son unique bouton historique (texte + comportement inchangés, régression
 // zéro pour ce cas — cf. LeadWorkspace.test.jsx « échec réseau »).
-function SaveChip({ saveState, saveError, errorField, onRetry }) {
-  if (saveState === 'saving') {
-    return <span className="lw-savechip lw-savechip--saving" role="status" aria-live="polite">Enregistrement…</span>
+// L5F-236 — `etat` vient du moteur (`etatEnregistrement`) ; `lue` : la fiche relue au serveur peut se dire enregistrée.
+function SaveChip({ etat, saveError, errorField, lue, onRetry }) {
+  const calme = etat === 'repos' && lue ? 'enregistre' : etat
+  if (MOTS_ETAT[calme]) {
+    return (
+      <span className={`lw-etat lw-etat--${calme}`} role="status" aria-live="polite">{MOTS_ETAT[calme]}</span>
+    )
   }
-  if (saveState === 'saved') {
-    return <span className="lw-savechip lw-savechip--saved" role="status" aria-live="polite">✓ Enregistré</span>
+  if (etat === 'conflit') {
+    return (
+      <span className="lw-etat lw-etat--alerte" role="status" aria-live="polite">
+        <span>⚠ Conflit à choisir</span>
+        <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
+      </span>
+    )
   }
-  if (saveState === 'error') {
+  if (etat === 'erreur') {
     if (errorField) {
       return (
-        <span className="lw-savechip-group" role="alert">
+        <span className="lw-savechip-group lw-etat" role="alert">
           <button
             type="button"
             className="lw-savechip lw-savechip--error"
@@ -119,9 +130,10 @@ function SaveChip({ saveState, saveError, errorField, onRetry }) {
       )
     }
     return (
-      <button type="button" className="lw-savechip lw-savechip--error" onClick={onRetry}>
-        ⚠ Non enregistré — Réessayer
-      </button>
+      <span className="lw-etat lw-etat--alerte" role="alert">
+        <span title={saveError ?? undefined}>⚠ Non enregistré</span>
+        <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
+      </span>
     )
   }
   return null
@@ -503,7 +515,7 @@ export default function LeadWorkspace({
           } : null}
           etat={(
             <SaveChip
-              saveState={saveState} saveError={state.saveError}
+              etat={draft.etatEnregistrement} saveError={state.saveError} lue={!leadLoading && !state.nonRelue}
               errorField={primaryErrorField} onRetry={draft.retry}
             />
           )}
