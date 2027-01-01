@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, fireEvent } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { initState } from './draftCore'
 import TimelineTab from './TimelineTab'
@@ -98,5 +98,81 @@ describe('L5F-262 — le dessin du fil', () => {
     expect(css).toMatch(/grid-template-columns: 44px 28px minmax\(0, 1fr\)/)
     expect(css).toMatch(/\.lw-fil__ev::before[^}]*width: 2px/)
     expect(css.replace(/\/\*[\s\S]*?\*\//g, '')).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|\bwhite\b(?!-)|\bblack\b/i)
+  })
+})
+
+const a = (id, extra) => ({
+  id, user_nom: 'Commercial 1', created_at: `2026-12-${String(id).padStart(2, '0')}T09:00:00Z`, ...extra,
+})
+const JOURNAL = [
+  a(20, { kind: 'whatsapp', body: 'message préparé' }),
+  a(19, { kind: 'appel', outcome: 'joint', body: 'intéressée' }),
+  a(18, { kind: 'note', body: 'pense aux impôts' }),
+  a(17, { kind: 'modification', field_label: 'Facture', old_value: '800', new_value: '900' }),
+  a(16, { kind: 'note', field: 'conception_version', body: 'Conception recalculée : 6 panneaux', user_nom: null }),
+  a(15, { kind: 'appel', outcome: 'non_joint', body: 'messagerie' }),
+  a(14, { kind: 'note', body: 'deuxième note' }),
+  a(13, { kind: 'creation', body: 'Lead créé', user_nom: null }),
+]
+const puce = (nom) => screen.getByRole('button', { name: new RegExp(`^${nom}`) })
+// L'espace insécable du français est lue comme une espace.
+const titres = () => lignes().map((l) => l.querySelector('.lw-fil__titre').textContent.replace(/\u00a0/g, ' '))
+const groupe = () => document.querySelector('.lw-fil__auto')
+
+describe('L5F-222 — quatre filtres, « Échanges » par défaut, l’automatique sur une ligne', () => {
+  it('les puces portent leur nombre et on ouvre sur « Échanges »', () => {
+    monter(JOURNAL)
+    const puces = [...document.querySelectorAll('.lw-fil__puce')].map((p) => p.textContent)
+    expect(puces).toEqual(['Échanges 5', 'Notes 2', 'Appels 2', 'Tout le détail'])
+    expect(puce('Échanges')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('les 5 échanges sont visibles (et la création), les 2 automatiques tiennent sur une ligne ouvrable', () => {
+    monter(JOURNAL)
+    expect(titres()).toEqual([
+      'message préparé', 'Appel répondu : intéressée', 'pense aux impôts',
+      'Appel sans réponse : messagerie', 'deuxième note', 'Lead créé',
+    ])
+    expect(groupe().textContent).toBe('2 événements automatiques (conception recalculée, champ modifié)')
+    expect(groupe()).toHaveAttribute('aria-expanded', 'false')
+    fireEvent.click(groupe())
+    expect(groupe()).toHaveAttribute('aria-expanded', 'true')
+    expect(titres().slice(3, 5)).toEqual(['Facture : 800 → 900', 'Conception recalculée : 6 panneaux'])
+  })
+
+  it('« Tout le détail » montre tout, sans regroupement', () => {
+    monter(JOURNAL)
+    fireEvent.click(puce('Tout le détail'))
+    expect(lignes()).toHaveLength(8)
+    expect(groupe()).toBeNull()
+  })
+
+  it('« Notes » : les notes écrites par une personne ; « Appels » : les appels', () => {
+    monter(JOURNAL)
+    fireEvent.click(puce('Notes'))
+    expect(titres()).toEqual(['pense aux impôts', 'deuxième note'])
+    fireEvent.click(puce('Appels'))
+    expect(titres()).toEqual(['Appel répondu : intéressée', 'Appel sans réponse : messagerie'])
+  })
+
+  it('un geste du client écrit par le système reste un échange, jamais rangé avec l’automatique', () => {
+    monter([
+      a(2, { kind: 'note', body: 'Le client a ouvert le devis DEV-TEST-1', user_nom: null }),
+      a(1, { kind: 'note', body: 'Score recalculé', user_nom: null }),
+    ])
+    expect(titres()).toEqual(['Le client a ouvert le devis DEV-TEST-1'])
+    expect(groupe().textContent).toBe('1 événement automatique (note du système)')
+  })
+
+  it('un journal non lu n’annonce aucun nombre', () => {
+    monter([], { historiqueNonLu: true })
+    expect([...document.querySelectorAll('.lw-fil__puce')].map((p) => p.textContent))
+      .toEqual(['Échanges', 'Notes', 'Appels', 'Tout le détail'])
+  })
+
+  it('les puces tiennent la cible au doigt', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
+    expect(css).toMatch(/\.lw-fil__puce \{[^}]*min-height: 32px/)
+    expect(css).toMatch(/max-width: 767px[\s\S]*\.lw-fil__puce[^}]*min-height: var\(--cible\)/)
   })
 })

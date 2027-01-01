@@ -2,13 +2,14 @@ import {
   useMemo, useState, useEffect, useCallback, useContext, Fragment,
 } from 'react'
 import { ReactReduxContext } from 'react-redux'
-import { Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
+import { ChevronDown, ChevronRight, Megaphone, Paperclip, Pin, PinOff } from 'lucide-react'
 import { Button } from '../../../ui'
 import api from '../../../api/axios'
 import crmApi from '../../../api/crmApi'
 import NoteComposer from './NoteComposer'
 import {
-  TIMELINE_FILTERS, matchesTimelineFilter, canalDeEntree, dateEnColonne, horodatage,
+  TIMELINE_FILTERS, matchesTimelineFilter, compterFiltre, libelleAutomatiques,
+  canalDeEntree, dateEnColonne, horodatage,
 } from './timelineFiltres'
 import RondCanal from './RondCanal'
 import { OUTCOME_LABELS, parseMarketingTouch } from '../../../components/ChatterTimeline'
@@ -18,15 +19,15 @@ import { toastError, errorMessageFrom } from '../../../lib/toast'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 
 // LW20 — Onglet Historique : le chatter devient le fil unique — en-tête
-// multi-touch (points-contact/), filtre par type persisté, notes épinglées en
-// tête (backend LW28) via `ChatterTimeline`'s `pinned`/`onTogglePin`, composer
+// multi-touch (points-contact/), quatre filtres (L5F-222), note épinglée (backend
+// LW28), composer
 // (note + pièce jointe + CallLogPopover) porté tel quel — SAUF que l'état du
 // composer vient du MOTEUR (`props.composer`, jamais un `useState` local) :
 // une note tapée sur un lead ne peut plus structurellement fuiter sur un
 // autre (blueprint D2, recon 05 P1#4).
 
 // Historique du lead — le filtre n'est plus retenu d'un lead à l'autre ni d'une session à l'autre (il cachait les
-// notes du client sous « Devis » / « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Tous » ; le
+// notes du client sous « Appels » choisi sur une autre fiche) : un lead s'ouvre TOUJOURS sur « Échanges » ; le
 // choix tient tant que CE lead reste ouvert.
 
 // PACT104 — vocabulaire STRICTEMENT réutilisé de `Lead.Canal` (aucun nouveau
@@ -144,8 +145,7 @@ export default function TimelineTab({
   const chatterRecent = state.server?.chatter_recent
 
   // CRX37 — jalons du cycle de vie des devis (envoyé / ouvert / signé /
-  // refusé). `ChatterTimeline` sait rendre ces quatre `kind` depuis QX32 et le
-  // filtre « Devis » ci-dessus les attend — il ne manquait que la SOURCE :
+  // refusé). Le fil les dessine avec les échanges ; leur SOURCE est
   // `crm.selectors.lead_jalons_devis`, adossé au sélecteur cross-app
   // `ventes.selectors.devis_events_for_lead`. GET paresseux (une fois par
   // lead) ; une erreur ne lève pas de toast, elle se lit sur place (« Non
@@ -199,11 +199,15 @@ export default function TimelineTab({
   const redux = useContext(ReactReduxContext)
   const fuseau = redux?.store?.getState?.()?.parametres?.profile?.fuseau_horaire || FUSEAU_DEFAUT
 
-  const [choix, setChoix] = useState({ leadId, filtre: 'tous' })
-  const filter = choix.leadId === leadId ? choix.filtre : 'tous'
-  const changeFilter = useCallback((key) => setChoix({ leadId, filtre: key }), [leadId])
-  const filtered = entries.filter((a) => matchesTimelineFilter(a.kind, filter, a.body))
-  const masques = entries.length - filtered.length
+  const [choix, setChoix] = useState({ leadId, filtre: 'echanges', ouvert: false })
+  const filter = choix.leadId === leadId ? choix.filtre : 'echanges'
+  const autoOuvert = choix.leadId === leadId && choix.ouvert
+  const changeFilter = useCallback((key) => setChoix({ leadId, filtre: key, ouvert: false }), [leadId])
+  const basculerAuto = () => setChoix({ leadId, filtre: filter, ouvert: !autoOuvert })
+  const filtered = entries.filter((a) => matchesTimelineFilter(a, filter))
+  // « Échanges » ne cache pas l'automatique : il le regroupe. Rien n'est donc « masqué » sous cette puce.
+  const autos = filter === 'echanges' ? entries.filter((a) => !filtered.includes(a)) : []
+  const masques = entries.length - filtered.length - autos.length
 
   // FG204 — en-tête « 1er contact / dernier contact / N touches ». GET
   // paresseux (une fois par lead), silencieux si vide ; une erreur se lit sur
@@ -280,26 +284,95 @@ export default function TimelineTab({
 
   // Le mois est redit dès qu'on remonte sur un mois passé : la colonne ne porte que le jour.
   const ceMois = dateEnColonne(new Date().toISOString(), fuseau).mois
-  const lignes = (liste) => {
-    let precedent = ceMois
-    return liste.map((a) => {
+  const lignes = (liste, depart = ceMois) => {
+    let precedent = depart
+    const rendu = []
+    let groupeRendu = false
+    for (const a of liste) {
       const date = dateEnColonne(a.created_at, fuseau)
+      // Le groupe tient la place de l'événement automatique le plus récent.
+      if (!groupeRendu && autos.length > 0 && depart === ceMois && horodatage(autos[0].created_at) >= horodatage(a.created_at)) {
+        rendu.push(<Fragment key="auto">{groupeAuto(precedent)}</Fragment>)
+        groupeRendu = true
+      }
       const nouveau = date.mois && date.mois !== precedent
       precedent = date.mois || precedent
-      return (
+      rendu.push(
         <Fragment key={a.id}>
           {nouveau && <div className="lw-fil__mois">{date.moisEcrit}</div>}
           <Entree a={a} date={date} onTogglePin={togglePin} />
-        </Fragment>
+        </Fragment>,
       )
-    })
+    }
+    if (!groupeRendu && autos.length > 0 && depart === ceMois) {
+      rendu.push(<Fragment key="auto">{groupeAuto(precedent)}</Fragment>)
+    }
+    return rendu
   }
+
+  const groupeAuto = (mois) => (
+    <>
+      <button type="button" className="lw-fil__auto" aria-expanded={autoOuvert} onClick={basculerAuto}>
+        {autoOuvert
+          ? <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+          : <ChevronRight size={14} strokeWidth={1.8} aria-hidden="true" />}
+        <span>{libelleAutomatiques(autos)}</span>
+      </button>
+      {autoOuvert && autos.map((a) => {
+        const date = dateEnColonne(a.created_at, fuseau)
+        const autreMois = date.mois && date.mois !== mois
+        return (
+          <Fragment key={a.id}>
+            {autreMois && <div className="lw-fil__mois">{date.moisEcrit}</div>}
+            <Entree a={a} date={date} onTogglePin={togglePin} />
+          </Fragment>
+        )
+      })}
+    </>
+  )
 
   return (
     <div className="lw-context-timeline lw-fil">
       <div className="lw-fil__tete">
         <h3>Le fil du lead</h3>
+        <div className="lw-fil__puces" role="group" aria-label="Filtrer le fil">
+          {TIMELINE_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className="lw-fil__puce"
+              aria-pressed={filter === f.key}
+              onClick={() => changeFilter(f.key)}
+            >
+              {f.label}
+              {f.compte && !videNonLu && <> <b>{compterFiltre(entries, f.key)}</b></>}
+            </button>
+          ))}
+        </div>
       </div>
+      {peutNoter && (
+        <NoteComposer
+          leadId={leadId}
+          composer={composer}
+          setComposer={setComposer}
+          resetComposer={resetComposer}
+          refreshHistorique={refreshHistorique}
+          onAction={onAction}
+        />
+      )}
+
+      {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
+      {touch && touch.count > 0 && (
+        <div className="lw-context-touch-summary">
+          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
+          <span>
+            Dernier contact&nbsp;:
+            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
+          </span>
+          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
+        </div>
+      )}
+
       <div className="lw-context-touch-add">
         <Button type="button" variant="ghost" size="sm" onClick={() => setPcOpen((o) => !o)}>
           {pcOpen ? 'Annuler' : 'Ajouter un point de contact'}
@@ -332,45 +405,8 @@ export default function TimelineTab({
         )}
       </div>
 
-      <div className="lw-context-filter" role="group" aria-label="Filtrer l'historique">
-        {TIMELINE_FILTERS.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className={`lw-context-filter-chip${filter === f.key ? ' is-active' : ''}`}
-            aria-pressed={filter === f.key}
-            onClick={() => changeFilter(f.key)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-
-      {peutNoter && (
-        <NoteComposer
-          leadId={leadId}
-          composer={composer}
-          setComposer={setComposer}
-          resetComposer={resetComposer}
-          refreshHistorique={refreshHistorique}
-          onAction={onAction}
-        />
-      )}
-
-      {/* Arrive après une lecture réseau : SOUS la zone de note, qui ne descend pas. */}
-      {touch && touch.count > 0 && (
-        <div className="lw-context-touch-summary">
-          <span>1er contact&nbsp;: {formatDate(touch.timeline?.[0]?.date_contact)}</span>
-          <span>
-            Dernier contact&nbsp;:
-            {' '}{formatDate(touch.timeline?.[touch.timeline.length - 1]?.date_contact)}
-          </span>
-          <span>{touch.count} touche{touch.count > 1 ? 's' : ''}</span>
-        </div>
-      )}
-
       {nonLus.length > 0 && <NonCharge quoi={nonLus.join(', ')} onReessayer={toutRelire} />}
-      {!videNonLu && (filtered.length === 0
+      {!videNonLu && (filtered.length === 0 && autos.length === 0
         ? <p className="gen-hint chatter-empty">Aucune activité pour le moment.</p>
         : <div className="lw-fil__suite">{lignes(filtered)}</div>
       )}

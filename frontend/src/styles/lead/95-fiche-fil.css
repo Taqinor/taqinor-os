@@ -169,3 +169,58 @@
   .lw-fil__epingler { width: var(--cible); height: var(--cible); top: 0; }
   .lw-fil__piece { min-height: var(--cible); }
 }
+
+/* L5F-222 — les quatre filtres, en puces. */
+.lw-fil__puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lw-fil__puce {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-3);
+  color: var(--texte-1);
+  font: var(--graisse-forte, 600) var(--t-13) var(--police);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.lw-fil__puce b { font-weight: var(--graisse-forte, 600); color: var(--texte-3); font-variant-numeric: tabular-nums; }
+.lw-fil__puce[aria-pressed='true'] { background: var(--nuit); color: var(--nuit-texte); box-shadow: var(--actif-ombre); }
+.lw-fil__puce[aria-pressed='true'] b { color: var(--nuit-texte); }
+.lw-fil__puce:focus-visible,
+.lw-fil__auto:focus-visible { outline: 2px solid var(--lien); outline-offset: 1px; }
+
+/* La ligne des événements automatiques, alignée sur le texte des entrées. */
+.lw-fil__auto {
+  display: flex;
+  align-items: center;
+  gap: 19px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 0 0 63px;
+  border: 0;
+  background: none;
+  color: var(--texte-2);
+  font: var(--graisse-normale, 400) var(--t-13) var(--police);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lw-fil__auto svg { flex: none; }
+
+@media (hover: hover) {
+  .lw-fil__auto:hover { color: var(--texte-1); }
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  .lw-fil__puce { min-height: var(--cible); border-radius: 22px; }
+  .lw-fil__auto { min-height: var(--cible); }
+}

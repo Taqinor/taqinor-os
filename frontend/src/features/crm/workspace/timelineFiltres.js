@@ -2,47 +2,56 @@
 // TimelineTab.jsx (règle react-refresh/only-export-components). L5 CRM fiche : le canal d'une entrée
 // (L5F-262) et sa date en colonne vivent ici aussi, testables sans DOM.
 import { dateHeureSociete, fuseauSociete, todayLocalIso } from '../../../lib/dateLocale'
+// L5F-222 — quatre filtres. « Échanges » (ouvert par défaut) : ce qu'une personne a fait (ou le client). Le reste
+// (champs modifiés, conception recalculée, notes du système) tient sur une ligne, et « Tout le détail » montre tout.
 export const TIMELINE_FILTERS = [
-  { key: 'tous', label: 'Tous' },
-  { key: 'notes', label: 'Notes' },
-  { key: 'appels', label: 'Appels' },
-  { key: 'emails', label: 'E-mails' },
-  { key: 'devis', label: 'Devis' },
-  { key: 'systeme', label: 'Système' },
+  { key: 'echanges', label: 'Échanges', compte: true },
+  { key: 'notes', label: 'Notes', compte: true },
+  { key: 'appels', label: 'Appels', compte: true },
+  { key: 'tout', label: 'Tout le détail' },
 ]
 
-// Ce que le CLIENT fait sur la page publique de son devis est écrit au chatter du lead en note SYSTÈME (kind « note »,
-// aucun `field`) : seul le début du corps le distingue (apps/crm : devis_chatter.noter_devis_ouvert / noter_devis_reouvert,
-// cadence_signaux.noter_version_remplacee_ouverte / notifier_signal_lecture / notify_client_contact_request,
-// ventes.domain.declin_client.note_declin). Le filtre « Devis » les laisse passer — les entrées DÉJÀ stockées en
-// production portent ces mêmes débuts, donc aucune réparation de données.
-const DEBUTS_ACTIONS_CLIENT_DEVIS = [
-  'Le client a ouvert le devis',
-  'Le client a rouvert le devis',
-  'Le client a commencé à lire la proposition',
-  'Le client relit la section',
-  'Le client demande à être contacté',
-  'Le client décline la proposition',
+// Un geste du CLIENT est écrit par le système (`apps.ventes.services` → `journal_systeme`) : on le reconnaît à son
+// début, celui des écrivains serveur. Il reste un échange, jamais un « événement automatique ».
+const DEBUTS_ACTIONS_CLIENT = [
+  'Le client ',
+  'Lead rouvert — le client a recontacté',
   'Ancienne version ',
   'Rappel demandé — opposition',
 ]
 
-function estActionClientSurDevis(kind, body) {
-  return kind === 'note' && typeof body === 'string'
-    && DEBUTS_ACTIONS_CLIENT_DEVIS.some((debut) => body.startsWith(debut))
+const estActionClient = (body) => DEBUTS_ACTIONS_CLIENT.some((debut) => (body || '').startsWith(debut))
+  || (body || '').includes(' a consulté la salle de vente')
+
+export function estAutomatique(entree) {
+  if (entree?.kind === 'modification') return true
+  return estNoteSysteme(entree) && !entree.pinned && !entree.attachment_url && !estActionClient(entree.body)
 }
 
-// Logique pure co-localisée (même motif que `ChatterTimeline.parseMarketingTouch`) :
-// testable sans DOM, sans réseau. `body` (optionnel) : le corps de l'entrée, lu seulement par le filtre « Devis ».
-export function matchesTimelineFilter(kind, filterKey, body) {
-  switch (filterKey) {
-    case 'notes': return kind === 'note'
-    case 'appels': return kind === 'appel'
-    case 'emails': return kind === 'email'
-    case 'devis': return (typeof kind === 'string' && kind.startsWith('devis_')) || estActionClientSurDevis(kind, body)
-    case 'systeme': return kind === 'creation' || kind === 'modification'
-    default: return true
-  }
+export function matchesTimelineFilter(entree, filtre) {
+  if (filtre === 'notes') return entree.kind === 'note' && !estNoteSysteme(entree)
+  if (filtre === 'appels') return entree.kind === 'appel'
+  if (filtre === 'echanges') return !estAutomatique(entree)
+  return true
+}
+
+// Le nombre d'une puce : la création du lead est montrée dans « Échanges » mais ne compte pas comme un échange.
+export function compterFiltre(entrees, filtre) {
+  return entrees.filter((e) => matchesTimelineFilter(e, filtre) && e.kind !== 'creation').length
+}
+
+// « 14 événements automatiques (conception recalculée, champs modifiés) » : le nombre et ce qu'ils sont.
+export function libelleAutomatiques(entrees) {
+  const conception = entrees.filter((e) => e.field === 'conception_version')
+  const champs = entrees.filter((e) => e.kind === 'modification')
+  const autres = entrees.length - conception.length - champs.length
+  const quoi = [
+    conception.length && 'conception recalculée',
+    champs.length && (champs.length > 1 ? 'champs modifiés' : 'champ modifié'),
+    autres && (autres > 1 ? 'notes du système' : 'note du système'),
+  ].filter(Boolean).join(', ')
+  const pluriel = entrees.length > 1 ? 's' : ''
+  return `${entrees.length} événement${pluriel} automatique${pluriel} (${quoi})`
 }
 
 // ── L5F-262 — le canal d'une entrée (un rond par canal, `RondCanal`) ────────
