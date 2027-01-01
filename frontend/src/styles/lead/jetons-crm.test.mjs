@@ -6,7 +6,7 @@
 // chaque variable, nom et valeur.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
@@ -243,6 +243,22 @@ test('suivi : aucune couleur ni aucun couple de la feuille n\'échappe à la tab
     else if (fond && fond !== '--panneau-lumiere' && !connus[texte].includes(fond)) absents.push(`${selecteur} : ${texte} sur ${fond}`)
   }
   assert.deepEqual(absents, [])
+})
+
+test('suivi : chaque bloc qui pose les jetons du CRM les reprend en sombre, panneau « Contrôle » compris', () => {
+  const racine = join(ICI, '..', '..', 'features', 'crm', 'relances')
+  const poses = readdirSync(racine, { recursive: true }).filter((f) => /\.jsx$/.test(f) && !/test/.test(f))
+    .flatMap((f) => [...readFileSync(join(racine, f), 'utf8').matchAll(/crm-jetons (cs-[\w-]+)/g)].map((m) => `.${m[1]}`))
+  assert.ok(poses.includes('.cs-panneau'))
+  const sombre = blocs(SUIVI).find((b) => b.selecteur.includes('.dark') && b.declarations.some((d) => d.startsWith('--fond:'))).selecteur
+  assert.deepEqual([...new Set(poses)].filter((c) => !sombre.includes(c)), [])
+})
+
+test('suivi : en étroit, le « Dernier geste » ne flotte plus dès qu\'un panneau de ligne est ouvert', () => {
+  const regles = blocs(SUIVI).filter((b) => b.selecteur.includes("[data-disposition='etroite']") && b.selecteur.endsWith('.cs-file__bandeau:has(.cs-dernier)'))
+  const ouvert = regles.find((b) => b.selecteur.includes(':has(.cs-ligne__hors, .cs-ligne[data-ouverte])'))
+  assert.ok(ouvert?.declarations.includes('position: relative'))
+  assert.ok(regles.indexOf(ouvert) > regles.findIndex((b) => b.declarations.includes('position: sticky')))
 })
 
 test('suivi : le texte 3 sur la surface 2 serait refusé', () => {

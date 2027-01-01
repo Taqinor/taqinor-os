@@ -325,15 +325,16 @@ describe('ControleSuiviPanel — frise', () => {
     expect(glyphe('2026-09-20')).toHaveTextContent('–')
   })
 
-  it('les jours non ouvrés sont estompés, aujourd\'hui est cerclé et le dit', async () => {
+  it('les jours non ouvrés ont un trait pointillé sans pâlir le texte, aujourd\'hui est cerclé et le dit', async () => {
     monter()
     await attendreVerdict()
     const dimanche = screen.getByTestId('controle-jour-2026-09-20')
-    expect(dimanche).toHaveClass('opacity-50')
+    expect(dimanche).toHaveClass('border-dashed')
+    expect(dimanche.className).not.toMatch(/opacity/)
     expect(dimanche).toHaveAccessibleName('dimanche 20 septembre (jour non ouvré) : rien de dû')
     const aujourdhui = screen.getByTestId('controle-jour-2026-09-30')
     expect(aujourdhui).toHaveClass('ring-2')
-    expect(aujourdhui).not.toHaveClass('opacity-50')
+    expect(aujourdhui).not.toHaveClass('border-dashed')
     expect(aujourdhui).toHaveAccessibleName(
       'mercredi 30 septembre (aujourd\'hui) : 7 dues, 3 à temps, 4 encore ouvertes')
   })

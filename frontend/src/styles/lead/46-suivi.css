@@ -890,7 +890,7 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
    filtre et le panneau « Prochaine action », et l'or reste l'action suivante. « Plein soleil » garde le clair. */
 /* Chaque bloc qui pose lui-même `.crm-jetons` (filtres, « Prochaine action », liste du rail en portail) reprend
    les mêmes correspondances : sans cela, il retombe sur les valeurs claires. */
-:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour) {
+:root.dark:not([data-sunlight='1']) :is(.cs-coque, .cs-filtres, .cs-action, .cs-rail__liste, .cs-plus__feuille, .cs-retour, .cs-panneau) {
   --fond: var(--background);
   --surface: var(--card);
   --surface-2: var(--muted);
