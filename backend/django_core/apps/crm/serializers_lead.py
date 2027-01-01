@@ -282,6 +282,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
     prochaine_touche_canal = serializers.CharField(
         read_only=True, required=False, allow_null=True)
     touche_en_retard = serializers.SerializerMethodField()
+    jours_ouvres_retard = serializers.SerializerMethodField()
     # MRY20 — nombre de TENTATIVES humaines (appel/WhatsApp/e-mail avec un
     # auteur), annoté par `LeadViewSet.get_queryset`. C'est ce chiffre qui dit
     # si un dossier a été assez travaillé pour être classé — et il vaut 0,
@@ -835,6 +836,7 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
             'prochaine_touche_at',
             'prochaine_touche_canal',
             'touche_en_retard',
+            'jours_ouvres_retard',
             'nb_tentatives',
             'dernier_contact_le',
             'repere_toit',
@@ -1349,6 +1351,21 @@ class LeadSerializer(IdInconnu404Mixin, SameCompanyFKSerializerMixin,
         if cle not in memo:
             memo[cle] = seuil_retard(obj.company_id, today)
         return echeance < memo[cle]
+
+    def get_jours_ouvres_retard(self, obj) -> int:
+        """L5F-248 — 0 si ``touche_en_retard`` est faux, sinon les jours ouvrés
+        de la société (hors ses fermetures) depuis l'échéance : au moins 1,
+        le calendrier étant celui de ``seuil_retard``."""
+        if not self.get_touche_en_retard(obj):
+            return 0
+        from core.dates import aujourd_hui_local
+
+        from .controle_suivi import jours_ouvres_depuis
+        memo = (self.context.setdefault('_l5f248_calendrier', {})
+                if isinstance(self.context, dict) else {})
+        return jours_ouvres_depuis(
+            obj.company_id, obj.plus_ancienne_touche_ouverte,
+            aujourd_hui_local(), memo)
 
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_client_nom(self, obj):
