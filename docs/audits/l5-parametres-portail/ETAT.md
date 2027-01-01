@@ -20,25 +20,27 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   `origin/main@6376250dd` : `PLAN_AUDIT_PARAMETRES.md` 183 cochées / 0 ouverte ; le portail appartient au plan
   `PLAN_AUDIT_DOCUMENTS.md` (229 / 1). Aucune tâche écrite à finir : la campagne commence par la recherche.
 - Quota au départ : 30 % (« Weekly · all models », remise à zéro le 02/01/2027 à 11:00 UTC).
-- Sessions cloud : demandées par Reda dans ce message. Trois sessions de recherche (une par module), trois tours au moins chacune, environnement
-  « Research (open web) » ; leurs lanes tournent sur sonnet.
+- Sessions cloud (règle de Reda, 01/01/2027 : « you always keep using those same cloud sessions, you dont start new one
+  and let those die ») : la recherche est confiée à trois sessions cloud qui EXISTAIENT déjà, jamais à des neuves ; les
+  tours suivants leur sont envoyés à elles. Paramètres → « Parallel web scraping agents: local vs cloud » ; Portail client →
+  « Research (Fable, open web) » ; Documents → « Employee onboarding design L5 ». Leurs lanes tournent sur sonnet. Le
+  message du 01/01 est parti ; sa lecture n'est pas confirmée : la preuve est la branche `l5-pp/recherche-<module>` sur
+  origin (ou un fichier `recherche/<module>-BLOQUE.md` si la session ne peut pas ouvrir de pages).
 
 ## Où sont les choses
 - Notes : `docs/audits/l5-parametres-portail/` sur `l5-pp/notes` (poussée, sans PR).
 - Brief des sessions de recherche : `brief-recherche.md`. Inventaires tirés du code : `inventaire-parametres.md`,
-  `inventaire-portail.md`, `inventaire-documents.md`.
+  `inventaire-portail.md`, `inventaire-documents.md`. Usage réel lu en production : `usage-prod.md`.
 - Claims : `app:parametres`, `app:portail`, `app:ged`, `app:documents` (bail 6 h, à renouveler à chaque reprise ; relâcher après le dernier merge).
 - Préfixe des branches : `l5-pp/`. Une seule PR ouverte à la fois pour la campagne.
 
 ## Lots prévus (à confirmer après la recherche)
-1. Recherche (cette session + deux sessions cloud) — sans code.
+1. Recherche (cette session + trois sessions cloud existantes) — sans code.
 2. Paramètres : étape 0 à l'écran, maquette de la coque (rangement, recherche, enregistrement), décisions de Reda.
 3. Portail client : étape 0 à l'écran et au téléphone, maquette du parcours client, décisions de Reda.
 4. Documents : étape 0 à l'écran et au téléphone, maquette, décisions de Reda.
 5. Construction, un écran ou deux ou trois petits par session, preuve à l'écran, coche stricte.
 
 ## Pas encore fait
-- Lecture de la production en lecture seule (ce qui est vraiment rempli dans les Paramètres ; combien de clients ont un
-  accès au portail et s'en servent).
-- Lecture des deux modules à l'écran avec chaque rôle ; coût d'interaction des trois tâches principales.
+- Lecture des trois modules à l'écran avec chaque rôle ; coût d'interaction des trois tâches principales.
 - Contrat de sortie, registre, gel des chiffres servis (avant le premier lot de code).
