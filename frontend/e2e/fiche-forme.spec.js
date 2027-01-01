@@ -438,6 +438,32 @@ test.describe('le menu des étapes', () => {
   })
 })
 
+// Le bas de la fiche à l'ordinateur : la carte « Énergie » et « Le reste de la fiche ».
+for (const taille of BUREAUX) {
+  test.describe(`le bas à droite à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('aucun libellé d’énergie sous sa valeur', async ({ page }) => {
+      const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq('Énergie E2E'), telephone: telephoneMobileUnique(), facture_hiver: '1975' },
+      }), 'création du lead')
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-energie__valeur`).first()).toBeVisible()
+      const serres = await page.locator(`${CORPS} .lw-energie__ch`).evaluateAll((lignes) => lignes.flatMap((ligne) => {
+        const nom = ligne.querySelector('label')
+        const valeur = ligne.querySelector('.lw-energie__valeur, .lw-energie__vide')
+        if (!nom || !valeur) return []
+        const n = nom.getBoundingClientRect()
+        const v = valeur.getBoundingClientRect()
+        const memeLigne = v.top < n.bottom && n.top < v.bottom
+        return memeLigne && v.left - n.right < 6 ? [`${nom.textContent} ${Math.round(v.left - n.right)}`] : []
+      }))
+      expect(serres).toEqual([])
+    })
+
+  })
+}
+
 // Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
 for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
