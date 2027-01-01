@@ -127,7 +127,7 @@ describe('LeadsPage — le Retour du téléphone ferme d\'abord la fiche', () =>
     await waitFor(() => expect(etapeOuverte(router)).toBe(true))
     const etapeReprise = guetterReprise(router)
 
-    await userEvent.click(within(fiche).getByRole('button', { name: 'Fermer' }))
+    await userEvent.click(within(fiche).getByRole('button', { name: /fermer la fiche/i }))
 
     await sansDialogue()
     await etapeReprise()
@@ -309,7 +309,7 @@ describe('LeadsPage — l\'étape du Retour ne défait aucune navigation et ne m
     await waitFor(() => expect(etapeOuverte(router)).toBe(true))
     await pause(200)
 
-    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' })[0])
+    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: /fermer la fiche/i })[0])
     await pause(1000)
 
     expect(screen.queryByRole('dialog')).toBeNull()

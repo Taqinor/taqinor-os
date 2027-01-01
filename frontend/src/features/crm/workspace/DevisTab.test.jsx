@@ -1993,13 +1993,14 @@ describe('ALEA55 — formats du PDF sur la carte, relance J+3 dans la boîte d�
     expect(await screen.findByText(/Relance planifiée le/)).toBeInTheDocument()
   })
 
+  // Sans moteur de fiche (`onAction` absent) : l'envoi relit la fiche et envoie la version.
   const envoyerAvecRelance = async () => {
     const user = userEvent.setup()
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: vi.fn(() => Promise.resolve()) }, configurable: true, writable: true,
     })
     updateLead.mockClear()
-    renderTab({ state: leadState({ devis: [devis1] }) })
+    renderTab({ state: leadState({ devis: [devis1] }), onAction: undefined })
     await ouvrirEnvoi(user, { avance: false })
     await user.click(screen.getByRole('checkbox', { name: 'Proposer une relance J+3' }))
     await user.click(screen.getByRole('button', { name: /Copier le lien/ }))
