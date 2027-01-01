@@ -2,9 +2,12 @@
 // ses devis, factures et chantiers, ou classées dans la bibliothèque. Chaque
 // ligne dit d'où elle vient ; rien n'est déplacé.
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Camera, Eye, FileText, Trash2 } from 'lucide-react'
+import { Camera, Eye, FileText, Link2, Trash2, Unlink } from 'lucide-react'
 import gedApi from '../api/gedApi'
-import { Button, IconButton } from '../ui'
+import { useDroitGed } from '../features/ged/droits'
+import { LierDocumentDialog } from '../features/ged/LierDialog'
+import { toastSiMuet } from '../features/ged/listesGed'
+import { Button, IconButton, toast } from '../ui'
 import { FileUpload } from '../ui/FileUpload'
 import NomDeFichier from '../ui/NomDeFichier'
 import useEstTelephone from '../hooks/useEstTelephone'
@@ -49,7 +52,7 @@ function Apercu({ piece, onPhoto }) {
   )
 }
 
-function Ligne({ piece: p, onPhoto, onSupprimer }) {
+function Ligne({ piece: p, onPhoto, onSupprimer, onRetirer }) {
   const Icone = estPhoto(p) ? Camera : FileText
   return (
     <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
@@ -64,6 +67,11 @@ function Ligne({ piece: p, onPhoto, onSupprimer }) {
         <span className="block text-xs text-muted-foreground">{provenance(p)}</span>
       </span>
       <Apercu piece={p} onPhoto={onPhoto} />
+      {onRetirer && (
+        <Button type="button" size="sm" variant="ghost" aria-label={`Retirer ${p.nom} de la fiche`} onClick={onRetirer}>
+          <Unlink className="size-4" aria-hidden="true" /> Retirer de la fiche
+        </Button>
+      )}
       {p.peut_retirer && (
         <IconButton variant="ghost" label={`Supprimer ${p.nom}`} onClick={onSupprimer}><Trash2 /></IconButton>
       )}
@@ -94,11 +102,26 @@ function usePieces(model, id) {
   return { ...lu, lire }
 }
 
+/** DT-37 — coupe le lien : le document reste dans la bibliothèque. */
+function retirer(piece, { model, id, apres }) {
+  return gedApi.deleteLien(piece.lien).then(() => {
+    apres()
+    toast.success(`« ${piece.nom} » n'est plus sur la fiche. Il reste dans la bibliothèque.`, {
+      action: {
+        label: 'Annuler',
+        onClick: () => gedApi.createLien({ document: piece.id, model, id }).then(apres, toastSiMuet),
+      },
+    })
+  }, (err) => toastSiMuet(err, 'Le document n’a pas pu être retiré.'))
+}
+
 export default function VoletPieces({ model, id, onChange }) {
   const telephone = useEstTelephone()
   const { pieces, etat, lire } = usePieces(model, id)
   const [filtre, setFiltre] = useState('tout')
   const [photo, setPhoto] = useState(null)
+  const [lier, setLier] = useState(false)
+  const peutLier = useDroitGed('ged_gerer')
   const apres = useCallback(() => { lire(); onChange?.() }, [lire, onChange])
   const { envois, deposer } = useAjoutPieces(model, id, apres)
   const supprimer = useSuppressionPiece(apres)
@@ -109,6 +132,11 @@ export default function VoletPieces({ model, id, onChange }) {
     <section aria-label="Pièces" className="flex flex-col gap-3">
       {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
       <SuiviEnvois envois={envois} />
+      {peutLier && (
+        <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => setLier(true)}>
+          <Link2 className="size-4" aria-hidden="true" /> Lier un document existant
+        </Button>
+      )}
       {pieces.length > 0 && <Filtres pieces={pieces} filtre={filtre} onFiltre={setFiltre} />}
       {etat === 'lecture' && <p role="status" className="text-sm text-muted-foreground">Chargement des pièces…</p>}
       {etat === 'panne' && (
@@ -123,9 +151,16 @@ export default function VoletPieces({ model, id, onChange }) {
       <ul className="divide-y divide-border">
         {visibles.map((p) => (
           <Ligne key={`${p.source}-${p.id}`} piece={p} onPhoto={() => setPhoto(photos.indexOf(p))}
+            onRetirer={peutLier && p.lien ? () => retirer(p, { model, id, apres }) : null}
             onSupprimer={() => supprimer({ id: p.id, nom: p.nom, model: p.origine?.model ?? model })} />
         ))}
       </ul>
+      {pieces.some((p) => p.lien || p.peut_retirer) && (
+        <p className="text-xs text-muted-foreground">
+          « Retirer de la fiche » garde le document dans la bibliothèque. « Supprimer » retire la pièce jointe elle-même.
+        </p>
+      )}
+      {lier && <LierDocumentDialog model={model} id={id} onLie={apres} onClose={() => setLier(false)} />}
       <VisionneusePhoto index={photo} onIndex={setPhoto} onFermer={() => setPhoto(null)}
         photos={photos.map((p) => ({ url: p.url, filename: p.nom, legende: provenance(p) }))} />
     </section>

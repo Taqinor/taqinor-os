@@ -19,7 +19,12 @@ vi.mock('../hooks/useEstTelephone', () => ({ default: () => telephone.oui }))
 vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
 vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
-vi.mock('../api/gedApi', () => ({ default: { getPieces: vi.fn() } }))
+vi.mock('../api/gedApi', () => ({ default: {
+  getPieces: vi.fn(), searchDocuments: vi.fn(),
+  createLien: vi.fn(() => Promise.resolve({})), deleteLien: vi.fn(() => Promise.resolve({})),
+} }))
+const droit = vi.hoisted(() => ({ gerer: false }))
+vi.mock('../features/ged/droits', () => ({ useDroitGed: () => droit.gerer }))
 
 import api from '../api/axios'
 import gedApi from '../api/gedApi'
@@ -29,7 +34,7 @@ import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
-beforeEach(() => { vi.clearAllMocks(); telephone.oui = false })
+beforeEach(() => { vi.clearAllMocks(); telephone.oui = false; droit.gerer = false })
 
 /* AERR61 — un premier chargement rejeté disait « Aucune pièce jointe. » :
    l'utilisateur croyait le dossier vide et re-téléversait. */
@@ -209,5 +214,27 @@ describe('VoletPieces — toutes les pièces d’une fiche', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Supprimer' }))
     await waitFor(() => expect(recordsApi.deleteAttachment).toHaveBeenCalledWith(1))
     expect(toast.success).toHaveBeenCalledWith('« toit.jpg » est dans la corbeille.', expect.anything())
+  })
+  it('DT-37 — un document se lie à la fiche par son nom', async () => {
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [] })
+    gedApi.searchDocuments.mockResolvedValue({ data: { results: [{ id: 31, nom: 'Contrat de pose.pdf', folder_nom: 'Chantiers' }] } })
+    render(<VoletPieces model="crm.client" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Lier un document existant' }))
+    fireEvent.change(await screen.findByLabelText('Nom du document'), { target: { value: 'pose' } })
+    fireEvent.click(await screen.findByRole('button', { name: /Contrat de pose\.pdf/ }))
+    await waitFor(() => expect(gedApi.createLien).toHaveBeenCalledWith({ document: 31, model: 'crm.client', id: 4 }))
+    await waitFor(() => expect(gedApi.getPieces).toHaveBeenCalledTimes(2))
+  })
+
+  it('DT-37 — « Retirer de la fiche » coupe le lien et ne supprime rien', async () => {
+    droit.gerer = true
+    gedApi.getPieces.mockResolvedValue({ data: [ligne(31, { source: 'document', nom: 'contrat.pdf', lien: 88 }), PIECES[0]] })
+    render(<VoletPieces model="crm.client" id={4} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer contrat.pdf de la fiche' }))
+    await waitFor(() => expect(gedApi.deleteLien).toHaveBeenCalledWith(88))
+    expect(recordsApi.deleteAttachment).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/Il reste dans la bibliothèque/), expect.anything())
+    expect(screen.queryByRole('button', { name: 'Retirer toit.jpg de la fiche' })).toBeNull()
   })
 })

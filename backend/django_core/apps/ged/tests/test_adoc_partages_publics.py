@@ -295,6 +295,17 @@ class PiecesDUneFicheTests(TestCase):
         self.assertIn('facade.jpg', noms)
         self.assertNotIn('toit.jpg', noms)  # chantier : module hors du rôle
 
+    def test_dt37_retirer_de_la_fiche_garde_le_document(self):
+        doc = self.classer('contrat.pdf', self.co)
+        api = auth(self.chef)
+        corps = {'document': doc.pk, 'model': 'crm.client', 'id': self.client_crm.pk}
+        self.assertEqual(api.post(f'{BASE}liens/', corps, format='json').status_code, 201)
+        ligne = next(p for p in self.pieces(self.client_crm, 'crm.client') if p['nom'] == 'contrat.pdf')
+        self.assertIsNone(ligne['origine'])
+        self.assertEqual(api.delete(f"{BASE}liens/{ligne['lien']}/").status_code, 204)
+        self.assertNotIn('contrat.pdf', [p['nom'] for p in self.pieces(self.client_crm, 'crm.client')])
+        self.assertEqual(api.get(f'{BASE}documents/{doc.pk}/').status_code, 200)
+
     def test_dt35_fiche_absente_ou_non_precisee(self):
         api = auth(self.chef)
         self.assertEqual(api.get(f'{BASE}pieces/', {'model': 'crm.client', 'id': 999999}).status_code, 404)
