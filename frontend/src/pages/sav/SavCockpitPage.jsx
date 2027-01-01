@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   Wrench, Boxes, ClipboardList, ShieldCheck, BookOpen, FileBarChart2,
-  MessageCircleQuestion, CalendarClock, Bell, CheckCircle2,
+  MessageCircleQuestion, CalendarClock, Bell, CheckCircle2, PhoneCall,
 } from 'lucide-react'
 import { ModuleHero, ModuleDashboard } from '../../ui/module'
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, Button } from '../../ui'
@@ -79,6 +79,13 @@ export default function SavCockpitPage() {
     },
   )
 
+  // D21 — compte à part ; absent tant que le serveur ne l'a pas donné.
+  const { data: aDistance } = useResource(
+    () => savApi.getReglesADistance(),
+    undefined,
+    { initialData: null, select: (res) => res.data?.regles_a_distance ?? null },
+  )
+
   const buckets = data?.buckets ?? {}
   const totalCount = BUCKET_META.reduce(
     (sum, b) => sum + (buckets[b.key]?.count ?? 0), 0,
@@ -90,6 +97,9 @@ export default function SavCockpitPage() {
     icon: b.icon,
     to: peutOuvrirAction ? ACTION_REQUISE : undefined,
   }))
+  if (aDistance != null) {
+    stats.push({ label: 'Réglés à distance', value: aDistance, icon: PhoneCall })
+  }
 
   return (
     <div className="page flex flex-col gap-6">

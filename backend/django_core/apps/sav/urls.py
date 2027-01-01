@@ -33,6 +33,9 @@ from .views_couverture import (
     deux_garanties_de_l_equipement, saisir_la_garantie_fabricant,
 )
 from .maintenance import ContratMaintenanceViewSet
+from .garde_appareil import (
+    etat_garde, prendre_appareil, recu_garde, rendre_appareil)
+from .reglage_distance import regler_a_distance, regles_a_distance
 from .query_params import DATE_OU_VIDE, EXPORT_XLSX, LIMITE, ou_vide
 
 router = DefaultRouter()
@@ -269,6 +272,18 @@ urlpatterns = [
     path('equipements/<int:pk>/garantie-fabricant/',
          saisir_la_garantie_fabricant,
          name='sav-equipement-garantie-fabricant'),
+    path('tickets/<int:pk>/garde-appareil/', etat_garde,
+         name='sav-garde-appareil'),
+    path('tickets/<int:pk>/garde-appareil/prendre/', prendre_appareil,
+         name='sav-garde-prendre'),
+    path('tickets/<int:pk>/garde-appareil/rendre/', rendre_appareil,
+         name='sav-garde-rendre'),
+    path('tickets/<int:pk>/garde-appareil/<int:numero>/<str:sens>/',
+         recu_garde, name='sav-garde-recu'),
+    path('tickets/regles-a-distance/', regles_a_distance,
+         name='sav-regles-a-distance'),
+    path('tickets/<int:pk>/regler-a-distance/', regler_a_distance,
+         name='sav-regler-a-distance'),
     path('', include(router.urls)),
     path('insights/sav-parts-forecast/', parts_forecast_view,
          name='sav-parts-forecast'),

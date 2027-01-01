@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
+import { Provider } from 'react-redux'
 
 /* NTSRV30 / XS-S5 — Clôture d'un ticket sur UN écran à défiler.
 
@@ -65,7 +66,7 @@ const TICKET = {
 }
 const CASE_ENQUETE = "Préparer le lien d'enquête à envoyer au client"
 
-afterEach(() => { cleanup(); vi.clearAllMocks() })
+afterEach(() => { cleanup(); vi.clearAllMocks(); localStorage.clear() })
 
 const bouton = (name) => screen.getByRole('button', { name })
 const cliquer = (name) => fireEvent.click(bouton(name))
@@ -391,5 +392,123 @@ describe('ClotureTicket (dialogue de la fiche)', () => {
     cliquer('Fermer')
     expect(onFermer).toHaveBeenCalled()
     expect(onTermine).not.toHaveBeenCalled()
+  })
+})
+
+describe('D11 / XS-S7 — brouillon gardé sur le téléphone', () => {
+  const magasin = (id = 3, societe = 1) => {
+    const etat = { auth: { user: { id, company_id: societe }, role: 'admin', permissions: [] } }
+    return { getState: () => etat, subscribe: () => () => {}, dispatch: () => {} }
+  }
+  const CLE = 'taqinor:draft:sav-cloture:1:3:9'
+  const gardes = () => JSON.parse(localStorage.getItem(CLE))
+  const monter = (store = magasin(), props = {}) => render(
+    <Provider store={store}><TicketClotureWizard ticket={TICKET} {...props} /></Provider>)
+  const pret = () => screen.findByRole('textbox', { name: 'Compte rendu' })
+  const horsReseau = () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+
+  async function taper(texte = 'Connecteur remplacé.') {
+    fireEvent.change(await pret(), { target: { value: texte } })
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    cliquer('Défaut composant')
+    cliquer('Sans remède')
+    saisir('Pourquoi il n\'y a pas de remède', 'À surveiller')
+    await waitFor(() => expect(gardes()?.data.motifRemede).toBe('À surveiller'), { timeout: 2500 })
+  }
+  const poser = (data, savedAt = new Date().toISOString(), cle = CLE) =>
+    localStorage.setItem(cle, JSON.stringify({ savedAt, data }))
+
+  it('le texte survit à un rechargement, « Reprendre » le rend', async () => {
+    monter()
+    await taper()
+    cleanup()
+    monter()
+    expect(screen.getByText('Brouillon retrouvé')).toBeInTheDocument()
+    cliquer('Reprendre')
+    expect(await pret()).toHaveValue('Connecteur remplacé.')
+    expect(await screen.findByRole('button', { name: 'Défaut composant' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByLabelText('Pourquoi il n\'y a pas de remède')).toHaveValue('À surveiller')
+    // Rien d'autre que la saisie : ni jeton, ni montant, ni pièce, ni photo.
+    expect(Object.keys(gardes().data).sort()).toEqual(
+      ['cause', 'compteRendu', 'motifRemede', 'sansRemede'])
+  })
+
+  it('« Effacer » supprime le brouillon et rend un écran vide', async () => {
+    poser({ compteRendu: 'ancien' })
+    monter()
+    cliquer('Effacer')
+    expect(await pret()).toHaveValue('')
+    expect(localStorage.getItem(CLE)).toBeNull()
+  })
+
+  it.each([
+    ['un autre compte', magasin(4, 1)],
+    ['une autre société', magasin(3, 2)],
+  ])('le brouillon n\'apparaît jamais pour %s', async (_, store) => {
+    poser({ compteRendu: 'secret' })
+    monter(store)
+    expect(await pret()).toHaveValue('')
+    expect(screen.queryByText('Brouillon retrouvé')).not.toBeInTheDocument()
+  })
+
+  it('au-delà de 7 jours il est effacé, y compris celui d\'un autre ticket', async () => {
+    const vieux = new Date(Date.now() - 8 * 24 * 3600 * 1000).toISOString()
+    poser({ compteRendu: 'vieux' }, vieux)
+    poser({ compteRendu: 'vieux' }, vieux, 'taqinor:draft:sav-cloture:1:3:12')
+    monter()
+    expect(screen.queryByText('Brouillon retrouvé')).not.toBeInTheDocument()
+    expect(localStorage.getItem(CLE)).toBeNull()
+    expect(localStorage.getItem('taqinor:draft:sav-cloture:1:3:12')).toBeNull()
+  })
+
+  it('un envoi réussi efface le brouillon', async () => {
+    const onTermine = vi.fn()
+    monter(magasin(), { onTermine })
+    await taper()
+    cliquer('Clôturer le ticket')
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    await new Promise((r) => { setTimeout(r, 1000) })
+    expect(localStorage.getItem(CLE)).toBeNull()
+  })
+
+  it('un envoi en échec garde le brouillon et dit « échec, réessayer »', async () => {
+    savApi.resoudreTicket.mockRejectedValueOnce(new Error('coupé'))
+    monter(magasin(), { statutCible: 'resolu' })
+    await taper()
+    cliquer('Résoudre le ticket')
+    expect(await screen.findByText(/Échec, réessayer\. Rien n'est parti/)).toBeInTheDocument()
+    expect(gardes().data.compteRendu).toBe('Connecteur remplacé.')
+  })
+
+  it('réseau coupé : en attente, gardé ; au retour UN seul envoi', async () => {
+    const coupe = horsReseau()
+    const onTermine = vi.fn()
+    monter(magasin(), { statutCible: 'resolu', onTermine })
+    await taper()
+    expect(screen.getByText('Pas de réseau : le texte est gardé sur ce téléphone.')).toBeInTheDocument()
+    cliquer('Résoudre le ticket')
+    expect(screen.getByText(/^En attente/)).toBeInTheDocument()
+    expect(bouton('Résoudre le ticket')).toBeDisabled()
+    expect(savApi.resoudreTicket).not.toHaveBeenCalled()
+    expect(gardes().data.compteRendu).toBe('Connecteur remplacé.')
+    coupe.mockRestore()
+    fireEvent(window, new Event('online'))
+    fireEvent(window, new Event('online'))
+    await waitFor(() => expect(onTermine).toHaveBeenCalled())
+    fireEvent(window, new Event('online'))
+    expect(savApi.resoudreTicket).toHaveBeenCalledTimes(1)
+  })
+
+  it('dit que les photos non envoyées ne survivent pas au rechargement, et leur état', async () => {
+    recordsApi.uploadAttachment.mockRejectedValueOnce(new Error('coupé'))
+    monter(magasin(), { statutCible: 'resolu' })
+    await taper()
+    await remplirTerrain()
+    expect(screen.getByText(/ne sont pas gardées si la page est rechargée/)).toBeInTheDocument()
+    cliquer('Résoudre le ticket')
+    expect(await screen.findByText('Échec, réessayer')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Déjà parti' })).toHaveTextContent('Ticket résolu : envoyé')
+    // Déjà parti : plus rien à garder pour lui (pas de note écrite deux fois).
+    await waitFor(() => expect(localStorage.getItem(CLE)).toBeNull())
   })
 })

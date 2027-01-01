@@ -5,6 +5,9 @@ import { SectionCompteRendu, SectionPhotos, SectionPieces } from './cloture/Terr
 import Pied from './cloture/Pied'
 import { manques, saisieInitiale } from './cloture/saisie'
 import useEnvoiCloture from './cloture/useEnvoiCloture'
+import useBrouillonCloture from './cloture/brouillon'
+import BrouillonRetrouve from './cloture/BrouillonRetrouve'
+import useAttenteReseau from './cloture/useAttenteReseau'
 import { useInterventions, useProduits, useReferentiels } from './cloture/useDonneesCloture'
 
 /* NTSRV30 / XS-S5 — clôture d'un ticket sur UN écran à défiler : photo, pièce
@@ -43,10 +46,16 @@ export default function TicketClotureWizard(props) {
   const interventions = useInterventions(ticket.id, useDroitMetier('installation_voir'))
   const intervention = interventions.liste.find((i) => String(i.id) === saisie.intervention)
     ?? interventions.liste[0]
-  const envoi = useEnvoiCloture({ ...props, cible: statutCible, saisie, produits, intervention })
+  const envoi = useEnvoiCloture({
+    ...props, cible: statutCible, saisie, produits, intervention, onToutParti: () => brouillon.oublier(),
+  })
+  const brouillon = useBrouillonCloture(ticket.id, saisie,
+    envoi.termine ? { termine: true } : envoi.partis)
+  const reseau = useAttenteReseau(envoi.envoyer)
   const manquants = manques(saisie)
   const verrou = !!envoi.partis.champs
-  const terrain = { saisie, maj, partis: envoi.partis, echecs: envoi.echecs }
+  const terrain = { saisie, maj, partis: envoi.partis, echecs: envoi.echecs,
+    attente: reseau.attente || envoi.enCours }
 
   const valider = () => {
     // Après la clôture d'un raccourci, ou sur un refus « non facturé » : rien d'exigé.
@@ -56,7 +65,12 @@ export default function TicketClotureWizard(props) {
       racine.current?.querySelector(`[data-champ="${manquants[0].champ}"]`)?.focus()
       return
     }
-    envoi.envoyer(false)
+    reseau.lancer(false)
+  }
+
+  if (brouillon.retrouve) {
+    return <BrouillonRetrouve savedAt={brouillon.retrouve.savedAt}
+      onReprendre={() => maj(brouillon.reprendre())} onEffacer={brouillon.effacer} />
   }
 
   return (
@@ -74,7 +88,7 @@ export default function TicketClotureWizard(props) {
       <SectionEnquete saisie={saisie} maj={maj} verrou={!!envoi.partis.lien}
         lien={envoi.partis.lien?.reponse?.data?.url} />
       <Pied envoi={envoi} enRevision={statutCible === 'resolu'} manquants={manquants} tente={tente}
-        onValider={valider} onAnnuler={onAnnuler} />
+        onValider={valider} onAnnuler={onAnnuler} reseau={reseau} />
     </section>
   )
 }

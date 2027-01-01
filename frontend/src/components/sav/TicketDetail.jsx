@@ -47,6 +47,7 @@ import { techniciensPossibles } from './techniciens'
 import { useChantiersDuClient, useEquipementsDuChantier } from './useContexteChantier'
 import { AvisMontantReserve } from '../../pages/sav/SavCommun'
 import { SectionRepliee } from './SectionRepliee'
+import GardeAppareil from './GardeAppareil'
 import { todayLocalIso as todayISO } from '../../lib/dateLocale'
 import { ActionsTicket, DialogueAnnulation } from './TicketDetailActions'
 import ClotureTicket from './ClotureTicket'
@@ -307,6 +308,10 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   // XS-S5 — clôture directe : la prochaine marche permise, « Résoudre » d'abord.
   const cibleDirecte = !peutGerer || current.annule ? null
     : ['resolu', 'cloture'].find((k) => k !== current.statut && current.statuts_suivants?.includes(k)) ?? null
+
+  // D21 — « Réglé à distance » aussi depuis « Nouveau » et « Planifié ».
+  const reglableADistance = cibleDirecte === 'resolu'
+    || (peutGerer && !current.annule && ['nouveau', 'planifie'].includes(current.statut))
 
   // WIR117/XSAV25 — options du picker de pièces : compatibles d'abord (groupe
   // dédié), puis le reste du catalogue (dédupliqué des compatibles).
@@ -631,7 +636,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
         ticket={current} onTicket={(t) => { setCurrent(t); loadHistorique(); onSaved?.() }}
         isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
         technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
-        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
+        saving={saving} save={() => save()} cibleDirecte={cibleDirecte} reglableADistance={reglableADistance} cloturer={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
         peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}
         setMotifSansFacture={setMotifSansFacture} cloturerSansFacture={cloturerSansFacture}
       />
@@ -678,6 +683,9 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           peutTaguer={peutTaguer}
         />
       </Form>
+
+      {/* D19 — appareil du client emporté puis rendu. */}
+      <GardeAppareil key={`garde-${id}`} ticketId={id} peutGerer={peutGerer} />
 
       {/* ── Tags & pièces jointes ── */}
       <SectionRepliee icon={Paperclip} title="Pièces jointes et étiquettes">

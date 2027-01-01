@@ -87,7 +87,7 @@ function ChampTournee({ datePosee, value, set, peutGerer }) {
 
 export function EnTeteDecision({
   isDesktopSplit, datePosee, fields, set, statutsProposes, technicienOptions, peutGerer, peutReassigner,
-  saving, save, cibleDirecte, cloturer, ticket, onTicket, ...refus
+  saving, save, cibleDirecte, reglableADistance, cloturer, ticket, onTicket, ...refus
 }) {
   return (
     <>
@@ -142,7 +142,7 @@ export function EnTeteDecision({
         </div>
         {peutGerer && (
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-            {cibleDirecte === 'resolu' && (
+            {reglableADistance && (
               <Button type="button" variant="ghost" disabled={saving} className="px-2 sm:px-4"
                       onClick={() => cloturer('resolu', 'a_distance')}>
                 Réglé à distance

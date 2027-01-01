@@ -6,13 +6,25 @@ import installationsApi from '../../../api/installationsApi'
 import { compressImage } from '../../../ui/file-utils'
 import { champsDuTicket, texteMotifs } from './saisie'
 
-function envoisTicket({ ticket, saisie, cible, rapide }) {
+// D21 — depuis « Nouveau » ou « Planifié », le geste à distance joue les deux étapes.
+const AVANT_EN_COURS = ['nouveau', 'planifie']
+
+function envoiStatut({ ticket, saisie, cible }) {
+  if (cible !== 'resolu') return savApi.cloturerTicket(ticket.id)
+  if (saisie.canal === 'a_distance' && AVANT_EN_COURS.includes(ticket.statut)) {
+    return savApi.reglerADistanceTicket(ticket.id)
+  }
+  return savApi.resoudreTicket(ticket.id)
+}
+
+function envoisTicket(contexte) {
+  const { ticket, saisie, cible, rapide } = contexte
   const id = ticket.id
   const liste = [{
     cle: 'statut',
     bloquant: true, // refus serveur : rien d'autre n'est écrit (ASAV42/54)
     libelle: cible === 'resolu' ? 'Ticket résolu' : 'Ticket clôturé',
-    envoyer: () => (cible === 'resolu' ? savApi.resoudreTicket(id) : savApi.cloturerTicket(id)),
+    envoyer: () => envoiStatut(contexte),
   }]
   const champs = champsDuTicket(ticket, saisie, rapide)
   if (champs) {

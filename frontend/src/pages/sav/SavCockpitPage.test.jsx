@@ -9,7 +9,7 @@ import { configureStore } from '@reduxjs/toolkit'
    façon que SavActionBoardPage.test.jsx). */
 
 vi.mock('../../api/savApi', () => ({
-  default: { getSavFileAction: vi.fn() },
+  default: { getSavFileAction: vi.fn(), getReglesADistance: vi.fn(() => Promise.resolve({ data: { regles_a_distance: 7 } })) },
 }))
 
 import savApi from '../../api/savApi'
@@ -45,6 +45,8 @@ describe('SavCockpitPage', () => {
     expect(screen.getByText('À planifier')).toBeInTheDocument()
     expect(screen.getByText('À relancer')).toBeInTheDocument()
     expect(screen.getByText('À clôturer')).toBeInTheDocument()
+    // D21 — compte à part des tickets réglés sans visite.
+    expect(await screen.findByText('Réglés à distance')).toBeInTheDocument()
 
     expect(screen.getByRole('link', { name: /Tickets SAV/ })).toHaveAttribute('href', '/sav')
     expect(screen.getByRole('link', { name: /Équipements/ })).toHaveAttribute('href', '/equipements')

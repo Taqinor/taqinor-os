@@ -7,12 +7,13 @@ import { lignePiece, nouvelleCle } from './saisie'
 
 const apercuDe = (fichier) => (typeof URL.createObjectURL === 'function' ? URL.createObjectURL(fichier) : null)
 
-function etatEnvoi(cle, partis, echecs, parti) {
+function etatEnvoi(cle, partis, echecs, parti, attente) {
   if (partis[cle]) return parti
-  return echecs.some((e) => e.cle === cle) ? 'Pas partie' : null
+  if (echecs.some((e) => e.cle === cle)) return 'Échec, réessayer'
+  return attente ? 'En attente' : null
 }
 
-export function SectionPhotos({ saisie, maj, partis, echecs }) {
+export function SectionPhotos({ saisie, maj, partis, echecs, attente }) {
   const champ = useRef(null)
   const ajouter = (fichiers) => maj({
     photos: [...saisie.photos,
@@ -34,7 +35,7 @@ export function SectionPhotos({ saisie, maj, partis, echecs }) {
               <span className="min-w-0 flex-1 break-all">
                 {photo.fichier.name}
                 <span className="block text-xs text-muted-foreground">
-                  {etatEnvoi(cle, partis, echecs, 'Envoyée') ?? 'Partira avec la clôture'}
+                  {etatEnvoi(cle, partis, echecs, 'Envoyée', attente) ?? 'Partira avec la clôture'}
                 </span>
               </span>
               {!partis[cle] && (
@@ -47,6 +48,11 @@ export function SectionPhotos({ saisie, maj, partis, echecs }) {
           )
         })}
       </ul>
+      {saisie.photos.some((p) => !partis[`photo-${p.cle}`]) && (
+        <p className="text-xs text-muted-foreground">
+          Les photos pas encore envoyées ne sont pas gardées si la page est rechargée ou fermée.
+        </p>
+      )}
       <input ref={champ} type="file" multiple accept="image/png,image/jpeg,image/webp"
         className="sr-only" tabIndex={-1} aria-label="Photos à joindre"
         onChange={(e) => { ajouter(e.target.files); e.target.value = '' }} />

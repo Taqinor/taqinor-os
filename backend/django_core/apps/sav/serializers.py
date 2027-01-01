@@ -22,6 +22,7 @@ from core.serializers import CompanyScopedRelationsMixin
 from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
+from .regles_vues import refus_appareil_hors_chantier
 from .champs_corps import TexteSansSubstitut, sans_substituts
 from .supervision_fiche import SupervisionFicheMixin
 from .points_entretien import precedente
@@ -863,6 +864,9 @@ class TicketSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
         # a la creation comme a la mise a jour (sinon : date du jour).
         if not self._palier_responsable():
             attrs.pop('date_ouverture', None)
+        refus = refus_appareil_hors_chantier(self.instance, attrs)
+        if refus:
+            raise serializers.ValidationError({'equipement': [refus]})
         return super().validate(attrs)
 
     def update(self, instance, validated_data):
