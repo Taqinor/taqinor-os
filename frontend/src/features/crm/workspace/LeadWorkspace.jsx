@@ -141,6 +141,8 @@ export default function LeadWorkspace({
   // Au téléphone, la note s'écrit dans une feuille fixée au bas de l'écran (sans le droit de noter : le fil du client).
   const peutNoter = useDroitMetier('crm_modifier')
   const noteEnFeuille = isMobile && peutNoter
+  // L5F-240 — la place des chiffres dans la carte « La fiche », au téléphone.
+  const [placeChiffres, setPlaceChiffres] = useState(null)
   const boutonNoteRef = useRef(null)
   const mode = lead ? 'edit' : 'create'
   const currentUserId = useSelector((s) => s.auth?.user?.id)
@@ -569,6 +571,7 @@ export default function LeadWorkspace({
             <IdentityRail
               state={state} onAction={onAction} contact={contact} doublonsEnDirect={doublonsEnDirect}
               historique={historique} compact={isMobile} onEtape={noterEtape}
+              placeChiffres={isMobile ? placeChiffres : undefined}
               reloadToken={relanceVersion} onRelanceChanged={apresGesteRelance}
               onFusion={() => { if (variant !== 'page') onSaved?.() }}
             />
@@ -577,6 +580,7 @@ export default function LeadWorkspace({
               historique={historique} historiqueNonLu={historiqueNonLu} refreshHistorique={refreshHistorique}
               // composer / wa vivent dans le réducteur : le miroir anti-perte couvre aussi la note.
               dispatch={draft.dispatch} noteEnFeuille={noteEnFeuille}
+              telephone={isMobile} placeChiffres={setPlaceChiffres}
               kwcCible={kwcCible} onKwcCibleChange={onKwcCibleChange}
               kwcRefus={kwcRefus} onKwcRefusChange={onKwcRefusChange}
               sections={{

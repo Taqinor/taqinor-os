@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useInRouterContext, useSearchParams } from 'react-router-dom'
+import { MessageCircle, Zap } from 'lucide-react'
 import { Button } from '../../../ui'
 import ActivitiesPanel from '../../../components/ActivitiesPanel'
 import AttachmentsPanel from '../../../components/AttachmentsPanel'
@@ -18,14 +20,22 @@ import SectionsPane from './SectionsPane'
 import useGroupesOuverts from './useGroupesOuverts'
 import etatDevisAuto from './etatDevisAuto'
 import lireConception from './lectureConception'
+import ApercuFil from './ApercuFil'
+import LigneFiche from './LigneFiche'
+import { compterFiltre } from './timelineFiltres'
+import { compteEnergie } from './reglesEnergie'
+import { chipsAComplete } from './missingFields'
+import { groupeDuChamp } from './groupesFiche'
+import { EVENEMENT_MONTRER } from './jumpToField'
 import { getField } from './draftCore'
 
 const COMPTES = ['nombre d’activités', 'nombre de pièces']
-const TOUS = ['contact', 'toit', 'origine', 'documents', 'devis', 'visite', 'type']
+// L5F-240 — 'energie' et 'fil' sont les deux lignes que la carte « La fiche » ajoute au téléphone.
+const TOUS = ['contact', 'toit', 'origine', 'documents', 'devis', 'visite', 'type', 'energie', 'fil']
 // T2-02 — un lien de notification ouvre un endroit précis (`?onglet=visite`). Les noms des
 // anciens onglets sont gardés : ce sont eux que portent les liens déjà envoyés.
 const GROUPE_DU_LIEN = {
-  historique: null, devis: 'devis', visite: 'visite', activites: 'origine', pieces: 'documents',
+  historique: 'fil', devis: 'devis', visite: 'visite', activites: 'origine', pieces: 'documents',
 }
 const lireLien = () => new URLSearchParams(window.location.search).get('onglet')
 
@@ -35,6 +45,24 @@ const montrer = (selecteur) => requestAnimationFrame(() => {
   el?.focus()
 })
 const ZONE_NOTE = '.lw-context-timeline .chatter-note-box textarea.chatter-note-input'
+const PLURIEL = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`
+
+// « 2 notes, 2 appels, 1 message » : seulement sur l'historique entier, jamais sur l'extrait du lead.
+function resumeDuFil(historique, historiqueNonLu) {
+  if (historiqueNonLu || !historique?.length) return null
+  const messages = historique.filter((a) => a.kind === 'whatsapp' || a.kind === 'email').length
+  return [
+    [compterFiltre(historique, 'notes'), 'note'], [compterFiltre(historique, 'appels'), 'appel'], [messages, 'message'],
+  ].filter(([n]) => n > 0).map(([n, mot]) => PLURIEL(n, mot)).join(', ') || null
+}
+
+// « 7 sur 10 · 2 manquent » : les cases de la carte Énergie, puis ce que le devis attend encore.
+function resumeEnergie(state) {
+  const { remplis, total } = compteEnergie(state)
+  const manquent = chipsAComplete(state).filter((c) => String(c.id).startsWith('devis:')).length
+  return [total ? `${remplis} sur ${total}` : null, manquent ? `${manquent} ${manquent > 1 ? 'manquent' : 'manque'}` : null]
+    .filter(Boolean).join(' · ')
+}
 
 // F2 (revue r4) — retire `?onglet=` par le routeur, une seule fois au montage.
 function RetirerOngletDuLien() {
@@ -67,11 +95,12 @@ function RetirerOngletDuLien() {
 export default function CorpsFiche({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false, sections = {},
+  telephone = false, placeChiffres,
 }) {
   const leadId = state.leadId
   const server = state.server || {}
   const groupes = useGroupesOuverts(leadId, TOUS)
-  const { ouvrir, vus } = groupes
+  const { ouvrir, vus, ouverts, basculer } = groupes
 
   // T3 — le lien ne sert qu'une fois : lu au montage, puis retiré de l'adresse.
   const [lien] = useState(lireLien)
@@ -94,7 +123,15 @@ export default function CorpsFiche({
     const openNote = () => {
       // Au téléphone, `NoteFeuille` répond à cet événement : la page ne bouge pas.
       // Sans le droit d'écrire il n'y a pas de zone de note : on montre le fil.
-      if (!noteEnFeuille) montrer(document.querySelector(ZONE_NOTE) ? ZONE_NOTE : '.lw-context-timeline')
+      if (noteEnFeuille) return
+      flushSync(() => ouvrir('fil'))
+      montrer(document.querySelector(ZONE_NOTE) ? ZONE_NOTE : '.lw-context-timeline')
+    }
+    // L5F-240 — un saut vers l'énergie ouvre sa ligne avant de défiler.
+    const montrerEnergie = (e) => {
+      const { section, field } = e.detail ?? {}
+      const champ = field ? document.getElementById(field) : null
+      if (section === 'energie' || champ?.closest('.lw-energie-place')) flushSync(() => ouvrir('energie'))
     }
     const openWa = () => {
       ouvrir('devis')
@@ -108,11 +145,13 @@ export default function CorpsFiche({
       ouvrir(cle)
       if (e.detail.montrer) montrer(`[data-groupe="${cle}"]`)
     }
+    window.addEventListener(EVENEMENT_MONTRER, montrerEnergie)
     window.addEventListener('lw:open-onglet', ouvrirOnglet)
     window.addEventListener('lw:show-kwc-cible', montrerCible)
     window.addEventListener('lw:open-note-composer', openNote)
     window.addEventListener('lw:open-whatsapp-composer', openWa)
     return () => {
+      window.removeEventListener(EVENEMENT_MONTRER, montrerEnergie)
       window.removeEventListener('lw:open-onglet', ouvrirOnglet)
       window.removeEventListener('lw:show-kwc-cible', montrerCible)
       window.removeEventListener('lw:open-note-composer', openNote)
@@ -194,6 +233,8 @@ export default function CorpsFiche({
       apres: vus.has('documents') && <AttachmentsPanel model="crm.lead" id={leadId} onChange={loadCounts} />,
     },
     devis: {
+      // L5F-240 — au téléphone, les chiffres du dossier (Devis auto, Calepinage) vivent dans ce groupe.
+      avant: telephone && <div ref={placeChiffres} className="lw-fiche-chiffres" />,
       // `.lead-devis-badge` + « N devis » : contrat du spec e2e devis.spec.js E4.
       compte: { texte: nbDevis ? `${nbDevis} devis` : 'Aucun', classe: `lead-devis-badge${nbDevis ? '' : ' is-zero'}` },
       apres: vus.has('devis') && (
@@ -232,14 +273,41 @@ export default function CorpsFiche({
     },
   }
 
+  // Un champ en erreur sous la ligne fermée serait invisible : elle s'ouvre.
+  const type = getField(state, 'type_installation')
+  const energieOuverte = ouverts.has('energie')
+    || Object.entries(sections.errors ?? {}).some(([c, m]) => m && groupeDuChamp(c, type) === 'energie')
+  const filOuvert = ouverts.has('fil')
+
   return (
-    <div className="lw-bas" data-testid="lw-context-rail">
+    <div
+      className="lw-bas" data-testid="lw-context-rail"
+      data-energie={telephone && energieOuverte ? 'ouvert' : undefined}
+      data-fil={telephone && filOuvert ? 'ouvert' : undefined}
+    >
       {dansRouteur && <RetirerOngletDuLien />}
+      {telephone && (
+        <>
+          <ApercuFil
+            state={state} historique={historique} refreshHistorique={refreshHistorique}
+            onOuvrirFil={() => { flushSync(() => ouvrir('fil')); montrer('[data-groupe="fil"]') }}
+          />
+          <LigneFiche
+            cle="energie" nom="Énergie" Icone={Zap} compte={resumeEnergie(state)}
+            ouverte={energieOuverte} onBascule={() => basculer('energie')}
+          />
+          <LigneFiche
+            cle="fil" nom="Le fil" Icone={MessageCircle} compte={resumeDuFil(historique, historiqueNonLu)}
+            ouverte={filOuvert} onBascule={() => basculer('fil')}
+          />
+        </>
+      )}
       <div className="lw-piece lw-bas-gauche">
         <TimelineTab
           state={state} historique={historique} historiqueNonLu={historiqueNonLu}
           refreshHistorique={refreshHistorique} onAction={onAction}
           composer={state.composer} setComposer={setComposer} resetComposer={resetComposer}
+          sansEnHaut={telephone}
         />
       </div>
       <SectionsPane {...sections} state={state} mode="edit" groupes={groupes} pieces={pieces}>

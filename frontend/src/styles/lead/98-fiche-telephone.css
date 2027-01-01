@@ -1,0 +1,138 @@
+/* L5 CRM fiche — la passe téléphone (L5F-240 à 242). Maquette : docs/audits/l5-crm-fiche/maquette (version 5).
+   Toutes les valeurs viennent des jetons de 00-jetons-crm.css (classe .crm-jetons). */
+
+@media (max-width: 767px) {
+  /* L5F-240 — la fiche en pleine page prend tout l'écran entre la barre du haut et celle du bas. */
+  .layout-content:has(.lw-page) { padding: 0; }
+  .route-fade:has(> .lw-page) { position: relative; display: flex; flex-direction: column; height: 100%; }
+  .route-fade:has(> .lw-page) > .lw-page { flex: 1; min-height: 0; }
+  /* L'étoile de favori passe dans la première rangée de l'en-tête, après « Leads ». */
+  .route-fade:has(> .lw-page) > div:not(.lw-page) { position: absolute; top: 4px; left: 100px; }
+  /* La page hôte pose sa marge et son filet en style de balise. */
+  .route-fade:has(> .lw-page) > div:not(.lw-page) { padding: 0 !important; border: 0 !important; }
+
+  /* L'en-tête : retour, rang et menu ; le nom et l'enregistrement ; les faits. */
+  .lw-root .lw-bandeau {
+    display: grid;
+    grid-template-columns: 92px var(--cible) minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'retour etoile . nav menu'
+      'nom nom nom nom etat'
+      'faits faits faits faits faits';
+    gap: 0 4px;
+    margin: 0;
+    padding: 4px 8px 6px;
+    border-radius: 0 0 var(--r-entete) var(--r-entete);
+  }
+  .lw-bandeau > .lw-bandeau-qui,
+  .lw-bandeau > .lw-bandeau-droite { display: contents; }
+  .lw-bandeau .lw-retour {
+    grid-area: retour;
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 4px;
+    min-height: var(--cible);
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--texte-1);
+    font-family: var(--police);
+    font-size: var(--t-14);
+    cursor: pointer;
+    width: auto;
+    white-space: nowrap;
+  }
+  .lw-bandeau .lw-retour svg { flex: none; width: 18px; height: 18px; }
+  .lw-bandeau .lw-nav { grid-area: nav; display: flex; align-items: center; }
+  .lw-bandeau .lw-rail-actions-more { grid-area: menu; justify-self: end; }
+  .lw-bandeau .lw-etat { grid-area: etat; justify-self: end; align-self: center; }
+  .lw-bandeau .lw-bandeau-ligne1 { grid-area: nom; align-self: center; min-width: 0; padding: 0 4px; }
+  .lw-bandeau .lw-bandeau-ligne2 { grid-area: faits; padding: 0 4px; font-size: var(--t-13); line-height: 20px; }
+  /* Le choix du responsable garde 44 px sans épaissir sa rangée. */
+  .lw-bandeau .lw-bandeau-suivi { min-height: 20px; }
+  .lw-bandeau .lw-bandeau-suivi button { margin-block: -12px; }
+
+  /* Sans alerte à lire, l'étape prolonge l'en-tête. */
+  .lw-root:has(.lw-body > .lw-dessus:first-child > .lw-alertes:empty) .lw-bandeau:not(:has(~ .lw-banner)) {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .lw-body.lw-body--edit:has(> .lw-dessus:first-child > .lw-alertes:empty) { padding-top: 0; }
+  .lw-body.lw-body--edit > .lw-dessus:first-child > .lw-alertes:empty + .lw-haut > .lw-haut-gauche {
+    padding-top: 0;
+    border-radius: 0 0 var(--r-entete) var(--r-entete);
+  }
+
+  /* Les alertes et l'étape serrées : la note épinglée tient à l'écran sans défiler. */
+  .lw-body.lw-body--edit { padding-block: 8px; gap: 8px; }
+  .lw-body--edit > .lw-dessus,
+  .lw-body--edit .lw-alertes,
+  .lw-body--edit .lw-haut { gap: 8px; }
+  .lw-body--edit .lw-alertes > * { margin: 0; padding-block: 4px; }
+  .lw-body--edit .lw-haut > .lw-haut-gauche { padding-block: 8px; }
+
+  /* La note épinglée (ou la dernière), puis le dernier appel. */
+  .lw-root .lw-apercu { display: flex; flex-direction: column; gap: var(--marge); order: 0; }
+  .lw-apercu:not(:empty) { margin-bottom: var(--marge); }
+  .lw-apercu .lw-fil__epingles { max-height: none; margin: 0; }
+  .lw-dernier-appel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 12px 16px;
+    border: 0;
+    border-radius: var(--r-carte);
+    background: var(--surface);
+    box-shadow: var(--ombre-carte);
+    color: var(--texte-1);
+    font-family: var(--police);
+    font-size: var(--t-14);
+    text-align: left;
+    cursor: pointer;
+  }
+  .lw-dernier-appel__date { color: var(--texte-3); font-size: var(--t-12); }
+  .lw-dernier-appel__texte { color: var(--texte-2); font-size: var(--t-13); overflow-wrap: anywhere; }
+
+  /* La carte « La fiche » : son titre, Énergie, Le fil, puis les groupes ; le type du lead ferme la liste. */
+  .lw-root .lw-bas { display: flex; flex-direction: column; gap: 0; }
+  .lw-bas > .lw-bas-droite,
+  .lw-bas > .lw-bas-droite > .lw-table { display: contents; }
+  .lw-bas .lw-table-tete,
+  .lw-bas .lw-table-grille,
+  .lw-bas .lw-fiche-ligne,
+  .lw-bas .lw-bas-gauche,
+  .lw-bas .lw-energie-place { background-color: var(--surface); }
+  .lw-bas .lw-table-tete { order: 1; padding: 4px 16px 0; border-radius: var(--r-carte) var(--r-carte) 0 0; }
+  .lw-bas .lw-fiche-ligne--energie { order: 2; }
+  .lw-bas .lw-energie-place { order: 3; }
+  .lw-bas .lw-fiche-ligne--fil { order: 4; }
+  .lw-bas .lw-bas-gauche { order: 5; margin: 0; border-radius: 0; box-shadow: none; }
+  .lw-bas .lw-table-grille { order: 6; margin: 0; padding: 0 16px 4px; border-radius: 0 0 var(--r-carte) var(--r-carte); }
+  .lw-bas .lw-todo { order: 7; margin-top: var(--marge); }
+  .lw-bas .lw-context-nonlu { order: 8; margin-top: var(--marge); }
+  .lw-bas:not([data-energie]) .lw-energie-place,
+  .lw-bas:not([data-fil]) .lw-bas-gauche { display: none; }
+  .lw-fiche-ligne {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 16px;
+    border: 0;
+    background: linear-gradient(var(--filet), var(--filet)) center bottom / calc(100% - 32px) 1px no-repeat;
+    color: var(--texte-1);
+    font-family: var(--police);
+    font-size: var(--t-14);
+    text-align: left;
+    cursor: pointer;
+  }
+  .lw-fiche-ligne[aria-expanded="true"] { font-weight: var(--graisse-forte); }
+  .lw-fiche-ligne > svg { flex: none; color: var(--texte-3); }
+  .lw-fiche-ligne__nom { flex: 1; min-width: 0; }
+  .lw-fiche-ligne__compte { color: var(--texte-2); font-size: var(--t-12); font-weight: var(--graisse-normale); text-align: right; font-variant-numeric: tabular-nums; }
+  .lw-fiche-ligne[aria-expanded="true"] > .lw-fiche-ligne__chevron { transform: rotate(90deg); }
+}

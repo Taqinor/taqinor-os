@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { buildWaUrl } from '../../../lib/contactLinks'
 import { signalerWhatsAppExemple } from '../../onboarding/priseEnMain/priseEnMainApi'
 import useWhatsAppExemple from '../../onboarding/priseEnMain/useWhatsAppExemple'
@@ -34,7 +35,7 @@ import { jumpToField } from './jumpToField'
    reloadToken (relit les étapes de suivi) ; onRelanceChanged (après un geste du panneau). */
 export default function IdentityRail({
   state, onAction, onFusion, contact, doublonsEnDirect, historique,
-  compact = false, reloadToken = 0, onRelanceChanged, onEtape,
+  compact = false, reloadToken = 0, onRelanceChanged, onEtape, placeChiffres,
 }) {
   const server = state.server || {}
   const leadId = server.id ?? null
@@ -66,6 +67,19 @@ export default function IdentityRail({
     return () => window.removeEventListener('lw:open-whatsapp', openWhatsApp)
   })
   const appel = useAppelLead({ leadId, callPhone })
+
+  // L5F-240 — au téléphone, la même pièce est posée dans le groupe « Devis et conception ».
+  const chiffres = (
+    <ChiffresDossier
+      state={state}
+      onAjouterFacture={() => jumpToField({ section: 'energie', field: 'lf-facture-hiver' })}
+      onOuvrirDevis={() => window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'devis', montrer: true } }))}
+      onDevisAuto={() => onAction('open-devis', 'auto')}
+      onCalepinage={calepinage.ouvrir}
+      calepinageNom={nomCalepinage}
+      devisAutoRefus={devisAuto.pret ? null : devisAuto.raison}
+    />
+  )
 
   return (
     <div className="lw-dessus" data-testid="lw-identity-rail">
@@ -101,15 +115,7 @@ export default function IdentityRail({
             }}
             onSigne={() => onAction('signe')}
           />
-          <ChiffresDossier
-            state={state}
-            onAjouterFacture={() => jumpToField({ section: 'energie', field: 'lf-facture-hiver' })}
-            onOuvrirDevis={() => window.dispatchEvent(new CustomEvent('lw:open-onglet', { detail: { onglet: 'devis', montrer: true } }))}
-            onDevisAuto={() => onAction('open-devis', 'auto')}
-            onCalepinage={calepinage.ouvrir}
-            calepinageNom={nomCalepinage}
-            devisAutoRefus={devisAuto.pret ? null : devisAuto.raison}
-          />
+          {placeChiffres === undefined ? chiffres : placeChiffres && createPortal(chiffres, placeChiffres)}
         </div>
         <div className="lw-haut-droite">
           <PanneauAction
