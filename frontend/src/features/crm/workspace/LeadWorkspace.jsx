@@ -21,6 +21,7 @@ import { pushRecentEntity } from '../../../providers/commandActions'
 import { normalizePhoneE164 } from '../../../lib/format'
 import { RAISON_WHATSAPP_OPPOSE } from '../stages'
 import { regleChangementEtape } from './regleEtape'
+import { validerCreation } from './validationCreation'
 import { useRaisonFroid } from '../useRaisonFroid'
 // ORDRE FONDATEUR 2026-08-01 — la MÊME question que sur le board (elle nomme le
 // lead et les deux étapes) : une seule formulation pour tous les gestes qui
@@ -59,9 +60,6 @@ import BandeauExemple from '../../onboarding/priseEnMain/BandeauExemple'
 // JUSTE PAR CONSTRUCTION (grille rows auto/1fr, min-height:0, chaque zone son
 // propre overflow). Contrat de props identique à LeadForm — les appelants ne
 // changent pas (bascule en LW13). LW12 complète le mode création.
-
-// Validation e-mail minimale (le formulaire est noValidate) — miroir LeadForm.
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // VX224/VX92 — « Créer un autre » : persisté par utilisateur (localStorage),
 // défaut OFF. Une session de qualification en rafale = 20-40 leads/j.
@@ -477,16 +475,8 @@ export default function LeadWorkspace({
   const CREATE_FORM_ID = 'lw-create-form'
   const handleCreateSubmit = async (e) => {
     e.preventDefault()
-    // Validation client identique à LeadForm (nom requis, email regex,
-    // perdu→motif requis). SIGNED est structurellement impossible en création
-    // (pas de StageControl, stage=NEW par défaut).
-    const ve = {}
-    if (!String(field('nom') || '').trim()) ve.nom = 'Nom requis'
-    const email = String(field('email') || '').trim()
-    if (email && !EMAIL_RE.test(email)) ve.email = 'Email invalide'
-    if (field('perdu') && !String(field('motif_perte') || '').trim()) {
-      ve.motif_perte = 'Indiquez le motif de perte'
-    }
+    // Validation client : règle pure `validationCreation.js`.
+    const ve = validerCreation(field)
     if (Object.keys(ve).length) { setErrors(ve); return }
     setSaving(true)
     try {
