@@ -107,6 +107,16 @@ Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni
 - Les 16 décisions de `decisions-a-poser.md`.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 
+### Messages du poste reçus le 01/01/2027 à 16:30 UTC
+- Les claims `app:sav` et le plan SAV sont tenus par le poste : le point 1 des limites plus haut est réglé de son côté.
+- Ordre des PR de la campagne : 1827 (ventes lot 1), ventes lot 2, puis SAV, Reporting, page d'accueil.
+- Une AUTRE session lit les pages de la recherche sur la branche `l5-sav/recherche` (elle écrit
+  `SYNTHESE-RECHERCHE.md`, avec des tours 2 bis : voix en français, droit et garantie au Maroc). Vue à 16:35 UTC :
+  encore en cours (dernier ajout : R21). À fusionner dans `l5-sav/campagne` quand elle est complète ; pas fait ici.
+  Attention au moment de fusionner : elle est partie d'un état plus ancien du dossier (34 fichiers d'écart) et
+  cette session a écrit de son côté `recherche/LECTURE-PAGES.md` et les sections 9 et 10 de `SYNTHESE.md`. Les deux
+  lectures se recoupent ; en cas de désaccord, la lecture la plus complète de la page fait foi.
+
 ### Dernier état (01/01/2027, 16:30 UTC)
 - **La PR 1823 a été FERMÉE sans merge à 16:26 UTC par le compte du fondateur**, avec ce commentaire : « Fermée pour
   l'instant, sans rien perdre : règle du fondateur, une seule PR à la fois pour toute la campagne L5 (poste et
