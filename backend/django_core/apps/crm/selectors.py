@@ -52,6 +52,7 @@ from .clients_selectors import (
     salle_vente_summary_for_lead, _metric_count_for_owner, classement_defi,
     metrique_pipeline_pondere, register_metric_adapters, client_ids_par_identifiant,
 )
+from .devis_retenu import devis_retenu_du_lead  # noqa: F401 — L5F-293
 from .devis_selectors import (
     lead_du_devis, ville_effective, _srm_deduite, lead_bills_for_devis,
     SITE_PROFILE_FIELDS, ALIAS_DEPRECIE_CV_ACTUELLE, site_profile_for_client,
