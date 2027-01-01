@@ -21,12 +21,14 @@ vi.mock('../../api/parametresApi', () => ({
 }))
 
 import parametresApi from '../../api/parametresApi'
+import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import EmailSection from './EmailSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 
 const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
 const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
-const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(
+  <ConfirmProvider>{ui}</ConfirmProvider>, auth, { routeur: false })
 
 const TEMPLATE = {
   cle: 'envoi_devis', label: 'Envoi de devis',
@@ -63,19 +65,27 @@ describe('EmailSection — ZSAL5 modèles d\'e-mail', () => {
         { cle: 'envoi_devis', sujet: 'Nouveau sujet', corps: 'Bonjour {nom}, voici votre devis.' }),
     ]))
     expect(await screen.findByText('Enregistré')).toBeInTheDocument()
-    expect(await screen.findByText('Personnalisé')).toBeInTheDocument()
+    expect(await screen.findByText('Modifié')).toBeInTheDocument()
   })
 
-  it('réinitialise au modèle par défaut', async () => {
+  it('remet le texte d’origine : la marque « Modifié » disparaît', async () => {
     const personnalise = { ...TEMPLATE, sujet: 'Sujet modifié', personnalise: true }
     parametresApi.getEmailTemplates.mockResolvedValue({ data: { results: [personnalise] } })
     parametresApi.saveEmailTemplates.mockResolvedValue({ data: { results: [TEMPLATE] } })
     afficher(<EmailSection />)
     await screen.findByDisplayValue('Sujet modifié')
-    fireEvent.click(screen.getByRole('button', { name: /Réinitialiser au modèle par défaut/ }))
+    expect(screen.getByText('Modifié')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Remettre le texte d'origine/ }))
+    // Rien ne part avant la confirmation.
+    const confirmer = await screen.findByRole('button', { name: 'Remettre' })
+    expect(parametresApi.saveEmailTemplates).not.toHaveBeenCalled()
+    fireEvent.click(confirmer)
     await waitFor(() => expect(parametresApi.saveEmailTemplates).toHaveBeenCalledWith([
-      { cle: 'envoi_devis', sujet: TEMPLATE.sujet_defaut, corps: TEMPLATE.corps_defaut },
+      { cle: 'envoi_devis', reset: true },
     ]))
+    await waitFor(() => expect(screen.queryByText('Modifié')).toBeNull())
+    expect(screen.queryByRole('button', { name: /Remettre le texte d'origine/ })).toBeNull()
+    expect(screen.getByDisplayValue('Votre devis {reference}')).toBeInTheDocument()
   })
 
   it('ASOC99 — édite les traductions anglaise et arabe (arabe de droite à gauche)', async () => {

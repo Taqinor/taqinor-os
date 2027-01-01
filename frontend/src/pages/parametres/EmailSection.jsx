@@ -11,12 +11,13 @@ import { CheckCircle2, AlertCircle, Mail, Inbox, Check, RotateCcw } from 'lucide
 import ventesApi from '../../api/ventesApi'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Spinner, Textarea, Input, Button } from '../../ui'
-import { toast } from '../../ui/confirm'
+import { toast, useConfirmDialog } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
 import useBrouillonGarde from './useBrouillonGarde'
 import { useResultatEnregistrement } from './enregistrement'
 import { EtatEnregistrement } from './SectionEnregistrement'
+import EmailApercu from './EmailApercu'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -25,8 +26,15 @@ const LANGUES_TRADUITES = [
   { code: 'ar', libelle: 'Arabe', dir: 'rtl' },
 ]
 
+// Le serveur marque le texte ENREGISTRÉ (`personnalise`) ; la saisie en cours
+// compte aussi, pour pouvoir revenir en arrière avant d'enregistrer.
+const differeDeLOrigine = (t) => t.personnalise
+  || t.sujet !== t.sujet_defaut || t.corps !== t.corps_defaut
+  || LANGUES_TRADUITES.some(({ code }) => t[`sujet_${code}`] || t[`corps_${code}`])
+
 export default function EmailSection() {
   const peutModifier = useCanModifierParametres() // TP-42
+  const { confirm } = useConfirmDialog()
   const [config, setConfig] = useState(null)
   const [loading, setLoading] = useState(true)
 
@@ -73,18 +81,23 @@ export default function EmailSection() {
     }
   }
 
-  // Réinitialise ce modèle au texte par défaut usine (round-trip serveur pour
-  // rester la source de vérité — jamais de valeur devinée côté client).
+  // Remet le texte d'origine, traductions comprises : le serveur efface les
+  // textes de la société et l'écrit dans l'historique.
   const resetTemplate = async (t) => {
+    if (!(await confirm({
+      title: `Remettre le texte d'origine de « ${t.label} » ?`,
+      description: "Votre texte et ses traductions seront effacés. L'ancien texte reste lisible dans l'historique des réglages.",
+      confirmLabel: 'Remettre', cancelLabel: 'Annuler', destructive: false,
+    }))) return
     effacer()
     try {
       const res = await parametresApi.saveEmailTemplates([
-        { cle: t.cle, sujet: t.sujet_defaut, corps: t.corps_defaut },
+        { cle: t.cle, reset: true },
       ])
       setTemplates(res.data.results ?? res.data)
       recaler()
     } catch (e) {
-      toast.error(frenchError(e, 'Réinitialisation impossible.'))
+      toast.error(frenchError(e, "Le texte d'origine n'a pas pu être remis."))
     }
   }
 
@@ -172,7 +185,7 @@ export default function EmailSection() {
                 )}
                 {t.personnalise && (
                   <span className="ml-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                    Personnalisé
+                    Modifié
                   </span>
                 )}
               </div>
@@ -221,13 +234,16 @@ export default function EmailSection() {
                       <><Check className="size-3.5" aria-hidden="true" /> Enregistré</>
                     ) : 'Enregistrer'}
                   </Button>
-                  <Button type="button" size="sm" variant="outline"
-                          onClick={() => resetTemplate(t)}>
-                    <RotateCcw className="size-3.5" aria-hidden="true" /> Réinitialiser au modèle par défaut
-                  </Button>
+                  {differeDeLOrigine(t) && (
+                    <Button type="button" size="sm" variant="outline"
+                            onClick={() => resetTemplate(t)}>
+                      <RotateCcw className="size-3.5" aria-hidden="true" /> Remettre le texte d&apos;origine
+                    </Button>
+                  )}
                 </>)}
                 {cleRetour === t.cle && !resultat?.ok && <EtatEnregistrement resultat={resultat} />}
               </div>
+              <EmailApercu modele={t} />
             </div>
           ))}
           {templates.length === 0 && (

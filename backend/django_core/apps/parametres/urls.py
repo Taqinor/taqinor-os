@@ -4,6 +4,7 @@ from rest_framework.routers import DefaultRouter
 from . import views
 from .views_statuses import StatutConfigViewSet
 from .views_email import EmailTemplateViewSet
+from .views_envois import envois_clients
 from .views_translations import TranslationOverrideViewSet
 from .views_gabarits import GabaritDocumentCustomViewSet
 from .views_referentiels import (
@@ -79,6 +80,8 @@ urlpatterns = [
     path('audit/dernieres/', views.settings_audit_dernieres),
     # FG26 — purge RGPD du journal d'audit selon la fenêtre de rétention.
     path('audit/purge/', views.purge_audit_retention),
+    # TP-47 — ce que l'application envoie d'elle-même aux clients.
+    path('envois-clients/', envois_clients),
     # FG24 — export/import de la configuration entre sociétés (admin).
     path('config-export/', views.config_export),
     path('config-import/', views.config_import),
