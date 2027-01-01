@@ -243,3 +243,25 @@ describe('RolesManagement — case « Tâches » (TCH130)', () => {
     expect(screen.queryByText('taches_voir')).toBeNull()
   })
 })
+
+describe('RolesManagement — suppression refusée par le serveur', () => {
+  const supprimerLecteur = async (refus) => {
+    rolesApiMock.getRoles.mockResolvedValue({ data: ROLES })
+    rolesApiMock.deleteRole.mockRejectedValue(refus)
+    const user = userEvent.setup()
+    renderPage()
+    const ligne = (await screen.findByText('Lecteur')).closest('tr')
+    await user.click(within(ligne).getByRole('button', { name: 'Supprimer' }))
+    await confirmerSuppression(user)
+    await waitFor(() => expect(rolesApiMock.deleteRole).toHaveBeenCalledWith(3))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  }
+
+  it('la liste reste et la page ne répète pas le message déjà affiché', async () => {
+    const detail = 'Ce rôle est plus large que le vôtre.'
+    await supprimerLecteur({ response: { status: 403, data: { detail, code: 'role_plus_large' } } })
+    expect(screen.getByText('Lecteur')).toBeInTheDocument()
+    expect(screen.queryByText('Rôles indisponibles')).toBeNull()
+    expect(screen.queryByText(detail)).toBeNull()
+  })
+})

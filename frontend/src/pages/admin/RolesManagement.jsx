@@ -31,6 +31,13 @@ import { filtrerCodesAffichables } from '../../features/admin/permissionModules'
 // SIMULTANÉMENT (l'anti-pattern que useDelayedLoading existe pour éviter —
 // voir InstallationsPage.jsx, déjà migrée).
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
+import { toast } from '../../ui/confirm'
+
+// Le message global (api/axios) dit déjà le refus servi ; seul le 404, qu'il
+// tait, est dit ici : jamais deux messages pour une erreur, et la liste reste.
+const signaler404 = (e) => {
+  if (e?.response?.status === 404) toast.error('Impossible de supprimer ce rôle.')
+}
 
 // Grille module × action (Feature D/RBAC). La SOURCE des codes est l'endpoint
 // /roles/permissions-disponibles (models.ALL_PERMISSIONS) ; cette table ne sert
@@ -232,6 +239,7 @@ export default function RolesManagement() {
   const [expandedUsers, setExpandedUsers] = useState(null)
   // Dialogue de réassignation après une suppression bloquée.
   const [reassign, setReassign] = useState(null) // { role, target }
+  const [reassignError, setReassignError] = useState(null)
   // VX152 — dialogue de confirmation de suppression : contrôlé par état
   // (déclenché depuis rowActions du DataTable) au lieu d'un AlertDialogTrigger
   // par ligne (même AlertDialog, même comportement — VX234 le teste).
@@ -443,11 +451,10 @@ export default function RolesManagement() {
       // omettre le tableau `users` imbriqué, mais le dialogue doit quand même
       // s'ouvrir dès qu'il y a au moins un utilisateur.
       setPendingDelete(null)
-      if (role.users_count > 0) {
+      if (role.users_count > 0 && err.response?.data?.code !== 'role_plus_large') {
+        setReassignError(null)
         setReassign({ role, target: '' })
-      } else {
-        setError(err.response?.data?.detail || 'Impossible de supprimer ce rôle.')
-      }
+      } else signaler404(err)
     }
   }
 
@@ -458,7 +465,7 @@ export default function RolesManagement() {
   const handleReassignAndDelete = async () => {
     const { role, target } = reassign
     if (!target) return
-    setError(null)
+    setReassignError(null)
     const { succeeded, failed } = await resilientMutation(role.users || [], (u) =>
       api.patch(`/users/${u.id}/`, { role: Number(target) }))
     if (failed.length > 0) {
@@ -467,7 +474,7 @@ export default function RolesManagement() {
         role: { ...role, users: failed.map(f => f.item), users_count: failed.length },
         target,
       })
-      setError(
+      setReassignError(
         `${succeeded.length} utilisateur(s) réassigné(s). Échec pour : ${noms}. `
         + 'Rôle non supprimé — corrigez puis réessayez (seuls les échecs seront retentés).')
       return
@@ -475,10 +482,10 @@ export default function RolesManagement() {
     try {
       await rolesApi.deleteRole(role.id)
       setReassign(null)
-      setError(null)
+      setReassignError(null)
       await load()
     } catch (err) {
-      setError(err.response?.data?.detail
+      setReassignError(err.response?.data?.detail
         || 'Utilisateurs réassignés, mais suppression du rôle impossible.')
     }
   }
@@ -562,15 +569,6 @@ export default function RolesManagement() {
           </Button>
         )}
       </div>
-
-      {/* VX117 — masqué pendant le dialogue de réassignation : le rapport
-          nominatif s'affiche DANS le dialogue (voir plus bas), pas derrière
-          l'overlay. */}
-      {error && !reassign && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </p>
-      )}
 
       {/* ── Éditeur de rôle ── */}
       {showForm && (
@@ -889,11 +887,10 @@ export default function RolesManagement() {
                 Utilisateurs concernés :{' '}
                 {(reassign.role.users || []).map(u => u.username).join(', ') || '—'}
               </p>
-              {/* VX117 — rapport nominatif visible DANS le dialogue (pas
-                  seulement le bandeau de page, masqué par l'overlay). */}
-              {error && (
+              {/* VX117 — rapport nominatif, DANS le dialogue. */}
+              {reassignError && (
                 <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
-                  {error}
+                  {reassignError}
                 </p>
               )}
             </div>
