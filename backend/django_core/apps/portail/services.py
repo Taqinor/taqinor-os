@@ -243,8 +243,21 @@ def _username_portail_disponible(base):
     return candidat
 
 
+#: PT-05 — la page où le titulaire d'un accès se connecte, par portail.
+PAGE_PORTAIL = {'client': '/portail/client', 'partenaire': '/portail/partenaire'}
+
+
+def adresse_portail(portee_libelle='client', request=None):
+    """PT-05 — l'adresse ABSOLUE qui ouvre la connexion du portail (réglage
+    ``PUBLIC_BASE_URL``, sinon l'hôte de la requête) ; ``''`` si rien ne la
+    donne (jamais un chemin sans hôte dans un e-mail)."""
+    from apps.ventes.services import public_url
+    adresse = public_url(PAGE_PORTAIL[portee_libelle], request)
+    return adresse if adresse.startswith('http') else ''
+
+
 def _envoyer_identifiants_portail(
-        user, mot_de_passe, company, *, portee_libelle='client'):
+        user, mot_de_passe, company, *, portee_libelle='client', adresse=''):
     """Envoie le mot de passe temporaire au destinataire. Best-effort, jamais
     fatal. ``portee_libelle`` (« client »/« partenaire »/…) n'affecte que le
     libellé de l'email — jamais la logique d'accès.
@@ -268,12 +281,15 @@ def _envoyer_identifiants_portail(
         from .branding import marque_portail
         societe = (marque_portail(company).get('nom_affichage')
                    or 'votre prestataire')
+        adresse = adresse or adresse_portail(portee_libelle)
+        ou_entrer = f'Connectez-vous ici : {adresse}\n' if adresse else ''
         return bool(send_mail(
             subject=f'Votre accès au portail {portee_libelle} {societe}',
             message=(
                 f'Bonjour,\n\n'
                 f'Votre accès au portail {portee_libelle} de {societe} est '
                 f'ouvert.\n\n'
+                f'{ou_entrer}'
                 f'Identifiant : {user.username}\n'
                 f'Mot de passe temporaire : {mot_de_passe}\n\n'
                 f'Il vous sera demandé de le changer à la première '
@@ -299,7 +315,7 @@ MESSAGE_PROVISIONNEMENT_SANS_EMAIL = (
     "le mot de passe temporaire part par e-mail.")
 
 
-def provisionner_compte_portail_client(company, client_id, avec_envoi=False):
+def provisionner_compte_portail_client(company, client_id, avec_envoi=False, adresse=''):
     """NTPRT2 — Crée (ou relie) le compte utilisateur portail d'un client.
 
     ADOC123 — un client SANS e-mail lève ``ProvisionnementSansEmail`` avant
@@ -390,8 +406,8 @@ def provisionner_compte_portail_client(company, client_id, avec_envoi=False):
         user.set_password(mot_de_passe)
         user.save()
 
-    return _rendu(user, True,
-                  _envoyer_identifiants_portail(user, mot_de_passe, company))
+    return _rendu(user, True, _envoyer_identifiants_portail(
+        user, mot_de_passe, company, adresse=adresse))
 
 
 def phrase_du_provisionnement(cree, envoye):
@@ -699,6 +715,8 @@ def _envoyer_invitation_portail(invitation, company, base_url=None):
                 f"Vous êtes invité·e à rejoindre l'équipe du portail client "
                 f'de {societe}.\n\n'
                 f'Ouvrez ce lien pour créer votre mot de passe :\n{lien}\n\n'
+                f'Ensuite, connectez-vous ici avec votre e-mail : '
+                f'{base}{PAGE_PORTAIL["client"]}\n\n'
                 f'Ce lien expire le '  # AMSG71 — heure de Casablanca
                 f'{timezone.localtime(invitation.expire_le):%d/%m/%Y %H:%M}.\n'
             ),

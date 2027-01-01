@@ -178,7 +178,8 @@ class ComptePortailClientViewSet(_PortailBaseViewSet):
         compte = self.get_object()
         try:
             user, cree, envoye = services.provisionner_compte_portail_client(
-                request.user.company, compte.client_id, avec_envoi=True)
+                request.user.company, compte.client_id, avec_envoi=True,
+                adresse=services.adresse_portail(request=request))
         except services.ProvisionnementSansEmail as exc:
             # ADOC123 — refus NOMMÉ : aucun compte créé, aucun e-mail.
             return Response({'detail': str(exc)}, status=409)  # ENF11 : la fiche s'oppose
