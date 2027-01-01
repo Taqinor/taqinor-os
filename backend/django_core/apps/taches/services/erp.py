@@ -215,18 +215,18 @@ def reverifier_liens(company_id, jour, *, maintenant=None):
                              object_id__isnull=False)
         .exclude(lien_etat=LienEtat.EFFACE)
         .select_related('content_type', 'proprietaire', 'proprietaire__company'))
-    verdicts, revues = {}, []
+    verdicts, revues = {}, {}  # revues : verdict → ids
     for tache in taches:
         cle = (tache.proprietaire_id, tache.content_type_id, tache.object_id)
         if cle not in verdicts:
             verdicts[cle] = _verdict_isole(tache)
         if verdicts[cle] is None:
             continue  # revue F2 #2 : ce lien reste tel quel, les autres comptes sont revérifiés
-        tache.lien_etat, tache.lien_libelle = verdicts[cle]
-        tache.lien_verifie_le = maintenant
-        revues.append(tache)
-    Tache.objects.bulk_update(revues, ['lien_etat', 'lien_libelle', 'lien_verifie_le'], batch_size=500)
-    return len(revues)
+        revues.setdefault(verdicts[cle], []).append(tache.pk)
+    # Écriture conditionnelle : un effacement 09-08 posé pendant le passage n'est jamais écrasé.
+    return sum(Tache.objects.filter(pk__in=ids).exclude(lien_etat=LienEtat.EFFACE)
+               .update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant)
+               for (etat, libelle), ids in revues.items())
 
 
 # --- Suggestions venues de l'ERP (TCH71, regles.md §9) ----------------------------------------

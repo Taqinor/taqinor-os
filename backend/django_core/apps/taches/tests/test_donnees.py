@@ -37,7 +37,7 @@ from apps.taches.models.journee import LignePlanJour, PlanJour
 from apps.taches.models.rythme import IncitationCoach
 from apps.taches.models.taches import Rappel, Tache
 from apps.taches.serializers.formes import LIBELLE_LEAD_EFFACE, lien_de_tache
-from apps.taches.services.donnees import MODELES, exporter, _lignes_du_compte
+from apps.taches.services.donnees import MODELES, effacer_cibles, exporter, _lignes_du_compte
 from apps.taches.services.erp import reverifier_liens
 from apps.taches.services.gestes import annuler_geste, enregistrer_geste, op_suppression_douce
 from apps.taches.services.purge import purger
@@ -466,6 +466,34 @@ class ReverificationTests(_Base):
             tache.refresh_from_db()
             with self.subTest(nuit=pk):
                 self.assertEqual((tache.lien_etat, tache.lien_libelle), (attendus[pk], ''))
+
+    def test_effacement_pendant_la_nuit_reste_efface(self):
+        efface = _liee(self.u1, CibleLiable.LEAD, LEAD)
+        autre = _liee(self.u1, CibleLiable.CLIENT, 999999)
+
+        def verdict(tache):
+            effacer_cibles(self.a.pk, leads=[LEAD])
+            return LienEtat.OK, 'Aziz Benali'
+
+        with mock.patch('apps.taches.services.erp._verdict_isole', side_effect=verdict):
+            self.assertEqual(self._reverifier(), 1)
+        efface.refresh_from_db()
+        autre.refresh_from_db()
+        self.assertEqual((efface.lien_etat, efface.lien_libelle), (LienEtat.EFFACE, ''))
+        self.assertEqual((autre.lien_etat, autre.lien_libelle), (LienEtat.OK, 'Aziz Benali'))
+
+    def test_effacement_pendant_la_fiche_reste_efface(self):
+        tache = _liee(self.u1, CibleLiable.LEAD, LEAD)
+
+        def verdict(user, cible, object_id):
+            effacer_cibles(self.a.pk, leads=[LEAD])
+            return LienEtat.OK, 'Aziz Benali'
+
+        with mock.patch('apps.taches.services.erp._verdict', side_effect=verdict):
+            lien = self._api().get(f'{PREFIXE}taches/{tache.pk}/').json()['lien']
+        self.assertEqual((lien['etat'], lien['libelle']), (LienEtat.EFFACE, LIBELLE_LEAD_EFFACE))
+        tache.refresh_from_db()
+        self.assertEqual((tache.lien_etat, tache.lien_libelle), (LienEtat.EFFACE, ''))
 
     def test_ni_fermees_ni_effacees_ni_autre_societe(self):
         faite = _liee(self.u1, CibleLiable.CLIENT, 999999, statut=StatutTache.FAIT, fait_le=self.MAINTENANT)

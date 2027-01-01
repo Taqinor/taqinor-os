@@ -224,8 +224,11 @@ def reverifier_lien(user, tache):
     if (etat, libelle) == (tache.lien_etat, tache.lien_libelle) and tache.lien_verifie_le is not None:
         return tache
     maintenant = timezone.now()
-    Tache.objects.filter(pk=tache.pk).update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant)
-    tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = etat, libelle, maintenant
+    vivante = Tache.objects.filter(pk=tache.pk).exclude(lien_etat=LienEtat.EFFACE)  # effacée entre-temps
+    if vivante.update(lien_etat=etat, lien_libelle=libelle, lien_verifie_le=maintenant):
+        tache.lien_etat, tache.lien_libelle, tache.lien_verifie_le = etat, libelle, maintenant
+    else:
+        tache.refresh_from_db(fields=['lien_etat', 'lien_libelle', 'lien_verifie_le'])
     return tache
 
 
