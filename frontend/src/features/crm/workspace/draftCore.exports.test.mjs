@@ -1,0 +1,67 @@
+// Nouveau fichier car : aucun test ne fige la LISTE de ce que `draftCore.js` exporte. Avant de ranger le module
+// (L5F-204 : règles par section sorties ; L5F-208 : code mort retiré), cette liste est figée : un nom qui disparaît ou
+// change de nature rend ce test rouge et le nomme. Les composants de la fiche importent ces noms depuis `draftCore.js`.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import * as coeur from './draftCore.js'
+
+// [nom, nature] — 'function' ou 'object' (constantes : listes, tables), 'string' pour une constante texte.
+const EXPORTS = [
+  ['CHAMPS_ENSEMBLE', 'object'],
+  ['CHAMPS_SITE', 'object'],
+  ['CLES_DETAIL_CALCULEES', 'object'],
+  ['CLES_EMBARQUEES_RETRIEVE', 'object'],
+  ['CLES_SANS_CHAMP', 'object'],
+  ['PERIODICITES_FACTURE', 'object'],
+  ['REPRISES_MS', 'object'],
+  ['SECTION_FIELDS', 'object'],
+  ['SECTION_TRAVAIL', 'string'],
+  ['SEGMENTS_PRO', 'object'],
+  ['TRACKED_KEYS', 'object'],
+  ['WEB_ORIGIN_FIELDS', 'object'],
+  ['WEB_QUESTIONNAIRE_STRUCTURED_FIELDS', 'object'],
+  ['applyFlushSuccess', 'function'],
+  ['buildCreateDefaults', 'function'],
+  ['canonEq', 'function'],
+  ['champsMisEnCause', 'function'],
+  ['champsSiteAPoser', 'function'],
+  ['chargeCreation', 'function'],
+  ['clesAEnvoyer', 'function'],
+  ['clesEcartees', 'function'],
+  ['clesEnConflit', 'function'],
+  ['conflitsAMontrer', 'function'],
+  ['currentFields', 'function'],
+  ['default', 'function'],
+  ['delaiAvantEnvoi', 'function'],
+  ['dirtyKeys', 'function'],
+  ['erreurEnAttente', 'function'],
+  ['estValeurWebRenseignee', 'function'],
+  ['etatChampSite', 'function'],
+  ['etatEnregistrement', 'function'],
+  ['factureAuMois', 'function'],
+  ['fusionnerServeur', 'function'],
+  ['getField', 'function'],
+  ['groupeDe', 'function'],
+  ['hasWebQuestionnaireData', 'function'],
+  ['initState', 'function'],
+  ['isDirty', 'function'],
+  ['isSuggested', 'function'],
+  ['leadOppose', 'function'],
+  ['plusAncienne', 'function'],
+  ['poserServeur', 'function'],
+  ['reducer', 'function'],
+  ['resteAEnvoyer', 'function'],
+  ['sectionAutoRepliee', 'function'],
+  ['sectionCoeurGroupes', 'function'],
+  ['sectionCoeurKeys', 'function'],
+  ['sectionEstVide', 'function'],
+  ['signatureCharge', 'function'],
+  ['toPayload', 'function'],
+  ['trierSaisie', 'function'],
+  ['usersAvecResponsable', 'function'],
+  ['versionDe', 'function'],
+]
+
+test('draftCore — la liste des exports et leur nature ne bougent pas', () => {
+  assert.deepEqual(Object.keys(coeur).sort().map((k) => [k, typeof coeur[k]]), EXPORTS)
+})
