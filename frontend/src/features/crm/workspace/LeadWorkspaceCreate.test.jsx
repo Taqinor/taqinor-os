@@ -127,17 +127,17 @@ describe('LW12 — LeadWorkspace création', () => {
     expect(crmApi.createLead).not.toHaveBeenCalled()
   })
 
-  it('L5F-184 — le lead créé est rendu à la page, après la fermeture du formulaire', async () => {
+  it('L5F-184 — le lead créé est rendu à la page AVANT la fermeture du formulaire (la page ouvre sa fiche à la fermeture)', async () => {
     localStorage.setItem('taqinor.leadForm.creerUnAutre', '0')
     const ordre = []
     const onClose = vi.fn(() => ordre.push('fermer'))
-    const onSaved = vi.fn(() => ordre.push('ouvrir'))
+    const onSaved = vi.fn(() => ordre.push('prévenir'))
     renderCreate({ onClose, onSaved })
     typeInto('#lf-nom', 'Karim')
     typeInto('#lf-telephone', '0600000000')
     submitCreateForm()
     await waitFor(() => expect(onSaved).toHaveBeenCalledWith(undefined, undefined, { cree: { id: 1 } }))
-    expect(ordre).toEqual(['fermer', 'ouvrir'])
+    expect(ordre).toEqual(['prévenir', 'fermer'])
   })
 
   it('L5F-184 — « créer un autre » : la saisie continue, aucune fiche à ouvrir', async () => {

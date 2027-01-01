@@ -23,7 +23,10 @@ expect.extend(axeMatchers)
 /* LW11 — rendu des 6 fichiers de sections. On neutralise les dépendances qui
    feraient un appel réseau au montage (doublons live, canaux, champs perso,
    AppointmentBooker) : ce test vérifie le PORT DES CHAMPS, pas ces satellites. */
-vi.mock('../../../../hooks/useDuplicateCheck', () => ({ useDuplicateCheck: () => [] }))
+const doublons = vi.hoisted(() => ({ cherche: [], rendus: [] }))
+vi.mock('../../../../hooks/useDuplicateCheck', () => ({
+  useDuplicateCheck: (telephone) => { doublons.cherche.push(telephone); return doublons.rendus },
+}))
 vi.mock('../../useCanaux', () => ({ default: () => ({ labels: { walk_in: 'Visite/Walk-in' } }) }))
 vi.mock('../../../../components/AssigneePicker', () => ({ default: () => <div data-testid="assignee" /> }))
 vi.mock('../../../../components/CustomFieldsInput', () => ({ default: () => null }))
@@ -47,6 +50,24 @@ describe('LW11 — rendu des sections (port 1:1 des champs)', () => {
     expect(document.querySelector('#lf-ville')).toBeInTheDocument()
     expect(document.querySelector('#lf-email')).toBeInTheDocument()
     expect(document.querySelector('#lf-gps-lat')).toBeInTheDocument()
+  })
+
+  it('L5F-185 — doublon : numéro cherché dès 8 chiffres, « Ouvrir » ouvre la fiche trouvée, la saisie reste libre', () => {
+    const avec = (telephone) => initState({ lead: { id: 3, nom: 'X', telephone }, mode: 'edit' })
+    doublons.rendus = [{ id: 9, nom: 'Bravo' }]
+    try {
+      doublons.cherche.length = 0
+      const { unmount } = render(<SectionContact state={avec('0612345')} {...base} />)
+      expect(doublons.cherche.every((numero) => numero === '')).toBe(true)      // 7 chiffres : pas cherché
+      expect(screen.queryByRole('button', { name: 'Ouvrir Bravo' })).toBeNull()
+      unmount()
+      const onOpenDuplicate = vi.fn()
+      render(<SectionContact state={avec('06 12 34 56')} {...base} refData={{ ...base.refData, onOpenDuplicate }} />)
+      expect(doublons.cherche.at(-1)).toBe('06 12 34 56')                        // 8 chiffres : cherché
+      fireEvent.click(screen.getByRole('button', { name: 'Ouvrir Bravo' }))
+      expect(onOpenDuplicate).toHaveBeenCalledWith(9)
+      expect(document.querySelector('#lf-telephone')).not.toBeDisabled()
+    } finally { doublons.rendus = [] }
   })
 
   it('T4-U1-031 — « Vérifier la ville » / « Modifier le rattachement » vit DANS le champ Ville, jamais sur « Email »', () => {

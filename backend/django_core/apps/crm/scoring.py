@@ -557,7 +557,11 @@ def _points_comportement(lead, lu=None) -> dict:
     """``{signal: points}`` des signaux de comportement présents."""
     from .signaux import signaux_comportement
 
-    signaux = signaux_comportement(lead, lu)
+    signaux = dict(signaux_comportement(lead, lu))
+    # L5F-267 — le score garde sa règle : une visite acceptée seule ne vaut pas
+    # « client joint », sinon l'attribution automatique partirait plus tôt.
+    signaux['client_joint'] = signaux.get(
+        'client_joint_score', signaux.get('client_joint'))
     return {cle: points for cle, points in _W_COMPORTEMENT.items()
             if signaux.get(cle)}
 

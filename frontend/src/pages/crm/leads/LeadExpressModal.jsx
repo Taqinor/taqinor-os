@@ -21,7 +21,7 @@ import useCanaux from '../../../features/crm/useCanaux'
 import { usePasteClean, parsePastedPhone } from '../../../hooks/usePasteClean'
 import useCardPaste from '../../../features/crm/workspace/useCardPaste'
 import PhoneHint from '../../../components/PhoneHint'
-import { useDuplicateCheck } from '../../../hooks/useDuplicateCheck'
+import { useDoublonsLead } from '../../../features/crm/doublonsLead'
 import { useServerFieldErrors } from '../../../hooks/useServerFieldErrors'
 import {
   Button, Dialog, DialogContent, DialogHeader, DialogTitle,
@@ -30,9 +30,6 @@ import {
 import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
 import { creerSoumission } from '../../../lib/soumission'
 
-// Seuil du signalement de doublon (L5F-185) : les chiffres tapés.
-const CHIFFRES_MIN_DOUBLON = 8
-const compterChiffres = (raw) => (raw || '').replace(/\D/g, '').length
 
 // L5F-183 — canal vide, ou le dernier CHOISI (jamais « Visite » d'office). Clé
 // neuve : l'ancienne mémoire a pu retenir le `walk_in` posé par défaut.
@@ -120,11 +117,8 @@ export default function LeadExpressModal({
     }
   }
 
-  // L5F-185 — sous le seuil, le numéro n'est pas cherché (et la réponse
-  // précédente n'est plus affichée).
-  const telCherche = compterChiffres(telephone) >= CHIFFRES_MIN_DOUBLON ? telephone : ''
-  const trouves = useDuplicateCheck(telCherche, email)
-  const doublons = telCherche || email.trim() ? trouves : []
+  // L5F-185 — sous le seuil, le numéro n'est pas cherché (et la réponse précédente n'est plus affichée).
+  const doublons = useDoublonsLead(telephone, email)
 
   // L5F-182 — « un moyen de contact » manquant : saisir l'un ou l'autre l'efface.
   const effacerDemandeContact = () => {

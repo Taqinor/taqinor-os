@@ -520,9 +520,10 @@ def _ensure_meta_form_note(lead, extras, form_id=''):
     if (extras.get('facture_estimee') is not None
             and lead.type_installation != Lead.TypeInstallation.AGRICOLE):
         lines.append(
-            '(facture hiver pré-remplie à %s MAD depuis la tranche déclarée '
+            '(« %s » pré-rempli à %s MAD depuis la tranche déclarée '
             '« %s » — à préciser au premier appel)'
-            % (int(extras['facture_estimee']),
+            % (activity.libelle_du_champ('facture_hiver', lead),
+               int(extras['facture_estimee']),
                extras.get('facture_declaree', '').replace('_', ' ')))
     elif (extras.get('facture_tranche') or {}).get('max_mad', 0) is None:
         # CIQ407 (D-CIQ-19) — tranche ouverte : AUCUN montant pré-rempli.

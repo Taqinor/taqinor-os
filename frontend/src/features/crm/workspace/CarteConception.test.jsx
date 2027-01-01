@@ -17,7 +17,7 @@ vi.mock('../../../api/ventesApi', () => ({
 import ventesApi from '../../../api/ventesApi'
 import CarteConception from './CarteConception'
 import { facturesRecaleesAffichables } from '../../ventes/etudeHorairePreviewPur'
-import { relireConceptionLead, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
+import { relireConceptionLead, useConceptionEnRecalcul, ATTENTE_DELAI_MS, ATTENTE_MAX_RELECTURES } from './useConceptionLead'
 import { useBrouillonsConception } from './useBrouillonsConception'
 
 const CONCEPTION = exempleContrat('ventes', 'conception_lead')
@@ -38,6 +38,20 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('ALEA71 — carte « Conception » de la fiche du lead', () => {
+  // Essai à l'écran du 01/01/2027 : facture changée, page rechargée, l'ancienne puissance restait affichée sans rien dire.
+  it.each([
+    ['version périmée servie', { data: { ...clone(CONCEPTION), perimee: true } }, 'oui'],
+    ['calcul en file', { data: { etat: 'en_calcul', code: 'conception_en_calcul' } }, 'oui'],
+    ['version à jour', { data: clone(CONCEPTION) }, 'non'],
+  ])('le signal « recalcul en cours » d’une puissance lue ailleurs : %s', async (_cas, reponse, attendu) => {
+    ventesApi.getConceptionLead.mockResolvedValue(reponse)
+    const Temoin = () => <output data-testid="signal">{useConceptionEnRecalcul(41) ? 'oui' : 'non'}</output>
+    render(<Temoin />)
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+    expect(screen.getByTestId('signal').textContent).toBe(attendu)
+    expect(ventesApi.getConceptionLead).toHaveBeenCalledTimes(1)
+  })
+
   it('R11-31 — refus périmé : l’ancien refus reste, marqué « Recalcul en cours », puis la carte se met à jour seule', async () => {
     vi.useFakeTimers()
     const refus = { ...clone(CONCEPTION), etat: 'refus', perimee: true, refus: { champ: 'ville', message: 'Ville non reconnue.' } }

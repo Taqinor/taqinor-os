@@ -48,7 +48,7 @@ class TestRaisonsFroid(unittest.TestCase):
 
     def test_libelle_modifie_cote_serveur(self):
         self._rouge('trop_cher', modele=self._remplace(
-            MODELE, "'trop_cher', 'Trop cher'", "'trop_cher', 'Trop onéreux'"))
+            MODELE, "'trop_cher', 'Trop cher pour lui'", "'trop_cher', 'Trop onéreux'"))
 
     def test_libelle_modifie_cote_ecran(self):
         self._rouge('budget', ecran=self._remplace(

@@ -4,6 +4,35 @@ Branche `l5-crm-fiche/fiche-moteur`, partie de `origin/main` (`6376250d`), sans 
 Les chemins de test sont sous `frontend/src/`. « CV » = `features/crm/workspace/useLeadDraft.conflitVersion.test.jsx`,
 « E4 » = `…/useLeadDraft.erreur400.test.jsx`, « EN » = `…/useLeadDraft.enregistrement.test.jsx`, « DC » = `…/draftCore.test.mjs`.
 
+## 0. Tâches tenues pour finies (état au 01/01/2027, troisième groupe)
+
+Chemins sous `frontend/src/`. W = `features/crm/workspace`, P = `pages/crm/leads`. Une tâche absente de cette liste n'est pas tenue pour finie : voir §8.
+
+| Tâche | Test (fichier:ligne) | Limite connue |
+|---|---|---|
+| L5F-136 | `W/useLeadDraft.erreur400.test.jsx:294` ; `W/draftCore.test.mjs:447`, `:466`, `:474`, `:479` | — |
+| L5F-137 | `W/useLeadDraft.erreur400.test.jsx:346` | — |
+| L5F-138 | `W/useLeadDraft.erreur400.test.jsx:436` ; `W/draftCore.test.mjs:488` | — |
+| L5F-139 | `W/useLeadDraft.erreur400.test.jsx:464` | — |
+| L5F-140 | `W/useLeadDraft.erreur400.test.jsx:543` ; `W/draftCore.test.mjs:497`, `:503` | — |
+| L5F-141 | `W/useLeadDraft.erreur400.test.jsx:631` | événement `online` réel non joué dans un navigateur |
+| L5F-157 | aucun test : `checkDevisAuto` n'a plus aucune occurrence sous `frontend/src` (recherche du 01/01) | — |
+| L5F-183 | `P/LeadExpressModal.test.jsx:160` ; `W/useLeadDraft.enregistrement.test.jsx:511` ; `W/draftCore.test.mjs:174` | — |
+| L5F-185 | saisie courte `P/LeadExpressModal.test.jsx:191` ; « Ouvrir » depuis la liste `P/LeadsPage.parcours.test.jsx:799` ; formulaire complet `W/sections/SectionsRender.test.jsx:55` | — |
+| L5F-204 | `W/draftCore.exports.test.mjs:50` | les composants importent encore depuis `draftCore.js` (demande E-4) |
+| L5F-208 | `W/draftCore.test.mjs:534` | — |
+| L5F-237 | `W/useLeadDraft.enregistrement.test.jsx:381` | `focusout` réel non joué dans un navigateur |
+| L5F-253, part fiche | `W/useLeadDraft.changeStage.test.jsx:118` | liste et vue par étape : faites par la session « liste » |
+| L5F-280, part moteur | `W/useLeadDraft.conflitVersion.test.jsx:108`, `:162`, `:315`, `:403`, `:483`, `:522`, `:554`, `:598` ; `W/draftCore.test.mjs:542` ; relance J+3 par le moteur `W/DevisTab.test.jsx:1973` | l'affichage du conflit est à l'écran (demande E-1) |
+| L5F-286, test d'écran | `W/missingFields.test.mjs:34` | la correction est au serveur (lot 3) |
+| L5F-294 (ferme 284) | `features/crm/stages.devisRetenu.test.jsx:51`, `:84` | — |
+| L5F-297 | `api/crmApi.reporterRelance.test.js:15` | — |
+| L5S-260 (demande du suivi) | `features/crm/relances/PlanifierVisiteModal.test.jsx:226` | — |
+| Fiche lue une fois par lien `?lead=` | `P/LeadsPage.parcours.test.jsx:788` | — |
+| Libellés du Froid | `W/IdentityRail.test.jsx:143` | `check_raisons_froid.py` passe au vert avec le serveur du lot 3 |
+
+Parts faites, tâche non finie : L5F-236 (état « Modifié » : moteur fait, `W/useLeadDraft.enregistrement.test.jsx:448` ; affichage à l'écran), L5F-182 (fenêtre : `P/LeadExpressModal.test.jsx:77` ; « premier geste » : session « liste »), L5F-209 (part `patchServer` faite ; part `ContextRail` à l'écran), L5F-268 (lecture de l'adresse : `features/crm/lienSuivi.test.mjs` ; branchement : voir §8), puissance périmée (signal : `W/CarteConception.test.jsx:46` ; affichage : voir §8).
+
 ## 1. Tâches
 
 | Tâche | État | Preuve (test) | Reste |
@@ -128,6 +157,8 @@ Même forme que `docs/audits/l5-crm-fiche/FILE-ECRAN-FAIT.md`. Le registre des t
 
 ## 7. Deuxième groupe (01/01/2027) — liste des leads et ajouts de l'orchestrateur
 
+> **Périmé en partie.** Au groupe 3, tout ce qui touche `pages/crm/leads/`, `styles/lead/` et `e2e/` ci-dessous a été jeté au profit de la version de la session « liste » (voir §8). Restent de ce groupe : L5F-157, le test d'écran de L5F-286, les libellés du Froid, les listes de champs communes, la relance J+3 par le moteur, la fiche lue une fois.
+
 Base : ma branche, fusionnée avec `origin/claude/focused-ramanujan-syzdet` (lot 2). `origin/main` n'y est pas encore fusionnée
 (conflits du lot 2 en cours de résolution ailleurs).
 
@@ -168,10 +199,47 @@ Base : ma branche, fusionnée avec `origin/claude/focused-ramanujan-syzdet` (lot
 2. Un lead perdu affiche « Perdu » dans la colonne de relance de la liste, jamais « en retard ».
 3. `DevisTab.jsx` (une ligne) et `CallNudgeDesktop.ez2.test.jsx` (deux attentes) touchés hors de ma liste, pour la relance par le moteur et le numéro groupé.
 
-- [x] L5F-154 « Relance en retard » et « aujourd'hui » écrits une fois. Nouveau fichier car : `frontend/src/pages/crm/leads/views/SigneDialogJour.test.jsx` — le seul test existant de `SigneDialog` appartient à une autre session, et ce cas (le jour proposé suit le jour du Maroc) ne va avec aucun test des vues.
+- [x] (jeté au groupe 3) L5F-154 « Relance en retard » et « aujourd'hui » écrits une fois. Nouveau fichier car : `frontend/src/pages/crm/leads/views/SigneDialogJour.test.jsx` — le seul test existant de `SigneDialog` appartient à une autre session, et ce cas (le jour proposé suit le jour du Maroc) ne va avec aucun test des vues.
 
 **Contrôles du groupe 2 (01/01/2027, arbre refusionné avec le lot 2 à `d27a278db1`)**
 - `npx vitest run` (suite entière) : 1 238 fichiers, 20 057 tests ; 1 rouge à la première passe (`LeadsPage.parcours.test.jsx`, ancienne attente du lien `?lead=` qui supposait la seconde lecture), corrigé, fichier rejoué deux fois : 82 sur 82.
 - `node --test "src/**/*.test.mjs"` : 4 622 tests, 4 621 verts, 0 rouge, 1 sauté. `npm run build` : réussi. `eslint src e2e` : rien.
 - Gardes : noms d'étape, choix déclarés, forme du code, placement des tests, doublons : verts. `check_raisons_froid.py` : rouge sur cette branche seule, vert contre le serveur du lot 3 (voir plus haut).
 - Non lancés ici : les tests Playwright (`frontend/e2e`), aucun rejeu sur l'ERP d'essai.
+
+## 8. Troisième groupe (01/01/2027) — après la fusion de la PR 1819 et du lot 3 de la liste
+
+Base : `origin/main` à `0bf8ae9939` fusionné, puis `origin/claude/focused-ramanujan-syzdet` à `0e5b632395` (lot 3 de la liste).
+
+**Ce que j'ai jeté (la version de la session « liste » est gardée)**
+- Tout mon groupe 2 dans `pages/crm/leads/` : `LeadsPage.jsx` (saisie courte d'abord, message « Lead créé » avec « Créer un autre », lectures annexes après la première page), `useGestesLead.js`, `nomLeadModale.js`, `SigneDialog.jsx`, `signeIntercept.js`, les vues (`views/*`), `views/TexteLibre.jsx` et `views/SigneDialogJour.test.jsx` (supprimés), les tests `LeadsPage.*` et des feuilles de style.
+- Mes quatre feuilles `styles/lead/20`, `23`, `24`, `30` et mes sept fichiers `e2e/`.
+- Dans `features/crm/stages.js` : les ajouts du groupe 2 (`nomLead`, `toucheEnRetard`, `relanceEnRetard` avec `rappelSeul`) ; le fichier est celui de `main` plus `devisRetenu` (L5F-294).
+- Conséquence : L5F-154, 155, 156, 158 à 161, 184, 186 à 189 ne sont plus tenues par moi ; leur preuve est dans `RAPPORT-LOT-3-LISTE.md`.
+
+**Ce que j'ai remis par-dessus sa version, dans ses fichiers (trois raccords, à garder ou à reprendre par elle)**
+- `P/LeadsPage.jsx` : `onOpenDuplicate(id, apres)` marque la fiche lue et ferme la saisie courte une fois la fiche lue ; `ficheLue` passé à la fiche (une seule lecture de `leads/<id>/`).
+- `P/ModalesLeads.jsx` : `onOuvrirDoublon` passé à la saisie courte (L5F-185).
+- Tests de ses fichiers adaptés à deux règles déjà livrées : un moyen de contact à la création courte (L5F-182), devis retenu marqué par le serveur (L5F-294) : `LeadsPage.gestes`, `.parcours`, `.serveurLent`, `views/ForecastView`, `LeadCard.rendu`, `ListView.rendu`, `carteLead`. Sans cela 13 de ses tests étaient rouges une fois réunis avec le moteur.
+
+| Sujet | État | Preuve | Reste |
+|---|---|---|---|
+| L5F-185, partout | fait | règle unique `features/crm/doublonsLead.js` lue par la saisie courte et par `W/sections/SectionContact.jsx` ; tests cités au §0 | `IdentityRail.jsx` lit encore `useDuplicateCheck` sans seuil (rail de la fiche, pas un formulaire) |
+| L5F-253, part fiche | fait | la fiche appelle `features/crm/signesListe/annulerEtape.js` : « Passée de X à Y », nom du lead dessous, 10 s | contrôle à l'écran (téléphone) non fait |
+| L5F-155, part moteur | fait | le message de la fiche écrit nom puis prénom (`W/useLeadDraft.changeStage.test.jsx:118`) ; commentaire mort de `stages.js:144` corrigé | `stages.js:211` (`nomAffiche`, tri) garde sa fonction locale : même ordre |
+| L5S-252 (menu CRM par rôle) | déjà fait par L5F-291 | `lib/apps/ActiveAppContext.test.jsx:102` à `:104` ; `features/crm/module.config.jsx:142-143` (`visibleSi`) | rien |
+| L5S-260 | fait | `features/crm/relances/PlanifierVisiteModal.test.jsx:226` | — |
+| Puissance périmée après changement de facture | signal fait, affichage non fait | cause : la pastille du rail lit `lead.conception.kwc`, qui ne porte pas `perimee` ; la carte « Conception », elle, le dit. Signal : `useConceptionEnRecalcul(leadId)` dans `W/useConceptionLead.js`, test `W/CarteConception.test.jsx:46` | `IdentityRail.jsx:390` (session écran) : `const enRecalcul = useConceptionEnRecalcul(leadId)` puis « · recalcul en cours » après `kwcTexte`. Le fichier est au plafond de lignes : je ne l'ai pas touché |
+| L5F-268 | lecture faite, branchement non fait | l'adresse EST émise sur `origin/suivi/groupe7-pr` (`relances/useFicheACote.js:23`), mais sur la page du suivi elle-même, qui monte la vraie fiche à côté (`relances/FicheACote.jsx`) et gère déjà l'ouverture, « introuvable » et le retour. Lecture prête : `features/crm/lienSuivi.js` (`lireLienSuivi`, `etapeDuLien`), tests `features/crm/lienSuivi.test.mjs` | au suivi : passer `etapeSuivi={fiche.etape}` à `LeadWorkspace` dans `FicheACote.jsx` ; à l'écran : `LeadWorkspace` reçoit `etapeSuivi` et montre `etapeDuLien(...)` dans « Prochaine action » |
+| L5F-269 | pas fait | l'ordre de la file vit dans l'état de `relances/ColonneSuivi.jsx` (`ordre`), aucune réponse du serveur ne le porte : pas de nom à donner, donc pas de flèches (c'est ce que la tâche demande dans ce cas) | le suivi nomme la réponse qui porte l'ordre |
+
+**Textes de tâche à corriger (proposés)**
+- L5F-268 : « Quand le suivi monte la fiche à côté de sa file (`relances/FicheACote.jsx`), il lui passe l'étape de l'adresse ; la fiche la montre dans « Prochaine action » (`lienSuivi.js`). L'ouverture, « introuvable » et le retour sont au suivi (L5S-158). Fichiers : `relances/FicheACote.jsx`, `workspace/LeadWorkspace.jsx`. »
+- L5S-252 : à cocher, déjà tenue par L5F-291.
+
+**Décisions prises seule (groupe 3)**
+- Le nom du lead est passé en précision sous « Passée de X à Y » plutôt que dans le message : le message reste le même que dans la liste.
+- Dans le formulaire complet, le bouton du doublon se lit « Ouvrir <nom> », comme dans la saisie courte.
+- Je n'ai pas touché `IdentityRail.jsx` ni `LeadWorkspace.jsx` (session écran) : demandes écrites ci-dessus.
+
+- [x] L5F-268 lecture de l'adresse du suivi. Nouveau fichier car : `frontend/src/features/crm/lienSuivi.test.mjs`

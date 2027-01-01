@@ -7,7 +7,7 @@ import { numeroCherchable } from '../numeroCherchable'
 import { getField, isSuggested } from '../draftCore'
 import { SEGMENTS_PRO } from '../reglesSections'
 import { ChampIce } from './SectionPro'
-import { useDuplicateCheck } from '../../../../hooks/useDuplicateCheck'
+import { useDoublonsLead } from '../../doublonsLead'
 import { usePasteClean, parsePastedPhone } from '../../../../hooks/usePasteClean'
 import PhoneHint from '../../../../components/PhoneHint'
 import useCardPaste from '../useCardPaste'
@@ -53,7 +53,7 @@ export default function SectionContact({ state, setField, errors = {}, mode, ref
   // le lead courant de ses propres doublons.
   // L5F-212 — cherchés une fois par la fiche ; section montée seule, elle cherche.
   const recus = doublonsEnDirect !== undefined
-  const propres = useDuplicateCheck(recus ? '' : numeroCherchable(v('telephone')), recus ? '' : v('email'), {
+  const propres = useDoublonsLead(recus ? '' : numeroCherchable(v('telephone')), recus ? '' : v('email'), {
     exclude: mode === 'edit' ? leadId : undefined,
   })
   const dupMatches = doublonsEnDirect ?? propres

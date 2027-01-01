@@ -74,7 +74,7 @@ class LeGatingDuDevisAutomatiquePro(SimpleTestCase):
         `bill_kwh` ne la remplace pas."""
         lead = Lead(nom='Prospect', type_installation='residentiel', ville='Casablanca',
                     bill_kwh=Decimal('300'))
-        self.assertEqual(champs_manquants(lead), ['facture hiver'])
+        self.assertEqual(champs_manquants(lead), ['Facture mensuelle (MAD/mois)'])
 
     def test_l_agricole_n_est_PAS_touche(self):
         lead = Lead(nom='Ferme', type_installation='agricole', raccordement='triphase',

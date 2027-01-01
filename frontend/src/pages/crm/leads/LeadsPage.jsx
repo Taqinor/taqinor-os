@@ -222,7 +222,8 @@ export default function LeadsPage() {
   // Sans lead (fusion), la liste est relue. Création : le magasin porte déjà le lead, lui seul est relu ;
   // `cree` (fiche fermée, lead créé) ouvre sa fiche, « Créer un autre » n'en ouvre aucune.
   const onSaved = (res, leadId = res?.id, { cree } = {}) => {
-    if (cree) ouvrirLeadCree(cree)
+    // Au tour suivant : la fiche ouverte survit à la fermeture du formulaire, avant ou après cet appel.
+    if (cree) queueMicrotask(() => ouvrirLeadCree(cree))
     const neuf = cree?.id ?? (leadId == null && !editLead ? store.getState().crm.leadsCrees.at(-1) : null)
     if (neuf != null) return relire(neuf)
     if (res?.id != null) dispatch(leadPatchedFromServer(res))
