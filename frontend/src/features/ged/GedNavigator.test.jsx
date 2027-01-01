@@ -238,6 +238,25 @@ describe('GedNavigator — écriture (U14)', () => {
     expect(gedApi.uploadDocument.mock.calls[0][0].file).toBeInstanceOf(File)
   })
 
+  it('DT-31 — cinq fichiers dont un refusé : quatre arrivent, le cinquième dit pourquoi', async () => {
+    gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+    gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+    gedApi.getDocuments.mockResolvedValue(ok([]))
+    gedApi.uploadDocument.mockImplementation(({ file }) => (file.name === 'c.pdf'
+      ? Promise.reject({ response: { status: 400, data: { detail: 'Contenu non reconnu.' } } })
+      : Promise.resolve(ok({ id: 3 }))))
+    renderGed()
+    await userEvent.click(await screen.findByText('Docs'))
+    await userEvent.click(await screen.findByRole('button', { name: /Téléverser un document/i }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.upload(dialog.querySelector('input[type="file"]'),
+      ['a', 'b', 'c', 'd', 'e'].map((n) => new File(['%PDF-1.4'], `${n}.pdf`, { type: 'application/pdf' })))
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Téléverser' }))
+    expect(await within(dialog).findByText('Envoi terminé : 4 sur 5')).toBeInTheDocument()
+    expect(within(dialog).getByText('Contenu non reconnu.')).toBeInTheDocument()
+    expect(gedApi.uploadDocument).toHaveBeenCalledTimes(5)
+  })
+
   it('GED14 — clic sur un document ouvre l’aperçu inline', async () => {
     gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
     gedApi.getDossiers.mockResolvedValue(ok([

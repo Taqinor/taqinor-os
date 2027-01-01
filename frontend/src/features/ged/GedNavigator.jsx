@@ -44,6 +44,7 @@ import LierDialog from './LierDialog'
 import LigneDocument, { EnteteDocuments, LISTE_ETROITE } from './LigneDocument'
 import useDocumentCible from './useDocumentCible'
 import PartageDialog from './PartageDialog'
+import TeleverserDialog from './TeleverserDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
 // lignes passe par renderHeaderRow/renderRow (échappatoire ARC49 du moteur), ce
@@ -605,7 +606,7 @@ export default function GedNavigator() {
         onCreated={onCabinetCreated} />
       <FolderDialog state={folderDlg} onClose={() => setFolderDlg(null)}
         cabinetId={cabinetId} folders={folders} onChanged={onFolderChanged} />
-      <UploadDialog open={uploadDlg} onOpenChange={setUploadDlg}
+      <TeleverserDialog open={uploadDlg} onOpenChange={setUploadDlg}
         folder={selected} onUploaded={onDocumentUploaded} />
       <DocumentPreviewDialog document={previewDoc} onClose={() => setPreviewDoc(null)}
         onCaviarde={reloadDocuments} />
@@ -1776,76 +1777,6 @@ function FolderDialog({ state, onClose, cabinetId, folders, onChanged }) {
               disabled={busy || ((mode === 'create' || mode === 'rename') && !nom.trim())}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
               Valider
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-// ── Dialogue : téléverser un document ───────────────────────────────────
-function UploadDialog({ open, onOpenChange, folder, onUploaded }) {
-  const [file, setFile] = useState(null)
-  const [nom, setNom] = useState('')
-  const [description, setDescription] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- réinitialiser le formulaire à l'ouverture du dialogue (D-ENF22)
-    if (open) { setFile(null); setNom(''); setDescription(''); setBusy(false) }
-  }, [open])
-
-  const submit = async (e) => {
-    e.preventDefault()
-    if (!file || !folder || busy) return
-    setBusy(true)
-    try {
-      await gedApi.uploadDocument({
-        folder: folder.id, file, nom: nom.trim(), description: description.trim(),
-      })
-      toast.success('Document téléversé.')
-      onOpenChange(false)
-      onUploaded?.()
-    } catch (err) {
-      toastSiMuet(err, 'Téléversement impossible.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Téléverser un document</DialogTitle>
-          <DialogDescription>
-            {folder ? `Dans le dossier « ${folder.nom} ».` : null}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="grid gap-3">
-          <FileUpload accept="application/pdf,image/png,image/jpeg,image/webp"
-            maxSize={10 * 1024 * 1024}
-            onFiles={(files) => { setFile(files[0]); if (!nom) setNom(files[0]?.name || '') }}
-            onReject={(rej) => toast.error(rej[0]?.error || 'Fichier refusé.')} />
-          {file && (
-            <p className="text-sm text-muted-foreground">
-              Fichier sélectionné : <span className="font-medium text-foreground">{file.name}</span>
-            </p>
-          )}
-          <Input aria-label="Nom du document"
-            placeholder="Nom du document (par défaut : nom du fichier)"
-            value={nom} onChange={(e) => setNom(e.target.value)} />
-          <Textarea aria-label="Description" rows={2}
-            placeholder="Description (optionnel)"
-            value={description} onChange={(e) => setDescription(e.target.value)} />
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="ghost">Annuler</Button>
-            </DialogClose>
-            <Button type="submit" disabled={!file || busy}>
-              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
-              Téléverser
             </Button>
           </DialogFooter>
         </form>

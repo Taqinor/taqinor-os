@@ -13,8 +13,8 @@ export function raisonDeLEchec(err) {
   return { motif: frenchError(err, 'Refusé par le serveur.'), rejouable: false }
 }
 
-/** `envoyerUn(fichier, avancement, contexte)` rend une promesse ; `apres(nombre)`
-    est appelé à la fin d'une série, avec le nombre de fichiers arrivés. */
+/** `envoyerUn(fichier, avancement, contexte)` rend une promesse ; `apres(arrives, rates)`
+    est appelé à la fin d'une série où au moins un fichier est arrivé. */
 export default function useEnvois(envoyerUn, apres) {
   const [lignes, setLignes] = useState([])
   const [enCours, setEnCours] = useState(false)
@@ -30,6 +30,7 @@ export default function useEnvois(envoyerUn, apres) {
     actif.current = true
     setEnCours(true)
     let arrives = 0
+    let rates = 0
     while (attente.current.length) {
       const { cle, fichier, contexte } = attente.current.shift()
       changer(cle, { etat: 'envoi', avancement: 0, motif: null })
@@ -39,11 +40,12 @@ export default function useEnvois(envoyerUn, apres) {
         arrives += 1
       } catch (err) {
         changer(cle, { etat: 'rate', ...raisonDeLEchec(err) })
+        rates += 1
       }
     }
     actif.current = false
     setEnCours(false)
-    if (arrives) apres?.(arrives)
+    if (arrives) apres?.(arrives, rates)
   }, [envoyerUn, apres, changer])
 
   /** `refus` : fichiers écartés avant l'envoi, `[{ file, error }]`. */

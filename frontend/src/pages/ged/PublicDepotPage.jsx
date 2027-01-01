@@ -10,16 +10,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import gedApi from '../../api/gedApi'
+import SuiviEnvois from '../../components/SuiviEnvois'
+import useEnvois from '../../hooks/useEnvois'
 import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
 import { formatDate } from '../../lib/format'
 import PagePublique, { Carte, PanneReseau } from './PagePublique'
 import { estPanne } from './panneReseau'
-
-// VX202 — throttle CLIENT de re-soumission (défense en profondeur ; le vrai
-// rate-limit vit côté nginx, backend/nginx/nginx.conf) : un échec ne doit pas
-// permettre un ré-essai en rafale immédiat.
-const THROTTLE_MS = 4000
 
 const NOMS = {
   'application/pdf': ['PDF', /\.pdf$/i], 'image/png': ['PNG', /\.png$/i],
@@ -55,17 +52,68 @@ function Consignes({ info }) {
   )
 }
 
-export default function PublicDepotPage() {
-  const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | panne | valid | invalid | done
-  const [info, setInfo] = useState(null)
-  const [error, setError] = useState(null)
-  const [file, setFile] = useState(null)
+function Formulaire({ token, info }) {
+  const [fichiers, setFichiers] = useState([])
+  const [refus, setRefus] = useState([])
   const [nom, setNom] = useState('')
   const [email, setEmail] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [throttled, setThrottled] = useState(false)
-  const [coupure, setCoupure] = useState(false)
+  const envoyerUn = useCallback((file, _avancement, qui) => gedApi.deposerPublique(token, { file, ...qui }), [token])
+  const envois = useEnvois(envoyerUn)
+  const arrives = envois.lignes.filter((l) => l.etat === 'fait').length
+
+  const choisir = (e) => {
+    const choisis = [...e.target.files].map((file) => ({ file, error: raisonDuRefus(file, info) }))
+    setRefus(choisis.filter((c) => c.error))
+    setFichiers(choisis.filter((c) => !c.error).map((c) => c.file))
+    e.target.value = ''
+  }
+  const envoyer = (e) => {
+    e.preventDefault()
+    if (!fichiers.length || envois.enCours) return
+    envois.ajouter(fichiers, { contexte: { nom: nom.trim(), email: email.trim() }, refus })
+    setFichiers([])
+    setRefus([])
+  }
+  return (
+    <>
+      <form onSubmit={envoyer} noValidate className="grid gap-3">
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-file">Fichier</label>
+          <input id="ged-depot-file" type="file" multiple className="form-control"
+            accept={info.formats?.join(',')} aria-describedby="ged-depot-regles"
+            disabled={envois.enCours} onChange={choisir} />
+          <Consignes info={info} />
+        </div>
+        {refus.map((r) => <p key={r.file.name} role="alert" className="page-error">{r.error}</p>)}
+        {fichiers.length > 0 && <p className="break-words text-sm">Prêt à partir : {fichiers.map((f) => f.name).join(', ')}</p>}
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-nom">Votre nom (optionnel)</label>
+          <Input id="ged-depot-nom" value={nom} onChange={(e) => setNom(e.target.value)} />
+        </div>
+        <div className="grid gap-1">
+          <label className="form-label" htmlFor="ged-depot-email">Votre email (optionnel)</label>
+          <Input id="ged-depot-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <Button type="submit" size="lg" disabled={!fichiers.length || envois.enCours}>
+          {envois.enCours && 'Envoi…'}
+          {!envois.enCours && (fichiers.length > 1 ? `Envoyer les ${fichiers.length} fichiers` : 'Envoyer le fichier')}
+        </Button>
+      </form>
+      <SuiviEnvois envois={envois} />
+      {arrives > 0 && !envois.enCours && (
+        <p role="status" className="font-medium">
+          Merci ! {arrives > 1 ? `Vos ${arrives} fichiers ont bien été déposés.` : 'Votre fichier a bien été déposé.'}
+        </p>
+      )}
+    </>
+  )
+}
+
+export default function PublicDepotPage() {
+  const { token } = useParams()
+  const [status, setStatus] = useState('loading') // loading | panne | valid | invalid
+  const [info, setInfo] = useState(null)
+  const [error, setError] = useState(null)
 
   const lire = useCallback(() => gedApi.getDepotPublic(token)
     .then((res) => { setInfo(res.data || {}); setStatus('valid') })
@@ -77,38 +125,6 @@ export default function PublicDepotPage() {
 
   useEffect(() => { lire() }, [lire])
 
-  const choisir = (e) => {
-    const choisi = e.target.files?.[0] || null
-    const refus = choisi && raisonDuRefus(choisi, info)
-    setCoupure(false)
-    setError(refus || null)
-    setFile(refus ? null : choisi)
-    if (refus) e.target.value = ''
-  }
-
-  const handleSubmit = async (e) => {
-    e?.preventDefault?.()
-    if (throttled) return
-    if (!file) { setError('Choisissez un fichier à déposer.'); return }
-    setError(null)
-    setCoupure(false)
-    setSubmitting(true)
-    setThrottled(true)
-    setTimeout(() => setThrottled(false), THROTTLE_MS)
-    try {
-      await gedApi.deposerPublique(token, { file, nom: nom.trim(), email: email.trim() })
-      setStatus('done')
-    } catch (err) {
-      if (estPanne(err)) { setCoupure(true); return }
-      setError(errMessage(err, 'Le dépôt a échoué. Réessayez ou contactez-nous.'))
-      if (err?.response?.status === 410 || err?.response?.status === 404) {
-        setStatus('invalid')
-      }
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
   const titre = info?.societe && status === 'valid'
     ? `${info.societe} vous demande un document` : 'Déposer un document'
   return (
@@ -116,52 +132,11 @@ export default function PublicDepotPage() {
       {status === 'loading' && <p role="status">Chargement…</p>}
       {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <p role="alert" className="page-error">{error}</p>}
-      {status === 'done' && (
-        <p role="status">
-          Merci ! Votre fichier a bien été déposé. Vous pouvez fermer cette page.
-        </p>
-      )}
-
       {status === 'valid' && (
         <Carte>
           {info.envoye_par && info.envoye_par !== info.societe && <p className="text-sm">De la part de {info.envoye_par}.</p>}
           {info.message && <p>{info.message}</p>}
-          <form onSubmit={handleSubmit} noValidate className="grid gap-3">
-            <div className="grid gap-1">
-              <label className="form-label" htmlFor="ged-depot-file">Fichier</label>
-              <input
-                id="ged-depot-file"
-                type="file"
-                className="form-control"
-                accept={info.formats?.join(',')}
-                aria-describedby="ged-depot-regles"
-                onChange={choisir}
-              />
-              <Consignes info={info} />
-            </div>
-            {error && <p role="alert" className="page-error">{error}</p>}
-            <div className="grid gap-1">
-              <label className="form-label" htmlFor="ged-depot-nom">Votre nom (optionnel)</label>
-              <Input id="ged-depot-nom" value={nom} onChange={(e) => setNom(e.target.value)} />
-            </div>
-            <div className="grid gap-1">
-              <label className="form-label" htmlFor="ged-depot-email">Votre email (optionnel)</label>
-              <Input id="ged-depot-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            {!coupure && (
-              <Button type="submit" size="lg" disabled={submitting || !file || throttled}>
-                {submitting ? 'Envoi…' : 'Envoyer le fichier'}
-              </Button>
-            )}
-            {throttled && !submitting && !coupure && (
-              <p className="text-sm text-muted-foreground">Patientez quelques secondes avant de réessayer.</p>
-            )}
-          </form>
-          {coupure && (
-            <PanneReseau onReessayer={() => handleSubmit()} occupe={submitting || throttled}>
-              Votre fichier n'a peut-être pas été reçu. Vérifiez votre connexion internet, puis réessayez.
-            </PanneReseau>
-          )}
+          <Formulaire token={token} info={info} />
         </Carte>
       )}
     </PagePublique>
