@@ -437,7 +437,7 @@ export default function UsersManagement() {
       accessor: (u) => u.last_login || '',
       cell: (_value, u) => {
         const { texte, alerte } = derniereConnexion(u)
-        return <span className={alerte ? 'whitespace-normal font-medium text-warning' : 'text-muted-foreground'}>{texte}</span>
+        return <span className={alerte ? 'whitespace-normal font-semibold text-foreground' : 'text-muted-foreground'}>{texte}</span>
       },
     },
     {
@@ -614,8 +614,8 @@ export default function UsersManagement() {
 
         {/* TR-38 — la garde du dernier administrateur tient ; l'écran prévient avant d'en avoir besoin. */}
         {peutGerer && !pourEmploye && !error && adminsActifs.length === 1 && (
-          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-warning">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm text-foreground">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
             <span>
               {nomDe(adminsActifs[0])} est la seule personne à administrer les comptes. Donnez ce rôle à une deuxième
               personne de confiance : sans elle, un accès perdu bloque toute l&apos;équipe.

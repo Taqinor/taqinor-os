@@ -798,8 +798,8 @@ export default function EquipeSection({ canManageSensitive = false }) {
 
       <CarteContenu contenu="pt-4 sm:pt-5">
         <p className="text-[12.5px] leading-relaxed text-muted-foreground">
-          Une personne se modifie dans sa fiche : <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/admin/users">Utilisateurs</Link>.
-          Les droits de chaque rôle : <Link className="font-medium text-primary underline-offset-4 hover:underline" to="/admin/roles">Rôles</Link>.
+          Une personne se modifie dans sa fiche : <Link className="font-medium text-foreground underline underline-offset-4" to="/admin/users">Utilisateurs</Link>.
+          Les droits de chaque rôle : <Link className="font-medium text-foreground underline underline-offset-4" to="/admin/roles">Rôles</Link>.
         </p>
       </CarteContenu>
 

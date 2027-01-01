@@ -13,7 +13,7 @@ const retenir = (comptes, { role, droit }) => comptes.filter((c) => (!role || St
 
 function FiltresComptes({ roles, filtre, onChange }) {
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+    <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
       <select aria-label="Filtrer par rôle" className={CHAMP} value={filtre.role}
         onChange={(e) => onChange({ ...filtre, role: e.target.value })}>
         <option value="">Tous les rôles</option>
@@ -29,7 +29,7 @@ function FiltresComptes({ roles, filtre, onChange }) {
         ))}
       </select>
       {(filtre.role || filtre.droit) && (
-        <button type="button" className="min-h-11 self-start text-sm font-medium text-primary underline-offset-4 hover:underline sm:min-h-0 sm:self-auto"
+        <button type="button" className="min-h-11 self-start text-sm font-medium text-foreground underline underline-offset-4 sm:min-h-0 sm:self-auto"
           onClick={() => onChange(TOUS)}>
           Tout montrer
         </button>

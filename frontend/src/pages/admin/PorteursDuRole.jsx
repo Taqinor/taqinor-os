@@ -10,7 +10,7 @@ function Liste({ titre, personnes }) {
         {personnes.map((u) => (
           <li key={u.id}>
             <Link to={`/admin/users?compte=${u.id}`}
-              className="flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">
+              className="flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4">
               {u.nom ?? u.username}
             </Link>
           </li>
