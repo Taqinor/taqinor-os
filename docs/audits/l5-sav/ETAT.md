@@ -1,130 +1,109 @@
 # État de la campagne L5 du module SAV
 
-## Reprendre ici (mis à jour le 01/01/2027, session cloud)
+## Reprendre ici (mis à jour le 01/01/2027 au soir, session cloud)
 
-**Régime : EXISTANT · L5 · `origin/main@6376250dd`.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 0 ouverte.
-Branche : `l5-sav/campagne`. Pull request unique de la campagne : **Taqinor/taqinor-os n° 1823** (lot 1).
-Rien de ce qui est fusionné n'est en ligne tant que Reda n'a pas lancé `scripts/deploy-prod.ps1`.
+**Régime : EXISTANT · L5.** Plan `PLAN_AUDIT_SAV.md` : 252 cochées, 0 ouverte. Aucune case cochée par cette session.
+Branche : `l5-sav/campagne`, à jour sur origin. **Aucune PR ouverte** (règle : une seule à la fois pour toute la
+campagne ; la 1823 a été fermée par le poste, qui la rouvre à son tour). **Rien n'est fusionné ni déployé.**
 
-### Ce que cette session n'a PAS pu faire (limites du cloud, à reprendre au poste)
-1. **Prendre les réservations (claims).** Le serveur refuse l'écriture de `refs/plan-claims/*` (erreur 403). À lancer
-   au poste : `python scripts/plan_claims.py claim file:docs/plans/PLAN_AUDIT_SAV.md app:sav --owner <poste>/l5-sav/campagne`
-2. **Ouvrir les pages web pendant la recherche.** Le réseau refusait l'outil de lecture : les 339 recherches des deux
-   tours et les 90 de la contre-vérification reposent sur des résumés de moteur. En fin de session un agent de lecture
-   est devenu disponible : les 94 adresses de `recherche/A-RECOUPER.md` ont été ouvertes une fois
-   (`recherche/LECTURE-PAGES.md`) : 36 vraies, 18 nuancées, 7 fausses ou non étayées, 29 refusées par le site.
-   Restent au poste : les 29 pages refusées (forums surtout), le comptage des auteurs, les captures des références.
-3. **Lancer les tests Django** (pas de base de données) : la CI est le seul juge des tests serveur.
-4. **Voir le produit en marche** : aucun écran réel regardé, aucun geste chronométré, production non lue.
-5. **Voix de clients en arabe ou au Maghreb** : zéro trouvée en deux tours de recherche.
+### Les deux lots de la branche
 
-### Ce qui est fait
-
-| Étape du brief | Fichier | État |
-|---|---|---|
-| 1. Inventaire | `inventaire.md` + `inventaire/I0` à `I3`, `V1`, `V2` | Fait. 3 gestes comptés : ouvrir un ticket 4 + 6 clics, trier 9 à 10, clôturer 18 |
-| 2. Tri A à J | `tri.md` | Fait. A 1 · B 3 · C 0 · D 3 · E 5 · F 4 · G 0 · H 4 · I 0 · J 0 (20 lignes) |
-| 3. Recherche | `recherche/R1` à `R16`, `SYNTHESE.md` | 2 tours faits. **Règle d'arrêt NON atteinte** (thèmes nouveaux au tour 2 : fonctions 19 %, facilité 24 %, beauté 19 %, seuil 5 %). 39 exigences : 21 fonctions, 11 facilité, 7 beauté |
-| 3. Contre-vérification | `recherche/CONTRE-VERIF-1.md`, `-2.md`, `recherche/LECTURE-PAGES.md`, `SYNTHESE.md` sections 9 et 10 | 94 affirmations. Deuxième recherche : 46 confirmées, 27 nuancées, 1 contredite, 20 non retrouvées. Puis page ouverte : 36 vraies, 18 nuancées, 7 fausses, 29 refusées |
-| 4. Contrat de sortie | `contrat-de-sortie.md` | Brouillon, 16 critères. À valider par le poste (lui seul mesure) |
-| 4. Maquettes | `maquettes/*.html`, captures dans `maquettes/captures/` | Voir « Maquettes » plus bas |
-| 5. Décisions | `decisions-a-poser.md` | 16 questions, recommandation en premier. Non posées : le poste les regroupe |
-| 6. Corrections | PR 1823 | Voir « Lot 1 » plus bas |
-
-### Lot 1 (PR 1823) : seulement ce que la CI peut prouver
-Sept corrections serveur, chacune avec son test dans un fichier de test existant du module :
-1. Six notifications menaient à une adresse qui n'existe pas ; elles ouvrent maintenant le ticket.
-2. Un appareil prêté et pas rendu à la date prévue est signalé une fois (tâche quotidienne).
-3. Une réclamation de garantie rouverte perd sa date de fin.
-4. Le refus de fusion de deux tickets cite la référence de la facture, plus son numéro interne.
-5. Un ticket ouvert par le QR de l'appareil est noté « portail », plus « manuel ».
-6. Le coût récupéré d'une garantie n'est plus servi à un compte sans le droit de voir les prix d'achat.
-7. Deux commentaires de code faux corrigés.
-Pour respecter le plafond de taille de `views.py` et `services.py`, deux règles sont sorties dans un petit fichier
-neuf, `apps/sav/regles_vues.py`.
-Contrôles passés ici : `check_forme_code`, `check_test_placement`, `check_acceptation`, `codemap_fingerprint --check`,
-flake8, compilation. **État de la CI et du merge : voir la dernière ligne de cette section.**
-
-Ajout au lot 1 après la contre-vérification V2 (`inventaire/V2-constats-i3.md` : 7 constats de parcours, 4 confirmés,
-3 partiels, 0 faux) :
-8. Dans la fiche, passer à « Résolu » n'enregistrait pas les autres champs modifiés (priorité…) et affichait quand même
-   « Ticket mis à jour » ; ils sont maintenant enregistrés avant l'ouverture de l'assistant de clôture.
-9. Au cockpit, les quatre chiffres menaient un technicien vers une page qui lui est refusée ; le chiffre reste, sans lien.
-10. « Ma file » : chaque ligne ouvre LE ticket, « en retard » suit le vrai retard, les tickets annulés n'y sont plus.
-Tests de page joués ici : 164 sur 164 et 119 sur 119 verts. Le test serveur du point 10 n'a pas pu être lancé ici.
-Restent hors périmètre, non touchés : le même lien `/sav` sans numéro dans `apps/records/views.py` et
-`apps/records/services.py` ; le raccourci « Rapport SLA » du cockpit mène lui aussi à une page réservée.
-
-### Construit mais NON fusionné : à prouver à l'écran par le poste
-Branche `l5-sav/a-prouver` (poussée, sans pull request) :
-- **Affectation automatique à toutes les portes d'entrée** (constat V1 n° 9). Le correctif affecte un technicien à
-  TOUT ticket créé sans technicien, y compris ceux nés d'une alarme ou d'une visite de contrat : plus large que le
-  constat. Attend la décision D16.
-- **Clôture : la case d'enquête dit vrai** (« Préparer le lien d'enquête à envoyer au client », lien copiable).
-  Change ce que l'utilisateur voit. Tests de page : 11 sur 11 verts ici. À regarder sur l'ERP d'essai puis fusionner.
-
-### Maquettes (HTML autonomes, jetons de `docs/ui-redesign/tokens.md`)
-Mesurées par `maquettes/capturer.cjs` : 3 tailles de texte, 0 texte trop petit, 0 cible trop petite, 0 débordement,
-1 bouton doré par écran.
-
-| Écran | Fichiers | Exigences montrées | Manque |
+| Lot | Jusqu'au commit | Contenu | Peut partir ? |
 |---|---|---|---|
-| Clôture sur téléphone | `ClotureTel.html`, `-suite`, `-suite-envoyee`, `-horsreseau` | XS-S5, S7, S9, F6, F9 | Ouverture de la clôture depuis la fiche non dessinée |
-| Suivi client | `SuiviClient.html`, `-erreur`, `-lien-invalide`, `SignalerPanne.html` | XS-F2, F18, B5, B6, S9 | La couverture n'est plus promise au client : une phrase seulement |
-| Équipement, garantie, retour au fabricant | `Equipement.html`, `-decider` | XS-F9, F10, F11, F15 | « Échéance dépassée » non montrée (aucun délai réglé, D4) |
-| `/sav`, file et fiche | `Tickets.html`, `Tickets-nouveau.html` | XS-S1 à S4, S8, F3, F4, F5, F9, F16, B1 à B4 | Non dessiné à 375 px |
+| 1 | `4130c8f3f8` | Corrections prouvées par les tests, sans nouvel écran | Oui, quand vient le tour du SAV, si la CI est verte |
+| 2 | la suite | Nouveaux écrans et routes | **Non : le poste le prouve d'abord à l'écran** |
 
-Un relecteur neuf a jugé les maquettes (`maquettes/VERDICTS.md`) : 25 exigences, 9 tenues, 15 en partie, 0 non tenue,
-1 non jugeable sur image. Ses 7 corrections ont été faites le même jour (même fichier, dernière section) ; elles n'ont
-PAS été rejugées par un autre agent. Gestes comptés SUR MAQUETTE : ouvrir un ticket 7 (budget 8), trier 5 (budget 5,
-6 si la date n'est pas un des raccourcis), clôturer 9 (budget 10 ; 11 avec l'ouverture et l'envoi du message).
+Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les deux correctifs ci-dessous.
 
-Limites communes : thème sombre non dessiné ; polices maison absentes de cette machine (captures en police de
-repli) ; les bordures des jetons maison font 1,3 à 1,6 pour 1 sur blanc, sous le 3 pour 1 demandé par XS-B2 :
-question pour le système de design, pas pour le SAV. Les maquettes supposent l'option 1 de D1, D2, D3, D4, D5, D11.
-Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni vue par le fondateur.
+### Correctifs à appliquer par le poste (fichiers hors du périmètre SAV)
+Dossier `a-appliquer/`. `git apply --check` passe sur les deux (01/01/2027).
+1. `ez15-chemin-de-la-fiche.patch` : la fiche a changé de dossier ; sans lui, `frontend-static` est rouge (3 tests sur 8).
+2. `apub2-lien-mort.patch` : l'essai complet attendait un formulaire sur un lien mort ; il doit attendre
+   « Ce lien n'est pas valide ».
+3. Sans correctif prêt : `frontend/e2e/acceptation/acsv.spec.js:327` clique « Mettre à jour » sur la fiche ; le bouton
+   s'appelle « Enregistrer ». Tout essai qui clique dans une section maintenant repliée doit l'ouvrir d'abord.
+
+### Lot 1 : dix corrections
+Adresses de six notifications ; appareil prêté non rendu signalé une fois ; réclamation rouverte sans date de fin ;
+refus de fusion qui cite la référence de la facture ; ticket du QR noté « portail » ; coût récupéré caché sans le droit
+de voir les prix d'achat ; priorité et autres champs enregistrés avant la clôture ; chiffres du cockpit sans lien
+interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
+
+### Lot 2 : ce qui est construit
+
+| Écran | Ce qui change | Exigences |
+|---|---|---|
+| Liste `/sav` | Vues du matin avec leur nombre (en retard, à risque, aujourd'hui, en attente), filtres gardés dans l'adresse, technicien et date en lot | XS-S3, S8, S11, B1, B3, S9 |
+| Nouveau ticket | Une fenêtre complète ; tickets déjà ouverts du client montrés avant d'enregistrer | XS-S1, F16 |
+| Fiche | Décision en tête (statut, priorité, technicien, date), chantier et appareil au choix, « Réglé à distance », sections repliées | XS-S4, F4, F5, F24, B4, S6 |
+| Clôture | Un seul écran ; ce qui est parti ne repart pas, ce qui manque est nommé | XS-S5, S12, F6 |
+| Équipement | Historique de l'appareil et état de supervision | XS-F15, F26 |
+| Pages publiques | Lien mort, appareil retiré et panne réseau distingués ; nom de la société lu du serveur | XS-F18, B5, B6, S9 |
+| Serveur | Garantie du rapport jugée à l'ouverture ; devis de réparation avec les pièces ; compte de portail refusé comme technicien | XS-F13, F12 |
+
+### Mesuré sur un vrai ERP (Django + écrans, base de démonstration, dans le conteneur)
+
+| Geste | Avant | Maintenant | Cible |
+|---|---|---|---|
+| Ouvrir un ticket complet | 10 clics | **8** | 8 |
+| Trier (ouvrir, technicien, demain, enregistrer) | 9 à 10 | **5** | 5 |
+| Clôturer avec photo, pièce, cause, remède | 18 | **8** | 10 |
+
+- Chaque enregistrement relu dans la base après coup : technicien, date, statut, cause, remède, lieu.
+- Nombres des vues du matin recomptés à la main sur les tickets semés : 2, 3, 3, 1, justes.
+- Téléphone, compte technicien : clôture jouée avec le réseau coupé pendant la photo ; l'écran nomme la photo non
+  partie, « Réessayer » n'envoie qu'elle. Ticket résolu une seule fois.
+
+### Tests joués ici
+
+| Contrôle | Résultat |
+|---|---|
+| `manage.py test apps.sav` (lot 2 côté serveur complet) | 1 317 sur 1 317 |
+| Même suite sur `origin/main`, pour comparer | 1 295 sur 1 295 |
+| `vitest run src/pages/sav src/components/sav src/features/sav` | VITEST_FINAL |
+| `eslint` sur ces dossiers | propre |
+| Gardes `scripts/check_*.py` | GARDES_FINAL |
+| CI GitHub | **jamais rendue en entier** : pas de PR ouverte |
+
+Base de test : tables créées depuis les modèles, sans jouer les migrations. Le SAV n'ajoute aucune migration.
+
+### Non vérifié
+- Essais complets (`frontend/e2e`), construction de production du site, sélecteur de date natif d'un vrai téléphone.
+- Thème sombre ; polices maison si la machine ne les a pas ; vrai volume de données (la démonstration a 10 tickets).
+- Production non lue : tickets par mois et par canal, part sans chantier, part en retard.
+- Règle d'arrêt de la recherche : voir `recherche/SYNTHESE-RECHERCHE.md` (contre-vérifiée par une autre session).
+
+### Limites connues du lot 2
+- La date de tournée posée en lot ne laisse pas de ligne dans l'historique (l'action d'un seul ticket non plus).
+- Les comptes s'affichent par leur identifiant, comme partout dans l'ERP.
+- « Qui détient l'accès » à la supervision : aucune donnée en base, donc non affiché.
+- « Réglé à distance » n'apparaît pas sur un ticket « Nouveau » : D21.
+- Un technicien sans le chantier ne voit que l'appareil déjà lié : D22.
+- Le serveur ne vérifie pas que l'appareil choisi appartient au chantier choisi (l'écran, si).
 
 ### Ce qui attend le poste, dans l'ordre
-1. Prendre les claims (commande plus haut).
-2. Ouvrir à la main les 29 pages refusées (`recherche/LECTURE-PAGES.md`), en premier celles de XS-F1 et XS-F9, et reporter dans le tableau de `SYNTHESE.md` section 5 les corrections des sections 9 et 10 (non reportées ligne à ligne).
-3. Jouer un tour 3 de recherche si la lecture ouvre des thèmes nouveaux (la règle d'arrêt n'est pas atteinte).
-4. Rejouer G1, G2, G3 sur l'ERP d'essai, à 1440 et 375 px : clics et durées (contrat, K6).
-5. Lire la production : tickets par mois et par canal, part sans chantier, part en retard, réglage des messages au client.
-6. Prouver à l'écran puis fusionner la branche `l5-sav/a-prouver` (la case d'enquête ; l'affectation après D16).
-7. Revue des maquettes avec le fondateur, avec le lot de décisions D1 à D16.
-8. Exigences confirmées par V2 qui changent l'écran, à construire après la revue des maquettes : vues de retard
-   (XS-S3), tickets ouverts du même client à la création (XS-F16), date et tout technicien en lot (XS-S11), clôture
-   en un écran (XS-S5). Attention : `TicketsPage.jsx` (2 131 lignes) et `sav/selectors.py` (2 119) sont au plafond de
-   taille, le code neuf va dans des fichiers voisins.
-9. Lignes à déposer dans le plan d'autres propriétaires (non écrites ici : claims impossibles) :
-   - CRM : la recherche de client (`apps/crm/clients_views.py`, action `search`) ne cherche que par nom et ICE ;
-     XS-S2 demande aussi le téléphone (06…, +212…, avec espaces), portée du rôle respectée.
-   - Records (`apps/records/views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
-   - Chantiers : la signature du client sur place dépend de `pages/interventions` ; rien dans la fiche du ticket.
-   - Système de design : contraste des bordures des jetons (voir « Maquettes »).
+1. Lot 1 : rouvrir la PR à son tour, laisser la CI juger.
+2. Lot 2 : rejouer les trois gestes du tableau à 1440 et 375 sur l'ERP d'essai, regarder chaque écran à côté de sa
+   maquette (`maquettes/`), appliquer les correctifs, puis PR.
+3. Poser les 22 décisions en une fois : `decisions-a-poser.md`, images dans `maquettes/Choix.html` (D1 à D20).
+4. Déposer ces lignes dans le plan de leur propriétaire (les claims sont refusées à une session cloud, erreur 403) :
+   - CRM : la recherche de client ne cherche que par nom et ICE ; ajouter le téléphone (06…, +212…, avec espaces).
+   - Records (`views.py`, `services.py`) : des lignes de « Ma file » mènent à `/sav` sans le numéro du ticket.
+   - Chantiers : pas de filtre `?client=` sur la liste des chantiers ; signature sur place dans `pages/interventions`.
+   - Système de design : bordures des jetons à 1,3 à 1,6 pour 1 sur blanc, sous le 3 pour 1 demandé (XS-B2).
+   - Public : la page `/e/:token` n'a pas la balise qui interdit l'indexation (l'en-tête du serveur l'a).
+5. Branche `l5-sav/a-prouver` : n'en garder que l'affectation automatique, après D16. Le reste est dans le lot 2.
 
 ### Ce qui attend le fondateur
-- Les 16 décisions de `decisions-a-poser.md`.
+- Les 22 décisions, recommandation en premier. Les écrans qui en dépendent sont dessinés, pas construits.
 - Les papiers de garantie et la procédure de retour de son distributeur marocain (D4).
 
-### Messages du poste reçus le 01/01/2027 à 16:30 UTC
-- Les claims `app:sav` et le plan SAV sont tenus par le poste : le point 1 des limites plus haut est réglé de son côté.
-- Ordre des PR de la campagne : 1827 (ventes lot 1), ventes lot 2, puis SAV, Reporting, page d'accueil.
-- Une AUTRE session lit les pages de la recherche sur la branche `l5-sav/recherche` (elle écrit
-  `SYNTHESE-RECHERCHE.md`, avec des tours 2 bis : voix en français, droit et garantie au Maroc). Vue à 16:35 UTC :
-  encore en cours (dernier ajout : R21). À fusionner dans `l5-sav/campagne` quand elle est complète ; pas fait ici.
-  Attention au moment de fusionner : elle est partie d'un état plus ancien du dossier (34 fichiers d'écart) et
-  cette session a écrit de son côté `recherche/LECTURE-PAGES.md` et les sections 9 et 10 de `SYNTHESE.md`. Les deux
-  lectures se recoupent ; en cas de désaccord, la lecture la plus complète de la page fait foi.
+### Relancer l'ERP dans un conteneur (marche le 01/01/2027)
+Postgres avec `vector`, Redis (`config set save ""`, sinon il écrit `dump.rdb` dans le dépôt), un stockage S3 de
+remplacement (`moto_server -p 9000`), réglages Django qui désactivent les migrations, `migrate --run-syncdb`,
+`seed_demo`, puis `runserver` et Vite avec un relais `/api`. Semer des causes et des remèdes, sinon la clôture n'en
+propose pas.
 
-### Dernier état (01/01/2027, 16:30 UTC)
-- **La PR 1823 a été FERMÉE sans merge à 16:26 UTC par le compte du fondateur**, avec ce commentaire : « Fermée pour
-  l'instant, sans rien perdre : règle du fondateur, une seule PR à la fois pour toute la campagne L5 (poste et
-  sessions cloud). La branche reste ; la PR sera rouverte à son tour, après le merge de la PR 1827. »
-  La session cloud ne la rouvre pas et n'en ouvre pas d'autre.
-- **Rien du lot 1 n'est donc fusionné.** Les dix corrections sont sur la branche `l5-sav/campagne` (tête poussée).
-- La CI n'a JAMAIS rendu de verdict complet sur ce lot : chaque run a été remplacé par le suivant, ou arrêté par la
-  fermeture, avant que les tests serveur ne finissent (file d'attente des machines chargée ce jour-là). Seul rouge
-  réel vu : une garde de test (`TicketSla.apx30.test.mjs`) sur un mot dans un commentaire, corrigée et rejouée ici
-  (14 sur 14). Les tests Django du lot (7 fichiers touchés) restent à juger par la CI à la réouverture.
-- À la réouverture : laisser la CI juger, corriger à la racine, puis `gh pr merge --auto --merge`.
+### Où lire le reste
+`inventaire.md` · `tri.md` (A 1 · B 3 · C 0 · D 3 · E 5 · F 4 · G 0 · H 4 · I 0 · J 0) ·
+`recherche/SYNTHESE-RECHERCHE.md` · `contrat-de-sortie.md` · `maquettes/VERDICTS.md` · `captures/`
