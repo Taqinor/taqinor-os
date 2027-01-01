@@ -30,6 +30,7 @@
     "tentatives_moy_avant_abandon": null
   },
   "notes": {
+    "portee": "L5S-216 — toutes les mesures sont bornées aux fiches que le demandeur voit : un Commercial les siennes, un responsable d'équipe celles de son équipe, la direction toutes.",
     "definition_joint": "La phrase qui définit « joint », la même que celle du contrôle du suivi (`controle_suivi.DEFINITION_JOINT`).",
     "joints_sous_5j_pct": "leads dont une activité porte `outcome` ∈ {joint, interesse, visite_acceptee} dans les 5 jours OUVRÉS suivant la création / leads créés sur la période.",
     "comptes": "L5S-164 — les comptes derrière les deux pourcentages : `joints_sous_5j` sur `leads_crees`, `perdus_avec_motif` sur `perdus`. Jamais `null`.",

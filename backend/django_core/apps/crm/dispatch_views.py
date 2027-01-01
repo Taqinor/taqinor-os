@@ -22,6 +22,7 @@ from rest_framework.parsers import JSONParser
 from rest_framework.response import Response
 
 from authentication.permissions import IsAnyRole, LectureDuModule
+from apps.roles.permissions import DroitDeLaGrille
 from core.champs_stricts import EntierStrict, IdInconnu404Mixin
 from core.conflit_etat import ConflitEtat
 from core.viewsets import CompanyScopedModelViewSet
@@ -30,7 +31,8 @@ from . import dispatch
 from . import schema_docs as sd
 from .champs_api import MAPPING_STRICT_COMPLET, BooleenStrict
 from .models import Lead
-from .models_clients import ObjectifCommercial, PermanenceEquipe, RegleAttribution
+from .models_clients import (
+    EquipeCommerciale, ObjectifCommercial, PermanenceEquipe, RegleAttribution)
 from .params_requete import corps_objet, entier_param
 from .serializers_communs import _CompanyScopedRelationsMixin
 
@@ -257,12 +259,24 @@ def dispatch_attribuer(request, lead_id):
         'periode': serializers.DictField(allow_null=True),
         'metriques': serializers.ListField(child=serializers.DictField()),
         'membres': serializers.ListField(child=serializers.DictField()),
-        'equipe_totaux': serializers.DictField(allow_null=True)}))
+        'equipe_totaux': serializers.DictField(allow_null=True),
+        'comptes_a_vider': serializers.ListField(
+            child=serializers.DictField())}))
 @api_view(['GET'])
 @permission_classes([IsAnyRole])
 def cockpit_equipe(request):
     """Cockpit d'équipe (contrat ``cockpit_equipe.json``) : responsable,
     directeur commercial (tête du département) ou Direction/Admin. 400
-    paramètre invalide, 404 équipe hors société, 403 sans droit."""
-    from .cockpit_equipe import cockpit
+    paramètre invalide, 404 équipe hors société, 403 sans droit.
+
+    L5S-099 — sans ``crm_voir`` et hors de toute équipe commerciale (un
+    Technicien) : ``exemple_vide``, sans lire aucun paramètre (donc aucun
+    oracle). Un membre d'équipe garde son 403, qui dit pourquoi."""
+    from .cockpit_equipe import VIDE, cockpit, equipes_pilotees
+    if (not DroitDeLaGrille('crm_voir')().has_permission(request, None)
+            and not equipes_pilotees(request.user)
+            and not EquipeCommerciale.objects.filter(
+                company_id=request.user.company_id,
+                membres=request.user).exists()):
+        return Response(dict(VIDE))
     return Response(cockpit(request.user, request))

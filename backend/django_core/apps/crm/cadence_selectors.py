@@ -52,11 +52,28 @@ def _minutes_ouvrees_de_5_jours(creation, company, *, fins=None):
     return horaires.minutes_ouvrees_entre(creation, fin, company)
 
 
-def kpi_cadences(company, *, jours=30):
+def portee_des_agregats(user):
+    """L5S-216 — les fiches que ``user`` voit, pour borner un agrégat du
+    suivi ; ``None`` quand il les voit toutes (rien à borner)."""
+    from .models import Lead
+
+    toutes = Lead.objects.filter(company=user.company)
+    visibles = portee_leads(toutes, user)
+    return None if visibles is toutes else visibles
+
+
+def dans_la_portee(qs, portee, champ='lead'):
+    """``qs`` borné aux fiches ``portee`` (``None`` = toutes) par ``champ``."""
+    if portee is None:
+        return qs
+    return qs.filter(**{f'{champ}__in': portee.values('pk')})
+
+
+def kpi_cadences(company, *, jours=30, portee=None):
     """MRY21 — Les sept chiffres du bilan de cadence (forme `kpi_cadences`).
 
     Lus à la fois par le panneau du Cockpit et par le bilan hebdomadaire du
-    lundi. Trois règles les rendent honnêtes :
+    lundi, bornés aux fiches ``portee`` (L5S-216). Trois règles :
 
     * ``null`` dès que le DÉNOMINATEUR est 0 — jamais un 0 % qui se lirait
       comme un échec là où il n'y a simplement rien à mesurer ;
@@ -82,7 +99,7 @@ def kpi_cadences(company, *, jours=30):
     # les exclut d'ailleurs de toute cadence automatique). L'exclusion porte
     # sur la SOURCE Odoo seule, et non sur « source = créé dans TAQINOR » :
     # les leads du site et de Meta, eux, SONT dans la file du jour.
-    leads = (Lead.objects
+    leads = (dans_la_portee(Lead.objects, portee, 'pk')
              .filter(company=company, is_archived=False,
                      date_creation__gte=depuis)
              .exclude(source=Lead.Source.ODOO_IMPORT_TEST))
@@ -135,7 +152,7 @@ def kpi_cadences(company, *, jours=30):
 
     # PEM22 — une étape ou une activité se lit sans passer par ``Lead.objects`` :
     # la fiche d'exemple s'exclut ici, à la main.
-    touches = RelanceEtape.objects.filter(
+    touches = dans_la_portee(RelanceEtape.objects, portee).filter(
         company=company, traite_le__gte=depuis, lead__exemple=False)
     # « Cadence menée à son terme » = ce lead a des touches `contact`
     # TRAITÉES sur la période et plus AUCUNE ouverte. Écrit en deux requêtes
@@ -165,15 +182,15 @@ def kpi_cadences(company, *, jours=30):
     perdus_avec_motif = perdus.exclude(
         Q(motif_perte__isnull=True) | Q(motif_perte='')).count()
 
-    signatures = LeadActivity.objects.filter(
+    signatures = dans_la_portee(LeadActivity.objects, portee).filter(
         company=company, field='stage', created_at__gte=depuis,
         new_value=stages.STAGE_LABELS[stages.SIGNED],
         lead__exemple=False).count()
 
     try:
         from apps.ventes.selectors import devis_envoyes_periode
-        devis_envoyes = devis_envoyes_periode(
-            company, date_debut=depuis.date()).count()
+        devis_envoyes = dans_la_portee(devis_envoyes_periode(
+            company, date_debut=depuis.date()), portee).count()
     except Exception:  # noqa: BLE001 — un KPI ne casse jamais sur ce point (D-ENF22-BLE001)
         logger.warning('%s : échec ignoré (dégradé)', 'kpi_cadences', exc_info=True)
         devis_envoyes = 0
@@ -998,7 +1015,7 @@ def journal_relance(company, user, lead_id):
     from . import stages
     from .controle_suivi import etape_en_retard
     from .models import Lead, LeadActivity, RelanceEtape
-    from .cadence_reperes import prefixe_activite_touche
+    from .cadence_reperes import cle_prochaine_touche, prefixe_activite_touche
 
     lead = scope_queryset(
         Lead.objects.filter(company=company, pk=lead_id), user,
@@ -1121,12 +1138,10 @@ def journal_relance(company, user, lead_id):
     aujourdhui = aujourd_hui_local()
     ouvertes = [e for e in etapes
                 if e.statut == RelanceEtape.Statut.A_FAIRE]
-    # La PROCHAINE touche = la plus proche dans le temps, les lignes sans heure
-    # (d'avant MRY5) en DERNIER — la même règle que `_prochaine_touche_a_faire`
-    # côté services et que le cockpit, jamais une troisième.
+    # La PROCHAINE touche : l'ordre de la file (L5S-217), jamais un autre.
     prochaine = min(
         ouvertes,
-        key=lambda e: (e.due_at is None, e.due_at or aujourdhui, e.ordre),
+        key=cle_prochaine_touche,
         default=None)
     dernier = next(
         (a for a in reversed(activites)
@@ -1275,6 +1290,29 @@ def retard_max_par_lead(lead_ids, company, today):
         if jours > plus_grands.get(etape.lead_id, 0):
             plus_grands[etape.lead_id] = jours
     return plus_grands
+
+
+def jours_ouvres_retard_par_lead(leads, *, memo=None, echues=None):
+    """L5S-262(b) — ``{id de fiche: jours ouvrés de retard}`` pour une page de
+    fiches DÉJÀ LUES, le nombre de la ligne du suivi
+    (``controle_suivi.retard_ouvre_des_fiches``) : depuis la plus ancienne
+    échéance dépassée, étape ouverte OU date de relance posée à la main,
+    congés du responsable déduits ; 0 si rien n'est dépassé. Toute fiche
+    demandée figure dans le rendu. Même nombre de requêtes quel que soit le
+    nombre de fiches ; ``memo`` et ``echues`` : voir la règle."""
+    from core.dates import aujourd_hui_local
+
+    from .controle_suivi import retard_ouvre_des_fiches
+
+    memo = {} if memo is None else memo
+    par_societe = {}
+    for lead in leads:
+        par_societe.setdefault(lead.company_id, []).append(lead)
+    retards = {}
+    for company_id, fiches in par_societe.items():
+        retards.update(retard_ouvre_des_fiches(
+            fiches, company_id, aujourd_hui_local(), memo=memo, echues=echues))
+    return retards
 
 
 def devis_a_cadence_active(devis_id):
@@ -1646,11 +1684,11 @@ def cadences_echues_a_clore(company, user, *, jours, today=None, limit=200):
 # `apps/crm/mesure_cadence.py` : ce fichier passe déjà 4 800 lignes, et un
 # agrégat croisé n'a rien à faire au milieu des lectures de la fiche lead.
 # Ce renvoi existe pour que qui cherche un KPI de cadence le trouve ICI.
-def mesure_cadence(company, *, jours=None):
+def mesure_cadence(company, *, jours=None, portee=None):
     """CAD87 — voir ``apps.crm.mesure_cadence``. Lecture seule."""
     from .mesure_cadence import JOURS_MESURE_DEFAUT
     from .mesure_cadence import mesure_cadence as _mesure
-    return _mesure(company,
+    return _mesure(company, portee=portee,
                    jours=JOURS_MESURE_DEFAUT if jours is None else jours)
 
 
