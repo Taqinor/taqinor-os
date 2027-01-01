@@ -12,6 +12,7 @@ import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
 import useEstTelephone from '../../hooks/useEstTelephone'
@@ -265,7 +266,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   const navigate = useNavigate()
   const {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
-    signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
+    signaler, charger, retirer, traiter, annulerTouche, annulerFaite, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
@@ -442,6 +443,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
           </>
         )}
+        {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annulerFaite} />}
         {porteEnBas && <div className="mt-3 flex flex-wrap items-center gap-3">{porte}</div>}
       </CardContent>
       <ToucheMessageDialog

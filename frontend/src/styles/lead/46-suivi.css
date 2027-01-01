@@ -452,6 +452,22 @@ span.cs-action__forme::before { content: none; }
 .cs-replie__resume { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-13); color: var(--texte-2); }
 .cs-replie > svg { margin-left: auto; flex: none; }
 .cs-replie[aria-expanded="true"] > svg { transform: rotate(180deg); }
+/* L5S-286 — « Fait aujourd'hui », sous la file. */
+.cs-faites { margin-top: 16px; border-top: 1px solid var(--filet); }
+.cs-faites__titre { display: flex; width: 100%; min-height: var(--cible); align-items: center; gap: 8px; text-align: left; font-size: var(--t-14); font-weight: 700; color: var(--texte-1); }
+.cs-faites__titre > svg { margin-left: auto; flex: none; }
+.cs-faites__titre[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.cs-faites__compte, .cs-faites__vide { font-size: var(--t-13); font-weight: 400; color: var(--texte-2); }
+.cs-faite { display: flex; min-height: 52px; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-top: 1px solid var(--filet); font-size: var(--t-13); line-height: 18px; color: var(--texte-2); }
+.cs-faite:first-child { border-top: 0; }
+.cs-faite__coche { flex: none; color: var(--ok-texte); }
+.cs-faite__heure { flex: none; }
+.cs-faite__texte { flex: 1 1 120px; min-width: 0; }
+.cs-faite__texte b { color: var(--texte-1); }
+.cs-faite__motif { flex: 0 1 auto; max-width: 100%; }
+.cs-faite button { min-height: 36px; }
+@media (max-width: 767px) { .cs-faite button { min-height: var(--cible); } }
+.cs-faite__refus { flex: 1 1 100%; color: var(--retard-texte); }
 /* L5S-160 — les pièces Contrôle et Équipe de la colonne : titre, lien à droite, puis le contenu. */
 .cs-controle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 20px 24px; }
 .cs-carte__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 24px; }

@@ -91,12 +91,16 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   // CAD50 — retour arrière (24h, refus motivé du serveur au-delà — voir
   // `apps/crm/services.py annuler_touche_relance`) : la touche redevient
   // `a_faire`, donc un refetch la fait réapparaître dans la liste normale.
+  // L5S-147 — `annulerFaite` laisse passer le refus : « Fait aujourd'hui » l'écrit sur sa ligne.
+  const annulerFaite = async (id) => {
+    await crmApi.annulerRelanceEtape(id)
+    setJusteTraitees((prev) => prev.filter((e) => e.id !== id))
+    charger()
+    signaler()
+  }
   const annulerTouche = async (id) => {
     try {
-      await crmApi.annulerRelanceEtape(id)
-      setJusteTraitees((prev) => prev.filter((e) => e.id !== id))
-      charger()
-      signaler()
+      await annulerFaite(id)
     } catch {
       toastError('Annulation impossible pour le moment.')
     }
@@ -121,6 +125,6 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   return {
     scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
-    signaler, charger, retirer, traiter, annulerTouche, arreterCadenceLead,
+    signaler, charger, retirer, traiter, annulerTouche, annulerFaite, arreterCadenceLead,
   }
 }
