@@ -230,6 +230,68 @@ class TestSortieSigneUnitaire(SortieSigneBase):
         libre.refresh_from_db()
         self.assertTrue(libre.is_archived)
 
+    def test_v2_signee_desacceptee_la_v1_remplacee_ne_reste_pas_acceptee(self):
+        """L5F-295 — V1 acceptée, révisée, V2 signée : sortir de « Signé »
+        défait les DEUX acceptations. La V1 restait « accepté » : le lead
+        affichait son montant sans aucune vente en vigueur."""
+        from apps.ventes.domain.revision import reviser_devis
+        from apps.ventes.selectors import devis_signes_en_vigueur
+
+        lead, v1 = self._lead_et_devis()
+        self._accepter(v1)
+        v2 = reviser_devis(v1, user=self.user)
+        Devis.objects.filter(pk=v2.pk).update(
+            statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
+        self._accepter(v2)
+        self.assertEqual(DevisSignature.objects.filter(devis=v2).count(), 1)
+
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
+        self.assertEqual(r.status_code, 200, r.data)
+        v1.refresh_from_db()
+        v2.refresh_from_db()
+        self.assertEqual((v1.statut, v2.statut), ('envoye', 'envoye'))
+        self.assertEqual((v1.is_active, v1.superseded_by_id), (False, v2.pk))
+        self.assertFalse(devis_signes_en_vigueur(
+            self.company, lead_ids=[lead.pk]).exists())
+        fiche = self.api.get(f'/api/django/crm/leads/{lead.id}/').data
+        self.assertEqual([d['id'] for d in fiche['devis'] if d['retenu']],
+                         [v2.pk])
+
+    def test_v2_signee_desacceptee_la_variante_refusee_par_la_v1_revient(self):
+        """L5F-295 — la variante refusée PAR la signature de la V1, un autre
+        jour que la V2, revient avec elle (règle d'``annuler_acceptation``) ;
+        une variante refusée par le client reste refusée."""
+        import datetime
+
+        from apps.ventes.domain.revision import reviser_devis
+
+        lead, v1 = self._lead_et_devis()
+        commun = {'company': self.company, 'client': v1.client, 'lead': lead,
+                  'version_parent': v1, 'date_envoi': timezone.now()}
+        ecartee = Devis.objects.create(
+            reference='DEV-L5F295-A', statut=Devis.Statut.ENVOYE, **commun)
+        refusee = Devis.objects.create(
+            reference='DEV-L5F295-B', statut=Devis.Statut.REFUSE,
+            motif_refus='Trop cher', date_refus=timezone.localdate(), **commun)
+        self._accepter(v1)
+        v2 = reviser_devis(v1, user=self.user)
+        ecartee.refresh_from_db()
+        self.assertEqual(ecartee.statut, Devis.Statut.REFUSE)
+        veille = timezone.localdate() - datetime.timedelta(days=5)
+        Devis.objects.filter(pk=v1.pk).update(date_acceptation=veille)
+        Devis.objects.filter(pk=ecartee.pk).update(date_refus=veille)
+        Devis.objects.filter(pk=v2.pk).update(
+            statut=Devis.Statut.ENVOYE, date_envoi=timezone.now())
+        self._accepter(v2)
+
+        r = self._patch_stage(lead, stages.FOLLOW_UP)
+        self.assertEqual(r.status_code, 200, r.data)
+        statuts = dict(Devis.objects.filter(lead=lead)
+                       .values_list('reference', 'statut'))
+        self.assertEqual(statuts, {
+            v1.reference: 'envoye', v2.reference: 'envoye',
+            ecartee.reference: 'envoye', refusee.reference: 'refuse'})
+
     def test_lead_signe_sans_devis_accepte_inchange(self):
         lead = Lead.objects.create(
             company=self.company, nom='Signé à la main', stage=stages.SIGNED)

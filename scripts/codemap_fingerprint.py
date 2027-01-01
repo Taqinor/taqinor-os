@@ -20,7 +20,8 @@ refresh the map blocks the merge.
 Structural surface
 ------------------
 * file CONTENTS of: every ``models.py`` and every ``urls.py`` under
-  ``backend/``, the root ``STAGES.py``,
+  ``backend/``, the CRM's split modules ``models_*.py`` and ``*_views.py``
+  (``apps/crm``, tests excluded), the root ``STAGES.py``,
   ``backend/django_core/requirements.txt``,
   ``backend/fastapi_ia/requirements.txt``, ``frontend/package.json``,
   ``.github/workflows/ci.yml`` and every file under
@@ -116,6 +117,11 @@ def _content_files() -> list[Path]:
     candidates: list[Path] = []
     candidates += backend.rglob("models.py")
     candidates += backend.rglob("urls.py")
+    # L5F-074 — les modèles et les vues du CRM vivent dans des modules frères.
+    crm = backend / "django_core" / "apps" / "crm"
+    for motif in ("models_*.py", "*_views.py"):
+        candidates += [p for p in crm.glob(motif)
+                       if not p.name.startswith("test")]
     candidates += [
         ROOT / "STAGES.py",
         backend / "django_core" / "requirements.txt",

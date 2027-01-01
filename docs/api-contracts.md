@@ -141,7 +141,7 @@
 - frontend/src/api/crmApi.js :: journaliserMessageVisiteOuvert -> /api/django/crm/leads/<>/message-visite/ouvert
     cle:inconnu, etape:inconnu, journalise:booleen, langue:inconnu
 - frontend/src/api/crmApi.js :: leadCompteurs -> /api/django/crm/leads/compteurs
-    archives:inconnu, aujourdhui:inconnu, en_retard:inconnu, fiches_masquees:inconnu, opposes:inconnu, par_etape:inconnu, perdus:inconnu, sans_responsable:inconnu, total:inconnu
+    archives:inconnu, aujourdhui:inconnu, en_retard:inconnu, fiches_masquees:inconnu, opposes:inconnu, par_etape:inconnu, perdus:inconnu, perdus_ou_opposes:inconnu, sans_responsable:inconnu, total:inconnu
 - frontend/src/api/crmApi.js :: mintQuestionnaireLien -> /api/django/crm/leads/<>/questionnaire-lien
     detail:texte, expires_at:texte, manquantes:inconnu, questions:inconnu, token:inconnu, url:inconnu, url_interne:inconnu
 - frontend/src/api/crmApi.js :: parrainageStats -> /api/django/crm/parrainages/stats

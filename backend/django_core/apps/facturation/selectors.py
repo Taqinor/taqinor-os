@@ -42,3 +42,14 @@ def factures_non_annulees_des_devis(company, devis_ids):
     from .models import Facture
     return (Facture.objects.filter(devis_id__in=devis_ids, company=company)
             .exclude(statut=Facture.Statut.ANNULEE))
+
+
+def factures_ouvertes_du_client(client):
+    """L5F-059 — les factures OUVERTES (émises ou en retard) d'un client,
+    paiements et avoirs préchargés : l'encours et le retard que lit ``crm``
+    (``client_credit_warning``, ``credit_hold_check``)."""
+    from .models import Facture
+    return Facture.objects.filter(
+        client=client,
+        statut__in=(Facture.Statut.EMISE, Facture.Statut.EN_RETARD),
+    ).prefetch_related('paiements', 'avoirs')

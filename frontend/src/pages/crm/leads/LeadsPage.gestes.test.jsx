@@ -310,7 +310,9 @@ describe('LeadsPage — un geste ne relit que les leads touchés', () => {
     expect(rangee('Bravo')).not.toBeNull()
     expect(lus()).toEqual([1, 2])
 
+    expect(screen.getByText(/^1 mis à jour/)).toBeInTheDocument()
     await userEvent.click(annulerDe('Leads archivés.'))
+    expect(screen.queryByText(/mis à jour/)).toBeNull()
     await waitFor(() => expect(rangee('Alpha')).not.toBeNull())
     expect(pages()).toBe(avant)
     expect(lus().filter((id) => id === 1)).toHaveLength(2)
@@ -530,7 +532,9 @@ describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
       const message = `2 fiches passées à ${STAGE_LABELS[vers]}`
       await screen.findByText(message)
       const avant = lectures()
+      expect(screen.getByText(/^2 mis à jour/)).toBeInTheDocument()
       await annulerDe(message)
+      expect(screen.queryByText(/mis à jour/)).toBeNull()  // le bilan part avec l'annulation
       await waitFor(() => expect(ecrits()).toEqual([
         [1, { stage: E1, undo: true }], [2, { stage: E2, undo: true }],
       ]))
@@ -628,6 +632,30 @@ describe('LeadsPage — WhatsApp en masse', () => {
     await userEvent.click(within(file()).getByRole('button', { name: 'Fermer la file WhatsApp' }))
     expect(screen.queryByTestId('lp-wa-queue')).toBeNull()
     ouvrir.mockRestore()
+  })
+
+  it('L5F-069 : ouvrir un lien écrit « Discussion ouverte » une fois, avec le modèle choisi ; un échec ne dit rien', async () => {
+    crmApi.journaliserDiscussionOuverte.mockRejectedValue(new Error('500'))
+    await preparer({
+      queue: [
+        { lead_id: 1, nom: 'Alpha', phone: '+212600000001', wa_url: 'https://wa.me/212600000001?text=a' },
+        { lead_id: 2, nom: 'Bravo', phone: '', wa_url: null },
+      ],
+      skipped: [],
+    })
+    expect(crmApi.journaliserDiscussionOuverte).not.toHaveBeenCalled()
+    const lien = within(file()).getByRole('link', { name: /^Alpha/ })
+    let bloque
+    const voir = (e) => { bloque = e.defaultPrevented; e.preventDefault() }
+    document.addEventListener('click', voir)
+    await userEvent.click(lien)
+    // Numéro masqué pour ce compte : pas de lien, rien ne s'ouvre, rien ne s'écrit.
+    await userEvent.click(within(file()).getByText(/^Bravo/))
+    document.removeEventListener('click', voir)
+    expect(bloque).toBe(false)
+    expect(crmApi.journaliserDiscussionOuverte.mock.calls).toEqual([[1, 4]])
+    expect(screen.queryByText(/échoué|erreur/i)).toBeNull()
+    expect(file()).toBeInTheDocument()
   })
 
   it('file vide avec des motifs : « Aucun message préparé », pas « sans numéro »', async () => {

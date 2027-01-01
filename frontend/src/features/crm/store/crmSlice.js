@@ -92,6 +92,13 @@ function fusionnerLead(state, recu) {
   noterPourLeVol(state, lead.id, lead)
 }
 
+// Un lead créé entre dans la liste dès la réponse, sans attendre une lecture.
+function ajouterCree(state, lead) {
+  if (!state.leads.some((l) => l.id === lead.id)) state.leads.unshift(lead)
+  state.leadsCrees = [...(state.leadsCrees ?? []).filter((id) => id !== lead.id), lead.id]
+  noterPourLeVol(state, lead.id, lead)
+}
+
 function retirerLeads(state, ids) {
   state.leads = state.leads.filter((l) => !ids.includes(l.id))
   for (const id of ids) {
@@ -342,6 +349,8 @@ const crmSlice = createSlice({
     fetchLeadsDepart: 0,
     // Leads dont la dernière relecture a échoué (id → code HTTP) : liste « pas à jour ».
     leadsNonRelus: {},
+    // Leads créés depuis l'ouverture, le dernier en queue : les vues les montent toujours.
+    leadsCrees: [],
   },
   reducers: {
     setSelectedClient(state, action) { state.selectedClient = action.payload },
@@ -370,6 +379,7 @@ const crmSlice = createSlice({
       } else if (!state.leads.some((l) => l.id === lead.id)) inserer(state.leads, lead)
       fusionnerLead(state, lead)
     },
+    leadCree(state, action) { ajouterCree(state, action.payload) },
     leadNonRelu(state, action) { state.leadsNonRelus[action.payload.id] = action.payload.status },
     leadsRetires(state, action) { retirerLeads(state, action.payload) },
     // Changement d'étape optimiste (drag-and-drop kanban) : l'UI bouge tout de
@@ -460,8 +470,7 @@ const crmSlice = createSlice({
         if (state.fetchLeadsUrgence) state.leads.sort(ordreParDefaut)
       })
       .addCase(createLead.fulfilled, (state, action) => {
-        state.leads.unshift(action.payload)
-        noterPourLeVol(state, action.payload.id, action.payload)
+        ajouterCree(state, action.payload)
       })
       .addCase(updateLead.pending, (state, action) => {
         state.leadUpdateSeq[action.meta.arg.id] = action.meta.requestId
@@ -496,7 +505,7 @@ export const {
   setSelectedClient, clearError, leadStagePatched, leadPatchedFromServer,
   leadRelu, leadsRetires, leadsUrgenceDAbord,
 } = crmSlice.actions
-const { leadsEcrits, listeARelire, lectureDuLead, leadNonRelu } = crmSlice.actions
+const { leadsEcrits, listeARelire, lectureDuLead, leadNonRelu, leadCree } = crmSlice.actions
 
 // Au-delà, une lecture par lead dépasserait la limite de requêtes du serveur.
 export const LEADS_RELUS_UN_A_UN = 25
@@ -581,6 +590,7 @@ export const creerLeadPuisRelire = (donnees) => async (dispatch, getState) => {
   const croise = guetterLaListe(getState)
   try {
     const reponse = await crmApi.createLead(donnees)
+    dispatch(leadCree(reponse.data))
     dispatch(relireApres([reponse.data.id], croise))
     return reponse
   } catch (err) {
