@@ -194,14 +194,48 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(screen.queryByTitle('memo.webm')).toBeNull()
     expect(screen.getByText('Autres photos des interventions (3)')).toBeInTheDocument()
     expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(
-      /^0 photo du chantier · 3 photos des interventions · 0\/3 phase couverte$/)
+      /^3 photos, dont 3 des interventions · 0\/3 phase couverte$/)
     // En lecture : rien à y déposer, rien à y supprimer, aucune obligation de plus.
     expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.getAllByText('À compléter')).toHaveLength(3)
   })
 
-  it('le compteur VX44 « À compléter » reste scopé au chantier — une photo d’intervention ne l’éteint pas', async () => {
+  it('DT-27 — toucher une photo l’ouvre en grand ; Échap et la croix ne ferment que la photo', async () => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({ data: [
+      { id: 1, filename: 'un.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1' },
+      { id: 2, filename: 'deux.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/2' },
+    ] })
+    const surEchap = vi.fn()
+    const ecouteur = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) surEchap() }
+    window.addEventListener('keydown', ecouteur)
+    const { container } = renderPage()
+    await userEvent.click((await screen.findByAltText('un.jpg')).closest('button'))
+    const fenetre = await screen.findByRole('dialog', { name: /un\.jpg/ })
+    expect(container).not.toContainElement(fenetre)
+    expect(within(fenetre).getByRole('img', { name: 'un.jpg' })).toHaveAttribute('src', '/a/1')
+    await userEvent.keyboard('{ArrowRight}')
+    expect(await screen.findByRole('dialog', { name: /deux\.jpg/ })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    window.removeEventListener('keydown', ecouteur)
+    expect(surEchap).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByAltText('deux.jpg').closest('button'))
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('DT-28 — date et auteur sous la photo', async () => {
+    recordsApiMock.getAttachments.mockResolvedValueOnce({ data: [
+      { id: 1, filename: 'mienne.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/1', uploaded_by_nom: 'hamza', created_at: '2026-12-30T10:00:00Z', peut_retirer: true },
+      { id: 2, filename: 'autre.jpg', mime: 'image/jpeg', phase: 'avant', url: '/a/2', uploaded_by_nom: 'salma', created_at: '2026-12-31T10:00:00Z', peut_retirer: false },
+    ] })
+    renderPage('normal')
+    expect(await screen.findByText('30/12/2026 · hamza')).toBeInTheDocument()
+    expect(screen.getByText('31/12/2026 · salma')).toBeInTheDocument()
+  })
+
+  it('DT-28 — une phase documentée par une intervention n’est plus « À compléter », et le compteur le dit aussi', async () => {
     // Le chantier a lui-même documenté "pendant" et "après", mais RIEN en
     // "avant" — seule une intervention liée en fournit une.
     recordsApiMock.getAttachments.mockResolvedValueOnce({
@@ -228,11 +262,8 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     renderPage()
 
     await screen.findByAltText('interv-avant.jpg')
-    // La phase "avant" est bien visible (unifiée) dans la galerie…
-    // … mais le nudge documentaire reste actif : SEULE la phase "avant" en
-    // manque côté chantier (pendant/après sont couvertes par le chantier
-    // lui-même) — exactement UN badge « À compléter ».
-    expect(screen.getByText('À compléter')).toBeInTheDocument()
+    expect(screen.queryByText('À compléter')).toBeNull()
+    expect(screen.getByText(/phases? couvertes?/)).toHaveTextContent(/3\/3 phases couvertes$/)
   })
 })
 
