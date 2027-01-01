@@ -115,6 +115,15 @@ class ErrorEnvelopeTests(SimpleTestCase):
         response = taqinor_exception_handler(exc, _context())
         self.assertEqual(response.get('Retry-After'), '42')
 
+    def test_throttled_dit_l_attente_en_mots(self):
+        for attente, mots in ((1, '1 seconde'), (42, '42 secondes'), (700, '12 minutes'),
+                              (3566, 'une heure'), (80000, '23 heures')):
+            with self.subTest(attente=attente):
+                data = taqinor_exception_handler(
+                    drf_exceptions.Throttled(wait=attente), _context()).data
+                phrase = f'Trop de demandes. Recommencez dans {mots}.'
+                self.assertEqual((data['detail'], data['error']['message']), (phrase, phrase))
+
     def test_throttled_with_scoped_view_adds_ratelimit_headers(self):
         """YAPIC12 — X-RateLimit-Limit/-Remaining quand un scope s'applique
         (lecture STATIQUE de la config, ne ré-invoque jamais allow_request)."""

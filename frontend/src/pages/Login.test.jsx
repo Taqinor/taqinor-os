@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { act, render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -348,6 +348,7 @@ describe('Mot de passe oublié', () => {
     for (const [data, phrase] of [
       [{ accepte: false, renvoyer_dans_s: 42 }, 'dans 42 secondes'],
       [{ accepte: false, renvoyer_dans_s: 2710 }, 'dans 46 minutes'],
+      [{ accepte: false, renvoyer_dans_s: 3566 }, 'dans une heure'],
       [{ accepte: true, renvoyer_dans_s: 60 }, 'Un autre lien vient de partir, si le compte existe.'],
     ]) {
       api.post.mockResolvedValueOnce({ data })
@@ -357,6 +358,23 @@ describe('Mot de passe oublié', () => {
     api.post.mockRejectedValueOnce({ response: { status: 429, data: {} } })
     appuyer('Renvoyer le lien')
     await waitFor(() => expect(zone).toHaveTextContent('Trop de demandes depuis votre connexion internet.'))
+  })
+
+  it('l’attente descend à l’écran, puis dit qu’on peut redemander', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      ouvrir('/mot-de-passe-oublie')
+      taper('Identifiant', 'salma')
+      api.post.mockResolvedValueOnce({ data: { accepte: false, renvoyer_dans_s: 30 } })
+      appuyer('Envoyer le lien')
+      await screen.findByText(/dans 30 secondes/)
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(screen.getByRole('timer')).toHaveTextContent(/dans 2[45] secondes/)
+      await act(() => vi.advanceTimersByTimeAsync(26000))
+      expect(screen.getByRole('status')).toHaveTextContent('Vous pouvez en demander un autre.')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('une première demande trop proche d’une autre le dit tout de suite', async () => {
