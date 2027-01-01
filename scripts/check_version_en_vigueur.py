@@ -88,6 +88,9 @@ ALLOWLIST = {
     "backend/django_core/apps/crm/fiche_selectors.py::leads_signes_sans_devis_accepte":
         "détecte un lead SIGNED dont AUCUN devis n'est accepté, toutes "
         "versions confondues (drapeau de cohérence, décidé par ACRM10)",
+    "backend/django_core/apps/crm/fiche_funnel.py::desaccepter_devis_du_lead":
+        "L5F-295 : vise exprès les versions REMPLACÉES encore « accepté » "
+        "(les ventes en vigueur viennent de devis_signes_en_vigueur)",
 }
 
 

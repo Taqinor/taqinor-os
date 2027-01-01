@@ -176,9 +176,36 @@ class SuiviActionTests(_Base):
         self.assertEqual(resp.status_code, 200, resp.data)
         self.assertEqual(
             set(resp.data),
-            {'count', 'date_debut', 'date_fin', 'resume', 'results'})
+            {'count', 'date_debut', 'date_fin', 'resume', 'jours_ouvres',
+             'results'})
         self.assertEqual(resp.data['date_debut'], '2026-09-07')
         self.assertEqual(resp.data['date_fin'], '2026-09-13')
+
+    def test_les_jours_ouvres_sont_ceux_de_la_file(self):
+        """Même bloc que ``file.jours_ouvres``, quels que soient la période et
+        les filtres ; ni férié ni fermeture de la société."""
+        from apps.crm.models import PeriodeAbsence
+        from apps.notifications.models import Holiday
+
+        Holiday.objects.create(
+            company=self.company, date=datetime.date(2026, 9, 10),
+            nom='Férié essai', recurrent_annuel=False)
+        PeriodeAbsence.objects.create(
+            company=self.company, date_debut=datetime.date(2026, 9, 14),
+            date_fin=datetime.date(2026, 9, 14))
+        jours = self._get().data['jours_ouvres']
+        self.assertEqual([j['date'] for j in jours[:4]], [
+            '2026-09-09', '2026-09-11', '2026-09-15', '2026-09-16'])
+        self.assertEqual(len(jours), 10)
+        self.assertEqual(jours[0], {
+            'date': '2026-09-09',
+            'appel': {'debut': '09:00', 'fin': '20:00', 'pause': None},
+            'message': {'debut': '08:30', 'fin': '20:00', 'pause': None}})
+        self.assertEqual(
+            self._get(date_debut='2026-01-01', date_fin='2026-01-02',
+                      statut='fait').data['jours_ouvres'], jours)
+        file = self._api().get('/api/django/crm/relance-etapes/', {'scope': 'all'})
+        self.assertEqual(file.data['file']['jours_ouvres'], jours)
 
     def test_seules_les_touches_de_la_periode_sont_rendues(self):
         resp = self._get()
@@ -245,6 +272,40 @@ class SuiviActionTests(_Base):
         resp = self._get(statut='annulee')
         self.assertEqual([ligne['id'] for ligne in resp.data['results']],
                          [self.annulee.pk])
+
+    def test_le_nombre_de_chaque_onglet_est_celui_de_ses_lignes(self):
+        """L5S-255 — pour chaque statut, avec et sans ``owner``, à un jour
+        comme à la semaine : ``resume`` annonce ce que la liste montre."""
+        from apps.crm.cadence_selectors import STATUTS_SUIVI
+
+        autre = User.objects.create_user(
+            username=f'{self.slug}-onglets', password='x',
+            role_legacy='responsable', company=self.company)
+        fiche = self._lead('Onglets', owner=autre)
+        for rang, statut in enumerate((
+                RelanceEtape.Statut.ANNULEE, RelanceEtape.Statut.ANNULEE,
+                RelanceEtape.Statut.FAIT, RelanceEtape.Statut.SAUTEE,
+                RelanceEtape.Statut.A_FAIRE)):
+            self._touche(_jour(2026, 9, 7 + rang % 3), lead=fiche,
+                         statut=statut)
+        self._touche(_jour(2026, 9, 21), lead=fiche,
+                     statut=RelanceEtape.Statut.ANNULEE)   # hors période
+        archive = self._lead('Archivée')
+        self._touche(_jour(2026, 9, 8), lead=archive,
+                     statut=RelanceEtape.Statut.ANNULEE)
+        Lead.objects.filter(pk=archive.pk).update(is_archived=True)
+        vus = set()
+        for filtres in ({}, {'owner': str(autre.pk)},
+                        {'owner': str(self.acteur.pk)},
+                        {'date_debut': '2026-09-09', 'date_fin': '2026-09-09'}):
+            for statut in STATUTS_SUIVI:
+                with self.subTest(statut=statut, **filtres):
+                    data = self._get(statut=statut, **filtres).data
+                    self.assertEqual(data['resume'][statut], data['count'])
+                    self.assertEqual(data['count'], len(data['results']))
+                    vus.add((statut, data['count'] > 0))
+        # Chaque onglet a été vu non vide : l'égalité ne se prouve pas sur 0.
+        self.assertTrue({(s, True) for s in STATUTS_SUIVI} <= vus, vus)
 
     def test_une_touche_a_faire_na_ni_acteur_ni_horodatage(self):
         lignes = {ligne['id']: ligne for ligne in self._get().data['results']}
@@ -1434,6 +1495,8 @@ class ListeFroideTests(TestCase):
             self.assertNotIn(lead.pk, pris, lead.nom)
         res = self.api.get(LISTE_FROIDE_URL)
         self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual([ligne['lead'] for ligne in res.data.pop('dossiers')],
+                         [pk for pk, _groupe in ordre])
         self.assertEqual(res.data, {
             'restes_odoo': 0,
             'dossiers_chiffres': 1, 'demandes_sans_reponse': 3, 'appels_ouverts': 0,

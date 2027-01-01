@@ -20,6 +20,7 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.stock.chantiers_tus import ChantiersDesAutresTus
 from authentication.permissions import IsAnyRole
 from core.texte_libre import LectureSansMontantMixin
 
@@ -28,7 +29,7 @@ from ..permissions import LectureDeLEtatSeulement  # ACHT1427
 from .. import selectors
 
 
-class TourneeLivraisonView(LectureSansMontantMixin, APIView):
+class TourneeLivraisonView(ChantiersDesAutresTus, LectureSansMontantMixin, APIView):
     """FG332 — tournée de livraison optimisée pour un jour. Lecture tout rôle ;
     aucune écriture. Société posée serveur. ACHT1427 — fermée au lecteur de
     l'état (arrêts, adresses et GPS des chantiers)."""

@@ -16,7 +16,7 @@ from core.passe_outre import memoriser_requete
 from core.viewsets import CompanyScopedModelViewSet
 from .models import Lead, PointContact
 from .serializers_lead import LeadSerializer
-from .serializers import PointContactSerializer
+from .serializers_journal import PointContactSerializer
 from .serializers_communs import masquer_pii_dict
 from .actions_crud import READ_ACTIONS, _PorteeEnfantsMixin
 from . import activity
@@ -626,6 +626,7 @@ class LeadIntakeActionsMixin:
             'fiches_masquees': serializers.IntegerField(),
             'perdus': serializers.IntegerField(),
             'opposes': serializers.IntegerField(),
+            'perdus_ou_opposes': serializers.IntegerField(),
             'sans_responsable': serializers.IntegerField(),
             'en_retard': serializers.IntegerField(),
             'aujourdhui': serializers.IntegerField(),
@@ -658,6 +659,7 @@ class LeadIntakeActionsMixin:
             'fiches_masquees': nombres['fiches_masquees'],
             'perdus': nombres['perdus'],
             'opposes': nombres['opposes'],
+            'perdus_ou_opposes': nombres['perdus_ou_opposes'],
             'sans_responsable': nombres['sans_responsable'],
             'en_retard': nombres['en_retard'],
             'aujourdhui': nombres['aujourdhui'],

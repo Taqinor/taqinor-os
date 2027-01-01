@@ -558,12 +558,15 @@ class Demandeur:
     """L5S-289 (D-SUIVI-19) — qui demande « Annuler », et qui il encadre.
 
     Le responsable de l'auteur d'un geste : la Direction (rôle administrateur),
-    un rôle dont la portée est toute la société (« Commercial responsable »),
+    le rôle LIVRÉ dont la portée est toute la société et qui confie les fiches
+    (« Commercial responsable ») — jamais un rôle sur mesure sans marqueur de
+    portée, même avec ``crm_reassign`` (D-SUIVI-23),
     un supérieur dans la hiérarchie des comptes (``supervisor``) ou le
     responsable d'une équipe commerciale active dont l'auteur est membre
-    (``cockpit_equipe.equipes_pilotees``). Un compte SANS rôle fin voit toute
-    la société par héritage : cela n'en fait le responsable de personne. Lu en base une seule fois, et
-    seulement si un geste d'un autre que le demandeur est à juger."""
+    (``cockpit_equipe.equipes_pilotees``). Voir toute la société par défaut
+    (compte sans rôle fin, rôle sans marqueur ``records_scope_*``) ne fait le
+    responsable de personne. Lu en base une seule fois, et seulement si un
+    geste d'un autre que le demandeur est à juger."""
 
     def __init__(self, user):
         self.user = user
@@ -578,12 +581,19 @@ class Demandeur:
         user = self.user
         if getattr(user, 'is_admin_role', False):
             return None
-        if user.role_id and record_scope_for(user) == 'all':
+        if (user.role_id and user.role.est_systeme
+                and record_scope_for(user) == 'all'
+                and 'crm_reassign' in (user.role.permissions or [])):
             return None
         encadres = subtree_user_ids(user) - {user.pk}
         for equipe in equipes_pilotees(user):
             encadres.update(equipe.membres.values_list('pk', flat=True))
         return encadres
+
+    def encadre(self, pk):
+        """``pk`` est-il le compte de quelqu'un qu'il encadre ?"""
+        encadres = self._encadres
+        return encadres is None or pk in encadres
 
     def peut_annuler(self, etape):
         """L'auteur du geste ou son responsable. Un geste sans auteur (clos
@@ -591,8 +601,7 @@ class Demandeur:
         auteur = etape.traite_par_id or etape.lead.owner_id
         if auteur is not None and auteur == self.user.pk:
             return True
-        encadres = self._encadres
-        return encadres is None or auteur in encadres
+        return self.encadre(auteur)
 
 
 class _EffetsCloture:
@@ -884,10 +893,12 @@ def _issue_fait_naitre_la_suite(outcome, cadence):
     """CAD1 — cette ISSUE, sur une touche de CETTE cadence, doit-elle faire
     naître le barreau suivant du protocole ?
 
-    Trois cas, et rien d'autre :
+    Quatre cas, et rien d'autre :
 
     * « visite acceptée » → JAMAIS : le client a dit oui à un rendez-vous, la
       seule suite utile est de le caler (VISITE-CADENCE) ;
+    * un REFUS → jamais non plus, l'ancien plan générique compris (L5S-077) :
+      l'étape de décision est la seule suite ;
     * une issue qui ARRÊTE la cadence de la touche → non plus : le récepteur
       MRY9 vient d'annuler ce qui restait, et le filet pose la vraie suite ;
     * tout le reste (« pas de réponse », « à rappeler », aucune issue sur un
@@ -895,6 +906,6 @@ def _issue_fait_naitre_la_suite(outcome, cadence):
       issues n'arrêtent pas) → oui, le geste suivant est programmé.
     """
     issue = (outcome or '').strip()
-    if issue == OUTCOME_VISITE_ACCEPTEE:
+    if issue in (OUTCOME_VISITE_ACCEPTEE, 'refuse'):
         return False
     return cadence not in CADENCES_ARRETEES_PAR_ISSUE.get(issue, ())

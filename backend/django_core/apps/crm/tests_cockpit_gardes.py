@@ -18,6 +18,7 @@ et le Directeur d'une AUTRE société. Une route ajoutée sans ligne rougit.
 Horloge FIXE : mercredi 30/09/2026, 10 h à Casablanca (jour ouvré).
 """
 import datetime
+import io
 import itertools
 import json
 import pathlib
@@ -26,7 +27,9 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.db import transaction
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import InternalError, transaction
 from django.test import SimpleTestCase, TestCase
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -34,25 +37,29 @@ from rest_framework_simplejwt.tokens import AccessToken
 from authentication.models import Company
 from testkit.time import frozen
 
-from apps.crm import horaires, stages, cadence_touche
+from apps.crm import delegation, horaires, stages, cadence_touche
 from apps.crm import cadence_reperes, urls as crm_urls
 from apps.crm import suite_touche as st
 from apps.crm.cadence_config import (
     CLE_DECIDER_SUITE, CLE_DEVIS, CLE_DEVIS_MODIFIE, CLE_PLANIFIER)
 from apps.crm.models import (
     EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
+from apps.crm.models_cadence import PeriodeAbsence
+from apps.crm.cadence_selectors import ma_file_commercial_items
 from apps.crm.cadence_views import (
     MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE,
     LeadCadenceActionsMixin, RelanceEtapeViewSet)
 from apps.crm.views import LeadViewSet
+from apps.notifications.models import Notification
 from apps.parametres.models import CompanyProfile
 from apps.roles.models import Role
 from apps.roles.permissions_registre import (
     CANONICAL_SYSTEM_ROLES, COMMERCIAL_PERMISSIONS,
-    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS)
+    COMMERCIAL_RESP_PERMISSIONS, DIRECTEUR_PERMISSIONS, SCOPE_SUBTREE)
 from apps.crm.controle_listes import LISTES as LISTES_DU_CONTROLE
 from apps.crm.tests_cockpit_controle import URL as URL_CONTROLE
 from apps.crm.tests_cockpit_controle import _Base as _BaseControle
+from apps.crm.tests_cockpit_controle import _a, _jour
 
 User = get_user_model()
 
@@ -110,6 +117,130 @@ class _Base(TestCase):
             canal=canal, cle=cle, libelle=libelle, due_at=quand,
             due_date=quand.astimezone(horaires.CASABLANCA).date(),
             cadence_depart=GEL, **champs)
+
+
+class PoserUneSuiteTests(_Base):
+    """Besoin 3 de l'écran Contrôle — ``leads/<id>/relance/poser-suite/`` : une
+    étape au type et à la date choisis, sur une fiche sans aucune suite.
+    Horloge : mercredi 30/09/2026, 10 h."""
+
+    CONTRAT = json.loads(
+        (pathlib.Path(__file__).parent / 'contract_samples' / 'lead_poser_suite.json')
+        .read_text(encoding='utf-8'))
+
+    def _poser(self, lead, **corps):
+        corps = {'type': 'appel', 'rappel_le': '2026-10-02', **corps}
+        return self.api.post(f'/api/django/crm/leads/{lead.pk}/relance/'
+                             'poser-suite/', corps, format='json')
+
+    def _sans_suite(self):
+        resp = self.api.get(f'{URL}controle/?liste=sans_prochaine_etape')
+        return [ligne['lead'] for ligne in resp.data['liste']['lignes']]
+
+    def test_la_fiche_sort_de_la_liste_sans_suite(self):
+        lead = self._lead()
+        self.assertEqual(self._sans_suite(), [lead.pk])
+        corps = self.CONTRAT['corps']
+        resp = self._poser(lead, **corps)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertLessEqual(set(self.CONTRAT['exemple']), set(resp.data))
+        for cle in ('cadence', 'libelle', 'canal', 'statut', 'due_date',
+                    'type_etape', 'note'):
+            self.assertEqual(resp.data[cle], self.CONTRAT['exemple'][cle], cle)
+        self.assertEqual(self._sans_suite(), [])
+        [etape] = lead.relance_etapes.all()
+        self.assertEqual(
+            etape.due_at.astimezone(horaires.CASABLANCA),
+            datetime.datetime(2026, 10, 2, 11, 0, tzinfo=horaires.CASABLANCA))
+        # Ni promesse au client, ni report compté.
+        self.assertEqual((etape.rappel_convenu_le, etape.nb_reports), (None, 0))
+
+    def test_poser_n_est_pas_contacter(self):
+        lead = self._lead(stage=stages.NEW)
+        LeadActivity.objects.filter(lead=lead).delete()
+        self.assertEqual(self._poser(lead).status_code, 200)
+        lead.refresh_from_db()
+        self.assertEqual((lead.stage, lead.first_contacted_at),
+                         (stages.NEW, None))
+        ligne = LeadActivity.objects.get(lead=lead)
+        self.assertIsNone(ligne.user_id)
+        self.assertIn('« Appeler le client » le 02/10/2026', ligne.body)
+
+    def test_chaque_type_pose_son_etape(self):
+        for type_suite, attendu in (
+                ('appel', 'generique'), ('devis', 'devis'),
+                ('decider_suite', 'decider_suite')):
+            with self.subTest(type=type_suite):
+                resp = self._poser(self._lead(), type=type_suite)
+                self.assertEqual(resp.status_code, 200, resp.data)
+                self.assertEqual((resp.data['type_etape'], resp.data['due_date']),
+                                 (attendu, '2026-10-02'))
+
+    def test_un_client_qui_ne_veut_que_whatsapp_n_est_pas_appele(self):
+        resp = self._poser(self._lead(
+            contact_preference=Lead.ContactPreference.WHATSAPP_ONLY))
+        self.assertEqual((resp.data['canal'], resp.data['libelle']),
+                         ('whatsapp', 'Écrire au client'))
+
+    def test_aujourd_hui_sans_heure_ne_nait_pas_en_retard(self):
+        resp = self._poser(self._lead(), rappel_le='2026-09-30')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        etape = RelanceEtape.objects.get(pk=resp.data['id'])
+        self.assertGreaterEqual(etape.due_at, GEL)
+        self.assertEqual(str(etape.due_date), '2026-09-30')
+
+    def test_un_corps_mal_ecrit_nomme_son_champ(self):
+        lead = self._lead()
+        for champ, corps in (
+                ('type', {'type': 'visite'}), ('type', {'type': ''}),
+                ('rappel_le', {'rappel_le': ''}),
+                ('rappel_le', {'rappel_le': '31/12/2026'}),
+                ('note', {'note': 'x' * 501})):
+            with self.subTest(corps=corps):
+                resp = self._poser(lead, **corps)
+                self.assertEqual(resp.status_code, 400, resp.data)
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+        self.assertFalse(RelanceEtape.objects.exists())
+
+    def test_une_date_impossible_est_refusee_jamais_deplacee(self):
+        lead = self._lead()
+        for champ, corps in (
+                ('rappel_le', {'rappel_le': '2026-09-29'}),        # hier
+                ('rappel_le', {'rappel_le': '2026-10-04'}),        # dimanche
+                ('rappel_heure', {'rappel_heure': '23:00'}),
+                ('rappel_heure', {'rappel_le': '2026-09-30',
+                                  'rappel_heure': '09:59'})):
+            with self.subTest(corps=corps):
+                resp = self._poser(lead, **corps)
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertEqual(list(resp.data['erreurs']), [champ])
+        self.assertEqual(
+            self._poser(lead, rappel_le='2026-10-04').data['erreurs'],
+            self.CONTRAT['exemple_refus']['erreurs'])
+        self.assertFalse(RelanceEtape.objects.exists())
+
+    def test_les_fiches_qui_ne_recoivent_pas_de_suite(self):
+        occupee = self._lead()
+        self._etape(occupee)
+        for lead in (occupee, self._lead(perdu=True),
+                     self._lead(is_archived=True),
+                     self._lead(ne_plus_contacter=True),
+                     self._lead(stage=stages.SIGNED),
+                     self._lead(stage=stages.COLD)):
+            avant = lead.relance_etapes.count()
+            with self.subTest(stage=lead.stage, perdu=lead.perdu):
+                resp = self._poser(lead)
+                self.assertEqual(resp.status_code, 409, resp.data)
+                self.assertTrue(resp.data['detail'])
+                self.assertEqual(lead.relance_etapes.count(), avant)
+        self.assertEqual(self._poser(occupee).data['detail'],
+                         self.CONTRAT['exemple_refus_fiche']['detail'])
+
+    def test_un_double_clic_ne_pose_qu_une_etape(self):
+        lead = self._lead()
+        self.assertEqual([self._poser(lead).status_code for _ in range(2)],
+                         [200, 409])
+        self.assertEqual(lead.relance_etapes.count(), 1)
 
 
 class SauterUneTacheTests(_Base):
@@ -321,10 +452,27 @@ TABLE = (
     ('reporter', 'post', 'relance-etapes/{etape}/reporter/',
      {'rappel_le': '2026-10-01'},
      (200, None), (200, None), (403, None), (404, None)),
+    # Un faux jeton : 409 pour qui a le droit du geste.
+    ('annuler_report', 'post', 'relance-etapes/{etape}/annuler-report/',
+     {'jeton': 'faux'},
+     (409, None), (409, None), (403, None), (404, None)),
+    ('absences', 'get', 'relance-etapes/absences/', {},
+     (200, None), (200, None), (403, None), (200, None)),
+    # 409 : ce compte n'est pas de la société.
+    ('absences', 'post', 'relance-etapes/absences/',
+     {'utilisateur': 999999999, 'date_debut': '2026-10-01',
+      'date_fin': '2026-10-02'},
+     (409, None), (409, None), (403, None), (409, None)),
+    ('absences_apercu', 'get',
+     'relance-etapes/absences/apercu/?utilisateur={commercial}&'
+     'date_debut=2026-09-30&date_fin=2026-10-02', {},
+     (200, None), (200, None), (403, None), (409, None)),
+    ('absence_retirer', 'delete', 'relance-etapes/absences/999999999/', {},
+     (404, None), (404, None), (403, None), (404, None)),
     ('relances', 'get', 'leads/relances/',
      {},
      (200, 2), (200, 1), (403, None), (200, 0)),
-    # constat : agrégats de TOUTE la société, portée « ses dossiers » ignorée.
+    # Bornés aux fiches du demandeur : ``test_les_agregats_suivent_la_portee``.
     ('kpi_cadences', 'get', 'leads/kpi-cadences/',
      {},
      (200, None), (200, None), (403, None), (200, None)),
@@ -352,6 +500,10 @@ TABLE = (
     ('initialiser_relance', 'post', 'leads/{lead}/relance/initialiser/',
      {},
      (200, None), (200, None), (403, None), (404, None)),
+    # 409 : la fiche a déjà une étape ouverte (elle se reporte).
+    ('poser_suite', 'post', 'leads/{lead}/relance/poser-suite/',
+     {'type': 'appel', 'rappel_le': '2026-10-01'},
+     (409, None), (409, None), (403, None), (404, None)),
     ('arreter_relance', 'post', 'leads/{lead}/relance/arreter/',
      {'motif': 'essai'},
      (200, None), (200, None), (403, None), (404, None)),
@@ -361,13 +513,14 @@ TABLE = (
     ('placement_cadences', 'post', 'leads/placement-cadences/',
      {},
      (200, None), (200, None), (403, None), (200, None)),
-    # constat : sans ``?equipe``, tout rôle reçoit 200 (liste vide).
+    # Sans ``?equipe``, tout rôle reçoit 200 (liste vide) ; un Technicien,
+    # toujours (L5S-099).
     ('cockpit_equipe', 'get', 'cockpit-equipe/',
      {},
      (200, 2), (200, 0), (200, 0), (200, 0)),
     ('cockpit_equipe', 'get', 'cockpit-equipe/?equipe={equipe}',
      {},
-     (200, 2), (403, None), (403, None), (404, None)),
+     (200, 2), (403, None), (200, 0), (404, None)),
 )
 
 
@@ -486,7 +639,7 @@ class TableRolesRoutesTests(_Base):
             if methode == 'get':
                 reponse = api.get(url)
             else:
-                reponse = api.post(url, {
+                reponse = getattr(api, methode)(url, {
                     cle: self.ids['commercial'] if v == '{commercial}' else v
                     for cle, v in corps.items()}, format='json')
             transaction.set_rollback(True)
@@ -511,6 +664,97 @@ class TableRolesRoutesTests(_Base):
                         (reponse.status_code, lignes), attendu,
                         getattr(reponse, 'data', None))
         self.assertEqual(mail.outbox, [])
+
+    def test_l_ordre_de_la_file_suit_la_portee_de_chaque_role(self):
+        """L5S-203 — ``ordre=1`` rend, pour chaque RÔLE, exactement la file
+        qu'il lit sans lui : ses fiches, son équipe, toute la société, rien."""
+        self.comptes['chef'] = User.objects.create_user(
+            username=f'essai-chef-ordre-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom="Chef d'équipe essai ordre",
+                permissions=[*COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE]))
+        User.objects.filter(pk=self.comptes['commercial'].pk).update(
+            supervisor=self.comptes['chef'])
+        for role, attendues in (('directeur', 3), ('chef', 2),
+                                ('commercial', 2), ('autre_societe', 0)):
+            with self.subTest(role=role):
+                file, ordre = (self._appeler(
+                    role, 'get', f'relance-etapes/?scope=all{suite}', {})
+                    for suite in ('', '&ordre=1'))
+                self.assertEqual(ordre.status_code, 200, ordre.data)
+                self.assertEqual(ordre.data, {
+                    'count': attendues, 'ordre': [
+                        {'lead': li['lead'], 'etape': li['id']}
+                        for li in file.data['results']]})
+        refus = self._appeler(
+            'technicien', 'get', 'relance-etapes/?scope=all&ordre=1', {})
+        self.assertEqual(refus.status_code, 403)
+
+    def test_les_agregats_suivent_la_portee(self):
+        """L5S-216 — un Commercial ne compte que ses fiches, un responsable
+        d'équipe celles de son équipe, la direction toutes ; l'autre société,
+        aucune."""
+        from apps.crm import mesure_cadence
+        from apps.crm.models import Client
+        from apps.ventes.models import Devis
+
+        directeur, commercial = (
+            self.comptes[r] for r in ('directeur', 'commercial'))
+        chef = User.objects.create_user(
+            username=f'essai-chef-{self.n}', password='x',
+            company=self.company, role=Role.objects.create(
+                company=self.company, nom="Chef d'équipe essai",
+                permissions=[*COMMERCIAL_RESP_PERMISSIONS, SCOPE_SUBTREE]))
+        User.objects.filter(pk=commercial.pk).update(supervisor=chef)
+        client = Client.objects.create(
+            company=self.company, nom='Essai suivi client',
+            email='essai@example.com')
+        for rang, qui in enumerate((commercial, directeur, chef), start=10):
+            lead = self._fiche(self.company, qui, rang, stage=stages.SIGNED)
+            self._touche(lead, heures=-2, statut=RelanceEtape.Statut.FAIT,
+                         traite_le=GEL - datetime.timedelta(hours=1),
+                         traite_par=qui, outcome='joint')
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, user=qui, field='stage',
+                kind=LeadActivity.Kind.MODIFICATION,
+                new_value=stages.STAGE_LABELS[stages.SIGNED])
+            Devis.objects.create(
+                company=self.company, reference=f'DEV-ESSAI-{self.n}-{rang}',
+                client=client, lead=lead, statut='envoye', taux_tva=20,
+                date_envoi=GEL)
+        mesure_cadence.enregistrer_geste_appareil(
+            self.company, 'fait', 'iPhone Mobile')
+        self.comptes['chef'] = chef
+        # (rôle, fiches, dossiers du seul responsable signés/devis, appareils)
+        for role, fiches, signees, appareils in (
+                ('commercial', 4, 1, 0), ('chef', 5, 2, 0),
+                ('directeur', 7, 3, 1), ('autre_societe', 0, 0, 0)):
+            with self.subTest(role=role):
+                kpi = self._appeler(role, 'get', 'leads/kpi-cadences/', {}).data
+                self.assertEqual(
+                    (kpi['leads_crees'], kpi['signatures'],
+                     kpi['devis_envoyes']), (fiches, signees, signees))
+                mesure = self._appeler(
+                    role, 'get', 'leads/mesure-cadence/', {}).data
+                self.assertEqual(
+                    mesure['part_contact_et_langue']['nb_leads'], fiches)
+                self.assertEqual(
+                    sum(c['joints'] for c in mesure['taux_joint_par_creneau']),
+                    signees)
+                self.assertEqual(
+                    sum(c['signatures'] for c in
+                        mesure['signatures_par_touches_consommees']), signees)
+                self.assertEqual(
+                    sum(s['nb_leads'] for s in mesure['par_segment']), fiches)
+                # La courbe compte les fiches qui ont une touche close.
+                closes = sum(
+                    bloc['leads'] for segments in
+                    mesure['courbe_premier_joint'].values()
+                    for bloc in segments.values())
+                self.assertEqual(closes, signees + (role in (
+                    'commercial', 'chef', 'directeur')))
+                self.assertEqual(
+                    len(mesure['gestes_par_appareil']), appareils)
 
     def _controle(self, role, requete=''):
         return self._appeler(
@@ -584,6 +828,88 @@ def _routes_a_liste_ou_compteur():
     return [(action, methode, chemin, corps)
             for action, methode, chemin, corps, *_ in TABLE
             if methode == 'get' or action in ECRITURES_A_COMPTEUR]
+
+
+class AncienneteDuRetardTests(_BaseControle):
+
+    def test_la_liste_par_personne_dit_depuis_quand_et_si_c_est_ancien(self):
+        """L5S-097 — quatre jours ouvrés : pas ancien ; cinq : ancien."""
+        autre = self._utilisateur('autre', role_legacy='responsable')
+        # Mercredi 30 : jeudi 24 = 4 jours ouvrés, mercredi 23 = 5.
+        for owner, jour in ((autre, _jour(-6)), (autre, _jour(-7)),
+                            (self.acteur, _jour(-1))):
+            lead = self._lead(owner=owner)
+            self._suivi(lead)
+            self._etape(lead, jour, cree_le=_a(_jour(-12)))
+        equipe = {c['id']: c['en_retard_actuel']
+                  for c in self._controle()['par_commercial']}
+        self.assertEqual(equipe, {autre.pk: 2, self.acteur.pk: 1})
+        for compte, attendu in ((autre, [(5, True), (4, False)]),
+                                (self.acteur, [(1, False)])):
+            resp = self.api.get(
+                URL_CONTROLE, {'liste': 'en_retard', 'owner': compte.pk})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            liste = resp.data['liste']
+            self.assertEqual(liste['total'], equipe[compte.pk])
+            self.assertEqual({li['owner'] for li in liste['lignes']},
+                             {compte.pk})
+            self.assertEqual([(li['jours_de_retard'], li['ancien'])
+                              for li in liste['lignes']], attendu)
+
+
+class MaFileEtLaFileTests(_Base):
+    """L5S-099 — « Ma file » et la file du suivi annoncent les mêmes retards."""
+
+    def _en_retard(self, heures, **champs):
+        lead = self._lead()
+        etape = self._etape(lead, heures=heures, **champs)
+        Lead.objects.filter(pk=lead.pk).update(relance_date=etape.due_date)
+        return lead
+
+    def test_les_memes_fiches_en_retard_dans_le_meme_ordre(self):
+        recente = self._en_retard(-24)
+        ancienne = self._en_retard(-24 * 8)
+        tache = self._en_retard(-24 * 5, cadence='generique', cle=CLE_DEVIS)
+        self._en_retard(1)        # due aujourd'hui
+        self._en_retard(24 * 3)   # à venir
+        attendues = [ancienne.pk, tache.pk, recente.pk]
+        ma_file = [int(item['link'].rsplit('=', 1)[1])
+                   for item in ma_file_commercial_items(
+                       self.company, self.acteur)
+                   if item['kind'] == 'relance']
+        resp = self.api.get(URL, {'scope': 'overdue'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        file = [ligne['lead'] for ligne in resp.data['results']]
+        self.assertEqual(set(ma_file), set(attendues))
+        self.assertEqual(set(file), set(attendues))
+        self.assertEqual(ma_file[0], file[0])
+
+    def test_un_technicien_ne_recoit_rien_a_repartir(self):
+        role = Role.objects.create(
+            company=self.company, nom='Technicien', est_systeme=True,
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Technicien']))
+        compte = User.objects.create_user(
+            username=f'cockpit-gardes-tech-{self.n}', password='x',
+            company=self.company, role=role)
+        self._lead(owner=None)
+        api = APIClient()
+        api.force_authenticate(compte)
+        resp = api.get('/api/django/crm/dispatch/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual((resp.data['en_attente'], resp.data['leads'],
+                          resp.data['membres'], resp.data['equipes_reglables']),
+                         (0, [], [], []))
+        # La vue d'équipe : la même réponse vide, quel que soit le paramètre.
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe essai', responsable=self.acteur)
+        vide = json.loads((pathlib.Path(__file__).parent / 'contract_samples'
+                           / 'cockpit_equipe.json').read_text(
+                               encoding='utf-8'))['exemple_vide']
+        for requete in ({}, {'equipe': equipe.pk}, {'equipe': 999999999},
+                        {'equipe': 'x'}):
+            with self.subTest(requete=requete):
+                resp = api.get('/api/django/crm/cockpit-equipe/', requete)
+                self.assertEqual((resp.status_code, resp.json()), (200, vide))
 
 
 class DepartageDesEgalitesTests(_Base):
@@ -692,6 +1018,10 @@ class DeuxSocietesTests(_Base):
         self._touche(self._fiche_jumelle(societe, qui),
                      statut=RelanceEtape.Statut.FAIT, traite_le=GEL,
                      traite_par=qui, outcome='joint')
+        # Loin de toute mesure : seule la liste des absences la lit.
+        PeriodeAbsence.objects.create(
+            company=societe['company'], utilisateur=qui,
+            date_debut='2027-03-01', date_fin='2027-03-05')
         self._fiche_jumelle(societe, None, stage=stages.NEW,
                             source=Lead.Source.ODOO_IMPORT_TEST)
         return {'lead': due.pk, 'etape': etape.pk, 'whatsapp': whatsapp.pk}
@@ -904,3 +1234,156 @@ class BornesPublieesDesParametresTests(_Base):
         self.assertEqual(fautes, [])
         self.assertEqual(sans_borne, self.SANS_BORNE)
         self.assertGreater(sondes, 60)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# L5S-214 — la liste à blanc avant de confier les fiches de plusieurs comptes
+# ═══════════════════════════════════════════════════════════════════════════
+class ListeABlancDelegationTests(_Base):
+
+    def setUp(self):
+        super().setUp()
+        self.a, self.b, self.c = (self._compte(nom) for nom in 'abc')
+        suivi = self._lead(owner=self.b, nom='NomSecret')
+        self._etape(suivi, heures=-24 * 10)
+        promis = self._etape(suivi, ordre=3, heures=24)
+        promis.rappel_convenu_le = promis.due_date
+        promis.save(update_fields=['rappel_convenu_le'])
+        # Reportée depuis : la date convenue n'est plus celle de l'étape.
+        self._etape(suivi, ordre=4, heures=72,
+                    rappel_convenu_le=promis.due_date)
+        froid = self._lead(owner=self.b, stage=stages.COLD)
+        signee = self._lead(owner=self.b, stage=stages.SIGNED)
+        self._etape(signee)
+        self._lead(owner=self.b, stage=stages.SIGNED)
+        opposee = self._lead(owner=self.b, ne_plus_contacter=True)
+        self._etape(opposee)
+        self.chez_c = self._lead(owner=self.c)
+        self._lead(owner=self.a)
+        self.ids_b = [suivi.pk, froid.pk]
+
+    def _compte(self, nom):
+        return User.objects.create_user(
+            username=f'blanc-{nom}-{self.n}', password='x',
+            role_legacy='responsable', company=self.company)
+
+    def _lister(self, *comptes, vers=None, options=()):
+        sortie = io.StringIO()
+        call_command(
+            'liste_a_blanc_delegation', f'--company={self.company.pk}',
+            f'--par={self.acteur.pk}', f'--vers={(vers or self.a).pk}',
+            *(f'--de={c.pk}' for c in comptes), *options, stdout=sortie)
+        return sortie.getvalue()
+
+    def _etat(self):
+        return (
+            list(Lead.all_objects.order_by('pk').values()),
+            list(RelanceEtape.objects.order_by('pk').values()),
+            LeadActivity.objects.count(), Notification.objects.count())
+
+    def test_la_liste_compte_sans_nom_et_sans_rien_ecrire(self):
+        avant = self._etat()
+        texte = self._lister(self.b, self.c, options=['--ids'])
+        self.assertEqual(self._etat(), avant)
+        self.assertEqual(texte.splitlines(), [
+            f'Compte {self.b.pk}',
+            '  fiches à confier : 2', '  étapes ouvertes : 3',
+            '  dont en retard : 1', '  dont rappels promis : 1',
+            '  fiches qui resteraient : 3', '  dont fiches signées : 2',
+            '  étapes ouvertes qui resteraient : 2',
+            '  identifiants : ' + ','.join(map(str, self.ids_b)),
+            f'Compte {self.c.pk}',
+            '  fiches à confier : 1', '  étapes ouvertes : 0',
+            '  dont en retard : 0', '  dont rappels promis : 0',
+            '  fiches qui resteraient : 0', '  dont fiches signées : 0',
+            '  étapes ouvertes qui resteraient : 0',
+            f'  identifiants : {self.chez_c.pk}',
+            'Total',
+            '  fiches à confier : 3', '  étapes ouvertes : 3',
+            '  dont en retard : 1', '  dont rappels promis : 1',
+            '  fiches qui resteraient : 3', '  dont fiches signées : 2',
+            '  étapes ouvertes qui resteraient : 2',
+            'Liste à blanc : rien n’a été écrit.'])
+
+    def test_le_geste_reel_confie_exactement_la_liste(self):
+        liste = delegation.liste_a_blanc(self.acteur, self.b)
+        resultat = delegation.deleguer_dossiers(self.acteur, self.b, self.a)
+        self.assertEqual(resultat['confies'], liste['dossiers'])
+        self.assertEqual(
+            set(Lead.objects.filter(owner=self.a, pk__in=self.ids_b)
+                .values_list('pk', flat=True)), set(liste['lead_ids']))
+        self.assertEqual(Lead.objects.filter(owner=self.b).count(),
+                         liste['fiches_restantes'])
+
+    def test_toute_ecriture_est_refusee_par_la_base(self):
+        def ecrire(_user, _de):
+            Lead.objects.filter(pk=self.chez_c.pk).update(nom='Écrit')
+
+        with mock.patch('apps.crm.management.commands.liste_a_blanc_delegation'
+                        '.liste_a_blanc', ecrire):
+            with self.assertRaisesMessage(InternalError, 'read-only'):
+                self._lister(self.b)
+        self.chez_c.refresh_from_db()
+        self.assertNotEqual(self.chez_c.nom, 'Écrit')
+
+    def test_une_autre_societe_et_la_meme_personne_sont_refusees(self):
+        ailleurs = User.objects.create_user(
+            username=f'blanc-ailleurs-{self.n}', password='x',
+            role_legacy='responsable', company=Company.objects.create(
+                nom=f'Ailleurs {self.n}', slug=f'blanc-ailleurs-{self.n}'))
+        for de, vers, motif in (
+                (ailleurs, self.a, 'introuvable dans cette société'),
+                (self.b, ailleurs, 'introuvable dans cette société'),
+                (self.a, self.a, 'appartiennent déjà à cette personne')):
+            with self.subTest(de=de.username, vers=vers.username):
+                with self.assertRaisesMessage(CommandError, motif):
+                    self._lister(de, vers=vers)
+
+
+class PremierContactDeuxChiffresTests(_Base):
+    """L5S-226 — « premiers contacts hors délai » du contrôle et la carte
+    « SLA premier contact » : même délai, même population, DEUX horloges. Le
+    contrôle retire les jours non ouvrés, la carte compte les heures du
+    calendrier : l'écart est exactement fait des jours fermés."""
+
+    def _nouveau(self, quand, **champs):
+        lead = self._lead(stage=stages.NEW, **champs)
+        Lead.objects.filter(pk=lead.pk).update(date_creation=quand)
+        return lead.pk
+
+    def _deux_listes(self, maintenant):
+        gel = frozen(maintenant)
+        gel.start()
+        api = APIClient()
+        api.force_authenticate(self.acteur)
+        try:
+            carte = api.get(CRM + 'leads/sla-breach/?resume=1')
+            controle = api.get(
+                f'{URL}controle/?liste=premier_contact_hors_delai')
+        finally:
+            gel.stop()
+        self.assertEqual(carte.status_code, 200, carte.data)
+        self.assertEqual(controle.status_code, 200, controle.data)
+        bloc = controle.data['exceptions']['premier_contact_hors_delai']
+        lignes = {li['lead'] for li in controle.data['liste']['lignes']}
+        self.assertEqual(bloc['total'], len(lignes))
+        self.assertEqual(carte.data['count'], len(carte.data['ids']))
+        return set(carte.data['ids']), lignes
+
+    def test_sans_jour_ferme_les_deux_nombres_sont_les_memes(self):
+        en_retard = {self._nouveau(GEL - datetime.timedelta(hours=h))
+                     for h in (25, 47)}
+        self._nouveau(GEL - datetime.timedelta(hours=23))
+        for champs in ({'perdu': True}, {'ne_plus_contacter': True},
+                       {'is_archived': True},
+                       {'first_contacted_at': GEL}):
+            self._nouveau(GEL - datetime.timedelta(hours=40), **champs)
+        self.assertEqual(self._deux_listes(GEL), (en_retard, en_retard))
+
+    def test_l_ecart_est_fait_des_seuls_jours_fermes(self):
+        lundi = GEL - datetime.timedelta(days=2)            # lundi 28/09, 10 h
+        vendredi = self._nouveau(lundi - datetime.timedelta(days=3, hours=1))
+        samedi = self._nouveau(lundi - datetime.timedelta(days=2))
+        carte, controle = self._deux_listes(lundi)
+        self.assertEqual(carte, {vendredi, samedi})
+        self.assertEqual(controle, {vendredi})

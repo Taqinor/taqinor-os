@@ -1,6 +1,6 @@
 # Stock L5 — état de la campagne (à lire EN PREMIER pour reprendre, sur ce poste ou un autre)
 
-Dernière écriture : 26/12/2026, session front, avec la dernière PR de la campagne.
+Dernière écriture : 01/01/2027, session de clôture de la PR des cinq points (#1794).
 
 ## Reprendre ici
 - **Tout est construit** : le serveur (lots 1 à 3 : PR #1753, #1755 portée par #1763, #1762), la coque et les 18 écrans (PR #1750, #1754, #1760, #1763),
@@ -17,13 +17,54 @@ Brouillon de réception au surplus numéroté, imports de l'ancien écran, trace
 d'inventaire : corrigés. Photo d'étiquette du Magasinier : marchait déjà, un test le tient. Gardés exprès :
 - `generer-bcf-reappro` avec un fournisseur choisi met tous les besoins chez lui (D21).
 - Les imports d'articles faits avant cette version ne s'annulent pas : leur journal ne dit pas quels articles ils ont créés (D26).
-Vus en passant, pas traités (hors du périmètre demandé) :
-- Trois confirmations simultanées d'une même réception peuvent rendre un 500 (interblocage de la base) ; le stock reste exact.
-- L'écran d'un numéro nomme un chantier à un technicien qui ne le lit pas (liste de gauche, « Charger pour… ») ; antériorité non vérifiée.
-- `apps/crm/leads_consentement.py` : un téléphone importé en nombre fait échouer l'écriture du consentement ; RIB des partenaires du CRM.
-- Au téléphone, `/stock/mouvements` montre l'ancien écran, sans bon de pose.
+- RIB des partenaires du CRM (hors du périmètre demandé).
 
-## Décisions prises sans question à Reda (D11 à D30)
+## Les cinq points vus au passage : traités (27 et 28/12/2026, ASTK347 à 354, contrat D31 à D38)
+Confirmations simultanées d'une réception (plus d'interblocage), chantier d'un autre masqué dans les numéros de série, téléphone importé
+en nombre au registre de consentement, Mouvements au téléphone avec le bon de pose, test instable de la prise en main. Le 28/12 : la même
+fuite fermée sur toutes les lectures du Stock (« Promis à », traçabilité, scan, mouvements, transferts, rappels, commandes), une seule règle. Preuve :
+`docs/audits/acceptation/ASTK/2026-12-28-ac47ef8fa.md`, `docs/audits/acceptation/ASTK/2026-12-28-4157aeb02.md`, `docs/audits/acceptation/ASTK/2026-12-27-523ce8e7f.md`. Restent, hors du périmètre demandé :
+- **Production non lue** (28/12, session cloud sans accès au serveur) : des provisions de réception ont pu se perdre en silence avant ASTK347. Après le
+  déploiement, sur le serveur, dans `/opt/taqinor-os` : `docker compose exec -T django_core python manage.py lister_receptions_sans_provision`
+  (lecture seule, tenue par la base). Rien n'est réparé : la réparation se décide sur cette liste (D37).
+- Chantiers : même fuite fermée le 28/12 sur toutes les routes du module (ASTK354, D38). Restent, sans nommer un chantier : le client d'un programme et l'identifiant d'une
+  intervention dans une alerte de zone.
+- Un nom de client écrit à la main dans une note, sans la référence du chantier, reste lisible.
+- Vus par le relecteur du 28/12, identiques avant ces corrections et laissés tels quels : l'étiquette et les photos d'une réception commandée
+  pour le chantier d'un autre s'ouvrent encore (l'étiquette ne porte que produit et lot ; une photo de bordereau peut nommer le chantier) ; un
+  technicien peut modifier la livraison, le colis ou l'ordre d'assemblage d'un collègue ; `inventaires-annuels/<id>/export-xlsx/` a répondu 500
+  sur des données d'essai.
+- Une note masquée puis RÉÉCRITE par ce lecteur garde « un autre chantier » à la place de la référence (renvoyée telle quelle, elle est intacte).
+- Le masque des montants des Chantiers prend pour un prix un numéro d'équipe d'au moins quatre chiffres dans `conflit_id` (Planning) : vu seulement
+  sur une base d'essai resservie (équipe 1391), sans effet tant qu'une base compte moins de 1 000 équipes.
+- Mouvements au téléphone : pas d'annulation d'une ligne ; la sortie libre ouvre l'ancien écran ; une pose saisie article par article donne une
+  carte, donc un bouton, par article (le même PDF).
+
+## Depuis le 28/12/2026 (écrit le 01/01/2027, avant la mise en file de la PR #1794)
+- `main` repris dans la branche le 01/01/2027 : seuls `docs/CODEMAP.md` et le DONE LOG de `PLAN_AUDIT_TRANSVERSE.md` se croisaient ; aucun conflit de code.
+- Aucune migration dans cette branche : rien à renuméroter (la 0154 des Chantiers vient de `main`).
+- Chantiers, depuis le 28/12 : `main` a changé la corbeille des photos et des mémos (`pieces_retirees`), pas les routes `interventions/overage-review`
+  et `planning-camionnettes`, ni `permissions.py`, ni `urls.py` : ASTK354 reste tel qu'écrit.
+- Relecteur neuf du 01/01/2027 (lecture du code seule, aucune requête jouée) : aucune fuite sur les deux routes des Chantiers ; aucun prix sur le bon de
+  pose, le bon de transfert, le bon de livraison, le bon d'assemblage ni les étiquettes (l'étiquette de rayon porte le prix de vente, derrière son droit).
+- Vu par ce relecteur, antérieur à la branche, laissé tel quel (D39) : un technicien retiré d'un chantier relit encore ce chantier dans SES PROPRES
+  gestes passés (`journal/`, `gestes/`, `a-verifier/`, et ses demandes d'achat dans `aujourdhui/`) : la ligne entre par `created_by`, le bloc du chantier
+  n'est pas retu. Les tests de `ChantierDUnAutreTests` créent tout par le Magasinier : ce cas n'y est pas joué.
+- Notes du même relecteur, sans suite ici : `_borner` compare aussi `remis_a` (texte libre) au compte ; la note de `abimes-reception/` n'est pas relue pour
+  une référence écrite à la main ; le masque ne vide pas `nom`/`ville` d'un bloc imbriqué repéré par son seul `id`.
+- Le prix d'achat figure dans des PDF internes tenus par un droit (commande fournisseur, facture fournisseur, analyse des achats), antérieurs à la branche :
+  aucun n'est servi à un technicien ni à un client.
+- Non prouvé : le relecteur n'a pas lu `reslotting-suggestions`, `catalogue-b2b`, `assistant/niveaux`, `seuils`, `demarrage`, `panneau-par-defaut`,
+  `mouvements/<id>/annuler` (Stock), `changement-client`, `dossier-as-built`, `nouvelle-donnee`, `sync/` (Chantiers) ; rien n'a été rejoué à l'écran depuis le 28/12.
+- Premier passage en file refusé le 01/01/2027 par le fuzz de l'API : la règle lisait le compte à la sortie de la vue ; sur une demande déjà refusée
+  avant l'authentification (suffixe de format inconnu, `…/0.5/`), un jeton refusé rendait une erreur 500 sur toutes les routes du routeur. Corrigé dans
+  `chantiers_tus.py` (la réponse déjà décidée est rendue telle quelle) ; tenu par `JetonRefuseAvantLaRegleTests`, rouge avant, vert après.
+- Deuxième passage refusé le 01/01/2027, même contrôle, deux constats : `OPTIONS` sur l'annuaire des sous-traitants rendait 500, la règle prêtant
+  `get_serializer` à une vue qui n'en a pas. Corrigé : `get_object` et `get_serializer` ne sont posés que sur une vue qui les a déjà ; tenu par
+  `VueSansSerialiseurTests` (non joué rouge avant la correction : la preuve du rouge est le constat de la file).
+- Sur ce poste, les copies parallèles de la base de test (`test_erp_db_1` à `_4`) étaient périmées : supprimées puis reconstruites par le harnais.
+
+## Décisions prises sans question à Reda (D11 à D39)
 La liste complète, chacune réversible, est dans `contrat-de-sortie.md` §3 : D11 réception conforme en 3 gestes ; D12 retour du technicien « à vérifier » ;
 D13 il compte sa camionnette ; D14 « Promis » ; D15 et D20 qui lit et écrit coordonnées et RIB ; D16 le gérant termine un comptage ; D17 prendre ce qui est
 chargé pour un autre chantier ; D18 et D21 quoi proposer à commander ; D19 qui voit une demande d'achat ; D22 à D24 choix de la recette finale.

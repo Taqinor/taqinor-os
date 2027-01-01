@@ -103,7 +103,7 @@
 - frontend/src/api/crmApi.js :: getComptesDormants -> /api/django/crm/clients/dormants
     count:nombre, results:inconnu, seuil:inconnu
 - frontend/src/api/crmApi.js :: getControleSuivi -> /api/django/crm/relance-etapes/controle
-    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, liste:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, portee:inconnu, premier_contact:inconnu, raison:inconnu, resultats:objet, segment:inconnu, seuils:objet, verdict:objet
+    cohorte_hebdo:inconnu, commerciaux:inconnu, definition_joint:inconnu, exceptions:inconnu, jours:inconnu, jours_ouvres:inconnu, liste:inconnu, owner:inconnu, par_commercial:inconnu, par_type:inconnu, periode_jours:inconnu, periode_precedente:inconnu, portee:inconnu, premier_contact:inconnu, raison:inconnu, resultats:inconnu, sans_responsable:inconnu, segment:inconnu, seuils:objet, verdict:objet
 - frontend/src/api/crmApi.js :: getDispatch -> /api/django/crm/dispatch
     en_attente:inconnu, equipe:inconnu, equipes_reglables:inconnu, leads:inconnu, membres:inconnu
 - frontend/src/api/crmApi.js :: getEquipesStatistiques -> /api/django/crm/equipes/statistiques
@@ -139,7 +139,7 @@
 - frontend/src/api/crmApi.js :: journaliserMessageVisiteOuvert -> /api/django/crm/leads/<>/message-visite/ouvert
     cle:inconnu, etape:inconnu, journalise:booleen, langue:inconnu
 - frontend/src/api/crmApi.js :: leadCompteurs -> /api/django/crm/leads/compteurs
-    archives:inconnu, aujourdhui:inconnu, en_retard:inconnu, fiches_masquees:inconnu, opposes:inconnu, par_etape:inconnu, perdus:inconnu, sans_responsable:inconnu, total:inconnu
+    archives:inconnu, aujourdhui:inconnu, en_retard:inconnu, fiches_masquees:inconnu, opposes:inconnu, par_etape:inconnu, perdus:inconnu, perdus_ou_opposes:inconnu, sans_responsable:inconnu, total:inconnu
 - frontend/src/api/crmApi.js :: mintQuestionnaireLien -> /api/django/crm/leads/<>/questionnaire-lien
     detail:texte, expires_at:texte, manquantes:inconnu, questions:inconnu, token:inconnu, url:inconnu, url_interne:inconnu
 - frontend/src/api/crmApi.js :: parrainageStats -> /api/django/crm/parrainages/stats

@@ -244,8 +244,8 @@ def codes_plus_larges(permissions_acteur, permissions_role):
 
 
 def exiger_role_pas_plus_large(acteur, permissions):
-    """ASEC2/ASEC55 — LE refus des deux portes du même geste (attribuer un rôle,
-    définir un rôle) : 403 ``role_plus_large`` si un acteur non administrateur
+    """ASEC2/ASEC55/TR-10 — LE refus de toutes les portes du même geste (attribuer,
+    définir, modifier ou supprimer un rôle) : 403 ``role_plus_large`` si un acteur non administrateur
     vise un jeu de permissions portant un code qu'il n'a pas lui-même (un compte
     sans rôle fin compte pour un jeu vide)."""
     if getattr(acteur, 'is_admin_role', False):
@@ -255,6 +255,7 @@ def exiger_role_pas_plus_large(acteur, permissions):
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied({
             'detail': "Ce rôle est plus large que le vôtre : vous ne pouvez "
-                      "ni l'attribuer ni le définir.",
+                      "ni l'attribuer, ni le définir, ni le modifier, ni le "
+                      "supprimer.",
             'code': CODE_ROLE_PLUS_LARGE,
         })

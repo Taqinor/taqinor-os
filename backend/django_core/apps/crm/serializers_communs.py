@@ -2,6 +2,7 @@
 validateur d'unicité et champs maison (déplacés de ``serializers.py``)."""
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
+from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 from drf_spectacular.drainage import set_override
 
@@ -102,6 +103,20 @@ class _CompanyScopedRelationsMixin:
             if field is not None:
                 scope_related_field(field)
         return fields
+
+
+class _LeadDeLaSocieteMixin(_CompanyScopedRelationsMixin):
+    """L5F-033 — ``lead`` appartient à la société de la requête. Le re-scope
+    laisse passer un superutilisateur SANS société : il reste refusé ici, comme
+    avant, jamais une ligne écrite chez une société au hasard."""
+
+    scoped_relations = ('lead',)
+
+    def validate_lead(self, value):
+        req = self.context.get('request')
+        if req and value.company_id != getattr(req.user, 'company_id', None):
+            raise serializers.ValidationError('Lead inconnu.')
+        return value
 
 
 #: ACRM8 — la réponse d'un lead hors portée, IDENTIQUE à un id inexistant.

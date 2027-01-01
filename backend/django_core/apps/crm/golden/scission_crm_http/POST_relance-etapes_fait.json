@@ -18,6 +18,16 @@
   "due_date": "2026-09-30",
   "due_initial_at": "2026-09-30T12:00:00Z",
   "est_tache": false,
+  "etape_fermee": {
+   "id": "objet:etape_fermee?#1",
+   "libelle": "Appel de suite"
+  },
+  "etapes_retirees": [
+   {
+    "id": "objet:etapes_retirees?#1",
+    "libelle": "Appel à reporter"
+   }
+  ],
   "exemple": false,
   "file": {
    "comptes": {
@@ -178,6 +188,7 @@
     "maintenant": 3,
     "ordre_phrase": "D'abord le client qui nous attend, puis les retards, puis les étapes d'aujourd'hui, puis ce qui peut se faire dès maintenant.",
     "prochain_rappel_promis_a": null,
+    "rappels_manuels": [],
     "restantes": 3,
     "semaine": 1,
     "suite_demain": 1,
@@ -216,6 +227,7 @@
   "note": "",
   "ordre": 2,
   "overdue": false,
+  "passage": null,
   "phrase": {
    "code": "ordinaire",
    "texte": "Premier contact à établir : appelez le client."
@@ -226,9 +238,16 @@
    "cle": "infos_devis",
    "due_at": "2026-10-01T10:00:00+00:00",
    "due_date": "2026-10-01",
+   "jours_ouvres_retard": 0,
    "libelle": "Appeler le client — compléter les informations du devis"
   },
   "rappel_convenu_le": null,
+  "relances_arretees": [
+   {
+    "cle": "contact",
+    "nom": "Prise de contact"
+   }
+  ],
   "statut": "fait",
   "statut_libelle": "Fait",
   "suites": {},

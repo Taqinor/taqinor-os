@@ -27,7 +27,7 @@ import { useSelector } from 'react-redux'
 import { CalendarClock } from 'lucide-react'
 import { moduleConfigs } from '../../router/moduleRoutes'
 // WIR171 — source UNIQUE du gating palier × permission (cf. moduleGating.js).
-import { estAutoriseEntree } from '../../router/moduleGating'
+import { estAutoriseEntree, masqueeAuMenu } from '../../router/moduleGating'
 import useInstalledApps from './useInstalledApps'
 // ODY29/ODY32 — mémoire de reprise par app+utilisateur et dernière app ouverte
 // (sessionStorage, source UNIQUE dans `appPrefs.js` : ce fichier écrit, le Menu
@@ -150,11 +150,12 @@ function isItemVisible(item, role, permissions, roleNom) {
  * appNavItems — items de menu d'une app, dans l'ordre de son `module.config`,
  * filtrés par rôle/permission. PURE (testable sans React).
  */
-export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS, roleNom = null) {
+export function appNavItems(config, role, permissions = EMPTY_PERMISSIONS, roleNom = null, profil = null) {
   if (!config) return []
   const declared = config.nav?.items ?? []
   const orphans = ORPHAN_NAV_ITEMS[config.key] ?? []
-  return [...declared, ...orphans].filter((it) => isItemVisible(it, role, permissions, roleNom))
+  return [...declared, ...orphans]
+    .filter((it) => isItemVisible(it, role, permissions, roleNom) && !masqueeAuMenu(it, profil))
 }
 
 /* ODY29 — `useActiveApp` a plusieurs consommateurs montés en même temps
@@ -231,6 +232,7 @@ export function useActiveApp() {
   const role = useSelector((s) => s.auth.role) || 'normal'
   const permissions = useSelector((s) => s.auth.permissions) || EMPTY_PERMISSIONS
   const roleNom = useSelector((s) => s.auth.role_nom)
+  const profil = useSelector((s) => s.auth.user)
   // ODY29 — la mémoire de reprise est propre à l'utilisateur : deux comptes qui
   // se succèdent sur le même poste ne reprennent jamais la session de l'autre.
   const userId = useSelector((s) => s.auth.user?.id)
@@ -244,8 +246,8 @@ export function useActiveApp() {
     // serait la 2e source d'apps interdite) — coquille neutre.
     if (!trouvee) return null
     const config = moduleConfigs.find((c) => c.key === key)
-    return { ...trouvee, items: appNavItems(config, role, permissions, roleNom) }
-  }, [pathname, apps, role, permissions, roleNom])
+    return { ...trouvee, items: appNavItems(config, role, permissions, roleNom, profil) }
+  }, [pathname, apps, role, permissions, roleNom, profil])
 
   const appKey = app?.key
   const appLabel = app?.label
