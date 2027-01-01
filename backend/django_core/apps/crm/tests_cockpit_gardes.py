@@ -45,6 +45,7 @@ from apps.crm.cadence_config import (
 from apps.crm.models import (
     EquipeCommerciale, Lead, LeadActivity, RelanceEtape)
 from apps.crm.models_cadence import PeriodeAbsence
+from apps.crm.cadence_selectors import ma_file_commercial_items
 from apps.crm.cadence_views import (
     MESSAGE_ETAPE_DEJA_TRAITEE, MESSAGE_TACHE_NON_SAUTABLE,
     LeadCadenceActionsMixin, RelanceEtapeViewSet)
@@ -734,6 +735,50 @@ def _routes_a_liste_ou_compteur():
     return [(action, methode, chemin, corps)
             for action, methode, chemin, corps, *_ in TABLE
             if methode == 'get' or action in ECRITURES_A_COMPTEUR]
+
+
+class MaFileEtLaFileTests(_Base):
+    """L5S-099 — « Ma file » et la file du suivi annoncent les mêmes retards."""
+
+    def _en_retard(self, heures, **champs):
+        lead = self._lead()
+        etape = self._etape(lead, heures=heures, **champs)
+        Lead.objects.filter(pk=lead.pk).update(relance_date=etape.due_date)
+        return lead
+
+    def test_les_memes_fiches_en_retard_dans_le_meme_ordre(self):
+        recente = self._en_retard(-24)
+        ancienne = self._en_retard(-24 * 8)
+        tache = self._en_retard(-24 * 5, cadence='generique', cle=CLE_DEVIS)
+        self._en_retard(1)        # due aujourd'hui
+        self._en_retard(24 * 3)   # à venir
+        attendues = [ancienne.pk, tache.pk, recente.pk]
+        ma_file = [int(item['link'].rsplit('=', 1)[1])
+                   for item in ma_file_commercial_items(
+                       self.company, self.acteur)
+                   if item['kind'] == 'relance']
+        resp = self.api.get(URL, {'scope': 'overdue'})
+        self.assertEqual(resp.status_code, 200, resp.data)
+        file = [ligne['lead'] for ligne in resp.data['results']]
+        self.assertEqual(set(ma_file), set(attendues))
+        self.assertEqual(set(file), set(attendues))
+        self.assertEqual(ma_file[0], file[0])
+
+    def test_un_technicien_ne_recoit_rien_a_repartir(self):
+        role = Role.objects.create(
+            company=self.company, nom='Technicien', est_systeme=True,
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Technicien']))
+        compte = User.objects.create_user(
+            username=f'cockpit-gardes-tech-{self.n}', password='x',
+            company=self.company, role=role)
+        self._lead(owner=None)
+        api = APIClient()
+        api.force_authenticate(compte)
+        resp = api.get('/api/django/crm/dispatch/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual((resp.data['en_attente'], resp.data['leads'],
+                          resp.data['membres'], resp.data['equipes_reglables']),
+                         (0, [], [], []))
 
 
 class DepartageDesEgalitesTests(_Base):
