@@ -323,14 +323,19 @@
   .lv-wrap .lv-table.lv-avec-actions thead th:not(.lv-check-col),
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:not(.lv-check-col) { padding: 0 6px; }
   .lv-table.lv-avec-actions col[data-col='lead'] { width: 154px !important; }
-  .lv-table.lv-avec-actions col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions col[data-col='ville'] { width: 77px !important; }
   .lv-table.lv-avec-actions col[data-col='stage'] { width: 120px !important; }
   .lv-table.lv-avec-actions col[data-col='next_activity'] { width: 180px !important; }
   .lv-table.lv-avec-actions col[data-col='telephone'] { width: 160px !important; }
   .lv-table.lv-avec-actions .lv-tel { gap: 2px; }
-  .lv-table.lv-avec-actions col[data-col='owner'] { width: 64px !important; }
+  .lv-table.lv-avec-actions col[data-col='owner'] { width: 72px !important; }
   .lv-table.lv-avec-actions col[data-col='facture'] { width: 74px !important; }
   .lv-table.lv-avec-actions col[data-col='dernier_contact'] { width: 98px !important; }
+  /* « Casablanca » et « Sans responsable » entiers : la ville en 13 px, le
+     responsable absent sur deux lignes, sans marge à droite. */
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td.lv-texte { padding-right: 0; font-size: var(--t-13); }
+  .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td:has(> .sg-resp-aucun) { padding-right: 0; }
+  .lv-table.lv-avec-actions td .sg-resp-aucun { font-size: var(--t-12); line-height: 1.15; text-align: left; white-space: normal; }
   /* « Actions » : ses quatre boutons, sans vide. */
   .lv-table.lv-avec-actions col[data-col='actions'] { width: 110px !important; }
   .lv-wrap .lv-table.lv-avec-actions tbody tr.lv-row td[data-label='Actions'] { padding: 0 4px; }
@@ -351,10 +356,10 @@
 /* Le surplus allant au nom, l'étape et la ville prennent d'abord ce qu'il
    faut à « Devis envoyé » et « Sidi Slimane ». */
 @media (min-width: 769px) and (max-width: 1600px) and (pointer: fine) {
-  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 140px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='stage'] { width: 133px !important; }
   .lv-table.lv-avec-actions.lv-nom-elastique col[data-col='ville'] { width: 100px !important; }
   /* « Dernier contact » ajoutée : la ville reste étroite, pour ne pas défiler à 1366. */
-  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) col[data-col='ville'] { width: 72px !important; }
+  .lv-table.lv-avec-actions.lv-nom-elastique:has(col[data-col='dernier_contact']) col[data-col='ville'] { width: 77px !important; }
 }
 /* Grand écran : les mêmes deux colonnes, avec des marges plus larges. */
 @media (min-width: 1601px) and (pointer: fine) {

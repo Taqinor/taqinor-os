@@ -445,7 +445,8 @@ export default function LeadsPage() {
           différé (jamais sur l'input lui-même, seulement la liste rendue). */}
       {/* L5F-165 — au téléphone, la mention se lit à côté du premier titre de la
           liste, sinon au-dessus de la vue. */}
-      {isMobile && !error && masquees}
+      {/* L5F-188 — pas avant la première page : sa ligne poussait puis rendait 44 px à la liste. */}
+      {isMobile && !error && !pasEncoreLu && masquees}
       <div className="lp-view-area" style={isFiltersStale ? { opacity: 0.6 } : undefined}>
         {/* LB27 — trois paliers, jamais deux affichés ensemble (blueprint
             I9) : 0-300ms rien (le contenu réel, encore vide, ne flashe pas

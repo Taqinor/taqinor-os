@@ -54,7 +54,7 @@ function initialesResponsable(nom) {
  * @param {string} [moi] identifiant du compte connecté, dans la même forme
  */
 export function Responsable({ nom, moi, taille = 24 }) {
-  if (!nom) return <span className="sg-resp">Sans responsable</span>
+  if (!nom) return <span className="sg-resp sg-resp-aucun">Sans responsable</span>
   return (
     <span className="sg-resp" title={nom}>
       <span
