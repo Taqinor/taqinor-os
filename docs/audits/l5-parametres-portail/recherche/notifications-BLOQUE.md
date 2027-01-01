@@ -27,4 +27,5 @@ y être déplacée : il faut y DÉMARRER la session.
 - Branche partie de `origin/l5-pp/notes`. Seul ce fichier a été ajouté.
 - Lu avant l'arrêt : `brief-recherche.md` (sous-questions `N-fonctions`, `N-facilite-beaute`, `N-voix`), `ETAT.md`.
   `inventaire-notifications.md` n'existe pas sur `l5-pp/notes`.
-- Les autres sessions de recherche lancées sur « Default » sont très probablement bloquées de la même façon.
+- La session du Portail client a poussé le même constat (`portail-BLOQUE.md` sur `origin/l5-pp/recherche-portail`) ; les autres
+  sessions de recherche n'ont pas été vérifiées.
