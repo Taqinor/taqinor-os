@@ -416,6 +416,19 @@ class MotDePasseOublieTests(TestCase):
             self.assertEqual(self._demander('personne').status_code, 503)
 
     # ── Le lien ouvert ───────────────────────────────────────────────────
+    def test_trop_court_une_seule_phrase_avec_la_vraie_longueur(self):
+        from apps.parametres.models import CompanyProfile
+        from authentication.password_policy import validate_new_password
+        self.assertEqual(
+            validate_new_password('123', self.co),
+            ['Le mot de passe doit comporter au moins 8 caractères.'])
+        profil, _ = CompanyProfile.objects.get_or_create(company=self.co)
+        profil.password_min_length = 12
+        profil.save()
+        self.assertEqual(
+            validate_new_password('Toiture-27', self.co),
+            ['Le mot de passe doit comporter au moins 12 caractères.'])
+
     def test_le_lien_change_le_mot_de_passe_une_seule_fois(self):
         seance = UserSession.objects.create(
             company=self.co, user=self.salma, jti='vieux-telephone')

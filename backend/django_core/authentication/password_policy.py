@@ -33,6 +33,17 @@ def get_policy(company):
         return None
 
 
+def _trop_court(minimum):
+    return f'Le mot de passe doit comporter au moins {minimum} caractères.'
+
+
+def longueur_minimale(company):
+    """La plus longue des deux longueurs demandées : Django et la société."""
+    from django.contrib.auth.password_validation import get_default_password_validators
+    django = [getattr(v, 'min_length', 0) for v in get_default_password_validators()]
+    return max([*django, getattr(get_policy(company), 'password_min_length', 0) or 0])
+
+
 def validate_password_policy(password, company):
     """Valide ``password`` contre la politique de ``company``.
 
@@ -45,8 +56,7 @@ def validate_password_policy(password, company):
         return errors
     min_len = profile.password_min_length or 0
     if min_len and len(password or '') < min_len:
-        errors.append(
-            f'Le mot de passe doit comporter au moins {min_len} caractères.')
+        errors.append(_trop_court(min_len))
     if profile.password_require_complexity:
         checks = [
             (r'[a-z]', 'une minuscule'),
@@ -88,6 +98,11 @@ def validate_new_password(password, company, user=None):
         # api-fuzz-pr 30/10 — une liste JSON atteignait ``password.lower()``
         # des validateurs Django (AttributeError, 500) : « ne lève jamais ».
         return ['Le mot de passe doit être une chaîne de caractères.']
+    # Trop court : une seule phrase, la même pour les deux règles de longueur ;
+    # un mot de passe court est presque toujours aussi « trop courant ».
+    minimum = longueur_minimale(company)
+    if len(password) < minimum:
+        return [_trop_court(minimum)]
     errors = []
     try:
         validate_password(password, user=user)
