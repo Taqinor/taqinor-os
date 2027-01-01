@@ -2,7 +2,7 @@
 
 Sert à compter ce qu'un tour apporte de NEUF. Un thème = une idée qui changerait l'écran ou une règle d'envoi. Une lane
 compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'un thème listé n'est PAS un thème neuf.
-État après le tour 4 (01/01/2027) : 75 thèmes (58 après le tour 3, 17 ajoutés au tour 4).
+État après le tour 5 (01/01/2027) : 83 thèmes (58 après le tour 3, 17 ajoutés au tour 4, 8 au tour 5).
 
 ## Fonctions (F)
 - F1 Le destinataire dépend de son lien avec l'objet (assigné, mentionné, abonné, rôle) ; abonnement implicite par geste.
@@ -32,6 +32,11 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - F25 Une cause racine fait taire ses conséquences.
 - F26 Journal des envois avec le motif de chaque non-envoi.
 - F27 Délais de rappel avant un événement daté : un défaut, modifiable par événement.
+- F28 L'outil élague de lui-même ce qui n'est pas lu, en l'annonçant et en laissant annuler (contre-avis : revue humaine).
+- F29 Tri ou résumé par machine : marqué comme tel, vérifiable, coupable.
+- F30 Catalogue des types de notification avec propriétaire, seuil de revue et retrait.
+- F31 Retour « utile / pas utile » par alerte (mince).
+- F32 Message manuel hors horaires : envoi différé ou « aucune réponse attendue » côté auteur.
 
 ## Facilité et beauté (S, B)
 - S1 Moins et regroupé (lots, environ trois par jour) aide ; zéro notification n'aide pas (anxiété, peur de rater).
@@ -62,6 +67,8 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - S26 La cloche bouge une fois puis se fige ; animations réduites sur demande.
 - S27 Un rythme ou un profil prêt proposé au premier usage.
 - S28 Texte mêlé arabe / latin à essayer sur appareil (mince).
+- S29 Ne pas exposer la présence ni l'heure de lecture aux collègues ou au chef.
+- S30 Ouvrir les réglages sur ce qui a été reçu récemment, pas sur la grille entière (mince).
 
 ## Voix (V)
 - V1 Le bruit fait rater ou ne plus lire l'important.
@@ -85,3 +92,4 @@ compare ses trouvailles à cette liste ; une précision ou un exemple de plus d'
 - V19 Se désabonner depuis la messagerie coupe en silence.
 - V20 Poste partagé entre plusieurs personnes (anecdote).
 - V21 Messages automatiques partis aux clients à l'insu du gérant (anecdote).
+- V22 Durée de conservation ou purge des notifications (anecdote).
