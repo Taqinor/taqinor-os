@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { Outbox } from '../../../lib/offlineOutbox'
+import { Outbox, majAtomique } from '../../../lib/offlineOutbox'
 import { createModuleOutboxStore } from '../../../lib/offlineStore'
 import {
   classerErreur, planifierTache, saisieRapide, terminerTache,
@@ -27,6 +27,7 @@ const EVENEMENT_CREEES = 'taqinor:taches:creees' // = lib/fiche.js, FeuilleSaisi
 
 export const TYPES = { AJOUTER: 'ajouter', COCHER: 'cocher', REPORTER: 'reporter' }
 export const MESSAGE_AUTRE_COMPTE = "Une action d'un autre compte a été retirée de la file."
+export const MESSAGE_AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
 /** Toast d'un geste mis en file (textes.md §2.15 « Hors ligne »). */
 export const MESSAGE_EN_FILE = 'Partira dès le retour du réseau'
 
@@ -152,6 +153,11 @@ async function rejouerUne(op) {
     jetees.push(op)
     return { client_op_id: id, status: 'replayed' }
   }
+  // ATCH6 — jamais sous une autre société : gardée, marquée, sans aucun appel
+  const societe = op.payload.companyId
+  if (societe != null && compte.companyId != null && societe !== compte.companyId) {
+    return { client_op_id: id, status: 'error', error: MESSAGE_AUTRE_SOCIETE }
+  }
   try {
     await envoyer(op)
     return { client_op_id: id, status: 'applied' }
@@ -273,13 +279,20 @@ async function enchainer(f) {
   return { ...passe, flushed, failed }
 }
 
+/** ATCH6 — de retour dans leur société, les ops mises de côté redeviennent à envoyer (écriture atomique, sur place). */
+const demarquerSociete = (f) => majAtomique(f.store, (ops) => ops.map((op) => {
+  if (op.serverError !== MESSAGE_AUTRE_SOCIETE || op.payload.companyId !== compte?.companyId) return op
+  const { serverError: _retire, ...reste } = op
+  return reste
+}))
+
 /**
  * Rejoue la file. Rend `{ flushed, failed, remaining, jetees }`. Hors ligne ou sans compte : ne fait rien.
  * `jetees` = les ops retirées parce qu'elles venaient d'un autre compte.
  */
 export async function rejouerFile(f = fileTaches()) {
   if (!compte || (typeof navigator !== 'undefined' && navigator.onLine === false)) return null
-  const resultat = await enchainer(f).catch(() => null)
+  const resultat = await demarquerSociete(f).then(() => enchainer(f)).catch(() => null)
   const retirees = jetees.splice(0)
   notifier()
   return resultat ? { ...resultat, jetees: retirees } : null

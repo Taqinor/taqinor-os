@@ -232,6 +232,33 @@ describe('TCH100 — file d\'envoi : autre compte (invariant 31)', () => {
     expect(await file.count()).toBe(0)
   })
 
+  const AUTRE_SOCIETE = 'Faite dans une autre société : elle partira quand tu y reviendras.'
+
+  it('une op faite en société 1 ne part jamais sous la société 2', async () => {
+    await enfilerAjout([LIGNE])
+    definirCompteFile(7, 2)
+    await enfilerCoche(41)
+    await rejouerFile(file)
+    expect(api.saisieRapide).not.toHaveBeenCalled()
+    expect(api.terminerTache).toHaveBeenCalledTimes(1) // le geste fait en société 2 part quand même
+    expect((await file.pending()).map((op) => [op.op_type, op.serverError])).toEqual([['ajouter', AUTRE_SOCIETE]])
+    definirCompteFile(7, 1)
+    await rejouerFile(file)
+    expect(api.saisieRapide).toHaveBeenCalledTimes(1)
+    expect(await file.count()).toBe(0)
+  })
+
+  it('revenu en société 1, l\'op repart même derrière une op refusée et devant une op neuve', async () => {
+    await enfilerCoche(41)
+    await enfilerCoche(42)
+    await enfilerCoche(43)
+    const motifs = ['Refus.', AUTRE_SOCIETE]
+    await file.store.save((await file.store.load()).map((op, i) => (motifs[i] ? { ...op, serverError: motifs[i] } : op)))
+    await rejouerFile(file)
+    expect(api.terminerTache.mock.calls.map(([id]) => id)).toEqual([42, 43])
+    expect((await file.pending()).map((op) => [op.target, op.serverError])).toEqual([[41, 'Refus.']])
+  })
+
   it('un 409 `autre_compte` du serveur jette l\'op, sans la marquer en erreur', async () => {
     await enfilerCoche(41)
     api.terminerTache.mockRejectedValue(erreurHttp(409, { detail: 'Autre compte.', code: 'autre_compte' }))
