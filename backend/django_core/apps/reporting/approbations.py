@@ -437,6 +437,8 @@ def approbations_en_attente(request):
 
 MOTIF_SA_DEMANDE = (
     "C'est votre propre demande : une autre personne la décide d'habitude.")
+# Le dialogue commun présente le motif comme facultatif : ici il ne l'est pas.
+EFFET_SA_DEMANDE = 'Le motif est obligatoire : sans lui, rien ne se décide.'
 MOTIF_SA_DEMANDE_SEULE = 'À décider seule, avec un motif.'
 MOTIF_PASSE_OUTRE_REQUIS = (
     'Écrivez pourquoi vous décidez votre propre demande.')
@@ -459,7 +461,9 @@ def _droit_avec_accord(source, objet, user, request):
         raise PermissionDenied(MOTIF_SA_DEMANDE_SEULE)
     if not passe_outre.accorde(request, user):
         raise _AccordRequis(
-            passe_outre.marquer({'detail': MOTIF_SA_DEMANDE}, request, user))
+            passe_outre.marquer(
+                {'detail': MOTIF_SA_DEMANDE}, request, user,
+                effet=EFFET_SA_DEMANDE))
     if not passe_outre.motif_ecrit(request):
         raise ValueError(MOTIF_PASSE_OUTRE_REQUIS)
     return droit

@@ -88,3 +88,17 @@ Fichiers : `frontend/src/pages/home/`, `frontend/src/lib/apps/useAppBadges.js`, 
    n'appelle plus `kpi-federes`.
 3. **H9** : tuile « Approbations » à son nom, sans ajouter de tuile à qui n'a pas accès à la boîte ; ANALYSE garde le reste.
 4. **E10** : un interrupteur rend l'ancien accueil (sans bande) à l'identique, réglable dans la bande elle-même.
+
+## Lane 5E — vues, fiche, complément et avis au suppléant, serveur (ajoutée après 5A : le contrat les décrivait, aucune lane ne les portait)
+Fichiers : `apps/reporting/approbations.py`, modules neufs `apps/reporting/approbations_vues.py` et `approbations_fiche.py` au besoin, `apps/reporting/urls.py`
+(ajouts), `apps/reporting/a_traiter.py`, `apps/automation/{selectors,services,views}.py`, `apps/notifications/{signals,services}.py`, tests voisins. Le droit de
+décider se lit TOUJOURS par `approbations_droits` ; un montant d'achat reste caché sans `prix_achat_voir`, dans chaque vue et dans la fiche.
+1. **`vue=mes_demandes`** : ce que CE compte a demandé, toutes sources, états du contrat, `attend` = noms de qui doit décider. Un sélecteur absent chez `ged`,
+   `installations` ou `core` ne s'ajoute pas : sers ce que les sélecteurs existants permettent et rapporte le manque (fichier::fonction, test).
+2. **`vue=decidees`** : 60 derniers jours, ce que ce compte a décidé (ou qui l'a été en son nom) ; le Directeur voit toutes les décisions.
+3. **La fiche** `GET …/<source>/<id>/` : visible seulement si la ligne l'est dans une des trois vues, sinon 404 (jamais 403 : on ne confirme pas qu'elle existe).
+   Pièces jointes : seulement par une route qui vérifie déjà la société et la session. Ce que la source n'a pas reste `null` ou `[]`.
+4. **`POST …/complement/`** : par `droit_sur`, motif obligatoire ; 403 pour qui ne peut pas décider, 404 hors société.
+5. **H5, l'avis** : le suppléant est prévenu quand on le nomme (qui, du … au …), et reçoit pendant la période les avis « approbation demandée » que le délégant
+   reçoit, avec « au nom de … », jamais en double s'il les reçoit déjà, jamais pour une demande qu'il ne peut pas décider. Un avis en panne ne bloque rien.
+6. Bande : `approbations` sert `en_retard` (nombre, même règle que la boîte) et `precision` (« La plus ancienne : … »), sans requête par ligne.

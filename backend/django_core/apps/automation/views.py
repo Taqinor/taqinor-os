@@ -15,6 +15,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import filters, serializers as drf_serializers, status, viewsets
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
@@ -714,6 +715,18 @@ class _DelegantOuAdmin(BasePermission):
         return palier == 'responsable' and obj.suppleant_id != user.pk
 
 
+def _exiger_droit_de_deleguer(user, delegant, suppleant):
+    """L5 (H5) — une suppléance donne le pouvoir du délégant : poser ou changer
+    celle d'un TIERS appartient à un admin. Un responsable le fait pour son
+    équipe, jamais à son propre profit ni pour un compte administrateur."""
+    if delegant.pk == user.pk or getattr(user, 'menu_tier', None) == 'admin':
+        return
+    if suppleant.pk == user.pk or getattr(delegant, 'is_admin_role', False):
+        raise PermissionDenied(
+            'Seule cette personne ou un administrateur peut choisir son '
+            'suppléant.')
+
+
 class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
     """Délégations d'approbation (XKB3). Un employé gère ses propres
     délégations (délégant = lui-même) ; un admin/responsable peut en créer
@@ -746,9 +759,17 @@ class ApprovalDelegationViewSet(TenantMixin, viewsets.ModelViewSet):
         if getattr(user, 'menu_tier', None) not in ('admin', 'responsable'):
             serializer.save(company=user.company, delegant=user)
         else:
-            serializer.save(
-                company=user.company,
-                delegant=serializer.validated_data.get('delegant') or user)  # AERR153
+            delegant = serializer.validated_data.get('delegant') or user  # AERR153
+            _exiger_droit_de_deleguer(
+                user, delegant, serializer.validated_data['suppleant'])
+            serializer.save(company=user.company, delegant=delegant)
+
+    def perform_update(self, serializer):
+        ligne = serializer.instance
+        _exiger_droit_de_deleguer(
+            self.request.user, ligne.delegant,
+            serializer.validated_data.get('suppleant') or ligne.suppleant)
+        serializer.save()
 
 
 # ─────────────────────────────────────────────────────────────────────────────

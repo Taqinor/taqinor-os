@@ -273,6 +273,39 @@ class AutomationFkTests(TestCase):
                 self.assertNotIn(champ, ser.validated_data)
                 self.assertIn(champ, cls.same_company_fields)
 
+    def test_un_responsable_ne_se_nomme_pas_suppleant(self):
+        """L5 (H5) — une suppléance donne le pouvoir de l'absent : un
+        responsable ne prend pas celui de l'administrateur, ni en créant la
+        ligne, ni en changeant une ligne existante."""
+        resp, autre = (User.objects.create_user(
+            username=f'asec30_resp_{n}', password='x',
+            role_legacy='responsable', company=self.a) for n in ('1', '2'))
+        api, url = _api(resp), f'{BASE}/approval-delegations/'
+
+        def creer(delegant, suppleant):
+            return api.post(url, {
+                'delegant': delegant.pk, 'suppleant': suppleant.pk,
+                'date_debut': self.debut.isoformat(),
+                'date_fin': self.fin.isoformat()}, format='json')
+
+        for delegant, suppleant in (
+                (self.admin_a, resp), (self.admin_a, autre), (autre, resp)):
+            r = creer(delegant, suppleant)
+            self.assertEqual(r.status_code, 403, r.data)
+        # Pour lui-même, et pour son équipe : permis.
+        self.assertEqual(creer(resp, autre).status_code, 201)
+        r = creer(autre, self.collegue_a)
+        self.assertEqual(r.status_code, 201, r.data)
+        ligne = f"{url}{r.data['id']}/"
+        self.assertEqual(api.patch(
+            ligne, {'suppleant': resp.pk}, format='json').status_code, 403)
+        # La suppléance de l'administrateur ne se détourne ni ne se prolonge.
+        sienne = f'{url}{self.delegation.pk}/'
+        for corps in ({'suppleant': resp.pk}, {'date_fin': (
+                self.fin + timedelta(days=90)).isoformat()}):
+            self.assertEqual(
+                api.patch(sienne, corps, format='json').status_code, 403)
+
     def test_seul_le_delegant_ou_un_admin_modifie_la_delegation(self):
         """L5 accueil S3 — le suppléant lit la délégation reçue sans la
         changer ; le délégant et un admin de la société la modifient."""
