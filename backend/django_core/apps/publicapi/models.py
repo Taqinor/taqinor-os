@@ -169,6 +169,13 @@ class ApiKey(models.Model):
         concernée ; la rotation par un collègue la remplace."""
         return self.created_by is not None and not self.created_by.is_active
 
+    @property
+    def coupee(self):
+        """La clé ne répond plus : son auteur est désactivé, ou la société est
+        suspendue ou fermée (comme la connexion des personnes). Une société
+        rouverte retrouve ses clés telles quelles."""
+        return self.auteur_desactive or not self.company.est_operationnel
+
     def rotate(self, *, grace_jours=7, created_by=None):
         """NTAPI23 — rotation sans coupure : émet une NOUVELLE clé (mêmes
         label/scopes/environnement) et pose `expire_le` = maintenant +

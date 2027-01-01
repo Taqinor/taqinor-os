@@ -166,6 +166,37 @@ class CleDUnCompteDesactiveTest(TestCase):
             '/api/public/v1/oauth/token/', corps, format='json').status_code,
             401)
 
+    def _statut(self, statut):
+        self.co.statut, self.co.actif = statut, statut == Company.STATUT_ACTIF
+        self.co.save()
+
+    def test_une_societe_suspendue_ferme_la_cle_et_la_rouvre_avec_elle(self):
+        _, brute = self._cle(self.admin)
+        appels = {
+            'en-tête': lambda: _cle_api(brute).get('/api/public/v1/leads/'),
+            'adresse': lambda: APIClient().get(
+                f'/api/public/v1/exports/leads.csv?token={brute}'),
+        }
+        for statut, attendu in ((Company.STATUT_SUSPENDU, 401), (Company.STATUT_ACTIF, 200)):
+            self._statut(statut)
+            for chemin, appel in appels.items():
+                with self.subTest(statut=statut, chemin=chemin):
+                    self.assertEqual(appel().status_code, attendu)
+
+    def test_une_societe_suspendue_ferme_l_acces_oauth(self):
+        _, client_id, secret = OAuthClient.issue(
+            company=self.co, label='x', scopes=[SCOPE_READ_LEADS], created_by=self.admin)
+        corps = {'grant_type': 'client_credentials', 'client_id': client_id,
+                 'client_secret': secret}
+
+        def jeton():
+            return APIClient().post('/api/public/v1/oauth/token/', corps, format='json')
+        api = APIClient()
+        api.credentials(HTTP_AUTHORIZATION=f'Bearer {jeton().json()["access_token"]}')
+        self._statut(Company.STATUT_SUSPENDU)
+        self.assertEqual(api.get('/api/public/v1/leads/').status_code, 401)
+        self.assertEqual(jeton().status_code, 401)
+
     def test_la_liste_des_cles_dit_laquelle_ne_repond_plus(self):
         morte, _ = self._cle(self.parti)
         vivante, _ = self._cle(self.admin)
