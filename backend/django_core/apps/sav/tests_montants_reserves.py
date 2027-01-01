@@ -7,6 +7,7 @@ remplacée par la mention ; un champ dont la valeur en base porte un montant,
 """
 import inspect
 import re
+from decimal import Decimal
 from types import SimpleNamespace
 from unittest import mock
 
@@ -16,6 +17,7 @@ from rest_framework import serializers as drf
 
 from authentication.models import Company
 from apps.roles.models import Role
+from apps.stock.models import Produit
 from core import texte_libre
 
 from . import (
@@ -23,8 +25,9 @@ from . import (
     textes_reserves, views,
 )
 from .models import (
-    CategorieEquipement, KbArticle, SavSlaSettings, Ticket, TicketActivity,
-    TicketChecklistItem, TicketWorksheet, WorksheetMaintenanceModele,
+    CategorieEquipement, Equipement, KbArticle, SavSlaSettings, Ticket,
+    TicketActivity, TicketChecklistItem, TicketWorksheet, WarrantyClaim,
+    WorksheetMaintenanceModele,
 )
 from .tests import auth, make_installation
 
@@ -268,6 +271,20 @@ class SavMontantsReservesRouteTest(TestCase):
         data = self._get(self.tech, self._url())
         self.assertEqual(data['description'], MASQUE)
         self.assertEqual(data['instructions'], CONSIGNE)
+
+    def test_cout_recupere_rma_reserve_aux_prix_d_achat(self):
+        produit = Produit.objects.create(
+            company=self.company, nom='Onduleur', sku='OND-MNT-RMA',
+            prix_achat=0, prix_vente=100)
+        equipement = Equipement.objects.create(
+            company=self.company, produit=produit, installation=self.inst)
+        rma = WarrantyClaim.objects.create(
+            company=self.company, equipement=equipement, ticket=self.ticket,
+            cout_recupere=Decimal('1500.00'))
+        url = f'/api/django/sav/warranty-claims/{rma.pk}/'
+        self.assertNotIn('cout_recupere', self._get(self.tech, url))
+        self.assertEqual(
+            self._get(self.resp, url)['cout_recupere'], '1500.00')
 
     def test_responsable_lit_tout(self):
         data = self._get(self.resp, self._url())

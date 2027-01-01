@@ -919,9 +919,11 @@ class MaintenanceChecklistTemplateSerializer(SansMontantMixin,
 
 # ── FG83 — Réclamation garantie fournisseur ───────────────────────────────────
 
-class WarrantyClaimSerializer(SansMontantMixin, ChampsStrictsEntiersMixin,
+class WarrantyClaimSerializer(SansMontantMixin, MasqueMontantsAchatMixin,
+                              ChampsStrictsEntiersMixin,
                               SameCompanyFKSerializerMixin,
                               serializers.ModelSerializer):
+    champs_montants_achat = ('cout_recupere',)  # interne : ``prix_achat_voir``
     # CI #997 api-fuzz (2e passe) : ``cout_recupere`` (chaîne décimale ou vide),
     # ``fournisseur_id_ext`` (entier) et les textes sont STRICTS ; l'écran
     # n'envoie que des textes, des dates et ``Number(fournisseur)``.
