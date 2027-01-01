@@ -163,21 +163,21 @@ function MotDePasse() {
             <div className="mb-1 text-[11px] text-muted-foreground">Mot de passe actuel</div>
             <Input type="password" value={current}
                    onChange={e => setCurrent(e.target.value)}
-                   autoComplete="current-password" placeholder="••••••••"
+                   autoComplete="current-password"
                    aria-label="Mot de passe actuel" />
           </div>
           <div>
             <div className="mb-1 text-[11px] text-muted-foreground">Nouveau mot de passe</div>
             <Input type="password" value={next}
                    onChange={e => setNext(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
+                   autoComplete="new-password"
                    aria-label="Nouveau mot de passe" />
           </div>
           <div>
             <div className="mb-1 text-[11px] text-muted-foreground">Confirmer le nouveau mot de passe</div>
             <Input type="password" value={confirm}
                    onChange={e => setConfirm(e.target.value)}
-                   autoComplete="new-password" placeholder="••••••••"
+                   autoComplete="new-password"
                    aria-label="Confirmer le nouveau mot de passe" />
           </div>
           <div>
@@ -440,7 +440,6 @@ export default function SecuriteCompteSection() {
                   type="password"
                   value={disablePwd}
                   onChange={e => setDisablePwd(e.target.value)}
-                  placeholder="••••••••"
                   autoComplete="current-password"
                   aria-label="Mot de passe"
                   className="w-44"
