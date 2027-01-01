@@ -21,6 +21,7 @@ vi.mock('../../api/parametresApi', () => ({
 }))
 
 import parametresApi from '../../api/parametresApi'
+import ventesApi from '../../api/ventesApi'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import EmailSection from './EmailSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
@@ -149,5 +150,84 @@ describe('TP-42 EmailSection en lecture seule', () => {
     expect(await screen.findByText('Envoi de devis')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
+  })
+})
+
+const FACTURE = {
+  ...TEMPLATE, cle: 'facture', label: 'Facture',
+  sujet: 'Votre facture', corps: 'Bonjour, votre facture.',
+  sujet_defaut: 'Votre facture', corps_defaut: 'Bonjour, votre facture.',
+}
+const deux = (a = TEMPLATE, b = FACTURE) => ({ data: { results: [a, b] } })
+const boutons = () => screen.getAllByRole('button', { name: /^Enregistr/ })
+const avertitALaFermeture = () => {
+  const e = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(e)
+  return e.defaultPrevented
+}
+
+describe('TP-58 e-mail : un modèle à la fois', () => {
+  beforeEach(() => { parametresApi.getEmailTemplates.mockResolvedValue(deux()) })
+
+  it('enregistrer un modèle garde la saisie des autres, toujours signalée à la fermeture', async () => {
+    parametresApi.saveEmailTemplates.mockResolvedValue(
+      deux({ ...TEMPLATE, sujet: 'Sujet A', personnalise: true }))
+    afficher(<EmailSection />)
+    const a = await screen.findByDisplayValue('Votre devis {reference}')
+    const b = screen.getByDisplayValue('Votre facture')
+    fireEvent.change(b, { target: { value: 'Saisie B' } })
+    fireEvent.change(a, { target: { value: 'Sujet A' } })
+    fireEvent.click(boutons()[0])
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument()
+    expect(b).toHaveValue('Saisie B')
+    expect(a).toHaveValue('Sujet A')
+    expect(avertitALaFermeture()).toBe(true)
+  })
+
+  it('remettre un texte d’origine garde la saisie des autres', async () => {
+    parametresApi.getEmailTemplates.mockResolvedValue(
+      deux({ ...TEMPLATE, sujet: 'Sujet A', personnalise: true }))
+    parametresApi.saveEmailTemplates.mockResolvedValue(deux())
+    afficher(<EmailSection />)
+    const a = await screen.findByDisplayValue('Sujet A')
+    const b = screen.getByDisplayValue('Votre facture')
+    fireEvent.change(b, { target: { value: 'Saisie B' } })
+    fireEvent.click(screen.getAllByRole('button', { name: /Remettre le texte d'origine/ })[0])
+    fireEvent.click(await screen.findByRole('button', { name: 'Remettre' }))
+    await waitFor(() => expect(a).toHaveValue('Votre devis {reference}'))
+    expect(b).toHaveValue('Saisie B')
+    expect(avertitALaFermeture()).toBe(true)
+  })
+
+  it('seul le bouton du modèle modifié est doré', async () => {
+    afficher(<EmailSection />)
+    const a = await screen.findByDisplayValue('Votre devis {reference}')
+    const dores = () => boutons().map((x) => x.classList.contains('bg-primary'))
+    expect(dores()).toEqual([false, false])
+    fireEvent.change(screen.getByDisplayValue('Votre facture'), { target: { value: 'Saisie B' } })
+    expect(dores()).toEqual([false, true])
+    // Deux modèles modifiés : le doré suit le dernier saisi, jamais deux.
+    fireEvent.change(a, { target: { value: 'Saisie A' } })
+    expect(dores()).toEqual([true, false])
+  })
+})
+
+describe('TP-58 e-mail : lecture en échec', () => {
+  it('les modèles non lus se disent, avec « Réessayer »', async () => {
+    parametresApi.getEmailTemplates.mockRejectedValueOnce(new Error('Network Error'))
+    afficher(<EmailSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    expect(await screen.findByText('Envoi de devis')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('un compte d’envoi non lu n’est jamais annoncé « non configuré »', async () => {
+    ventesApi.getEmailConfig.mockRejectedValueOnce(new Error('Network Error'))
+    afficher(<EmailSection />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Chargement impossible.')
+    expect(screen.queryByText(/Aucun compte d'envoi configuré/)).toBeNull()
+    expect(screen.queryByText(/Capture entrante inactive/)).toBeNull()
   })
 })

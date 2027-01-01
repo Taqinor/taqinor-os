@@ -485,7 +485,11 @@ export default function ParametresEntreprise() {
   }
   // L776 — réinitialiser un modèle WhatsApp au texte par défaut (endpoint reset).
   const resetMessage = async (m) => {
-    if (!(await confirmerAction({ title: `Réinitialiser le message « ${m.label} » au modèle par défaut ?` }))) return
+    if (!(await confirmerAction({
+      title: `Remettre le texte d'origine de « ${m.label} » ?`,
+      description: "Vos textes en français et en darija seront remplacés. L'ancien texte reste lisible dans l'historique des réglages.",
+      confirmLabel: 'Remettre', destructive: false,
+    }))) return
     try {
       const r = await parametresApi.saveMessage({ cle: m.cle, reset: true })
       setMessages(ms => ms.map(x => (x.cle === m.cle
