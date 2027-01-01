@@ -191,3 +191,14 @@ donc DÉBLOQUÉES : à brancher dans le serveur 3b à la reprise (après fusion 
 - **Demande à « fiche » (à lui porter)** : quoi : une entrée de rail et une route pour l'écran « Contrôle » dans
   `frontend/src/features/crm/module.config.jsx`, et le sort de `/crm/relances` (aujourd'hui une seconde file) ;
   pourquoi : L5S-286, la maquette montre un rail à quatre entrées ; pour quand : avant la PR du thème sombre.
+- 01/01/2027, 01 h 20 UTC : **serveur 3b terminé en local** par la session cloud serveur
+  (`session_011QAenZTFBsLa3WRwJ1sTYn`), branche `claude/youthful-keller-y3mx8z`, tête 120d8f97fa, RIEN poussé (elle
+  attend le oui de Reda chez elle, comme la session écran : tête 869cad0d de `suivi/groupe5-ecran`, 22 commits). Ses
+  chiffres : suite `apps.crm apps.parametres` 7712 tests, 9 rouges (6 = MinIO absent du conteneur, 3 =
+  `tests_scission_golden` tant que « fiche » n'ajoute pas `'lignes_retirees': 'etape', 'apres': 'etape'` à
+  `_FAMILLE_PAR_CLE` : demande BLOQUANTE portée à « fiche » le 01/01) ; bandit 0 ; flake8 vide ; lint-imports 22/22 ;
+  node:test 4571/4574, 0 rouge ; vitest 2 rouges (`RelanceEtapeRow.cockpit_controle.test.jsx`, passage à 2027, réparés
+  par la PR 1817 de « fiche »). Faites : L5S-264, 270, 289, 290, 292, 293, liste « faites » (L5S-286), bornes
+  publiées ; sorties : 266, 273 (cinq fichiers), 072. À juger par le relecteur : lecture de « son responsable »
+  (L5S-289), `schema_docs.py` (partagé) encore modifié, empreinte AST de `views` non recapturée. Rien de coché.
+- ERP d'essai pris par « fiche » (PR 1817) pour une heure à partir de ~23 h 30 UTC le 31/12.
