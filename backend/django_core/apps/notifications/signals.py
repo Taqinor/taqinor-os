@@ -42,6 +42,7 @@ from core.numbering import est_reference_exemple
 
 from . import traitees
 from .gabarit import OBJET_MAX, confie, objet_de
+from .regroupement import TITRE_LEAD_ASSIGNE
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
 
@@ -92,7 +93,7 @@ def lead_post_save(sender, instance, created, **kwargs):
         notify(
             user=instance.owner,
             event_type=EventType.LEAD_ASSIGNED,
-            title='Nouveau lead assigné',
+            title=TITRE_LEAD_ASSIGNE,
             # WIR176 — `/leads/<pk>` n'existe pas côté front ; LeadsPage
             # consomme `?lead=<pk>` (même format que `_lead_id_from_link`
             # dans sweeps.py, à préserver).

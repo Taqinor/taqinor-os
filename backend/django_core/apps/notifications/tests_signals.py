@@ -830,6 +830,19 @@ class RetouchesTests(SocleRoles):
         self.assertEqual(
             push.call_args.kwargs['notification'].body, 'Nom corrigé')
 
+    def test_une_activite_assignee_garde_son_texte_et_part_tout_de_suite(self):
+        lead = Lead.objects.create(
+            company=self.company, nom='Essai', owner=self.commercial)
+        with mock.patch('apps.notifications.services._dispatch_webpush') \
+                as push, self.captureOnCommitCallbacks(execute=True):
+            notify(self.commercial, EventType.LEAD_ASSIGNED,
+                   'Salma vous a assigné une activité', body='Rappeler',
+                   link=f'/crm/leads?lead={lead.pk}', company=self.company)
+        self.assertEqual(push.call_args.kwargs['notification'].body, 'Rappeler')
+        self.assertEqual(
+            sorted(Notification.objects.values_list('title', flat=True)),
+            ['Nouveau lead assigné', 'Salma vous a assigné une activité'])
+
 
 class RegroupementTests(SocleRoles):
     def setUp(self):

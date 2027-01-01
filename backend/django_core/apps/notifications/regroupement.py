@@ -31,12 +31,21 @@ RETOUCHES = frozenset({
     EventType.SAV_TICKET_ASSIGNE,
 })
 ATTENTE = datetime.timedelta(minutes=1)
+#: D'autres messages passent par le type « lead assigné » (activité confiée,
+#: score franchi) : seul celui-ci se retouche et se relit.
+TITRE_LEAD_ASSIGNE = 'Nouveau lead assigné'
+
+
+def est_retouche(event_type, title, dossier):
+    return bool(dossier) and event_type in RETOUCHES and (
+        event_type != EventType.LEAD_ASSIGNED or title == TITRE_LEAD_ASSIGNE)
 
 
 def regrouper(ligne, maintenant=None):
     """Met à jour la ligne déjà reçue dont ``ligne`` (les colonnes d'une
     notification à écrire) est la répétition, et la rend ; sinon ``None``."""
-    retouche = ligne['event_type'] in RETOUCHES
+    retouche = est_retouche(
+        ligne['event_type'], ligne['title'], ligne['dossier'])
     if not ligne['dossier'] or not (
             retouche or ligne['event_type'] in REPETITIFS):
         return None
@@ -45,7 +54,10 @@ def regrouper(ligne, maintenant=None):
         deja = Notification.objects.select_for_update().filter(
             recipient=ligne['recipient'], company=ligne['company'],
             event_type=ligne['event_type'], dossier=ligne['dossier'],
-            terminee_le__isnull=True).order_by('-created_at', '-id').first()
+            terminee_le__isnull=True,
+            **({'title': TITRE_LEAD_ASSIGNE}
+               if ligne['event_type'] == EventType.LEAD_ASSIGNED else {}),
+        ).order_by('-created_at', '-id').first()
         if deja is None:
             return None
         premiere = deja.premiere_le or deja.created_at
@@ -68,7 +80,8 @@ def regrouper(ligne, maintenant=None):
 def attendre(ligne):
     """True si l'envoi hors de l'application de ``ligne`` est pris en charge
     ici : il partira une minute après la dernière retouche."""
-    if ligne is None or ligne.event_type not in RETOUCHES:
+    if ligne is None or not est_retouche(
+            ligne.event_type, ligne.title, ligne.dossier):
         return False
     if ligne.programmee_pour is None:
         pk, touchee = ligne.pk, ligne.created_at.isoformat()
