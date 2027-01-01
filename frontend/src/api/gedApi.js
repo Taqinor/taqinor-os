@@ -3,6 +3,12 @@ import api from './axios'
 // GED — gestion documentaire (apps.ged). Cabinets (armoires racines) →
 // dossiers arborescents (chemin matérialisé) → documents versionnés. Tout est
 // scopé société côté serveur (jamais lu du corps de requête).
+// DT-18 — pages publiques : l'erreur se lit dans la page, à sa place ; un
+// message passager par-dessus couvrait le titre au téléphone.
+const SANS_TOAST = { suppressErrorToast: true }
+// Un fichier de 10 Mo sur un réseau mobile dépasse le délai commun (20 s).
+const DELAI_FICHIER_MS = 120000
+
 const gedApi = {
   // ── Cabinets (armoires racines) ──
   getCabinets: (params) => api.get('/ged/cabinets/', { params }),
@@ -304,31 +310,33 @@ const gedApi = {
   // Résolue par jeton uniquement ; ces routes sont AllowAny côté serveur.
   // ══════════════════════════════════════════════════════════════════════
   // Consulte une demande de signature mono-signataire (métadonnées + champs).
-  getSignaturePublique: (token) => api.get(`/ged/signature/${token}/`),
+  getSignaturePublique: (token) => api.get(`/ged/signature/${token}/`, SANS_TOAST),
   // Signe : { consentement, signature_texte?, signature_tracee?, valeurs_champs? }.
   signerPublique: (token, data) =>
-    api.post(`/ged/signature/${token}/`, { action: 'signer', ...(data ?? {}) }),
+    api.post(`/ged/signature/${token}/`, { action: 'signer', ...(data ?? {}) }, SANS_TOAST),
   // Refuse : { motif }.
   refuserPublique: (token, data) =>
-    api.post(`/ged/signature/${token}/`, { action: 'refuser', ...(data ?? {}) }),
+    api.post(`/ged/signature/${token}/`, { action: 'refuser', ...(data ?? {}) }, SANS_TOAST),
 
   // XGED2 — jeton PROPRE à un destinataire du circuit multi-signataires.
-  getSignatairePublique: (token) => api.get(`/ged/signataire/${token}/`),
+  getSignatairePublique: (token) => api.get(`/ged/signataire/${token}/`, SANS_TOAST),
   signerSignataire: (token, data) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'signer', ...(data ?? {}) }),
+    api.post(`/ged/signataire/${token}/`, { action: 'signer', ...(data ?? {}) }, SANS_TOAST),
   refuserSignataire: (token, data) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'refuser', ...(data ?? {}) }),
+    api.post(`/ged/signataire/${token}/`, { action: 'refuser', ...(data ?? {}) }, SANS_TOAST),
   // ZGED2 — code d'authentification extra (OTP) avant de débloquer la signature.
   envoyerCodeSignataire: (token) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'envoyer-code' }),
+    api.post(`/ged/signataire/${token}/`, { action: 'envoyer-code' }, SANS_TOAST),
   validerCodeSignataire: (token, code) =>
-    api.post(`/ged/signataire/${token}/`, { action: 'valider-code', code }),
+    api.post(`/ged/signataire/${token}/`, { action: 'valider-code', code }, SANS_TOAST),
 
   // ══════════════════════════════════════════════════════════════════════
   // XGED7 — Lien PUBLIC de DÉPÔT (upload-request, sans login).
   // ══════════════════════════════════════════════════════════════════════
   // Infos du lien (message d'instruction + quota restant).
-  getDepotPublic: (token) => api.get(`/ged/depot/${token}/`),
+  getDepotPublic: (token) => api.get(`/ged/depot/${token}/`, SANS_TOAST),
+  // DT-16 — qui envoie quoi, et jusqu'à quand (ne compte aucun téléchargement).
+  getPartagePublic: (token) => api.get(`/ged/public/${token}/infos/`, SANS_TOAST),
   // ASEC77 — ouvre un partage public (page /ged/partage/:token) : GET direct
   // sans mot de passe, POST `{password}` sinon (jamais en query string —
   // ASEC39). Réponse en blob ; un corps d'erreur JSON est relu pour que
@@ -336,8 +344,8 @@ const gedApi = {
   ouvrirPartagePublic: (token, password) => {
     const url = `/ged/public/${token}/`
     const req = password
-      ? api.post(url, { password }, { responseType: 'blob' })
-      : api.get(url, { responseType: 'blob' })
+      ? api.post(url, { password }, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
+      : api.get(url, { ...SANS_TOAST, responseType: 'blob', timeout: DELAI_FICHIER_MS })
     return req.catch(async (err) => {
       const data = err?.response?.data
       if (data && typeof data.text === 'function') {
@@ -353,6 +361,8 @@ const gedApi = {
     if (nom) fd.append('nom', nom)
     if (email) fd.append('email', email)
     return api.post(`/ged/depot/${token}/`, fd, {
+      ...SANS_TOAST,
+      timeout: DELAI_FICHIER_MS,
       headers: { 'Content-Type': 'multipart/form-data' },
     })
   },
