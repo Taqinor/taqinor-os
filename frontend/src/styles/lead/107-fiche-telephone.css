@@ -60,9 +60,14 @@
   }
   .lw-body.lw-body--edit:has(> .lw-dessus:first-child > .lw-alertes:empty) { padding-top: 0; }
   .lw-body.lw-body--edit > .lw-dessus:first-child > .lw-alertes:empty + .lw-haut > .lw-haut-gauche {
+    margin-inline: -12px;
+    padding-inline: 12px;
     padding-top: 0;
     border-radius: 0 0 var(--r-entete) var(--r-entete);
   }
+
+  /* La réserve du squelette (220 px) reste sur le squelette : la fiche chargée suit son contenu. */
+  .lw-skeleton-swap .lw-body:not([aria-hidden]) .lw-haut > * { min-height: 0; }
 
   /* Les alertes et l'étape serrées : la note épinglée tient à l'écran sans défiler. */
   .lw-body.lw-body--edit { padding-block: 8px; gap: 8px; }
