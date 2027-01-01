@@ -268,13 +268,44 @@ def travailles_autour(user, jour):
                                          jour + datetime.timedelta(days=JOURS_APRES)))
 
 
-def activites_de_la_journee(user, jour, reglages):
+def activites_de_la_journee(user, jour, reglages, lignes=()):
     """Activités ERP ouvertes dues au plus tard `jour` (`records.selectors.activites_ouvertes_pour`),
-    seulement si « Afficher mes activités ERP » est allumé (défaut : oui)."""
+    seulement si « Afficher mes activités ERP » est allumé (défaut : oui), moins les doublons du suivi des
+    relances (`_sans_relances_suivies`). LA liste de tous les lecteurs d'une journée."""
     if reglages is not None and not reglages.erp_dans_journee:
         return []
     from apps.records.selectors import activites_ouvertes_pour
-    return list(activites_ouvertes_pour(user, jusquau=jour))
+    return _sans_relances_suivies(user, jour, list(activites_ouvertes_pour(user, jusquau=jour)), lignes)
+
+
+def _leads_au_suivi(user, jour):
+    """(le lead de chaque touche comptée dans « Suivi des relances », le nombre en retard) : dues au jour ou en
+    retard, `owner=user` (un admin ne compte pas l'équipe) ; rien sans `crm_voir`."""
+    if not user.has_erp_permission('crm_voir'):
+        return [], 0
+    from apps.crm.selectors import relance_etapes_dues
+    du_jour, en_retard = (
+        list(relance_etapes_dues(user.company, user, scope=portee, owner=user, today=jour)
+             .values_list('lead_id', flat=True))
+        for portee in ('today', 'overdue'))
+    return du_jour + en_retard, len(en_retard)
+
+
+def _sans_relances_suivies(user, jour, activites, lignes):
+    """TT-73 — un lead compté au suivi n'a pas en plus la ligne de son activité AUTOMATIQUE. Elle reste si elle
+    est au plan (`lignes`), ou si le suivi n'est pas lisible : rien ne disparaît des deux côtés."""
+    au_plan = {ligne.activite_id for ligne in lignes}
+    doublons = {a.pk: a.object_id for a in activites
+                if a.auto_relance and a.pk not in au_plan and a.content_type is not None
+                and (a.content_type.app_label, a.content_type.model) == ('crm', 'lead')}
+    if not doublons:
+        return activites
+    try:
+        suivis = set(_leads_au_suivi(user, jour)[0])
+    except Exception:  # noqa: BLE001 — suivi en échec : l'activité reste
+        logger.warning('taches : suivi des relances illisible pour le compte %s', user.pk, exc_info=True)
+        return activites
+    return [a for a in activites if a.pk not in doublons or doublons[a.pk] not in suivis]
 
 
 def _cle_affichage(section, J, travailles):
@@ -325,7 +356,7 @@ def lire_journee(user, jour, *, charger=None, reglages=None, travailles=None, ta
     for tache in taches:
         journee.items[(TACHE, tache.pk)] = item_de_tache(tache, focus)
         journee.objets[(TACHE, tache.pk)] = tache
-    for activite in activites_de_la_journee(user, jour, reglages):
+    for activite in activites_de_la_journee(user, jour, reglages, lignes):
         journee.items[(ACTIVITE, activite.pk)] = item_d_activite(activite)
         journee.objets[(ACTIVITE, activite.pk)] = activite
     _ranger(journee)
@@ -628,17 +659,12 @@ def _interventions(user, jour):
 
 
 def _touches(user, jour):
-    """« Suivi des relances : n » — touches dues aujourd'hui + en retard dont `user` est le
-    responsable (`owner=user` : un admin ne compte pas l'équipe), si `crm_voir`."""
-    if not user.has_erp_permission('crm_voir'):
-        return []
-    from apps.crm.selectors import relance_etapes_dues
-    du_jour = relance_etapes_dues(user.company, user, scope='today', owner=user, today=jour).count()
-    en_retard = relance_etapes_dues(user.company, user, scope='overdue', owner=user, today=jour).count()
-    if du_jour + en_retard == 0:
+    """« Suivi des relances : n » — les touches de `_leads_au_suivi`."""
+    leads, en_retard = _leads_au_suivi(user, jour)
+    if not leads:
         return []
     return [_obligation(FamilleObligation.TOUCHES, None, TITRE_TOUCHES, jour, URL_RELANCES,
-                        nb=du_jour + en_retard, en_retard=en_retard)]
+                        nb=len(leads), en_retard=en_retard)]
 
 
 _LECTEURS = {

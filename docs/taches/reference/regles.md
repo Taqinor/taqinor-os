@@ -548,7 +548,8 @@ tâches qu'une pause posée maintenant laisserait dans la journée.
 
 Activité ERP (`activites_ouvertes_pour`, si `erp_dans_journee`) : due J → `journee` ; due < J → `a_decider` motif
 `activite_passee`. `obligations` (`FamilleObligation` : `visite`, `pose`, `intervention`, `touches`) : chacune une fois,
-famille en échec absente. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
+famille en échec absente. TT-73 : l'activité AUTOMATIQUE (`auto_relance`) d'un lead compté dans « Suivi des relances »
+n'est pas montrée en plus (`activites_de_la_journee`), sauf si elle est au plan ou si le suivi est illisible. Cocher une activité = `POST records/activities/{id}/done/` (close dans l'ERP, sans
 `geste_id`). « Lier une tâche » (`taches/lier-activite/`) crée une tâche à `activite_origine` et laisse l'activité ouverte
 (invariant 30).
 
