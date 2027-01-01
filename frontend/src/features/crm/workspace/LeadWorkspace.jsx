@@ -88,7 +88,8 @@ function goToSection(id) {
 const MOTS_ETAT = { modifie: 'Modifié', enregistrement: 'Enregistrement…', enregistre: '✓ Enregistré' }
 
 // Chip d'état de sauvegarde (autosauvegarde D2). Jamais de spinner bloquant. Les champs refusés sont nommés par
-// `BandeauChampsFaux` ; ici, l'état et « Réessayer ».
+// `BandeauChampsFaux` ; ici, l'état, et « Réessayer » après un échec. En conflit, rien à renvoyer : `BandeauConflit`
+// fait choisir, champ par champ.
 // L5F-236 — `etat` vient du moteur (`etatEnregistrement`) ; `lue` : la fiche relue au serveur peut se dire enregistrée.
 function SaveChip({ etat, saveError, lue, onRetry }) {
   const calme = etat === 'repos' && lue ? 'enregistre' : etat
@@ -101,7 +102,7 @@ function SaveChip({ etat, saveError, lue, onRetry }) {
   return (
     <span className="lw-etat lw-etat--alerte" role={etat === 'erreur' ? 'alert' : 'status'}>
       <span title={saveError ?? undefined}>{etat === 'erreur' ? '⚠ Non enregistré' : '⚠ Conflit à choisir'}</span>
-      <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>
+      {etat === 'erreur' && <button type="button" className="lw-etat-retry" onClick={onRetry}>Réessayer</button>}
     </span>
   )
 }
