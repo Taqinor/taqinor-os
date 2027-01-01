@@ -1,11 +1,7 @@
 // Logique pure du dialogue « Signé » (SigneDialog.jsx), importable par son test.
 import { PAS_ARRONDI_DEVIS } from '../../../features/ventes/remise.js'
-
-// Une désignation de ligne désigne-t-elle une batterie ? (même mot-clé que le
-// moteur PDF / solar.js — accents neutralisés.)
-const isBatteryLine = (d) =>
-  (d || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .includes('batterie')
+import { isBattery } from '../../../features/ventes/calc/classification.js'
+import { kwcPanneauxOption } from '../../../features/ventes/solar.js'
 
 // TTC d'une ligne : qté × P.U. HT × (1 − remise ligne) × (1 + TVA), au taux de
 // la ligne s'il est défini, sinon le taux du devis.
@@ -28,11 +24,11 @@ const auPalier = (ttc, montee) => {
   return montee && inferieur + PAS_ARRONDI_DEVIS - ttc < 1 ? inferieur + PAS_ARRONDI_DEVIS : inferieur
 }
 
-// Détail par option d'un devis à deux options : kWc estimé (panneaux × 0,71) et
-// total TTC de chacune (remise globale appliquée). « Sans batterie » = lignes
-// hors batterie, « Avec batterie » = toutes les lignes. Indicatif, calculé à
-// l'écran pour aider le choix — le PDF reste la source canonique : quand le
-// serveur sert `comparaison_options` (mêmes totaux que le PDF), ils priment.
+// Détail par option d'un devis : puissance et total TTC de chacune, chacune sur
+// SES lignes : `variante` tranche, sinon la batterie ne compte qu'« avec ». La
+// puissance additionne les watts LUS de chaque panneau ; un watt illisible ne
+// donne aucun chiffre. Quand le serveur sert `comparaison_options` (mêmes totaux
+// que le PDF), ses totaux priment. À une seule option, toutes les lignes comptent.
 export function optionsDetail(devis) {
   const lignes = devis?.lignes ?? []
   if (!lignes.length) return null
@@ -41,18 +37,18 @@ export function optionsDetail(devis) {
   const factor = 1 - remGlobale / 100
   const canon = devis?.comparaison_options
   const montee = (devis?.regles_calcul ?? 0) >= 11
+  const deux = devis?.nb_options === 2
+  const ttc = (garde) => auPalier(lignes.filter(garde).reduce((s, l) => s + ligneTtc(l, tva), 0) * factor, montee)
   const ttcAvec = canon?.avec?.ttc != null ? parseFloat(canon.avec.ttc)
-    : auPalier(lignes.reduce((s, l) => s + ligneTtc(l, tva), 0) * factor, montee)
+    : ttc((l) => !(deux && l.variante === 'sans'))
   const ttcSans = canon?.sans?.ttc != null ? parseFloat(canon.sans.ttc)
-    : auPalier(lignes
-      .filter((l) => !isBatteryLine(l.designation))
-      .reduce((s, l) => s + ligneTtc(l, tva), 0) * factor, montee)
-  const nbPanneaux = lignes
-    .filter((l) => (l.designation || '').toLowerCase().includes('panneau'))
-    .reduce((s, l) => s + (parseFloat(l.quantite) || 0), 0)
-  const kwc = nbPanneaux > 0 ? Math.round(nbPanneaux * 0.71 * 100) / 100 : null
+    : ttc((l) => (deux && l.variante ? l.variante === 'sans' : !isBattery(l.designation)))
+  // Le nom du produit lié, servi sur la ligne, dit le watt qu'une désignation retouchée tait.
+  const produits = lignes.filter((l) => l.produit).map((l) => ({ id: l.produit, nom: l.produit_nom }))
+  const kwc = (option) => kwcPanneauxOption(
+    deux ? lignes : lignes.map((l) => ({ ...l, variante: '' })), option, null, produits)
   return {
-    sans_batterie: { ttc: ttcSans, kwc },
-    avec_batterie: { ttc: ttcAvec, kwc },
+    sans_batterie: { ttc: ttcSans, kwc: kwc('sans') },
+    avec_batterie: { ttc: ttcAvec, kwc: kwc('avec') },
   }
 }
