@@ -10,6 +10,13 @@ import calendar
 from datetime import date
 
 
+def legale_seule_au(fin_legale, fin_commerciale, jour) -> bool:
+    """XSAV13 — au ``jour`` donné, SEULE la garantie légale couvre encore."""
+    if fin_legale is None or jour >= fin_legale:
+        return False
+    return not (fin_commerciale and jour < fin_commerciale)
+
+
 def add_months(d: date, months: int) -> date:
     """Retourne `d` décalée de `months` mois (jour recadré sur la fin de mois).
 

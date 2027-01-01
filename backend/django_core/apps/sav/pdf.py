@@ -16,6 +16,8 @@ from apps.ventes.utils.pdf import (
 
 import logging
 
+from .dateutils import legale_seule_au
+
 logger = logging.getLogger(__name__)
 
 _EMAIL_RE = re.compile(r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+')
@@ -120,8 +122,10 @@ def _rendre_rapport(ticket):
     equipement = ticket.equipement
     # XSAV13 — mention « Garantie légale de conformité — loi 31-08 » quand
     # SEULE la garantie légale (impérative, 12 mois) couvre encore l'appareil.
-    garantie_legale_seule = bool(
-        equipement and equipement.sous_garantie_legale_seule)
+    # ASAV4 (D-ASAV-6) — jugée à l'ouverture du ticket, pas au jour d'impression.
+    garantie_legale_seule = bool(equipement and legale_seule_au(
+        equipement.date_fin_garantie_legale, equipement.date_fin_garantie,
+        ticket.date_reference_couverture))
     context.update({
         'ticket': ticket,
         'client_nom': (f"{client.nom} {client.prenom or ''}".strip()

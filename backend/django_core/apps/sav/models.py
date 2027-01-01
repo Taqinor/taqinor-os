@@ -38,7 +38,7 @@ from django.utils import timezone
 from core.champs_plateforme import RechercheFTSMixin, index_fts, index_fts_attente
 from core.models import TenantModel
 
-from .dateutils import add_months
+from .dateutils import add_months, legale_seule_au
 
 
 # ── FG81 — Réglages SLA par société ──────────────────────────────────────────
@@ -546,14 +546,8 @@ class Equipement(RechercheFTSMixin, models.Model):
         """XSAV13 — True si SEULE la garantie légale (loi 31-08) couvre
         encore l'équipement — la garantie commerciale est absente ou déjà
         expirée. Sert à afficher la mention dédiée sur la fiche/PDF."""
-        legale = self.date_fin_garantie_legale
-        if legale is None:
-            return False
-        today = timezone.localdate()
-        legale_active = today < legale
-        commerciale_active = bool(
-            self.date_fin_garantie and today < self.date_fin_garantie)
-        return legale_active and not commerciale_active
+        return legale_seule_au(self.date_fin_garantie_legale,
+                               self.date_fin_garantie, timezone.localdate())
 
     def set_token(self):
         """FG85 — pose le jeton EQUIP:<id> après la première sauvegarde."""
