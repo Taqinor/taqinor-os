@@ -1,3 +1,5 @@
+// Nouveau fichier car : l'assemblage bandeau, file, menu et groupes se juge fiche montée ; LeadWorkspace.test.jsx
+// simule autrement l'API.
 // L5F-215, 217, 218, 219, 225, 261 — la fiche assemblée : le bandeau, l'opposition au
 // contact, la file de leads, le menu « ⋯ », les groupes de « Le reste de la fiche ».
 import { describe, it, expect, vi } from 'vitest'

@@ -1,3 +1,5 @@
+// Nouveau fichier car : filet d'un découpage : relevé de tous les id et name ; SectionEnergieFieldErrors.test.jsx ne
+// porte que les erreurs du serveur.
 // L5F-203 — filet du découpage de `SectionEnergie.jsx` (énergie, équipements,
 // pompage) : les `id` et `name` de TOUS les champs rendus, dans l'ordre de la
 // page, pour un lead résidentiel, un professionnel et un agricole. Un

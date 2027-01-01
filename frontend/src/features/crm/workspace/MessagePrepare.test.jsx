@@ -1,3 +1,5 @@
+// Nouveau fichier car : MessagePrepare est un composant neuf ; API, messages d'erreur et prise en main y sont simulés
+// pour tout le fichier.
 // L5F-235 — « Message préparé, relu avant l'ouverture ».
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { cleanup, render, screen, waitFor, fireEvent } from '@testing-library/react'

@@ -1,3 +1,5 @@
+// Nouveau fichier car : BlocEnergie est un composant neuf ; ses cas comparent ses champs à ceux des sections Énergie,
+// sans monter la fiche.
 // L5F-225 — la carte « Énergie » : les dix champs, toujours ouverts, avec « N sur 10 ».
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'

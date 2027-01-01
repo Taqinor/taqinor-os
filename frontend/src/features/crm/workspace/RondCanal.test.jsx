@@ -1,3 +1,4 @@
+// Nouveau fichier car : RondCanal est un composant neuf : un cas par type d'entrée du fil, sans monter le fil.
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { readFileSync } from 'node:fs'

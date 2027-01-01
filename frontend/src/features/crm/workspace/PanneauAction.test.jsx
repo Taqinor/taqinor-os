@@ -1,3 +1,5 @@
+// Nouveau fichier car : PanneauAction est un composant neuf qui branche les gestes du suivi ; il a ses propres
+// doublures d'API.
 // L5F-258/259 — le panneau « Prochaine action » de la fiche : il pose le
 // composant du suivi et branche les gestes de la fiche.
 import { readFileSync } from 'node:fs'

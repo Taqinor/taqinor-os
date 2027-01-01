@@ -1,3 +1,5 @@
+// Nouveau fichier car : la forme de la fiche (géométrie, zones qui défilent) ne se mesure que dans un vrai navigateur
+// ; ces mesures sont tenues à part des parcours métier.
 // L5 CRM fiche — la FORME de la fiche d'un lead, mesurée dans le navigateur : le fil (date,
 // ronds, ligne de temps, puces, note gardée en haut, sens du texte), le haut en une seule
 // pièce et les zones qui défilent. La vraie pile (`seed_demo`), aucun réseau simulé.

@@ -1,3 +1,5 @@
+// Nouveau fichier car : doublons et WhatsApp dans la fiche entière, sans simuler le bandeau ni le panneau qui les
+// portent.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, within, fireEvent, cleanup } from '@testing-library/react'
 import { Provider } from 'react-redux'

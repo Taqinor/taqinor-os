@@ -1,3 +1,4 @@
+// Nouveau fichier car : dessin des barres d'étape (L5F-230) ; StageControl.test.jsx garde le contrat de LW16.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'
 import { readFileSync } from 'node:fs'

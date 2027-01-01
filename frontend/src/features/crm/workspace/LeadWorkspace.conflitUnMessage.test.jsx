@@ -1,3 +1,5 @@
+// Nouveau fichier car : seul fichier de la fiche qui fait passer les écritures par le vrai client HTTP, message global
+// compris ; seul le transport est simulé.
 /* L5F-280 — deux écritures sur la même fiche : le bandeau « Cette fiche a changé » est le SEUL message.
    Avec le vrai client HTTP (son message global compris) ; seul le transport est simulé. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'

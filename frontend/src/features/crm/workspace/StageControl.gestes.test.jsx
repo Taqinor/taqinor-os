@@ -1,3 +1,5 @@
+// Nouveau fichier car : gestes à la souris et au téléphone sur les étapes ; StageControl.test.jsx garde le contrat de
+// LW16.
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 import {
   render, screen, cleanup, fireEvent, waitFor, within,

@@ -1,3 +1,5 @@
+// Nouveau fichier car : les écritures faites à côté de la saisie exigent la fiche entière, avec l'onglet Devis et
+// l'interface simulés en partie.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { installerHooksLeadWorkspace, ouvrirGroupe } from '../../../test/leadWorkspaceMocks'
