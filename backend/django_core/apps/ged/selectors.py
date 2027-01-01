@@ -284,7 +284,7 @@ def coffres_occupes_du_client(client):
         .order_by('coffre__nom'))
 
 
-def _porte_dans_son_nom(query):
+def porte_dans_son_nom(query):
     """DT-22 — chaque mot tapé se trouve dans le nom du document ou du fichier,
     même au milieu (« fact » trouve « 2027_facture_Benzorgati.pdf ») : la
     recherche plein-texte ne lit que des mots entiers."""
@@ -312,7 +312,7 @@ def search_documents(user, query):
     if not query or not str(query).strip():
         return base.none()
     sq = SearchQuery(str(query), config='french', search_type='websearch')
-    return (base.filter(Q(search_vector=sq) | _porte_dans_son_nom(query))
+    return (base.filter(Q(search_vector=sq) | porte_dans_son_nom(query))
             .annotate(rank=SearchRank('search_vector', sq))
             .order_by('-rank', 'nom'))
 

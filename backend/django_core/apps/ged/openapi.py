@@ -382,12 +382,14 @@ class PieceFiche(s.Serializer):
     date = s.DateTimeField()
     auteur = s.CharField(allow_blank=True)
     origine = OrigineDePiece(allow_null=True)
+    client_nom = s.CharField(allow_blank=True)
     url = s.CharField()
     lien = s.IntegerField(allow_null=True)
     peut_retirer = s.BooleanField()
 
 
 PIECES = PieceFiche(many=True)
+RECHERCHE_PIECES = S('RecherchePieces', {'total': s.IntegerField(), 'pieces': PieceFiche(many=True)})
 PUBLIC_DEPOT_CORPS = S('DepotPublicCorps', {
     'file': s.FileField(),
     'nom': s.CharField(required=False, allow_blank=True),

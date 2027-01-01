@@ -60,10 +60,11 @@ def libelles_installations(user, *, chantier=None, intervention=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autres):
     """DT-35 — chantiers dont les pièces se lisent depuis une fiche ``client``
     ou ``lead``, ou dont le client ou la référence contient ``q`` :
-    ``[{'model', 'id', 'libelle', 'client'}]``, dans la portée de ``user``."""
+    ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
+    ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
 
     from authentication.permissions import peut_lire_module
@@ -73,7 +74,9 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
     if (getattr(user, 'company_id', None) is None
             or not peut_lire_module(user, 'installations')):
         return []
-    if q:
+    if fiches is not None:
+        critere = Q(pk__in=fiches.get('installations.installation', ()))
+    elif q:
         critere = (Q(client__nom__icontains=q) | Q(client__prenom__icontains=q)
                    | Q(reference__icontains=q))
     elif client:
@@ -83,6 +86,7 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
     else:
         return []
     return [{'model': 'installations.installation', 'id': pk, 'client': du_client,
-             'libelle': f'chantier {reference}'}
-            for pk, reference, du_client in chantiers_visibles(user).filter(critere)
-            .order_by('-pk').values_list('pk', 'reference', 'client_id').distinct()[:MAX_FICHES]]
+             'client_nom': ' '.join(filter(None, (prenom, nom))), 'libelle': f'chantier {reference}'}
+            for pk, reference, du_client, prenom, nom in chantiers_visibles(user).filter(critere)
+            .order_by('-pk').values_list(
+                'pk', 'reference', 'client_id', 'client__prenom', 'client__nom').distinct()[:MAX_FICHES]]

@@ -299,6 +299,8 @@ const gedApi = {
 
   // DT-35 — toutes les pièces d'une fiche, jointes et bibliothèque : { model, id }.
   getPieces: (params) => api.get('/ged/pieces/', { params }),
+  // DT-39 — bibliothèque et pièces jointes des fiches : { q }.
+  rechercherPieces: (params) => api.get('/ged/pieces/recherche/', { params }),
   // GED6 — Liens polymorphes document↔objet métier. `params` : { document } OU
   // reverse lookup { model, id } (ex. model='ventes.devis').
   getLiens: (params) => api.get('/ged/liens/', { params }),

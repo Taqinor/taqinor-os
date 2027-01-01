@@ -12,12 +12,11 @@ import { FileUpload } from '../ui/FileUpload'
 import NomDeFichier from '../ui/NomDeFichier'
 import useEstTelephone from '../hooks/useEstTelephone'
 import { useAjoutPieces, useSuppressionPiece } from '../hooks/usePiecesJointes'
-import { formatDate } from '../lib/format'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
+import { estPhoto, provenance } from './provenancePiece'
 import SuiviEnvois from './SuiviEnvois'
 import VisionneusePhoto from './VisionneusePhoto'
 
-const estPhoto = (p) => (p.mime || '').startsWith('image/')
 const estVente = (p) => ['ventes.devis', 'facturation.facture'].includes(p.origine?.model)
 const FILTRES = [
   ['tout', 'Tout', () => true],
@@ -25,20 +24,6 @@ const FILTRES = [
   ['photos', 'Photos', estPhoto],
   ['autres', 'Autres documents', (p) => !estVente(p) && !estPhoto(p)],
 ]
-const VIENT = {
-  'ventes.devis': 'vient du', 'installations.installation': 'vient du', 'crm.lead': 'vient du',
-  'crm.client': 'vient du', 'facturation.facture': 'vient de la',
-}
-
-/** « PDF · vient du chantier CHT-202701-0003 · Hamza, 2 janvier ». */
-function provenance(p) {
-  const type = estPhoto(p) ? 'Photo' : (p.mime === 'application/pdf' && 'PDF')
-  const origine = p.origine
-    ? `${VIENT[p.origine.model] ?? 'vient de'} ${p.origine.libelle}`
-    : (p.source === 'document' && 'liée depuis la bibliothèque')
-  return [type, origine, [p.auteur, formatDate(p.date)].filter(Boolean).join(', ')].filter(Boolean).join(' · ')
-}
-
 function Apercu({ piece, onPhoto }) {
   const contenu = <><Eye className="size-4" aria-hidden="true" /> Aperçu</>
   const nom = `Aperçu de ${piece.nom}`

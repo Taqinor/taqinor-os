@@ -1,0 +1,64 @@
+"""DT-39 — la recherche de la bibliothèque trouve aussi les pièces jointes des
+fiches, selon les droits : un nom de client ramène sa facture et la photo de son
+lead. Mêmes portes que le volet d'une fiche (``pieces_fiche``).
+"""
+from django.db.models import Q
+
+from . import selectors
+from .pieces_fiche import (
+    avec_details, cibles, fiches_liees, ligne_de_document, ligne_de_piece, pieces_lisibles, tient_a,
+)
+from .routage_source import CLE_CLIENT
+
+LIMITE = 200
+MOTS_MAX = 6
+
+
+def _par_mot(user, q):
+    """(critère des pièces jointes, critère des documents) : chaque mot est dans
+    le nom du fichier ou dans celui de la fiche (client, référence)."""
+    des_pieces, des_documents = Q(), Q()
+    for mot in q.split()[:MOTS_MAX]:
+        fiches = fiches_liees(user, q=mot)
+        critere, _index = cibles(fiches)
+        des_pieces &= Q(filename__icontains=mot) | critere
+        des_documents &= selectors.porte_dans_son_nom(mot) | tient_a(fiches, critere)
+    return des_pieces, des_documents
+
+
+def _cle_du_document(document):
+    """La fiche à laquelle le document tient : un lien posé, sinon son client."""
+    lien = next(iter(document.liens.all()), None)
+    if lien:
+        return _modele(lien), lien.object_id
+    donnees = document.custom_data if isinstance(document.custom_data, dict) else {}
+    client = str(donnees.get(CLE_CLIENT) or '')
+    return ('crm.client', int(client)) if client.isdigit() else None
+
+
+def _modele(ligne):
+    return f'{ligne.content_type.app_label}.{ligne.content_type.model}'
+
+
+def _fiches_par_cle(user, cles):
+    """Les fiches nommées par ``cles``, pour celles que ``user`` voit."""
+    demandees = {}
+    for model, pk in filter(None, cles):
+        demandees.setdefault(model, set()).add(pk)
+    return {(f['model'], f['id']): f for f in fiches_liees(user, fiches=demandees)} if demandees else {}
+
+
+def rechercher(user, q):
+    """``(total, lignes)`` : les ``LIMITE`` plus récentes, même forme que le volet."""
+    des_pieces, des_documents = _par_mot(user, q)
+    pieces = pieces_lisibles(user).filter(des_pieces)
+    documents = selectors.documents_visible_to_user(user).filter(
+        des_documents | Q(pk__in=selectors.search_documents(user, q).order_by().values('pk')))
+    total = pieces.count() + documents.count()
+    pieces = [(piece, (_modele(piece), piece.object_id)) for piece in pieces[:LIMITE]]
+    documents = [(document, _cle_du_document(document))
+                 for document in avec_details(documents.order_by('-created_at')[:LIMITE])]
+    fiches = _fiches_par_cle(user, [cle for _ligne, cle in pieces + documents])
+    lignes = ([ligne_de_piece(piece, user, fiches.get(cle)) for piece, cle in pieces]
+              + [ligne_de_document(document, fiches.get(cle)) for document, cle in documents])
+    return total, sorted(lignes, key=lambda ligne: ligne['date'], reverse=True)[:LIMITE]

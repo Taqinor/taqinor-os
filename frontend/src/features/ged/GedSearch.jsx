@@ -5,16 +5,15 @@
 // vit dans `search.js` (testée). Affiche les résultats dans une table FR.
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Search, FileText, Tag as TagIcon, Loader2, Inbox, X, Star, Clock, BookmarkPlus, Trash2,
+  Search, Loader2, Inbox, X, Star, Clock, BookmarkPlus, Trash2,
 } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { formatDate } from '../../lib/format'
 import {
   Card, CardContent, Button, EmptyState, Badge, Input, Checkbox, toast,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
-import { DataTable } from '../../ui/datatable'
+import ResultatsRecherche from './ResultatsRecherche'
 import {
   rows, normalizeQuery, hasActiveSearch, filterDocuments,
 } from './search.js'
@@ -27,42 +26,11 @@ const toutesLesPages = async (appel, params) => {
   return Array.isArray(res) ? res : (res?.results ?? [])
 }
 
-// VX152 — les résultats de recherche rejoignent le moteur DataTable partagé
-// (fin de la table HTML héritée). Liste seule : résultats pré-filtrés/triés
-// côté serveur (seams manuels), aucune barre d'outils.
-const GED_SEARCH_COLUMNS = [
-  {
-    id: 'nom', header: 'Document', sortable: false, hideable: false, reorderable: false,
-    accessor: (d) => d.nom,
-    cell: (v) => (
-      <span className="flex items-center gap-1.5 font-medium">
-        <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        {v}
-      </span>
-    ),
-  },
-  {
-    id: 'tags', header: 'Tags', sortable: false, hideable: false, reorderable: false,
-    accessor: (d) => (d.tags || []).map((t) => t.nom).join(' '),
-    cell: (unused, d) => ((d.tags || []).length === 0 ? '—' : (
-      <span className="flex flex-wrap gap-1">
-        {(d.tags || []).map((t) => (
-          <Badge key={t.id} tone="neutral">
-            <TagIcon className="size-3" aria-hidden="true" /> {t.nom}
-          </Badge>
-        ))}
-      </span>
-    )),
-  },
-  {
-    id: 'folder', header: 'Dossier', sortable: false, hideable: false, reorderable: false,
-    accessor: (d) => d.folder_nom || '—',
-  },
-  {
-    id: 'updated', header: 'Mis à jour', sortable: false, hideable: false, reorderable: false,
-    accessor: (d) => formatDate(d.updated_at),
-  },
-]
+/** Un document de la bibliothèque, dit comme une ligne trouvée. */
+const enPiece = (d) => ({
+  source: 'document', id: d.id, nom: d.nom, mime: d.derniere_mime || '', date: d.created_at || d.updated_at,
+  auteur: d.created_by_nom || '', origine: null, client_nom: '',
+})
 
 export default function GedSearch({ onOpenDocument, ocrActif = false } = {}) {
   const [query, setQuery] = useState('')
@@ -70,6 +38,7 @@ export default function GedSearch({ onOpenDocument, ocrActif = false } = {}) {
   const [tagId, setTagId] = useState('')
   const [tags, setTags] = useState([])
   const [results, setResults] = useState([])
+  const [total, setTotal] = useState(0)
   const [mode, setMode] = useState(null) // 'plein-texte' | 'semantique' | null
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -118,25 +87,24 @@ export default function GedSearch({ onOpenDocument, ocrActif = false } = {}) {
     setLoading(true)
     setError(null)
     setSearched(true)
-    // Recherche serveur (plein-texte ou sémantique) si une requête texte
-    // existe ; sinon, on liste par tag seul.
-    const call = q
-      ? (sem
-        ? gedApi.semanticSearch({ q })
-        : gedApi.searchDocuments({ q }))
-      // ADOC30 — liste par tag lue EN ENTIER (toutes les pages).
-      : toutesLesPages(gedApi.getDocuments, { tag })
-        .then((list) => ({ data: list }))
-    call
-      .then((r) => {
-        setMode(q ? (r?.data?.mode || (sem ? 'semantique' : 'plein-texte')) : null)
-        // Filtre client complémentaire par tag (par-dessus le résultat texte).
-        const list = rows(r)
-        const filtered = tag
-          ? filterDocuments(list, { tagIds: [tag] })
-          : list
-        setResults(filtered)
+    // DT-39 — par les mots : la bibliothèque ET les pièces jointes des fiches.
+    // Avec un tag, ou par le sens : des documents de la bibliothèque seulement.
+    let appel
+    if (q && !tag && !sem) {
+      appel = gedApi.rechercherPieces({ q }).then((r) => ({ mode: 'plein-texte', ...r.data }))
+    } else {
+      const lus = q
+        ? (sem ? gedApi.semanticSearch({ q }) : gedApi.searchDocuments({ q }))
+          .then((r) => ({ mode: r?.data?.mode || (sem ? 'semantique' : 'plein-texte'), documents: rows(r) }))
+        // ADOC30 — liste par tag lue EN ENTIER (toutes les pages).
+        : toutesLesPages(gedApi.getDocuments, { tag }).then((documents) => ({ mode: null, documents }))
+      appel = lus.then(({ mode: m, documents }) => {
+        const pieces = (q && tag ? filterDocuments(documents, { tagIds: [tag] }) : documents).map(enPiece)
+        return { mode: m, pieces, total: pieces.length }
       })
+    }
+    appel
+      .then((lu) => { setMode(lu.mode); setResults(lu.pieces); setTotal(lu.total) })
       .catch(() => { setError('La recherche a échoué. Réessayez.'); setResults([]) })
       .finally(() => setLoading(false))
   }
@@ -349,8 +317,11 @@ export default function GedSearch({ onOpenDocument, ocrActif = false } = {}) {
             <div className="mt-3">
               <div className="mb-2 flex items-center gap-2">
                 <Badge tone="neutral">
-                  {results.length} résultat{results.length > 1 ? 's' : ''}
+                  {total} résultat{total > 1 ? 's' : ''}
                 </Badge>
+                {total > results.length && (
+                  <span className="text-sm text-muted-foreground">Les {results.length} plus récents sont affichés : précisez votre recherche.</span>
+                )}
                 {mode === 'semantique' && (
                   <Badge tone="info">Recherche sémantique</Badge>
                 )}
@@ -358,24 +329,7 @@ export default function GedSearch({ onOpenDocument, ocrActif = false } = {}) {
                   <Badge tone="neutral">Plein-texte (sémantique indisponible)</Badge>
                 )}
               </div>
-              <DataTable
-                data={results}
-                columns={GED_SEARCH_COLUMNS}
-                getRowId={(d) => d.id}
-                manualSorting
-                manualFiltering
-                manualPagination
-                rowCount={results.length}
-                pageSize={results.length}
-                pageSizeOptions={[results.length]}
-                searchable={false}
-                hideToolbar
-                hidePagination
-                tableRole="table"
-                aria-label="Résultats de recherche"
-                // ADOC33 — un clic sur un résultat ouvre le document.
-                onRowClick={onOpenDocument ? (d) => onOpenDocument(d) : undefined}
-              />
+              <ResultatsRecherche pieces={results} onOpenDocument={onOpenDocument} />
             </div>
           )
         ) : null}

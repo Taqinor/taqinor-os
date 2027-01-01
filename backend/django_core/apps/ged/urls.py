@@ -23,7 +23,7 @@ from .views import (
 from .views import (  # ADOC67 — aperçu du document à signer par jeton.
     public_signataire_document, public_signature_document,
 )
-from .vues_pieces import pieces_fiche
+from .vues_pieces import pieces_fiche, recherche_pieces
 from .vues_publiques import public_partage_infos
 
 router = DefaultRouter()
@@ -66,6 +66,7 @@ router.register(r'planifications', PlanificationDocumentViewSet)
 
 urlpatterns = [
     path('pieces/', pieces_fiche, name='ged-pieces-fiche'),
+    path('pieces/recherche/', recherche_pieces, name='ged-pieces-recherche'),
     # GED20 — accès PUBLIC (sans login) à un document par jeton de partage.
     # AUTHENTIFIÉ UNIQUEMENT PAR LE JETON : déclaré AVANT le routeur pour ne
     # jamais être capté par une route authentifiée (le préfixe `public/` est

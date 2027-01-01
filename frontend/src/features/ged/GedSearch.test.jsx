@@ -14,6 +14,7 @@ import GedSearch from './GedSearch.jsx'
 vi.mock('../../api/gedApi', () => ({
   default: {
     getTags: vi.fn(() => Promise.resolve({ data: [] })),
+    rechercherPieces: vi.fn(() => Promise.resolve({ data: { total: 0, pieces: [] } })),
     searchDocuments: vi.fn(() => Promise.resolve({ data: [] })),
     semanticSearch: vi.fn(() => Promise.resolve({ data: [] })),
     getDocuments: vi.fn(() => Promise.resolve({ data: [] })),
@@ -28,8 +29,6 @@ vi.mock('../../api/gedApi', () => ({
 
 describe('GedSearch — état vide', () => {
   it("affiche l'état vide sans planter quand la recherche ne renvoie aucun résultat", async () => {
-    gedApi.searchDocuments.mockResolvedValueOnce({ data: [] })
-
     render(<GedSearch />)
 
     await userEvent.type(screen.getByLabelText('Recherche plein-texte'), 'facture')
@@ -39,7 +38,7 @@ describe('GedSearch — état vide', () => {
     expect(
       screen.getByText('Aucun document ne correspond à ces critères.'),
     ).toBeInTheDocument()
-    expect(gedApi.searchDocuments).toHaveBeenCalledWith({ q: 'facture' })
+    expect(gedApi.rechercherPieces).toHaveBeenCalledWith({ q: 'facture' })
   })
 })
 
@@ -64,8 +63,8 @@ describe('ADOC33 GedSearch — vues et ouverture des résultats', () => {
   })
 
   it('un clic sur un résultat ouvre le document', async () => {
-    const doc = { id: 2, nom: 'devis-9.pdf', tags: [] }
-    gedApi.searchDocuments.mockResolvedValueOnce({ data: [doc] })
+    gedApi.rechercherPieces.mockResolvedValueOnce({ data: { total: 1, pieces: [
+      { source: 'document', id: 2, nom: 'devis-9.pdf', mime: 'application/pdf', date: '2027-01-02T10:00:00Z' }] } })
     const onOpenDocument = vi.fn()
     render(<MemoryRouter><ThemeProvider>
       <GedSearch onOpenDocument={onOpenDocument} />
@@ -73,9 +72,23 @@ describe('ADOC33 GedSearch — vues et ouverture des résultats', () => {
 
     await userEvent.type(screen.getByLabelText('Recherche plein-texte'), 'devis')
     await userEvent.click(screen.getByRole('button', { name: /^Rechercher$/i }))
-    const table = await screen.findByRole('table', { name: 'Résultats de recherche' })
-    await userEvent.click(within(table).getByText('devis-9.pdf'))
-    expect(onOpenDocument).toHaveBeenCalledWith(doc)
+    await userEvent.click(await screen.findByRole('button', { name: 'devis-9.pdf' }))
+    expect(onOpenDocument).toHaveBeenCalledWith({ id: 2, nom: 'devis-9.pdf' })
+  })
+
+  it('DT-39 — le nom d’un client ramène sa facture et la photo de son lead, chacune dit d’où elle vient', async () => {
+    gedApi.rechercherPieces.mockResolvedValueOnce({ data: { total: 2, pieces: [
+      { source: 'document', id: 2, nom: 'FAC-202701-0007.pdf', mime: 'application/pdf', date: '2027-01-02T10:00:00Z',
+        client_nom: 'Benzorgati', origine: { model: 'crm.client', id: 4, libelle: 'client Benzorgati' } },
+      { source: 'piece', id: 9, nom: 'facade.jpg', mime: 'image/jpeg', date: '2026-12-30T10:00:00Z', auteur: 'Salma', url: '/x/9',
+        client_nom: 'Benzorgati', origine: { model: 'crm.lead', id: 7, libelle: 'lead Benzorgati' } }] } })
+    render(<MemoryRouter><ThemeProvider><GedSearch onOpenDocument={vi.fn()} /></ThemeProvider></MemoryRouter>)
+    await userEvent.type(screen.getByLabelText('Recherche plein-texte'), 'benzorgati{Enter}')
+    expect(await screen.findByText('2 résultats')).toBeInTheDocument()
+    expect(screen.getByText(/jointe : lead Benzorgati/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ouvrir lead Benzorgati' })).toHaveAttribute('href', '/crm/leads?lead=7')
+    await userEvent.click(screen.getByRole('button', { name: 'facade.jpg' }))
+    expect(await screen.findByRole('img', { name: 'facade.jpg' })).toHaveAttribute('src', '/x/9')
   })
 })
 
@@ -179,7 +192,7 @@ describe('ZGED7/8/13 GedSearch — favoris, récents & vues enregistrées', () =
     render(<GedSearch />)
 
     await userEvent.click(await screen.findByText('Mes factures'))
-    await vi.waitFor(() => expect(gedApi.searchDocuments).toHaveBeenCalledWith({ q: 'facture' }))
+    await vi.waitFor(() => expect(gedApi.rechercherPieces).toHaveBeenCalledWith({ q: 'facture' }))
   })
 
   it('supprime une vue enregistrée', async () => {

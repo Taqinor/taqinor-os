@@ -12,7 +12,7 @@ from .models import DocumentLien, DocumentVersion
 from .routage_source import CLE_CLIENT
 
 
-def _fiches_liees(user, **liens):
+def fiches_liees(user, **liens):
     """Fiches CRM, ventes et chantiers que ``user`` voit, via la porte de
     lecture de chaque module."""
     from apps.crm.selectors_libelles import fiches_a_pieces as du_crm
@@ -28,13 +28,13 @@ def fiches_de(user, model, objet):
         'crm.lead': lambda: {'lead': objet.pk},
         'installations.installation': lambda: {'devis': objet.devis_id, 'lead': objet.lead_id},
     }.get(model, dict)()
-    autres = _fiches_liees(user, **liens) if any(liens.values()) else []
+    autres = fiches_liees(user, **liens) if any(liens.values()) else []
     elle = {'model': model, 'id': objet.pk, 'libelle': '',
             'client': objet.pk if model == 'crm.client' else getattr(objet, 'client_id', None)}
     return [elle, *(f for f in autres if (f['model'], f['id']) != (model, objet.pk))]
 
 
-def _cibles(fiches):
+def cibles(fiches):
     """(critère sur ``content_type``/``object_id``, fiche par cible)."""
     par_modele = {}
     for fiche in fiches:
@@ -57,23 +57,49 @@ def _origine(fiche):
     return {cle: fiche[cle] for cle in ('model', 'id', 'libelle')}
 
 
-def _pieces_jointes(user, critere, index, q=''):
-    from apps.records.corbeille_pieces import peut_retirer
+def pieces_lisibles(user):
+    """Pièces jointes de la société que ``user`` peut ouvrir, récentes d'abord."""
     from apps.records.models import Attachment
-    from apps.records.selectors import nom_lu
     from apps.records.views import pieces_visibles, sans_pieces_retirees, sans_sons_reserves
 
-    if q:
-        critere |= Q(filename__icontains=q)
-    qs = Attachment.objects.filter(critere, company_id=user.company_id)
-    qs = sans_pieces_retirees(sans_sons_reserves(pieces_visibles(qs, user), user))
-    return [{
+    qs = pieces_visibles(Attachment.objects.filter(company_id=user.company_id), user)
+    return sans_pieces_retirees(sans_sons_reserves(qs, user)).select_related(
+        'uploaded_by', 'content_type').order_by('-created_at')
+
+
+def ligne_de_piece(piece, user, fiche):
+    from apps.records.corbeille_pieces import peut_retirer
+    from apps.records.selectors import nom_lu
+
+    return {
         'source': 'piece', 'id': piece.pk, 'nom': nom_lu(piece, user), 'mime': piece.mime,
         'taille': piece.size, 'date': piece.created_at, 'auteur': _nom_de(piece.uploaded_by),
-        'origine': _origine(index.get((piece.content_type_id, piece.object_id))),
+        'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
         'url': f'/api/django/records/attachments/{piece.pk}/download/',
         'lien': None, 'peut_retirer': peut_retirer(piece, user),
-    } for piece in qs.select_related('uploaded_by')]
+    }
+
+
+def avec_details(documents):
+    return documents.select_related('created_by').prefetch_related(
+        'liens__content_type', Prefetch('versions', queryset=DocumentVersion.objects.order_by('-version')))
+
+
+def ligne_de_document(document, fiche, lien=None):
+    version = next(iter(document.versions.all()), None)
+    return {
+        'source': 'document', 'id': document.pk, 'nom': document.nom,
+        'mime': version.mime if version else '', 'taille': version.size if version else 0,
+        'date': document.created_at, 'auteur': _nom_de(document.created_by),
+        'origine': _origine(fiche), 'client_nom': (fiche or {}).get('client_nom', ''),
+        'url': f'/api/django/ged/documents/{document.pk}/apercu/',
+        'lien': lien, 'peut_retirer': False,
+    }
+
+
+def _pieces_jointes(user, critere, index):
+    return [ligne_de_piece(piece, user, index.get((piece.content_type_id, piece.object_id)))
+            for piece in pieces_lisibles(user).filter(critere)]
 
 
 def _fiche_du_document(document, liens, index, factures, clients):
@@ -90,38 +116,33 @@ def _fiche_du_document(document, liens, index, factures, clients):
     return clients.get(client)
 
 
+def tient_a(fiches, critere):
+    """Critère sur les documents : liés à l'une de ``fiches``, rendu d'une de
+    leurs factures, ou produits pour un de leurs clients."""
+    return (
+        Q(pk__in=DocumentLien.objects.filter(critere).values('document_id'))
+        | Q(custom_data__routage_reference__in=[
+            f['reference'] for f in fiches if f['model'] == 'facturation.facture'])
+        | Q(**{f'custom_data__{CLE_CLIENT}__in': [f['id'] for f in fiches if f['model'] == 'crm.client']}))
+
+
 def _documents(user, critere, index, fiches):
     factures = {f['reference']: f for f in fiches if f['model'] == 'facturation.facture'}
     clients = {str(f['id']): f for f in fiches if f['model'] == 'crm.client'}
-    qs = selectors.documents_visible_to_user(user).filter(
-        Q(pk__in=DocumentLien.objects.filter(critere).values('document_id'))
-        | Q(custom_data__routage_reference__in=list(factures))
-        | Q(**{f'custom_data__{CLE_CLIENT}__in': [f['id'] for f in fiches if f['model'] == 'crm.client']})
-    ).select_related('created_by').prefetch_related(
-        'liens', Prefetch('versions', queryset=DocumentVersion.objects.order_by('-version')))
     lignes = []
-    for document in qs:
+    for document in avec_details(selectors.documents_visible_to_user(user).filter(tient_a(fiches, critere))):
         liens = list(document.liens.all())
         fiche = _fiche_du_document(document, liens, index, factures, clients)
-        if fiche is None:
-            continue
-        version = next(iter(document.versions.all()), None)
-        sur_elle = next((lien.pk for lien in liens if not fiche['libelle']
-                         and index.get((lien.content_type_id, lien.object_id)) is fiche), None)
-        lignes.append({
-            'source': 'document', 'id': document.pk, 'nom': document.nom,
-            'mime': version.mime if version else '', 'taille': version.size if version else 0,
-            'date': document.created_at, 'auteur': _nom_de(document.created_by),
-            'origine': _origine(fiche),
-            'url': f'/api/django/ged/documents/{document.pk}/apercu/',
-            'lien': sur_elle, 'peut_retirer': False,
-        })
+        if fiche is not None:
+            lignes.append(ligne_de_document(document, fiche, next(
+                (lien.pk for lien in liens if not fiche['libelle']
+                 and index.get((lien.content_type_id, lien.object_id)) is fiche), None)))
     return lignes
 
 
 def pieces_de_la_fiche(user, model, objet):
     """Toutes les pièces de ``objet`` que ``user`` peut ouvrir, récentes d'abord."""
     fiches = fiches_de(user, model, objet)
-    critere, index = _cibles(fiches)
+    critere, index = cibles(fiches)
     lignes = _pieces_jointes(user, critere, index) + _documents(user, critere, index, fiches)
     return sorted(lignes, key=lambda ligne: ligne['date'], reverse=True)

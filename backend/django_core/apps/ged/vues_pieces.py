@@ -1,4 +1,5 @@
-"""DT-35 — ``GET ged/pieces/?model=crm.client&id=<pk>`` : les pièces d'une fiche."""
+"""DT-35 — ``GET ged/pieces/?model=crm.client&id=<pk>`` : les pièces d'une fiche ;
+DT-39 — ``GET ged/pieces/recherche/?q=`` : la recherche dans toutes."""
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.exceptions import NotFound, ValidationError
@@ -10,6 +11,7 @@ from authentication.permissions import IsAnyRole
 
 from . import openapi as oa
 from .pieces_fiche import pieces_de_la_fiche
+from .recherche_pieces import rechercher
 
 
 @extend_schema(parameters=[CibleQuerySerializer], responses=oa.PIECES)
@@ -25,3 +27,13 @@ def pieces_fiche(request):
     except ValueError as exc:
         raise NotFound(str(exc)) from exc
     return Response(oa.PieceFiche(pieces_de_la_fiche(request.user, model.lower(), objet), many=True).data)
+
+
+@extend_schema(parameters=[oa.Q_Q], responses=oa.RECHERCHE_PIECES)
+@api_view(['GET'])
+@permission_classes([IsAnyRole])
+def recherche_pieces(request):
+    """Documents et pièces jointes des fiches que l'utilisateur peut ouvrir."""
+    q = request.query_params.get('q', '').strip()[:200]
+    total, lignes = rechercher(request.user, q) if q else (0, [])
+    return Response({'total': total, 'pieces': oa.PieceFiche(lignes, many=True).data})

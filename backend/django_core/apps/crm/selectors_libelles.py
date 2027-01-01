@@ -77,10 +77,11 @@ def libelles_crm(user, *, lead=None, touche=None, client=None):
 MAX_FICHES = 200
 
 
-def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
+def fiches_a_pieces(user, *, client=None, lead=None, q='', fiches=None, **_autres):
     """DT-35 — leads (et clients, pour une recherche) dont les pièces se lisent
     depuis la fiche ``client`` ou ``lead``, ou dont le nom contient ``q`` :
-    ``[{'model', 'id', 'libelle', 'client'}]``, dans la portée de ``user``."""
+    ``[{'model', 'id', 'libelle', 'client', 'client_nom'}]``, dans la portée de
+    ``user``. ``fiches`` : ``{modèle: [ids]}``, celles-là seulement."""
     from django.db.models import Q
 
     from authentication.scoping import scope_client_queryset
@@ -94,7 +95,10 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
         return []
     leads = leads_visibles(user, societe)
     clients = scope_client_queryset(client_base_qs(societe), user)
-    if q:
+    if fiches is not None:
+        leads = leads.filter(pk__in=fiches.get('crm.lead', ()))
+        clients = clients.filter(pk__in=fiches.get('crm.client', ()))
+    elif q:
         nom = Q(nom__icontains=q) | Q(prenom__icontains=q)
         leads, clients = leads.filter(nom), clients.filter(nom)
     elif client:
@@ -104,8 +108,9 @@ def fiches_a_pieces(user, *, client=None, lead=None, q='', **_autres):
     else:
         return []
     return [{'model': 'crm.lead', 'id': trouve.pk, 'client': trouve.client_id,
+             'client_nom': _nom_complet(trouve.prenom, trouve.nom),
              'libelle': f'lead {_nom_complet(trouve.prenom, trouve.nom)}'}
             for trouve in leads.only('id', 'prenom', 'nom', 'client_id')[:MAX_FICHES]
             ] + [{'model': 'crm.client', 'id': trouve.pk, 'client': trouve.pk,
-                  'libelle': f'client {_libelle_client(trouve)}'}
+                  'client_nom': _libelle_client(trouve), 'libelle': f'client {_libelle_client(trouve)}'}
                  for trouve in clients.only('id', 'prenom', 'nom')[:MAX_FICHES]]

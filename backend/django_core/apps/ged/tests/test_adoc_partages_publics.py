@@ -295,6 +295,47 @@ class PiecesDUneFicheTests(TestCase):
         self.assertIn('facade.jpg', noms)
         self.assertNotIn('toit.jpg', noms)  # chantier : module hors du rôle
 
+    def trouver(self, user=None, **criteres):
+        resp = auth(user or self.chef).get(f'{BASE}pieces/recherche/', criteres)
+        self.assertEqual(resp.status_code, 200, resp.data)
+        self.assertEqual(resp.data['total'], len(resp.data['pieces']))
+        return {p['nom']: p for p in resp.data['pieces']}
+
+    def test_dt39_le_nom_du_client_ramene_sa_facture_et_la_photo_du_lead(self):
+        trouvees = self.trouver(q='benzorg')
+        self.assertEqual(set(trouvees), {'toit.jpg', 'facade.jpg', 'FAC-202701-0007.pdf'})
+        self.assertEqual({p['client_nom'] for p in trouvees.values()}, {'Benzorgati'})
+        self.assertEqual(trouvees['facade.jpg']['origine']['model'], 'crm.lead')
+        self.assertEqual(set(self.trouver(q='facad')), {'facade.jpg'})
+        self.assertEqual(set(self.trouver(q='benzorgati toit')), {'toit.jpg'})
+        self.assertEqual(set(self.trouver(q='benzorgati', user=self.voisin)), {'secret.jpg'})
+        self.assertEqual(self.trouver(q='zzz'), {})
+
+    def test_dt39_le_cout_ne_suit_pas_le_nombre_de_pieces(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def cout():
+            with CaptureQueriesContext(connection) as lues:
+                self.trouver(q='benzorgati')
+            return len(lues)
+        self.trouver(q='benzorgati')
+        avant = cout()
+        for i in range(12):
+            self.joindre(self.chantier, f'pose-{i}.jpg', 'image/jpeg')
+            self.classer(f'Benzorgati {i}.pdf', self.co)
+        self.assertEqual(cout(), avant)
+
+    def test_dt39_la_recherche_suit_les_droits(self):
+        from apps.roles.models import Role
+        role = Role.objects.create(
+            company=self.co, nom='Lecture chantiers', permissions=['installation_voir', 'scope_tout'])
+        poseur = User.objects.create_user(
+            username='poseur', password='x', company=self.co, role_legacy='normal', role=role)
+        trouvees = self.trouver(q='benzorgati', user=poseur)
+        self.assertIn('toit.jpg', trouvees)
+        self.assertNotIn('facade.jpg', trouvees)
+
     def test_dt37_retirer_de_la_fiche_garde_le_document(self):
         doc = self.classer('contrat.pdf', self.co)
         api = auth(self.chef)
