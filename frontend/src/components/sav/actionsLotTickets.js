@@ -8,6 +8,7 @@ import { toast } from '../../ui'
 import { lireToutesLesPages } from '../../utils/fetchAllPages'
 import { parseBulkResult } from '../../pages/sav/ticketsLogique'
 import { techniciensPossibles } from './techniciens'
+import { messagesDuLot } from './messagesRendezVous'
 
 // Repli : les techniciens déjà affectés aux tickets chargés.
 function techniciensDesTickets(items) {
@@ -54,7 +55,7 @@ function annoncerLot(echecs, lignes, total) {
 
 /** Applique une suite d'opérations `[operation, extra]` au lot sélectionné puis
     annonce le résultat. Rend `true` quand aucun ticket n'a échoué. */
-export async function appliquerLot(ids, lignes, operations) {
+export async function appliquerLot(ids, lignes, operations, surMessages) {
   const echecs = []
   for (const [operation, extra] of operations) {
     try {
@@ -64,5 +65,6 @@ export async function appliquerLot(ids, lignes, operations) {
       echecs.push(...ids.map((id) => ({ id, raison: 'Mise à jour groupée impossible.' })))
     }
   }
+  surMessages?.(messagesDuLot(lignes, operations, echecs)) // D18
   return annoncerLot(echecs, lignes, ids.length)
 }

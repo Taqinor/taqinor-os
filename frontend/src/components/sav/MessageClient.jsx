@@ -7,6 +7,7 @@ import { Button } from '../../ui'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../ui/Dialog'
 import { toast } from '../../ui/confirm'
 import { frErrRapide } from '../../lib/frErr'
+import { formatDateFR } from '../../pages/sav/ticketsLogique'
 
 const LIBELLES = {
   recue: 'demande reçue',
@@ -44,33 +45,125 @@ function ouvrirEtNoter(ticketId, cas, ancienne, brouillon) {
 
 const BOUTON = 'max-sm:min-h-11'
 
-export default function MessageClient({ ticketId, cas, ancienne, onFini }) {
+// D18 — les dates avant / après, puis « Prévenir le client » coché.
+function RendezVous({ ancienne, nouvelle, prevenir, setPrevenir }) {
+  const date = (d) => (d ? formatDateFR(d) : 'aucun rendez-vous')
+  return (
+    <div className="grid gap-2 text-sm">
+      <dl className="grid grid-cols-2 gap-2">
+        <div><dt className="text-muted-foreground">Avant</dt><dd className="font-medium">{date(ancienne)}</dd></div>
+        <div><dt className="text-muted-foreground">Après</dt><dd className="font-medium">{date(nouvelle)}</dd></div>
+      </dl>
+      <label className="flex min-h-11 items-center gap-2 sm:min-h-6">
+        <input type="checkbox" className="size-6" checked={prevenir}
+               onChange={(e) => setPrevenir(e.target.checked)} />
+        Prévenir le client
+      </label>
+    </div>
+  )
+}
+
+export default function MessageClient({ ticketId, cas, ancienne, nouvelle, onFini, onEnvoye }) {
   const brouillon = useBrouillon(ticketId, cas, ancienne)
+  const [prevenir, setPrevenir] = useState(true)
   const pret = Boolean(brouillon?.texte && brouillon?.lien_wa)
   const refus = REFUS_DITS.includes(brouillon?.code) ? brouillon.raison : null
   if (!pret && !refus) return null
-  const envoyer = () => { ouvrirEtNoter(ticketId, cas, ancienne, brouillon); onFini() }
+  const rdv = cas.startsWith('rdv_')
+  const aEnvoyer = pret && prevenir
+  const envoyer = () => {
+    ouvrirEtNoter(ticketId, cas, ancienne, brouillon)
+    onEnvoye?.()
+    onFini()
+  }
   return (
     <Dialog open onOpenChange={(ouverte) => { if (!ouverte) onFini() }}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Message « {LIBELLES[cas]} » {pret ? 'prêt' : 'non proposé'}</DialogTitle>
           <DialogDescription>
-            {pret ? 'Rien n’est envoyé sans votre clic.' : refus}
+            {pret ? 'C’est enregistré. Rien n’est envoyé sans votre clic.' : refus}
           </DialogDescription>
         </DialogHeader>
-        {pret && (
+        {rdv && pret && (
+          <RendezVous ancienne={ancienne} nouvelle={nouvelle}
+                      prevenir={prevenir} setPrevenir={setPrevenir} />
+        )}
+        {aEnvoyer && (
           <p className="whitespace-pre-wrap break-words rounded-lg bg-muted px-3 py-2 text-sm">
             {brouillon.texte}
           </p>
         )}
         <DialogFooter>
           <Button variant="outline" className={BOUTON} onClick={onFini}>
-            {pret ? 'Ne pas envoyer' : 'Fermer'}
+            {aEnvoyer ? 'Ne pas envoyer' : 'Fermer'}
           </Button>
-          {pret && <Button className={BOUTON} onClick={envoyer}>Envoyer sur WhatsApp</Button>}
+          {aEnvoyer && <Button className={BOUTON} onClick={envoyer}>Envoyer sur WhatsApp</Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
+}
+
+const cleDe = (m) => `${m.id}:${m.cas}`
+
+// En lot : on ne garde que les clients à qui un message peut être proposé.
+function useBrouillons(messages) {
+  const [lus, setLus] = useState([])
+  useEffect(() => {
+    let actif = true
+    Promise.all(messages.map((m) => Promise.resolve()
+      .then(() => savApi.getMessageClient(m.id, m.ancienne
+        ? { cas: m.cas, ancienne_date: m.ancienne } : { cas: m.cas }))
+      .then((r) => ({ message: m, ...r.data }))
+      .catch(() => null)))
+      .then((tous) => { if (actif) setLus(tous) })
+    return () => { actif = false }
+  }, [messages])
+  return lus.filter((l) => l && (l.texte || REFUS_DITS.includes(l.code))
+    && messages.includes(l.message))
+}
+
+function ListeMessages({ messages, onOuvrir, onFermer }) {
+  const lignes = useBrouillons(messages)
+  if (lignes.length === 0) return null
+  return (
+    <Dialog open onOpenChange={(ouverte) => { if (!ouverte) onFermer() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Clients à prévenir</DialogTitle>
+          <DialogDescription>À ouvrir un par un : rien n’est envoyé tout seul.</DialogDescription>
+        </DialogHeader>
+        <ul className="max-h-72 divide-y divide-border overflow-y-auto">
+          {lignes.map(({ message: m, texte, raison }) => (
+            <li key={cleDe(m)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span>{m.reference} · {LIBELLES[m.cas]}</span>
+              {texte
+                ? <Button variant="outline" size="sm" className={BOUTON} aria-label={`Ouvrir ${m.reference}`}
+                          onClick={() => onOuvrir(m)}>Ouvrir</Button>
+                : <span className="text-muted-foreground">{raison}</span>}
+            </li>
+          ))}
+        </ul>
+        <DialogFooter>
+          <Button variant="outline" className={BOUTON} onClick={onFermer}>Fermer</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/* Un seul message : il s'ouvre ; plusieurs : une liste, jamais de rafale. */
+export function FileMessages({ messages, setMessages, onEnvoye }) {
+  const [choisi, setChoisi] = useState(null)
+  const courant = messages.length === 1 ? messages[0] : messages.find((m) => m === choisi)
+  if (courant) {
+    return (
+      <MessageClient key={cleDe(courant)} ticketId={courant.id} cas={courant.cas}
+                     ancienne={courant.ancienne} nouvelle={courant.nouvelle} onEnvoye={onEnvoye}
+                     onFini={() => setMessages(messages.filter((m) => m !== courant))} />
+    )
+  }
+  if (messages.length === 0) return null
+  return <ListeMessages messages={messages} onOuvrir={setChoisi} onFermer={() => setMessages([])} />
 }
