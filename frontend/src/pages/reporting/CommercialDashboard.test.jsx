@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 
 /* VX29 — CommercialDashboard restylé sur le kit (Card/Stat/Table/BarArrondie).
    Couvre : rendu des KPIs et, surtout, la correction du bug EmptyState — la
@@ -36,31 +37,54 @@ vi.mock('../../api/reportingApi', () => ({
 import reportingApi from '../../api/reportingApi'
 import CommercialDashboard from './CommercialDashboard'
 
+const monter = (adresse = '/') => render(
+  <MemoryRouter initialEntries={[adresse]}><CommercialDashboard /></MemoryRouter>,
+)
+
 describe('CommercialDashboard (VX29)', () => {
   it('affiche le titre et les libellés de KPI', async () => {
-    render(<CommercialDashboard />)
+    monter()
     expect(await screen.findByText('Tableau commercial')).toBeInTheDocument()
     expect(await screen.findByText('Total leads')).toBeInTheDocument()
     await waitFor(() => expect(reportingApi.commercialDashboard).toHaveBeenCalled())
   })
 
   it('VX148 — entonnoir vide rend ChartEmpty (pas un EmptyState nu)', async () => {
-    render(<CommercialDashboard />)
+    monter()
     expect(await screen.findByText("Aucune donnée d'entonnoir")).toBeInTheDocument()
-    expect(screen.getByText("Aucun lead n'a encore progressé dans le pipeline sur cette période.")).toBeInTheDocument()
+    expect(screen.getByText('Aucun lead à placer dans le pipeline. Leads créés : Depuis le début')).toBeInTheDocument()
   })
 
   it('rend un EmptyState avec title + description quand le classement est vide (bug corrigé)', async () => {
-    render(<CommercialDashboard />)
+    monter()
     fireEvent.click(await screen.findByText('Classement'))
     expect(await screen.findByText('Aucun devis signé')).toBeInTheDocument()
-    expect(screen.getByText('Aucun devis signé sur cette période.')).toBeInTheDocument()
+    expect(screen.getByText('Aucun devis signé. Devis acceptés : Depuis le début')).toBeInTheDocument()
   })
 
   it('désactive le bouton Exporter quand le classement est vide', async () => {
-    render(<CommercialDashboard />)
+    monter()
     fireEvent.click(await screen.findByText('Classement'))
     const btn = await screen.findByRole('button', { name: /Exporter/i })
     expect(btn).toBeDisabled()
+  })
+
+  it('la période de l’adresse part aux deux appels qui la lisent, pas à la vélocité par étape', async () => {
+    monter('/?from=2026-01-01&to=2026-03-31')
+    const bornes = { from: '2026-01-01', to: '2026-03-31' }
+    await waitFor(() => expect(reportingApi.commercialDashboard).toHaveBeenLastCalledWith(bornes))
+    expect(reportingApi.winLossBySource).toHaveBeenLastCalledWith(bornes)
+    expect(reportingApi.funnelVelocity).toHaveBeenLastCalledWith()
+    expect(await screen.findByText(/Tout l'historique : ne suit pas la période/)).toBeInTheDocument()
+    expect(screen.queryByText(/sur cette période/)).not.toBeInTheDocument()
+  })
+
+  it('un échec propose Réessayer par bloc, sans zéro, puis relance', async () => {
+    reportingApi.funnelVelocity.mockRejectedValueOnce(new Error('500'))
+    monter()
+    expect(await screen.findByText('Vélocité par étape indisponible.')).toBeInTheDocument()
+    const avant = reportingApi.funnelVelocity.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await waitFor(() => expect(reportingApi.funnelVelocity.mock.calls.length).toBe(avant + 1))
   })
 })
