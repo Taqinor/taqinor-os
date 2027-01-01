@@ -5,7 +5,9 @@
   /* L5F-240 — la fiche en pleine page prend tout l'écran entre la barre du haut et celle du bas. */
   .layout-content:has(.lw-page) { padding: 0; }
   .route-fade:has(> .lw-page) { position: relative; display: flex; flex-direction: column; height: 100%; }
-  .route-fade:has(> .lw-page) > .lw-page { flex: 1; min-height: 0; }
+  .route-fade:has(> .lw-page) > .lw-page { flex: 1 1 0px; min-height: 0; }
+  /* Une seule barre en bas : celle du pouce remplace celle de l'ERP tant que la fiche est ouverte. */
+  body:has(.lw-page) .bottom-tabbar { display: none; }
   /* L'étoile de favori passe dans la première rangée de l'en-tête, après « Leads ». */
   .route-fade:has(> .lw-page) > div:not(.lw-page) { position: absolute; top: 4px; left: 100px; }
   /* La page hôte pose sa marge et son filet en style de balise. */
@@ -48,7 +50,7 @@
   .lw-bandeau .lw-rail-actions-more { grid-area: menu; justify-self: end; }
   .lw-bandeau .lw-etat { grid-area: etat; justify-self: end; align-self: center; }
   .lw-bandeau .lw-bandeau-ligne1 { grid-area: nom; align-self: center; min-width: 0; padding: 0 4px; }
-  .lw-bandeau .lw-bandeau-ligne2 { grid-area: faits; padding: 0 4px; font-size: var(--t-13); line-height: 20px; }
+  .lw-bandeau .lw-bandeau-ligne2 { grid-area: faits; margin-inline-start: -10px; padding: 0 4px 0 0; font-size: var(--t-13); line-height: 20px; }
   /* Le choix du responsable garde 44 px sans épaissir sa rangée. */
   .lw-bandeau .lw-bandeau-suivi { min-height: 20px; }
   .lw-bandeau .lw-bandeau-suivi button { margin-block: -12px; }
@@ -60,9 +62,14 @@
   }
   .lw-body.lw-body--edit:has(> .lw-dessus:first-child > .lw-alertes:empty) { padding-top: 0; }
   .lw-body.lw-body--edit > .lw-dessus:first-child > .lw-alertes:empty + .lw-haut > .lw-haut-gauche {
+    margin-inline: -12px;
+    padding-inline: 12px;
     padding-top: 0;
     border-radius: 0 0 var(--r-entete) var(--r-entete);
   }
+
+  /* La réserve du squelette (220 px) reste sur le squelette : la fiche chargée suit son contenu. */
+  .lw-skeleton-swap .lw-body:not([aria-hidden]) .lw-haut > * { min-height: 0; }
 
   /* Les alertes et l'étape serrées : la note épinglée tient à l'écran sans défiler. */
   .lw-body.lw-body--edit { padding-block: 8px; gap: 8px; }
@@ -114,6 +121,14 @@
   .lw-bas .lw-context-nonlu { order: 8; margin-top: var(--marge); }
   .lw-bas:not([data-energie]) .lw-energie-place,
   .lw-bas:not([data-fil]) .lw-bas-gauche { display: none; }
+  /* Le fil et les chiffres comme la maquette : les quatre filtres sur une rangée, les trois chiffres côte à côte. */
+  .lw-root .lw-fil__puces { flex-wrap: nowrap; gap: 4px; width: 100%; overflow-x: auto; }
+  .lw-root .lw-fil__puce { padding: 0 8px; }
+  .lw-root .lw-chiffres { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: 12px; }
+  .lw-root .lw-chiffre { white-space: normal; }
+  .lw-root .lw-chiffres-gestes,
+  .lw-root .lw-chiffres-refus { grid-column: 1 / -1; }
+
   .lw-fiche-ligne {
     display: flex;
     flex: none;
@@ -135,6 +150,12 @@
   .lw-fiche-ligne__nom { flex: 1; min-width: 0; }
   .lw-fiche-ligne__compte { color: var(--texte-2); font-size: var(--t-12); font-weight: var(--graisse-normale); text-align: right; font-variant-numeric: tabular-nums; }
   .lw-fiche-ligne[aria-expanded="true"] > .lw-fiche-ligne__chevron { transform: rotate(90deg); }
+}
+
+/* La page hôte fixe la taille de l'étoile de favori : la fiche lui rend sa cible tactile.
+   Hors de .crm-jetons, --cible n’existe pas : la mesure est écrite. */
+@media (pointer: coarse), (max-width: 767px) {
+  .route-fade:has(> .lw-page) > div:not(.lw-page) button { min-width: 44px; min-height: 44px; }
 }
 
 /* L5F-241 — la barre du pouce : Note, WhatsApp, puis Appeler (le seul or), 52 px. */

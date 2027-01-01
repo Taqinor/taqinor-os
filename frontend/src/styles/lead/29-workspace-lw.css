@@ -1023,12 +1023,6 @@ div:has(+ .lw-note-feuille) {
   color: var(--destructive);
   background: color-mix(in oklch, var(--destructive) 12%, transparent);
 }
-/* Menu des AUTRES étapes : items ≥44 px (tactile), pastille de couleur gardée
-   pour que l'identité visuelle d'une étape survive au compactage. */
-.lw-stage-menu [role="menuitem"] {
-  min-height: 44px;
-}
-
 /* ── LW17 : score expliqué (popover des raisons) ──────────────────────────── */
 
 .lw-rail-score {

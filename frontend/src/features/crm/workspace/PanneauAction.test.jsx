@@ -1,3 +1,5 @@
+// Nouveau fichier car : PanneauAction est un composant neuf qui branche les gestes du suivi ; il a ses propres
+// doublures d'API.
 // L5F-258/259 — le panneau « Prochaine action » de la fiche : il pose le
 // composant du suivi et branche les gestes de la fiche.
 import { readFileSync } from 'node:fs'
@@ -223,5 +225,28 @@ describe('L5F-258 la feuille de la fiche', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\b(white|black)\b/)
     for (const [, ombre] of css.matchAll(/box-shadow:([^;}]+)/g)) expect(ombre).toMatch(/var\(--/)
     expect(css).toMatch(/\.cs-action__principal[^{]*\{[^}]*min-height:\s*52px/)
+  })
+})
+
+describe('« Fait » et « Sauter » grisés disent pourquoi', () => {
+  const raisons = () => ['Fait', 'Sauter'].map((nom) => {
+    const bouton = screen.getByRole('button', { name: nom })
+    return [bouton.disabled, document.getElementById(bouton.getAttribute('aria-describedby'))?.textContent ?? null]
+  })
+
+  it('étape à venir : la phrase visible nomme le jour et ce qui reste possible', async () => {
+    servir(etape({ overdue: false, due_date: '2027-01-12', due_at: '2027-01-12T10:00:00Z' }))
+    rendre()
+    await titre()
+    const phrase = '« Fait » et « Sauter » attendent le jour prévu (mardi 12 janvier 2027). « Reporter » change la date.'
+    await waitFor(() => expect(raisons()).toEqual([[true, phrase], [true, phrase]]))
+    expect(screen.getByText(phrase)).toBeVisible()
+  })
+
+  it('étape du jour : aucune phrase', async () => {
+    servir(etape())
+    rendre()
+    await titre()
+    expect(raisons()).toEqual([[false, null], [false, null]])
   })
 })

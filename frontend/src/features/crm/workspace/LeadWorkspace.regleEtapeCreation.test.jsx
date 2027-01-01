@@ -1,3 +1,5 @@
+// Nouveau fichier car : règle d'étape et validation à la création jugées fiche montée avec le vrai dialogue de
+// confirmation.
 import { describe, it, expect, vi } from 'vitest'
 import { renderAvecConfirmation, renderLeadWorkspace } from '../../../test/leadWorkspaceHarness'
 import { LEAD_A, installerHooksLeadWorkspace } from '../../../test/leadWorkspaceMocks'

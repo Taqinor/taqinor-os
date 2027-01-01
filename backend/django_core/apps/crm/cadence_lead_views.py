@@ -366,9 +366,9 @@ class LeadCadenceActionsMixin:
         deux 499. L'aperçu est désormais un calcul pur, et l'application ne
         traite qu'un lot par requête — les deux moitiés du même incident.
 
-        Réservé responsable/admin (l'action déplace des centaines de dossiers
-        au froid et pose des cadences ; ce n'est pas un geste de file
-        quotidienne) — garde répétée dans ``get_permissions``, qui PRIME sur
+        Ouvert à tout rôle qui écrit dans le CRM, Commercial compris, et borné
+        aux fiches qu'il voit (D-ACRM-2, L5S-218) : un Commercial ne place que
+        ses dossiers. Technicien et lecteur : 403 — garde répétée dans ``get_permissions``, qui PRIME sur
         le ``permission_classes`` de l'@action (bug CI #25)."""
         # CI #997 (fuzz) — ``apply`` est un booléen publié : absent = aperçu,
         # mais ``null`` / ``""`` étaient lus comme « absent » (200).
@@ -458,11 +458,14 @@ class LeadCadenceActionsMixin:
         """Forme `kpi_cadences` (contrat MRY25). ``?jours=`` (30).
 
         `null` dès qu'un dénominateur est 0 — jamais un 0 % qui se lirait
-        comme un échec là où il n'y a rien à mesurer."""
+        comme un échec là où il n'y a rien à mesurer. L5S-216 — bornés aux
+        fiches que le demandeur voit."""
         jours = entier_param(request, 'jours', 30, mini=1, maxi=365,
                              tolerant=True)
-        from .selectors import kpi_cadences as _kpi
-        return Response(_kpi(request.user.company, jours=jours))
+        from .cadence_selectors import kpi_cadences as _kpi
+        from .cadence_selectors import portee_des_agregats
+        return Response(_kpi(request.user.company, jours=jours,
+                             portee=portee_des_agregats(request.user)))
 
     # ── CAD-I ── CAD87 — les trois mesures de la cadence ─────────────────────
     # PACT7 — même raison que `kpi_cadences` : un agrégat déclare sa forme,
@@ -485,19 +488,23 @@ class LeadCadenceActionsMixin:
         """Forme `mesure_cadence` (CAD87/CAD178). ``?jours=`` (90, borné
         [1, 365]).
 
-        LECTURE SEULE, bornée à `request.user.company`. Quatre mesures et rien
+        LECTURE SEULE, bornée aux fiches que le demandeur voit (L5S-216 ;
+        hors « toute la société », `gestes_par_appareil` est vide : ce
+        compteur ne connaît ni fiche ni personne). Quatre mesures et rien
         d'autre : taux de joint par (touche × heure × jour × canal),
         signatures par nombre de touches consommées, part de « WhatsApp
         uniquement » et de darija, et (CAD178) les gestes clés (Fait,
         Reporter, Appeler, WhatsApp) par famille d'appareil. Aucun seuil,
         aucune couleur — le jugement reste humain, et `null`/liste vide dès
         qu'un dénominateur est 0 ou qu'aucun geste n'a encore été compté."""
+        from .cadence_selectors import portee_des_agregats
         from .mesure_cadence import JOURS_MESURE_DEFAUT
         from .mesure_cadence import mesure_cadence as _mesure
         jours = entier_param(request, 'jours', JOURS_MESURE_DEFAUT,
                              mini=1, maxi=365,
                              tolerant=True)
-        return Response(_mesure(request.user.company, jours=jours))
+        return Response(_mesure(request.user.company, jours=jours,
+                                portee=portee_des_agregats(request.user)))
 
     # ── CAD-L ── CAD148 — le panneau d'appel guidé.
     @extend_schema(responses=sd.OBJ)

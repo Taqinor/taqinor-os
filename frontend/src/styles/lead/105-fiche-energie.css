@@ -189,6 +189,44 @@
   }
 }
 
+/* Libellé et valeur ne se chevauchent jamais : la case prend la largeur de sa valeur et
+   passe à la ligne si elle n'y tient pas. La première colonne, qui porte les montants, est
+   un peu plus large. */
+.crm-jetons .lw-energie__cellule {
+  flex-basis: auto;
+}
+@media (min-width: 768px) {
+  .crm-jetons .lw-energie {
+    padding-inline: 16px;
+  }
+  .crm-jetons .lw-energie__ch {
+    column-gap: 6px;
+  }
+  /* Pas de largeur plancher : un long libellé et « + Ajouter » tiennent sur une ligne. */
+  .crm-jetons .lw-energie__cellule {
+    min-width: 0;
+  }
+}
+@media (min-width: 768px) {
+  @container (min-width: 381px) {
+    .crm-jetons .lw-energie__grille {
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+      column-gap: 14px;
+    }
+  }
+}
+@media (min-width: 1024px) and (max-width: 1366px) {
+  @container (min-width: 381px) {
+    .crm-jetons .lw-energie__grille {
+      column-gap: 12px;
+    }
+  }
+  .crm-jetons .lw-energie__ch,
+  .crm-jetons .lw-energie__ch > label {
+    font-size: var(--t-13);
+  }
+}
+
 @media (min-width: 768px) and (max-height: 800px) {
   .crm-jetons .lw-energie__ch {
     min-height: 32px;

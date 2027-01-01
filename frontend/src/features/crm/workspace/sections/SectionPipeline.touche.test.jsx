@@ -1,3 +1,5 @@
+// Nouveau fichier car : remplace la ligne de touche par une doublure pour lire les propriétés reçues ; les autres
+// SectionPipeline.* la montent en vrai.
 // L5F-206 — fige les propriétés que `RelanceEtapeRow` reçoit depuis le Suivi
 // commercial (SectionPipeline -> CadenceFrise), avant de sortir le bloc de
 // cadence. La ligne de touche est simulée ; la frise est la vraie.

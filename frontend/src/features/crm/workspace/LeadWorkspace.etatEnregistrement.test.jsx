@@ -68,12 +68,13 @@ describe('L5F-236 — l’état d’enregistrement dans le bandeau', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeEnabled()
   })
 
-  it('en conflit : « Conflit à choisir » lisible, avec « Réessayer »', async () => {
+  it('en conflit : « Conflit à choisir » lisible, sans « Réessayer » à côté du bandeau qui fait choisir', async () => {
     const serveur = serveurFichesVersionnees(FICHE)
     await ouvrir()
     serveur.ecrireAilleurs({ ville: 'Agadir' })
     fireEvent.change(document.querySelector('#lf-ville'), { target: { value: 'Rabat' } })
     await waitFor(() => expect(etat()).toHaveTextContent('Conflit à choisir'), { timeout: 4000 })
-    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Garder la mienne' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
   })
 })

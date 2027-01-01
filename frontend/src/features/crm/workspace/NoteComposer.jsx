@@ -15,6 +15,8 @@ import { toastError, errorMessageFrom } from '../../../lib/toast'
 // Historique (`TimelineTab`) et, au téléphone, dans la feuille du bas (`NoteFeuille`) : un seul brouillon,
 // celui du moteur, reçu en props.
 const NOTE_ACCEPT = 'application/pdf,image/png,image/jpeg,image/webp'
+const INVITE = 'Écrire une note… Ctrl + Entrée pour l’enregistrer'
+const INVITE_COURTE = 'Écrire une note…'
 
 /** `onEnvoyee` : appelé une fois la note enregistrée par le serveur. */
 export default function NoteComposer({
@@ -55,6 +57,26 @@ export default function NoteComposer({
     }
     el.style.height = `${haut}px`
   }, [composer.note])
+
+  // Champ étroit (fiche à deux colonnes) : l'invite raccourcit au lieu d'être coupée.
+  const [etroit, setEtroit] = useState(false)
+  useLayoutEffect(() => {
+    const el = noteRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return undefined
+    const mesurer = () => {
+      if (!el.clientWidth) return // pas encore mis en page : l'invite entière reste
+      const s = getComputedStyle(el)
+      const toile = document.createElement('canvas').getContext('2d')
+      if (!toile) return
+      toile.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+      const place = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight)
+      setEtroit(toile.measureText(INVITE).width > place)
+    }
+    const veille = new ResizeObserver(mesurer)
+    veille.observe(el)
+    document.fonts?.ready.then(mesurer) // la police arrivée change la largeur du texte
+    return () => veille.disconnect()
+  }, [])
 
   const postNote = useCallback(() => {
     if (!leadId || posting) return
@@ -102,7 +124,7 @@ export default function NoteComposer({
           className="form-control chatter-note-input"
           rows={1}
           aria-label="Écrire une note"
-          placeholder="Écrire une note… Ctrl + Entrée pour l’enregistrer"
+          placeholder={etroit ? INVITE_COURTE : INVITE}
           value={composer.note}
           onChange={(e) => setComposer({ note: e.target.value })}
           onKeyDown={(e) => {

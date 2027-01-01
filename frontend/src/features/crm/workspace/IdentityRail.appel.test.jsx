@@ -1,3 +1,5 @@
+// Nouveau fichier car : IdentityRail.test.jsx compte déjà 1300 lignes ; ici l'abonnement à « lw:open-appel » seul,
+// contrôle des doublons simulé.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { act, render, screen, cleanup } from '@testing-library/react'
 import { initState } from './draftCore'

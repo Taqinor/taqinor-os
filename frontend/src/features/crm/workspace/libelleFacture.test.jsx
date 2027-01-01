@@ -1,3 +1,5 @@
+// Nouveau fichier car : un seul libellé de facture vérifié d'un coup sur trois composants ; il n'appartient au fichier
+// d'aucun d'eux.
 // L5F-198 — la facture porte UN seul nom dans la fiche, choisi par la case « été différent ».
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup } from '@testing-library/react'

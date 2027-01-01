@@ -1,3 +1,5 @@
+// Nouveau fichier car : monte NoteComposer seul, la fenêtre d'appel simulée : aucun fichier n'éprouve ce composant à
+// part.
 import { describe, it, expect, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'

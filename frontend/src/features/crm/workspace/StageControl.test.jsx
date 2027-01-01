@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { initState } from './draftCore'
 import StageControl from './StageControl'
-import { PIPELINE_STAGES, STAGE_LABELS, CONVERSION_STAGE } from '../stages'
+import { PIPELINE_STAGES, STAGE_LABELS, CONVERSION_STAGE, COLD_STAGE } from '../stages'
 
 /* LW16 — StageControl : étape, rotting, SIGNED gardé.
    LWC1 — la forme a changé (UNE pilule + menu ▾ au lieu des 6 pastilles en
@@ -116,5 +116,40 @@ describe('LW16 — StageControl', () => {
   it('n\'utilise aucun <select> d\'étape (StatusPill uniquement)', () => {
     const { container } = render(<StageControl state={makeState()} onChangeStage={vi.fn()} onSigne={vi.fn()} />)
     expect(container.querySelector('select')).toBeNull()
+  })
+})
+
+// Maquette : un titre, de petites barres par étape (pointillé pour Froid), et
+// « Froid » jamais montré comme une étape passée du parcours.
+describe('menu et rangée des étapes, comme la maquette', () => {
+  const rendre = (over) => render(
+    <StageControl state={makeState(over)} onChangeStage={vi.fn()} onSigne={vi.fn()} />,
+  )
+
+  it('le menu porte un titre et des barres, pas de pastilles', async () => {
+    const { container } = rendre()
+    ouvrirMenu(container)
+    const items = await screen.findAllByRole('menuitem')
+    const menu = screen.getByRole('menu')
+    expect(menu).toHaveTextContent('Changer l\'étape')
+    const parcours = PIPELINE_STAGES.filter((key) => key !== COLD_STAGE)
+    items.forEach((item, i) => {
+      const key = PIPELINE_STAGES[i]
+      if (key === COLD_STAGE) {
+        expect(item.querySelectorAll('.lw-barres--froid')).toHaveLength(1)
+        expect(item.querySelectorAll('.lw-barres u')).toHaveLength(0)
+        return
+      }
+      expect(item.querySelectorAll('.lw-barres u')).toHaveLength(parcours.length)
+      expect(item.querySelectorAll('.lw-barres u.lw-barres__plein')).toHaveLength(parcours.indexOf(key) + 1)
+    })
+  })
+
+  it('hors du Froid, la barre « Froid » n\'est jamais « passée »', () => {
+    const { container } = rendre({ stage: CONVERSION_STAGE })
+    const froid = container.querySelector(`[data-etape="${COLD_STAGE}"]`)
+    expect(froid).not.toHaveClass('lw-etapes__pas--fait')
+    expect(froid).toHaveClass('lw-etapes__pas--avenir')
+    expect(froid).not.toHaveTextContent('pas encore atteinte')
   })
 })

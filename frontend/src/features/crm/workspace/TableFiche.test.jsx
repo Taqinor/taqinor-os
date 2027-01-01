@@ -1,3 +1,5 @@
+// Nouveau fichier car : TableFiche est un composant neuf (table des matières dépliable), éprouvé avec des groupes
+// factices.
 // L5F-263 — « Le reste de la fiche » : une table des matières qui déplie sous la ligne.
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'

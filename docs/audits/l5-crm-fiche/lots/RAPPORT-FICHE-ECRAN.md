@@ -19,6 +19,39 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
     `chatter_views.py::LeadChatterMixin`. J'ai déplacé la ligne dans `scripts/palier_seul_dette.txt` (58d62851c8, nombre de
     dettes inchangé) : à reprendre à ton compte si tu préfères un vrai code de la grille.
   - `check_raisons_froid` (test `test_libelle_modifie_cote_serveur`) : en cours d'analyse par la lane CI.
+- **Essai 2, N1 (fenêtre « Signé » : même puissance sur les deux options) — HORS de mes fichiers, demande à la
+  session de la liste ou du moteur** : cause prouvée dans `frontend/src/pages/crm/leads/signeOptions.js`
+  (`optionsDetail`) : les panneaux de toutes les lignes sont additionnés sans filtrer `variante` (8 + 15 = 23 × 0,71 =
+  16,33 kWc affiché sur les deux options, alors que la fiche dit 5,68 et 10,65). Correction proposée : filtrer par
+  `variante` (ou lire la puissance par option servie par `get_comparaison_options`), même format dans `SigneDialog.jsx`
+  (~l. 375) et `ui/DealSignedCelebration.jsx:157` ; attentes de `SigneDialogEntreprise.test.jsx:193-194` à revoir.
+- **Essai 2, corrigés et fusionnés (lane « chiffres », fcb39ccc34)** : N2 (après signature, l'option acceptée commande
+  la puissance et l'étiquette « retenue »), n° 10 (compte Énergie plus jamais plein quand « Il manque » nomme un champ),
+  n° 13 (sans souhait de batterie, la puissance ne désigne plus une option) ; n° 3 déjà tenu (mention en moins de 1 s).
+- **Refusions faites** : moteur e0b78ed555, serveur e814b21b6e, main (jusqu'à 41 commits de plus, conflit sur
+  `tests_cad54_reattribution.py` : test de la route gardé, la CI le juge).
+- **Gardes de `stage-names` — état après la lane « gardes » (fusionnée)** : vertes en local : déterminisme des tests,
+  choix déclarés, formes d'API (`docs/api-contracts.md` régénéré), listes lues en entier, placement des tests (38 fichiers
+  neufs déclarés dans `FILE-ECRAN-FAIT.md`, lignes `FICHE-ECRAN-01` à `38`), empreinte CODEMAP. **Restent rouges, hors de
+  mes fichiers** :
+  - `check_routes_appelees` : `/api/django/crm/leads/<>/devis-auto` sans appelant. Son seul appelant, `checkDevisAuto` de
+    `frontend/src/api/crmApi.js` (interdit), a été retiré par le commit 10f5e3c8ec de la liste/moteur ; `main` l'a encore
+    (`crmApi.js:45`). À décider par le moteur : remettre la fonction, ou retirer la route (`crm/devis_views.py:236`).
+  - `check_forme_code` : `backend/django_core/apps/crm/cadence_reponses.py` (2003 lignes) a +4 lignes nettes, budget 0
+    (commit serveur 41a729a774 croisé avec `main`) : au serveur de retirer 4 lignes ou de citer le chemin sur une tâche
+    cochée.
+  - `check_duplicats_litteraux` : 3 blocs dans mes tests, lane « gestes » en cours.
+- **Essai 2, lanes « téléphone » (143d5d7bc7) et « gestes » (3e1a484ae4) fusionnées** : N4, n° 20, 19, 12, N12 ;
+  N5 (confirmation, « Annuler », « Appeler » sans or), N10, N11, n° 18 (test seulement, pas vu à l'écran), n° 5, n° 16 ;
+  n° 14 : rien à corriger. Lignes recopiées des tests : garde verte.
+- **Demandes au SERVEUR nées de l'essai 2** (`backend/django_core/apps/crm`) : `fiche_ecritures.py` ~417-440 : appeler
+  `rouvrir_touches_arretees` (`cadence_plan.py:980`) à la levée de « ne plus contacter » (N5 : la relance effacée par
+  l'opposition n'est pas rendue à l'annulation ; l'écran le dit en attendant) ; `leads_views.py:440` : lecture du
+  questionnaire journalisée en note système ; `chatter_views.py` ~269 : accepter et journaliser « WhatsApp sans modèle ».
+- **Demandes à la LISTE** : `pages/crm/leads/views/LigneLead.jsx:458` et `LeadCardSouris.jsx:24` : passer le 2e argument
+  de `raisonCatalogueCi`.
+- **Vu, pas encore corrigé (à moi)** : à 1366, « Facture mensuelle » chevauche sa valeur dans le bloc Énergie ;
+  `sections/SectionPipeline.jsx:440` : la case « Ne plus contacter » s'applique sans confirmation.
 - **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
   `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
   téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.

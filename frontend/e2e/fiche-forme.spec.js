@@ -1,3 +1,5 @@
+// Nouveau fichier car : la forme de la fiche (géométrie, zones qui défilent) ne se mesure que dans un vrai navigateur
+// ; ces mesures sont tenues à part des parcours métier.
 // L5 CRM fiche — la FORME de la fiche d'un lead, mesurée dans le navigateur : le fil (date,
 // ronds, ligne de temps, puces, note gardée en haut, sens du texte), le haut en une seule
 // pièce et les zones qui défilent. La vraie pile (`seed_demo`), aucun réseau simulé.
@@ -42,6 +44,8 @@ const CORPS = '.lw-body--edit:not([aria-hidden])'
 
 async function ouvrirFiche(page) {
   await page.goto(`/crm/leads/${leadId}`)
+  // Au téléphone le fil est replié derrière sa ligne de la carte « La fiche ».
+  if (page.viewportSize().width < 768) await page.locator(`${CORPS} .lw-fiche-ligne--fil`).click()
   await expect(page.locator('.lw-fil__suite .lw-fil__ev').first()).toBeVisible()
   await expect(page.locator('.lw-fil__epingle')).toBeVisible()
   // Les mesures se lisent au repos.
@@ -420,6 +424,96 @@ test.describe('la fiche en sombre, groupes ouverts', () => {
   })
 })
 
+test.describe('la fiche en clair, groupes ouverts', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('aucun texte sous 4,5:1, la forme d’un numéro seulement à la saisie', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+    await expect(page.locator(`${CORPS} .act-head`)).toBeVisible()
+    const telephone = page.locator(`${CORPS} #lf-telephone`)
+    const forme = page.locator(`${CORPS} [data-testid="lf-tel-hint"]`)
+    await expect(forme).toBeHidden()
+    await expect(page.getByText('cliquez pour choisir').first()).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.fill('0612345678')
+    await expect(forme).toBeVisible()
+    expect((await releverSombre(page)).faibles).toEqual([])
+    await telephone.press('Escape')
+  })
+})
+
+// Maquette : le menu des étapes a un titre et l'étape courante s'y lit en gras, jamais grisée.
+test.describe('le menu des étapes', () => {
+  test.use({ viewport: BUREAUX[1] })
+
+  test('titre, petites barres, courante en gras et pleine', async ({ page }) => {
+    await ouvrirFiche(page)
+    await page.locator(`${CORPS} .lw-etapes__changer`).click()
+    const menu = page.getByRole('menu')
+    await expect(menu).toContainText('Changer l\'étape')
+    const courante = menu.getByRole('menuitem', { name: /, en cours$/ })
+    const autre = menu.getByRole('menuitem').last()
+    expect(await styles(courante, ['opacity', 'font-weight'])).toEqual({ opacity: '1', 'font-weight': '600' })
+    expect((await styles(autre, ['font-weight']))['font-weight']).toBe('400')
+    const barre = await boite(courante.locator('.lw-barres u').first())
+    expect([barre.w, barre.h]).toEqual([4, 12])
+  })
+})
+
+// Le bas de la fiche à l'ordinateur : la carte « Énergie » et « Le reste de la fiche ».
+for (const taille of BUREAUX) {
+  test.describe(`le bas à droite à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('chaque libellé d’énergie et sa valeur sur une ligne, sans chevauchement', async ({ page }) => {
+      const lead = await lireJson(await page.request.post(`${API_DJANGO}/crm/leads/`, {
+        data: { nom: uniq('Énergie E2E'), telephone: telephoneMobileUnique(), facture_hiver: '1975' },
+      }), 'création du lead')
+      await page.goto(`/crm/leads/${lead.id}`)
+      await expect(page.locator(`${CORPS} .lw-energie__valeur`).first()).toBeVisible()
+      const serres = await page.locator(`${CORPS} .lw-energie__ch`).evaluateAll((lignes) => lignes.flatMap((ligne) => {
+        const nom = ligne.querySelector('label')
+        const valeur = ligne.querySelector('.lw-energie__valeur, .lw-energie__vide')
+        if (!nom || !valeur) return []
+        const n = nom.getBoundingClientRect()
+        const v = valeur.getBoundingClientRect()
+        const memeLigne = v.top < n.bottom && n.top < v.bottom
+        if (!memeLigne) return [`${nom.textContent} à la ligne`]
+        return v.left - n.right < 6 ? [`${nom.textContent} ${Math.round(v.left - n.right)}`] : []
+      }))
+      expect(serres).toEqual([])
+    })
+
+    test('« Énergie » ne passe jamais sous « Le reste de la fiche »', async ({ page }) => {
+      await ouvrirFiche(page)
+      const ecart = () => page.locator(`${CORPS} .lw-bas-droite`).evaluate((colonne) => {
+        const carte = colonne.querySelector('.lw-energie').getBoundingClientRect()
+        const table = colonne.querySelector('.lw-table').getBoundingClientRect()
+        return Math.round(table.top - carte.bottom - parseFloat(getComputedStyle(colonne).rowGap))
+      })
+      expect(await ecart()).toBe(0)
+      // La saisie agrandit la ligne : la table descend avec elle.
+      await page.locator(`${CORPS} .lw-energie__ch`).nth(1).locator('input, select').first().focus()
+      expect(await ecart()).toBe(0)
+    })
+
+    test('« Tout ouvrir » : chaque titre de groupe reste au-dessus de SES champs', async ({ page }) => {
+      await ouvrirFiche(page)
+      await page.getByRole('button', { name: 'Tout ouvrir' }).click()
+      const ecarts = await page.locator(`${CORPS} .lw-table-ligne[aria-expanded="true"]`).evaluateAll(
+        (titres) => titres.map((titre) => {
+          const t = titre.getBoundingClientRect()
+          const c = titre.nextElementSibling.getBoundingClientRect()
+          return [Math.round(c.top - t.bottom), Math.round(c.width - t.width)]
+        }),
+      )
+      expect(ecarts.length).toBeGreaterThan(2)
+      expect(ecarts).toEqual(ecarts.map(() => [0, 0]))
+    })
+  })
+}
+
 // Un doublon se lit après la fiche : le bandeau qu'il pose ne doit déplacer ni la note ni le fil.
 for (const taille of BUREAUX) {
   test.describe(`bandeau tardif à ${taille.width}×${taille.height}`, () => {
@@ -432,27 +526,39 @@ for (const taille of BUREAUX) {
       }), nomLead)
       await creer('Jumeau E2E')
       const lead = await creer('Doublé E2E')
-      // La réponse est la vraie, seulement retardée : la fiche est déjà là quand elle arrive.
+      // La réponse est la vraie, seulement retenue : elle part quand la fiche est là et que la mesure a commencé.
+      let liberer
+      const fichePrete = new Promise((fin) => { liberer = fin })
       await page.route(/\/crm\/leads\/\d+\/duplicates\//, async (route) => {
-        await new Promise((fin) => setTimeout(fin, 2000))
+        await fichePrete
         await route.continue()
       })
       await page.goto(`/crm/leads/${lead.id}`)
       await expect(page.locator(`${CORPS} .lw-fil__suite`)).toBeVisible()
       await expect(page.locator(`${CORPS} .lw-bas-gauche textarea`)).toBeVisible()
-      const releves = new Set()
-      for (let i = 0; i < 50; i += 1) {
-        releves.add(await page.evaluate((corps) => {
+      // Un relevé à chaque image affichée, avant, pendant et après l'arrivée du bandeau.
+      await page.evaluate((corps) => {
+        const mesure = { vues: new Set(), images: 0 }
+        window.__mesureFiche = mesure
+        const relever = () => {
           const c = document.querySelector(corps)
           const haut = (s) => Math.round(c.querySelector(s).getBoundingClientRect().top)
           const zone = document.querySelector('.layout-content')
-          return `note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`
-        }, CORPS))
-        await page.waitForTimeout(100)
-      }
+          mesure.vues.add(`note ${haut('.lw-bas-gauche textarea')} fil ${haut('.lw-fil__suite')} page ${zone.scrollHeight - zone.clientHeight}`)
+          mesure.images += 1
+          requestAnimationFrame(relever)
+        }
+        relever()
+      }, CORPS)
+      const images = () => page.evaluate(() => window.__mesureFiche.images)
+      await expect(page.getByText(/doublon probable/)).toHaveCount(0)
+      liberer()
       await expect(page.getByText(/doublon probable/).first()).toBeVisible()
-      expect([...releves]).toHaveLength(1)
-      expect([...releves][0]).toMatch(/page 0$/)
+      const aLArrivee = await images()
+      await expect.poll(images).toBeGreaterThan(aLArrivee + 60)
+      const releves = await page.evaluate(() => [...window.__mesureFiche.vues])
+      expect(releves).toHaveLength(1)
+      expect(releves[0]).toMatch(/page 0$/)
       // Le bandeau posé ne laisse pas de trou : le bloc suivant le suit de près.
       const trou = await page.evaluate((corps) => {
         const pose = document.querySelector(`${corps} .lw-bandeaux-tardifs`)
@@ -474,7 +580,8 @@ for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
     test('aucune cible visible de la fiche ne fait moins de 44 px de haut', async ({ page }) => {
       await ouvrirFiche(page)
       const petites = await page.locator('.lw-root').first().evaluate((racine) => {
-        const cibles = racine.querySelectorAll('button, a[href], input:not([type="hidden"]), select, textarea, summary, [role="checkbox"]')
+        // Le champ de fichier est caché (1 px) : la cible touchée est le trombone qui l'ouvre.
+        const cibles = racine.querySelectorAll('button, a[href], input:not([type="hidden"], [type="file"]), select, textarea, summary, [role="checkbox"]')
         return [...cibles]
           .filter((el) => el.checkVisibility?.() !== false)
           .map((el) => ({ el, r: el.getBoundingClientRect() }))
@@ -482,6 +589,85 @@ for (const taille of [TELEPHONE, { width: 1024, height: 768 }]) {
           .map(({ el, r }) => `${el.tagName.toLowerCase()}.${String(el.className).split(' ')[0]} ${Math.round(r.height)} px`)
       })
       expect(petites).toEqual([])
+    })
+  })
+}
+
+// Essai 2 — au téléphone : l'étape tient à l'en-tête, une seule barre en bas, rien d'orphelin.
+test.describe('la fiche par son adresse au téléphone', () => {
+  test.use({ viewport: TELEPHONE, hasTouch: true, isMobile: true })
+
+  test('l’étape prolonge l’en-tête et la prochaine action la suit sans vide', async ({ page }) => {
+    await ouvrirFiche(page)
+    const gauche = await boite(page.locator(`${CORPS} .lw-haut-gauche`))
+    const etapes = await boite(page.locator(`${CORPS} .lw-etapes`))
+    const action = await boite(page.locator(`${CORPS} .lw-action`))
+    expect(action.y - etapes.bas).toBeLessThanOrEqual(32)
+    expect(gauche.x).toBeCloseTo(0, 0)
+    expect(gauche.w).toBeCloseTo(TELEPHONE.width, 0)
+  })
+
+  test('aucune ligne du bandeau ne finit par un point ; l’étoile fait 44 px', async ({ page }) => {
+    await ouvrirFiche(page)
+    const fins = await page.locator('.lw-bandeau-ligne2').evaluate((p) => {
+      const lignes = new Map()
+      for (const e of p.children) {
+        const r = e.getBoundingClientRect()
+        lignes.set(Math.round((r.top + r.height / 2) / 12), e.textContent.trim())
+      }
+      return [...lignes.values()]
+    })
+    expect(fins).not.toContain('·')
+    // Ni ne commence par un : le point d'un début de ligne tombe dans la bande rognée à gauche.
+    await expect(page.locator('.lw-bandeau-ligne2')).toHaveCSS('clip-path', 'inset(-20px -20px -20px 14px)')
+    const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
+    expect(etoile.w).toBeGreaterThanOrEqual(43.5)
+    expect(etoile.h).toBeGreaterThanOrEqual(43.5)
+  })
+
+  test('une seule barre en bas : celle du pouce', async ({ page }) => {
+    await ouvrirFiche(page)
+    await expect(page.locator('.bottom-tabbar')).toBeHidden()
+    expect((await boite(page.locator('.lw-thumbbar'))).bas).toBeCloseTo(TELEPHONE.height, 0)
+  })
+
+  test('les quatre filtres du fil et les trois chiffres tiennent chacun sur une ligne', async ({ page }) => {
+    await ouvrirFiche(page)
+    const hauts = (l) => l.evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))])
+    expect(await hauts(page.locator(`${CORPS} .lw-fil__puce`))).toHaveLength(1)
+    await page.locator(`${CORPS} .lw-fiche-ligne, ${CORPS} .lw-table-ligne`).filter({ hasText: 'Devis et conception' }).first().click()
+    const chiffres = page.locator(`${CORPS} .lw-chiffre`)
+    await expect(chiffres).toHaveCount(3)
+    // Un devis et une puissance longs : le pire des libellés courants.
+    await chiffres.nth(1).locator('.lw-chiffre-n, .lw-chiffre-vide').evaluate((el) => { el.innerHTML = '12,78 <small>kWc, 18 panneaux</small>' })
+    expect(await hauts(chiffres)).toHaveLength(1)
+  })
+})
+
+for (const taille of BUREAUX) {
+  test.describe(`la fiche par son adresse à ${taille.width}×${taille.height}`, () => {
+    test.use({ viewport: taille })
+
+    test('la fiche remplit l’écran, l’étoile dans son bandeau, l’invite de la note entière', async ({ page }) => {
+      await ouvrirFiche(page)
+      const zone = await boite(page.locator('.layout-content'))
+      const fiche = await boite(page.locator('.lw-page'))
+      expect(fiche.y).toBeCloseTo(zone.y, 0)
+      expect(fiche.bas).toBeCloseTo(zone.bas, 0)
+      const bandeau = await boite(page.locator('.lw-bandeau'))
+      const etoile = await boite(page.locator('.route-fade > div:not(.lw-page) button'))
+      expect(etoile.y).toBeGreaterThanOrEqual(bandeau.y)
+      expect(etoile.bas).toBeLessThanOrEqual(bandeau.bas)
+      // Elle ne recouvre ni le retour ni le rond.
+      expect(etoile.x).toBeGreaterThanOrEqual((await boite(page.locator('.lw-retour-liste'))).droite)
+      expect(etoile.droite).toBeLessThanOrEqual((await boite(page.locator('.lw-bandeau > .sg-rond'))).x)
+      const champ = page.locator(`${CORPS} textarea.chatter-note-input`)
+      await expect.poll(() => champ.evaluate((el) => {
+        const s = getComputedStyle(el)
+        const cx = document.createElement('canvas').getContext('2d')
+        cx.font = `${s.fontWeight} ${s.fontSize} ${s.fontFamily}`
+        return cx.measureText(el.placeholder).width - (el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight))
+      })).toBeLessThanOrEqual(0)
     })
   })
 }

@@ -573,15 +573,40 @@ class ReportEtJoursDuProtocoleTests(TestCase):
 
         self.assertEqual(suite, [_casa(12, 10)])
 
-    def test_constat_le_recalage_peut_empiler_deux_appels_le_meme_jour(self):
-        """Effet de ce lot, accepté par décision : deux appels que le recalage
-        sort du week-end tombent le même jour (CAD20 n'est pas rejoué ici)."""
+    def test_le_recalage_n_empile_pas_deux_appels_le_meme_jour(self):
+        """L5S-221 — deux appels que le recalage sort du week-end tombaient
+        tous deux le lundi 14 : le second passe au jour ouvré suivant."""
         suite = self._reporter(
             ('appel', _casa(9, 9)), ('appel', _casa(10, 10)),
             ('appel', _casa(11, 10)), jours=2)
 
         self.assertEqual(
+            [quand.date() for quand in suite],
+            [datetime.date(2026, 9, 14), datetime.date(2026, 9, 15)])
+
+    def test_un_appel_et_un_message_recales_partagent_leur_jour(self):
+        suite = self._reporter(
+            ('appel', _casa(9, 9)), ('appel', _casa(10, 10)),
+            ('whatsapp', _casa(11, 10)), jours=2)
+
+        self.assertEqual(
             [quand.date() for quand in suite], [datetime.date(2026, 9, 14)] * 2)
+
+    def test_deux_appels_voulus_le_meme_jour_y_restent(self):
+        suite = self._reporter(
+            ('appel', _casa(9, 9)), ('appel', _casa(10, 10)),
+            ('appel', _casa(10, 17)), jours=1)
+
+        self.assertEqual(suite, [_casa(11, 10), _casa(11, 17)])
+
+    def test_l_appel_rattrape_ne_tombe_pas_sur_la_touche_reportee(self):
+        """L'appel qui précédait la touche reportée est poussé derrière elle :
+        jamais le même jour qu'elle."""
+        suite = self._reporter(
+            ('appel', _casa(10, 9)), ('appel', _casa(9, 10)), jours=4)
+
+        self.assertEqual(
+            [quand.date() for quand in suite], [datetime.date(2026, 9, 15)])
 
 
 def _le(annee, mois, jour, heure, minute=0):

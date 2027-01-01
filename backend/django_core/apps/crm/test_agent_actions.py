@@ -1173,12 +1173,14 @@ class CrmAssistantPropositionTest(_CopiloteBase):
                 self.assertTrue(resp.data['proposition_refus'])
 
     def test_reponse_non_permise_pour_ce_type_de_touche(self):
-        # « Question de prix » ne vaut que sur un suivi de proposition.
-        resp = self._proposer(geste='fait', reponse='question_prix')
-        self.assertIsNone(resp.data['proposition'])
-        self.assertIn('Question de prix', resp.data['proposition_refus'])
+        # « Question de prix » se note aussi sur un premier contact (L5S-077) ;
+        # son refus sur une tâche est gardé par ``tests_suivi_e14``.
+        permise = self._proposer(geste='fait', reponse='question_prix')
+        self.assertEqual(permise.data['proposition']['corps'],
+                         {'reponse': 'question_prix'})
         inconnue = self._proposer(geste='fait', reponse='peut_etre')
         self.assertIsNone(inconnue.data['proposition'])
+        self.assertTrue(inconnue.data['proposition_refus'])
 
     def test_reponse_ne_plus_contacter_et_effet_clair(self):
         resp = self._proposer(geste='fait', reponse='ne_plus_contacter')

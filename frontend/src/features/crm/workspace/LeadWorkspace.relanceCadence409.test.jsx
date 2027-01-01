@@ -1,3 +1,5 @@
+// Nouveau fichier car : les deux entrées de « Relancer la cadence » face au 409 : la confirmation et la colonne
+// d'identité y sont simulées.
 // L5F-213 — « Relancer la cadence » a deux entrées (menu « ⋯ » de la fiche et
 // section Suivi commercial) : un 409 du serveur pose la MÊME question des deux
 // côtés (même texte, mêmes boutons, même suite). Réponses et corps = contrat

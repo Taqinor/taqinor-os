@@ -82,8 +82,6 @@
     id:inconnu, owner:inconnu, owner_nom:inconnu
 - frontend/src/api/crmApi.js :: bulkLeads -> /api/django/crm/leads/bulk
     count:nombre, detail:texte, erreurs:inconnu, ok:booleen, op:texte, queue:inconnu, skipped:inconnu, total:nombre, unchanged:inconnu, updated:inconnu
-- frontend/src/api/crmApi.js :: checkDevisAuto -> /api/django/crm/leads/<>/devis-auto
-    detail:inconnu, ok:booleen
 - frontend/src/api/crmApi.js :: clientDataExport -> /api/django/crm/clients/<>/data-export
     documents:inconnu, identite:inconnu
 - frontend/src/api/crmApi.js :: confirmerAppointmentWhatsapp -> /api/django/crm/appointments/<>/confirmer-whatsapp

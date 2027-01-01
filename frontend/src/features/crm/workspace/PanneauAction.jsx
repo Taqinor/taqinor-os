@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { MessageCircle, Phone } from 'lucide-react'
 import crmApi from '../../../api/crmApi'
 import { normalizePhoneE164 } from '../../../lib/format'
+import { lireToutesLesPages } from '../../../utils/fetchAllPages'
 import { Dialog, DialogContent, DialogTitle } from '../../../ui'
 import ProchaineAction from '../relances/ProchaineAction'
 import RelanceEtapeRow from '../relances/RelanceEtapeRow'
@@ -9,7 +10,7 @@ import ToucheMessageDialog from '../relances/ToucheMessageDialog'
 import { effacerBrouillon, ecrireBrouillon, lireBrouillon } from '../relances/brouillonTouche'
 import { traiterGesteTouche } from '../relances/refusGeste'
 import MessagePrepare from './MessagePrepare'
-import { etapePrincipale, retardAction, verrousEtape } from './prochaineActionFiche'
+import { etapePrincipale, raisonVerrous, retardAction, verrousEtape } from './prochaineActionFiche'
 
 // L5F-258 — le panneau « Prochaine action » de la fiche. Il pose le composant du
 // suivi (`relances/ProchaineAction`) et lui passe les gestes de la fiche. La mise
@@ -24,8 +25,8 @@ function useEtapes(leadId, jeton) {
     if (!leadId) return undefined
     let actif = true
     Promise.resolve()
-      .then(() => crmApi.getRelanceEtapesLead(leadId))
-      .then((r) => { if (actif) setLu({ leadId, etapes: r.data?.results ?? [], erreur: false }) })
+      .then(() => lireToutesLesPages(() => crmApi.getRelanceEtapesLead(leadId)))
+      .then((etapes) => { if (actif) setLu({ leadId, etapes, erreur: false }) })
       .catch(() => {
         if (actif) setLu((p) => ({ leadId, etapes: p.leadId === leadId ? p.etapes : [], erreur: true }))
       })
@@ -129,6 +130,17 @@ export default function PanneauAction({
   const [prepare, setPrepare] = useState(false)
   const { chargement, etapes, erreur, reessayer } = useEtapes(leadId, `${reloadToken}/${relecture}`)
   const etape = etapePrincipale(etapes)
+  const pourquoi = raisonVerrous(etape)
+  const idPourquoi = useId()
+  const cadre = useRef(null)
+  // `ProchaineAction` (partagé avec le suivi) ne prend pas de description par geste : on la lie au bouton grisé.
+  useEffect(() => {
+    cadre.current?.querySelectorAll('button > [data-geste]').forEach((marque) => {
+      const bouton = marque.parentElement
+      if (bouton.disabled && ['fait', 'sauter'].includes(marque.dataset.geste)) bouton.setAttribute('aria-describedby', idPourquoi)
+      else bouton.removeAttribute('aria-describedby')
+    })
+  })
   const aUneEtape = Boolean(etape)
   const interdit = nePlusContacter || Boolean(etape?.lead_ne_plus_contacter)
   const appelable = Boolean(telephone || whatsapp)
@@ -170,6 +182,7 @@ export default function PanneauAction({
   let raison = null
   if (etape?.rappel_convenu_le) raison = 'Promis au client'
   if (!appelable && !interdit) raison = 'Aucun numéro sur cette fiche'
+  if (pourquoi) raison = <>{raison}{raison && <br />}<span id={idPourquoi}>{pourquoi}</span></>
 
   const relire = (action) => {
     setRelecture((n) => n + 1)
@@ -182,6 +195,7 @@ export default function PanneauAction({
   // retire tout geste codé « appeler » : ici l'appel prend alors son propre code, pour rester.
   const appeler = !compact && appelable && {
     code: interdit ? 'appel-de-voix' : 'appeler',
+    dore: !interdit,
     libelle: aides?.appeler ? <span data-aide={aides.appeler}>Appeler</span> : 'Appeler',
     icone: <Phone size={18} strokeWidth={1.8} aria-hidden="true" focusable="false" />,
     onClick: ouvrirAppel,
@@ -224,6 +238,7 @@ export default function PanneauAction({
   return (
     // L5F-216 — étape ouverte (ou fiche d'exemple) : « Relance le » n'est pas rendu, le panneau en tient lieu de cible.
     <div
+      ref={cadre}
       className={`lw-action${compact ? ' lw-action--compact' : ''}`}
       {...((aUneEtape || exemple) && { 'data-field-anchor': 'lf-relance-date', tabIndex: -1 })}
     >

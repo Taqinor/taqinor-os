@@ -1,3 +1,5 @@
+// Nouveau fichier car : ChiffresDossier est un composant neuf ; la conception du lead y est simulée pour tout le
+// fichier.
 // L5F-260 — les trois chiffres du dossier : même source que leur bloc, aucun calcul à l'écran, jamais 0.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
@@ -32,19 +34,35 @@ describe('ChiffresDossier — sources', () => {
   })
 
   it('puissance et panneaux : la conception du lead (magasin partagé), option retenue', () => {
-    render(<ChiffresDossier state={etat()} />)
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'avec' })} />)
     expect(useConceptionLead).toHaveBeenCalledWith(7, { creeLe: '2026-11-02T10:00:00+01:00' })
     expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, avec batterie${formatKwc(5.7)}, 10 panneaux`))
   })
 
   it('L5F-229 : le chiffre dit de quelle option il s’agit seulement quand il y en a deux', () => {
     lire({ ...conception, livrabilite: { option: 'sans' } })
-    render(<ChiffresDossier state={etat()} />)
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'sans' })} />)
     expect(norm(chiffre('puissance').textContent)).toContain('Puissance, sans batterie')
     cleanup()
     lire({ etat: 'complet', valeurs: { sans: conception.valeurs.sans } })
     render(<ChiffresDossier state={etat()} />)
     expect(norm(chiffre('puissance').textContent)).not.toContain('batterie')
+  })
+
+  it('N2 : l’option ACCEPTÉE du devis retenu commande le chiffre, quoi que dise la conception', () => {
+    const devis = [{ id: 1, statut: 'accepte', retenu: true, option_acceptee: 'sans_batterie' }]
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: 'avec', devis })} />)
+    expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, sans batterie${formatKwc(4.56)}, 8 panneaux`))
+  })
+
+  it.each(['', 'les_deux'])('n° 13 : souhait de batterie « %s », rien d’accepté — les deux puissances, aucune choisie', (souhait) => {
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: souhait })} />)
+    expect(norm(chiffre('puissance').textContent))
+      .toBe(norm(`Puissance, sans ou avec batterie${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
+    cleanup()
+    render(<ResumeDevis server={{ id: 7, batterie_souhaitee: souhait }} />)
+    expect(norm(document.body.textContent))
+      .toBe(norm(`${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
   })
 
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
@@ -104,7 +122,7 @@ describe('ChiffresDossier — valeurs absentes', () => {
 
   it('la ligne « Devis et conception » du téléphone le dit aussi', () => {
     lire({ ...conception, perimee: true })
-    const { container } = render(<ResumeDevis server={etat().server} />)
+    const { container } = render(<ResumeDevis server={etat({ batterie_souhaitee: 'avec' }).server} />)
     expect(norm(container.textContent)).toBe(norm(`${formatKwc(5.7)} (recalcul en cours)`))
   })
 
@@ -140,5 +158,22 @@ describe('ChiffresDossier — gestes', () => {
   it('un lead d’exemple n’a pas de bouton Calepinage (comme le rail)', () => {
     render(<ChiffresDossier state={etat({ exemple: true })} />)
     expect(screen.queryByRole('button', { name: 'Calepinage' })).toBeNull()
+  })
+})
+
+// L5F-240 — au téléphone, la ligne « Devis et conception » se résume comme la maquette : « 5,7 kWc · 1 brouillon ».
+const texte = (server) => render(<ResumeDevis server={{ id: 7, ...server }} />).container.textContent.replace(/\s+/g, ' ')
+const attendu = (s) => s.replace(/\s+/g, ' ')
+
+describe('ResumeDevis — la ligne « Devis et conception » du téléphone', () => {
+  it('puissance de la conception, puis les devis du statut retenu', () => {
+    expect(texte({ devis: [{ id: 1, statut: 'brouillon' }] })).toBe(attendu(`${formatKwc(5.7)} · 1 brouillon`))
+    cleanup()
+    expect(texte({ devis: [{ id: 1, statut: 'envoye' }, { id: 2, statut: 'envoye' }] })).toBe(attendu(`${formatKwc(5.7)} · 2 envoyés`))
+  })
+
+  it('sans conception ni devis : « Aucun », jamais un chiffre inventé', () => {
+    lire(null, 'vide')
+    expect(texte({ devis: [] })).toBe('Aucun')
   })
 })

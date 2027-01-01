@@ -1,3 +1,5 @@
+// Nouveau fichier car : BlocEnergie est un composant neuf ; ses cas comparent ses champs à ceux des sections Énergie,
+// sans monter la fiche.
 // L5F-225 — la carte « Énergie » : les dix champs, toujours ouverts, avec « N sur 10 ».
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
@@ -127,5 +129,25 @@ describe('L5F-225 — les sections sans le bloc : aucun champ perdu, aucun id en
     const manquants = avant.filter((i) => !apres.includes(i))
     expect(manquants).toEqual(['lf-facture-periode'])
     expect(apres).toEqual(expect.arrayContaining(['lf-batterie', 'lf-surface-toiture']))
+  })
+})
+
+describe('Essai 2, n° 10 — le compte et « Il manque » disent la même chose', () => {
+  const pro = (champ) => ({
+    server: {
+      type_installation: 'industriel', facture_hiver: '900.00', facture_ete: '900.00', raccordement: 'inconnu',
+      batterie_souhaitee: 'sans', surface_toiture_m2: '90',
+      devis_auto: { pret: false, manquants: [champ.label], manquants_detail: [champ] },
+    },
+    draft: {},
+  })
+
+  it.each([
+    ['un champ hors de la carte', { champ: 'jours_ouverture', label: 'Jours d’ouverture' }, '5 sur 6'],
+    ['une case de la carte sans réponse utile', { champ: 'raccordement', label: 'Phase du site' }, '4 sur 5'],
+  ])('%s : le compte n’est pas plein', (_, manque, compte) => {
+    render(<BlocEnergie state={pro(manque)} setField={() => {}} />)
+    expect(screen.getByTestId('lw-manque-devis')).toHaveTextContent(manque.label)
+    expect(screen.getByTestId('energie-compte')).toHaveTextContent(compte)
   })
 })
