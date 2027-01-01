@@ -1,5 +1,50 @@
 # Rapport de la session écran — lot « finir la liste des leads »
 
+> **Tour 3 (01/01/2027, après la CI de `c2ce4eab0c`) — à lire en premier ; il corrige le tour 2 là où ils diffèrent**
+> (L5F-311 n'est plus « une lecture à part », la garde `check_forme_code` n'est plus rouge).
+
+## Tour 3 — les trois rouges de la CI et la dernière refusion serveur
+
+Tête avant ce fichier : `90d6dc983c`. Branche serveur refusionnée jusqu'à `fa1463e528`.
+
+| Rouge de la CI | Cause | Correction | Preuve |
+|---|---|---|---|
+| `check_liste_page1` : `avancerLesRetards` lit la page 1 | la lecture à part du tour 2 | `5a4dbcce66` : `avancerLesRetards` retiré ; sous « la plus urgente d'abord », c'est la lecture COMPLÈTE (`fetchAllPages`) qui envoie `ordering=urgence` ; rien de plus sous un autre tri. À la fin (et en cas d'échec ou d'annulation) le magasin est remis dans l'ordre par défaut du serveur (`apps/crm/views.py:217`, `['-date_creation', 'id']`) : l'ordre final affiché ne change pas. `liste_page1_allow.txt` non touché | `LeadsPage.parcours.test.jsx:1047` (paramètre envoyé), `:1065` (autre tri : rien) ; `crmSliceEditionPendantFetch.test.js:743` (même ordre final, même nombre d'appels), `:755`, `:762`. Rouge « 4 failed | 1 passed », vert « 5 passed ». Garde : « OK — 82 site(s) historique(s) gelé(s) » |
+| `check_test_determinism` : `waitForTimeout(3000)` dans `leads-density.spec.js` | attente minutée écrite au tour 2 | `expect.poll` : le nombre de cartes ne bouge plus entre deux relevés | garde : « no sleeps / unfrozen live-clock assertions found » ; spec 18 verts |
+| `mobile.spec.js:421` MB6 (mobile-safari) : un coin de la ligne tombe sur la case d'une autre | **La liste saute.** La mention « Lecture des leads en cours : la liste se complète… » était dans le flux (19,5 px + 8 de marge) : quand elle disparaît à la fin de la lecture, la liste remonte de 28 px, entre la mesure de la ligne et le contrôle de ses coins. Défaut du produit, déjà présent sur `main` (MB6 était rouge dans la passe nocturne) ; ni la zone de 44 px de la case ni les fiches masquées n'y sont pour rien | commit « MB6 — la mention … ne pousse plus la liste » : la mention est posée par-dessus le coin haut droit de la vue, hors du flux, sans prendre les frappes. La spec n'est pas touchée | mesure (Chromium en iPhone 13, pages 2 et suivantes ralenties de 4 s) : première ligne à 308 px pendant la lecture puis 280 AVANT ; 280 puis 280 APRÈS. Test de feuille `LeadsBoardFeuilleStyle.test.mjs` (dernier test) |
+
+Ce que ces corrections changent à l'écran, à connaître :
+- Pendant la lecture, la pastille « Lecture des leads en cours… » couvre le coin haut droit de la vue : au téléphone, le
+  titre du premier groupe et « Tout montrer » (les frappes passent au travers) ; au bureau, la fin de l'en-tête du tableau.
+- L5F-311 : ajout de la lane, à valider — sous ce tri, si une écriture pendant la lecture fait arriver deux fois le même
+  lead (une fiche a changé de page), la liste est relue une fois dans l'ordre par défaut (une lecture complète de plus,
+  dans ce seul cas). Pendant la lecture, un lead créé à cet instant peut s'afficher mal placé jusqu'à la fin. Une vue
+  enregistrée qui change le tri après le départ de la lecture garde l'ordre demandé au départ. Durée d'ouverture non
+  mesurée avant / après.
+- L5F-308 en masse (`90d6dc983c`) : l'écran affiche sous la raison la phrase par champ servie (`erreurs.parc_raison`),
+  sinon le motif de chaque fiche. Test `LeadsPage.gestes.test.jsx` « phrase par champ servie (200) », rouge
+  « 1 failed | 2 passed », vert « 3 passed ».
+
+Contrôles lus sur `90d6dc983c` :
+
+| Commande | Résultat |
+|---|---|
+| `npx vitest run src/pages/crm src/features/crm` | 178 fichiers, 3 355 verts sur 3 355 |
+| `node --test "src/**/*.test.mjs"` | 4 586 tests, 4 585 verts, 0 rouge |
+| `npx eslint` (fichiers touchés), `npm run build` | rien ; vert |
+| `check_liste_page1`, `check_test_determinism`, `check_forme_code`, `check_test_placement`, `check_frontend_query_params` (1 064), `check_routes_appelees` (199), `codemap_fingerprint --check` | tous OK |
+| `check_api_shapes --write` | aucun changement de plus |
+| Playwright chromium, pile locale remise à neuf sur le serveur fusionné : `leads-density` (18), `leads.spec`, `leads-board`, `ux-bulk-edit-undo`, `ux-saved-views` | « 28 passed (2.3m) » |
+| Playwright `mobile` (Chromium en iPhone) : `mobile.spec.js` | trois passages : « 1 failed, 13 passed », puis « 14 passed » deux fois. L'échec isolé : `mobile.spec.js:371` « MB6: key flows … », vert seul ensuite ; je n'ai pas gardé son message |
+
+**Projet `mobile-safari` : non joué** (WebKit n'est pas installé sur ce poste). La cause de MB6 est mesurée sur Chromium
+en iPhone 13, pas sur WebKit.
+
+Images de référence : la passe `53078513726` a tourné sur `c2ce4eab0c` ; l'écran a rechangé (pastille de lecture) :
+à relancer sur cette tête, ce que je fais après la poussée.
+
+---
+
 > **Mise à jour du 01/01/2027 (tour 2, après la revue et l'essai sur données réelles).** Cette section fait foi ; là
 > où le texte plus bas la contredit (L5F-311 « non câblé », tests de 2027 « à corriger ailleurs », repli « sans
 > nombre » quand perdus et opposés se recoupent), c'est elle qui est à jour.
