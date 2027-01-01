@@ -31,7 +31,7 @@ function useRepli() {
 }
 
 /** La phrase d'une annulation refusée : celle du serveur d'abord. */
-function phraseDuRefus(err) {
+export function phraseDuRefus(err) {
   const nomme = Object.values(erreursDuRefus(err) ?? {}).flat()[0]
   return typeof nomme === 'string' && nomme ? nomme : messageRefus(err)
 }

@@ -76,6 +76,24 @@ describe('RelancesSuiviPage — CAD50 (« Annuler »/« Arrêter » hors fiche)'
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(901))
   })
 
+  it('N8 : le serveur refuse l’annulation : aucun « Annuler », son motif à la place, comme dans le cockpit', async () => {
+    const ilYA2H = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+    const motif = 'Seule la personne qui a traité cette étape, ou son responsable, peut l’annuler.'
+    crmApi.getRelanceEtapesSuivi.mockResolvedValue({
+      data: {
+        results: [{
+          ...ETAPE_MODELE, id: 903, statut: 'fait', traite_le: ilYA2H, due_date: casaISO(new Date()),
+          annulation: { possible: false, motif, jusqu_a: null },
+        }],
+        resume: { a_faire: 0, en_retard: 0, fait: 1, sautee: 0, annulee: 0 },
+      },
+    })
+    mount()
+    await screen.findAllByTestId('relance-etape-row')
+    expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument()
+    expect(screen.getByText(motif)).toBeInTheDocument()
+  })
+
   it('une touche « fait » traitée il y a plus de 24h ne porte PAS « Annuler »', async () => {
     const ilYA48H = new Date(Date.now() - 48 * 3600 * 1000).toISOString()
     crmApi.getRelanceEtapesSuivi.mockResolvedValue({
