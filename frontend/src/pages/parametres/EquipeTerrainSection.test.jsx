@@ -1,6 +1,6 @@
 import { reponseContrat } from '../../test/fixtures/contractSamples'
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
-import { render, screen, cleanup, waitFor, within } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, within, fireEvent, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -70,6 +70,7 @@ vi.mock('../../api/installationsApi', () => ({
 
 import EquipeTerrainSection from './EquipeTerrainSection'
 import EquipeSection from './EquipeSection'
+import ReglesAttributionEditor from './ReglesAttributionEditor'
 import EquipesCommercialesSection from './EquipesCommercialesSection'
 import { renderAvecAuth } from '../../test/renderAvecAuth'
 import AttributionLeadsPage from '../crm/AttributionLeadsPage'
@@ -490,5 +491,53 @@ describe('TP-42 équipes commerciales et terrain en lecture seule', () => {
     expect(screen.queryByTestId('section-lecture-seule')).toBeNull()
     expect(screen.getByRole('button', { name: /Ajouter une règle/ })).toBeEnabled()
     expect(getDispatch).not.toHaveBeenCalled()
+  })
+})
+
+// TP-39 — « Enregistrer » d'une règle répond à côté du bouton.
+describe('TP-39 règle d’attribution : retour près du bouton', () => {
+  const REGLE = { id: 1, villes: 'Rabat', membre: 4, actif: true, ordre: 0 }
+
+  const monter = async () => {
+    getReglesAttribution.mockResolvedValue({ data: [REGLE] })
+    render(<ReglesAttributionEditor
+      equipe={{ id: 7, nom: 'Casa', confirmation_responsable: true, membres: [4, 5] }}
+      assignables={[{ id: 4, username: 'nadia' }]} onSaveReglages={vi.fn()} />)
+    return (await screen.findAllByTestId('regle-attribution'))[0]
+  }
+  const enregistrer = (ligne) => fireEvent.click(within(ligne).getByRole('button', { name: 'Enregistrer' }))
+
+  it('réussite : « Enregistré » dans la ligne, effacé à la modification suivante', async () => {
+    const ligne = await monter()
+    enregistrer(ligne)
+    expect(await within(ligne).findByRole('status')).toHaveTextContent('Enregistré')
+    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
+    expect(within(ligne).queryByRole('status')).toBeNull()
+  })
+
+  it('échec : la phrase est près du bouton et la saisie reste', async () => {
+    saveRegleAttribution.mockRejectedValueOnce({ response: { status: 500 } })
+    const ligne = await monter()
+    fireEvent.change(within(ligne).getByDisplayValue('Rabat'), { target: { value: 'Salé' } })
+    enregistrer(ligne)
+    expect(await within(ligne).findByRole('alert')).toHaveTextContent('Non enregistré, votre saisie est gardée.')
+    expect(within(ligne).getByDisplayValue('Salé')).toBeInTheDocument()
+  })
+
+  it('nouvelle règle : « Enregistré » reste après le rechargement', async () => {
+    saveRegleAttribution.mockResolvedValueOnce({ data: { id: 2 } })
+    getReglesAttribution.mockResolvedValueOnce({ data: [] })
+      .mockResolvedValue({ data: [{ ...REGLE, id: 2 }] })
+    render(<ReglesAttributionEditor
+      equipe={{ id: 7, nom: 'Casa', confirmation_responsable: true, membres: [4, 5] }}
+      assignables={[{ id: 4, username: 'nadia' }]} onSaveReglages={vi.fn()} />)
+    // La première lecture (liste vide) doit être rendue avant d'ajouter.
+    await act(async () => {})
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter une règle/ }))
+    const neuve = screen.getByTestId('regle-attribution')
+    fireEvent.change(within(neuve).getByRole('combobox'), { target: { value: '4' } })
+    enregistrer(neuve)
+    expect(await screen.findByRole('status')).toHaveTextContent('Enregistré')
+    expect(screen.getByDisplayValue('Rabat')).toBeInTheDocument()
   })
 })

@@ -10,6 +10,8 @@ import { TYPE_INSTALLATION_LABELS } from '../../features/crm/stages'
 import { Button, Checkbox, IconButton, Input, Label, Switch } from '../../ui'
 import { apiErrorMessage } from '../../lib/apiError'
 import fetchAllPages from '../../utils/fetchAllPages'
+import { phraseNonEnregistre } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 const VIDE = {
   villes: '', types_installation: [], sources: [], facture_min: '', facture_max: '',
@@ -42,9 +44,11 @@ function CasesMultiples({ titre, options, valeur, onChange }) {
 
 function LigneRegle({
   regle, membres, canaux, typesClient, onSave, onDelete, onMove, busy, lectureSeule,
+  resultat, onModif,
 }) {
   const [r, setR] = useState(regle)
-  const maj = (k, v) => setR((cur) => ({ ...cur, [k]: v }))
+  // « Enregistré » ne couvre jamais une modification faite après coup.
+  const maj = (k, v) => { onModif(); setR((cur) => ({ ...cur, [k]: v })) }
   const enregistrer = () => onSave({
     ...r, types_installation: r.types_installation ?? [], sources: r.sources ?? [],
     facture_min: num(r.facture_min), facture_max: num(r.facture_max),
@@ -86,7 +90,7 @@ function LigneRegle({
         Active
       </label>
       {!lectureSeule && (
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <IconButton size="md" variant="outline" label="Monter" disabled={busy || !onMove.haut}
                       onClick={() => onMove.haut()}>
             <ArrowUp className="size-4" aria-hidden="true" />
@@ -103,6 +107,7 @@ function LigneRegle({
                       disabled={busy} onClick={onDelete}>
             <Trash2 className="size-4" aria-hidden="true" />
           </IconButton>
+          <EtatEnregistrement resultat={resultat} />
         </div>
       )}
     </div>
@@ -116,6 +121,8 @@ export default function ReglesAttributionEditor({
   const { options: canaux } = useCanaux()
   const [regles, setRegles] = useState([])
   const [erreur, setErreur] = useState(null)
+  // TP-39 — résultat gardé ici : une règle neuve est remontée au rechargement.
+  const [retour, setRetour] = useState(null)
   const membres = membresProp
     ?? assignables.filter((u) => (equipe.membres ?? []).includes(u.id))
   const delai = equipe.delai_minutes ?? equipe.delai_attribution_minutes
@@ -136,9 +143,18 @@ export default function ReglesAttributionEditor({
   const agir = (promesse, repli) =>
     promesse.then(charger).catch((e) => setErreur(apiErrorMessage(e, repli)))
 
-  const enregistrer = (regle, ordre) => agir(
-    crmApi.saveRegleAttribution(regle.id ?? null, { ...regle, equipe: equipe.id, ordre }),
-    'L’enregistrement de la règle a échoué.')
+  const cleDe = (regle) => regle.id ?? regle._nouvelle
+
+  const enregistrer = (regle, ordre) => {
+    setRetour(null)
+    return crmApi.saveRegleAttribution(regle.id ?? null, { ...regle, equipe: equipe.id, ordre })
+      .then((res) => charger().then(() => setRetour({
+        cle: regle.id ?? res?.data?.id, resultat: { ok: true },
+      })))
+      .catch((e) => setRetour({
+        cle: cleDe(regle), resultat: { ok: false, phrase: phraseNonEnregistre(e) },
+      }))
+  }
 
   const deplacer = (i, delta) => {
     const j = i + delta
@@ -204,6 +220,8 @@ export default function ReglesAttributionEditor({
             <LigneRegle key={r.id ?? r._nouvelle} regle={r} membres={membres}
                         canaux={canaux} typesClient={typesClient} busy={busy}
                         lectureSeule={lectureSeule}
+                        resultat={retour?.cle === cleDe(r) ? retour.resultat : null}
+                        onModif={() => setRetour(null)}
                         onSave={(x) => enregistrer(x, i)}
                         onDelete={() => (r.id
                           ? agir(crmApi.deleteRegleAttribution(r.id), 'La suppression de la règle a échoué.')
