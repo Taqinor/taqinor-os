@@ -4,6 +4,7 @@ import crmApi from '../../../api/crmApi'
 import LeadWorkspace from '../../../features/crm/workspace/LeadWorkspace'
 import fieldLabels from '../../../features/crm/workspace/fieldLabels'
 import jumpToField from '../../../features/crm/workspace/jumpToField'
+import { clearPrefetched } from '../../../features/crm/workspace/leadPrefetch'
 import FavoriButton from '../../../features/uxviews/FavoriButton'
 import SigneDialog from './SigneDialog'
 import { Spinner, EmptyState, Button } from '../../../ui'
@@ -44,7 +45,12 @@ export default function LeadDetailPage() {
     setRefus(false)
     setLead(null)
     crmApi.getLead(id)
-      .then((r) => { if (!cancelled) setLead(r.data) })
+      .then((r) => {
+        if (cancelled) return
+        clearPrefetched(id)  // une copie préchargée depuis la liste est plus ancienne que cette lecture
+        clearPrefetched(r.data?.id)
+        setLead(r.data)
+      })
       .catch((err) => {
         if (cancelled) return
         if (err?.response?.status === 404) setNotFound(true)
@@ -136,6 +142,7 @@ export default function LeadDetailPage() {
       <LeadWorkspace
         variant="page"
         lead={lead}
+        ficheLue
         onClose={backToList}
         onSaved={recharger}
         onSigneRefuse={rouvrirSigne}

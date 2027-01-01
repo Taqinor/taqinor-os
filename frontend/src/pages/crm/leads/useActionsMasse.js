@@ -145,6 +145,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
       message: total > 1 ? `${total} fiches passées à ${STAGE_LABELS[vers] ?? vers}` : undefined,
       description: total < deplacees.length ? 'La sortie de « Signé » ne s\'annule pas.' : undefined,
       onUndo: async () => {
+        setBulkMsg(null)  // « N mis à jour » n'est plus vrai
         const refus = await remettreEtapes(dispatch, aRemettre)
         if (!refus) return
         toastError(total === 1
@@ -204,6 +205,7 @@ export default function useActionsMasse({ leads, filtered, annonces = filtered }
         toastWithUndo({
           message: action === 'archive' ? 'Leads archivés.' : 'Leads restaurés.',
           onUndo: async () => {
+            setBulkMsg(null)
             try {
               await ecrireEnMasse(ids, reverse, () => crmApi.bulkLeads({ ids, action: reverse }))
             } catch { toastError('Annulation impossible.') }

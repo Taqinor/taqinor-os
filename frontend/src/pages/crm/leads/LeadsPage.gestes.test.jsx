@@ -530,7 +530,9 @@ describe('LeadsPage — « Annuler » après un déplacement en masse', () => {
       const message = `2 fiches passées à ${STAGE_LABELS[vers]}`
       await screen.findByText(message)
       const avant = lectures()
+      expect(screen.getByText(/^2 mis à jour/)).toBeInTheDocument()
       await annulerDe(message)
+      expect(screen.queryByText(/mis à jour/)).toBeNull()  // le bilan part avec l'annulation
       await waitFor(() => expect(ecrits()).toEqual([
         [1, { stage: E1, undo: true }], [2, { stage: E2, undo: true }],
       ]))
