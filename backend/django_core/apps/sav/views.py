@@ -64,6 +64,8 @@ from .query_params import (
     actifs_en_liste, archives_incluses, choix_param, date_param, entier_param,
 )
 from .pdf import fiche_synthese_ticket_pdf, rapport_intervention_pdf
+from .pieces_ticket import lignes_devis_reparation, pieces_facturables
+from .selectors_historique import HistoriqueLigneSerializer, historique_equipement
 from .serializers import (
     DowntimeEntreeSerializer, EquipementSerializer, TicketSerializer, TicketActivitySerializer,
     PieceConsommeeSerializer, PieceRetireeSerializer, PretEquipementSerializer,
@@ -425,7 +427,7 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
                 # NTMOB23 — QR de partage : une LECTURE (le jeton public
                 # existait déjà pour les étiquettes imprimées).
                 'partage_qr',
-                'etiquettes', 'registre_garanties',
+                'etiquettes', 'registre_garanties', 'historique',
                 'estimations_maintenance', 'disponibilite']:
             return [HasPermissionOrLegacy('equipement_voir')()]
         elif self.action in WRITE_ACTIONS + [
@@ -439,6 +441,14 @@ class EquipementViewSet(EcritureSansMentionMixin, JsonSeulementMixin,
         elif self.action == 'destroy':
             return [IsAdminRole()]
         return [IsAdminRole()]
+
+    @extend_schema(responses=HistoriqueLigneSerializer(many=True))
+    @action(detail=True, methods=['get'], pagination_class=None)
+    def historique(self, request, pk=None):
+        """XS-F15 — ce qui a déjà été fait sur l'appareil."""
+        return Response(HistoriqueLigneSerializer(
+            historique_equipement(self.get_object(), request.user),
+            many=True).data)
 
     def _check_tenant(self, serializer):
         company = self.request.user.company
@@ -2357,12 +2367,9 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
                             status=decision['http'])
         couverture = decision['couverture']
         sous_garantie = decision['couvert']
-        from apps.installations.selectors import consommations_appliquees_du_ticket
-        pieces = list(ticket.pieces.select_related('produit')) + (  # ACSV53 — F11 appliquée
-            consommations_appliquees_du_ticket(ticket.company, ticket.id))
         facture = generer_facture_ticket_sav(
-            ticket=ticket, sous_garantie=sous_garantie, pieces=pieces,
-            user=request.user)
+            ticket=ticket, sous_garantie=sous_garantie,
+            pieces=pieces_facturables(ticket), user=request.user)
         activity.log_note(
             ticket, request.user,
             f'Facture {facture.reference} générée depuis le ticket '
@@ -2890,17 +2897,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
 
         lignes = request.data.get('lignes')
         if lignes is None:
-            # Pré-remplissage depuis les pièces consommées du ticket,
-            # valorisées au prix de VENTE catalogue (jamais prix_achat).
-            lignes = []
-            for piece in ticket.pieces.select_related('produit'):
-                produit = piece.produit
-                lignes.append({
-                    'produit_id': produit.id,
-                    'designation': produit.nom,
-                    'quantite': piece.quantite,
-                    'prix_unitaire': produit.prix_vente,
-                })
+            lignes = lignes_devis_reparation(ticket)  # ACSV53 — comme la facture
         else:
             erreurs = self._produits_lignes_hors_societe(ticket.company, lignes)
             if erreurs:

@@ -286,6 +286,23 @@ def _ticket_si_plafond_atteint(equipement):
     return recents.first() if recents.count() >= PLAFOND_SIGNALEMENTS_QR_24H else None
 
 
+@extend_schema(responses={200: inline_serializer('SavPublicLienValide', {
+    'valide': drf_serializers.BooleanField(),
+})})
+@api_view(['GET'])
+@authentication_classes([])
+@permission_classes([AllowAny])
+@throttle_classes([SavPublicThrottle])
+def equipement_public_verifier(request, token):
+    """XS-F18 — dit à l'ouverture de la page si le lien QR sert encore. Ne
+    renvoie RIEN sur l'appareil ni le client ; un appareil retiré est un lien
+    mort."""
+    equipement = Equipement.objects.filter(public_token=token).first()
+    if equipement is None or equipement.est_retire:
+        return _not_found()
+    return _noindex(Response({'valide': True}))
+
+
 _SignalerReponse = inline_serializer('SavPublicSignalerReponse', {
     'reference': drf_serializers.CharField(required=False),
     'detail': drf_serializers.CharField(required=False),
