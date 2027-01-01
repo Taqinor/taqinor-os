@@ -5,7 +5,7 @@ import ScoreBadge from '../ScoreBadge'
 import LienFiche from './LienFiche'
 import { PRIORITE_LABELS } from '../stages'
 import { formatDate } from '../../../lib/format'
-import { CANAL_LABELS } from './libellesSuivi'
+import { CANAL_LABELS, mentionRetard } from './libellesSuivi'
 import { heureDue, jourMoisCasablanca } from './brouillonTouche'
 import { StatutBadge } from './TexteDeTouche'
 
@@ -97,10 +97,10 @@ export default function EnteteEtape({ etape, type, estTacheLibre, compact, dansL
           </Badge>
         )}
         {/* L5S-228 — UNE seule mention du retard : avec `showStatut`, c'est le
-            badge de statut (plus bas) qui la porte. Aucun nombre de jours : le
-            serveur ne le sert pas sur cette ligne. */}
+            badge de statut (plus bas) qui la porte. Elle dit depuis combien de
+            jours ouvrés quand le serveur le sert (`jours_ouvres_retard`). */}
         {etape.overdue ? (
-          !showStatut && <Badge tone="danger">En retard</Badge>
+          !showStatut && <Badge tone="danger">{mentionRetard(etape)}</Badge>
         ) : (
           <Badge tone="neutral">{heure ?? '—'}</Badge>
         )}
