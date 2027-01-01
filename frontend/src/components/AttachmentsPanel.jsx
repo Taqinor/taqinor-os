@@ -14,7 +14,9 @@ import recordsApi from '../api/recordsApi'
 import api from '../api/axios'
 import { FileUpload } from '../ui/FileUpload'
 import useEstTelephone from '../hooks/useEstTelephone'
+import useEnvois from '../hooks/useEnvois'
 import BoutonsPhotoFichier from './BoutonsPhotoFichier'
+import SuiviEnvois from './SuiviEnvois'
 import NomDeFichier from '../ui/NomDeFichier'
 import { formatFileSize, compressImage } from '../ui/file-utils'
 import { formatDate } from '../lib/format'
@@ -35,12 +37,6 @@ export default function AttachmentsPanel({ model, id, onChange }) {
   const telephone = useEstTelephone()
   const { confirmDelete } = useConfirmDialog()
   const [items, setItems] = useState([])
-  const [busy, setBusy] = useState(false)
-  const [progress, setProgress] = useState(undefined)
-  const [error, setError] = useState(null)
-  // VX240(f) — 5 photos = 1 sélection : { current, total } pendant l'envoi
-  // séquentiel de plusieurs fichiers, affiché en « i/N » sous le dropzone.
-  const [uploadStep, setUploadStep] = useState(null)
   // L866 — pièces dont l'aperçu image a échoué (objet MinIO supprimé/404).
   const [brokenThumbs, setBrokenThumbs] = useState({})
 
@@ -54,8 +50,8 @@ export default function AttachmentsPanel({ model, id, onChange }) {
   }, [model, id])
   useEffect(() => { load() }, [load])
 
-  // Envoi d'UN fichier — inchangé (compression + endpoint + progression).
-  const uploadOne = async (file) => {
+  // Envoi d'UN fichier (compression + endpoint + progression).
+  const envoyerUn = useCallback(async (file, avancement) => {
     // VX246(a) — les images (photo terrain, capture d'écran) sont compressées
     // avant l'envoi ; compressImage renvoie les PDF/non-images intacts, donc
     // la pièce PDF passe telle quelle.
@@ -69,43 +65,23 @@ export default function AttachmentsPanel({ model, id, onChange }) {
     fd.append('id', id)
     fd.append('file', toSend)
     await api.post('/records/attachments/', fd, {
+      // La raison de l'échec est sur la ligne du fichier, pas dans une bulle.
+      suppressErrorToast: true,
       onUploadProgress: (e) => {
-        if (e.total) setProgress(Math.round((e.loaded / e.total) * 100))
+        if (e.total) avancement(Math.round((e.loaded / e.total) * 100))
       },
     })
-  }
+  }, [model, id])
 
-  // VX240(f) — `files` est TOUJOURS un tableau (FileUpload avec `multiple`) :
-  // on itère SÉQUENTIELLEMENT (une barre de progression cohérente, jamais N
-  // requêtes concurrentes) ; un échec sur UN fichier n'annule jamais les
-  // autres de la sélection — on continue et on résume les échecs à la fin.
-  const upload = async (files) => {
-    const list = (Array.isArray(files) ? files : [files]).filter(Boolean)
-    if (list.length === 0) return
-    setBusy(true); setError(null); setProgress(0)
-    const failures = []
-    let lastDetail = null
-    try {
-      for (let i = 0; i < list.length; i++) {
-        setUploadStep(list.length > 1 ? { current: i + 1, total: list.length } : null)
-        setProgress(0)
-        try {
-          await uploadOne(list[i])
-        } catch (err) {
-          lastDetail = err.response?.data?.detail ?? null
-          failures.push(list[i].name ?? `#${i + 1}`)
-        }
-      }
-      load(); onChange?.()
-      if (failures.length === 1 && list.length === 1) {
-        // Un seul fichier : message précis inchangé (comportement historique).
-        setError(lastDetail ?? "Échec de l'envoi.")
-      } else if (failures.length) {
-        setError(`${failures.length}/${list.length} fichier(s) non envoyés : ${failures.join(', ')}.`)
-      }
-    } finally {
-      setBusy(false); setProgress(undefined); setUploadStep(null)
-    }
+  // VX240(f), DT-32 — un fichier après l'autre ; un échec n'arrête jamais les
+  // autres, et reste dans la liste avec « Réessayer ».
+  const apresEnvoi = useCallback(() => { load(); onChange?.() }, [load, onChange])
+  const envois = useEnvois(envoyerUn, apresEnvoi)
+  const deposer = {
+    accept: ACCEPT,
+    maxSize: MAX_SIZE,
+    disabled: envois.enCours,
+    onChoix: (fichiers, refus) => envois.ajouter(fichiers, { refus }),
   }
 
   const remove = async (att) => {
@@ -135,31 +111,8 @@ export default function AttachmentsPanel({ model, id, onChange }) {
         {items.length} pièce(s) jointe(s)
       </div>
 
-      {telephone ? (
-        <>
-          <BoutonsPhotoFichier accept={ACCEPT} maxSize={MAX_SIZE} disabled={busy} onFiles={upload}
-            onReject={(rejected) => setError(rejected[0]?.error ?? 'Fichier refusé.')} />
-          {busy && <p role="status" className="text-sm text-muted-foreground">Envoi {uploadStep ? `${uploadStep.current}/${uploadStep.total}` : ''}… {progress ?? 0} %</p>}
-        </>
-      ) : <FileUpload
-        accept={ACCEPT}
-        maxSize={MAX_SIZE}
-        multiple
-        busy={busy}
-        disabled={busy}
-        progress={progress}
-        // VX240(f) — 5 photos = 1 sélection : « i/N » visible sous le dropzone
-        // pendant l'envoi séquentiel, au lieu de 5 cycles complets.
-        hint={uploadStep ? `Envoi ${uploadStep.current}/${uploadStep.total}…` : undefined}
-        onFiles={(files) => upload(files)}
-        onReject={(rejected) => setError(rejected[0]?.error ?? 'Fichier refusé.')}
-      />}
-
-      {error && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">
-          {error}
-        </div>
-      )}
+      {telephone ? <BoutonsPhotoFichier {...deposer} /> : <FileUpload {...deposer} multiple busy={envois.enCours} />}
+      <SuiviEnvois envois={envois} />
 
       <div className="flex flex-col gap-1.5">
         {erreurLecture && (

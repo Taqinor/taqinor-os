@@ -124,3 +124,44 @@ describe('AttachmentsPanel — ajouter depuis le téléphone', () => {
     expect(api.post.mock.calls[0][1].get('model')).toBe('crm.lead')
   })
 })
+
+describe('AttachmentsPanel — plusieurs fichiers et réseau coupé', () => {
+  const pdf = (nom) => new File(['x'], nom, { type: 'application/pdf' })
+  const choisir = (fichiers) => fireEvent.change(
+    document.querySelector('input[type=file]'), { target: { files: fichiers } })
+
+  it('DT-32, DT-33 — réseau coupé puis rétabli : les trois partent sans être rechoisies ; la page demande de rester ouverte', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    let couper
+    api.post.mockRejectedValue(new Error('Network Error'))
+      .mockImplementationOnce(() => new Promise((_, refuser) => { couper = refuser }))
+    choisir([pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')])
+    expect(await screen.findByText('Gardez cette page ouverte.')).toBeInTheDocument()
+    couper(new Error('Network Error'))
+    expect(await screen.findByText('Envoi terminé : 0 sur 3')).toBeInTheDocument()
+    expect(screen.queryByText('Gardez cette page ouverte.')).toBeNull()
+    expect(screen.getAllByText('Pas parti : plus de réseau.')).toHaveLength(3)
+    api.post.mockReset()
+    api.post.mockResolvedValue({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer b.pdf' }))
+    expect(await screen.findByText('Envoi terminé : 1 sur 3')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Tout réessayer' }))
+    expect(await screen.findByText('Envoi terminé : 3 sur 3')).toBeInTheDocument()
+    expect(api.post.mock.calls.map(([, corps]) => corps.get('file').name)).toEqual(['b.pdf', 'a.pdf', 'c.pdf'])
+  })
+
+  it('DT-32 — un fichier refusé dit pourquoi et ne propose pas de repartir ; les autres arrivent', async () => {
+    recordsApi.getAttachments.mockResolvedValue({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    api.post.mockResolvedValueOnce({ data: {} })
+      .mockRejectedValueOnce({ response: { status: 400, data: { detail: 'Type de fichier non reconnu.' } } })
+    choisir([pdf('a.pdf'), pdf('b.pdf'), new File(['x'], 'c.docx', { type: 'application/msword' })])
+    expect(await screen.findByText('Envoi terminé : 1 sur 3')).toBeInTheDocument()
+    expect(screen.getByText('Type de fichier non reconnu.')).toBeInTheDocument()
+    expect(screen.getByText(/non autorisé \(c\.docx\)/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+})

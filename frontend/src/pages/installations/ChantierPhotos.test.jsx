@@ -212,7 +212,7 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
     await userEvent.upload(screen.getByLabelText('Prendre une photo, Après'), new File(['x'], 'fin.pdf', { type: 'image/webp' }))
     await waitFor(() => expect(recordsApiMock.uploadAttachment).toHaveBeenCalledWith(
-      'installations.installation', expect.anything(), expect.any(File), 'apres'))
+      'installations.installation', expect.anything(), expect.any(File), 'apres', expect.anything()))
     window.matchMedia = ancien
   })
 

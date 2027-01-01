@@ -15,6 +15,9 @@ import fetchAllPages from '../../utils/fetchAllPages'
 import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
 import BoutonsPhotoFichier from '../../components/BoutonsPhotoFichier'
+import SuiviEnvois from '../../components/SuiviEnvois'
+import useEnvois from '../../hooks/useEnvois'
+import { validateFiles } from '../../ui/file-utils'
 import useEstTelephone from '../../hooks/useEstTelephone'
 import VisionneusePhoto from '../../components/VisionneusePhoto'
 import DataSaverThumb from '../../features/pwa/DataSaverThumb'
@@ -58,9 +61,9 @@ const isImage = (a) => (a.mime ?? '').startsWith('image/')
 // DT-28 — sous chaque pièce : « 30/12/2026 · hamza ».
 const dateEtAuteur = (a) => [a.created_at && formatDate(a.created_at), a.uploaded_by_nom].filter(Boolean).join(' · ')
 
-// Garde côté client : taille max 20 Mo, types image/PDF acceptés.
-const MAX_SIZE = 20 * 1024 * 1024
-const ACCEPTED = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp']
+// Garde côté client : la limite du serveur (`records/storage.py`).
+const MAX_SIZE = 10 * 1024 * 1024
+const ACCEPTED = 'application/pdf,image/png,image/jpeg,image/webp'
 
 /* ============================================================================
    APX27 — Vue « Comparer » : une paire avant/après (appariée par ordre
@@ -118,7 +121,6 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   const navigate = useNavigate()
   const telephone = useEstTelephone()
   const [items, setItems] = useState([])
-  const [busyPhase, setBusyPhase] = useState(null)
   const [toDelete, setToDelete] = useState(null)
   const [uploadError, setUploadError] = useState(null)
   // APX27 — galerie unifiée EN LECTURE : photos des interventions liées à ce
@@ -211,32 +213,23 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement au changement de chantier : setState dans les callbacks de la promesse (D-ENF22)
   useEffect(() => { loadInterventionPhotos() }, [loadInterventionPhotos])
 
-  const upload = async (phase, file) => {
-    if (!file) return
-    // N11 — garde taille/type avant l'envoi, message FR explicite.
-    if (file.type && !ACCEPTED.includes(file.type)) {
-      setUploadError('Format non accepté (images ou PDF uniquement).')
-      return
-    }
-    if (file.size > MAX_SIZE) {
-      setUploadError('Fichier trop volumineux (20 Mo maximum).')
-      return
-    }
+  // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la photo
+  // brute d'un appareil moderne (4-8 Mo) fait caler/timeout la 3G rurale. Les PDF
+  // passent intouchés. NTMOB12 — respecte « Qualité photo » (Mes préférences).
+  const envoyerUn = useCallback(async (file, _avancement, phase) => {
+    const toSend = await compressPhotoForUpload(file)
+    await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase, { suppressErrorToast: true })
+  }, [installationId])
+  const apresEnvoi = useCallback(() => { load(); onChange?.() }, [load, onChange])
+  const envois = useEnvois(envoyerUn, apresEnvoi)
+  const deposer = (phase, fichiers, refus) => {
     setUploadError(null)
-    setBusyPhase(phase)
-    try {
-      // VX77 — compresse AVANT envoi (bord long ≤1600px, JPEG q0.75) : la
-      // photo brute d'un appareil moderne (4-8 Mo) fait caler/timeout la
-      // 3G rurale. Les PDF passent intouchés (compressImage() no-op).
-      // NTMOB12 — respecte la préférence « Qualité photo » (Mes préférences) :
-      // passthrough total si l'utilisateur a choisi Original.
-      const toSend = await compressPhotoForUpload(file)
-      await recordsApi.uploadAttachment('installations.installation', installationId, toSend, phase)
-      load()
-      onChange?.()
-    } catch {
-      setUploadError("Échec de l'envoi. Réessayez.")
-    } finally { setBusyPhase(null) }
+    envois.ajouter(fichiers, { contexte: phase, refus })
+  }
+  // N11 — garde taille/type avant l'envoi : chaque refus dit sa raison.
+  const upload = (phase, fichiers) => {
+    const { accepted, rejected } = validateFiles(fichiers, { accept: ACCEPTED, maxSize: MAX_SIZE })
+    deposer(phase, accepted, rejected)
   }
 
   const remove = async () => {
@@ -320,6 +313,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
           </Button>
         </div>
       )}
+      <SuiviEnvois envois={envois} />
       {/* VX227 — lien croisé discret vers les photos terrain des interventions
           de ce chantier (magasins jamais fusionnés, mais navigables). */}
       <div className="flex items-center justify-between gap-2">
@@ -387,24 +381,20 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                   </strong>
                   {peutJoindre && !p.lecture && !telephone && (
                     <>
-                      <input ref={fileRefs[p.key]} type="file" className="sr-only"
-                             accept="application/pdf,image/png,image/jpeg,image/webp"
-                             onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
+                      <input ref={fileRefs[p.key]} type="file" className="sr-only" multiple accept={ACCEPTED}
+                             onChange={(e) => { upload(p.key, [...e.target.files]); e.target.value = '' }} />
                       <Button type="button" size="sm" variant="outline"
-                              loading={busyPhase === p.key}
+                              disabled={envois.enCours}
                               onClick={() => fileRefs[p.key].current?.click()}>
-                        {busyPhase === p.key ? null : <Plus />}
-                        {busyPhase === p.key ? 'Envoi…' : 'Ajouter'}
+                        <Plus /> Ajouter
                       </Button>
                     </>
                   )}
                 </div>
                 {peutJoindre && !p.lecture && telephone && (
                   <div className="mb-2">
-                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED.join(',')} maxSize={MAX_SIZE}
-                      disabled={busyPhase !== null} onFiles={async (files) => { for (const f of files) await upload(p.key, f) }}
-                      onReject={(refus) => setUploadError(refus[0].error)} />
-                    {busyPhase === p.key && <p role="status" className="mt-1 text-sm text-muted-foreground">Envoi…</p>}
+                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED} maxSize={MAX_SIZE}
+                      disabled={envois.enCours} onChoix={(fichiers, refus) => deposer(p.key, fichiers, refus)} />
                   </div>
                 )}
                 <div className="flex flex-wrap gap-1.5">
