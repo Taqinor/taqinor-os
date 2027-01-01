@@ -62,7 +62,7 @@ export default function Pied({ envoi, enRevision, manquants, tente, onValider, o
             Fermer sans envoyer le reste
           </Button>
         ) : (
-          <Button type="button" variant="ghost" className="min-h-11" onClick={() => onAnnuler?.()}>
+          <Button type="button" variant="ghost" className="min-h-11" disabled={enCours} onClick={() => onAnnuler?.()}>
             Annuler
           </Button>
         )}

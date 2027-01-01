@@ -25,22 +25,30 @@ function envoisTicket({ ticket, saisie, cible, rapide }) {
   return liste
 }
 
-function envoisTerrain({ ticket, saisie, produits, intervention }) {
+// À la clôture, les pièces partent AVANT le statut et bloquent la suite : le
+// serveur doit les voir pour refuser un ticket « facturable sans facture »
+// (ACSV60). À la résolution, ce contrôle se joue plus tard : statut d'abord.
+function envoisPieces({ ticket, saisie, produits, cible }) {
   const id = ticket.id
-  const pieces = saisie.pieces.filter((p) => p.produit).map((p) => ({
+  return saisie.pieces.filter((p) => p.produit).map((p) => ({
     cle: `piece-${p.cle}`,
+    bloquant: cible === 'cloture',
     libelle: `Pièce : ${produits.find((x) => x.id === p.produit)?.nom ?? p.produit}`,
     // ACNC26 — même clé à chaque essai : le serveur ne pose qu'une pièce.
     envoyer: () => savApi.addTicketPiece(id,
       { produit: p.produit, quantite: p.quantite || '1', decrement: p.decrement },
       { idempotencyKey: p.cle }),
   }))
+}
+
+function envoisTerrain({ ticket, saisie, intervention }) {
+  const id = ticket.id
   const photos = saisie.photos.map((ph) => ({
     cle: `photo-${ph.cle}`,
     libelle: `Photo : ${ph.fichier.name}`,
     envoyer: async () => recordsApi.uploadAttachment('sav.ticket', id, await compressImage(ph.fichier)),
   }))
-  return [...pieces, ...photos, ...envoisCompteRendu(id, saisie.compteRendu, intervention)]
+  return [...photos, ...envoisCompteRendu(id, saisie.compteRendu, intervention)]
 }
 
 // Sur l'intervention quand il y en a une, sinon en note sur le ticket.
@@ -61,7 +69,10 @@ export function construireEnvois(contexte) {
   const lien = !rapide && saisie.enquete
     ? [{ cle: 'lien', libelle: 'Lien d\'enquête', envoyer: () => savApi.lienClientTicket(ticket.id) }]
     : []
-  return [...envoisTicket(contexte), ...envoisTerrain(contexte), ...lien]
+  const pieces = envoisPieces(contexte)
+  const debut = contexte.cible === 'cloture'
+    ? [...pieces, ...envoisTicket(contexte)] : [...envoisTicket(contexte), ...pieces]
+  return [...debut, ...envoisTerrain(contexte), ...lien]
 }
 
 // Joue les envois pas encore partis ; `partis` (clé → { libelle, reponse }) est

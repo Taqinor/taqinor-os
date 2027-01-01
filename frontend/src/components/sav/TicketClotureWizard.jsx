@@ -13,7 +13,8 @@ import { useInterventions, useProduits, useReferentiels } from './cloture/useDon
    une sortie honnête (XS-S12) ; « Clôture rapide » garde le raccourci.
 
    La transition de statut part D'ABORD (ASAV42/54 : un refus serveur n'écrit
-   rien), le reste ensuite ; voir `cloture/envois.js`.
+   rien), le reste ensuite. Seule exception : les pièces d'une CLÔTURE partent
+   avant, pour que le serveur juge la facturation ; voir `cloture/envois.js`.
 
    Composant en éléments natifs : il se monte n'importe où (fiche ticket via
    `ClotureTicket`, boîte de réception NTSRV4, vue détail). */
@@ -62,7 +63,7 @@ export default function TicketClotureWizard(props) {
     <section ref={racine} aria-label="Assistant de clôture" className="flex min-w-0 flex-col gap-5">
       {referentiels.erreur && <p role="alert" className="text-sm text-destructive">{referentiels.erreur}</p>}
       <SectionPhotos {...terrain} />
-      {peutGerer && <SectionPieces {...terrain} produits={produits} peutStock={peutStock} />}
+      {peutGerer && !(statutCible === 'cloture' && envoi.partis.statut) && <SectionPieces {...terrain} produits={produits} peutStock={peutStock} />}
       {DIAGNOSTIC.map((d) => (
         <ChoixReferentiel key={d.champ} {...d} saisie={saisie} maj={maj} verrou={verrou} erreur={tente}
           options={d.champ === 'cause' ? referentiels.causes : referentiels.remedes} />

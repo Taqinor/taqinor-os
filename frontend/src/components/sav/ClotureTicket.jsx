@@ -13,11 +13,14 @@ export default function ClotureTicket({
 }) {
   const [lienEnquete, setLienEnquete] = useState('')
   const partiel = useRef(false)
+  const enEnvoi = useRef(false)
 
   // Les champs d'appareil servis par le serveur : produit et numéro de série.
   const appareil = [ticket?.equipement_produit, ticket?.equipement_serie].filter(Boolean).join(' — ')
 
+  // Pendant un envoi, la fenêtre reste : un échec doit pouvoir se dire.
   const fermer = () => {
+    if (enEnvoi.current) { toast.info('Envoi en cours, un instant.'); return }
     onFermer()
     if (!partiel.current) return
     partiel.current = false
@@ -62,6 +65,7 @@ export default function ClotureTicket({
               canalPropose={canal}
               onAnnuler={fermer}
               onRefusNonFacture={onRefusNonFacture}
+              onEnvoiEnCours={(oui) => { enEnvoi.current = oui }}
               onEnvoiPartiel={() => { partiel.current = true }}
               onTermine={async (resultat) => {
                 partiel.current = false

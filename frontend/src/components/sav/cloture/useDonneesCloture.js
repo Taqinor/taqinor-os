@@ -44,17 +44,18 @@ export function useProduits(ticketId, actif) {
   return produits
 }
 
-// Le compte rendu vit sur l'intervention (`compte_rendu`), pas sur le ticket.
+// Le compte rendu vit sur l'intervention (`compte_rendu`) ; sans intervention
+// lisible (droit absent, lecture en échec), il part en note sur le ticket.
 export function useInterventions(ticketId, actif) {
-  const [etat, setEtat] = useState({ chargees: false, liste: [] })
+  const [etat, setEtat] = useState({ chargees: !actif, illisibles: false, liste: [] })
   useEffect(() => {
     if (!actif) return undefined
     let vivant = true
     lireToutesLesPages((params) => installationsApi.getInterventions({ ticket: ticketId, ...params }))
       .then((liste) => {
-        if (vivant) setEtat({ chargees: true, liste: [...liste].sort((a, b) => b.id - a.id) })
+        if (vivant) setEtat({ chargees: true, illisibles: false, liste: [...liste].sort((a, b) => b.id - a.id) })
       })
-      .catch(() => {})
+      .catch(() => { if (vivant) setEtat({ chargees: true, illisibles: true, liste: [] }) })
     return () => { vivant = false }
   }, [ticketId, actif])
   return etat

@@ -237,6 +237,14 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       .then(setInterventions).catch(() => {})
   }
 
+  // L'assistant écrit pièces, photos, notes et compte rendu : tout est relu.
+  const relireEcritsAssistant = () => {
+    loadHistorique()
+    setRelectures((n) => n + 1)
+    if (peutGerer) { loadPieces(); loadPiecesUnifiees() }
+    if (peutLireChantiers) loadInterventions()
+  }
+
   const chargerFiche = useEffectEvent(() => {
     loadHistorique()
     if (peutLireChantiers) loadInterventions() // ADRG115 — lecture du module chantiers
@@ -348,7 +356,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       etape = 'date'
       await poserDate(date)
       etape = 'statut'
-      if (assistant) { setClotureCible(assistant); return }
+      // Déjà enregistré : la liste le montre, même si l'assistant est annulé.
+      if (assistant) { setClotureCible(assistant); onSaved?.(); return }
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
       if (r?.data) setCurrent(r.data)
@@ -655,15 +664,12 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
           setSaveError(message)
           setForcerSansFacture(true)
           set('statut', current.statut)
+          relireEcritsAssistant()
         }}
         onTermine={async () => {
           toast.success('Ticket mis à jour')
           await reloadAll()
-          loadHistorique()
-          // L'assistant écrit pièces, photos et compte rendu : tout est relu.
-          setRelectures((n) => n + 1)
-          if (peutGerer) { loadPieces(); loadPiecesUnifiees() }
-          if (peutLireChantiers) loadInterventions()
+          relireEcritsAssistant()
           onSaved?.()
         }}
       />

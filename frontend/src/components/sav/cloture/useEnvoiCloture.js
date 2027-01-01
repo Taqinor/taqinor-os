@@ -24,16 +24,15 @@ export default function useEnvoiCloture(options) {
   const conclure = (envois, echecs) => {
     const { onTermine, onRefusNonFacture, onEnvoiPartiel } = options
     let refus = etat.refus
+    // Fermer maintenant ferait relire le ticket : quelque chose est déjà écrit.
+    if ((echecs.length || refus) && Object.keys(partis.current).length) onEnvoiPartiel?.()
     if (!refus && onRefusNonFacture && refusFacture(echecs[0])) {
       const message = messageErreur(echecs[0].erreur, 'La clôture est refusée.')
       // Rien à garder : la fiche prend la main tout de suite.
       if (!envois.some(horsCloture)) { onRefusNonFacture(message); return { refus: null } }
       return { refus: message, echecs: [] }
     }
-    if (echecs.length) {
-      if (Object.keys(partis.current).length) onEnvoiPartiel?.()
-      return { echecs, refus }
-    }
+    if (echecs.length) return { echecs, refus }
     if (refus) { onRefusNonFacture(refus); return { echecs, termine: true } }
     onTermine?.(resultat())
     return { echecs, termine: true }
@@ -43,12 +42,14 @@ export default function useEnvoiCloture(options) {
   const envoyer = async (rapide) => {
     if (enVol.current) return
     enVol.current = true
+    options.onEnvoiEnCours?.(true)
     if (!partis.current.statut) rapideRef.current = rapide
     const tous = construireEnvois({ ...options, rapide: rapideRef.current })
     const envois = etat.refus ? tous.filter(horsCloture) : tous
     setEtat((e) => ({ ...e, enCours: true, echecs: [] }))
     const echecs = await lancerEnvois(envois, partis.current)
     enVol.current = false
+    options.onEnvoiEnCours?.(false)
     const suite = conclure(envois, echecs)
     setEtat((e) => ({ ...e, ...suite, partis: { ...partis.current }, rapide: rapideRef.current, enCours: false }))
   }

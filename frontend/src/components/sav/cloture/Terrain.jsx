@@ -133,7 +133,8 @@ export function SectionCompteRendu({ saisie, maj, interventions, intervention, v
       <Titre texte="Compte rendu" />
       {!intervention && (
         <p className="text-sm text-muted-foreground">
-          Aucune intervention sur ce ticket : le compte rendu sera écrit en note sur le ticket.
+          {interventions.illisibles ? 'Interventions illisibles pour le moment' : 'Aucune intervention sur ce ticket'}
+          {' '}: le compte rendu sera écrit en note sur le ticket.
         </p>
       )}
       {interventions.liste.length > 1 && (
