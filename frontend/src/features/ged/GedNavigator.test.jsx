@@ -22,6 +22,8 @@ vi.mock('../../api/gedApi', () => ({
     searchDocuments: vi.fn(() => Promise.resolve({ data: [] })),
     semanticSearch: vi.fn(() => Promise.resolve({ data: [] })),
     // ZGED7/8/13 — favoris/récents/vues (rendus par GedSearch, monté ici).
+    getDocument: vi.fn(),
+    getDossier: vi.fn(),
     telechargerVersion: vi.fn(() => Promise.resolve({ data: new Blob(['x']), headers: {} })),
     createLien: vi.fn(() => Promise.resolve({ data: { id: 1 } })),
     getPartages: vi.fn(() => Promise.resolve({ data: [] })),
@@ -124,11 +126,11 @@ const AUTH_COMMERCIAL = { role: 'responsable', role_nom: 'Commercial', permissio
 const AUTH_VIEWER = { role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] }
 // ADRG89 — « Caviarder… » suit `ged_gouvernance` (Directeur).
 const AUTH_DIRECTEUR = { role: 'admin', role_nom: 'Directeur', permissions: ['ged_voir', 'ged_gerer', 'ged_gouvernance'] }
-const renderGed = (auth = AUTH_COMMERCIAL) =>
+const renderGed = (auth = AUTH_COMMERCIAL, adresse = '/ged') =>
   render(
     <Provider store={configureStore({ reducer: { auth: (state = auth) => state } })}>
       <ThemeProvider>
-        <MemoryRouter>
+        <MemoryRouter initialEntries={[adresse]}>
           <GedNavigator />
         </MemoryRouter>
       </ThemeProvider>
@@ -628,6 +630,24 @@ describe('GedNavigator — écriture (U14)', () => {
     await userEvent.click(within(fenetre).getByRole('button', { name: /^Couper le lien/ }))
     await waitFor(() => expect(gedApi.revoquerPartage).toHaveBeenCalledWith(2))
     await waitFor(() => expect(within(fenetre).queryByText(/Ouvert 2 fois/)).toBeNull())
+  })
+
+  it('DT-23 — au téléphone : la date et les gestes sous le nom, aucune colonne hors de l’écran', async () => {
+    const large = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q.includes('max-width'), media: q, addEventListener() {}, removeEventListener() {} })
+    try {
+      gedApi.getCabinets.mockResolvedValue(ok([{ id: 1, nom: 'Cab' }]))
+      gedApi.getDossiers.mockResolvedValue(ok([{ id: 5, nom: 'Docs', cabinet: 1, parent: null, path: '/5/' }]))
+      gedApi.getDocuments.mockResolvedValue(ok([{ id: 8, nom: 'plan.pdf', updated_at: '2026-06-01T10:00:00Z' }]))
+      renderGed()
+      await userEvent.click(await screen.findByText('Docs'))
+      const cellule = (await screen.findByRole('button', { name: 'plan.pdf' })).closest('td')
+      expect(screen.getAllByRole('columnheader')).toHaveLength(2)
+      for (const geste of ['Partager plan.pdf', 'Télécharger plan.pdf', "Plus d'actions pour plan.pdf"]) {
+        expect(within(cellule).getByRole('button', { name: geste })).toBeInTheDocument()
+      }
+      expect(within(cellule).getByText('01/06/2026')).toBeInTheDocument()
+    } finally { window.matchMedia = large }
   })
 
   it('DT-14 — ligne : Partager et Télécharger, le reste sous « … » ; lier par le nom', async () => {

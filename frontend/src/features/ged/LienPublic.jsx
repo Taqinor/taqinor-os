@@ -66,7 +66,7 @@ export function FenetreLien({ titre, description, creer, onClose, reglages, suit
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>{titre}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -110,7 +110,7 @@ export function FenetreDateDeFin({ titre, enregistrer, onClose, onDone }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>Changer la date de fin</DialogTitle>
           <DialogDescription>{titre}</DialogDescription>

@@ -34,12 +34,13 @@ import { buildFolderTree, flattenVisible, countFolders } from './tree.js'
 import GedSearch from './GedSearch.jsx'
 import GedDocumentInsights from './GedDocumentInsights.jsx'
 import { DataTable } from '../../ui/datatable'
+import { useIsMobile } from '../../ui/ResponsiveDialog'
 import ExternalLink from '../../ui/ExternalLink'
 import { useDroitGed } from './droits'
 import { annoncerCorbeille } from './annulerCorbeille'
 import DepotLienDialog from './DepotLienDialog'
-import DocumentActions from './DocumentActions'
 import LierDialog from './LierDialog'
+import LigneDocument, { EnteteDocuments, LISTE_ETROITE } from './LigneDocument'
 import PartageDialog from './PartageDialog'
 
 // VX152 — colonnes structurelles seules : le rendu réel de l'en-tête et des
@@ -342,6 +343,7 @@ export default function GedNavigator() {
     prevenir: toggleVerrouAvertissement, corbeille: mettreEnCorbeille,
   }
 
+  const etroit = useIsMobile(LISTE_ETROITE)
   const hasCabinet = cabinetId != null
   // DT-09 — armoire rangée par l'ERP : le serveur dit si ce compte y crée des dossiers.
   const peutRanger = peutGerer && cabinets.find((c) => c.id === cabinetId)?.dossiers_modifiables !== false
@@ -379,8 +381,8 @@ export default function GedNavigator() {
 
       {/* GED13 — Filtres & recherche avancée (plein-texte/sémantique + tags).
           ZGED7/13 — favoris/récents ouvrent l'aperçu inline GED14. */}
-      <div className="mb-4 flex items-start gap-2">
-        <div className="flex-1">
+      <div className="mb-4 flex flex-wrap items-start gap-2">
+        <div className="min-w-0 flex-1 basis-80">
           <GedSearch onOpenDocument={setPreviewDoc} ocrActif={ocrActif} />
         </div>
         {/* FG352/XKB20/WIR249 — DocQA : question en langage naturel → fragments
@@ -407,7 +409,7 @@ export default function GedNavigator() {
             <Plus className="size-4" aria-hidden="true" /> Créer la première armoire
           </Button>} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-[minmax(240px,360px)_1fr]">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-[minmax(240px,360px)_minmax(0,1fr)]">
           {/* ── Arborescence des dossiers ── */}
           <CarteContenu contenu="p-2">
             <div className="mb-2 flex items-center gap-1 px-1">
@@ -480,7 +482,7 @@ export default function GedNavigator() {
                       {documents.length} document{documents.length > 1 ? 's' : ''}
                     </span>
                   )}
-                  {peutGerer && <div className="ml-auto flex items-center gap-1">
+                  {peutGerer && <div className="ml-auto flex flex-wrap items-center gap-1">
                     {peutRanger && <Button size="sm" variant="ghost"
                       onClick={() => setFolderDlg({ mode: 'rename', folder: selected })}>
                       <Pencil className="size-4" aria-hidden="true" /> Renommer
@@ -509,7 +511,7 @@ export default function GedNavigator() {
                     <span className="text-sm font-medium">
                       {selectedIds.size} sélectionné{selectedIds.size > 1 ? 's' : ''}
                     </span>
-                    <div className="ml-auto flex items-center gap-1">
+                    <div className="ml-auto flex flex-wrap items-center gap-1">
                       <Button size="sm" variant="ghost" onClick={() => setSelectedIds(new Set())}>
                         Désélectionner
                       </Button>
@@ -571,56 +573,12 @@ export default function GedNavigator() {
                     tableRole="table"
                     aria-label="Documents du dossier"
                     renderHeaderRow={() => (
-                      <>
-                        <th scope="col" className="w-8">
-                          {/* XGED14 — tout sélectionner. */}
-                          <input type="checkbox"
-                            aria-label="Tout sélectionner"
-                            checked={selectedIds.size === documents.length && documents.length > 0}
-                            onChange={toggleSelectAll} />
-                        </th>
-                        <th scope="col">Document</th>
-                        <th scope="col" className="m-hide">Versions</th>
-                        <th scope="col" className="m-hide">Créé par</th>
-                        <th scope="col">Mis à jour</th>
-                        <th scope="col" aria-label="Actions" />
-                      </>
+                      <EnteteDocuments etroit={etroit} onToutCocher={toggleSelectAll}
+                        toutCoche={selectedIds.size === documents.length && documents.length > 0} />
                     )}
                     renderRow={(d) => (
-                      <tr key={d.id}>
-                        <td data-label="" className="w-8">
-                          <input type="checkbox"
-                            aria-label={`Sélectionner ${d.nom}`}
-                            checked={selectedIds.has(d.id)}
-                            onChange={() => toggleSelect(d.id)} />
-                        </td>
-                        <td data-label="Document" className="font-medium">
-                          {/* GED14 — clic sur le nom → aperçu du document. */}
-                          <button type="button"
-                            className="flex items-center gap-1.5 text-left hover:underline"
-                            onClick={() => setPreviewDoc(d)}>
-                            <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            {d.nom}
-                          </button>
-                        </td>
-                        <td data-label="Versions" className="m-hide">
-                          {d.version_count ?? 0}
-                          {d.derniere_version ? ` (v${d.derniere_version})` : ''}
-                        </td>
-                        <td data-label="Créé par" className="m-hide">
-                          {d.created_by_nom || '—'}
-                          {d.is_locked && (
-                            <Badge tone="warning" className="ml-1.5 inline-flex items-center gap-0.5">
-                              <Lock className="size-3" aria-hidden="true" />
-                              {d.locked_by_nom ? d.locked_by_nom : 'réservé'}
-                            </Badge>
-                          )}
-                        </td>
-                        <td data-label="Mis à jour">{formatDate(d.updated_at)}</td>
-                        <td data-label="Actions" className="text-right">
-                          <DocumentActions doc={d} gestes={gestes} peutGerer={peutGerer} />
-                        </td>
-                      </tr>
+                      <LigneDocument key={d.id} doc={d} etroit={etroit} gestes={gestes} peutGerer={peutGerer}
+                        coche={selectedIds.has(d.id)} onCocher={toggleSelect} />
                     )}
                   />
                 )}
@@ -856,9 +814,9 @@ function DocumentPreviewDialog({ document: doc, onClose, onCaviarde }) {
 
   return (
     <Dialog open={!!doc} onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl grid-cols-[minmax(0,1fr)]">
         <DialogHeader>
-          <DialogTitle className="truncate">{doc?.nom || 'Aperçu'}</DialogTitle>
+          <DialogTitle className="[overflow-wrap:anywhere]">{doc?.nom || 'Aperçu'}</DialogTitle>
         </DialogHeader>
         {loading ? (
           <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">

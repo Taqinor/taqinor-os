@@ -45,7 +45,7 @@ export default function LierDialog({ document: doc, onClose }) {
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
-      <DialogContent>
+      <DialogContent className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere]">
         <DialogHeader>
           <DialogTitle>Lier « {doc.nom} » à une fiche</DialogTitle>
           <DialogDescription>Lead, client, devis, facture, chantier ou ticket. Le document reste à sa place.</DialogDescription>

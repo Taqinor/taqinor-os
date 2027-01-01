@@ -47,7 +47,7 @@ function GestesDeVerrou({ doc, gestes, peutGerer }) {
 
 export default function DocumentActions({ doc, gestes, peutGerer }) {
   return (
-    <div className="flex items-center justify-end gap-0.5">
+    <div className="flex flex-wrap items-center gap-0.5 md:flex-nowrap md:justify-end">
       {peutGerer ? (
         <Button size="sm" variant="ghost" aria-label={`Partager ${doc.nom}`} onClick={() => gestes.partager(doc)}>
           <Share2 className="size-4" aria-hidden="true" /> Partager
