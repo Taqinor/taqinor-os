@@ -16,18 +16,20 @@ const SILENCE = { suppressErrorToast: true }
 function useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, setError }) {
   const compter = (bloc) => { if (bloc) setFile((avant) => ({ ...avant, ...bloc })) }
 
-  // Rend `false` si la fiche n'a pas pu être relue : ses lignes restent telles quelles.
+  // Fiche illisible : ses lignes restent telles quelles.
   const relireFiche = (lead) => {
-    if (enVol.current) { charger(); return Promise.resolve(true) }
+    if (enVol.current || lead == null) { charger(); return Promise.resolve() }
     const depart = demande.current
     return crmApi.getRelanceEtapesDues({ lead, scope: 'all' }, SILENCE).then((r) => {
       const lues = lignesEntieres(r)
       // Une lecture entière partie depuis est plus fraîche que celle-ci.
-      if (depart !== demande.current) return true
+      if (depart !== demande.current) return
       setEtapes((prev) => fusionnerFiche(prev, lead, lues, segment.current, aujourdhuiCasa()))
       compter(r.data?.file)
-      return true
-    }).catch(() => { console.warn('useFileSuivi (relireFiche) : ligne non rafraîchie.'); return false })
+    }).catch(() => {
+      console.warn('useFileSuivi (relireFiche) : ligne non rafraîchie.')
+      setError(true)  // AERR101 — les lignes restent, l'avis « Pas à jour » le dit
+    })
   }
 
   // L5S-145 — la ligne traitée se replie en 0,2 s, puis quitte la liste.
@@ -50,12 +52,8 @@ function useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, 
       if (replier) oterPartie(id)
     }
     // Sans bloc : la seule fiche est relue, après un geste une fois la ligne repliée (1 s).
-    const relire = () => {
-      if (lead == null) charger()
-      else relireFiche(lead).then((lue) => { if (!lue) setError(true) })
-    }
-    if (annulation) relire()
-    else setTimeout(relire, 1000)
+    if (annulation) relireFiche(lead)
+    else setTimeout(() => { relireFiche(lead) }, 1000)
   }
 
   return { appliquerGeste, relireFiche }

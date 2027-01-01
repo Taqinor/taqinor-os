@@ -61,8 +61,9 @@ describe('SUIVI-BLOCAGE — cockpit « Relances du jour »', () => {
     await waitFor(() => expect(crmApi.planifierVisiteLead).toHaveBeenCalledWith(
       APPEL.lead, { date_prevue: jourCasa(3), etape: APPEL.id }))
     expect(crmApi.marquerRelanceEtapeFait).not.toHaveBeenCalled()
-    // La file est relue (la touche close en sort).
+    // L5S-125 — la seule fiche est relue (la touche close en sort), pas la file.
     await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
+    expect(crmApi.getRelanceEtapesDues.mock.calls[1][0]).toEqual({ lead: APPEL.lead, scope: 'all' })
   })
 
   it('« Visite acceptée » puis « Date pas encore fixée » → la réponse part seule (le serveur pose « Planifier la visite »)', async () => {
@@ -239,7 +240,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     },
   })
 
-  it('succès « Reporter » inchangé : la ligne est retirée, puis la file relue', async () => {
+  it('succès « Reporter » inchangé : la ligne est retirée, puis la fiche relue', async () => {
     await ouvrirReporter()
     servirLaSuivante()
     confirmer()
@@ -250,7 +251,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
   })
 
-  it('succès « Sauter » inchangé : la ligne est retirée, « Annuler » (24 h) proposé, puis la file relue', async () => {
+  it('succès « Sauter » inchangé : la ligne est retirée, « Annuler » (24 h) proposé, puis la fiche relue', async () => {
     await ouvrirSauter()
     servirLaSuivante()
     confirmer()
@@ -259,5 +260,68 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
+  })
+})
+
+describe('L5S-125 — message, langue, visite : la seule fiche est relue', () => {
+  const A = { ...APPEL, id: 901, lead: 9001, lead_nom: 'Client Test A', due_date: jourCasa(0), overdue: false }
+  const B = { ...A, id: 902, lead: 9002, lead_nom: 'Client Test B' }
+  const lectures = () => crmApi.getRelanceEtapesDues.mock.calls.map(([p]) => p)
+  const noms = () => [...document.querySelectorAll('.cs-ligne__nom')].map((n) => n.textContent)
+  const laDeux = () => document.querySelector(`[data-ligne="${B.id}"] .cs-ligne__phrase`)
+
+  // La file au montage, puis le serveur ne rend plus que la fiche A, changée.
+  async function monterA(changee) {
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 2, results: [A, B] } })
+    mount()
+    await screen.findByText(B.lead_nom)
+    ouvrirLigne(document.querySelector(`[data-ligne="${A.id}"]`))
+    crmApi.getRelanceEtapesDues.mockClear()
+    crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { count: 1, results: [changee] } })
+  }
+  const attendreFusion = async (libelle) => {
+    await waitFor(() => expect(screen.getByText(libelle)).toBeInTheDocument())
+    expect(lectures()).toEqual([{ lead: A.lead, scope: 'all' }])
+    expect(noms()).toEqual([A.lead_nom, B.lead_nom])
+  }
+
+  it('message ouvert : 0 relecture entière, la ligne d’à côté ne bouge pas', async () => {
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(null)
+    crmApi.getRelanceEtapeMessage.mockResolvedValue({ data: { message: 'Bonjour', langue: 'fr', wa_url: 'https://wa.me/0?text=a' } })
+    crmApi.whatsappRelanceEtape.mockResolvedValue({ data: {} })
+    await monterA({ ...A, libelle: 'Après le message' })
+    const voisine = laDeux()
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
+    const envoyer = await screen.findByRole('button', { name: 'Ouvrir WhatsApp' })
+    await waitFor(() => expect(envoyer).not.toBeDisabled())
+    fireEvent.click(envoyer)
+    await attendreFusion('Après le message')
+    expect(laDeux()).toBe(voisine)
+    ouvrir.mockRestore()
+  })
+
+  it('langue changée : la fiche seule est relue', async () => {
+    crmApi.getRelanceEtapeMessageLangue = vi.fn(() => Promise.resolve({ data: { message: 'Salam', langue: 'darija' } }))
+    crmApi.definirLangueRelanceEtape = vi.fn(() => Promise.resolve({ data: {} }))
+    await monterA({ ...A, libelle: 'Après la langue', lead_langue: 'darija' })
+    fireEvent.click(screen.getByRole('button', { name: /WhatsApp/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Darija' }))
+    fireEvent.click(await screen.findByTestId('enregistrer-langue-client'))
+    await waitFor(() => expect(lectures()).toEqual([{ lead: A.lead, scope: 'all' }]))
+    await waitFor(() => expect(document.querySelector(`[data-ligne="${A.id}"] .cs-ligne__phrase`))
+      .toHaveTextContent('Après la langue'))
+  })
+
+  it('visite planifiée : la fiche seule est relue, le défilement reste', async () => {
+    await monterA({ ...A, libelle: 'Après la visite' })
+    const voisine = laDeux()
+    document.documentElement.scrollTop = 120
+    await ouvrirPlanificationVisite()
+    fireEvent.change(screen.getByLabelText(/Date prévue/), { target: { value: jourCasa(3) } })
+    fireEvent.click(screen.getByRole('button', { name: 'Planifier la visite' }))
+    await attendreFusion('Après la visite')
+    expect(laDeux()).toBe(voisine)
+    expect(document.documentElement.scrollTop).toBe(120)
+    document.documentElement.scrollTop = 0
   })
 })

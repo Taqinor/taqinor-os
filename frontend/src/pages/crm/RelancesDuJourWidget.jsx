@@ -272,7 +272,7 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
-    relireLead, scope, setScope, loading, error, etapes, reussite, file, busyId,
+    relireLead, relireFiche, scope, setScope, loading, error, etapes, reussite, file, busyId,
     signaler, charger, retirer, traiter, annuler, bandeau, mouvement, echecs, reessayer, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
@@ -349,15 +349,15 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         echec={echecs[etape.id]} onReessayer={reessayer}
         onOuvrirMessage={setMessageEtape}
         // CAD101 — « pièce reçue » : la touche est close et une étape
-        // « préparer le devis » est née — la file est relue.
-        onPieceRecue={(id) => { retirer(id); charger(); signaler() }}
+        // « préparer le devis » est née. L5S-125 : seule la fiche est relue.
+        onPieceRecue={(id) => { retirer(id); relireLead(etape.lead) }}
         // SUIVI-BLOCAGE — une visite planifiée / déplacée / abandonnée
-        // ferme, annule ou décale des étapes : la file est relue EN
-        // PLACE (les lignes gardent leur état, `key` inchangée).
-        onVisiteChanged={() => { charger(); signaler() }}
+        // ferme, annule ou décale des étapes : les lignes de la fiche
+        // sont fusionnées EN PLACE (`key` inchangée).
+        onVisiteChanged={() => relireLead(etape.lead)}
         // CAD152 — une réponse écrite sur la fiche depuis le panneau
-        // d'appel : le score servi a changé, la file est relue en place.
-        onLeadEcrit={() => charger()}
+        // d'appel : le score servi a changé, la fiche seule est relue.
+        onLeadEcrit={() => relireFiche(etape.lead)}
         // L5S-139 — « Arrêter le suivi » est rangé sous « ⋯ ».
         pied={etape.exemple ? null : <ArreterCadenceControl leadId={etape.lead} onArreter={arreterCadenceLead} />}
       />
@@ -467,10 +467,10 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         open={!!messageEtape}
         onOpenChange={(o) => { if (!o) setMessageEtape(null) }}
         // Un message ouvert depuis l'ERP vaut premier contact : le contrôle est relu.
-        onSent={() => { charger(); signaler() }}
+        onSent={() => relireLead(messageEtape.lead)}
         // CAD63 — la langue du client vient d'être enregistrée depuis
-        // l'aperçu : la file est relue (`lead_langue` a changé).
-        onLangueEnregistree={() => { charger() }}
+        // l'aperçu : la fiche seule est relue (`lead_langue` a changé).
+        onLangueEnregistree={() => relireFiche(messageEtape.lead)}
       />
     </Card>
   )

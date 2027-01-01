@@ -490,7 +490,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
-  it('constat : après « Ouvrir WhatsApp », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+  it('après « Ouvrir WhatsApp », la seule fiche est relue, pas la file', async () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => {})
     await monterFile()
     await ouvrirLaFile()
@@ -498,7 +498,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     expect(await screen.findByText(MESSAGE.message)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /Ouvrir WhatsApp/ }))
     await waitFor(() => expect(crmApi.whatsappRelanceEtape).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
     openSpy.mockRestore()
   })
 
