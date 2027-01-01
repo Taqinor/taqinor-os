@@ -1792,8 +1792,7 @@ def taux_resolution_premier_contact(company, *, date_debut=None,
     for ticket in clotures:
         nb_echanges = echanges.get(ticket.pk, 0)
         reouvert = (ticket.reopen_count or 0) > 0
-        trop_d_echanges = nb_echanges > FCR_ECHANGES_MAX
-        fcr = not reouvert and not trop_d_echanges
+        fcr = not reouvert and nb_echanges <= FCR_ECHANGES_MAX
         if fcr:
             nb_fcr += 1
             motif = ''
