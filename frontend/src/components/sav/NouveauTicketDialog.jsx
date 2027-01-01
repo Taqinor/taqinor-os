@@ -13,6 +13,7 @@ import { toast } from '../../ui/confirm'
 import { ChampTypeTicket } from '../../pages/sav/SavCommun'
 import { formatDateFR } from '../../pages/sav/ticketsLogique'
 import { StatutPill } from './TicketBadges'
+import { Bascule } from './cloture/Champs'
 import { upsertTicket } from '../../features/sav/store/ticketsSlice'
 import { TICKET_PRIORITES } from '../../features/sav/ticketStatuses'
 import useDroitMetier from '../../features/sav/useDroitMetier'
@@ -72,13 +73,11 @@ function ChampChoix({ libelle, options, value, onChange }) {
       <span id={id} className="text-sm font-medium leading-none">{libelle}</span>
       <div className="flex flex-wrap gap-2">
         {options.map((o) => (
-          <Button key={o.value} type="button" size="sm"
-                  variant={value === o.value ? 'default' : 'outline'}
-                  aria-pressed={value === o.value}
-                  className="h-auto min-h-[var(--control-h-sm)] max-w-full whitespace-normal py-1 text-left"
-                  onClick={() => onChange(value === o.value ? '' : o.value)}>
+          <Bascule key={o.value} choisi={value === o.value}
+                   className="max-w-full py-1 text-left sm:min-h-8"
+                   onClick={() => onChange(value === o.value ? '' : o.value)}>
             {o.label}
-          </Button>
+          </Bascule>
         ))}
       </div>
     </div>
