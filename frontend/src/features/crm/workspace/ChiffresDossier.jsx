@@ -24,6 +24,7 @@ import { devisRetenu } from '../stages'
 import { libelleFacture } from './fieldLabels'
 import { devisActifs } from './groupesFiche'
 import { optionAcceptee } from './lectureConception'
+import { phraseNonLivrable, verdictOptionAvec } from '../../ventes/etudeHorairePreviewPur'
 
 const positif = (v) => (Number(v) > 0 ? Number(v) : null)
 
@@ -42,9 +43,18 @@ function puissanceDe({ statut, donnees }, server) {
   const kwc = positif(table?.puissance_kwc?.valeur)
   if (kwc === null) return { texte: 'Aucun' }
   // L5F-229 — deux options servies : la carte « Conception » montre deux puissances, le chiffre dit laquelle.
-  const quelle = valeurs.sans && valeurs.avec ? `, ${option} batterie` : ''
-  const texteKwc = format(kwc)
-  const panneaux = positif(table?.nb_panneaux?.valeur)
+  let quelle = valeurs.sans && valeurs.avec ? `, ${option} batterie` : ''
+  let texteKwc = format(kwc)
+  let panneaux = positif(table?.nb_panneaux?.valeur)
+  // Personne n'a choisi (souhait vide ou « les deux », rien d'accepté) : les deux puissances, la fiche n'en désigne aucune.
+  // Une batterie non livrable n'est pas proposée.
+  const sans = positif(valeurs.sans?.puissance_kwc?.valeur)
+  const avec = positif(valeurs.avec?.puissance_kwc?.valeur)
+  if (sans && avec && !['sans', 'avec'].includes(server.batterie_souhaitee)
+    && devisRetenu(server)?.statut !== 'accepte' && !phraseNonLivrable(verdictOptionAvec(donnees))) {
+    quelle = sans === avec ? '' : ', sans ou avec batterie'
+    if (sans !== avec) { texteKwc = `${format(sans)} ou ${format(avec)}`; panneaux = null }
+  }
   // `perimee` : les entrées enregistrées ne sont plus celles de ce chiffre, le serveur sert l'ancien le temps du recalcul.
   return { kwc, texteKwc, panneaux, quelle, perimee: Boolean(donnees?.perimee) }
 }

@@ -53,6 +53,16 @@ describe('ChiffresDossier — sources', () => {
     expect(norm(chiffre('puissance').textContent)).toBe(norm(`Puissance, sans batterie${formatKwc(4.56)}, 8 panneaux`))
   })
 
+  it.each(['', 'les_deux'])('n° 13 : souhait de batterie « %s », rien d’accepté — les deux puissances, aucune choisie', (souhait) => {
+    render(<ChiffresDossier state={etat({ batterie_souhaitee: souhait })} />)
+    expect(norm(chiffre('puissance').textContent))
+      .toBe(norm(`Puissance, sans ou avec batterie${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
+    cleanup()
+    render(<ResumeDevis server={{ id: 7, batterie_souhaitee: souhait }} />)
+    expect(norm(document.body.textContent))
+      .toBe(norm(`${formatNumber(4.56, { maxDecimals: 2 })} ou ${formatNumber(5.7, { maxDecimals: 2 })} kWc`))
+  })
+
   it('devis : lead.devis, le devis retenu et son libellé de statut', () => {
     const server = { devis: [
       { id: 1, statut: 'refuse' },
