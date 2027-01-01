@@ -266,4 +266,6 @@ Ce que cela change dans le tableau des exigences :
 | XS-B7 | Le fil Odoo cité parle d'une grande image vide ; « 3 auteurs » n'est pas vérifiable. Reste « Proposée, à constater chez nous » |
 
 Les 20 « non retrouvés » (n° 3, 5, 8, 16, 21, 22, 23, 34, 39, 53, 54, 56, 57, 69, 71, 75, 81, 84, 89, 90) ne fondent
-plus rien tant que le poste n'a pas ouvert leur page. Aucune exigence « Gardée » ne repose sur eux seuls.
+plus rien tant que le poste n'a pas ouvert leur page. La plus touchée est XS-F9 : trois de ses six témoignages
+(n° 21, 22, 23) ne sont pas retrouvés et les trois autres sont nuancés ; elle ne tient plus que par les documents de
+garantie des fabricants et par notre propre code (couverture en oui/non). À relire en premier par le poste.
