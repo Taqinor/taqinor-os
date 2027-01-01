@@ -140,3 +140,26 @@ class RetardSlaUniqueTests(TestCase):
             attente_depuis=self.today - timedelta(days=10))
         res = selectors.file_action(self.company, today=self.today)
         self.assertNotIn(t.id, res['buckets']['a_relancer']['ids'])
+
+    def test_ma_file_lien_retard_et_annules(self):
+        # XS-F7 — « Ma file » : lien vers LE ticket, retard = ``sla_breach``.
+        ouvert_hier = dict(
+            statut=Ticket.Statut.EN_COURS,
+            date_ouverture=self.today - timedelta(days=1))
+        a_venir = self._ticket(
+            sla_due_at=self.today + timedelta(days=5), **ouvert_hier)
+        en_retard = self._ticket(
+            sla_due_at=self.today - timedelta(days=2), sla_breach=True,
+            **ouvert_hier)
+        sans_echeance = self._ticket(**ouvert_hier)
+        self._ticket(annule=True, **ouvert_hier)
+
+        items = {i['link']: i for i in selectors.affectations_pour(self.tech)}
+
+        self.assertEqual(
+            {lien: (i['due'], i['urgency']) for lien, i in items.items()},
+            {
+                f'/sav?id={a_venir.pk}': (a_venir.sla_due_at, 'upcoming'),
+                f'/sav?id={en_retard.pk}': (en_retard.sla_due_at, 'overdue'),
+                f'/sav?id={sans_echeance.pk}': (None, 'today'),
+            })

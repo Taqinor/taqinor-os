@@ -1437,6 +1437,7 @@ def affectations_pour(user):
     from django.utils import timezone
 
     from .models import Ticket
+    from .selectors_assistant import LIEN_TICKET
 
     company = user.company
     today = timezone.localdate()
@@ -1444,24 +1445,21 @@ def affectations_pour(user):
 
     tickets = (Ticket.objects
                .filter(company=company, technicien_responsable=user,
-                       statut__in=Ticket.OPEN_STATUTS)
+                       statut__in=Ticket.OPEN_STATUTS, annule=False)
                .select_related('client')
                .order_by('date_ouverture'))
     for t in tickets:
-        due = t.date_ouverture
-        if due is None:
-            urgency = 'today'
-        elif due < today:
-            urgency = 'overdue'
-        else:
-            urgency = 'today'
+        # XS-F7 — `sla_breach` est la seule source du retard.
+        due = t.sla_due_at_effectif()
+        urgency = ('overdue' if t.sla_breach
+                   else 'upcoming' if due and due > today else 'today')
         client_nom = getattr(t.client, 'nom', '') or ''
         items.append({
             'kind': 'ticket_transfere',
             'title': f'Ticket {t.reference} — {client_nom or "client"} '
                      f'({t.get_statut_display()})',
             'due': due,
-            'link': '/sav',
+            'link': LIEN_TICKET.format(t.pk),
             'urgency': urgency,
         })
     return items
