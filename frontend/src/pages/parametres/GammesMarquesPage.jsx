@@ -5,7 +5,6 @@ import ventesApi from '../../api/ventesApi'
 import { PRODUCT_CATEGORIES } from '../../features/ventes/solar'
 import { Button, Input, Label, Switch, CarteContenu } from '../../ui'
 import { toast } from '../../ui/confirm'
-import { frErrDetail as frErr } from '../../lib/frErr'
 import { PageChargement, PageReglages, FormulaireReglages } from './EtatsSection'
 import { TableauLignes } from '../../ui/TableauDefilant'
 import useCanModifierParametres from '../../features/parametres/useCanModifierParametres'
@@ -60,6 +59,7 @@ function normalizeMarques(marques) {
 export default function GammesMarquesPage() {
   const {
     id, setId, form, setForm, loading, setLoading, saving, setSaving, setField,
+    resultat, reussir, refuser,
   } = useFormulaireReglages(emptyForm)
   // AERR124 — lecture ratée : formulaire verrouillé (jamais d'écrasement par les valeurs vides).
   const [echecLecture, setEchecLecture] = useState(false)
@@ -114,9 +114,10 @@ export default function GammesMarquesPage() {
           marques: data.marques ? normalizeMarques(data.marques) : f.marques,
         }))
         recaler()
+        reussir()
         toast.success('Réglages « Gammes & marques » enregistrés.')
       })
-      .catch((err) => toast.error(frErr(err, "L'enregistrement a échoué.")))
+      .catch(refuser)
       .finally(() => setSaving(false))
   }
 
@@ -136,7 +137,7 @@ export default function GammesMarquesPage() {
           Réglages illisibles — la lecture a échoué, l’enregistrement est bloqué.
           <Button type="button" size="sm" variant="outline" onClick={reessayer}>Réessayer</Button>
         </p>)}
-      <Formulaire onSubmit={submit} saving={saving} disabled={echecLecture}>
+      <Formulaire onSubmit={submit} saving={saving} resultat={resultat} disabled={echecLecture}>
         <fieldset disabled={!peutModifier} className="contents">
         <CarteContenu contenu="flex flex-col gap-3 pt-4 sm:pt-5">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold">

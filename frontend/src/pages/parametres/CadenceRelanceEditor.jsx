@@ -26,6 +26,8 @@ import {
 } from '../../ui'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { toast } from '../../ui/confirm'
+import { phraseNonEnregistre } from './enregistrement'
+import { EtatEnregistrement } from './SectionEnregistrement'
 
 const CADENCES = [
   { value: 'contact', label: 'Contact' },
@@ -152,6 +154,8 @@ function CadenceTable({ cadence, gabarits }) {
   const [ajout, setAjout] = useState(false)
   // CAD113 — erreurs serveur PAR LIGNE puis PAR CHAMP : { [id]: { champ: msg } }
   const [erreurs, setErreurs] = useState({})
+  // TP-39 — la dernière ligne enregistrée, jusqu'à la saisie suivante.
+  const [ligneEnregistree, setLigneEnregistree] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -206,8 +210,10 @@ function CadenceTable({ cadence, gabarits }) {
     // Optimiste : reflète tout de suite, revient en arrière si le serveur refuse.
     setRows(rs => rs.map(r => (r.id === row.id ? { ...r, ...data } : r)))
     setErreurs(e => ({ ...e, [row.id]: {} }))
+    setLigneEnregistree(null)
     try {
       await parametresApi.updateCadenceRelanceEtape(row.id, data)
+      setLigneEnregistree(row.id)
     } catch (e) {
       setRows(prev)
       // CAD113 — le serveur renvoie ses refus PAR CHAMP
@@ -226,6 +232,11 @@ function CadenceTable({ cadence, gabarits }) {
             ? String(messages[0]) : String(messages)
         }
         setErreurs(er => ({ ...er, [row.id]: parChamp }))
+      } else if (!e?.response) {
+        // TP-39 — réseau coupé : la phrase paraît au champ, la saisie reste.
+        setErreurs(er => ({
+          ...er, [row.id]: { [Object.keys(data)[0]]: phraseNonEnregistre(e) },
+        }))
       } else {
         toast.error(corps?.detail
           ?? 'La modification n’a pas pu être enregistrée — réessayez.')
@@ -293,8 +304,11 @@ function CadenceTable({ cadence, gabarits }) {
         </p>
       )}
       {rows.map(row => (
-        <div key={row.id}
+        <div key={row.id} onInput={() => setLigneEnregistree(null)}
              className="flex flex-wrap items-end gap-2 border rounded-md px-3 py-2">
+          {ligneEnregistree === row.id && (
+            <div className="w-full"><EtatEnregistrement resultat={{ ok: true }} /></div>
+          )}
           <div className="w-8 shrink-0 pb-2 text-sm text-muted-foreground">
             #{row.ordre}
           </div>

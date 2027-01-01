@@ -7,13 +7,14 @@
 //
 // Section autonome (comme StatutsSection) : charge ses propres réglages, édite
 // en local, enregistre via parametresApi.updateDocumentTemplates.
+import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import { useCallback, useEffect, useState } from 'react'
 import { Save, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import parametresApi from '../../api/parametresApi'
 import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from '../../ui'
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
-import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import { useResultatEnregistrement } from './enregistrement'
 import useBrouillonGarde from './useBrouillonGarde'
 
 // Aperçu (placeholder) du littéral historique de chaque champ. Affiché en
@@ -126,8 +127,9 @@ export default function DocumentsSection() {
   // CIQ313 — variantes C&I ; `null` = non servies (jamais renvoyées).
   const [cgvPro, setCgvPro] = useState(null)
   const [version, setVersion] = useState(1)
+  const { resultat, reussir, echouer } = useResultatEnregistrement([form, bullets, cgvPro])
   const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
+  const peutModifier = useCanModifierParametres() // TP-42
   // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
   const recaler = useBrouillonGarde([form, bullets, cgvPro])
@@ -196,8 +198,8 @@ export default function DocumentsSection() {
           MODES_CGV_PRO.map(([m]) => [m, variantePro(res.data, m)])))
       }
       recaler()
-      marquerEnregistre(setSaved)
-    } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
+      reussir()
+    } catch (e) { echouer(e) } finally { setSaving(false) }
   }
 
   if (lectureEchouee) return <LectureEchouee onRetry={charger} />
@@ -305,8 +307,8 @@ export default function DocumentsSection() {
         </CarteSection>
       )}
 
-      <BoutonEnregistrer save={save} saving={saving} saved={saved}
-        desactive={lectureEchouee} />
+      <BoutonEnregistrer save={save} saving={saving} resultat={resultat}
+        lectureSeule={!peutModifier} desactive={lectureEchouee} />
     </>
   )
 }

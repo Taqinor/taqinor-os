@@ -1,8 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import MessagesSection from './MessagesSection'
+import { renderAvecAuth } from '../../test/renderAvecAuth'
+
+const ADMIN = { role: 'admin', role_nom: null, permissions: [] }
+const LECTEUR = { role: 'responsable', role_nom: 'Lecteur', permissions: ['parametres_voir'] }
+const afficher = (ui, auth = ADMIN) => renderAvecAuth(ui, auth, { routeur: false })
 
 // TP-13 — l'aperçu d'un modèle montre une valeur d'exemple pour chaque variable.
 // Le contrat publié par le serveur (gardé à jour par tests_apar12) les liste toutes.
@@ -11,7 +16,7 @@ const { exemple: { variables: VARIABLES } } = JSON.parse(readFileSync(resolve(
   'contract_samples', 'messages_variables.json'), 'utf8'))
 
 const apercus = (messages) => {
-  render(<MessagesSection niveaux={[]} messages={messages} />)
+  afficher(<MessagesSection niveaux={[]} messages={messages} />)
   return screen.getAllByText('Aperçu (exemple)').map((el) => el.nextElementSibling.textContent)
 }
 const message = (cle, champs) => ({
@@ -37,5 +42,13 @@ describe('TP-13 — aperçu des messages', () => {
     })])
     expect(rendu).toBe('Salam {ville} Alami')
     expect(screen.getByText(/n’est pas reconnu/).textContent).toContain('{xyz}, {ville}')
+  })
+})
+
+// TP-42 — rôle lecture : aucun bouton d’enregistrement (la phrase est dite par la page).
+describe('TP-42 MessagesSection en lecture seule', () => {
+  it('ne propose aucun bouton d’enregistrement', () => {
+    afficher(<MessagesSection niveaux={[]} messages={[message('relance', {})]} />, LECTEUR)
+    expect(screen.queryByRole('button', { name: /Enregistrer/ })).toBeNull()
   })
 })
