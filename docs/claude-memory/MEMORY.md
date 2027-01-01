@@ -84,6 +84,7 @@ déplacer le détail dans son fichier et la raccourcir dans la même PR. Contrô
 - [Tâches et agenda personnels](taches-decisions-fondateur.md) — D-TCH-1..5 ; plus aucune question à Reda.
 - [Prise en main L5](prise-en-main-decisions-l5.md) — une seule prise en main remplace les cinq ; le référent valide « Prêt ».
 - [Suivi commercial L5](suivi-commercial-decisions-l5.md) — avant de toucher annulation, gels, thème ou retard du suivi.
+- [Décisions Reporting L5](reporting-decisions-l5.md) — sens de « encaissé », « CA », « signé » ; avant tout chiffre, envoi ou paquet comptable.
 
 ## Société, comptes, exploitation
 - [Stratégie TAQINOR v2](strategie-v2-2311.md) — réponses de Reda (trésorerie, remises) ; « construit » ≠ « allumable ».
