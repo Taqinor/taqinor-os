@@ -9,10 +9,11 @@ Rien de ce qui est fusionné n'est en ligne tant que Reda n'a pas lancé `script
 ### Ce que cette session n'a PAS pu faire (limites du cloud, à reprendre au poste)
 1. **Prendre les réservations (claims).** Le serveur refuse l'écriture de `refs/plan-claims/*` (erreur 403). À lancer
    au poste : `python scripts/plan_claims.py claim file:docs/plans/PLAN_AUDIT_SAV.md app:sav --owner <poste>/l5-sav/campagne`
-2. **Ouvrir une seule page web.** Le réseau de l'environnement refuse l'outil de lecture (« getaddrinfo ENOTFOUND »).
-   Toute la recherche (339 recherches, 985 points, 16 fichiers) repose sur des résumés de moteur, marqués « (résumé) ».
-   La contre-vérification (90 recherches de plus) est une deuxième recherche, pas une lecture.
-   La liste des pages à ouvrir est dans `SYNTHESE.md` section 8 et `recherche/A-RECOUPER.md`.
+2. **Ouvrir les pages web pendant la recherche.** Le réseau refusait l'outil de lecture : les 339 recherches des deux
+   tours et les 90 de la contre-vérification reposent sur des résumés de moteur. En fin de session un agent de lecture
+   est devenu disponible : les 94 adresses de `recherche/A-RECOUPER.md` ont été ouvertes une fois
+   (`recherche/LECTURE-PAGES.md`) : 36 vraies, 18 nuancées, 7 fausses ou non étayées, 29 refusées par le site.
+   Restent au poste : les 29 pages refusées (forums surtout), le comptage des auteurs, les captures des références.
 3. **Lancer les tests Django** (pas de base de données) : la CI est le seul juge des tests serveur.
 4. **Voir le produit en marche** : aucun écran réel regardé, aucun geste chronométré, production non lue.
 5. **Voix de clients en arabe ou au Maghreb** : zéro trouvée en deux tours de recherche.
@@ -24,7 +25,7 @@ Rien de ce qui est fusionné n'est en ligne tant que Reda n'a pas lancé `script
 | 1. Inventaire | `inventaire.md` + `inventaire/I0` à `I3`, `V1`, `V2` | Fait. 3 gestes comptés : ouvrir un ticket 4 + 6 clics, trier 9 à 10, clôturer 18 |
 | 2. Tri A à J | `tri.md` | Fait. A 1 · B 3 · C 0 · D 3 · E 5 · F 4 · G 0 · H 4 · I 0 · J 0 (20 lignes) |
 | 3. Recherche | `recherche/R1` à `R16`, `SYNTHESE.md` | 2 tours faits. **Règle d'arrêt NON atteinte** (thèmes nouveaux au tour 2 : fonctions 19 %, facilité 24 %, beauté 19 %, seuil 5 %). 39 exigences : 21 fonctions, 11 facilité, 7 beauté |
-| 3. Contre-vérification | `recherche/CONTRE-VERIF-1.md`, `-2.md`, `SYNTHESE.md` section 9 | 94 affirmations : 46 confirmées, 27 nuancées, 1 contredite, 20 non retrouvées, 0 page lue |
+| 3. Contre-vérification | `recherche/CONTRE-VERIF-1.md`, `-2.md`, `recherche/LECTURE-PAGES.md`, `SYNTHESE.md` sections 9 et 10 | 94 affirmations. Deuxième recherche : 46 confirmées, 27 nuancées, 1 contredite, 20 non retrouvées. Puis page ouverte : 36 vraies, 18 nuancées, 7 fausses, 29 refusées |
 | 4. Contrat de sortie | `contrat-de-sortie.md` | Brouillon, 16 critères. À valider par le poste (lui seul mesure) |
 | 4. Maquettes | `maquettes/*.html`, captures dans `maquettes/captures/` | Voir « Maquettes » plus bas |
 | 5. Décisions | `decisions-a-poser.md` | 16 questions, recommandation en premier. Non posées : le poste les regroupe |
@@ -85,7 +86,7 @@ Aucune n'a été comparée à une référence capturée (aucune page ouverte) ni
 
 ### Ce qui attend le poste, dans l'ordre
 1. Prendre les claims (commande plus haut).
-2. Ouvrir les pages de `SYNTHESE.md` section 8, en premier celles de XS-F9, et corriger le tableau des exigences.
+2. Ouvrir à la main les 29 pages refusées (`recherche/LECTURE-PAGES.md`), en premier celles de XS-F1 et XS-F9, et reporter dans le tableau de `SYNTHESE.md` section 5 les corrections des sections 9 et 10 (non reportées ligne à ligne).
 3. Jouer un tour 3 de recherche si la lecture ouvre des thèmes nouveaux (la règle d'arrêt n'est pas atteinte).
 4. Rejouer G1, G2, G3 sur l'ERP d'essai, à 1440 et 375 px : clics et durées (contrat, K6).
 5. Lire la production : tickets par mois et par canal, part sans chantier, part en retard, réglage des messages au client.

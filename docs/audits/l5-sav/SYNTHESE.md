@@ -269,3 +269,16 @@ Les 20 « non retrouvés » (n° 3, 5, 8, 16, 21, 22, 23, 34, 39, 53, 54, 56, 57
 plus rien tant que le poste n'a pas ouvert leur page. La plus touchée est XS-F9 : trois de ses six témoignages
 (n° 21, 22, 23) ne sont pas retrouvés et les trois autres sont nuancés ; elle ne tient plus que par les documents de
 garantie des fabricants et par notre propre code (couverture en oui/non). À relire en premier par le poste.
+
+## 10. Lecture page ouverte (ajout du 01/01/2027, fin de session)
+
+L'outil de lecture est devenu disponible en fin de session. Les 94 adresses ont été ouvertes une fois :
+**36 vraies, 18 nuancées, 7 fausses ou non étayées, 29 non ouvertes (le site refuse), 4 sans adresse ou non demandées.**
+Détail, citations et effet sur chaque exigence : `recherche/LECTURE-PAGES.md`. Ce tableau-là fait foi quand il
+contredit les sections 5 et 9. À retenir :
+- Chiffres à ne plus écrire : « 0 à 97 % » de fausses coches (XS-F19), Sungrow « 14 jours » (c'est 4 semaines),
+  Dyness « 30 jours » (c'est 48 heures pour prévenir), Stripe « quatre types » (six).
+- Exigences dont la preuve d'utilisateurs reste mince après lecture : XS-F1 et XS-F9 (forums fermés à la lecture).
+- Exigences renforcées : XS-F2, XS-F3 (file « action requise » avec date de retour), XS-F10 (accord avant de
+  remplacer ; aucun délai prérempli), XS-S1, XS-S7, XS-B1, XS-B3, XS-B4, XS-B6.
+Le comptage des auteurs de forum et les voix en arabe restent à faire à la main par le poste.
