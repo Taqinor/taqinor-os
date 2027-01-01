@@ -275,11 +275,13 @@ def dashboard(request):
             'reporting-dashboard.xlsx', headers, rows, sheet_title='Reporting')
 
     # ── FG92 — comparaison période (?compare=prev|yoy) ───────────────────────
+    # Sans ``from``, la valeur courante porte sur tout l'historique : rien ne
+    # lui est comparable, donc pas de comparaison. ``to`` absent = aujourd'hui.
     compare = request.query_params.get('compare')
     comparison = None
-    if compare in ('prev', 'yoy'):
-        from_param = _qdate(request.query_params.get('from'))
-        to_param = _qdate(request.query_params.get('to'))
+    from_param = _qdate(request.query_params.get('from'))
+    if compare in ('prev', 'yoy') and from_param:
+        to_param = _qdate(request.query_params.get('to')) or date.today()
         if compare == 'prev':
             p_start, p_end = _prior_period(from_param, to_param)
         else:

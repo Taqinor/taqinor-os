@@ -239,6 +239,10 @@ class TestServiceReport(ReportsBase):
 class TestPeriodComparison(ReportsBase):
     """FG92 — comparaison MoM/YoY sur sales_report et dashboard."""
 
+    def _debut_mois(self):
+        from datetime import date
+        return date.today().replace(day=1).isoformat()
+
     def _create_old_lead(self, nom='OldLead'):
         from datetime import date, timedelta
         lead = Lead.objects.create(company=self.company, nom=nom, stage='NEW')
@@ -251,7 +255,8 @@ class TestPeriodComparison(ReportsBase):
         """?compare=prev retourne un bloc comparison avec current/previous/delta_pct."""
         Lead.objects.create(company=self.company, nom='CurrLead', stage='NEW')
         self._create_old_lead()
-        resp = self.api.get('/api/django/reporting/reports/sales/?compare=prev')
+        resp = self.api.get(
+            f'/api/django/reporting/reports/sales/?compare=prev&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c, 'comparison manquante')
@@ -264,7 +269,8 @@ class TestPeriodComparison(ReportsBase):
     def test_compare_yoy_sales_report(self):
         """?compare=yoy compare avec le même mois il y a un an."""
         Lead.objects.create(company=self.company, nom='ThisYear', stage='NEW')
-        resp = self.api.get('/api/django/reporting/reports/sales/?compare=yoy')
+        resp = self.api.get(
+            f'/api/django/reporting/reports/sales/?compare=yoy&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c)
@@ -276,9 +282,29 @@ class TestPeriodComparison(ReportsBase):
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.data.get('comparison'))
 
+    def test_compare_sans_from_pas_de_comparaison(self):
+        """Sans période demandée, la valeur courante porte sur tout l'historique :
+        aucune fenêtre précédente ne lui est comparable, donc ``comparison`` est None."""
+        Lead.objects.create(company=self.company, nom='CurrLead', stage='NEW')
+        for url in ('dashboard/', 'reports/sales/'):
+            for query in ('compare=prev', 'compare=yoy', 'compare=prev&to=2026-03-10'):
+                resp = self.api.get(f'/api/django/reporting/{url}?{query}')
+                self.assertEqual(resp.status_code, 200)
+                self.assertIsNone(resp.data['comparison'], f'{url}?{query}')
+
+    def test_compare_dashboard_from_seul_fenetre_de_meme_longueur(self):
+        """``from`` sans ``to`` : la fenêtre précédente a la longueur de from→aujourd'hui."""
+        from datetime import date, timedelta
+        debut = date.today() - timedelta(days=44)
+        c = self.api.get(
+            f'/api/django/reporting/dashboard/?compare=prev&from={debut}').data['comparison']
+        self.assertEqual(c['prev_start'], (debut - timedelta(days=45)).isoformat())
+        self.assertEqual(c['prev_end'], (debut - timedelta(days=1)).isoformat())
+
     def test_compare_prev_dashboard(self):
         """?compare=prev sur le dashboard retourne un bloc comparison."""
-        resp = self.api.get('/api/django/reporting/dashboard/?compare=prev')
+        resp = self.api.get(
+            f'/api/django/reporting/dashboard/?compare=prev&from={self._debut_mois()}')
         self.assertEqual(resp.status_code, 200)
         c = resp.data.get('comparison')
         self.assertIsNotNone(c)
