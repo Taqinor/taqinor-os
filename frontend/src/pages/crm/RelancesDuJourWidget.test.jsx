@@ -432,9 +432,8 @@ describe('PEM21 (A-13) — la fiche d’exemple ne compte pas dans le cockpit', 
   })
 })
 
-/* Combien de fois la file est RELUE après un geste. Constat : chaque geste qui
-   écrit relit la file ENTIÈRE (`getRelanceEtapesDues`) ; le nombre écrit ici est
-   celui d'aujourd'hui, chargement du montage compris. */
+/* Ce qui est relu après un geste : JAMAIS la file entière (L5S-124). Sans bloc
+   `file` dans la réponse du geste (ce banc), la seule fiche est relue. */
 describe('RelancesDuJourWidget — relectures de la file après un geste (constat)', () => {
   // La relecture de Fait / Sauter / Reporter est différée d'1 s : on attend au-delà
   // avant de compter, pour qu'une relecture de plus se voie aussi.
@@ -464,31 +463,31 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
   }
 
-  it('constat : après « Fait », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+  it('après « Fait », la seule fiche est relue, pas la file', async () => {
     await monterFile()
     await ouvrirLaFile()
     fait()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeFait).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
-  it('constat : après « Sauter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+  it('après « Sauter », la seule fiche est relue, pas la file', async () => {
     await monterFile()
     await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Sauter/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
-  it('constat : après « Reporter », la file entière est relue 1 fois (2 lectures en tout)', async () => {
+  it('après « Reporter », la seule fiche est relue, pas la file', async () => {
     await monterFile()
     await ouvrirLaFile()
     fireEvent.click(screen.getByRole('button', { name: /Reporter/ }))
     fireEvent.change(screen.getByLabelText('Reporter au'), { target: { value: DEMAIN } })
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledTimes(1))
-    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { scope: 'all' }])
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, { lead: PREMIERE.lead, scope: 'all' }])
   })
 
   it('constat : après « Ouvrir WhatsApp », la file entière est relue 1 fois (2 lectures en tout)', async () => {
@@ -503,7 +502,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     openSpy.mockRestore()
   })
 
-  it('constat : après « Fait » puis « Annuler », la file entière est relue 2 fois (3 lectures en tout)', async () => {
+  it('après « Fait » puis « Annuler », la fiche seule est relue deux fois', async () => {
     // Le banc commun ne sert pas cette route : on la pose pour ce seul test.
     crmApi.annulerRelanceEtape = vi.fn().mockResolvedValue({ data: {} })
     await monterFile()
@@ -514,7 +513,8 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(PREMIERE.id))
-    expect(await compterApresRelecture()).toHaveLength(3)
+    const fiche = { lead: PREMIERE.lead, scope: 'all' }
+    expect(await compterApresRelecture()).toEqual([{ scope: 'all' }, fiche, fiche])
   })
 })
 
@@ -570,7 +570,7 @@ describe('RelancesDuJourWidget — une réponse qui n’est pas celle de la dern
     expect(screen.queryByText(PREMIERE.lead_nom)).not.toBeInTheDocument()
   })
 
-  it('la relecture d’après un geste demande le segment affiché, pas celui du geste', async () => {
+  it('après un geste puis « Demain », seule la fiche est relue, pas la file', async () => {
     mount()
     await screen.findByText(PREMIERE.lead_nom)
     await ouvrirLaFile()
@@ -580,9 +580,9 @@ describe('RelancesDuJourWidget — une réponse qui n’est pas celle de la dern
     await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
     demain()
     await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2))
-    // La relecture différée d'1 s.
+    // La relecture différée d'1 s : la seule fiche, la file entière n'est pas redemandée.
     await waitFor(() => expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(3), { timeout: 3000 })
-    expect(crmApi.getRelanceEtapesDues).toHaveBeenLastCalledWith({ scope: 'tomorrow' })
+    expect(crmApi.getRelanceEtapesDues).toHaveBeenLastCalledWith({ lead: PREMIERE.lead, scope: 'all' }, { suppressErrorToast: true })
   })
 
   it('segment changé pendant une panne : aucune heure « à jour » pour les lignes d’un autre segment', async () => {

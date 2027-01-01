@@ -3,10 +3,64 @@ import crmApi from '../../../api/crmApi'
 import useGestesSuivi from './useGestesSuivi'
 import { DUREE_REPLI } from './marqueSuivi'
 import { lignesEntieres } from './suiviApi'
+import { appliquerFicheRendue, fusionnerFiche } from './fusionSuivi'
+import { aujourdhuiCasa } from './datesSuivi'
 import { toastError } from '../../../lib/toast'
 
 /** La logique de la file « À faire aujourd'hui » : lecture des touches dues et
  *  gestes qui écrivent. L'affichage reste dans `RelancesDuJourWidget.jsx`. */
+const SILENCE = { suppressErrorToast: true }
+
+/** L5S-124/125 — mettre la file à jour pour UNE fiche. Une lecture entière encore en vol est relancée : partie
+    avant l'écriture, sa réponse la déferait. */
+function useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, setError }) {
+  const compter = (bloc) => { if (bloc) setFile((avant) => ({ ...avant, ...bloc })) }
+
+  // Rend `false` si la fiche n'a pas pu être relue : ses lignes restent telles quelles.
+  const relireFiche = (lead) => {
+    if (enVol.current) { charger(); return Promise.resolve(true) }
+    const depart = demande.current
+    return crmApi.getRelanceEtapesDues({ lead, scope: 'all' }, SILENCE).then((r) => {
+      const lues = lignesEntieres(r)
+      // Une lecture entière partie depuis est plus fraîche que celle-ci.
+      if (depart !== demande.current) return true
+      setEtapes((prev) => fusionnerFiche(prev, lead, lues, segment.current, aujourdhuiCasa()))
+      compter(r.data?.file)
+      return true
+    }).catch(() => { console.warn('useFileSuivi (relireFiche) : ligne non rafraîchie.'); return false })
+  }
+
+  // L5S-145 — la ligne traitée se replie en 0,2 s, puis quitte la liste.
+  const oterPartie = (id) => setTimeout(() => setEtapes((prev) => prev.filter((e) => e.id !== id || !e.part)), DUREE_REPLI)
+
+  const appliquerGeste = ({ id, res, lead, replier = false, annulation = false }) => {
+    const bloc = res?.data?.file
+    compter(bloc?.comptes)
+    if (enVol.current) { charger(); return }
+    // Le bloc rendu avec le geste décrit la file « Maintenant » : il suffit, sans aucune lecture.
+    if (bloc && segment.current === 'all') {
+      setEtapes((prev) => appliquerFicheRendue(prev, bloc, replier ? id : null))
+      if (replier) oterPartie(id)
+      return
+    }
+    if (!annulation) {
+      setEtapes((prev) => (replier
+        ? prev.map((e) => (e.id === id ? { ...e, statut: 'fait', part: true } : e))
+        : prev.filter((e) => e.id !== id)))
+      if (replier) oterPartie(id)
+    }
+    // Sans bloc : la seule fiche est relue, après un geste une fois la ligne repliée (1 s).
+    const relire = () => {
+      if (lead == null) charger()
+      else relireFiche(lead).then((lue) => { if (!lue) setError(true) })
+    }
+    if (annulation) relire()
+    else setTimeout(relire, 1000)
+  }
+
+  return { appliquerGeste, relireFiche }
+}
+
 // Une demande est périmée dès qu'elle est abandonnée ou qu'une autre est partie.
 function estPerimee(d, derniere) { return !d.active || d.numero !== derniere.current }
 
@@ -32,10 +86,15 @@ export default function useFileSuivi({ onChange, rafraichir }) {
   const demande = useRef(0)
   const segment = useRef(scope)
   const lu = useRef(null)
+  // Une lecture de la file entière est partie et n'a pas encore répondu.
+  const enVol = useRef(false)
+  // La fiche de chaque étape traitée dans la séance, pour « Annuler ».
+  const leads = useRef(new Map())
   const charger = () => {
     const laDemande = { active: true, numero: ++demande.current }
     const perimee = estPerimee.bind(null, laDemande, demande)
     const demandee = segment.current
+    enVol.current = true
     crmApi.getRelanceEtapesDues({ scope: demandee })
       .then((r) => {
         if (perimee()) return
@@ -46,7 +105,7 @@ export default function useFileSuivi({ onChange, rafraichir }) {
         setReussite({ scope: demandee, instant: new Date().toISOString() })
       })
       .catch(() => { if (!perimee()) setError(true) })
-      .finally(() => { if (!perimee()) setLoading(false) })
+      .finally(() => { if (!perimee()) { enVol.current = false; setLoading(false) } })
     return () => { laDemande.active = false }
   }
 
@@ -59,37 +118,26 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   const retirer = (id) => setEtapes((prev) => prev.filter((e) => e.id !== id))
 
-  // L5S-159 — la fiche ouverte à côté a changé : seules SES lignes sont relues, à leur place. Une étape qui n'est plus
-  // à faire, ou passée à un autre jour que celui montré, quitte la liste ; une panne laisse la ligne telle quelle.
-  const relireLead = (lead) => {
-    signaler()
-    return crmApi.getRelanceEtapesDues({ lead, scope: 'lead' }, { suppressErrorToast: true }).then((r) => {
-      const servies = new Map(lignesEntieres(r).map((e) => [e.id, e]))
-      setEtapes((prev) => prev.flatMap((e) => {
-        if (e.lead !== lead) return [e]
-        const lue = servies.get(e.id)
-        return lue?.statut === 'a_faire' && (segment.current === 'week' || lue.due_date === e.due_date) ? [{ ...e, ...lue }] : []
-      }))
-    }).catch(() => console.warn('useFileSuivi (relireLead) : ligne non rafraîchie.'))
-  }
+  const { appliquerGeste, relireFiche } = useFusionFiche({ demande, segment, enVol, charger, setEtapes, setFile, setError })
+  // L5S-159 — la fiche a changé (à côté, visite, message ouvert) : la page le sait, seules SES lignes sont relues.
+  const relireLead = (lead) => { signaler(); return relireFiche(lead) }
 
   // Un refus NOMMÉ est relancé à la ligne, qui l'affiche sous le geste ; voir `refusGeste.js`.
   // Le geste fait quitte la liste ; `useGestesSuivi` en garde le journal, pour « Dernier geste ».
   const gestes = useGestesSuivi({
     trouver: (id) => etapes.find((e) => e.id === id),
-    apresGeste: (id, _action, _res, replier) => {
-      // L5S-145 — la ligne n'est plus à faire tout de suite ; elle se replie en 0,2 s, puis quitte la liste.
-      if (replier) {
-        setEtapes((prev) => prev.map((e) => (e.id === id ? { ...e, statut: 'fait', part: true } : e)))
-        setTimeout(() => retirer(id), DUREE_REPLI)
-      } else retirer(id)
+    // L5S-124 — la réponse du geste se fusionne dans la file : jamais la file entière.
+    apresGeste: (id, _action, res, replier) => {
+      const lead = res?.data?.lead ?? etapes.find((e) => e.id === id)?.lead
+      leads.current.set(id, lead)
+      appliquerGeste({ id, res, lead, replier })
       signaler()
-      // MRY9/MRY11 — une action peut faire naître une NOUVELLE touche due
-      // (report, clôture de cadence…) : refetch silencieux, jamais bloquant.
-      setTimeout(() => { charger() }, 1000)
     },
-    // CAD50 — la touche redevient `a_faire` : la relecture la rend à sa place, dans l'ordre du serveur.
-    apresAnnulation: () => { charger(); signaler() },
+    // CAD50 — la touche redevient `a_faire` : le serveur la rend à sa place.
+    apresAnnulation: (id, res) => {
+      appliquerGeste({ id, res, lead: res?.data?.lead ?? leads.current.get(id), annulation: true })
+      signaler()
+    },
   })
 
   // CAD50 — motif OBLIGATOIRE porté par `ArreterCadenceControl` (même contrat
@@ -111,6 +159,6 @@ export default function useFileSuivi({ onChange, rafraichir }) {
 
   return {
     scope, setScope, loading, error, etapes, reussite, file,
-    signaler, charger, retirer, relireLead, arreterCadenceLead, ...gestes,
+    signaler, charger, retirer, relireLead, relireFiche, arreterCadenceLead, ...gestes,
   }
 }
