@@ -30,6 +30,17 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
   n° 13 (sans souhait de batterie, la puissance ne désigne plus une option) ; n° 3 déjà tenu (mention en moins de 1 s).
 - **Refusions faites** : moteur e0b78ed555, serveur e814b21b6e, main (jusqu'à 41 commits de plus, conflit sur
   `tests_cad54_reattribution.py` : test de la route gardé, la CI le juge).
+- **Gardes de `stage-names` — état après la lane « gardes » (fusionnée)** : vertes en local : déterminisme des tests,
+  choix déclarés, formes d'API (`docs/api-contracts.md` régénéré), listes lues en entier, placement des tests (38 fichiers
+  neufs déclarés dans `FILE-ECRAN-FAIT.md`, lignes `FICHE-ECRAN-01` à `38`), empreinte CODEMAP. **Restent rouges, hors de
+  mes fichiers** :
+  - `check_routes_appelees` : `/api/django/crm/leads/<>/devis-auto` sans appelant. Son seul appelant, `checkDevisAuto` de
+    `frontend/src/api/crmApi.js` (interdit), a été retiré par le commit 10f5e3c8ec de la liste/moteur ; `main` l'a encore
+    (`crmApi.js:45`). À décider par le moteur : remettre la fonction, ou retirer la route (`crm/devis_views.py:236`).
+  - `check_forme_code` : `backend/django_core/apps/crm/cadence_reponses.py` (2003 lignes) a +4 lignes nettes, budget 0
+    (commit serveur 41a729a774 croisé avec `main`) : au serveur de retirer 4 lignes ou de citer le chemin sur une tâche
+    cochée.
+  - `check_duplicats_litteraux` : 3 blocs dans mes tests, lane « gestes » en cours.
 - **Fichiers touchés hors de ma liste, à connaître** : quatre tests de `pages/crm/leads` (`LeadsPage.etats`,
   `LeadsPage.parcours`, `LeadsPage.retourTelephone`, `LeadsPage.serveurLent` repris tel quel du moteur) : saisie d'un
   téléphone à la création (L5F-182 côté formulaire complet), nom du bouton de fermeture au téléphone, dépliage d'un groupe.
