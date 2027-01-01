@@ -5,6 +5,7 @@ l'utilisateur, `company` est FORCÉE côté serveur (jamais lue du corps), `owne
 est posé sur l'utilisateur courant. Aucun prix d'achat / marge n'apparaît ici
 (rien que des métadonnées de rapport).
 """
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
 from rest_framework import serializers, viewsets
@@ -66,6 +67,27 @@ class AncienEnvoi(serializers.Serializer):
     destinataires = serializers.ListField(child=serializers.CharField())
     dernier_statut = serializers.CharField(allow_blank=True)
     derniere_execution_le = serializers.DateTimeField(allow_null=True)
+
+
+class ApercuEnvoiParams(serializers.Serializer):
+    """D16 — réglages d'un envoi pas encore enregistré."""
+
+    ERREUR = {'invalid_choice': 'Valeur inconnue.',
+              'invalid': 'Nombre entier attendu.'}
+
+    target_kind = serializers.ChoiceField(
+        choices=SavedReport.TargetKind.choices, error_messages=ERREUR)
+    schedule = serializers.ChoiceField(
+        choices=SavedReport.Schedule.choices, error_messages=ERREUR)
+    cible_id = serializers.IntegerField(required=False, error_messages=ERREUR)
+    heure_envoi = serializers.IntegerField(
+        required=False, min_value=0, max_value=23, error_messages={
+            **ERREUR, 'min_value': 'Heure entre 0 et 23.',
+            'max_value': 'Heure entre 0 et 23.'})
+    jour_du_mois = serializers.IntegerField(
+        required=False, default=1, min_value=1, max_value=28, error_messages={
+            **ERREUR, 'min_value': 'Jour entre 1 et 28.',
+            'max_value': 'Jour entre 1 et 28.'})
 
 
 class SavedReportSerializer(ChampsStrictsEntiersMixin,
@@ -299,6 +321,43 @@ class SavedReportViewSet(TenantMixin, viewsets.ModelViewSet):
             id__gt=debut).order_by('id')
         return Response(
             {'envois': EnvoiRapportSerializer(lignes, many=True).data})
+
+    @extend_schema(parameters=[ApercuEnvoiParams], responses=inline_serializer(
+        'SavedReportApercu', {
+            'prochain_envoi': serializers.DateTimeField(allow_null=True),
+            'periode_du': serializers.DateField(allow_null=True),
+            'periode_au': serializers.DateField(allow_null=True),
+            'email_configure': serializers.BooleanField()}))
+    @action(detail=False, methods=['get'], url_path='apercu')
+    def apercu(self, request):
+        """D16 — « le premier envoi partira le … et couvrira du … au … »."""
+        params = ApercuEnvoiParams(data=request.query_params)
+        params.is_valid(raise_exception=True)
+        rapport = SavedReport(company=request.user.company,
+                              **params.validated_data)
+        moment = prochain_envoi(rapport, _casablanca_now())
+        periode = periode_pour(rapport, moment.date()) if moment else None
+        return Response({
+            'prochain_envoi': moment.isoformat() if moment else None,
+            'periode_du': periode.du if periode else None,
+            'periode_au': periode.au if periode else None,
+            'email_configure': _is_email_configured()})
+
+    @extend_schema(request=None, responses=inline_serializer(
+        'SavedReportDestinataire', {
+            'id': serializers.IntegerField(),
+            'nom': serializers.CharField(),
+            'email': serializers.EmailField()}, many=True))
+    @action(detail=False, methods=['get'], url_path='destinataires')
+    def destinataires(self, request):
+        """D16 — collègues internes de la société qui ont une adresse."""
+        collegues = get_user_model().objects.filter(
+            company=request.user.company, is_active=True,
+            portee='interne').exclude(email='').order_by('first_name', 'email')
+        return Response([{
+            'id': u.pk, 'nom': u.get_full_name().strip() or u.email,
+            'email': u.email,
+        } for u in collegues] if request.user.company else [])
 
     @extend_schema(request=None, responses=AncienEnvoi(many=True))
     @action(detail=False, methods=['get'], url_path='anciens')

@@ -59,6 +59,14 @@ const reportingApi = {
   deleteSavedReport: (id) => api.delete(`/reporting/saved-reports/${id}/`),
   // APUB41 — coupe le lien public du rapport (idempotent, sans retour).
   couperPartageSavedReport: (id) => api.post(`/reporting/saved-reports/${id}/couper-partage/`),
+  // D16 — envoi à la demande, aperçu avant enregistrement, collègues
+  // destinataires, anciens abonnements (lecture seule) et cibles par leur nom.
+  envoyerMaintenant: (id) => api.post(`/reporting/saved-reports/${id}/envoyer-maintenant/`),
+  apercuEnvoi: (params) => api.get('/reporting/saved-reports/apercu/', { params }),
+  listDestinataires: () => api.get('/reporting/saved-reports/destinataires/'),
+  listAnciensEnvois: () => api.get('/reporting/saved-reports/anciens/'),
+  listCiblesTableaux: (params) => api.get('/core/dashboards/', { params }),
+  listCiblesRequetes: (params) => api.get('/core/saved-queries/', { params }),
   // AANA45 / D-AANA-036-BRANCHER — historique de diffusion des rapports
   // programmés (lecture seule ; ?saved_report=, ?statut=) et KPI achats →
   // paiement (?debut=&fin=, contrats kpi_p2p.json / rapports_programmes.json, envois_rapports.json).

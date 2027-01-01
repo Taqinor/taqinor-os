@@ -233,3 +233,25 @@ class EnvoisTests(TestCase):
         self.assertEqual(reponse.status_code, 200, reponse.data)
         self.assertEqual(reponse.data[0]['rythme'], 'Chaque lundi à 8 h')
         self.assertEqual(client.post(f'{BASE}anciens/').status_code, 405)
+
+    def test_apercu_du_premier_envoi_et_collegues(self):
+        client = self._client(self.patron)
+        with mock.patch('apps.reporting.saved_reports_api._casablanca_now',
+                        return_value=LUNDI):
+            reponse = client.get(f'{BASE}apercu/', {
+                'target_kind': 'sales', 'schedule': 'weekly', 'heure_envoi': 9})
+        self.assertEqual(reponse.status_code, 200, reponse.data)
+        self.assertTrue(reponse.data['prochain_envoi'].startswith(
+            '2027-01-04T09'))
+        self.assertEqual(reponse.data['periode_du'], date(2026, 12, 28))
+        refus = client.get(f'{BASE}apercu/', {
+            'target_kind': 'sales', 'schedule': 'daily', 'heure_envoi': 30})
+        self.assertEqual(refus.status_code, 400)
+        self.assertIn('Heure entre 0 et 23.', str(refus.data))
+        User.objects.create_user(
+            username='ext', password='x', email='ext@autre.ma',
+            company=Company.objects.create(nom='Autre'))
+        adresses = [c['email'] for c in
+                    client.get(f'{BASE}destinataires/').data]
+        self.assertIn(self.patron.email, adresses)
+        self.assertNotIn('ext@autre.ma', adresses)
