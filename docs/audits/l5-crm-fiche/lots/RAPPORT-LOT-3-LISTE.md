@@ -82,6 +82,7 @@ Texte proposé : « la maquette, moins les 53 px de l'en-tête de l'ERP : 15 et 
 
 ## Vérifications
 
-- Tests de l'écran (`features/crm`, `pages/crm`, `features/kanban`, `hooks`) : 3 509 passent, avant L5F-205 et les derniers réglages de style. Après : `features/crm/workspace` et `lib` (1 213), puis `leads/views` et le parcours de la page (394).
-- Playwright, Chromium et téléphone : 47 passent, 5 ignorés (`leads-density`, `leads-board`, `leads`, `ux-bulk-edit-undo`, `mobile`, `activities`, `parcours-budget`), avant les deux derniers réglages de style (largeur du téléphone, couleur du bouton).
+- Sur le code final : tests de l'écran (`features/crm`, `pages/crm`, `features/kanban`, `hooks`) 3 509 passent ; `node --test` 4 593 passent, 0 échec ; eslint sans erreur ; build réussi.
+- Playwright sur le code final, Chromium et téléphone : 43 passent, 1 ignoré (`leads-density`, `leads-board`, `leads`, `ux-bulk-edit-undo`, `mobile`). `activities` et `parcours-budget` ont passé juste avant les deux derniers réglages de style.
+- Gardes `stage-names` et `backend-lint-fast` : seul `lint-imports` échoue ici, l'outil n'étant pas installé (aucun fichier Python modifié).
 - Safari mobile : non joué, ce navigateur manque ici.
