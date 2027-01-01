@@ -7,7 +7,7 @@ import reportingApi from '../../api/reportingApi'
 import { downloadXlsx, filenameFromResponse } from '../../api/importApi'
 import { useHasPermission, useIsAdminOrResponsable } from '../../hooks/useHasPermission'
 import { openPdfBlob } from '../../utils/pdfBlob'
-import { formatMAD } from '../../lib/format'
+import { formatMAD, formatDate } from '../../lib/format'
 import { Button, Card, CardContent, Segmented, EmptyState } from '../../ui'
 import { toast } from '../../ui/confirm'
 import { Table } from './Table'
@@ -37,6 +37,8 @@ export default function BalanceAgeePage() {
   // échec de chargement affiche un état d'erreur + bouton Réessayer au lieu
   // d'un tableau vide trompeur.
   const [loadError, setLoadError] = useState(false)
+  // S2 — date d'arrêté : le jour où les montants ont été lus.
+  const [situation, setSituation] = useState(null)
   // APX35 — la tranche n'avait AUCUN paramètre d'URL : la page était un
   // cul-de-sac non adressable. `?bucket=` la rend deep-linkable (le cockpit
   // financier y pointe ses 4 buckets) ; le filtrage reste purement un filtre
@@ -63,7 +65,7 @@ export default function BalanceAgeePage() {
   const peutExporter = aCodeExport || (sansRoleFin && palierResponsable)
 
   const load = () => ventesApi.getBalanceAgee()
-    .then(r => { setRows(r.data); setLoadError(false) })
+    .then(r => { setRows(r.data); setSituation(new Date()); setLoadError(false) })
     .catch(() => setLoadError(true))
     .finally(() => setLoading(false))
 
@@ -109,6 +111,12 @@ export default function BalanceAgeePage() {
           )}
         </div>
       </div>
+
+      {!loading && !loadError && situation && (
+        <p className="mb-3 text-sm text-muted-foreground">
+          Situation au {formatDate(situation)} · montants TTC
+        </p>
+      )}
 
       {loading ? (
         <SqueletteLignesCarte />

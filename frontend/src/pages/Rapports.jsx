@@ -30,6 +30,7 @@ import BoutonExport from '../features/reporting/socle/BoutonExport'
 import { useHasPermission, useIsAdmin, useIsAdminOrResponsable, useCanLireVentes } from '../hooks/useHasPermission'
 import useDroitMetier from '../features/sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from '../features/reporting/envoisProgrammesChoix'
+import { libellePeriode } from '../features/reporting/socle/periodes'
 
 // L9 — types filtrables du Journal d'activité (clés acceptées par ?type=).
 const AUDIT_TYPES = [
@@ -446,6 +447,7 @@ export function Component() {
   // Période optionnelle (?from=&to=) appliquée à ventes/stock/service.
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [onglet, setOnglet] = useState('ventes')
   // L9 — filtres du Journal d'activité (l'endpoint accepte ?user, ?type,
   // ?since) : pilotent l'affichage ET l'export .xlsx de la carte Journal.
   const [auditUser, setAuditUser] = useState('')
@@ -620,7 +622,7 @@ export function Component() {
       {/* VX28 — PageHeader unifié (remplace le `.page-header` + `<h2>` nu). */}
       <PageHeader title="Rapports" icon={BarChart3} />
 
-      <Tabs defaultValue="ventes">
+      <Tabs value={onglet} onValueChange={setOnglet}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ventes">Ventes &amp; pipeline</TabsTrigger>
           <TabsTrigger value="stock">Stock</TabsTrigger>
@@ -629,22 +631,35 @@ export function Component() {
           <TabsTrigger value="mes-rapports">Mes rapports</TabsTrigger>
         </TabsList>
 
-        {/* ── Filtre de période (ventes / stock / service) ── */}
-        <div className="my-3 flex flex-wrap items-end gap-3">
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Du</span>
-            <Input type="date" value={from} onChange={onFrom} />
-          </label>
-          <label className="text-sm">
-            <span className="mb-1 block text-xs text-muted-foreground">Au</span>
-            <Input type="date" value={to} onChange={onTo} />
-          </label>
-          {(from || to) && (
-            <Button variant="outline" size="sm" onClick={onClearPeriod}>
-              Effacer la période
-            </Button>
-          )}
-        </div>
+        {/* ── Filtre de période (ventes / service). S2 — là où le rapport
+            l'ignore, le filtre est retiré et l'écran le dit. ── */}
+        {(onglet === 'ventes' || onglet === 'service') && (
+          <>
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="text-sm">
+              <span className="mb-1 block text-xs text-muted-foreground">Du</span>
+              <Input type="date" value={from} onChange={onFrom} />
+            </label>
+            <label className="text-sm">
+              <span className="mb-1 block text-xs text-muted-foreground">Au</span>
+              <Input type="date" value={to} onChange={onTo} />
+            </label>
+            {(from || to) && (
+              <Button variant="outline" size="sm" onClick={onClearPeriod}>
+                Effacer la période
+              </Button>
+            )}
+            </div>
+            <p className="mb-3 mt-1 text-sm text-muted-foreground">{libellePeriode({ from, to })}</p>
+          </>
+        )}
+        {(onglet === 'stock' || onglet === 'insights') && (
+          <p className="my-3 text-sm text-muted-foreground">
+            {onglet === 'stock'
+              ? 'La période ne change pas ce rapport : il montre le stock actuel.'
+              : 'La période des onglets Ventes et Service ne s’applique pas à ces cartes.'}
+          </p>
+        )}
 
         {/* ── Ventes & pipeline ── */}
         <TabsContent value="ventes">
@@ -802,6 +817,7 @@ export function Component() {
                 Tickets ouverts : <strong className="tabular-nums">{fmt(service.tickets_ouverts)}</strong>
                 {' · '}résolus : <span className="tabular-nums">{fmt(service.tickets_resolus)}</span>
                 {' · '}garanties expirant ≤90 j : <span className="tabular-nums">{fmt(service.garanties_expirantes_90j)}</span>
+                {(from || to) && ' (à partir d’aujourd’hui, hors période)'}
               </p>
               <Subhead>Chantiers par statut</Subhead>
               {/* VX148 — répartition en graphe AU-DESSUS de la table (qui

@@ -128,3 +128,11 @@ describe('BalanceAgeePage — le plus gros dû d’abord (F24)', () => {
     expect(noms).toEqual(['Gros', 'Moyen', 'Petit'])
   })
 })
+
+describe('BalanceAgeePage — date d’arrêté et TTC (S1, S2)', () => {
+  it('écrit « Situation au JJ/MM/AAAA » et « TTC »', async () => {
+    monter()
+    await screen.findByText('ACME SARL')
+    expect(screen.getByText(/Situation au \d{2}\/\d{2}\/\d{4} · montants TTC/)).toBeInTheDocument()
+  })
+})

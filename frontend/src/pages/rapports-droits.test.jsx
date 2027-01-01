@@ -205,3 +205,18 @@ describe('Rapports — « Mes rapports » sans code brut (S8)', () => {
     expect(screen.getByText(/Tableau de bord/)).toBeInTheDocument()
   })
 })
+
+describe('Rapports — la période posée est écrite (S2)', () => {
+  it('écrite sur Ventes ; retirée et annoncée sans effet sur Stock et Insights', async () => {
+    monter({ role: 'admin', role_nom: 'Directeur', permissions: ['ventes_voir', 'stock_voir'] })
+    expect(screen.getByText('Depuis le début')).toBeInTheDocument()
+    await userEvent.setup().type(screen.getByLabelText('Du'), '2026-03-01')
+    expect(screen.getByText('Depuis le 01/03/2026')).toBeInTheDocument()
+    await ouvrir('Insights')
+    expect(screen.queryByLabelText('Du')).toBeNull()
+    expect(screen.getByText(/ne s’applique pas à ces cartes/)).toBeInTheDocument()
+    await ouvrir('Stock')
+    expect(screen.queryByLabelText('Du')).toBeNull()
+    expect(screen.getByText(/il montre le stock actuel/)).toBeInTheDocument()
+  })
+})
