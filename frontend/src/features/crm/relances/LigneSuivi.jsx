@@ -20,7 +20,7 @@ import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
 import PanneauReponse from './PanneauReponse'
 import PanneauPasOuvert from './PanneauPasOuvert'
-import { CANAL_LABELS } from './libellesSuivi'
+import { CANAL_LABELS, motRetard } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
 import { useCarteDoree } from '../../onboarding/priseEnMain/commun'
 import {
@@ -47,7 +47,7 @@ function Quand({ etape }) {
       <span className="cs-ligne__quand">
         {Number.isInteger(etape.jours_ouvres_retard) && etape.jours_ouvres_retard >= 1
           ? <PastilleRetard jours={etape.jours_ouvres_retard} />
-          : <SigneEtat etat="regler">En retard</SigneEtat>}
+          : <SigneEtat etat="regler">{motRetard(etape)}</SigneEtat>}
       </span>
     )
   }

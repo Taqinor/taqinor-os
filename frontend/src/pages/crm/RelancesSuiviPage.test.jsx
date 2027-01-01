@@ -1655,7 +1655,7 @@ describe('RelancesSuiviPage — L5S-228 (date du jour, une seule mention de reta
     expect(jours.map((h) => h.textContent)).toEqual(['jeudi 26 novembre 2026', 'jeudi 24 décembre'])
     expect(jours[0]).not.toHaveClass('capitalize')
     for (const row of screen.getAllByTestId('relance-etape-row')) {
-      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual(['En retard'])
+      expect(within(row).getAllByText(/En retard/).map((n) => n.textContent)).toEqual([expect.stringMatching(/^En retard, prévue jeudi (26 novembre|24)( décembre)?$/)])
       expect(row).not.toHaveTextContent('maintenant')
     }
   })

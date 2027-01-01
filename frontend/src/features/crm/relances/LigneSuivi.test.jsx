@@ -133,8 +133,9 @@ describe('LigneSuivi — la ligne marquée', () => {
   // L5S-292 — `jours_ouvres_retard` vient du serveur : la ligne et le bloc disent la même chose.
   it.each([
     ['des jours servis', { overdue: true, jours_ouvres_retard: 7 }, 'En retard de 7 jours ouvrés7 j'],
-    ['aucun nombre servi', { overdue: true, jours_ouvres_retard: undefined }, 'En retard'],
-    ['zéro jour ouvré', { overdue: true, jours_ouvres_retard: 0 }, 'En retard'],
+    ['aucun nombre servi', { overdue: true, due_date: '2030-01-07', jours_ouvres_retard: undefined }, 'En retard, prévue lundi 7 janvier'],
+    ['zéro jour ouvré : le jour prévu', { overdue: true, due_date: '2030-01-07', jours_ouvres_retard: 0 }, 'En retard, prévue lundi 7 janvier'],
+    ['ni nombre ni jour', { overdue: true, due_date: null, jours_ouvres_retard: 0 }, 'En retard'],
     // Le nombre est celui de la FICHE : une étape à l'heure ne porte pas le retard d'une autre.
     ['une étape à l’heure', { overdue: false, jours_ouvres_retard: 7 }, null],
   ])('L5S-292 la ligne et « Prochaine action » disent le même retard : %s', (_cas, champs, attendu) => {
@@ -225,7 +226,6 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
       expect(dores()).toEqual(attendu)
     })
 
-  it('L5S-212 deux lignes ouvertes : le doré est à la dernière, passe à celle où l’on agit, puis revient à la première', () => {
   it.each([['large', true], ['étroite', false]])('E4 %s : « Reporter » avec ses jours, puis « Date précise » : un seul bouton doré', async (_nom, large) => {
     const plage = { debut: '09:00', fin: '20:00', pause: null }
     const joursOuvres = [1, 2, 3].map((n) => ({ date: new Date(Date.now() + n * 86400000).toISOString().slice(0, 10), appel: plage, message: plage }))
@@ -243,6 +243,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     expect(dores()).toEqual(['Reporter à cette date'])
   })
 
+  it('L5S-212 deux lignes ouvertes : le doré est à la dernière, passe à celle où l’on agit, puis revient à la première', () => {
     monterDisposition(true)
     fireEvent.click(phrase(1))
     const seul = dores()
