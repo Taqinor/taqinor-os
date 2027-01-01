@@ -332,6 +332,9 @@ describe('La pièce Contrôle en page entière', () => {
     },
   }
 
+  // L'exemple du contrat sert les jours travaillés : sans eux, l'écran les lit de la file.
+  const { jours_ouvres: _joursServis, ...SANS_JOURS_SERVIS } = DONNEES
+
   let servi
   /** `n` lignes d'étape distinctes, à la forme de la liste du contrat. */
   const lignes = (n, debut = 0) => Array.from({ length: n }, (_, i) => ({
@@ -529,6 +532,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('sans période d’avant servie : rien d’inventé', async () => {
+      servi = { ...DONNEES, periode_precedente: null }
       await monterPage()
       expect(screen.getByTestId('controle-page')).not.toHaveTextContent(/période d’avant|jours d’avant/i)
     })
@@ -549,7 +553,7 @@ describe('La pièce Contrôle en page entière', () => {
     })
 
     it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
-      const { stage: _stage, ...sansEtape } = SANS
+      const { stage: _stage, lead_stage: _etapeFiche, ...sansEtape } = SANS
       const fiches = [
         { ...sansEtape, lead: 81, lead_nom: 'Muette' },
         { ...sansEtape, lead: 82, lead_nom: 'Signée', lead_stage: 'SIGNED' },
@@ -557,15 +561,24 @@ describe('La pièce Contrôle en page entière', () => {
         { ...sansEtape, lead: 84, lead_nom: 'Inconnue', lead_stage: 'AUTRE' },
         { ...sansEtape, lead: 85, lead_nom: 'Chiffrée', lead_stage: 'QUOTE_SENT' },
       ]
-      servi = { ...DONNEES, exceptions: { ...DONNEES.exceptions, sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches } } }
+      const taches = DONNEES.exceptions.taches_en_attente
+      const sansEtapeDeFiche = taches.lignes.map((l) => ({ ...l, lead_stage: undefined }))
+      servi = {
+        ...DONNEES,
+        exceptions: {
+          ...DONNEES.exceptions,
+          sans_prochaine_etape: { total: 5, sans_responsable: 0, lignes: fiches },
+          taches_en_attente: { ...taches, lignes: sansEtapeDeFiche },
+        },
+      }
       await monterPage()
       const avec = within(screen.getByTestId('controle-sans-suite')).getAllByRole('group')
         .filter((g) => within(g).queryByRole('button', { name: 'Classer' })).map((g) => g.getAttribute('aria-label'))
       expect(avec).toEqual(['Gestes : Chiffrée'])
       // Une étape en retard sans `lead_stage` : « Reporter » et « Confier » restent, « Classer » non.
-      const taches = screen.getByTestId('controle-bloc-taches_en_attente')
-      expect(within(taches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
-      expect(within(taches).queryByRole('button', { name: 'Classer' })).toBeNull()
+      const blocTaches = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(within(blocTaches).getAllByRole('button', { name: 'Confier' }).length).toBeGreaterThan(0)
+      expect(within(blocTaches).queryByRole('button', { name: 'Classer' })).toBeNull()
     })
 
     it('« Classer » revient sur une étape en retard dès que son étape de fiche est servie, sauf signée', async () => {
@@ -583,6 +596,7 @@ describe('La pièce Contrôle en page entière', () => {
       const plage = { debut: '09:00', fin: '18:00', pause: null }
       crmApi.getRelanceEtapesDues.mockResolvedValue({ data: { results: [], file: { jours_ouvres: [{ date: jour, appel: plage, message: plage }] } } })
       crmApi.reporterRelanceEtape.mockResolvedValue({ data: { due_at: '2099-01-06T09:30:00Z' } })
+      servi = SANS_JOURS_SERVIS
       await monterPage()
       const zone = screen.getByTestId('controle-bloc-taches_en_attente')
       fireEvent.click(within(zone).getAllByRole('button', { name: 'Reporter' })[0])
@@ -612,6 +626,7 @@ describe('La pièce Contrôle en page entière', () => {
       const poserSuite = vi.spyOn(suiviApi, 'poserSuite')
         .mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { rappel_heure: 'Cette heure est fermée.' } } } })
         .mockResolvedValueOnce({ data: { id: 2, libelle: 'Préparer et envoyer le devis', due_at: '2099-01-06T09:30:00Z' } })
+      servi = SANS_JOURS_SERVIS
       await monterPage()
       const zone = screen.getByTestId('controle-sans-suite')
       fireEvent.click(bouton(zone, 'Poser une suite'))
