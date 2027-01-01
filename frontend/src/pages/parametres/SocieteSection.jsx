@@ -39,6 +39,16 @@ function idHint(field, value) {
   return null
 }
 
+// TP-27 — où chaque identifiant paraît, relevé dans les gabarits PDF
+// (templates/pdf et ligne légale des devis).
+const IMPRIME_SUR = {
+  ice: 'Imprimé sur : devis, factures, avoirs, bons et reçus.',
+  identifiant_fiscal: 'Imprimé sur : factures, avoirs, bons, reçus et devis d’une page.',
+  rc: 'Imprimé sur : devis, factures, avoirs, bons et reçus.',
+  patente: 'Imprimé sur : factures, avoirs, bons de commande, reçus et devis d’une page.',
+  cnss: 'Imprimé sur : factures, avoirs, notes de débit et bons de commande.',
+}
+
 export default function SocieteSection({ accent, profile, form, set, uploading, dispatch }) {
   // L772 — bloc « Champs hérités (France) » (SIRET / TVA intra) replié par défaut.
   const [showLegacyFr, setShowLegacyFr] = useState(false)
@@ -275,7 +285,7 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
             <CardContent className="pt-4 sm:pt-5">
               <SectionTitle label="Identifiants légaux (Maroc)" icon={<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></>}/>
               <p className="mb-2.5 text-[11.5px] text-muted-foreground">
-                L'ICE, l'IF et le RC apparaissent en pied de page de vos factures.
+                Un champ vide ne s'imprime pas.
               </p>
               {/* L771 — ICE obligatoire pour la facturation : bannière non bloquante. */}
               {!String(form.ice || '').trim() && (
@@ -289,32 +299,32 @@ export default function SocieteSection({ accent, profile, form, set, uploading, 
                 </div>
               )}
               <div className="pe-grid-2">
-                <Field label="ICE" required htmlFor="pe-ice">
+                <Field label="ICE" required htmlFor="pe-ice" aide={IMPRIME_SUR.ice}>
                   <Input id="pe-ice" name="ice" value={form.ice} onChange={onField} {...errProps('ice')} placeholder="000000000000000"/>
                   {fieldErr('ice')}
                   {idHint('ice', form.ice) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('ice', form.ice)}</p>
                   )}
                 </Field>
-                <Field label="IF (Identifiant Fiscal)" htmlFor="pe-if">
+                <Field label="IF (Identifiant Fiscal)" htmlFor="pe-if" aide={IMPRIME_SUR.identifiant_fiscal}>
                   <Input id="pe-if" name="identifiant_fiscal" value={form.identifiant_fiscal} onChange={onField} {...errProps('identifiant_fiscal')} placeholder="00000000"/>
                   {fieldErr('identifiant_fiscal')}
                   {idHint('identifiant_fiscal', form.identifiant_fiscal) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('identifiant_fiscal', form.identifiant_fiscal)}</p>
                   )}
                 </Field>
-                <Field label="RC (Registre de Commerce)" htmlFor="pe-rc">
+                <Field label="RC (Registre de Commerce)" htmlFor="pe-rc" aide={IMPRIME_SUR.rc}>
                   <Input id="pe-rc" name="rc" value={form.rc} onChange={onField} {...errProps('rc')} placeholder="N° RC"/>
                   {fieldErr('rc')}
                 </Field>
-                <Field label="Patente / Taxe professionnelle" htmlFor="pe-patente">
+                <Field label="Patente / Taxe professionnelle" htmlFor="pe-patente" aide={IMPRIME_SUR.patente}>
                   <Input id="pe-patente" name="patente" value={form.patente} onChange={onField} {...errProps('patente')} placeholder="00000000"/>
                   {fieldErr('patente')}
                   {idHint('patente', form.patente) && (
                     <p className="text-[11px] text-muted-foreground">{idHint('patente', form.patente)}</p>
                   )}
                 </Field>
-                <Field label="CNSS" htmlFor="pe-cnss">
+                <Field label="CNSS" htmlFor="pe-cnss" aide={IMPRIME_SUR.cnss}>
                   <Input id="pe-cnss" name="cnss" value={form.cnss} onChange={onField} {...errProps('cnss')} placeholder="N° affiliation CNSS"/>
                   {fieldErr('cnss')}
                   {idHint('cnss', form.cnss) && (
