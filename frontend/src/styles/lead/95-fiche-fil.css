@@ -293,6 +293,7 @@
   color: var(--texte-1);
   font-size: var(--t-16);
 }
+.lw-context-timeline .chatter-note-box textarea.chatter-note-input[data-longue] { flex-basis: 100%; }
 .lw-context-timeline .chatter-note-box textarea.chatter-note-input::placeholder {
   overflow: hidden;
   color: var(--texte-3);

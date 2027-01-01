@@ -453,7 +453,8 @@ describe('L5F-220 — la zone de note tient en UNE ligne, à place fixe', () => 
       contenu = 40
       rerender(<TimelineTab {...props} composer={composerBase({ note: 'court' })} />)
       expect(champ.style.height).toBe('40px')
-      expect(mesures).toEqual(['auto', 'auto'])
+      // Une mesure par rendu, une de plus quand le champ passe en pleine largeur.
+      expect(mesures).toEqual(['auto', 'auto', 'auto'])
     } finally {
       espion.mockRestore()
     }

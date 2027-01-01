@@ -45,7 +45,15 @@ export default function NoteComposer({
     const el = noteRef.current
     if (!el) return
     el.style.height = 'auto'
-    el.style.height = `${el.scrollHeight}px`
+    // L5F-220 — au-delà d'une ligne, le champ prend toute la largeur et les gestes passent dessous.
+    // Il n'en revient que vidé : sinon, élargi, il retiendrait sur une ligne et oscillerait.
+    if (!composer.note) delete el.dataset.longue
+    let haut = el.scrollHeight
+    if (composer.note && el.dataset.longue === undefined && (composer.note.includes('\n') || haut > 48)) {
+      el.dataset.longue = ''
+      haut = el.scrollHeight // remesuré à la nouvelle largeur
+    }
+    el.style.height = `${haut}px`
   }, [composer.note])
 
   const postNote = useCallback(() => {
