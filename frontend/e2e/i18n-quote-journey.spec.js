@@ -133,7 +133,7 @@ test('NTI18N47: interface en arabe, client arabe, devis multilingue généré', 
   await page.getByRole('switch', { name: /Composition libre/ }).check()
   const creation = page.waitForResponse((r) => r.request().method() === 'POST'
     && /\/ventes\/devis\/atomic\/$/.test(new URL(r.url()).pathname), { timeout: 30_000 })
-  const boutonCreer = page.locator('#gen-form').getByRole('button', { name: /Créer le devis/ })
+  const boutonCreer = page.getByTestId('gen-barre-actions').getByRole('button', { name: /Créer le devis/ })
   await boutonCreer.click()
   // ADCG69 — AGNR73 : avec des lignes sans produit, le 1er clic n'envoie rien et
   // annonce « … sans produit ne sera/seront pas enregistrée(s) » ; le 2e confirme.

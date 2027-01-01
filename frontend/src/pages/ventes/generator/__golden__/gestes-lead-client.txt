@@ -4,10 +4,10 @@ Nouveau devis · tout est en TTC
 Retour aux devis
 Nouveau devis
 Modifications non enregistrées
-Total TTC
+Total TTC avec batterie
 0 MAD
 Annuler
-Créer
+Créer le devis
 Document
 Lead &amp; Client
 Technique
@@ -196,7 +196,6 @@ Total TTC
 0 MAD
 Réinitialiser
 Annuler
-Créer le devis
 Total sans batterie · TTC
 0 MAD
 Total avec batterie · TTC
@@ -207,8 +206,14 @@ Marge indicative (interne) — option avec batterie
 0 MAD
 Système
 — kWc
-Créer le devis
-Annuler
+Au clavier
+Ligne suivante
+Entrée
+Case suivante
+Tab
+Enregistrer
+Ctrl + S
+Pas encore créé. Saisie gardée sur cet appareil à 09:00.
 == CHAMPS ==
 gen-num=Généré automatiquement
 #1=reseau

@@ -110,7 +110,7 @@ test('CIQ126 — commercial : Auto-remplir (moteur serveur), enregistrer, rouvri
   const sauvegarde = page.waitForResponse((r) => ['PUT', 'POST', 'PATCH'].includes(r.request().method())
     && new RegExp(`/ventes/devis/${id}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await sauvegarde
   const apres = await json(await request.get(`${API}/ventes/devis/${id}/`), 'devis rouvert')
   expect(lignesComparables(apres)).toEqual(lignesComparables(avant))

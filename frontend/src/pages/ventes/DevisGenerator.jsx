@@ -203,7 +203,9 @@ import {
 } from '../../features/ventes/quote/ecranDefauts.js'
 import { useLibelleFil } from '../../components/layout/libelleFil'
 import DialogueRenommage from './generator/DialogueRenommage'
-import BoutonCreerDevis from './generator/BoutonCreerDevis'
+import AideClavier from './generator/AideClavier'
+import { libelleTotal } from './generator/libelleTotal'
+import { useRepriseBrouillon } from './generator/hooks/useRepriseBrouillon'
 
 // QX43 — 4 marchés réels : industriel et commercial sont désormais distincts.
 const MODE_OPTIONS = [
@@ -244,7 +246,8 @@ const MODE_OPTIONS = [
 // l'ancienne version restaient affichées, et « Enregistrer » les écrivait sur la nouvelle.
 export default function DevisGenerator(props) {
   const [searchParams] = useSearchParams()
-  return <EcranDevis key={props.embedded ? undefined : searchParams.get('edit')} {...props} />
+  const [depart, setDepart] = useState(0) // V-E-12 — « Repartir de zéro » : un écran neuf, sans recharger la page
+  return <EcranDevis key={`${props.embedded ? '' : searchParams.get('edit')}#${depart}`} {...props} onRepartir={() => setDepart(n => n + 1)} />
 }
 
 /**
@@ -268,6 +271,7 @@ export default function DevisGenerator(props) {
  *                               l'enregistrement d'un devis EXISTANT en
  *                               embarqué : l'écran reste ouvert (sans elle,
  *                               repli sur `onDone` comme avant).
+ * @param {object}   abandonRef  V-E-12 (optionnel) — reçoit la fonction qui efface la saisie gardée sur l'appareil.
  */
 function EcranDevis({
   embedded = false,
@@ -279,7 +283,7 @@ function EcranDevis({
   onCancel = null,
   onVoirPdf = null,
   onDirtyChange = null,
-  onEnregistre = null,
+  onEnregistre = null, abandonRef = null, onRepartir = null,
 } = {}) {
   const navigate = useNavigate()
   // APX17 — confirmations maison (VX19/L152) : plus une seule popup du système.
@@ -730,8 +734,9 @@ function EcranDevis({
   // SPL54 — brouillon local + garde de sortie (déplacés tels quels dans le hook, même position : l'ordre des hooks est inchangé).
   const {
     restored, discard, clear, savedAt, brouillonProposable, marquerEnregistre, handleRestoreDraft,
-    dirty, retoucheAbsorbeeRef,
+    dirty, retoucheAbsorbeeRef, repriseAuto, reprise, setReprise, reprendreSeul,
   } = useBrouillonEcran({
+    entree: embedded ? { lead: leadIdProp, auto: autoProp } : Object.fromEntries(searchParams),
     editId, leadId, clientId, dateValidite, scenario,
     recommendedChoice, note, fHiver, fEte, monthly,
     provenanceMois, distributeur, realBillMode, realBillMad,
@@ -784,6 +789,7 @@ function EcranDevis({
         cancelLabel: 'Rester',
       })
       if (!ok) return
+      clear() // V-E-12 — « seront perdues » est vrai : la saisie ne revient pas toute seule ensuite
     }
     cancel()
   }
@@ -1171,7 +1177,10 @@ function EcranDevis({
     setConsoMensuelle, setHorsReseau, horsReseauTouched, setPompeCv, setPompeHmt, setPompeDebit,
     appliquerEntreesPompage,
     facturesProtegeesRef, reinitialiserFactures, setAvisFactures, consoMensuelle,
-    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur,
+    pompeCv, pompeHmt, pompeDebit, baremeSociete, distributeurChoisi, setDistributeur, repriseAuto,
+  })
+  const repartirDeZero = useRepriseBrouillon({
+    repriseAuto, reprendreSeul, reprise, editId, autoRanRef: autoRan, applyLead, overridesReg, dispatchSizing, setRecommendedChoice, confirm, clear, onRepartir, abandonRef,
   })
 
   // SPL45 — chargeur `?edit=` (déplacé tel quel dans le hook, même position : l'ordre des effets est inchangé).
@@ -1679,7 +1688,7 @@ function EcranDevis({
 
       {/* EDC4 — barre d'actions COLLÉE en haut du défileur (panneau ou page),
           HORS du <form> (les ancres `#gen-form` des e2e ne la voient pas) :
-          son Enregistrer est `form="gen-form"`, même chemin que le pied.
+          V-E-11 : SEUL bouton d'enregistrement (`form="gen-form"`).
           « Voir le PDF » : embarqué + devis existant + prop du panneau. */}
       <BarreActionsDevis
         reference={editDevis?.reference ?? null}
@@ -1687,8 +1696,8 @@ function EcranDevis({
         chargement={Boolean(editId) && !editDevis}
         enEdition={Boolean(editDevis)}
         dirty={dirty}
-        totalTtc={kpiTotal}
-        saving={saving}
+        totalTtc={kpiTotal} libelle={libelleTotal(lines, showSans && showAvec, optionArgent)}
+        saving={saving} exemple={selectedLead?.exemple}
         onAnnuler={annuler}
         onVoirPdf={embedded && editDevis && onVoirPdf ? () => onVoirPdf() : null}
       />
@@ -1715,6 +1724,7 @@ function EcranDevis({
           handleSubmit={handleSubmit} brouillonProposable={brouillonProposable} restored={restored}
           handleRestoreDraft={handleRestoreDraft} discard={discard} savedAt={savedAt}
           refsLoading={refsLoading} loadFailed={echecsFiches} relireFiches={relireFiches} saleWarnings={saleWarnings} dirty={dirty} confirm={confirm} enregistrer={enregistrerAvantModele}
+          repriseAuto={repriseAuto} reprise={reprise} setReprise={setReprise} onRepartir={repartirDeZero}
         />
         {/* ── Mode d'installation (marché) ── */}
         <Card>
@@ -2095,8 +2105,8 @@ function EcranDevis({
 
       {/* VX16 — rail récapitulatif STICKY (jamais sur mobile).
           Total TTC de l'option retenue + marge indicative (INTERNE, jamais dans
-          le PDF/client) + résumé système (kWc/panneaux) + Annuler/Créer câblés
-          sur le même formulaire (form="gen-form").
+          le PDF/client) + résumé système (kWc/panneaux) + les touches utiles.
+          V-E-11 : plus de bouton ici, le seul est dans la barre en tête.
           EDC2 — plus AUCUNE classe `lg:` ni `top` en ligne : visibilité,
           largeur (18 rem) et collage sont décidés par `@container gen`
           (index.css, bloc EDC2) — replié sous 1 200 px de LARGEUR D'ÉCRAN DU
@@ -2158,12 +2168,9 @@ function EcranDevis({
                            nbPanneaux={nbPanneaux} showSans={showSans} showAvec={showAvec}
                            agricole={modeInstallation === 'agricole'} optionArgent={optionArgent} />
             </div>
-            <div className="flex flex-col gap-2 pt-1">
-              <BoutonCreerDevis saving={saving} editDevis={editDevis} exemple={selectedLead?.exemple} />
-              <Button type="button" variant="ghost" onClick={annuler}>Annuler</Button>
-            </div>
           </CardContent>
         </Card>
+        <AideClavier enEdition={Boolean(editDevis)} savedAt={savedAt} />
       </aside>
       </div>
       <ClientQuickCreateModal

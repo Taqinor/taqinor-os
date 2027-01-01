@@ -117,6 +117,9 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
   // générateur (`onDirtyChange`), remis à false à chaque sortie de l'édition et
   // à chaque enregistrement réussi.
   const [dirty, setDirty] = useState(false)
+  // V-E-12 — l'éditeur y pose de quoi effacer la saisie gardée sur l'appareil : appelée
+  // seulement quand la personne a confirmé qu'elle abandonne ses modifications.
+  const abandonRef = useRef(null)
   // EDC11 — enregistrer ne quitte plus l'éditeur : on relit le devis (statut,
   // référence, droits, dérive lead) pour que l'en-tête et l'aperçu ne montrent
   // jamais un `devisRecord` périmé.
@@ -419,6 +422,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
         destructive: false,
       })
       if (!ok) return
+      abandonRef.current?.()
     }
     setDirty(false)
     setPhase('preview')
@@ -448,7 +452,9 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
       confirmLabel: 'Quitter',
       cancelLabel: 'Rester',
     })
-    if (ok) quitter()
+    if (!ok) return
+    abandonRef.current?.()
+    quitter()
   }
 
   // Rappels de Radix DismissableLayer (préventables). Phase `edit` SEULEMENT :
@@ -652,6 +658,7 @@ export default function LeadDevisPanel({ lead, mode, onClose, onDevisChanged, ex
                   onEnregistre={onEnregistre}
                   onVoirPdf={onVoirPdf}
                   onDirtyChange={setDirty}
+                  abandonRef={abandonRef}
                   onCancel={() => { setDirty(false); if (devisId) setPhase('preview'); else onClose() }}
                 />
               </div>

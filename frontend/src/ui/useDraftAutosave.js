@@ -16,6 +16,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
    - QJR581 — option `version` (ex. `devis.updated_at`) : stockée avec le
      brouillon (`restored.version`) pour que l'appelant ne propose « Reprendre »
      que si l'objet serveur n'a pas bougé depuis (sinon il le purge).
+   - V-E-12 — option `auteur` : l'identifiant du compte qui tape, rangé avec le
+     brouillon (`restored.auteur`) ; sur un poste partagé, la saisie de l'un
+     n'est jamais remise sous les yeux de l'autre.
+   - V-E-12 — les 800 dernières millisecondes de frappe ne se perdent plus :
+     page cachée, fermée ou écran quitté ⇒ l'écriture en attente part aussitôt.
 */
 
 const DEBOUNCE_MS = 800
@@ -47,7 +52,7 @@ function safeRemove(storageKey) {
   }
 }
 
-export function useDraftAutosave(key, snapshot, { enabled = true, version } = {}) {
+export function useDraftAutosave(key, snapshot, { enabled = true, version, auteur } = {}) {
   const storageKey = key ? PREFIX + key : null
 
   // Lecture UNE fois au montage (avant tout écrasement par l'autosave).
@@ -61,18 +66,43 @@ export function useDraftAutosave(key, snapshot, { enabled = true, version } = {}
   // par-dessus le brouillon existant — sinon un montage vide l'effacerait aussitôt.
   const decidedRef = useRef(restored == null)
 
+  // L'écriture en attente (null : rien à écrire). Cet effet est déclaré AVANT
+  // celui du délai : au démontage, son nettoyage passe donc le premier.
+  const enAttenteRef = useRef(null)
+  useEffect(() => {
+    const ecrireMaintenant = () => enAttenteRef.current?.()
+    const surVisibilite = () => { if (document.visibilityState === 'hidden') ecrireMaintenant() }
+    window.addEventListener('pagehide', ecrireMaintenant)
+    document.addEventListener('visibilitychange', surVisibilite)
+    return () => {
+      window.removeEventListener('pagehide', ecrireMaintenant)
+      document.removeEventListener('visibilitychange', surVisibilite)
+      ecrireMaintenant()
+    }
+  }, [])
+
+  const annulerAttente = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current)
+    enAttenteRef.current = null
+  }, [])
+
   useEffect(() => {
     if (!storageKey || !enabled || !decidedRef.current) return undefined
-    if (timerRef.current) clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => {
+    const ecrire = () => {
+      annulerAttente()
       const stamp = new Date().toISOString()
-      safeSet(storageKey, version === undefined
-        ? { savedAt: stamp, data: snapshot }
-        : { savedAt: stamp, version, data: snapshot })
+      safeSet(storageKey, {
+        savedAt: stamp,
+        ...(version === undefined ? {} : { version }),
+        ...(auteur == null ? {} : { auteur }),
+        data: snapshot,
+      })
       setSavedAt(stamp)
-    }, DEBOUNCE_MS)
-    return () => { if (timerRef.current) clearTimeout(timerRef.current) }
-  }, [storageKey, enabled, snapshot, version])
+    }
+    enAttenteRef.current = ecrire
+    timerRef.current = setTimeout(ecrire, DEBOUNCE_MS)
+    return annulerAttente
+  }, [storageKey, enabled, snapshot, version, auteur, annulerAttente])
 
   const restore = useCallback(() => {
     const payload = restored?.data ?? null
@@ -82,18 +112,19 @@ export function useDraftAutosave(key, snapshot, { enabled = true, version } = {}
   }, [restored])
 
   const discard = useCallback(() => {
+    annulerAttente()
     if (storageKey) safeRemove(storageKey)
     decidedRef.current = true
     setRestored(null)
-  }, [storageKey])
+  }, [storageKey, annulerAttente])
 
   const clear = useCallback(() => {
     if (storageKey) safeRemove(storageKey)
-    if (timerRef.current) clearTimeout(timerRef.current)
+    annulerAttente()
     decidedRef.current = true
     setRestored(null)
     setSavedAt(null)
-  }, [storageKey])
+  }, [storageKey, annulerAttente])
 
   return { restored, restore, discard, clear, savedAt }
 }

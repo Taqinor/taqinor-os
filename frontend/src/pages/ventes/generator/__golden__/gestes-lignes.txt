@@ -4,10 +4,11 @@ Générateur de Devis Solaire
 Retour aux devis
 DEV-202610-036
 Brouillon
-Total TTC
+Modifications non enregistrées
+Total TTC, 2 lignes
 22 900 MAD
 Annuler
-Enregistrer
+Enregistrer les modifications
 Document
 Lead &amp; Client
 Technique
@@ -16,6 +17,7 @@ Lignes
 Échéancier
 Texte client
 Enregistrement
+Brouillon enregistré à 09:00
 Marché / Mode d'installation
 🏠 Résidentiel
 🏭 Industriel
@@ -196,15 +198,20 @@ Total TTC
 Contacter mon supérieur
 Réinitialiser
 Annuler
-Enregistrer les modifications
 Total sans batterie · TTC
 22 900 MAD
 Marge indicative (interne)
 6 100 MAD (27 %)
 Système
 7,15 kWc · 10 panneaux
+Au clavier
+Ligne suivante
+Entrée
+Case suivante
+Tab
 Enregistrer
-Annuler
+Ctrl + S
+Pas encore enregistré. Saisie gardée sur cet appareil à 09:00.
 == CHAMPS ==
 gen-num=DEV-202610-036
 #1=reseau

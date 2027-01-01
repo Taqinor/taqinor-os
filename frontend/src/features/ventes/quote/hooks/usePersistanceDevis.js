@@ -812,8 +812,11 @@ export function usePersistanceDevis(ctx) {
 
   // R5-01 — un refus de `validate()` amène le bandeau des raisons sous les yeux :
   // le bouton « Créer » de l'en-tête est loin de lui, le clic paraissait muet.
+  // V-E-12 — un échec du SERVEUR aussi : sur un devis de 39 lignes, sa raison
+  // s'affichait au pied, hors écran. Conflit de version : son bandeau, en tête.
   const montrerRefus = () => setTimeout(() => {
-    globalThis.document?.querySelector('[data-testid="erreur-enregistrement"]')
+    const chercher = (id) => globalThis.document?.querySelector(`[data-testid="${id}"]`);
+    (chercher('erreur-enregistrement') ?? chercher('devis-verrou-banner'))
       ?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   }, 0)
 
@@ -836,6 +839,7 @@ export function usePersistanceDevis(ctx) {
     // EDC7 — capturé AVANT l'écriture : `editDevis` décide édition vs création.
     const enEdition = Boolean(editDevis)
     const res = await persisterDevis()
+    if (!res) montrerRefus()
     // AGNR21 — sur une réserve, l'écran RESTE (formulaire, brouillon local,
     // bandeau persistant) : aucun panneau de succès ni envoi depuis un état
     // partiel.

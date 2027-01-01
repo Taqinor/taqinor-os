@@ -42,13 +42,13 @@ describe('EDC4 — barre d\'actions en tête', () => {
     const b = within(barre())
     await waitFor(() => expect(b.getByText('DEV-202610-0042')).toBeInTheDocument())
     expect(b.getByText('Envoyé')).toBeInTheDocument()
-    expect(b.getByText('Total TTC')).toBeInTheDocument()
+    expect(b.getByText('Total TTC, 1 ligne')).toBeInTheDocument()
     // Même valeur que le total condensé du pied (`kpiTotal`, celui du rail).
     expect(b.getByTestId('gen-barre-total').textContent).toMatch(/MAD/)
     expect(b.getByTestId('gen-barre-total').textContent)
       .toBe(container.querySelector('.gen-ttc-condense strong').textContent)
     // Le Enregistrer de la barre soumet LE formulaire du devis (même chemin).
-    const enregistrer = b.getByRole('button', { name: 'Enregistrer' })
+    const enregistrer = b.getByRole('button', { name: 'Enregistrer les modifications' })
     expect(enregistrer).toHaveAttribute('type', 'submit')
     expect(enregistrer).toHaveAttribute('form', 'gen-form')
     // La barre vit HORS du <form> (les ancres `#gen-form` ne la voient pas).
@@ -68,12 +68,12 @@ describe('EDC4 — barre d\'actions en tête', () => {
     expect(b.queryByRole('button', { name: /Voir le PDF/ })).toBeNull()
   })
 
-  it('création embarquée : « Nouveau devis », bouton « Créer », pas de « Voir le PDF »', async () => {
+  it('création embarquée : « Nouveau devis », bouton « Créer le devis », pas de « Voir le PDF »', async () => {
     // Création : aucun `editId` (le défaut du banc, 42, est écrasé).
     renderGenerateurEdition({ editId: undefined, onVoirPdf: vi.fn() })
     const b = within(barre())
     expect(b.getByText('Nouveau devis')).toBeInTheDocument()
-    expect(b.getByRole('button', { name: 'Créer' })).toHaveAttribute('form', 'gen-form')
+    expect(b.getByRole('button', { name: 'Créer le devis' })).toHaveAttribute('form', 'gen-form')
     expect(b.queryByRole('button', { name: /Voir le PDF/ })).toBeNull()
     expect(b.queryByText(/^Envoyé$|^Brouillon$/)).toBeNull()
   })

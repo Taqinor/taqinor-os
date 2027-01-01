@@ -120,7 +120,7 @@ test('AGR222 — butane déclaré : carte, enregistrement, réouverture identiqu
   const sauvegarde = page.waitForResponse((r) => ['PUT', 'POST', 'PATCH'].includes(r.request().method())
     && new RegExp(`/ventes/devis/${id}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await sauvegarde
   const apres = (await devisParApi(request, id)).etude_params.saisies_economie_pompage
   expect(apres).toEqual(avant)
@@ -182,7 +182,7 @@ test('AGR222 — ligne à 0 % sans base légale, et date de solde relue', async 
   const sauvegarde = page.waitForResponse((r) => ['PUT', 'POST', 'PATCH'].includes(r.request().method())
     && new RegExp(`/ventes/devis/${id}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await sauvegarde
   const tranches = (await devisParApi(request, id)).echeancier
   expect(tranches.at(-1).date_prevue).toBe('2027-03-31')

@@ -4,7 +4,7 @@
 // « renommer ici seulement » vs « créer un nouveau produit dans le stock »
 // (clone serveur via stockApi.dupliquerProduit — prix d'achat côté serveur).
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { Provider } from 'react-redux'
 import { configureStore } from '@reduxjs/toolkit'
@@ -72,6 +72,9 @@ async function findSmartMeterDesignation() {
   const input = await screen.findByDisplayValue('Smart Meter Huawei DTSU666')
   return input
 }
+
+// V-E-12 — la saisie d'un test ne doit pas revenir dans le suivant.
+beforeEach(() => { window.localStorage.clear() })
 
 describe('QP2 — gate de renommage de ligne', () => {
   it('rôle non autorisé (Magasinier) : désignation en lecture seule', async () => {

@@ -4,10 +4,10 @@ Nouveau devis · tout est en TTC
 Retour aux devis
 Nouveau devis
 Modifications non enregistrées
-Total TTC
+Total TTC, 7 lignes
 0 MAD
 Annuler
-Créer
+Créer le devis
 Document
 Lead &amp; Client
 Technique
@@ -314,13 +314,18 @@ Total TTC
 0 MAD
 Réinitialiser
 Annuler
-Créer le devis
 Total TTC
 0 MAD
 Système
 9,94 kWc · 14 panneaux
-Créer le devis
-Annuler
+Au clavier
+Ligne suivante
+Entrée
+Case suivante
+Tab
+Enregistrer
+Ctrl + S
+Pas encore créé. Saisie gardée sur cet appareil à 09:00.
 == CHAMPS ==
 gen-num=Généré automatiquement
 #1=reseau

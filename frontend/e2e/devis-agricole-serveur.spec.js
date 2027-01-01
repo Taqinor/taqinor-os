@@ -107,7 +107,7 @@ async function verifierAllerRetour(page, request, id) {
   const sauvegarde = page.waitForResponse((r) => ['PUT', 'POST', 'PATCH'].includes(r.request().method())
     && new RegExp(`/ventes/devis/${id}/replace-lines/`).test(new URL(r.url()).pathname)
     && r.status() < 300, { timeout: 60_000 })
-  await page.locator('#gen-form').getByRole('button', { name: 'Enregistrer les modifications' }).click()
+  await page.getByTestId('gen-barre-actions').getByRole('button', { name: 'Enregistrer les modifications' }).click()
   await sauvegarde
 
   const apres = await lireDevis(request, id)

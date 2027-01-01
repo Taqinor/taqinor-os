@@ -68,6 +68,10 @@
    autre écran n'a de pied collant à ce palier. */
 @media (max-width: 768px) {
   .gen-actions-sticky { z-index: var(--z-sticky-raised); }
+  /* V-E-11 — le total et le bouton sont dans la bande du bas (`.gen-barre-droite`) :
+     ce pied ne porte plus que les gestes secondaires, il défile avec la page. */
+  .gen-actions-sticky { position: static; }
+  .gen-actions-sticky .gen-ttc-condense { display: none; }
 }
 
 /* VX4 — carte du générateur tokenisée (dark mode réel sur l'écran le plus
