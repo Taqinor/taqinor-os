@@ -378,6 +378,8 @@ describe('LeadsPage — après une création (L5F-184)', () => {
     await userEvent.click(nouveau())
     const formulaire = await screen.findByRole('dialog', { name: /Nouveau lead/ })
     await userEvent.type(formulaire.querySelector('#lf-nom'), 'Charlie')
+    // L5F-182 — le formulaire complet exige lui aussi un moyen de contact.
+    await userEvent.type(formulaire.querySelector('#lf-telephone'), '0600000009')
     if (unAutre) await userEvent.click(within(formulaire).getByRole('switch', { name: /Créer un autre/ }))
     await userEvent.click(within(formulaire).getByRole('button', { name: /^(Créer|Enregistrer)( le lead)?$/ }))
     await waitFor(() => expect(crmApi.createLead).toHaveBeenCalledTimes(1))
