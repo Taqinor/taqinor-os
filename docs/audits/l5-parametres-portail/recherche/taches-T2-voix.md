@@ -93,7 +93,7 @@ Axe : F fonctions, S facilité, B beauté. « Boutique » = avis Google Play (so
 | T2V-22 | F | Service Autopilot | le frein est l'abonnement : « no one wants to pay a monthly fee » | paysagiste équipé | même | 2014-11-30 | page lue |
 | T2V-23 | F | — | oublie la date du dernier passage, veut un rappel : « I sometimes forget which days I last cut their yard » | indépendant | lawnsite scheduling | 2017-06-13 | page lue |
 | T2V-24 | S | calendrier | rituel du soir : « when I get home I record all services that day » | paysagiste | même | 2017-06-14 | page lue |
-| T2V-25 | F | Jobber | un mois pour prendre l'habitude, 12 équipes : « about a month for everyone to get into the habit » | gérant | même | 2017-06-15 | page lue |
+| T2V-25 | F | Jobber | un mois pour que 12 équipes prennent l'habitude de pointer leurs heures (pas de tenir des tâches) : « about a month for everyone to get into the habit » | gérant | même | 2017-06-15 | page lue |
 | T2V-26 | F | tableaux blancs | replanifier est pénible et le logiciel paraît trop lent pour l'équipe : « it's cumbersome to rearrange » | responsable, 12 ouvriers | lawnsite whiteboard | 2016-06-27 | page lue |
 | T2V-27 | F | Excel puis Asana | tâches du jour au téléphone du chef d'équipe, case à cocher, rappel si oubli : « a reminder alarm at 4am » | paysagiste | même | 2016-06-27 | page lue |
 | T2V-28 | F | tableaux magnétiques | qui, quel véhicule, quel chantier ; liste des petits travaux : « we cross off as we complete it » | gérant | même | 2016-06-27 | page lue |
@@ -103,7 +103,7 @@ Axe : F fonctions, S facilité, B beauté. « Boutique » = avis Google Play (so
 | T2V-32 | F | Jobber | imprimer la journée, ressaisir ensuite : « print yourself a day sheet » | paysagiste | même | 2020-01-27 | page lue |
 | T2V-33 | F | Jobber | veut une liste papier, tout marquer fait d'un coup ; des dates imposées créent de faux retards : « I get all kinds of notifications that I'm \"Late\". » | paysagiste / déneigeur | lawnsite jobber | 2014-02-06 | page lue |
 | T2V-34 | F | LOGOSw / agenda en ligne | note libre par jour, lue à la réunion du matin et relue le soir : « On passe l'onglet en revue a la reunion de début de journée » | praticien dentaire, avec assistante | logosw | 2017-03-03/05 | page lue |
-| T2V-35 | S | même | deux saisies et deux listes = abandon : « une information ne soit saisie qu'une fois » | utilisateur du logiciel | logosw | 2017-03-08 | page lue |
+| T2V-35 | S | même | demande une saisie unique et un seul gestionnaire de tâches (aucun abandon n'est dit) : « une information ne soit saisie qu'une fois » | utilisateur du logiciel | logosw | 2017-03-08 | page lue |
 | T2V-36 | F | Dolibarr | l'agenda est un historique, pas un planning : « pour moi l’agenda de dolibarr n’est pas réellement un agenda » | développeur de module | dolibarr t/15539 | 2012-12-30 | page lue |
 | T2V-37 | F | Dolibarr | l'outil passe seul la tâche échue en « réalisée » : « ai raté quelques coup de téléphone » | ingénieur commercial | dolibarr t/17702 | 2013-10-16 | page lue |
 | T2V-38 | F | Dolibarr | une suite sans date n'a pas de place : « il est décidé d’une action, qui n’est pas forcément daté » | responsable d'activité | dolibarr t/17702 | 2013-11-27 | page lue |
@@ -113,7 +113,7 @@ Axe : F fonctions, S facilité, B beauté. « Boutique » = avis Google Play (so
 | T2V-42 | F | ERPNext ToDo | un clic sur X efface la tâche confiée : « by mistake press the X button which deletes the TODO task » | intégrateur / utilisateur | frappe t/2363 | 2014-01-09 | page lue |
 | T2V-43 | F | ERPNext | relances dans l'agenda, pistes dans la liste : « confusion of tasks and events has not changed » | utilisateur | frappe t/2363 | 2021-10-18 | page lue |
 | T2V-44 | F | ERPNext | deux endroits possibles, chacun choisit le sien : « some will be updating tasks and todos against the lead » | utilisateur | frappe t/80161 | 2021-09-16 | résultat de recherche du forum, lu |
-| T2V-45 | S | ERPNext CRM | la tâche ne montre pas de qui il s'agit ; trop d'allers-retours : « cannot see the name of the lead they are dealing with » | responsable d'équipe commerciale | frappe t/162484 | 2026-06-19 | page lue |
+| T2V-45 | S | ERPNext CRM | la tâche ne montre pas de qui il s'agit ; trop d'allers-retours : « cannot see the name of the lead they are dealing with » | inconnu (parle de « our sales team ») | frappe t/162484 | 2026-06-19 | page lue |
 | T2V-46 | F | Frappe CRM | la tâche a perdu le message qui l'a fait naître : « you need to browse the entire activity (history) to grasp the context » | utilisateur | frappe t/162484 | 2026-06-19 | page lue |
 | T2V-47 | F | Zoho CRM | les retards disparaissent des vues d'appels : « This way overdue dates DON'T disappear! » | commercial | zoho outbound-call-lists | non datée | page lue |
 | T2V-48 | S | Odoo mobile | « fastidieux et pas vraiment adapté à chaque usage » | utilisateur | Play com.odoo.mobile | 2026-07-29 | boutique |
@@ -163,7 +163,7 @@ un jugement de la lane ; une voix peut porter plusieurs thèmes.
 |---|---|---|---|---|
 | Papier, tableau mural ou feuille imprimée | 01-06, 10-12, 14-16, 20, 21, 26, 28-33, 55 | 22 | 9 | EN 21, FR 1 |
 | Rituel court : liste la veille ou le matin, report à la main, revue | 02, 05, 06, 10, 20, 24, 34, 72 | 8 | 6 | EN 6, FR 1, AR 1 |
-| Saisir coûte ; une seule saisie, un seul endroit | 01, 07, 12, 35, 48, 54, 74 | 7 | 6 | EN 4, FR 3 |
+| Saisir coûte ; une seule saisie, un seul endroit | 01, 07, 12, 35 | 4 | 3 | EN 3, FR 1 |
 | L'outil change ou cache l'état d'une tâche tout seul | 37, 42, 47, 60, 62, 65 | 6 | 6 | EN 2, AR 3, FR 1 |
 | Synchro, gel, perte de saisie : la confiance tombe | 49, 50, 51, 61, 79 | 5 | 4 | FR 2, EN 2, AR 1 |
 | Conditions du métier (poche, mains, eau, pas le temps en journée) | 03, 12, 13, 14, 58 | 5 | 3 | EN 5 |
@@ -176,8 +176,8 @@ un jugement de la lane ; une voix peut porter plusieurs thèmes.
 ### Pourquoi une petite équipe tient, ou non, ses tâches dans l'outil métier (lecture de la lane, inférence)
 
 1. **Elle le tient quand l'outil remplace un geste** (tournée du jour au téléphone, cocher sur place : 25, 27, 32 ; note du jour lue
-   en réunion : 34) ; elle le quitte quand l'outil ajoute un geste à côté (54, 35, 40).
-2. **Quand le chef lui-même continue hors de l'outil, l'outil devient facultatif** (54, étude) ; à l'inverse un mois d'habitude collective (25).
+   en réunion : 34) ; elle le quitte quand l'outil ajoute un geste à côté (54, 40).
+2. **Quand le chef lui-même continue hors de l'outil, l'outil devient facultatif** (54, étude) ; à l'inverse, un gérant dit qu'un mois a suffi pour que ses équipes prennent l'habitude de pointer leurs heures (25 : heures, pas tâches).
 3. **La vente perd des relances par oubli** (39) et l'outil peut aggraver l'oubli en rangeant seul l'échu (37, 47).
 4. **Le terrain garde un papier de secours** même avec un logiciel payé (29, 32, 33, 12).
 
@@ -212,7 +212,7 @@ Absents du tableau « Ce qui revient le plus » du fichier T1 (certains prolonge
 ## Contre-argument
 
 - **Des métiers de terrain tiennent bel et bien leurs tâches dans le logiciel** et le disent : Jobber, Yardbook, Asana adoptés par des
-  paysagistes, y compris une équipe de 12 (T2V-22, 25, 27 ; et plusieurs réponses du fil « solo operators » qui recommandent Yardbook).
+  paysagistes, y compris chez un gérant de 12 équipes (T2V-22, 25, 27 ; et plusieurs réponses du fil « solo operators » qui recommandent Yardbook).
 - Un commercial seul est « super satisfait » de Dolibarr comme CRM et agenda (même auteur que T2V-37).
 - Étude MDPI (T2V-54) : la résistance vise l'outil mal intégré, pas le numérique ; un CRM tenu sert de mémoire partagée entre absences.
 - « Voir le fait » (T2V-62) contredit la demande lue au tour 1 de faire disparaître le déjà coché : le choix dépend de la personne.
@@ -238,3 +238,23 @@ Absents du tableau « Ce qui revient le plus » du fichier T1 (certains prolonge
 - Recherches WebSearch : 33 sur 40.
 - Pages ouvertes avec du texte : environ 55, dont environ 45 utiles à la question (avis Google Play compris, 12 pages).
 - Pages refusées ou injoignables : 9 hôtes (liste ci-dessus), plus 6 échecs sans refus.
+
+## Reprise après recontrôle (01/01/2027)
+
+Source : recontrôle d'un point sur cinq (3 points T2 non « tenue »), puis pages rouvertes pour ces points et pour les voix des thèmes touchés.
+
+| point | avant | après | raison |
+|---|---|---|---|
+| T2V-25 | « un mois pour prendre l'habitude » | l'habitude est le pointage des heures, pas la tenue des tâches | la page dit « habit to track their time » |
+| Inférence 2 | « un mois d'habitude collective (25) » | « pointer leurs heures (25 : heures, pas tâches) » | même raison |
+| Contre-argument | « une équipe de 12 » | « un gérant de 12 équipes » | la page dit « all 12 of my crews » |
+| T2V-35 | « deux saisies et deux listes = abandon » | saisie unique et gestionnaire unique demandés | la page ne parle d'aucun abandon |
+| Inférence 1 | « elle le quitte … (54, 35, 40) » | « (54, 40) » | 35 ne dit pas qu'on quitte l'outil |
+| T2V-45 | rôle « responsable d'équipe commerciale » | « inconnu » | la page dit « our sales team », sans la fonction de l'auteur |
+| Thème « Saisir coûte » : 48 | compté | retiré du thème | « fastidieux et pas vraiment adapté » ne dit rien de la saisie ni d'un endroit unique |
+| Thème « Saisir coûte » : 54 | compté | retiré du thème | étude, déjà exclue des 76 voix |
+| Thème « Saisir coûte » : 74 | compté | retiré du thème | l'avis dit l'inverse : noter et cocher « sans avoir à y réfléchir » |
+
+Nouveau compte : « Saisir coûte ; une seule saisie, un seul endroit » passe de 7 auteurs / 6 pages (EN 4, FR 3) à **4 auteurs / 3 pages (EN 3, FR 1)**.
+Les autres lignes des deux tableaux de thèmes ne changent pas. « La tâche coupée de sa fiche » (43-46) a été revérifiée : 4 auteurs, 3 pages
+(la citation de 44 est au message 22 du fil t/80161, retrouvée par la recherche du forum).

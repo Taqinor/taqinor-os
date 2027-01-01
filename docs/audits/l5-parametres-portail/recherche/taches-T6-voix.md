@@ -176,11 +176,11 @@ Le classement d’une voix dans un thème est un jugement de la lane ; une voix 
 | thème | n° (T6V-) | auteurs | pages | langues | statut |
 |---|---|---|---|---|---|
 | Synchro, gel, bogue ou mise à jour : la confiance tombe | 29, 33, 44, 47, 48, 51, 52, 65, 66, 70, 71, 74, 87, 88, 89, 90, 92, 99, 100, 101, 102, 105 | 22 | 17 | ES 11, FR 6, AR 5 | déjà dit |
-| Fidélité durable : l’outil tient quand il décharge la mémoire ou le suivi | 12, 17, 18, 26, 28, 35, 39, 40, 41, 57, 73, 76, 79, 80, 81, 84, 85, 104 | 18 | 14 | ES 8, FR 7, AR 2, EN 1 | déjà dit |
-| Saisir, régler ou comprendre l’outil coûte trop (dont la voix) | 05, 13, 14, 27, 38, 43, 45, 51, 54, 90, 95, 96, 97, 106, 107 | 15 | 13 | FR 5, AR 5, ES 4, EN 1 | déjà dit |
+| Fidélité durable : l’outil tient quand il décharge la mémoire ou le suivi | 12, 17, 18, 26, 39, 40, 41, 73, 79, 80, 81, 84, 85, 104 | 14 | 10 | ES 7, FR 4, AR 2, EN 1 | déjà dit |
+| Saisir, régler ou comprendre l’outil coûte trop (dont la voix) | 13, 14, 43, 45, 51, 54, 90, 95, 106, 107 | 10 | 10 | FR 4, ES 3, AR 2, EN 1 | déjà dit |
 | Langue : arabe absent ou partiel, langue imposée | 30, 55, 56, 59, 67, 69, 75, 77, 86, 101, 102, 103 | 12 | 9 | AR 9, FR 2, ES 1 | déjà vu (tour 2, anecdote alors) |
 | Palier payant ou prix qui arrête l’usage | 27, 36, 42, 49, 59, 77, 78, 82, 97, 107 | 10 | 9 | FR 4, AR 4, ES 2 | déjà dit (tour 2) |
-| La version téléphone fait moins (ou autre chose) que l’ordinateur : le geste de terrain ne passe pas | 47, 48, 58, 60, 63, 66, 88, 91, 108, 109 | 10 | 9 | FR 5, ES 3, AR 2 | **neuf** |
+| La version téléphone fait moins (ou autre chose) que l’ordinateur : le geste de terrain ne passe pas | 47, 48, 58, 63, 88, 91, 109 | 7 | 7 | FR 3, ES 3, AR 1 | **neuf** |
 | Papier, carnet, post-it, agenda papier gardés ou repris | 01, 03, 04, 06, 07, 08, 10, 11 | 8 | 4 | FR 5, ES 3 | déjà dit |
 | Conduite de l’éditeur : prélèvement, vente forcée, démarchage, support muet | 42, 43, 45, 46, 50, 59, 78, 100 | 8 | 6 | ES 4, FR 3, AR 1 | **neuf** (hors produit pour un outil interne) |
 | Rappel absent, muet, indistinct ou pas assez insistant | 08, 26, 29, 31, 53, 72, 82 | 7 | 7 | ES 3, FR 2, AR 2 | déjà dit |
@@ -189,7 +189,7 @@ Le classement d’une voix dans un thème est un jugement de la lane ; une voix 
 | Le travail qui revient doit revenir tout seul et bien | 21, 34, 36, 68, 79 | 5 | 5 | AR 3, ES 2 | déjà dit (tour 5) |
 | L’outil change, déplace ou cache une tâche tout seul | 23, 32, 68, 92, 98 | 5 | 5 | FR 2, AR 2, ES 1 | déjà dit (tour 2) |
 | Le daté se lit dans l’agenda | 18, 19, 24, 25, 39 | 5 | 3 | FR 3, ES 2 | déjà dit |
-| La liste ou la pile grossit | 09, 13, 37, 60 | 4 | 4 | FR 3, AR 1 | déjà dit |
+| La liste ou la pile grossit | 09, 13, 37 | 3 | 3 | FR 2, AR 1 | déjà dit |
 | Apparence, couleurs pour distinguer | 19, 25, 30, 35 | 4 | 4 | ES 2, FR 1, AR 1 | déjà vu (tour 5, anecdote alors) |
 | Voir le fait motive ; il disparaît | 02, 03, 32 | 3 | 3 | ES 2, AR 1 | déjà dit |
 | Plusieurs supports en parallèle | 06, 08, 09 | 3 | 1 | FR 3 | déjà dit |
@@ -205,7 +205,7 @@ Le classement d’une voix dans un thème est un jugement de la lane ; une voix 
 | D’autres déplacent mon planning sans que je le maîtrise | 93 | 1 | 1 | FR 1 | **neuf** — anecdote |
 | L’appli vide la batterie | 83 | 1 | 1 | ES 1 | **neuf** — anecdote |
 
-Deux précisions non comptées comme thèmes neufs : la saisie à la voix ou par enregistrement (T6V-27, 38, 95, 97) prolonge « saisir coûte » et le « dicter les notes » du tour 3 ; la lenteur prolonge « gel ».
+Deux précisions non comptées comme thèmes neufs : la saisie à la voix ou par enregistrement (T6V-27, 38, 95, 97 ; seul 95 reste compté dans « saisir coûte ») prolonge « saisir coûte » et le « dicter les notes » du tour 3 ; la lenteur prolonge « gel ».
 
 ### Problèmes derrière les demandes lues
 
@@ -252,7 +252,7 @@ Comparaison faite avec les tableaux de thèmes de `deja-voix.md` (lu en entier).
 
 | thème neuf | auteurs | n° (T6V-) | langues | réserve |
 |---|---|---|---|---|
-| La version téléphone fait moins (ou autre chose) que l’ordinateur : le geste de terrain ne passe pas | 10 | 47, 48, 58, 60, 63, 66, 88, 91, 108, 109 | ES, AR, FR | avis de magasin ; voisins : « mal relié » (tour 1) et « pas d’accès loin de l’ordinateur » (étude, tour 1), qui ne disent pas ceci |
+| La version téléphone fait moins (ou autre chose) que l’ordinateur : le geste de terrain ne passe pas | 7 | 47, 48, 58, 63, 88, 91, 109 | ES, AR, FR | avis de magasin ; voisins : « mal relié » (tour 1) et « pas d’accès loin de l’ordinateur » (étude, tour 1), qui ne disent pas ceci |
 | Conduite de l’éditeur : prélèvement, vente forcée, démarchage, support muet | 8 | 42, 43, 45, 46, 50, 59, 78, 100 | FR, ES, AR | vise un éditeur vendeur ; sans portée pour un module interne |
 | Compte « pro » ou « perso » qui bloque l’accès ou le partage (anecdote) | 2 | 61, 71 | FR, ES | anecdote |
 | D’autres déplacent mon planning sans que je le maîtrise (anecdote) | 1 | 93 | FR | anecdote ; voisin : « l’outil change tout seul », mais ici ce sont des personnes |
@@ -261,3 +261,29 @@ Comparaison faite avec les tableaux de thèmes de `deja-voix.md` (lu en entier).
 Thèmes déjà vus en anecdote qui passent trois auteurs ce tour (ne comptent pas comme neufs) : langue / arabe, apparence et couleurs.
 
 **Thèmes dans « Ce qui revient le plus » : 29. Neufs et non anecdotiques : 2** (dont un, la conduite de l’éditeur, hors produit : **1** seul utile au module). Neufs anecdotiques : 3.
+
+## Reprise après recontrôle (01/01/2027)
+
+Source : recontrôle d'un point sur cinq (T6V-05, 35, 60 « tenue en partie » : citations exactes, classement en cause), puis pages rouvertes pour
+toutes les voix des thèmes touchés. Les lignes des points ne changent pas : seuls leurs rattachements aux thèmes changent.
+
+| point | thème quitté | raison |
+|---|---|---|
+| T6V-05 | saisir coûte | l'auteur parle de liste à jour et de rituel, pas d'un coût (reste dans « Rituel ») |
+| T6V-27 | saisir coûte | c'est le prix de la note vocale, déjà compté dans « Palier payant » |
+| T6V-38 | saisir coûte | souhait d'une fonction d'enregistrement, aucun coût dit |
+| T6V-96 | saisir coûte | limite de longueur d'une note, pas un effort de saisie |
+| T6V-97 | saisir coûte | souhait de dictée hors réseau sans abonnement, aucun effort dit |
+| T6V-35 | fidélité durable | ni durée d'usage ni mémoire ou suivi (reste dans « Apparence ») |
+| T6V-28 | fidélité durable | dit la facilité, ni durée ni mémoire ou suivi |
+| T6V-57 | fidélité durable | « découvert Bitrix24 aujourd'hui » : le contraire d'une durée |
+| T6V-76 | fidélité durable | dit à quoi sert l'appli, ni durée ni mémoire ou suivi |
+| T6V-60 | téléphone fait moins | compare Android à iPhone, pas à l'ordinateur (reste dans « Liste sous les yeux ») |
+| T6V-66 | téléphone fait moins | panne d'envoi de photos sur mobile, aucune comparaison avec l'ordinateur |
+| T6V-108 | téléphone fait moins | « édition sur mobile » à améliorer, aucune comparaison avec l'ordinateur |
+| T6V-60 | liste ou pile qui grossit | le widget montre tout sans vue compacte : affichage, pas accumulation |
+
+Nouveaux comptes : « Saisir, régler ou comprendre » **10 auteurs, 10 pages** (au lieu de 15, 13) ; « Fidélité durable » **14, 10** (au lieu de 18, 14) ;
+« La version téléphone fait moins » **7, 7** (au lieu de 10, 9), toujours thème neuf ; « La liste ou la pile grossit » **3, 3** (au lieu de 4, 4).
+Les autres lignes ne changent pas. Classements gardés mais faibles : 14 et 54 (souhaits plutôt que vécu), 12, 18 et 84 (fidélité dite sans durée).
+Non rouvert : trendencias.com (refus réseau de cette session, HTTP 403, non contourné) ; T6V-01 et 02 ne sont donc ni confirmés ni infirmés.

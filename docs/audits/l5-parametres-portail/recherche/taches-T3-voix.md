@@ -103,9 +103,9 @@ Rôle « vendeur d'outil » : l'auteur propose son propre produit, la voix pèse
 | T3V-40 | S | même méthode | « لقد جربت هذه الطريقة سابقا و كانت ناجحة » | lecteur | même (commentaire) | 2012-01-29 | page lue |
 | T3V-41 | S | feuille + agenda iPhone | « وعارف اني ما حلتزم بيها ولكن ححاول » ; agenda du téléphone pour l'alerte avant chaque tâche | étudiant | même (commentaire) | 2012-01-29 | page lue |
 | T3V-42 | S | même méthode | « لم تنجح معي طريقة اخرى غيرها » | lecteur | même (commentaire) | 2012-02-02 | page lue |
-| T3V-43 | S | carnets achetés puis abandonnés | « By day four it wasn't a plan anymore. It was a list of evidence. » ; « A streak converts one missed day into the loss » | vendeur d'outil (TDAH) | dev.to bft | 2026-12-21 | page lue |
-| T3V-44 | B | applis de planification | « Reminders would stack up and become background noise I felt guilty about » ; un jour de série manqué casse tout | développeur, vendeur d'outil (TDAH) | dev.to doctornovus | 2026-03-19 | page lue |
-| T3V-45 | B | nombreuses applis | « Broken streak notifications. Red indicators. » comme monuments à ce qu'on n'a pas fait | vendeur d'outil (TDAH) | jamesdarmstrong | 2026-03-10 | page lue |
+| T3V-43 | S | carnets achetés puis abandonnés | « By day four it wasn't a plan anymore. It was a list of evidence. » ; « A streak converts one missed day into the loss » | éditeur : vendeur d'outil (TDAH), hors compte des voix | dev.to bft | 2026-12-21 | page lue |
+| T3V-44 | B | applis de planification | « Reminders would stack up and become background noise I felt guilty about » ; un jour de série manqué casse tout | éditeur : développeur, vendeur d'outil (TDAH), hors compte des voix | dev.to doctornovus | 2026-03-19 | page lue |
+| T3V-45 | B | nombreuses applis | « Broken streak notifications. Red indicators. » comme monuments à ce qu'on n'a pas fait | éditeur : vendeur d'outil (TDAH), hors compte des voix | jamesdarmstrong | 2026-03-10 | page lue |
 | T3V-46 | S | liste roulante dans Notes | tenue « for about four years », chaque matin ; puis « was now filling me with dread » ; arrêtée, l'angoisse est partie | autrice indépendante | thespirallab | 2025-01-15 | page lue |
 | T3V-47 | S | longue liste « un jour » | « the never ending list, I'm afraid to let it go » | lectrice | même (commentaire) | 2025-01-16 | page lue |
 | T3V-48 | F | Todoist, agenda | liste ouverte sur le tiers gauche de l'écran, lue le matin ; « if I make a calendar block to do something, and I don't do it, the calendar doesn't know it » | développeur (TDAH) | borretti | 2025-06-12 | page lue |
@@ -128,13 +128,13 @@ le « ami électricien » n'est pas établi) ; un billet Hacker News d'éditeur 
 
 ## Ce qui revient le plus
 
-60 voix (54 en anglais, 2 en français, 4 en arabe), dont 3 de vendeurs d'outil (43-45) et 10 de participants d'études (51-60).
+57 voix (51 en anglais, 2 en français, 4 en arabe), dont 10 de participants d'études (51-60). Les 3 points d'éditeurs (43-45) ne sont pas comptés.
 Le classement d'une voix dans un thème est un jugement de la lane ; une voix peut porter plusieurs thèmes. « Fils » = pages.
 
 | thème | n° (T3V-) | auteurs | fils | langues | statut |
 |---|---|---|---|---|---|
 | Papier, carnet, bons, feuille gardés ou repris | 01, 07, 10, 11, 13, 15, 16, 18, 39, 40, 42, 53, 57, 60 | 14 | 6 | EN 11, AR 3 | déjà dit |
-| Liste trop longue, jamais vidée : culpabilité, angoisse, abandon | 16, 20, 22, 43, 45, 46, 47, 49, 50 | 9 | 7 | EN 9 | déjà dit |
+| Liste trop longue, jamais vidée : culpabilité, angoisse, abandon | 20, 22, 46, 47, 49, 50 | 6 | 4 | EN 6 | déjà dit |
 | Un responsable vérifie, impose, ou laisse une conséquence : la liste est alors tenue | 04, 15, 16, 18, 26, 29, 31, 34 | 8 | 3 | EN 8 | **neuf** |
 | La note écrite sert de preuve (litige, garantie, paiement, « qu'ai-je fait chez lui ») | 02, 03, 04, 07, 08, 09 | 6 | 2 | EN 6 | **neuf** |
 | La demande arrive à l'oral ou hors outil : celui qui la reçoit (ou un chef) la saisit à la place | 25, 26, 27, 28, 33 | 5 | 1 | EN 5 | **neuf** |
@@ -143,10 +143,10 @@ Le classement d'une voix dans un thème est un jugement de la lane ; une voix pe
 | La messagerie porte le travail (canal, photos, dispersion, relance) | 18, 25, 35, 36, 37 | 5 | 5 | EN 4, FR 1 | déjà dit |
 | Savoir qui doit faire et qui a fait (au poste, au créneau, nom de celui qui coche) | 14, 16, 17, 19 | 4 | 1 | EN 4 | précise « qui fait quoi » |
 | Voir le fait, cocher, barrer | 46, 53, 60 | 3 | 3 | EN 3 | déjà dit |
-| Une série interrompue (« streak ») fait décrocher | 43, 44, 45 | 3 | 3 | EN 3 | **neuf** (3 vendeurs : faible) |
+| Une série interrompue (« streak ») fait décrocher | retiré au recontrôle : les trois points (43, 44, 45) sont d'éditeurs | 0 | 0 | — | retiré |
 | Hybride papier + numérique + agenda | 21, 38, 41, 59 | 4 | 4 | EN 2, FR 1, AR 1 | déjà dit |
 | La messagerie efface la frontière travail / vie privée | 36 | 1 | 1 | EN 1 | **neuf** (anecdote) |
-| C'est par la messagerie qu'on rappelle d'ouvrir l'outil | 35 (et l'étude arXiv : 4 participants passés du courriel à WhatsApp pour le journal, mieux répondu) | 1 + 1 étude | 2 | EN | **neuf** (anecdote) |
+| C'est par la messagerie qu'on rappelle d'ouvrir l'outil | retiré au recontrôle : 35 rappelait d'ouvrir Slack (une messagerie), l'étude arXiv relançait un questionnaire de recherche | 0 | 0 | — | retiré |
 
 ### Pourquoi une petite équipe tient, ou non, ses tâches dans l'outil métier (lecture de la lane, inférence)
 
@@ -165,8 +165,8 @@ Le classement d'une voix dans un thème est un jugement de la lane ; une voix pe
 | savoir qui a coché (16, 19) | une liste commune ne désigne personne |
 | ouvrir et clore une fiche d'un seul message (28) | l'appel est déjà traité, la saisie vient après coup |
 | dicter les notes du client (12) | je n'écris pas entre deux interventions |
-| préparer sa liste du lendemain avant de partir (20, 39) | le matin je ne sais pas par quoi commencer (aussi 22, 43) |
-| ne pas compter les jours manqués (43, 44) | revenir après un trou coûte trop |
+| préparer sa liste du lendemain avant de partir (20, 39) | le matin je ne sais pas par quoi commencer (aussi 22) |
+| ne pas compter les jours manqués (43, 44 : éditeurs, pas une demande d'utilisateur établie) | revenir après un trou coûte trop (dit par des vendeurs d'outil) |
 
 ### Chiffres (sources ouvertes)
 
@@ -188,7 +188,7 @@ Le classement d'une voix dans un thème est un jugement de la lane ; une voix pe
 ## Contre-argument
 
 - Le contrôle ne suffit pas et l'outil numérique n'est pas toujours rejeté : Trello, 7shifts, To Do tenus par des commerçants (17, 19, 24).
-- Le contrôle a un coût : la même mécanique (traces, séries, rappels) nourrit l'angoisse chez d'autres (44, 45, 46) ; l'arrêt de la liste a
+- Le contrôle a un coût : la liste tenue chaque jour a nourri l'angoisse d'une autrice (46 ; des éditeurs, 44 et 45, le disent des séries et des rappels) ; l'arrêt de la liste a
   soulagé une autrice sans dégât notable (46) ; une commerçante suit « les vibes » (23).
 - L'outil importe peu : planifier aide, papier ou appli (étude arXiv, 18 personnes seulement).
 - La messagerie peut être un choix assumé, à condition que les tâches restent dans un autre outil (35).
@@ -222,8 +222,27 @@ Absents des deux fichiers antérieurs (vérifié par lecture de leurs tableaux d
 | La vérification ou la règle d'un responsable fait tenir la liste | 8 | 04, 15, 16, 18, 26, 29, 31, 34 | EN | le pendant « chef hors outil = outil facultatif » était déjà au tour 2 |
 | La trace écrite comme preuve qui protège celui qui note | 6 | 02, 03, 04, 07, 08, 09 | EN | tous plombiers, deux fils |
 | Saisir à la place du demandeur une demande orale | 5 | 25, 26, 27, 28, 33 | EN | un seul fil, support informatique |
-| La série interrompue fait décrocher | 3 | 43, 44, 45 | EN | les trois vendent un outil |
+| La série interrompue fait décrocher | 0 | (43, 44, 45) | — | retiré au recontrôle : trois éditeurs |
 | Messagerie et frontière vie privée | 1 | 36 | EN | anecdote |
-| La messagerie rappelle d'ouvrir l'outil | 1 (+ 1 étude) | 35 | EN | anecdote |
+| La messagerie rappelle d'ouvrir l'outil | 0 | (35) | — | retiré au recontrôle : ni le billet ni l'étude ne visent un outil de tâches |
 
-**Thèmes dans « Ce qui revient le plus » : 14. Neufs : 6** (dont 2 anecdotes).
+**Thèmes dans « Ce qui revient le plus » : 12 (2 retirés au recontrôle). Neufs : 4** (dont 1 anecdote).
+
+## Reprise après recontrôle (01/01/2027)
+
+Source : recontrôle d'un point sur cinq (T3V-35 et T3V-45 « tenue en partie »), puis pages rouvertes pour les voix des thèmes touchés.
+
+| point | avant | après | raison |
+|---|---|---|---|
+| T3V-35, thème « la messagerie rappelle d'ouvrir l'outil » | 1 voix + 1 étude | thème retiré | le rappel visait Slack, une autre messagerie ; les tâches (Redmine) ne sont pas visées. Dans l'étude arXiv, WhatsApp relançait le questionnaire de la recherche, pas un outil de tâches |
+| T3V-45 | voix comptée (vendeur d'outil) | « éditeur », hors compte | la page présente l'outil de l'auteur |
+| T3V-43, T3V-44 | voix comptées (vendeurs d'outil) | « éditeur », hors compte | même règle que 45 ; les deux pages présentent l'outil de l'auteur |
+| Thème « série interrompue » | 3 auteurs, neuf | retiré | aucune voix d'utilisateur ne reste |
+| Thème « liste trop longue » : 43, 45 | comptés | retirés | éditeurs |
+| Thème « liste trop longue » : 16 | compté | retiré du thème | le message parle de listes en ligne difficiles à tenir en équipe et de Todoist qui ne dit pas qui a coché, pas d'une liste trop longue |
+| Problèmes derrière les demandes, contre-argument | 43, 44, 45 cités comme voix | signalés « éditeurs » | même raison |
+
+Nouveaux comptes : total **57 voix** (au lieu de 60 ; EN 51, FR 2, AR 4). « Liste trop longue » : **6 auteurs, 4 pages, EN 6** (au lieu de 9, 7, EN 9).
+« Série interrompue » : **0** (au lieu de 3). « Messagerie rappelle d'ouvrir l'outil » : **0** (au lieu de 1 + 1 étude). « La messagerie porte le travail »
+revérifié (18, 25, 35, 36, 37) : inchangé, 5 auteurs, 5 pages ; 25 est faible (courriel parmi d'autres canaux, aucune messagerie instantanée).
+Thèmes neufs : 4 (au lieu de 6).
