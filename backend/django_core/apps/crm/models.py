@@ -6,7 +6,8 @@ from django.db import models
 from django.db.models.functions import Lower  # noqa: F401 — façade crm.models (golden SPL70) (D-ENF22)
 
 from core.champs_plateforme import RechercheFTSMixin, VerrouOptimisteMixin, index_fts, index_fts_attente
-from core.models import SoftDeleteManager, SoftDeleteModel, TenantModel  # noqa: F401 — façade crm.models (golden SPL70) (D-ENF22)
+from core.models import SoftDeleteManager, SoftDeleteModel
+from core.models import TenantModel  # noqa: F401 — façade crm.models (golden SPL70) (D-ENF22)
 
 from .stages import STAGE_CHOICES, NEW
 from core.exemple_ouverture import sans_exemple
@@ -14,12 +15,13 @@ from .categories_commerciales import (CategorieCommerciale, EquipementsHorsHorai
                                       REPONSES_CATEGORIE_CLES)
 from .models_lead_pompage import LeadPompageMixin, valider_mois_irrigation
 from .models_lead_puissance import LeadPuissanceMaxMixin, valider_cos_phi
-from .models_validateurs import (  # noqa: F401 — ré-export de façade (D-ENF22)
-    _valider_entiers_distincts, identite_entreprise,
-    IDENTITE_ENTREPRISE_REQUIS_POUR, normaliser_releve_conso,
-    RELEVE_CONSO_CLES_MOIS, RELEVE_CONSO_SOURCES,
+from .models_validateurs import (
     valider_facture_tranche_declaree, valider_fermeture_mois,
     valider_jours_ouverture, valider_releve_conso)
+from .models_validateurs import (  # noqa: F401 — ré-export de façade (D-ENF22)
+    _valider_entiers_distincts, IDENTITE_ENTREPRISE_REQUIS_POUR,
+    identite_entreprise, normaliser_releve_conso, RELEVE_CONSO_CLES_MOIS,
+    RELEVE_CONSO_SOURCES)
 
 
 # SPL92 — ``Client`` vit dans ``models_clients.py`` (ré-exporté par le bloc du
@@ -1871,10 +1873,40 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
         return self.date_creation_origine or self.date_creation
 
 
-# ── FG235 — Suivi des commissions partenaires ──────────────────────────────
+# L5F-056 — valeurs par défaut des jetons de ``models_liens_publics.py`` : elles
+# RESTENT ici, les migrations les nomment ``apps.crm.models._default_*``.
+def _default_chat_token():
+    return uuid.uuid4().hex
 
 
-# ── LB48 — Vues enregistrées par compte (filtres + disposition de page) ───────
+BOOKING_LINK_TTL_DAYS = 14
+
+
+def _default_booking_token():
+    import secrets
+    return secrets.token_urlsafe(32)
+
+
+def _default_booking_expiry():
+    from datetime import timedelta
+
+    from django.utils import timezone as _timezone
+    return _timezone.now() + timedelta(days=BOOKING_LINK_TTL_DAYS)
+
+
+QUESTIONNAIRE_LIEN_TTL_DAYS = 30
+
+
+def _default_questionnaire_token():
+    import secrets
+    return secrets.token_urlsafe(32)
+
+
+def _default_questionnaire_expiry():
+    from datetime import timedelta
+
+    from django.utils import timezone as _timezone
+    return _timezone.now() + timedelta(days=QUESTIONNAIRE_LIEN_TTL_DAYS)
 
 
 # ── NTCRM17 — Salle de vente digitale (Digital Sales Room) ─────────────────
@@ -1928,10 +1960,7 @@ from .models_referentiels import (  # noqa: E402,F401 — fin de module (anti-cy
 from .models_activite import (  # noqa: E402,F401 — fin de module (anti-cycle), ré-export de façade (D-ENF22)
     LeadActivity, LeadActivityArchive)
 from .models_liens_publics import (  # noqa: E402,F401 — fin de module (anti-cycle), ré-export de façade (D-ENF22)
-    _default_booking_expiry, _default_booking_token, _default_chat_token,
-    _default_questionnaire_expiry, _default_questionnaire_token,
-    BOOKING_LINK_TTL_DAYS, BookingLink, ChatSessionPublique,
-    QUESTIONNAIRE_LIEN_TTL_DAYS, QuestionnaireLien, WebsiteLeadPayload)
+    BookingLink, ChatSessionPublique, QuestionnaireLien, WebsiteLeadPayload)
 from .models_satellites import (  # noqa: E402,F401 — fin de module (anti-cycle), ré-export de façade (D-ENF22)
     Appointment, EmpreinteOpposition, PointContact, SavedView, SiteProfile)
 from .models_clients import (  # noqa: E402,F401 — fin de module (anti-cycle), ré-export de façade (D-ENF22)

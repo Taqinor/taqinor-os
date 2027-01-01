@@ -5,14 +5,14 @@ Move only (L5F-056) : corps inchangés, même ``app_label`` (``crm``), mêmes ta
 aucune migration. ``apps.crm.models`` les ré-exporte tout en bas du fichier ;
 ce module n'est jamais importé avant lui.
 """
-import uuid
-
 from django.conf import settings
 from django.db import models
 
 from core.models import TenantModel
 
-from .models import Lead
+from .models import (
+    Lead, _default_booking_expiry, _default_booking_token, _default_chat_token,
+    _default_questionnaire_expiry, _default_questionnaire_token)
 
 
 class WebsiteLeadPayload(models.Model):
@@ -62,10 +62,6 @@ class WebsiteLeadPayload(models.Model):
     def __str__(self):
         return (f"payload #{self.pk} [{self.source}] "
                 f"({'ok' if self.processed else 'brut'})")
-
-
-def _default_chat_token():
-    return uuid.uuid4().hex
 
 
 class ChatSessionPublique(models.Model):
@@ -118,19 +114,6 @@ class ChatSessionPublique(models.Model):
 # par défaut), gardé DANS crm (pas d'import de ventes.models) : le placeholder
 # {lien_rdv} des messages/templates CRM résout vers un lien de CE type,
 # jamais vers un ShareLink devis/facture (domaines distincts).
-BOOKING_LINK_TTL_DAYS = 14
-
-
-def _default_booking_token():
-    import secrets
-    return secrets.token_urlsafe(32)
-
-
-def _default_booking_expiry():
-    from datetime import timedelta
-
-    from django.utils import timezone as _timezone
-    return _timezone.now() + timedelta(days=BOOKING_LINK_TTL_DAYS)
 
 
 class BookingLink(models.Model):
@@ -191,19 +174,6 @@ class BookingLink(models.Model):
 #   · il porte un SECOND jeton INTERNE, jamais montré au client, qui sert au
 #     commercial à visiter la page en APERÇU sans rien déclencher (aucune
 #     trace, aucune écriture — voir ``public_questionnaire_views``).
-QUESTIONNAIRE_LIEN_TTL_DAYS = 30
-
-
-def _default_questionnaire_token():
-    import secrets
-    return secrets.token_urlsafe(32)
-
-
-def _default_questionnaire_expiry():
-    from datetime import timedelta
-
-    from django.utils import timezone as _timezone
-    return _timezone.now() + timedelta(days=QUESTIONNAIRE_LIEN_TTL_DAYS)
 
 
 class QuestionnaireLien(TenantModel):
