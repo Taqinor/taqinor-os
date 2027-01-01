@@ -33,6 +33,7 @@ export default function useEnvoiCloture(options) {
       return { refus: message, echecs: [] }
     }
     if (echecs.length) return { echecs, refus }
+    options.onToutParti?.() // D11 — le brouillon du téléphone n'a plus d'objet.
     if (refus) { onRefusNonFacture(refus); return { echecs, termine: true } }
     onTermine?.(resultat())
     return { echecs, termine: true }
