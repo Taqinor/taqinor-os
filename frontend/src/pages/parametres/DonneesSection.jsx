@@ -26,6 +26,7 @@ import { SectionTitle } from './peComponents'
 import { useConfirmDialog } from '../../ui/confirm'
 import { frErrChamps } from '../../lib/frErr'
 import { TableauLignes } from '../../ui/TableauDefilant'
+import useBrouillonGarde from './useBrouillonGarde'
 
 const frErr = (err, fallback = 'Une erreur est survenue. Réessayez.') => frErrChamps(err, fallback)
 
@@ -440,6 +441,8 @@ function FichesTechniques() {
   const [vals, setVals] = useState({})
   const [pdfFile, setPdfFile] = useState(null)
   const [busy, setBusy] = useState(false)
+  const recaler = useBrouillonGarde(
+    [produitId, typeFiche, vals, Boolean(pdfFile)], { depuisLeDepart: true })
 
   const load = () => {
     toutesLesPages((p) => stockApi.getFichesTechniques(undefined, p))
@@ -470,6 +473,7 @@ function FichesTechniques() {
     setEditingId(null); setPdfActuelUrl(null)
     setProduitId(''); setTypeFiche(''); setVals({}); setPdfFile(null)
     setError(null)
+    recaler()
   }
 
   const commencerEdition = (f) => {
@@ -486,6 +490,7 @@ function FichesTechniques() {
     v.serrage_source = f.serrage_source || ''
     if (f.ond_phases != null) v.ond_phases = String(f.ond_phases)
     setVals(v); setPdfFile(null); setError(null)
+    recaler()
   }
 
   const buildPayload = () => {

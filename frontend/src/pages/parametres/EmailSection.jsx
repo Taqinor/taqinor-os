@@ -13,6 +13,7 @@ import { Card, CardContent, Spinner, Textarea, Input, Button } from '../../ui'
 import { toast } from '../../ui/confirm'
 import frenchError from '../../lib/frenchError'
 import { SectionTitle, Field } from './peComponents'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // ASOC99 — les traductions servies par l'API (colonnes NTI18N26) : une
 // paire sujet/corps repliable par langue ; l'arabe se saisit de droite à gauche.
@@ -31,6 +32,7 @@ export default function EmailSection() {
   // de l'envoi réel (fallback sur le défaut usine si rien n'est personnalisé).
   const [templates, setTemplates] = useState([])
   const [templatesSavedCle, setTemplatesSavedCle] = useState(null)
+  const recaler = useBrouillonGarde(templates)
 
   useEffect(() => {
     let alive = true
@@ -39,10 +41,10 @@ export default function EmailSection() {
       .catch(() => { if (alive) setConfig({ configured: false, from_email: '', inbound_configured: false }) })
       .finally(() => { if (alive) setLoading(false) })
     parametresApi.getEmailTemplates()
-      .then(res => { if (alive) setTemplates(res.data.results ?? res.data) })
+      .then(res => { if (alive) { setTemplates(res.data.results ?? res.data); recaler() } })
       .catch(() => {})
     return () => { alive = false }
-  }, [])
+  }, [recaler])
 
   const setTemplateField = (cle, field, value) =>
     setTemplates(ts => ts.map(t => (t.cle === cle ? { ...t, [field]: value } : t)))
@@ -58,6 +60,7 @@ export default function EmailSection() {
         },
       ])
       setTemplates(res.data.results ?? res.data)
+      recaler()
       setTemplatesSavedCle(t.cle)
     } catch (e) {
       toast.error(frenchError(e, 'Enregistrement impossible.'))
@@ -73,6 +76,7 @@ export default function EmailSection() {
         { cle: t.cle, sujet: t.sujet_defaut, corps: t.corps_defaut },
       ])
       setTemplates(res.data.results ?? res.data)
+      recaler()
     } catch (e) {
       toast.error(frenchError(e, 'Réinitialisation impossible.'))
     }

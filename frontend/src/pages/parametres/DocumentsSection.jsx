@@ -14,6 +14,7 @@ import { Card, CardContent, Input, Textarea, Button, IconButton, Spinner } from 
 import { SectionTitle, CarteSection } from './peComponents'
 import { BoutonEnregistrer, ChargementSection, LectureEchouee } from './SectionEnregistrement'
 import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Aperçu (placeholder) du littéral historique de chaque champ. Affiché en
 // indice quand le champ est vide : c'est EXACTEMENT le texte imprimé par défaut.
@@ -129,6 +130,7 @@ export default function DocumentsSection() {
   const [saved, setSaved] = useState(false)
   // AERR56 — lecture rejetée : jamais de formulaire vide enregistrable.
   const [lectureEchouee, setLectureEchouee] = useState(false)
+  const recaler = useBrouillonGarde([form, bullets, cgvPro])
 
   const charger = useCallback(() => {
     parametresApi.getDocumentTemplates()
@@ -152,9 +154,10 @@ export default function DocumentsSection() {
           ? Object.fromEntries(MODES_CGV_PRO.map(([m]) => [m, variantePro(d, m)]))
           : null)
         setVersion(d.version || 1)
+        recaler()
       })
       .catch(() => setLectureEchouee(true))
-  }, [])
+  }, [recaler])
   useEffect(() => { charger() }, [charger])
 
   const set = (key, val) => setForm(f => ({ ...f, [key]: val }))
@@ -192,6 +195,7 @@ export default function DocumentsSection() {
         setCgvPro(Object.fromEntries(
           MODES_CGV_PRO.map(([m]) => [m, variantePro(res.data, m)])))
       }
+      recaler()
       marquerEnregistre(setSaved)
     } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
   }

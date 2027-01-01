@@ -8,6 +8,7 @@ import {
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { formatMAD } from '../../lib/format'
 import toutesLesPages from './toutesLesPages'
+import useBrouillonGarde from './useBrouillonGarde'
 
 /* ============================================================================
    NTP2P32 — Paramètres → Achats → Règles d'approbation des demandes d'achat.
@@ -45,6 +46,9 @@ function RegleDialog({ regle, chantiers, onClose, onDone }) {
   const [priorite, setPriorite] = useState(regle?.priorite ?? 0)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState(null)
+  useBrouillonGarde(
+    [libelle, montantMin, montantMax, chantier, niveau, nbApprobateurs, priorite],
+    { depuisLeDepart: true })
 
   const submit = async (e) => {
     e.preventDefault()

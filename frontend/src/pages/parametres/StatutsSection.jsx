@@ -15,6 +15,7 @@ import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '..
 import { SectionTitle } from './peComponents'
 import { BoutonEnregistrer } from './SectionEnregistrement'
 import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import useBrouillonGarde from './useBrouillonGarde'
 
 // Les 3 domaines configurables (libellés FR). L'ordre d'apparition à l'écran.
 const DOMAINES = [
@@ -48,12 +49,13 @@ function DomaineList({ domaine, label, hint, icon }) {
   const [rows, setRows] = useState(null) // null = en cours de chargement
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const recaler = useBrouillonGarde(rows)
 
   useEffect(() => {
     parametresApi.getStatutsEffective(domaine)
-      .then(r => setRows((r.data?.results ?? []).map(x => ({ ...x }))))
+      .then(r => { setRows((r.data?.results ?? []).map(x => ({ ...x }))); recaler() })
       .catch(() => setRows([]))
-  }, [domaine])
+  }, [domaine, recaler])
 
   const setLibelle = (cle, libelle) =>
     setRows(rs => rs.map(r => (r.cle === cle ? { ...r, libelle } : r)))
@@ -85,6 +87,7 @@ function DomaineList({ domaine, label, hint, icon }) {
       }))
       const res = await parametresApi.saveStatuts(domaine, payload)
       setRows((res.data?.results ?? payload).map(x => ({ ...x })))
+      recaler()
       marquerEnregistre(setSaved)
     } catch (e) { toastEnregistrementImpossible(e) } finally { setSaving(false) }
   }

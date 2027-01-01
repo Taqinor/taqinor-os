@@ -13,6 +13,7 @@ import { useConfirmDialog, toast } from '../../ui/confirm'
 import toutesLesPages from './toutesLesPages'
 import { ChargementPage } from '../../ui/ChargementPage'
 import PiedModaleFormulaire from '../../ui/PiedModaleFormulaire'
+import useBrouillonGarde from './useBrouillonGarde'
 
 /* ============================================================================
    XPLT6 — CRUD des alertes de seuil sur KPI AGRÉGÉS (`reporting/kpi-alertes/`).
@@ -67,6 +68,7 @@ export default function KpiAlertesPage() {
   const [editing, setEditing] = useState(null)
   const [form, setForm] = useState(nouvelleAlerte)
   const [saving, setSaving] = useState(false)
+  const recaler = useBrouillonGarde(form, { actif: dialogOpen })
 
   const userOptions = useMemo(
     () => users.map((u) => ({ value: u.id, label: u.username })),
@@ -93,6 +95,7 @@ export default function KpiAlertesPage() {
   const openCreate = () => {
     setEditing(null)
     setForm(nouvelleAlerte())
+    recaler()
     setDialogOpen(true)
   }
 
@@ -107,6 +110,7 @@ export default function KpiAlertesPage() {
       destinataires_utilisateurs: alerte.destinataires_utilisateurs || [],
       actif: alerte.actif,
     })
+    recaler()
     setDialogOpen(true)
   }
 

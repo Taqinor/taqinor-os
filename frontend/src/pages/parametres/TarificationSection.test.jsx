@@ -27,6 +27,7 @@ vi.mock('../../api/parametresApi', () => ({
 }))
 
 vi.mock('../../ui/confirm', () => ({
+  useConfirmDialog: () => ({ confirm: () => Promise.resolve(true) }),
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 

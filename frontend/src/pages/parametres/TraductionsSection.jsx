@@ -16,6 +16,7 @@ import parametresApi from '../../api/parametresApi'
 import { CATALOGS, LOCALES, useI18n } from '../../i18n'
 import { Card, CardContent, Input, IconButton, Button, Spinner, Badge } from '../../ui'
 import { marquerEnregistre, toastEnregistrementImpossible } from './enregistrement'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 
 // Libellés des colonnes de langue (ordre d'affichage = ordre du cadre N93).
 const LOCALE_LABELS = { fr: 'Français', en: 'English', ar: 'العربية' }
@@ -98,6 +99,7 @@ export default function TraductionsSection() {
   }, [q, drafts, overrides])
 
   const dirtyCount = Object.keys(drafts).length
+  useDirtyGuard(dirtyCount > 0)
 
   const save = async () => {
     if (dirtyCount === 0) return

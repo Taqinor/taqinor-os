@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useIsAdmin, useCanListAssignableUsers } from '../../hooks/useHasPermission'
 import { useCanModifierParametres } from '../../features/parametres/useCanModifierParametres'
 import useDroitMetier from '../../features/sav/useDroitMetier'
+import useDirtyGuard from '../../ui/useDirtyGuard'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { isDirty } from '../../ui/form-utils'
 import {
@@ -245,6 +246,7 @@ export default function ParametresEntreprise() {
   const [saved, setSaved] = useState(false)
   const [assignables, setAssignables] = useState([])
   const [niveaux, setNiveaux] = useState([])
+  const [niveauxLus, setNiveauxLus] = useState([])
   const [niveauxSaved, setNiveauxSaved] = useState(false)
   // ERR63 — message d'erreur par-ligne de l'enregistrement des niveaux.
   const [niveauxError, setNiveauxError] = useState('')
@@ -253,6 +255,7 @@ export default function ParametresEntreprise() {
   const [newTag, setNewTag] = useState('')
   const [newMotif, setNewMotif] = useState('')
   const [messages, setMessages] = useState([])
+  const [messagesLus, setMessagesLus] = useState([])
   const [msgSavedCle, setMsgSavedCle] = useState(null)
   // Listes gérées additives (T6) : canaux, types d'intervention, marques.
   const [canaux, setCanaux] = useState([])
@@ -293,6 +296,7 @@ export default function ParametresEntreprise() {
   // L809 — édition inline d'un champ existant : id en cours + brouillon.
   const [cfEditId, setCfEditId] = useState(null)
   const [cfEdit, setCfEdit] = useState(null)
+  const [cfEditDepart, setCfEditDepart] = useState(null)
   const loadCfDefs = (mod) => toutesLesPages((params) => customFieldsApi.getDefs(mod, params))
     .then(setCfDefs).catch(() => {})
   const addCf = async () => {
@@ -315,11 +319,13 @@ export default function ParametresEntreprise() {
   // L809/L811/L812 — ouvre/ferme l'éditeur inline d'un champ existant.
   const openCfEdit = (d) => {
     setCfEditId(d.id)
-    setCfEdit({
+    const depart = {
       libelle: d.libelle, type: d.type, obligatoire: !!d.obligatoire,
       visible_liste: !!d.visible_liste,
       options: Array.isArray(d.options) ? d.options.join(', ') : '',
-    })
+    }
+    setCfEdit(depart)
+    setCfEditDepart(JSON.stringify(depart))
   }
   const cancelCfEdit = () => { setCfEditId(null); setCfEdit(null) }
   const saveCfEdit = async (d) => {
@@ -366,7 +372,7 @@ export default function ParametresEntreprise() {
 
   const loadNiveaux = () => {
     toutesLesPages((params) => ventesApi.getNiveauxRelance(params))
-      .then(setNiveaux).catch(() => {})
+      .then(lus => { setNiveaux(lus); setNiveauxLus(lus) }).catch(() => {})
   }
   const loadTags = () => toutesLesPages((params) => crmApi.getTags(params))
     .then(setTags).catch(() => {})
@@ -375,7 +381,7 @@ export default function ParametresEntreprise() {
     .then(setMotifs).catch(() => {})
     .finally(() => setRefDone('motifs'))
   const loadMessages = () => parametresApi.getMessages()
-    .then(r => setMessages(r.data)).catch(() => {})
+    .then(r => { setMessages(r.data); setMessagesLus(r.data) }).catch(() => {})
 
   useEffect(() => {
     dispatch(fetchProfile())
@@ -502,6 +508,7 @@ export default function ParametresEntreprise() {
       await parametresApi.saveMessage({
         cle: m.cle, corps_fr: m.corps_fr, corps_darija: m.corps_darija,
       })
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle ? m : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
     } catch (e) {
@@ -514,6 +521,8 @@ export default function ParametresEntreprise() {
     try {
       const r = await parametresApi.saveMessage({ cle: m.cle, reset: true })
       setMessages(ms => ms.map(x => (x.cle === m.cle
+        ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
+      setMessagesLus(ms => ms.map(x => (x.cle === m.cle
         ? { ...x, corps_fr: r.data.corps_fr, corps_darija: r.data.corps_darija } : x)))
       setMsgSavedCle(m.cle)
       setTimeout(() => setMsgSavedCle(null), 2500)
@@ -625,6 +634,16 @@ export default function ParametresEntreprise() {
   const dirty = initialSnapshot != null
     && isDirty(initialSnapshot, form)
   useNavigationGuard(dirty)
+  // TP-08 — fermeture ou rechargement : le formulaire, et les saisies des
+  // blocs dont l'état vit ici (messages, niveaux, champ personnalisé ouvert).
+  useDirtyGuard(dirty
+    || messages.some(m => {
+      const lu = messagesLus.find(x => x.cle === m.cle)
+      return lu != null
+        && (lu.corps_fr !== m.corps_fr || lu.corps_darija !== m.corps_darija)
+    })
+    || JSON.stringify(niveaux) !== JSON.stringify(niveauxLus)
+    || (cfEdit != null && JSON.stringify(cfEdit) !== cfEditDepart))
   // APAR74 — saisie de l'utilisateur mise de côté le temps de relire le profil
   // serveur après un 409 ; la resynchro ci-dessous la ré-applique par-dessus.
   const saisieARetablir = useRef(null)

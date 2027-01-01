@@ -10,6 +10,7 @@ import { SectionTitle } from './peComponents'
 import toutesLesPages from './toutesLesPages'
 import { toastErreurNonAffichee } from '../../lib/toast'
 import { useConfirmDialog } from '../../ui/confirm'
+import useBrouillonGarde from './useBrouillonGarde'
 
 /* ============================================================================
    WIR154 — Administration Notifications (Paramètres > Notifications). Quatre
@@ -148,6 +149,7 @@ function CalendrierPanel() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [holForm, setHolForm] = useState({ date: '', nom: '', recurrent_annuel: false })
+  const recaler = useBrouillonGarde(wh)
 
   const load = () => {
     setLoading(true)
@@ -155,6 +157,7 @@ function CalendrierPanel() {
       .then(([w, jours]) => {
         setWh(versEcran(w.data))
         setHolidays(jours)
+        recaler()
       })
       .catch((err) => toastErreurNonAffichee(err, 'Chargement du calendrier impossible.'))
       .finally(() => setLoading(false))
@@ -174,6 +177,7 @@ function CalendrierPanel() {
         working_days: joursVersMasque(wh.working_days), hours_per_day: wh.hours_per_day,
       })
       setWh(versEcran(r.data))
+      recaler()
       toast.success('Calendrier ouvré enregistré.')
     } catch (e) { toastErreurNonAffichee(e, 'Enregistrement impossible (réservé admin ?).') }
     finally { setSaving(false) }
