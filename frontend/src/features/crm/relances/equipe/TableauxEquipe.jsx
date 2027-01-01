@@ -142,11 +142,11 @@ function DialogueObjectif({ cible: ctx, periode, onFermer, onEnregistre }) {
 
 // L5S-286 — un tableau plus large que l'écran DIT qu'il défile (fondu à droite) et garde la colonne des
 // noms en place : à 390 px on lit toujours à qui est le chiffre.
-function Tableau({ children }) {
+export function Tableau({ children, className = 'w-full min-w-max text-sm', nom }) {
   const [zone, bords] = useBordsDefilement()
   return (
     <div className="cs-tableau overflow-x-auto" ref={zone} data-suite={bords.suite ? 'oui' : undefined}>
-      <table className="w-full min-w-max text-sm">{children}</table>
+      <table className={className} aria-label={nom}>{children}</table>
     </div>
   )
 }

@@ -233,19 +233,18 @@ function ChroniqueJours({ jours, periode }) {
   )
 }
 
-export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffectif }) {
+/** `rafraichir` : un compteur que la page incrémente quand elle vient d'écrire. `onLecture` : la réponse lue (ou la
+ *  panne), pour que la page qui porte ce bloc n'interroge pas la même route une seconde fois. */
+export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffectif, rafraichir = 0, onLecture }) {
   // Repliée sous la barre « Équipe » : un seul titre à l'écran, celui-ci reste lu.
   const repliee = useContext(PieceRepliee)
   const [jours, setJours] = useState(PERIODE_DEFAUT)
-  const [loading, setLoading] = useState(true)
-  const [erreur, setErreur] = useState(false)
-  const [donnees, setDonnees] = useState(null)
+  // Une relecture ratée garde les chiffres lus pour la MÊME demande ; une autre demande ne les garde pas.
+  const demande = `${jours}|${owner}`
+  const [lu, setLu] = useState({ demande: null, donnees: null, panne: false })
 
   useEffect(() => {
     let active = true
-    // setState différé au prochain microtask (jamais synchrone dans l'effet) —
-    // même patron que `RelancesSuiviPage.jsx` (react-hooks/set-state-in-effect).
-    queueMicrotask(() => { if (active) { setLoading(true); setErreur(false) } })
     const params = { jours }
     if (owner) params.owner = owner
     // Garde défensive (même motif que `MesureCadencePanel`) : une suite qui
@@ -254,12 +253,22 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffe
       ? crmApi.getControleSuivi(params)
       : Promise.reject(new Error('getControleSuivi indisponible'))
     requete
-      .then((r) => { if (active) setDonnees(r.data) })
-      .catch(() => { if (active) setErreur(true) })
-      .finally(() => { if (active) setLoading(false) })
+      .then((r) => {
+        if (!active) return
+        setLu({ demande, donnees: r.data, panne: false })
+        onLecture?.({ donnees: r.data, panne: false })
+      })
+      .catch(() => {
+        if (!active) return
+        setLu((avant) => ({ demande, donnees: avant.demande === demande ? avant.donnees : null, panne: true }))
+        onLecture?.({ panne: true })
+      })
     return () => { active = false }
-  }, [jours, owner])
+  }, [jours, owner, demande, rafraichir, onLecture])
 
+  const { donnees } = lu
+  const loading = lu.demande !== demande
+  const erreur = lu.panne && !donnees
   const verdict = donnees?.verdict
   const exceptions = donnees?.exceptions
   const parCommercial = donnees?.par_commercial ?? []
@@ -297,6 +306,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, onEffe
           </p>
         ) : (
           <>
+            {lu.panne && <p role="status" className="text-sm text-muted-foreground">Pas à jour : le serveur n’a pas répondu.</p>}
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="equipe-tuiles">
               <Tuile
                 testId="equipe-tuile-retard" label="En retard maintenant"

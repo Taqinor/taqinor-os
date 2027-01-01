@@ -78,13 +78,13 @@ describe('Rail du CRM', () => {
   it('les tuiles, dans l’ordre', () => {
     rendre()
     expect(within(rail()).getAllByRole('link').map((a) => a.textContent))
-      .toEqual(['Relances', 'Contrôle', 'Cockpit d’équipe', 'Leads'])
+      .toEqual(['Relances', 'Contrôle', 'Équipe', 'Leads'])
     expect(hrefs(rail())).toEqual(['/crm/cockpit', '/crm/cockpit?vue=controle', '/crm/cockpit-equipe', '/crm/leads'])
   })
 
   it('sans droit de lecture CRM, les tuiles gardées par la route disparaissent', () => {
     rendre({ role: 'normal', permissions: ['stock_voir'] })
-    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Cockpit d’équipe'])
+    expect(within(rail()).getAllByRole('link').map((a) => a.textContent)).toEqual(['Équipe'])
   })
 
   it('une entrée ajoutée au menu apparaît sous « Plus » (aucune liste recopiée)', () => {

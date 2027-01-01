@@ -9,13 +9,16 @@ import { exempleContrat, reponseContrat } from '../../test/fixtures/contractSamp
    l'indicateur, le membre et la période ; `deleteObjectif` ne part qu'après
    « Effacer ». Réponse = l'exemple COMMITTÉ du contrat cockpit_equipe. */
 
-const { getCockpitEquipe, saveObjectif, deleteObjectif } = vi.hoisted(() => ({
+const { getCockpitEquipe, saveObjectif, deleteObjectif, suivi } = vi.hoisted(() => ({
+  // L5S-168 — ce que lisent et écrivent le tableau du jour, « Confier » et la permanence.
+  suivi: Object.fromEntries(['getControleSuivi', 'getAssignableUsers', 'getPermanences', 'savePermanences', 'apercuDelegation', 'deleguerDossiers', 'bulkLeads']
+    .map((nom) => [nom, vi.fn()])),
   getCockpitEquipe: vi.fn(),
   saveObjectif: vi.fn(() => Promise.resolve({ data: {} })),
   deleteObjectif: vi.fn(() => Promise.resolve({ data: {} })),
 }))
 vi.mock('../../api/crmApi', () => ({
-  default: { getCockpitEquipe, saveObjectif, deleteObjectif },
+  default: { getCockpitEquipe, saveObjectif, deleteObjectif, ...suivi },
 }))
 // Le compte connecté, réglé par essai.
 const compte = vi.hoisted(() => ({ auth: {} }))
@@ -32,6 +35,9 @@ beforeEach(() => {
     Object.values(m.objectifs).some((o) => o.objectif_id === 31) ? { ...m, nom: 'Commerciale Test' } : m
   ))
   getCockpitEquipe.mockResolvedValue({ data: { ...data, membres } })
+  suivi.getControleSuivi.mockResolvedValue(reponseContrat('crm', 'controle_suivi', 'exemple_vide'))
+  suivi.getAssignableUsers.mockResolvedValue({ data: [] })
+  suivi.getPermanences.mockResolvedValue({ data: { equipe: 7, permanences: [] } })
 })
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -40,7 +46,7 @@ describe('CockpitEquipePage — AERR118', () => {
     const user = userEvent.setup()
     render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
     await screen.findByText('Octobre 2026')
-    const ligne = screen.getAllByRole('row').find((r) => within(r).queryByText('Commerciale Test'))
+    const ligne = within(screen.getByRole('region', { name: 'Objectifs' })).getAllByRole('row').find((r) => within(r).queryByText('Commerciale Test'))
     await user.click(within(ligne).getByText(/\/ 40/))
     await user.click(await screen.findByRole('button', { name: 'Effacer l’objectif' }))
 
@@ -75,7 +81,7 @@ const equipeDe = (n) => ({
 const monterEquipe = async (donnees) => {
   getCockpitEquipe.mockResolvedValue({ data: donnees })
   render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
-  await screen.findByRole('heading', { name: 'Cockpit d’équipe' })
+  await screen.findByRole('heading', { name: 'Équipe' })
 }
 
 describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
@@ -123,8 +129,8 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
 
   it.each([0, 1, 3])('%i personne(s) : trois tableaux, une ligne par personne dans l’ordre servi, puis « Équipe »', async (n) => {
     await monterEquipe(equipeDe(n))
-    const tableaux = screen.getAllByRole('table')
-    expect(tableaux).toHaveLength(3)
+    const tableaux = ['Objectifs', 'Discipline de suivi', 'Pipeline']
+      .map((nom) => within(screen.getByRole('region', { name: nom })).getByRole('table'))
     const noms = PERSONNES.slice(0, n)
     for (const t of tableaux) {
       const lignes = within(t).getAllByRole('row').slice(1)
@@ -141,7 +147,7 @@ describe('CockpitEquipePage — 0, 1 et 3 personnes', () => {
     expect(screen.queryByText('Fonction test') !== null).toBe(n > 0)
   })
 
-  it.each([0, 1, 3])('constat : %i personne(s), aucun geste « Confier » ni « Déléguer » sur ce cockpit', async (n) => {
+  it.each([0, 1, 3])('%i personne(s), aucun compte fermé ni liste ouverte : aucun geste « Confier »', async (n) => {
     await monterEquipe(equipeDe(n))
     expect(screen.queryByRole('button', { name: /confier|déléguer/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -171,7 +177,7 @@ describe('CockpitEquipePage — L5S-286', () => {
     mockMatchMedia(true)
     getCockpitEquipe.mockResolvedValue({ data: equipeDe(1) })
     render(<MemoryRouter><ConfirmProvider><CockpitEquipePage configCoque={CONFIG} /></ConfirmProvider></MemoryRouter>)
-    const titre = await screen.findByRole('heading', { level: 1, name: 'Cockpit d’équipe' })
+    const titre = await screen.findByRole('heading', { level: 1, name: 'Équipe' })
     expect(titre).toHaveClass('sr-only')
   })
 
@@ -188,5 +194,157 @@ describe('CockpitEquipePage — L5S-286', () => {
       // L'écoute du défilement se pose après l'affichage : on redonne le geste jusqu'à ce qu'elle réponde.
       await waitFor(() => { fireEvent.scroll(zone); expect(zone).toHaveAttribute('data-suite', 'oui') })
     }
+  })
+})
+
+/* L5S-168 à 171 — la seule vue d'équipe. Charges utiles : les exemples committés des contrats ; seuls les
+   identifiants et les noms sont remplacés. */
+describe('CockpitEquipePage — le travail du jour et ce qui se confie', () => {
+  const CONTROLE = exempleContrat('crm', 'controle_suivi')
+  const FERME = { id: 109, nom: 'Compte fermé' }
+  const par = (id, nom, plus) => ({ ...CONTROLE.par_commercial[0], id, nom, ...plus })
+  const LIGNE = CONTROLE.exceptions.en_retard.lignes[0]
+  const RETARDS = Array.from({ length: 10 }, (_, i) => ({ ...LIGNE, etape: 700 + i, lead: 900 + i, lead_nom: `Client ${i}` }))
+  const controle = (plus = {}) => ({
+    ...CONTROLE,
+    commerciaux: [{ id: 101, nom: 'Commerciale A' }, { id: 102, nom: 'Commercial B' }],
+    par_commercial: [
+      par(102, 'Commercial B', { aujourdhui: 4, en_retard_actuel: 10, touches_faites: 8 }),
+      par(101, 'Commerciale A', { aujourdhui: 5, en_retard_actuel: 0, touches_faites: 21 }),
+    ],
+    ...plus,
+  })
+  const servir = (donnees) => suivi.getControleSuivi.mockImplementation((params) => Promise.resolve({
+    data: params.liste ? { ...donnees, liste: { cle: params.liste, page: 1, par_page: 50, total: 10, lignes: RETARDS } } : donnees,
+  }))
+  const monter = async (donnees = controle()) => {
+    servir(donnees)
+    suivi.getAssignableUsers.mockResolvedValue({ data: PERSONNES })
+    compte.auth = { role: 'responsable', permissions: [] }
+    await monterEquipe(equipeDe(3))
+    await waitFor(() => expect(screen.getByTestId('equipe-jour-102').cells[1]).toHaveTextContent(/^4$/))
+  }
+  const cellules = (testId) => [...screen.getByTestId(testId).cells].slice(1).map((c) => c.textContent)
+  const panneauRetards = () => screen.getByRole('region', { name: 'Retards de Commercial B' })
+
+  it('L5S-168 une rangée par personne dans l’ordre servi, nombres du serveur, total = leur somme', async () => {
+    await monter()
+    const rangs = screen.getAllByTestId(/^equipe-jour-\d+$/)
+    expect(rangs.map((r) => within(r).getByRole('link').textContent)).toEqual(PERSONNES.map((p) => p.nom))
+    const fiches = CONTRAT.membres[1].pipeline.leads_ouverts
+    expect(cellules('equipe-jour-101')).toEqual(['5', '0', String(fiches), '21'])
+    expect(cellules('equipe-jour-102')).toEqual(['4', '10', String(fiches), '8'])
+    // Absente du contrôle, que ce compte lit en entier : aucune étape ; son retard vient du cockpit d'équipe.
+    const retardC = CONTRAT.membres[1].suivi.relances_en_retard
+    expect(cellules('equipe-jour-103')).toEqual(['0', String(retardC), String(fiches), '0'])
+    expect(cellules('equipe-jour-total')).toEqual(['9', String(10 + retardC), String(3 * fiches), '29'])
+    expect(screen.getByText('9 étapes prévues')).toBeInTheDocument()
+  })
+
+  it('L5S-168 ce que le serveur n’a pas servi s’écrit « – », jamais zéro, et la panne est dite', async () => {
+    suivi.getControleSuivi.mockRejectedValue(new Error('panne'))
+    await monterEquipe(equipeDe(1))
+    expect(await screen.findByText(/Pas à jour : le contrôle du suivi/)).toBeInTheDocument()
+    expect(cellules('equipe-jour-101')[0]).toBe('–')
+    expect(cellules('equipe-jour-101')[3]).toBe('–')
+    expect(cellules('equipe-jour-total')[0]).toBe('–')
+  })
+
+  it('L5S-168 la « Vue d’équipe » de l’ancien bloc est sur la page, et la route n’est lue qu’une fois', async () => {
+    await monter()
+    for (const id of ['equipe-tuiles', 'equipe-barres', 'equipe-legende-jours']) expect(screen.getByTestId(id)).toBeInTheDocument()
+    expect(suivi.getControleSuivi.mock.calls).toEqual([[{ jours: 14 }]])
+  })
+
+  it('L5S-170 trois fiches cochées sur dix : le corps porte ces trois numéros', async () => {
+    const user = userEvent.setup()
+    suivi.bulkLeads.mockResolvedValue({ data: { updated: 3, unchanged: 0, skipped: [] } })
+    await monter()
+    await user.click(screen.getByRole('button', { name: '10 retards de Commercial B, ouvrir la liste' }))
+    expect(await within(panneauRetards()).findAllByRole('checkbox')).toHaveLength(10)
+    expect(suivi.getControleSuivi).toHaveBeenCalledWith({ jours: 14, owner: 102, liste: 'en_retard', page: 1 })
+    const confier = within(panneauRetards()).getAllByRole('button', { name: 'Confier' })[0]
+    expect(confier).toBeDisabled()
+    for (const i of [1, 4, 7]) await user.click(within(panneauRetards()).getByRole('checkbox', { name: `Choisir Client ${i}` }))
+    expect(within(panneauRetards()).getByText('3 fiches choisies')).toBeInTheDocument()
+    const vers = within(panneauRetards()).getByLabelText('Confier à')
+    expect(within(vers).queryByRole('option', { name: 'Commercial B' })).not.toBeInTheDocument()
+    await user.selectOptions(vers, '103')
+    await user.click(confier)
+    await waitFor(() => expect(suivi.bulkLeads).toHaveBeenCalledTimes(1))
+    expect(suivi.bulkLeads.mock.calls[0][0]).toEqual({ ids: [901, 904, 907], action: 'reassign', owner: 103 })
+    await waitFor(() => expect(getCockpitEquipe).toHaveBeenCalledTimes(2))
+    expect(within(panneauRetards()).getByText('Cochez des fiches pour les confier.')).toBeInTheDocument()
+  })
+
+  it('L5S-170 un refus se lit sous « Confier à » et garde les fiches cochées', async () => {
+    const user = userEvent.setup()
+    suivi.bulkLeads.mockRejectedValue({ response: { status: 404, data: { detail: 'Responsable introuvable dans cette société.' } } })
+    await monter()
+    await user.click(screen.getByRole('button', { name: '10 retards de Commercial B, ouvrir la liste' }))
+    await user.click(await within(panneauRetards()).findByRole('checkbox', { name: 'Choisir Client 2' }))
+    const vers = within(panneauRetards()).getByLabelText('Confier à')
+    await user.selectOptions(vers, '101')
+    await user.click(within(panneauRetards()).getAllByRole('button', { name: 'Confier' })[0])
+    expect(await within(panneauRetards()).findByRole('alert')).toHaveTextContent('Responsable introuvable dans cette société.')
+    expect(vers).toHaveAccessibleDescription('Responsable introuvable dans cette société.')
+    expect(within(panneauRetards()).getByRole('checkbox', { name: 'Choisir Client 2' })).toBeChecked()
+  })
+
+  it('L5S-171 compte fermé qui porte des fiches : la boîte s’ouvre avec cette personne déjà choisie', async () => {
+    const user = userEvent.setup()
+    const apercu = exempleContrat('crm', 'lead_deleguer', 'exemple_apercu')
+    suivi.apercuDelegation.mockResolvedValue({ data: apercu })
+    const base = controle()
+    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] })
+    const carte = await screen.findByTestId('equipe-compte-ferme-109')
+    expect(suivi.apercuDelegation.mock.calls).toEqual([[{ de: 109 }]])
+    expect(carte).toHaveTextContent('Le compte de Compte fermé est fermé')
+    expect(carte).toHaveTextContent(`${apercu.dossiers} fiches attendent une autre personne, avec ${apercu.etapes_en_retard} étapes en retard.`)
+    await user.click(within(carte).getByRole('button', { name: 'Confier ses fiches' }))
+    expect(await screen.findByTestId('delegation-dialog')).toHaveTextContent('À qui confier les dossiers de Compte fermé ?')
+  })
+
+  it('L5S-171 un compte fermé sans fiche ne se montre pas ; un compte actif jamais', async () => {
+    suivi.apercuDelegation.mockResolvedValue({ data: { ...exempleContrat('crm', 'lead_deleguer', 'exemple_apercu'), dossiers: 0 } })
+    const base = controle()
+    await monter({ ...base, commerciaux: [...base.commerciaux, FERME] })
+    await waitFor(() => expect(suivi.apercuDelegation).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('À confier')).not.toBeInTheDocument()
+  })
+
+  it('L5S-168 permanence : nommer écrit les deux demi-journées du week-end ; un refus se lit dessous', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-30T10:00:00Z') })
+    const user = userEvent.setup()
+    suivi.savePermanences.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'Ce commercial n\'est pas un membre actif de l\'équipe.' } } })
+    await monter()
+    const piece = screen.getByRole('region', { name: 'Permanence du week-end' })
+    expect(await within(piece).findAllByText('Personne n’est encore nommé')).toHaveLength(2)
+    await user.click(within(piece).getByRole('button', { name: 'Nommer' }))
+    await user.click(within(piece).getByRole('button', { name: 'Commercial B' }))
+    expect(await within(piece).findByRole('alert')).toHaveTextContent('pas un membre actif')
+    const lignes = [['2027-01-02', 'matin'], ['2027-01-03', 'apres_midi']]
+      .map(([date, demi]) => ({ date, demi_journee: demi, commercial: 102 }))
+    suivi.savePermanences.mockResolvedValue({ data: { equipe: 7, permanences: lignes.map((l) => ({ ...l, commercial_nom: 'Commercial B', libelle: '' })) } })
+    await new Promise((r) => { setTimeout(r, 450) })
+    await user.click(within(piece).getByRole('button', { name: 'Commercial B' }))
+    await waitFor(() => expect(within(piece).getByRole('button', { name: 'Changer' })).toBeInTheDocument())
+    expect(suivi.savePermanences).toHaveBeenLastCalledWith(CONTRAT.equipe.id, { permanences: lignes })
+    vi.useRealTimers()
+  })
+
+  it.each([
+    ['admin', true], ['responsable', false], ['normal', false],
+  ])('L5S-169 aucune équipe, rôle %s : bouton vers le réglage = %s', async (role, bouton) => {
+    compte.auth = { role, permissions: [] }
+    getCockpitEquipe.mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple_vide'))
+    render(<MemoryRouter><ConfirmProvider><CockpitEquipePage /></ConfirmProvider></MemoryRouter>)
+    const vide = await screen.findByTestId('cockpit-equipe-aucune')
+    const lien = within(vide).queryByRole('link', { name: 'Régler l’équipe' })
+    expect(Boolean(lien)).toBe(bouton)
+    if (lien) expect(lien).toHaveAttribute('href', '/parametres?onglet=leads')
+    expect(vide).toHaveTextContent(bouton ? 'L’équipe n’est pas encore réglée' : 'Vous ne dirigez aucune équipe commerciale.')
+    // Les chiffres de l'ancien bloc restent lisibles aux responsables, même sans équipe réglée.
+    expect(Boolean(screen.queryByTestId('relances-equipe-panel'))).toBe(role !== 'normal')
   })
 })

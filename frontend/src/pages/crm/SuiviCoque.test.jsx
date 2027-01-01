@@ -46,6 +46,7 @@ beforeEach(() => {
   })
   vi.spyOn(crmApi, 'getRelanceEtapesSuivi').mockResolvedValue({ data: { results: [], resume: {} } })
   vi.spyOn(crmApi, 'getCockpitEquipe').mockResolvedValue(reponseContrat('crm', 'cockpit_equipe', 'exemple'))
+  vi.spyOn(crmApi, 'getPermanences').mockResolvedValue(reponseContrat('crm', 'dispatch_permanences'))
   vi.spyOn(crmApi, 'getChaineCommerciale').mockRejectedValue({ response: { status: 403 } })
   vi.spyOn(crmApi, 'getAssignableUsers').mockResolvedValue({ data: [] })
 })
@@ -104,7 +105,7 @@ describe('L5S-211 — le suivi dans sa coque', () => {
 
   it.each([
     ['/crm/relances', RelancesSuiviPage, 'Suivi des relances'],
-    ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
+    ['/crm/cockpit-equipe', CockpitEquipePage, 'Équipe'],
   ])('%s : un seul titre, celui du bandeau', async (chemin, Page, titre) => {
     monter(Page, chemin)
     expect(await screen.findByText(/À jour, /)).toBeInTheDocument()
@@ -136,7 +137,7 @@ describe('le suivi dans sa coque — titres, file et aide', () => {
   it.each([
     ['/crm/cockpit', CrmCockpit, 'Relances'],
     ['/crm/cockpit?vue=controle', CrmCockpit, 'Contrôle'],
-    ['/crm/cockpit-equipe', CockpitEquipePage, 'Cockpit d’équipe'],
+    ['/crm/cockpit-equipe', CockpitEquipePage, 'Équipe'],
   ])('%s : la tuile active porte le titre du bandeau', (chemin, Page, titre) => {
     monter(Page, chemin)
     const menu = screen.getByRole('navigation', { name: 'Menu du CRM' })

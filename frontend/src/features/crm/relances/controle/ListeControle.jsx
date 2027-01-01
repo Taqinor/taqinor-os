@@ -1,6 +1,6 @@
 // L5S-162 — la liste derrière un nombre du contrôle. Les lignes déjà servies (`bloc`, dix au plus) se montrent
 // d'abord ; « Tout voir » lit la liste entière par pages (`?liste=&page=`, contrat controle_suivi.json), avec les
-// mêmes filtres que le nombre. Une page qui échoue se dit et se relance : les lignes lues restent.
+// mêmes filtres que le nombre. `choix` ajoute une case par ligne (la vue d'équipe confie les fiches cochées). Une page qui échoue se dit et se relance : les lignes lues restent.
 import { useEffect, useRef, useState } from 'react'
 import crmApi from '../../../../api/crmApi'
 import { Button } from '../../../../ui'
@@ -24,7 +24,7 @@ async function lirePages(filtres, cle, pages) {
 }
 
 export default function ListeControle({
-  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate, onEcrit,
+  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate, onEcrit, choix = null,
 }) {
   // 0 page demandée = les lignes servies avec le nombre suffisent.
   const [pages, setPages] = useState(bloc ? 0 : 1)
@@ -72,6 +72,12 @@ export default function ListeControle({
         <ul aria-label={nom ?? titreDeListe(cle, seuils)}>
           {lignes.map((ligne) => (
             <LigneDeListe key={cleDe(ligne)} cle={cle} ligne={ligne} navigate={navigate}>
+              {choix && (
+                <label className="cs-liste__choix">
+                  <input type="checkbox" checked={choix.choisies.includes(ligne.lead)} onChange={() => choix.basculer(ligne.lead)} />
+                  Choisir{' '}<span className="sr-only">{ligne.lead_nom}</span>
+                </label>
+              )}
               <GestesControle cle={cle} ligne={ligne} onSortie={() => sortie(ligne)} onEcrit={onEcrit} />
             </LigneDeListe>
           ))}

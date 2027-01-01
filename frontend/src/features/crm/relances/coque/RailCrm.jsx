@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../../../../ui/Popover'
 const TUILES = [
   { cle: 'relances', libelle: 'Relances', to: '/crm/cockpit', picto: List },
   { cle: 'controle', libelle: 'Contrôle', to: ADRESSE_CONTROLE, picto: ClipboardCheck },
-  { cle: 'equipe', libelle: 'Cockpit d’équipe', to: '/crm/cockpit-equipe', picto: Users },
+  { cle: 'equipe', libelle: 'Équipe', to: '/crm/cockpit-equipe', picto: Users },
   { cle: 'leads', libelle: 'Leads', to: '/crm/leads', picto: SquareEqual },
 ]
 

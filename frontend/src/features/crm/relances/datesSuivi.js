@@ -130,3 +130,13 @@ export function heureDuJour(plage, heure) {
   const ouvertes = heuresDe(plage)
   return ouvertes.find((h) => h > heure) ?? ouvertes[0] ?? heure
 }
+
+/** Les deux demi-journées du week-end en cours ou à venir. */
+export function creneauxDuWeekend(aujourdhui) {
+  const jour = new Date(`${aujourdhui}T00:00:00Z`).getUTCDay()
+  const samedi = decalerJour(aujourdhui, jour === 0 ? -1 : 6 - jour)
+  return [
+    { date: samedi, demi_journee: 'matin', nom: `${jourTitre(samedi)}, le matin` },
+    { date: decalerJour(samedi, 1), demi_journee: 'apres_midi', nom: `${jourTitre(decalerJour(samedi, 1))}, l’après-midi` },
+  ]
+}

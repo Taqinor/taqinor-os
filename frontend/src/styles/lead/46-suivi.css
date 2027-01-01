@@ -561,6 +561,31 @@ button.cs-sorts__nombre { background: var(--surface-3); color: var(--texte-1); c
   .cs-controle__tete > .cs-nuit { grid-column: span 2; }
   .cs-controle__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+/* L5S-168 — la page Équipe : le tableau du jour à gauche, ce qui se confie et la permanence à droite. */
+.cs-equipe-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--marge); align-items: start; }
+@media (min-width: 1280px) { .cs-equipe-grille { grid-template-columns: minmax(0, 1fr) 400px; } }
+.cs-gens { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cs-gens :is(th, td) { padding: 10px 12px; border-top: 1px solid var(--filet); text-align: right; white-space: nowrap; }
+.cs-gens :is(th, td):first-child { padding-left: 0; text-align: left; }
+.cs-gens thead th { border-top: 0; color: var(--texte-2); font-size: var(--t-13); font-weight: 400; }
+.cs-gens tfoot :is(th, td) { font-weight: 700; }
+.cs-gens__qui { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.cs-gens__qui a { color: inherit; text-decoration: none; }
+.cs-gens__qui a:hover { text-decoration: underline; }
+.cs-gens__qui small, .cs-permanence small { display: block; color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
+.cs-gens__retard { min-width: var(--cible); min-height: 32px; padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: var(--surface-3); color: var(--retard-fort-texte); font: inherit; font-weight: 700; cursor: pointer; }
+.cs-permanence { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cs-permanence li { display: flex; align-items: center; gap: 12px; }
+.cs-confier { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--t-13); }
+.cs-confier p { margin: 0; }
+.cs-confier .cs-ligne__choix { width: auto; min-width: 180px; }
+.cs-confier [role='alert'] { flex-basis: 100%; }
+.cs-liste__choix { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--t-13); cursor: pointer; }
+.cs-liste__choix input { width: 18px; height: 18px; accent-color: var(--nuit); }
+.cs-vide { display: grid; justify-items: start; gap: 12px; padding: 32px 24px; }
+.cs-vide p { margin: 0; }
+.cs-vide__geste { display: inline-flex; align-items: center; min-height: var(--cible); padding: 0 20px; border-radius: var(--r-bouton); background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); color: var(--encre-or, var(--nuit)); font-weight: 600; text-decoration: none; }
+@media (max-width: 767px) { .cs-equipe-grille button, .cs-liste__choix { min-height: var(--cible); } }
 .cs-equipe { display: grid; gap: 12px; padding: 20px 24px; }
 .cs-equipe__note { margin: 0; color: var(--texte-2); font-size: var(--t-13); }
 .cs-equipe ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
