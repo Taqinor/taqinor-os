@@ -37,6 +37,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 from core.dates import aujourd_hui_local
 
 from . import dispatch, horaires
+from .cockpit_equipe_jour import journee_des_membres
 from .models_clients import AttributionEnAttente, EquipeCommerciale, ObjectifCommercial
 from .params_requete import entier_param
 
@@ -311,6 +312,7 @@ def _suivi(mesures, sous, retard, jamais, attente):
     return {'premier_contact_5min_pct': (round(100.0 * sous / mesures, 1)
                                          if mesures else None),
             'premier_contact_mesures': mesures,
+            'premier_contact_sous_objectif': sous,
             'relances_en_retard': retard,
             'leads_non_contactes': jamais,
             'leads_en_attente': attente}
@@ -437,6 +439,7 @@ def cockpit(user, request):
     ouverts = _leads_ouverts(company, ids, resp_id)
     devis = _devis_ouverts(company, ids)
     attentes = _attentes(equipe)
+    journees = journee_des_membres(company, ids)
     lignes = []
     for m in membres:
         mesures, sous = contact.get(m.pk, (0, 0))
@@ -452,6 +455,7 @@ def cockpit(user, request):
                             sum(1 for a in attentes if a.proposee_id == m.pk)),
             'pipeline': {'leads_ouverts': n_ouverts, 'devis_ouverts': n_devis,
                          'valeur_devis_ouverts': float(valeur)},
+            'jour': journees[m.pk],
         })
     objectifs, pipeline = _totaux(lignes)
     mesures = sum(v[0] for v in contact.values())
@@ -469,6 +473,9 @@ def cockpit(user, request):
             'suivi': _suivi(mesures, sous, sum(retard.values()),
                             sum(v[1] for v in ouverts.values()), len(attentes)),
             'pipeline': pipeline,
+            'jour': {cle: sum(jour[cle] for jour in journees.values())
+                     for cle in ('faites_aujourdhui', 'restantes',
+                                 'jointes_30_jours')},
         },
         'comptes_a_vider': _comptes_a_vider(user, equipe),
     }

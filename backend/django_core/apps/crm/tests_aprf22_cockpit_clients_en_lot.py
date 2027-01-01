@@ -8,6 +8,7 @@ Test-du-test : rappeler un calcul par client (ancien
 échoue.
 """
 import datetime
+import itertools
 
 from django.contrib.auth import get_user_model
 from django.db import connection
@@ -223,6 +224,95 @@ class CockpitClientsEnLotTests(TestCase):
         Devis.objects.filter(pk=v2.pk).update(statut=Devis.Statut.ACCEPTE)
         sig = _signaux_pour_clients(self.company.id, [client.pk], self.now)[client.pk]
         self.assertEqual((sig['d_actifs'], sig['d_acceptes']), (1, 1))
+
+
+class JourneeDesMembresTests(TestCase):
+    """L5S-168 — ``membres[].jour`` : la journée de chaque personne."""
+
+    def setUp(self):
+        self.company = Company.objects.create(nom='Jour', slug='l5s168')
+        self.chef, self.membre = (
+            User.objects.create_user(
+                username=f'l5s168-{nom}', password='x', company=self.company,
+                role_legacy='responsable') for nom in ('chef', 'membre'))
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Equipe', responsable=self.chef)
+        equipe.membres.add(self.membre)
+        self.api = APIClient()
+        self.api.force_authenticate(self.chef)
+        self.today = aujourd_hui_local()
+
+    def _lead(self, owner=None, **champs):
+        lead = Lead.objects.create(
+            company=self.company, nom='Fiche', owner=owner or self.membre,
+            stage=stages.CONTACTED, **champs)
+        RelanceEtape.objects.filter(lead=lead).delete()
+        return lead
+
+    def _etape(self, lead, decalage=0, **champs):
+        return RelanceEtape.objects.create(
+            company=self.company, lead=lead, cadence='contact',
+            ordre=next(self._rang), libelle='Appel', canal='appel',
+            due_date=self.today + datetime.timedelta(days=decalage), **champs)
+
+    _rang = itertools.count(20)
+
+    def _jour(self):
+        resp = self.api.get('/api/django/crm/cockpit-equipe/')
+        self.assertEqual(resp.status_code, 200, resp.data)
+        return ({m['id']: m['jour'] for m in resp.data['membres']},
+                resp.data['equipe_totaux']['jour'])
+
+    def test_les_comptes_sont_ceux_de_la_file_de_la_personne(self):
+        lead = self._lead()
+        for decalage in (-1, 0, 1):
+            self._etape(lead, decalage)
+        for quand in (timezone.now(),
+                      timezone.now() - datetime.timedelta(days=2)):
+            self._etape(lead, statut=RelanceEtape.Statut.FAIT, traite_le=quand,
+                        traite_par=self.chef)
+        self._etape(self._lead(is_archived=True))
+        jours, total = self._jour()
+        self.assertEqual(
+            (jours[self.membre.pk]['faites_aujourdhui'],
+             jours[self.membre.pk]['restantes']), (1, 2))
+        self.assertEqual(jours[self.chef.pk], {
+            'faites_aujourdhui': 0, 'restantes': 0, 'jointes_30_jours': 0,
+            'jours_sans_activite': None})
+        self.assertEqual(total, {'faites_aujourdhui': 1, 'restantes': 2,
+                                 'jointes_30_jours': 0})
+        self.api.force_authenticate(self.membre)
+        file = self.api.get('/api/django/crm/relance-etapes/',
+                            {'scope': 'all', 'owner': self.membre.pk})
+        self.assertEqual(
+            {cle: file.data['file'][cle]
+             for cle in ('faites_aujourdhui', 'restantes')},
+            {cle: jours[self.membre.pk][cle]
+             for cle in ('faites_aujourdhui', 'restantes')})
+
+    def test_jointes_et_jours_sans_activite(self):
+        lead = self._lead()
+        for issue, jours in (('joint', 5), ('interesse', 4), ('joint', 31),
+                             ('non_joint', 3)):
+            activite = LeadActivity.objects.bulk_create([LeadActivity(
+                company=self.company, lead=lead, user=self.membre,
+                kind=LeadActivity.Kind.APPEL, outcome=issue)])[0]
+            LeadActivity.objects.filter(pk=activite.pk).update(
+                created_at=timezone.now() - datetime.timedelta(days=jours))
+        jours, _total = self._jour()
+        self.assertEqual(
+            (jours[self.membre.pk]['jointes_30_jours'],
+             jours[self.membre.pk]['jours_sans_activite']), (1, 3))
+
+    def test_requetes_plates(self):
+        from apps.crm.cockpit_equipe_jour import journee_des_membres
+
+        ids = [self.chef.pk, self.membre.pk]
+        for taille in (1, 6):
+            for _ in range(taille):
+                self._etape(self._lead())
+            with self.assertNumQueries(4):
+                journee_des_membres(self.company, ids)
 
 
 class ComptesAViderTests(TestCase):

@@ -86,6 +86,7 @@
         "suivi": {
           "premier_contact_5min_pct": 100.0,
           "premier_contact_mesures": 4,
+          "premier_contact_sous_objectif": 4,
           "relances_en_retard": 0,
           "leads_non_contactes": 0,
           "leads_en_attente": 0
@@ -94,6 +95,12 @@
           "leads_ouverts": 3,
           "devis_ouverts": 1,
           "valeur_devis_ouverts": 58000.0
+        },
+        "jour": {
+          "faites_aujourdhui": 2,
+          "restantes": 1,
+          "jointes_30_jours": 3,
+          "jours_sans_activite": 0
         }
       },
       {
@@ -134,8 +141,9 @@
           }
         },
         "suivi": {
-          "premier_contact_5min_pct": 82.0,
+          "premier_contact_5min_pct": 82.4,
           "premier_contact_mesures": 34,
+          "premier_contact_sous_objectif": 28,
           "relances_en_retard": 3,
           "leads_non_contactes": 2,
           "leads_en_attente": 1
@@ -144,6 +152,12 @@
           "leads_ouverts": 14,
           "devis_ouverts": 6,
           "valeur_devis_ouverts": 412000.0
+        },
+        "jour": {
+          "faites_aujourdhui": 5,
+          "restantes": 7,
+          "jointes_30_jours": 19,
+          "jours_sans_activite": 1
         }
       }
     ],
@@ -178,6 +192,7 @@
       "suivi": {
         "premier_contact_5min_pct": 84.2,
         "premier_contact_mesures": 38,
+        "premier_contact_sous_objectif": 32,
         "relances_en_retard": 3,
         "leads_non_contactes": 2,
         "leads_en_attente": 1
@@ -186,6 +201,11 @@
         "leads_ouverts": 17,
         "devis_ouverts": 7,
         "valeur_devis_ouverts": 470000.0
+      },
+      "jour": {
+        "faites_aujourdhui": 7,
+        "restantes": 8,
+        "jointes_30_jours": 22
       }
     },
     "comptes_a_vider": [
@@ -212,6 +232,8 @@
     "objectifs": "Une entrée par métrique de `metriques` (clés de `ObjectifCommercial.Metric`). `cible` null = aucun objectif posé pour ce membre et cette période (`objectif_id` null, `pct` null) ; `realise` toujours calculé (même calcul que `crm/objectifs/attainment/`) ; `pct` = realise / cible × 100, une décimale.",
     "equipe_totaux.objectifs": "Cible = somme des cibles des lignes (null si aucune) ; réalisé = somme des réalisés de TOUTES les lignes (responsable compris) ; pct = somme des réalisés des seules lignes qui ont une cible / cible × 100, une décimale (null sans cible) — un membre sans objectif ne gonfle pas le pourcentage.",
     "suivi.premier_contact_5min_pct": "Part des leads arrivés dans la période et attribués à la personne qui ont été contactés en moins de 5 minutes ouvrées (même règle que `leads/kpi-premier-contact/`) ; null si aucun lead mesuré. `leads_en_attente` : par membre = leads en attente d'attribution qui lui sont proposés ; ligne d'équipe = tous les leads de l'équipe en attente d'attribution par le responsable.",
+    "membres.jour": "L5S-168 — la journée de la personne, indépendante de la période. `faites_aujourdhui` et `restantes` = les comptes de la file (`relance-etapes/?scope=all&owner=<id>`, bloc `file`) : les étapes de SES FICHES closes « fait » aujourd'hui, et celles à faire maintenant (échues, du jour, et les tâches ouvertes). `jointes_30_jours` = ses fiches actives dont un client a été joint (issue `joint`, `interesse` ou `visite_acceptee` saisie par une personne) dans les 30 derniers jours, chaque fiche comptée une fois. `jours_sans_activite` = les jours écoulés depuis la dernière ligne d'historique qu'elle a écrite (0 = aujourd'hui) ; `null` si elle n'en a jamais écrit. `equipe_totaux.jour` = les sommes (sans `jours_sans_activite`).",
+    "suivi.premier_contact_sous_objectif": "L5S-164 — le compte derrière `premier_contact_5min_pct` : `premier_contact_sous_objectif` sur `premier_contact_mesures`.",
     "pipeline": "Instantané à la date de la requête (indépendant de la période) : leads ouverts (non archivés, non perdus, étape hors SIGNED/COLD) et devis envoyés en vigueur de ces seuls leads ouverts ; valeur TTC en MAD.",
     "membres": "Le responsable de l'équipe EN PREMIER s'il est actif (il prend aussi des leads lui-même — fondateur 28/10/2026 ; `est_responsable` true), puis les membres ACTIFS triés par nom (`est_responsable` false). Sur la ligne du responsable, les leads garés chez lui en attendant leur attribution (`AttributionEnAttente`) ne comptent ni dans le premier contact, ni dans les leads non contactés, ni dans les leads ouverts. Ses objectifs se fixent comme ceux des membres."
   }
