@@ -48,7 +48,7 @@
   .lw-bandeau .lw-rail-actions-more { grid-area: menu; justify-self: end; }
   .lw-bandeau .lw-etat { grid-area: etat; justify-self: end; align-self: center; }
   .lw-bandeau .lw-bandeau-ligne1 { grid-area: nom; align-self: center; min-width: 0; padding: 0 4px; }
-  .lw-bandeau .lw-bandeau-ligne2 { grid-area: faits; padding: 0 4px; font-size: var(--t-13); line-height: 20px; }
+  .lw-bandeau .lw-bandeau-ligne2 { grid-area: faits; margin-inline-start: -10px; padding: 0 4px 0 0; font-size: var(--t-13); line-height: 20px; }
   /* Le choix du responsable garde 44 px sans épaissir sa rangée. */
   .lw-bandeau .lw-bandeau-suivi { min-height: 20px; }
   .lw-bandeau .lw-bandeau-suivi button { margin-block: -12px; }

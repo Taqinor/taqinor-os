@@ -42,11 +42,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 6px;
+  gap: 0;
   margin: 0;
+  margin-inline-start: -14px;
+  overflow-x: clip;
   color: var(--texte-2);
   font-size: var(--t-12);
   line-height: 24px;
+}
+/* Le « · » précède chaque fait dans sa marge : en tête de ligne il sort du cadre et se rogne. */
+.lw-bandeau-ligne2 > * { position: relative; padding-inline-start: 14px; }
+.lw-bandeau-ligne2 > *::before {
+  content: '·';
+  content: '·' / '';
+  position: absolute;
+  inset-inline-start: 5px;
 }
 .lw-bandeau-fait { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lw-bandeau-suivi { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; white-space: nowrap; }
