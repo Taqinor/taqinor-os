@@ -36,7 +36,7 @@ vi.mock('../../api/crmApi', async (importOriginal) =>
 vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/devisListMocks.js')).uxviewsApiMock())
 
-import { renderList, renderListAvecStore } from './devisList.testHelpers.jsx'
+import { ouvrirDetails, ouvrirFiltres, renderList, renderListAvecStore } from './devisList.testHelpers.jsx'
 import { configureStore } from '@reduxjs/toolkit'
 import ventesApi from '../../api/ventesApi'
 import { toast } from '../../ui'
@@ -204,17 +204,15 @@ describe('M6 — « Générer les PDF » agit sur toute la sélection, sur deux 
 })
 
 // ── T4-X1-012 : la validité affichée est celle du PDF ───────────────────────
-describe('T4-X1-012 — la colonne « Validité » montre la date du PDF', () => {
+describe('T4-X1-012 — la validité, dans les détails du statut, est la date du PDF', () => {
   it('brouillon sans date saisie : la date servie (date_expiration) s’affiche', () => {
     renderList([brouillon({ date_expiration: '2026-12-25' })])
-    const ligne = screen.getByText('DEV-X1-012').closest('tr')
-    expect(within(ligne).getByText('25/12/2026')).toBeInTheDocument()
+    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au 25/12/2026')).toBeInTheDocument()
   })
 
   it('date saisie par le vendeur : c’est elle que le serveur sert, et la liste l’affiche', () => {
     renderList([brouillon({ date_validite: '2026-12-31', date_expiration: '2026-12-31' })])
-    const ligne = screen.getByText('DEV-X1-012').closest('tr')
-    expect(within(ligne).getByText('31/12/2026')).toBeInTheDocument()
+    expect(within(ouvrirDetails('DEV-X1-012')).getByText('Valable jusqu’au 31/12/2026')).toBeInTheDocument()
   })
 })
 
@@ -244,12 +242,14 @@ describe('Cartes par statut — calcul lent, puis échec réel', () => {
 
   it('synthèse en calcul : cinq cartes « Calcul des totaux… », aucune phrase d’échec', () => {
     rendre({ devisSyntheseChargement: true, devisSynthese: null, devisSyntheseEchec: false })
+    ouvrirFiltres()
     expect(screen.getAllByText('Calcul des totaux…')).toHaveLength(5)
     expect(screen.queryByTestId('devis-synthese-echec')).toBeNull()
   })
 
   it('échec réel : la phrase et « Réessayer », plus de « Calcul… »', () => {
     rendre({ devisSyntheseChargement: false, devisSynthese: null, devisSyntheseEchec: true })
+    ouvrirFiltres()
     expect(screen.queryByText('Calcul des totaux…')).toBeNull()
     expect(screen.getByTestId('devis-synthese-echec')).toBeInTheDocument()
   })

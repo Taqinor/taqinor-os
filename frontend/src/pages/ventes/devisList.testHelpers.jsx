@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router-dom'
@@ -38,4 +38,16 @@ export async function ouvrirMenu(reference) {
   const row = screen.getByText(reference).closest('tr')
   await user.click(within(row).getByRole('button', { name: /Plus d'actions/ }))
   return user
+}
+
+// Lot 7 — la maquette range derrière « Filtres » ce qu'elle ne dessine pas (statut, versions remplacées, vues, board,
+// synthèse) et derrière « Détails » les informations qui faisaient varier la hauteur des rangées.
+export function ouvrirFiltres() {
+  fireEvent.click(screen.getByRole('button', { name: 'Filtres' }))
+}
+
+export function ouvrirDetails(reference) {
+  const row = screen.getByText(reference).closest('tr')
+  fireEvent.click(within(row).getByRole('button', { name: /^Détails du statut/ }))
+  return screen.getByRole('dialog')
 }

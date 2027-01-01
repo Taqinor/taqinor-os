@@ -58,7 +58,9 @@ export function ouEnEst(d, aujourdhui = todayLocalIso()) {
   if (d.corrige_non_relu) return alerte('Corrigé après envoi, pas relu depuis')
   if (d.a_facturer) return alerte('À facturer')
   if (d.statut !== 'envoye' && d.statut !== 'expire') return plat('')
-  if (d.expire_bientot && d.date_expiration) return alerte(`Expire ${jourParle(d.date_expiration, aujourdhui).replace('hier', 'aujourd’hui')}`)
+  if (d.expire_bientot && d.date_expiration) {
+    return alerte(jourDe(d.date_expiration) === aujourdhui ? 'Expire aujourd’hui' : `Expire le ${dateCourte(d.date_expiration, aujourdhui)}`)
+  }
   return plat(phraseOuvertures(d, aujourdhui))
 }
 

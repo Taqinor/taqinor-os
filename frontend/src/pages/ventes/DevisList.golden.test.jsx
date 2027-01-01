@@ -39,6 +39,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/devisListMocks.js')).uxviewsApiMock())
 
 import DevisList from './DevisList'
+import { ouvrirFiltres } from './devisList.testHelpers.jsx'
 import { renderListeVentes } from '../../test/devisListRender.jsx'
 
 afterEach(() => { cleanup() })
@@ -120,6 +121,7 @@ async function fermer(user) {
 describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
   it('liste', async () => {
     renderList()
+    ouvrirFiltres()
     await screen.findByTestId('uxviews-open-btn')
     const vues = capture('liste — remplacés masqués')
     fireEvent.click(screen.getByRole('button', { name: /Voir les versions remplacées/ }))
@@ -131,6 +133,7 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
   it('kanban', async () => {
     const user = userEvent.setup()
     renderList()
+    ouvrirFiltres()
     await screen.findByTestId('uxviews-open-btn')
     await user.click(screen.getByRole('button', { name: /Board/ }))
     await waitFor(() => expect(document.querySelector('table.data-table')).toBeNull())
@@ -141,7 +144,7 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
   it('menu Plus ouvert', async () => {
     const user = userEvent.setup()
     renderList()
-    await screen.findByTestId('uxviews-open-btn')
+    await screen.findByText('DEV-G-BROUILLON')
     let out = ''
     for (const ref of ['DEV-G-BROUILLON', 'DEV-G-ENVOYE', 'DEV-G-ACCEPTE', 'DEV-G-REFUSE']) {
       await ouvrirMenu(user, ref)
@@ -155,7 +158,7 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
   it('panneaux de ligne', async () => {
     const user = userEvent.setup()
     renderList()
-    await screen.findByTestId('uxviews-open-btn')
+    await screen.findByText('DEV-G-BROUILLON')
     let out = ''
 
     // Versions (comparaison des variantes servie par le serveur).
@@ -204,7 +207,7 @@ describe('SPL191 — golden DOM de DevisList (code actuel)', () => {
     URL.createObjectURL = vi.fn(() => 'blob:golden')
     URL.revokeObjectURL = vi.fn()
     renderList()
-    await screen.findByTestId('uxviews-open-btn')
+    await screen.findByText('DEV-G-BROUILLON')
     let out = ''
 
     // PDF (choix du format).

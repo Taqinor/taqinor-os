@@ -30,10 +30,12 @@ test('NTUX36: créer, partager, définir par défaut de rôle, propager en sessi
   const nomVue = uniq('Vue E2E Partagée')
 
   await page.goto(ECRAN_DEVIS)
+  // Lot 7 — statuts et vues enregistrées sont derrière le bouton « Filtres ».
+  await page.getByRole('button', { name: 'Filtres', exact: true }).click()
   const enregistrerBtn = page.getByRole('button', { name: /Enregistrer cette vue/ })
   await expect(
     enregistrerBtn,
-    'la barre de filtres (et « Enregistrer cette vue ») n\'apparaît que si la société de démonstration a au moins un devis',
+    'le panneau « Filtres » (et « Enregistrer cette vue ») n\'apparaît que si la société de démonstration a au moins un devis',
   ).toBeVisible()
 
   // ── 1) Directeur crée une vue FILTRÉE ("Envoyé") ────────────────────────
@@ -71,6 +73,7 @@ test('NTUX36: créer, partager, définir par défaut de rôle, propager en sessi
     await uiLogin(secondPage, ADMIN)
     await expect(secondPage).toHaveURL(/\/apps/)
     await secondPage.goto(ECRAN_DEVIS)
+    await secondPage.getByRole('button', { name: 'Filtres', exact: true }).click()
     await expect(
       secondPage.getByRole('radio', { name: 'Envoyé' }),
       'la vue par défaut du rôle Directeur doit appliquer son filtre "Envoyé" sans action utilisateur',

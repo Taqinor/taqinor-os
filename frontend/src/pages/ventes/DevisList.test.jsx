@@ -76,7 +76,7 @@ vi.mock('../../api/uxviewsApi', async () =>
   (await import('../../test/mocksVentesEcrans.js')).uxviewsApiVide({ id: 1, ecran: 'ventes.devis' }))
 
 import DevisList from './DevisList'
-import { renderListAvecStore } from './devisList.testHelpers.jsx'
+import { ouvrirDetails, ouvrirFiltres, renderListAvecStore } from './devisList.testHelpers.jsx'
 import ventesApi from '../../api/ventesApi'
 import { fetchDevis } from '../../features/ventes/store/ventesSlice'
 import crmApi from '../../api/crmApi'
@@ -89,6 +89,7 @@ import { toast } from '../../ui'
 // uniquement — aucune assertion n'est modifiée.
 import { ThemeProvider } from '../../design/ThemeProvider.jsx'
 import { formatMAD } from '../../lib/format'
+import { montantListe } from './devisList/ouEnEst.js'
 import { exempleContrat, documentContrat } from '../../test/fixtures/contractSamples'
 import { apercuNeuf } from '../../test/fixtures/apercuVenteNeuve'
 // NTI18N12 — bascule de locale réelle pour le bloc de tests « calendrier
@@ -257,8 +258,8 @@ describe('DevisList — PVAB : devis à deux options, total « sans / avec »', 
     const row = screen.getByText('DEV-202608-0015').closest('tr')
     const cellule = row.querySelector('td[data-label="Total TTC"]')
     // Les deux montants, dans l'ordre sans / avec — jamais la somme 77 584.
-    expect(cellule.textContent).toContain(`${formatMAD(42180)} / ${formatMAD(60250)}`)
-    expect(cellule.textContent).not.toContain(formatMAD(77584))
+    expect(cellule.textContent).toContain(`${montantListe(42180)} / ${montantListe(60250)}`)
+    expect(cellule.textContent).not.toContain(montantListe(77584))
     expect(within(row).getByText('2 options')).toBeVisible()
   })
 
@@ -273,8 +274,8 @@ describe('DevisList — PVAB : devis à deux options, total « sans / avec »', 
     })
     const row = screen.getByText('DEV-202608-0016').closest('tr')
     const cellule = row.querySelector('td[data-label="Total TTC"]')
-    expect(cellule.textContent).toContain(formatMAD(42180))
-    expect(cellule.textContent).not.toContain(formatMAD(77584))
+    expect(cellule.textContent).toContain(montantListe(42180))
+    expect(cellule.textContent).not.toContain(montantListe(77584))
   })
 })
 
@@ -285,14 +286,14 @@ describe('DevisList — WIR21 : vues sauvegardées côté serveur', () => {
   }]
 
   it('affiche le bouton « Vues » (ViewsManagerPopover) au lieu des chips localStorage', async () => {
-    renderList({ loading: false, devis: oneDevis })
+    renderList({ loading: false, devis: oneDevis }); ouvrirFiltres()
     expect(await screen.findByTestId('uxviews-open-btn')).toBeInTheDocument()
     await waitFor(() => expect(uxviewsApi.listSavedViews).toHaveBeenCalledWith('ventes.devis', expect.objectContaining({ page: 1 })))
   })
 
   it('« Enregistrer cette vue » crée une SavedView serveur (ecran ventes.devis)', async () => {
     const promptSpy = vi.spyOn(window, 'prompt').mockReturnValue('Mes devis envoyés')
-    renderList({ loading: false, devis: oneDevis })
+    renderList({ loading: false, devis: oneDevis }); ouvrirFiltres()
     fireEvent.click(screen.getByRole('button', { name: /Enregistrer cette vue/ }))
     await waitFor(() => expect(uxviewsApi.createSavedView).toHaveBeenCalledWith(expect.objectContaining({
       ecran: 'ventes.devis', nom: 'Mes devis envoyés', visibilite: 'PERSONNELLE',
@@ -314,7 +315,7 @@ describe('DevisList — U5 : factures + bon de commande générés', () => {
         bon_commande_etat: { exists: true, id: 5, reference: 'BC-2026-07-0005', statut: 'confirme', statut_display: 'Confirmé', mismatch: false },
       }],
     })
-    const row = screen.getByText('DEV-2026-07-0007').closest('tr')
+    const row = ouvrirDetails('DEV-2026-07-0007')
     // La facture liée apparaît avec sa référence et son libellé de statut.
     expect(within(row).getByText(/FAC-2026-07-0011/)).toBeVisible()
     expect(within(row).getByText(/Émise/)).toBeVisible()
@@ -360,20 +361,19 @@ describe('DevisList — U7 : révisions remplacées masquées par défaut', () =
   })
 
   it('réaffiche la révision remplacée, badgée « Remplacé », via la bascule', () => {
-    renderList({ loading: false, devis: data() })
+    renderList({ loading: false, devis: data() }); ouvrirFiltres()
     const toggle = screen.getByRole('button', { name: /Voir les versions remplacées \(1\)/ })
     fireEvent.click(toggle)
-    const row = screen.getByText('DEV-V1').closest('tr')
-    expect(within(row).getByText('Remplacé')).toBeVisible()
-    // Le lien « remplacé par DEV-V2 » est présent dans la ligne remplacée.
-    expect(within(row).getByText('DEV-V2')).toBeVisible()
+    expect(within(screen.getByText('DEV-V1').closest('tr')).getByText('Remplacé')).toBeVisible()
+    // « Remplacé par DEV-V2 » est dans les détails de la ligne remplacée.
+    expect(within(ouvrirDetails('DEV-V1')).getByText('Remplacé par DEV-V2')).toBeVisible()
   })
 
   it('P95-04 — la recherche montre le devis ACCEPTÉ en cours de révision, jamais un autre remplacé', () => {
     const [v1, v2] = data()
     renderList({ loading: false, devis: [{ ...v1, statut: 'accepte' }, v2, { ...v1, id: 3, reference: 'DEV-V1-ENVOYE' }] })
     expect(screen.queryByText('DEV-V1')).toBeNull()
-    fireEvent.change(screen.getByPlaceholderText(/Rechercher/i), { target: { value: 'DEV-V1' } })
+    fireEvent.change(screen.getByLabelText('Rechercher un devis'), { target: { value: 'DEV-V1' } })
     expect(within(screen.getByText('DEV-V1').closest('tr')).getByText('Remplacé')).toBeVisible()
     expect(screen.queryByText('DEV-V1-ENVOYE')).toBeNull()
   })
@@ -942,7 +942,7 @@ describe('DevisList — XSAL16 : résumé d\'engagement par section', () => {
         engagement: { prix: { seconds: 120, hits: 4 }, etude: { seconds: 15, hits: 1 } },
       }],
     })
-    const row = screen.getByText('DEV-ENGAGE').closest('tr')
+    const row = ouvrirDetails('DEV-ENGAGE')
     // Section la plus engagée (prix, 120s → 2 min) en premier.
     expect(within(row).getByText(/2 min sur prix/)).toBeVisible()
     expect(within(row).getByText(/15 s sur étude/)).toBeVisible()
@@ -957,7 +957,7 @@ describe('DevisList — XSAL16 : résumé d\'engagement par section', () => {
         engagement: {},
       }],
     })
-    const row = screen.getByText('DEV-NOENGAGE').closest('tr')
+    const row = ouvrirDetails('DEV-NOENGAGE')
     expect(within(row).queryByText(/sur prix|sur étude/)).toBeNull()
   })
 })
@@ -972,7 +972,7 @@ describe('DevisList — VX216(a) : seam devis↔chantier visible côté vendeur'
         chantier: { id: 5, reference: 'CH-2026-07-0005', statut: 'en_cours' },
       }],
     })
-    const row = screen.getByText('DEV-VX216-A').closest('tr')
+    const row = ouvrirDetails('DEV-VX216-A')
     expect(within(row).getByText('Chantier en cours (compo gelée)')).toBeVisible()
   })
 
@@ -985,7 +985,7 @@ describe('DevisList — VX216(a) : seam devis↔chantier visible côté vendeur'
         chantier: { id: 6, reference: 'CH-2026-07-0006', statut: 'cloture' },
       }],
     })
-    const row = screen.getByText('DEV-VX216-B').closest('tr')
+    const row = ouvrirDetails('DEV-VX216-B')
     expect(within(row).queryByText('Chantier en cours (compo gelée)')).toBeNull()
   })
 
@@ -1040,7 +1040,7 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
     expect(buttons.length).toBeLessThanOrEqual(5)
   })
 
-  it('la cellule Référence rend la référence + badges en ligne 1, métadonnées compactes en ligne 2', () => {
+  it('la cellule Client rend le nom en ligne 1, la référence et les versions en ligne 2 ; les lectures dans Détails', () => {
     renderList({
       loading: false,
       devis: [{
@@ -1050,20 +1050,17 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
       }],
     })
     const refCell = screen.getByTestId('ref-cell-62')
-    // Ligne 1 : référence + badge de version, en gras.
-    const line1 = refCell.firstElementChild
-    expect(line1.className).toMatch(/font-semibold/)
-    expect(within(line1).getByText('DEV-VX140-C')).toBeVisible()
-    expect(within(line1).getByText('v2')).toBeVisible()
-    // Ligne 2 : métadonnées muted, text-xs, séparées par « · ».
-    const line2 = line1.nextElementSibling
-    expect(line2.className).toMatch(/text-xs/)
-    expect(line2.className).toMatch(/text-muted-foreground/)
+    const [line1, line2] = refCell.children
+    expect(line1.textContent).toBe('ACME')
+    // Deux lignes au plus : les rangées ont toutes la même hauteur.
+    expect(refCell.children.length).toBe(2)
+    expect(within(line2).getByText('DEV-VX140-C')).toBeVisible()
+    expect(within(line2).getByText('v2')).toBeVisible()
     expect(within(line2).getByText(/Voir les versions/)).toBeVisible()
-    expect(within(line2).getByText(/Consulté ×3/)).toBeVisible()
+    expect(within(ouvrirDetails('DEV-VX140-C')).getByText(/Consulté ×3/)).toBeVisible()
   })
 
-  it('la cellule Référence ne rend pas de ligne 2 quand il n\'y a aucune métadonnée', () => {
+  it('la cellule Client n\'a que la référence en ligne 2 quand il n\'y a aucune métadonnée', () => {
     renderList({
       loading: false,
       devis: [{
@@ -1072,8 +1069,8 @@ describe('DevisList — VX140 : ≤5 boutons d\'action visibles + menu, cellule 
       }],
     })
     const refCell = screen.getByTestId('ref-cell-63')
-    // Seule la ligne 1 (référence) est présente — pas de deuxième div de métadonnées.
-    expect(refCell.children.length).toBe(1)
+    expect(refCell.children.length).toBe(2)
+    expect(refCell.children[1].textContent).toBe('DEV-VX140-D')
   })
 })
 
@@ -1097,7 +1094,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
 
   it('affiche le badge « Vient de la pub » + lien vers /publicite/ad/:id pour un rôle admin/responsable', () => {
     renderList({ loading: false, devis: withMetaLead(), role: 'admin' })
-    const row = screen.getByText('DEV-PUB53-A').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-A')
     const link = within(row).getByRole('link', { name: /Vient de la pub/ })
     expect(link).toHaveAttribute('href', '/publicite/ad/120210000000001')
     expect(link).toHaveAttribute('target', '_blank')
@@ -1113,7 +1110,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
         lead: 10, lead_nom: 'Sans Pub',
       }],
     })
-    const row = screen.getByText('DEV-PUB53-B').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-B')
     expect(within(row).queryByRole('link', { name: /Vient de la pub/ })).toBeNull()
     // Le badge « ↗ Lead » historique reste, lui, inchangé.
     expect(within(row).getByRole('button', { name: /Sans Pub/ })).toBeVisible()
@@ -1121,7 +1118,7 @@ describe('DevisList — PUB53 : lien retour Devis → annonce Meta d\'origine', 
 
   it('masque le badge pour un rôle qui ne voit pas /publicite (ex. commercial)', () => {
     renderList({ loading: false, devis: withMetaLead(), role: 'commercial' })
-    const row = screen.getByText('DEV-PUB53-A').closest('tr')
+    const row = ouvrirDetails('DEV-PUB53-A')
     expect(within(row).queryByRole('link', { name: /Vient de la pub/ })).toBeNull()
     // Le lien retour vers le lead, lui, reste visible (gate distinct).
     expect(within(row).getByRole('button', { name: /Karim B\./ })).toBeVisible()
@@ -1427,11 +1424,11 @@ describe("DevisList — QJR532 : « Éditer » d'un envoyé (liste + Kanban)", (
   it('Kanban : carte envoyé → navigation ; carte acceptée → toast de la raison, pas de navigation', async () => {
     const user = userEvent.setup()
     const errSpy = vi.spyOn(toast, 'error')
-    rendre([ligne('exemple_envoye'), ligne('exemple_accepte')])
+    rendre([ligne('exemple_envoye'), ligne('exemple_accepte')]); ouvrirFiltres()
     await user.click(screen.getByRole('button', { name: /Board/ }))
     await user.click(screen.getByText('DEV-202609-0013').closest('button'))
     expect(errSpy).toHaveBeenCalledWith('Devis accepté : révisez-le')
-    expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis')
+    expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis?vue=board')
     await user.click(screen.getByText('DEV-202609-0012').closest('button'))
     expect(screen.getByTestId('sonde').textContent).toBe('/ventes/devis/nouveau?edit=413')
   })
@@ -1739,8 +1736,8 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
       .getByRole('button', { name: /Vente de DEV-202610-0021/ })
     const texte = puce.textContent.replace(/\s/g, ' ')
     const norm = (s) => s.replace(/\s/g, ' ')
-    expect(texte).toContain(norm(`Reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`))
-    expect(texte).toContain(norm(`Prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}`))
+    expect(texte).toContain(norm(`Reste à payer ${montantListe(d.vente.reste_a_payer_ttc)}`))
+    expect(puce.getAttribute('aria-label')).toContain(`prévu (brouillon) ${formatMAD(d.vente.brouillons_ttc)}`)
     expect(texte).not.toContain('Reste à facturer')
     expect(texte).not.toContain(norm(formatMAD(d.vente.reste_a_facturer_ttc)))
     expect(puce.getAttribute('aria-label')).toContain(`reste à payer ${formatMAD(d.vente.reste_a_payer_ttc)}`)
@@ -1753,10 +1750,10 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
     const d = { ...base, total_ttc: 52400, vente: { ...base.vente, prix_convenu_ttc: '52400.00', paye_ttc: '0.00',
       reste_a_payer_ttc: '52400.00', reste_a_facturer_ttc: '36680.00', brouillons_ttc: '15720.00' } }
     renderList({ loading: false, devis: [d] })
-    const texte = within(screen.getByText('DEV-202610-0021').closest('tr'))
-      .getByRole('button', { name: /Vente de DEV-202610-0021/ }).textContent.replace(/\s/g, ' ')
-    expect(texte).toMatch(/Reste à payer 52 400,00 MAD/)
-    expect(texte).toMatch(/Prévu \(brouillon\) 15 720,00 MAD/)
+    const puce = within(screen.getByText('DEV-202610-0021').closest('tr')).getByRole('button', { name: /Vente de DEV-202610-0021/ })
+    const texte = `${puce.textContent} ${puce.getAttribute('aria-label')}`.replace(/\s/g, ' ')
+    expect(texte).toMatch(/Reste à payer 52 400 MAD/)
+    expect(texte).toMatch(/prévu \(brouillon\) 15 720,00 MAD/)
     expect(texte).not.toMatch(/36 680/)
   })
 
@@ -1786,7 +1783,7 @@ describe('DevisList — VNT79 : puce de vente, sous-ligne, bouton unique « Fact
   it('version remplacée affichée : jamais de « Facturer… »', async () => {
     const user = userEvent.setup()
     renderList({ loading: false, devis: [accepte('exemple_version_remplacee')] })
-    await user.click(screen.getByRole('button', { name: /versions remplacées/i }))
+    ouvrirFiltres(); await user.click(screen.getByRole('button', { name: /versions remplacées/i }))
     const row = screen.getByText('DEV-202610-0020').closest('tr')
     expect(within(row).queryByRole('button', { name: 'Facturer…' })).toBeNull()
   })
@@ -1823,7 +1820,7 @@ describe('DevisList — ADRG19 : gestes gardés par le code de leur route', () =
   it('Viewer : ni export ni Nouveau devis ni geste d\'écriture', async () => {
     const user = userEvent.setup()
     renderList({ loading: false, devis: DEVIS_GESTES, ...VIEWER })
-    expect(screen.queryByRole('button', { name: /Exporter Excel/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Nouveau devis/ })).toBeNull()
     const row = screen.getByText('DEV-ADRG-B').closest('tr')
     expect(within(row).queryByRole('button', { name: /^PDF$/ })).toBeNull()
@@ -1835,7 +1832,7 @@ describe('DevisList — ADRG19 : gestes gardés par le code de leur route', () =
   it('Commercial : tous les gestes présents', async () => {
     const user = userEvent.setup()
     renderList({ loading: false, devis: DEVIS_GESTES, ...COMMERCIAL })
-    expect(screen.getByRole('button', { name: /Exporter Excel/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Exporter' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Nouveau devis/ })).toBeInTheDocument()
     const row = screen.getByText('DEV-ADRG-B').closest('tr')
     expect(within(row).getByRole('button', { name: /^PDF$/ })).toBeInTheDocument()
@@ -1916,16 +1913,17 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
         auth: (s = { role: 'admin', role_nom: 'Directeur', permissions: [], modulesDesactives: ['prise_en_main'] }) => s,
       },
     })
-    return renderListAvecStore(store)
+    renderListAvecStore(store); ouvrirFiltres()
   }
+  // Ce que la liste demande toujours : 25 devis par page, vieux brouillons cachés, versions remplacées masquées.
+  const DEMANDE = { page: 1, page_size: 25, brouillons: 'recents', avec_exemple: 1, actifs: 1 }
 
   it('demande la page 1 de 25, versions remplacées masquées, puis le statut choisi au serveur', () => {
     fetchDevis.mockClear()
     renderPage({ devis: [ligne(1)], devisCount: 1, devisSynthese: synthese })
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith(DEMANDE)
     fireEvent.click(screen.getByRole('radio', { name: 'Envoyé' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith(
-      { page: 1, page_size: 25, avec_exemple: 1, actifs: 1, statut_effectif: 'envoye' })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ ...DEMANDE, statut_effectif: 'envoye' })
   })
 
   it('en-tête lu dans la synthèse servie (toute la portée), pages servies par le serveur', () => {
@@ -1939,7 +1937,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     const pages = screen.getByTestId('devis-pagination')
     expect(pages.textContent).toContain('Page 1 sur 3 · 60 devis')
     fireEvent.click(within(pages).getByRole('button', { name: 'Page suivante' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 2, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith({ ...DEMANDE, page: 2 })
   })
 
   it('T4-X9-015 — un seul compte de devis : l’en-tête dit le nombre de la pagination et nomme les versions remplacées', () => {
@@ -1966,7 +1964,7 @@ describe('DevisList — T4-X4-005 : une page à la fois, filtres et en-tête ser
     expect(avis.textContent).toContain('Les totaux par statut n’ont pas pu être calculés')
     fetchDevis.mockClear()
     fireEvent.click(within(avis).getByRole('button', { name: 'Réessayer' }))
-    expect(fetchDevis).toHaveBeenLastCalledWith({ page: 1, page_size: 25, avec_exemple: 1, actifs: 1 })
+    expect(fetchDevis).toHaveBeenLastCalledWith(DEMANDE)
   })
 
   it('lot 42 : totaux périmés servis tout de suite, l’écran dit combien de devis attendent leur recalcul', () => {

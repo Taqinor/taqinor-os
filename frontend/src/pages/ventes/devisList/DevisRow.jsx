@@ -12,6 +12,7 @@ import {
   DropdownMenuItem, DropdownMenuLabel,
   toast,
 } from '../../../ui/index.js'
+import { NOMBRE_COLONNES } from './devisListConstants.js'
 import { estDevisExemple, frenchError } from './devisListHelpers.js'
 import { formatMAD, formatDateTime } from '../../../lib/format.js'
 // NTI18N12 — calendrier hégirien EN PLUS de la date grégorienne (jamais en
@@ -52,7 +53,6 @@ const PDF_GENERATION_LABELS = [
 
 // Lot 7 — une rangée, trois dispositions ; le nombre de colonnes règle la largeur des panneaux dépliés.
 const CELLULES = { fiche: CellulesFiche, liste: CellulesListe, brouillons: CellulesBrouillon }
-const NOMBRE_COLONNES = { fiche: 8, liste: 6, brouillons: 6 }
 
 // ── ARC49 — Ligne de la liste des devis (« lignes divisées »). Extraite VERBATIM
 // du corps de `filteredDevis.map(...)` : mêmes `<tr>`, mêmes `data-label`, mêmes

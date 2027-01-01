@@ -35,7 +35,7 @@ function CelluleClient({ d, ctx, reference }) {
     <td data-label="Client" data-testid={`ref-cell-${d.id}`} className="devis-cellule-client">
       <span className="devis-nom" title={d.client_nom ?? undefined}>{d.client_nom ?? '—'}</span>
       <span className="devis-sous">
-        {reference && <span className="devis-reference">{d.reference}</span>}
+        {reference && <span className={d.ville ? 'devis-reference devis-suivi-ville' : 'devis-reference'}>{d.reference}</span>}
         <Ville d={d} />
         <BadgesVersion d={d} />
         <LienVersions d={d} ctx={ctx} />

@@ -6,7 +6,7 @@ import { configureStore } from '@reduxjs/toolkit'
 // liste de 10 éléments ne fait qu'une requête. Le vrai thunk + le vrai réducteur
 // tournent ; seul le réseau (ventesApi) est simulé, avec la forme paginée réelle.
 vi.mock('../../../api/ventesApi', () => ({
-  default: { getBonsCommande: vi.fn(), getDevis: vi.fn(), getDevisSynthese: vi.fn() },
+  default: { getBonsCommande: vi.fn(), getDevis: vi.fn(), getDevisSynthese: vi.fn(), getDevisOnglets: vi.fn(() => Promise.resolve({ data: null })) },
 }))
 
 import ventesApi from '../../../api/ventesApi'
@@ -120,5 +120,44 @@ describe('T4-X4-005 — fetchDevis(requete) : une page et sa synthèse', () => {
     await s.dispatch(fetchDevis({ ...requete, page: 3 }))
     expect(s.getState().ventes.devis).toHaveLength(4)
     expect(s.getState().ventes.error).toBe('timeout')
+  })
+
+  // Lot 7 — onglets et total de la vue (`GET devis/onglets/`) : mêmes filtres que la page, sans page ni tri.
+  const onglets = (nombre) => ({
+    onglets: [{ cle: 'tous', nombre }], vue: { nombre, total_ttc: 1000, totaux_a_jour: true, totaux_en_attente: 0 },
+    vieux_brouillons: 10, brouillons_ranges: 0, corriges_non_relus: 1, client: null,
+  })
+  const preparer = () => {
+    ventesApi.getDevis.mockReset().mockResolvedValue(page(2))
+    ventesApi.getDevisSynthese.mockReset().mockResolvedValue({ data: exempleContrat('ventes', 'devis_synthese') })
+  }
+
+  it('onglets : demandés avec les filtres de la vue, pas relus pour une autre page ou un autre tri', async () => {
+    preparer()
+    ventesApi.getDevisOnglets.mockReset().mockResolvedValue({ data: onglets(60) })
+    const s = store()
+    const vue = { ...requete, brouillons: 'recents', onglet: 'a_envoyer' }
+    await s.dispatch(fetchDevis(vue))
+    await vi.waitFor(() => expect(s.getState().ventes.devisOnglets?.vue.nombre).toBe(60))
+    expect(ventesApi.getDevisOnglets.mock.calls[0][0]).toEqual({ actifs: 1, brouillons: 'recents', onglet: 'a_envoyer' })
+    await s.dispatch(fetchDevis({ ...vue, page: 3, tri: '-total' }))
+    expect(ventesApi.getDevisOnglets).toHaveBeenCalledTimes(1)
+  })
+
+  it('onglets : la réponse d’une vue quittée n’est jamais posée ; un échec n’affiche pas les anciens nombres', async () => {
+    preparer()
+    let repondre
+    ventesApi.getDevisOnglets.mockReset()
+      .mockImplementationOnce(() => new Promise((resolve) => { repondre = resolve }))
+      .mockResolvedValueOnce({ data: onglets(4) })
+      .mockRejectedValueOnce(new Error('500'))
+    const s = store()
+    await s.dispatch(fetchDevis(requete))
+    await s.dispatch(fetchDevis({ ...requete, onglet: 'a_envoyer' }))
+    repondre({ data: onglets(60) })
+    await vi.waitFor(() => expect(s.getState().ventes.devisOnglets?.vue.nombre).toBe(4))
+    await s.dispatch(fetchDevis({ ...requete, onglet: 'jamais_ouverts' }))
+    await vi.waitFor(() => expect(s.getState().ventes.devisOnglets).toBeNull())
+    expect(s.getState().ventes.devis).toHaveLength(2)
   })
 })
