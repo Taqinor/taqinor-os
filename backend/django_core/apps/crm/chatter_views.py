@@ -23,6 +23,7 @@ from .exemple_prise_en_main import refuser_piece_exemple
 from .fiche_ecritures import (
     journaliser_interaction, refuser_perdu_dans_interaction,
     refuser_relance_si_suivi_actif)
+from .fiche_funnel import ETAT_PAR_RAISON
 from .models import LeadActivity
 from .params_requete import (
     CORPS_NOTER_JSON, CORPS_NOTER_MULTIPART, ID_MAXI, NOTER_REPERE, corps_objet,
@@ -171,6 +172,7 @@ class LeadChatterMixin:
                                     stage=serializers.ChoiceField(choices=stages.STAGE_CHOICES, required=False),
                                     parc_raison=serializers.CharField(required=False),
                                     relance_date=serializers.DateField(required=False, allow_null=True)),
+                   extensions=sd.interaction_vers_le_froid(),
                    responses={201: LeadActivitySerializer})
     @action(detail=True, methods=['post'], url_path='log-interaction',
             permission_classes=[IsResponsableOrAdmin])
@@ -185,7 +187,7 @@ class LeadChatterMixin:
         L5F-068, facultatifs, en UN envoi (un refus n'écrit rien du tout) :
           - stage : la nouvelle étape, par le même chemin que la fiche
             (``parc_raison`` obligatoire vers le Froid)
-          - relance_date : refusée (400) quand une relance est à faire
+          - relance_date : refusée (409) quand une relance est à faire
         « Perdu » est refusé (400) : il a son geste sur la fiche.
 
         L'auteur et la société sont toujours pris côté serveur.
@@ -251,8 +253,11 @@ class LeadChatterMixin:
         try:
             serializer.is_valid(raise_exception=True)
         except ConflitEtat as refus:
-            if 'parc_raison' not in refus.detail:
-                raise
+            raison = request.data.get('parc_raison')
+            if 'parc_raison' not in refus.detail or (
+                    isinstance(raison, str)
+                    and ETAT_PAR_RAISON.get(raison, 'standby') != 'standby'):
+                raise  # raison valable : c'est l'état du lead qui refuse, 409
             # La raison manque DANS ce corps : 400 sous le champ.
             raise serializers.ValidationError(
                 {'parc_raison': refus.detail['parc_raison']}) from refus

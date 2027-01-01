@@ -27,6 +27,7 @@ import { useIsMobile } from '../../../../ui/ResponsiveDialog'
 import LeadCard from './LeadCard'
 import EtatVideVueLeads from './EtatVideVueLeads'
 import { useDeplacementKanban } from './useDeplacementKanban'
+import { avecLesCrees } from './sectionsUrgence'
 import { groupeUrgence } from './groupesUrgence'
 import { NombresExacts } from '../nombresExacts'
 import { comparerProchaineAction } from './prochaineActionListe'
@@ -119,6 +120,7 @@ const DraggableCard = memo(function DraggableCard({
 const CARTES_AU_REPOS = 5
 const CARTES_AU_REPOS_FENETRE_BASSE = 4
 const CARTES_PAR_PAQUET_AU_DOIGT = 20
+const AUCUN = []
 
 // Fin de colonne au doigt : le paquet suivant n'arrive que sur un DÉFILEMENT qui
 // amène cette fin en bas de la zone défilée (la colonne au téléphone, le tableau
@@ -270,6 +272,8 @@ export default function KanbanView({
   onToggleSelect,
   onPlanifierRelance,
   onMarkPerdu,
+  // Les leads créés depuis l'ouverture (identifiants), le dernier en queue.
+  crees = AUCUN,
   // ACVI73 — résumé `sla-breach` ({ sla_hours, ids, … }), porté par LeadsPage.
   sla,
   // LB9 — coach d'état vide à DEUX paliers, même idiome que ChartsView
@@ -394,6 +398,17 @@ export default function KanbanView({
   const monterSuite = useCallback((stageKey, nombre) => {
     setMonteesAuDoigt((prev) => ({ ...prev, [stageKey]: nombre }))
   }, [])
+  // Un lead qu'on vient de créer est toujours monté ; le board défile une fois jusqu'à lui.
+  const creeVu = useRef(crees.at(-1))
+  useEffect(() => {
+    const id = crees.at(-1)
+    if (id === creeVu.current) return
+    const carte = boardRef.node?.current?.querySelector(`[data-lead-id="${id}"]`)
+    if (!carte) return
+    creeVu.current = id
+    carte.scrollIntoView?.({ block: 'center', inline: 'nearest' })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- boardRef est un ref stable (D-ENF22)
+  }, [crees, leads])
   const parPaquets = pointerCoarse
   const fenetreBasse = useIsMobile('(max-height: 800px)')
   const cartesAuRepos = fenetreBasse ? CARTES_AU_REPOS_FENETRE_BASSE : CARTES_AU_REPOS
@@ -527,10 +542,11 @@ export default function KanbanView({
               let limite = pointerCoarse || colonnesEntieres.has(col.key)
                 ? visibles.length : cartesAuRepos
               if (parPaquets) limite = monteesAuDoigt[col.key] ?? CARTES_PAR_PAQUET_AU_DOIGT
-              const restants = Math.max(0, visibles.length - limite)
+              const montees = avecLesCrees(visibles, limite, crees)
+              const restants = visibles.length - montees.length
               return (
                 <>
-                  {visibles.slice(0, limite).map((lead) => (
+                  {montees.map((lead) => (
                     <DraggableCard
                       key={lead.id}
                       lead={lead}

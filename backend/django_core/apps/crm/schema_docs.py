@@ -361,6 +361,23 @@ LOCATAIRE_ISSUE = inline_serializer('CrmLeadLocataireIssue', {
 })
 
 
+def interaction_vers_le_froid():
+    """L5F-068 — ``log-interaction`` : ``stage`` = Froid exige ``parc_raison``,
+    un code qui parque vraiment (``plus_tard_date`` est une attente datée).
+    Sans cette étape, ``parc_raison`` est ignorée : texte libre."""
+    from . import stages
+    from .fiche_funnel import ETAT_PAR_RAISON
+
+    return {EXTENSION_CORPS_RESSERRE: {'anyOf': [
+        {'properties': {'stage': {'type': 'string', 'enum': [
+            etape for etape in stages.STAGES if etape != stages.COLD]}}},
+        {'required': ['parc_raison', 'stage'], 'properties': {
+            'stage': {'type': 'string', 'enum': [stages.COLD]},
+            'parc_raison': {'type': 'string', 'enum': sorted(
+                r for r, etat in ETAT_PAR_RAISON.items() if etat != 'standby')}}},
+    ]}}
+
+
 def corps_bulk(actions):
     """CI #997 (2) — paramètres PROPRES À CHAQUE action de ``leads/bulk/``.
 

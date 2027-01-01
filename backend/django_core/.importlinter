@@ -667,10 +667,13 @@ name = CRM non-test modules never import apps.ventes.models (L5F-060)
 type = forbidden
 allow_indirect_imports = True
 source_modules =
+    apps.crm.absence_declaree
+    apps.crm.absences_views
     apps.crm.actions_crud
     apps.crm.activity
     apps.crm.admin
     apps.crm.agent_actions
+    apps.crm.annulation_report
     apps.crm.apps
     apps.crm.archivage_views
     apps.crm.assistant_brief
@@ -705,6 +708,7 @@ source_modules =
     apps.crm.clients_selectors
     apps.crm.clients_views
     apps.crm.cockpit_equipe
+    apps.crm.cockpit_equipe_jour
     apps.crm.collegues
     apps.crm.company_search
     apps.crm.controle_listes
@@ -815,6 +819,7 @@ source_modules =
     apps.crm.srm_regions
     apps.crm.stages
     apps.crm.stock_selectors
+    apps.crm.suite_choisie
     apps.crm.suite_touche
     apps.crm.suppression_client
     apps.crm.tasks
