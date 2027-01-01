@@ -165,6 +165,23 @@ button,select,input{font:inherit;color:inherit}
   .rg-stat>.rg-stat-value{grid-column:1;grid-row:2} .rg-stat-value~.rg-stat-links{grid-column:2;grid-row:2;align-self:center;margin:0}
 }
 /* ===== FIN DU SOCLE COMMUN ===== */
+.rg-resume{flex-basis:100%}
+.rg-resume b{font-weight:600}
+.rg-fams{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.rg-fam{grid-column:1/-1;min-width:0} .rg-fam>h2{margin-bottom:6px} .rg-fam .rg-stats{margin:0}
+@media (min-width:1101px){
+  .rg-f-argent{grid-column:span 8} .rg-f-chantiers{grid-column:span 4}
+  .rg-f-argent .rg-stats>*{grid-column:span 6} .rg-f-chantiers .rg-stats>*{grid-column:1/-1}
+  .rg-f-argent,.rg-f-chantiers{display:flex;flex-direction:column} .rg-f-argent .rg-stats,.rg-f-chantiers .rg-stats{flex:1}
+}
+.rg-qui tbody a{white-space:nowrap}
+@media (max-width:640px){
+  .rg-qui thead{display:none} .rg-qui,.rg-qui tbody,.rg-qui tfoot{display:block}
+  .rg-qui tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;border-bottom:1px solid var(--border);padding:8px 0}
+  .rg-table.rg-qui td{padding:0;border:0}
+  .rg-qui tbody td:nth-child(2){grid-column:1;grid-row:2} .rg-qui tbody td:nth-child(3){grid-column:2;grid-row:2;text-align:right}
+  .rg-qui tbody td:nth-child(4){grid-column:2;grid-row:1} .rg-qui tfoot tr{border-bottom:0}
+}
 .rg-states{margin-top:32px;padding-top:20px;border-top:1px solid var(--border)}
 .rg-states .rg-stats{margin-top:12px}
 .rg-follow{margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
@@ -192,14 +209,21 @@ button,select,input{font:inherit;color:inherit}
       </select>
       <div class="rg-dates"><p id="dates" aria-live="polite"></p>
         <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
+      <p class="rg-resume" id="resume"></p>
     </header>
-    <section class="rg-stats" id="stats" aria-label="Les chiffres"></section>
+    <div class="rg-fams" id="stats"></div>
     <div class="rg-cols">
+      <div class="rg-stack">
+      <section class="rg-card rg-block" aria-labelledby="t-qui">
+        <div class="rg-block-head"><h2 id="t-qui">Qui relancer&nbsp;?</h2><span class="rg-sub">impayés en retard, TTC, au 10 janvier, les plus gros d'abord</span></div>
+        <table class="rg-table rg-qui" id="qui"></table>
+      </section>
       <section class="rg-card rg-block" aria-labelledby="t-todo">
         <div class="rg-block-head"><h2 id="t-todo">À traiter</h2><span class="rg-sub">au 10 janvier, quelle que soit la période choisie</span></div>
         <table class="rg-table rg-todo" id="todo"></table>
         <div class="rg-follow"><span>Suivi commercial : <strong>à surveiller</strong>, <button class="rg-link" type="button" id="relances">3 relances en retard</button>.</span> <a class="rg-link" href="#" data-noop>Ouvrir le contrôle du suivi</a></div>
       </section>
+      </div>
       <div class="rg-stack">
         <figure class="rg-card rg-block" id="fig1"></figure>
         <figure class="rg-card rg-block" id="fig2"></figure>
@@ -207,7 +231,7 @@ button,select,input{font:inherit;color:inherit}
     </div>
     <section class="rg-states" aria-labelledby="t-et">
       <h2 class="rg-h2" id="t-et">États</h2>
-      <p class="rg-sub">Pour la relecture seulement : les quatre états que prend chaque bloc. Un échec n'affiche jamais 0.</p>
+      <p class="rg-sub">Pour la relecture seulement : les états que peut prendre un bloc, dont le 1er du mois. Un échec n'affiche jamais 0.</p>
       <div class="rg-stats" id="etats"></div>
     </section>
   </main>
@@ -303,13 +327,16 @@ const retard=(a,b)=>L.du(a,b).filter(x=>x.ret>0);
 
 /* ---------- Définition des sept chiffres : taxe, sens, mot, phrase ---------- */
 const C=[
- {k:'encaisse',lib:'Encaissé',w:1,tax:'TTC',stock:0,sens:1,mots:['paiement','paiements'],col:'Payé le',def:"Argent reçu sur la période, rangé au jour du paiement. Un paiement rejeté n'y est pas."},
- {k:'du',lib:'À encaisser',w:1,tax:'TTC',stock:1,sens:-1,mots:['facture','factures'],col:'Échéance',def:"Reste dû sur les factures émises et non soldées, à la date de fin de période."},
- {k:'facture',lib:'CA facturé, net des avoirs',w:1,tax:'HT',stock:0,sens:1,mots:['document','documents'],col:'Émis le',def:"Factures émises sur la période, moins les avoirs émis sur la même période."},
- {k:'envoyes',lib:'Devis envoyés',tax:'TTC',stock:0,sens:1,nb:1,mots:['devis','devis'],col:'Envoyé le',def:"Devis partis chez un client sur la période, un seul par dossier."},
  {k:'signes',lib:'Devis signés',tax:'TTC',stock:0,sens:1,nb:1,mots:['devis','devis'],col:'Signé le',def:"Devis acceptés sur la période, à la date de signature, dans leur version en vigueur."},
+ {k:'facture',lib:'CA facturé, net des avoirs',tax:'HT',stock:0,sens:1,mots:['document','documents'],col:'Émis le',def:"Factures émises sur la période, moins les avoirs émis sur la même période."},
+ {k:'envoyes',lib:'Devis envoyés',tax:'TTC',stock:0,sens:1,nb:1,mots:['devis','devis'],col:'Envoyé le',def:"Devis partis chez un client sur la période, un seul par dossier."},
  {k:'pipe',lib:'Valeur du pipeline',tax:'TTC',stock:1,sens:1,mots:['devis','devis'],col:'Expire le',def:"Devis en jeu à la date de fin de période : envoyés, encore valables, sans réponse."},
+ {k:'encaisse',lib:'Encaissé',tax:'TTC',stock:0,sens:1,mots:['paiement','paiements'],col:'Payé le',def:"Argent reçu sur la période, rangé au jour du paiement. Un paiement rejeté n'y est pas."},
+ {k:'du',lib:'À encaisser',tax:'TTC',stock:1,sens:-1,mots:['facture','factures'],col:'Échéance',def:"Reste dû sur les factures émises et non soldées, à la date de fin de période."},
  {k:'chantiers',lib:'Chantiers en cours',tax:'',stock:1,sens:0,nb:1,mots:['chantier','chantiers'],col:'Ouvert le',def:"Chantiers commencés et pas encore terminés. Une hausse n'est ni bonne ni mauvaise."}];
+
+const K=Object.fromEntries(C.map(c=>[c.k,c]));
+const FAM=[['ventes','Ventes',['signes','facture','envoyes','pipe']],['argent','Argent',['encaisse','du']],['chantiers','Chantiers',['chantiers']]];
 
 /* ---------- Période ---------- */
 const PER=[['mois','Ce mois'],['dernier','Mois dernier'],['trim','Trimestre dernier'],['libre','Libre']];
@@ -350,7 +377,7 @@ function carte(c,B){const l=L[c.k](B.a,B.b),p=B.ok&&!(['encaisse','du','facture'
   const avant=p?`Avant : ${c.nb?nb(av):mad(av)} ${c.stock?'au '+jourMois(B.cb):plage(B.ca,B.cb)}.`:'';
   const lien=h('button',{class:'rg-link',type:'button',on:{click:()=>volet({...c,au:iso(B.b)},l,quand)}},l.length?'Voir '+(l.length>1?'les ':'le ')+(l.length>1?pl(l.length,...c.mots):c.mots[0]):'Aucun dossier');
   let dont=null;if(c.k==='du'){const q=retard(B.a,B.b);dont=q.length?[', ',h('button',{class:'rg-link rg-num',type:'button',on:{click:()=>volet({...c,lib:'En retard',au:iso(B.b)},q,quand)}},`dont ${mad(som(q))} en retard (${q.length})`)]:', rien en retard'}
-  return h('article',{class:'rg-card rg-stat'+(c.w?' rg-w4':''),'data-k':c.k,'data-v':v},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},c.lib),info(c.lib,c.def,avant)),
+  return h('article',{class:'rg-card rg-stat','data-k':c.k,'data-v':v},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},c.lib),info(c.lib,c.def,avant)),
     h('p',{class:'rg-stat-value rg-num'},c.nb?nb(v):mad(v)),h('p',{class:'rg-stat-unit'},unite,dont),ecart(c,v,av,p?p.length:0),h('div',{class:'rg-stat-links'},lien))}
 
 /* ---------- Volet des dossiers ---------- */
@@ -362,11 +389,19 @@ function volet(c,l,quand){const arg=c.k!=='chantiers', tot=som(l);
   sheet.replaceChildren(h('div',{class:'rg-sheet-head'},h('div',{},h('h2',{class:'rg-h2',id:'sh-t'},`${c.lib} : ${pl(l.length,...c.mots)}`),h('p',{class:'rg-sub'},`${quand[0].toUpperCase()+quand.slice(1)}. Même période et mêmes filtres que la page.`)),
     h('button',{class:'rg-btn',type:'button',on:{click:()=>sheet.close()}},'Fermer')),h('div',{class:'rg-sheet-body'},t,c.k==='du'?h('p',{},h('a',{class:'rg-link',href:'04-balance-agee.html'+(c.au?'#arrete='+c.au:'')},'Ouvrir la Balance âgée')):null));cache();sheet.showModal();sheet.scrollTop=0}
 
+/* ---------- Qui relancer (F24) : le retard par client, mêmes montants que la Balance âgée ---------- */
+const TEL=Object.fromEntries(CL.map(([n],i)=>[n,'06 00 00 00 0'+(i+1)]));
+function qui(){const q=retard(0,AUJ),l=[...new Set(q.map(x=>x.nom))].map(nom=>{const f=q.filter(x=>x.nom===nom);return{nom,f,mt:som(f),ret:Math.max(...f.map(x=>x.ret))}}).sort((a,b)=>b.mt-a.mt),tot=som(q);
+  $('qui').replaceChildren(h('thead',{},h('tr',{},h('th',{},'Client'),h('th',{},'Plus ancien retard'),h('th',{},'Téléphone'),h('th',{class:'rg-r'},'En retard, TTC'))),
+    h('tbody',{},l.slice(0,5).map(c=>h('tr',{'data-qui':c.nom,'data-mt':c.mt},h('td',{},h('button',{class:'rg-link',type:'button',on:{click:()=>volet({...K.du,lib:c.nom+', en retard',au:iso(AUJ)},c.f,'au '+jourMois(AUJ))}},c.nom)),
+      h('td',{},h('span',{class:'rg-pill rg-mauvais'},pl(c.ret,'jour','jours'))),h('td',{},h('a',{class:'rg-link rg-num',href:'tel:'+TEL[c.nom].replace(/ /g,'')},TEL[c.nom])),h('td',{class:'rg-r'},mad(c.mt))))),
+    h('tfoot',{},h('tr',{},h('td',{colspan:3},h('a',{class:'rg-link',href:'04-balance-agee.html'},`Total en retard, ${pl(l.length,'client','clients')} : voir la Balance âgée`)),h('td',{class:'rg-r','data-retard':tot},mad(tot)))))}
+
 /* ---------- À traiter ---------- */
-function aTraiter(){const q=retard(0,AUJ),e=L.pipe(0,AUJ).filter(d=>d.dt-AUJ<=7).sort((x,y)=>x.dt-y.dt),p=L.pipe(0,AUJ).sort((x,y)=>y.dt-x.dt);
+function aTraiter(){const e=L.pipe(0,AUJ).filter(d=>d.dt-AUJ<=7).sort((x,y)=>x.dt-y.dt),p=L.pipe(0,AUJ).sort((x,y)=>y.dt-x.dt);
   const ap=[{...p[1],q:'Remise de 12 % à approuver'},{...p[4],q:'Remise de 9 % à approuver'}];
   const J2=n=>n===0?"expire aujourd'hui":n===1?'expire demain':`expire dans ${n} jours`, cap=s=>s[0].toUpperCase()+s.slice(1);
-  const G=[['Impayés en retard',q,3,x=>['rg-mauvais',pl(x.ret,'jour','jours')+' de retard'],C[1],['impayé','impayés']],['Devis qui expirent sous 7 jours',e,3,x=>['rg-attention',cap(J2(x.dt-AUJ))],C[5],['devis','devis']],['Approbations en attente',ap,3,x=>['rg-neutre',x.q],{...C[5],lib:'Approbations en attente'},['demande','demandes']]];
+  const G=[['Devis qui expirent sous 7 jours',e,3,x=>['rg-attention',cap(J2(x.dt-AUJ))],K.pipe,['devis','devis']],['Approbations en attente',ap,3,x=>['rg-neutre',x.q],{...K.pipe,lib:'Approbations en attente'},['demande','demandes']]];
   const t=$('todo');t.replaceChildren(h('thead',{},h('tr',{},h('th',{},'Dossier'),h('th',{},'Pourquoi'),h('th',{class:'rg-r'},'Montant TTC'))));
   for(const[n,l,m,f,c,mo]of G){const o=()=>volet({...c,lib:n,mots:mo},l,'au '+jourMois(AUJ));
     t.append(h('tbody',{},h('tr',{class:'rg-group'},h('th',{colspan:2,scope:'rowgroup'},`${n} (${l.length})`),h('td',{class:'rg-r'},mad(som(l)))),
@@ -374,7 +409,7 @@ function aTraiter(){const q=retard(0,AUJ),e=L.pipe(0,AUJ).filter(d=>d.dt-AUJ<=7)
     l.length>m?h('tr',{class:'rg-more'},h('td',{colspan:3},h('button',{class:'rg-link',type:'button',on:{click:o}},`Voir les ${l.length} ${mo[1]}`))):null))}}
 
 function relances(){const p=L.pipe(0,AUJ).sort((x,y)=>x.dt-y.dt),l=[p.find(x=>x.salma),...p.filter(x=>!x.salma).slice(0,2)];
-  $('relances').onclick=()=>volet({...C[5],lib:'Relances en retard'},l,'au '+jourMois(AUJ))}
+  $('relances').onclick=()=>volet({...K.pipe,lib:'Relances en retard'},l,'au '+jourMois(AUJ))}
 
 /* ---------- Graphiques ---------- */
 const tableau={fig1:0,fig2:0};
@@ -409,7 +444,7 @@ function fig1(B){const n=B.b-B.a+1,cum=(a,b)=>{const l=L.encaisse(a,b),o=[];let 
     return h('table',{class:'rg-table',style:'margin-top:8px'},h('thead',{},h('tr',{},h('th',{},'Jour'),h('th',{class:'rg-r'},'Période'),h('th',{class:'rg-r'},'Comparée'))),h('tbody',{},d.map(i=>h('tr',{},h('td',{class:'rg-num'},''+(i+1)),h('td',{class:'rg-r'},A[i]==null?'':mad(A[i])),h('td',{class:'rg-r'},P[i]==null?'':mad(P[i]))))))})}
 function fig2(B){const l=L.du(B.a,B.b),T=[['Pas encore échu',0,0],['1 à 30 jours',1,30],['31 à 60 jours',31,60],['61 à 90 jours',61,90],['Plus de 90 jours',91,9999]].map(([n,a,b])=>{const x=l.filter(q=>q.ret>=a&&q.ret<=b);return{n,x,v:som(x)}}),mx=Math.max(...T.map(t=>t.v),1);
   cadre('fig2',"Depuis quand attend-on l'argent\u00a0?",`À encaisser par retard, TTC, au ${jourMois(B.b)}. Total ${mad(som(l))}`,f=>f.append(h('div',{class:'rg-bars',style:'margin-top:8px'},T.map(t=>{
-    const o=()=>t.x.length&&volet({...C[1],lib:t.n},t.x,'au '+jourMois(B.b)),b=h('i',{style:`width:${t.v/mx*100}%`});
+    const o=()=>t.x.length&&volet({...K.du,lib:t.n},t.x,'au '+jourMois(B.b)),b=h('i',{style:`width:${t.v/mx*100}%`});
     return[h('span',{class:'l'},t.x.length?h('button',{class:'rg-link',type:'button',on:{click:o}},t.n):t.n),h('div',{class:'rg-track',on:{pointermove:e=>montre(e.clientX,e.clientY+4,h('b',{class:'rg-num'},mad(t.v)),h('span',{class:'rg-sub'},`${t.n}, ${pl(t.x.length,'facture','factures')}`)),pointerleave:cache}},b),h('span',{class:'v rg-num'},mad(t.v))]}))),
   ()=>h('table',{class:'rg-table',style:'margin-top:8px'},h('thead',{},h('tr',{},h('th',{},'Retard'),h('th',{class:'rg-r'},'Factures'),h('th',{class:'rg-r'},'Montant TTC'))),h('tbody',{},T.map(t=>h('tr',{},h('td',{},t.n),h('td',{class:'rg-r'},''+t.x.length),h('td',{class:'rg-r'},mad(t.v))))),
     h('tfoot',{},h('tr',{},h('td',{},'Total'),h('td',{class:'rg-r'},''+l.length),h('td',{class:'rg-r'},mad(som(l)))))))}
@@ -419,17 +454,20 @@ function etats(){const e=$('etats'),B={a:J(2027,1,1),b:AUJ,ca:J(2026,12,1),cb:J(
   const coq=(lib,...k)=>h('article',{class:'rg-card rg-stat'},h('div',{class:'rg-stat-top'},h('h3',{class:'rg-h2 rg-stat-label'},lib)),k);
   const sk=(w,z,m)=>h('span',{class:'rg-skel',style:`width:${w};height:${z}px;margin-top:${m}px`});
   const charge=()=>{const c=coq('Chargement : encaissé',h('span',{class:'rg-sr',role:'status'},'Chargement en cours'),sk('70%',22,6),sk('50%',12,8),sk('85%',12,8),sk('40%',12,10));c.setAttribute('aria-busy','true');return c};
-  const rempli=()=>{const c=carte(C[0],B);c.classList.remove('rg-w4');c.querySelector('h3').textContent='Rempli : encaissé';return c};
-  const vide=coq('Vide : devis signés',h('p',{class:'rg-state-msg'},`Aucun devis signé sur la période choisie. ${L.pipe(0,AUJ).length} devis attendent une réponse.`),h('div',{class:'rg-stat-links'},h('button',{class:'rg-link',type:'button',on:{click:()=>volet(C[5],L.pipe(0,AUJ),'au '+jourMois(AUJ))}},'Voir les devis en attente')));
+  const rempli=()=>{const c=carte(K.encaisse,B);c.querySelector('h3').textContent='Rempli : encaissé';return c};
+  const vide=coq('Vide : devis signés',h('p',{class:'rg-state-msg'},`Aucun devis signé sur la période choisie. ${L.pipe(0,AUJ).length} devis attendent une réponse.`),h('div',{class:'rg-stat-links'},h('button',{class:'rg-link',type:'button',on:{click:()=>volet(K.pipe,L.pipe(0,AUJ),'au '+jourMois(AUJ))}},'Voir les devis en attente')));
   const err=coq('Erreur : encaissé',h('p',{class:'rg-state-msg',role:'alert'},"Ce chiffre n'a pas pu être lu. Les autres chiffres de la page restent justes."),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{const c=charge();err.replaceWith(c);setTimeout(()=>c.replaceWith(rempli()),900)}}},'Réessayer')));
-  e.replaceChildren(charge(),vide,err,rempli())}
+  const debut=coq('1er du mois : encaissé',h('p',{class:'rg-state-msg'},'Mois commencé, rien encore.'),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{st.p='dernier';rendre();scrollTo(0,0)}}},'Voir décembre')));
+  e.replaceChildren(charge(),vide,err,rempli(),debut)}
 
 /* ---------- Rendu, adresse, thème ---------- */
 function rendre(){const B=bornes();cache();
   $('dates').replaceChildren(h('strong',{},(s=>s[0].toUpperCase()+s.slice(1))(plage(B.a,B.b,1))),B.ok?`, comparé ${plage(B.ca,B.cb,1)}`:', sans comparaison : la maquette commence en septembre 2025');
   document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.value===st.p));$('perSel').value=st.p;$('cmp').value=st.c;
   $('free').classList.toggle('on',st.p==='libre');$('d1').value=iso(st.a);$('d2').value=iso(st.b);
-  $('stats').replaceChildren(...C.map(c=>carte(c,B)));fig1(B);fig2(B);
+  $('stats').replaceChildren(...FAM.map(([id,nom,ks])=>h('section',{class:'rg-fam rg-f-'+id,'aria-labelledby':'f-'+id},h('h2',{class:'rg-h2',id:'f-'+id},nom),h('div',{class:'rg-stats'},ks.map(k=>carte(K[k],B))))));
+  const enc=som(L.encaisse(B.a,B.b)),sig=som(L.signes(B.a,B.b)),quoi=(v,mot)=>v?[h('b',{class:'rg-num'},mad(v)),' '+mot+' (TTC)']:'rien encore '+mot;
+  $('resume').replaceChildren((t=>t[0].toUpperCase()+t.slice(1))(plage(B.a,B.b))+' : ',...[quoi(enc,'encaissé'),' · ',quoi(sig,'signé')].flat());fig1(B);fig2(B);
   history.replaceState(null,'','#periode='+st.p+(st.c==='an'?'&comparer=an':'')+(st.p==='libre'?`&du=${iso(st.a)}&au=${iso(st.b)}`:''))}
 const q=new URLSearchParams(location.hash.slice(1)),versJ=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?Math.min(AUJ,Math.max(DEBUT,Math.round(Date.parse(s)/864e5))):null;
 if(PER.some(p=>p[0]===q.get('periode')))st.p=q.get('periode');if(q.get('comparer')==='an')st.c='an';st.a=versJ(q.get('du'))??st.a;st.b=versJ(q.get('au'))??st.b;
@@ -439,7 +477,7 @@ $('perSel').onchange=e=>{st.p=e.target.value;rendre()};$('cmp').onchange=e=>{st.
 const mq=matchMedia('(prefers-color-scheme:dark)');let th=null;try{th=localStorage.getItem('rg-theme')}catch{}
 const theme=()=>{const s=th?th==='dark':mq.matches;document.documentElement.dataset.theme=s?'dark':'light';$('theme').textContent=s?'Thème clair':'Thème sombre'};
 $('theme').onclick=()=>{th=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('rg-theme',th)}catch{}theme()};mq.addEventListener('change',theme);
-theme();aTraiter();relances();etats();rendre();let w0=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w0){w0=innerWidth;rendre()}});
+theme();qui();aTraiter();relances();etats();rendre();let w0=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w0){w0=innerWidth;rendre()}});
 })();
 </script>
 </body>

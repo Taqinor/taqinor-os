@@ -122,3 +122,20 @@ contraste du texte au moins 5,14:1. Les tableaux ci-dessus décrivent l'état AV
 | 01-3 : « À traiter » après 7 cartes au téléphone | laissé | changerait l'ordre de F1 : à décider |
 | 02-3, 02-4, 04-4, 05-3, 05-4 : alignements, heure sur 05, filet du menu | laissés | cosmétique, ou heure demandée par S10 |
 | B1, B5, B7 ; or des barres hors des 3 usages | laissés | touchent le langage visuel, non changé dans cette passe |
+
+## Mise à jour d'après les pages lues (01/01/2027)
+
+Mesures : un script Playwright, 5 pages en parallèle, 1440 × 900 et 390 × 844, clair et sombre : 0 échec, 0 erreur JS, débordement 0,
+3 tailles de texte hors bandeau, contraste du texte au moins 5,14:1. Aucun relecteur neuf n'est repassé.
+
+| exigence | suite | mesure |
+|---|---|---|
+| F1, S17, S14 | fait : familles Ventes, Argent, Chantiers, même ordre aux deux largeurs | 7 cartes, bas le plus bas à 510 px sur 900 ; 1280 et 1920 non mesurés |
+| F23 | fait sur le mois (ligne de total sur 01 et 02) ; totaux du jour et de la semaine laissés | bas de la ligne à 322 px sur 844 |
+| F24 | fait : « Qui relancer ? » remplace le groupe « Impayés en retard » de « À traiter » | 5 plus gros sur 8 clients, total 513 844 ; montants par client égaux à 04 ; numéros fictifs |
+| S15 | fait : état « 1er du mois » sur 01 et 02 | « Voir décembre » passe à « Mois dernier » ; horloge au 1er janvier non simulée |
+| S16, B11 | fait (déjà en place, vérifié) ; 03 et 05 n'ont pas de graphique | tableaux de 01 (2), 02 (1) et 04 (1) ouverts en un clic, débordement 0 |
+| F7 | fait : colonne « Retenue » ; « Octobre 2026 » ajouté au choix du mois | 3 780 MAD visible en octobre ; « — » sur décembre, aucun paiement avec retenue |
+| F7, ZIP | fait : 5e pièce « Factures du mois en PDF (ZIP) » | autant de PDF que de lignes au journal sur les 4 mois (10 en décembre) |
+| F27 | fait : choix « À lire » / « Données » et sa phrase ; fichiers non produits | le journal passe à une ligne par pièce (bases 10 % et 20 % en colonnes) ; montants inchangés |
+| B10 | laissé : hors de cette passe | séries de graphique à 3:1 en sombre non mesurées |

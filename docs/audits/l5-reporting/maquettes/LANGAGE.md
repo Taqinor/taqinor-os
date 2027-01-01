@@ -33,6 +33,16 @@ Toujours dans cet ordre, 3 colonnes sur 12 (4 avec `.rg-w4`), pleine largeur au 
 4. `.rg-stat-delta` : flèche, écart en valeur, pourcentage, puis le mot ;
 5. `.rg-stat-links` : « Voir les N … », qui ouvre exactement ces N dossiers, même total.
 
+## Familles et total du mois
+- Les chiffres de l'accueil sont rangés sous trois titres, toujours dans cet ordre, à toutes les largeurs : **Ventes** (devis signés,
+  CA facturé, devis envoyés, pipeline), **Argent** (encaissé, à encaisser dont en retard), **Chantiers** (en cours).
+  Seul le passage à une colonne au téléphone est permis.
+- 01 et 02 : sous les dates, une ligne `.rg-resume` donne le total de la période avec son mot (« encaissé », « signé ») et la taxe.
+- « Qui relancer ? » (client, plus ancien retard, téléphone, montant en retard, trié par montant) est la seule liste des impayés de 01 ;
+  « À traiter » ne les répète pas.
+- Exports : deux sorties, « À lire » (titre et totaux) et « Données » (une ligne par pièce, sans titre ni sous-total).
+  Le journal des ventes a une ligne par pièce, avec les bases HT à 10 % et à 20 % en colonnes.
+
 ## Couleurs de sens
 - `.rg-bon`, `.rg-mauvais`, `.rg-neutre`, `.rg-attention` : sur la flèche ou le point **et** sur le mot, jamais sur le nombre.
 - Le sens appartient au chiffre : « À encaisser » en hausse est défavorable ; « Chantiers en cours » n'a pas de sens (ni vert ni rouge, pas de mot).
@@ -59,6 +69,7 @@ Toujours dans cet ordre, 3 colonnes sur 12 (4 avec `.rg-w4`), pleine largeur au 
 ## États d'un bloc
 Chargement : `.rg-skel` aux dimensions du contenu. Vide : une phrase qui dit pourquoi et un lien utile. Erreur : ce qui a
 échoué, ce qui reste juste, `.rg-btn` « Réessayer », jamais 0. Textes dans `.rg-state-msg`.
+1er du mois ou de l'année : « Mois commencé, rien encore », bouton « Voir décembre » (le mois clos) ; jamais « 0 % » sans base.
 
 ## Jeu d'exemple commun
 Aujourd'hui = **dimanche 10/01/2027**, à jour à 08:12. Les chiffres sont inventés. La maquette 01 fait foi pour la société, la 04 pour les créances.

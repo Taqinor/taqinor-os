@@ -176,6 +176,8 @@ button,select,input{font:inherit;color:inherit}
 .rg-goal-scale{display:flex;justify-content:space-between;color:var(--muted-foreground);font-size:var(--t3);margin-top:4px}
 .rg-pace{margin-top:12px}
 .rg-prev{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}
+.rg-resume{flex-basis:100%}
+.rg-resume b{font-weight:600}
 .rg-why{display:flex;flex-wrap:wrap;align-items:center;gap:0 12px}
 .rg-why .rg-link{font-size:var(--t3)}
 #todo td:first-child .rg-link{white-space:nowrap}
@@ -207,6 +209,7 @@ button,select,input{font:inherit;color:inherit}
       </select>
       <div class="rg-dates"><p id="dates" aria-live="polite"></p>
         <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
+      <p class="rg-resume" id="resume"></p>
     </header>
     <section class="rg-stats" id="stats" aria-label="Mes chiffres de la période"></section>
     <!-- EMPLACEMENT COMMISSION (non affiché) : décision du fondateur en attente (RPT-F10, « commission affichée ou non »).
@@ -220,7 +223,7 @@ button,select,input{font:inherit;color:inherit}
     </div>
     <section class="rg-states" aria-labelledby="t-et">
       <h2 class="rg-h2" id="t-et">États</h2>
-      <p class="rg-sub">Pour la relecture seulement : les quatre états que prend chaque bloc. Un échec n'affiche jamais 0.</p>
+      <p class="rg-sub">Pour la relecture seulement : les états que peut prendre un bloc, dont le 1er du mois. Un échec n'affiche jamais 0.</p>
       <div class="rg-stats" id="etats"></div>
     </section>
   </main>
@@ -336,7 +339,7 @@ function objectif(){const clos=st.p==='dernier',a=clos?J(2026,12,1):J(2027,1,1),
   const corps=enTableau?h('table',{class:'rg-table',style:'margin:8px 0'},h('tbody',{},[['Cible',cible],['Réalisé',fait],['Reste',reste]].map(([n,v])=>h('tr',{},h('td',{},n),h('td',{class:'rg-r'},mad(v)+' HT')))))
     :[h('dl',{class:'rg-goal-nums'},[['Réalisé, HT',fait],['Cible, HT',cible],['Reste, HT',reste]].map(([n,v])=>h('div',{},h('dt',{},n),h('dd',{class:'rg-num'},mad(v))))),
       h('div',{class:'rg-goal-bar',role:'img','aria-label':`Réalisé ${mad(fait)} HT sur une cible de ${mad(cible)} HT`},h('i',{style:`width:${Math.min(100,fait/cible*100)}%`})),
-      h('div',{class:'rg-goal-scale rg-num'},h('span',{},'0'),h('span',{},Math.round(fait/cible*100)+'\u00a0% de la cible'),h('span',{},nb(cible/1000)+'\u00a0k'))];
+      h('div',{class:'rg-goal-scale rg-num'},h('span',{},'0'),h('span',{},fait?Math.round(fait/cible*100)+'\u00a0% de la cible':'mois commencé, rien encore'),h('span',{},nb(cible/1000)+'\u00a0k'))];
   $('goal').dataset.v=fait;$('goal').dataset.reste=reste;
   $('goal').replaceChildren(h('div',{class:'rg-block-head',style:'margin-bottom:0'},h('h2',{id:'t-goal'},`Où en est mon objectif de ${mois}\u00a0?`),info('Objectif',"Réalisé : montant HT de vos devis signés dans le mois. Reste : la cible moins le réalisé."),bascule),
     h('p',{class:'rg-sub'},`CA signé HT, à la date de signature, ${q}. ${clos?'Mois clos.':'Le mois en cours, sauf avec « Mois dernier ».'}`),...[corps].flat(),
@@ -359,14 +362,17 @@ function etats(){const e=$('etats'),B={a:J(2027,1,1),b:AUJ,ca:J(2026,12,1),cb:J(
   const att=L.attente();
   const vide=coq('Vide : devis signés',h('p',{class:'rg-state-msg'},`Aucun devis signé sur la période choisie. ${att.length} devis attendent une réponse.`),h('div',{class:'rg-stat-links'},voir('attente',att,'au '+jourMois(AUJ),'Voir les devis en attente')));
   const err=coq('Erreur : CA signé',h('p',{class:'rg-state-msg',role:'alert'},"Ce chiffre n'a pas pu être lu. Les autres chiffres de la page restent justes."),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{const c=charge();err.replaceWith(c);setTimeout(()=>c.replaceWith(rempli()),900)}}},'Réessayer')));
-  e.replaceChildren(charge(),vide,err,rempli())}
+  const debut=coq('1er du mois : CA signé',h('p',{class:'rg-state-msg'},'Mois commencé, rien encore.'),h('div',{},h('button',{class:'rg-btn',type:'button',on:{click:()=>{st.p='dernier';rendre();scrollTo(0,0)}}},'Voir décembre')));
+  e.replaceChildren(charge(),vide,err,rempli(),debut)}
 
 /* ---------- Rendu, adresse, thème ---------- */
 function rendre(){const B=bornes();cache();
   $('dates').replaceChildren(h('strong',{},(s=>s[0].toUpperCase()+s.slice(1))(plage(B.a,B.b,1))),B.ok?`, comparé ${plage(B.ca,B.cb,1)}`:', sans comparaison : la maquette commence en septembre 2025');$('dates').append('. Les chiffres de Salma (vous), et seulement les siens.');
   document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.value===st.p));$('perSel').value=st.p;$('cmp').value=st.c;
   $('free').classList.toggle('on',st.p==='libre');$('d1').value=iso(st.a);$('d2').value=iso(st.b);
-  $('stats').replaceChildren(...C.map(c=>carte(c,B)));objectif();
+  $('stats').replaceChildren(...C.map(c=>carte(c,B)));
+  const m=mesures(B.a,B.b),per=(t=>t[0].toUpperCase()+t.slice(1))(plage(B.a,B.b));
+  $('resume').replaceChildren(per+' : ',...(m.signes?[h('b',{class:'rg-num'},mad(m.ca)),` signé (HT), ${m.signes}\u00a0devis`]:['rien encore signé']));objectif();
   history.replaceState(null,'','#periode='+st.p+(st.c==='an'?'&comparer=an':'')+(st.p==='libre'?`&du=${iso(st.a)}&au=${iso(st.b)}`:''))}
 const q=new URLSearchParams(location.hash.slice(1)),versJ=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?Math.min(AUJ,Math.max(DEBUT,Math.round(Date.parse(s)/864e5))):null;
 if(PER.some(p=>p[0]===q.get('periode')))st.p=q.get('periode');if(q.get('comparer')==='an')st.c='an';st.a=versJ(q.get('du'))??st.a;st.b=versJ(q.get('au'))??st.b;

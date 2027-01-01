@@ -179,6 +179,8 @@ button,select,input{font:inherit;color:inherit}
 .rg-file{display:block;color:var(--muted-foreground);font-size:var(--t3);overflow-wrap:anywhere}
 .rg-acts{display:flex;justify-content:flex-end;gap:8px;white-space:nowrap}
 .rg-table .rg-acts .rg-btn{height:28px}
+.rg-seg.rg-out{display:inline-flex}
+.rg-sortie{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0}
 .rg-note{margin-top:10px;color:var(--muted-foreground);font-size:var(--t3)}
 .rg-states{margin-top:32px;padding-top:20px;border-top:1px solid var(--border)}
 .rg-states .rg-stats{margin-top:12px}
@@ -212,15 +214,17 @@ button,select,input{font:inherit;color:inherit}
     <header class="rg-head">
       <h1>Rapports</h1>
       <select class="rg-field" id="mois" aria-label="Mois de la page">
-        <option value="2026-12">Décembre 2026 (mois clos)</option><option value="2026-11">Novembre 2026</option><option value="2027-01">Janvier 2027 (en cours)</option>
+        <option value="2026-12">Décembre 2026 (mois clos)</option><option value="2026-11">Novembre 2026</option><option value="2026-10">Octobre 2026</option><option value="2027-01">Janvier 2027 (en cours)</option>
       </select>
       <div class="rg-dates"><p id="dates" aria-live="polite"></p>
         <div class="rg-meta"><span class="rg-num">À jour au 10/01 à 08:12</span><a class="rg-link" href="#" data-noop>Ancien écran</a></div></div>
     </header>
 
     <section class="rg-card rg-block" aria-labelledby="t-paq">
-      <div class="rg-block-head"><h2 id="t-paq">Paquet du mois pour le comptable</h2><span class="rg-sub">4 fichiers Excel réunis dans un seul dossier</span></div>
+      <div class="rg-block-head"><h2 id="t-paq">Paquet du mois pour le comptable</h2><span class="rg-sub">4 fichiers Excel et les factures en PDF, dans un seul dossier</span></div>
       <div class="rg-go"><button class="rg-btn rg-btn-main" id="go" type="button"></button><p class="rg-sub" id="gomsg" role="status"></p></div>
+      <div class="rg-sortie"><div class="rg-seg rg-out" role="group" aria-label="Sortie des fichiers Excel" id="sortie"><button type="button" value="lire" aria-pressed="true">À lire</button><button type="button" value="donnees" aria-pressed="false">Données</button></div>
+        <p class="rg-sub">« À lire » est présenté avec titre et totaux ; « Données » donne une ligne par pièce, sans titre ni sous-total.</p></div>
       <table class="rg-table rg-stack-m" id="paquet"></table>
       <div class="rg-checks" id="checks"></div>
       <p class="rg-note">Format à confirmer avec votre fiduciaire. Montants arrondis au dirham à l'écran.</p>
@@ -294,7 +298,7 @@ const ICE={},F=[],P=[],DU=[];
 CL.forEach(([c,ice,l])=>{ICE[c]=ice;l.forEach(([ref,d,ech,ttc,o])=>{const b10=o.b10||0,b20=(ttc-b10*11/10)/1.2;
   F.push({ref,d,c,b10,b20});DU.push({ref,d,c,ech,ttc,o});
   (o.a||[]).forEach(([ad,mt,num])=>F.push({ref:num,d:ad,c,b10:0,b20:-mt/1.2,sur:ref}));
-  (o.p||[]).forEach(([pd,mt,mode])=>P.push({d:pd,mt,mode,ref,c}))})});
+  (o.p||[]).forEach(([pd,mt,mode],i)=>P.push({d:pd,mt,mode,ref,c,ret:i?0:o.r||0}))})});
 F.forEach(f=>{f.b20=Math.round(f.b20);f.ht=f.b10+f.b20;f.tva=f.b10/10+f.b20/5;f.ttc=f.ht+f.tva});
 F.sort((a,b)=>a.d.localeCompare(b.d));P.sort((a,b)=>a.d.localeCompare(b.d));
 const TR=['Pas encore échu','1 à 30 jours','31 à 60 jours','61 à 90 jours','Plus de 90 jours'];
@@ -303,8 +307,8 @@ const NOMS=['janvier','février','mars','avril','mai','juin','juillet','août','
 function calc(m){ // m = « 2026-12 »
   const [y,mo]=m.split('-').map(Number), cours=m==='2027-01', a=m+'-01', b=cours?'2027-01-10':new Date(Date.UTC(y,mo,0)).toISOString().slice(0,10);
   const dans=x=>x.d>=a&&x.d<=b;
-  const docs=F.filter(dans), journal=docs.flatMap(f=>[[10,f.b10],[20,f.b20]].filter(x=>x[1]).map(([t,base])=>({...f,taux:t,ht:base,tva:base*t/100,ttc:base+base*t/100})));
-  const tva=[10,20].map(t=>{const l=journal.filter(x=>x.taux===t);return{taux:t,n:l.length,ht:som(l,x=>x.ht),tva:som(l,x=>x.tva),ttc:som(l,x=>x.ttc)}});
+  const docs=F.filter(dans), journal=docs;
+  const tva=[10,20].map(t=>{const l=docs.map(f=>f['b'+t]).filter(Boolean),ht=som(l,v=>v);return{taux:t,n:l.length,ht,tva:ht*t/100,ttc:ht+ht*t/100}});
   const enc=P.filter(dans);
   const jusque=l=>som((l||[]).filter(x=>x[0]<=b),x=>x[1]);
   const ouvertes=DU.filter(f=>f.d<=b).map(f=>{const reste=f.ttc-jusque(f.o.p)-jusque(f.o.a)-(f.o.r||0),r=ecartJ(f.ech,b);return{...f,reste,tr:r<=0?0:r<=30?1:r<=60?2:r<=90?3:4}}).filter(f=>f.reste>0);
@@ -316,10 +320,10 @@ function calc(m){ // m = « 2026-12 »
     E:som(enc,x=>x.mt), B:som(ouvertes,x=>x.reste),
     ecran:som(P.filter(dans),x=>x.mt)}; /* en produit : total lu par l'écran Encaissements */
 }
-const fichier=(R,k)=>({journal:`journal-ventes_${R.m}.xlsx`,enc:`encaissements_${R.m}.xlsx`,tva:`resume-tva_${R.m}.xlsx`,bal:`balance-agee_au-${R.b}.xlsx`})[k];
+const fichier=(R,k)=>({journal:`journal-ventes_${R.m}.xlsx`,enc:`encaissements_${R.m}.xlsx`,tva:`resume-tva_${R.m}.xlsx`,bal:`balance-agee_au-${R.b}.xlsx`,pdf:`factures-pdf_${R.m}.zip`})[k];
 
 /* ---------- Définition au survol et au toucher ---------- */
-const DEF={journal:'Factures et avoirs émis sur le mois, une ligne par document et par taux de TVA.',enc:'Argent reçu sur le mois, rangé au jour du paiement. Un paiement rejeté n\u2019y est pas.',
+const DEF={pdf:'Le PDF de chaque facture et avoir du journal des ventes, dans un seul fichier ZIP.',journal:'Factures et avoirs émis sur le mois, une ligne par pièce.',enc:'Argent reçu sur le mois, rangé au jour du paiement. Un paiement rejeté n\u2019y est pas.',
   tva:'TVA des lignes du journal des ventes, totalisée par taux.',bal:'Reste dû sur les factures émises et non soldées à la date d\u2019arrêté.'};
 const S=(t,a={})=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const x in a)e.setAttribute(x,a[x]);return e};
 const tip=$('tip'),cache=()=>{tip.style.visibility='hidden'};
@@ -345,19 +349,19 @@ function pieces(R){const au=`du ${jour(R.a)} au ${jour(R.b)}`, sansIce=R.enc.fil
   return[
   {k:'journal',nom:'Journal des ventes',n:R.journal.length,tot:R.J.ttc,tax:'TTC',plus:`HT ${mad(R.J.ht)} · TVA ${mad(R.J.tva)}`,ok:justes,
    ctl:`${justes?'HT + TVA = TTC sur chaque ligne':'Des lignes ne se recoupent pas'} ; ${pl(R.docs.length-n,'facture','factures')} et ${pl(n,'avoir','avoirs')}`,
-   voir:()=>[`Journal des ventes : ${pl(R.journal.length,'ligne','lignes')}`,`Factures et avoirs émis ${au}. Une ligne par document et par taux de TVA.`,
-     table([['Pièce'],['Client et ICE'],['TVA %',1],['HT',1],['TVA',1],['TTC',1]],R.journal.map(x=>h('tr',{},a1(x.ref,jour(x.d)),td([client(x.c),h('span',{class:'rg-ref rg-num'},ice(x.c))]),num(x.taux+'\u00a0%','TVA %'),num(mad(x.ht),'HT'),num(mad(x.tva),'TVA'),num(mad(x.ttc),'TTC'))),
-     h('tr',{},h('td',{class:'m-a',colspan:3},'Total'),num(mad(R.J.ht),'HT'),num(mad(R.J.tva),'TVA'),num(mad(R.J.ttc),'TTC')))]},
+   voir:()=>[`Journal des ventes : ${pl(R.journal.length,'ligne','lignes')}`,`Factures et avoirs émis ${au}. Une ligne par pièce.`,
+     table([['Pièce'],['Client et ICE'],['HT à 10 %',1],['HT à 20 %',1],['TVA',1],['TTC',1]],R.journal.map(x=>h('tr',{},a1(x.ref,jour(x.d)),td([client(x.c),h('span',{class:'rg-ref rg-num'},ice(x.c))]),num(x.b10?mad(x.b10):'—','HT à 10 %'),num(x.b20?mad(x.b20):'—','HT à 20 %'),num(mad(x.tva),'TVA'),num(mad(x.ttc),'TTC'))),
+     h('tr',{},h('td',{class:'m-a',colspan:2},'Total'),num(mad(som(R.docs,x=>x.b10)),'HT à 10 %'),num(mad(som(R.docs,x=>x.b20)),'HT à 20 %'),num(mad(R.J.tva),'TVA'),num(mad(R.J.ttc),'TTC')))]},
   {k:'enc',nom:'Encaissements',n:R.enc.length,tot:R.E,tax:'TTC',plus:'Reçus sur le mois, au jour du paiement',ok:lie,
    ctl:`${lie?'Chaque paiement est rattaché à sa facture':'Des paiements sont sans facture'} ; ${sansIce?pl(sansIce,'ligne','lignes')+' sans ICE (particuliers)':'toutes les lignes ont un ICE'}`,
    voir:()=>[`Encaissements : ${pl(R.enc.length,'paiement','paiements')}`,`Reçus ${au}.`,
-     table([['Date'],['Client et ICE'],['Mode'],['Facture'],['Montant TTC',1]],R.enc.map(p=>h('tr',{},h('td',{class:'m-a rg-num'},jour(p.d)),td([client(p.c),h('span',{class:'rg-ref rg-num'},ice(p.c))]),td(p.mode,{'data-l':'Mode'}),td(p.ref,{class:'rg-num','data-l':'Facture'}),h('td',{class:'rg-r m-b'},mad(p.mt)))),
-     h('tr',{},h('td',{class:'m-a',colspan:4},'Total'),h('td',{class:'rg-r m-b'},mad(R.E))))]},
+     table([['Date'],['Client et ICE'],['Mode'],['Facture'],['Retenue',1],['Montant TTC',1]],R.enc.map(p=>h('tr',{},h('td',{class:'m-a rg-num'},jour(p.d)),td([client(p.c),h('span',{class:'rg-ref rg-num'},ice(p.c))]),td(p.mode,{'data-l':'Mode'}),td(p.ref,{class:'rg-num','data-l':'Facture'}),num(p.ret?mad(p.ret):'—','Retenue'),h('td',{class:'rg-r m-b'},mad(p.mt)))),
+     h('tr',{},h('td',{class:'m-a',colspan:4},'Total'),num(mad(som(R.enc,p=>p.ret)),'Retenue'),h('td',{class:'rg-r m-b'},mad(R.E))))]},
   {k:'tva',nom:'Résumé de TVA',n:R.tva.filter(t=>t.n).length,tot:R.V.tva,tax:'de TVA',plus:`Base HT ${mad(R.V.ht)} · TTC ${mad(R.V.ttc)}`,ok:R.V.ht===R.J.ht,
    ctl:R.tva.filter(t=>t.n).map(t=>`${t.taux} % : ${mad(t.tva)} de TVA`).join(' ; '),
    voir:()=>['Résumé de TVA',`Sur les lignes du journal des ventes ${au}.`,
-     table([['Taux'],['Lignes',1],['Base HT',1],['TVA',1],['TTC',1]],R.tva.map(t=>h('tr',{},a1(t.taux+'\u00a0%'),num(''+t.n,'Lignes'),num(mad(t.ht),'Base HT'),num(mad(t.tva),'TVA'),num(mad(t.ttc),'TTC'))),
-     h('tr',{},h('td',{class:'m-a'},'Total'),num(''+R.journal.length,'Lignes'),num(mad(R.V.ht),'Base HT'),num(mad(R.V.tva),'TVA'),num(mad(R.V.ttc),'TTC')))]},
+     table([['Taux'],['Pièces',1],['Base HT',1],['TVA',1],['TTC',1]],R.tva.map(t=>h('tr',{},a1(t.taux+'\u00a0%'),num(''+t.n,'Pièces'),num(mad(t.ht),'Base HT'),num(mad(t.tva),'TVA'),num(mad(t.ttc),'TTC'))),
+     h('tr',{},h('td',{class:'m-a'},'Total'),num(''+R.docs.length,'Pièces'),num(mad(R.V.ht),'Base HT'),num(mad(R.V.tva),'TVA'),num(mad(R.V.ttc),'TTC')))]},
   {k:'bal',nom:`Balance âgée au ${jour(R.b)}`,n:R.clients.length,unite:['client','clients'],tot:R.B,tax:'TTC',plus:`Reste dû, ${pl(R.ouvertes.length,'facture ouverte','factures ouvertes')} en détail`,ok:detail,
    ctl:`${detail?'Total du détail = total par client':'Le détail ne recoupe pas le total'} ; en retard : ${mad(som(R.ouvertes.filter(f=>f.tr),f=>f.reste))} TTC`,
    voir:()=>[`Balance âgée arrêtée au ${jour(R.b)}`,`${pl(R.clients.length,'client','clients')}. Montants TTC. Retard compté après l'échéance.`,
@@ -365,7 +369,12 @@ function pieces(R){const au=`du ${jour(R.a)} au ${jour(R.b)}`, sansIce=R.enc.fil
      h('tr',{},h('td',{class:'m-a'},'Total'),TR.map((t,i)=>num(nb(som(R.clients,c=>c.t[i])),t)),num(mad(R.B),'Total dû TTC'))),
      h('h3',{class:'rg-h2',style:'margin:20px 0 4px'},'Détail par facture'),
      table([['Facture'],['Client'],['Échéance'],['Reste dû TTC',1]],R.ouvertes.map(f=>h('tr',{},h('td',{class:'m-a rg-num'},f.ref),td(client(f.c)),td(jour(f.ech),{class:'rg-num','data-l':'Échéance'}),h('td',{class:'rg-r m-b'},mad(f.reste)))),
-     h('tr',{},h('td',{class:'m-a',colspan:3},'Total'),h('td',{class:'rg-r m-b'},mad(R.B))))]}
+     h('tr',{},h('td',{class:'m-a',colspan:3},'Total'),h('td',{class:'rg-r m-b'},mad(R.B))))]},
+  {k:'pdf',nom:'Factures du mois en PDF (ZIP)',n:R.docs.length,unite:['PDF','PDF'],tot:R.J.ttc,tax:'TTC',plus:n?`${pl(n,'avoir compris','avoirs compris')}`:'Un PDF par facture',ok:R.docs.length===R.journal.length,
+   ctl:`${pl(R.docs.length,'PDF','PDF')} pour ${pl(R.journal.length,'ligne','lignes')} au journal`,
+   voir:()=>[`Factures en PDF : ${R.docs.length} fichiers`,`Factures et avoirs émis ${au}.`,
+     table([['Fichier'],['Client'],['Montant TTC',1]],R.docs.map(x=>h('tr',{},a1(x.ref+'.pdf',jour(x.d)),td(x.c),h('td',{class:'rg-r m-b'},mad(x.ttc)))),
+     h('tr',{},h('td',{class:'m-a',colspan:2},'Total'),h('td',{class:'rg-r m-b'},mad(R.J.ttc))))]}
   ]}
 
 /* Contrôle entre deux sources : conforme, ou écart chiffré */
@@ -380,9 +389,10 @@ const AUTRES=[
  ['Stock','Qu\u2019a-t-on en dépôt et que faut-il recommander ?','j'],['Balance âgée','Qui nous doit de l\u2019argent, et depuis quand ?','b'],
  ['Cohortes','En combien de temps un prospect d\u2019un mois donné signe-t-il ?','12']];
 
+const sortie=()=>$('sortie').querySelector('[aria-pressed=true]').textContent;
 function rendre(){const R=calc($('mois').value), pc=pieces(R), Nom=R.nom[0].toUpperCase()+R.nom.slice(1);
   $('dates').replaceChildren(h('strong',{},`Du 1er au ${Number(R.b.slice(8))} ${R.nom} ${R.y}`),R.cours?', mois en cours : le paquet serait incomplet':', mois clos');
-  $('go').textContent=`Préparer le paquet de ${R.nom}`;$('gomsg').textContent=`Fichier : paquet-comptable_${R.m}.zip`;
+  $('go').textContent=`Préparer le paquet de ${R.nom}`;$('gomsg').textContent=`Fichier : paquet-comptable_${R.m}.zip · sortie « ${sortie()} »`;
   $('paquet').replaceChildren(...table([['Pièce'],['Lignes',1],['Total',1],['Contrôle'],['Détail',1]],pc.map(p=>h('tr',{'data-k':p.k,'data-tot':p.tot},
     h('td',{class:'m-a'},h('strong',{},p.nom),' ',info(p.nom,DEF[p.k]),h('span',{class:'rg-file'},fichier(R,p.k))),
     num(p.unite?pl(p.n,...p.unite):''+p.n,'Lignes'),h('td',{class:'rg-r'},h('strong',{},`${mad(p.tot)} ${p.tax}`),h('span',{class:'rg-ref rg-num'},p.plus)),
@@ -405,16 +415,16 @@ function etats(){
   const sk=(w,z,m)=>h('span',{class:'rg-skel',style:`width:${w};height:${z}px;margin-top:${m}px`});
   const charge=coq('Chargement',h('span',{class:'rg-sr'},'Chargement en cours'),sk('70%',22,8),sk('90%',12,8),sk('55%',12,8),sk('80%',12,8));charge.setAttribute('aria-busy','true');
   const vide=coq('Vide',msg('Aucune facture émise ni aucun paiement reçu sur ce mois : il n\u2019y a pas de paquet à préparer.'),h('div',{class:'rg-stat-links'},h('button',{class:'rg-link',type:'button',on:{click:()=>{$('mois').value='2026-12';rendre();scrollTo(0,0)}}},'Revenir à décembre 2026')));
-  const err=coq('Erreur de lecture',msg('Le journal des ventes n\u2019a pas pu être lu. Les trois autres pièces restent justes ; le paquet attend la quatrième.','alert'),btn('Réessayer',{on:{click:()=>{const c=charge.cloneNode(true);err.replaceWith(c);setTimeout(()=>c.replaceWith(err),900)}}}));
+  const err=coq('Erreur de lecture',msg('Le journal des ventes n\u2019a pas pu être lu. Les autres pièces restent justes ; le paquet attend le journal.','alert'),btn('Réessayer',{on:{click:()=>{const c=charge.cloneNode(true);err.replaceWith(c);setTimeout(()=>c.replaceWith(err),900)}}}));
   const rate=coq('Export raté',h('p',{class:'rg-state-msg rg-mauvais',role:'alert'},"L'export n'a pas pu être fait. Réessayez."),btn('Préparer le paquet de décembre'));
   const droit=coq('Sans droit d\u2019export',btn('Préparer le paquet de décembre',{disabled:true,'aria-describedby':'pourquoi'}),h('p',{class:'rg-state-msg',id:'pourquoi'},'Votre rôle n\u2019a pas le droit d\u2019exporter. Demandez-le au directeur.'));
   const ec=coq('Écart entre deux totaux',controle('Total des encaissements = écran Encaissements','Fichier, TTC',calc('2026-12').E,'Écran, TTC',calc('2026-12').E+12000),msg('Ne pas envoyer avant d\u2019avoir trouvé la ligne manquante.'));
   $('etats').replaceChildren(charge,vide,err,rate,droit,ec)}
 
 $('go').onclick=()=>{const R=calc($('mois').value),b=$('go');b.disabled=true;$('gomsg').textContent='Préparation en cours…';
-  setTimeout(()=>{b.disabled=false;$('gomsg').textContent=`Maquette : paquet-comptable_${R.m}.zip serait téléchargé (4 fichiers).`},700)};
+  setTimeout(()=>{b.disabled=false;$('gomsg').textContent=`Maquette : paquet-comptable_${R.m}.zip serait téléchargé (${pieces(R).length} pièces, sortie « ${sortie()} »).`},700)};
 const q=new URLSearchParams(location.hash.slice(1)).get('mois');if([...$('mois').options].some(o=>o.value===q))$('mois').value=q;
-$('mois').onchange=rendre;document.addEventListener('click',e=>{if(e.target.closest('[data-noop]'))e.preventDefault()});
+$('mois').onchange=rendre;$('sortie').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('sortie').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));rendre()};document.addEventListener('click',e=>{if(e.target.closest('[data-noop]'))e.preventDefault()});
 const mq=matchMedia('(prefers-color-scheme:dark)');let th=null;try{th=localStorage.getItem('rg-theme')}catch{}
 const theme=()=>{const s=th?th==='dark':mq.matches;document.documentElement.dataset.theme=s?'dark':'light';$('theme').textContent=s?'Thème clair':'Thème sombre'};
 $('theme').onclick=()=>{th=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('rg-theme',th)}catch{}theme()};mq.addEventListener('change',theme);
