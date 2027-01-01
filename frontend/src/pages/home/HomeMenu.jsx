@@ -144,8 +144,8 @@ function CelluleApp({
         </span>
         <span className="home-menu-tile-label">{app.label}</span>
         {/* L5 H2 — ce qui attend la personne dans cette app, avec son mot ;
-            rien n'attend → aucun chiffre. */}
-        {badge && <span className="home-menu-tile-compte">{badge}</span>}
+            rien n'attend → aucun chiffre, la place reste (rien ne bouge). */}
+        <span className="home-menu-tile-compte">{badge}</span>
       </button>
       <button
         type="button"

@@ -181,15 +181,16 @@ etape('PF4.1-ADRG141', ['ADRG141'], async ({ page, suivi, testInfo }) => {
     expect(appels(s.reseau, BADGES), `${passe}Viewer : aucun GET kpi-federes?vue=badges`).toEqual([])
     expect(refus(s.reseau), `${passe}Viewer : aucune réponse refusée (connexion + accueil)`).toEqual([])
   }
-  // Témoin Directeur (même chemin de connexion) : badges lus (200).
+  // Témoin Directeur : depuis le L5 accueil (H2), les chiffres viennent de `a-traiter`, lu par tous les rôles.
   const di = await compteDe('Directeur', 'adrg141di')
   const d = await ecranDe(page, suivi, testInfo, di)
+  const A_TRAITER = /^\/reporting\/a-traiter\/$/
   for (const passe of ['', 'relu après rechargement : ']) {
     if (passe) { d.reseau.length = 0; await d.p.reload() }
     await expect(d.p, `${passe}Directeur : accueil /apps`).toHaveURL(/\/apps/)
-    await expect.poll(() => appels(d.reseau, BADGES).length, { message: `${passe}Directeur : badges demandés`, timeout: 60_000 }).toBeGreaterThanOrEqual(1)
-    const vus = appels(d.reseau, BADGES)
-    expect(vus.every((l) => /vue=badges/.test(l) && l.endsWith('→ 200')), `${passe}Directeur : badges lus ${J(vus)}`).toBe(true)
+    await expect.poll(() => appels(d.reseau, A_TRAITER).length, { message: `${passe}Directeur : a-traiter demandé`, timeout: 60_000 }).toBeGreaterThanOrEqual(1)
+    const vus = appels(d.reseau, A_TRAITER)
+    expect(vus.every((l) => l.endsWith('→ 200')), `${passe}Directeur : a-traiter lu ${J(vus)}`).toBe(true)
     await calme(d.p)
     expect(refus(d.reseau), `${passe}Directeur : aucune réponse refusée`).toEqual([])
   }

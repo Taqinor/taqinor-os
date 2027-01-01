@@ -452,40 +452,11 @@
 }
 
 /* ==========================================================================
-   ODY10 — Badges vivants sur la grille. Bloc APPEND-ONLY.
-   Le badge est POSITIONNE sur la pastille (conteneur dedie) : il arrive apres
-   la grille (reponse federee asynchrone) et ne doit donc RIEN decaler quand
-   il apparait — d'ou un positionnement absolu, hors flux.
+   Conteneur de l'icone d'une tuile.
    ========================================================================== */
 .home-menu-tile-iconwrap {
   position: relative;
   display: inline-flex;
-}
-
-.home-menu-tile-badge {
-  position: absolute;
-  top: -0.25rem;
-  right: -0.35rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.15rem;
-  height: 1.15rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--destructive);
-  color: var(--destructive-foreground);
-  font-size: 0.68rem;
-  font-weight: 650;
-  line-height: 1;
-  /* Detache le badge de la pastille quel que soit le fond (clair/sombre).
-     ODY33 — sur le portail, ce fond est la NUIT dans les deux themes : un
-     liseré `--card` (blanc en clair) y ferait une auréole. */
-  box-shadow: 0 0 0 2px var(--card);
-}
-
-.home-menu .home-menu-tile-badge {
-  box-shadow: 0 0 0 2px var(--color-nuit);
 }
 
 /* ── ODY4 — Coquille d'APP (mode immersion) ────────────────────────────────
@@ -675,8 +646,10 @@
 .home-menu--tactile .home-menu-bande-action { width: 100%; }
 .home-menu-bande-tout { width: 100%; min-height: 44px; color: var(--portal-fg); }
 
-/* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. */
+/* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. Il arrive après la
+   grille : sa place est réservée, il ne décale rien en apparaissant. */
 .home-menu-tile-compte {
+  min-height: 1rem;
   font-size: 0.8125rem;
   line-height: 1rem;
   color: var(--portal-fg-soft);

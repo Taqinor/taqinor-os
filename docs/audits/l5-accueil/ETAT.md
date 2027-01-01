@@ -16,7 +16,8 @@ l'écran hors de ce défaut. Joué sur `main` seul : 75 tests sur 75. Pas passé
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
 Le lot 5 les construit : `BRIEF-LOT5.md` (contrat figé, quatre lanes 5A à 5D). H11 est fait (migration additive
-`automation/0023`). **Les lanes 5A à 5D sont EN COURS, rien d'elles n'est encore sur la branche.**
+`automation/0023`). **5D (écran de l'accueil) est sur la branche ; 5A, 5B (serveur)
+et 5C (écran de la boîte) sont EN COURS. Tant que 5B manque, l'accueil dit « À traiter : non chargé » : ne pas fusionner avant.**
 
 **AVANT DE FUSIONNER, le poste doit prouver à l'écran** (ordinateur et téléphone) ce que les lots 3 et 4 changent :
 1. Après une décision, la file se relit sur place, sans effacer la recherche ni revenir en haut.
@@ -26,6 +27,11 @@ Le lot 5 les construit : `BRIEF-LOT5.md` (contrat figé, quatre lanes 5A à 5D).
    chargée de « — » (Priorité, Relance, Demandeur) ; ligne des demandes libres à trois boutons peut-être serrée.
 5. Accueil : si les visites ne se chargent pas, « non chargé » et « Réessayer » au lieu d'un faux zéro.
 6. Deux comptes sur le même navigateur : chacun garde ses favoris, ses récents et son ordre.
+7. Accueil (5D, jamais vu dans un navigateur) : bande « À traiter », mots sous les tuiles, tuile « Approbations ». À juger : la
+   bande arrive après la grille et la pousse vers le bas (risque de toucher la mauvaise tuile) ; au téléphone, tient-elle
+   avec la carte de prise en main au-dessus ; contraste. « Masquer » rend l'ancienne disposition, mais garde les nouveaux
+   chiffres (H2) et la tuile (H9) : pas identique au pixel. Aucune date de fin n'est fixée pour l'ancien accueil.
+8. Specs `adrg8` et `adrg13` adaptées à la nouvelle source des chiffres, PAS jouées ici (elles veulent l'ERP d'essai).
 
 **CI** : verte sur `201f416954` (lots 1 et 2). Les lots 3 et 4 n'ont PAS passé la CI (PR fermée).
 
