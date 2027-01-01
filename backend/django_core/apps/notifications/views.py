@@ -45,6 +45,7 @@ from .models import (
     WhatsAppTemplate,
     WorkingHoursConfig,
 )
+from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
 from .severity import ACTION_EVENT_TYPES
 from .types_evenements import EventType
 from .serializers import (
@@ -150,6 +151,14 @@ _UNREAD_VALEURS = ['1', 'true', 'True']
 _UNREAD_ENUM = [*_UNREAD_VALEURS, '0', 'false', 'False']
 # NT-19 — les deux vues de la cloche.
 _VUES = ['a_faire', 'info']
+_REPORT = inline_serializer('NotificationReport', {
+    'choix': serializers.ChoiceField(choices=CHOIX_REPORT)})
+_REPORTEE = inline_serializer('NotificationReportee', {
+    'retour': serializers.DateTimeField()})
+_CHOIX_REPORT = inline_serializer('NotificationChoixReport', many=True, fields={
+    'choix': serializers.ChoiceField(choices=CHOIX_REPORT),
+    'libelle': serializers.CharField(),
+    'quand': serializers.DateTimeField()})
 
 
 @extend_schema_view(
@@ -176,7 +185,10 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
         # de la société) n'existe pas encore pour son destinataire : ni liste,
         # ni compteur, ni « tout marquer comme lu ». Elle apparaît quand le
         # balayage `notifications.livrer_differees` remet ce champ à NULL.
-        qs = qs.filter(programmee_pour__isnull=True)
+        retenue = Q(programmee_pour__isnull=False)
+        if self.action == 'rouvrir':
+            retenue &= Q(reportee_le__isnull=True)  # NT-20 : la sienne
+        qs = qs.exclude(retenue)
         # Énumération publiée : toute autre valeur -> 400 (lue comme « non »).
         unread = choix_ou_400(self.request, 'unread', _UNREAD_ENUM)
         if unread in ('1', 'true', 'True'):
@@ -198,7 +210,9 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             # notification plus ancienne doit continuer de fonctionner.
             from datetime import timedelta as _timedelta
             horizon = timezone.now() - _timedelta(days=90)
-            qs = qs.filter(archived=False, created_at__gte=horizon)
+            qs = qs.filter(
+                archived=False, created_at__gte=horizon,
+                terminee_le__isnull=True)  # NT-20
         return qs
 
     @extend_schema(responses=_UNREAD_COUNT)
@@ -254,6 +268,45 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             notif.read_at = None
             notif.save(update_fields=['read', 'read_at'])
         return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=NotificationSerializer)
+    @action(detail=True, methods=['post'], url_path='terminer')
+    def terminer(self, request, pk=None):
+        """NT-20 — fait : la ligne quitte la cloche (sans être supprimée)."""
+        notif = self.get_object()
+        terminer(self.get_queryset().filter(pk=notif.pk))
+        notif.refresh_from_db()
+        return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=NotificationSerializer)
+    @action(detail=True, methods=['post'], url_path='rouvrir')
+    def rouvrir(self, request, pk=None):
+        """NT-20 — annule « Terminé » ou « Reporter »."""
+        notif = self.get_object()
+        rouvrir(notif)
+        return Response(self.get_serializer(notif).data)
+
+    @extend_schema(request=None, responses=_CHOIX_REPORT)
+    @action(detail=False, methods=['get'], url_path='choix-de-report',
+            pagination_class=None, filter_backends=[])
+    def choix_de_report(self, request):
+        """NT-20 — les reports offerts maintenant, avec leur heure."""
+        return Response([
+            {'choix': c, 'libelle': libelle, 'quand': quand}
+            for c, libelle, quand in choix_de_report(request.user.company)])
+
+    @extend_schema(request=_REPORT, responses=_REPORTEE)
+    @action(detail=True, methods=['post'], url_path='reporter')
+    def reporter(self, request, pk=None):
+        """NT-20 — la ligne disparaît et revient, comme neuve, à l'heure dite."""
+        notif = self.get_object()
+        corps = type(_REPORT)(data=request.data)
+        corps.is_valid(raise_exception=True)
+        retour = reporter(notif, corps.validated_data['choix'])
+        if retour is None:
+            raise serializers.ValidationError(
+                {'choix': ["Ce report n'est plus possible aujourd'hui."]})
+        return Response({'retour': retour})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
     @action(detail=False, methods=['post'], url_path='read-all')

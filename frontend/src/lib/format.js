@@ -285,6 +285,18 @@ export function quandCourt(value, maintenant = new Date()) {
   return new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' }).format(d)
 }
 
+/** NT-20 — quand une ligne reportée reviendra : « 14 h 00 », « mar. 8 h 30 », « lun. 11 janv. ». */
+export function retourCourt(value, maintenant = new Date()) {
+  const d = asDate(value)
+  if (!d) return ''
+  const heure = `${d.getHours()} h ${String(d.getMinutes()).padStart(2, '0')}`
+  if (d.toDateString() === maintenant.toDateString()) return heure
+  const jour = (options) => new Intl.DateTimeFormat(resolveLocaleTag(), options).format(d)
+  return d - maintenant < 6 * 86400000
+    ? `${jour({ weekday: 'short' })} ${heure}`
+    : jour({ weekday: 'short', day: 'numeric', month: 'short' })
+}
+
 /**
  * Téléphone marocain pour AFFICHAGE.
  * - Local 10 chiffres « 0612345678 » → « 06 12 34 56 78 »

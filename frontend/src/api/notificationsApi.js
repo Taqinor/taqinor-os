@@ -10,6 +10,11 @@ const notificationsApi = {
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
+  // NT-20 — gestes sur une ligne ; `rouvrir` annule l'un ou l'autre.
+  terminer: (id) => api.post(`/notifications/notifications/${id}/terminer/`),
+  rouvrir: (id) => api.post(`/notifications/notifications/${id}/rouvrir/`),
+  choixDeReport: () => api.get('/notifications/notifications/choix-de-report/'),
+  reporter: (id, choix) => api.post(`/notifications/notifications/${id}/reporter/`, { choix }),
   // NT-13 — la cloche vient d'être ouverte : la pastille se vide.
   marquerVues: () => api.post('/notifications/notifications/vues/'),
 

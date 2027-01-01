@@ -21,6 +21,10 @@ vi.mock('../../api/notificationsApi', () => ({
     unreadCount: vi.fn(),
     markRead: vi.fn(),
     markAllRead: vi.fn(),
+    terminer: vi.fn(() => Promise.resolve({ data: {} })),
+    rouvrir: vi.fn(() => Promise.resolve({ data: {} })),
+    reporter: vi.fn(() => Promise.resolve({ data: {} })),
+    choixDeReport: vi.fn(),
     marquerVues: vi.fn(() => Promise.resolve({ data: {} })),
     attentionSummary: vi.fn(() => Promise.resolve({ data: { approbations: 0 } })),
   },
@@ -222,5 +226,67 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
     expect(screen.getByText('Notifications indisponibles')).toBeInTheDocument()
     expect(screen.queryByText('Rien à signaler 🎉')).not.toBeInTheDocument()
+  })
+})
+
+describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () => {
+  const attendre = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+  const deux = [
+    { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
+    { id: 2, title: 'Visite à valider', read: true, is_action: true, link: '/visites/2' },
+  ]
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    notificationsApi.unreadCount.mockResolvedValue(
+      { data: { unread: 1, actions: 1, infos: 0, non_vues: 1, a_faire: 2 } })
+    servir(deux)
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await attendre()
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('« Terminé » retire la ligne tout de suite ; refusé par le serveur, elle revient', async () => {
+    notificationsApi.terminer.mockResolvedValueOnce({ data: {} })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Terminé' })[0])
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'À faire · 1' })).toBeInTheDocument()
+    await attendre()
+    expect(notificationsApi.terminer).toHaveBeenCalledWith(1)
+
+    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom'))
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }))
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+    await attendre()
+    expect(screen.getByText('Visite à valider')).toBeInTheDocument()
+  })
+
+  it('« Reporter » offre les heures du serveur et envoie le choix', async () => {
+    notificationsApi.choixDeReport.mockResolvedValue({ data: [
+      { choix: 'demain', libelle: 'Demain', quand: '2027-01-05T08:30:00+01:00' }] })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /^Demain/ }))
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+    await attendre()
+    expect(notificationsApi.reporter).toHaveBeenCalledWith(1, 'demain')
+  })
+
+  it('un clic dans le message « Annuler » laisse la cloche ouverte, un clic ailleurs la ferme', () => {
+    const message = document.createElement('div')
+    message.setAttribute('data-sonner-toaster', '')
+    document.body.appendChild(message)
+    fireEvent.mouseDown(message)
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    message.remove()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+  })
+
+  it('« Non lues seulement » ne garde que les non lues', () => {
+    fireEvent.click(screen.getByLabelText('Non lues seulement'))
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
   })
 })

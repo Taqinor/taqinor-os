@@ -74,3 +74,34 @@
 .nb-header { padding: 14px 14px 8px; font-size: 1.1rem; font-weight: 700; }
 .nb-header .nb-link-btn { font-size: 0.85rem; min-height: 36px; }
 @media (max-width: 768px), (pointer: coarse) { .nb-header .nb-link-btn { min-width: 44px; min-height: 44px; } }
+
+/* NT-20 — gestes d'une ligne « À faire ». */
+.nb-gestes { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 0 2px 52px; }
+.nb-geste {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--card); color: var(--card-foreground); cursor: pointer;
+  font-size: 0.85rem; font-weight: 600;
+}
+.nb-geste[aria-expanded='true'] { background: var(--foreground); color: var(--background); }
+.nb-geste-principal { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.nb-reports {
+  flex-basis: 100%; margin: 0; padding: 4px; border-radius: 10px;
+  background: var(--muted); font-size: 0.85rem;
+}
+.nb-reports button {
+  display: flex; justify-content: space-between; gap: 12px; align-items: center;
+  width: 100%; min-height: 40px; padding: 0 12px; border: none; border-radius: 8px;
+  background: none; color: inherit; cursor: pointer; font-weight: 600;
+}
+.nb-reports button span + span { font-weight: 400; color: var(--muted-foreground); }
+.nb-filtre {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px;
+  font-size: 0.8rem; color: var(--muted-foreground); cursor: pointer;
+}
+@media (hover: hover) { .nb-reports button:hover { background: var(--card); } }
+@media (max-width: 768px), (pointer: coarse) {
+  .nb-gestes { padding-left: 0; }
+  .nb-geste { flex: 1; min-height: 48px; }
+  .nb-reports button, .nb-filtre { min-height: 44px; }
+}

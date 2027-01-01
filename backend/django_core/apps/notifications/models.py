@@ -110,6 +110,11 @@ class Notification(models.Model):
     # NT-13 — vue dans la cloche ouverte (la pastille se vide) ; elle reste
     # « non lue » ligne par ligne.
     vue_le = models.DateTimeField(null=True, blank=True)
+    # NT-20 — « Terminé » : la ligne quitte la cloche, sans être supprimée.
+    terminee_le = models.DateTimeField(null=True, blank=True)
+    # NT-20 — « Reporter » : retenue par ``programmee_pour`` à la demande de la
+    # personne, qui peut l'annuler (jamais une ligne retenue par la nuit).
+    reportee_le = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         verbose_name = 'Notification'

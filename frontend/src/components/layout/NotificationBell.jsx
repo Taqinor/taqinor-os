@@ -19,7 +19,8 @@ import { Bell, X, Check, Settings } from 'lucide-react'
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
 import reportingApi from '../../api/reportingApi'
 import notificationsApi from '../../api/notificationsApi'
-import { toastInfo, toastWithUndo } from '../../lib/toast'
+import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
+import { retourCourt } from '../../lib/format'
 // VX86 — compteur partagé des approbations en attente (même source que le
 // badge nav Sidebar et la carte Dashboard) : rangée « N approbations » en
 // tête de la cloche.
@@ -34,6 +35,7 @@ import AttentionPeek from '../../features/queue/AttentionPeek'
 import adminopsApi from '../../api/adminopsApi'
 import AnnoncesTab from './AnnoncesTab'
 import LigneNotification from './LigneNotification'
+import GestesNotification from './GestesNotification'
 import EcheancesCloche from './EcheancesCloche'
 import { compterEcheances, visibles } from './echeances'
 import { lireVues, nonVues, retenirVues } from './clocheVues'
@@ -150,6 +152,7 @@ export default function NotificationBell() {
   // jamais le badge ACTIONS rouge de la cloche.
   const [annonces, setAnnonces] = useState([])
   const [vue, setVue] = useState('a_faire')
+  const [nonLuesSeules, setNonLuesSeules] = useState(false)
   // VX204 — compteur d'échecs consécutifs du sondage léger (`checkUnread`) :
   // rien ne détectait auparavant une SÉRIE d'échecs (silence total).
   const unreadFailRef = useRef(0)
@@ -354,6 +357,32 @@ export default function NotificationBell() {
     })
   }
 
+  // NT-20 — `geste(id)` sur chaque notification de la ligne : elle part tout de
+  // suite, revient si le serveur refuse, et « Annuler » la rouvre.
+  const retirer = (n, geste, message) => {
+    const ids = n.ids || [n.id]
+    const avant = { feed, compte, repere: prevUnreadRef.current }
+    const remettre = () => {
+      setFeed(avant.feed)
+      setCompte(avant.compte)
+      prevUnreadRef.current = avant.repere
+    }
+    basculer(ids, true)
+    setFeed((prev) => prev.filter((f) => !ids.includes(f.id)))
+    setCompte((c) => ({ ...c, a_faire: Math.max(0, c.a_faire - ids.length) }))
+    Promise.all(ids.map(geste)).then(() => toastWithUndo({
+      message,
+      onUndo: () => Promise.all(ids.map((id) => notificationsApi.rouvrir(id)))
+        .then(() => { prevUnreadRef.current = null; refreshFeed(); checkUnread() }).catch(() => toastError('La ligne n’a pas pu être rouverte.')),
+    })).catch(() => {
+      remettre()
+      toastError('Le geste n’a pas été enregistré. Réessayez.')
+    })
+  }
+  const terminer = (n) => retirer(n, (id) => notificationsApi.terminer(id), 'Terminé.')
+  const reporter = (n, c) => retirer(
+    n, (id) => notificationsApi.reporter(id, c.choix), `Reporté : ${c.libelle}, ${retourCourt(c.quand)}.`)
+
   // NTADM19 — chargement PARESSEUX des annonces : uniquement quand le panneau
   // est ouvert (jamais au montage de la coquille).
   useEffect(() => {
@@ -381,6 +410,8 @@ export default function NotificationBell() {
   useEffect(() => {
     if (!open) return undefined
     const onDoc = (e) => {
+      // « Annuler » vit dans le message, hors du panneau : il ne le ferme pas.
+      if (e.target.closest?.('[data-sonner-toaster]')) return
       if (ref.current && !ref.current.contains(e.target)) fermer()
     }
     document.addEventListener('mousedown', onDoc)
@@ -429,7 +460,7 @@ export default function NotificationBell() {
   const lignes = dedupeByLink(feed.filter((n) => Boolean(n.is_action) === (vue === 'a_faire')))
   const sections = [
     ['Nouveau', lignes.filter((n) => !n.read)],
-    ['Précédent', lignes.filter((n) => n.read)],
+    ['Précédent', nonLuesSeules ? [] : lignes.filter((n) => n.read)],
   ].filter(([, l]) => l.length > 0)
   const echeances = compterEcheances(data, approbations, isPathVisible)
   const onglets = [
@@ -515,6 +546,13 @@ export default function NotificationBell() {
                   </button>
                 ))}
               </div>
+              {lignes.length > 0 && (
+                <label className="nb-filtre">
+                  <input type="checkbox" checked={nonLuesSeules}
+                         onChange={(e) => setNonLuesSeules(e.target.checked)} />
+                  Non lues seulement
+                </label>
+              )}
               {(derivedError || feedError) && vide ? (
                 <div className="nb-empty nb-error" role="alert">
                   Notifications indisponibles
@@ -523,11 +561,13 @@ export default function NotificationBell() {
                 <div className="nb-empty">
                   {vue === 'a_faire' ? 'Rien n’attend un geste de vous.' : 'Aucune information récente.'}
                 </div>
+              ) : nonLuesSeules && lignes.length > 0 && sections.length === 0 ? (
+                <div className="nb-empty">Tout est lu.</div>
               ) : null}
               {sections.map(([titre, liste]) => (
                 <section key={titre} aria-label={titre}>
                   <div className="nb-section">{titre}</div>
-                  {liste.map((n) => (
+                  {liste.map((n, i) => (
                     <AttentionPeek key={`peek-${n.id}`} item={n}
                                    onOpen={(it) => it.link && goto(it.link)}>
                       <LigneNotification
@@ -536,7 +576,12 @@ export default function NotificationBell() {
                         onRegler={(it) => goto(`/parametres/notifications#${it.event_type}`)}
                         onLu={(it) => markOne(it.id)}
                         onNonLu={(it) => markOneUnread(it.id)}
-                      />
+                      >
+                        {vue === 'a_faire' && (
+                          <GestesNotification n={n} principale={i === 0 && !n.read}
+                                              onTerminer={terminer} onReporter={reporter} />
+                        )}
+                      </LigneNotification>
                       {/* VX217(b) — plusieurs notifications du même dossier. */}
                       {n.count > 1 && !n.read && (
                         <div className="nb-group-actions">

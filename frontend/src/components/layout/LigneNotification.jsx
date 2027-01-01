@@ -21,7 +21,7 @@ function phraseDe(n) {
   return String(n.body || '').split('\n').find((l) => l.trim()) || ''
 }
 
-export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu }) {
+export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
   const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
   const phrase = phraseDe(n)
   return (
@@ -47,6 +47,7 @@ export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu
           {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
         </span>
       </button>
+      {children}
       <div className="nb-ligne-pied">
         {n.reason_label && <span>{n.reason_label} ·</span>}
         <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
