@@ -47,7 +47,7 @@ describe('LigneSuivi — les gestes', () => {
     monter()
     const noms = within(document.querySelector('.cs-ligne__gestes')).getAllByRole('button')
     expect(noms.map((b) => b.getAttribute('aria-label') ?? b.textContent))
-      .toEqual(['Appeler', 'Pas joint', expect.stringContaining('joint'), 'Reporter', 'Plus de gestes pour Client Test'])
+      .toEqual(['Appeler', 'Pas joint', 'Il a répondu', 'Reporter', 'Plus de gestes pour Client Test'])
   })
 
   it('« Reporter » ouvre le panneau de report existant', async () => {
@@ -77,15 +77,13 @@ const BOUTON_DU_CANAL = { appel: 'Appeler', whatsapp: 'WhatsApp', email: 'E-mail
 const TOUS_CANAUX = ['appel', 'whatsapp', 'email']
 const ECRITS = ['whatsapp', 'email']
 // Les 2e et 3e colonnes d'une étape, au canal appel puis en message.
-const APPEL_CLIENT = { appel: ['Pas joint', 'Client joint'], message: ['Pas ouvert', 'Client joint'] }
-const MESSAGE_CLIENT = { message: ['Pas ouvert', 'Le client a répondu'] }
-const VISITE_DEBRIEF = 'Oui, client joint après la visite'
-const VISITE_TIENT = 'Confirmé — le rendez-vous tient'
+const APPEL_CLIENT = { appel: ['Pas joint', 'Il a répondu'], message: ['Pas ouvert', 'Il a répondu'] }
+const MESSAGE_CLIENT = { message: ['Pas ouvert', 'Il a répondu'] }
 const AVEC_CLIENT = [
   ['contact_appel', ['appel'], APPEL_CLIENT],
   ['contact_message', ECRITS, MESSAGE_CLIENT],
   ['appel_apres_reponse', TOUS_CANAUX, APPEL_CLIENT],
-  ['message_creneau', TOUS_CANAUX, { appel: [null, 'Le client a répondu'], message: [null, 'Le client a répondu'] }],
+  ['message_creneau', TOUS_CANAUX, { appel: [null, 'Il a répondu'], message: [null, 'Il a répondu'] }],
   ['dernier_appel', TOUS_CANAUX, APPEL_CLIENT],
   ['rappel_convenu', TOUS_CANAUX, APPEL_CLIENT],
   ['pieces_recues', TOUS_CANAUX, { appel: [null, null], message: [null, null] }],
@@ -93,9 +91,9 @@ const AVEC_CLIENT = [
   ['suivi_appel', ['appel'], APPEL_CLIENT],
   ['suivi_message', ECRITS, MESSAGE_CLIENT],
   ['confirmation', TOUS_CANAUX, {
-    appel: ['Pas joint', VISITE_TIENT], message: ['Pas ouvert', VISITE_TIENT],
+    appel: ['Pas joint', 'Il a répondu'], message: ['Pas ouvert', 'Il a répondu'],
   }],
-  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', VISITE_DEBRIEF], message: ['Pas ouvert', VISITE_DEBRIEF] }],
+  ['debrief', TOUS_CANAUX, { appel: ['Pas joint', 'Il a répondu'], message: ['Pas ouvert', 'Il a répondu'] }],
   ['reveil_appel', ['appel'], APPEL_CLIENT],
   ['reveil_message', ECRITS, MESSAGE_CLIENT],
   // Générique écrit : la table n'a pas de réponse « pas de réponse », la colonne reste vide.
@@ -159,12 +157,12 @@ describe('LigneSuivi — les gestes par type d’étape, canal et ancienneté', 
   it('L5S-291 un appel de décision en vieux retard : « Classer » (Froid, jamais la réponse « Perdu ») et « Confier » montent sur la ligne', () => {
     const etape = { ...etapeDeType('suivi_appel', 'appel'), appel_decision: true }
     expect(aLEcran(etape)).toEqual({
-      colonnes: ['Appeler', 'Pas joint', 'Client joint', 'Reporter'],
+      colonnes: ['Appeler', 'Pas joint', 'Il a répondu', 'Reporter'],
       menu: ['Sauter', 'Noter', 'Confier', 'Classer'],
     })
     expect(aLEcran({ ...etape, overdue: true, jours_ouvres_retard: 5 })).toEqual({
       colonnes: ['Appeler', 'Classer', 'Confier', 'Reporter'],
-      menu: ['Pas joint', 'Client joint', 'Sauter', 'Noter'],
+      menu: ['Pas joint', 'Il a répondu', 'Sauter', 'Noter'],
     })
   })
 

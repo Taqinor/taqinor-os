@@ -14,6 +14,7 @@ import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
 import { ReporterLigne } from './PanneauReporter'
+import PanneauReponse from './PanneauReponse'
 import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
@@ -103,7 +104,10 @@ function catalogue(etape, type, props) {
         ? { libelle: table.sans_reponse, nom: sansReponse.label.replace(/^Pas de réponse/, table.sans_reponse) }
         : { libelle: table.pas_ouvert, nom: PARCOURS.gestes.find((g) => g.id === 'pas_ouvert')?.nom_lu, panneau: true }),
     } : null,
-    repondu: repondu ? issue(repondu.label, repondu) : null,
+    // L5S-144 — un panneau de réponses ; celle que l'étape n'a pas n'y paraît pas.
+    repondu: repondu && !verrou ? { libelle: table.repondu, panneau: true, reponses } : null,
+    // Ouvert depuis « Il a répondu », jamais un bouton de la ligne.
+    perdu: surFiche && !verrou && etape.lead_stage !== SIGNED_STAGE ? { libelle: PARCOURS.modeles.perdu.label, panneau: true } : null,
     // « Classer » met la FICHE au Froid avec sa raison (maquette, D-SUIVI-15), sur toute ligne due ; en vieux
     // retard il monte sur la ligne (L5S-139). « Perdu » reste une réponse de l'étape. Jamais sur une étape à
     // venir, ni sur une fiche signée : en sortir dés-accepterait son devis.
@@ -139,6 +143,7 @@ export default function LigneSuivi(props) {
   // L5S-291 — « Noter », « Confier » ou « Classer » : un panneau sous la ligne, sans la déplier.
   const [panneau, setHors] = useState(null)
   const [refus, setRefus] = useState('')
+  const racine = useRef(null)
   const dessous = useRef(null)
   // Geste activé au clavier : son bouton disparaît, le focus suit dans le panneau.
   const focusRef = useRef(false)
@@ -194,6 +199,11 @@ export default function LigneSuivi(props) {
   const offre = actif ? catalogue(etape, type, props) : {}
   // Un panneau se ferme de lui-même quand son geste n'en demande plus (message ouvert entre-temps).
   const hors = offre[panneau]?.panneau ? panneau : null
+  useEffect(() => {
+    if (!focusRef.current || !hors) return
+    focusRef.current = false
+    racine.current?.querySelector('.cs-ligne__hors :is(input, button, textarea, select):not(:disabled)')?.focus()
+  }, [hors])
   const { ligne, menu, remplaces } = gestesDeLigne(etape, (code) => Boolean(offre[code]), type)
 
   const apresContact = () => {
@@ -211,11 +221,16 @@ export default function LigneSuivi(props) {
     setRefus('')
     Promise.resolve(props.onReporter(etape.id, payload)).then(() => setHors(null)).catch(direRefus('Reporter au'))
   }
-  const fermerHors = () => { setRefus(''); setHors(null) }
+  // Fermé, le panneau rend le clavier au bouton qui l'a ouvert.
+  const fermerHors = () => {
+    setRefus(''); setHors(null)
+    setTimeout(() => racine.current?.querySelector(`[data-code="${hors}"]`)?.focus(), 0)
+  }
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
-    if (!offre[code].panneau && reponseDirecte(etape, offre[code].directe) && !lireBrouillon(etape.id)) envoyer(offre[code].directe)
+    if (code === 'repondu' && lireBrouillon(etape.id)) ouvrirPanneau(['Fait'])
+    else if (!offre[code].panneau && reponseDirecte(etape, offre[code].directe) && !lireBrouillon(etape.id)) envoyer(offre[code].directe)
     else if (code === 'appeler') {
       // « Appeler » ouvre le panneau d'appel AVANT de composer (CAD152).
       apresContact()
@@ -250,7 +265,7 @@ export default function LigneSuivi(props) {
 
   return (
     <li
-      className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
+      ref={racine} className="cs-ligne" data-testid="relance-etape-row" data-ligne={etape.id}
       data-ouverte={ouvert ? 'oui' : undefined} data-traitee={!actif && suiteTraitee ? 'oui' : undefined}
       onClickCapture={() => disposition?.agir(etape.id)} onFocusCapture={() => disposition?.agir(etape.id)}
     >
@@ -274,7 +289,7 @@ export default function LigneSuivi(props) {
               const Icone = ICONES[code]
               return (
                 <button
-                  type="button" key={code} disabled={busyId === etape.id}
+                  type="button" key={code} data-code={code} disabled={busyId === etape.id}
                   className={`cs-geste${i ? '' : ' cs-geste--un'}${i || code !== 'whatsapp' ? '' : ' cs-geste--wa'}`}
                   data-aide={porteAncres ? ANCRES[code] : undefined}
                   title={offre[code].directe && !offre[code].panneau ? offre[code].suite || undefined : undefined}
@@ -310,6 +325,14 @@ export default function LigneSuivi(props) {
             <ReporterLigne
               etape={etape} libelle={offre[hors].libelle} joursOuvres={props.joursOuvres} occupe={busyId === etape.id}
               refus={refus} onReporter={reporter} onFerme={fermerHors}
+            />
+          ) : hors === 'repondu' ? (
+            <PanneauReponse
+              etape={etape} libelle={offre[hors].libelle} reponses={offre[hors].reponses} joursOuvres={props.joursOuvres}
+              ouvertureInconnue={['whatsapp', 'email'].includes(etape.canal) && !heureTraite(etape.message_ouvert_le)}
+              occupe={busyId === etape.id} refus={refus} onEnvoyer={envoyer} onFerme={fermerHors}
+              onPerdu={offre.perdu && (() => setHors('perdu'))}
+              onAutre={(reponse) => { fermerHors(); ouvrirPanneau(['Fait', ...cheminVers(offre.repondu.reponses, reponse)]) }}
             />
           ) : hors === 'sansreponse' ? (
             <PanneauPasOuvert

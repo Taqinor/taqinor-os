@@ -4,6 +4,8 @@ import { Button, Label, Textarea } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import { toastSuccess } from '../../../lib/toast'
 import { RAISONS_CLASSER } from './libellesSuivi'
+import { PARCOURS } from './parcours'
+import { fetchAllPages } from '../../../utils/fetchAllPages'
 import { refusEtape } from '../raisonsFroid'
 import { COLD_STAGE, STAGE_LABELS } from '../stages'
 
@@ -11,7 +13,7 @@ import { COLD_STAGE, STAGE_LABELS } from '../stages'
    l'étape : une note libre dans l'historique (`noterLead`) ; la fiche passée à un collègue par le chemin du
    sélecteur de responsable (`updateLead`, champ `owner`) ; la fiche mise au Froid par le chemin du kanban
    (`updateLead`, `stage` + `parc_raison`). « Confier » demande toujours à qui, « Classer » toujours sa raison :
-   toucher la raison classe, aucun envoi sans elle. « Perdu » est une RÉPONSE de l'étape, jamais « Classer ». Un refus du serveur se lit sous le champ, le panneau reste ouvert. */
+   toucher la raison classe, aucun envoi sans elle. « Perdu » s'atteint par « Il a répondu », jamais par « Classer ». Un refus du serveur se lit sous le champ, le panneau reste ouvert. */
 
 /** Le nom à afficher d'un collègue : celui que sert la route, sinon son prénom. */
 const nomCollegue = (u) => u.nom || u.first_name || u.username
@@ -49,6 +51,16 @@ const MODES = {
     suite: `Elle passe en « ${STAGE_LABELS[COLD_STAGE]} », avec cette raison écrite. Elle se reprend à tout moment.`,
     envoyer: (lead, valeur) => crmApi.updateLead(lead, { stage: COLD_STAGE, parc_raison: valeur }),
     fait: () => `Fiche classée en « ${STAGE_LABELS[COLD_STAGE]} ».`,
+  },
+  // L5S-144 — depuis « Il a répondu » : le chemin du kanban (`perdu` + `motif_perte`), motif obligatoire.
+  perdu: {
+    champ: 'motif_perte', question: 'Motif de perte (obligatoire)', bouton: PARCOURS.modeles.perdu.label, vide: 'Choisir le motif',
+    suite: PARCOURS.modeles.perdu.precision,
+    choix: () => fetchAllPages((page, { page_size: pageSize } = {}) => crmApi.getMotifsPerte({ page, page_size: pageSize }).then((r) => r.data))
+      .then((lus) => lus.filter((m) => !m.archived).map((m) => ({ valeur: m.nom, nom: m.nom }))),
+    panne: 'Motifs indisponibles pour le moment.',
+    envoyer: (lead, valeur) => crmApi.updateLead(lead, { perdu: true, motif_perte: valeur }),
+    fait: (nom) => `Fiche perdue : ${nom}.`,
   },
 }
 

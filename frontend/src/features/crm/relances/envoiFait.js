@@ -107,9 +107,10 @@ export function envoyerDirect(etape, reponse, { rappelLe = '', rappelHeure = '',
   }), reponse.message, { etape, fermer: rien, annoncer: false, ...contexte })
 }
 
-/** Vrai quand une réponse peut partir sans passer par « Fait » (la date d'un rappel se choisit à côté). */
+/** Vrai quand une réponse peut partir sans passer par « Fait » (le panneau de la ligne demande lui-même la
+ *  date d'un rappel et la confirmation de « Ne plus me contacter »). */
 export function reponseDirecte(etape, reponse) {
-  return Boolean(reponse) && !reponse.geste && !reponse.confirmation && !reponse.raison && !reponse.motif_perte
+  return Boolean(reponse) && !reponse.geste && !reponse.raison && !reponse.motif_perte
     && !(etape.appel_decision && reponse.outcome === 'joint')
 }
 

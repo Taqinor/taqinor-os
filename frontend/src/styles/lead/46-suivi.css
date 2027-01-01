@@ -621,6 +621,13 @@ span.cs-action__forme::before { content: none; }
 .cs-report__jour small { font-size: var(--t-12); font-weight: 400; }
 .cs-report__heures { display: flex; flex-wrap: wrap; gap: 6px; }
 .cs-report__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.cs-reponses { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.cs-reponse { display: grid; align-content: start; gap: 2px; min-height: var(--cible); padding: 10px 14px; border: 1px solid var(--filet-fort); border-radius: var(--r-tuile); background: var(--surface); text-align: left; font-size: var(--t-12); line-height: 16px; color: var(--texte-2); }
+.cs-reponse b { font-size: var(--t-14); line-height: 20px; color: var(--texte-1); }
+.cs-reponse__alerte { color: var(--retard-texte); font-weight: 600; }
+.cs-reponse:disabled { opacity: 0.6; }
+@media (hover: hover) { .cs-reponse:not(:disabled):hover { background: var(--surface-3); } }
+.cs-reponse:focus-visible { outline: 2px solid var(--nuit); outline-offset: 2px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }

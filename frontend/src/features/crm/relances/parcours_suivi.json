@@ -193,6 +193,10 @@
     {
       "id": "pas_ouvert", "label": "Pas ouvert", "nom_lu": "Pas encore ouvert",
       "effet": "Prend la place de « Sans réponse » tant que le message n’a pas été ouvert depuis l’ERP. Une case à cocher demande d’abord s’il est parti de votre téléphone ; rien n’est noté avant."
+    },
+    {
+      "id": "repondu", "label": "Il a répondu",
+      "effet": "Montre les réponses les plus courantes, chacune avec ce qu’elle entraîne : en toucher une l’enregistre. Un rappel demande d’abord son jour, « Ne plus me contacter » sa confirmation, « Perdu » son motif. Les autres réponses restent sous « Autre réponse »."
     }
   ],
   "etapes": [

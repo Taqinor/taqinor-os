@@ -9,6 +9,8 @@ import { mockMatchMedia } from '../../../test/matchMedia'
 import crmApi from '../../../api/crmApi'
 import DispositionSuivi from './ColonneSuivi'
 import LigneSuivi from './LigneSuivi'
+import { exempleContrat } from '../../../test/fixtures/contractSamples'
+import { PARCOURS, reponsesDeLEtape, typeEtape } from './parcours'
 import { AnnulerArreterControl } from './AnnulerArreter'
 import { ecrireBrouillon } from './brouillonTouche'
 import { STAGE_LABELS } from '../stages'
@@ -214,7 +216,7 @@ describe('LigneSuivi — L5S-212 un seul bouton doré, aucun pendant un appel', 
     expect(dores()).toEqual([])
   })
 
-  it.each([['Client joint', ['Confirmer']], ['Reporter', ['Confirmer']]])(
+  it.each([['Reporter', ['Confirmer']]])(
     'L5S-212 « %s » : le choix pris se lit sans doré, seul « Confirmer » l’est', async (geste, attendu) => {
       monterDisposition(false)
       fireEvent.click(within(document.querySelector('[data-ligne="1"] .cs-ligne__gestes')).getByRole('button', { name: geste }))
@@ -325,7 +327,9 @@ describe('LigneSuivi — le geste cliqué ouvre son propre panneau', () => {
 
   it('« Reporter » après une saisie laissée : le panneau de report, et la saisie reste gardée', async () => {
     monter({ id: 41 })
-    fireEvent.click(bouton('Client joint'))
+    fireEvent.click(bouton('Il a répondu'))
+    fireEvent.click(bouton('Autre réponse'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Client joint' }))
     fireEvent.change(await screen.findByPlaceholderText('Note (optionnelle)'), { target: { value: 'Rappeler après la facture' } })
     fireEvent.click(phraseDeLigne())
     fireEvent.click(bouton('Reporter'))
@@ -389,10 +393,19 @@ describe('LigneSuivi — le focus', () => {
 
   it('un geste activé au clavier mène le focus dans le panneau ouvert', async () => {
     monter()
-    bouton('Client joint').focus()
-    fireEvent.click(bouton('Client joint'))
+    bouton('Reporter').focus()
+    fireEvent.click(bouton('Reporter'))
     await waitFor(() => expect(document.activeElement.closest('[data-dessous]')).not.toBeNull())
     expect(document.activeElement.matches('input, textarea, select')).toBe(true)
+  })
+
+  it('« Il a répondu » au clavier : le focus entre dans le panneau, et « Fermer » le rend au bouton', async () => {
+    monter()
+    fireEvent.click(bouton('Il a répondu'))
+    const panneau = screen.getByTestId('panneau-repondu')
+    expect(panneau.contains(document.activeElement)).toBe(true)
+    fireEvent.click(within(panneau).getByRole('button', { name: 'Fermer' }))
+    await waitFor(() => expect(bouton('Il a répondu')).toHaveFocus())
   })
 
   // L5S-284 — un geste, un mot : l'entrée du menu et le bouton de la ligne ouverte disent « Sauter »,
@@ -452,7 +465,7 @@ describe('LigneSuivi — une étape à venir n’offre aucun geste verrouillé',
 
   it('un message déjà ouvert depuis l’ERP : les réponses restent offertes', () => {
     monter({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone, message_ouvert_le: '2026-01-05T09:00:00Z' }, { enAvance: true })
-    expect(offerts()).toContain('Le client a répondu')
+    expect(offerts()).toContain('Il a répondu')
   })
 })
 
@@ -554,5 +567,108 @@ describe('L5S-142 « Pas joint » depuis la ligne', () => {
     // La ligne s'est rouverte avec sa saisie : « Pas joint » n'y est plus un envoi direct.
     expect(ligne()).toHaveAttribute('data-ouverte', 'oui')
     expect(onFait).not.toHaveBeenCalled()
+  })
+})
+
+/* L5S-144 — « Il a répondu ». Les codes, libellés, avertissements et suites viennent de la table et du serveur. */
+describe('L5S-144 « Il a répondu » : les réponses et leur suite', () => {
+  const JOURS = ['2030-01-07', '2030-01-08', '2030-01-10', '2030-01-14', '2030-01-15'].map((date) => ({
+    date, appel: { debut: '09:00', fin: '20:00', pause: null }, message: { debut: '08:30', fin: '20:00', pause: null },
+  }))
+  // Une étape de suivi de devis : la seule famille qui porte aussi « Question de prix ».
+  const SUIVI = {
+    cle: PARCOURS.etapes.find((t) => t.id === 'suivi_appel').reconnaissance.cles?.[0], cadence: 'apres_devis',
+    suites: {
+      joint: ['touche_suivante'], rappel: ['touche_suivante_a_la_date'], refuse: ['relances_arretees'],
+      question_prix: ['question_prix_pause'], ne_plus_contacter: ['relances_arretees', 'ne_plus_contacter'], non_joint: ['touche_suivante'],
+    },
+  }
+  const etape = { ...ETAPE, ...SUIVI }
+  const table = (id) => reponsesDeLEtape(typeEtape(etape), etape).find((r) => r.id === id)
+  const ouvrir = (champs = {}, props = {}) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2030-01-07T09:00:00Z') })
+    const onFait = vi.fn().mockResolvedValue({})
+    monter({ ...SUIVI, ...champs }, { onFait, joursOuvres: JOURS, ...props })
+    fireEvent.click(screen.getByRole('button', { name: 'Il a répondu' }))
+    return { onFait, panneau: () => within(screen.getByTestId('panneau-repondu')) }
+  }
+  const toucher = (p, label) => fireEvent.click(p.getByText(label, { selector: 'b' }).closest('button'))
+  afterEach(() => vi.useRealTimers())
+
+  it.each([['joint', { outcome: 'joint' }], ['question_prix', { reponse: 'question_prix' }], ['refus', { outcome: 'refuse' }]])(
+    '%s : deux gestes, le corps attendu', (id, corps) => {
+      const { onFait, panneau } = ouvrir()
+      toucher(panneau(), table(id).label)
+      expect(onFait.mock.calls).toEqual([[ETAPE.id, corps]])
+    })
+
+  it('veut être rappelé : rien ne part sans sa date, puis un jour touché suffit', () => {
+    const { onFait, panneau } = ouvrir()
+    toucher(panneau(), table('rappel').label)
+    expect(onFait).not.toHaveBeenCalled()
+    fireEvent.click(panneau().getByRole('button', { name: /^Date précise/ }))
+    expect(panneau().getByRole('button', { name: table('rappel').label })).toBeDisabled()
+    fireEvent.click(panneau().getByRole('button', { name: /^Demain/ }))
+    expect(onFait.mock.calls).toEqual([[ETAPE.id, { outcome: 'rappel', rappel_le: '2030-01-08', rappel_heure: '11:00' }]])
+  })
+
+  it('« Ne plus me contacter » : l’avertissement est écrit avant le clic, la confirmation reste exigée', () => {
+    const { onFait, panneau } = ouvrir()
+    const { label, avertissement, confirmation } = table('ne_plus_contacter')
+    expect(panneau().getByText(avertissement)).toBeInTheDocument()
+    toucher(panneau(), label)
+    expect(onFait).not.toHaveBeenCalled()
+    expect(panneau().getByText(avertissement)).toBeInTheDocument()
+    expect(panneau().getByRole('button', { name: label })).toBeDisabled()
+    fireEvent.click(panneau().getByRole('checkbox', { name: confirmation }))
+    fireEvent.click(panneau().getByRole('button', { name: label }))
+    expect(onFait.mock.calls).toEqual([[ETAPE.id, { reponse: 'ne_plus_contacter' }]])
+  })
+
+  it('« Perdu » demande son motif, et ne clôt la fiche qu’avec lui', async () => {
+    const updateLead = vi.spyOn(crmApi, 'updateLead').mockResolvedValue({ data: {} })
+    vi.spyOn(crmApi, 'getMotifsPerte').mockResolvedValue({ data: { count: 1, results: [{ id: 1, nom: 'Prix trop élevé' }] } })
+    const { onFait, panneau } = ouvrir()
+    toucher(panneau(), PARCOURS.modeles.perdu.label)
+    const suite = within(screen.getByTestId('panneau-perdu'))
+    expect(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label })).toBeDisabled()
+    await suite.findByRole('option', { name: 'Prix trop élevé' })
+    fireEvent.change(suite.getByRole('combobox'), { target: { value: 'Prix trop élevé' } })
+    fireEvent.click(suite.getByRole('button', { name: PARCOURS.modeles.perdu.label }))
+    await waitFor(() => expect(updateLead).toHaveBeenCalledWith(ETAPE.lead, { perdu: true, motif_perte: 'Prix trop élevé' }))
+    expect(onFait).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+  })
+
+  it('message jamais ouvert : la case est exigée, sauf pour un refus ou une opposition ; le corps reste tracé', () => {
+    const { onFait, panneau } = ouvrir({ canal: 'whatsapp', lead_whatsapp: ETAPE.lead_telephone })
+    const message = { ...etape, canal: 'whatsapp' }
+    const offertes = reponsesDeLEtape(typeEtape(message), message)
+    const bouton_ = (issue) => panneau().getByText(offertes.find((r) => r.outcome === issue).label, { selector: 'b' }).closest('button')
+    expect(bouton_('joint')).toBeDisabled()
+    expect(bouton_('refuse')).toBeEnabled()
+    fireEvent.click(panneau().getByRole('checkbox'))
+    fireEvent.click(bouton_('joint'))
+    expect(onFait.mock.calls).toEqual([[ETAPE.id, { outcome: 'joint', body: 'Marquée faite sans ouverture du message depuis l’ERP.' }]])
+  })
+
+  it('sur chaque étape du contrat, toute réponse montrée dit sa suite', () => {
+    let vues = 0
+    for (const servie of exempleContrat('crm', 'relance_etape_v2').results) {
+      monter({ ...servie, statut: 'a_faire' })
+      const geste = screen.queryByRole('button', { name: 'Il a répondu' })
+      if (geste) {
+        fireEvent.click(geste)
+        for (const s of document.querySelectorAll('.cs-reponse [data-suite]')) { vues += 1; expect(s.textContent).not.toBe('') }
+      }
+      cleanup()
+    }
+    expect(vues).toBeGreaterThan(4)
+  })
+
+  it('aucun libellé de réponse n’est écrit dans l’écran', () => {
+    const source = readFileSync(resolve(cwd(), 'src/features/crm/relances/PanneauReponse.jsx'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const labels = Object.values(PARCOURS.modeles).map((m) => m.label)
+    expect(labels.filter((l) => source.includes(l))).toEqual([])
   })
 })
