@@ -152,6 +152,17 @@ describe('TCH100 — file d\'envoi : rejeu au retour du réseau', () => {
     expect(await rejouerFile(file)).toEqual(expect.objectContaining({ flushed: 1, failed: 1, remaining: 1, jetees: [] }))
     expect(api.terminerTache).toHaveBeenCalledTimes(1)
   })
+
+  it('quand il ne reste que des ops marquées, un rejeu les retente toutes : la seconde part', async () => {
+    api.terminerTache.mockImplementation((id) => (id === 41
+      ? Promise.reject(erreurHttp(400, { detail: 'Refus.' })) : Promise.resolve({ data: {} })))
+    await enfilerCoche(41)
+    await enfilerCoche(42)
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: 'Refus.' })))
+    await rejouerFile(file)
+    expect(api.terminerTache).toHaveBeenCalledWith(42, {}, { proprietaire: 7 })
+    expect((await file.pending()).map((op) => op.target)).toEqual([41])
+  })
 })
 
 describe('R2-008a — hors ligne, la PHRASE part en file : le serveur la lit au rejeu', () => {
@@ -415,6 +426,15 @@ describe('TCH100 — dans la coquille', () => {
     expect(await screen.findByText('et 2 autres')).toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: 'Abandonner' })).toHaveLength(3)
     expect(screen.queryByText('Non envoyée : Refus op5')).toBeNull()
+  })
+
+  it('un conflit dont le détail est perdu est dit en français, jamais son code', async () => {
+    enLigne(false)
+    await file.enqueue('reporter', { tacheId: 42, userId: 7, companyId: 1 }, { clientOpId: 'perdu' })
+    await file.store.save((await file.store.load()).map((op) => ({ ...op, serverError: 'conflit_version' })))
+    monter()
+    expect(await screen.findByText('Non envoyée : Modifiée sur ton autre appareil')).toBeInTheDocument()
+    expect(screen.queryByText(/conflit_version/)).toBeNull()
   })
 
   it('hors ligne, un geste marqué `data-necessite-reseau` est grisé : rien ne part, « Possible une fois connecté »', async () => {

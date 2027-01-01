@@ -247,7 +247,10 @@ export const enfilerReport = (tacheId, corps, f) => enfiler(TYPES.REPORTER, { ta
  * marquée. Une passe sans op marquée (coupure, 5xx non finale) arrête là.
  */
 async function enchainer(f) {
-  let passes = await f.count()
+  const ops = await f.pending()
+  // plus que des ops marquées : le moteur les retente, toutes dans la même passe (sinon la 1re refusée arrête les autres)
+  f.maxBatch = ops.length && ops.every((op) => op.serverError) ? ops.length : 1
+  let passes = ops.length
   let flushed = 0
   let failed = 0
   let passe
@@ -256,6 +259,7 @@ async function enchainer(f) {
     flushed += passe.flushed
     failed += passe.failed
     passes -= 1
+    f.maxBatch = 1
   } while (passes > 0 && passe.failed > 0 && (await f.pending()).some((op) => !op.serverError))
   return { ...passe, flushed, failed }
 }
@@ -319,8 +323,12 @@ export async function viderAppareil(f = fileTaches()) {
   try {
     const magasin = window.localStorage
     Object.keys(magasin).filter((c) => PREFIXES_APPAREIL.some((p) => c.startsWith(p))).forEach((c) => magasin.removeItem(c))
-  } catch { /* stockage refusé : rien n'y a été gardé */ }
-  notifier()
+  } catch {
+    return false // stockage refusé : rien n'y a été gardé
+  } finally {
+    notifier()
+  }
+  return true
 }
 
 // ── Branchements ─────────────────────────────────────────────────────────────

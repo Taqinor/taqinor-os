@@ -289,6 +289,9 @@ export function SaisieBureau({ onClick }) {
   )
 }
 
+// un conflit dont le détail n'est plus là (stockage refusé, autre onglet) : jamais son code à l'écran
+const motifRefus = (op) => (op.serverError === 'conflit_version' ? 'Modifiée sur ton autre appareil' : op.serverError)
+
 /** ATCH1 — chaque geste hors ligne refusé par le serveur : son motif et « Abandonner » (3 lignes au plus). */
 function LignesRefusees({ ops }) {
   const reste = ops.length - 3
@@ -296,7 +299,7 @@ function LignesRefusees({ ops }) {
     <>
       {ops.slice(0, 3).map((op) => (
         <div key={op.client_op_id} className="entete-date" role="status">
-          <span>{`Non envoyée : ${op.serverError}`}</span>
+          <span>{`Non envoyée : ${motifRefus(op)}`}</span>
           <button type="button" className="bouton lien" onClick={() => abandonner(op.client_op_id)}>Abandonner</button>
         </div>
       ))}

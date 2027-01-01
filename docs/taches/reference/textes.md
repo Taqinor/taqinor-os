@@ -451,7 +451,7 @@ les agendas sont dans Mon iPhone depuis A18-M4, IT21).
 | Rappel | « Rappel posé {jour} à {HH:MM} · Annuler » ; répété « Rappel dans {durée} · Annuler » |
 | Annulation | « Annulé. » ; partielle « Annulé, sauf {n} modifiée(s) depuis. » |
 | Préférence dite | « Noté : {phrase de la préférence} · Annuler » |
-| Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » ; op refusée par le serveur, sous l'en-tête : « Non envoyée : {motif} » avec « Abandonner » (3 lignes au plus, puis « et {k} autres » ; k = 1 : « et 1 autre ») |
+| Hors ligne | « Partira dès le retour du réseau » ; op refusée car d'un autre compte : « Une action d'un autre compte a été retirée de la file. » ; op refusée par le serveur, sous l'en-tête : « Non envoyée : {motif} » avec « Abandonner » (3 lignes au plus, puis « et {k} autres » ; k = 1 : « et 1 autre ») ; conflit dont le détail n'est plus sur l'appareil : le motif est « Modifiée sur ton autre appareil » |
 | En attente de… | « En attente de : {texte} · Annuler » |
 | Priorité | « Priorité haute » / « moyenne » / « basse » / « aucune » · Annuler |
 | Lot (Sélectionner) | « {n} faites · Annuler » (« 1 faite ») ; « Prévues {jour} · Annuler » ; refus : « {n} tâches refusées » |
