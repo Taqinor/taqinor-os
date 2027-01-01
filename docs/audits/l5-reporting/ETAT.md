@@ -2,26 +2,44 @@
 
 ## Reprendre ici
 
-**Où en est-on.** Branche `l5-reporting/campagne`, poussée, lots 1 à 6 construits. PR Taqinor/taqinor-os#1824
-(https://github.com/Taqinor/taqinor-os/pull/1824) FERMÉE par le bureau, sans merge, branche gardée : une seule PR à la
-fois pour toute la campagne L5. Ne pas la rouvrir, ne pas en ouvrir une autre : le bureau la rouvre à son tour (ventes lot 1 = #1827,
-ventes lot 2, SAV, PUIS Reporting, puis accueil). RIEN de ce code n'est sur `main`. Régime EXISTANT, lu sur
-`origin/main@6376250d`. Tout ce qui ne dépend d'aucune décision du fondateur et que la session cloud sait prouver est construit ;
-les réponses du fondateur sont arrivées par le bureau le 01/01/2027 (`decisions-a-poser.md`) : le lot 7 se construit.
+**Où en est-on.** Branche `l5-reporting/campagne`, poussée, lots 1 à 6 et lot 7 construits, SAUF les envois programmés (7e), finis mais
+tenus sur leur branche `l5-reporting/lot7e-envois` : ils portent une migration qui attend l'accord de Reda. PR Taqinor/taqinor-os#1824
+(https://github.com/Taqinor/taqinor-os/pull/1824) FERMÉE par le bureau, sans merge, branche gardée : une seule PR à la fois pour toute la
+campagne L5. Ne pas la rouvrir, ne pas en ouvrir une autre : le bureau la rouvre à son tour (#1827, ventes lot 2, SAV, PUIS Reporting,
+puis accueil). RIEN de ce code n'est sur `main`.
 
-**Lot 7 (01/01/2027, EN COURS, aucune preuve d'ensemble rejouée depuis la fusion de `main`).**
-| Morceau | Branche | État |
-|---|---|---|
-| Onglet « Classement » et écran de réglage sans effet retirés (D10, D11) | campagne | fait, 34 tests écran verts |
-| 7a serveur du regard du matin et de « Mes chiffres » (D1 à D9) | `l5-reporting/lot7a-serveur` | lane lancée |
-| 7b chiffres déjà servis alignés (D1 à D6, D22) | `l5-reporting/lot7b-definitions` | lane lancée |
-| 7d les deux écrans (D8, D9, D13) | `l5-reporting/lot7d-ecrans` | lane lancée |
-| 7c paquet du comptable (D15) | `missions-lot7/M7c.md` | attend 7a (liste des paiements) |
-| 7e envois, créances, rapports libres (D12, D16, D23) | `missions-lot7/M7e.md` | attend une place |
+**Lot 7 (01/01/2027).**
+| Morceau | État |
+|---|---|
+| Onglet « Classement » et écran de réglage sans effet retirés (D10, D11) | sur la campagne |
+| 7a serveur du regard du matin et de « Mes chiffres » (D1 à D9) | sur la campagne |
+| 7b chiffres déjà servis alignés (D1 à D6, D22) | sur la campagne |
+| 7c paquet du comptable (D15), régime de TVA écrit « à confirmer » | sur la campagne |
+| 7d les deux écrans (D8, D9, D13), ancien écran gardé avec son lien | sur la campagne |
+| 7e envois, créances, « Mes rapports » (D12, D16, D23) | `l5-reporting/lot7e-envois` : à fusionner dans la campagne dès l'accord de Reda sur la migration `0030` (deux dates facultatives sur l'historique des envois, deux valeurs de listes de choix ; rien de supprimé) |
 
-À savoir avant la fusion : 7e portera UNE migration additive (deux dates nullables sur l'historique des envois) : accord de Reda requis.
-Hors périmètre, à faire par le propriétaire : `e2e/acceptation/alec4.spec.js` ouvre encore l'onglet « Classement » retiré (la
-partie API du même scénario reste juste).
+**Preuves du lot 7, jouées EN LOCAL.** Serveur, sur la tête de 7e (campagne comprise), tout `apps.reporting` et les tests des autres apps
+qui s'en servent : 2 091 joués, 2 échecs : `semantic test_ca_net_d_avoirs` (suite voulue de D3, tâche L5F953 chez son propriétaire :
+**la CI sera rouge tant qu'elle n'est pas faite**) et `adsengine test_backlog_drop_asset` (exige MinIO, absent ici). Écrans : 200 tests
+verts. Couches : 23 contrats tenus. Gardes : aucun rouge de plus que `main` ici. Regard du matin, « Mes chiffres » et paquet vus à 1440 et 390, clair et sombre,
+sur l'échantillon du contrat : aucun débordement, aucun défaut d'accessibilité. Envoi programmé créé puis lancé dans le navigateur
+sur une base de démonstration : période et motif justes ; aucun courrier réel (pas de clé d'envoi).
+
+**Relecture adverse du lot 7** (agent neuf, constats exécutés) : 10 constats. Corrigés avec test : vente signée absente de la
+prévision ; chantiers annulés comptés dans les kWc installés ; avance répartie dite « sans facture » ; et sur 7e : rapport d'un
+directeur modifiable par un compte borné, qui s'en envoyait les chiffres de la société ; ancien abonnement d'un propriétaire
+sans droit d'export ; double envoi d'une même adresse ; envoi repris le lendemain sur le mauvais mois ; premier envoi annoncé
+à une heure sans passage ; lien WhatsApp sans sa période. Non corrigé, à trancher par le bureau : les deux points qui suivent.
+
+**Écarts à connaître.**
+- « Encaissé » n'est PAS lu dans un sélecteur de Ventes : la façade n'en expose aucun par période et la règle de couches interdit le
+  module interne. `chiffres_periode.py::Lecture.encaisse` additionne les mêmes paiements ; un test tient l'égalité au centime avec le
+  tableau Ventes. Tâche L5F956 (propriétaire : devis) pour exposer la lecture.
+- Ce même « encaissé » comprend l'escompte accordé, comme celui de Ventes : un paiement de 9 800 avec 200 d'escompte compte 10 000, la
+  banque en montre 9 800. Le changer doit se faire des deux côtés à la fois.
+- « kWc installés par mois » impute un chantier sans date de réception ni de clôture à sa date de signature (règle d'origine).
+- Un rapport croisé quotidien ou hebdomadaire ne se filtre pas au jour : l'e-mail le dit (« situation au … »).
+- Tâches ouvertes chez leurs propriétaires : L5F953 (analyse), L5F954 et L5F957 (deploy), L5F955 (paramètres), L5F956 (devis).
 
 ### Le dossier (tout sous `docs/audits/l5-reporting/`)
 | Fichier | Contenu |
@@ -55,9 +73,9 @@ définition, sa base HT/TTC et sa période écrits (F24). Écrans : période uni
 derrière chaque graphique, une seule carte de chiffre, un seul en-tête, nombres à la française, « MAD » (S1 à S4, S7, S8, S16) ;
 classeur en lecture seule sans « Enregistrer » ni « Supprimer » ; réponse d'une ancienne période jetée sur `/rapports`.
 Un classeur partagé par nom n'est plus visible que de son destinataire.
-NON construits, décision du fondateur attendue : F1, F5, F6, F7, F10, F11, F12, F16, F17.
+Le lot 7 a construit ce qui attendait une décision (voir en haut).
 
-### Preuves jouées EN LOCAL sur la tête (Postgres, Redis, Chromium)
+### Preuves des lots 1 à 6, jouées EN LOCAL (Postgres, Redis, Chromium)
 | Quoi | Commande | Résultat |
 |---|---|---|
 | Serveur : tout `apps.reporting` + les tests des autres apps qui s'en servent | `manage.py test --parallel 3` | 2 009 joués, 1 échec : `adsengine test_backlog_drop_asset`, qui exige MinIO, absent ici |
@@ -107,7 +125,7 @@ vrai serveur de courrier ; le PDF réel des tableaux envoyés ; toute donnée r�
    `maquettes/VERDICT.md` s'il existe, sinon il reste à faire par un agent qui n'a pas écrit les maquettes.
 
 ### Ce qui attend le FONDATEUR
-Plus aucune question de définition : réponses reçues le 01/01/2027. Restent son accord sur la migration additive de 7e, son régime
+Plus aucune question de définition : réponses reçues le 01/01/2027. Restent son accord sur la migration additive `0030` de 7e, son régime
 de TVA (le paquet écrit « à confirmer »), et son accord ÉCRIT avant de retirer un ancien écran (D13).
 
 ### Limites de cette session (voulues, non contournées)
@@ -133,3 +151,4 @@ Voir la dernière ligne du journal ci-dessous.
 - 01/01/2027 — lots 3 à 6 construits sans décision du fondateur ; parité exécutée ; choix dessinés (`06-choix.html`).
 - 01/01/2027 — relecture adverse des lots 3 à 6 : 3 bloquants et 5 corrections, TOUS corrigés, avec tests (voir
   `critique-diff-serveur.md`). Écrans vus en vrai et finis. Carte CODEMAP : empreinte à jour.
+- 01/01/2027 — décisions D1 à D23 reçues par le bureau ; lot 7 construit, relu par un agent neuf, corrigé ; 7e tenu sur sa branche.
