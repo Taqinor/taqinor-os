@@ -82,7 +82,7 @@ index f15ac3a196..63b4e95ee3 100644
    const relus = await py(`from apps.sav.models import Ticket
  sortie(sorted(Ticket.objects.filter(pk__in=${J(tickets.map((t) => t.id))}).values_list('technicien_responsable_id', flat=True)))`)
 diff --git a/frontend/e2e/acceptation/aerr.spec.js b/frontend/e2e/acceptation/aerr.spec.js
-index 6cc71296f0..b3de809d67 100644
+index 6cc71296f0..cbf1dd9187 100644
 --- a/frontend/e2e/acceptation/aerr.spec.js
 +++ b/frontend/e2e/acceptation/aerr.spec.js
 @@ -180,7 +180,7 @@ async function listeTickets(p, m) {
@@ -94,6 +94,14 @@ index 6cc71296f0..b3de809d67 100644
    return { ligne, fiche, champ, sortirDuChamp }
  }
  
+@@ -313,6 +313,7 @@ etape('PF12.1-AERR26', ['AERR26'], async ({ page, suivi, testInfo }) => {
+   const { ligne, fiche, champ } = await listeTickets(p, m)
+   await ligne(ref).getByText(ref).click({ timeout: 60_000 })
+   await expect(champ.instructions).toHaveValue(ancien)
++  await fiche.locator('summary').filter({ hasText: 'Instructions' }).click() // section repliée à l'ouverture
+   await champ.instructions.fill(nouveau)
+   await fiche.getByRole('button', { name: 'Mettre à jour' }).click()
+   await expect(toast(p, 'Ticket mis à jour')).toBeVisible({ timeout: 30_000 })
 diff --git a/frontend/e2e/acceptation/aerr5.spec.js b/frontend/e2e/acceptation/aerr5.spec.js
 index 022b7b3021..c1ebe75e95 100644
 --- a/frontend/e2e/acceptation/aerr5.spec.js
@@ -157,7 +165,7 @@ index 89082cde6b..320852672d 100644
      await expect(sectionSuivi(page).getByRole('button').first()).toBeVisible()
      await expect(page.getByRole('button', { name: 'Mettre en attente client' })).toHaveCount(0)
 diff --git a/frontend/e2e/acceptation/asav2.spec.js b/frontend/e2e/acceptation/asav2.spec.js
-index 65137d1817..65009b55d2 100644
+index 65137d1817..7c2df43f8f 100644
 --- a/frontend/e2e/acceptation/asav2.spec.js
 +++ b/frontend/e2e/acceptation/asav2.spec.js
 @@ -179,6 +179,10 @@ print('@@JSON@@' + json.dumps({'a': a.pk, 'b': b.pk}))
@@ -166,7 +174,7 @@ index 65137d1817..65009b55d2 100644
    suivi.verifie(5)
 +  // Colonne cachée à l'ouverture : le menu « Colonnes » l'affiche.
 +  await page.getByRole('button', { name: /^Colonnes/ }).click()
-+  await page.getByRole('menuitemcheckbox', { name: 'Sous garantie' }).click()
++  await page.getByRole('menuitemcheckbox', { name: 'Garantie' }).click()
 +  await page.keyboard.press('Escape')
    await expect(page.getByText('À confirmer (garantie de chantier)').first()).toBeVisible({ timeout: 30_000 })
  })
