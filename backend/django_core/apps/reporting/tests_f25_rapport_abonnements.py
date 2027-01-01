@@ -1,0 +1,74 @@
+"""F25 — un abonnement de rapport suit les droits de qui le REÇOIT.
+
+Même règle que les rapports sauvegardés (``tests_f25_droits_destinataire``),
+sur la chaîne ``RapportAbonnement``.
+"""
+from django.core import mail
+
+from apps.reporting import rapport_abonnements as ab
+from apps.reporting import scheduled_reports as sr
+from apps.reporting.models import RapportAbonnement, RapportDefinition
+from apps.reporting.tests_f25_droits_destinataire import (
+    COMMERCIAL, LOCMEM, MAINTENANT, DroitsDestinataireBase,
+)
+
+
+@LOCMEM
+class AbonnementDroitsTests(DroitsDestinataireBase):
+    def _abonner(self, destinataires, owner=None, **kw):
+        definition = RapportDefinition.objects.create(**{
+            'company': self.company, 'owner': owner or self.patron,
+            'titre': 'Prospects', 'dataset': 'crm_leads',
+            'spec': {'select': ['nom', 'montant_estime']}, **kw})
+        abonnement = RapportAbonnement.objects.create(
+            company=self.company, rapport_def=definition, cron='0 6 * * *',
+            destinataires=destinataires)
+        mail.outbox.clear()
+        self.statut = ab.executer_abonnement(abonnement, MAINTENANT)
+        abonnement.refresh_from_db()
+        return abonnement.dernier_detail
+
+    def test_chaque_destinataire_recoit_sa_part(self):
+        detail = self._abonner({
+            'users': [self.patron.pk, self.amina.pk],
+            'emails': ['compta@cabinet.ma']})
+        self.assertEqual(self.statut, RapportAbonnement.Statut.OK)
+        self.assertEqual(detail['destinataires'], 3)
+        self.assertEqual(detail['detail'], 'Rapport envoyé.')
+        self.assertIn('Prospect Badr', self._recu('patron@f25.ma'))
+        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
+        recu = self._recu('amina@f25.ma')
+        self.assertIn('Prospect Amina', recu)
+        self.assertNotIn('Badr', recu)
+        self.assertNotIn('77777', recu)
+        self.assertEqual([len(m.to) for m in mail.outbox], [1, 1, 1])
+
+    def test_ecartes_nommes_avec_leur_motif(self):
+        sans_droit = self._compte('stock', ['stock_voir', 'stock_modifier'])
+        parti = self._compte('parti', COMMERCIAL, is_active=False)
+        detail = self._abonner(
+            {'users': [sans_droit.pk, parti.pk, self.amina.pk]})
+        self.assertEqual(self.statut, RapportAbonnement.Statut.OK)
+        self.assertEqual([m.to for m in mail.outbox], [['amina@f25.ma']])
+        self.assertEqual(detail['destinataires'], 1)
+        self.assertIn(f'stock@f25.ma : {sr.MOTIF_SANS_DROIT}', detail['detail'])
+        self.assertIn(f'parti@f25.ma : {sr.MOTIF_DESACTIVE}', detail['detail'])
+
+    def test_personne_ne_recoit_statut_erreur(self):
+        detail = self._abonner({'users': [self.badr.pk]}, owner=self.amina)
+        self.assertEqual(self.statut, RapportAbonnement.Statut.ERREUR)
+        self.assertEqual(mail.outbox, [])
+        self.assertIn(sr.MOTIF_PORTEES, detail['detail'])
+
+    def test_jamais_plus_que_le_proprietaire(self):
+        self._abonner({'users': [self.patron.pk]}, owner=self.amina)
+        recu = self._recu('patron@f25.ma')
+        self.assertIn('Prospect Amina', recu)
+        self.assertNotIn('Badr', recu)
+
+    def test_compte_d_une_autre_societe_a_la_meme_adresse(self):
+        self._compte('ext', ['stock_voir'], company=self.autre,
+                     email='compta@cabinet.ma', is_active=False)
+        detail = self._abonner({'emails': ['compta@cabinet.ma']})
+        self.assertEqual(detail['detail'], 'Rapport envoyé.')
+        self.assertIn('Prospect Badr', self._recu('compta@cabinet.ma'))
