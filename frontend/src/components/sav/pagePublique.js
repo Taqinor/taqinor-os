@@ -6,6 +6,10 @@ export const SILENCIEUX = { suppressErrorToast: true }
 // Seul un 404 (ou 410) met le LIEN en cause.
 export const lienInconnu = (err) => [404, 410].includes(err?.response?.status)
 
+// 410 : l'appareil est retiré, le serveur dit quoi faire.
+export const messageRetire = (err) =>
+  (err?.response?.status === 410 ? err.response.data?.detail || null : null)
+
 // Pas de réponse, erreur serveur ou trop de demandes : réessayer suffit.
 export const pannePassagere = (err) => {
   const statut = err?.response?.status

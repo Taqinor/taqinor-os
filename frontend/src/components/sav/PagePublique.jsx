@@ -15,11 +15,16 @@ export function CadrePublic({ titre, children }) {
   )
 }
 
-export function LienInvalide() {
+// `detail` : ce que dit le serveur pour un appareil retiré (410).
+export function LienInvalide({ detail }) {
   return (
     <div role="alert" className={`${CARTE} flex flex-col gap-2`}>
-      <p className="text-lg font-semibold">Ce lien n&apos;est pas valide</p>
-      <p>Redemandez le lien à TAQINOR.</p>
+      {detail ? <p className="text-lg font-semibold">{detail}</p> : (
+        <>
+          <p className="text-lg font-semibold">Ce lien n&apos;est pas valide</p>
+          <p>Redemandez le lien à TAQINOR.</p>
+        </>
+      )}
     </div>
   )
 }

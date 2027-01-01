@@ -127,6 +127,10 @@ class LienPublicVerifierTests(TestCase):
         self.assertEqual(list(r.json()), ['detail'])
         self.assertIn('noindex', r['X-Robots-Tag'])
 
-    def test_appareil_retire_meme_404(self):
+    def test_appareil_retire_410(self):
+        """Même réponse qu'à l'envoi (ACSV71) : 410 et quoi faire."""
         Equipement.objects.filter(pk=self.equip.pk).update(mis_au_rebut=True)
-        self.assertEqual(self._get(self.token).json(), self._get('x').json())
+        r = self._get(self.token)
+        self.assertEqual(r.status_code, 410, r.content)
+        self.assertIn('contactez-nous', r.json()['detail'])
+        self.assertIn('noindex', r['X-Robots-Tag'])

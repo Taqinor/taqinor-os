@@ -16,7 +16,7 @@ import { Button, Textarea, Input } from '../../ui'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { Camera } from 'lucide-react'
 import { CadrePublic, LienInvalide } from '../../components/sav/PagePublique'
-import { BOUTON, CARTE, SILENCIEUX, lienInconnu, pannePassagere } from '../../components/sav/pagePublique'
+import { BOUTON, CARTE, SILENCIEUX, lienInconnu, messageRetire, pannePassagere } from '../../components/sav/pagePublique'
 
 export default function EquipementSignalerPage() {
   const { token } = useParams()
@@ -30,6 +30,7 @@ export default function EquipementSignalerPage() {
   const [photoError, setPhotoError] = useState(null)
   const [replay, setReplay] = useState(false)
   const [panne, setPanne] = useState(false)
+  const [retire, setRetire] = useState(null)
 
   // XS-F18 — le lien se vérifie à l'ouverture. Seul un 404 retire le
   // formulaire : une vérification en panne n'empêche jamais de signaler.
@@ -39,7 +40,9 @@ export default function EquipementSignalerPage() {
     api.get(`/public/sav/equipement/${token}/`, SILENCIEUX)
       .then(() => { if (alive) setVerification('finie') })
       .catch((err) => {
-        if (alive) setVerification(lienInconnu(err) ? 'mort' : 'finie')
+        if (!alive) return
+        setRetire(messageRetire(err))
+        setVerification(lienInconnu(err) ? 'mort' : 'finie')
       })
     return () => { alive = false }
   }, [token])
@@ -81,6 +84,7 @@ export default function EquipementSignalerPage() {
         return
       }
       if (lienInconnu(err)) {
+        setRetire(messageRetire(err))
         setStatus('invalid')
         return
       }
@@ -96,7 +100,7 @@ export default function EquipementSignalerPage() {
     <CadrePublic titre="Signaler un problème">
       {invalide && (
         <>
-          <LienInvalide />
+          <LienInvalide detail={retire} />
           {description && (
             <div className={CARTE}>
               <p className="text-sm text-muted-foreground">Ce que vous aviez écrit :</p>

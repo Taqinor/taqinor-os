@@ -94,6 +94,16 @@ describe('EquipementSignalerPage — lien vérifié à l’ouverture (XS-F18)', 
     expect(api.post).not.toHaveBeenCalled()
   })
 
+  it('appareil retiré (410) : dit la phrase du serveur, pas « lien pas valide »', async () => {
+    api.get.mockRejectedValue({ response: { status: 410, data: {
+      detail: "Cet appareil n'est plus en service chez vous : contactez-nous." } } })
+    renderPage('retire')
+    const alerte = await screen.findByRole('alert')
+    expect(alerte).toHaveTextContent("n'est plus en service chez vous")
+    expect(alerte).not.toHaveTextContent("Ce lien n'est pas valide")
+    expect(screen.queryByLabelText('Description du problème')).toBeNull()
+  })
+
   it.each([
     ['réseau coupé', {}],
     ['erreur serveur', { response: { status: 503 } }],

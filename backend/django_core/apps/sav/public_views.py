@@ -286,20 +286,33 @@ def _ticket_si_plafond_atteint(equipement):
     return recents.first() if recents.count() >= PLAFOND_SIGNALEMENTS_QR_24H else None
 
 
-@extend_schema(responses={200: inline_serializer('SavPublicLienValide', {
-    'valide': drf_serializers.BooleanField(),
-})})
+def _appareil_retire():
+    """ACSV71 — appareil remplacé ou au rebut : 410 et quoi faire."""
+    return _noindex(Response(
+        {'detail': "Cet appareil n'est plus en service chez vous : "
+                   'contactez-nous.'},
+        status=status.HTTP_410_GONE))
+
+
+@extend_schema(responses={
+    200: inline_serializer('SavPublicLienValide', {
+        'valide': drf_serializers.BooleanField()}),
+    410: inline_serializer('SavPublicLienRetire', {
+        'detail': drf_serializers.CharField()}),
+})
 @api_view(['GET'])
 @authentication_classes([])
 @permission_classes([AllowAny])
 @throttle_classes([SavPublicThrottle])
 def equipement_public_verifier(request, token):
     """XS-F18 — dit à l'ouverture de la page si le lien QR sert encore. Ne
-    renvoie RIEN sur l'appareil ni le client ; un appareil retiré est un lien
-    mort."""
+    renvoie RIEN sur l'appareil ni le client ; un appareil retiré le dit (410),
+    comme à l'envoi."""
     equipement = Equipement.objects.filter(public_token=token).first()
-    if equipement is None or equipement.est_retire:
+    if equipement is None:
         return _not_found()
+    if equipement.est_retire:
+        return _appareil_retire()
     return _noindex(Response({'valide': True}))
 
 
@@ -351,10 +364,7 @@ def equipement_public_signaler(request, token):
     except Equipement.DoesNotExist:
         return _not_found()
     if equipement.est_retire:  # ACSV71 : appareil remplacé / au rebut
-        return _noindex(Response(
-            {'detail': "Cet appareil n'est plus en service chez vous : "
-                       'contactez-nous.'},
-            status=status.HTTP_410_GONE))
+        return _appareil_retire()
 
     # Honeypot : un champ caché que seuls les bots remplissent. Réponse 201
     # factice (aucune trace du piège pour l'appelant) sans rien créer.
