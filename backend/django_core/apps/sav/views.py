@@ -31,6 +31,7 @@ from core.champs_stricts import (
 )
 from core.conflit_etat import ConflitEtat
 from core.idempotency import IdempotentCreateMixin  # ACNC26
+from core.numbering import est_reference_provisoire
 from core.openapi_erreurs import EXTENSION_CORPS_RESSERRE
 from core.parametres_requete import choix_ou_400
 from core.parseurs import PARSEURS_JSON, JsonSeulementMixin
@@ -58,6 +59,7 @@ from .models import (
     WorksheetMaintenanceModele, TicketWorksheet, Probleme, ProblemeIncident,
 )
 from .dateutils import add_months
+from .selectors_assistant import LIEN_TICKET
 from .query_params import (
     CORPS_ACTIONS_GROUPEES_VALEUR_REQUISE, CORPS_TICKET_CLIENT_OU_EQUIPEMENT,
     DATE_OU_VIDE, ENTIER_ID, ID_MAX, LIMITE_MAX, ORDRES_PROBLEME, ORDRES_PROBLEME_SCHEMA, ou_vide,
@@ -1771,7 +1773,7 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         sav_services.notify_followers(
             ticket, event_type=EventType.SAV_TICKET_FOLLOWED_UPDATE,
             title=f'Nouvelle note — {ticket.reference}',
-            body=body, link=f'/sav/tickets/{ticket.pk}',
+            body=body, link=LIEN_TICKET.format(ticket.pk),
             exclude_user=request.user)
         return Response(TicketActivitySerializer(act).data,
                         status=status.HTTP_201_CREATED)
@@ -2774,9 +2776,18 @@ class TicketViewSet(EcritureSansMentionMixin, IdempotentCreateMixin, CompanyScop
         if doublon is None:
             return Response({'detail': 'Ticket doublon introuvable.'}, status=404)
         if doublon.facture_id_ext:  # ACSV57 — la facture resterait sur le doublon
+            from apps.ventes.selectors import get_facture_scoped
+            facture = get_facture_scoped(
+                principal.company, doublon.facture_id_ext)
+            if facture is None:
+                precision = ''
+            elif est_reference_provisoire(facture.reference):
+                precision = ' (facture en brouillon)'
+            else:
+                precision = f' (facture {facture.reference})'
             raise ConflitEtat(
-                f'Ce doublon est déjà facturé (facture n°{doublon.facture_id_ext}) '
-                ': annulez sa facture avant de fusionner.')
+                f'Ce doublon est déjà facturé{precision} : '
+                'annulez sa facture avant de fusionner.')
 
         from django.contrib.contenttypes.models import ContentType
         from apps.records.models import Attachment
@@ -3087,17 +3098,18 @@ class WarrantyClaimViewSet(EcritureSansMentionMixin, IdempotentCreateMixin,
     def _poser_dates_statut(claim):
         """ASAV37 — le serveur pose ``date_envoi_fournisseur`` (envoi) et
         ``date_resolution`` (résolu / refusé) à la transition, si vides
-        (date locale Maroc). Éditer un autre champ ne les touche jamais."""
+        (date locale Maroc). Quitter résolu / refusé vide ``date_resolution``.
+        Éditer un autre champ ne les touche pas."""
         champs = []
         aujourdhui = timezone.localdate()
         if (claim.statut == WarrantyClaim.Statut.ENVOYE
                 and not claim.date_envoi_fournisseur):
             claim.date_envoi_fournisseur = aujourdhui
             champs.append('date_envoi_fournisseur')
-        if (claim.statut in (WarrantyClaim.Statut.RESOLU,
-                             WarrantyClaim.Statut.REFUSE)
-                and not claim.date_resolution):
-            claim.date_resolution = aujourdhui
+        clos = claim.statut in (WarrantyClaim.Statut.RESOLU,
+                                WarrantyClaim.Statut.REFUSE)
+        if clos != bool(claim.date_resolution):
+            claim.date_resolution = aujourdhui if clos else None
             champs.append('date_resolution')
         if champs:
             claim.save(update_fields=champs)

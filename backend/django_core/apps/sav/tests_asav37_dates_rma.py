@@ -63,6 +63,13 @@ class DatesRmaTests(TestCase):
         self._patch(claim, {'statut': 'refuse'})
         self.assertEqual(claim.date_resolution, timezone.localdate())
 
+    def test_sortie_de_resolu_vide_date_resolution(self):
+        for depart in ('resolu', 'refuse'):
+            claim = self._claim(
+                statut=depart, date_resolution=date(2026, 9, 1))
+            self._patch(claim, {'statut': 'envoye'})
+            self.assertIsNone(claim.date_resolution)
+
     def test_dates_lecture_seule(self):
         claim = self._claim(statut='ouvert')
         self._patch(claim, {'rma_ref': 'X', 'date_envoi_fournisseur':

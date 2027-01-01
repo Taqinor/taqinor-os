@@ -10,6 +10,8 @@ Run :
     docker compose exec django_core python manage.py test apps.sav.tests_xsav12 -v 2
 """
 from decimal import Decimal
+from types import SimpleNamespace
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
@@ -107,9 +109,21 @@ class XSAV12FusionTest(TestCase):
         self.doublon.facture_id_ext = 4242
         self.doublon.save(update_fields=['facture_id_ext'])
         url = f'/api/django/sav/tickets/{self.principal.pk}/fusionner/'
+        # La référence est citée, jamais l'identifiant interne.
+        with mock.patch(
+                'apps.ventes.selectors.get_facture_scoped',
+                return_value=SimpleNamespace(reference='FAC-TEST-REF')):
+            resp = self.api.post(
+                url, {'doublon_id': self.doublon.pk}, format='json')
+        self.assertEqual(resp.status_code, 409, resp.content)
+        self.assertIn('déjà facturé', resp.json()['detail'])
+        self.assertIn('FAC-TEST-REF', resp.json()['detail'])
+        self.assertNotIn('4242', resp.json()['detail'])
+        # Facture introuvable : aucun numéro.
         resp = self.api.post(url, {'doublon_id': self.doublon.pk}, format='json')
         self.assertEqual(resp.status_code, 409, resp.content)
         self.assertIn('déjà facturé', resp.json()['detail'])
+        self.assertNotIn('4242', resp.json()['detail'])
         self.doublon.refresh_from_db()
         self.assertFalse(self.doublon.annule)
         self.assertEqual(

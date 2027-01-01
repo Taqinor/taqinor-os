@@ -62,7 +62,7 @@ class RetardSlaUniqueTests(TestCase):
     def _notifs(self, ticket):
         return Notification.objects.filter(
             company=self.company, event_type=EventType.SAV_TICKET_BREACHING,
-            link=f'/sav/tickets/{ticket.pk}').count()
+            link=f'/sav?id={ticket.pk}').count()
 
     def test_scan_pause_pas_en_retard(self):
         t = self._en_pause()

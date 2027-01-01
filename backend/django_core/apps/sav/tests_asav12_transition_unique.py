@@ -120,7 +120,7 @@ class TransitionUniqueTests(TestCase):
             'suiveurs': Notification.objects.filter(
                 company=self.company, recipient=self.suiveur,
                 event_type=EventType.SAV_TICKET_FOLLOWED_UPDATE,
-                link=f'/sav/tickets/{ticket.pk}').count(),
+                link=f'/sav?id={ticket.pk}').count(),
             'mails_client': sum(
                 1 for m in mail.outbox if ticket.client.email in m.to),
             'ticket_resolu': self.signaux.count(ticket.pk),

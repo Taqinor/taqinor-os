@@ -1549,6 +1549,7 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
     notification client (XSAV4), suiveurs (ZSAV9), clôture des
     immobilisations (XSAV16). Lève ``TransitionTicketRefusee`` sans rien
     écrire sur une transition refusée. Renvoie le ticket."""
+    from .selectors_assistant import LIEN_TICKET
     from django.db.models import F
 
     from . import activity, machine_etats
@@ -1673,7 +1674,7 @@ def appliquer_transition_ticket(ticket, cible, user, *, systeme=False,
             ticket, event_type=EventType.SAV_TICKET_FOLLOWED_UPDATE,
             title=f'Statut changé — {ticket.reference}',
             body=f'Nouveau statut : {ticket.get_statut_display()}.',
-            link=f'/sav/tickets/{ticket.pk}',
+            link=LIEN_TICKET.format(ticket.pk),
             exclude_user=user)
         # XSAV16 — la résolution / clôture referme (idempotent) toute
         # immobilisation EN COURS de CE ticket.

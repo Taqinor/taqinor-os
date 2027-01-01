@@ -15,8 +15,8 @@ Règles (gardes) :
   contrairement au PATCH libre d'avant YDOCF1.
 - Une réouverture (RESOLU/CLOTURE → un statut ouvert) reste permise : c'est le
   chemin XSAV11 existant, comptabilisé par ``Ticket.reopen_count`` côté vue.
-- ``cloture`` est un état sans transition sortante dans CE graphe (la
-  réouverture est gérée explicitement, pas comme une transition « normale »).
+- ``cloture`` ne sort que par une réouverture (vers ``en_cours``, ``nouveau``
+  ou ``planifie``), déclarée dans CE graphe.
 
 Ce module ne dépend que du modèle ``Ticket`` de cette même app (foundation
 interne, aucun import cross-app) et n'effectue qu'une seule écriture
