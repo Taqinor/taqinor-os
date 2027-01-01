@@ -3,7 +3,8 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'vitest-axe'
 import * as axeMatchers from 'vitest-axe/matchers'
-import { initState } from './draftCore'
+import { useReducer } from 'react'
+import { initState, reducer } from './draftCore'
 import ContextRail from './ContextRail'
 import { configureStore } from '@reduxjs/toolkit'
 import { Provider } from 'react-redux'
@@ -364,5 +365,46 @@ describe('Rail de droite — un compteur non lu ne pousse pas la note', () => {
     const signal = await screen.findByText(/Non chargé : nombre d’activités/)
     expect(avantLaNote()).toEqual(avant)
     expect(note.compareDocumentPosition(signal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})
+
+// Le rail câblé sur le VRAI réducteur, comme dans la fiche (`draft.dispatch`) : ce qui est en cours sur un lead
+// (note, sélection WhatsApp) ne passe jamais au suivant.
+describe('Rail de droite — changer de lead vide la saisie en cours', () => {
+  function FicheAvecMoteur() {
+    const [state, dispatch] = useReducer(reducer, leadState())
+    const suivant = () => dispatch({
+      type: 'LOAD_LEAD', payload: { lead: { ...leadState().server, id: 8 }, mode: 'edit' },
+    })
+    return (
+      <>
+        <button type="button" onClick={suivant}>lead suivant</button>
+        <ContextRail {...baseProps({ state, dispatch })} />
+      </>
+    )
+  }
+  const note = () => document.querySelector('.chatter-note-input')
+
+  it('la note en cours se garde d’un onglet à l’autre et se vide au changement de lead', async () => {
+    const user = userEvent.setup()
+    renderWithStore(<FicheAvecMoteur />)
+    await user.type(note(), 'à rappeler lundi')
+    expect(note()).toHaveValue('à rappeler lundi')
+    await user.click(screen.getByRole('tab', { name: /devis/i }))
+    await user.click(screen.getByRole('tab', { name: 'Historique' }))
+    expect(note()).toHaveValue('à rappeler lundi')
+    await user.click(screen.getByRole('button', { name: 'lead suivant' }))
+    expect(note()).toHaveValue('')
+  })
+
+  it('la sélection WhatsApp se vide au changement de lead', async () => {
+    const user = userEvent.setup()
+    renderWithStore(<FicheAvecMoteur />)
+    await user.click(screen.getByRole('tab', { name: /devis/i }))
+    const coche = () => screen.getByRole('checkbox', { name: /Sélectionner DEV-2026-001 pour WhatsApp/ })
+    await user.click(coche())
+    expect(coche()).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'lead suivant' }))
+    expect(coche()).not.toBeChecked()
   })
 })
