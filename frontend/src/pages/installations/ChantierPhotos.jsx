@@ -14,6 +14,8 @@ import installationsApi from '../../api/installationsApi'
 import fetchAllPages from '../../utils/fetchAllPages'
 import { formatDate } from '../../lib/format'
 import { compressPhotoForUpload } from '../preferences/prefs'
+import BoutonsPhotoFichier from '../../components/BoutonsPhotoFichier'
+import useEstTelephone from '../../hooks/useEstTelephone'
 import VisionneusePhoto from '../../components/VisionneusePhoto'
 import DataSaverThumb from '../../features/pwa/DataSaverThumb'
 import { apparierAvantApres } from './apparierPhotos'
@@ -114,6 +116,7 @@ export default function ChantierPhotos({ installationId, installation, onChange 
   // Droit servi par le serveur : sans lui, ni dépôt ni changement de phase ; les photos restent lisibles.
   const peutJoindre = ecritureOuverte(installation, 'joindre')
   const navigate = useNavigate()
+  const telephone = useEstTelephone()
   const [items, setItems] = useState([])
   const [busyPhase, setBusyPhase] = useState(null)
   const [toDelete, setToDelete] = useState(null)
@@ -382,11 +385,10 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                       </span>
                     )}
                   </strong>
-                  {peutJoindre && !p.lecture && (
+                  {peutJoindre && !p.lecture && !telephone && (
                     <>
                       <input ref={fileRefs[p.key]} type="file" className="sr-only"
                              accept="application/pdf,image/png,image/jpeg,image/webp"
-                             capture="environment"
                              onChange={(e) => { upload(p.key, e.target.files?.[0]); e.target.value = '' }} />
                       <Button type="button" size="sm" variant="outline"
                               loading={busyPhase === p.key}
@@ -397,6 +399,14 @@ export default function ChantierPhotos({ installationId, installation, onChange 
                     </>
                   )}
                 </div>
+                {peutJoindre && !p.lecture && telephone && (
+                  <div className="mb-2">
+                    <BoutonsPhotoFichier sujet={p.label} consigne={false} accept={ACCEPTED.join(',')} maxSize={MAX_SIZE}
+                      disabled={busyPhase !== null} onFiles={async (files) => { for (const f of files) await upload(p.key, f) }}
+                      onReject={(refus) => setUploadError(refus[0].error)} />
+                    {busyPhase === p.key && <p role="status" className="mt-1 text-sm text-muted-foreground">Envoi…</p>}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   {atts.length === 0 && (
                     <span className="text-xs text-muted-foreground">Aucun fichier.</span>

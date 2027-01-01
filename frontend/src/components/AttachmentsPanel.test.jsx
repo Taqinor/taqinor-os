@@ -13,13 +13,19 @@ vi.mock('../ui/Toaster', () => ({
   Toaster: () => null, toast: { success: vi.fn(), error: vi.fn(), message: vi.fn() },
 }))
 vi.mock('../hooks/useHasPermission', () => ({ useIsAdmin: () => true }))
+const telephone = vi.hoisted(() => ({ oui: false }))
+vi.mock('../hooks/useEstTelephone', () => ({ default: () => telephone.oui }))
+// jsdom ne décode aucune image : la compression rend le fichier tel quel.
+vi.mock('../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
+vi.mock('../api/axios', () => ({ default: { post: vi.fn(() => Promise.resolve({ data: {} })) } }))
 
+import api from '../api/axios'
 import recordsApi from '../api/recordsApi'
 import { toast } from '../ui/Toaster'
 import AttachmentsPanel from './AttachmentsPanel'
 import { ConfirmProvider } from '../providers/ConfirmProvider'
 
-beforeEach(() => { vi.clearAllMocks() })
+beforeEach(() => { vi.clearAllMocks(); telephone.oui = false })
 
 /* AERR61 — un premier chargement rejeté disait « Aucune pièce jointe. » :
    l'utilisateur croyait le dossier vide et re-téléversait. */
@@ -94,5 +100,27 @@ describe('AttachmentsPanel (DT-08)', () => {
   it('une fiche sans corbeille ne promet pas de retour', async () => {
     await supprimer('ventes.devis')
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe('AttachmentsPanel — ajouter depuis le téléphone', () => {
+  it('DT-30 — « Photo » ouvre l’appareil et la photo apparaît dans le volet ; « Fichier » en prend plusieurs', async () => {
+    telephone.oui = true
+    recordsApi.getAttachments.mockResolvedValueOnce({ data: [] })
+    render(<AttachmentsPanel model="crm.lead" id={1} />)
+    await screen.findByText('Aucune pièce jointe.')
+    const appareil = screen.getByLabelText('Prendre une photo')
+    expect(appareil).toHaveAttribute('capture', 'environment')
+    expect(screen.getByLabelText('Choisir des fichiers')).not.toHaveAttribute('capture')
+    expect(screen.getByLabelText('Choisir des fichiers')).toHaveAttribute('multiple')
+    const ouvre = vi.spyOn(appareil, 'click')
+    fireEvent.click(screen.getByRole('button', { name: 'Photo' }))
+    expect(ouvre).toHaveBeenCalled()
+    recordsApi.getAttachments.mockResolvedValueOnce({
+      data: [{ id: 9, filename: 'toit.pdf', mime: 'application/pdf', size: 10, url: '/x' }] })
+    const photo = new File(['x'], 'toit.webp', { type: 'image/webp' })
+    fireEvent.change(appareil, { target: { files: [photo] } })
+    expect(await screen.findByText('toit.pdf')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][1].get('model')).toBe('crm.lead')
   })
 })

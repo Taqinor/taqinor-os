@@ -25,6 +25,8 @@ const { installationsApiMock, recordsApiMock } = vi.hoisted(() => ({
     setAttachmentPhase: vi.fn(),
   },
 }))
+// jsdom ne décode aucune image : la compression rend le fichier tel quel.
+vi.mock('../../ui/file-utils', async (original) => ({ ...(await original()), compressImage: async (f) => f }))
 vi.mock('../../api/installationsApi', () => ({ default: installationsApiMock }))
 vi.mock('../../api/recordsApi', () => ({ default: recordsApiMock }))
 
@@ -199,6 +201,19 @@ describe('ChantierPhotos — galerie unifiée (APX27)', () => {
     expect(screen.getAllByRole('button', { name: 'Ajouter' })).toHaveLength(3)
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect(screen.getAllByText('À compléter')).toHaveLength(3)
+  })
+
+  it('DT-30 — au téléphone, chaque phase propose « Photo » et « Fichier » ; la photo part dans sa phase', async () => {
+    const ancien = window.matchMedia
+    window.matchMedia = (q) => ({ matches: q.includes('max-width: 767px'), media: q, addEventListener() {}, removeEventListener() {} })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Photo, Avant' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fichier, Pendant' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull()
+    await userEvent.upload(screen.getByLabelText('Prendre une photo, Après'), new File(['x'], 'fin.pdf', { type: 'image/webp' }))
+    await waitFor(() => expect(recordsApiMock.uploadAttachment).toHaveBeenCalledWith(
+      'installations.installation', expect.anything(), expect.any(File), 'apres'))
+    window.matchMedia = ancien
   })
 
   it('DT-27 — toucher une photo l’ouvre en grand ; Échap et la croix ne ferment que la photo', async () => {
