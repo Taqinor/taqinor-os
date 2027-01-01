@@ -30,11 +30,10 @@ class LeadMasseExportMixin:
     def bulk(self, request):
         """Actions EN MASSE sur une sélection de leads (liste + kanban).
 
-        Corps : {ids: [...], action: 'reassign'|'add_tag'|'remove_tag'|
-        'set_stage'|'set_relance'|'clear_relance'|'set_perdu'|'unset_perdu'|
-        'archive'|'unarchive'|'delete', + paramètres de l'action}. La société et
-        l'acteur viennent du serveur ; la règle métier (funnel, garde-fous,
-        Historique « en masse ») vit dans services.apply_bulk_action."""
+        Corps : {ids: [...], action: <une clé de ``fiche_bulk.BULK_ACTIONS``>,
+        + paramètres de l'action}. La société et l'acteur viennent du serveur ;
+        la règle métier (funnel, garde-fous, Historique « en masse ») vit dans
+        ``fiche_bulk.apply_bulk_action``."""
         from .fiche_bulk import (
             BULK_ACTIONS, BULK_ADMIN_ONLY, ReferenceInconnue, apply_bulk_action,
             habiller_refus_du_froid)
