@@ -111,16 +111,16 @@ def _sauter_froid_refuse(skipped, lead, raison, refus):
                     'reason': clair or str(refus), 'champ': 'parc_raison'})
 
 
-def _avec_erreurs_par_champ(resultat):
-    """L5F-308 — clé d'erreur PAR CHAMP quand des fiches jamais contactées
-    sont refusées au Froid, avec leur nombre ; absente sinon."""
+def erreurs_par_champ(skipped):
+    """L5F-308 — les erreurs du lot PAR CHAMP : les fiches jamais contactées
+    refusées au Froid, avec leur nombre ; ``{}`` sans refus de ce genre (la
+    vue ne sert alors pas la clé ``erreurs``)."""
     phrase = refus_lead_jamais_contacte()
     nombre = sum(s.get('champ') == 'parc_raison' and s['reason'] == phrase
-                 for s in resultat['skipped'])
-    if nombre:
-        resultat['erreurs'] = {
-            'parc_raison': [refus_lead_jamais_contacte(nombre)]}
-    return resultat
+                 for s in skipped)
+    if not nombre:
+        return {}
+    return {'parc_raison': [refus_lead_jamais_contacte(nombre)]}
 
 
 def _sauter_archivage(skip, skipped, lead, detail):
@@ -733,10 +733,10 @@ def apply_bulk_action(*, company, user, lead_ids, op, params, queryset=None):
     if op == 'prepare_whatsapp':
         return _file_whatsapp_en_masse(company, user, leads, params, skip, skipped)
 
-    return _avec_erreurs_par_champ({
+    return {
         'ok': True,
         'updated': updated,
         'unchanged': unchanged,
         'skipped': skipped,
         'total': len(leads),
-    })
+    }
