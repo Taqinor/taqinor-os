@@ -142,6 +142,13 @@ test('L5S-288 la coque suit le thème : ses fonds sont sombres en sombre, et auc
   assert.deepEqual(figes, [])
 })
 
+test('chaque jeton employé sans repli par la feuille du suivi est défini', () => {
+  // `--cs-colonnes` est posé en ligne par ProchaineAction.jsx.
+  const definis = new Set(['--cs-colonnes'].concat([SOCLE, CODE, SUIVI, TAILWIND].flatMap((css) => [...css.matchAll(/(--[\w-]+)\s*:/g)].map(([, nom]) => nom))))
+  const employes = [...SUIVI.matchAll(/var\((--[\w-]+)\)/g)].map(([, nom]) => nom)
+  assert.deepEqual([...new Set(employes)].filter((nom) => !definis.has(nom)), [])
+})
+
 /* Chaque texte du suivi sur les fonds où il se pose, dans les deux thèmes. Le troisième champ remplace le
    texte en sombre quand la feuille y lit un autre jeton (`var(--encre-or, var(--nuit))`). */
 const PIECES = ['--surface', '--surface-3', '--fond', '--card', '--background']

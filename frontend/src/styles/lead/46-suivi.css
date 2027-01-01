@@ -410,7 +410,7 @@ span.cs-action__forme::before { content: none; }
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__nom { color: var(--nuit-texte); }
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :focus-visible { outline-color: var(--nuit-texte); }
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang :is(.cs-ligne__quand, .cs-ligne__quand *, .cs-ligne__phrase, .cs-geste, .cs-geste svg) { color: var(--nuit-detail); }
-.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--panneau-filet); color: var(--nuit-texte); }
+.cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: none; box-shadow: inset 0 0 0 1px var(--nuit-detail); color: var(--nuit-texte); }
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--nuit-texte); }
 .cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un { background: var(--or) linear-gradient(180deg, var(--or-haut), var(--or)); box-shadow: var(--action-ombre); color: var(--encre-or, var(--nuit)); }
 .cs-suivi[data-disposition='etroite'][data-dore] li[data-marquee] > .cs-ligne__rang .cs-geste--un svg { color: var(--encre-or, var(--nuit)); }
@@ -571,7 +571,7 @@ span.cs-action__forme::before { content: none; }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 /* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
 .cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }
-.cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
+.cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
 @container zone (min-width: 1000px) {
   .cs-ligne__rang { grid-template-columns: 32px minmax(0, 1fr) auto; }
 }
