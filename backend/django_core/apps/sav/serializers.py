@@ -23,6 +23,7 @@ from core.texte_libre import SansMontantMixin, masque
 
 from apps.stock.permissions import MasqueMontantsAchatMixin
 from .champs_corps import TexteSansSubstitut, sans_substituts
+from .dossier_fabricant import valider_delais_marques
 from .supervision_fiche import SupervisionFicheMixin
 from .textes_reserves import valeurs_lues
 from .models import (
@@ -896,6 +897,8 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             'worksheets_maintenance_actifs',
             # NTSRV23 — enquête CSAT détaillée (OFF = formulaire inchangé).
             'csat_detaille_actif',
+            # D4 — délais fabricant par marque (validés ci-dessous).
+            'delais_garantie_marques',
             'date_modification',
         ]
         read_only_fields = ['date_modification']
@@ -906,6 +909,9 @@ class SavSlaSettingsSerializer(ChampsStrictsMixin, serializers.ModelSerializer):
             'sla_response_days', 'sla_resolution_days', 'sla_warning_days',
             'auto_cloture_jours', 'recidive_fenetre_jours',
             'visites_avance_jours')}
+
+    def validate_delais_garantie_marques(self, valeur):
+        return valider_delais_marques(valeur)
 
 
 # ── FG82 — Checklist templates ────────────────────────────────────────────────
