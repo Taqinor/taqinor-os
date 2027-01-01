@@ -74,8 +74,17 @@ describe('MRY29 KpiRelancesPanel', () => {
 
   it('affiche l\'objectif dynamique de la société dans le libellé', async () => {
     render(<KpiRelancesPanel />)
-    expect(await screen.findByText(new RegExp(`% touchés < ${CONTACT.objectif_minutes} min`)))
+    expect(await screen.findByText(new RegExp(`Touchés en moins de ${CONTACT.objectif_minutes} min`)))
       .toBeInTheDocument()
+  })
+
+  it.each([[19, '12 sur 19', false], [20, '60,0 %', true]])('L5S-164 %i leads : « %s » (repère à côté : %s)', async (n, attendu, repere) => {
+    crmApi.getKpiPremierContact.mockResolvedValue({ data: { ...CONTACT, nb_leads: n, nb_sous_objectif: 12, pct_sous_objectif: 60 } })
+    render(<KpiRelancesPanel />)
+    await screen.findByText('Médiane (min ouvrées)')
+    expect(metricValue(/Touchés en moins de/).replace(/\s/g, ' ')).toBe(attendu)
+    expect(Boolean(screen.queryByText(`12 sur ${n} leads`))).toBe(repere)
+    expect(screen.getByText(`objectif : ${CONTACT.objectif_minutes} min`)).toBeInTheDocument()
   })
 
   it('F6 — sans objectif_minutes dans la réponse, le titre affiche « — » (jamais un 5 en dur)', async () => {
@@ -86,7 +95,7 @@ describe('MRY29 KpiRelancesPanel', () => {
     expect(await screen.findByText(/Objectif « rappelé en moins de — min ouvrées »/))
       .toBeInTheDocument()
     expect(screen.queryByText(/rappelé en moins de 5 min/)).not.toBeInTheDocument()
-    expect(await screen.findByText('% touchés < — min')).toBeInTheDocument()
+    expect(await screen.findByText('Touchés en moins de — min')).toBeInTheDocument()
   })
 
   it('échec réseau : le panneau le dit et « Réessayer » affiche les chiffres', async () => {

@@ -11,6 +11,7 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
 import { formatPercent } from '../../lib/format'
+import { assezDeCas, partOuCompte } from './controleSuiviTexte'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 
 const PERIODES = [
@@ -94,8 +95,15 @@ export default function KpiRelancesPanel() {
           </BlocPanne>
         ) : (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Metric label={`% touchés < ${objectif ?? '—'} min`} value={pct(contact?.pct_sous_objectif)} />
-            <Metric label="Médiane (min ouvrées)" value={dash(contact?.mediane_minutes_ouvrees)} />
+            <Metric
+              label={`Touchés en moins de ${objectif ?? '—'} min`}
+              value={partOuCompte(contact?.nb_sous_objectif, contact?.nb_leads, contact?.pct_sous_objectif)}
+              hint={assezDeCas(contact?.nb_leads) ? `${contact.nb_sous_objectif} sur ${contact.nb_leads} leads` : undefined}
+            />
+            <Metric
+              label="Médiane (min ouvrées)" value={dash(contact?.mediane_minutes_ouvrees)}
+              hint={objectif === null ? undefined : `objectif : ${objectif} min`}
+            />
             <Metric
               label="Nuit rappelés avant 9 h 30"
               value={dash(contact?.nb_nuit_rappeles_avant_930)}

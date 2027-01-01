@@ -12,6 +12,7 @@ import {
 } from '../../ui/charts'
 import { formatPercent } from '../../lib/format'
 import { cn } from '../../lib/cn'
+import { partOuCompte } from './controleSuiviTexte'
 import { PERIODES_SUIVI } from '../../features/crm/relances/libellesSuivi'
 import { usePublierPoints } from '../../features/crm/relances/controle/pointsControle'
 import { PieceRepliee } from '../../features/crm/relances/marqueSuivi'
@@ -162,7 +163,7 @@ function BarresCommerciaux({ lignes, ownerChoisi, onChoisirOwner }) {
               )}
             </div>
             <p className="col-span-2 text-xs text-muted-foreground tabular-nums sm:col-span-1 sm:text-right">
-              {pct(l.a_temps_pct)} à temps
+              {partOuCompte(l.a_temps, l.du, l.a_temps_pct)} à temps
               {' · '}
               <span className={cn((l.en_retard_actuel ?? 0) > 0 && 'font-medium text-destructive')}>
                 {tiret(l.en_retard_actuel)} en retard
@@ -315,7 +316,7 @@ export default function RelancesEquipePanel({ owner = '', onChoisirOwner, rafrai
               />
               <Tuile
                 testId="equipe-tuile-a-temps" label="À temps"
-                valeur={pct(verdict?.a_temps_pct)}
+                valeur={partOuCompte(verdict?.a_temps, verdict?.du, verdict?.a_temps_pct)}
                 hint={`période précédente : ${pct(verdict?.precedent_a_temps_pct)}`}
               />
               <Tuile

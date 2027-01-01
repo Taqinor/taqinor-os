@@ -4,7 +4,7 @@ import { PARCOURS, reponsesDeLEtape } from '../../features/crm/relances/parcours
 import {
   LIBELLES_ISSUE, MOTS_NIVEAU, comparaisonPrecedent, decimal, duree, dureeAttente, heureCasa,
   jjmm, jourCourt, jourLong, joursOuvres, libelleJour, libelleReponse, lignesLecture, momentTraitement,
-  nomType,
+  nomType, partOuCompte,
   noteJoursOuvres, numeroJour, phraseAnnulees, phraseExceptions, phrasePeriode, phrasePremierContact,
   phraseReportee, phraseResultats, pl, seuil,
 } from './controleSuiviTexte'
@@ -200,7 +200,7 @@ describe('phrasePeriode et comparaisonPrecedent', () => {
     expect(phrasePeriode({ ...base, reportees: 0 }, 14)).not.toContain('reportée')
     expect(phrasePeriode(base, 14)).not.toContain('reportée')
     expect(phrasePeriode({ ...base, reportees: 1 }, 14)).toBe(
-      'Sur 14 jours : 5 étapes sur 8 traitées à temps (63 %), 1 traitée en retard, 0 sautée, '
+      'Sur 14 jours : 5 étapes sur 8 traitées à temps, 1 traitée en retard, 0 sautée, '
       + '2 toujours en retard — dont 1 reportée au moins une fois.')
     expect(phrasePeriode({ ...base, reportees: 6 }, 14)).toMatch(/ — dont 6 reportées au moins une fois\.$/)
   })
@@ -219,17 +219,28 @@ describe('phrasePeriode et comparaisonPrecedent', () => {
       sens: 'hausse', fleche: '↑',
       texte: '↑ 8 points par rapport à la période précédente (78 %)',
     })
-    expect(comparaisonPrecedent({ a_temps_pct: 85.4, precedent_a_temps_pct: 78.6 }).texte)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 85.4, precedent_a_temps_pct: 78.6 }).texte)
       .toBe('↑ 6 points par rapport à la période précédente (79 %)')
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: 81 }).texte)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: 81 }).texte)
       .toBe('↓ 1 point par rapport à la période précédente (81 %)')
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: 80 }))
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: 80 }))
       .toEqual({ sens: 'stable', fleche: '→', texte: '→ Stable par rapport à la période précédente (80 %)' })
   })
 
+  it('L5S-164 19 cas : le compte, sans pourcentage ni comparaison ; 20 cas : le pourcentage et son repère', () => {
+    const v = (du) => ({ ...CONTROLE.verdict, du, a_temps: 12, a_temps_pct: 63.2, precedent_a_temps_pct: 50 })
+    expect(phrasePeriode(v(19), 14)).toContain('12 étapes sur 19 traitées à temps, 3 traitées')
+    expect(phrasePeriode(v(20), 14)).toContain('12 étapes sur 20 traitées à temps (63 %), 3 traitées')
+    expect(comparaisonPrecedent(v(19))).toBe(null)
+    expect(comparaisonPrecedent(v(20)).texte).toContain('(50 %)')
+    expect(partOuCompte(12, 19, 63.2)).toBe('12 sur 19')
+    expect(partOuCompte(12, 20, 60)).toMatch(/^60,0\s%$/)
+    expect([partOuCompte(null, 0, null), partOuCompte(0, 0, 0)]).toEqual(['—', '—'])
+  })
+
   it('rien à comparer si l\'un des deux pourcentages est null', () => {
-    expect(comparaisonPrecedent({ a_temps_pct: null, precedent_a_temps_pct: 80 })).toBe(null)
-    expect(comparaisonPrecedent({ a_temps_pct: 80, precedent_a_temps_pct: null })).toBe(null)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: null, precedent_a_temps_pct: 80 })).toBe(null)
+    expect(comparaisonPrecedent({ du: 20, a_temps_pct: 80, precedent_a_temps_pct: null })).toBe(null)
     expect(comparaisonPrecedent(VIDE.verdict)).toBe(null)
   })
 })
