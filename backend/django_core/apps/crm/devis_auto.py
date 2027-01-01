@@ -22,8 +22,7 @@ avant de pouvoir lancer le générateur de devis automatique :
     comptant qu'avec ses heures, volume déclaré D-AGR-3]. Le CV ne compte
     plus : il décrit la pompe ACTUELLE (``pompe_actuelle_cv``).
 
-La même liste alimente le champ sérialisé `devis_auto` (UI) et l'endpoint
-POST /crm/leads/<id>/devis-auto/ (règle serveur) — jamais deux logiques.
+Cette liste alimente le champ sérialisé `devis_auto`, que lit l'écran.
 """
 
 import logging

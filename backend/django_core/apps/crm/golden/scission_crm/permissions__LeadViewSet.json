@@ -174,16 +174,6 @@
   ]
  },
  {
-  "action": "devis_auto",
-  "methode": "POST",
-  "permissions": [
-   {
-    "attrs": {},
-    "classe": "IsResponsableOrAdmin"
-   }
-  ]
- },
- {
   "action": "discussion_ouverte",
   "methode": "POST",
   "permissions": [
@@ -540,6 +530,10 @@
    {
     "attrs": {},
     "classe": "IsResponsableOrAdmin"
+   },
+   {
+    "attrs": {},
+    "classe": "DroitDeLaGrille_crm_modifier"
    }
   ]
  },
