@@ -703,6 +703,9 @@ describe('UsersManagement — désactiver un compte (TR-04)', () => {
     expect(apiMock.post).not.toHaveBeenCalled()
     expect(apiMock.patch).not.toHaveBeenCalled()
 
+    // Le bouton ignore un second clic pendant 400 ms (garde anti-double-clic de `ui/Button`, VX66/CAD177) :
+    // une personne qui annule puis recommence met plus longtemps ; l'essai attend donc cette fenêtre.
+    await new Promise((resolve) => setTimeout(resolve, 450))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }))
     await repondre(user, 'Désactiver')
     await waitFor(() => expect(apiMock.patch).toHaveBeenCalledWith(
