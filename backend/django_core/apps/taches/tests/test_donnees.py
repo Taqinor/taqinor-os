@@ -116,7 +116,7 @@ class EffacementTests(_Base):
         (invariant 23, comme la revérification de la nuit)."""
         tache = _liee(self.u1, CibleLiable.LEAD, LEAD, titre='Appeler Karim')
         lead_erased.send(sender=None, company=self.a, crm_lead_id=LEAD)
-        with mock.patch('apps.taches.services.taches.libelle_de_cible', return_value='Anonymisé') as porte:
+        with mock.patch('apps.taches.services.erp.libelle_de_cible', return_value='Anonymisé') as porte:
             reponse = self._api().get(f'{PREFIXE}taches/{tache.pk}/')
         self.assertEqual(reponse.status_code, 200)
         lien = reponse.json()['lien']
@@ -420,7 +420,7 @@ class ReverificationTests(_Base):
         self.assertEqual(tache.lock_version, 0)  # écrit sans conflit pour une fiche ouverte
         self.assertEqual(tache.content_type_id, _type(CibleLiable.CLIENT).pk)  # tâche et lien gardés
 
-    def test_ok_inaccessible_et_archive_vus_par_le_proprietaire(self):
+    def test_ok_introuvable_et_archive_vus_par_le_proprietaire(self):
         objets = {CLIENT: SimpleNamespace(is_archived=False), AUTRE_CLIENT: SimpleNamespace(is_archived=True)}
 
         def presence(cible, object_id, company, **_options):
@@ -435,11 +435,37 @@ class ReverificationTests(_Base):
         with mock.patch('apps.records.serializers.resolve_target', side_effect=presence), \
                 mock.patch('apps.taches.selectors.liens._par_la_porte', side_effect=porte):
             self.assertEqual(self._reverifier(), 3)
-        attendus = ((a_moi, LienEtat.OK, 'Benali Karim'), (au_voisin, LienEtat.INACCESSIBLE, ''),
+        attendus = ((a_moi, LienEtat.OK, 'Benali Karim'), (au_voisin, LienEtat.INTROUVABLE, ''),
                     (archivee, LienEtat.ARCHIVE, ''))
         for tache, etat, libelle in attendus:
             tache.refresh_from_db()
             self.assertEqual((tache.lien_etat, tache.lien_libelle), (etat, libelle))
+
+    def test_fiche_et_nuit_un_seul_verdict(self):
+        """D-ATCH-11 : la portée est lue avant l'archivage ; la fiche et la nuit disent la même chose."""
+        objets = {40: SimpleNamespace(is_archived=True), 41: SimpleNamespace(is_archived=True),
+                  42: SimpleNamespace(is_archived=False), 43: SimpleNamespace(is_archived=False, is_deleted=True)}
+        taches = {pk: _liee(self.u1, CibleLiable.LEAD, pk) for pk in objets}
+        attendus = {40: LienEtat.ARCHIVE, 41: LienEtat.INTROUVABLE, 42: LienEtat.INTROUVABLE,
+                    43: LienEtat.INTROUVABLE}
+
+        def presence(cible, object_id, company, **_options):
+            return _type(cible), objets[object_id]
+
+        def porte(user, app, cle, pk):
+            return {cle: 'Benali Karim'} if pk == 40 else {}
+
+        with mock.patch('apps.records.serializers.resolve_target', side_effect=presence), \
+                mock.patch('apps.taches.selectors.liens._par_la_porte', side_effect=porte):
+            for pk, tache in taches.items():
+                lien = self._api().get(f'{PREFIXE}taches/{tache.pk}/').json()['lien']
+                with self.subTest(fiche=pk):
+                    self.assertEqual((lien['etat'], lien['libelle']), (attendus[pk], ''))
+            self._reverifier()
+        for pk, tache in taches.items():
+            tache.refresh_from_db()
+            with self.subTest(nuit=pk):
+                self.assertEqual((tache.lien_etat, tache.lien_libelle), (attendus[pk], ''))
 
     def test_ni_fermees_ni_effacees_ni_autre_societe(self):
         faite = _liee(self.u1, CibleLiable.CLIENT, 999999, statut=StatutTache.FAIT, fait_le=self.MAINTENANT)

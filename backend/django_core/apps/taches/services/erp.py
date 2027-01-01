@@ -186,8 +186,8 @@ def convertir_activites(user, *, ids=(), toutes=False):
 
 def _verdict(user, cible, object_id):
     """(`lien_etat`, libellé) d'un lien vu par son propriétaire `user` (spec-6a §3.2) : objet absent
-    de la société → `introuvable` ; archivé ou supprimé → `archive` ; présent mais hors de la
-    portée de `user` → `inaccessible` ; sinon `ok` et le libellé du moment. Libellé vide hors `ok`."""
+    de la société, hors de la portée de `user` ou en corbeille → `introuvable` ; archivé (et visible)
+    → `archive` ; sinon `ok` et le libellé du moment. Libellé vide hors `ok`."""
     from apps.records.serializers import resolve_target
 
     if cible not in CibleLiable.values or getattr(user, 'company', None) is None:
@@ -196,11 +196,11 @@ def _verdict(user, cible, object_id):
         _type, objet = resolve_target(cible, object_id, user.company)
     except ValueError:  # `CibleIntrouvable` en est une sous-classe
         return LienEtat.INTROUVABLE, ''
-    if getattr(objet, 'is_archived', False) or getattr(objet, 'is_deleted', False):
+    libelle = libelle_de_cible(user, cible, object_id)  # la portée AVANT l'archivage (D-ATCH-11)
+    if libelle is None or getattr(objet, 'is_deleted', False):
+        return LienEtat.INTROUVABLE, ''
+    if getattr(objet, 'is_archived', False):
         return LienEtat.ARCHIVE, ''
-    libelle = libelle_de_cible(user, cible, object_id)
-    if libelle is None:
-        return LienEtat.INACCESSIBLE, ''
     return LienEtat.OK, libelle
 
 
