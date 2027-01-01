@@ -614,6 +614,17 @@ def _liste_reports(lignes, owner):
 
 # ── Les exceptions de l'instant (toute la portée ; ``owner`` filtre après) ──
 
+#: L5S-097 — un retard ANCIEN : cinq jours ouvrés ou plus.
+RETARD_ANCIEN_JOURS = 5
+
+
+def _mesure_du_retard(owner_id, jours):
+    """Ce que porte en plus une ligne de ``en_retard`` : à qui elle est
+    (``owner``, ``None`` sans responsable) et depuis combien de jours ouvrés."""
+    return {'owner': owner_id, 'jours_de_retard': jours,
+            'ancien': jours >= RETARD_ANCIEN_JOURS}
+
+
 def _en_retard(etapes_echues, today, absences, ouvres):
     """Étapes ouvertes (touches ET tâches) en retard d'au moins UN jour
     compté ; ``jours_de_retard`` = ce nombre de jours OUVRÉS. Une étape échue
@@ -626,7 +637,7 @@ def _en_retard(etapes_echues, today, absences, ouvres):
         if retard < 1:
             continue                    # aucun jour compté : pas en retard
         lignes.append((etape.lead.owner_id, _ligne_etape(
-            etape, {'jours_de_retard': retard})))
+            etape, _mesure_du_retard(etape.lead.owner_id, retard))))
     return lignes
 
 
@@ -653,7 +664,7 @@ def _rappels_en_retard(rappels, today, absences, ouvres):
                 'libelle': LIBELLE_RAPPEL_MANUEL, 'type_etape': '',
                 'est_tache': False, 'canal': 'appel', 'due_date': jour,
                 'nb_reports': 0, 'prevu_au_depart': jour,
-                'jours_de_retard': retard}))
+                **_mesure_du_retard(lead.owner_id, retard)}))
     return lignes
 
 

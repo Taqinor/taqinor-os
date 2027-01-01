@@ -1283,6 +1283,30 @@ class RetardEnJoursOuvresTests(_Base):
         self.assertEqual(mer['verdict']['niveau'], cs.NIVEAU_ATTENTION)
         self.assertEqual(self._case(mer, lundi)['etat'], cs.ETAT_ROUGE)
 
+    def test_la_liste_par_personne_dit_depuis_quand_et_si_c_est_ancien(self):
+        """L5S-097 — quatre jours ouvrés : pas ancien ; cinq : ancien."""
+        autre = self._utilisateur('autre', role_legacy='responsable')
+        # Mercredi 30 : jeudi 24 = 4 jours ouvrés, mercredi 23 = 5.
+        for owner, jour in ((autre, _jour(-6)), (autre, _jour(-7)),
+                            (self.acteur, _jour(-1))):
+            lead = self._lead(owner=owner)
+            self._suivi(lead)
+            self._etape(lead, jour, cree_le=_a(_jour(-12)))
+        equipe = {c['id']: c['en_retard_actuel']
+                  for c in self._controle()['par_commercial']}
+        self.assertEqual(equipe, {autre.pk: 2, self.acteur.pk: 1})
+        for compte, attendu in ((autre, [(5, True), (4, False)]),
+                                (self.acteur, [(1, False)])):
+            resp = self.api.get(
+                URL, {'liste': 'en_retard', 'owner': compte.pk})
+            self.assertEqual(resp.status_code, 200, resp.data)
+            liste = resp.data['liste']
+            self.assertEqual(liste['total'], equipe[compte.pk])
+            self.assertEqual({li['owner'] for li in liste['lignes']},
+                             {compte.pk})
+            self.assertEqual([(li['jours_de_retard'], li['ancien'])
+                              for li in liste['lignes']], attendu)
+
     def test_un_ferie_du_calendrier_ne_compte_pas(self):
         vendredi, lundi, mardi = _jour(-5), _jour(-2), _jour(-1)
         Holiday.objects.create(company=self.company, date=lundi,
