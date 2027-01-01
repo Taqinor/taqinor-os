@@ -49,7 +49,8 @@ from .gestes import CHOIX_REPORT, choix_de_report, reporter, rouvrir, terminer
 from .severity import ACTION_EVENT_TYPES
 from .types_evenements import EventType
 from .serializers import (
-    AnnonceSerializer, HolidaySerializer, MessageAccueilSerializer,
+    AnnonceSerializer, EncoreDuesSerializer, HolidaySerializer,
+    MessageAccueilSerializer,
     NotificationPreferenceSerializer, NotificationRoutingRuleSerializer,
     NotificationSerializer, WhatsAppTemplateSerializer,
     WorkingHoursConfigSerializer,
@@ -238,6 +239,17 @@ class NotificationViewSet(TenantMixin, viewsets.ReadOnlyModelViewSet):
             'a_faire': ouvertes.filter(
                 event_type__in=ACTION_EVENT_TYPES).count(),
         })
+
+    @extend_schema(request=EncoreDuesSerializer, responses=EncoreDuesSerializer)
+    @action(detail=False, methods=['post'], url_path='encore-dues')
+    def encore_dues(self, request):
+        """NT-22 — parmi les notifications affichées par CET appareil, celles
+        qui attendent encore : l'appareil retire les autres."""
+        entree = EncoreDuesSerializer(data=request.data)
+        entree.is_valid(raise_exception=True)
+        return Response({'ids': list(self.get_queryset().filter(
+            pk__in=entree.validated_data['ids'], read=False,
+            terminee_le__isnull=True).values_list('pk', flat=True))})
 
     @extend_schema(request=None, responses=_OK_UPDATED)
     @action(detail=False, methods=['post'], url_path='vues')

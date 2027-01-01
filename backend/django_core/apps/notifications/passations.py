@@ -21,6 +21,7 @@ from core.audit_registry import current_user
 from .gabarit import confie, objet_de, prenom_de
 from .models import NotificationReason
 from .services import notify
+from .traitees import PRISE_EN_CHARGE, classer
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -52,6 +53,9 @@ def ticket_confie(sender, instance, created, **kwargs):
     if created or not nouveau or nouveau == getattr(
             instance, _ANCIEN_TECHNICIEN, None):
         return
+    if getattr(instance, _ANCIEN_TECHNICIEN, None):  # NT-22
+        classer(instance.company, [f'ticket:{instance.pk}'], PRISE_EN_CHARGE,
+                getattr(instance, _ANCIEN_TECHNICIEN))
     try:
         client = getattr(getattr(instance, 'client', None), 'nom', '') or ''
         notify(

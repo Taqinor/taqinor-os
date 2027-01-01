@@ -40,6 +40,7 @@ from core.audit_registry import current_user
 from core.events import abonne_best_effort
 from core.numbering import est_reference_exemple
 
+from . import traitees
 from .gabarit import confie, objet_de
 from .types_evenements import EventType
 from .services import notify, resolve_recipients_reason
@@ -75,6 +76,9 @@ def lead_post_save(sender, instance, created, **kwargs):
         return
     if instance.exemple:  # PEM21 — la fiche d'exemple n'est pas un lead reçu
         return
+    if old_owner:  # NT-22 — la passation n'attend plus l'ancien responsable
+        traitees.classer(instance.company, [f'lead:{instance.pk}'],
+                         {EventType.LEAD_ASSIGNED}, old_owner)
     if getattr(instance, 'is_deleted', False):
         return  # jamais « Nouveau lead assigné » pour un lead en corbeille
     try:
@@ -298,7 +302,8 @@ def workflow_etape_activee_receiver(sender, step, company, **kwargs):
     for approver in _managers(company, EventType.APPROVAL_REQUESTED):
         notify(
             approver, EventType.APPROVAL_REQUESTED, title, body=body,
-            link=link, company=company, reason=resolve_recipients_reason(
+            link=link, company=company, dossier=f'workflow:{step.pk}',
+            reason=resolve_recipients_reason(
                 company, EventType.APPROVAL_REQUESTED))
 
 
@@ -421,7 +426,8 @@ def automation_approval_post_save(sender, instance, created, **kwargs):
             for approver in _managers(company, EventType.APPROVAL_REQUESTED):
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
-                    link=link, company=company, reason=resolve_recipients_reason(
+                    link=link, company=company,
+                    dossier=f'automation:{instance.pk}', reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
             return
 
@@ -493,7 +499,8 @@ def demande_achat_post_save(sender, instance, created, **kwargs):
                         f'{montant if voit else ""}\nObjet : {instance.objet}')
                 notify(
                     approver, EventType.APPROVAL_REQUESTED, title, body=body,
-                    link=link, company=company, reason=resolve_recipients_reason(
+                    link=link, company=company,
+                    dossier=f'installations:{instance.pk}', reason=resolve_recipients_reason(
                         company, EventType.APPROVAL_REQUESTED))
             return
 
@@ -561,12 +568,13 @@ def ged_demande_approbation_post_save(sender, instance, created, **kwargs):
                 notify(
                     approbateur, EventType.APPROVAL_REQUESTED, title,
                     body=body, link=link, company=company,
-                    reason='assigne_a_vous')
+                    dossier=f'ged:{instance.pk}', reason='assigne_a_vous')
             else:
                 for approver in _managers(company, EventType.APPROVAL_REQUESTED):
                     notify(
                         approver, EventType.APPROVAL_REQUESTED, title,
                         body=body, link=link, company=company,
+                        dossier=f'ged:{instance.pk}',
                         reason=resolve_recipients_reason(
                             company, EventType.APPROVAL_REQUESTED))
             return
@@ -693,3 +701,4 @@ def connect():
     # NT-01 / NT-03 — passations : ticket confié, collègue cité dans une note.
     from . import passations
     passations.connect()
+    traitees.connect()

@@ -115,6 +115,8 @@ class Notification(models.Model):
     # NT-20 — « Reporter » : retenue par ``programmee_pour`` à la demande de la
     # personne, qui peut l'annuler (jamais une ligne retenue par la nuit).
     reportee_le = models.DateTimeField(null=True, blank=True)
+    # NT-22 — la fiche à traiter (« lead:12 ») : la traiter termine la ligne.
+    dossier = models.CharField(max_length=80, blank=True, default='')
 
     class Meta:
         verbose_name = 'Notification'
@@ -128,6 +130,11 @@ class Notification(models.Model):
             models.Index(
                 fields=['programmee_pour'], name='notif_programmee_pour_idx',
                 condition=models.Q(programmee_pour__isnull=False)),
+            # NT-22 — les seules lignes encore ouvertes d'un dossier.
+            models.Index(
+                fields=['company', 'dossier'], name='notif_dossier_ouvert_idx',
+                condition=models.Q(terminee_le__isnull=True)
+                & ~models.Q(dossier='')),
         ]
 
     def __str__(self):

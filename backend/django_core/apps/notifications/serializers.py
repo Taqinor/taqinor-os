@@ -95,6 +95,13 @@ class NotificationSerializer(serializers.ModelSerializer):
         return severity_module.is_action(obj.event_type)
 
 
+class EncoreDuesSerializer(serializers.Serializer):
+    """NT-22 — les notifications qu'un appareil affiche."""
+    ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1, max_value=2147483647),
+        max_length=200)
+
+
 class NotificationPreferenceSerializer(ChampsStrictsSansDecimalMixin, serializers.ModelSerializer):
     event_label = serializers.CharField(
         source='get_event_type_display', read_only=True)

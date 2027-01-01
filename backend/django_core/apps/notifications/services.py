@@ -27,7 +27,7 @@ from .models import (
 from .destinataires import (
     AUTEUR_COURANT, auteur_a_ecrire, destinataires_par_defaut, est_son_propre_geste,
 )
-from .gabarit import champs_de_ligne, push_discret
+from .gabarit import champs_de_ligne, cle_d_approbation, push_discret
 from .types_evenements import EventType
 
 logger = logging.getLogger(__name__)
@@ -273,7 +273,8 @@ def _vapid_private_for_push(private_key):
         return private_key
 
 
-def _dispatch_webpush(user, title, body, link=None, approval_action=None, badge=None):
+def _dispatch_webpush(user, title, body, link=None, approval_action=None,
+                      badge=None, notification=None):
     """Best-effort : envoie un Web Push à TOUS les appareils de l'utilisateur.
 
     NO-OP silencieux si les clés VAPID sont absentes OU si l'utilisateur n'a
@@ -313,6 +314,8 @@ def _dispatch_webpush(user, title, body, link=None, approval_action=None, badge=
         'title': str(title), 'body': str(body or ''),
         'link': str(link or ''),
     }
+    if notification is not None:  # NT-22 — pour la retirer de l'appareil
+        payload_dict['id'] = notification.pk
     if badge is not None:  # TCH21 — pastille d'icône (Badging API), sinon aucun champ
         payload_dict['badge'] = int(badge)
     source = (approval_action or {}).get('source')
@@ -611,7 +614,8 @@ def _diffuser_hors_app(user, company, event_type, title, body, link, prefs,
         try:
             _dispatch_webpush(
                 user, *push_discret(event_type, title, body), link=link,
-                approval_action=approval_action, badge=badge)
+                approval_action=approval_action, badge=badge,
+                notification=instance)
         except Exception as exc:  # pragma: no cover - défensif
             logger.warning('Dispatch web push notification échoué : %s', exc)
 
@@ -628,7 +632,7 @@ def destinataire_actif(user, *, lead=None):
 def notify(user, event_type, title, body='', link=None, company=None,
            skip_email=False, reason='', respect_quiet_hours=True,
            approval_action=None, badge=None, auteur=AUTEUR_COURANT,
-           objet='', phrase=''):
+           objet='', phrase='', dossier=''):
     """Émet une notification pour `user` en respectant ses préférences.
 
     - Crée la ligne in-app si le canal in-app est activé (défaut : oui).
@@ -669,7 +673,7 @@ def notify(user, event_type, title, body='', link=None, company=None,
 
     `auteur` (NT-04) : celui qui a fait le geste ; par défaut, le compte de la
     requête en cours. Il n'est pas prévenu de ce qu'il vient de faire.
-    `objet`/`phrase` (NT-11) : la ligne de la cloche, voir `gabarit.py`.
+    `objet`/`phrase` (NT-11), `dossier` (NT-22) : voir `gabarit.py`.
     """
     if user is None or not getattr(user, 'pk', None):
         return None
@@ -707,7 +711,9 @@ def notify(user, event_type, title, body='', link=None, company=None,
         company=company, recipient=user, event_type=event_type,
         title=str(title)[:255], body=str(body or '')[:MAX_BODY_LEN],
         link=str(link or '')[:512], reason=reason,
-        **champs_de_ligne(objet, phrase, auteur_a_ecrire(auteur)))
+        **champs_de_ligne(
+            objet, phrase, auteur_a_ecrire(auteur),
+            dossier or cle_d_approbation(approval_action), link))
 
     if programmee_pour is not None:
         # N1 — hors fenêtre : la ligne est créée MAINTENANT (rien ne se perd)

@@ -5,6 +5,7 @@ Deux champs courts accompagnent le titre et le texte d'une notification :
 ce prospect. »). Le titre et le texte restent ceux de l'e-mail.
 """
 
+from .traitees import dossier_du_lien
 from .types_evenements import EventType
 
 OBJET_MAX = 200
@@ -68,8 +69,15 @@ def push_discret(event_type, title, body):
     return str(EventType(event_type).label), PUSH_TEXTE
 
 
-def champs_de_ligne(objet, phrase, auteur_id):
-    """Les colonnes à écrire, bornées à leur taille."""
-    return {'objet': str(objet or '')[:OBJET_MAX],
+def cle_d_approbation(action):
+    """« automation:3 » : la demande que le push propose de décider."""
+    return '{source}:{id}'.format(**action) if action else ''
+
+
+def champs_de_ligne(objet, phrase, auteur_id, dossier='', link=''):
+    """Les colonnes à écrire, bornées à leur taille ; le dossier (NT-22) se
+    lit dans le lien quand l'émetteur ne le nomme pas."""
+    return {'dossier': str(dossier or dossier_du_lien(link))[:80],
+            'objet': str(objet or '')[:OBJET_MAX],
             'phrase': str(phrase or '')[:PHRASE_MAX],
             'auteur_id': auteur_id}

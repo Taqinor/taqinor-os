@@ -18,6 +18,7 @@ import { Bell, X, Check, Settings } from 'lucide-react'
 // bascule de coquille sur les liens inter-apps.
 import { useAppVisibility, useCrossAppNavigate } from '../../lib/apps/ActiveAppContext'
 import reportingApi from '../../api/reportingApi'
+import { retirerTraitees } from '../../features/pwa/retirerTraitees'
 import notificationsApi from '../../api/notificationsApi'
 import { toastError, toastInfo, toastWithUndo } from '../../lib/toast'
 import { retourCourt } from '../../lib/format'
@@ -244,6 +245,7 @@ export default function NotificationBell() {
         // Un succès lève immédiatement l'indicateur de panne prolongée.
         unreadFailRef.current = 0
         setStalled(false)
+        retirerTraitees()
       })
       .catch(() => {
         unreadFailRef.current += 1
