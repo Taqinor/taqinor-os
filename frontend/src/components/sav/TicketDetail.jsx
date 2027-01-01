@@ -110,6 +110,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
   const [causes, setCauses] = useState([])
   const [remedes, setRemedes] = useState([])
   const [clotureCible, setClotureCible] = useState(null)
+  const [canalPropose, setCanalPropose] = useState(null) // XS-F24
   const [enregistree, setEnregistree] = useState(null) // réponse du dernier enregistrement (`champs_ignores`)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(null)
@@ -322,7 +323,8 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
   // XS-S5 — `cibleDirecte` : le bouton de l'en-tête ouvre l'assistant sans passer
   // par le champ « Statut ».
-  const save = async (cibleDirecte = null) => {
+  const save = async (cibleDirecte = null, canal = null) => {
+    setCanalPropose(canal)
     // XS-S6 — l'assistant n'envoie que cause/remède : les autres saisies partent avant.
     const assistant = cibleDirecte ?? (assistantRequis(fields, current) ? fields.statut : null)
     if (cibleDirecte) set('statut', current.statut)
@@ -644,7 +646,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
 
       {/* XS-S5 — l'assistant en un écran ; le lien d'enquête préparé reste ici. */}
       <ClotureTicket
-        key={current.id} ticket={current} cible={clotureCible} onFermer={() => setClotureCible(null)}
+        key={current.id} ticket={current} cible={clotureCible} canal={canalPropose} onFermer={() => setClotureCible(null)}
         onRefusNonFacture={(message) => {
           // ACSV105 — refus « non facturé » : forçage dans la fiche.
           setClotureCible(null)

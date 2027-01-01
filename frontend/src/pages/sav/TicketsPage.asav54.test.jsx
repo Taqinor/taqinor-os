@@ -19,6 +19,8 @@ const serveur = vi.hoisted(() => ({
     6: { id: 6, reference: 'SAV-6', statut: 'resolu', type: 'correctif', priorite: 'normale', equipement: 980, cause: null, remede: null },
     7: { id: 7, reference: 'SAV-7', statut: 'en_cours', statuts_suivants: ['resolu', 'planifie'], type: 'correctif', priorite: 'normale', equipement: 981, cause: null, remede: null },
     8: { id: 8, reference: 'SAV-8', statut: 'resolu', statuts_suivants: ['cloture', 'en_cours'], type: 'correctif', priorite: 'normale', equipement: 982, cause: null, remede: null },
+    10: { id: 10, reference: 'SAV-10', statut: 'en_cours', statuts_suivants: ['resolu', 'planifie'], type: 'correctif', priorite: 'normale', equipement: 984, cause: null, remede: null },
+    11: { id: 11, reference: 'SAV-11', statut: 'nouveau', statuts_suivants: ['planifie', 'en_cours'], type: 'correctif', priorite: 'normale', equipement: 985, cause: null, remede: null },
     9: { id: 9, reference: 'SAV-9', statut: 'cloture', statuts_suivants: ['en_cours'], type: 'correctif', priorite: 'normale', equipement: 983, cause: null, remede: null },
   },
   journal: [],
@@ -219,5 +221,31 @@ describe('TicketDetail — ASAV54 assistant de résolution + cause à la fiche',
     await screen.findByText('Ticket SAV — SAV-9', { exact: false })
     expect(screen.queryByRole('button', { name: 'Résoudre' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Clôturer' })).not.toBeInTheDocument()
+  }, 120000)
+
+  it('XS-F24 — « Réglé à distance » ouvre la résolution avec « À distance » déjà choisi, même en clôture rapide', async () => {
+    const user = userEvent.setup()
+    rendre(10)
+    await screen.findByText('Ticket SAV — SAV-10', { exact: false })
+    await user.click(screen.getByRole('button', { name: 'Réglé à distance' }))
+    const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
+    expect(within(assistant).getByRole('button', { name: 'À distance' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(within(assistant).getByRole('button', { name: 'Clôture rapide' }))
+    await waitFor(() => expect(serveur.tickets[10].canal_resolution).toBe('a_distance'))
+    expect(serveur.tickets[10].statut).toBe('resolu')
+  }, 120000)
+
+  it('XS-F24 — pas de « Réglé à distance » quand la résolution n\'est pas permise, et « Résoudre » propose « Sur site »', async () => {
+    const user = userEvent.setup()
+    rendre(11)
+    await screen.findByText('Ticket SAV — SAV-11', { exact: false })
+    expect(screen.queryByRole('button', { name: 'Réglé à distance' })).not.toBeInTheDocument()
+    cleanup()
+    serveur.tickets[7] = { ...serveur.tickets[7], statut: 'en_cours' }
+    rendre(7)
+    await screen.findByText('Ticket SAV — SAV-7', { exact: false })
+    await user.click(screen.getByRole('button', { name: 'Résoudre' }))
+    const assistant = await screen.findByRole('region', { name: 'Assistant de clôture' })
+    expect(within(assistant).getByRole('button', { name: 'Sur site' })).toHaveAttribute('aria-pressed', 'true')
   }, 120000)
 })

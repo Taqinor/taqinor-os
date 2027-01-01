@@ -26,8 +26,12 @@ const DIAGNOSTIC = [
 ]
 
 export default function TicketClotureWizard(props) {
-  const { ticket, onAnnuler, statutCible = 'cloture' } = props
-  const [saisie, setSaisie] = useState(() => saisieInitiale(ticket))
+  const { ticket, onAnnuler, statutCible = 'cloture', canalPropose } = props
+  // XS-F24 — `canalPropose` ne change que le point de départ : la comparaison
+  // au ticket reste la vraie, donc « Clôture rapide » écrit aussi le canal.
+  const [saisie, setSaisie] = useState(() => ({
+    ...saisieInitiale(ticket), ...(canalPropose && { canal: canalPropose }),
+  }))
   const [tente, setTente] = useState(false)
   const maj = (patch) => setSaisie((s) => ({ ...s, ...patch }))
   const racine = useRef(null)

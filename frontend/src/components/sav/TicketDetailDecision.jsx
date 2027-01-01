@@ -130,6 +130,12 @@ export function EnTeteDecision({
       </div>
       {peutGerer && (
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {cibleDirecte === 'resolu' && (
+            <Button type="button" variant="ghost" disabled={saving}
+                    onClick={() => cloturer('resolu', 'a_distance')}>
+              Réglé à distance
+            </Button>
+          )}
           {cibleDirecte && (
             <Button type="button" variant="outline" disabled={saving} onClick={() => cloturer(cibleDirecte)}>
               {cibleDirecte === 'resolu' ? 'Résoudre' : 'Clôturer'}
