@@ -282,6 +282,11 @@ _DemandeLienPublique = inline_serializer('DemandeLienPublique', {
 })
 
 
+# Conditionnelle : un ancien lien déjà remplacé ne prévient personne, et la page
+# ne sait pas le dire au client sans révéler si le dossier existe.
+REPONSE_DEMANDE_LIEN = 'Si ce lien est reconnu, la personne qui suit votre dossier est prévenue.'
+
+
 class DemandeLienPubliqueView(_EntetesPublicsMixin, APIView):
     """PT-18 — ``POST intervention/<token>/nouveau-lien/`` : le client d'un
     lien mort demande un nouveau lien. Aucun champ lu. Toujours la même
@@ -294,7 +299,7 @@ class DemandeLienPubliqueView(_EntetesPublicsMixin, APIView):
     def post(self, request, token):
         from .demande_lien import demander_nouveau_lien
         demander_nouveau_lien(token)
-        return Response({'detail': 'Demande envoyée.'})
+        return Response({'detail': REPONSE_DEMANDE_LIEN})
 
 
 class PhotoClientPubliqueView(_EntetesPublicsMixin, APIView):

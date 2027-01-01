@@ -129,8 +129,9 @@ function LienMort({ token, marque }) {
         </span>
         {envoi === 'envoyee' ? (
           <div role="status">
-            <h1 className="ch-suivi__lien-mort-titre">Demande envoyée</h1>
-            <p>Si votre dossier est reconnu, la personne qui le suit vous renvoie un lien.</p>
+            <h1 className="ch-suivi__lien-mort-titre">Merci</h1>
+            <p>Si ce lien est reconnu, la personne qui suit votre dossier est prévenue et vous renvoie un lien.</p>
+            <p>Un lien plus récent vous a peut-être déjà été envoyé : regardez vos derniers messages.</p>
           </div>
         ) : (
           <>
