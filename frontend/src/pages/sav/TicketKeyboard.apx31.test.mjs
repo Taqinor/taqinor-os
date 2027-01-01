@@ -79,7 +79,8 @@ test('APX31 : J/K parcourt exactement ce que l\'oeil voit (liste filtree ET trie
   assert.match(TICKETS, /const deplacerSelection = useCallback\(\(pas\) => \{/)
   assert.match(TICKETS, /const i = detailTicket \? rows\.findIndex\(\(r\) => r\.id === detailTicket\.id\) : -1/)
   // `rows` EST la liste filtree+triee rendue.
-  assert.match(TICKETS, /const rows = useMemo\(\s*\n\s*\(\) => sortTickets\(filterTickets\(items, filters\), 'statut', 'asc'\),/)
+  // XS-S3 — une vue du matin choisit deja ses lignes cote serveur (`lignes`).
+  assert.match(TICKETS, /const rows = useMemo\(\s*\n\s*\(\) => sortTickets\(filterTickets\(lignes, vue \? \{ \.\.\.filters, ouvert: 'tous' \} : filters\), 'statut', 'asc'\),/)
 })
 
 test('APX31 : les 4 touches sont cablees, sans voler de modificateur', () => {

@@ -19,7 +19,8 @@ const SRC = lire('TicketsPage.jsx')
 const COMPOSANTS = join(HERE, '../../components/sav')
 const lireComposant = (nom) => lf(readFileSync(join(COMPOSANTS, nom), 'utf8'))
 const BADGES = lireComposant('TicketBadges.jsx')
-const ECRAN = [SRC, BADGES, ...readdirSync(COMPOSANTS)
+const COLONNES = lireComposant('colonnesTickets.jsx')
+const ECRAN = [SRC, BADGES, COLONNES, lireComposant('EnteteTickets.jsx'), ...readdirSync(COMPOSANTS)
   .filter((n) => /^TicketDetail[A-Za-z]*\.jsx$/.test(n) && !n.includes('.test.'))
   .sort()
   .map(lireComposant)].join('\n')
@@ -107,7 +108,7 @@ test('APX30 : l\'ecran utilise LA logique testee (ticketsLogique.js)', () => {
   assert.match(LOGIQUE, /depasse: ouvert \? jours < 0 : !!ticket\?\.sla_breach,/)
   assert.match(LOGIQUE, /export function ticketSlaTri\(ticket, now = new Date\(\)\) \{/)
   // L'ecran importe ces deux fonctions, il n'en garde aucune copie.
-  assert.match(SRC, /ticketSlaEcheance, ticketSlaTri,\n\} from '\.\/ticketsLogique'/)
+  assert.match(COLONNES, /import \{ ticketSlaEcheance, ticketSlaTri \} from '\.\.\/\.\.\/pages\/sav\/ticketsLogique'/)
   assert.doesNotMatch(ECRAN, /function ticketSlaEcheance\(/)
 })
 
@@ -159,16 +160,23 @@ test('APX30 : DEUX horloges distinctes — 1re reponse et resolution', () => {
   assert.match(BADGES, /export function TicketPremiereReponseChip\(\{ ticket \}\) \{/)
   assert.match(BADGES, /if \(ticket\.date_premiere_reponse\) return null/)
   assert.match(BADGES, /1ʳᵉ réponse à faire/)
-  assert.match(BADGES, /à résoudre sous \$\{e\.jours\} j/)
+  assert.match(BADGES, /À résoudre sous \$\{e\.jours\} j/)
 })
 
 test('APX30 : les chips sont rendues en LIGNE, en CARTE et au DETAIL', () => {
-  assert.equal((ECRAN.match(/<TicketSlaEcheanceChip ticket=/g) || []).length, 3)
-  assert.equal((ECRAN.match(/<TicketPremiereReponseChip ticket=/g) || []).length, 3)
+  // Ligne et carte passent par LE meme composant (TicketDelai) ; le detail rend
+  // les deux chips lui-meme (TicketDetailCadre).
+  assert.match(COLONNES, /<TicketDelai ticket=\{row\} \/>/)
+  assert.match(SRC, /<TicketDelai ticket=/)
+  const delai = BADGES.slice(BADGES.indexOf('export function TicketDelai('))
+  for (const source of [delai, lireComposant('TicketDetailCadre.jsx')]) {
+    assert.match(source, /<TicketSlaEcheanceChip ticket=/)
+    assert.match(source, /<TicketPremiereReponseChip ticket=/)
+  }
 })
 
 test('APX30 : la colonne SLA devient triable par echeance', () => {
-  const colonne = SRC.slice(SRC.indexOf("id: 'sla',"))
+  const colonne = COLONNES.slice(COLONNES.indexOf("id: 'sla',"))
   const bloc = colonne.slice(0, colonne.indexOf('\n    },'))
   assert.match(bloc, /sortable: true/)
   assert.match(bloc, /accessor: \(row\) => ticketSlaTri\(row\)/)
@@ -176,9 +184,9 @@ test('APX30 : la colonne SLA devient triable par echeance', () => {
 })
 
 test('APX30 : les statuts ouverts viennent de la source unique, jamais d\'un litteral recopie', () => {
-  assert.match(SRC, /TICKET_OPEN_STATUSES,\s*\n\s*TICKET_TYPES,/)
+  assert.match(COLONNES, /import \{[^}]*TICKET_OPEN_STATUSES,[^}]*\} from '[^']*features\/sav\/ticketStatuses'/)
   // L'ancien litteral en dur de la colonne a disparu.
-  assert.doesNotMatch(SRC, /\['nouveau', 'planifie', 'en_cours'\]\.includes\(row\.statut\)/)
+  assert.doesNotMatch(ECRAN, /\['nouveau', 'planifie', 'en_cours'\]\.includes\(row\.statut\)/)
 })
 
 test('APX30 : le panneau detail passe a 32rem (un seul hit, comme verifie)', () => {
