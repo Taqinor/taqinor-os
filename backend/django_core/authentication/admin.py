@@ -154,6 +154,13 @@ class CustomUserAdmin(CompanyScopedAdminMixin, UserAdmin):
             champs += ('is_active',)
         return champs
 
+    def save_model(self, request, obj, form, change):
+        """TR-02 (D-PP-5) — désactiver ferme les séances, d'ici aussi."""
+        super().save_model(request, obj, form, change)
+        if change and not obj.is_active:
+            from .selectors import revoke_user_sessions
+            revoke_user_sessions(obj)
+
     def has_delete_permission(self, request, obj=None):
         """ASUP22 — un compte ne se supprime jamais depuis /admin/ : il se
         désactive (``is_active``), hors des gardes de ``UserViewSet.destroy``."""

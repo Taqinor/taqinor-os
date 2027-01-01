@@ -527,6 +527,7 @@ def _rafraichir(refresh_raw):
 
     Renvoie ``(access, nouveau_refresh, None)`` ou ``(None, None, réponse de
     refus)``. Contrôles, dans l'ordre : jeton valide et non blacklisté ;
+    compte désactivé (TR-02, 401) ;
     société suspendue (SCA18, 403) ; politique de session société (NTSEC10 :
     durée absolue / inactivité, session révoquée → 401). Puis ROTATION
     (``ROTATE_REFRESH_TOKENS``) : l'ancien refresh est mis en liste noire, un
@@ -552,6 +553,13 @@ def _rafraichir(refresh_raw):
         uid = token.get('user_id')
         u = CustomUser.objects.select_related('company').filter(
             pk=uid).first() if uid else None
+        if u is not None and not u.is_active:
+            # TR-02 — vaut aussi pour un jeton sans ligne ``UserSession``, que
+            # la révocation des séances ne peut pas atteindre.
+            return None, None, Response(
+                {'detail': 'Ce compte est désactivé.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         if (u is not None and not u.is_superuser
                 and u.company is not None
                 and not u.company.est_operationnel):

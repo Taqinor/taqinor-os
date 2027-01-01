@@ -124,6 +124,53 @@ class Aud408AccessRevocationTest(TestCase):
         self.assertEqual(self._bearer(access_a).get(ME).status_code, 401)
         self.assertEqual(self._bearer(access_b).get(ME).status_code, 200)
 
+    # ── 5) Désactivation du compte (TR-02 / TR-03, D-PP-5) ────────────────
+    def _gerant(self):
+        api = APIClient()
+        api.force_authenticate(User.objects.create_user(
+            username='gerant408', password=PWD, company=self.company,
+            role_legacy='admin'))
+        return api
+
+    def _activer(self, gerant, actif):
+        r = gerant.patch(f'/api/django/users/{self.user.pk}/',
+                         {'is_active': actif}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    @staticmethod
+    def _rafraichir(refresh):
+        return APIClient().post(
+            '/api/django/token/refresh/', {'refresh': refresh}, format='json')
+
+    def test_desactiver_un_compte_ferme_ses_seances(self):
+        """TR-02 — la désactivation révoque les séances dans le même geste."""
+        api, access = self._login()
+        self._login()
+        self._activer(self._gerant(), False)
+        self.assertEqual(UserSession.objects.filter(user=self.user).count(), 2)
+        self.assertFalse(
+            UserSession.objects.filter(user=self.user, revoked=False).exists())
+        self.assertEqual(self._bearer(access).get(ME).status_code, 401)
+        self.assertEqual(
+            self._rafraichir(api.cookies['refresh_token'].value).status_code, 401)
+
+    def test_desactiver_depuis_l_administration_django_ferme_les_seances(self):
+        """TR-02 — même garantie par la fiche de /admin/."""
+        from django.contrib import admin
+        self._login()
+        self.user.is_active = False
+        admin.site._registry[User].save_model(None, self.user, None, True)
+        self.assertFalse(
+            UserSession.objects.filter(user=self.user, revoked=False).exists())
+
+    def test_un_compte_inactif_sans_seance_suivie_ne_rafraichit_pas(self):
+        """TR-02 — un jeton sans ligne ``UserSession`` n'a rien à révoquer :
+        c'est l'état du compte qui le refuse."""
+        from rest_framework_simplejwt.tokens import RefreshToken
+        refresh = str(RefreshToken.for_user(self.user))
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        self.assertEqual(self._rafraichir(refresh).status_code, 401)
+
     # ── Compatibilité : jetons sans claim de session ──────────────────────
     def test_jeton_sans_claim_de_session_reste_accepte(self):
         """``AccessToken.for_user`` (scripts, outils, tests) est inchangé."""
