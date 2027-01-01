@@ -2,9 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import gedApi from '../../../api/gedApi'
+import { ConfirmProvider } from '../../../providers/ConfirmProvider'
 import { renderAvecAuth } from '../../../test/renderAvecAuth.jsx'
 import { AUTH_COMMERCIAL_RESP, AUTH_DIRECTEUR } from './gedPage.testHelpers.jsx'
 import CorbeillePage from './CorbeillePage.jsx'
+import LiensOuvertsPage from './LiensOuvertsPage.jsx'
 import config from '../module.config.jsx'
 
 /* GED26 — Corbeille : liste des documents supprimés, restauration + purge
@@ -15,6 +17,10 @@ vi.mock('../../../api/gedApi', () => ({
     getCorbeille: vi.fn(),
     restaurerCorbeille: vi.fn(() => Promise.resolve({ data: {} })),
     purgerDocument: vi.fn(() => Promise.resolve({ data: {} })),
+    getPartages: vi.fn(),
+    getDepotsPublics: vi.fn(),
+    revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
+    revoquerDepotPublic: vi.fn(() => Promise.resolve({ data: {} })),
   },
 }))
 
@@ -82,5 +88,77 @@ describe('GED26 CorbeillePage', () => {
     renderPage({ role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] })
     await screen.findAllByText('ancien.pdf')
     expect(screen.queryByRole('button', { name: 'Restaurer' })).toBeNull()
+  })
+})
+
+const LECTEUR = { role: 'normal', role_nom: 'Viewer', permissions: ['ged_voir'] }
+const PARTAGE = {
+  id: 7, document_nom: 'Devis signé.pdf', token: 'abc', created_by_nom: 'Salma', telechargements: 2,
+  expires_at: '2099-02-01T12:00:00Z', is_accessible: true, created_at: '2027-01-01T10:00:00Z',
+}
+const DEPOT = {
+  id: 7, folder_nom: 'Pièces clients', created_by_nom: 'Nadia', depots_effectues: 0,
+  expires_at: null, is_accessible: true, created_at: '2027-01-02T10:00:00Z',
+}
+
+const renderLiens = (auth = AUTH_COMMERCIAL_RESP) =>
+  renderAvecAuth(<ConfirmProvider><LiensOuvertsPage /></ConfirmProvider>, auth, { theme: true })
+
+/* DT-04 — « Liens ouverts » : partages et dépôts dans une liste, chacun se
+   coupe après confirmation ; un lien fermé n'y figure pas. */
+describe('DT-04 LiensOuvertsPage', () => {
+  beforeEach(() => {
+    gedApi.getPartages.mockResolvedValue({ data: [PARTAGE, { ...PARTAGE, id: 8, document_nom: 'Échu.pdf', is_accessible: false }] })
+    gedApi.getDepotsPublics.mockResolvedValue({ data: [DEPOT, { ...DEPOT, id: 9, folder_nom: 'Coupé', is_accessible: false }] })
+  })
+
+  it('liste partages et dépôts ouverts, sans les liens fermés', async () => {
+    renderLiens()
+    expect(await screen.findByText('Liens ouverts · 2')).toBeInTheDocument()
+    expect(screen.getAllByText('Devis signé.pdf').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Ouvert 2 fois').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Dossier « Pièces clients »').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Sans date de fin').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Échu.pdf')).toBeNull()
+    expect(screen.queryByText('Dossier « Coupé »')).toBeNull()
+    await userEvent.click(screen.getByRole('radio', { name: 'Dépôts de fichiers · 1' }))
+    expect(screen.queryByText('Devis signé.pdf')).toBeNull()
+  })
+
+  it('coupe un dépôt après confirmation, et rien sans elle', async () => {
+    renderLiens()
+    const couper = () => screen.getAllByRole('button', { name: 'Couper le lien : Dossier « Pièces clients »' })[0]
+    await screen.findByText('Liens ouverts · 2')
+    await userEvent.click(couper())
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Annuler' }))
+    expect(gedApi.revoquerDepotPublic).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await new Promise((r) => { setTimeout(r, 450) }) // ui/Button ignore un second clic pendant 400 ms
+    await userEvent.click(couper())
+    gedApi.getDepotsPublics.mockResolvedValue({ data: [{ ...DEPOT, is_accessible: false }] })
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Couper le lien' }))
+    await waitFor(() => expect(gedApi.revoquerDepotPublic).toHaveBeenCalledWith(7))
+    expect(gedApi.revoquerPartage).not.toHaveBeenCalled()
+    expect(await screen.findByText('Liens ouverts · 1')).toBeInTheDocument()
+  })
+
+  it('« Copier » donne l’adresse entière, et seulement si le serveur la rend', async () => {
+    const ecrire = vi.fn(() => Promise.resolve())
+    renderLiens()
+    await screen.findByText('Liens ouverts · 2')
+    const boutons = screen.getAllByRole('button', { name: /^Copier le lien/ })
+    expect(new Set(boutons.map((b) => b.getAttribute('aria-label')))).toEqual(new Set(['Copier le lien : Devis signé.pdf']))
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: ecrire }, configurable: true })
+    await userEvent.click(boutons[0])
+    expect(ecrire).toHaveBeenCalledWith(`${window.location.origin}/ged/partage/abc`)
+  })
+
+  it('un lecteur voit la liste sans pouvoir couper ; l’écran est au menu de tous', async () => {
+    renderLiens(LECTEUR)
+    await screen.findByText('Liens ouverts · 2')
+    expect(screen.queryByRole('button', { name: /^Couper/ })).toBeNull()
+    for (const liste of [config.nav.items.filter((i) => i.to === '/ged/liens'), config.routes.filter((r) => r.path === '/ged/liens')]) {
+      expect(liste.map((e) => e.roles)).toEqual([['normal', 'responsable', 'admin']])
+    }
   })
 })
