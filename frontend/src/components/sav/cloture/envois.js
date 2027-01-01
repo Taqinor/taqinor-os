@@ -72,7 +72,14 @@ export function construireEnvois(contexte) {
   const pieces = envoisPieces(contexte)
   const debut = contexte.cible === 'cloture'
     ? [...pieces, ...envoisTicket(contexte)] : [...envoisTicket(contexte), ...pieces]
-  return [...debut, ...envoisTerrain(contexte), ...lien]
+  // D9 — seulement les cases cochées, après le statut.
+  const alarmes = Object.entries(saisie.alarmes ?? {}).filter(([, code]) => code)
+    .map(([id, code]) => ({
+      cle: `alarme-${id}`,
+      libelle: `Alarme ${code} résolue`,
+      envoyer: () => savApi.resoudreAlarme(Number(id)),
+    }))
+  return [...debut, ...alarmes, ...envoisTerrain(contexte), ...lien]
 }
 
 // Joue les envois pas encore partis ; `partis` (clé → { libelle, reponse }) est

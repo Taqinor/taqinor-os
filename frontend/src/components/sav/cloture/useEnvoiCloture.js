@@ -5,6 +5,7 @@ import { construireEnvois, lancerEnvois } from './envois'
 import { messageErreur } from './saisie'
 
 const horsCloture = (envoi) => envoi.cle !== 'statut' && envoi.cle !== 'lien'
+  && !envoi.cle.startsWith('alarme-') // pas d'alarme résolue sans clôture
 
 // ACSV105 — refus « non facturé » : la fiche propose le forçage motivé.
 const refusFacture = (echec) => echec?.cle === 'statut'

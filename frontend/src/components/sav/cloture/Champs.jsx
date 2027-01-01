@@ -95,6 +95,24 @@ export function SectionLieu({ saisie, maj, verrou }) {
   )
 }
 
+// D9 / XS-F8 — une case par alarme du ticket, jamais cochée d'avance.
+export function SectionAlarmes({ alarmes, saisie, maj, partis }) {
+  if (!alarmes.length) return null
+  return (
+    <section className="flex flex-col gap-1">
+      <Titre texte="Alarme onduleur" />
+      {alarmes.map((a) => (
+        <label key={a.id} className="flex min-h-11 items-center gap-3 text-sm">
+          <Checkbox className="min-h-0" checked={!!saisie.alarmes[a.id]} disabled={!!partis[`alarme-${a.id}`]}
+            onCheckedChange={(v) => maj({ alarmes: { ...saisie.alarmes, [a.id]: v ? a.code : '' } })} />
+          <span>Marquer aussi l&apos;alarme {a.code} comme résolue</span>
+        </label>
+      ))}
+      <p className="text-xs text-muted-foreground">Cochez seulement si l’alarme a disparu.</p>
+    </section>
+  )
+}
+
 export function SectionEnquete({ saisie, maj, verrou, lien }) {
   return (
     <section className="flex flex-col gap-1">

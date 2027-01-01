@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react'
 import useDroitMetier from '../../features/sav/useDroitMetier'
-import { ChoixReferentiel, SectionEnquete, SectionLieu } from './cloture/Champs'
+import { ChoixReferentiel, SectionAlarmes, SectionEnquete, SectionLieu } from './cloture/Champs'
 import { SectionCompteRendu, SectionPhotos, SectionPieces } from './cloture/Terrain'
 import Pied from './cloture/Pied'
 import { manques, saisieInitiale } from './cloture/saisie'
 import useEnvoiCloture from './cloture/useEnvoiCloture'
-import { useInterventions, useProduits, useReferentiels } from './cloture/useDonneesCloture'
+import { useAlarmesOuvertes, useInterventions, useProduits, useReferentiels } from './cloture/useDonneesCloture'
 
 /* NTSRV30 / XS-S5 — clôture d'un ticket sur UN écran à défiler : photo, pièce
    posée, cause, remède, compte rendu, à distance ou sur site, lien d'enquête,
@@ -39,6 +39,7 @@ export default function TicketClotureWizard(props) {
   const peutGerer = useDroitMetier('sav_gerer')
   const peutStock = useDroitMetier('stock_mouvement')
   const referentiels = useReferentiels()
+  const alarmes = useAlarmesOuvertes(ticket.id, peutGerer)
   const produits = useProduits(ticket.id, peutGerer)
   const interventions = useInterventions(ticket.id, useDroitMetier('installation_voir'))
   const intervention = interventions.liste.find((i) => String(i.id) === saisie.intervention)
@@ -71,6 +72,7 @@ export default function TicketClotureWizard(props) {
       <SectionCompteRendu saisie={saisie} maj={maj} interventions={interventions} intervention={intervention}
         verrou={!!envoi.partis['compte-rendu']} />
       <SectionLieu saisie={saisie} maj={maj} verrou={verrou} />
+      <SectionAlarmes alarmes={alarmes} saisie={saisie} maj={maj} partis={envoi.partis} />
       <SectionEnquete saisie={saisie} maj={maj} verrou={!!envoi.partis.lien}
         lien={envoi.partis.lien?.reponse?.data?.url} />
       <Pied envoi={envoi} enRevision={statutCible === 'resolu'} manquants={manquants} tente={tente}
