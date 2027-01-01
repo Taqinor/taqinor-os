@@ -838,7 +838,8 @@ def _bloc_de_la_fiche(vue, lead_id, avant):
 
 #: Ce que la réponse d'un geste ajoute à la touche (``relance_etape_v2``).
 CLES_DU_GESTE = frozenset(
-    {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees'})
+    {'prochaine_touche', 'file', 'etape_fermee', 'etapes_retirees',
+     'annulation_report'})
 
 
 def _etapes_ouvertes(company, lead_id):

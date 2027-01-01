@@ -1258,6 +1258,14 @@
       }
     }
   },
+  "ajout_annulation_report": {
+    "pourquoi": "Pouvoir annuler un report qu'on vient de faire.",
+    "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
+    "regle": "Un jeton opaque, à renvoyer à `annuler-report/` (`relance_annuler_report.json`), ou null quand le geste ne s'annule pas.",
+    "exemple": {
+      "annulation_report": "<jeton>"
+    }
+  },
   "ajout_report_jour_ou_heure_fermes": {
     "pourquoi": "Un report choisi à la main sur un jour ou une heure fermés glissait au créneau suivant sans le dire.",
     "requete": "POST /api/django/crm/relance-etapes/<id>/reporter/",
