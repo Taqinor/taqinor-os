@@ -401,7 +401,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
                       enAvance={etape.due_date > aujourdhuiCasa()}
                       onFait={(id, payload) => traiter(id, 'fait', payload)}
                       onSauter={(id, note) => traiter(id, 'sauter', note)}
-                      onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)}
+                      onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={file?.jours_ouvres}
                       onOuvrirMessage={setMessageEtape}
                       // CAD101 — « pièce reçue » : la touche est close et une étape
                       // « préparer le devis » est née — la file est relue.

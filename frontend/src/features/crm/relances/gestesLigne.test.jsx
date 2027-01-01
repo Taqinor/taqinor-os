@@ -347,3 +347,69 @@ describe('LigneSuivi — L5S-139 les libellés et le survol', () => {
     expect(document.querySelector('.cs-ligne__gestes').innerHTML).not.toMatch(/hover:|group-hover|invisible|opacity-0/)
   })
 })
+
+/* L5S-150 — les jours servis par `file.jours_ouvres`. Fuseau et jour fixés : chaque cas dit les boutons, dans
+   l'ordre, et la date qui part. */
+describe('L5S-150 « Reporter » : des boutons datés', () => {
+  const PLAGE = {
+    appel: { debut: '09:00', fin: '20:00', pause: { debut: '11:30', fin: '15:00' } },
+    message: { debut: '08:30', fin: '20:00', pause: null },
+  }
+  const jours = (...dates) => dates.map((date) => ({ date, ...PLAGE }))
+  const SEMAINES = {
+    // vendredi 9 octobre 2026 ; lundi 12 ; mardi 13 ; férié posé au mercredi 14
+    vendredi: ['2026-10-09', jours('2026-10-09', '2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-19')],
+    veille: ['2026-10-13', jours('2026-10-13', '2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20', '2026-10-21')],
+    lundi: ['2026-10-12', jours('2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-19', '2026-10-20')],
+  }
+  const ouvrir = (jour, joursOuvres, etape = {}, props = {}) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(`${jour}T09:00:00Z`) })
+    monter({ ...etapeDeType('contact_appel', 'appel'), ...etape }, { joursOuvres, ...props })
+    fireEvent.click(screen.getByRole('button', { name: 'Reporter' }))
+    return within(screen.getByTestId('panneau-reporter'))
+  }
+  const boutonsJour = (p) => within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button').map((b) => b.textContent)
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['un vendredi', 'vendredi', ['Prochain jour travaillélundi 12, 11:00', 'Dans une semainevendredi 16, 11:00'], ['2026-10-12', '2026-10-16']],
+    ['une veille de férié', 'veille', ['Prochain jour travailléjeudi 15, 11:00', 'La semaine prochainelundi 19, 11:00', 'Dans une semainemardi 20, 11:00'], ['2026-10-15', '2026-10-19', '2026-10-20']],
+    ['un lundi', 'lundi', ['Demainmardi 13, 11:00', 'Cette semainejeudi 15, 11:00', 'Dans une semainelundi 19, 11:00'], ['2026-10-13', '2026-10-15', '2026-10-19']],
+  ])('%s : les bonnes dates, une seule fois chacune, et c’est la date écrite qui part', async (_nom, cas, textes, dates) => {
+    const [jour, servis] = SEMAINES[cas]
+    for (let i = 0; i < dates.length; i += 1) {
+      gestes.onReporter.mockReset().mockResolvedValue({})
+      const p = ouvrir(jour, servis)
+      expect(boutonsJour(p)).toEqual([...textes, 'Date précise…vous choisissez'])
+      fireEvent.click(within(p.getByRole('group', { name: 'Jour' })).getAllByRole('button')[i])
+      expect(gestes.onReporter.mock.calls.map(([, corps]) => corps)).toEqual([{ rappel_le: dates[i], rappel_heure: '11:00' }])
+      await waitFor(() => expect(screen.queryByTestId('panneau-reporter')).toBeNull())
+      cleanup()
+    }
+  })
+
+  it('les heures proposées sont celles où l’on peut appeler ; l’heure touchée est celle du bouton et de l’envoi', () => {
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    const p = ouvrir(...SEMAINES.lundi)
+    expect(within(p.getByRole('group', { name: 'Heure' })).getAllByRole('button').map((b) => b.textContent))
+      .toEqual(['09:00', '10:00', '11:00', '15:00', '16:00', '17:00', '18:00', '19:00'])
+    fireEvent.click(p.getByRole('button', { name: '16:00' }))
+    fireEvent.click(p.getByRole('button', { name: /^Demain/ }))
+    expect(gestes.onReporter.mock.calls[0][1]).toEqual({ rappel_le: '2026-10-13', rappel_heure: '16:00' })
+  })
+
+  it('un jour dont la plage ferme l’heure choisie annonce l’heure qui partira vraiment', () => {
+    const [jour, servis] = SEMAINES.lundi
+    const courts = servis.map((j) => (j.date === '2026-10-13' ? { ...j, appel: { debut: '09:00', fin: '11:00', pause: null } } : j))
+    const p = ouvrir(jour, courts)
+    expect(boutonsJour(p)[0]).toBe('Demainmardi 13, 09:00')
+  })
+
+  it('une seule phrase d’aide, au pied ; `feriesMaroc.js` n’est jamais lu', () => {
+    const p = ouvrir(...SEMAINES.lundi)
+    expect(p.getAllByText(/^Toucher un jour enregistre tout de suite/)).toHaveLength(1)
+    for (const f of ['ReporterRapide.jsx', 'datesSuivi.js']) {
+      expect(readFileSync(resolve(cwd(), `src/features/crm/relances/${f}`), 'utf8')).not.toMatch(/import .*feriesMaroc/)
+    }
+  })
+})

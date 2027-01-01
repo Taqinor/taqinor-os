@@ -720,7 +720,7 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
                           enAvance={Boolean(etape.due_date) && etape.due_date > today}
                           onFait={(id, payload) => traiter(id, 'fait', payload)}
                           onSauter={(id, note) => traiter(id, 'sauter', note)}
-                          onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)}
+                          onReporter={(id, dueAt) => traiter(id, 'reporter', dueAt)} joursOuvres={donnees?.jours_ouvres}
                           onOuvrirMessage={setMessageEtape}
                           // SUIVI-BLOCAGE — visite planifiée / déplacée / abandonnée,
                           // pièce reçue, réponse écrite sur la fiche : les touches du

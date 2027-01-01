@@ -1,0 +1,114 @@
+import { useContext, useState } from 'react'
+import { Button, Input, Label } from '../../../ui'
+import { SansDore } from './marqueSuivi'
+import BoutonChoix from './BoutonChoix'
+import BoutonDore from './BoutonDore'
+import {
+  aujourdhuiCasa, heureCasa, heureDuJour, heureOuverte, heuresDe, jourCourt, joursProposes,
+} from './datesSuivi'
+
+/* L5S-150 — choisir un jour et une heure (maquette, panneau « Reporter ») : le jour, l'heure, la suite,
+   puis une seule phrase d'aide. Toucher un jour envoie aussitôt `onChoisir({ rappelLe, rappelHeure })`, avec
+   l'heure écrite sur son bouton. Jours et heures viennent de `file.jours_ouvres` (réglages et congés de la
+   société) ; au-delà des jours servis, une date précise part telle quelle : c'est le serveur qui juge. */
+
+const HEURE_PAR_DEFAUT = '11:00'
+
+export default function ReporterRapide({ etape, joursOuvres, occupe = false, refus = '', bouton = 'Reporter à cette date', avant = null, suite = null, onChoisir, onDate, onFerme }) {
+  const sansDore = useContext(SansDore)
+  const genre = ['whatsapp', 'email'].includes(etape.canal) ? 'message' : 'appel'
+  const plageDu = (date) => joursOuvres.find((j) => j.date === date)?.[genre]
+  const jours = joursProposes(joursOuvres)
+  const heures = [...new Set(jours.flatMap((j) => heuresDe(plageDu(j.date))))].sort()
+  const [heure, setHeure] = useState(() => {
+    const prevue = heureCasa(etape.due_at)
+    return [prevue, HEURE_PAR_DEFAUT].find((h) => heures.includes(h)) ?? heures[0] ?? HEURE_PAR_DEFAUT
+  })
+  const [precise, setPrecise] = useState(jours.length ? null : { date: '', heure: HEURE_PAR_DEFAUT })
+  const [erreur, setErreur] = useState('')
+  const champ = `report-${etape.id}`
+
+  const changer = (valeurs) => {
+    setErreur('')
+    setPrecise((p) => ({ ...p, ...valeurs }))
+    if (valeurs.date !== undefined) onDate?.(valeurs.date)
+  }
+  const envoyerPrecise = () => {
+    const aujourdhui = aujourdhuiCasa()
+    const servis = joursOuvres.map((j) => j.date)
+    const dernier = [...servis].sort().at(-1)
+    if (precise.date < aujourdhui) setErreur('Cette date est déjà passée : choisissez aujourd’hui ou une date à venir.')
+    else if (precise.date <= dernier && !servis.includes(precise.date)) {
+      setErreur(`${jourCourt(precise.date)} n’est pas un jour travaillé : choisissez-en un autre.`)
+    } else if (!heureOuverte(plageDu(precise.date), precise.heure)) {
+      const plage = plageDu(precise.date)
+      setErreur(`${precise.heure} est hors des heures ouvertes ce jour-là : de ${plage.debut} à ${plage.fin}${
+        plage.pause ? `, sauf de ${plage.pause.debut} à ${plage.pause.fin}` : ''}.`)
+    } else onChoisir({ rappelLe: precise.date, rappelHeure: precise.heure })
+  }
+  const dit = erreur || refus
+  return (
+    <div className="cs-report" data-testid="reporter-rapide">
+      {avant}
+      <div className="cs-report__jours" role="group" aria-label="Jour">
+        {jours.map(({ nom, date }, i) => {
+          const h = heureDuJour(plageDu(date), heure)
+          return (
+            <Button
+              key={date} type="button" variant={i || sansDore || precise ? 'outline' : 'default'} className="cs-report__jour" disabled={occupe}
+              onClick={() => onChoisir({ rappelLe: date, rappelHeure: h })}
+            >
+              <span>{nom}</span>
+              <small>{jourCourt(date)}, <bdi dir="ltr">{h}</bdi></small>
+            </Button>
+          )
+        })}
+        {jours.length > 0 && (
+          <Button
+            type="button" variant="outline" className="cs-report__jour" aria-expanded={precise !== null} disabled={occupe}
+            onClick={() => { setErreur(''); onDate?.(''); setPrecise((p) => (p ? null : { date: '', heure })) }}
+          >
+            <span>Date précise…</span>
+            <small>vous choisissez</small>
+          </Button>
+        )}
+      </div>
+      {precise && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs" htmlFor={`${champ}-date`}>Reporter au</Label>
+            <Input
+              id={`${champ}-date`} type="date" className="w-40" min={aujourdhuiCasa()} value={precise.date}
+              aria-invalid={Boolean(dit)} aria-describedby={dit ? `${champ}-refus` : undefined} onChange={(e) => changer({ date: e.target.value })}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs" htmlFor={`${champ}-heure`}>Heure</Label>
+            <Input
+              id={`${champ}-heure`} type="time" className="w-28" value={precise.heure}
+              aria-describedby={dit ? `${champ}-refus` : undefined} onChange={(e) => changer({ heure: e.target.value })}
+            />
+          </div>
+          <BoutonDore type="button" disabled={occupe || !precise.date || !precise.heure} onClick={envoyerPrecise}>{bouton}</BoutonDore>
+        </div>
+      )}
+      {dit && <p id={`${champ}-refus`} role="alert" className="text-xs text-danger" data-testid="refus-report">{dit}</p>}
+      {!precise && (
+        <div className="cs-report__heures" role="group" aria-label="Heure">
+          {heures.map((h) => (
+            <BoutonChoix key={h} type="button" size="sm" choisi={h === heure} aria-pressed={h === heure} onClick={() => setHeure(h)}>
+              <bdi dir="ltr">{h}</bdi>
+            </BoutonChoix>
+          ))}
+        </div>
+      )}
+      {suite}
+      <div className="cs-report__pied">
+        <Button type="button" size="sm" variant="ghost" disabled={occupe} onClick={onFerme}>Fermer</Button>
+        <p className="text-xs text-muted-foreground">
+          Toucher un jour enregistre tout de suite, à l’heure écrite dessus. Jours travaillés et heures ouvertes seulement.
+        </p>
+      </div>
+    </div>
+  )
+}

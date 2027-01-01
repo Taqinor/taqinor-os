@@ -13,6 +13,7 @@ import { suiteAnnoncee } from './suite'
 import { MarqueSuivi, SansDore } from './marqueSuivi'
 import LigneDepliee from './LigneDepliee'
 import NoterConfier from './NoterConfier'
+import { ReporterLigne } from './PanneauReporter'
 import PanneauPasOuvert from './PanneauPasOuvert'
 import { CANAL_LABELS } from './libellesSuivi'
 import { SIGNED_STAGE } from '../stages'
@@ -107,7 +108,8 @@ function catalogue(etape, type, props) {
     // retard il monte sur la ligne (L5S-139). « Perdu » reste une réponse de l'étape. Jamais sur une étape à
     // venir, ni sur une fiche signée : en sortir dés-accepterait son devis.
     classer: surFiche && !props.enAvance && etape.lead_stage !== SIGNED_STAGE ? { libelle: table.classer, panneau: true } : null,
-    reporter: { libelle: table.reporter },
+    // L5S-150 — les jours à toucher demandent `file.jours_ouvres` ; sans eux, les champs d'aujourd'hui.
+    reporter: { libelle: table.reporter, panneau: Boolean(props.joursOuvres?.length) },
     // L5S-284 — ce geste CLÔT l'étape (« sautée ») : il porte le mot de la table, le même que le bouton de
     // la ligne ouverte. « Passer » (maquette : rien ne s'écrit, l'étape reste due) est un autre geste, L5S-149.
     passer: estTache(type) || props.enAvance ? null : { libelle: table.sauter },
@@ -198,14 +200,18 @@ export default function LigneSuivi(props) {
     if (remplaces.length) setAnnonce(`${remplaces.map((c) => offre[c].libelle).join(', ')} : sous Plus`)
   }
   // Une réponse envoyée de la ligne même : un refus du serveur s'écrit sous elle, rien ne se ferme.
+  const direRefus = (champ) => (err) => setRefus(
+    [nommerErreurs(erreursDuRefus(err), champ)].flatMap((e) => (e ? [...new Set(Object.values(e).flat())] : [])).join(' ')
+      || messageRefus(err))
   const envoyer = (reponse, saisie = {}) => {
     setRefus('')
-    envoyerDirect(etape, reponse, saisie, {
-      onFait: props.onFait, onOuvrirMessage,
-      afficherRefus: (err) => setRefus(
-        Object.values(nommerErreurs(erreursDuRefus(err), 'Rappeler le') ?? {}).flat().join(' ') || messageRefus(err)),
-    })
+    envoyerDirect(etape, reponse, saisie, { onFait: props.onFait, onOuvrirMessage, afficherRefus: direRefus('Rappeler le') })
   }
+  const reporter = (payload) => {
+    setRefus('')
+    Promise.resolve(props.onReporter(etape.id, payload)).then(() => setHors(null)).catch(direRefus('Reporter au'))
+  }
+  const fermerHors = () => { setRefus(''); setHors(null) }
   const faire = (code, clavier = false) => {
     focusRef.current = clavier
     // Une saisie laissée sur la ligne n'est jamais perdue : « Fait » se rouvre avec elle.
@@ -220,7 +226,7 @@ export default function LigneSuivi(props) {
       // Sans numéro, la ligne s'ouvre et dit pourquoi.
       if (etape.lead_whatsapp || etape.lead_telephone) onOuvrirMessage(etape)
       else ouvrir()
-    } else if (offre[code].panneau) setHors(code)
+    } else if (offre[code].panneau) { setRefus(''); setHors(code) }
     else if (code === 'email') ouvrirPanneau([offre.email.libelle])
     else if (code === 'reporter') ouvrirPanneau([offre.reporter.libelle])
     else if (code === 'passer') ouvrirPanneau([offre.passer.libelle])
@@ -300,10 +306,15 @@ export default function LigneSuivi(props) {
       {refus && actif && !hors && <p role="alert" className="cs-ligne__refus" data-testid="refus-ligne">{refus}</p>}
       {hors && actif && (
         <SansDore.Provider value={ouvert || !tientDore || carteDoree}>
-          {hors === 'sansreponse' ? (
+          {hors === 'reporter' ? (
+            <ReporterLigne
+              etape={etape} libelle={offre[hors].libelle} joursOuvres={props.joursOuvres} occupe={busyId === etape.id}
+              refus={refus} onReporter={reporter} onFerme={fermerHors}
+            />
+          ) : hors === 'sansreponse' ? (
             <PanneauPasOuvert
               etape={etape} libelle={offre[hors].nom} geste={libellesGestes(etape).sans_reponse} occupe={busyId === etape.id} refus={refus}
-              onEnvoyer={() => envoyer(offre[hors].directe)} onFerme={() => { setRefus(''); setHors(null) }}
+              onEnvoyer={() => envoyer(offre[hors].directe)} onFerme={fermerHors}
             />
           ) : (
             <NoterConfier

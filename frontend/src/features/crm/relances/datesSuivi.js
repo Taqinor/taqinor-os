@@ -72,3 +72,61 @@ export function jourTitre(yyyyMmDd) {
   const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long' }).format(d)
   return `${semaine} ${jour} ${mois}${anneeAEcrire(yyyyMmDd) ? ` ${yyyyMmDd.slice(0, 4)}` : ''}`
 }
+
+/** Date « AAAA-MM-JJ » décalée de `n` jours du calendrier. */
+export function decalerJour(yyyyMmDd, n) {
+  const d = new Date(`${yyyyMmDd}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+
+/** « lundi 4 », avec le mois quand ce n'est pas celui d'aujourd'hui. */
+export function jourCourt(yyyyMmDd, aujourdhui = aujourdhuiCasa()) {
+  const d = new Date(`${yyyyMmDd}T00:00:00Z`)
+  const memeMois = yyyyMmDd.slice(0, 7) === aujourdhui.slice(0, 7)
+  return new Intl.DateTimeFormat('fr-FR', {
+    weekday: 'long', day: 'numeric', timeZone: 'UTC', ...(memeMois ? {} : { month: 'long' }),
+  }).format(d)
+}
+
+/** L5S-150 — les jours proposés pour un report, pris dans les jours travaillés SERVIS (`file.jours_ouvres`) :
+    jamais un jour fermé, jamais deux fois la même date. */
+export function joursProposes(joursOuvres, aujourdhui = aujourdhuiCasa()) {
+  const ouverts = joursOuvres.map((j) => j.date).filter((d) => d > aujourdhui).sort()
+  const aPartirDu = (date) => ouverts.find((d) => d >= date)
+  const demain = decalerJour(aujourdhui, 1)
+  const semaine = new Date(`${aujourdhui}T00:00:00Z`).getUTCDay()
+  const prochain = aPartirDu(demain)
+  const lundi = aPartirDu(decalerJour(aujourdhui, ((8 - semaine) % 7) || 7))
+  const dansSept = aPartirDu(decalerJour(aujourdhui, 7))
+  const plusTot = aPartirDu(decalerJour(aujourdhui, 3))
+  return [
+    { nom: prochain === demain ? 'Demain' : 'Prochain jour travaillé', date: prochain },
+    lundi === dansSept
+      ? { nom: 'Cette semaine', date: plusTot < lundi ? plusTot : undefined }
+      : { nom: 'La semaine prochaine', date: lundi },
+    { nom: 'Dans une semaine', date: dansSept },
+  ].filter((j, i, tous) => j.date && tous.findIndex((a) => a.date === j.date) === i)
+}
+
+const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+
+/** L'heure « HH:MM » tombe-t-elle dans la plage servie (`{debut, fin, pause}`), hors de sa pause ? */
+export function heureOuverte(plage, heure) {
+  if (!plage) return true
+  const m = minutes(heure)
+  const enPause = plage.pause && m >= minutes(plage.pause.debut) && m < minutes(plage.pause.fin)
+  return m >= minutes(plage.debut) && m < minutes(plage.fin) && !enPause
+}
+
+/** Les heures rondes où l'on peut appeler (ou écrire) dans une plage servie. */
+export function heuresDe(plage) {
+  return Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`).filter((h) => plage && heureOuverte(plage, h))
+}
+
+/** L'heure voulue si le jour l'ouvre, sinon la première heure ouverte qui suit (à défaut, la première du jour). */
+export function heureDuJour(plage, heure) {
+  if (heureOuverte(plage, heure)) return heure
+  const ouvertes = heuresDe(plage)
+  return ouvertes.find((h) => h > heure) ?? ouvertes[0] ?? heure
+}

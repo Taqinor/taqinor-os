@@ -1,20 +1,21 @@
 // Les panneaux « Reporter » et « Sauter » d'une ligne de relance : AFFICHAGE
 // seul. L'état reste dans `RelanceEtapeRow.jsx`, l'envoi dans `envoiFait.js`.
+import { useState } from 'react'
 import {
   Button, Textarea, Input, Label,
 } from '../../../ui'
 import BoutonDore from './BoutonDore'
 import BoutonChoix from './BoutonChoix'
+import ReporterRapide from './ReporterRapide'
+import { joursEntre } from './brouillonTouche'
+import { aujourdhuiCasa } from './datesSuivi'
 import { suiteDuSaut } from './suite'
 import { GLISSEMENT_DU_PLAN, VEILLE_PROPOSEE_APRES_JOURS } from './envoiFait'
 
-export default function PanneauReporter({
-  etape, busy, aujourdhui, modeReport, reportMode, setReportMode, veilleProposee, reportPasse,
-  reportDate, setReportDate, reportHeure, setReportHeure,
-  erreurRappel, setErreurRappel, erreurOutcome, onAnnuler, onConfirmer,
-}) {
+// Le choix entre décaler et mettre en veille, avec ce qui les sépare dit en clair.
+function GenreReport({ modeReport, reportMode, setReportMode, veilleProposee }) {
   return (
-    <div className="mt-2 flex flex-col gap-1.5">
+    <>
       {/* CAD26 — DEUX gestes : décaler (quelques jours, la suite glisse)
           ou mettre en veille (la cadence se tait et reprend au même
           barreau ; au-delà d'un mois, réveil daté). Au-delà de 7 jours,
@@ -47,6 +48,39 @@ export default function PanneauReporter({
           Report de plus de {VEILLE_PROPOSEE_APRES_JOURS} jours : la mise en veille est proposée.
         </p>
       )}
+    </>
+  )
+}
+
+/* L5S-150 — « Reporter » sous une ligne de la file : des jours à toucher (`ReporterRapide`), avec le même choix
+   « décaler » ou « mettre en veille ». Au-delà de 7 jours, une date précise propose la veille, comme sur la fiche. */
+export function ReporterLigne({ etape, libelle, joursOuvres, occupe, refus, onReporter, onFerme }) {
+  const [reportMode, setReportMode] = useState(null)
+  const [date, setDate] = useState('')
+  const veilleProposee = Boolean(date) && joursEntre(aujourdhuiCasa(), date) > VEILLE_PROPOSEE_APRES_JOURS
+  const modeReport = reportMode || (veilleProposee ? 'veille' : 'decaler')
+  return (
+    <div className="cs-ligne__hors cs-ligne__hors--large" role="group" aria-label={`${libelle} : ${etape.lead_nom}`} data-testid="panneau-reporter">
+      <ReporterRapide
+        etape={etape} joursOuvres={joursOuvres} occupe={occupe} refus={refus} onDate={setDate} onFerme={onFerme}
+        avant={<GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />}
+        suite={modeReport === 'decaler' && <p className="text-xs text-muted-foreground">{GLISSEMENT_DU_PLAN}</p>}
+        onChoisir={({ rappelLe, rappelHeure }) => onReporter({
+          rappel_le: rappelLe, rappel_heure: rappelHeure, ...(modeReport === 'veille' ? { mode: 'veille' } : {}),
+        })}
+      />
+    </div>
+  )
+}
+
+export default function PanneauReporter({
+  etape, busy, aujourdhui, modeReport, reportMode, setReportMode, veilleProposee, reportPasse,
+  reportDate, setReportDate, reportHeure, setReportHeure,
+  erreurRappel, setErreurRappel, erreurOutcome, onAnnuler, onConfirmer,
+}) {
+  return (
+    <div className="mt-2 flex flex-col gap-1.5">
+      <GenreReport modeReport={modeReport} reportMode={reportMode} setReportMode={setReportMode} veilleProposee={veilleProposee} />
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex flex-col gap-1">
           <Label className="text-xs" htmlFor={`report-date-${etape.id}`}>Reporter au</Label>

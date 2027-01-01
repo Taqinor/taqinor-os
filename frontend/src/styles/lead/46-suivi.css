@@ -613,6 +613,14 @@ span.cs-action__forme::before { content: none; }
 .cs-action__effets { margin: 10px 0 0; color: var(--nuit-detail); font-size: var(--t-12); line-height: 16px; }
 .cs-ligne__annonce { font-size: var(--t-12); color: var(--texte-2); text-align: right; }
 /* L5S-291 — « Noter » et « Confier » : un panneau sous la ligne, sans la déplier. */
+.cs-ligne__hors.cs-ligne__hors--large { max-width: 760px; }
+/* L5S-150 — les jours à toucher : le nom, puis la date et l'heure qui partent. */
+.cs-report { display: grid; gap: 10px; }
+.cs-report__jours { display: flex; flex-wrap: wrap; gap: 8px; }
+.cs-report__jour { display: grid; height: auto; min-height: var(--cible); padding: 6px 14px; text-align: left; justify-items: start; gap: 0; line-height: 18px; }
+.cs-report__jour small { font-size: var(--t-12); font-weight: 400; }
+.cs-report__heures { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-report__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cs-ligne__case { display: flex; align-items: center; gap: 8px; min-height: var(--cible); font-size: var(--t-13); }
 .cs-ligne__hors { display: grid; gap: 6px; padding: 8px 0 12px; max-width: 520px; }
 .cs-ligne__choix { min-height: var(--cible); padding: 0 12px; border: 1px solid var(--contour-champ); border-radius: 10px; background: var(--surface); color: var(--texte-1); font-size: var(--t-14); }
