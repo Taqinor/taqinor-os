@@ -513,13 +513,14 @@ TABLE = (
     ('placement_cadences', 'post', 'leads/placement-cadences/',
      {},
      (200, None), (200, None), (403, None), (200, None)),
-    # constat : sans ``?equipe``, tout rôle reçoit 200 (liste vide).
+    # Sans ``?equipe``, tout rôle reçoit 200 (liste vide) ; un Technicien,
+    # toujours (L5S-099).
     ('cockpit_equipe', 'get', 'cockpit-equipe/',
      {},
      (200, 2), (200, 0), (200, 0), (200, 0)),
     ('cockpit_equipe', 'get', 'cockpit-equipe/?equipe={equipe}',
      {},
-     (200, 2), (403, None), (403, None), (404, None)),
+     (200, 2), (403, None), (200, 0), (404, None)),
 )
 
 
@@ -807,6 +808,17 @@ class MaFileEtLaFileTests(_Base):
         self.assertEqual((resp.data['en_attente'], resp.data['leads'],
                           resp.data['membres'], resp.data['equipes_reglables']),
                          (0, [], [], []))
+        # La vue d'équipe : la même réponse vide, quel que soit le paramètre.
+        equipe = EquipeCommerciale.objects.create(
+            company=self.company, nom='Équipe essai', responsable=self.acteur)
+        vide = json.loads((pathlib.Path(__file__).parent / 'contract_samples'
+                           / 'cockpit_equipe.json').read_text(
+                               encoding='utf-8'))['exemple_vide']
+        for requete in ({}, {'equipe': equipe.pk}, {'equipe': 999999999},
+                        {'equipe': 'x'}):
+            with self.subTest(requete=requete):
+                resp = api.get('/api/django/crm/cockpit-equipe/', requete)
+                self.assertEqual((resp.status_code, resp.json()), (200, vide))
 
 
 class DepartageDesEgalitesTests(_Base):
