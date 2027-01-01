@@ -31,6 +31,10 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   `l5-pp/recherche-<module>` ou, si elle ne peut pousser que sa propre branche, sur celle-ci (chercher alors le dossier
   `recherche/` sur les branches `claude/*` récentes). Une session qui ne peut pas ouvrir de pages écrit
   `recherche/<module>-BLOQUE.md` et s'arrête : la relancer alors dans l'environnement « Research (open web) ».
+- **01/01/2027, 15:05 UTC : les six sessions neuves se sont arrêtées au premier contrôle.** L'environnement cloud par
+  défaut n'ouvre que quelques sites ; chacune a poussé `recherche/<module>-BLOQUE.md` sur `l5-pp/recherche-<module>`.
+  Aucune recherche n'existe. À relancer dans l'environnement « Research open web » (accès complet ; il n'accepte que les
+  sessions démarrées chez lui), avec le même brief, en continuant ces branches.
 - Erreur à ne pas refaire : la recherche avait d'abord été envoyée à six ANCIENNES sessions cloud d'autres campagnes ;
   Reda : « you were supposed to start your own cloud sessions ». Elles ont reçu un message d'arrêt ; ce qu'elles auraient
   poussé (par exemple `origin/claude/brave-goldberg-bgiwb2` pour les Paramètres) n'est pas la recherche de la campagne.
