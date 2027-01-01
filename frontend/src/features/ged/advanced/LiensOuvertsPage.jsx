@@ -80,7 +80,7 @@ function Gestes({ lien, onCopier, onCouper, onDate }) {
           <Copy className="size-4" aria-hidden="true" /> Copier
         </Button>
       )}
-      {onDate && lien.type === 'depot' && (
+      {onDate && (
         <Button size="sm" variant="outline" aria-label={`Changer la date de fin : ${lien.titre}`} onClick={() => onDate(lien)}>
           <CalendarClock className="size-4" aria-hidden="true" /> {lien.fin ? 'Changer la date' : 'Donner une date'}
         </Button>
@@ -174,7 +174,9 @@ export default function LiensOuvertsPage() {
       {aDater && (
         <FenetreDateDeFin
           titre={`${aDater.nature}, ${aDater.titre}`}
-          enregistrer={(fin) => gedApi.updateDepotPublic(aDater.cle, { expires_at: fin })}
+          enregistrer={(fin) => (aDater.type === 'depot'
+            ? gedApi.updateDepotPublic(aDater.cle, { expires_at: fin })
+            : gedApi.updatePartage(aDater.cle, { expires_at: fin }))}
           onClose={() => setADater(null)}
           onDone={() => { setADater(null); load() }}
         />

@@ -256,6 +256,8 @@ const gedApi = {
   getPartages: (params) => api.get('/ged/partages/', { params }),
   // Crée un partage. `data` : { document, expires_at?, password?, quota_max?, watermark? }.
   createPartage: (data) => api.post('/ged/partages/', data),
+  // DT-13 — change la date de fin (`expires_at`) d'un partage ouvert.
+  updatePartage: (id, data) => api.patch(`/ged/partages/${id}/`, data),
   // Révoque un partage (kill-switch actif=False).
   revoquerPartage: (id) => api.post(`/ged/partages/${id}/revoquer/`),
 

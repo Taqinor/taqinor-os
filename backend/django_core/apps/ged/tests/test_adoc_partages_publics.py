@@ -5,10 +5,12 @@ Rejoue les sondes #41/#49 de l'audit documents (2026-10-05) : un employé
 responsable partageait un document qu'il ne voit pas (201) ; un PATCH
 réactivait un lien révoqué ; un document en corbeille restait servi (200).
 """
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -96,6 +98,26 @@ class PartagesPublicsTests(TestCase):
             for url in ('partages/', f'partages/{self.partage_public.pk}/'):
                 resp = auth(compte).get(f'{BASE}{url}')
                 self.assertEqual(resp.status_code, attendu, (nom, url))
+
+    def test_dt13_partage_sans_date_dure_trente_jours_puis_le_dit(self):
+        """D-PP-12 — rien de réglé : 30 jours, ligne à ligne comme en lot ;
+        la date se change ; échu, la page publique le dit."""
+        api = auth(self.admin)
+        cree = api.post(f'{BASE}partages/', {'document': self.doc_public.pk},
+                        format='json')
+        self.assertEqual(cree.status_code, 201, cree.content)
+        partage = PartageGed.objects.get(pk=cree.data['id'])
+        for lien in (partage, self.partage_public):
+            self.assertIsNotNone(lien.expires_at)
+            reste = lien.expires_at - timezone.now()
+            self.assertTrue(timedelta(days=29) < reste <= timedelta(days=31))
+        change = api.patch(f'{BASE}partages/{partage.pk}/', {
+            'expires_at': (timezone.now() - timedelta(days=1)).isoformat()},
+            format='json')
+        self.assertEqual(change.status_code, 200, change.content)
+        echu = APIClient().get(f'{BASE}public/{partage.token}/')
+        self.assertEqual(echu.status_code, 410)
+        self.assertIn('expiré', echu.data['detail'])
 
     def test_creation_doc_invisible_404_comme_absent(self):
         api = auth(self.resp)

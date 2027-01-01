@@ -1,12 +1,12 @@
 /* DT-12 — « Partager » depuis le document : la fenêtre crée le lien, montre
    l'adresse entière et la copie ; les liens encore ouverts se coupent ici. */
 import { useEffect, useState } from 'react'
-import { Link2, X } from 'lucide-react'
+import { CalendarClock, Link2, X } from 'lucide-react'
 import gedApi from '../../api/gedApi'
 import { Button, Checkbox, Input, toast } from '../../ui'
 import { formatDate } from '../../lib/format'
 import { toastSiMuet, toutesLesPages } from './listesGed'
-import { FenetreLien } from './LienPublic'
+import { FenetreDateDeFin, FenetreLien } from './LienPublic'
 
 function MotDePasse({ valeur, onValeur }) {
   const [demande, setDemande] = useState(false)
@@ -25,7 +25,7 @@ function MotDePasse({ valeur, onValeur }) {
   )
 }
 
-function DejaEnvoyes({ liens, onCouper }) {
+function DejaEnvoyes({ liens, onCouper, onDate }) {
   if (!liens.length) return null
   return (
     <section className="grid gap-2 border-t border-border pt-3" aria-label="Déjà envoyé pour ce fichier">
@@ -41,6 +41,10 @@ function DejaEnvoyes({ liens, onCouper }) {
                 {l.expires_at ? ` · se termine le ${formatDate(l.expires_at)}` : ' · sans date de fin'}
               </span>
             </span>
+            <Button size="sm" variant="outline" aria-label={`Changer la date du lien créé le ${formatDate(l.created_at)}`}
+              onClick={() => onDate(l)}>
+              <CalendarClock aria-hidden="true" /> Date
+            </Button>
             <Button size="sm" variant="outline" aria-label={`Couper le lien créé le ${formatDate(l.created_at)}`}
               onClick={() => onCouper(l)}>
               <X aria-hidden="true" /> Couper
@@ -55,6 +59,7 @@ function DejaEnvoyes({ liens, onCouper }) {
 export default function PartageDialog({ document: doc, onClose }) {
   const [motDePasse, setMotDePasse] = useState('')
   const [liens, setLiens] = useState([])
+  const [aDater, setADater] = useState(null)
 
   useEffect(() => {
     let alive = true
@@ -78,6 +83,17 @@ export default function PartageDialog({ document: doc, onClose }) {
     } catch (err) { toastSiMuet(err, 'Le lien n’a pas pu être coupé.') }
   }
 
+  const dater = async (fin) => {
+    await gedApi.updatePartage(aDater.id, { expires_at: fin })
+    setLiens((avant) => avant.map((l) => (l.id === aDater.id ? { ...l, expires_at: fin } : l)))
+  }
+
+  if (aDater) {
+    return (
+      <FenetreDateDeFin titre={`Lien de « ${doc.nom} »`} enregistrer={dater}
+        onClose={() => setADater(null)} onDone={() => setADater(null)} />
+    )
+  }
   return (
     <FenetreLien
       titre={`Partager « ${doc.nom} »`}
@@ -85,7 +101,7 @@ export default function PartageDialog({ document: doc, onClose }) {
       creer={creer}
       onClose={onClose}
       reglages={<MotDePasse valeur={motDePasse} onValeur={setMotDePasse} />}
-      suite={<DejaEnvoyes liens={liens} onCouper={couper} />}
+      suite={<DejaEnvoyes liens={liens} onCouper={couper} onDate={setADater} />}
     />
   )
 }

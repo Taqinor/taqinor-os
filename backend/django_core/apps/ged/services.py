@@ -18,7 +18,9 @@ from core.parseurs import sans_nul
 from core.pdf import render_pdf
 
 from .liens import fin_de_lien
-from .models import LIFECYCLE_OBSOLETE, Cabinet, Document, DocumentVersion, Folder, RoutageDocumentaire
+from .models import (
+    LIFECYCLE_OBSOLETE, Cabinet, DepotPublic, Document, DocumentVersion, Folder, RoutageDocumentaire,
+)
 from .pdf_etat import ouvrir_pdf_exploitable
 from .pieces_comptables import nature as nature_comptable
 
@@ -1933,7 +1935,7 @@ def create_partage(*, document, company, created_by=None, expires_at=None,
     partage = PartageGed(
         company=company,
         document=document,
-        expires_at=expires_at,
+        expires_at=fin_de_lien(expires_at),
         quota_max=quota_max,
         watermark=watermark,
         created_by=created_by,
@@ -5029,7 +5031,6 @@ def create_depot_public(*, folder, company, created_by=None, message='',
                         quota_octets=None):
     """XGED7 — Crée un lien de dépôt public sur `folder` (société posée côté
     serveur, jamais lue du corps)."""
-    from .models import DepotPublic
     if folder.company_id != getattr(company, 'id', company):
         raise ValueError("Le dossier doit appartenir à la même société.")
     return DepotPublic.objects.create(
@@ -5053,7 +5054,6 @@ def resolve_depot_public(token):
     confiance à une société/identité venue de la requête — tout est résolu
     DEPUIS le jeton (le jeton ne référence qu'un seul dossier d'une seule
     société)."""
-    from .models import DepotPublic
     depot = DepotPublic.objects.filter(token=token).select_related(
         'folder', 'company').first()
     if depot is None or not depot.actif:
@@ -5078,7 +5078,6 @@ def deposer_via_lien_public(depot, *, file_key, filename='', size=0, mime='',
     chose que le formulaire de dépôt)."""
     from django.db import transaction as _tx
 
-    from .models import DepotPublic
     with _tx.atomic():
         d = DepotPublic.objects.select_for_update().get(pk=depot.pk)
         if not d.is_accessible or d.folder.company_id != d.company_id:

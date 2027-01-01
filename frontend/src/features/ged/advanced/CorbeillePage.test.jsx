@@ -19,6 +19,7 @@ vi.mock('../../../api/gedApi', () => ({
     purgerDocument: vi.fn(() => Promise.resolve({ data: {} })),
     getPartages: vi.fn(),
     getDepotsPublics: vi.fn(),
+    updatePartage: vi.fn(() => Promise.resolve({ data: {} })),
     updateDepotPublic: vi.fn(() => Promise.resolve({ data: {} })),
     revoquerPartage: vi.fn(() => Promise.resolve({ data: {} })),
     revoquerDepotPublic: vi.fn(() => Promise.resolve({ data: {} })),
@@ -158,6 +159,20 @@ describe('DT-04 LiensOuvertsPage', () => {
     await waitFor(() => expect(gedApi.updateDepotPublic).toHaveBeenCalledTimes(1))
     const [id, corps] = gedApi.updateDepotPublic.mock.calls[0]
     expect([id, new Date(corps.expires_at).toDateString()]).toEqual([7, new Date(2098, 1, 3).toDateString()])
+  })
+
+  it('DT-13 — la date d’un partage se change depuis la liste', async () => {
+    renderLiens()
+    await screen.findByText('Liens ouverts · 2')
+    await userEvent.click(screen.getAllByRole('button', { name: 'Changer la date de fin : Devis signé.pdf' })[0])
+    const fenetre = await screen.findByRole('dialog')
+    await userEvent.click(within(fenetre).getByRole('radio', { name: '7 jours' }))
+    await userEvent.click(within(fenetre).getByRole('button', { name: 'Enregistrer la date' }))
+    const prevu = new Date(); prevu.setDate(prevu.getDate() + 7)
+    await waitFor(() => expect(gedApi.updatePartage).toHaveBeenCalledTimes(1))
+    const [id, corps] = gedApi.updatePartage.mock.calls[0]
+    expect([id, new Date(corps.expires_at).toDateString()]).toEqual([7, prevu.toDateString()])
+    expect(gedApi.updateDepotPublic).not.toHaveBeenCalled()
   })
 
   it('« Copier » donne l’adresse entière, et seulement si le serveur la rend', async () => {
