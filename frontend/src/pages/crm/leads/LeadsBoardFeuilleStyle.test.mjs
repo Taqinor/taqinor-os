@@ -205,3 +205,12 @@ test('liste au bureau : la carte du tableau descend jusqu’au pied, sans marge 
   assert.equal(valeur('.lp-page.crm-jetons[data-view="liste"] > .lp-pied', 'margin-top', o), '2px')
   assert.equal(valeur('.lv-wrap', 'border-radius', o), '0 0 var(--r-carte) var(--r-carte)')
 })
+
+/* L5F-171 — « N fiches masquées : … » reste sur une ligne au pied : repliée,
+   la mention doublait le pied (32 → 56 px) et coûtait une ligne à 1366×768. */
+test('liste au bureau : la mention des fiches masquées ne replie pas le pied', () => {
+  const o = { medias: ['(min-width: 769px)'] }
+  assert.equal(valeur('.lp-pied .lp-masquees', 'flex-wrap', o), 'nowrap')
+  assert.equal(valeur('.lp-pied .lp-masquees', 'min-width', o), '0')
+  assert.equal(valeur('.lp-pied .lp-masquees > span', 'text-overflow', o), 'ellipsis')
+})

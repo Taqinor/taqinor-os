@@ -249,6 +249,10 @@
     align-items: center;
     gap: 4px;
   }
+  /* L5F-171 — au pied, la mention tient sur UNE ligne : repliée, elle
+     doublait le pied et coûtait une ligne de la liste à 1366×768. */
+  .lp-pied .lp-masquees { flex-wrap: nowrap; min-width: 0; }
+  .lp-pied .lp-masquees > span { overflow: hidden; text-overflow: ellipsis; }
   .lp-pied {
     display: flex;
     align-items: center;

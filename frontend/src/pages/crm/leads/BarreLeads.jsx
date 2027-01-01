@@ -68,7 +68,7 @@ function FichesMasquees({
   const phrase = court ? `${total} ·` : `${total} : ${raisons.join(', ')}`
   const mention = (
     <div className="lp-masquees">
-      <span>{montre ? 'Fiches masquées affichées' : phrase}</span>
+      <span title={montre ? undefined : phrase}>{montre ? 'Fiches masquées affichées' : phrase}</span>
       <Button
         type="button"
         variant="link"
