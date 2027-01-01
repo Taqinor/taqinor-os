@@ -69,3 +69,17 @@ describe('TP-18 — choisir un résultat', () => {
     expect(resultats()).toHaveLength(1)
   })
 })
+
+describe('TP-23 — champ de recherche', () => {
+  afterEach(cleanup)
+
+  it('texte d’aide court et une seule croix (celle du navigateur masquée)', async () => {
+    definirProfil({ id: 1, nom: 'Démo' })
+    rendreParametresEntreprise()
+    const zone = await screen.findByRole('searchbox', { name: 'Rechercher un réglage' })
+    expect(zone).toHaveAttribute('placeholder', 'Rechercher un réglage')
+    expect(zone.className).toContain('[&::-webkit-search-cancel-button]:hidden')
+    fireEvent.change(zone, { target: { value: 'ice' } })
+    expect(screen.getAllByRole('button', { name: 'Effacer la recherche' })).toHaveLength(1)
+  })
+})

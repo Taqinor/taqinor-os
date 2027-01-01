@@ -995,9 +995,9 @@ export default function ParametresEntreprise() {
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         type="search" value={search} onChange={e => setSearch(e.target.value)}
-        placeholder="Rechercher un réglage (ex. « TVA », « ICE », « relance »)…"
+        placeholder="Rechercher un réglage"
         aria-label="Rechercher un réglage"
-        className="pl-9 pr-9 max-md:h-11"
+        className="pl-9 pr-9 max-md:h-11 [&::-webkit-search-cancel-button]:hidden"
       />
       {search && (
         <button type="button" onClick={() => setSearch('')}
