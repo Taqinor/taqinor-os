@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from drf_spectacular.utils import extend_schema_view
 from ..openapi_params import (
-    ENTITE, choix_requete, entier_requete, qint, qstr,
+    ENTITE, choix_requete, entier_ou_none, entier_requete, qint, qstr,
 )
 from drf_spectacular.utils import extend_schema
 from . import openapi_docs as D
@@ -102,10 +102,11 @@ def _auteurs_requete(request):
     if not brut:
         return None
     morceaux = [m.strip() for m in brut.split(',') if m.strip()]
-    if len(morceaux) > 500 or not all(m.isdigit() for m in morceaux):
+    ids = [entier_ou_none(m) for m in morceaux]
+    if len(morceaux) > 500 or None in ids:
         raise ValidationError({'auteurs': [
             "« auteurs » attend des identifiants séparés par des virgules."]})
-    return [int(m) for m in morceaux]
+    return ids
 
 
 def _resume_devis_auto(devis):
@@ -375,6 +376,10 @@ class DevisViewSet(OuvreMonExemple, OrdreTotalMixin, DevisEditionActionsMixin,
         # ?statut= (consolidation de factures : devis ACCEPTÉS) était publié
         # mais ignoré — la liste rendait tous les statuts.
         statut = choix_requete(self.request, 'statut', Devis.Statut.values)
+        # ADNV34 — la liste de l'assistant filtre elle-même le statut EFFECTIF
+        # (``devis_cherches``) : le statut RANGÉ écartait les expirés.
+        if self.action == 'assistant_liste':
+            return qs
         return qs.filter(statut=statut) if statut else qs
 
     def get_serializer_class(self):

@@ -379,17 +379,25 @@ def _apres_ecriture(devis, utilisateur, avant_geste):
     fin_de_geste_devis(devis, utilisateur, avant=avant_geste, objet='ligne')
 
 
-def _lignes_rendues(touchees, avant, apres):
+def _lignes_rendues(touchees, avant, apres, ligne_id, alertes):
     """``lignes_touchees`` : la ligne relue (ou, retirée, telle qu'elle était),
     prix de VENTE TTC seulement."""
     rendu = []
     for etat, pk, ligne in touchees:
         lue = (avant if etat == 'retiree' else apres).get(pk) or {}
+        variante = lue.get('variante', ligne.variante or '')
+        if etat == 'retiree' and pk not in avant and ligne_id in avant:
+            # ADNV35 — la copie de séparation n'a jamais été montrée : on rend
+            # la ligne d'origine, retirée de la seule option demandée.
+            pk, variante, lue = ligne_id, ligne.variante, avant[ligne_id]
+            alertes.append({'code': 'ligne_separee', 'message': (
+                f'La ligne « {ligne.designation} » reste dans l\'option '
+                f'{_LIBELLES_OPTION[_autre(variante)]}.')})
         rendu.append({
             'ligne_id': pk, 'etat': etat,
             'designation': lue.get('designation', ligne.designation),
             'quantite': lue.get('quantite', 0),
-            'variante': lue.get('variante', ligne.variante or ''),
+            'variante': variante,
             'total_ttc': lue.get('total_ttc', '0.00'),
         })
     return rendu
@@ -443,7 +451,8 @@ def appliquer_operation(devis, operation, corps, *, utilisateur=None):
         'ancien_total_ttc': _texte(ttc_avant),
         'nouveau_total_ttc': _texte(ttc_du_devis(devis)),
         'options': _options_avec_ancien(options_avant, options_apres),
-        'lignes_touchees': _lignes_rendues(touchees, avant, apres),
+        'lignes_touchees': _lignes_rendues(
+            touchees, avant, apres, entrees.get('ligne_id'), alertes),
         'alertes': alertes,
     }
 
