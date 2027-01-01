@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, useRef } from 'react'
 import { useSelector } from 'react-redux'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Inbox, Trash2, UserCog, XCircle } from 'lucide-react'
@@ -357,14 +357,24 @@ function ApprobationsFileTab() {
     return p
   }, [source, priorite, trier])
 
+  // A9 — la table reste montée pendant une relecture : on peut donc décider à
+  // nouveau avant la réponse. Seule la DERNIÈRE lecture lancée s'applique.
+  const derniereLecture = useRef(0)
+  // Sélection de la table (elle survit à la relecture), relevée à chaque rendu.
+  const selection = useRef({ keys: [], clear: null })
+
   // Recharge manuelle (bouton, après décision) : `loading` bascule à `true`
   // AVANT l'appel réseau (hors effet, aucun souci de setState synchrone).
   const reload = () => {
     setLoading(true)
+    const lecture = ++derniereLecture.current
+    const aJour = () => lecture === derniereLecture.current
     return fetchApprobations(params)
-      .then((data) => { setItems(data); setPasAJour(false); setDejaCharge(true) })
-      .catch(() => setPasAJour(true))
-      .finally(() => setLoading(false))
+      .then((data) => {
+        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
+      })
+      .catch(() => { if (aJour()) setPasAJour(true) })
+      .finally(() => { if (aJour()) setLoading(false) })
   }
 
   // Chargement initial / à chaque changement de filtre : `loading` ne bascule
@@ -374,12 +384,14 @@ function ApprobationsFileTab() {
   // `.catch`/`.finally`, jamais dans le corps de l'effet.
   useEffect(() => {
     let active = true
+    const lecture = ++derniereLecture.current
+    const aJour = () => active && lecture === derniereLecture.current
     fetchApprobations(params)
       .then((data) => {
-        if (active) { setItems(data); setPasAJour(false); setDejaCharge(true) }
+        if (aJour()) { setItems(data); setPasAJour(false); setDejaCharge(true) }
       })
-      .catch(() => { if (active) setPasAJour(true) })
-      .finally(() => { if (active) setLoading(false) })
+      .catch(() => { if (aJour()) setPasAJour(true) })
+      .finally(() => { if (aJour()) setLoading(false) })
     return () => { active = false }
   }, [params])
 
@@ -398,6 +410,9 @@ function ApprobationsFileTab() {
       await reportingApi.deciderApprobation(item.source, item.id, decision, motif.trim())
       toast.success(decision === 'approuver' ? 'Demande approuvée.' : 'Demande refusée.')
       setItems((l) => l.filter((x) => `${x.source}-${x.id}` !== key)) // AERR59
+      // La ligne décidée était cochée : elle ne doit pas rester comptée. La
+      // table ne sait que tout décocher.
+      if (selection.current.keys.includes(key)) selection.current.clear?.()
       reload()
     } catch (err) {
       toast.error(err?.response?.data?.detail || 'Action impossible.')
@@ -576,16 +591,19 @@ function ApprobationsFileTab() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- decider recréé par rendu (D-ENF22)
   ], [decidingKey])
 
-  const bulkActions = (selectedRows, _selectedKeys, clear) => [
-    {
-      id: 'approuver-masse', label: 'Approuver la sélection', icon: CheckCircle2,
-      onClick: () => deciderEnMasse(selectedRows, 'approuver', clear),
-    },
-    {
-      id: 'refuser-masse', label: 'Refuser la sélection', icon: XCircle, destructive: true,
-      onClick: () => deciderEnMasse(selectedRows, 'refuser', clear),
-    },
-  ]
+  const bulkActions = (selectedRows, selectedKeys, clear) => {
+    selection.current = { keys: selectedKeys, clear }
+    return [
+      {
+        id: 'approuver-masse', label: 'Approuver la sélection', icon: CheckCircle2,
+        onClick: () => deciderEnMasse(selectedRows, 'approuver', clear),
+      },
+      {
+        id: 'refuser-masse', label: 'Refuser la sélection', icon: XCircle, destructive: true,
+        onClick: () => deciderEnMasse(selectedRows, 'refuser', clear),
+      },
+    ]
+  }
 
   return (
     <div>
@@ -636,7 +654,7 @@ function ApprobationsFileTab() {
         </div>
       )}
 
-      {loading ? (
+      {loading && items.length === 0 ? (
         <ChargementPage />
       ) : pasAJour && !dejaCharge ? (
         <EchecChargement
