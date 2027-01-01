@@ -127,6 +127,28 @@ describe('LigneSuivi — la ligne marquée', () => {
     expect(phrase(2)).toHaveAttribute('aria-expanded', 'false')
   })
 
+  // L5S-292 — `jours_ouvres_retard` vient du serveur : la ligne et le bloc disent la même chose.
+  it.each([
+    ['des jours servis', { overdue: true, jours_ouvres_retard: 7 }, 'En retard de 7 jours ouvrés7 j'],
+    ['aucun nombre servi', { overdue: true, jours_ouvres_retard: undefined }, 'En retard'],
+    ['zéro jour ouvré', { overdue: true, jours_ouvres_retard: 0 }, 'En retard'],
+    // Le nombre est celui de la FICHE : une étape à l'heure ne porte pas le retard d'une autre.
+    ['une étape à l’heure', { overdue: false, jours_ouvres_retard: 7 }, null],
+  ])('L5S-292 la ligne et « Prochaine action » disent le même retard : %s', (_cas, champs, attendu) => {
+    mockMatchMedia(true)
+    const etape = { ...ETAPE, ...champs }
+    render(
+      <MemoryRouter>
+        <DispositionSuivi lignes={[etape]} onOuvrirMessage={vi.fn()} file={<ul><LigneSuivi etape={etape} {...gestes} /></ul>} />
+      </MemoryRouter>,
+    )
+    const bloc = document.querySelector('.cs-colonne .cs-action__retard')
+    const ligne = document.querySelector('.cs-ligne__quand')
+    expect(bloc?.textContent ?? null).toBe(attendu)
+    if (attendu) expect(ligne).toHaveTextContent(attendu)
+    else expect(ligne?.textContent ?? '').not.toMatch(/retard|7 j/)
+  })
+
   it('large : une ligne ouverte éteint le doré, qui revient quand elle se referme', () => {
     monterDisposition(true)
     fireEvent.click(phrase(2))

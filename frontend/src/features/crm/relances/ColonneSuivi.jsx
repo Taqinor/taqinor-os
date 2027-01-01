@@ -27,6 +27,13 @@ const VERBES = { tache: 'À faire pour', email: 'Envoyer un e-mail à', message:
 /* Ce que « Prochaine action » dit d'une ligne : ses seuls champs servis. Aucun appel d'API de plus :
    le message s'ouvre comme depuis la ligne (`onOuvrirMessage`), et « Appeler » demande à la ligne
    d'ouvrir SON panneau d'appel (`onAppeler`, absent quand la ligne n'est pas dessinée). */
+// L5S-292 — le même retard que la ligne (`Quand`, `LigneSuivi.jsx`) : les jours servis, sinon le mot seul.
+function retardDeLigne(etape) {
+  if (!etape.overdue) return null
+  const jours = etape.jours_ouvres_retard
+  return Number.isInteger(jours) && jours >= 1 ? { jours } : { signe: 'regler', texte: 'En retard' }
+}
+
 function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore, gestesLigne = null) {
   if (!etape) return { titre: null }
   const genre = (etape.est_tache && 'tache') || (etape.canal === 'email' && 'email')
@@ -42,7 +49,7 @@ function actionDeLigne(etape, onOuvrirMessage, onAppeler, dore, gestesLigne = nu
     titre: <>{VERBES[genre]} <bdi>{etape.lead_nom}</bdi></>,
     raison: etape.libelle || null,
     numero: numero && !etape.lead_pii_masquee ? { affiche: numeroLisible(numero), tel: numero } : null,
-    retard: etape.overdue ? { signe: 'regler', texte: 'En retard' } : null,
+    retard: retardDeLigne(etape),
     nePlusContacter: Boolean(etape.lead_ne_plus_contacter),
     gestePrincipal: (genre === 'message' && whatsapp && { ...whatsapp, dore })
       || (genre === 'appel' && onAppeler && etape.lead_telephone ? {
