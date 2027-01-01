@@ -15,9 +15,15 @@ directement sur `main` (`f719622de6`), deux fichiers serveur : une étape 2 ne s
 l'écran hors de ce défaut. Joué sur `main` seul : 75 tests sur 75. Pas passé en CI.
 
 **H1 à H11 : RÉPONDUES par Reda le 01/01/2027** (`decisions-a-poser.md`, `docs/claude-memory/accueil-approbations-decisions-l5.md`).
-Le lot 5 les construit : `BRIEF-LOT5.md` (contrat figé, quatre lanes 5A à 5D). H11 est fait (migration additive
-`automation/0023`). **5B, 5C et 5D sont sur la branche ; 5A (droits de la boîte,
-serveur) est EN COURS : sans elle, les onglets, la fiche et la ligne « à approuver » restent vides. Ne pas fusionner avant.**
+Le lot 5 les construit : `BRIEF-LOT5.md` (contrat, lanes 5A à 5F). H11 est fait (migration additive `automation/0023`).
+**5A, 5B, 5C et 5D sont sur la branche. 5E (« Mes demandes », « Décidées », la fiche, le complément, l'avis au suppléant) est EN
+COURS, puis 5F (suites de la critique) : sans elles, deux onglets répondent une erreur. Ne pas fusionner avant.**
+
+**Vu à l'écran ici le 01/01 au soir** (Chromium, ordinateur et iPhone 13 émulé ; serveur local jetable, base construite depuis les
+modèles, comptes de démonstration ; ce n'est PAS l'ERP d'essai et ne remplace pas la preuve du poste) : accueil, bande pleine et à
+une ligne (bande pleine : réponse simulée), file, « Approuvé · Annuler » (annuler n'envoie rien), confirmation, délégations,
+suppléant. Corrigé après coup : filtres qui cachaient la première demande au téléphone, cases à cocher étirées, double anneau de
+recherche, dialogue du Directeur qui disait le motif obligatoire ET facultatif, bande trop haute au téléphone.
 
 **AVANT DE FUSIONNER, le poste doit prouver à l'écran** (ordinateur et téléphone) ce que les lots 3 et 4 changent :
 1. Après une décision, la file se relit sur place, sans effacer la recherche ni revenir en haut.
@@ -83,6 +89,16 @@ n'a été rejoué sur `main` : la CI tranchera.
 Ordre des étapes, prouvé par exécution : ancien code, étape 2 approuvée (200) pendant que l'étape 1 attendait ; nouveau code,
 refus (404) et rien ne change. Remettre l'ancien code fait échouer les deux tests neufs.
 
+**Lot 5, critique adverse des droits (01/01 au soir), par exécution :**
+| Constat | État |
+|---|---|
+| Un responsable faisait approuver sa propre demande en nommant un complice suppléant d'un autre responsable | corrigé : seul l'absent ou un administrateur choisit, change ou retire un suppléant |
+| Une approbation en attente était perdue à la déconnexion ou au changement de société | corrigé : elle part avant |
+| Le Directeur approuve sa propre demande sans motif par les routes directes | 5F ; en lot dans le moteur : ASEC100 |
+| Complément demandé sans droit ; motif de Paramètres perdu ; étape au formulaire incomplet montrée décidable | 5F |
+| Nombre du Directeur différent de sa liste ; 3 629 requêtes pour 70 vieilles lignes ; identifiants au lieu des noms | 5F |
+| « Ma file » compte des approbations que le compte ne peut pas décider | ASEC101 |
+
 ### 3. Attend le poste
 1. Rouvrir la PR 1822 à son tour, lire la CI du lot 3, prouver la file à l'écran (ordinateur, téléphone, WebKit).
 2. Ligne de base de K6 (clics, écrans) et K7 (tailles, cibles) sur l'ERP d'essai, avec chaque rôle.
@@ -101,9 +117,10 @@ Réglé : les claims (`HomeMenu.jsx`, dossier des approbations) sont tenues par 
 - Le déploiement, après fusion.
 
 ### 5. Choix pris seul (réversibles ; jamais des décisions de Reda)
-- Délégation : le suppléant ne fait plus que la lire. La modifient ou la révoquent : le délégant, l'administrateur, et
-  un responsable qui n'en est pas lui-même le suppléant (corrigé après la critique adverse : la première version
-  bloquait le responsable qui gère les délégations de l'équipe). L'écran montre « Révoquer » selon la même règle.
+- Délégation : la posent, la changent et la retirent l'absent lui-même ou un administrateur. Un responsable ne le fait plus pour
+  un tiers (il le pouvait avant la campagne) : c'était le moyen d'approuver sa propre demande par un complice.
+- Suppléance : le droit propre du suppléant passe d'abord ; pas de suppléant du suppléant ; il ne décide jamais la demande d'une
+  personne qu'il remplace. Sa propre demande depuis une notification de téléphone : refusée au Directeur, il l'ouvre dans la boîte.
 - Étape de circuit lancée par le système : `demandeur` vide plutôt que la personne assignée.
 - Route `/approbations/<source>/<id>` : ouvre la boîte filtrée sur la source, sans ouvrir la ligne (la fiche sur place
   dépend de H10).
@@ -121,11 +138,11 @@ Non vérifié dans le code : l'historique « un rappel vous a été envoyé » d
 ### 7. Reste à construire
 **Chez d'autres propriétaires (tâches écrites, non construites)** : ASEC98 (ordre des étapes dans le moteur), ASEC99 (le
 demandeur d'un circuit n'apprend jamais la réponse), ADOC203 (le second approbateur d'un document n'est jamais averti),
-ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`).
+ADEP110 (page interdite après un changement de société ; correctif prêt : `e8-bascule-societe.patch`), ADOC204, ADOC205,
+ACHT2036, ACHT2037 (suppléance et passe-outre du Directeur pour documents et achats), ASEC100, ASEC101.
 **Sans décision, pas fait** : A8 (garder cochées les lignes en échec d'un lot) demande une petite fonction dans le tableau
 commun `frontend/src/ui` (`deselectKeys`), hors périmètre ; libellé périmé « contrats »
 (`components/ApprobationsAttentionCard.jsx`) ; une connexion avec `?next=` laisse voir les favoris du compte précédent
 jusqu'au premier passage par l'accueil (`Login.jsx`, `PortailMotDePasse.jsx`) ; écran d'arrivée et reprise d'application
 encore communs aux comptes d'un même navigateur ; A13 (un seul rappel par jour) attend la mesure du volume par le poste.
-**Après décision** : E1, E5 (H1) ; E2 (H2) ; E7 (H3) ; A2, A11 (H4) ; A6 (H5) ; A1, A17 (H6) ; A4, A12, A18 (H8) ; A3 (H10) ;
-A5 pour les automatisations (H11, une migration).
+**Après décision** : tout est construit ou dans 5E et 5F, hors achats et documents (ligne ci-dessus).

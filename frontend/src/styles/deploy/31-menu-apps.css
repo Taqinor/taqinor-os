@@ -651,7 +651,11 @@
 .home-menu-bande-action { min-height: 44px; min-width: 10rem; }
 .home-menu--tactile .home-menu-bande-ligne { flex-wrap: nowrap; }
 .home-menu--tactile .home-menu-bande-ouvre { flex-basis: 0; }
-.home-menu--tactile .home-menu-bande-action { min-width: 7rem; }
+/* Au téléphone, une ligne par précision : la bande laisse voir les tuiles. */
+.home-menu--tactile .home-menu-bande-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-menu--tactile .home-menu-bande-tete { padding-block: 0; }
+.home-menu--tactile .home-menu-bande-ligne { padding-block: 4px; }
+.home-menu--tactile .home-menu-bande-action { min-width: 5.5rem; }
 .home-menu-bande-tout { width: 100%; min-height: 44px; color: var(--portal-fg); }
 
 /* L5 H2 — le chiffre d'une tuile, en mots, sous son nom. Il arrive après la
