@@ -462,6 +462,9 @@ def _defaire_creation(user, op, bilan):
         return bilan.conflit(objet, pk, CONFLIT_INTROUVABLE)
     if _encore_utilise(objet, instance):
         return bilan.conflit(objet, pk, CONFLIT_MODIFIEE)
+    if objet == 'tache':
+        from apps.taches.services.rappels import annuler_rappels  # local : `rappels` importe `gestes`
+        annuler_rappels(instance)
     if hasattr(instance, 'soft_delete'):
         instance.soft_delete(user, record=False)
     else:

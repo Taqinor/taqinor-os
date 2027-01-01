@@ -655,6 +655,7 @@ def _supprimer_la_suivante(user, t, ops):
                 .filter(recurrence_id=t.recurrence_id, statut__in=OUVERTES, occurrence_du__gt=t.occurrence_du)
                 .order_by('occurrence_du').first())
     if suivante is not None and suivante.lock_version <= VERSION_OCCURRENCE_NEUVE:
+        annuler_rappels(suivante, collecte=ops)
         suivante.soft_delete(user, record=False)
         ops.append(op_suppression_douce('tache', suivante))
 

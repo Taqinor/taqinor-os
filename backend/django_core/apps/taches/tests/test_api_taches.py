@@ -10,6 +10,9 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.notifications.models import Notification
+from apps.notifications.types_evenements import EventType
+from apps.taches import balayage
 from apps.taches.choix import StatutRappel, StatutTache
 from apps.taches.models.gestes import GesteAnnulable
 from apps.taches.models.taches import ElementChecklist, Etiquette, EtiquetteTache, Rappel, RegleRecurrence, Tache
@@ -697,7 +700,37 @@ class PlanifierActionTests(BaseApi):
         self.assertEqual(self._planifier(autre, {'jour_prevu': _j(1).isoformat()}).status_code, 404)
 
 
+def _terminer_avec_rappel_sur_la_suivante(cas):
+    """Une série hebdo cochée, un rappel sur l'occurrence née → (tâche, réponse, rappel, son instant)."""
+    fabriques.reglages(cas.u1)
+    tache = _occurrence(cas.u1, _serie_hebdo(cas.u1), _j(0))
+    corps = cas._post(f'taches/{tache.pk}/terminer/').json()
+    suivante = Tache.objects.get(pk=corps['suivante']['id'])
+    rappel = _rappel(suivante, suivante.jour_prevu)
+    instant = timezone.make_aware(datetime.datetime.combine(rappel.jour, rappel.heure))
+    return tache, corps, rappel, instant
+
+
+def _balayer(cas, instant):
+    """Balaie à `instant` → le nombre de notifications de rappel du compte."""
+    balayage.executer(instant)
+    return Notification.objects.filter(recipient=cas.u1, event_type=EventType.TACHES_RAPPEL).count()
+
+
 class TerminerTests(BaseApi):
+    def test_annuler_la_terminaison_annule_les_rappels_de_la_suivante(self):
+        _tache, corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        annuler_geste(self.u1, corps['geste_id'])
+        self.assertEqual(_balayer(self, instant), 0)
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+
+    def test_le_rappel_d_une_tache_supprimee_n_est_jamais_envoye(self):
+        fabriques.reglages(self.u1)
+        tache = fabriques.tache(self.u1)
+        rappel = _rappel(tache, _j(1))
+        tache.soft_delete(self.u1, record=False)
+        self.assertEqual(_balayer(self, timezone.make_aware(datetime.datetime.combine(_j(1), rappel.heure))), 0)
+
     def _terminer(self, tache, compte=None, corps=None):
         return self._post(f'taches/{tache.pk}/terminer/', corps, compte)
 
@@ -843,6 +876,20 @@ class TerminerTests(BaseApi):
 
 
 class RouvrirTests(BaseApi):
+    def test_rouvrir_annule_les_rappels_de_la_suivante(self):
+        tache, _corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        geste = self._rouvrir(tache).json()['geste_id']
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+        annuler_geste(self.u1, geste)
+        self.assertEqual(_statuts(rappel), [StatutRappel.EN_ATTENTE])
+        self.assertFalse(Tache.all_objects.get(pk=rappel.tache_id).is_deleted)
+
+    def test_rouvrir_puis_balayer_n_envoie_pas_le_rappel_de_la_suivante(self):
+        tache, _corps, rappel, instant = _terminer_avec_rappel_sur_la_suivante(self)
+        self._rouvrir(tache)
+        self.assertEqual(_balayer(self, instant), 0)
+        self.assertEqual(_statuts(rappel), [StatutRappel.ANNULE])
+
     def _rouvrir(self, tache, compte=None):
         return self._post(f'taches/{tache.pk}/rouvrir/', None, compte)
 
