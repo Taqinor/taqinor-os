@@ -44,7 +44,7 @@ Les gestes 5 à 8 créent des devis : ERP d'essai seulement, jamais le vrai.
 ## Laissé aux autres lots
 - Lot 11 : interrupteur des raccourcis globaux à une touche (`ShortcutsProvider`) ; encaisser au clavier (avec le lot 9).
 - Pas attribué, à décider par le poste : l'en-tête dit la référence et non le nom du client ; « saisie gardée à HH:MM » n'est qu'au rail,
-  donc plus bas au téléphone ; une saisie locale n'a pas d'âge maximal ; les onglets et le bloc HT / TVA de la maquette ne
+  replié sous 1 200 px ; une saisie locale n'a pas d'âge maximal ; les onglets et le bloc HT / TVA de la maquette ne
   sont pas ajoutés.
 
 ## « Rejeu 25 » (`DevisGeneratorPaybackMoteur.test.jsx`)
