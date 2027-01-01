@@ -110,20 +110,17 @@ def _questionnaire_repondu_le(lead):
         return None
 
 
-def _derniere_activite_le(lead, *, issues=None,
-                          annotation='sig_derniere_activite'):
-    """Instant de la dernière ligne de chatter, éventuellement filtrée."""
-    depuis_annotation = _annotation(lead, annotation)
+def _derniere_activite_le(lead):
+    """Instant de la dernière ligne de chatter."""
+    depuis_annotation = _annotation(lead, 'sig_derniere_activite')
     if depuis_annotation is not _ABSENT:
         return depuis_annotation
     try:
         from django.db.models import Max
 
         from .models import LeadActivity
-        qs = LeadActivity.objects.filter(lead=lead)
-        if issues is not None:
-            qs = qs.filter(outcome__in=issues)
-        return qs.aggregate(dernier=Max('created_at')).get('dernier')
+        return (LeadActivity.objects.filter(lead=lead)
+                .aggregate(dernier=Max('created_at')).get('dernier'))
     except Exception:  # noqa: BLE001 — journalisé, dégradation propre (D-ENF22-BLE001)
         logger.warning("derniere activite le : échec ignoré, comportement dégradé", exc_info=True)
         return None
@@ -217,14 +214,8 @@ def signaux_comportement(lead, lu=None):
     engagement = lu['engagement'] if lu else _engagement_proposition(lead)
     questionnaire = (lu['questionnaire'] if lu
                      else _questionnaire_repondu_le(lead))
-    jointe = (lu['activites'][2] if lu
-              else _derniere_activite_le(
-                  lead, issues=_issues_joint(),
-                  annotation='sig_derniere_activite_jointe'))
-    jointe_score = (lu['activites'][3] if lu
-                    else _derniere_activite_le(
-                        lead, issues=_issues_joint_du_score(),
-                        annotation='sig_derniere_activite_jointe_score'))
+    _derniere, _contact, jointe, jointe_score = (
+        lu['activites'] if lu else _activites_le(lead))
     return {
         'proposition_ouverte': bool(engagement.get('ouverte')),
         # « Rouverte » = revenue DESSUS, pas juste ouverte une fois.
