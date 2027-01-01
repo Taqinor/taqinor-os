@@ -132,6 +132,25 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.queryByText('Rien à signaler 🎉')).not.toBeInTheDocument()
   })
 
+  it('deux alertes qui ouvrent la même LISTE restent deux lignes ; même OBJET = une (NT-09)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
+      { id: 1, title: 'Câble 6 mm² bas', read: true, link: '/stock' },
+      { id: 2, title: 'Disjoncteur bas', read: true, link: '/stock' },
+      { id: 3, title: 'Ticket résolu', read: true, link: '/sav?id=9' },
+      { id: 4, title: 'Ticket ouvert', read: true, link: '/sav?id=9' },
+    ] } })
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByText('Câble 6 mm² bas')).toBeInTheDocument()
+    expect(screen.getByText('Disjoncteur bas')).toBeInTheDocument()
+    expect(screen.getByText('Ticket résolu')).toBeInTheDocument()
+    expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
+  })
+
   it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
     notificationsApi.list.mockRejectedValueOnce(new Error('boom'))

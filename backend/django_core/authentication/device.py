@@ -69,6 +69,10 @@ def _alert_new_device(user, session):
         from apps.notifications.services import notify
         notify(user, EventType.SECURITY_ALERT,
                'Nouvelle connexion depuis un appareil inconnu',
-               body=detail, company=company, respect_quiet_hours=False)
+               # NT-09 — dire quoi faire, et ouvrir ses sessions.
+               body=(f"{detail} Si ce n'était pas vous, prévenez tout de "
+                     'suite votre Directeur et changez votre mot de passe.'),
+               link='/parametres?onglet=securite_compte',
+               company=company, respect_quiet_hours=False)
     except Exception:
         pass

@@ -66,11 +66,14 @@ function playBeep() {
 // backend : la première occurrence rencontrée porte donc le titre le plus
 // récent, conservé tel quel. `read` de l'entrée pliée n'est vrai que si
 // TOUTES les occurrences sous-jacentes le sont (sinon elle reste « non lue »).
+// NT-09 — seul le lien d'UN objet (`?id=12`, `/visites/12`) regroupe : deux alertes
+// de stock qui ouvrent la même liste restent deux lignes.
+const LIEN_D_UN_OBJET = /[=/][^=/?&]*\d/
 function dedupeByLink(items) {
   const order = []
   const byKey = new Map()
   for (const n of items) {
-    const key = n.link ? `link:${n.link}` : `id:${n.id}`
+    const key = LIEN_D_UN_OBJET.test(n.link || '') ? `link:${n.link}` : `id:${n.id}`
     const existing = byKey.get(key)
     if (existing) {
       existing.count += 1

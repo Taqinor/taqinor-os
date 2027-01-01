@@ -703,3 +703,19 @@ class LienServiTests(TestCase):
         self.assertEqual(self.lien_servi(
             self.responsable, EventType.BCF_LATE),
             '/stock/bons-commande-fournisseur')
+
+    def test_nouvel_appareil_ouvre_ses_sessions_ou_dit_quoi_faire(self):
+        from authentication.device import note_login_device
+        from authentication.models import UserSession
+        for user, lien in ((self.responsable,
+                            '/parametres?onglet=securite_compte'),
+                           (self.limite, '')):
+            session = UserSession.objects.create(
+                user=user, company=self.company, jti=f'nt09-{user.pk}',
+                user_agent='Navigateur inconnu')
+            self.assertTrue(note_login_device(user, session))
+            ligne = Notification.objects.get(
+                recipient=user, event_type=EventType.SECURITY_ALERT)
+            self.assertIn('prévenez tout de suite', ligne.body)
+            self.assertEqual(self.lien_servi(
+                user, ligne.event_type, ligne.link), lien)
