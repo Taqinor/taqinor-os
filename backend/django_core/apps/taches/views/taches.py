@@ -240,7 +240,7 @@ class TacheVue(APIView):
         return Response({'geste_id': geste.pk})
 
 
-class TachePlanifierVue(APIView):
+class TachePlanifierVue(IdempotentCreateMixin, APIView):
     """POST taches/{id}/planifier/ — seul chemin du jour, de l'heure et du moment."""
 
     permission_classes = PERMISSIONS
@@ -251,6 +251,11 @@ class TachePlanifierVue(APIView):
     def post(self, request, id):
         donnees = lire_corps(PlanifierEntreeSerializer, request.data)
         verifier_proprietaire(request.user, donnees.get('proprietaire_attendu'))
+        # La tâche est dans le suffixe : l'empreinte ne lit que le corps, pas l'adresse.
+        return self._avec_idempotence(request, lambda: self._planifier(request, donnees, id),
+                                      suffixe=f'planifier.{id}.u{request.user.pk}')
+
+    def _planifier(self, request, donnees, id):
         try:
             resultat = planifier(
                 id, acteur=request.user, jour_prevu=donnees.get('jour_prevu'), moment=donnees.get('moment', ''),

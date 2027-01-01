@@ -21,7 +21,7 @@ from django.utils.timezone import localdate
 
 from .calendar_utils import is_jour_ouvre
 from .types_evenements import EventType
-from .services import notify
+from .services import notify, resolve_recipients
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +265,7 @@ def _sweep_chantier_due(company):
     CHANTIER_DUE_DAYS jours
     et dont le statut est encore en préparation (signé / matériel / à planifier).
 
-    Notifie les managers (l'Installation n'a pas d'owner FK dédié)."""
+    Notifie le technicien responsable, sinon les managers."""
     try:
         from apps.installations.models import Installation
         from apps.installations.selectors_lot import chantiers_poses_entre
@@ -279,7 +279,7 @@ def _sweep_chantier_due(company):
         qs = Installation.objects.filter(
             company=company,
             statut__in=statuts_planif,
-        ).select_related('client')
+        ).select_related('client', 'technicien_responsable')
         count = 0
         for chantier, pose_le in _une_par_une(
                 chantiers_poses_entre(qs, today, horizon, today)):
@@ -303,9 +303,9 @@ def _sweep_chantier_due(company):
                         company, EventType.CHANTIER_DUE, f'installation:{chantier.pk}',
                         pose_le.isoformat()):
                     continue
-                for mgr in _managers(company, EventType.CHANTIER_DUE):
-                    notify(mgr, EventType.CHANTIER_DUE, title,
-                           body=body, link=link, company=company)
+                _notify_user_or_managers(  # NT-06 — son technicien d'abord
+                    chantier.technicien_responsable, company,
+                    EventType.CHANTIER_DUE, title, body, link)
                 count += 1
             except Exception:  # pragma: no cover
                 logger.warning('sweeps: chantier_due %s échoué',
@@ -454,10 +454,9 @@ def _sweep_da_soumise_stale(company):
         for da in _une_par_une(qs):
             try:
                 # WIR176 — `/installations/demandes-achat` n'existe pas côté
-                # front (préfixe réel : `/chantiers/…`) ; DemandesAchatList
-                # ne consomme pas encore `?demande=` (aucun filtrage
-                # fabriqué), mais l'écran cible est le bon.
-                link = f'/chantiers/demandes-achat?demande={da.pk}'
+                # front (préfixe réel : `/chantiers/…`) ; NT-08 :
+                # DemandesAchatList ouvre la demande de `?da=`.
+                link = f'/chantiers/demandes-achat?da={da.pk}'
                 if _already_notified_today(
                         company, EventType.DA_SOUMISE_STALE, link):
                     continue
@@ -562,7 +561,8 @@ def _sweep_stock_expiration_soon(company):
                 if not _reserver_emission(  # ASOC23 — une fois par péremption
                         company, EventType.STOCK_EXPIRATION_SOON, f'lot:{lot.pk}', lot.date_peremption.isoformat()):
                     continue
-                for mgr in _managers(company, EventType.STOCK_EXPIRATION_SOON):
+                for mgr in resolve_recipients(  # NT-06
+                        company, EventType.STOCK_EXPIRATION_SOON):
                     notify(mgr, EventType.STOCK_EXPIRATION_SOON, title,
                            body=body, link='/stock', company=company)
                 count += 1

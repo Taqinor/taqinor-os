@@ -392,7 +392,7 @@ describe('R3-136 — Un projet jamais ouvert, sans réseau : son NOM en titre (l
   afterEach(() => { enLigne.mockRestore(); window.localStorage.clear() })
 
   it('le titre est le nom du projet gardé dans la liste ; la page dit ce qui va se passer, sans promettre de saisies', async () => {
-    ecrireProjetsCache(42, 'liste', { actifs: [{ id: 3, nom: 'Chantier Benali 9 kWc', couleur: 'terre' }], enPause: [], constat: null })
+    ecrireProjetsCache(42, 7, 'liste', { actifs: [{ id: 3, nom: 'Chantier Benali 9 kWc', couleur: 'terre' }], enPause: [], constat: null })
     monterHorsLigne()
     expect(await screen.findByRole('alert')).toHaveTextContent("Ses tâches s'afficheront au retour du réseau.")
     expect(screen.getByRole('alert')).not.toHaveTextContent('saisies')

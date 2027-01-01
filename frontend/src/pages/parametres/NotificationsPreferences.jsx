@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import PageHeader from '../../components/layout/PageHeader'
-import { Card, CardContent, Switch, Spinner, toast } from '../../ui'
+import { Button, Card, CardContent, EmptyState, Switch, Spinner, toast } from '../../ui'
 import notificationsApi from '../../api/notificationsApi'
 import {
   pushSupported, subscribeToPush, unsubscribeFromPush, noterChoixPush,
@@ -110,12 +110,13 @@ export default function NotificationsPreferences() {
   // bonne ligne. `highlighted` = event_type mis en évidence temporairement.
   const [highlighted, setHighlighted] = useState('')
 
-  useEffect(() => {
-    notificationsApi.getPreferences()
-      .then((r) => setRows(Array.isArray(r.data) ? r.data : []))
-      .catch(() => toast.error('Préférences indisponibles.'))
-      .finally(() => setLoading(false))
-  }, [])
+  const [panne, setPanne] = useState(false)
+
+  const lire = useCallback(() => notificationsApi.getPreferences()
+    .then((r) => { setRows(Array.isArray(r.data) ? r.data : []); setPanne(false) })
+    .catch(() => setPanne(true))
+    .finally(() => setLoading(false)), [])
+  useEffect(() => { lire() }, [lire])
 
   useEffect(() => {
     if (loading || rows.length === 0) return
@@ -153,6 +154,13 @@ export default function NotificationsPreferences() {
         <CardContent>
           {loading ? (
             <div className="np-loading"><Spinner /> Chargement…</div>
+          ) : panne ? (
+            <EmptyState
+              role="alert" tone="error" title="Vos réglages n’ont pas pu être chargés."
+              description="Ils ne sont pas perdus."
+              action={(
+                <Button onClick={() => { setLoading(true); lire() }}>Réessayer</Button>
+              )} />
           ) : (
             <table className="np-table">
               <thead>

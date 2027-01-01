@@ -10,6 +10,8 @@ import {
 import api from '../../../api/axios'
 import CallLogPopover from '../CallLogPopover'
 import { toastError, errorMessageFrom } from '../../../lib/toast'
+import CitationsListe from './CitationsListe'
+import { useCitations } from './useCitations'
 
 // Zone de saisie d'une note de lead (texte, pièce jointe, dictée, journal d'appel). Rendue dans l'onglet
 // Historique (`TimelineTab`) et, au téléphone, dans la feuille du bas (`NoteFeuille`) : un seul brouillon,
@@ -47,6 +49,10 @@ export default function NoteComposer({
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [composer.note])
+
+  const citations = useCitations({
+    leadId, champRef: noteRef, texte: composer.note || '', onTexte: (note) => setComposer({ note }),
+  })
 
   const postNote = useCallback(() => {
     if (!leadId || posting) return
@@ -94,15 +100,26 @@ export default function NoteComposer({
           className="form-control chatter-note-input"
           rows={3}
           placeholder="Écrire une note (appel, commentaire…)"
+          aria-label="Écrire une note"
+          aria-describedby="chatter-note-aide"
+          aria-controls={citations.propositions.length ? citations.listId : undefined}
+          aria-activedescendant={citations.activeId}
           value={composer.note}
-          onChange={(e) => setComposer({ note: e.target.value })}
+          onChange={(e) => {
+            setComposer({ note: e.target.value })
+            citations.suivre(e.target)
+          }}
+          onBlur={citations.fermer}
           onKeyDown={(e) => {
+            if (citations.toucheListe(e)) return
             if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
               e.preventDefault()
               postNote()
             }
           }}
         />
+        <CitationsListe citations={citations} />
+        <p id="chatter-note-aide" className="chatter-note-aide">« @ » pour prévenir un collègue</p>
         {/* ORDRE FONDATEUR 2026-08-02 — « il faut que ça tienne sur TOUTE la
             ligne » : le champ occupe seul sa rangée (pleine largeur), les
             actions (dictée · trombone · Noter) vivent sur une rangée dédiée

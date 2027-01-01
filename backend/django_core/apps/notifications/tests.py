@@ -536,6 +536,21 @@ class WebPushTests(TestCase):
                 notify(self.user, EventType.LEAD_ASSIGNED, 'Nouveau lead')
         disp.assert_called_once()
 
+    def test_le_push_ne_montre_ni_nom_de_client_ni_montant(self):
+        # NT-15 — la cloche garde tout ; l'écran verrouillé, le type seul.
+        with mock.patch(
+                'apps.notifications.services._dispatch_webpush') as disp:
+            with self.captureOnCommitCallbacks(execute=True):
+                ligne = notify(
+                    self.user, EventType.DEVIS_ACCEPTED,
+                    'Devis accepté par Karim Bennani',
+                    body='Le devis DEV-1 (84 500 DH) a été accepté.')
+        self.assertIn('84 500 DH', ligne.body)
+        envoye = ' '.join(str(a) for a in disp.call_args.args[1:])
+        self.assertIn('Devis accepté', envoye)
+        for secret in ('Karim', 'Bennani', '84 500', 'DH'):
+            self.assertNotIn(secret, envoye)
+
     @override_settings(VAPID_PUBLIC_KEY='', VAPID_PRIVATE_KEY='')
     def test_notify_no_vapid_keys_does_not_error(self):
         from .models import PushSubscription
@@ -864,13 +879,11 @@ class RoutingRuleTests(TestCase):
         self.normal = _make_user(self.company, username='normal_r')
         # self.normal garde role_legacy='normal' (défaut)
 
-    def test_resolve_recipients_default_returns_managers(self):
-        """Sans règle configurée → admins + responsables (comportement historique)."""
+    def test_resolve_recipients_default_returns_directeur(self):
+        """NT-06 — sans règle : le Directeur, plus « tous les responsables »."""
         recipients = list(resolve_recipients(self.company, EventType.FACTURE_OVERDUE))
         pks = {u.pk for u in recipients}
-        self.assertIn(self.admin.pk, pks)
-        self.assertIn(self.resp.pk, pks)
-        self.assertNotIn(self.normal.pk, pks)
+        self.assertEqual(pks, {self.admin.pk})
 
     def test_resolve_recipients_with_role_rule(self):
         """Règle ciblant le rôle 'admin' → seuls les admins."""
@@ -902,10 +915,8 @@ class RoutingRuleTests(TestCase):
             event_type=EventType.CHANTIER_DUE,
             target_role='admin', enabled=False)
         recipients = list(resolve_recipients(self.company, EventType.CHANTIER_DUE))
-        # Règle désactivée → comportement par défaut : admins + responsables.
-        pks = {u.pk for u in recipients}
-        self.assertIn(self.admin.pk, pks)
-        self.assertIn(self.resp.pk, pks)
+        # Règle désactivée → défaut (NT-06) : le Directeur, pas le palier.
+        self.assertEqual({u.pk for u in recipients}, {self.admin.pk})
 
     def test_resolve_recipients_scoped_per_company(self):
         """Les règles d'une société n'affectent pas une autre."""

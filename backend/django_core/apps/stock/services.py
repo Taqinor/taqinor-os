@@ -8110,7 +8110,7 @@ def notify_bcf_confirmation_fournisseur(bc):
             from apps.notifications.types_evenements import EventType
             notify(
                 bc.created_by, EventType.APPROVAL_DECIDED,
-                title='Confirmation fournisseur',
+                title='Confirmation fournisseur', link=f'/stock/bons-commande-fournisseur?ref={bc.reference}',
                 body=(
                     f'{bc.fournisseur.nom} a confirmé le BCF {bc.reference} '
                     f'pour le {bc.date_confirmee_fournisseur}.'),
@@ -8585,7 +8585,7 @@ def notify_annonce_livraison_fournisseur(annonce):
             from apps.notifications.services import notify
             notify(
                 bc.created_by, EventType.APPROVAL_DECIDED,
-                title='Livraison annoncée',
+                title='Livraison annoncée', link=f'/stock/bons-commande-fournisseur?ref={bc.reference}',
                 body=(
                     f'{bc.fournisseur.nom} annonce une expédition sur le BCF '
                     f'{bc.reference}'

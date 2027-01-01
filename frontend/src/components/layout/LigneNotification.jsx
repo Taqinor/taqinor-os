@@ -1,0 +1,68 @@
+// NT-11 — une ligne de la cloche : le dossier, qui a fait quoi, la valeur et l'heure.
+// Le dossier et la phrase viennent du serveur (`gabarit.py`) ; une notification
+// plus ancienne n'en a pas : on montre alors son titre et son texte.
+import {
+  Banknote, Bell, Check, EyeOff, FileText, HardHat, MessageSquare, Package,
+  ShieldCheck, UserRound, Wrench,
+} from 'lucide-react'
+// Import direct, jamais le barrel `ui` : la cloche est chargée sur chaque page.
+import { initials } from '../../ui/Avatar'
+import { quandCourt } from '../../lib/format'
+
+const ICONES = {
+  ventes: FileText, finance: Banknote, chantier: HardHat, sav: Wrench,
+  stock: Package, communication: MessageSquare, approbations: ShieldCheck,
+}
+
+/** Première ligne utile du texte, quand le serveur n'a pas posé de phrase. */
+function phraseDe(n) {
+  if (n.phrase) return n.phrase
+  if (n.objet) return n.title
+  return String(n.body || '').split('\n').find((l) => l.trim()) || ''
+}
+
+export default function LigneNotification({ n, onOuvrir, onRegler, onLu, onNonLu, children }) {
+  const Icone = ICONES[n.category] || (n.auteur_nom ? UserRound : Bell)
+  const phrase = phraseDe(n)
+  return (
+    <div className={`nb-ligne${n.read ? '' : ' nb-ligne-non-lue'}${n.severity === 'critique' ? ' nb-ligne-critique' : ''}`}>
+      <button type="button" className="nb-ligne-ouvrir" onClick={() => onOuvrir(n)}>
+        <span className="nb-ligne-avatar" aria-hidden="true" title={n.auteur_nom || undefined}>
+          {n.auteur_nom
+            ? <>{initials(n.auteur_nom)}<span className="nb-ligne-type"><Icone size={12} /></span></>
+            : <Icone size={18} />}
+        </span>
+        <span className="nb-ligne-texte">
+          <span className="nb-ligne-tete">
+            <span className="nb-ligne-objet">
+              {!n.read && <span className="nb-dot" role="img" aria-label="Non lue" />}
+              {/* `dir` : un nom en arabe garde son sens sans retourner la ligne. */}
+              <bdi dir="ltr">{n.objet || n.title}</bdi>
+              {n.count > 1 && <span className="nb-ligne-compte"> ×{n.count}</span>}
+            </span>
+            {n.created_at && (
+              <time className="nb-ligne-heure" dateTime={n.created_at}>{quandCourt(n.created_at)}</time>
+            )}
+          </span>
+          {phrase && <bdi dir="ltr" className="nb-ligne-phrase">{phrase}</bdi>}
+        </span>
+      </button>
+      {children}
+      <div className="nb-ligne-pied">
+        {n.reason_label && <span>{n.reason_label} ·</span>}
+        <button type="button" className="nb-ligne-geste" onClick={() => onRegler(n)}>Régler</button>
+        {n.read ? (
+          <button type="button" className="nb-ligne-geste" aria-label="Marquer non-lu"
+                  title="Marquer non lu" onClick={() => onNonLu(n)}>
+            <EyeOff size={15} aria-hidden="true" />
+          </button>
+        ) : (
+          <button type="button" className="nb-ligne-geste" aria-label="Marquer comme lu"
+                  title="Marquer comme lu" onClick={() => onLu(n)}>
+            <Check size={15} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

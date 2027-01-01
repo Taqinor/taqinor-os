@@ -13,6 +13,7 @@ vi.mock('../../api/reportingApi', () => ({
   default: {
     getNotifications: vi.fn(() => Promise.resolve({ data: { total: 0 } })),
     approbationsEnAttente: vi.fn(() => Promise.resolve({ data: { items: [] } })),
+    deciderApprobation: vi.fn(),
   },
 }))
 vi.mock('../../api/notificationsApi', () => ({
@@ -21,9 +22,16 @@ vi.mock('../../api/notificationsApi', () => ({
     unreadCount: vi.fn(),
     markRead: vi.fn(),
     markAllRead: vi.fn(),
+    terminer: vi.fn(() => Promise.resolve({ data: {} })),
+    rouvrir: vi.fn(() => Promise.resolve({ data: {} })),
+    reporter: vi.fn(() => Promise.resolve({ data: {} })),
+    choixDeReport: vi.fn(),
+    approbationsAMoi: vi.fn(() => Promise.resolve({ data: [] })),
+    marquerVues: vi.fn(() => Promise.resolve({ data: {} })),
     attentionSummary: vi.fn(() => Promise.resolve({ data: { approbations: 0 } })),
   },
 }))
+vi.mock('../../api/crmApi', () => ({ default: { noterLead: vi.fn() } }))
 // NTADM19 — la cloche charge paresseusement les annonces produit à
 // l'ouverture : on la mocke pour garder ce test hors réseau et déterministe.
 vi.mock('../../api/adminopsApi', () => ({
@@ -34,6 +42,8 @@ vi.mock('../../api/adminopsApi', () => ({
 }))
 
 import notificationsApi from '../../api/notificationsApi'
+import reportingApi from '../../api/reportingApi'
+import crmApi from '../../api/crmApi'
 import NotificationBell from './NotificationBell'
 
 // ODY27 — la palette/la cloche interrogent desormais la source UNIQUE des
@@ -58,6 +68,10 @@ function renderBell() {
     <ShellWrapper><NotificationBell /></ShellWrapper>,
   )
 }
+
+// Le serveur rend chaque vue à part : ces lignes sont celles de « À faire ».
+const servir = (lignes) => notificationsApi.list.mockImplementation(
+  ({ vue }) => Promise.resolve({ data: { results: vue === 'a_faire' ? lignes : [] } }))
 
 describe('NotificationBell — panne prolongée du sondage léger (VX204)', () => {
   beforeEach(() => {
@@ -110,11 +124,11 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
 
   it('sondage rejeté : le fil reste, jamais Rien à signaler', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
-    notificationsApi.list.mockResolvedValueOnce({ data: { results: [
-      { id: 1, title: 'Devis D-1 accepté', read: true, link: '/a' },
-      { id: 2, title: 'Facture F-2 payée', read: true, link: '/b' },
-      { id: 3, title: 'Lead L-3 assigné', read: true, link: '/c' },
-    ] } })
+    servir([
+      { id: 1, title: 'Devis D-1 accepté', read: true, is_action: true, link: '/a' },
+      { id: 2, title: 'Facture F-2 payée', read: true, is_action: true, link: '/b' },
+      { id: 3, title: 'Lead L-3 assigné', read: true, is_action: true, link: '/c' },
+    ])
     renderBell()
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
@@ -132,14 +146,214 @@ describe('NotificationBell — sondage du fil rejeté (AERR127)', () => {
     expect(screen.queryByText('Rien à signaler 🎉')).not.toBeInTheDocument()
   })
 
-  it('premier chargement rejeté : « Notifications indisponibles », jamais Rien à signaler', async () => {
+  it('deux alertes qui ouvrent la même LISTE restent deux lignes ; même OBJET = une (NT-09)', async () => {
     notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    servir([
+      { id: 1, title: 'Câble 6 mm² bas', read: true, is_action: true, link: '/stock' },
+      { id: 2, title: 'Disjoncteur bas', read: true, is_action: true, link: '/stock' },
+      { id: 3, title: 'Ticket résolu', read: true, is_action: true, link: '/sav?id=9' },
+      { id: 4, title: 'Ticket ouvert', read: true, is_action: true, link: '/sav?id=9' },
+    ])
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByText('Câble 6 mm² bas')).toBeInTheDocument()
+    expect(screen.getByText('Disjoncteur bas')).toBeInTheDocument()
+    expect(screen.getByText('Ticket résolu')).toBeInTheDocument()
+    expect(screen.queryByText('Ticket ouvert')).not.toBeInTheDocument()
+  })
+
+  it('une ligne dit le dossier, la phrase, l’auteur et l’heure ; un nom arabe reste dans le sens de la ligne (NT-11)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 1 } })
+    servir([{
+      id: 1, title: 'Nouveau lead assigné', read: false, is_action: true, link: '/crm/leads?lead=4',
+      objet: 'كريم بناني, Fès', phrase: 'Yassine vous confie ce prospect.',
+      auteur_nom: 'Yassine Alami', category: 'ventes',
+      created_at: new Date(Date.now() - 28 * 60000).toISOString(),
+    }])
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByText('كريم بناني, Fès')).toHaveAttribute('dir', 'ltr')
+    expect(screen.getByText('Yassine vous confie ce prospect.')).toBeInTheDocument()
+    expect(screen.getByText('YA')).toBeInTheDocument()
+    expect(screen.getByText('il y a 28 min')).toBeInTheDocument()
+    expect(screen.queryByText('Nouveau lead assigné')).not.toBeInTheDocument()
+  })
+
+  it('la pastille ignore les informations, et le compteur suit le geste sans attendre le sondage (NT-13)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue(
+      { data: { unread: 42, actions: 2, infos: 40, non_vues: 0, a_faire: 2 } })
+    notificationsApi.markRead.mockResolvedValue({})
+    servir([
+      { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
+      { id: 2, title: 'Visite à valider', read: false, is_action: true, link: '/visites/2' },
+    ])
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByLabelText('Notifications : 0'))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    expect(screen.getByRole('tab', { name: 'À faire · 2' })).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Marquer comme lu' })[0])
+      for (let i = 0; i < 4; i++) await Promise.resolve()
+    })
+    expect(screen.getAllByLabelText('Non lue')).toHaveLength(1)
+  })
+
+  it('« Régler » est un bouton à part : la ligne ouvre la fiche, jamais les réglages (NT-14)', async () => {
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    servir([
+      { id: 1, title: 'Lead assigné', read: true, is_action: true, link: '/crm/leads?lead=4', event_type: 'lead_assigned' },
+    ])
+    renderBell()
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
+
+    const ouvrir = screen.getByText('Lead assigné').closest('button')
+    const regler = screen.getByRole('button', { name: 'Régler' })
+    expect(ouvrir.contains(regler)).toBe(false)
+    expect(regler.parentElement.closest('button')).toBeNull()
+  })
+
+  it('panne au premier chargement : la pastille ne dit pas 0, « Réessayer » relit la liste (NT-23)', async () => {
+    notificationsApi.unreadCount.mockRejectedValueOnce(new Error('boom'))
+      .mockResolvedValue({ data: { unread: 0 } })
     notificationsApi.list.mockRejectedValueOnce(new Error('boom'))
     renderBell()
     fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
     await act(async () => { for (let i = 0; i < 8; i++) await Promise.resolve() })
 
-    expect(screen.getByText('Notifications indisponibles')).toBeInTheDocument()
-    expect(screen.queryByText('Rien à signaler 🎉')).not.toBeInTheDocument()
+    const cloche = screen.getByRole('button', { name: 'Notifications : compte indisponible' })
+    expect(cloche).toHaveTextContent('!')
+    expect(screen.getByRole('alert')).toHaveTextContent('Vos notifications ne sont pas perdues.')
+    expect(screen.queryByText('Vous êtes à jour')).not.toBeInTheDocument()
+
+    servir([])
+    fireEvent.click(screen.getByRole('button', { name: 'Réessayer' }))
+    await act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve() })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('Vous êtes à jour')).toBeInTheDocument()
+    expect(cloche).toHaveAccessibleName('Notifications : 0')
+  })
+})
+
+describe('NotificationBell — gestes d’une ligne « À faire » (NT-20)', () => {
+  const attendre = () => act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve() })
+  const deux = [
+    { id: 1, title: 'Ticket confié', read: false, is_action: true, link: '/sav?id=1' },
+    { id: 2, title: 'Visite à valider', read: true, is_action: true, link: '/visites/2' },
+  ]
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    notificationsApi.unreadCount.mockResolvedValue(
+      { data: { unread: 1, actions: 1, infos: 0, non_vues: 1, a_faire: 2 } })
+    servir(deux)
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /Notifications/ }))
+    await attendre()
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('« Terminé » retire la ligne tout de suite ; refusé par le serveur, elle revient', async () => {
+    notificationsApi.terminer.mockResolvedValueOnce({ data: {} })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Terminé' })[0])
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'À faire · 1' })).toBeInTheDocument()
+    await attendre()
+    expect(notificationsApi.terminer).toHaveBeenCalledWith(1)
+
+    notificationsApi.terminer.mockRejectedValueOnce(new Error('boom'))
+    fireEvent.click(screen.getByRole('button', { name: 'Terminé' }))
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+    await attendre()
+    expect(screen.getByText('Visite à valider')).toBeInTheDocument()
+  })
+
+  it('« Reporter » offre les heures du serveur et envoie le choix', async () => {
+    notificationsApi.choixDeReport.mockResolvedValue({ data: [
+      { choix: 'demain', libelle: 'Demain', quand: '2027-01-05T08:30:00+01:00' }] })
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reporter' })[0])
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /^Demain/ }))
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+    await attendre()
+    expect(notificationsApi.reporter).toHaveBeenCalledWith(1, 'demain')
+  })
+
+  it('un clic dans le message « Annuler » laisse la cloche ouverte, un clic ailleurs la ferme', () => {
+    const message = document.createElement('div')
+    message.setAttribute('data-sonner-toaster', '')
+    document.body.appendChild(message)
+    fireEvent.mouseDown(message)
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    message.remove()
+    fireEvent.mouseDown(document.body)
+    expect(screen.queryByText('Ticket confié')).not.toBeInTheDocument()
+  })
+
+  it('« Non lues seulement » ne garde que les non lues', () => {
+    fireEvent.click(screen.getByLabelText('Non lues seulement'))
+    expect(screen.getByText('Ticket confié')).toBeInTheDocument()
+    expect(screen.queryByText('Visite à valider')).not.toBeInTheDocument()
+  })
+})
+
+describe('NotificationBell — traiter depuis la ligne (NT-21)', () => {
+  const attendre = () => act(async () => { for (let i = 0; i < 12; i++) await Promise.resolve() })
+  const ouvrir = async () => {
+    renderBell()
+    await attendre()
+    fireEvent.click(screen.getByRole('button', { name: /^Notifications/ }))
+    await attendre()
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    notificationsApi.unreadCount.mockResolvedValue({ data: { unread: 0 } })
+    servir([])
+  })
+  afterEach(() => { cleanup(); vi.useRealTimers() })
+
+  it('une approbation se refuse avec son motif ; un refus du serveur garde la saisie', async () => {
+    notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 1 } })
+    notificationsApi.approbationsAMoi.mockResolvedValue({ data: [
+      { source: 'installations', id: 7, libelle: 'Réquisition DA-7', demandeur: 'Hamza', montant: null }] })
+    reportingApi.deciderApprobation.mockRejectedValueOnce({ response: { data: { detail: 'Accès refusé.' } } })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    const motif = screen.getByLabelText('Motif du refus')
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled()
+    fireEvent.change(motif, { target: { value: 'Doublon' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    await attendre()
+    expect(screen.getByRole('alert')).toHaveTextContent('Accès refusé.')
+    expect(motif).toHaveValue('Doublon')
+
+    reportingApi.deciderApprobation.mockResolvedValueOnce({ data: {} })
+    fireEvent.click(screen.getByRole('button', { name: 'Refuser' }))
+    await attendre()
+    expect(reportingApi.deciderApprobation).toHaveBeenLastCalledWith('installations', 7, 'refuser', 'Doublon')
+    expect(screen.queryByText('Réquisition DA-7')).not.toBeInTheDocument()
+    notificationsApi.attentionSummary.mockResolvedValue({ data: { approbations: 0 } })
+  })
+
+  it('on répond à une citation sur la fiche du prospect, sans quitter la page', async () => {
+    servir([{ id: 3, title: 'Cité', event_type: 'chat_mention', read: false, is_action: true,
+      link: '/crm/leads?lead=12', auteur_nom: 'Nadia Alami', auteur_compte: 'nadia' }])
+    crmApi.noterLead.mockResolvedValue({ data: {} })
+    await ouvrir()
+    fireEvent.click(screen.getByRole('button', { name: 'Répondre' }))
+    fireEvent.change(screen.getByLabelText('Votre réponse à Nadia Alami, sur la fiche'), { target: { value: 'Je le rappelle.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer' }))
+    await vi.waitFor(() => expect(crmApi.noterLead).toHaveBeenCalledWith('12', '@nadia Je le rappelle.'))
+    await attendre()
+    expect(screen.queryByText('Cité')).not.toBeInTheDocument()
   })
 })

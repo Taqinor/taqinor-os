@@ -118,8 +118,13 @@ def filtrer_par_permission(collegues, permission, lead=None, user=None):
     if permission not in ALL_PERMISSIONS:
         raise ValidationError({'permission': 'Permission inconnue.'})
     porteurs = [u for u in collegues.select_related('role') if _user_has_or_legacy(u, permission)]
+    lead_id = lead_du_menu(user, lead)
+    if permission == 'crm_voir' and lead_id is not None:
+        # NT-03 — citer quelqu'un dans une note n'a de sens que s'il peut ouvrir CE lead.
+        from .portee_selectors import leads_visibles
+
+        porteurs = [u for u in porteurs if leads_visibles(u, u.company).filter(pk=lead_id).exists()]
     if permission == 'calepinage_voir':
-        lead_id = lead_du_menu(user, lead)
         # Porter le code ne suffit pas : un compte qui ne lit que par le relevé n'ouvre un calepinage
         # que par SA visite (D-ACAL-106/126) — le menu ne propose que qui l'ouvrira (la règle vit au module).
         from apps.calepinage.selectors import peut_ouvrir_une_fois_responsable

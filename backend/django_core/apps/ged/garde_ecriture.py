@@ -7,6 +7,7 @@ qui modifient un document exigent l'ACL d'écriture
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from . import selectors
+from .liens import fin_de_lien
 
 #: Actions de ``DocumentViewSet`` soumises à l'ACL d'écriture (ASEC59).
 ACTIONS_ECRITURE_ASEC59 = (
@@ -48,7 +49,8 @@ class PartageEcritureMixin:
                         self.request.user, visible=True)
         serializer.save(
             company=self.request.user.company,
-            created_by=self.request.user)
+            created_by=self.request.user,
+            expires_at=fin_de_lien(serializer.validated_data.get('expires_at')))
 
     def perform_update(self, serializer):
         exiger_ecriture(serializer.validated_data.get(

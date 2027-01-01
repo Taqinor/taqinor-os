@@ -23,6 +23,7 @@ from .views import (
 from .views import (  # ADOC67 — aperçu du document à signer par jeton.
     public_signataire_document, public_signature_document,
 )
+from .vues_publiques import public_partage_infos
 
 router = DefaultRouter()
 router.register(r'acls', AclGedViewSet)
@@ -69,6 +70,9 @@ urlpatterns = [
     # distinct des routes du routeur). AllowAny est posé sur la vue elle-même.
     # headless: document ouvert par un lien de partage tokenise, hors ERP
     path('public/<str:token>/', public_partage, name='ged-public-partage'),
+    # DT-16 — qui envoie quoi, lu par la page avant d'ouvrir le fichier.
+    path('public/<str:token>/infos/', public_partage_infos,
+         name='ged-public-partage-infos'),
     # XGED7 — lien public de DÉPÔT (upload-request), symétrique de GED20.
     path('depot/<str:token>/', public_depot, name='ged-public-depot'),
     # XGED1 — cérémonie de signature PUBLIQUE (sans login), résolue par jeton

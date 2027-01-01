@@ -219,12 +219,13 @@ ESSENTIELLE_VIVANTE = Q(essentielle=True, tache__is_deleted=False) & ~Q(tache__s
 
 def lignes_du_plan(plan):
     """Les lignes d'un plan, chacune annotée `essentielle_vivante` (`ESSENTIELLE_VIVANTE`) et
-    `activite_portee` (son activité ERP porte une tâche : lien ou conversion, la même définition que
+    `activite_portee` (son activité ERP porte une tâche du propriétaire : lien ou conversion, la même définition que
     `activites_closes_du_jour`) — une requête ; aucune sans plan."""
     if plan is None:
         return []
     vivante = ExpressionWrapper(ESSENTIELLE_VIVANTE, output_field=BooleanField())
     portee = Exists(Tache.all_objects.filter(company_id=OuterRef('company_id'),
+                                             proprietaire_id=OuterRef('plan__proprietaire_id'),
                                              activite_origine_id=OuterRef('activite_id')))
     return list(plan.ligneplanjour_set.annotate(essentielle_vivante=vivante, activite_portee=portee))
 
@@ -411,14 +412,15 @@ def faites_du_jour(user, jour):
 
 def activites_closes_du_jour(user, jour):
     """Ids des activités ERP que `user` a closes le jour local `jour` (`records.selectors.
-    activites_closes_par`), MOINS celles qui portent une tâche (conversion d'un à-faire, lien) : la
+    activites_closes_par`), MOINS celles qui portent une tâche DE `user` (conversion d'un à-faire, lien) : la
     tâche compte déjà, une même chose n'est jamais comptée deux fois (une conversion clôt sa source
     sans que rien n'ait été fait). Une requête."""
     if getattr(user, 'company_id', None) is None or getattr(user, 'pk', None) is None:
         return []
     from apps.records.selectors import activites_closes_par
     debut, fin = bornes_du_jour(jour)
-    portees = (Tache.all_objects.filter(company_id=user.company_id, activite_origine_id__isnull=False)
+    portees = (Tache.all_objects.filter(company_id=user.company_id, proprietaire=user,
+                                        activite_origine_id__isnull=False)
                .values('activite_origine_id'))
     return list(activites_closes_par(user, debut, fin).exclude(pk__in=portees).values_list('pk', flat=True))
 
@@ -429,7 +431,7 @@ ROUTINE = Q(recurrence__isnull=False, recurrence__frequence__in=FREQUENCES_ROUTI
 
 def _faites_de_la_periode(user, du, au, J):
     """`({jour: [ItemPur]}, [(jour, titre)])` des faites de [du, min(au, J)] : les tâches PASSÉES à `fait` ce jour
-    local, et les activités ERP closes par lui moins celles qui portent une tâche (comptées déjà :
+    local, et les activités ERP closes par lui moins celles qui portent une de ses tâches (comptées déjà :
     `activites_closes_du_jour`). Une lecture de tâches et une d'activités pour toute la période."""
     dernier = min(au, J)
     if dernier < du or getattr(user, 'company_id', None) is None or getattr(user, 'pk', None) is None:
@@ -444,7 +446,8 @@ def _faites_de_la_periode(user, du, au, J):
         par_jour.setdefault(timezone.localtime(tache.fait_le).date(), []).append(classement.ItemPur(
             id=tache.pk, statut=tache.statut, parent_id=tache.parent_id, routine=_routine(tache),
             estimation_minutes=tache.estimation_minutes))
-    portees = (Tache.all_objects.filter(company_id=user.company_id, activite_origine_id__isnull=False)
+    portees = (Tache.all_objects.filter(company_id=user.company_id, proprietaire=user,
+                                        activite_origine_id__isnull=False)
                .values('activite_origine_id'))
     closes = (activites_closes_par(user, debut, fin).exclude(pk__in=portees)
               .order_by('-done_at', '-pk').values_list('done_at', 'summary'))

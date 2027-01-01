@@ -140,7 +140,9 @@ def fenetre_messages(company, jour):
     fermée un jour non ouvré."""
     from apps.crm import horaires  # module pur, lu comme le fait notifications.selectors
     plage = horaires.fenetre_du_jour(jour, company, canal=CANAL_MESSAGES)
-    return regles.Fenetre(plage[0], plage[1]) if plage else FERMEE
+    if not plage:
+        return FERMEE
+    return regles.Fenetre(plage[0], plage[1], ramener=horaires.est_en_ramadan(jour, company))
 
 
 # --- 1. Rappels posés ----------------------------------------------------------------------------------
@@ -158,7 +160,7 @@ def _rappels_dus(company_id, maintenant):
     manques = trop_tard.update(statut=StatutRappel.MANQUE, updated_at=timezone.now())
     groupes = {}
     for pk, proprietaire_id, jour, heure in (en_attente.filter(_instant_q(maintenant))
-                                             .filter(proprietaire__is_active=True)
+                                             .filter(proprietaire__is_active=True, tache__is_deleted=False)
                                              .order_by('jour', 'heure', 'pk')
                                              .values_list('pk', 'proprietaire_id', 'jour', 'heure')):
         groupes.setdefault((proprietaire_id, jour, heure.replace(second=0, microsecond=0)), []).append(pk)

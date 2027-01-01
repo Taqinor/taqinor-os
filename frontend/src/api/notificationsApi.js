@@ -10,6 +10,17 @@ const notificationsApi = {
   markRead: (id) => api.post(`/notifications/notifications/${id}/read/`),
   markUnread: (id) => api.post(`/notifications/notifications/${id}/unread/`),
   markAllRead: () => api.post('/notifications/notifications/read-all/'),
+  // NT-22 — parmi celles que l'appareil affiche, celles qui attendent encore.
+  encoreDues: (ids) => api.post('/notifications/notifications/encore-dues/', { ids }),
+  // NT-21 — les approbations que je peux décider, depuis la cloche.
+  approbationsAMoi: () => api.get('/notifications/approbations-a-moi/'),
+  // NT-20 — gestes sur une ligne ; `rouvrir` annule l'un ou l'autre.
+  terminer: (id) => api.post(`/notifications/notifications/${id}/terminer/`),
+  rouvrir: (id) => api.post(`/notifications/notifications/${id}/rouvrir/`),
+  choixDeReport: () => api.get('/notifications/notifications/choix-de-report/'),
+  reporter: (id, choix) => api.post(`/notifications/notifications/${id}/reporter/`, { choix }),
+  // NT-13 — la cloche vient d'être ouverte : la pastille se vide.
+  marquerVues: () => api.post('/notifications/notifications/vues/'),
 
   // ── Préférences de canaux par événement ──
   getPreferences: () => api.get('/notifications/preferences/'),

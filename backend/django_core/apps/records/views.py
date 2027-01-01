@@ -32,6 +32,7 @@ from core.selectors import get_company_object
 from core.texte_libre import EcritureSansMentionMixin, reserve, sans_montant
 
 from .auteurs_textes import CHAMPS_ACTIVITE, CHAMPS_COMMENTAIRE, journaliser_retouches
+from .corbeille_pieces import RestaurationPieceMixin, retirer as mettre_a_la_corbeille
 from .models import (
     Activity, ActivityType, Attachment, Comment, Follower, Tag, TaggedItem,
     ALLOWED_TARGETS,
@@ -1183,7 +1184,7 @@ class CommentViewSet(EcritureSansMentionMixin, viewsets.ModelViewSet):
         responses={201: AttachmentSerializer}),
 )
 # ── Pièces jointes ──────────────────────────────────────────────────
-class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
+class AttachmentViewSet(RestaurationPieceMixin, ParsersParActionMixin, viewsets.ModelViewSet):
     # Type du paramètre de chemin `id` pour le schéma OpenAPI (ENF7) ; le
     # périmètre société reste appliqué par `get_queryset`.
     queryset = Attachment.objects.all()
@@ -1195,7 +1196,7 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ('list', 'retrieve', 'download'):
             return [IsAnyRole()]
-        if self.action == 'destroy':
+        if self.action in ('destroy', 'restaurer'):
             return [IsAdminRole()]
         return [IsResponsableOrAdmin()]
 
@@ -1309,12 +1310,15 @@ class AttachmentViewSet(ParsersParActionMixin, viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         """Sur un chantier ou l'une de ses interventions, rien n'est détruit :
         la pièce est retirée de la fiche et part à la corbeille, sauf refus
-        d'un document signé (``installations.pieces_retirees``)."""
+        d'un document signé (``installations.pieces_retirees``). Sur un lead
+        ou un client, elle part à la corbeille commune."""
         cible = instance.content_type
         if cible.app_label == 'installations' and cible.model in ('installation', 'intervention'):
             from apps.installations.pieces_retirees import retirer
             if retirer(instance, self.request.user) is not None:
                 return
+        if mettre_a_la_corbeille(instance, self.request.user):  # DT-08
+            return
         delete_attachment(instance.file_key, liberee_par=(instance,))  # ADOC193
         instance.delete()
 

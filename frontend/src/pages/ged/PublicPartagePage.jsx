@@ -2,123 +2,124 @@
  * ASEC77 — Page PUBLIQUE d'ouverture d'un partage GED (sans login).
  *
  * Route /ged/partage/:token (hors coquille authentifiée) : la destination du
- * `public_url` d'un partage (ASEC78). Sans mot de passe, le document s'ouvre
- * directement (GET) ; protégé, le destinataire saisit le mot de passe, envoyé
- * dans le corps d'un POST (jamais dans l'adresse — ASEC39). Le gel après trop
- * d'essais est tenu par le SERVEUR : la page affiche son message tel quel.
+ * `public_url` d'un partage (ASEC78). DT-16 — la page dit d'abord qui envoie
+ * quoi et jusqu'à quand ; le fichier ne part qu'au geste « Télécharger » (un
+ * seul téléchargement compté). Protégé, le destinataire saisit le mot de
+ * passe, envoyé dans le corps d'un POST (jamais dans l'adresse — ASEC39) ; le
+ * gel après trop d'essais est tenu par le SERVEUR, son message s'affiche.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { Download, FileText } from 'lucide-react'
 import gedApi from '../../api/gedApi'
-import { Button } from '../../ui'
+import { Button, Input } from '../../ui'
 import { errMessage } from '../../features/ged/advanced/shared.js'
-import NoIndex from '../../components/NoIndex'
+import { formatDate } from '../../lib/format'
+import { downloadBlobInGesture, filenameFromResponse } from '../../utils/downloadBlob'
+import PagePublique, { Carte, PanneReseau } from './PagePublique'
+import { estPanne } from './panneReseau'
 
+const PERDU = "Ce lien de partage est introuvable ou n'est plus disponible."
 // Même throttle CLIENT que PublicDepotPage (VX202) : pas de ré-essai en rafale.
 const THROTTLE_MS = 4000
 
+const typeLisible = (mime) => {
+  if (mime === 'application/pdf') return 'Document PDF'
+  return mime?.startsWith('image/') ? 'Image' : 'Fichier'
+}
+
 export default function PublicPartagePage() {
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | password | ok | invalid
+  // loading | panne | invalid | pret
+  const [status, setStatus] = useState('loading')
+  const [infos, setInfos] = useState(null)
   const [error, setError] = useState(null)
   const [password, setPassword] = useState('')
-  const [submitting, setSubmitting] = useState(false)
+  // repos | envoi | panne | fini
+  const [fichier, setFichier] = useState('repos')
   const [throttled, setThrottled] = useState(false)
-  const [lien, setLien] = useState(null)
-  const lienRef = useRef(null)
 
-  const ouvrir = (res) => {
-    const blob = res?.data
-    const url = blob && typeof URL.createObjectURL === 'function'
-      ? URL.createObjectURL(blob) : null
-    lienRef.current = url
-    setLien(url)
-    setStatus('ok')
-    if (url) window.location.assign(url)
-  }
-
-  const echec = (err, fallback) => {
+  const refuser = (err, fallback) => {
     const code = err?.response?.status
-    if (code === 404 || code === 410) {
-      setError(errMessage(err, "Ce lien de partage est introuvable ou n'est plus disponible."))
-      setStatus('invalid')
-      return
-    }
     setError(errMessage(err, fallback))
+    if (code === 404 || code === 410) setStatus('invalid')
   }
 
-  useEffect(() => {
-    let alive = true
-    gedApi.ouvrirPartagePublic(token)
-      .then((res) => { if (alive) ouvrir(res) })
-      .catch((err) => {
-        if (!alive) return
-        if (err?.response?.status === 403) { setStatus('password'); return }
-        echec(err, "Ce lien de partage est introuvable ou n'est plus disponible.")
-        setStatus('invalid')
-      })
-    return () => {
-      alive = false
-      if (lienRef.current && typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(lienRef.current)
-      }
-    }
-  }, [token])
+  const lire = useCallback(() => gedApi.getPartagePublic(token)
+    .then((res) => { setInfos(res.data); setStatus('pret') })
+    .catch((err) => {
+      if (estPanne(err)) { setStatus('panne'); return }
+      setError(errMessage(err, PERDU))
+      setStatus('invalid')
+    }), [token])
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (throttled) return
-    if (!password) { setError('Saisissez le mot de passe reçu.'); return }
+  useEffect(() => { lire() }, [lire])
+
+  const protege = infos?.mot_de_passe_requis
+  const telecharger = async (e) => {
+    e?.preventDefault?.()
+    if (throttled || fichier === 'envoi') return
+    const sortie = downloadBlobInGesture()
     setError(null)
-    setSubmitting(true)
-    setThrottled(true)
-    setTimeout(() => setThrottled(false), THROTTLE_MS)
+    setFichier('envoi')
+    if (protege) {
+      setThrottled(true)
+      setTimeout(() => setThrottled(false), THROTTLE_MS)
+    }
     try {
-      ouvrir(await gedApi.ouvrirPartagePublic(token, password))
+      const res = await gedApi.ouvrirPartagePublic(token, protege ? password : undefined)
+      sortie.deliver(res.data, filenameFromResponse(res, infos.document_nom || 'document'))
+      setFichier('fini')
     } catch (err) {
-      echec(err, 'Mot de passe requis ou incorrect pour ce document.')
-    } finally {
-      setSubmitting(false)
+      sortie.win?.close()
+      if (estPanne(err)) { setFichier('panne'); return }
+      setFichier('repos')
+      refuser(err, protege ? 'Mot de passe incorrect pour ce document.' : PERDU)
     }
   }
 
+  const titre = infos?.envoye_par && status === 'pret'
+    ? `Un document envoyé par ${infos.envoye_par}` : 'Document partagé'
   return (
-    <div className="ui-root page" style={{ maxWidth: 520, margin: '40px auto', padding: '0 16px' }}>
-      <NoIndex />
-      <h2>Document partagé</h2>
-
+    <PagePublique titre={titre} societe={infos?.societe} telephone={infos?.telephone}>
       {status === 'loading' && <p role="status">Chargement…</p>}
+      {status === 'panne' && <PanneReseau onReessayer={() => { setStatus('loading'); lire() }} />}
       {status === 'invalid' && <p role="alert" className="page-error">{error}</p>}
-      {status === 'ok' && (
-        <p role="status">
-          Le document s'ouvre.{' '}
-          {lien && <a href={lien}>Ouvrir le document</a>}
-        </p>
-      )}
 
-      {status === 'password' && (
-        <form onSubmit={handleSubmit} noValidate style={{ marginTop: 16 }}>
-          <p>Ce document est protégé par un mot de passe.</p>
-          <div style={{ marginBottom: 12 }}>
-            <label className="form-label" htmlFor="ged-partage-mdp">Mot de passe</label>
-            <input
-              id="ged-partage-mdp"
-              type="password"
-              className="form-control"
-              autoComplete="off"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+      {status === 'pret' && (
+        <Carte>
+          <div className="flex items-start gap-3">
+            <FileText className="mt-1 size-6 shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="break-words font-semibold">{protege ? 'Document protégé par un mot de passe' : infos.document_nom}</p>
+              {!protege && <p className="text-sm text-muted-foreground">{typeLisible(infos.mime)}</p>}
+            </div>
           </div>
-          {error && <p role="alert" className="page-error">{error}</p>}
-          <Button type="submit" disabled={submitting || !password || throttled}>
-            {submitting ? 'Ouverture…' : 'Ouvrir le document'}
-          </Button>
-          {throttled && !submitting && (
-            <p className="text-sm text-muted-foreground">Veuillez patienter avant de réessayer.</p>
+          {infos.expires_at && (
+            <p className="text-sm text-muted-foreground">Ce lien marche jusqu'au {formatDate(infos.expires_at, { long: true })}.</p>
           )}
-        </form>
+          <form onSubmit={telecharger} noValidate className="grid gap-3">
+            {protege && (
+              <div className="grid gap-1">
+                <label className="form-label" htmlFor="ged-partage-mdp">Mot de passe</label>
+                <Input id="ged-partage-mdp" type="password" autoComplete="off"
+                  value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
+            )}
+            {error && <p role="alert" className="page-error">{error}</p>}
+            {fichier !== 'panne' && (
+              <Button type="submit" size="lg" disabled={fichier === 'envoi' || throttled || (protege && !password)}>
+                <Download aria-hidden="true" /> {fichier === 'envoi' ? 'Téléchargement…' : 'Télécharger'}
+              </Button>
+            )}
+            {throttled && fichier === 'repos' && (
+              <p className="text-sm text-muted-foreground">Patientez quelques secondes avant de réessayer.</p>
+            )}
+            {fichier === 'fini' && <p role="status" className="text-sm">Le document est téléchargé.</p>}
+          </form>
+        </Carte>
       )}
-    </div>
+      {status === 'pret' && fichier === 'panne' && <PanneReseau onReessayer={telecharger} occupe={throttled} />}
+    </PagePublique>
   )
 }
