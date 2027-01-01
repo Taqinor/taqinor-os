@@ -3,14 +3,14 @@ import useStatutConfig from '../../features/parametres/useStatutConfig'
 import { useDispatch, useSelector } from 'react-redux'
 import {
   Ticket as TicketIcon, AlertTriangle, RotateCcw,
-  Plus, Wrench,
+  Wrench,
   Zap, Link2,
 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 // APX31 — MÊME garde champ-de-saisie que la file J/K des leads (LW) : une
 // seule définition dans tout l'ERP, jamais une copie locale.
 import { isTypingTarget } from '../../providers/shortcuts'
-import { openQuickCreate } from '../../features/uxviews/quickcreate/quickCreateEvents'
+import NouveauTicket from '../../components/sav/NouveauTicketDialog'
 import { dialogueParDessus } from '../../providers/focusedRecordShortcuts'
 import { fetchTickets } from '../../features/sav/store/ticketsSlice'
 import savApi from '../../api/savApi'
@@ -453,7 +453,7 @@ export default function TicketsPage() {
           </div>
           {/* MB5 — segmenté + bouton export : deux lignes sous 375px au lieu de déborder horizontalement. */}
           <div className="flex flex-wrap items-center gap-2">
-            {peutGerer && <Button size="sm" onClick={() => openQuickCreate('ticket')}><Plus /> Nouveau ticket</Button>}{/* T4-V2-025 */}
+            {peutGerer && <NouveauTicket onOuvrir={selectionner} />}{/* T4-V2-025 */}
             {/* L295 — bascule Table / Kanban. */}
             <Segmented
               size="sm"

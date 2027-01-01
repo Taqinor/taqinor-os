@@ -9,6 +9,7 @@ import { mockMatchMedia } from '../../test/matchMedia'
 import { ConfirmProvider } from '../../providers/ConfirmProvider'
 import savApi from '../../api/savApi'
 import installationsApi from '../../api/installationsApi'
+import api from '../../api/axios'
 
 // ADRG22 — doublures réseau de la fiche et de la liste (aucun effet sur les
 // briques de présentation testées plus bas, qui n'appellent aucune API).
@@ -19,6 +20,12 @@ vi.mock('../../features/sav/store/ticketsSlice', async (io) => ({
 vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailMocks.js')).savApiMock())
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailMocks.js')).axiosMock())
 vi.mock('../../api/installationsApi', async () => (await import('./__tests__/ticketDetailMocks.js')).installationsApiMock())
+// XS-S1 — clients proposés par la recherche de la fenêtre « Nouveau ticket ».
+vi.mock('../../features/crm/rechercheEntreprises', async (io) => ({
+  ...(await io()),
+  rechercherClients: () => Promise.resolve([
+    { value: 7, label: 'Client Sept' }, { value: 8, label: 'Client Huit' }]),
+}))
 
 import TicketsPage, { KanbanColumn } from './TicketsPage.jsx'
 import { TicketDetail } from '../../components/sav/TicketDetail.jsx'
@@ -494,10 +501,7 @@ describe('TicketsPage — liste vide, qui peut ouvrir un ticket (T4-U2-016)', ()
   }, 60000)
 
   // T4-V2-025 — liste NON vide : aucun bouton de création, même pour un Directeur/Administrateur.
-  it('liste non vide : « Nouveau ticket » avec sav_gerer (ouvre la création rapide), absent sans', async () => {
-    const vu = []
-    const ecoute = (e) => vu.push(e.detail?.type)
-    window.addEventListener('taqinor:quick-create', ecoute)
+  it('liste non vide : « Nouveau ticket » avec sav_gerer (ouvre la fenêtre de création), absent sans', async () => {
     const monter = (permissions) => {
       const store = configureStore({ reducer: {
         tickets: (state = { items: [T1], loading: false, error: null }) => state,
@@ -506,12 +510,111 @@ describe('TicketsPage — liste vide, qui peut ouvrir un ticket (T4-U2-016)', ()
     }
     const { unmount } = monter(['sav_voir', 'sav_gerer'])
     fireEvent.click(await screen.findByRole('button', { name: /Nouveau ticket/ }))
-    expect(vu).toEqual(['ticket'])
+    expect(await screen.findByRole('dialog', { name: 'Nouveau ticket' })).toBeInTheDocument()
     unmount()
     monter(['sav_voir'])
     await screen.findAllByText('SAV-1', { exact: false })
     expect(screen.queryByRole('button', { name: /Nouveau ticket/ })).toBeNull()
-    window.removeEventListener('taqinor:quick-create', ecoute)
+  }, 60000)
+})
+
+/* XS-S1 — la fenêtre « Nouveau ticket » : tout se remplit en une fois,
+   le ticket créé s'ouvre. */
+describe('TicketsPage — XS-S1 fenêtre « Nouveau ticket »', () => {
+  const OUVERT = {
+    id: 31, reference: 'SAV-31', statut: 'en_cours', client: 7, equipement: 5,
+    date_ouverture: '2026-12-29', description: 'Onduleur éteint, code F24',
+  }
+  const CREE = { ...OUVERT, id: 99, reference: 'SAV-99', statut: 'nouveau', description: 'Batterie bloquée' }
+
+  beforeEach(() => {
+    savApi.getTickets = vi.fn(({ client }) => Promise.resolve({ data: client === 7 ? [OUVERT] : [] }))
+    savApi.createTicket = vi.fn(() => Promise.resolve({ data: CREE }))
+    savApi.getEquipements = vi.fn(() => Promise.resolve({
+      data: [{ id: 5, produit_nom: 'Onduleur 12 kW', numero_serie: 'SN-4471' }] }))
+    installationsApi.getInstallations = vi.fn(() => Promise.resolve({ data: [
+      { id: 3, client: 7, reference: 'CH-3', site_ville: 'Bouskoura' },
+      { id: 4, client: 8, reference: 'CH-4' }] }))
+    api.get.mockClear()
+    api.get.mockImplementation((url) => Promise.resolve({
+      data: url === '/users/' ? [{ id: 12, username: 'Hamza' }] : [] }))
+  })
+
+  async function ouvrir(permissions = [], role = 'admin') {
+    mockMatchMedia(true)
+    const user = userEvent.setup()
+    render(<ThemeProvider><Provider store={storeAdrg22(permissions, role)}><MemoryRouter>
+      <TicketsPage />
+    </MemoryRouter></Provider></ThemeProvider>)
+    await user.click(await screen.findByRole('button', { name: /Nouveau ticket/ }))
+    const fenetre = await screen.findByRole('dialog', { name: 'Nouveau ticket' })
+    return { user, fenetre, f: within(fenetre) }
+  }
+  const choisirClient = async (user, f, nom) => {
+    await user.click(f.getByRole('combobox', { name: /Client/ }))
+    await user.click(await screen.findByRole('option', { name: nom }))
+  }
+
+  it('ticket complet : une seule fenêtre, le bon envoi, le ticket créé s’ouvre', async () => {
+    const { user, f } = await ouvrir()
+    expect(f.getByRole('combobox', { name: /Client/ })).toHaveFocus()
+    await choisirClient(user, f, 'Client Sept')
+    await waitFor(() => expect(f.getByLabelText(/Description/)).toHaveFocus())
+    await user.keyboard('Batterie bloquée')
+    const priorites = within(f.getByRole('group', { name: /Priorité/ }))
+    for (const b of priorites.getAllByRole('button')) expect(b).toHaveAttribute('aria-pressed', 'false')
+    await user.click(priorites.getByRole('button', { name: 'Haute' }))
+    const chantiers = within(await f.findByRole('group', { name: /Chantier/ }))
+    expect(chantiers.queryByRole('button', { name: /CH-4/ })).toBeNull()
+    await user.click(chantiers.getByRole('button', { name: /CH-3/ }))
+    await user.click(within(await f.findByRole('group', { name: /Équipement/ }))
+      .getByRole('button', { name: /Onduleur 12 kW/ }))
+    await user.click(within(await f.findByRole('group', { name: /Technicien/ }))
+      .getByRole('button', { name: 'Hamza' }))
+    await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
+    expect(savApi.createTicket).toHaveBeenCalledWith({
+      client: 7, type: 'correctif', description: 'Batterie bloquée', priorite: 'haute',
+      installation: 3, equipement: 5, technicien_responsable: 12,
+    })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouveau ticket' })).toBeNull())
+    await waitFor(() => expect(document.querySelector('aside')?.getAttribute('aria-label')).toMatch(/SAV-99/))
+  }, 60000)
+
+  it('changer de client vide le chantier et l’équipement', async () => {
+    const { user, f } = await ouvrir()
+    await choisirClient(user, f, 'Client Sept')
+    await user.click(await f.findByRole('button', { name: /CH-3/ }))
+    await user.click(await f.findByRole('button', { name: /Onduleur 12 kW/ }))
+    await choisirClient(user, f, 'Client Huit')
+    expect(await f.findByRole('button', { name: /CH-4/ })).toHaveAttribute('aria-pressed', 'false')
+    expect(f.queryByRole('group', { name: /Équipement/ })).toBeNull()
+    await user.type(f.getByLabelText(/Description/), 'Panne')
+    await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
+    expect(savApi.createTicket).toHaveBeenCalledWith({ client: 8, type: 'correctif', description: 'Panne' })
+  }, 60000)
+
+  it('sans droit de lire chantiers et utilisateurs : champs absents, aucune lecture', async () => {
+    const { user, f } = await ouvrir(['sav_voir', 'sav_gerer', 'sav_reassign'], 'normal')
+    await choisirClient(user, f, 'Client Sept')
+    expect(f.queryByRole('group', { name: /Chantier/ })).toBeNull()
+    expect(f.queryByRole('group', { name: /Technicien/ })).toBeNull()
+    expect(installationsApi.getInstallations).not.toHaveBeenCalled()
+    expect(api.get.mock.calls.filter(([url]) => url === '/users/')).toHaveLength(0)
+    expect(f.queryByRole('alert')).toBeNull()
+  }, 60000)
+
+  it('un échec garde toute la saisie ; la lecture des tickets en panne ne gêne pas', async () => {
+    savApi.getTickets = vi.fn(() => Promise.reject(new Error('panne')))
+    savApi.createTicket = vi.fn(() => Promise.reject({ response: { status: 500, data: {} } }))
+    const { user, f } = await ouvrir()
+    await choisirClient(user, f, 'Client Sept')
+    await user.type(f.getByLabelText(/Description/), 'Panne')
+    await user.click(f.getByRole('button', { name: 'Haute' }))
+    await user.click(f.getByRole('button', { name: 'Créer et ouvrir le ticket' }))
+    expect(await f.findByRole('alert')).toBeInTheDocument()
+    expect(f.getByLabelText(/Description/)).toHaveValue('Panne')
+    expect(f.getByRole('button', { name: 'Haute' })).toHaveAttribute('aria-pressed', 'true')
+    expect(f.getByRole('combobox', { name: /Client/ })).toHaveTextContent('Client Sept')
   }, 60000)
 })
 
