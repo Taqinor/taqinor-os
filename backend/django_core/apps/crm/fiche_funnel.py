@@ -732,6 +732,14 @@ def refus_lead_jamais_contacte(nombre=None):
         f"demande pas de contact : {choix}.")
 
 
+#: Demande 1 du suivi (01/01/2027) — la mise au Froid d'une fiche signée
+#: dés-accepterait son devis et annulerait son chantier sans le dire. Refusée
+#: depuis la fiche ; le lot et l'API publique gardent la règle du 08/10/2026.
+REFUS_FROID_FICHE_SIGNEE = (
+    "Cette fiche est signée : elle ne passe pas au Froid. Revenez d'abord sur "
+    "la signature en choisissant une autre étape.")
+
+
 def refus_mise_au_froid(lead, raison):
     """ACVI9 — le refus d'une mise au Froid unitaire (PATCH, API publique) : la
     raison est obligatoire, codes Nurture ou Archive (standby : pas de Froid)."""

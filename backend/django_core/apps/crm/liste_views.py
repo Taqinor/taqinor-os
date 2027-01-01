@@ -10,6 +10,7 @@ from rest_framework.response import Response
 
 from .leads_selectors import q_recherche_leads
 from .models import Lead
+from .params_requete import entier_borne_param, rejeter_param_repete
 
 #: L5F-311 — valeur de ``?ordering=`` qui range la liste par urgence.
 TRI_URGENCE = 'urgence'
@@ -30,7 +31,12 @@ class LeadListeMixin:
         # mêmes clés, même ordre que ``PageNumberPagination`` (octet pour
         # octet). Le viewset est toujours paginé (``StandardPagination``,
         # ``page_size`` jamais nul) : ``page`` n'est donc jamais ``None``.
+        # Demande 3 du suivi — ``?owner=`` borné comme sur ``compteurs``.
+        rejeter_param_repete(request, 'owner')
+        owner = entier_borne_param(request, 'owner')
         leads = self.filter_queryset(self.get_queryset())
+        if owner is not None:
+            leads = leads.filter(owner_id=owner)
         seuil = None
         # L5F-311 — ``?ordering=urgence`` : la plus urgente d'abord, dans
         # l'ordre de l'écran ; la première page porte donc les retards.

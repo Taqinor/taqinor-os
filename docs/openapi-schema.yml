@@ -8683,11 +8683,11 @@ query_params:
   get /api/django/crm/forecast-entries/: categorie ordering owner page page_size periode search
   get /api/django/crm/forecast/historique/: owner semaines
   get /api/django/crm/forecast/rollup/: equipe periode
-  get /api/django/crm/leads/: archived entite ordering page page_size search source stage
+  get /api/django/crm/leads/: archived entite ordering owner page page_size search source stage
   get /api/django/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
   get /api/django/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
-  get /api/django/crm/leads/deleguer/: de vers
-  post /api/django/crm/leads/deleguer/: de vers
+  get /api/django/crm/leads/deleguer/: de lead_ids vers
+  post /api/django/crm/leads/deleguer/: de lead_ids vers
   get /api/django/crm/leads/doublons/: archived ordering page page_size search
   get /api/django/crm/leads/kpi-cadences/: jours
   get /api/django/crm/leads/kpi-premier-contact/: jours
@@ -9562,11 +9562,11 @@ query_params:
   get /api/v1/crm/forecast-entries/: categorie ordering owner page page_size periode search
   get /api/v1/crm/forecast/historique/: owner semaines
   get /api/v1/crm/forecast/rollup/: equipe periode
-  get /api/v1/crm/leads/: archived entite ordering page page_size search source stage
+  get /api/v1/crm/leads/: archived entite ordering owner page page_size search source stage
   get /api/v1/crm/leads/check-duplicates/: email exclude ordering page page_size phone search telephone
   get /api/v1/crm/leads/compteurs/: archived canal entite owner source stage type_installation ville
-  get /api/v1/crm/leads/deleguer/: de vers
-  post /api/v1/crm/leads/deleguer/: de vers
+  get /api/v1/crm/leads/deleguer/: de lead_ids vers
+  post /api/v1/crm/leads/deleguer/: de lead_ids vers
   get /api/v1/crm/leads/doublons/: archived ordering page page_size search
   get /api/v1/crm/leads/kpi-cadences/: jours
   get /api/v1/crm/leads/kpi-premier-contact/: jours

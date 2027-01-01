@@ -711,11 +711,11 @@
     "choices": [
      [
       "injoignable",
-      "Injoignable"
+      "Injoignable après plusieurs essais"
      ],
      [
       "pas_maintenant_sans_date",
-      "Pas maintenant (sans date)"
+      "Projet repoussé"
      ],
      [
       "plus_tard_date",
@@ -727,7 +727,7 @@
      ],
      [
       "trop_cher",
-      "Trop cher"
+      "Trop cher pour lui"
      ],
      [
       "concurrent",
@@ -735,7 +735,7 @@
      ],
      [
       "achete_ailleurs",
-      "Acheté ailleurs"
+      "Déjà équipé"
      ],
      [
       "non_proprietaire",

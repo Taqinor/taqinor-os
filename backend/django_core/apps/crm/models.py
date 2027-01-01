@@ -116,14 +116,14 @@ class Lead(LeadPompageMixin, LeadPuissanceMaxMixin, VerrouOptimisteMixin, Recher
         ARCHIVE = 'archive', 'Archive'
 
     class ParcRaison(models.TextChoices):
-        INJOIGNABLE = 'injoignable', 'Injoignable'
+        INJOIGNABLE = 'injoignable', 'Injoignable après plusieurs essais'
         PAS_MAINTENANT_SANS_DATE = (
-            'pas_maintenant_sans_date', 'Pas maintenant (sans date)')
+            'pas_maintenant_sans_date', 'Projet repoussé')
         PLUS_TARD_DATE = 'plus_tard_date', 'Plus tard (date du client)'
         BUDGET = 'budget', 'Budget'
-        TROP_CHER = 'trop_cher', 'Trop cher'
+        TROP_CHER = 'trop_cher', 'Trop cher pour lui'
         CONCURRENT = 'concurrent', 'Concurrent'
-        ACHETE_AILLEURS = 'achete_ailleurs', 'Acheté ailleurs'
+        ACHETE_AILLEURS = 'achete_ailleurs', 'Déjà équipé'
         NON_PROPRIETAIRE = 'non_proprietaire', 'Non propriétaire'
         PAS_DE_TOIT = 'pas_de_toit', 'Pas de toit'
         TECHNIQUE = 'technique', 'Raison technique'
