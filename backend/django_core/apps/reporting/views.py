@@ -243,6 +243,7 @@ def dashboard(request):
             if retard > creances[cid]['jours_retard_max']:
                 creances[cid]['jours_retard_max'] = retard
 
+    nb_clients_debiteurs = len(creances)
     creances_list = sorted(
         [
             {**v, 'montant_total': float(v['montant_total'])}
@@ -255,6 +256,7 @@ def dashboard(request):
     # ── Export .xlsx (KPIs + créances clients) — scopé société ────────────
     if request.query_params.get('export') == 'xlsx':
         from apps.crm.exports import build_xlsx_response
+        from .export_fichier import ligne_coupure
         headers = ['Section', 'Libellé', 'Valeur', 'Détail']
         rows = [
             ['KPI', 'CA encaissé HT (DH)', float(ca_paye), 'Factures payées'],
@@ -271,6 +273,9 @@ def dashboard(request):
                 f"{c['nb_factures']} facture(s) · retard max "
                 f"{c['jours_retard_max']} j",
             ])
+        if nb_clients_debiteurs > len(creances_list):
+            rows.append(ligne_coupure(len(creances_list), nb_clients_debiteurs)
+                        + ['Créances clients', '', ''])
         return build_xlsx_response(
             'reporting-dashboard.xlsx', headers, rows, sheet_title='Reporting')
 

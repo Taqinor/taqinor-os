@@ -14,7 +14,7 @@ techniciens actifs sur la période).
 """
 from datetime import date
 
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import export_xlsx
 from authentication.permissions import (IsAdminOrResponsableTier,  # ALEC27
                                         IsResponsableOrAdmin)
 from .gardes_lecture import lecture_source  # ADRG70
@@ -230,10 +230,11 @@ def technicien_scorecard(request):
              moyenne_equipe['ponctualite_pct'],
              moyenne_equipe['utilisation_pct']],
         ]
-        return build_xlsx_response(
+        return export_xlsx(
             'scorecard-technicien.xlsx',
             ['', 'Interventions terminées', 'Durée réelle moy. (j)',
              '% récidive', '% ponctualité', '% utilisation'],
-            rows, sheet_title='Scorecard')
+            rows, 'Scorecard', debut=start, fin=end, filtres={
+                'Technicien': technicien.get_full_name() or technicien.username})
 
     return Response(result)

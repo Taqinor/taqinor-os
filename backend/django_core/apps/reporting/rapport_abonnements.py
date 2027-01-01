@@ -228,6 +228,7 @@ def rendre_abonnement(abonnement):
     """
     from .models import RapportAbonnement
 
+    from .export_fichier import ligne_coupure, octets_xlsx, plafond_atteint
     from .rapport_builder import _sans_colonnes_interdites
 
     rapport_def = abonnement.rapport_def
@@ -242,14 +243,16 @@ def rendre_abonnement(abonnement):
     # est la défense en profondeur du RENDU, alignée sur l'export manuel.
     entetes, lignes = _sans_colonnes_interdites(
         entetes, lignes, rapport_def.dataset)
+    limite = plafond_atteint(rapport_def.spec, len(rows))
+    if limite:
+        lignes = lignes + [ligne_coupure(limite)]
 
     base = rapport_def.titre or rapport_def.dataset or 'rapport'
     sur = ''.join(c for c in base if c.isalnum() or c in ('-', '_')) or 'rapport'
 
     if abonnement.format == RapportAbonnement.Format.XLSX:
         try:
-            from apps.records.xlsx import workbook_bytes
-            contenu = workbook_bytes(entetes, lignes, sheet_title=base[:31])
+            contenu = octets_xlsx(entetes, lignes, sheet_title=base[:31])
             return (f'{sur}.xlsx', contenu,
                     'application/vnd.openxmlformats-officedocument'
                     '.spreadsheetml.sheet')

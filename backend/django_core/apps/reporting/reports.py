@@ -17,7 +17,7 @@ from authentication.permissions import IsResponsableOrAdmin
 from .gardes_lecture import lecture_source  # ADRG70
 from .services import borner_portee, lit_la_valeur_du_stock  # ALEC22 — portée du rôle
 from apps.roles.permissions import DroitDeLaGrille  # ASEC50
-from apps.crm.exports import build_xlsx_response
+from .export_fichier import export_xlsx
 from apps.crm import stages as stage_mod
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -37,11 +37,11 @@ def _co(user):
     return None
 
 
-def _maybe_xlsx(request, filename, headers, rows, title):
+def _maybe_xlsx(request, filename, headers, rows, title, **filtrage):
     # NB: on n'utilise PAS le paramètre `format` (réservé par DRF pour la
     # négociation de contenu) — d'où `export=xlsx`.
     if request.query_params.get('export') == 'xlsx':
-        return build_xlsx_response(filename, headers, rows, sheet_title=title)
+        return export_xlsx(filename, headers, rows, title, **filtrage)
     return None
 
 
@@ -199,7 +199,8 @@ def sales_report(request):
 
     rows = [[f['label'], f['count']] for f in funnel]
     x = _maybe_xlsx(request, 'rapport-ventes.xlsx',
-                    ['Étape', 'Leads'], rows, 'Ventes')
+                    ['Étape', 'Leads'], rows, 'Ventes',
+                    debut=start, fin=end)
     if x:
         return x
 
@@ -349,7 +350,10 @@ def stock_report(request):
     rows = [[c['categorie__nom'] or '—', c['nb'], str(c['valeur_vente'])][:3 if voit_vente else 2]
             for c in par_categorie]
     x = _maybe_xlsx(request, 'rapport-stock.xlsx',
-                    ['Catégorie', 'Articles', 'Valeur vente HT'][:3 if voit_vente else 2], rows, 'Stock')
+                    ['Catégorie', 'Articles', 'Valeur vente HT'][:3 if voit_vente else 2],
+                    # Le .xlsx reçoit le montant en nombre, pas le texte du PDF.
+                    [[c['categorie__nom'] or '—', c['nb'], c['valeur_vente']][:3 if voit_vente else 2]
+                     for c in par_categorie], 'Stock')
     if x:
         return x
 
@@ -474,7 +478,8 @@ def service_report(request):
 
     rows = [[c['statut'], c['count']] for c in chantiers_statut]
     x = _maybe_xlsx(request, 'rapport-service.xlsx',
-                    ['Statut chantier', 'Nombre'], rows, 'Service')
+                    ['Statut chantier', 'Nombre'], rows, 'Service',
+                    debut=start, fin=end)
     if x:
         return x
 

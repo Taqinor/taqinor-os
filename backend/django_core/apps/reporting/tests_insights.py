@@ -1025,3 +1025,40 @@ class TestCfModuleModelSingleSource(TestCase):
         self.assertIn('registry.get_model', src)
         # Aucune branche if module == '...' hardcodée ne subsiste.
         self.assertNotIn("if module ==", src)
+
+
+class TestJournalExportFidele(InsightsBase):
+    """F8 — le journal exporté date ses lignes et annonce sa coupure."""
+
+    def setUp(self):
+        super().setUp()
+        from apps.roles.models import Role
+        from apps.roles.permissions_registre import CANONICAL_SYSTEM_ROLES
+        self.user.role = Role.objects.create(
+            company=self.company, nom='Directeur',
+            permissions=list(dict(CANONICAL_SYSTEM_ROLES)['Directeur']))
+        self.user.save(update_fields=['role'])
+        lead = Lead.objects.create(
+            company=self.company, nom='LF', stage='CONTACTED')
+        for corps in ('un', 'deux'):
+            LeadActivity.objects.create(
+                company=self.company, lead=lead, kind='note', body=corps,
+                user=self.user)
+
+    def _feuille(self, requete):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        resp = self.api.get(f'{BASE}/audit-log/?export=xlsx&{requete}')
+        self.assertEqual(resp.status_code, 200, resp.content)
+        return load_workbook(BytesIO(resp.content)).active
+
+    def test_date_en_cellule_et_coupure_annoncee(self):
+        ws = self._feuille('type=lead&limit=1')
+        self.assertEqual(ws['A1'].value, 'Type : Lead')
+        self.assertTrue(ws['A3'].is_date)
+        self.assertEqual(ws.cell(ws.max_row, 1).value,
+                         'Export limité à 1 lignes')
+
+    def test_pas_de_coupure_sous_le_plafond(self):
+        ws = self._feuille('type=lead&limit=50')
+        self.assertEqual(ws.max_row, 4)
