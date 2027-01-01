@@ -23,6 +23,14 @@ const ORIGINES = {
   regle_metadonnee: 'Règle automatique',
 }
 
+const ACCES = {
+  apercu: 'Aperçu',
+  consultation: 'Consultation',
+  public: 'Ouvert par un lien',
+  telechargement: 'Téléchargement',
+  tentative_ko: 'Lien essayé sans succès',
+}
+
 const NIVEAUX = { aucune: 'Aucun accès', lecture: 'Lecture', ecriture: 'Écriture', gestion: 'Gestion' }
 
 // Un code que l'écran ne connaît pas encore reste lisible : « partage_coupe » → « Partage coupe ».
@@ -32,5 +40,6 @@ const lisible = (code) => {
 }
 
 export const libelleEvenement = (code) => EVENEMENTS[code] ?? lisible(code)
+export const libelleAcces = (code) => ACCES[code] ?? lisible(code)
 export const libelleOrigine = (code) => ORIGINES[code] ?? lisible(code)
 export const libelleNiveau = (code) => NIVEAUX[code || 'aucune'] ?? lisible(code)

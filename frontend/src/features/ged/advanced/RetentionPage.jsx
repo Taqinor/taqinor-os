@@ -19,6 +19,7 @@ import DialogueFormulaire from './DialogueFormulaire.jsx'
 import DecisionDialogue from './DecisionDialogue.jsx'
 import { useHasPermission, useHasRole } from '../../../hooks/useHasPermission'
 import { toastSiMuet } from '../listesGed'
+import { libelleAcces } from '../libellesDetails'
 import { useDuree } from '../dureeLien'
 import { ChoixDuree } from '../LienPublic'
 import { useConfirmDialog } from '../../../ui/confirm'
@@ -245,7 +246,7 @@ export default function RetentionPage() {
   const journalColumns = useMemo(() => [
     { id: 'document', header: 'Document', accessor: (r) => r.document_nom || `#${r.document}` },
     { id: 'utilisateur', header: 'Utilisateur', accessor: (r) => r.utilisateur_nom || 'Public', width: 150 },
-    { id: 'type', header: 'Type d\'accès', accessor: (r) => r.type_acces, width: 140 },
+    { id: 'type', header: 'Type d\'accès', accessor: (r) => libelleAcces(r.type_acces), width: 180 },
     { id: 'ip', header: 'IP', accessor: (r) => r.adresse_ip || '—', width: 130 },
     {
       id: 'le', header: 'Le', width: 150, align: 'right',
