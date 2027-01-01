@@ -138,3 +138,25 @@ export function libelleFormatComplet({ targetIsAgricole, targetMode }) {
 
 /* Le devis d'une fiche d'exemple se reconnaît à sa référence (`EXEMPLE-…`), comme côté serveur. */
 export const estDevisExemple = (d) => String(d?.reference ?? '').startsWith('EXEMPLE-')
+
+// XSAL16 — libellés FR des sections suivies sur la proposition web (miroir de
+// `_ENGAGEMENT_SECTIONS` côté serveur, apps/ventes/public/lecture_views.py).
+// source-choix: ventes.public.lecture_views._ENGAGEMENT_SECTIONS
+const ENGAGEMENT_LABELS = {
+  hero: 'accueil', prix: 'prix', etude: 'étude', garanties: 'garanties', signature: 'signature',
+}
+
+// Résume l'engagement par section en une phrase courte (« 2 min sur le prix,
+// 30 s sur l'étude ») — null sans aucune section suivie (comportement QJ1
+// inchangé, aucun badge affiché).
+export function engagementSummary(engagement) {
+  const entries = Object.entries(engagement || {}).filter(([, v]) => v?.seconds > 0)
+  if (entries.length === 0) return null
+  entries.sort((a, b) => b[1].seconds - a[1].seconds)
+  return entries.map(([section, v]) => {
+    const label = ENGAGEMENT_LABELS[section] ?? section
+    const mins = Math.round(v.seconds / 60)
+    const duree = mins >= 1 ? `${mins} min` : `${v.seconds} s`
+    return `${duree} sur ${label}`
+  }).join(' · ')
+}

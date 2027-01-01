@@ -299,7 +299,7 @@ etape('P1.2', ['APDF17'], async ({ page, suivi }) => {
   const ag = await lireDevis(page.request, agri)
   const ouvrir = async (d) => {
     await page.goto('/ventes/devis')
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference)
+    await page.getByPlaceholder('Référence ou client').fill(d.reference)
     const ligne = page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()
     await expect(ligne).toBeVisible({ timeout: 60_000 })
     await ligne.getByRole('button', { name: 'PDF', exact: true }).click()

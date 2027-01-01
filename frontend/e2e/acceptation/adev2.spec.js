@@ -39,7 +39,7 @@ async function devis(r, tag, extra = {}) {
 }
 const voirLigne = async (page, d) => {
   await page.goto('/ventes/devis')
-  await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+  await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
   await expect(page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()).toBeVisible({ timeout: 60_000 })
 }
 

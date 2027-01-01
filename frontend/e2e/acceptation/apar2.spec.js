@@ -107,7 +107,7 @@ etape('PAR.whatsapp_lien_rdv', ['APAR84'], async ({ page, suivi }) => {
     expect(texte, "jamais l'accolade littérale").not.toContain('{lien_rdv}')
     expect(texte, 'le lien de réservation du lead').toMatch(/https?:[^"]*(rdv|booking|rendez-vous|reserver|prendre)/i)
     await page.goto('/ventes/devis')
-    await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 60_000 })
+    await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 60_000 })
     await expect(page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()).toBeVisible({ timeout: 60_000 })
   } finally {
     await r.put(`${API}/parametres/messages/`, { ...T, data: { cle: 'devis_unique', corps_fr: avant.corps_fr, corps_darija: avant.corps_darija } })

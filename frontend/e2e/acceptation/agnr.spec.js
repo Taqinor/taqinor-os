@@ -55,7 +55,7 @@ async function devisIndustriel(request, nom) {
 
 async function ouvrirDialoguePdf(page, d) {
   await page.goto('/ventes/devis')
-  await page.getByPlaceholder('Rechercher (référence ou client)…').fill(d.reference, { timeout: 150_000 })
+  await page.getByPlaceholder('Référence ou client').fill(d.reference, { timeout: 150_000 })
   const ligne = page.locator('tr', { has: page.getByTestId(`ref-cell-${d.id}`) }).first()
   await expect(ligne).toBeVisible({ timeout: 60_000 })
   await ligne.getByRole('button', { name: 'PDF', exact: true }).click()
@@ -171,7 +171,7 @@ sortie(1)`)
   expect(await refus.text(), 'message nommé').toMatch(/dépassent le total de la copie/)
   // Écran : la copie se lit dans la liste.
   await page.goto('/ventes/devis')
-  await page.getByPlaceholder('Rechercher (référence ou client)…').fill(relue.reference, { timeout: 150_000 })
+  await page.getByPlaceholder('Référence ou client').fill(relue.reference, { timeout: 150_000 })
   await expect(page.locator('tr', { has: page.getByTestId(`ref-cell-${relue.id}`) }).first()).toBeVisible({ timeout: 60_000 })
   suivi.verifie(5)
 })
