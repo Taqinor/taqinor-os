@@ -566,8 +566,11 @@ export default function ParametresEntreprise() {
         ordre: n.ordre, message: n.message || '',
       })))
     const failed = niveaux.filter((n, i) => results[i].status === 'rejected')
-    loadNiveaux()
     if (failed.length > 0) {
+      // TP-39 — relire effacerait la saisie refusée : seuls les niveaux acceptés
+      // deviennent la référence, les autres restent « non enregistrés ».
+      setNiveauxLus(lus => lus.map(l =>
+        niveaux.find(n => n.id === l.id && !failed.includes(n)) ?? l))
       const noms = failed.map(n => `« ${n.nom} »`).join(', ')
       setNiveauxError(
         failed.length === niveaux.length
@@ -575,6 +578,7 @@ export default function ParametresEntreprise() {
           : `Niveau(x) non enregistré(s) : ${noms}. Les autres ont bien été sauvegardés.`)
       return
     }
+    loadNiveaux()
     setNiveauxSaved(true)
     setTimeout(() => setNiveauxSaved(false), 3000)
   }

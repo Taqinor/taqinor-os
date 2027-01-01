@@ -170,3 +170,28 @@ describe('TP-08 — avertissement à la fermeture ou au rechargement', () => {
     await enregistrerEtVerifier()
   })
 })
+
+// TP-39 — un niveau refusé garde ce qui a été tapé ; les autres sont enregistrés.
+describe('TP-39 — niveau de relance refusé', () => {
+  afterEach(cleanup)
+
+  it('la saisie refusée reste, et reste signalée', async () => {
+    repond(ventesApi.getNiveauxRelance, [
+      { id: 1, nom: 'Rappel', ordre: 1, delai_jours: 7, message: '' },
+      { id: 2, nom: 'Ferme', ordre: 2, delai_jours: 30, message: '' },
+    ])
+    ventesApi.saveNiveauRelance = vi.fn((id) => (id === 2
+      ? Promise.reject({ response: { status: 400 } }) : Promise.resolve({ data: {} })))
+    rendreParametresEntreprise(undefined, '/?onglet=messages')
+    fireEvent.change(await screen.findByDisplayValue('Rappel'), { target: { value: 'Rappel doux' } })
+    fireEvent.change(screen.getByDisplayValue('Ferme'), { target: { value: 'Très ferme' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les niveaux' }))
+    expect(await screen.findByText(/non enregistré\(s\) : « Très ferme »/)).toBeTruthy()
+    expect(screen.getByDisplayValue('Très ferme')).toBeTruthy()
+    expect(screen.getByDisplayValue('Rappel doux')).toBeTruthy()
+    expect(avertit()).toBe(true)
+    // Le niveau accepté ne compte plus comme non enregistré.
+    fireEvent.change(screen.getByDisplayValue('Très ferme'), { target: { value: 'Ferme' } })
+    await waitFor(() => expect(avertit()).toBe(false))
+  })
+})
