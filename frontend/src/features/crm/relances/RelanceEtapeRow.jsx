@@ -99,7 +99,7 @@ import WhatsAppLigneExemple from '../../onboarding/priseEnMain/WhatsAppLigneExem
 const CANAUX_MESSAGE = ['whatsapp', 'email']
 
 export default function RelanceEtapeRow({
-  etape, onFait, onSauter, onReporter, onOuvrirMessage, busyId, navigate,
+  etape, onFait, onSauter, onReporter, onReporterLigne = null, onOuvrirMessage, busyId, navigate,
   compact = false, readOnly = false, showStatut = false,
   // CAD44 (TRANCHÉ 21/09/2026, MRY32 rouverte) — une touche À VENIR n'est
   // plus en lecture seule : Appeler, WhatsApp et Reporter (et le panneau de
@@ -618,7 +618,7 @@ export default function RelanceEtapeRow({
           toucheEmail={toucheEmail} toucheMessage={toucheMessage}
           faitVerrouille={faitVerrouille} sauterVerrouille={sauterVerrouille}
           ouvrirPanneauAppel={ouvrirPanneauAppel} onOuvrirMessage={onOuvrirMessage}
-          setTexteOuvert={setTexteOuvert} setPanel={setPanel} setParAppel={setParAppel}
+          setTexteOuvert={setTexteOuvert} setPanel={(p) => (p === 'reporter' && onReporterLigne ? onReporterLigne() : setPanel(p))} setParAppel={setParAppel}
         />
       )}
       {readOnly && whatsappExemple && (

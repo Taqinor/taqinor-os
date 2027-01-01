@@ -353,6 +353,8 @@ export default function LigneSuivi(props) {
           <RelanceEtapeRow
             key={montage}
             {...props} porteAncres={porteAncres}
+            // L5S-151 — un seul « Reporter » par ligne : ouverte ou non, le même panneau.
+            onReporterLigne={offre.reporter?.panneau ? () => faire('reporter') : null}
             panneauAppelInitial={appel}
             dansLigne sansDore={!tientDore}
           />

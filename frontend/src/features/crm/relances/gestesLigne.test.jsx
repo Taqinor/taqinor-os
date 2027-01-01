@@ -410,4 +410,44 @@ describe('L5S-150 « Reporter » : des boutons datés', () => {
       expect(readFileSync(resolve(cwd(), `src/features/crm/relances/${f}`), 'utf8')).not.toMatch(/import .*feriesMaroc/)
     }
   })
+
+  it('L5S-151 « Reporter » et « À rappeler le… » : les mêmes jours, la même date et la même heure envoyées', () => {
+    gestes.onReporter.mockReset().mockResolvedValue({}); gestes.onFait.mockReset().mockResolvedValue({})
+    const [jour, servis] = SEMAINES.vendredi
+    const p = ouvrir(jour, servis)
+    const proposes = boutonsJour(p)
+    fireEvent.click(p.getByRole('button', { name: '16:00' }))
+    fireEvent.click(p.getByRole('button', { name: /^Dans une semaine/ }))
+    cleanup()
+    monter(etapeDeType('contact_appel', 'appel'), { joursOuvres: servis })
+    fireEvent.click(screen.getByRole('button', { name: 'Il a répondu' }))
+    const r = within(screen.getByTestId('panneau-repondu'))
+    fireEvent.click(r.getByText(PARCOURS.modeles.rappel.label, { selector: 'b' }).closest('button'))
+    expect(boutonsJour(r)).toEqual(proposes)
+    fireEvent.click(r.getByRole('button', { name: '16:00' }))
+    fireEvent.click(r.getByRole('button', { name: /^Dans une semaine/ }))
+    const dates = ({ rappel_le, rappel_heure }) => ({ rappel_le, rappel_heure })
+    expect(dates(gestes.onFait.mock.calls[0][1])).toEqual({ rappel_le: '2026-10-16', rappel_heure: '16:00' })
+    expect(dates(gestes.onReporter.mock.calls[0][1])).toEqual(dates(gestes.onFait.mock.calls[0][1]))
+  })
+
+  it('L5S-151 « Mettre en veille » reste offerte, dit sa différence, et part avec `mode: veille`', () => {
+    gestes.onReporter.mockReset().mockResolvedValue({})
+    const p = ouvrir(...SEMAINES.lundi)
+    const decaler = p.getByTestId('suite-report').textContent
+    fireEvent.click(p.getByRole('button', { name: /^Mettre en veille/ }))
+    expect(p.getByTestId('suite-report').textContent).toMatch(/se tait jusqu’à cette date/)
+    expect(p.getByTestId('suite-report').textContent).not.toBe(decaler)
+    fireEvent.click(p.getByRole('button', { name: /^Demain/ }))
+    expect(gestes.onReporter.mock.calls[0][1]).toEqual({ rappel_le: '2026-10-13', rappel_heure: '11:00', mode: 'veille' })
+  })
+
+  it('L5S-151 ligne ouverte : son « Reporter » ouvre le même panneau, jamais un second formulaire', () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-10-12T09:00:00Z') })
+    monter(etapeDeType('contact_appel', 'appel'), { joursOuvres: SEMAINES.lundi[1] })
+    fireEvent.click(document.querySelector('.cs-ligne__phrase'))
+    fireEvent.click(within(document.querySelector('[data-dessous]')).getByRole('button', { name: 'Reporter' }))
+    expect(screen.getAllByTestId('reporter-rapide')).toHaveLength(1)
+    expect(screen.queryByLabelText('Reporter au')).toBeNull()
+  })
 })
