@@ -634,7 +634,7 @@ class BudgetTests(AssertQueryBudgetMixin, _Base):
                 posees += 1
             self._mesure_acvi95(self.api, URL)  # échauffement
             comptes.append(self._mesure_acvi95(self.api, URL))
-        self.assertEqual(comptes, [32, 32])
+        self.assertEqual(comptes, [36, 36])
         self.assertEqual(self._froid_liste(), 40)
 
 
@@ -671,6 +671,9 @@ class FormeTests(_Base):
         sorti = self._lead()
         self._fait(sorti, _jour(-8))                          # sans suite
         self._lead(stage=stages.NEW, cree_le=_a(_jour(-6)))   # hors délai
+        orpheline = self._lead()                              # sans responsable
+        self._etape(orpheline, _jour(-3))
+        Lead.objects.filter(pk=orpheline.pk).update(owner=None)
         self._lead(parc_etat='standby', parc_raison='plus_tard_date',
                    parc_jusqu_au=_jour(-9))                   # Standby échu
         journaliser_mise_au_froid(                            # mise au Froid

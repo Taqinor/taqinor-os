@@ -925,6 +925,10 @@ def _commerciaux(proprietaires):
     return sorted(lignes, key=lambda ligne: (ligne['nom'], ligne['id']))
 
 
+#: Le nom de la ligne ``sans_responsable``.
+SANS_RESPONSABLE = 'Sans responsable'
+
+
 def _par_commercial(periode_tous, en_retard, today, absences, proprietaire,
                     ouvres, commerciaux, precedente=()):
     """``par_commercial`` (contrat, ``notes.par_commercial``) : UNE ligne par
@@ -1097,7 +1101,8 @@ def controle_vide(raison):
                     'repere': controle_listes.repere(0, None),
                     'comptes': controle_listes.comptes(
                         controle_listes.etapes_par_sort((), (), ()))},
-        'jours': [], 'par_commercial': [],
+        'jours': [], 'par_commercial': [], 'sans_responsable': None,
+        'jours_ouvres': [],
         'exceptions': {
             'en_retard': {'total': 0, 'lignes': []},
             'taches_en_attente': {'total': 0, 'lignes': []},
@@ -1155,6 +1160,7 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
     from core.scoping import portee_memorisee
 
     from . import cadence_absence, controle_listes, horaires
+    from .file_suivi import jours_ouvres_de
     from .models import Lead, RelanceEtape
     from .leads_premier_contact import lead_sla_hours
 
@@ -1330,6 +1336,11 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         par_commercial = _par_commercial(
             periode_tous, en_retard, today, absences, proprietaire, ouvres,
             commerciaux, precedente_tous)
+        # Même mesure pour les fiches sans responsable, à part du tableau.
+        sans_responsable = _par_commercial(
+            periode_tous, en_retard, today, absences, proprietaire, ouvres,
+            [{'id': None, 'nom': SANS_RESPONSABLE}] if None in concernes
+            else [], precedente_tous)
 
     resultats, resultats_cumules = (
         _resultats(company, portee, owner, depuis)
@@ -1362,6 +1373,8 @@ def controle_suivi(company, user, *, jours=JOURS_DEFAUT, owner=None,
         },
         'jours': frise,
         'par_commercial': par_commercial,
+        'sans_responsable': sans_responsable[0] if sans_responsable else None,
+        'jours_ouvres': jours_ouvres_de(company),
         'exceptions': exceptions,
         'par_type': _lignes_par_type(par_type),
         'premier_contact': premier_contact,

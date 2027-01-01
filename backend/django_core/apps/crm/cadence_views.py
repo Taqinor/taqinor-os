@@ -551,6 +551,8 @@ class RelanceEtapeViewSet(FicheRendueApresLeGeste, ExempleDansLeSuivi, CorpsText
                        'verdict': serializers.DictField(),
                        'jours': serializers.ListField(child=serializers.DictField()),
                        'par_commercial': serializers.ListField(child=serializers.DictField()),
+                       'sans_responsable': serializers.DictField(allow_null=True),
+                       'jours_ouvres': serializers.ListField(child=serializers.DictField()),
                        'exceptions': serializers.DictField(),
                        'par_type': serializers.ListField(child=serializers.DictField()),
                        'premier_contact': serializers.DictField(),

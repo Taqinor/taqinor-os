@@ -380,7 +380,7 @@ class BudgetDesListesTests(_JeuDesListes):
                 self.assertGreater(grosse[cle][2], pleine[cle][2])
                 # Mesuré : une page d'étapes lit ses lignes en une requête de
                 # plus que les listes d'exceptions, déjà lues pour le nombre.
-                attendu = 34 if cle in cl.SORTS else 33
+                attendu = 38 if cle in cl.SORTS else 37
                 self.assertEqual((pleine[cle][0], grosse[cle][0]),
                                  (attendu, attendu))
 
@@ -517,6 +517,39 @@ class PeriodePrecedenteTests(_BaseControle):
         from apps.crm.controle_suivi import controle_vide
 
         self.assertIsNone(controle_vide('hors_role')['periode_precedente'])
+
+
+class SansResponsableTests(_BaseControle):
+    """Besoin 6 de l'écran — la ligne « Sans responsable » et les jours ouvrés."""
+
+    def test_la_ligne_complete_la_somme_des_retards(self):
+        self._etape(self._lead(), _jour(-2))
+        self.assertIsNone(self._controle()['sans_responsable'])
+        for _ in range(2):
+            lead = self._lead()
+            self._etape(lead, _jour(-3))
+            Lead.objects.filter(pk=lead.pk).update(owner=None)
+        controle = self._controle()
+        ligne = controle['sans_responsable']
+        self.assertEqual(
+            (ligne['id'], ligne['nom'], ligne['du'], ligne['ouvert'],
+             ligne['en_retard_actuel']),
+            (None, cs.SANS_RESPONSABLE, 2, 2, 2))
+        self.assertEqual(set(ligne), set(controle['par_commercial'][0]))
+        self.assertNotIn(None, [x['id'] for x in controle['par_commercial']])
+        self.assertEqual(
+            ligne['en_retard_actuel']
+            + sum(x['en_retard_actuel'] for x in controle['par_commercial']),
+            controle['exceptions']['en_retard']['total'])
+
+    def test_les_jours_ouvres_sont_ceux_du_suivi(self):
+        controle = self._controle()
+        with frozen(GEL):
+            suivi = self.api.get(
+                '/api/django/crm/relance-etapes/suivi/',
+                {'date_debut': _jour(0), 'date_fin': _jour(0)})
+        self.assertEqual(controle['jours_ouvres'], suivi.data['jours_ouvres'])
+        self.assertEqual(len(controle['jours_ouvres']), 10)
 
 
 class DateDOrigineTests(_BaseControle):
