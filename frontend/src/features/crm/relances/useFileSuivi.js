@@ -21,6 +21,7 @@ function useFusionFiche({ demande, segment, enVol, monte, charger, setEtapes, se
     if (enVol.current || lead == null) { charger(); return Promise.resolve() }
     const depart = demande.current
     return crmApi.getRelanceEtapesDues({ lead, scope: 'all' }, SILENCE).then((r) => {
+      if (r.data?.next) throw new Error('liste partielle')  // cette route rend tout ; une suite annoncée ne se devine pas
       const lues = lignesEntieres(r)
       // Une lecture entière partie depuis est plus fraîche que celle-ci.
       if (depart !== demande.current) return
