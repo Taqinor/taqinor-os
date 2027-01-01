@@ -21,8 +21,9 @@ const CLIENT_FORM = read('../pages/crm/ClientForm.jsx')
 const CLIENT_QUICK = read('../pages/ventes/ClientQuickCreateModal.jsx')
 
 test('VX239 : SectionContact utilise le hook extrait useDuplicateCheck (exclut son propre lead en édition)', () => {
-  assert.match(SECTION_CONTACT, /import \{ useDuplicateCheck \} from '\.\.\/\.\.\/\.\.\/\.\.\/hooks\/useDuplicateCheck'/)
-  assert.match(SECTION_CONTACT, /const dupMatches = useDuplicateCheck\(v\('telephone'\), v\('email'\), \{/)
+  // L5F-185 — par la règle commune du lead (`doublonsLead.js`, seuil de 8 chiffres), qui appelle ce hook.
+  assert.match(SECTION_CONTACT, /import \{ useDoublonsLead \} from '\.\.\/\.\.\/doublonsLead'/)
+  assert.match(SECTION_CONTACT, /const dupMatches = useDoublonsLead\(v\('telephone'\), v\('email'\), \{/)
   assert.match(SECTION_CONTACT, /exclude: mode === 'edit' \? leadId : undefined/)
 })
 

@@ -243,3 +243,10 @@ Base : `origin/main` à `0bf8ae9939` fusionné, puis `origin/claude/focused-rama
 - Je n'ai pas touché `IdentityRail.jsx` ni `LeadWorkspace.jsx` (session écran) : demandes écrites ci-dessus.
 
 - [x] L5F-268 lecture de l'adresse du suivi. Nouveau fichier car : `frontend/src/features/crm/lienSuivi.test.mjs`
+
+**Contrôles du groupe 3 (01/01/2027)**
+- `npx vitest run` (suite entière) : 1 237 fichiers, 20 055 tests ; 3 rouges à cette passe, tous des attentes à adapter à mes deux changements (message « Passée de X à Y », règle du doublon) : `W/LeadWorkspace.test.jsx` (2), `P/LeadsPage.serveurLent.test.jsx` (1). Corrigés, puis `src/features/crm`, `src/pages/crm`, `src/api`, `src/hooks`, `src/test` rejoués : 203 fichiers, 3 844 tests verts. La suite entière n'a pas été relancée après ces corrections.
+- `node --test "src/**/*.test.mjs"` : 4 625 tests, 1 rouge (`hooks/useDuplicateCheckWiring.test.mjs`, qui lisait l'ancien import de `SectionContact.jsx`), corrigé : 4 sur 4 dans ce fichier.
+- `npm run build` : réussi. `eslint src e2e` : rien.
+- Gardes : forme du code, placement des tests, doublons, choix déclarés, noms d'étape : verts. `check_raisons_froid.py` : rouge sur cette branche seule (le serveur du lot 3 porte les nouveaux libellés).
+- Non lancés : les tests Playwright, aucun rejeu sur l'ERP d'essai.
