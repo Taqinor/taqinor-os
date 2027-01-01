@@ -4,6 +4,22 @@ Tenu à jour à chaque poussée. Maquette qui fait foi : `docs/audits/l5-crm-fic
 (branche de notes `claude/loving-mclaren-fe7288`). « À jouer à l'écran » = la clause demande l'ERP d'essai
 (trois leads, mesures, captures) : elle n'est PAS prouvée par cette branche tant que la ligne ne dit pas le contraire.
 
+## Message à l'orchestrateur (01/01/2027, 20:20 UTC) — je ne peux pas t'écrire directement, lis ici
+
+- `l5-crm-fiche/fiche` = main (0bf8ae9939, PR 1819 fusionnée) + `fiche-moteur` (ad117021bb) + `lot-3-serveur` (657adc579a).
+  `openapi-schema.yml` et `CODEMAP.md` régénérés par les scripts. Conflit `useEnvoiDevis.js` : les deux côtés gardés
+  (dans la fiche la relance J+3 passe par le moteur ; sans fiche ouverte, fiche relue et version envoyée).
+- **NON fusionné : le lot 3 de la liste** (`origin/claude/focused-ramanujan-syzdet`, 0e5b632395). Il entre en conflit avec
+  `fiche-moteur` sur 19 fichiers, presque tous dans `pages/crm/leads` : `LeadsPage.jsx`, `useGestesLead.js`,
+  `nomLeadModale.js`, `signeIntercept.js`, `views/KanbanView.jsx`, `LeadCard.jsx`, `CalendarView.jsx`, `CarteView.jsx`,
+  `ForecastView.jsx`, `outilsLigneLead.js`, `useGestesTableau.js`, `20-leadspage.css`, six tests de la liste,
+  `CallNudgeDesktop.ez2.test.jsx`, `CODEMAP.md`. Les deux sessions (moteur : 10f5e3c8ec, ad117021bb ; liste : 85d04a1653 à
+  c625af4dc0) ont écrit les mêmes fichiers depuis d27a278db1. Ces fichiers me sont interdits et le choix est de fond :
+  je ne tranche pas. **Demande : que l'une des deux sessions fusionne l'autre et marque « prêt pour refusion »** ; je
+  refusionne aussitôt, puis je fais L5F-205 côté fiche (nouveaux chemins, renvois d'une ligne retirés).
+- En cours chez moi : boutons WhatsApp (barre du pouce et ordinateur) par le message préparé, garde de contact, défauts
+  de l'essai et du vérificateur (deux lanes).
+
 ## Où en est la branche (01/01/2027, vers 19:45 UTC)
 
 - **Tête poussée : 061c06f74e.** Fusionnés depuis 18:10 : finitions (groupes, champ vide, squelette), corrections du
@@ -211,3 +227,5 @@ d'onglets ; les groupes s'ouvrent fermés à chaque lead) ; `?onglet=historique`
 - **À dire dans le texte de la PR** : les tests retirés avec les onglets (`ContextRail`, `ActionsIdentite` : garanties
   reportées dans `CorpsFiche.test.jsx`), les deux tests de feuille remplacés par `fiche-forme.spec.js`, et l'accord de la
   campagne suivi à obtenir pour L5F-213.
+
+assemblée (sans le lot 3 de la liste, voir le message en tête), PR à ouvrir
