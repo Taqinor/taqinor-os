@@ -1,5 +1,8 @@
 import { createElement, lazy } from 'react'
-import { BarChart3, HardHat, Inbox, Mail, Tv, ScrollText } from 'lucide-react'
+import {
+  Banknote, BarChart3, FileText, HardHat, Inbox, LayoutDashboard, Mail, Scale, ScrollText,
+  Share2, Sheet, Table2, Timer, TrendingUp, Tv, UserCheck, Users, Wrench,
+} from 'lucide-react'
 import { appGlyph } from '../../lib/apps/appGlyph'
 
 /* ============================================================================
@@ -89,25 +92,25 @@ const config = {
     accent: 'warning',
     items: [
       { to: '/reporting',            label: 'Reporting',        k: 'nav.reporting',  icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
-      { to: '/rapports',             label: 'Rapports',         k: 'nav.rapports',   icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
-      { to: '/reporting/balance-agee', label: 'Balance âgée',   k: 'nav.balance_agee', icon: navIcon(BarChart3),  roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
-      { to: '/reporting/commercial', label: 'Tableau commercial', k: 'nav.tableau_commercial', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/rapports',             label: 'Rapports',         k: 'nav.rapports',   icon: navIcon(FileText),    roles: ['responsable','admin'] },
+      { to: '/reporting/balance-agee', label: 'Balance âgée',   k: 'nav.balance_agee', icon: navIcon(Scale),  roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
+      { to: '/reporting/commercial', label: 'Tableau commercial', k: 'nav.tableau_commercial', icon: navIcon(TrendingUp), roles: ['responsable','admin'] },
       // WIR84 — écran consommateur des agrégateurs Quote-to-Cash de `ventes`.
-      { to: '/reporting/quote-to-cash', label: 'Quote-to-Cash', k: 'nav.quote_to_cash', icon: navIcon(BarChart3), roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
+      { to: '/reporting/quote-to-cash', label: 'Quote-to-Cash', k: 'nav.quote_to_cash', icon: navIcon(Banknote), roles: ['responsable','admin'], perm: 'ventes_voir', permRepliPalier: true },
       // WIR17/FG98 — cohortes de rétention/CA (route déjà enregistrée
       // ci-dessous, jusqu'ici sans entrée de menu).
-      { to: '/reporting/cohortes',   label: 'Cohortes',         k: 'nav.cohortes',   icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
+      { to: '/reporting/cohortes',   label: 'Cohortes',         k: 'nav.cohortes',   icon: navIcon(Users),    roles: ['responsable','admin'] },
       // XKB1/ZCTR7-9 — boîte d'approbations centralisée, ouverte à tout rôle
       // (chacun peut avoir des demandes en attente sur son périmètre).
       { to: '/approbations',         label: 'Approbations',     k: 'nav.approbations', icon: navIcon(Inbox), roles: ['normal','responsable','admin'] },
       // XPLT22 — classeurs (mini-tableurs BI avec données live).
-      { to: '/reporting/classeurs',  label: 'Classeurs',        k: 'nav.classeurs',  icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
+      { to: '/reporting/classeurs',  label: 'Classeurs',        k: 'nav.classeurs',  icon: navIcon(Sheet),    roles: ['responsable','admin'] },
       // XSAV8 — conformité SLA + KPI SAV avancés.
-      { to: '/reporting/sav-sla',    label: 'SLA SAV',          k: 'nav.sav_sla',    icon: navIcon(BarChart3),    roles: ['responsable','admin'] },
+      { to: '/reporting/sav-sla',    label: 'SLA SAV',          k: 'nav.sav_sla',    icon: navIcon(Timer),    roles: ['responsable','admin'] },
       // XFSM16 — analytics field service consolidés (FTF, MTTR, ponctualité…).
-      { to: '/reporting/field-service', label: 'Analytics terrain', k: 'nav.field_service', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/reporting/field-service', label: 'Analytics terrain', k: 'nav.field_service', icon: navIcon(Wrench), roles: ['responsable','admin'] },
       // XFSM17 — scorecard coaching par technicien vs moyenne équipe.
-      { to: '/reporting/scorecard-technicien', label: 'Scorecard technicien', k: 'nav.scorecard_technicien', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/reporting/scorecard-technicien', label: 'Scorecard technicien', k: 'nav.scorecard_technicien', icon: navIcon(UserCheck), roles: ['responsable','admin'] },
       // CHT27 — cockpit KPI chantier (cycle time, taux de reprise post-MES,
       // chantiers en retard, tranches à facturer en attente).
       { to: '/reporting/pilotage-chantiers', label: 'Pilotage chantiers', k: 'nav.pilotage_chantiers', icon: navIcon(HardHat), roles: ['responsable','admin'] },
@@ -115,13 +118,13 @@ const config = {
       // ROUTE sans aucune entrée de menu : c'est l'écran QUI CRÉE les dashboards
       // que le kiosque TV et le partage ci-dessous consomment, donc il vient
       // AVANT eux. Mêmes rôles que les deux entrées voisines.
-      { to: '/reporting/dashboards', label: 'Tableaux de bord', k: 'nav.dashboards', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/reporting/dashboards', label: 'Tableaux de bord', k: 'nav.dashboards', icon: navIcon(LayoutDashboard), roles: ['responsable','admin'] },
       // XPLT10 — kiosque TV plein écran des dashboards partagés.
       { to: '/dashboards-tv',        label: 'Dashboards TV',    k: 'nav.dashboards_tv', icon: navIcon(Tv), roles: ['responsable','admin'] },
       // XPLT10 — gestion des liens de partage (créer/révoquer).
-      { to: '/reporting/dashboards/partage', label: 'Partage de dashboards', k: 'nav.dashboards_partage', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/reporting/dashboards/partage', label: 'Partage de dashboards', k: 'nav.dashboards_partage', icon: navIcon(Share2), roles: ['responsable','admin'] },
       // PACT146 — générateur de rapports croisés (définitions rejouables).
-      { to: '/reporting/rapport-builder', label: 'Rapports croisés', k: 'nav.rapport_builder', icon: navIcon(BarChart3), roles: ['responsable','admin'] },
+      { to: '/reporting/rapport-builder', label: 'Rapports croisés', k: 'nav.rapport_builder', icon: navIcon(Table2), roles: ['responsable','admin'] },
       // AANA45 — rapports envoyés automatiquement par email/WhatsApp + historique.
       { to: '/reporting/envois-programmes', label: 'Envois programmés', k: 'nav.envois_programmes', icon: navIcon(Mail), roles: ['responsable','admin'] },
       // ODY23 — Journal d'activité rejoint l'app Rapports (route inchangée,
@@ -131,9 +134,13 @@ const config = {
       { to: '/journal', label: "Journal d'activité", k: 'nav.journal', icon: navIcon(ScrollText), roles: ['normal','responsable','admin'], perm: 'journal_activite_voir' },
     ],
   },
-  // PACT144 — titre de page du seul chemin AJOUTÉ par ce module (les autres
-  // restent déclarés dans `components/layout/routes.meta.js`, non dupliqués).
+  // Titres absents de `components/layout/routes.meta.js` (les autres y restent
+  // déclarés, non dupliqués).
   titles: [
+    ['/reporting/commercial', 'Tableau commercial'],
+    ['/reporting/cohortes', 'Cohortes'],
+    ['/reporting/dashboards', 'Tableaux de bord'],
+    ['/journal', "Journal d'activité"],
     ['/reporting/rapport-builder', 'Générateur de rapports croisés'],
     ['/reporting/pilotage-chantiers', 'Pilotage chantiers'],
     ['/reporting/envois-programmes', 'Envois programmés'],
