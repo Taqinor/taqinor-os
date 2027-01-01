@@ -11,7 +11,7 @@ Branche `l5-ventes/lot2-defauts` (partie de `origin/main` 6376250d). Rien n'est 
 2. Le poste rouvre la PR 1825 ; corriger les rouges de la CI.
 3. Le poste joue les gestes ci-dessous, PDF compris, avant la fusion : lanes 1 et 2 changent des chiffres vus par un client.
 
-**Ce qui a été joué ici.** Tests Django sur une base Postgres locale SANS migrations. NON joué : CI, schéma migré, écrans, PDF regardé à l'œil.
+**Ce qui a été joué ici, sur la tête finale.** 23 modules de test ventes (864 tests) sur une base Postgres locale SANS migrations : 863 verts, 1 rouge, `test_quote_engine_snapshot.py::TestQuoteEngineGoldenSnapshots::test_full_format_three_pages` (image de la page 3 résidentielle, écart de 18,40 %), IDENTIQUE sur `origin/main` 6376250d dans le même conteneur, donc pas dû au lot ; cause non cherchée (polices du conteneur ou image de référence périmée) ; ce test étiqueté `pdf` ne tourne pas dans la CI rapide. Front : `DevisGeneratorEditEnvoye.test.jsx` 6 sur 6. Gardes : flake8, eslint, étapes, forme du code, placement des tests, imports, contrats, schéma OpenAPI, CODEMAP, tous verts. CI de la première poussée (lane 4 seule) : 33 verts, aucun rouge, 1 sans verdict. NON joué : CI, schéma migré, écrans, PDF regardé à l'œil.
 
 | Tâche | État | Commit | Test (rouge avant, vert après) |
 |---|---|---|---|
