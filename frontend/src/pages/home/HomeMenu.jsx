@@ -33,7 +33,7 @@ import {
   DndContext, KeyboardSensor, PointerSensor, TouchSensor,
   closestCenter, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core'
-import { GripVertical, Play, RotateCcw, Search, Star } from 'lucide-react'
+import { GripVertical, Inbox, Play, RotateCcw, Search, Star } from 'lucide-react'
 import visitesApi from '../../api/visitesApi'
 import { etapeTerrain } from '../visites/visiteHelpers'
 import useInstalledApps from '../../lib/apps/useInstalledApps'
@@ -234,9 +234,26 @@ async function pointerJalonAccueil(visiteId, jalon) {
   return pointerJalon(visiteId, jalon, await positionAppareil())
 }
 
+/* L5 H9 — la tuile « Approbations », posée par l'accueil (pas un module du
+   registre) : la boîte vit dans ANALYSE, ouverte à tous les paliers — qui n'a
+   pas ANALYSE n'a pas la tuile. En dernière place de la grille par défaut. */
+function avecTuileApprobations(apps) {
+  const analyse = apps.find((a) => a.key === 'reporting')
+  if (!analyse) return apps
+  return [...apps, {
+    key: 'approbations',
+    label: 'APPROBATIONS',
+    to: '/approbations',
+    accent: analyse.accent,
+    description: 'Les demandes à approuver',
+    icon: <Inbox size={17} strokeWidth={1.75} aria-hidden="true" />,
+  }]
+}
+
 export default function HomeMenu() {
   const navigate = useNavigate()
-  const apps = useInstalledApps()
+  const appsInstallees = useInstalledApps()
+  const apps = useMemo(() => avecTuileApprobations(appsInstallees), [appsInstallees])
   const {
     visites: maJournee, etat: etatJournee, relire: relireJournee,
   } = useMaJournee(apps.some((a) => a.key === 'visites'))

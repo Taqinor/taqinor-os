@@ -904,3 +904,47 @@ describe('L5 H1 — la bande « À traiter »', () => {
     }
   })
 })
+
+describe('L5 H9 — la tuile « Approbations »', () => {
+  const analyse = {
+    key: 'reporting',
+    order: 70,
+    nav: {
+      label: 'ANALYSE',
+      items: [{ to: '/reporting', label: 'Rapports', icon: null, roles: ['normal', 'responsable', 'admin'] }],
+    },
+  }
+  const noms = () => screen.getAllByRole('listitem').map((n) => n.getAttribute('data-app'))
+  beforeEach(() => {
+    localStorage.clear()
+    sessionStorage.clear()
+    navigateMock.mockReset()
+    mobileMock.mockReturnValue(false)
+    maJourneeMock.mockReset()
+    maJourneeMock.mockResolvedValue({ data: { visites: [] } })
+  })
+  afterEach(() => {
+    const i = moduleConfigs.indexOf(analyse)
+    if (i >= 0) moduleConfigs.splice(i, 1)
+  })
+
+  it('en dernière place, les autres tuiles et ANALYSE inchangées, son chiffre en mots', async () => {
+    renderHome()
+    const avant = noms()
+    document.body.innerHTML = ''
+    moduleConfigs.push(analyse)
+    aTraiterMock.mockImplementation(() => servir([ligne('approbations', 6)]))
+    renderHome()
+    expect(noms()).toEqual([...avant, 'reporting', 'approbations'])
+    await waitFor(() => expect(celluleDe('APPROBATIONS')).toHaveTextContent('6 à approuver'))
+    fireEvent.click(ouvreur(celluleDe('APPROBATIONS')))
+    expect(navigateMock).toHaveBeenCalledWith('/approbations')
+  })
+
+  it('pas d’accès à la boîte (ANALYSE absente pour ce compte) : aucune tuile en plus', () => {
+    moduleConfigs.push(analyse)
+    renderHome({ modulesDesactives: ['reporting'] })
+    expect(noms()).not.toContain('approbations')
+    expect(noms()).not.toContain('reporting')
+  })
+})
