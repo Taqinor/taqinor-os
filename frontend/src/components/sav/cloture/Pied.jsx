@@ -6,20 +6,21 @@ function Bilan({ partis, echecs, refus }) {
   const raison = (e) => messageErreur(e.erreur, 'Envoi impossible.')
   if (!echecs.length && !refus) return null
   return (
-    <div role="alert" className="flex max-h-40 flex-col gap-1 overflow-y-auto text-sm">
+    <div role="alert" className="flex max-h-48 flex-col gap-1 overflow-y-auto text-sm">
       {refus && <p className="text-destructive">{refus} Votre saisie est gardée.</p>}
       {echecs.length > 0 && !dejaPartis.length && (
         <p className="text-destructive">Rien n&apos;est parti : {raison(echecs[0])}</p>
       )}
       {echecs.length > 0 && dejaPartis.length > 0 && (
         <>
-          <p className="font-semibold">Déjà parti</p>
-          <ul aria-label="Déjà parti" className="list-disc pl-5">
-            {dejaPartis.map(([cle, p]) => <li key={cle}>{p.libelle}</li>)}
-          </ul>
+          {/* Ce qui n'est pas parti d'abord : c'est ce qu'il faut voir sans défiler. */}
           <p className="font-semibold text-destructive">Pas parti</p>
           <ul aria-label="Pas parti" className="list-disc pl-5 text-destructive">
             {echecs.map((e) => <li key={e.cle} className="break-words">{e.libelle} : {raison(e)}</li>)}
+          </ul>
+          <p className="font-semibold">Déjà parti</p>
+          <ul aria-label="Déjà parti" className="flex flex-wrap gap-x-3 text-muted-foreground">
+            {dejaPartis.map(([cle, p]) => <li key={cle} className="break-words">{p.libelle}</li>)}
           </ul>
         </>
       )}

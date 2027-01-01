@@ -54,6 +54,7 @@ import savApi from '../../api/savApi'
 import recordsApi from '../../api/recordsApi'
 import installationsApi from '../../api/installationsApi'
 import TicketClotureWizard from './TicketClotureWizard'
+import ClotureTicket from './ClotureTicket'
 
 const TICKET = {
   id: 9,
@@ -256,5 +257,35 @@ describe('TicketClotureWizard (NTSRV30, XS-S5)', () => {
       cause: 1, remede: 7, canal_resolution: 'sur_site',
     })
     expect(savApi.cloturerTicket).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ClotureTicket (dialogue de la fiche)', () => {
+  it('fermer après un envoi partiel fait relire le ticket par la fiche', async () => {
+    savApi.addTicketPiece.mockRejectedValueOnce({
+      response: { status: 409, data: { detail: 'Stock insuffisant : 0 en main.' } },
+    })
+    const onFermer = vi.fn()
+    const onTermine = vi.fn()
+    render(<ClotureTicket ticket={TICKET} cible="cloture" onFermer={onFermer} onTermine={onTermine} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    cliquer('Défaut composant')
+    cliquer('Remplacement pièce')
+    await remplirTerrain()
+    cliquer('Clôturer le ticket')
+    await screen.findByText(/Stock insuffisant : 0 en main\./)
+    cliquer('Fermer')
+    expect(onFermer).toHaveBeenCalled()
+    expect(onTermine).toHaveBeenCalledTimes(1)
+  })
+
+  it('fermer sans rien avoir envoyé ne relit rien', async () => {
+    const onFermer = vi.fn()
+    const onTermine = vi.fn()
+    render(<ClotureTicket ticket={TICKET} cible="cloture" onFermer={onFermer} onTermine={onTermine} />)
+    await screen.findByRole('button', { name: 'Remplacement pièce' })
+    cliquer('Fermer')
+    expect(onFermer).toHaveBeenCalled()
+    expect(onTermine).not.toHaveBeenCalled()
   })
 })
