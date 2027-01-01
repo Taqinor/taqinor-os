@@ -1,9 +1,10 @@
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { createElement, useCallback, useEffect, useRef } from 'react'
 import { ErrorBoundary } from '../../../ui'
 import useDroitMetier from '../../sav/useDroitMetier' // ADRG121 — code fin, sinon palier
 import BlocEnergie from './BlocEnergie'
 import TableFiche from './TableFiche'
 import useGroupesOuverts from './useGroupesOuverts'
+import useAspectVide from './useAspectVide'
 import registreSections from './registreSections'
 import { compterGroupe, groupeDuChamp, groupesDuType } from './groupesFiche'
 import { chipsAComplete } from './missingFields'
@@ -21,14 +22,15 @@ const SECTIONS = {
 const TOUS = ['contact', 'toit', 'origine', 'documents', 'devis', 'visite', 'type']
 const SANS_BLOC = ['energie', 'equipements', 'toiture']
 
-// Une section dans son groupe. Fermée, elle reste montée : ses champs gardent leur saisie.
+/* Une section dans son groupe. Fermée, elle reste montée : ses champs gardent leur saisie.
+   L5F-226 — un seul niveau de repli, le groupe : l'en-tête ouvre et referme le groupe
+   entier, jamais sa seule section. */
 function SectionDeGroupe({ id, label, Icon, ouverte, seule, onBascule, lectureSeule, children }) {
   return (
     <section className={`lw-section${seule ? ' lw-section--seule' : ''}`} data-nav-id={id}>
       <button type="button" className="lw-section-head" aria-expanded={ouverte} onClick={onBascule}>
         {Icon && <Icon className="lw-section-icon" aria-hidden="true" size={16} strokeWidth={1.8} />}
         <span className="lw-section-title">{label}</span>
-        <span className="lw-section-chevron" aria-hidden="true">{ouverte ? '▾' : '▸'}</span>
       </button>
       <div className="lw-section-body" hidden={!ouverte}>
         {/* ADRG121 — sans `crm_modifier`, un seul fieldset désactive toute la section. */}
@@ -55,13 +57,7 @@ export default function SectionsFiche({
   const valeurs = { ...state.server, ...state.draft }
   const fautifs = new Set(Object.keys(errors).filter((c) => errors[c]).map((c) => groupeDuChamp(c, type)))
 
-  // Sections refermées à la main dans un groupe ouvert ; un autre lead repart de zéro.
-  const [refermees, setRefermees] = useState({})
-  const [refermeesPour, setRefermeesPour] = useState(state.leadId)
-  if (refermeesPour !== state.leadId) {
-    setRefermeesPour(state.leadId)
-    setRefermees({})
-  }
+  useAspectVide(scrollRef)
 
   const jumpTo = useCallback((section, field = null) => {
     if (scrollRef.current) jumpToField({ section, field, root: scrollRef.current })
@@ -93,24 +89,18 @@ export default function SectionsFiche({
 
   const rendreSections = (cle, groupeOuvert) => {
     const siennes = registre.filter((s) => SECTIONS[cle]?.includes(s.id))
-    return siennes.map(({ id, label, Icon, Comp }) => {
-      const ouverte = groupeOuvert && !refermees[id]
-      return (
-        <SectionDeGroupe
-          key={id} id={id} label={label} Icon={Icon} ouverte={ouverte}
-          seule={siennes.length === 1} lectureSeule={!peutModifier}
-          onBascule={() => {
-            if (!groupeOuvert) ouvrir(cle)
-            setRefermees((r) => ({ ...r, [id]: ouverte }))
-          }}
-        >
-          {createElement(Comp, {
-            state, setField, errors, mode: 'edit', refData,
-            ...(SANS_BLOC.includes(id) ? { sansBloc: true } : {}),
-          })}
-        </SectionDeGroupe>
-      )
-    })
+    return siennes.map(({ id, label, Icon, Comp }) => (
+      <SectionDeGroupe
+        key={id} id={id} label={label} Icon={Icon} ouverte={groupeOuvert}
+        seule={siennes.length === 1} lectureSeule={!peutModifier}
+        onBascule={() => (groupeOuvert ? basculer(cle) : ouvrir(cle))}
+      >
+        {createElement(Comp, {
+          state, setField, errors, mode: 'edit', refData,
+          ...(SANS_BLOC.includes(id) ? { sansBloc: true } : {}),
+        })}
+      </SectionDeGroupe>
+    ))
   }
 
   const lignes = groupesDuType(type).map(({ cle, nom }) => {

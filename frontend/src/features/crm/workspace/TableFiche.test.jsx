@@ -18,7 +18,9 @@ describe('TableFiche', () => {
     expect(screen.getByText('Le reste de la fiche')).toBeTruthy()
     expect(screen.getByText('La fiche')).toBeTruthy()
     expect(ligne('Contact').textContent).toContain('4 / 9')
-    expect(ligne('Contact').textContent).toContain('4 sur 9')
+    // L5F-226 — au téléphone (et au lecteur d’écran) : « N remplis ».
+    expect(ligne('Contact').textContent).toContain('4 remplis')
+    expect(ligne('Détails').textContent).toContain('0 rempli')
     expect(ligne('Documents').textContent).toBe('Documents1')
     expect(document.querySelector('progress, [role="progressbar"]')).toBeNull()
   })

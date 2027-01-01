@@ -1670,6 +1670,15 @@ div:has(+ .lw-note-feuille) {
   flex-direction: column;
   gap: 0.6rem;
 }
+/* L5F-245 — les blocs d'attente prennent la taille des pièces qu'ils annoncent. */
+.lw-skeleton-swap .lw-haut > * { min-height: 220px; }
+.lw-skeleton-swap .lw-haut-gauche { gap: 12px; }
+.lw-skeleton-swap .lw-bas-droite > :first-child { min-height: 265px; }
+.lw-skeleton-swap .lw-bas-droite > :last-child { min-height: 210px; padding: 16px; }
+.lw-skeleton-swap .lw-bas-droite > :first-child > * { border: 0; }
+/* Fiche affichée : la couche d'attente, devenue invisible, ne continue pas à scintiller. */
+.lw-skeleton-swap > [aria-hidden='true'] .skeleton-shimmer,
+.lw-skeleton-swap > [aria-hidden='true'] .skeleton-shimmer::after { animation: none; }
 
 /* LW13/LW25 — variante PAGE : `.route-fade` (enveloppe de transition de
    route, hauteur auto) casse la chaîne height:100% entre `.layout-content`

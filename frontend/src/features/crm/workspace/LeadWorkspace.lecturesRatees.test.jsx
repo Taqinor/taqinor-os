@@ -15,6 +15,7 @@ vi.mock('../../../pages/crm/leads/SigneDialog', () => ({ default: () => null }))
 vi.mock('../../../api/crmApi', () => crmApiLeadWorkspace({
   getLeadPhotoToit: vi.fn(() => Promise.resolve({ data: { visite_id: null, url: null, texture_calage: null } })),
   villeStatut: vi.fn(() => Promise.resolve({ data: { statut: 'connue' } })),
+  getLeadVisites: vi.fn(() => Promise.resolve({ data: { visites: [] } })),
 }))
 
 installerHooksLeadWorkspace()
