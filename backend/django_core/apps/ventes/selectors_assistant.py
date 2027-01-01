@@ -167,16 +167,16 @@ def _ligne_facture(facture):
 
 
 def _factures_de_la_portee(user):
-    from authentication.scoping import scope_queryset
-    from .models import Facture
+    """ADNV37 — la portée de la liste des factures (société,
+    ``created_by``, périmètre d'entité du rôle), jamais recopiée ici."""
+    from .selectors_libelles import _factures_visibles
 
-    return scope_queryset(Facture.objects.filter(company_id=user.company_id),
-                          user, ['created_by'])
+    return _factures_visibles(user)
 
 
 def facture_de_la_portee(user, facture_id):
     """VAD8 — la facture ``facture_id`` si elle est dans la portée de la liste
-    des factures de ``user`` (société + ``created_by``), sinon ``None``."""
+    des factures de ``user`` (voir ``_factures_de_la_portee``), sinon ``None``."""
     if not getattr(user, 'company_id', None):
         return None
     return (_factures_de_la_portee(user)
@@ -187,7 +187,7 @@ def facture_de_la_portee(user, facture_id):
 
 def factures_cherchees(user, *, q='', client_id=None, statut='', limite=10):
     """VAD3 — les factures de la portée de ``user`` (celle de la liste des
-    factures : société + ``scope_queryset(['created_by'])``) qui répondent à
+    factures : ``_factures_de_la_portee``) qui répondent à
     ``q`` (référence, nom ou téléphone du client), ``client``, ``statut`` ;
     les plus récentes d'abord. ``{total, lignes}`` (contrat
     ``assistant_factures.json``)."""
