@@ -1,0 +1,74 @@
+# Usage réel en production — lecture seule du 01/01/2027
+
+Lu par une requête directe sur les modèles (compte des lignes, aucun sélecteur, aucune écriture), conteneur Django de la
+production, code déployé `d95807cef1` (28/12/2026). Toutes sociétés confondues, société d'essai comprise. « 90 j » = lignes
+créées depuis 90 jours ; « - » = le modèle n'a pas de date de création lisible.
+
+## Portail client — presque pas servi
+| Modèle | Total | 90 j |
+|---|---|---|
+| ComptePortailClient | 2 | 1 |
+| InvitationPortail, AcceptationDevisPortail, PaiementFacturePortail, DocumentClientPortail, JalonChantierPortail, DemandeTicketPortail, PreferencePortail | 0 | 0 |
+
+Aucun des 2 comptes ne s'est jamais connecté (`derniere_connexion` vide). Le portail n'a donc aucun utilisateur réel à ce
+jour : sa refonte ne risque de gêner personne, et la question de fond est « pourquoi un client y viendrait ».
+
+## Documents — 11 modèles servis sur 46
+| Modèle | Total | 90 j |
+|---|---|---|
+| Document | 42 | 33 |
+| DocumentVersion | 101 | 90 |
+| DocumentActivity | 89 | 85 |
+| AclGed | 34 | 23 |
+| JournalAcces | 27 | 11 |
+| ActeContractuel (`apps/documents`) | 20 | 20 |
+| DocumentLien | 15 | 8 |
+| PieceJointeImportee | 14 | 14 |
+| Folder | 11 | 9 |
+| RoutageDocumentaire | 8 | 8 |
+| Cabinet | 6 | 3 |
+
+À zéro : Coffre, DocumentChunk, DocumentTag, DocumentTagAssignment, DemandeApprobation, PartageGed, PolitiqueRetention,
+ArchivageLegal, LegalHold, ControleIntegrite, DemandeSignatureDocument, RoleSignataire, SignataireDemande,
+TypeChampSignature, ChampSignature, ModeleDocument, QuotaStockage, DepotPublic, ExigenceDossier, DemandeDocument,
+ValidationOcrDocument, AnnotationDocument, TamponSociete, RegleDossier, ExecutionRegleDossier, RegleApprobationGed,
+ChaineApprobationGed, PlanificationDocument, RegleAclMetadonnee, DemandeDisposition, CertificatDestruction, LotEnvoi,
+FavoriGed, VueGedEnregistree, ModeleActe. Personne n'a jamais posé une étiquette, partagé un document par lien, demandé
+une pièce, mis un favori ni enregistré une vue. 42 documents en tout : la plupart des pièces de l'entreprise vivent ailleurs.
+
+## Paramètres — ce qui est rempli
+| Modèle | Total | 90 j |
+|---|---|---|
+| SettingsAuditLog (changements de réglages) | 133 | - |
+| CadenceRelanceEtape | 65 | 25 |
+| UniteMesure | 10 | 10 |
+| TauxTVA | 5 | 5 |
+| CompanyProfile | 2 | - |
+| Realisation | 2 | 0 |
+| TariffSettings, DocumentTemplates | 1 | - |
+
+À zéro : MessageTemplate, EmailTemplate, TranslationOverride, TraductionManquante, ConditionPaiement, ParametresPos,
+BoutiquePos, GabaritDocumentCustom, StatutConfig, ApprovalPolicy. Les réglages d'autres apps rangés dans l'écran
+Paramètres (rôles, équipe, étapes de chantier, kits…) ne sont pas comptés ici.
+
+## Changements de réglages par section (journal `SettingsAuditLog`, 133 lignes, 4 utilisateurs distincts)
+| Section | Changements |
+|---|---|
+| roles | 66 |
+| profil | 29 |
+| calepinage | 21 |
+| utilisateurs | 12 |
+| tarification | 4 |
+| notifications | 1 |
+
+La moitié des changements porte sur les rôles ; rôles, profil de la société et utilisateurs font 107 des 133. Le journal
+ne couvre que les sections qui l'écrivent : une section absente de ce tableau n'est pas forcément inutilisée.
+
+## Appels au serveur, depuis le dernier redémarrage des conteneurs (au plus 7 jours, après le deploy du 28/12)
+`GET /api/django/parametres/…` : 126 appels (dont 53 pour les traductions, chargées par l'application elle-même).
+`/api/django/ged/`, `/api/django/portail/`, `/api/django/documents/` : aucun appel dans cette fenêtre. Fenêtre courte et
+en période de fêtes : un indice, pas une mesure.
+
+## Non lu
+Les journaux du serveur web sur une durée longue (ils repartent de zéro à chaque deploy) ; le poids et le type des 42
+documents (le modèle ne porte pas de champ de type lisible directement).
