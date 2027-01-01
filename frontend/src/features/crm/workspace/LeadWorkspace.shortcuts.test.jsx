@@ -209,7 +209,7 @@ describe('L5F-232 — réglage « Raccourcis clavier »', () => {
     api.post = post // le mock commun d'axios ne porte que `get`
     renderEdit()
     fireEvent(window, new CustomEvent('lw:open-note-composer', { detail: { leadId: 1 } }))
-    const champ = await screen.findByPlaceholderText('Écrire une note (appel, commentaire…)')
+    const champ = await screen.findByPlaceholderText('Écrire une note… Ctrl + Entrée pour l’enregistrer')
     fireEvent.change(champ, { target: { value: 'Toiture en tuiles' } })
     fireEvent.keyDown(champ, { key: 'Enter', ctrlKey: true })
     await waitFor(() => expect(post).toHaveBeenCalledWith('/crm/leads/1/noter/', { body: 'Toiture en tuiles' }))
