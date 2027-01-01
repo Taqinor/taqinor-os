@@ -557,3 +557,15 @@ describe('en-tête du téléphone : l’entrée du référent laisse sa place au
     } finally { style.remove(); cleanup() }
   })
 })
+
+describe('Header — menu du compte', () => {
+  beforeEach(() => navigateMock.mockClear())
+
+  it('TP-01 — « Mon compte » est proposé à tout compte et ouvre /mon-compte', async () => {
+    const user = userEvent.setup()
+    renderHeader()
+    await user.click(screen.getByRole('button', { name: /Menu utilisateur/ }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Mon compte' }))
+    expect(navigateMock).toHaveBeenCalledWith('/mon-compte')
+  })
+})

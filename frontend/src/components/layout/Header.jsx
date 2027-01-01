@@ -314,6 +314,10 @@ export default function Header({ onMenu, priseEnMain }) {
                 <Moon aria-hidden="true" /> Sombre
               </DropdownMenuCheckboxItem>
               <DropdownMenuSeparator className="md:hidden" />
+              {/* TP-01 — « Mon compte » : ouvert à tout compte connecté. */}
+              <DropdownMenuItem onSelect={() => navigate('/mon-compte')}>
+                <UserIcon aria-hidden="true" /> Mon compte
+              </DropdownMenuItem>
               {/* VX46 — « Mes préférences » : thème/densité/atterrissage/mouvement. */}
               <DropdownMenuItem onSelect={() => setPrefsOpen(true)}>
                 <SlidersHorizontal aria-hidden="true" /> Mes préférences
