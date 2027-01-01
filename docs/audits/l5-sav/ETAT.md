@@ -13,15 +13,15 @@ campagne ; la 1823 a été fermée par le poste, qui la rouvre à son tour). **R
 | 1 | `4130c8f3f8` | Corrections prouvées par les tests, sans nouvel écran | Oui, quand vient le tour du SAV, si la CI est verte |
 | 2 | la suite | Nouveaux écrans et routes | **Non : le poste le prouve d'abord à l'écran** |
 
-Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les deux correctifs ci-dessous.
+Pour livrer le lot 1 seul : partir de `4130c8f3f8`. Avant la PR du lot 2, appliquer les correctifs ci-dessous.
 
 ### Correctifs à appliquer par le poste (fichiers hors du périmètre SAV)
-Dossier `a-appliquer/`. `git apply --check` passe sur les deux (01/01/2027).
+Dossier `a-appliquer/`. `git apply --check` passe sur les trois (01/01/2027).
 1. `ez15-chemin-de-la-fiche.patch` : la fiche a changé de dossier ; sans lui, `frontend-static` est rouge (3 tests sur 8).
 2. `apub2-lien-mort.patch` : l'essai complet attendait un formulaire sur un lien mort ; il doit attendre
    « Ce lien n'est pas valide ».
-3. Sans correctif prêt : `frontend/e2e/acceptation/acsv.spec.js:327` clique « Mettre à jour » sur la fiche ; le bouton
-   s'appelle « Enregistrer ». Tout essai qui clique dans une section maintenant repliée doit l'ouvrir d'abord.
+3. `adrg22-affecter-et-dater.patch` : deux essais cherchaient un bouton « Assigner à … » par technicien ; la sélection
+   en lot n'a plus qu'un bouton « Affecter et dater ». Les droits sont les mêmes (technicien et commercial revérifiés).
 
 ### Lot 1 : dix corrections
 Adresses de six notifications ; appareil prêté non rendu signalé une fois ; réclamation rouverte sans date de fin ;
@@ -58,20 +58,31 @@ interdit ; « Ma file » ouvre le bon ticket ; commentaires faux corrigés.
 
 | Contrôle | Résultat |
 |---|---|
-| `manage.py test apps.sav` (lot 2 côté serveur complet) | 1 317 sur 1 317 |
+| `manage.py test apps.sav` et le contrôle des pages publiques (serveur du lot 2, complet) | 1 330 sur 1 330 |
 | Même suite sur `origin/main`, pour comparer | 1 295 sur 1 295 |
-| `vitest run src/pages/sav src/components/sav src/features/sav` | VITEST_FINAL |
+| `vitest run src/pages/sav src/components/sav src/features/sav` | 404 sur 404, puis 243 sur 243 (tickets et composants) après les dernières retouches |
 | `eslint` sur ces dossiers | propre |
-| Gardes `scripts/check_*.py` | GARDES_FINAL |
+| Gardes `scripts/check_*.py` | verts, sauf `cve_severite`, `lighthouse` et `mutation_score`, déjà rouges sur `main` dans ce conteneur, et `stages`, gêné par d'anciens dossiers de travail |
+| `lint-imports` | 23 règles tenues, 0 rompue |
+| Construction du site (`vite build`) avec les correctifs | passe |
+| Essais complets dans un navigateur | E2E_FINAL |
 | CI GitHub | **jamais rendue en entier** : pas de PR ouverte |
 
 Base de test : tables créées depuis les modèles, sans jouer les migrations. Le SAV n'ajoute aucune migration.
 
+### Relecture finale du lot 2 par un critique séparé
+Un défaut sérieux, deux moyens, deux mineurs : tous corrigés et testés. Le sérieux : une clôture pouvait passer avant que
+ses pièces soient enregistrées ; elles partent maintenant d'abord, et un échec bloque la clôture.
+
 ### Non vérifié
-- Essais complets (`frontend/e2e`), construction de production du site, sélecteur de date natif d'un vrai téléphone.
-- Thème sombre ; polices maison si la machine ne les a pas ; vrai volume de données (la démonstration a 10 tickets).
+- Sélecteur de date natif d'un vrai téléphone ; vrai volume de données (la démonstration a 10 tickets).
 - Production non lue : tickets par mois et par canal, part sans chantier, part en retard.
 - Règle d'arrêt de la recherche : voir `recherche/SYNTHESE-RECHERCHE.md` (contre-vérifiée par une autre session).
+
+### Lenteurs mesurées, non corrigées
+- Chaque ticket en pause coûte 2 requêtes de plus sur la liste (`models.py`, calcul du délai) ; plus ancien que la branche.
+- Chaque fiche ouverte lit tous les chantiers, faute de filtre par client côté Chantiers.
+- La vue « en retard » prend 0,69 s avec 2 500 tickets.
 
 ### Limites connues du lot 2
 - La date de tournée posée en lot ne laisse pas de ligne dans l'historique (l'action d'un seul ticket non plus).
