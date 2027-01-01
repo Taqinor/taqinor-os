@@ -39,7 +39,7 @@ import {
   toast,
 } from '../../ui'
 import {
-  ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, frError, messageRefusFiche,
+  ACTION_DU_STATUT, assistantRequis, chargeFicheTicket, dateAPoser, frError, messageRefusFiche,
 } from '../../pages/sav/ticketsLogique'
 import useChampsFiche from '../../pages/sav/useChampsFiche'
 import { AvisMontantReserve, CollapsibleSection } from '../../pages/sav/SavCommun'
@@ -314,20 +314,33 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     setEnregistree(servi)
   }
 
+  // XS-F5 — `date_tournee` ne se PATCHe pas : l'action du calendrier la pose.
+  const poserDate = async (date) => {
+    if (!date) return
+    const r = await savApi.replanifierTicket(id, date)
+    if (r?.data) setCurrent(r.data)
+  }
+
   const save = async () => {
     // XS-S6 — l'assistant n'envoie que cause/remède : les autres saisies partent avant.
     const assistant = assistantRequis(fields, current)
-    if (assistant && !Object.keys(chargeFicheTicket(fields, current)).length) { setClotureCible(fields.statut); return }
+    const date = dateAPoser(fields, current)
+    const champsEnvoyes = Object.keys(chargeFicheTicket(fields, current)).length > 0
+    if (current.date_tournee && !fields.date_tournee) set('date_tournee', current.date_tournee)
+    if (assistant && !champsEnvoyes && !date) { setClotureCible(fields.statut); return }
     setSaving(true)
     setSaveError(null)
     setForcerSansFacture(false)
     setEnregistree(null)
-    let champsEnregistres = false
+    let etape = 'champs'
     try {
       // Relecture B1 — champs d'abord, action de statut ensuite : un refus des champs
       // ne change PAS le statut. ASAV14 — date_resolution posée par le serveur.
-      await envoyerChamps()
-      champsEnregistres = true
+      // Rien d'autre que la date : pas de PATCH vide.
+      if (champsEnvoyes || !date) await envoyerChamps()
+      etape = 'date'
+      await poserDate(date)
+      etape = 'statut'
       if (assistant) { setClotureCible(fields.statut); return }
       const action = fields.statut && fields.statut !== current.statut ? savApi[ACTION_DU_STATUT[fields.statut]] : null
       const r = action ? await action(id) : null
@@ -336,7 +349,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       toast.success('Ticket mis à jour')
       onSaved?.()
     } catch (err) {
-      setSaveError(messageRefusFiche(champsEnregistres, frError(err, 'Échec de la mise à jour.')))
+      setSaveError(messageRefusFiche(etape, frError(err, 'Échec de la mise à jour.'), { champsEnvoyes, avecDate: !!date }))
       setForcerSansFacture(err?.response?.data?.code === 'ticket_non_facture')
       // ASAV42 — refus : rien n'a été écrit, la fiche reprend l'état serveur.
       try {
@@ -360,6 +373,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
     try {
       const data = chargeFicheTicket(fields, current) // XS-S6 — même règle que `save`.
       if (Object.keys(data).length) await envoyerChamps(data)
+      await poserDate(dateAPoser(fields, current))
       await savApi.cloturerTicket(id, { sans_facture: true, motif: motifForce })
       const r = await savApi.getTicket(id)
       setCurrent(r.data)
@@ -619,7 +633,7 @@ function TicketDetailCorps({ ticket, onClose, onSaved }) {
       {current.annule && <BandeauAnnule current={current} peutGerer={peutGerer} reactiver={reactiver} />}
 
       <EnTeteDecision
-        isDesktopSplit={isDesktopSplit} fields={fields} set={set} statutsProposes={statutsProposes}
+        isDesktopSplit={isDesktopSplit} datePosee={current.date_tournee} fields={fields} set={set} statutsProposes={statutsProposes}
         technicienOptions={technicienOptions} peutGerer={peutGerer} peutReassigner={peutReassigner}
         saving={saving} save={save} saveError={saveError} forcerSansFacture={forcerSansFacture}
         peutTaguer={peutTaguer} motifSansFacture={motifSansFacture}

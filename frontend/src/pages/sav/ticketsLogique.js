@@ -12,7 +12,7 @@ const FIELD_LABELS_FR = {
   statut: 'Statut', type: 'Type', priorite: 'Priorité',
   description: 'Description', sous_garantie: 'Sous garantie',
   equipement: 'Équipement', technicien_responsable: 'Technicien responsable',
-  date_resolution: 'Date de résolution', cout: 'Coût',
+  date_resolution: 'Date de résolution', cout: 'Coût', date_tournee: 'Date de tournée',
   detail: 'Erreur', non_field_errors: 'Erreur', body: 'Note', motif: 'Motif',
   produit: 'Produit', quantite: 'Quantité',
 }
@@ -156,6 +156,8 @@ export const champsDeLaFiche = (ticket) => ({
   sous_garantie: ticket.sous_garantie ?? 'a_determiner',
   equipement: ticket.equipement ?? '',
   technicien_responsable: ticket.technicien_responsable ?? '',
+  // XS-F5 — même champ que le calendrier des tickets.
+  date_tournee: ticket.date_tournee ?? '',
   // WIR233 — instructions D'INTERVENTION, distinctes de `description` (motif
   // signalé) et du chatter (notes).
   instructions: ticket.instructions ?? '',
@@ -176,13 +178,13 @@ const TEXTES_FICHE = ['description', 'instructions'] // jamais null (blank=True 
  * La charge du bouton « Enregistrer » : SEULEMENT les champs qui diffèrent du
  * ticket chargé. Un texte servi masqué (montant réservé au bureau) et renvoyé tel
  * quel était refusé par le serveur, et tout l'enregistrement avec lui. Le statut
- * passe par son action dédiée.
+ * et la date de tournée passent chacun par leur action dédiée.
  */
 export function chargeFicheTicket(fields, current) {
   const chargees = champsDeLaFiche(current)
   const data = {}
   for (const k of Object.keys(chargees)) {
-    if (k === 'statut' || memeValeur(fields[k], chargees[k])) continue
+    if (['statut', 'date_tournee'].includes(k) || memeValeur(fields[k], chargees[k])) continue
     if (TEXTES_FICHE.includes(k)) data[k] = fields[k] ?? ''
     else if (fields[k] === '') data[k] = null
     else data[k] = ['cause', 'remede'].includes(k) ? Number(fields[k]) : fields[k]
@@ -204,7 +206,25 @@ export const ACTION_DU_STATUT = {
 export const assistantRequis = (fields, current) => fields.statut !== current.statut
   && ['resolu', 'cloture'].includes(fields.statut) && !(fields.cause && fields.remede)
 
-// Relecture B1 — un refus APRÈS l'enregistrement des champs (la transition de
-// statut) dit ce qui est enregistré et ce qui ne l'est pas.
-export const messageRefusFiche = (champsEnregistres, raison) => (champsEnregistres
-  ? `Vos modifications sont enregistrées, mais le statut n'a pas changé : ${raison}` : raison)
+/**
+ * XS-F5 — la date à envoyer à `replanifier` (`date_tournee` est en lecture seule
+ * au PATCH) : '' si elle n'a pas changé. L'action exige une date : un champ vidé
+ * n'est jamais envoyé.
+ */
+export const dateAPoser = (fields, current) => (
+  fields.date_tournee && fields.date_tournee !== (current.date_tournee ?? '')
+    ? fields.date_tournee : '')
+
+/**
+ * Relecture B1 — l'enregistrement se fait en trois temps (champs, date de
+ * tournée, statut) : un refus dit ce qui est enregistré et ce qui ne l'est pas.
+ * `etape` est celle qui a échoué.
+ */
+export function messageRefusFiche(etape, raison, { champsEnvoyes = true, avecDate = false } = {}) {
+  if (etape === 'statut') return `Vos modifications sont enregistrées, mais le statut n'a pas changé : ${raison}`
+  if (!avecDate) return raison
+  if (etape === 'champs') return `${raison} La date de tournée n'est pas enregistrée non plus.`
+  return champsEnvoyes
+    ? `Vos modifications sont enregistrées, mais pas la date de tournée : ${raison}`
+    : `La date de tournée n'est pas enregistrée : ${raison}`
+}

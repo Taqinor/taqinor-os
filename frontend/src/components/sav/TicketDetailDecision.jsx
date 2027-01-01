@@ -3,8 +3,10 @@
 // champs (mêmes `fields` que le formulaire), le refus d'enregistrement avec eux.
 import { AlertTriangle, Save } from 'lucide-react'
 import { TICKET_PRIORITES, statusLabel } from '../../features/sav/ticketStatuses'
+import { ymdLocal } from '../../pages/sav/ticketsLogique'
 import {
   Button,
+  Input,
   Textarea,
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '../../ui'
@@ -47,8 +49,43 @@ function Refus({
   )
 }
 
+/** Les deux dates courantes en un clic (XS-F5). */
+const RACCOURCIS = [['Aujourd’hui', 0], ['Demain', 1]]
+const dansNJours = (n) => {
+  const d = new Date()
+  d.setDate(d.getDate() + n)
+  return ymdLocal(d)
+}
+
+/** XS-F5 — la date de tournée du calendrier, posée ou changée depuis la fiche. */
+function ChampTournee({ datePosee, value, set, peutGerer }) {
+  return (
+    <Champ libelle="Date de tournée">
+      <Input type="date" aria-label="Date de tournée" value={value ?? ''} disabled={!peutGerer}
+             onChange={(e) => set('date_tournee', e.target.value)} />
+      {peutGerer && (
+        <div className="flex gap-1">
+          {RACCOURCIS.map(([libelle, jours]) => (
+            <Button key={jours} type="button" size="sm" className="h-7 flex-1 px-2 text-xs"
+                    variant={value === dansNJours(jours) ? 'secondary' : 'outline'}
+                    aria-pressed={value === dansNJours(jours)}
+                    onClick={() => set('date_tournee', dansNJours(jours))}>
+              {libelle}
+            </Button>
+          ))}
+        </div>
+      )}
+      {datePosee && !value && (
+        <p className="text-xs text-muted-foreground">
+          Une date de tournée se remplace, elle ne se retire pas ici.
+        </p>
+      )}
+    </Champ>
+  )
+}
+
 export function EnTeteDecision({
-  isDesktopSplit, fields, set, statutsProposes, technicienOptions, peutGerer, peutReassigner,
+  isDesktopSplit, datePosee, fields, set, statutsProposes, technicienOptions, peutGerer, peutReassigner,
   saving, save, ...refus
 }) {
   return (
@@ -89,6 +126,7 @@ export function EnTeteDecision({
             </SelectContent>
           </Select>
         </Champ>
+        <ChampTournee datePosee={datePosee} value={fields.date_tournee} set={set} peutGerer={peutGerer} />
       </div>
       {peutGerer && (
         <div className="flex flex-wrap items-center justify-end gap-2">

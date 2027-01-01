@@ -12,6 +12,11 @@ import { Provider } from 'react-redux'
 vi.mock('../../api/savApi', async () => (await import('./__tests__/ticketDetailTestKit')).savApiDetailMock({
   // AERR25 — le PATCH de « Enregistrer » (thunk updateTicket réel).
   updateTicket: vi.fn((id, data) => Promise.resolve({ data: { id, ...data } })),
+  // XS-F5 — la date de tournée passe par l'action `replanifier` (lecture seule au PATCH).
+  replanifierTicket: vi.fn((id, date) => Promise.resolve({
+    data: { id, reference: 'SAV-1', statut: 'en_cours', date_tournee: date },
+  })),
+  getTicket: vi.fn(() => Promise.resolve({ data: { id: 1, reference: 'SAV-1', statut: 'en_cours' } })),
 }))
 
 vi.mock('../../api/axios', async () => (await import('./__tests__/ticketDetailTestKit')).axiosVideMock())
@@ -24,6 +29,7 @@ import { TicketDetail } from '../../components/sav/TicketDetail'
 import { makeTicketStore } from './__tests__/ticketDetailTestKit'
 import { mockMatchMedia } from '../../test/matchMedia'
 import { isAnyFormDirty } from '../../ui/useDirtyGuard'
+import { ymdLocal } from './ticketsLogique'
 
 afterEach(() => { cleanup(); vi.clearAllMocks() })
 
@@ -206,5 +212,74 @@ describe('TicketDetail — XS-S4 en-tête de décision', () => {
     expect(screen.getAllByRole('combobox').filter((c) => c.textContent === 'En cours')).toHaveLength(1)
     expect(screen.getAllByRole('combobox').filter((c) => c.textContent === '— Non assigné —')).toHaveLength(1)
     expect(screen.queryByRole('button', { name: /Mettre à jour/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('TicketDetail — XS-F5 date de tournée dans l\'en-tête', () => {
+  const planifie = { ...baseTicket, date_tournee: '2026-07-10', description: 'Onduleur HS' }
+  const ouvrir = async (ticket = planifie, auth) => {
+    mockMatchMedia(true)
+    render(
+      <Provider store={makeTicketStore(auth)}>
+        <TicketDetail ticket={ticket} onClose={() => {}} onSaved={() => {}} />
+      </Provider>,
+    )
+    await screen.findByText('SAV-1', { exact: false })
+    return screen.getByLabelText('Date de tournée')
+  }
+  const enregistrer = () => fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+
+  it('montre la date du calendrier ; une nouvelle date passe par « replanifier » seul', async () => {
+    const date = await ouvrir()
+    expect(date).toHaveValue('2026-07-10')
+    fireEvent.change(date, { target: { value: '2026-07-12' } })
+    enregistrer()
+    await waitFor(() => expect(savApi.replanifierTicket).toHaveBeenCalledWith(1, '2026-07-12'))
+    expect(savApi.updateTicket).not.toHaveBeenCalled()
+  })
+
+  it('« Demain » pose la date de demain sans ouvrir de calendrier', async () => {
+    const date = await ouvrir({ ...baseTicket, date_tournee: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Demain' }))
+    const demain = new Date()
+    demain.setDate(demain.getDate() + 1)
+    expect(date).toHaveValue(ymdLocal(demain))
+  })
+
+  it('date refusée : dit que le reste est enregistré, pas la date', async () => {
+    savApi.replanifierTicket.mockRejectedValueOnce({ response: { data: { detail: 'Refusé.' } } })
+    const date = await ouvrir()
+    fireEvent.change(screen.getByDisplayValue('Onduleur HS'), { target: { value: 'Onduleur HS + fusible' } })
+    fireEvent.change(date, { target: { value: '2026-07-12' } })
+    enregistrer()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Vos modifications sont enregistrées, mais pas la date de tournée : Refusé.')
+    expect(savApi.updateTicket).toHaveBeenCalledWith(1, { description: 'Onduleur HS + fusible' })
+  })
+
+  it('champs refusés : la date n\'est pas envoyée, et le message le dit', async () => {
+    savApi.updateTicket.mockRejectedValueOnce({ response: { data: { detail: 'Refusé.' } } })
+    const date = await ouvrir()
+    fireEvent.change(screen.getByDisplayValue('Onduleur HS'), { target: { value: 'autre' } })
+    fireEvent.change(date, { target: { value: '2026-07-12' } })
+    enregistrer()
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Refusé. La date de tournée n\'est pas enregistrée non plus.')
+    expect(savApi.replanifierTicket).not.toHaveBeenCalled()
+  })
+
+  it('une date vidée n\'est pas envoyée, et l\'écran dit pourquoi', async () => {
+    const date = await ouvrir()
+    fireEvent.change(date, { target: { value: '' } })
+    expect(screen.getByText('Une date de tournée se remplace, elle ne se retire pas ici.')).toBeInTheDocument()
+    enregistrer()
+    await waitFor(() => expect(date).toHaveValue('2026-07-10'))
+    expect(savApi.replanifierTicket).not.toHaveBeenCalled()
+  })
+
+  it('sans « sav_gerer », la date se lit seulement', async () => {
+    const date = await ouvrir(planifie, { role: 'normal', permissions: ['sav_voir'] })
+    expect(date).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Demain' })).not.toBeInTheDocument()
   })
 })
