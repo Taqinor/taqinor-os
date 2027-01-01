@@ -35,6 +35,17 @@ Dernière écriture : 01/01/2027, session de cadrage (poste de bureau), branche 
   Android : recevoir depuis WhatsApp) ; (3) les avis de l'application SRM lus à la main sur téléphone ; (4) ce que
   l'équipe et les clients de TAQINOR disent (messages reçus par les commerciaux). Décision de l'orchestrateur du
   01/01/2027, à revoir si Reda veut d'autres tours.
+- **01/01/2027, fin de journée — recherche du poste close.** Trois synthèses poussées sur `l5-pp/notes` :
+  `recherche/parametres-SYNTHESE.md` (43 exigences, 8 décisions fondateur), `recherche/portail-SYNTHESE.md` (43, 7
+  décisions), `recherche/documents-SYNTHESE.md` (45, 8 décisions). Usage des pages par lien mesuré (`usage-prod.md`).
+  **Prochaine action unique** : lot par lot, dans une session neuve par module (commencer par le Portail client ou les
+  Documents) : étape 0 à l'écran avec un compte par rôle (ERP d'essai : tunnel à rouvrir), regarder de vrais écrans de
+  référence dans un navigateur, maquettes, tri A-J des tâches ouvertes, puis UNE salve de décisions à Reda avec les
+  maquettes (AskUserQuestion). Avant cela, plier `l5-pp/recherche-{notifications,roles,taches}` dès que leur
+  synthèse est poussée (au 01/01 soir : tours en cours, aucune synthèse).
+  À transmettre à la session Ventes (hors périmètre ici, lu dans le code, pas essayé) : sur la page de proposition,
+  un changement de taille d'écran efface le tracé de la signature alors que la page croit qu'il existe
+  (`apps/web/src/pages/proposition/[...token].astro::setupSignaturePad`).
 - Aucune maquette, aucun code d'écran avant que les trois synthèses soient écrites et recontrôlées (`L5.md` § 3 bis).
 - Les décisions de Reda se posent UNE fois, après la recherche, avec les maquettes.
 
