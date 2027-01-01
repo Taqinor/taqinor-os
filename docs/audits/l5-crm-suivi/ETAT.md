@@ -233,3 +233,16 @@ Serveur `120d8f97fa` : aucun défaut bloquant hors les trois gels qui attendent 
 Tâches selon le relecteur (tests LUS, pas joués) : PROUVÉ 264, 270, 274, 275, 289, 290 ; EN PARTIE 267, 273, 286, 292, 293 ; retirées 266, 072 ; sans verdict 073, 075, 259.
 Frontière : aucun modèle, migration ni `webhooks.py` ; gels de nos routes seuls, commit séparé `74fcbcce75`. À faire relire par « fiche » : `schema_docs.py`, `services_split_ast.json`, `services_split_scenario.json`, `docs/api-contracts.md`, `docs/openapi-schema.yml`.
 Rapports entiers, hors dépôt : scratchpad de la session, `RELECTURE-ECRAN-G5-869cad0d.md` et `RELECTURE-SERVEUR-3B-120d8f97.md`.
+
+### 01/01/2027 : corrections des deux sessions cloud
+
+- Écran : `origin/suivi/groupe5-ecran` passe à `50c66b75ee` (5 commits : « Classer » au Froid `6a497185ad`, un seul doré `9e89b6bb2d` + `50c66b75ee`, table et guide `44deb0a030`, test daté `4f87177a4e`). Chiffres de la session, non rejoués ici : vitest 2 100 passés, node:test 272/272, eslint vide. Reste : PDF du guide à refaire sur le poste ; la langue choisie encore dorée dans les fenêtres de message ; « Déjà équipé » enregistré « Acheté ailleurs » et « Projet repoussé » enregistré « Pas maintenant (sans date) » (l'historique relit un autre mot que celui choisi). Thème sombre sur `suivi/groupe5-sombre`, local (3 commits).
+- Serveur : quatre commits LOCAUX, non poussés (attendent l'accord de Reda dans la session) : `9a58ea3012` (L5S-289, fermé par défaut), `a52742dc0c` (L5S-267), `944ade45c8` + `bc66fbdb05` (L5S-286, `scope=faites` publié, limite/curseur/canal). Chiffres de la session : 7 718 tests, 9 échecs connus (6 MinIO absent, 3 gels en attente de 1817) ; lint-imports 22/0 ; bandit 0 ; flake8 propre.
+- À trancher par Reda (prochain lot de questions) :
+  1. L5S-289 : « Commercial responsable » est livré sans marqueur de portée ; pour garder son droit, la session exige la permission `crm_reassign`. Un rôle sur mesure sans marqueur mais avec cette permission encadre donc toute la société.
+  2. L5S-290 : une fiche dont le seul retard est un rappel manuel paraît dans « Ma file » et « sans prochaine étape » du contrôle, mais pas dans la file « maintenant » ni dans « en retard » du contrôle. Le texte de la tâche ne le demande pas ; le faire changerait les chiffres du contrôle.
+  3. L5S-276 : aucune heure de rappel n'est annoncée ni enregistrée nulle part ; la session recommande de retirer la phrase du cahier.
+  4. L5S-214 : « Confier » emporte aussi les fiches signées qui ont une étape ouverte, alors que la tâche dit « aucune fiche signée » ; la liste à blanc (`1be20191ab`, branche locale `suivi/serveur-suite`) les compte à part. Pas jouée sur les données réelles.
+  5. Le cas « Joint » de « Le client nous attend » (déjà noté le 31/12).
+- L5S-237 : déjà sur main (`71b5ed5590`), 19 tests verts selon la session ; essai sur l'ERP d'essai à faire.
+- Demandes écrites de la session serveur : rangées dans `DEMANDES-SERVEUR-3B.md`.
