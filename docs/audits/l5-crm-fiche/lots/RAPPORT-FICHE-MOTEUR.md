@@ -104,10 +104,18 @@ Rouge avant, vert après (ancien moteur rejoué contre les nouveaux tests) : 280
   ignorée, lead d'une autre société « introuvable », sans paramètre rien ne change, « Retour » ferme la fiche d'abord, pas de flèches
   tant que l'ordre n'est pas servi).
 
-## 5. Contrôles de la dernière poussée
+## 5. Contrôles de la dernière poussée (01/01/2027)
 
-Voir le message du dernier commit pour les chiffres. Non vérifiable dans ce conteneur : rejeux sur l'ERP d'essai, navigateur réel.
-Deux tests de `scripts/tests/test_ci_guards.py` (`TestControleBranche`) sont rouges ici, et rouges à l'identique sur une copie propre de `origin/main`.
+- `npx vitest run` (suite entière, dans `frontend/`) : 1 236 fichiers, 20 010 tests, 0 rouge.
+- `node --test "src/**/*.test.mjs"` : 4 611 tests, 4 610 verts, 0 rouge, 1 sauté.
+- `npm run build` : réussi. `eslint` sur `src/features/crm`, `src/pages/crm/leads`, `src/api` : rien.
+- `python scripts/ci_guards.py stage-names` : les noms d'étape sont cohérents ; sur les 202 gardes, 4 sont sorties en code 1 dans ce conteneur :
+  `check_forme_code` et `check_test_placement` (clone sans historique : rejouées après récupération de l'historique, vertes toutes les deux),
+  et deux tests d'outils (`scripts.tests.test_nightly_qa_scripts`, `scripts.tests.test_ci_guards`, 1 et 2 cas) qui sont rouges à
+  l'identique sur une copie propre de `origin/main` — pas de mon fait, non corrigés.
+- Non vérifiable ici : rejeux sur l'ERP d'essai (« deux onglets », fiche réelle), `focusout` et `online` dans un vrai navigateur.
+- Ajout après relecture : sans valeur de départ connue (fiche lue sans le champ), un champ que le refus du serveur NOMME dans
+  `champs_changes` est un conflit (DC:542) ; c'est ce qui tient le test d'écran L5F-302 (`LeadWorkspace.test.jsx:63`).
 
 ## 6. Fichiers de test neufs (lus par la garde `scripts/check_test_placement.py`)
 
