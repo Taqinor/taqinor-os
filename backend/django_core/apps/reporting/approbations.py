@@ -148,7 +148,9 @@ def _core_workflow_items(company):
             'libelle': step.step_def.nom if step.step_def_id else 'Étape workflow',
             # ZCTR9 — WorkflowStepInstance hérite de TimestampedModel.
             'cree_le': step.created_at,
-            'demandeur': getattr(step.assignee, 'username', None),
+            # Celui qui a démarré le workflow, jamais l'assigné
+            # (l'approbateur) ; None si démarrage système.
+            'demandeur': getattr(step.instance.demandeur, 'username', None),
             'priorite': None,
             # VX100 — le moteur BPM générique n'a pas de route détail ni de
             # montant homogène : jamais fabriqués.
