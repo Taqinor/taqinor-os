@@ -367,6 +367,11 @@ describe('TicketDetail — XS-F4 chantier et équipement bornés au client', () 
       .toHaveTextContent('Onduleur 5 kW — SN-9')
   })
 
+  it("sans date d'ouverture saisie, « Ouvert le » montre la date de création", () => {
+    rendre({ ...sansChantier, date_ouverture: null, date_creation: '2026-12-30T10:00:00Z' })
+    expect(screen.getByDisplayValue('30/12/2026')).toBeInTheDocument()
+  })
+
   it("changer de chantier retire l'équipement de l'ancien", async () => {
     const user = userEvent.setup()
     servirChantiers()
