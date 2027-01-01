@@ -1,0 +1,81 @@
+{
+ "appel": "GET relance-etapes scope-faites",
+ "corps": {
+  "count": 1,
+  "file": {
+   "demain": 1,
+   "faites_aujourdhui": 1,
+   "maintenant": 2,
+   "restantes": 2,
+   "semaine": 2,
+   "suite_demain": 1,
+   "traitees_aujourdhui": 1
+  },
+  "results": [
+   {
+    "annulation": {
+     "jusqu_a": null,
+     "motif": "L'étape programmée par ce geste a déjà été traitée : annuler celui-ci n'est plus possible.",
+     "possible": false
+    },
+    "appel_decision": false,
+    "cadence": "contact",
+    "canal": "appel",
+    "canal_adapte": "",
+    "cle": "",
+    "conditions_suite": {},
+    "devis": null,
+    "devis_reference": "",
+    "due_at": "2026-09-30T12:00:00Z",
+    "due_date": "2026-09-30",
+    "due_initial_at": "2026-09-30T12:00:00Z",
+    "est_tache": false,
+    "exemple": false,
+    "id": "etape#2",
+    "jours_ouvres_retard": 0,
+    "jours_retard": 0,
+    "lead": "lead#2",
+    "lead_contact_preference": "",
+    "lead_devis_envoye": false,
+    "lead_email": "",
+    "lead_est_junk": false,
+    "lead_frein_principal": "",
+    "lead_langue": "fr",
+    "lead_ne_plus_contacter": false,
+    "lead_nom": "Prospect Golden Deux",
+    "lead_owner_nom": "golden-http-comm",
+    "lead_pii_masquee": false,
+    "lead_priorite": "normale",
+    "lead_score": null,
+    "lead_segment": "",
+    "lead_stage": "CONTACTED",
+    "lead_telephone": "+212661000002",
+    "lead_visite_prevue_ou_faite": false,
+    "lead_whatsapp": "",
+    "libelle": "Appel de suite",
+    "message_ouvert_le": null,
+    "nb_reports": 0,
+    "note": "",
+    "ordre": 2,
+    "overdue": false,
+    "phrase": {
+     "code": "ordinaire",
+     "texte": "Premier contact à établir : appelez le client."
+    },
+    "posee_le": "2026-09-30T10:00:00Z",
+    "rappel_convenu_le": null,
+    "statut": "fait",
+    "statut_libelle": "Fait",
+    "suites": {},
+    "template_cle": "",
+    "traite_le": "2026-09-30T10:00:00Z",
+    "traite_par_nom": "golden-http-resp",
+    "type_etape": "contact_appel",
+    "visite_id": null,
+    "visite_prevue_le": null,
+    "visite_retour_disponible": false
+   }
+  ]
+ },
+ "statut": 200
+}

@@ -24,7 +24,8 @@ from authentication.models import Company
 from testkit.time import frozen
 
 from apps.crm import horaires, stages
-from apps.crm.cadence_selectors import retard_max_par_lead
+from apps.crm.cadence_selectors import (
+    jours_ouvres_retard_par_lead, retard_max_par_lead)
 from apps.crm.cockpit_equipe import _relances_en_retard
 from apps.crm.controle_suivi import (
     compter_en_retard, controle_suivi, retard_ouvre_des_fiches, seuil_retard)
@@ -627,6 +628,41 @@ class JoursOuvresRetardFicheTests(JoursRetardServiTests):
         self.assertEqual(
             [(lignes[e.pk]['jours_retard'], lignes[e.pk]['jours_ouvres_retard'])
              for e in (vieille, recente)], [(6, 6), (1, 6)])
+
+    def test_le_selecteur_par_fiche_rend_le_nombre_de_la_ligne(self):
+        """L5S-262(b) — étape échue, rappel manuel seul, les deux, rien ;
+        congé du responsable et week-end déduits ; une autre société jugée
+        sur SON calendrier, sans le congé d'ici."""
+        PeriodeAbsence.objects.create(
+            company=self.company, utilisateur=self.resp,
+            date_debut=datetime.date(2026, 10, 8),
+            date_fin=datetime.date(2026, 10, 8))
+        fiches = [self._fiche(**champs)[0] for champs in (
+            {'etape': LUNDI_5}, {'relance_date': LUNDI_5},
+            {'etape': MARDI.date(), 'relance_date': LUNDI_5}, {})]
+        fiches = list(Lead.objects.filter(pk__in=[f.pk for f in fiches]))
+        rendu = jours_ouvres_retard_par_lead(fiches)
+        self.assertEqual(rendu, self._nombres())
+        self.assertEqual(sorted(rendu.values()), [0, 6, 6, 6])
+        autre = Company.objects.create(nom='Voisine', slug='l5s262b-voisine')
+        voisin = Lead.objects.create(
+            company=autre, nom='Essai suivi 004', relance_date=LUNDI_5)
+        self.assertEqual(
+            jours_ouvres_retard_par_lead([*fiches, voisin]),
+            {**rendu, voisin.pk: 7})
+        self.assertEqual(jours_ouvres_retard_par_lead([]), {})
+
+    def test_le_selecteur_ne_coute_rien_par_fiche(self):
+        """Quatre requêtes pour la page entière : les échéances dépassées, et
+        le calendrier de la société (horaires, jours fériés, congés)."""
+        def requetes(nombre):
+            fiches = [self._fiche(etape=LUNDI_5)[0] for _ in range(nombre)]
+            with CaptureQueriesContext(connection) as ctx:
+                jours_ouvres_retard_par_lead(fiches)
+            return len(ctx.captured_queries)
+
+        requetes(1)  # échauffement
+        self.assertEqual((requetes(2), requetes(50)), (4, 4))
 
     def test_zero_quand_la_fiche_ne_se_relance_plus_ou_autre_societe(self):
         attendus = {}

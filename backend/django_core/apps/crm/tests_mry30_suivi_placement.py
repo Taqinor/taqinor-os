@@ -273,6 +273,40 @@ class SuiviActionTests(_Base):
         self.assertEqual([ligne['id'] for ligne in resp.data['results']],
                          [self.annulee.pk])
 
+    def test_le_nombre_de_chaque_onglet_est_celui_de_ses_lignes(self):
+        """L5S-255 — pour chaque statut, avec et sans ``owner``, à un jour
+        comme à la semaine : ``resume`` annonce ce que la liste montre."""
+        from apps.crm.cadence_selectors import STATUTS_SUIVI
+
+        autre = User.objects.create_user(
+            username=f'{self.slug}-onglets', password='x',
+            role_legacy='responsable', company=self.company)
+        fiche = self._lead('Onglets', owner=autre)
+        for rang, statut in enumerate((
+                RelanceEtape.Statut.ANNULEE, RelanceEtape.Statut.ANNULEE,
+                RelanceEtape.Statut.FAIT, RelanceEtape.Statut.SAUTEE,
+                RelanceEtape.Statut.A_FAIRE)):
+            self._touche(_jour(2026, 9, 7 + rang % 3), lead=fiche,
+                         statut=statut)
+        self._touche(_jour(2026, 9, 21), lead=fiche,
+                     statut=RelanceEtape.Statut.ANNULEE)   # hors période
+        archive = self._lead('Archivée')
+        self._touche(_jour(2026, 9, 8), lead=archive,
+                     statut=RelanceEtape.Statut.ANNULEE)
+        Lead.objects.filter(pk=archive.pk).update(is_archived=True)
+        vus = set()
+        for filtres in ({}, {'owner': str(autre.pk)},
+                        {'owner': str(self.acteur.pk)},
+                        {'date_debut': '2026-09-09', 'date_fin': '2026-09-09'}):
+            for statut in STATUTS_SUIVI:
+                with self.subTest(statut=statut, **filtres):
+                    data = self._get(statut=statut, **filtres).data
+                    self.assertEqual(data['resume'][statut], data['count'])
+                    self.assertEqual(data['count'], len(data['results']))
+                    vus.add((statut, data['count'] > 0))
+        # Chaque onglet a été vu non vide : l'égalité ne se prouve pas sur 0.
+        self.assertTrue({(s, True) for s in STATUTS_SUIVI} <= vus, vus)
+
     def test_une_touche_a_faire_na_ni_acteur_ni_horodatage(self):
         lignes = {ligne['id']: ligne for ligne in self._get().data['results']}
         self.assertEqual(lignes[self.a_faire.pk]['traite_par_nom'], '')
