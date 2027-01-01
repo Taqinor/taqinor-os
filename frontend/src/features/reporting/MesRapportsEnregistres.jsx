@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { BarChart3, BookmarkPlus, Trash2, Pin, PinOff, Mail } from 'lucide-react'
 import reportingApi from '../../api/reportingApi'
 import fetchAllPages from '../../utils/fetchAllPages'
@@ -10,11 +11,10 @@ import useDroitMetier from '../sav/useDroitMetier'
 import { SCHEDULES, TARGET_KINDS } from './envoisProgrammesChoix'
 
 // FG91 / D12 — onglet « Rapports enregistrés » de « Mes rapports » : CRUD des
-// SavedReport, avec envoi automatique et épinglage (repris de pages/Rapports).
+// SavedReport et épinglage. L'envoi ne se règle QUE dans « Envois programmés » (D16).
 
 // Labels FR pour les choix server.
 const KIND_LABELS = { sales: 'Ventes', stock: 'Stock', service: 'Service' }
-const SCHEDULE_LABELS = { none: 'Aucune', daily: 'Quotidien', weekly: 'Hebdomadaire' }
 // AFFICHAGE d'un rapport existant : tous les choix du modèle (« Envois programmés »).
 const KIND_AFFICHES = Object.fromEntries(TARGET_KINDS)
 const SCHEDULE_AFFICHEES = Object.fromEntries(SCHEDULES)
@@ -24,8 +24,6 @@ function SavedReportForm({ initial, onSave, onCancel }) {
   const [name, setName] = useState(initial?.name || '')
   const [kind, setKind] = useState(initial?.target_kind || 'sales')
   const sansExportStock = !useDroitMetier('stock_export') // ADRG158 / D-ADRG-15
-  const [schedule, setSchedule] = useState(initial?.schedule || 'none')
-  const [recipients, setRecipients] = useState(initial?.recipients || '')
   const [pinned, setPinned] = useState(initial?.pinned || false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
@@ -36,7 +34,7 @@ function SavedReportForm({ initial, onSave, onCancel }) {
     setSaving(true)
     setErr('')
     try {
-      await onSave({ name: name.trim(), target_kind: kind, schedule, recipients, pinned })
+      await onSave({ name: name.trim(), target_kind: kind, pinned })
     } catch {
       setErr("Erreur lors de l'enregistrement.")
     } finally {
@@ -61,24 +59,7 @@ function SavedReportForm({ initial, onSave, onCancel }) {
               ? <option key={v} value={v} disabled>{`${l} (droit d'export du stock requis)`}</option> : <option key={v} value={v}>{l}</option>))}
           </select>
         </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">Envoi automatique</label>
-          <select value={schedule} onChange={e => setSchedule(e.target.value)}
-                  className="h-9 rounded-md border border-input bg-card px-2 text-sm">
-            {Object.entries(SCHEDULE_LABELS).map(([v, l]) =>
-              <option key={v} value={v}>{l}</option>)}
-          </select>
-        </div>
       </div>
-      {schedule !== 'none' && (
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted-foreground">
-            Destinataires (séparés par virgule)
-          </label>
-          <Input value={recipients} onChange={e => setRecipients(e.target.value)}
-                 placeholder="ex: boss@exemple.com, equipe@exemple.com" />
-        </div>
-      )}
       <div className="flex items-center gap-2">
         <input id="pinned" type="checkbox" checked={pinned}
                onChange={e => setPinned(e.target.checked)} className="accent-primary" />
@@ -161,9 +142,12 @@ export default function MesRapportsEnregistres() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          Sauvegardez et planifiez l'envoi automatique de vos rapports par email.
+          Vos rapports gardés sous la main. Pour les recevoir par e-mail :{' '}
+          <Link to="/reporting/envois-programmes" className="inline-flex min-h-6 items-center text-foreground underline underline-offset-4">
+            Envois programmés
+          </Link>
         </p>
         {!showForm && !editing && (
           <Button size="sm" onClick={() => setShowForm(true)}>

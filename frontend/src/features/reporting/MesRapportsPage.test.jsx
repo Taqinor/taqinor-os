@@ -50,6 +50,13 @@ describe('MesRapportsPage (D12)', () => {
     expect(await screen.findByText('Aucun rapport sauvegardé')).toBeInTheDocument()
   })
 
+  it('D16 — aucun réglage d’envoi ici, un lien vers « Envois programmés »', async () => {
+    monter(ENREGISTRES)
+    await nouveau()
+    expect(screen.queryByText('Envoi automatique')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Envois programmés' })).toHaveAttribute('href', '/reporting/envois-programmes')
+  })
+
   it('ADRG158 — option Stock grisée sans stock_export', async () => {
     monter(ENREGISTRES)
     await nouveau()
