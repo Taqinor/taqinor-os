@@ -1,0 +1,19 @@
+# Décisions du fondateur — campagne L5 six modules
+
+## Salve du 01/01/2027 (outil de questions, maquettes `maquettes/PLANCHE.html` sous les yeux)
+
+| id | Module | Question | Réponse de Reda |
+|---|---|---|---|
+| D-PP-1 | Portail client | Portail à onglets avec compte, ou pages par lien au téléphone ? | **Pages par lien.** Un message ouvre une page pour un acte, sans mot de passe ; la page d'état existante est étendue ; le portail à onglets reste en l'état, sans développement. |
+| D-PP-2 | Portail client | Comment le client paie depuis la page ? | **Virement seulement** : RIB à copier, bouton « J'ai effectué le virement », le bureau confirme la réception. Pas de paiement par carte. |
+| D-PP-3 | Documents | Une pièce attendue avant la pose manque : que fait la fiche ? | **Elle prévient seulement** (ce qui manque, bouton pour demander au client). Rien n'est bloqué. |
+| D-PP-4 | Tâches et agenda | Qui a le module ? | **Tout le monde, après les correctifs graves** (pas d'essai de deux semaines avec une seule personne). |
+| D-PP-5 | Rôles et connexion | Désactiver son propre compte ? | **Interdit.** Une autre personne habilitée le fait ; désactiver quelqu'un demande confirmation et ferme ses séances. |
+| D-PP-6 | Rôles et connexion | Connexion en deux étapes obligatoire pour qui ? | **Pour personne** : proposée à tous depuis « Mon compte », facultative. (L'option conseillée, obligatoire pour le Directeur et les administrateurs, n'a PAS été retenue.) |
+| D-PP-7 | Notifications | Que reçoit le Directeur ? | **Ce qui l'attend** (approbations, mentions, passations) sonne ; le reste arrive dans un résumé par jour à 7 h 30. |
+| D-PP-8 | Campagne | Quel module d'abord ? | **Rôles et connexion, les points de sécurité réels d'abord** (auto-désactivation, séances non fermées, mot de passe oublié), puis le Portail client, puis le reste. |
+
+## Décisions encore à poser
+Chaque tri (`tri/<module>.md`, section des décisions) liste les siennes avec l'option conseillée. Elles se posent au DÉBUT
+du lot du module concerné (L5.md § 3, étape 2), pas avant : une tâche de classe H ne part pas à un agent tant que sa
+décision n'est pas prise.
