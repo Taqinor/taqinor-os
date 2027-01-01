@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, waitFor, fireEvent, within } from '@testing-library/react'
 
 /* MRY33 — carte Cockpit « Anciens leads à placer dans les cadences ». Charge
    utile venant de l'exemple COMMITTÉ
@@ -35,6 +35,7 @@ vi.mock('../../ui/confirm', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+import { MemoryRouter } from 'react-router-dom'
 import crmApi from '../../api/crmApi'
 import { toast } from '../../ui/confirm'
 import PlacementAnciensLeadsCard from './PlacementAnciensLeadsCard'
@@ -277,6 +278,23 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     expect(screen.getByRole('button', { name: `Prendre ${etat.prise_max} dossiers` })).not.toBeDisabled()
   })
 
+  it('L5S-167 la liste a changé entre lire et prendre : les fiches vraiment prises sont nommées, lire n’envoie aucun POST', async () => {
+    const etat = exempleContrat('crm', 'liste_froide', 'exemple_apercu')
+    const place = exempleContrat('crm', 'liste_froide').places[0]
+    const places = [place, { ...place, lead: 1513, etape: 48212, nom: 'Compte B' }]
+    crmApi.getListeFroide.mockResolvedValue({ data: etat })
+    crmApi.prendreListeFroide.mockResolvedValue({ data: { ...etat, places, nombre_places: 2, du_jour: true } })
+    render(<MemoryRouter><ListeFroideCard /></MemoryRouter>)
+    const prendre = await screen.findByRole('button', { name: 'Prendre 10 dossiers' })
+    expect(crmApi.prendreListeFroide).not.toHaveBeenCalled()
+    expect(screen.queryByRole('list', { name: 'Fiches prises' })).not.toBeInTheDocument()
+    fireEvent.click(prendre)
+    const liens = within(await screen.findByRole('list', { name: 'Fiches prises' })).getAllByRole('link')
+    expect(liens.map((a) => [a.textContent, a.getAttribute('href')]))
+      .toEqual(places.map((p) => [p.nom, `/crm/leads?lead=${p.lead}`]))
+    expect(screen.getByTestId('liste-froide-succes')).toHaveTextContent('2 appels ajoutés')
+  })
+
   it('un nombre hors bornes est dit sous le champ, sans être corrigé à sa place', async () => {
     const etat = exempleContrat('crm', 'liste_froide', 'exemple_apercu')
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
@@ -307,7 +325,7 @@ describe('ListeFroideCard (liste froide, 17/11/2026)', () => {
     crmApi.getListeFroide.mockResolvedValue({ data: etat })
     crmApi.prendreListeFroide.mockResolvedValue({ data: prise })
     const onPris = vi.fn()
-    render(<ListeFroideCard onPris={onPris} />)
+    render(<MemoryRouter><ListeFroideCard onPris={onPris} /></MemoryRouter>)
     fireEvent.click(await screen.findByRole('button', { name: `Prendre ${etat.prise_proposee} dossiers` }))
     expect(await screen.findByTestId('liste-froide-succes'))
       .toHaveTextContent(`${prise.nombre_places} appels ajoutés à vos étapes du jour.`)

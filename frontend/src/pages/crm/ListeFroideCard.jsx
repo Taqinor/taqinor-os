@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { PhoneCall } from 'lucide-react'
 import crmApi from '../../api/crmApi'
 import {
@@ -179,6 +180,16 @@ export default function ListeFroideCard({ onPris } = {}) {
         )}
         {succes && (
           <p className="mt-1.5 text-sm text-foreground" data-testid="liste-froide-succes">{succes}</p>
+        )}
+        {/* L5S-167 — les fiches VRAIMENT prises, dans l'ordre servi : la liste a pu changer depuis l'affichage. */}
+        {succes && etat.places?.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Fiches prises">
+            {etat.places.map((p) => (
+              <li key={p.etape}>
+                <Link className="focus-ring inline-flex min-h-8 items-center underline" to={`/crm/leads?lead=${p.lead}`}><bdi>{p.nom}</bdi></Link>
+              </li>
+            ))}
+          </ul>
         )}
       </CardContent>
     </Card>
