@@ -124,7 +124,7 @@ export default function ReporterRapide({ etape, joursOuvres, occupe = false, ref
         <p className="text-xs text-muted-foreground">
           {jours.length
             ? 'Toucher un jour enregistre tout de suite, à l’heure écrite dessus. Jours travaillés et heures ouvertes seulement.'
-            : 'Hors des jours travaillés ou des heures ouvertes, le serveur déplace l’étape ; la date retenue s’affiche après.'}
+            : 'Choisissez un jour travaillé et une heure ouverte ; la date retenue s’affiche après.'}
         </p>
       </div>
     </div>

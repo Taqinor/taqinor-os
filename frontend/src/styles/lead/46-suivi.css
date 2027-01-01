@@ -550,8 +550,9 @@ span.cs-action__forme::before { content: none; }
 [data-sort='sautees'] { background: var(--contour-champ); }
 [data-sort='retirees'] { background: var(--a-venir); }
 [data-sort='ouvertes'] { background: var(--regler); }
-.cs-sorts__nom { display: inline-flex; align-items: center; gap: 12px; font-weight: 600; }
+.cs-sorts__nom { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-weight: 600; }
 .cs-sorts__nom i { width: 10px; height: 10px; flex: none; border-radius: 50%; }
+.cs-sorts__nom small { color: var(--texte-2); font-size: var(--t-12); font-weight: 400; }
 .cs-sorts__rang { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
 .cs-sorts__nombre { min-width: var(--cible); padding: 0 12px; border: 0; border-radius: var(--r-bouton); background: none; font: inherit; font-weight: 700; line-height: 36px; font-variant-numeric: tabular-nums; text-align: center; }
 span.cs-sorts__nombre { color: var(--texte-2); }

@@ -64,6 +64,16 @@ describe('MRY29 KpiRelancesPanel', () => {
     expect(screen.queryByText('0 %')).not.toBeInTheDocument()
   })
 
+  it('L5S-164 sous 20 cas, « Joints » et « Perdus » disent le compte servi ; à 20, le pourcentage', async () => {
+    crmApi.getKpiCadences.mockResolvedValue({ data: {
+      ...CADENCES, joints_sous_5j: 11, leads_crees: 19, joints_sous_5j_pct: 57.9, perdus_avec_motif: 15, perdus: 20, perdus_avec_motif_pct: 75,
+    } })
+    render(<KpiRelancesPanel />)
+    await screen.findByText('Joints sous 5 j ouvrés')
+    expect(metricValue('Joints sous 5 j ouvrés')).toBe('11 sur 19')
+    expect(metricValue('Perdus avec motif')).toMatch(/^75(,0)?\s%$/)
+  })
+
   it('un changement de période refait les deux appels', async () => {
     render(<KpiRelancesPanel />)
     await waitFor(() => expect(crmApi.getKpiPremierContact).toHaveBeenCalledWith({ jours: '30' }))

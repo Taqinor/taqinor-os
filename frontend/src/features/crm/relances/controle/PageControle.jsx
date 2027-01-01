@@ -94,16 +94,18 @@ function Chiffre({ nom, n, un, plusieurs, phrase, testId }) {
 }
 
 /** Les six nombres et leur total : chacun ouvre sa liste, à sa place. */
-function SortsDeLaPeriode({ donnees, filtres, version, navigate, onEcrit }) {
+function SortsDeLaPeriode({ donnees, ...commun }) {
   const [ouvert, setOuvert] = useState(null)
   const comptes = donnees.verdict?.comptes
+  // L5S-164 — le repère de chaque nombre : le même compte sur la période de même longueur juste avant.
+  const avant = donnees.periode_precedente?.comptes
   if (!comptes) return null
   return (
     <Piece className="cs-bloc cs-bloc--equipe" data-testid="controle-sorts">
       <Titre compte={`${nombre(comptes.total)} ${pl(comptes.total, 'étape', 'étapes')}`}>
         Ce qui était prévu sur {nombre(donnees.periode_jours)} jours
       </Titre>
-      <p className="cs-controle__nom">Les six lignes font le total.</p>
+      <p className="cs-controle__nom">Les six lignes font le total.{avant && ` Période d’avant : ${nombre(avant.total)} ${pl(avant.total, 'étape', 'étapes')}.`}</p>
       <div className="cs-sorts__bande" aria-hidden="true">
         {SORTS.filter(([cle]) => comptes[cle] > 0).map(([cle]) => <i key={cle} data-sort={cle} style={{ flexGrow: comptes[cle] }} />)}
       </div>
@@ -111,7 +113,10 @@ function SortsDeLaPeriode({ donnees, filtres, version, navigate, onEcrit }) {
         {SORTS.map(([cle, nom]) => (
           <li key={cle} data-testid={`controle-sort-${cle}`}>
             <div className="cs-sorts__rang">
-              <span className="cs-sorts__nom"><i aria-hidden="true" data-sort={cle} />{nom}</span>
+              <span className="cs-sorts__nom">
+                <i aria-hidden="true" data-sort={cle} />{nom}
+                {avant && <small>période d’avant : {nombre(avant[cle])}</small>}
+              </span>
               {comptes[cle] > 0 ? (
                 <button
                   type="button" className="cs-sorts__nombre" aria-expanded={ouvert === cle}
@@ -121,7 +126,7 @@ function SortsDeLaPeriode({ donnees, filtres, version, navigate, onEcrit }) {
               ) : <span className="cs-sorts__nombre">{nombre(comptes[cle])}</span>}
             </div>
             {ouvert === cle && (
-              <ListeControle cle={cle} nom={nom} filtres={filtres} version={version} navigate={navigate} onEcrit={onEcrit} />
+              <ListeControle cle={cle} nom={nom} {...commun} />
             )}
           </li>
         ))}
@@ -143,7 +148,8 @@ export default function PageControle({
     )
   }
   const points = pointsDuControle(donnees)
-  const commun = { filtres, version, navigate, onEcrit }
+  const froidAvant = donnees.periode_precedente?.mises_au_froid
+  const commun = { filtres, version, navigate, onEcrit, joursOuvres: donnees.jours_ouvres }
   const bloc = (cle) => donnees.exceptions?.[cle]
   const compteFiches = (n) => `${nombre(n)} ${pl(n, 'fiche', 'fiches')}`
   const personne = commerciaux.find((c) => c.id === retards)?.nom
@@ -169,7 +175,7 @@ export default function PageControle({
         />
         <Chiffre
           nom="Passées au Froid" n={total(donnees, 'mises_au_froid')} un="fiche" plusieurs="fiches"
-          phrase="Sur les 7 derniers jours." testId="controle-carte-froid"
+          phrase={`Sur les 7 derniers jours.${froidAvant === undefined ? '' : ` Les 7 jours d’avant : ${nombre(froidAvant)}.`}`} testId="controle-carte-froid"
         />
       </div>
       {retards !== null && (

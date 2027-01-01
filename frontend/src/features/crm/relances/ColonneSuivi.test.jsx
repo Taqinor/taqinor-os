@@ -517,6 +517,37 @@ describe('La pièce Contrôle en page entière', () => {
       expect(crmApi.updateLead).toHaveBeenCalledWith(71, { stage: 'COLD', parc_raison: 'trop_cher' })
     })
 
+    it('L5S-164 chaque nombre porte sa période d’avant, quand le serveur la sert', async () => {
+      const comptes = { total: 46, faites: 27, tentees_sans_joindre: 9, reportees: 3, sautees: 2, retirees: 4, ouvertes: 1 }
+      servi = { ...DONNEES, periode_precedente: { du: '2026-09-03', au: '2026-09-16', comptes, mises_au_froid: 5 } }
+      await monterPage()
+      expect(screen.getByTestId('controle-sorts')).toHaveTextContent('Période d’avant : 46 étapes.')
+      for (const cle of Object.keys(comptes).filter((c) => c !== 'total')) {
+        expect(screen.getByTestId(`controle-sort-${cle}`)).toHaveTextContent(`période d’avant : ${comptes[cle]}`)
+      }
+      expect(screen.getByTestId('controle-carte-froid')).toHaveTextContent('Les 7 jours d’avant : 5.')
+    })
+
+    it('sans période d’avant servie : rien d’inventé', async () => {
+      await monterPage()
+      expect(screen.getByTestId('controle-page')).not.toHaveTextContent(/période d’avant|jours d’avant/i)
+    })
+
+    it('D2 les jours servis par le contrôle suffisent : aucune lecture de plus ; une étape reportée dit sa date de départ', async () => {
+      const plage = { debut: '09:00', fin: '18:00', pause: null }
+      const taches = DONNEES.exceptions.taches_en_attente
+      servi = {
+        ...DONNEES, jours_ouvres: [{ date: decalerJour(aujourdhuiCasa(), 1), appel: plage, message: plage }],
+        exceptions: { ...DONNEES.exceptions, taches_en_attente: { ...taches, lignes: [{ ...taches.lignes[0], nb_reports: 2, prevu_au_depart: '2026-09-27' }] } },
+      }
+      await monterPage()
+      const zone = screen.getByTestId('controle-bloc-taches_en_attente')
+      expect(zone).toHaveTextContent('prévue au départ le 27/09')
+      fireEvent.click(bouton(zone, 'Reporter'))
+      expect(within(zone).getByRole('group', { name: 'Jour' })).toBeInTheDocument()
+      expect(crmApi.getRelanceEtapesDues).not.toHaveBeenCalled()
+    })
+
     it('B1 « Classer » est fermé par défaut : ni sans étape servie, ni sur une fiche signée ou froide', async () => {
       const { stage: _stage, ...sansEtape } = SANS
       const fiches = [

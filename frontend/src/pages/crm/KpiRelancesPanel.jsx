@@ -34,6 +34,9 @@ function Metric({ label, value, hint }) {
   )
 }
 
+// Le compte derrière le pourcentage, quand le serveur le sert ; sinon le pourcentage, comme avant.
+const partServie = (n, total, part) => (total === undefined ? pct(part) : partOuCompte(n, total, part))
+
 export default function KpiRelancesPanel() {
   const [jours, setJours] = useState('30')
   const [loading, setLoading] = useState(true)
@@ -109,10 +112,10 @@ export default function KpiRelancesPanel() {
               value={dash(contact?.nb_nuit_rappeles_avant_930)}
               hint={contact ? `sur ${contact.nb_nuit} lead(s) de nuit` : undefined}
             />
-            <Metric label="Joints sous 5 j ouvrés" value={pct(cadences?.joints_sous_5j_pct)} />
+            <Metric label="Joints sous 5 j ouvrés" value={partServie(cadences?.joints_sous_5j, cadences?.leads_crees, cadences?.joints_sous_5j_pct)} />
             <Metric label="Relances complètes" value={dash(cadences?.cadences_completes)} />
             <Metric label="Arrêtées (joint)" value={dash(cadences?.cadences_arretees_joint)} />
-            <Metric label="Perdus avec motif" value={pct(cadences?.perdus_avec_motif_pct)} />
+            <Metric label="Perdus avec motif" value={partServie(cadences?.perdus_avec_motif, cadences?.perdus, cadences?.perdus_avec_motif_pct)} />
             <Metric label="Signatures" value={dash(cadences?.signatures)} />
             <Metric label="Devis envoyés" value={dash(cadences?.devis_envoyes)} />
             <Metric label="Tentatives avant abandon" value={dash(cadences?.tentatives_moy_avant_abandon)} />

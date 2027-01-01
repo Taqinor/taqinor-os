@@ -24,7 +24,7 @@ async function lirePages(filtres, cle, pages) {
 }
 
 export default function ListeControle({
-  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate, onEcrit, choix = null,
+  cle, nom, titre = false, seuils, bloc = null, filtres, version, navigate, onEcrit, choix = null, joursOuvres,
 }) {
   // 0 page demandée = les lignes servies avec le nombre suffisent.
   const [pages, setPages] = useState(bloc ? 0 : 1)
@@ -78,7 +78,7 @@ export default function ListeControle({
                   Choisir{' '}<span className="sr-only">{ligne.lead_nom}</span>
                 </label>
               )}
-              <GestesControle cle={cle} ligne={ligne} onSortie={() => sortie(ligne)} onEcrit={onEcrit} />
+              <GestesControle cle={cle} ligne={ligne} joursOuvres={joursOuvres} onSortie={() => sortie(ligne)} onEcrit={onEcrit} />
             </LigneDeListe>
           ))}
         </ul>

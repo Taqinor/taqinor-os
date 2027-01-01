@@ -141,7 +141,8 @@ function LigneException({ liste, ligne, navigate, children }) {
   const meta = [
     type && type !== ligne.libelle ? type : '',
     liste.detail(ligne),
-    liste.reportee && ligne.nb_reports >= 1 ? phraseReportee(ligne.nb_reports) : '',
+    liste.reportee && ligne.nb_reports >= 1
+      ? `${phraseReportee(ligne.nb_reports)}${ligne.prevu_au_depart ? `, prévue au départ le ${jjmm(ligne.prevu_au_depart)}` : ''}` : '',
     ligne.owner_nom ? `Responsable : ${ligne.owner_nom}` : '',
   ].filter(Boolean).join(' · ')
   return (

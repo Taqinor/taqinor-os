@@ -51,7 +51,7 @@ function phraseRefus(err) {
     : 'Enregistrement impossible pour le moment. Rien n’a été modifié.'
 }
 
-export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
+export default function GestesControle({ cle, ligne, joursOuvres, onSortie, onEcrit }) {
   const [ouvert, setOuvert] = useState(null)
   const [occupe, setOccupe] = useState(false)
   const [refus, setRefus] = useState('')
@@ -59,7 +59,7 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
     .filter((g) => (g === 'classer' ? peutClasser(ligne) : g !== 'reporter' || ligne.etape))
   // Ce qu'un panneau lit en s'ouvrant : les devis envoyés de la fiche, ou les jours travaillés de la file.
   const [devis, setDevis] = useState(undefined)
-  const [jours, setJours] = useState(null)
+  const [jours, setJours] = useState(joursOuvres?.length ? joursOuvres : null)
   const { lead } = ligne
   useEffect(() => {
     let actif = true
@@ -68,13 +68,13 @@ export default function GestesControle({ cle, ligne, onSortie, onEcrit }) {
         .then(({ data }) => { if (actif) setDevis(Array.isArray(data?.devis) ? data.devis.filter((d) => d.statut === 'envoye' && d.is_active !== false).length : null) })
         .catch(() => { if (actif) setDevis(null) })
     }
-    if (ouvert === 'reporter') {
+    if (ouvert === 'reporter' && !jours) {
       crmApi.getRelanceEtapesDues({ lead, scope: 'all' }, SILENCE)
         .then(({ data }) => { if (actif) setJours(data?.file?.jours_ouvres ?? []) })
         .catch(() => { if (actif) setJours([]) })
     }
     return () => { actif = false }
-  }, [ouvert, lead])
+  }, [ouvert, lead, jours])
   const fermer = () => { setOuvert(null); setRefus('') }
 
   const envoyer = async (appel, dire) => {
