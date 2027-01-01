@@ -30,6 +30,40 @@ def approvals_en_attente(company):
             .order_by('date_creation', 'id'))
 
 
+def demandes_libres_en_attente(company):
+    """L5 (H6) — demandes d'approbation libres (note de frais, achat, congé…)
+    EN ATTENTE d'une société, avec les décisions déjà prises de chacune. Une
+    demande renvoyée pour complément n'y est plus. Lecture seule."""
+    from .models import ApprovalRequest
+    return (ApprovalRequest.objects
+            .filter(company=company, status=ApprovalRequest.Status.PENDING)
+            .select_related('request_type', 'demandeur')
+            .prefetch_related('decisions')
+            .order_by('date_creation', 'id'))
+
+
+def delegants_actifs(suppleant, *, at=None):
+    """L5 (H5) — les comptes que ``suppleant`` remplace EN CE MOMENT (suppléance
+    d'absence XKB3), le rôle chargé. Bornés à sa société, des deux côtés de la
+    ligne (ASEC30) ; un compte désactivé ne se remplace pas."""
+    from django.utils import timezone
+
+    from .models import ApprovalDelegation
+    if not suppleant.company_id:
+        return []
+    at = at or timezone.now()
+    lignes = (ApprovalDelegation.objects
+              .filter(company_id=suppleant.company_id, suppleant=suppleant,
+                      delegant__company_id=suppleant.company_id,
+                      delegant__is_active=True,
+                      date_debut__lte=at, date_fin__gte=at)
+              .exclude(delegant=suppleant)
+              .select_related('delegant__role')
+              .order_by('date_debut', 'id'))
+    return list({ligne.delegant_id: ligne.delegant
+                 for ligne in lignes}.values())
+
+
 def closed_rule_catalogue():
     """XPLT18 — catalogue FERMÉ des déclencheurs/actions/champs-date valides
     pour une ``AutomationRule``, exposé aux AUTRES apps (ex. ``apps.agent``,
