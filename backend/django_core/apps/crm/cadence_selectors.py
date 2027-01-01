@@ -1292,6 +1292,29 @@ def devis_a_cadence_active(devis_id):
 
 
 def leads_chauds_non_contactes(company, user, seuil_score=None):
+def jours_ouvres_retard_par_lead(leads, *, memo=None, echues=None):
+    """L5S-262(b) — ``{id de fiche: jours ouvrés de retard}`` pour une page de
+    fiches DÉJÀ LUES, le nombre de la ligne du suivi
+    (``controle_suivi.retard_ouvre_des_fiches``) : depuis la plus ancienne
+    échéance dépassée, étape ouverte OU date de relance posée à la main,
+    congés du responsable déduits ; 0 si rien n'est dépassé. Toute fiche
+    demandée figure dans le rendu. Même nombre de requêtes quel que soit le
+    nombre de fiches ; ``memo`` et ``echues`` : voir la règle."""
+    from core.dates import aujourd_hui_local
+
+    from .controle_suivi import retard_ouvre_des_fiches
+
+    memo = {} if memo is None else memo
+    par_societe = {}
+    for lead in leads:
+        par_societe.setdefault(lead.company_id, []).append(lead)
+    retards = {}
+    for company_id, fiches in par_societe.items():
+        retards.update(retard_ouvre_des_fiches(
+            fiches, company_id, aujourd_hui_local(), memo=memo, echues=echues))
+    return retards
+
+
     """VX83 — Leads « chauds » (score élevé) JAMAIS contactés, pour la file de
     travail. Un lead à fort potentiel dont ``first_contacted_at`` est NULL est
     une opportunité qui dort. Portée de visibilité de l'utilisateur respectée
