@@ -138,8 +138,9 @@ const config = {
       // rôles responsable/admin à l'intérieur de l'écran (la garde réelle
       // reste serveur, sur l'écriture d'`appareils-equipe/`).
       { to: '/crm/visiteurs',        label: 'Visiteurs & alertes', k: 'nav.visiteurs', icon: navIcon(Radar), roles: ['normal','responsable','admin'] },
-      { to: '/crm/attribution',     label: 'Attribution des leads', icon: navIcon(UserPlus), roles: ['normal','responsable','admin'] },
-      { to: '/crm/cockpit-equipe',  label: 'Cockpit d’équipe', icon: navIcon(Users), roles: ['normal','responsable','admin'] },
+      // L5F-291 — ces deux pages ne sont au menu que si le serveur dit qu'elles ont un contenu pour ce compte.
+      { to: '/crm/attribution',     label: 'Attribution des leads', icon: navIcon(UserPlus), roles: ['normal','responsable','admin'], visibleSi: 'attribution_leads_visible' },
+      { to: '/crm/cockpit-equipe',  label: 'Cockpit d’équipe', icon: navIcon(Users), roles: ['normal','responsable','admin'], visibleSi: 'cockpit_equipe_visible' },
       // VTA8 — « Visites terrain » et « Revue technique » sont passées à l'app
       // Visites (nav `features/visites/module.config.jsx`).
     ],

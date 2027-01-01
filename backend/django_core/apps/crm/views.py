@@ -153,7 +153,8 @@ _DROITS_PAR_ACTION = {
     ], _droits_de_lecture),
     'resume_associe': _droits_resume_associe,
     'locataire': _droits_locataire,
-    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert'),
+    **dict.fromkeys(('epingler', 'desepingler', 'whatsapp_ouvert',
+                     'discussion_ouverte'),
                     _droits_de_modification),
     **dict.fromkeys(WRITE_ACTIONS + [
         'noter', 'archiver', 'restaurer',
@@ -251,7 +252,8 @@ class LeadViewSet(ExempleDuLead, LeadCadenceActionsMixin, LeadIntakeActionsMixin
             elif archived != 'all':
                 qs = qs.filter(is_archived=False)
             qs = self._annoter_dernier_contact(qs, self.request.user.company)
-        qs = self._annoter_prochaine_touche(qs, self.request.user.company)
+        from .cadence_selectors import annoter_prochaine_touche
+        qs = self._annoter_nb_tentatives(annoter_prochaine_touche(qs))
         # CAD133 (correctif de budget) — le score d'une ligne lit désormais
         # des signaux de COMPORTEMENT (proposition ouverte/rouverte/lue,
         # questionnaire répondu, client joint) et la fraîcheur de la DERNIÈRE
