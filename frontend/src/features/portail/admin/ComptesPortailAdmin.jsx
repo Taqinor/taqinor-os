@@ -133,7 +133,14 @@ export default function ComptesPortailAdmin() {
     }
   }
 
+  // PT-21 — l'effet est dit avant : la connexion du client, elle, ne change pas.
   const regenerer = async (row) => {
+    if (!(await confirm({
+      title: `Régénérer le jeton de ${nommer(row)} ?`,
+      description: 'L\'ancien jeton cesse aussitôt de fonctionner : à faire si un ancien lien ou un ancien '
+        + 'export est parti par erreur. Le client continue de se connecter avec son identifiant et son mot de passe.',
+      confirmLabel: 'Régénérer',
+    }))) return
     setBusyId(row.id)
     try {
       await portailApi.admin.comptes.regenererJeton(row.id)

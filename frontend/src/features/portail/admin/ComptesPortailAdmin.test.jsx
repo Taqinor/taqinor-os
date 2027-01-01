@@ -17,6 +17,7 @@ vi.mock('../../../api/portailApi', () => ({
         patch: vi.fn(),
         provisionnerAcces: vi.fn(),
         lienAcces: vi.fn(),
+        regenererJeton: vi.fn(),
       },
     },
   },
@@ -134,6 +135,23 @@ describe('ComptesPortailAdmin — PACT96', () => {
     fireEvent.click(screen.getAllByRole('switch')[0])
     await waitFor(() => expect(portailApi.admin.comptes.patch).toHaveBeenCalledWith(4, { actif: true }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('PT-21 — « Régénérer » dit son effet et attend un second appui', async () => {
+    portailApi.admin.comptes.liste.mockResolvedValue({
+      data: enveloppe([{ id: 6, client: 9, client_nom: 'Omar Tazi', email: 'a@b.ma', actif: true }]),
+    })
+    portailApi.admin.comptes.regenererJeton.mockResolvedValue({ data: {} })
+    renderPage(<ComptesPortailAdmin />)
+    await waitFor(() => expect(screen.getAllByText('a@b.ma').length).toBeGreaterThan(0))
+    fireEvent.click(screen.getAllByRole('button', { name: /Régénérer le jeton de a@b\.ma/ })[0])
+    const dialogue = await screen.findByRole('alertdialog')
+    expect(dialogue).toHaveTextContent('Omar Tazi')
+    expect(dialogue).toHaveTextContent(/L'ancien jeton cesse aussitôt de fonctionner/)
+    expect(dialogue).toHaveTextContent(/continue de se connecter avec son identifiant et son mot de passe/)
+    expect(portailApi.admin.comptes.regenererJeton).not.toHaveBeenCalled()
+    await confirmer('Régénérer')
+    await waitFor(() => expect(portailApi.admin.comptes.regenererJeton).toHaveBeenCalledWith(6))
   })
 
   it("ADRG97 — hors administrateur, l'interrupteur d'un compte révoqué est grisé", async () => {
