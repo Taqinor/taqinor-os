@@ -526,6 +526,9 @@
      et `overscroll-behavior-x: contain` coupe le chaînage horizontal en bout
      de funnel (le rebond local, lui, reste). */
   .kb-board {
+    /* L5F-310 — la colonne prend la hauteur du tableau (et non celle de ses
+       cartes, `flex-start` du bureau) : c'est elle qui défile. */
+    align-items: stretch;
     gap: 0.6rem;
     padding: 0.5rem;
     -webkit-overflow-scrolling: touch;

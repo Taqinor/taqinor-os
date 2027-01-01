@@ -797,60 +797,78 @@ describe('KanbanView — plafond d’affichage', () => {
   })
 
   // L5F-310 — l'ordre du 2026-08-01 (aucun bouton au doigt, tout s'atteint en
-  // défilant) tient ; seul le montage d'un coup disparaît, sauf sans observateur.
-  it('L5F-310 — au doigt sans IntersectionObserver : tout est monté, sans bouton ni sélecteur d’étape', () => {
-    vi.stubGlobal('IntersectionObserver', undefined)
+  // défilant) tient : le paquet suivant n'arrive que quand la personne a défilé
+  // jusqu'à la fin de la colonne.
+  const HAUTEUR_COLONNE = 600
+  const suites = () => document.querySelectorAll('.kb-col-suite')
+
+  // La mise en page réelle du téléphone, mesurée : l'observateur déclarait la fin
+  // de colonne en vue dès qu'on l'y branchait.
+  function observateurToujoursEnVue() {
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(rappel) { this.rappel = rappel }
+      observe(cible) { this.rappel([{ isIntersecting: true, target: cible }]) }
+      disconnect() {}
+    })
+  }
+
+  // Géométrie factice : une carte = 150 px, la colonne en montre 600.
+  function geometrie() {
+    const colonne = colonneEtape()
+    let haut = 0
+    Object.defineProperty(colonne, 'scrollTop', { configurable: true, get: () => haut })
+    Object.defineProperty(colonne, 'clientHeight', { configurable: true, value: HAUTEUR_COLONNE })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+      const top = this.classList.contains('kb-col-suite') ? cartes().length * 150 - haut : 0
+      return { top, bottom: this === colonne ? HAUTEUR_COLONNE : top, left: 0, right: 0, width: 0, height: 0 }
+    })
+    return (y) => act(() => { haut = y; fireEvent.scroll(colonne) })
+  }
+
+  it('L5F-310 — au doigt, sans geste : 20 cartes par colonne au plus, même après une lecture en plusieurs pages', () => {
+    observateurToujoursEnVue()
     mockMatchMedia(true)
-    render(<KanbanView leads={fiches(41)} users={[]} />)
-    expect(cartes()).toHaveLength(41)
+    const liste = fiches(150)
+    const { rerender } = render(<KanbanView leads={liste.slice(0, 50)} users={[]} />)
+    rerender(<KanbanView leads={liste.slice(0, 100)} users={[]} />)
+    rerender(<KanbanView leads={liste} users={[]} />)
+    expect(cartes()).toHaveLength(20)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('150')
     expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
     expect(within(colonneEtape()).queryByRole('combobox')).toBeNull()
     vi.unstubAllGlobals()
   }, 60000)
 
-  function observateurFactice() {
-    const vivants = new Set()
-    const options = []
-    vi.stubGlobal('IntersectionObserver', class {
-      constructor(rappel, reglages) { this.rappel = rappel; options.push(reglages) }
-      observe(cible) { this.cible = cible; vivants.add(this) }
-      disconnect() { vivants.delete(this) }
-    })
-    const finEnVue = () => act(() => {
-      [...vivants].forEach((o) => o.rappel([{ isIntersecting: true, target: o.cible }]))
-    })
-    return { vivants, options, finEnVue }
-  }
+  it('L5F-310 — jamais plus de cartes que de fiches : un identifiant reçu deux fois ne fait qu’une carte', () => {
+    mockMatchMedia(true)
+    const liste = fiches(6)
+    render(<KanbanView leads={[...liste, liste[0], liste[3]]} users={[]} />)
+    expect(cartes()).toHaveLength(6)
+    expect(colonneEtape().querySelector('.kb-col-count').textContent).toBe('6')
+  })
 
-  it('L5F-310 — au doigt : 20 cartes par colonne, puis 20 de plus quand la fin arrive à l’écran', () => {
-    const { vivants, options, finEnVue } = observateurFactice()
+  it('L5F-310 — un défilement jusqu’à la fin monte le paquet suivant, un seul à la fois', () => {
     mockMatchMedia(true)
     render(<KanbanView leads={fiches(60)} users={[]} />)
-    const total = () => colonneEtape().querySelector('.kb-col-count').textContent
+    const defiler = geometrie()
     expect(cartes()).toHaveLength(20)
-    expect(total()).toBe('60')
-    expect(screen.queryByRole('button', { name: /Voir/ })).toBeNull()
-    // Une seule colonne a une suite ; la marge d'avance vaut un écran.
-    expect(vivants.size).toBe(1)
-    expect(options.at(-1).rootMargin).toBe(`${window.innerHeight}px 0px`)
-    act(() => { [...vivants][0].rappel([{ isIntersecting: false }]) })
+    defiler(0) // défilement horizontal du tableau : rien ne descend
+    defiler(900) // au milieu de la colonne
     expect(cartes()).toHaveLength(20)
-    finEnVue()
+    defiler(20 * 150 - HAUTEUR_COLONNE)
     expect(cartes()).toHaveLength(40)
-    expect(total()).toBe('60')
-    finEnVue()
+    defiler(20 * 150 - HAUTEUR_COLONNE) // même position : la fin est repartie plus bas
+    expect(cartes()).toHaveLength(40)
+    defiler(40 * 150 - HAUTEUR_COLONNE)
     expect(cartes()).toHaveLength(60)
-    expect(vivants.size).toBe(0)
-    vi.unstubAllGlobals()
+    expect(suites()).toHaveLength(0)
   }, 60000)
 
-  it('L5F-310 — à la souris rien ne change : cinq cartes, le bouton, aucun observateur', () => {
-    const { vivants } = observateurFactice()
+  it('L5F-310 — à la souris rien ne change : cinq cartes, le bouton, aucune fin de colonne guettée', () => {
     render(<KanbanView leads={fiches(60)} users={[]} />)
     expect(cartes()).toHaveLength(5)
     expect(screen.getByRole('button', { name: 'Voir les 55 suivantes' })).toBeTruthy()
-    expect(vivants.size).toBe(0)
-    vi.unstubAllGlobals()
+    expect(suites()).toHaveLength(0)
   })
 
   it('le glisser fait défiler le board près des bords', () => {
