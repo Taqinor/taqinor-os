@@ -46,11 +46,11 @@ Ces mesures passent avant tout ce que disent les sources.
 | Compteurs | un compteur dit ce qu'il compte (R12-50, 51) ; défauts rapportés : compteur qui diverge de la liste (Dolibarr, 3 rapporteurs, R11-11 à 14 ; Odoo, 4 utilisateurs, R9) | chiffre sans unité, libellé en info-bulle | E2 |
 | Bouton visible ⇒ geste possible | grief le plus constant côté approbation : la personne désignée ou prévenue ne peut pas voir ou décider (5 auteurs au sens strict, R11-26 à 31) ; boutons de décision incohérents ou en erreur (6 auteurs, R9-29 à 38) | tout compte interne voit les boutons, puis 403 | A2 |
 | Être prévenu et retrouver la demande | 6 auteurs (R11-20 à 25) : notification absente d'un côté, ou demande introuvable après la notification | deux liens de relance menaient à « page introuvable » (corrigé au lot 1) ; notification du demandeur après décision : non lue | A7 |
-| Défaire plutôt que confirmer | confirmation graduée selon la gravité ; défaire quand c'est possible (R12-25, 26, 39, 42, 43) ; plaintes répétées quand un geste de tri n'a pas de retour (7 auteurs, 3 fils, R12-33 à 37) | approuver : ni confirmation ni annulation | A4 |
+| Défaire plutôt que confirmer | confirmation graduée selon la gravité ; défaire quand c'est possible (R12-25, 26, 39, 42, 43) ; plaintes répétées quand le retour d'un geste de tri est introuvable (7 auteurs, 3 fils, R12-33 à 37 ; le retour existe dans ces fils, il se trouve mal) | approuver : ni confirmation ni annulation | A4 |
 | Cibles, contraste, geste | 24 px plancher, 44 px niveau renforcé ; 4,5:1 texte, 3:1 grand texte et contrôles ; focus visible ; jamais de glissement obligatoire ; résultat annoncé sans changement de page (R12-01 à 09) | boutons 32 px portés à 44 px au doigt ; le reste à mesurer à l'écran | A10 |
 | États | rien sous 1 s, squelette à la forme du contenu, tâche de fond au-delà de 10 s ; état vide : dire pourquoi et offrir une seule suite (R12-44 à 49) | accueil : aucun indicateur ; boîte : écran de chargement plein à chaque décision | E6, A9 |
 | Bannières | se manquent ; une seule, rare ; un succès trop affirmé fait croire que tout est fini (R12-10, 11, 21 à 24) | bandeau visite, carte prise en main | E1 : des lignes de liste, pas des bannières empilées |
-| Lot | sélection puis barre dédiée, aussi sur petit écran (R12-29, 40, 41) ; **aucune voix d'utilisateur lue ne le réclame** (R11, constat 9) | existe | garder, ne pas étendre (A8) |
+| Lot | sélection puis barre dédiée (R12-29, 40) ; sur petit écran Polaris recommande au contraire de masquer le lot sous 490 px, au prix de la sélection multiple (R12-41) ; **aucune voix d'utilisateur lue ne le réclame** (R11, constat 9) | existe | garder, ne pas étendre (A8) |
 
 ### Axe 3 — Beauté
 Aucun écran n'a pu être VU (les sites des produits et leurs images ne se lisent pas d'ici) : cet axe ne repose que
@@ -61,7 +61,7 @@ de référence nommé reste à faire au poste, avec des captures.**
 |---|---|---|
 | base d'espacement 4 ou 8 px | Ant, Carbon, Polaris, Primer (R13-13, 16, 18, 19) | à mesurer sur les deux écrans |
 | plusieurs densités selon la tâche | Polaris, Primer, Carbon (R13-20 à 23) | deux densités existent (`data-density`) |
-| couleur réservée au sens, jamais au décor ; aucun système ne chiffre la part d'accent | Polaris, Primer, Carbon (R13-32 à 35) | « l'or laiton est l'accent, avec parcimonie » : même règle ; l'accueil fait exception (tuiles saturées sur fond nuit, ODY33) |
+| chaque couleur a un rôle nommé (notre lecture : « pas de couleur décorative » n'est écrit dans aucune page relue) ; aucun système ne chiffre la part d'accent | Polaris, Primer, Carbon (R13-32 à 35) | « l'or laiton est l'accent, avec parcimonie » : même règle ; l'accueil fait exception (tuiles saturées sur fond nuit, ODY33) |
 | un signal jamais porté par la couleur ou le chiffre seuls | Carbon, Primer, Polaris (R13-35, 38) | pastilles de tuile : chiffre seul |
 | peu de niveaux de profondeur | Carbon, Polaris, Ant (R13-28, 29) | à mesurer |
 Mots d'ambiance proposés (à valider par Reda, aucune source) : calme, net, dense sans bruit, lumineux sur nuit, sûr.
@@ -113,4 +113,12 @@ Deux agents neufs rouvrent chaque point cité par un constat et 20 % des autres 
   7 → 5 ; « être prévenu et retrouver la demande » 7 → 6 ; Odoo « compteur ou file en désaccord » 5 → 4 utilisateurs
   (membres de l'association OCA exclus). R11-41 ne parle pas de courriels ; R11-35 n'appuie pas « sans dire de quoi ni
   de qui ». Réserve : la vérification lit elle aussi à travers le résumé de l'outil de lecture, pas le HTML brut.
-- **V2 (R12, R13, R5)** : (à remplir à son retour)
+- **V2 (R12, R13, R5), 01/01/2027** : les 122 points relus. R12 48 confirmés, 3 reformulés, 1 non trouvé en partie
+  (R12-30, hors constat) ; R13 45 confirmés, 1 reformulé ; R5 22 confirmés, 1 reformulé, **1 contredit** (R5-05 :
+  l'ennui culmine à 13 h, pas à 9 h ; ce point n'appuyait aucune exigence). Échantillon hors constats : 1 échec sur 7.
+  Corrections portées ci-dessus : « couleur réservée au sens » devient notre lecture, pas une règle partagée (B1 garde
+  l'accent laiton réservé à l'action principale comme règle MAISON de `tokens.md`) ; le lot sur petit écran perd son
+  appui (Polaris masque sous 490 px) : A8 reste « garder, ne pas étendre », et la maquette téléphone ne montre pas de
+  lot ; « geste de tri sans retour » devient « retour introuvable » : A4 tient. Précisions : R5-16, les 14 % portent
+  sur les messages non traités à la première session ; R13-24, « jusqu'à » 2 et 3 colonnes, 16 et 24 px de marge
+  intérieure. Même réserve que V1 ; les six PDF de R5 ont été relus par extraction locale du texte.
