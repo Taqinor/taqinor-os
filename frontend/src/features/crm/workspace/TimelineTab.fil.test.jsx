@@ -226,3 +226,42 @@ describe('L5F-223 — la note épinglée, sinon la dernière note, en haut du fi
     expect(css).toMatch(/\.lw-fil__epingle \{[^}]*background: var\(--surveiller-fond\)/)
   })
 })
+
+describe('L5F-224 — une note en arabe s’écrit dans le bon sens', () => {
+  const courte = 'اتصل بي غدا'
+  const longue = 'السلام عليكم، اتصل بي على الرقم 06 00 11 22 33 بعد السادسة مساء\nشكرا جزيلا\nإلى اللقاء'
+
+  it('le texte d’une note porte dir="auto", dans le fil comme en haut ; le nom est isolé', () => {
+    monter([a(3, { kind: 'note', body: courte, user_nom: 'كريم' })])
+    const bulle = lignes()[0].querySelector('.lw-fil__dit')
+    expect(bulle).toHaveAttribute('dir', 'auto')
+    expect(bulle.textContent).toBe(courte)
+    expect(bloc().querySelector('[dir="auto"]').textContent).toBe(courte)
+    expect(lignes()[0].querySelector('.lw-fil__detail bdi').textContent).toBe('كريم')
+  })
+
+  it('un numéro dans un texte arabe reste dans l’ordre : isolé de gauche à droite', () => {
+    monter([
+      a(3, { kind: 'note', body: longue }),
+      a(2, { kind: 'appel', outcome: 'joint', body: 'رقم 06 00 11 22 33' }),
+    ])
+    const bulle = lignes()[0].querySelector('.lw-fil__dit')
+    expect(bulle.textContent).toBe(longue)
+    expect(bulle.querySelector('[dir="ltr"]').textContent).toBe('06 00 11 22 33')
+    const corps = lignes()[1].querySelector('.lw-fil__titre bdi')
+    expect(corps.querySelector('[dir="ltr"]').textContent).toBe('06 00 11 22 33')
+  })
+
+  it('un texte français n’est pas découpé', () => {
+    monter([a(3, { kind: 'note', body: 'Rappeler au 06 00 11 22 33' })])
+    expect(lignes()[0].querySelector('[dir="ltr"]')).toBeNull()
+  })
+
+  it('la feuille suit le sens du texte (droite pour l’arabe) et garde les retours à la ligne', () => {
+    const css = readFileSync(`${globalThis.process.cwd()}/src/styles/lead/95-fiche-fil.css`, 'utf8')
+    const regle = css.match(/\.lw-fil__texte \{([^}]*)\}/)?.[1] ?? ''
+    expect(regle).toContain('text-align: start')
+    expect(regle).toContain('unicode-bidi: plaintext')
+    expect(regle).toContain('white-space: pre-wrap')
+  })
+})
