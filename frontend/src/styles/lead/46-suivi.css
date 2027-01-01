@@ -417,6 +417,29 @@ span.cs-action__forme::before { content: none; }
 /* Sur la ligne bleu nuit, la pastille garde les couleurs de son fond pâle, sans quoi elle ne se lit plus. */
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr * { color: var(--retard-texte); }
 .cs-suivi[data-disposition='etroite'] li[data-marquee] > .cs-ligne__rang .cs-ligne__quand .sg-jr-fort * { color: var(--retard-fort-texte); }
+/* L5S-146 — « Dernier geste » : bleu nuit, au centre, 16 px au-dessus du pied. Large, il flotte sur la file ;
+   étroite, il colle au bas de l'écran (`clip` : la file ne devient pas une zone qui défile). La file garde
+   sous sa dernière ligne la place du bandeau, et la ligne marquée s'arrête au-dessus de lui. */
+.cs-suivi[data-disposition='etroite'] .cs-file { overflow: clip; }
+.cs-file__bandeau { position: relative; z-index: var(--z-sticky); }
+.cs-bandeau { display: flex; align-items: center; gap: 8px; box-sizing: border-box; padding: 8px 8px 8px 18px; border-radius: var(--r-entete); background: var(--panneau-nuit); box-shadow: var(--ombre-menu); color: var(--nuit-detail); font-size: var(--t-13); line-height: 18px; }
+.cs-bandeau__texte { min-width: 0; margin: 0 8px 0 0; text-wrap: balance; }
+.cs-bandeau__texte b { color: var(--nuit-texte); }
+.cs-bandeau__refus { display: block; color: var(--nuit-texte); font-weight: 600; }
+.cs-bandeau__bouton { flex: none; min-height: 40px; }
+.cs-bandeau__bouton--wa { color: var(--wa-nuit); }
+.cs-bandeau__croix { display: grid; width: 40px; height: 40px; flex: none; place-items: center; border-radius: 50%; color: var(--nuit-texte); }
+.cs-bandeau :focus-visible { outline: 2px solid var(--nuit-texte); outline-offset: 2px; }
+.cs-suivi[data-disposition='large'] .cs-bandeau { position: absolute; bottom: 16px; left: 50%; width: max-content; max-width: calc(100% - 24px); transform: translateX(-50%); }
+.cs-suivi[data-disposition='large'] .cs-file:has(.cs-bandeau) .cs-file__cadre { padding-bottom: 96px; scroll-padding-bottom: 96px; }
+.cs-suivi[data-disposition='etroite'] .cs-file__bandeau:has(.cs-bandeau) { position: sticky; bottom: 16px; margin: 0 8px 16px; }
+.cs-suivi[data-disposition='etroite'] .cs-file:has(.cs-bandeau) li.cs-ligne { scroll-margin-bottom: 140px; }
+@media (max-width: 767px) {
+  .cs-bandeau { flex-wrap: wrap; padding: 10px 10px 10px 16px; }
+  .cs-bandeau__texte { flex: 1 1 calc(100% - 72px); margin: 0; }
+  .cs-bandeau__croix { order: 1; width: var(--cible); height: var(--cible); }
+  .cs-bandeau__bouton { order: 2; flex: 1; min-height: var(--cible); }
+}
 .cs-file__pied {
   position: relative;
   display: flex;

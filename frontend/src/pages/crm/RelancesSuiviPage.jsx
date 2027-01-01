@@ -12,7 +12,8 @@ import {
 import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import { AnnulerArreterControl } from '../../features/crm/relances/AnnulerArreter'
 import { MesureCadencePanel } from '../../features/crm/relances/MesureCadence'
-import { traiterGesteTouche } from '../../features/crm/relances/refusGeste'
+import useGestesSuivi from '../../features/crm/relances/useGestesSuivi'
+import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 // SUIVI-RELOAD — la fusion des touches servies + la définition « en retard ».
 import { estEnRetard, fusionnerLignes } from '../../features/crm/relances/fusionSuivi'
 import { aujourdhuiCasa, heureCasa, jourTitre, suivreLeJour } from '../../features/crm/relances/datesSuivi'
@@ -242,7 +243,6 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
   // place de la file, jamais une seconde fois au montage.
   const [versionControle, setVersionControle] = useState(0)
   const [resumeControle, setResumeControle] = useState(null)
-  const [busyId, setBusyId] = useState(null)
   const [messageEtape, setMessageEtape] = useState(null)
 
   // Employés assignables pour le sélecteur Responsable — inutile (et non
@@ -433,30 +433,23 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
     return rafraichirLead(leadId)
   }
 
-  // CKP4 / SUIVI-REFUS — voir `traiterGesteTouche` (`features/crm/relances/
-  // refusGeste.js`) : un refus NOMMÉ (400/409 `erreurs`/`detail`, 403 rôle)
-  // s'affiche sous le geste, le toast ne reste que pour réseau/5xx.
-  const traiter = (id, action, payload) => {
+  // CKP4 / SUIVI-REFUS — un refus NOMMÉ s'affiche sous le geste (`refusGeste.js`). SUIVI-RELOAD — la
+  // touche d'abord (depuis la réponse du geste, donc sans attendre le réseau), puis ses sœurs du lead.
+  const apresReponse = (id, res) => {
     const leadId = leadDeLaTouche(id)
-    return traiterGesteTouche({
-      action, id, payload, setBusyId,
-      // SUIVI-RELOAD — la touche d'abord (depuis la réponse du geste, donc
-      // sans attendre le réseau), puis les touches sœurs du lead.
-      surSucces: (res) => {
-        fusionnerUneLigne(res?.data)
-        apresEtapeChangee(leadId)
-      },
-    })
+    fusionnerUneLigne(res?.data)
+    return apresEtapeChangee(leadId)
   }
+  const { busyId, traiter, annuler, bandeau, mouvement } = useGestesSuivi({
+    trouver: (id) => donnees?.results?.find((e) => e.id === id),
+    apresGeste: (id, _action, res) => apresReponse(id, res),
+    apresAnnulation: apresReponse,
+  })
 
-  // CAD50 — retour arrière (24h, refus motivé du serveur au-delà). La touche
-  // redevenue `a_faire` est reprise de la réponse, puis du lead.
+  // CAD50 — retour arrière depuis la ligne (24h, refus motivé du serveur au-delà).
   const annulerTouche = async (id) => {
-    const leadId = leadDeLaTouche(id)
     try {
-      const res = await crmApi.annulerRelanceEtape(id)
-      fusionnerUneLigne(res?.data)
-      await apresEtapeChangee(leadId)
+      await annuler(id)
     } catch {
       toastError('Annulation impossible pour le moment.')
     }
@@ -640,7 +633,8 @@ export default function RelancesSuiviPage({ configCoque } = {}) {
         // « Prochaine action » suit l'onglet entier : ni les cases de statut ni les pastilles ne la vident.
         entiere={loading || erreur || !donnees ? [] : visiblesPourOnglet(onglet, donnees.results, today)}
         illisible={Boolean(erreur)}
-        chargement={loading} onOuvrirMessage={setMessageEtape}
+        chargement={loading} onOuvrirMessage={setMessageEtape} mouvement={mouvement}
+        bandeau={<BandeauAnnuler {...bandeau} onOuvrirMessage={setMessageEtape} />}
         avant={carte ? (
           <CartePriseEnMain prenom={prenom} donnees={priseEnMain} ligne={Boolean(ligneFaite) || ouvertes.some((e) => e.id === etapeAncree && joignable(e))}
             onFermer={() => { fermerPriseEnMain(currentUserId); setCarteFermee(true) }} />

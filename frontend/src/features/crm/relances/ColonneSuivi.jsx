@@ -119,10 +119,17 @@ const aFaire = (liste) => liste.filter((e) => !e.statut || e.statut === 'a_faire
 export default function DispositionSuivi({
   file, lignes = [], entiere = lignes, illisible = false, chargement = false, onOuvrirMessage,
   avant = null, controle = null, equipe = null, resumeControle = null, resumeEquipe = null,
+  bandeau = null, mouvement = null,
 }) {
   const large = useSyncExternalStore(abonner, estLarge, () => false)
   const [marque, setMarque] = useState(null)
   const cadre = useRef(null)
+  // L5S-146 — une ligne rendue par « Annuler » est marquée, dès que la relecture la remet à sa place.
+  const [vu, setVu] = useState(mouvement)
+  if (mouvement !== vu) {
+    setVu(mouvement)
+    if (mouvement?.genre === 'annule') setMarque(mouvement.id)
+  }
   // La ligne marquée est une ligne dessinée ; sinon la première à faire de la file ENTIÈRE : un filtre
   // vide ne dit pas « Rien de prévu » quand d'autres relances restent.
   const suivie = aFaire(lignes).find((e) => e.id === marque) ?? aFaire(entiere)[0] ?? null
@@ -196,7 +203,7 @@ export default function DispositionSuivi({
 
   const piece = (
     <MarqueSuivi.Provider key="file" value={liaison}>
-      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre}>{file}</FileSuivi>
+      <FileSuivi lignes={lignes} onMarquer={setMarque} cadre={poserCadre} bandeau={bandeau}>{file}</FileSuivi>
     </MarqueSuivi.Provider>
   )
   const bloc = (contenu) => contenu && <Piece as="div" className="cs-bloc">{contenu}</Piece>

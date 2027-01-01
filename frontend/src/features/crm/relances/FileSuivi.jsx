@@ -106,7 +106,7 @@ export function SuiteFile({ reste, onSuite }) {
   )
 }
 
-export default function FileSuivi({ lignes = [], onMarquer, cadre, children, ...reste }) {
+export default function FileSuivi({ lignes = [], onMarquer, cadre, bandeau = null, children, ...reste }) {
   const marquer = (evenement) => {
     let ligne = evenement.target.closest?.(LIGNE)
     const dessous = ligne?.closest('[data-dessous]')
@@ -121,6 +121,7 @@ export default function FileSuivi({ lignes = [], onMarquer, cadre, children, ...
       <div className="cs-file__cadre" ref={cadre} onClickCapture={marquer} onFocusCapture={marquer}>
         {children}
       </div>
+      {bandeau && <div className="cs-file__bandeau">{bandeau}</div>}
       <p className="cs-file__pied">D’après ce que vous notez : l’ERP ne lit pas WhatsApp.</p>
     </Piece>
   )

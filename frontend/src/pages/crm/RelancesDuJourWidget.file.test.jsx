@@ -4,6 +4,10 @@ import {
   render, screen, cleanup, waitFor, fireEvent, within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { cwd } from 'node:process'
+import DispositionSuivi from '../../features/crm/relances/ColonneSuivi'
 
 /* COCKPIT-CONTRÔLE F2 — la file du jour (« À faire aujourd'hui ») suit la cadence. Charge utile =
    les exemples COMMITTÉS de `relance_etape_v2.json` (PACT10) : la liste, son
@@ -285,7 +289,7 @@ describe('« À faire aujourd\'hui » — le sous-bloc « leads sans cadence » 
 })
 
 describe('« À faire aujourd’hui » — la file prévient la page quand elle a écrit (le contrôle voisin se relit)', () => {
-  it('`onChange` après un geste RÉUSSI ; la ligne « Annuler » dit « Sautée », pas l’ancien « À faire »', async () => {
+  it('`onChange` après un geste RÉUSSI ; « Dernier geste » dit « sautée », pas l’ancien « À faire »', async () => {
     const onChange = vi.fn()
     crmApi.getRelanceEtapesDues.mockResolvedValue(reponse([APPEL, MESSAGE]))
     crmApi.marquerRelanceEtapeSautee.mockResolvedValue({ data: { statut: 'sautee' } })
@@ -296,8 +300,9 @@ describe('« À faire aujourd’hui » — la file prévient la page quand elle 
     fireEvent.click(within(ligne).getByRole('button', { name: /Sauter/ }))
     fireEvent.click(within(ligne).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(onChange).toHaveBeenCalledTimes(1))
-    const annuler = await screen.findByTestId('cad50-annuler-liste')
-    expect(annuler).toHaveTextContent(`${APPEL.lead_nom} — Sautée`)
+    const annuler = await screen.findByTestId('bandeau-geste')
+    expect(annuler).toHaveTextContent(APPEL.lead_nom)
+    expect(annuler).toHaveTextContent('étape sautée')
     expect(annuler).not.toHaveTextContent('À faire')
   })
 
@@ -400,7 +405,7 @@ describe('la ligne dans la file — les gestes offerts', () => {
 
   it('constat : aucun « Annuler » dans la file avant un geste', async () => {
     await ouvrirFile()
-    expect(screen.queryByTestId('cad50-annuler-liste')).toBeNull()
+    expect(screen.queryByTestId('bandeau-geste')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull()
   })
 })
@@ -486,7 +491,7 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
   ])('après %s, « Annuler » appelle l\'annulation de cette touche', async (_, geste) => {
     await ouvrirFile()
     await geste()
-    const liste = await screen.findByTestId('cad50-annuler-liste')
+    const liste = await screen.findByTestId('bandeau-geste')
     fireEvent.click(within(liste).getByRole('button', { name: 'Annuler' }))
     await waitFor(() => expect(crmApi.annulerRelanceEtape).toHaveBeenCalledWith(APPEL.id))
   })
@@ -500,6 +505,126 @@ describe('la ligne dans la file — Annuler et arrêter la cadence', () => {
     fireEvent.click(within(bloc).getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.arreterCadence)
       .toHaveBeenCalledWith(APPEL.lead, { motif: 'Client injoignable' }))
+  })
+})
+
+/* Un serveur qui retient ce qu'on lui dit : la file servie perd l'étape traitée et la rend, à SA place,
+   après une annulation. */
+function serveurVivant(etapes) {
+  const faites = new Set()
+  crmApi.getRelanceEtapesDues.mockImplementation(() => Promise.resolve(
+    reponse(etapes.filter((e) => !faites.has(e.id)))))
+  const clore = (statut) => (id) => {
+    faites.add(id)
+    return Promise.resolve({ data: { ...etapes.find((e) => e.id === id), statut, annulation: { possible: true } } })
+  }
+  crmApi.marquerRelanceEtapeFait.mockImplementation(clore('fait'))
+  crmApi.marquerRelanceEtapeSautee.mockImplementation(clore('sautee'))
+  crmApi.annulerRelanceEtape.mockImplementation((id) => {
+    faites.delete(id)
+    return Promise.resolve({ data: etapes.find((e) => e.id === id) })
+  })
+  return faites
+}
+const nomsDeLaFile = () => lignesDeLaFile(screen.queryAllByTestId('relance-etape-row'))
+  .map((li) => li.querySelector('.cs-ligne__nom').textContent)
+const ligneDe = (nom) => screen.getAllByText(nom, { selector: '.cs-ligne__nom' })[0].closest('[data-ligne]')
+const CINQ = ['Un', 'Deux', 'Trois', 'Quatre', 'Cinq'].map((n, i) => ({
+  ...APPEL, id: 700 + i, lead: 800 + i, lead_nom: `Client ${n}`, libelle: `Appel ${n}`,
+}))
+// La file dans sa disposition, comme au cockpit.
+const monterDisposee = (props = {}) => mount({
+  habiller: ({ carte, lignes, entiere, bandeau, mouvement, ouvrirMessage }) => (
+    <DispositionSuivi
+      file={carte} lignes={lignes} entiere={entiere} onOuvrirMessage={ouvrirMessage}
+      bandeau={bandeau} mouvement={mouvement}
+    />
+  ),
+  ...props,
+})
+
+describe('L5S-146 « Dernier geste »', () => {
+  const sauterLigne = (nom) => {
+    const li = ligneDe(nom)
+    fireEvent.click(within(li).getByRole('button', { name: /^Plus de gestes/ }))
+    fireEvent.click(within(li).getByRole('button', { name: 'Sauter' }))
+    return waitFor(() => fireEvent.click(within(ligneDe(nom)).getByRole('button', { name: 'Confirmer' })))
+  }
+  const bandeau = () => screen.queryByTestId('bandeau-geste')
+
+  it('cinq gestes, puis cinq annulations dans l’ordre inverse : chaque ligne reprend sa place, marquée', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    // Dans le désordre : l'ordre rendu doit venir de la file, jamais de l'ordre des gestes.
+    const ordre = [2, 0, 4, 1, 3].map((i) => CINQ[i].lead_nom)
+    for (const nom of ordre) {
+      await sauterLigne(nom)
+      await waitFor(() => expect(bandeau()).toHaveTextContent(`${nom} `))
+      expect(nomsDeLaFile()).not.toContain(nom)
+    }
+    expect(nomsDeLaFile()).toEqual([])
+    for (const nom of [...ordre].reverse()) {
+      expect(bandeau()).toHaveTextContent(`${nom} `)
+      fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+      await waitFor(() => expect(nomsDeLaFile()).toContain(nom))
+      expect(ligneDe(nom)).toHaveAttribute('aria-current', 'true')
+    }
+    expect(crmApi.annulerRelanceEtape.mock.calls.map(([id]) => id))
+      .toEqual([3, 1, 4, 0, 2].map((i) => CINQ[i].id))
+    expect(nomsDeLaFile()).toEqual(CINQ.map((e) => e.lead_nom))
+    expect(bandeau()).toBeNull()
+  })
+
+  it('il ne prend jamais le clavier, ne part pas seul, et sa croix cache sans rien annuler', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    await sauterLigne('Client Un')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    expect(bandeau().contains(document.activeElement)).toBe(false)
+    expect(screen.getByTestId('annonce-geste')).toHaveTextContent('Client Un, Appel Un : étape sautée.')
+    await new Promise((r) => { setTimeout(r, 1300) }) // la file s'est relue : le bandeau reste
+    expect(bandeau()).not.toBeNull()
+    fireEvent.click(within(bandeau()).getByRole('button', { name: /^Cacher ce message/ }))
+    expect(bandeau()).toBeNull()
+    expect(crmApi.annulerRelanceEtape).not.toHaveBeenCalled()
+  })
+
+  it('une annulation refusée dit la phrase du serveur ; refus définitif : plus de bouton ; panne : il reste', async () => {
+    serveurVivant(CINQ)
+    monterDisposee()
+    await attendreListe()
+    await sauterLigne('Client Un')
+    await waitFor(() => expect(bandeau()).not.toBeNull())
+    crmApi.annulerRelanceEtape.mockRejectedValueOnce(new Error('Network Error'))
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    expect(await within(bandeau()).findByRole('alert')).toHaveTextContent('Pas de connexion')
+    const motif = 'Le devis est déjà parti : ce geste ne se défait plus.'
+    crmApi.annulerRelanceEtape.mockRejectedValueOnce({ response: { status: 409, data: { erreurs: { statut: motif } } } })
+    fireEvent.click(within(bandeau()).getByRole('button', { name: 'Annuler' }))
+    await waitFor(() => expect(within(bandeau()).getByRole('alert')).toHaveTextContent(motif))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('un report est dit avec sa date, sans « Annuler » : le serveur ne sait pas le défaire', async () => {
+    serveurVivant(CINQ)
+    crmApi.reporterRelanceEtape.mockResolvedValue({ data: CINQ[0] })
+    monterDisposee()
+    await attendreListe()
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Reporter' }))
+    fireEvent.change(await screen.findByLabelText('Reporter au'), { target: { value: '2099-03-02' } })
+    fireEvent.click(within(ligneDe('Client Un')).getByRole('button', { name: 'Confirmer' }))
+    await waitFor(() => expect(bandeau()).toHaveTextContent('en veille jusqu’au lundi 2 mars 2099, 09:00'))
+    expect(within(bandeau()).queryByRole('button', { name: 'Annuler' })).toBeNull()
+  })
+
+  it('le bandeau flotte 16 px au-dessus du pied et la file lui garde sa place (rien n’est couvert)', () => {
+    const css = readFileSync(resolve(cwd(), 'src/styles/lead/46-suivi.css'), 'utf8')
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-bandeau \{[^}]*bottom: 16px; left: 50%/)
+    expect(css).toMatch(/\[data-disposition='large'\] \.cs-file:has\(\.cs-bandeau\) \.cs-file__cadre \{[^}]*scroll-padding-bottom: 96px/)
+    expect(css).toMatch(/\.cs-file:has\(\.cs-bandeau\) li\.cs-ligne \{ scroll-margin-bottom: 140px/)
+    expect(css).toMatch(/\.cs-bandeau \{[^}]*gap: 8px/)
   })
 })
 

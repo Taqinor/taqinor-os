@@ -251,11 +251,11 @@ export default function CrmCockpit({ configCoque } = {}) {
       <RelancesDuJourWidget
         onChange={() => setVersionFile((v) => v + 1)} rafraichir={versionPrise}
         onLecture={setLecture} enCoque={Boolean(configCoque)}
-        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage }) => (
+        habiller={({ carte, lignes, entiere, illisible, chargement, ouvrirMessage, bandeau, mouvement }) => (
           <DispositionSuivi
             file={<div data-testid="cockpit-file">{carte}</div>}
             lignes={lignes} entiere={entiere} illisible={illisible}
-            chargement={chargement} onOuvrirMessage={ouvrirMessage}
+            chargement={chargement} onOuvrirMessage={ouvrirMessage} bandeau={bandeau} mouvement={mouvement}
             controle={(
               <div data-testid="cockpit-controle-suivi">
                 <ControleSuiviPanel

@@ -12,6 +12,7 @@ import LigneSuivi from '../../features/crm/relances/LigneSuivi'
 import ArretCadenceChamps from '../../features/crm/relances/ArretCadenceChamps'
 import { FiltresFile, SuiteFile, useFiltreEtTranche } from '../../features/crm/relances/FileSuivi'
 import useFileSuivi from '../../features/crm/relances/useFileSuivi'
+import BandeauAnnuler from '../../features/crm/relances/BandeauAnnuler'
 import FaitAujourdhui from '../../features/crm/relances/FaitAujourdhui'
 import BlocPanne from '../../features/crm/relances/BlocPanne'
 import ToucheMessageDialog from '../../features/crm/relances/ToucheMessageDialog'
@@ -74,11 +75,10 @@ import { aujourdhuiCasa, heureCasa } from '../../features/crm/relances/datesSuiv
    cadence toujours ouverte à arrêter. « Annuler » (retour arrière à 24h,
    `crmApi.annulerRelanceEtape`) n'a en revanche RIEN à annuler dans la liste
    ci-dessous par construction : le serveur ne sert ici que des étapes encore
-   `a_faire` (`crm.selectors.relance_etapes_dues`), jamais fait/sautée. La
-   touche que la commerciale vient de traiter DANS CETTE session est donc suivie à
-   part (`justeTraitees`, peuplée par `traiter()` sur Fait/Sauter, retirée au
-   clic « Annuler ») — c'est elle, et seulement elle, qui porte « Annuler »
-   ici.
+   `a_faire` (`crm.selectors.relance_etapes_dues`), jamais fait/sautée. Les
+   gestes de la séance sont donc gardés à part (`useGestesSuivi`) : « Dernier
+   geste » (`BandeauAnnuler`, L5S-146) propose d'annuler le dernier, puis celui
+   d'avant ; ceux du jour se relisent dans « Fait aujourd'hui ».
    ========================================================================== */
 
 // Chaque segment lit SON compteur dans le bloc `file` du serveur (`cle`).
@@ -265,8 +265,8 @@ function Progression({ file }) {
 export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLecture, habiller, enCoque = false } = {}) {
   const navigate = useNavigate()
   const {
-    scope, setScope, loading, error, etapes, reussite, file, busyId, justeTraitees,
-    signaler, charger, retirer, traiter, annulerTouche, annulerFaite, arreterCadenceLead,
+    scope, setScope, loading, error, etapes, reussite, file, busyId,
+    signaler, charger, retirer, traiter, annuler, bandeau, mouvement, arreterCadenceLead,
   } = useFileSuivi({ onChange, rafraichir })
   const telephone = useEstTelephone()
   // Relecture ratée après une réussite (lignes à l'écran, ou file lue vide dans
@@ -320,6 +320,8 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
     />
   )
 
+  const dernierGeste = <BandeauAnnuler {...bandeau} onOuvrirMessage={setMessageEtape} />
+
   const carte = (
     <Card data-testid="relances-du-jour-widget">
       <CardHeader className={`flex-row flex-wrap items-center justify-between gap-2 space-y-0${porteEnBas ? ' cs-file__entete' : ''}`}>
@@ -351,28 +353,6 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
         {/* CAD99 — les cadences échues que personne n'a closes (CAD75),
             en lecture seule. */}
         <CadencesEchues navigate={navigate} />
-        {/* CAD50 — retour arrière : les touches traitées DANS CETTE session
-            (Fait/Sauter), fenêtre serveur 24h. Disparaît dès qu'annulée OU
-            dès que le refetch confirme la clôture (`justeTraitees` filtré). */}
-        {justeTraitees.length > 0 && (
-          <ul className="mb-3 flex flex-col gap-1" data-testid="cad50-annuler-liste">
-            {justeTraitees.map((etape) => (
-              <li
-                key={etape.id}
-                className="flex items-center justify-between gap-2 rounded-md border border-border p-1.5 text-xs"
-              >
-                <span>
-                  <span className="font-medium">{etape.lead_nom}</span>
-                  {' — '}
-                  {etape.gesteFait === 'sauter' ? 'Sautée' : 'Faite'}
-                </span>
-                <Button type="button" size="sm" variant="outline" onClick={() => annulerTouche(etape.id)}>
-                  Annuler
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
         {/* AERR101 — relecture échouée après une réussite : ce qui est à l'écran
             reste, avec son heure (Casablanca) + Réessayer. */}
         {perimee && (
@@ -443,7 +423,9 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
             <SuiteFile reste={toutes.length - visibles.length} onSuite={voirSuite} />
           </>
         )}
-        {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annulerFaite} />}
+        {faites !== null && <FaitAujourdhui compte={faites} lueA={lueA} onAnnuler={annuler} />}
+        {/* L5S-146 — seul, le widget porte « Dernier geste » ; dans la disposition, c'est le pied de la file. */}
+        {!habiller && dernierGeste}
         {porteEnBas && <div className="mt-3 flex flex-wrap items-center gap-3">{porte}</div>}
       </CardContent>
       <ToucheMessageDialog
@@ -463,7 +445,7 @@ export default function RelancesDuJourWidget({ onChange, rafraichir = 0, onLectu
   return habiller
     ? habiller({
       carte, lignes: loading ? [] : visibles, entiere: loading ? [] : etapes, illisible,
-      chargement: loading, ouvrirMessage: setMessageEtape,
+      chargement: loading, ouvrirMessage: setMessageEtape, bandeau: dernierGeste, mouvement,
     })
     : carte
 }

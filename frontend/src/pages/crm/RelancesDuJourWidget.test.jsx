@@ -163,7 +163,8 @@ describe('RelancesDuJourWidget (MRY14)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirmer' }))
     await waitFor(() => expect(crmApi.reporterRelanceEtape).toHaveBeenCalledWith(
       PREMIERE.id, { rappel_le: DEMAIN, rappel_heure: '11:00' }))
-    await waitFor(() => expect(screen.queryByText(PREMIERE.lead_nom)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
+    expect(screen.getByTestId('bandeau-geste')).toHaveTextContent(PREMIERE.lead_nom)
   })
 
   it('F1 — Reporter sans heure saisie retombe sur 09:00 (jamais un due_at calculé côté écran)', async () => {
@@ -507,7 +508,7 @@ describe('RelancesDuJourWidget — relectures de la file après un geste (consta
     await monterFile()
     await ouvrirLaFile()
     fait()
-    await waitFor(() => expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument())
     await laisserRelire()
     expect(crmApi.getRelanceEtapesDues).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))

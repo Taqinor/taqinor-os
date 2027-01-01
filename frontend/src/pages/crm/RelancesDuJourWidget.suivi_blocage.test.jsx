@@ -175,7 +175,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     expect(screen.getAllByTestId('relance-etape-row')[0]).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     // La touche n'a pas été traitée : rien à « Annuler ».
-    expect(screen.queryByTestId('cad50-annuler-liste')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('bandeau-geste')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Confirmer' })).not.toBeDisabled())
   })
 
@@ -254,7 +254,7 @@ describe('SUIVI-REFUS — cockpit « Relances du jour » : Sauter / Reporter ref
     confirmer()
     await waitFor(() => expect(crmApi.marquerRelanceEtapeSautee).toHaveBeenCalledWith(APPEL.id, ''))
     await waitFor(() => expect(screen.queryByTestId('relance-etape-row')).not.toBeInTheDocument())
-    expect(screen.getByTestId('cad50-annuler-liste')).toBeInTheDocument()
+    expect(screen.getByTestId('bandeau-geste')).toBeInTheDocument()
     expect(toastError).not.toHaveBeenCalled()
     expect(await screen.findByText(SUIVANTE, {}, { timeout: 4000 })).toBeInTheDocument()
   })
