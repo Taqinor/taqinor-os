@@ -1,4 +1,4 @@
-// L5F-226 — un seul niveau de repli : le groupe. Ses sections sont des titres.
+// L5F-226 — un seul niveau de repli : le groupe. Ses en-têtes de section replient le groupe.
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import SectionsPane from './SectionsPane'
@@ -8,7 +8,7 @@ import { sectionsPaneBase, nettoyerSectionsPane } from '../../../test/sectionsPa
 afterEach(nettoyerSectionsPane)
 
 describe('L5F-226 — un seul niveau', () => {
-  it('un groupe ouvert montre ses sections sans second repli', () => {
+  it('l’en-tête d’une section replie tout son groupe, jamais la section seule', () => {
     const { container } = render(
       <SectionsPane
         {...sectionsPaneBase('edit')}
@@ -16,8 +16,13 @@ describe('L5F-226 — un seul niveau', () => {
       />,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Tout ouvrir' }))
-    expect(container.querySelectorAll('.lw-section').length).toBeGreaterThan(3)
-    expect(container.querySelector('button.lw-section-head')).toBeNull()
+    // Un groupe qui porte plusieurs sections : elles se replient ensemble.
+    const groupes = [...container.querySelectorAll('.lw-section')].map((s) => s.parentElement)
+    const freres = [...(groupes.find((g) => g.querySelectorAll(':scope > .lw-section').length > 1)
+      ?.querySelectorAll(':scope > .lw-section') ?? [])]
+    expect(freres.length).toBeGreaterThan(1)
+    fireEvent.click(freres[0].querySelector('.lw-section-head'))
+    for (const section of freres) expect(section.querySelector('.lw-section-body').hidden).toBe(true)
     expect(container.querySelector('.lw-section-chevron')).toBeNull()
   })
 })
