@@ -1294,6 +1294,8 @@ CELERY_WORKER_CONCURRENCY = 2
 CELERY_TASK_ROUTES = {
     'ventes.generate_devis_pdf': {'queue': 'interactive'},
     'ventes.generate_facture_pdf': {'queue': 'interactive'},
+    # TR-15 — la personne attend son courriel devant l'écran.
+    'authentication.envoyer_lien_mot_de_passe': {'queue': 'interactive'},
     # SCA41 — export xlsx volumineux déclenché par une action utilisateur → même
     # queue `interactive` que les rendus PDF (pilote de NTPLT29/30).
     'ventes.build_async_export': {'queue': 'interactive'},

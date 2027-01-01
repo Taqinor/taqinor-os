@@ -203,3 +203,53 @@ describe("AERR51 — après reconnexion, dire que l'écriture refusée n'est pas
     expect(toastInfo).not.toHaveBeenCalled()
   })
 })
+
+describe('TR-22 — la reconnexion sur place rend la saisie', () => {
+  const repondre = (status, data) => {
+    api.defaults.adapter = async (config) => {
+      if (status === 200) return { data, status, statusText: 'OK', headers: {}, config }
+      throw Object.assign(new Error(String(status)), { config, response: { status, data, headers: {}, config } })
+    }
+  }
+  const ecrire = (libelle, value) => fireEvent.change(screen.getByLabelText(libelle), { target: { value } })
+  const valider = () => fireEvent.click(screen.getByRole('button', { name: 'Se reconnecter' }))
+
+  it('un texte commencé survit, même avec la double vérification', async () => {
+    store.dispatch(setCredentials({ user: { username: 'salma' } }))
+    brancherSourceDeSession(() => store.getState().auth.isAuthenticated)
+    render(
+      <Provider store={store}>
+        <SessionProvider><textarea aria-label="Note de visite" /></SessionProvider>
+      </Provider>,
+    )
+    const note = screen.getByLabelText('Note de visite')
+    fireEvent.change(note, { target: { value: 'Toiture plate, accès par la cour' } })
+    await declencher401()
+    expect(await screen.findByText(TITRE_MODALE)).toBeTruthy()
+    // Le compte est déjà écrit : il ne reste que le mot de passe.
+    expect(screen.getByLabelText('Nom d’utilisateur')).toHaveValue('salma')
+
+    repondre(401, { detail: 'x' })
+    ecrire('Mot de passe', 'faux')
+    valider()
+    expect(await screen.findByRole('alert')).toHaveTextContent('Identifiant ou mot de passe incorrect.')
+
+    repondre(401, { otp_required: true, detail: 'Double authentification requise.' })
+    ecrire('Mot de passe', 'bon')
+    valider()
+    const code = await screen.findByLabelText('Code de double authentification')
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    const envois = []
+    repondre(200, { role: 'normal' })
+    const ok = api.defaults.adapter
+    api.defaults.adapter = (config) => { envois.push(config); return ok(config) }
+    fireEvent.change(code, { target: { value: ' 123456 ' } })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Se reconnecter' })).toBeEnabled())
+    valider()
+    await waitFor(() => expect(screen.queryByText(TITRE_MODALE)).toBeNull())
+    expect(JSON.parse(envois[0].data)).toEqual({ username: 'salma', password: 'bon', otp: '123456' })
+    expect(screen.getByLabelText('Note de visite')).toBe(note)
+    expect(note).toHaveValue('Toiture plate, accès par la cour')
+  })
+})

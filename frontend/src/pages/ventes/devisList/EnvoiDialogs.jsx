@@ -15,6 +15,8 @@ export default function EnvoiDialogs({
   closeWaModal, openWhatsApp, envoyerExemple,
 }) {
   const exemple = estDevisExemple(waTarget)
+  // Sans adresse sur la fiche, le serveur refuse (409) : il faut en saisir une.
+  const sansAdresseClient = !emailTarget?.client_email
   return (
     <>
       {/* QJ14 — Modale « Envoyer par email » : PDF premium + lien de proposition
@@ -28,7 +30,11 @@ export default function EnvoiDialogs({
             <Button variant="outline" onClick={closeEmailModal} disabled={emailBusy}>
               Annuler
             </Button>
-            <Button onClick={submitEmail} loading={emailBusy}>
+            <Button
+              onClick={submitEmail}
+              loading={emailBusy}
+              disabled={sansAdresseClient && !emailAddress.trim()}
+            >
               <Send className="size-4 mr-1" aria-hidden="true" />
               Envoyer
             </Button>
@@ -46,7 +52,9 @@ export default function EnvoiDialogs({
                 onChange={e => setEmailAddress(e.target.value)}
               />
               <p className="text-xs text-muted-foreground">
-                Laissez vide pour utiliser l'email du client enregistré.
+                {sansAdresseClient
+                  ? 'Ce client n’a pas d’adresse e-mail : saisissez-en une pour envoyer.'
+                  : "Laissez vide pour utiliser l'email du client enregistré."}{' '}
                 Le PDF de la proposition et le lien de signature seront joints.
               </p>
             </div>
