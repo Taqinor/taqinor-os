@@ -55,8 +55,8 @@ def regrouper(ligne, maintenant=None):
             recipient=ligne['recipient'], company=ligne['company'],
             event_type=ligne['event_type'], dossier=ligne['dossier'],
             terminee_le__isnull=True,
-            **({'title': TITRE_LEAD_ASSIGNE}
-               if ligne['event_type'] == EventType.LEAD_ASSIGNED else {}),
+            # Un autre message du même type n'est pas une répétition.
+            title=ligne['title'],
         ).order_by('-created_at', '-id').first()
         if deja is None:
             return None
