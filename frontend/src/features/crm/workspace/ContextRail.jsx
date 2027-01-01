@@ -15,8 +15,7 @@ import DevisTab from './DevisTab'
 import VisiteTab from './VisiteTab'
 import CarteConception from './CarteConception'
 // WIR14/NTCRM13 — checklist du playbook (progression auto-générée à chaque
-// changement de stage, apps/crm/receivers.py) : portée de l'ancien LeadForm
-// (section « Playbook », origin/main 2026-07-19) vers un onglet du rail.
+// changement de stage, apps/crm/receivers.py), en onglet du rail.
 import PlaybookChecklistPanel from '../../../pages/crm/leads/PlaybookChecklistPanel'
 import { ecrireStockage } from '../../../lib/stockageBestEffort.js'
 
@@ -58,19 +57,11 @@ function RetirerOngletDuLien() {
   return null
 }
 
-// LW20/LW22 — composer (note en cours) + sélection WhatsApp DOIVENT vivre sur
-// le MOTEUR (state.composer / state.wa, blueprint D2) pour que la navigation
-// J/K/◀▶ (LOAD_LEAD) les vide ATOMIQUEMENT — sinon une note tapée sur le lead A
-// ou une sélection de devis pourrait fuiter sur le lead B (recon 05 P1#2/#4).
-// Le contrat de props actuel de `ContextRail` (LeadWorkspace.jsx, hors
-// périmètre de cette lane) ne transmet PAS encore le `dispatch` du réducteur.
-// On accepte un `dispatch` OPTIONNEL et ADDITIF (câblage à venir — voir le
-// rapport de fin de lane) : s'il est fourni, on pilote `state.composer`/
-// `state.wa` via les actions de l'engine (SET_COMPOSER/RESET_COMPOSER/
-// WA_TOGGLE/WA_LANGUE/WA_PREVIEW/WA_RESET, draftCore.js) ; sinon, un repli
-// LOCAL réinitialisé sur CHAQUE changement de lead (`state.leadId`) préserve
-// la même garantie anti-fuite structurelle, au prix du miroir sessionStorage
-// de secours (D2#6) qui reste inactif tant que `dispatch` n'est pas câblé.
+// LW20/LW22 — composer (note en cours) et sélection WhatsApp vivent sur le MOTEUR
+// (`state.composer` / `state.wa`, blueprint D2), pilotés par `dispatch` (actions de
+// draftCore.js) : la navigation J/K/◀▶ (LOAD_LEAD) les vide ATOMIQUEMENT, une note
+// tapée sur le lead A ou une sélection de devis ne passe jamais sur le lead B
+// (recon 05 P1#2/#4).
 export default function ContextRail({
   state, users, historique, historiqueNonLu, refreshHistorique, onAction, dispatch,
   kwcCible, onKwcCibleChange, kwcRefus, onKwcRefusChange, noteEnFeuille = false,
@@ -184,55 +175,23 @@ export default function ContextRail({
 
   const nbDevis = (state.server?.devis ?? []).length
 
-  const [localComposer, setLocalComposer] = useState(state.composer)
-  const [localWa, setLocalWa] = useState(state.wa)
-  // Réinitialisation garantie à CHAQUE changement de lead (repli local
-  // uniquement — l'engine se réinitialise déjà lui-même via LOAD_LEAD).
-  // Motif « adjust state during render » (react-hooks v7 interdit le
-  // setState synchrone en effet) — même pattern que SectionContact.
-  const [localFor, setLocalFor] = useState(leadId)
-  if (localFor !== leadId) {
-    setLocalFor(leadId)
-    setLocalComposer(state.composer)
-    setLocalWa(state.wa)
-    // Les nombres du lead précédent ne sont pas ceux de celui-ci.
+  // Les nombres du lead précédent ne sont pas ceux de celui-ci. Motif « adjust
+  // state during render » (react-hooks v7 interdit le setState synchrone en effet).
+  const [comptesPour, setComptesPour] = useState(leadId)
+  if (comptesPour !== leadId) {
+    setComptesPour(leadId)
     setOpenActivites(0)
     setNbPieces(0)
     setNonComptes([])
   }
 
-  const composer = dispatch ? state.composer : localComposer
-  const setComposer = useCallback((patch) => {
-    if (dispatch) dispatch({ type: 'SET_COMPOSER', patch })
-    else setLocalComposer((c) => ({ ...c, ...patch }))
-  }, [dispatch])
-  const resetComposer = useCallback(() => {
-    if (dispatch) dispatch({ type: 'RESET_COMPOSER' })
-    else setLocalComposer({ note: '', file: null })
-  }, [dispatch])
-
-  const wa = dispatch ? state.wa : localWa
-  const onWaToggle = useCallback((id) => {
-    if (dispatch) { dispatch({ type: 'WA_TOGGLE', id }); return }
-    setLocalWa((w) => {
-      const set = new Set(w.selected)
-      if (set.has(id)) set.delete(id)
-      else set.add(id)
-      return { ...w, selected: [...set] }
-    })
-  }, [dispatch])
-  const onWaLangue = useCallback((langue) => {
-    if (dispatch) { dispatch({ type: 'WA_LANGUE', langue }); return }
-    setLocalWa((w) => ({ ...w, langue }))
-  }, [dispatch])
-  const onWaPreview = useCallback((preview) => {
-    if (dispatch) { dispatch({ type: 'WA_PREVIEW', preview }); return }
-    setLocalWa((w) => ({ ...w, preview }))
-  }, [dispatch])
-  const onWaReset = useCallback(() => {
-    if (dispatch) { dispatch({ type: 'WA_RESET' }); return }
-    setLocalWa((w) => ({ ...w, selected: [], preview: null }))
-  }, [dispatch])
+  const { composer, wa } = state
+  const setComposer = useCallback((patch) => dispatch({ type: 'SET_COMPOSER', patch }), [dispatch])
+  const resetComposer = useCallback(() => dispatch({ type: 'RESET_COMPOSER' }), [dispatch])
+  const onWaToggle = useCallback((id) => dispatch({ type: 'WA_TOGGLE', id }), [dispatch])
+  const onWaLangue = useCallback((langue) => dispatch({ type: 'WA_LANGUE', langue }), [dispatch])
+  const onWaPreview = useCallback((preview) => dispatch({ type: 'WA_PREVIEW', preview }), [dispatch])
+  const onWaReset = useCallback(() => dispatch({ type: 'WA_RESET' }), [dispatch])
 
   return (
     <aside className="lw-zone lw-rail-context" data-testid="lw-context-rail">
@@ -241,11 +200,9 @@ export default function ContextRail({
         <TabsList className="lw-context-tabs">
           <TabsTrigger value="historique">Historique</TabsTrigger>
           {/* `.lead-devis-badge` + « N devis » : hook du spec e2e CI-GATED
-              devis.spec.js E4 (l'ancien badge d'en-tête LeadForm a disparu
-              avec LW13) — la CLASSE est le contrat, le style vient des
-              tokens de l'onglet. `.is-zero` (LW31) reprend le modificateur
-              atténué de l'ancien en-tête quand le lead n'a encore aucun
-              devis. */}
+              devis.spec.js E4 — la CLASSE est le contrat, le style vient des
+              tokens de l'onglet. `.is-zero` (LW31) : modificateur atténué
+              quand le lead n'a encore aucun devis. */}
           <TabsTrigger value="devis">
             <span className={`lead-devis-badge${nbDevis ? '' : ' is-zero'}`}>
               {nbDevis ? `${nbDevis} devis` : 'Devis'}
