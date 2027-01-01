@@ -49,8 +49,30 @@ describe('EquipementSignalerPage (public, XSAV19)', () => {
       target: { value: 'Panne' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer le signalement' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ce lien est invalide ou introuvable')
+    expect(await screen.findByRole('alert')).toHaveTextContent("Ce lien n'est pas valide")
+    // Le texte saisi reste lisible : rien n'est perdu sur un échec d'envoi.
+    expect(screen.getByText('Panne')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull()
+  })
+
+  it.each([
+    ['réseau coupé', {}],
+    ['erreur serveur', { response: { status: 500, data: { detail: 'Traceback' } } }],
+    ['trop de demandes', { response: { status: 429 } }],
+  ])('%s à l’envoi : saisie conservée, « Réessayer » renvoie', async (_nom, erreur) => {
+    api.post.mockRejectedValueOnce(erreur)
+    api.post.mockResolvedValueOnce({ status: 201, data: { reference: 'SAV-2026-050' } })
+    renderPage()
+    fireEvent.change(screen.getByLabelText('Description du problème'), {
+      target: { value: 'Panne' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer le signalement' }))
+    const bouton = await screen.findByRole('button', { name: 'Réessayer' })
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Traceback')
+    expect(screen.getByLabelText('Description du problème').value).toBe('Panne')
+    fireEvent.click(bouton)
+    expect(await screen.findByText(/SAV-2026-050/)).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledTimes(2)
   })
 
   it('désactive le bouton tant que la description est vide', () => {

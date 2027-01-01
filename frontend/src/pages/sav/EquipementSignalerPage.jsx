@@ -14,6 +14,8 @@ import { useParams } from 'react-router-dom'
 import api from '../../api/axios'
 import { Button, Textarea, Input } from '../../ui'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import { LienInvalide } from '../../components/sav/PagePublique'
+import { SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
 
 export default function EquipementSignalerPage() {
   const { token } = useParams()
@@ -26,6 +28,7 @@ export default function EquipementSignalerPage() {
   const [reference, setReference] = useState(null)
   const [photoError, setPhotoError] = useState(null)
   const [replay, setReplay] = useState(false)
+  const [panne, setPanne] = useState(false)
 
   // VX169 — garde de navigation IN-APP (clic lien pendant la saisie).
   const dirty = status !== 'done' && Boolean(description || telephone || photo)
@@ -37,6 +40,7 @@ export default function EquipementSignalerPage() {
     setStatus('submitting')
     setError(null)
     setPhotoError(null)
+    setPanne(false)
     try {
       const form = new FormData()
       form.append('description', description)
@@ -45,7 +49,7 @@ export default function EquipementSignalerPage() {
       if (photo) form.append('photo', photo)
       const res = await api.post(
         `/public/sav/equipement/${token}/signaler/`, form,
-        { headers: { 'Content-Type': 'multipart/form-data' } })
+        { ...SILENCIEUX, headers: { 'Content-Type': 'multipart/form-data' } })
       setReference(res.data?.reference || null)
       // ASAV29 — le serveur répond 200 (et non 201) à un rejeu déjà accepté.
       setReplay(res.status === 200)
@@ -59,10 +63,15 @@ export default function EquipementSignalerPage() {
         setStatus('error')
         return
       }
-      setError(
-        err?.response?.data?.detail
-        || "Impossible d'envoyer votre signalement — réessayez.")
-      setStatus(err?.response?.status === 404 ? 'invalid' : 'error')
+      if (lienInconnu(err)) {
+        setStatus('invalid')
+        return
+      }
+      setPanne(pannePassagere(err))
+      setError(pannePassagere(err)
+        ? "Votre signalement n'est pas parti. Vérifiez votre connexion et réessayez dans un instant : rien de ce que vous avez saisi n'est perdu."
+        : err.response.data?.detail || "Impossible d'envoyer votre signalement — réessayez.")
+      setStatus('error')
     }
   }
 
@@ -71,10 +80,15 @@ export default function EquipementSignalerPage() {
       <h2>Signaler un problème</h2>
 
       {status === 'invalid' && (
-        <p role="alert" className="page-error">
-          Ce lien est invalide ou introuvable — vérifiez le QR code ou
-          contactez-nous directement.
-        </p>
+        <>
+          <LienInvalide />
+          {description && (
+            <div>
+              <p>Ce que vous aviez écrit :</p>
+              <p className="whitespace-pre-wrap">{description}</p>
+            </div>
+          )}
+        </>
       )}
 
       {status === 'done' && replay && (
@@ -148,7 +162,8 @@ export default function EquipementSignalerPage() {
           {error && <p role="alert" className="page-error">{error}</p>}
 
           <Button type="submit" disabled={status === 'submitting' || !description.trim()}>
-            {status === 'submitting' ? 'Envoi…' : 'Envoyer le signalement'}
+            {status === 'submitting' ? 'Envoi…'
+              : panne ? 'Réessayer' : 'Envoyer le signalement'}
           </Button>
         </form>
       )}

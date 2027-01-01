@@ -13,6 +13,8 @@ import api from '../../api/axios'
 import { Button, Textarea } from '../../ui'
 import { formatDateTime } from '../../lib/format'
 import NoIndex from '../../components/NoIndex'
+import { LienInvalide, Panne } from '../../components/sav/PagePublique'
+import { SILENCIEUX, lienInconnu, pannePassagere } from '../../features/sav/pagePublique'
 
 const RESOLU_STATUTS = ['resolu', 'cloture']
 
@@ -25,9 +27,9 @@ const SOUS_NOTES = [
 
 export default function TicketSuiviPage() {
   const { token } = useParams()
-  const [status, setStatus] = useState('loading') // loading | valid | invalid
+  const [status, setStatus] = useState('loading') // loading | valid | invalid | panne
+  const [essai, setEssai] = useState(0)
   const [ticket, setTicket] = useState(null)
-  const [error, setError] = useState(null)
 
   const [note, setNote] = useState(0)
   const [commentaire, setCommentaire] = useState('')
@@ -37,21 +39,22 @@ export default function TicketSuiviPage() {
 
   useEffect(() => {
     let alive = true
-    api.get(`/public/sav/ticket/${token}/`)
+    api.get(`/public/sav/ticket/${token}/`, SILENCIEUX)
       .then((res) => {
         if (!alive) return
         setTicket(res.data)
         setStatus('valid')
       })
       .catch((err) => {
-        if (!alive) return
-        setError(
-          err?.response?.data?.detail
-          || 'Ce lien de suivi est invalide ou introuvable.')
-        setStatus('invalid')
+        if (alive) setStatus(lienInconnu(err) ? 'invalid' : 'panne')
       })
     return () => { alive = false }
-  }, [token])
+  }, [token, essai])
+
+  const reessayer = () => {
+    setStatus('loading')
+    setEssai((n) => n + 1)
+  }
 
   const submitCsat = async (e) => {
     e.preventDefault()
@@ -65,11 +68,16 @@ export default function TicketSuiviPage() {
           Object.entries(sousNotes).filter(([, v]) => Number(v) >= 1))
         if (Object.keys(remplies).length) corps.sous_notes = remplies
       }
-      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps)
+      await api.post(`/public/sav/ticket/${token}/satisfaction/`, corps, SILENCIEUX)
       setCsatState('sent')
     } catch (err) {
-      const detail = err?.response?.data?.detail
-      setCsatError(detail || "Impossible d'enregistrer votre réponse.")
+      if (lienInconnu(err)) {
+        setStatus('invalid')
+        return
+      }
+      setCsatError(pannePassagere(err)
+        ? "Votre réponse n'est pas partie. Vérifiez votre connexion et réessayez dans un instant."
+        : err.response.data?.detail || "Impossible d'enregistrer votre réponse.")
       // 409 = déjà répondu : on considère l'enquête close côté client aussi.
       setCsatState(err?.response?.status === 409 ? 'sent' : 'error')
     }
@@ -80,10 +88,9 @@ export default function TicketSuiviPage() {
       <NoIndex />
       <h2>Suivi de votre ticket</h2>
 
-      {status === 'loading' && <p>Chargement…</p>}
-      {status === 'invalid' && (
-        <p role="alert" className="page-error">{error}</p>
-      )}
+      {status === 'loading' && <p role="status">Chargement…</p>}
+      {status === 'invalid' && <LienInvalide />}
+      {status === 'panne' && <Panne onReessayer={reessayer} />}
 
       {status === 'valid' && ticket && (
         <div className="flex flex-col gap-3">
@@ -149,7 +156,8 @@ export default function TicketSuiviPage() {
               />
               {csatError && <p role="alert" className="page-error">{csatError}</p>}
               <Button type="submit" disabled={!note || csatState === 'sending'}>
-                {csatState === 'sending' ? 'Envoi…' : 'Envoyer ma réponse'}
+                {csatState === 'sending' ? 'Envoi…'
+                  : csatState === 'error' ? 'Réessayer' : 'Envoyer ma réponse'}
               </Button>
             </form>
           )}

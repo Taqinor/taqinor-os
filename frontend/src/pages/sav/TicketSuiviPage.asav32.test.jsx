@@ -34,7 +34,8 @@ describe('TicketSuiviPage ASAV32', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
       '/public/sav/ticket/tok/satisfaction/',
-      { note: 4, commentaire: undefined, sous_notes: { rapidite: 5, courtoisie: 3 } }))
+      { note: 4, commentaire: undefined, sous_notes: { rapidite: 5, courtoisie: 3 } },
+      { suppressErrorToast: true }))
   })
 
   it('réglage inactif : formulaire actuel, aucune sous-note', async () => {
@@ -46,6 +47,7 @@ describe('TicketSuiviPage ASAV32', () => {
     fireEvent.click(screen.getByRole('button', { name: '4 étoiles' }))
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer ma réponse' }))
     await waitFor(() => expect(api.post).toHaveBeenCalledWith(
-      '/public/sav/ticket/tok/satisfaction/', { note: 4, commentaire: undefined }))
+      '/public/sav/ticket/tok/satisfaction/', { note: 4, commentaire: undefined },
+      { suppressErrorToast: true }))
   })
 })
